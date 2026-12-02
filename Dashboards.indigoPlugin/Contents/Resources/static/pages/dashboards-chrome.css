@@ -6,10 +6,13 @@
  *              page, so every page looks like it. Each page links this
  *              straight after its own <style>, so these rules come last.
  *              v1.2 (3.46.0): the top bar's stale state, shared.
+ *              v1.3 (3.75.0): pulls in dashboards-glass.css, the glass look,
+ *              which does nothing until a browser chooses it.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        25-09-2026
- * Version:     1.2
+ * Version:     1.3
  */
+@import url("dashboards-glass.css");
 /* ═══ Shared Apple/Safari polish (v2.25.0) ═════════════════
    Appended uniformly across pages: frosted translucent bars, laptop
    hover states, keyboard focus rings, reduced-motion support, and

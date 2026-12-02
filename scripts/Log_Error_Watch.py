@@ -11,8 +11,10 @@
 #              doubles as the feed for the Dashboards alerts page.
 #              Errors alert; warnings are recorded and shown but never pushed.
 # Author:      CliveS & Claude Opus 5.5
-# Date:        20-11-2026 01:25 GMT
-# Version:     2.2
+# Date:        02-12-2026 17:34
+# Version:     2.3
+# v2.3 - 02-12-2026: the server's name in messages can be set in the local
+#   rules file (SERVER_NAMES); without it the wording is as before.
 #
 # v2.2 (20-11-2026): causes are read back as far as a rule reaches, and an
 #   error a rule excused when it was first seen pages when it comes back with
@@ -305,7 +307,7 @@ TEST_MARKERS = ()
 
 # Optional house-only rules, read from beside this script on every run.
 LOCAL_RULES_FILE = "log_error_watch_local.py"
-LOCAL_RULE_NAMES = ("EXPLAINED_BY", "RECOVERS", "MUTED", "TEST_MARKERS")
+LOCAL_RULE_NAMES = ("SERVER_NAMES", "EXPLAINED_BY", "RECOVERS", "MUTED", "TEST_MARKERS")
 
 FETCH_LINES          = 3000    # the in-memory buffer is the real limit (~1300)
 CONTINUATION_SECONDS = 0.05    # a wrapped message arrives as rows ~1ms apart
@@ -1448,8 +1450,17 @@ def plain_words(source, message):
     return None
 
 
+def server_name():
+    """What the server running the house is called in a message: the local rules
+    file's SERVER_NAMES, first entry, else Indigo."""
+    names = (_cfg("_LOCAL_RULES", {}) or {}).get("SERVER_NAMES") or []
+    return str(names[0]) if names else "Indigo"
+
+
 def source_words(source):
     """(sentence-start form, mid-sentence form) of a log source's name."""
+    if str(source) == "Indigo Server" and server_name() != "Indigo":
+        return (f"The {server_name()} server", f"the {server_name()} server")
     known = _cfg("SOURCE_WORDS", {}).get(str(source))
     if known:
         return known
@@ -1534,12 +1545,12 @@ def compose(new, unresolved, window_start, now):
     sentences = [item_sentence(e, kind) for e, kind in items]
     p_body = push_body(sentences[:limit], left_out=len(sentences) > limit)
     if len(items) == 1:
-        p_title = f"Indigo log: {what} from {source_words(items[0][0]['source'])[1]}"
+        p_title = f"{server_name()} log: {what} from {source_words(items[0][0]['source'])[1]}"
     else:
-        p_title = f"Indigo log: {what}"
+        p_title = f"{server_name()} log: {what}"
 
     plural = len(items) != 1
-    detail = [f"The Indigo log shows {what} between {clock(window_start)} and "
+    detail = [f"The {server_name()} log shows {what} between {clock(window_start)} and "
               f"{clock(now)} on {now.day} {now.strftime('%B')}.", ""]
     detail += sentences
     detail += ["", "The log line" + ("s themselves:" if plural else " itself:"), ""]
@@ -1559,7 +1570,7 @@ def compose(new, unresolved, window_start, now):
 
     return (ascii_text(p_title)[:250],
             p_body,
-            ascii_text(f"Indigo log: {what}"),
+            ascii_text(f"{server_name()} log: {what}"),
             "\n".join(detail).rstrip() + "\n")
 
 

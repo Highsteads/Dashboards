@@ -14,7 +14,8 @@
  *              repaints on a 3-second poll without tearing down animations.
  * Author:      CliveS & Claude Opus 5 (v1.0); Claude Fable 5 (v1.1); Claude Opus 5.5 (v1.2)
  * Date:        25-09-2026
- * Version:     1.6 (noteStillWanted: the plugin takes stills only of the
+ * Version:     1.7 (the look: current or glass, and the glass tab bar);
+ *              1.6 (noteStillWanted: the plugin takes stills only of the
  *              cameras a page reports it is showing); 1.5 (liveness: the top bar's "live" turns amber when the
  *              data stops); 1.4 (the MJPEG bandwidth probe is gone with MJPEG); 1.3 (swapImage:
  *              camera frames cross-fade instead of cutting);
@@ -1852,6 +1853,129 @@
     return ap.enabled === false || !!String(ap.errorState || '').trim();
   }
 
+  /* ── the look: current or glass (3.75.0, CliveS 02-12-2026) ──
+     "glass" puts data-look="glass" on <html>, which turns on
+     dashboards-glass.css (pulled in by dashboards-chrome.css): frosted panels
+     over a soft coloured background and a floating tab bar along the bottom.
+     It is this browser's own choice, kept in localStorage under
+     dashboards_look, so the wall tablet and a phone can differ. A browser
+     that will not store it keeps the current look. Applied the moment this
+     file loads, before the page's own scripts draw anything. */
+  var LOOK_KEY = 'dashboards_look';
+  var LOOKS = ['current', 'glass'];
+  var LOOK_WORDS = { current: 'Current', glass: 'Glass' };
+  var TABS = [
+    { href: 'index.html', label: 'Home', icon: '⌂', match: /(^|\/)(index\.html)?$/ },
+    { href: 'menu.html?g=rooms', label: 'Rooms', icon: '◯', match: /(^|\/)room\.html$/, rooms: true },
+    { href: 'energy.html', label: 'Energy', icon: '⚡', match: /(^|\/)energy\.html$/ },
+    { href: 'heating.html', label: 'Heating', icon: '♨', match: /(^|\/)heating\.html$/ },
+    { href: 'menu.html', label: 'Menu', icon: '☰', match: /(^|\/)menu\.html$/ },
+  ];
+
+  function storedLook() {
+    try {
+      var v = root.localStorage && root.localStorage.getItem(LOOK_KEY);
+      return LOOKS.indexOf(v) >= 0 ? v : 'current';
+    } catch (e) { return 'current'; }
+  }
+
+  /* Which tab a page belongs to: by file name, and the Menu page's Rooms
+     list (menu.html?g=rooms) to Rooms, not Menu. -1 for a page none names. */
+  function tabFor(path, search) {
+    var file = String(path || '').replace(/^.*\//, '');
+    var rooms = /(^|[?&])g=rooms(&|$)/.test(String(search || ''));
+    for (var i = 0; i < TABS.length; i++) {
+      if (file === 'menu.html') {
+        if (rooms && TABS[i].rooms) return i;
+        if (!rooms && TABS[i].label === 'Menu') return i;
+        continue;
+      }
+      if (TABS[i].match.test(file)) return i;
+    }
+    return -1;
+  }
+
+  function buildTabbar() {
+    if (!doc || !doc.body || doc.getElementById('dash-tabbar')) return;
+    if (!doc.querySelector('body > header.topbar')) return;   // guest, setup: no frame
+    var nav = doc.createElement('nav');
+    nav.id = 'dash-tabbar';
+    nav.className = 'dash-tabbar';
+    nav.setAttribute('aria-label', 'Sections');
+    var here = tabFor(root.location && root.location.pathname, root.location && root.location.search);
+    TABS.forEach(function (t, i) {
+      var a = doc.createElement('a');
+      a.href = t.href;
+      if (i === here) a.setAttribute('aria-current', 'page');
+      var ic = doc.createElement('span');
+      ic.className = 'dash-tab-icon';
+      ic.setAttribute('aria-hidden', 'true');
+      ic.textContent = t.icon;
+      a.appendChild(ic);
+      a.appendChild(doc.createTextNode(t.label));
+      nav.appendChild(a);
+    });
+    doc.body.appendChild(nav);
+  }
+
+  function applyLook(look) {
+    try { applyLookNow(look); } catch (e) { /* the look must never stop a page loading */ }
+  }
+
+  function applyLookNow(look) {
+    if (!doc || !doc.documentElement) return;
+    if (look === 'glass') {
+      doc.documentElement.setAttribute('data-look', 'glass');
+      if (doc.body) buildTabbar();
+      else doc.addEventListener('DOMContentLoaded', buildTabbar);
+    } else {
+      doc.documentElement.removeAttribute('data-look');
+      var bar = doc.getElementById('dash-tabbar');
+      if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+    }
+  }
+
+  /* Choose a look for this browser and show it at once. */
+  function setLook(look) {
+    if (LOOKS.indexOf(look) < 0) look = 'current';
+    try {
+      if (root.localStorage) {
+        if (look === 'current') root.localStorage.removeItem(LOOK_KEY);
+        else root.localStorage.setItem(LOOK_KEY, look);
+      }
+    } catch (e) { /* switches for this visit only */ }
+    applyLook(look);
+    return look;
+  }
+
+  /* A two-part switch, Current | Glass, the chosen one blue. */
+  function lookSwitch() {
+    var wrap = doc.createElement('div');
+    wrap.className = 'look-switch';
+    wrap.setAttribute('role', 'group');
+    wrap.setAttribute('aria-label', 'Look');
+    function paint() {
+      var now = storedLook();
+      Array.prototype.forEach.call(wrap.children, function (b) {
+        var on = b.getAttribute('data-look') === now;
+        b.classList.toggle('selected', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    LOOKS.forEach(function (l) {
+      var b = doc.createElement('button');
+      b.type = 'button';
+      b.setAttribute('data-look', l);
+      b.textContent = LOOK_WORDS[l];
+      b.addEventListener('click', function () { setLook(l); paint(); });
+      wrap.appendChild(b);
+    });
+    paint();
+    return wrap;
+  }
+
+  applyLook(storedLook());
+
   var API = {
     cssVar: cssVar,
     esc: esc,
@@ -1901,6 +2025,11 @@
     forgetRtt: forgetRtt,
     RTT_HOME_MS: RTT_HOME_MS,
     DEADBAND_W: DEADBAND_W,
+    storedLook: storedLook,
+    setLook: setLook,
+    lookSwitch: lookSwitch,
+    tabFor: tabFor,
+    LOOK_KEY: LOOK_KEY,
   };
 
   root.DashUI = API;

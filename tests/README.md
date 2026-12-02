@@ -105,6 +105,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_freshness_indicator.mjs` | Contract test for the "not updating" status line on mains.html |
 | `test_getdevices.mjs` | Node contract test for dashboard.js getDevices() delta-merge — |
 | `test_glance_row_layout.mjs` | The hub's glance row holds THREE cards in a TWO-column grid, so |
+| `test_glass_look.mjs` | The glass look (3.75.0). Drives the shipped dashboards-ui.js: |
 | `test_go2rtc_log_cap_running.py` | go2rtc.log was capped at 5 MB only when go2rtc STARTED. A camera |
 | `test_go2rtc_log_datestamp.py` | go2rtc stamps its log lines with the TIME only and cannot be |
 | `test_go2rtc_orphan_guard.py` | The go2rtc orphan guard finds an orphan whatever binary ran it |

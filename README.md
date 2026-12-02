@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.74.3 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.75.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 24 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.74.3-5856d6" alt="Version 3.74.3">
+<img src="https://img.shields.io/badge/version-3.75.0-5856d6" alt="Version 3.75.0">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-24-0a84ff" alt="24 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -98,12 +98,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.75.0** (02-Dec-2026) - **A glass look, chosen on each device.** At the foot of the Menu page a new switch, Look on this device, picks Current or Glass. Glass gives every page frosted, see-through cards over a soft coloured background, a frosted top bar and a tab bar floating along the bottom of the screen with Home, Rooms, Energy, Heating and Menu, the page you are on marked. Current is the look as it has always been, and it stays the default. The choice is kept by the browser, so a phone can use glass while the wall tablet keeps the current look. Words keep their usual colours, long lists stay nearly solid, and an iPhone set to Reduce Transparency gets solid cards.
+
 **3.74.3** (02-Dec-2026) - **The Savings page reads Octopus's prices from its new address.** Octopus has moved its price service to api.oegb-kraken.energy, and the old address had started refusing some requests with the message that it had changed. The Savings page now fetches the published prices it needs from the new address. Nothing else changes.
 
 **3.74.2** (26-Nov-2026) - **A booked free hour shows as soon as it is booked.** The hub and the Energy page showed a booked Weekend Happy Hour only in the last 48 hours before it. They now show it from the moment it is booked, so a Sunday booking made on the Thursday appears at once. An hour nobody booked still does not show, and other Octopus sessions keep their 24-hour window.
-
-**3.74.1** (26-Nov-2026) - **The Wi-Fi page takes the router's word for a failed speed test.** UniFi Health 0.10.0 publishes the router's own result for its last internet speed test, and the Internet card now goes by that: "Last test failed" and dashes when the router says the test ended in an error, and the figures as measured for any other result. With an older UniFi Health, which sends no result, the card still treats 0 down and 0 up as a failed test. The card shown while the controller is not answering uses the same rule, where it printed 0 and 0 as the last test.
-
 
 ## Acknowledgements
 

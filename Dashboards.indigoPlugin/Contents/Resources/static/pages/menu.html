@@ -53,6 +53,7 @@
     <div class="container">
         <main class="grid" id="grid"></main>
     </div>
+    <div class="look-row" id="look-row" hidden><span id="look-label">Look on this device</span></div>
 
     <script src="config.js"></script>
     <script src="dashboards-auth.js"></script>
@@ -199,6 +200,16 @@
             <h2 class="menu-sec-title" id="sec-${sec.key}">${esc(sec.title)}</h2>
             <div class="grid">${tiles}</div></section>`;
     }
+
+    // v3.75.0: the look, current or glass, for this browser only.
+    (() => {
+        const row = document.getElementById("look-row");
+        if (!row || !window.DashUI || !DashUI.lookSwitch) return;
+        const sw = DashUI.lookSwitch();
+        sw.setAttribute("aria-labelledby", "look-label");
+        row.appendChild(sw);
+        row.hidden = false;
+    })();
 
     (async () => {
         // ?g=rooms is the rooms list. Anything else, including the old

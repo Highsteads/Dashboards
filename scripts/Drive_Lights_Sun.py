@@ -11,7 +11,25 @@
 #              start.
 # Author:      CliveS & Claude Fable 5.1
 # Date:        02-09-2026 + UK Time Now
-# Version:     1.4
+# Version:     1.7
+#
+# v1.7 (02-12-2026, CliveS & Claude Sonnet 5.5): the Garage Light now goes round
+#   green, red and blue, 5 seconds per colour, each blending into the next. A
+#   2-minute tick cannot do that, and a 5-second Script Ticker job would stall
+#   behind the slower ones, so the tick starts a small background loop and keeps
+#   it alive. The loop stops itself at 10pm (and puts the bulb back to white),
+#   when the Christmas plug is disabled, or 5 minutes after the ticks stop.
+#
+# v1.6 (02-12-2026, CliveS & Claude Sonnet 5.5): the Garage Light (a colour Hue
+#   bulb) fades between red and green, swapping each run, over the Christmas
+#   plug's hours (sunset to 10pm), then goes back to white. The Christmas plug is
+#   the season switch: disable it and the fade stops too.
+#
+# v1.5 (02-12-2026, CliveS & Claude Sonnet 5.5): the Garage Christmas Lights Plug
+#   (outdoor LEDs, a Shelly) comes on at sunset with the other outside lights and
+#   goes off at 10pm. It starts at sunset on 02-12-2026, so switching it on by
+#   hand that afternoon to find it was not undone. After Christmas: switch it off
+#   and disable the device in Indigo, and this script leaves it alone.
 #
 # v1.4 (06-11-2026, CliveS & Claude Opus 5.5): all three cameras — Front Door,
 #   Drive and Garage — now have their white lights on (Manual) from sunset to
@@ -68,9 +86,12 @@
 # back, a power cut at 3am — the next tick puts it right, where a single
 # sunset-edge command would have left the light wrong until the following night.
 
+import json
 import logging
 import re
-from datetime import datetime, timedelta
+import threading
+import time
+from datetime import date, datetime, timedelta
 
 # ======================================
 # CONFIGURATION
@@ -80,6 +101,21 @@ DEVICE_IDS = {
     "front_door_light" : 1791262116,   # "Front Door Light"  (Hue A60, z2m)
     "back_door_light"  : 10602184,     # "Back Door Light"   (z2mLight, added 09-09-2026)
 }
+
+# The outdoor Christmas LEDs (v1.5): sunset to 10pm only.
+XMAS_PLUG_ID     = 1314649474             # "Garage Christmas Lights Plug" (ShellyDirect)
+XMAS_OFF_HOUR    = 22                     # off at 10pm
+XMAS_FIRST_NIGHT = date(2026, 12, 2)      # not touched before this day's sunset
+
+# The colour cycle (v1.7), on the Garage Light while the Christmas plug is
+# enabled and in its hours.
+FADE_LIGHT_ID    = 1641214619             # "Garage Light"
+FADE_COLOURS     = (("green", "#00FF00"), ("red", "#FF0000"), ("blue", "#0000FF"))
+FADE_SECONDS     = 5                      # one colour every 5 s, blending all the way
+FADE_LEASE       = 300                    # the loop stops this long after the last tick
+FADE_VERSION     = "1.7"                  # change it to replace a running loop
+WHITE_MIREDS     = 157                    # about 6,400 K, the white it had before
+Z2M_PLUGIN_ID    = "com.clives.indigoplugin.z2mbridge"
 
 # The cameras' own white lights (v1.3 Front Door, v1.4 all three). Each address
 # is read from the camera's DahuaEvents device, so a DHCP move or a new camera
@@ -105,7 +141,8 @@ BRIGHTNESS = 100        # per CliveS: full brightness, not a dimmed level
 BRIGHTNESS_SLACK = 2    # a bulb reporting 98-99% after a 100% command is AT 100%
 
 _MEM = globals().get("TICK_MEMORY")
-if not isinstance(_MEM, dict):
+_TICKED = isinstance(_MEM, dict)          # False when run by hand
+if not _TICKED:
     _MEM = {}
 
 
@@ -174,27 +211,181 @@ def owner_plugin_running(device):
         return True
 
 
+def usable(key, device_id):
+    """The device, if it may be judged and commanded this tick, else None."""
+    try:
+        dev = indigo.devices[device_id]
+    except Exception as e:
+        warn_once(f"missing:{key}", f"{key} (id {device_id}) not found: {e}")
+        return None
+    clear_once(f"missing:{key}")
+    if not dev.enabled:
+        return None                    # disabled on purpose; states frozen
+    if not owner_plugin_running(dev):
+        return None                    # command would be swallowed
+    if dev.states.get("onOffState") is None:
+        warn_once(f"unreadable:{key}", f"{dev.name} has no readable onOffState \u2014 skipped")
+        return None
+    clear_once(f"unreadable:{key}")
+    return dev
+
+
+def christmas_window(now):
+    """True from sunset until XMAS_OFF_HOUR, False otherwise, and None before the
+    first night, when nothing Christmas is touched."""
+    offset = timedelta(minutes=SUNSET_OFFSET_MINUTES)
+    if now < indigo.server.calculateSunset(XMAS_FIRST_NIGHT) + offset:
+        return None
+    sunset = indigo.server.calculateSunset(now.date()) + offset
+    return sunset <= now and now.hour < XMAS_OFF_HOUR
+
+
+def christmas_lights(now=None):
+    """On from sunset until XMAS_OFF_HOUR, off the rest of the time. Returns the
+    changes made, as a list."""
+    lit = christmas_window(now or datetime.now())
+    if lit is None:
+        return []
+    dev = usable("christmas_plug", XMAS_PLUG_ID)
+    if dev is None or bool(dev.states.get("onOffState")) == lit:
+        return []
+    try:
+        if lit:
+            indigo.device.turnOn(dev)
+        else:
+            indigo.device.turnOff(dev)
+    except Exception as e:
+        warn_once("cmd:christmas_plug",
+                  f"Could not turn {'on' if lit else 'off'} {dev.name}: {e}", level="ERROR")
+        return []
+    clear_once("cmd:christmas_plug")
+    return [f"{dev.name} -> {'on' if lit else 'off'}"]
+
+
+def christmas_season():
+    """The Christmas plug, enabled, is what says it is Christmas."""
+    try:
+        return bool(indigo.devices[XMAS_PLUG_ID].enabled)
+    except Exception:
+        return False
+
+
+def showing_fade_colour(dev):
+    """True when the bulb reports the pure red, green or blue this script sends.
+    A white, or a mixed colour somebody else chose, is not ours to undo."""
+    if dev.states.get("colorMode") == "color_temp":
+        return False
+    try:
+        levels = sorted(float(dev.states.get(k)) for k in
+                        ("redLevel", "greenLevel", "blueLevel"))
+    except (TypeError, ValueError):
+        return False
+    return levels[2] >= 90 and levels[1] <= 15
+
+
+def _send_to_bulb(dev, payload):
+    plugin = indigo.server.getPlugin(Z2M_PLUGIN_ID)
+    plugin.executeAction("publishCustom", deviceId=dev.id,
+                         props={"json_payload": json.dumps(payload)})
+
+
+def fade_wanted(now):
+    return christmas_season() and christmas_window(now) is True
+
+
+def send_colour(dev, step):
+    colour = FADE_COLOURS[step % len(FADE_COLOURS)][1]
+    _send_to_bulb(dev, {"state": "ON", "brightness": 254, "transition": FADE_SECONDS,
+                        "color": {"hex": colour}})
+
+
+def send_white(dev):
+    """Put a lit bulb back to white. Returns True if it was sent."""
+    if not dev.states.get("onOffState"):
+        return False                      # a colour command would switch it on
+    try:
+        _send_to_bulb(dev, {"color_temp": WHITE_MIREDS, "transition": 5})
+    except Exception as e:
+        warn_once("cmd:fade_light", f"Could not put {dev.name} back to white: {e}",
+                  level="ERROR")
+        return False
+    return True
+
+
+def fade_loop(loop, clock=time.monotonic, now=datetime.now):
+    """The background loop: one colour every FADE_SECONDS until told to stop,
+    the ticks stop renewing it, or the fade is no longer wanted. A loop that was
+    replaced says nothing; one that ends for itself leaves the bulb white."""
+    stop = loop["stop"]
+    due = clock()
+    step = 0
+    try:
+        while not stop.is_set():
+            if clock() - loop["renewed"] > FADE_LEASE or not fade_wanted(now()):
+                break
+            dev = usable("fade_light", FADE_LIGHT_ID)
+            if dev is not None:
+                try:
+                    send_colour(dev, step)
+                    step += 1
+                    clear_once("cmd:fade_light")
+                except Exception as e:
+                    warn_once("cmd:fade_light",
+                              f"Could not change the colour of {dev.name}: {e}", level="ERROR")
+            due = max(due + FADE_SECONDS, clock())
+            stop.wait(due - clock())
+        if not stop.is_set():
+            dev = usable("fade_light", FADE_LIGHT_ID)
+            if dev is not None and send_white(dev):
+                log(f"Christmas lights: {dev.name} -> white")
+    except Exception as e:                # the next tick starts a fresh loop
+        warn_once("fade_loop", f"The colour cycle stopped: {e}", level="ERROR")
+
+
+def start_fade_loop():
+    loop = {"stop": threading.Event(), "renewed": time.monotonic(), "version": FADE_VERSION}
+    loop["thread"] = threading.Thread(target=fade_loop, args=(loop,),
+                                      name="xmas-fade", daemon=True)
+    loop["thread"].start()
+    return loop
+
+
+def garage_fade(now=None):
+    """Keep the colour cycle running during the Christmas hours. Outside them a
+    bulb still showing one of its colours (left by a restart) is put back to
+    white. Returns the changes worth logging."""
+    wanted = fade_wanted(now or datetime.now())
+    loop = _MEM.get("xmas:loop")
+    alive = bool(loop) and loop["thread"].is_alive()
+    dev = usable("fade_light", FADE_LIGHT_ID)
+    if wanted:
+        if alive and loop["version"] == FADE_VERSION:
+            loop["renewed"] = time.monotonic()
+            return []
+        if alive:
+            loop["stop"].set()
+            loop["thread"].join(2)
+        if dev is None or not _TICKED:
+            return []
+        _MEM["xmas:loop"] = start_fade_loop()
+        return [f"{dev.name} -> green, red and blue cycle"]
+    if alive:
+        return []                         # the loop sees this itself within seconds
+    _MEM.pop("xmas:loop", None)
+    if dev is None or not showing_fade_colour(dev) or not send_white(dev):
+        return []
+    return [f"{dev.name} -> white"]
+
+
 def apply(lit):
     """Bring every light to the wanted state. Commands only on a mismatch, so a
     2-minute tick does not spam the Zigbee mesh all night."""
     changed = []
     for key, device_id in DEVICE_IDS.items():
-        try:
-            dev = indigo.devices[device_id]
-        except Exception as e:
-            warn_once(f"missing:{key}", f"{key} (id {device_id}) not found: {e}")
+        dev = usable(key, device_id)
+        if dev is None:
             continue
-        clear_once(f"missing:{key}")
-        if not dev.enabled:
-            continue                       # disabled on purpose; states frozen
-        if not owner_plugin_running(dev):
-            continue                       # command would be swallowed
-        raw = dev.states.get("onOffState")
-        if raw is None:
-            warn_once(f"unreadable:{key}", f"{dev.name} has no readable onOffState — skipped")
-            continue
-        clear_once(f"unreadable:{key}")
-        is_on = bool(raw)
+        is_on = bool(dev.states.get("onOffState"))
         bright = dev.states.get("brightnessLevel")
         if lit:
             # Also correct a light that is on but dimmed — being at 40% is as
@@ -310,7 +501,6 @@ def camera_lights(lit, now_ts=None):
     mode differs from the last one confirmed, or the last check is
     CAM_RECHECK_SECONDS old, so a two-minute tick is not an HTTP call. One
     camera failing does not stop the others."""
-    import time
     now_ts = now_ts if now_ts is not None else time.time()
     want = CAM_MODE_DARK if lit else CAM_MODE_LIGHT
     changes = []
@@ -331,6 +521,9 @@ def main():
     changed.extend(camera_lights(lit))
     if changed:
         log(f"{'Sunset' if lit else 'Sunrise'} state applied: {', '.join(changed)}")
+    christmas = christmas_lights() + garage_fade()
+    if christmas:
+        log(f"Christmas lights: {', '.join(christmas)}")
 
 
 main()

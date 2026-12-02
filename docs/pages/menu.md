@@ -48,7 +48,9 @@ Never. This page has no live data — it is pure navigation.
 
 ## What you can do here
 
-Tap any tile to open that page or room. Nothing else.
+Tap any tile to open that page or room.
+
+At the foot of the page, **Look on this device** switches between **Current**, the look the pages have always had, and **Glass**: frosted, see-through cards over a soft coloured background and a tab bar floating along the bottom (Home, Rooms, Energy, Heating and Menu). The choice is kept by this browser only, so a phone and the wall tablet can each have their own. An iPhone set to Reduce Transparency gets solid cards in the glass look.
 
 ## Worth knowing
 
