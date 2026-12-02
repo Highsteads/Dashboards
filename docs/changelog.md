@@ -9,6 +9,8 @@ Every release, newest first. The three most recent also appear under **What's ne
 [README](https://github.com/Highsteads/Dashboards#whats-new). This page is the whole record.
 Dates are day-month-year.
 
+**3.74.3** (02-Dec-2026) - **The Savings page reads Octopus's prices from its new address.** Octopus has moved its price service to api.oegb-kraken.energy, and the old address had started refusing some requests with the message that it had changed. The Savings page now fetches the published prices it needs from the new address. Nothing else changes.
+
 **3.74.2** (26-Nov-2026) - **A booked free hour shows as soon as it is booked.** The hub and the Energy page showed a booked Weekend Happy Hour only in the last 48 hours before it. They now show it from the moment it is booked, so a Sunday booking made on the Thursday appears at once. An hour nobody booked still does not show, and other Octopus sessions keep their 24-hour window.
 
 **3.74.1** (26-Nov-2026) - **The Wi-Fi page takes the router's word for a failed speed test.** UniFi Health 0.10.0 publishes the router's own result for its last internet speed test, and the Internet card now goes by that: "Last test failed" and dashes when the router says the test ended in an error, and the figures as measured for any other result. With an older UniFi Health, which sends no result, the card still treats 0 down and 0 up as a failed test. The card shown while the controller is not answering uses the same rule, where it printed 0 and 0 as the last test.

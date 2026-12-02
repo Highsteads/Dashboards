@@ -39,7 +39,8 @@ SAVINGS_WAIT = 0.75
 SAVINGS_DAYS = 800                     # what /api/daily and /api/halfhourly allow
 RATES_FILE = "savings_rates.json"
 RATES_MAX_AGE = 24 * 3600
-OCTOPUS_API = "https://api.octopus.energy/v1/products"
+# Octopus moved its API to api.oegb-kraken.energy; the old api.octopus.energy host answers HTTP 410 "This API address has changed" (first seen 02-Dec-2026).
+OCTOPUS_API = "https://api.oegb-kraken.energy/v1/products"
 # Octopus's standard products. Looked up by name first (codes change when
 # Octopus relaunches a product); these are the codes in use in November 2026.
 FLEXIBLE_NAME, FLEXIBLE_CODE = "Flexible Octopus", "VAR-22-11-01"
