@@ -14,7 +14,8 @@
  *              repaints on a 3-second poll without tearing down animations.
  * Author:      CliveS & Claude Opus 5 (v1.0); Claude Fable 5 (v1.1); Claude Opus 5.5 (v1.2)
  * Date:        25-09-2026
- * Version:     1.7 (the look: current or glass, and the glass tab bar);
+ * Version:     1.8 (the header's Menu: one slim row on a phone);
+ *              1.7 (the look: current or glass, and the glass tab bar);
  *              1.6 (noteStillWanted: the plugin takes stills only of the
  *              cameras a page reports it is showing); 1.5 (liveness: the top bar's "live" turns amber when the
  *              data stops); 1.4 (the MJPEG bandwidth probe is gone with MJPEG); 1.3 (swapImage:
@@ -1935,6 +1936,8 @@
     }
   }
 
+  var lookPainters = [];   // every Look switch on the page, so they all agree
+
   /* Choose a look for this browser and show it at once. */
   function setLook(look) {
     if (LOOKS.indexOf(look) < 0) look = 'current';
@@ -1945,6 +1948,7 @@
       }
     } catch (e) { /* switches for this visit only */ }
     applyLook(look);
+    lookPainters.forEach(function (paint) { try { paint(); } catch (e) { /* ignore */ } });
     return look;
   }
 
@@ -1967,14 +1971,134 @@
       b.type = 'button';
       b.setAttribute('data-look', l);
       b.textContent = LOOK_WORDS[l];
-      b.addEventListener('click', function () { setLook(l); paint(); });
+      b.addEventListener('click', function () { setLook(l); });
       wrap.appendChild(b);
     });
+    lookPainters.push(paint);
     paint();
     return wrap;
   }
 
   applyLook(storedLook());
+
+  /* ── the header's Menu (3.76.0, CliveS 03-12-2026) ──
+     The same idea as Woad's: on a phone the top bar is one slim row, the
+     back button, the title and a Menu button, and Menu opens a panel holding
+     the page's own header buttons (Top, "Energy ->" and the like), links to
+     the main pages and the Current/Glass switch. The page's buttons are moved,
+     not copied, so their ids and handlers keep working. On a wide screen the
+     Menu button is not shown and the page's buttons sit in the bar as before
+     (dashboards-chrome.css). Pages with no top bar (guest, setup) are left
+     alone. */
+  var GO_LINKS = [
+    { href: 'index.html', label: 'Home', file: 'index.html' },
+    { href: 'menu.html?g=rooms', label: 'Rooms', file: 'menu.html', rooms: true },
+    { href: 'energy.html', label: 'Energy', file: 'energy.html' },
+    { href: 'heating.html', label: 'Heating', file: 'heating.html' },
+    { href: 'cameras.html', label: 'Cameras', file: 'cameras.html' },
+    { href: 'menu.html', label: 'Every page', file: 'menu.html' },
+  ];
+
+  /* The quick links for a page: all but the page itself. */
+  function goLinksFor(path, search) {
+    var file = String(path || '').replace(/^.*\//, '') || 'index.html';
+    var rooms = /(^|[?&])g=rooms(&|$)/.test(String(search || ''));
+    return GO_LINKS.filter(function (g) {
+      if (g.file !== file) return true;
+      if (file === 'menu.html') return Boolean(g.rooms) !== rooms;
+      return false;
+    });
+  }
+
+  function buildHeaderMenu() {
+    try {
+      if (!doc || !doc.body || doc.getElementById('dash-menu')) return null;
+      var header = doc.querySelector('body > header.topbar');
+      if (!header) return null;
+      var right = header.querySelector('.hdr-right');
+      if (!right) {
+        right = doc.createElement('div');
+        right.className = 'hdr-right';
+        header.appendChild(right);
+      }
+      var panel = doc.createElement('div');
+      panel.id = 'dash-menu';
+      panel.className = 'dash-menu';
+      panel.setAttribute('data-open', 'false');
+      var own = doc.createElement('div');
+      own.className = 'dash-menu-own';
+      while (right.firstChild) own.appendChild(right.firstChild);
+      panel.appendChild(own);
+      var go = doc.createElement('nav');
+      go.className = 'dash-menu-go';
+      go.setAttribute('aria-label', 'Go to');
+      goLinksFor(root.location && root.location.pathname, root.location && root.location.search)
+        .forEach(function (g) {
+          var a = doc.createElement('a');
+          a.href = g.href;
+          a.textContent = g.label;
+          go.appendChild(a);
+        });
+      panel.appendChild(go);
+      var look = doc.createElement('div');
+      look.className = 'dash-menu-look';
+      var lookLabel = doc.createElement('span');
+      lookLabel.id = 'dash-menu-look-label';
+      lookLabel.textContent = 'Look';
+      var sw = lookSwitch();
+      sw.setAttribute('aria-labelledby', 'dash-menu-look-label');
+      look.appendChild(lookLabel);
+      look.appendChild(sw);
+      panel.appendChild(look);
+
+      var btn = doc.createElement('button');
+      btn.type = 'button';
+      btn.className = 'nav-btn dash-menu-btn';
+      btn.setAttribute('aria-expanded', 'false');
+      btn.setAttribute('aria-controls', 'dash-menu');
+      var ic = doc.createElement('span');
+      ic.setAttribute('aria-hidden', 'true');
+      ic.textContent = '☰';
+      btn.appendChild(ic);
+      btn.appendChild(doc.createTextNode(' Menu'));
+      right.appendChild(btn);
+      right.appendChild(panel);
+
+      var open = false;
+      function set(v) {
+        open = Boolean(v);
+        panel.setAttribute('data-open', open ? 'true' : 'false');
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
+      btn.addEventListener('click', function () { set(!open); });
+      // A link or a page button shuts it; the Look switch leaves it open so the change shows.
+      panel.addEventListener('click', function (ev) {
+        var pressed = false;
+        for (var t = ev.target; t && t !== panel; t = t.parentNode) {
+          if (t.classList && t.classList.contains('look-switch')) return;
+          if (t.tagName === 'A' || t.tagName === 'BUTTON') pressed = true;
+        }
+        if (pressed) set(false);
+      });
+      doc.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape' && open) { set(false); if (btn.focus) btn.focus(); }
+      });
+      doc.addEventListener('click', function (ev) {
+        if (open && header.contains && !header.contains(ev.target)) set(false);
+      });
+      return { button: btn, panel: panel, set: set, isOpen: function () { return open; } };
+    } catch (e) {
+      return null;   // the menu must never stop a page loading
+    }
+  }
+
+  try {
+    if (doc) {
+      if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', buildHeaderMenu);
+      else buildHeaderMenu();
+    }
+  } catch (e) { /* never stop a page loading */ }
+
 
   var API = {
     cssVar: cssVar,
@@ -2029,6 +2153,8 @@
     setLook: setLook,
     lookSwitch: lookSwitch,
     tabFor: tabFor,
+    goLinksFor: goLinksFor,
+    buildHeaderMenu: buildHeaderMenu,
     LOOK_KEY: LOOK_KEY,
   };
 

@@ -83,6 +83,12 @@
     border-color: var(--glass-edge);
     border-radius: 999px;
 }
+/* The open Menu button stays blue in glass too. */
+:root[data-look="glass"] .dash-menu-btn[aria-expanded="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
 
 /* ── the floating tab bar (built by DashUI only in the glass look) ── */
 .dash-tabbar { display: none; }
@@ -127,6 +133,13 @@
 :root[data-look="glass"] .dash-tabbar a:active {
     background: var(--accent);
     color: #fff;
+}
+
+/* ── the header's Menu panel: solid, as it sits inside the frosted bar and a
+   blur inside a blur cannot blur the page ── */
+:root[data-look="glass"] { --dash-menu-bg: #ffffff; }
+@media (prefers-color-scheme: dark) {
+    :root[data-look="glass"] { --dash-menu-bg: #1b222b; }
 }
 
 /* ── the Look switch on the Menu page (shown in both looks) ── */

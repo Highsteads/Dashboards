@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.75.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.76.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 24 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.75.0-5856d6" alt="Version 3.75.0">
+<img src="https://img.shields.io/badge/version-3.76.0-5856d6" alt="Version 3.76.0">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-24-0a84ff" alt="24 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -98,11 +98,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.76.0** (03-Dec-2026) - **On a phone the top bar is one slim row with a Menu button.** Each page's bar now holds the back button, the page's name and a Menu button. Menu opens a panel with that page's own button (Top, or a link such as Energy), links to Home, Rooms, Energy, Heating, Cameras and Every page, and the Current/Glass look switch, so the look can be changed from any page. A link, a tap outside the panel or Escape closes it. The bar is also a little shorter, which gives the page more room. On a computer or a wide tablet the bar is as it was.
+
 **3.75.0** (02-Dec-2026) - **A glass look, chosen on each device.** At the foot of the Menu page a new switch, Look on this device, picks Current or Glass. Glass gives every page frosted, see-through cards over a soft coloured background, a frosted top bar and a tab bar floating along the bottom of the screen with Home, Rooms, Energy, Heating and Menu, the page you are on marked. Current is the look as it has always been, and it stays the default. The choice is kept by the browser, so a phone can use glass while the wall tablet keeps the current look. Words keep their usual colours, long lists stay nearly solid, and an iPhone set to Reduce Transparency gets solid cards.
 
 **3.74.3** (02-Dec-2026) - **The Savings page reads Octopus's prices from its new address.** Octopus has moved its price service to api.oegb-kraken.energy, and the old address had started refusing some requests with the message that it had changed. The Savings page now fetches the published prices it needs from the new address. Nothing else changes.
-
-**3.74.2** (26-Nov-2026) - **A booked free hour shows as soon as it is booked.** The hub and the Energy page showed a booked Weekend Happy Hour only in the last 48 hours before it. They now show it from the moment it is booked, so a Sunday booking made on the Thursday appears at once. An hour nobody booked still does not show, and other Octopus sessions keep their 24-hour window.
 
 ## Acknowledgements
 

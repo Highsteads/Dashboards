@@ -50,7 +50,7 @@ Never. This page has no live data — it is pure navigation.
 
 Tap any tile to open that page or room.
 
-At the foot of the page, **Look on this device** switches between **Current**, the look the pages have always had, and **Glass**: frosted, see-through cards over a soft coloured background and a tab bar floating along the bottom (Home, Rooms, Energy, Heating and Menu). The choice is kept by this browser only, so a phone and the wall tablet can each have their own. An iPhone set to Reduce Transparency gets solid cards in the glass look.
+At the foot of the page, **Look on this device** switches between **Current**, the look the pages have always had, and **Glass**: frosted, see-through cards over a soft coloured background and a tab bar floating along the bottom (Home, Rooms, Energy, Heating and Menu). The choice is kept by this browser only, so a phone and the wall tablet can each have their own. An iPhone set to Reduce Transparency gets solid cards in the glass look. On a phone the same switch is also in the Menu button at the top right of every page.
 
 ## Worth knowing
 
