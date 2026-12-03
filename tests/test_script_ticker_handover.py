@@ -65,8 +65,51 @@ def test_note_ticker_logs_only_changes(monkeypatch):
     p._note_ticker()
     assert len(lines) == 1 and "is leaving them to it" in lines[0]
     state["running"] = False
-    p._note_ticker()
+    p._note_ticker(now=1000.0)
+    p._note_ticker(now=1030.0)
+    assert len(lines) == 1                      # v3.76.1: not yet, the server may be stopping
+    p._note_ticker(now=1060.0)
     assert len(lines) == 2 and "running the companion scripts again" in lines[1]
+
+
+def test_a_stopped_ticker_is_taken_over_only_after_a_minute():
+    """02-12-2026: a server restart stopped Script Ticker 30 ms before Dashboards'
+    check; taking over at once ran every overdue script into a half-stopped server."""
+    load_plugin_module()
+    p = bare_plugin()
+    state = {"running": True}
+    p._ticker_running = lambda: state["running"]
+    assert p._note_ticker(now=0.0) is True
+    state["running"] = False
+    assert p._note_ticker(now=10.0) is True     # first sighting: wait
+    assert p._scripts_elsewhere is True
+    assert p._note_ticker(now=40.0) is True     # 30 s on: still wait
+    assert p._note_ticker(now=70.0) is False    # 60 s on: take them back
+    assert p._scripts_elsewhere is False
+
+
+def test_a_ticker_that_comes_back_resets_the_wait():
+    load_plugin_module()
+    p = bare_plugin()
+    state = {"running": True}
+    p._ticker_running = lambda: state["running"]
+    p._note_ticker(now=0.0)
+    state["running"] = False
+    p._note_ticker(now=10.0)                    # gone
+    state["running"] = True
+    p._note_ticker(now=40.0)                    # back (a restart of the ticker alone)
+    state["running"] = False
+    assert p._note_ticker(now=80.0) is True     # the wait starts again from here
+    assert p._note_ticker(now=139.0) is True
+    assert p._note_ticker(now=140.0) is False
+
+
+def test_a_ticker_never_seen_is_not_waited_for():
+    load_plugin_module()
+    p = bare_plugin()
+    p._ticker_running = lambda: False
+    assert p._note_ticker(now=0.0) is False
+    assert p._scripts_elsewhere is False
 
 
 def _drive_loop(monkeypatch, running_by_tick, ticks=3):
@@ -119,10 +162,11 @@ def test_without_the_ticker_dashboards_runs_them(monkeypatch):
     assert ran["presence"] >= 1 and ran["logwatch"] == 1 and ran["sweep"] == 1
 
 
-def test_when_the_ticker_stops_dashboards_takes_the_scripts_back(monkeypatch, ):
-    # Running at the seed check, gone at the first loop check.
+def test_a_ticker_gone_for_moments_does_not_start_the_scripts(monkeypatch, ):
+    # Running at the seed check, gone at the first loop check, no time passing:
+    # v3.76.1 waits a minute before taking the scripts back (the server may be stopping).
     ran = _drive_loop(monkeypatch, lambda n: n == 1)
-    assert ran["logwatch"] == 1 and ran["sweep"] == 1 and ran["drive"] == 1
+    assert ran["logwatch"] == 0 and ran["sweep"] == 0 and ran["drive"] == 0
 
 
 def test_laundry_replan_goes_through_the_ticker(monkeypatch):

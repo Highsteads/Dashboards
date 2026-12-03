@@ -43,21 +43,44 @@ class ScriptsMixin:
         except Exception:
             return False
 
-    def _note_ticker(self):
+    # A ticker that was running must read as not running on two checks at least
+    # this far apart before Dashboards takes the scripts back (v3.76.1). On
+    # 02-12-2026 a server restart stopped Script Ticker 30 ms before Dashboards'
+    # check, so Dashboards ran every overdue script at once into a half-stopped
+    # server: Pushover and Email+ were already gone and two alerts were lost.
+    TICKER_TAKEOVER_SECONDS = 60.0
+
+    def _note_ticker(self, now=None):
         """Tick task (every 30 s): who runs the companion scripts. Logs only a
-        change, and says nothing on an install that has never had the ticker."""
-        now_elsewhere = self._ticker_running()
+        change, and says nothing on an install that has never had the ticker.
+
+        Taking the scripts back waits TICKER_TAKEOVER_SECONDS (see above), so a
+        shutdown of the whole server finishes first. A ticker that was never
+        seen running is not waited for: there is nothing to hand back from."""
+        now = time.time() if now is None else now
+        running = self._ticker_running()
         was = getattr(self, "_scripts_elsewhere", None)
-        self._scripts_elsewhere = now_elsewhere
-        if was is None and not now_elsewhere:
-            return now_elsewhere
-        if now_elsewhere and not was:
-            log("[Scripts] Script Ticker is running the companion scripts, so Dashboards "
-                "is leaving them to it")
-        elif was and not now_elsewhere:
-            log("[Scripts] Script Ticker is not running, so Dashboards is running the "
-                "companion scripts again")
-        return now_elsewhere
+        if running:
+            self._ticker_gone_since = None
+            self._scripts_elsewhere = True
+            if not was:
+                log("[Scripts] Script Ticker is running the companion scripts, so Dashboards "
+                    "is leaving them to it")
+            return True
+        if not was:
+            self._scripts_elsewhere = False
+            return False
+        gone = getattr(self, "_ticker_gone_since", None)
+        if gone is None:
+            self._ticker_gone_since = now
+            return True
+        if now - gone < self.TICKER_TAKEOVER_SECONDS:
+            return True
+        self._ticker_gone_since = None
+        self._scripts_elsewhere = False
+        log("[Scripts] Script Ticker is not running, so Dashboards is running the "
+            "companion scripts again")
+        return False
 
     def _run_presence_watch(self):
         """Tick the standalone Presence_Watch.py script — the single source of

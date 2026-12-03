@@ -11,8 +11,11 @@
 #              doubles as the feed for the Dashboards alerts page.
 #              Errors alert; warnings are recorded and shown but never pushed.
 # Author:      CliveS & Claude Opus 5.5
-# Date:        02-12-2026 17:34
-# Version:     2.3
+# Date:        03-12-2026 08:30
+# Version:     2.4
+# v2.4 - 03-12-2026: send_email returns False when the Email+ plugin is not
+#   running, so the alert stays pending instead of being marked sent.
+#
 # v2.3 - 02-12-2026: the server's name in messages can be set in the local
 #   rules file (SERVER_NAMES); without it the wording is as before.
 #
@@ -1361,7 +1364,20 @@ def send_pushover(msg_title, msg_body, priority=0):
 
 
 def send_email(recipient, subject, body):
+    """True when Email+ took the message. sendEmailTo returns quietly when the
+    Email+ plugin has stopped (seen 02-12-2026 during a server restart: two
+    alerts were marked delivered and never sent), so ask first whether it is
+    running and leave the alert pending if not."""
     if not recipient:
+        return False
+    try:
+        mailer = indigo.server.getPlugin(_cfg("EMAIL_PLUGIN_ID", "com.indigodomo.email"))
+        alive = bool(mailer) and mailer.isEnabled() and mailer.isRunning()
+    except Exception:
+        alive = False
+    if not alive:
+        log(f"Log Error Watch: email to {recipient} not sent, the Email+ plugin is not running",
+            level="ERROR")
         return False
     try:
         indigo.server.sendEmailTo(recipient, subject=subject, body=body)

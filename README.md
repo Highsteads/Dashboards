@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.76.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.76.1 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 24 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.76.0-5856d6" alt="Version 3.76.0">
+<img src="https://img.shields.io/badge/version-3.76.1-5856d6" alt="Version 3.76.1">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-24-0a84ff" alt="24 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -98,11 +98,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.76.1** (03-Dec-2026) - **Dashboards waits a minute before taking the timed scripts back from Script Ticker.** On 2 December a server restart stopped Script Ticker a moment before Dashboards checked on it, so Dashboards ran every script at once into a server that was shutting down, and two alerts were lost because the Pushover and Email+ plugins had already stopped. Dashboards now takes the scripts back only when Script Ticker has read as not running for a minute, so a restart of the whole server finishes first. The copy of Log_Error_Watch.py in scripts/ is 2.4, which treats an email as not sent when the Email+ plugin is not running, so the alert is tried again later.
+
 **3.76.0** (03-Dec-2026) - **On a phone the top bar is one slim row with a Menu button.** Each page's bar now holds the back button, the page's name and a Menu button. Menu opens a panel with that page's own button (Top, or a link such as Energy), links to Home, Rooms, Energy, Heating, Cameras and Every page, and the Current/Glass look switch, so the look can be changed from any page. A link, a tap outside the panel or Escape closes it. The bar is also a little shorter, which gives the page more room. On a computer or a wide tablet the bar is as it was.
 
 **3.75.0** (02-Dec-2026) - **A glass look, chosen on each device.** At the foot of the Menu page a new switch, Look on this device, picks Current or Glass. Glass gives every page frosted, see-through cards over a soft coloured background, a frosted top bar and a tab bar floating along the bottom of the screen with Home, Rooms, Energy, Heating and Menu, the page you are on marked. Current is the look as it has always been, and it stays the default. The choice is kept by the browser, so a phone can use glass while the wall tablet keeps the current look. Words keep their usual colours, long lists stay nearly solid, and an iPhone set to Reduce Transparency gets solid cards.
-
-**3.74.3** (02-Dec-2026) - **The Savings page reads Octopus's prices from its new address.** Octopus has moved its price service to api.oegb-kraken.energy, and the old address had started refusing some requests with the message that it had changed. The Savings page now fetches the published prices it needs from the new address. Nothing else changes.
 
 ## Acknowledgements
 
