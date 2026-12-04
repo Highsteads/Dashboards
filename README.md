@@ -62,7 +62,7 @@ Twenty pages you use, plus four that hold the whole thing together (the menu, Se
 | **[Room](docs/pages/room.md)** | One room end to end — lights and sockets with real controls, blinds, sensors, cameras and doors |
 | **[Active](docs/pages/active.md)** | Everything that is on right now, across the whole house |
 | **[Scenes](docs/pages/scenes.md)** | Every Indigo action group as a button, each saying what actually happened |
-| **[Energy](docs/pages/energy.md)** | The solar and battery picture, and when to run the washing. Needs SigenEnergyManager |
+| **[Energy](docs/pages/energy.md)** | The solar and battery picture. Needs SigenEnergyManager |
 | **[Cost](docs/pages/cost.md)** | What the house costs to run, day by day. Needs SigenEnergyManager |
 | **[Flow](docs/pages/flow.md)** | The house, live, drawn the way the Sigenergy app draws it. Needs SigenEnergyManager |
 | **[Savings](docs/pages/savings.md)** | What the solar and battery have saved, step by step, and how far they have paid for themselves. Needs SigenEnergyManager |
@@ -73,6 +73,7 @@ Twenty pages you use, plus four that hold the whole thing together (the menu, Se
 | **[Heating](docs/pages/heating.md)** | Every heating zone, its temperature and its setpoint, with controls |
 | **[Cameras](docs/pages/cameras.md)** | Live video or fresh stills, selected view or full grid, and full screen |
 | **[Weather](docs/pages/ecowitt.md)** | The weather station in full |
+| **[Air](docs/pages/levoit.md)** | The air purifiers: air quality, fan, mode and filter, with controls. Needs the Levoit plugin |
 | **[System](docs/pages/system-health.md)** | The Indigo Mac's own health, devices in trouble, and what the automation is about to do |
 | **[Wi-Fi](docs/pages/wifi.md)** | Every access point and how hard it is working, with [a page for each one](docs/pages/wifi-ap.md). Needs UniFiHealth |
 | **[Alerts](docs/pages/alerts.md)** | The alert rules, how each one reaches you, and Indigo's recent errors |
