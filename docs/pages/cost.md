@@ -48,7 +48,9 @@ direction, and a flat export rate shows as one figure. The export tile also give
 forecast surplus and what it is worth at the midday export price.
 
 **Totals.** Week, month and year, each with days, solar benefit, grid-only cost, electric bill,
-export earned, import paid and net grid, with a per-day average under every figure. The note
+export earned, import paid and net grid, with a per-day average under every figure. If a day in the
+period could not be priced, the row says so under its label, and its bill and net figures leave that day's
+import out. The note
 underneath defines each column — worth reading once, because "solar benefit" is a derived number:
 grid-only minus electric bill plus export earned.
 

@@ -70,6 +70,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_command_guards.py` | applyColour must refuse a command Indigo would swallow |
 | `test_config_js_no_secrets.py` | Pins the plugin's single most important security invariant: |
 | `test_config_store_unreadable.py` | A dashboards_config.json that is PRESENT but will not parse is |
+| `test_cost_incomplete_period.mjs` | Contract tests for the Cost page's "import not priced" note on period rows. |
 | `test_cost_rate_tiers.mjs` | Contract tests for the Cost page's Rates tiles. |
 | `test_csrf_json_only.py` | The endpoints that change something insist on |
 | `test_dash_message.mjs` | Contract test for DashUI.message (v3.28.0) — the one way a page |

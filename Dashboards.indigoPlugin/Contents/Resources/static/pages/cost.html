@@ -853,13 +853,26 @@ function moneyCell(total, avg, posNeg) {
     : '<span class="avg">' + (avg < 0 ? '−£' : '£') + Math.abs(avg).toFixed(2) + '/day</span>';
   return '<td class="' + cls + '">' + totStr + avgStr + '</td>';
 }
+/* SigenEnergyManager 5.150.25: days whose import could not be priced are left out of the
+   bill and net figures, so a period that says so must not look whole. '' = nothing to say. */
+function incompleteNote(p) {
+  if (!p || p.incomplete !== true) return '';
+  const n = p.import_unknown_days;
+  if (typeof n !== 'number' || !isFinite(n) || n <= 0) return '';
+  const text = (n === 1 ? '1 day\'s' : n + ' days\'')
+    + ' import is not priced, so the bill and net figures leave it out';
+  const kwh = p.import_unknown_kwh;
+  const title = (typeof kwh === 'number' && isFinite(kwh) && kwh > 0)
+    ? ' title="' + esc('about ' + kwh.toFixed(1) + ' kWh of import has no price yet') + '"' : '';
+  return '<br><small class="muted"' + title + '>' + esc(text) + '</small>';
+}
 function moneyRow(label, p) {
   const days = (p && p.days != null) ? p.days : 0;
   if (!days) return '<tr><td>' + label + '</td><td class="tdays">0</td><td colspan="6" class="muted">no data</td></tr>';
   const elec = p.elec_whole_house_total_gbp;
   const elecAvg = (p.elec_whole_house_avg_gbp != null) ? p.elec_whole_house_avg_gbp
     : ((elec != null && days) ? elec / days : null);
-  return '<tr><td>' + label + '</td><td class="tdays">' + days + '</td>'
+  return '<tr><td>' + label + incompleteNote(p) + '</td><td class="tdays">' + days + '</td>'
     + moneyCell(p.benefit_total_gbp,  p.benefit_avg_gbp,  true)
     + moneyCell(p.no_solar_total_gbp, p.no_solar_avg_gbp, false)
     + moneyCell(elec, elecAvg, false)
