@@ -1149,9 +1149,40 @@
     return out;
   }
 
+  /* ── the inverter's daily totals and the day they belong to ──
+     SigenEnergyManager 5.150.26 writes dailyFiguresDate (London, YYYY-MM-DD)
+     beside the six daily kWh states. After a night the inverter could not be
+     read, the six still hold yesterday's totals, so a page must not show them
+     as today's. Absent or empty means an older plugin: behave as before. */
+  var DAILY_FIGURE_KEYS = ['pvDailyKwh', 'homeDailyKwh', 'gridDailyImportKwh',
+    'gridDailyExportKwh', 'batteryDailyChargeKwh', 'batteryDailyDischargeKwh'];
+
+  function londonDate(now) {
+    var d = (now && typeof now.getTime === 'function') ? now : new Date();
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London',
+      year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  }
+
+  function dailyFiguresAreToday(states, now) {
+    var d = states ? states.dailyFiguresDate : null;
+    if (d === undefined || d === null || d === '') return true;
+    return String(d) === londonDate(now);
+  }
+
+  /* The states as they are, or, when the totals are from another day, a copy
+     with the six set to null so every page's missing-figure handling applies. */
+  function dailyStates(states, now) {
+    if (!states || dailyFiguresAreToday(states, now)) return states;
+    var out = {}, k;
+    for (k in states) out[k] = states[k];
+    for (var i = 0; i < DAILY_FIGURE_KEYS.length; i++) out[DAILY_FIGURE_KEYS[i]] = null;
+    return out;
+  }
+
   var API = {
     DEFAULT_CAPACITY_KWH: DEFAULT_CAPACITY_KWH,
     BACKUP_RESERVE_PCT: BACKUP_RESERVE_PCT,
+    londonDate: londonDate, dailyFiguresAreToday: dailyFiguresAreToday, dailyStates: dailyStates,
     num: num, fmtKw: fmtKw, fmtKwh: fmtKwh, gbp: gbp,
     fmtPct: fmtPct, fmtPence: fmtPence,
     tomorrowPrice: tomorrowPrice,

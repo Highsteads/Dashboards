@@ -1349,8 +1349,9 @@ function update(d) {
 
   /* sankey — uses charge/discharge from the device poll when available */
   const inv = _findInverter();
-  const chg = inv ? num(inv.states.batteryDailyChargeKwh) : null;
-  const dis = inv ? num(inv.states.batteryDailyDischargeKwh) : null;
+  const invDay = inv ? DashCalc.dailyStates(inv.states) : null;
+  const chg = invDay ? num(invDay.batteryDailyChargeKwh) : null;
+  const dis = invDay ? num(invDay.batteryDailyDischargeKwh) : null;
   renderSankey(s, chg, dis);
 
   /* decision */
@@ -2152,9 +2153,10 @@ async function refreshDevices() {
     if (_lastStatus) {
       const inv = _findInverter();
       if (inv) {
+        const invDay = DashCalc.dailyStates(inv.states);
         renderSankey(_lastStatus.today_summary,
-                     num(inv.states.batteryDailyChargeKwh),
-                     num(inv.states.batteryDailyDischargeKwh));
+                     num(invDay.batteryDailyChargeKwh),
+                     num(invDay.batteryDailyDischargeKwh));
       }
     }
   } catch (_) { /* optional */ }
@@ -2167,7 +2169,7 @@ function renderBattHealth() {
   const el = document.getElementById('batt-health'); if (!el) return;
   const inv = _findInverter();
   if (!inv) { el.innerHTML = '<div class="muted">Sigen inverter not found</div>'; return; }
-  const st = inv.states;
+  const st = DashCalc.dailyStates(inv.states);
   const soh = num(st.batterySoh), t = num(st.batteryTempC), tmax = num(st.batteryMaxTempC), tmin = num(st.batteryMinTempC);
   const cell = num(st.batteryCellVoltage), chg = num(st.batteryDailyChargeKwh), dis = num(st.batteryDailyDischargeKwh);
   let h = '';

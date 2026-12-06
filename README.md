@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.76.3 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.76.4 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 24 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.76.3-5856d6" alt="Version 3.76.3">
+<img src="https://img.shields.io/badge/version-3.76.4-5856d6" alt="Version 3.76.4">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-24-0a84ff" alt="24 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -99,11 +99,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.76.4** (06-Dec-2026) - **Today's energy totals are not shown when they are yesterday's.** After a night when the inverter could not be read across midnight, its daily totals still hold the day before's figures. SigenEnergyManager 5.150.26 now says which day they belong to, and the Home page's energy card and the Energy page's battery tiles and Today picture show a dash or "no reading" until today's first totals arrive, where they would have shown yesterday's numbers as today's. On any ordinary day nothing changes.
+
 **3.76.3** (06-Dec-2026) - **The Cost page says when a week, month or year has a day it could not price.** From SigenEnergyManager 5.150.25 a day whose import has no price is left out of the bill and net totals, while its export income and standing charge stay in. The Week, Month and Year rows now say so under their label, for example "1 day's import is not priced, so the bill and net figures leave it out", and hovering shows about how many kWh that is. A period with every day priced looks exactly as it did.
 
 **3.76.2** (06-Dec-2026) - **The Flow page's power chart draws steps, not sloped lines.** The chart is built from SigenEnergyManager's half-hour records, one average per half hour, and straight lines between averages drew flows that never happened: on 6 December the cheap-rate charge stopped at 4:58am, yet the line sloped down to 5:15 and the tooltip read 631 W of grid import at 5:15 when the inverter showed none. Each reading now holds as a flat bar until halfway to the next, and the tooltip reads the same value the line shows. The battery, solar and history pop-up charts draw the same way.
-
-**3.76.1** (03-Dec-2026) - **Dashboards waits a minute before taking the timed scripts back from Script Ticker.** On 2 December a server restart stopped Script Ticker a moment before Dashboards checked on it, so Dashboards ran every script at once into a server that was shutting down, and two alerts were lost because the Pushover and Email+ plugins had already stopped. Dashboards now takes the scripts back only when Script Ticker has read as not running for a minute, so a restart of the whole server finishes first. The copy of Log_Error_Watch.py in scripts/ is 2.4, which treats an email as not sent when the Email+ plugin is not running, so the alert is tried again later.
 
 ## Acknowledgements
 

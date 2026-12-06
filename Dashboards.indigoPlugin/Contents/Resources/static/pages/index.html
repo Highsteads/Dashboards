@@ -1489,7 +1489,7 @@
         }
         _lastDevices = devices;
         // Sigen state keys are strings — coerce via parseFloat/parseInt.
-        const s          = sigen.states;
+        const s          = (window.DashCalc && DashCalc.dailyStates) ? DashCalc.dailyStates(sigen.states) : sigen.states;
         const soc        = parseFloat(s.batterySoc        || 0);
         const pv         = parseInt(  s.pvPowerWatts      || 0);
         const grid       = parseInt(  s.gridPowerWatts    || 0);
