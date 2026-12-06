@@ -98,6 +98,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_fav_spoken_when.mjs` | Contract test for spokenWhen() (v3.23.0) — a reading favourite |
 | `test_fire_heater_chip.mjs` | Contract test for the hub's fire-heater chip (index.html |
 | `test_fire_heater_line.mjs` | Contract test for the living room fire's tile line (room.html |
+| `test_flow_chart_steps.mjs` | The Flow page's power chart draws steps, not sloped lines (06-Dec-2026): half-hour averages joined by straight |
 | `test_flow_motion.mjs` | The power-flow diagram's motion (v3.38.0). The dots used to be |
 | `test_flow_popups.mjs` | Node contract test for FlowPopups (flow-popups.js), the Flow |
 | `test_footer_stable_height.mjs` | The cameras page footer must not change height (v2.99.1). |

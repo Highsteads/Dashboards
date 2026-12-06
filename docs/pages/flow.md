@@ -30,14 +30,14 @@ The picture and the card are the [Sigenergy Flow Card](https://github.com/jyaven
 
 **Battery level**, with the energy stored out of the battery's capacity.
 
-**Power metrics**: the day from midnight, with what supplies the house (solar, battery discharging, grid import) above the line and what uses it (house, battery charging, export, car) below. The rest of the day is a dashed forecast: solar from SigenEnergyManager's forecast, the house from its average at each hour over the last seven days. Hover or tap for the values at any time. Sunrise and sunset are underneath.
+**Power metrics**: the day from midnight, with what supplies the house (solar, battery discharging, grid import) above the line and what uses it (house, battery charging, export, car) below. The rest of the day is a dashed forecast: solar from SigenEnergyManager's forecast, the house from its average at each hour over the last seven days. The lines are steps, because the history is one average per half hour: each average holds as a flat bar rather than sloping to the next, so a stop shows as a stop. Hover or tap for the values at any time. Sunrise and sunset are underneath.
 
 **Energy statistics**: where the energy went over a day, week, month, year or all time, as a diagram from sources on the left to uses on the right. Tap a block to see its split.
 
 ## Where the numbers come from
 
 - **Now:** SigenEnergyManager's status, every five seconds.
-- **The chart and the day's statistics:** SigenEnergyManager's half-hourly records, so the history is in half-hour steps. The line then follows the live readings for as long as the page is open.
+- **The chart and the day's statistics:** SigenEnergyManager's half-hourly records, so the history is in half-hour steps, drawn as steps. The line then follows the live readings for as long as the page is open.
 - **Longer statistics:** SigenEnergyManager's daily records. Battery charge and discharge in a half hour are worked out from what came in and went out, so they ignore battery losses.
 - **Strings:** the SQL Logger's per-string history, by the hour.
 

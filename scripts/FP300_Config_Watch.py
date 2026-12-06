@@ -17,8 +17,10 @@
 #              watches powerOutageCount, the early sign a sensor has been reset.
 # Author:      CliveS & Claude Fable 5.1, Claude Opus 5.5
 # Date:        29-09-2026 14:10
-# Version:     1.3
+# Version:     1.4
 #
+# v1.4 (04-12-2026): paho is loaded from Zigbee2MQTT Bridge's bundle first (2.1.0), the
+#   bundle folder in front of sys.path only for that import, so every MQTT script uses one copy.
 # v1.3 (29-09-2026): also holds the TEMPERATURE AND HUMIDITY reporting settings, on six
 #   sensors (lounge x3, Bathroom Basin, Bedroom 1 x2) that now serve as room thermometers
 #   for the heating. The presence settings stay on the two bedroom sensors only - each
@@ -191,6 +193,42 @@ _LOG_LEVELS = {
     "ERROR":    logging.ERROR,
     "CRITICAL": logging.CRITICAL,
 }
+
+
+Z2M_PACKAGES = ("Plugins", "Zigbee2MQTTBridge.indigoPlugin", "Contents", "Packages")
+
+
+def _paho():
+    """Load paho from Zigbee2MQTT Bridge's bundle first, so every script uses that one copy
+    (2.1.0) whichever host runs it. The bundle folder goes in front of sys.path only for
+    the import and is taken out again, so it never shadows anything else the host imports.
+    Falls back to whatever paho the host can find on its own (04-12-2026)."""
+    mod = sys.modules.get("paho.mqtt.client")
+    if mod is not None and hasattr(mod, "CallbackAPIVersion"):
+        return mod
+    try:
+        pkgs = os.path.join(indigo.server.getInstallFolderPath(), *Z2M_PACKAGES)
+    except Exception:
+        pkgs = ""
+    if pkgs and os.path.isdir(os.path.join(pkgs, "paho")):
+        for name in [m for m in sys.modules if m == "paho" or m.startswith("paho.")]:
+            del sys.modules[name]
+        sys.path.insert(0, pkgs)
+        try:
+            import paho.mqtt.client as mqtt
+            return mqtt
+        except Exception:
+            pass
+        finally:
+            try:
+                sys.path.remove(pkgs)
+            except ValueError:
+                pass
+    try:
+        import paho.mqtt.client as mqtt
+        return mqtt
+    except Exception:
+        return None
 
 
 def _lvl(level):
@@ -369,22 +407,11 @@ def publish(sets, quiet=False):
     if not sets:
         return []
     import time
-    try:
-        import paho.mqtt.client as mqtt          # Python3-includes / a requirement
-    except ImportError:
-        # Fall back to Zigbee2MQTTBridge's bundled copy — APPENDED, so it can
-        # never shadow anything the Dashboards host (which execs this) imports.
-        base = indigo.server.getInstallFolderPath()
-        pkgs = os.path.join(base, "Plugins", "Zigbee2MQTTBridge.indigoPlugin",
-                            "Contents", "Packages")
-        if pkgs not in sys.path:
-            sys.path.append(pkgs)
-        try:
-            import paho.mqtt.client as mqtt
-        except ImportError:
-            log("FP300 Config Watch: paho-mqtt is not installed (and Zigbee2MQTTBridge's "
-                "bundle does not carry it) — cannot re-assert over MQTT", level="ERROR")
-            return []
+    mqtt = _paho()
+    if mqtt is None:
+        log("FP300 Config Watch: paho-mqtt is not installed (and Zigbee2MQTTBridge's "
+            "bundle does not carry it) — cannot re-assert over MQTT", level="ERROR")
+        return []
 
     try:
         client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)

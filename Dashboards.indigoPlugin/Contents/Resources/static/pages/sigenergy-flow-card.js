@@ -293,6 +293,34 @@ const weatherIcon = (condition, day) => {
     if (!icon) return '';
     return `<svg viewBox="0 0 64 64" aria-hidden="true">${WX_DEFS}${(day ? icon.day : icon.night ?? icon.day).map(part => WX_PARTS[part]).join('')}</svg>`;
 };
+// BEGIN STEP CHART
+// The recorded history is one average per half hour, placed at the middle of its slot, so the lines are drawn as
+// steps: each reading holds until halfway to the next, which draws a slot's average as a flat bar. A sloped line
+// between two averages shows a flow that never happened (a stop at 04:58 looked like import until 05:15).
+const stepPath = (points, x, y) => {
+    let d = '';
+    points.forEach((p, j) => {
+        const px = x(p.t).toFixed(1), py = y(p.v).toFixed(1);
+        if (!j) return void (d = `M${px},${py}`);
+        const prev = points[j - 1];
+        if (prev.v === p.v) return void (d += ` L${px},${py}`);
+        const mid = ((x(prev.t) + x(p.t)) / 2).toFixed(1);
+        d += ` L${mid},${y(prev.v).toFixed(1)} L${mid},${py} L${px},${py}`;
+    });
+    return d;
+};
+// The value the stepped line shows at time t: the nearer reading, switching halfway between two.
+const stepValueAt = (points, t) => {
+    if (!points.length || t < points[0].t) return null;
+    let lo = 0, hi = points.length - 1;
+    if (t >= points[hi].t) return points[hi].v;
+    while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (points[mid].t <= t) lo = mid; else hi = mid;
+    }
+    return t < (points[lo].t + points[hi].t) / 2 ? points[lo].v : points[hi].v;
+};
+// END STEP CHART
 const STAT_PERIODS = { Day: '5minute', Week: 'hour', Month: 'hour', Year: 'day', Lifetime: 'day' };
 
 // Splits one interval's energy into a sources x consumers matrix with those totals (iterative proportional
@@ -1648,7 +1676,7 @@ class SigenergyFlowCard extends HTMLElement {
         for (const { points, color, forecast } of series) {
             if (points.length < 2)
                 continue;
-            const d = points.map((p, j) => `${j ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
+            const d = stepPath(points, x, y);
             add('path', { d, fill: 'none', stroke: color, 'stroke-width': forecast ? 1.4 : 1.7, 'stroke-linejoin': 'round', ...(forecast ? { 'stroke-dasharray': '5 4' } : {}) });
         }
         const cursor = add('g', { display: 'none' });
@@ -1668,17 +1696,9 @@ class SigenergyFlowCard extends HTMLElement {
         svg._chart = { series, start, end, now, width, left, right, x, y, top: y(max), bottom: y(signed ? -max : 0), cursor, line, dots };
         if (svg._lastHover !== undefined) this._hoverAt(svg, svg._tip, svg._lastHover);
     }
-    // Linear interpolation between recorded states, matching the drawn line.
+    // The stepped line's value at t, matching what is drawn.
     _valueAt(points, t) {
-        if (!points.length || t < points[0].t) return null;
-        let lo = 0, hi = points.length - 1;
-        if (t >= points[hi].t) return points[hi].v;
-        while (hi - lo > 1) {
-            const mid = (lo + hi) >> 1;
-            if (points[mid].t <= t) lo = mid; else hi = mid;
-        }
-        const a = points[lo], b = points[hi];
-        return a.v + (b.v - a.v) * (t - a.t) / Math.max(1, b.t - a.t);
+        return stepValueAt(points, t);
     }
     _hoverChart(svg, tip, e) {
         const chart = svg._chart;
