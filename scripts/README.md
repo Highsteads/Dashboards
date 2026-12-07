@@ -51,7 +51,11 @@ appliance — `washing_machine_deadline`, `tumble_dryer_deadline` — holding a 
 like `16:00`, or nothing for the default. The page's chips write it for you.
 Profiles are cached in `appliance_profiles.json` and re-derived daily. The
 history queries are primary-key ranged, so they do not lock the SQL Logger out
-the way a timestamp filter would.
+the way a timestamp filter would. Each machine's advice also goes in a
+`<machine>_advice` variable; a new one is filed in a variable folder called
+`Server Room` if you have one, and at the top level if not. A push of the
+advice goes only to a Pushover plugin that is installed, enabled and running;
+otherwise the log says why it was not sent.
 
 It also wants two files the SigenEnergyManager plugin writes,
 `openmeteo_forecast.json` and `sigen_site_config.json`, and the
@@ -163,6 +167,11 @@ than pinned in the script, because an Indigo device name and its zigbee2mqtt
 name can disagree — here the two bedroom sensors are bound to each other's
 names, so a hardcoded topic would address the wrong sensor.
 
+A setting the Zigbee2MQTT Bridge plugin already pins for a sensor (its
+`z2mset_` device props) is checked and warned about here but written only by
+the plugin, so the two never pull a sensor two ways. Each write goes to the
+sensor's own `mqtt_prefix`.
+
 Credentials come from `IndigoSecrets.py` (`MQTT_BROKER`, `MQTT_PORT`,
 `MQTT_USERNAME`, `MQTT_PASSWORD`) with blank-safe fallbacks. paho-mqtt is
 loaded from the Zigbee2MQTTBridge plugin's bundled `Packages` folder.
@@ -174,8 +183,16 @@ time. One script owns them; it replaced seven separate pieces of automation
 that used to share the job. The plugin ticks it every two minutes alongside
 the night sweep.
 
-**Edit the device ids at the top before use** — they name this author's two
-drive lights.
+It also puts three Dahua cameras' white lights on from sunset to sunrise
+(login from `DAHUA_USER` / `DAHUA_PASS` in `IndigoSecrets.py`), switches a
+Christmas lights plug from sunset to 10pm, and over those hours cycles one
+colour bulb through green, red and blue. Disable the plug's device and the
+plug and colour cycle are left alone. The plug is not switched while its
+plugin says it is offline, and the colours pause while the bulb or its
+zigbee2mqtt bridge cannot take a command, with one warning per outage.
+
+**Edit the device ids at the top before use** — they name this author's
+lights, plug and cameras.
 
 ## Night_Lights_Sweep.py
 

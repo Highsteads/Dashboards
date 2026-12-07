@@ -5,9 +5,11 @@
 #              film is laid out on one clock, each clip starts with what the
 #              screen showed, captions are well formed, and the live-video
 #              relay forwards the camera handshake and nothing else.
+#              1.1: the wall-picture test skips with a reason where Pillow is
+#              not installed (a bare venv), rather than failing on the import.
 # Author:      CliveS & Claude Opus 5.5
-# Date:        27-09-2026
-# Version:     1.0
+# Date:        27-09-2026; 07-12-2026 23:40 skip without Pillow (1.1)
+# Version:     1.1
 import http.server
 import importlib.util
 import json
@@ -374,6 +376,8 @@ def test_the_wall_lists_real_screenshots_with_the_best_first_and_no_repeats():
 
 
 def test_wall_pictures_are_scaled_to_twice_the_tile_and_keep_their_proportions():
+    import pytest
+    pytest.importorskip("PIL", reason="Pillow is not installed; record_tour's wall needs it to scale the pictures")
     imgs, tile_w = rt.wall_images(["timeline.png", "energy.png"], str(ROOT / "docs/screenshots"))
     assert tile_w == (1280 - rt.WALL_GAP * (rt.WALL_COLS + 1)) // rt.WALL_COLS
     assert imgs[0]["uri"].startswith("data:image/jpeg;base64,")

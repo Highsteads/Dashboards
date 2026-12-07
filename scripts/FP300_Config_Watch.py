@@ -15,10 +15,50 @@
 #              one, so the re-assert only fires while the sensor reports
 #              presence — i.e. the next time somebody is in the room. It also
 #              watches powerOutageCount, the early sign a sensor has been reset.
-# Author:      CliveS & Claude Fable 5.1, Claude Opus 5.5
-# Date:        29-09-2026 14:10
-# Version:     1.4
+# Author:      CliveS & Claude Fable 5.1, Claude Opus 5.5, Claude Sonnet 5.5
+# Date:        07-12-2026 19:04
+# Version:     1.12
 #
+# v1.12 (07-12-2026, Z2M Bridge deep review): the disagreement warning says the plugin puts its
+#   own value back only when that value is one the setting accepts ("when the setting takes that
+#   value" read as "already has it").
+#
+# v1.11 (07-12-2026, Z2M Bridge deep review): the 36-hour warning joins the settings it does not
+#   write with "and" and counts them (pin and it, pins and them, the other drifted setting or
+#   settings), names a pinned setting with no reading whose pin this script cannot send without
+#   calling it a disagreement, no longer says the plugin keeps putting back a pin it may refuse (an
+#   on/off or number pin it cannot send is said to be one), and its dashes are ASCII.
+#
+# v1.10 (07-12-2026, Z2M Bridge deep review): the unusable-pin warning no longer says nothing
+#   has been written (other settings may have been), and it names a clash with another pinned
+#   setting, or says the plugin's write is not landing, as the other branches do.
+#
+# v1.9 (07-12-2026, Z2M Bridge deep review): the 36-hour warning says so when nothing has been
+#   written because the plugin's pin for a setting cannot be sent by this script, naming the pin
+#   and the wanted value, instead of blaming the sensor.
+#
+# v1.8 (07-12-2026, Z2M Bridge deep review): a pinned setting with no reading is written with
+#   the plugin's pin only when the pin converts to the kind this script wants (ON/OFF, an int or
+#   float, the exact listed text). Otherwise the key is not written and one WARNING per key per
+#   day names the stored pin and the value this script wants.
+#
+# v1.7 (07-12-2026, Z2M Bridge deep review): (1) a pinned setting with no reading, which this
+#   script still writes, is now written with the plugin's pinned value rather than the script's own,
+#   so the two writers cannot pull a sensor two ways. (2) The 36-hour warning adds the plugin-versus-
+#   script disagreement to every branch that fires while a drifted setting is pinned, not only
+#   when everything drifted is pinned.
+#
+# v1.6 (07-12-2026, Z2M Bridge deep review): (1) a pinned setting whose Indigo state is absent or
+#   null is still written from here, because the plugin re-sends a pin only against a value the
+#   sensor has reported. (2) When the plugin's pin and the wanted value differ, the 36-hour warning
+#   says the two disagree and names both, rather than blaming the plugin's write.
+#
+# v1.5 (07-12-2026, Z2M Bridge deep review): (1) one writer per setting: a setting the plugin
+#   pins in the device's z2mset_ props is checked, warned about and escalated as before, but
+#   this script no longer WRITES it (the plugin re-sends it whenever the sensor reports).
+#   (2) each publish goes to the device's own mqtt_prefix, not a fixed prefix. (3) A broker that
+#   cannot be reached no longer ends the run before the state is saved. (4) The lock file moved
+#   from /tmp to ~/Library/Caches.
 # v1.4 (04-12-2026): paho is loaded from Zigbee2MQTT Bridge's bundle first (2.1.0), the
 #   bundle folder in front of sys.path only for that import, so every MQTT script uses one copy.
 # v1.3 (29-09-2026): also holds the TEMPERATURE AND HUMIDITY reporting settings, on six
@@ -178,7 +218,7 @@ _SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__)) \
     if "__file__" in globals() else \
     "/Library/Application Support/Perceptive Automation/Python Scripts"
 STATE_PATH = os.path.join(_SCRIPTS_DIR, "fp300_config_watch_state.json")
-LOCK_PATH  = "/tmp/fp300_config_watch.lock"
+LOCK_PATH  = os.path.expanduser("~/Library/Caches/fp300_config_watch.lock")
 
 ISO = "%Y-%m-%d %H:%M:%S"
 
@@ -350,7 +390,8 @@ def find_drift(states, desired):
     for item in desired:
         actual = states.get(item["indigo_state"], _MISSING)
         if actual is _MISSING or actual is None:
-            out.append(dict(item, actual="<state absent>" if actual is _MISSING else None))
+            out.append(dict(item, actual="<state absent>" if actual is _MISSING else None,
+                            unreported=True))
         elif not matches(actual, item["want"]):
             out.append(dict(item, actual=actual))
     return out
@@ -376,8 +417,8 @@ def should_publish(now, last_publish, cooldown_minutes):
 # ======================================
 # INDIGO / MQTT
 # ======================================
-def friendly_name(dev):
-    """The z2m friendly_name, i.e. the MQTT topic for this device.
+def _plugin_props(dev):
+    """The z2m plugin's props for a device.
 
     Read from globalProps first: a foreign plugin's pluginProps can come back
     EMPTY from another host's context (197 of 221 devices, measured 21-07-2026),
@@ -395,11 +436,191 @@ def friendly_name(dev):
             props = dev.ownerProps or {}
         except Exception:
             props = {}
+    return props
+
+
+def friendly_name(dev):
+    """The z2m friendly_name, i.e. the MQTT topic for this device."""
+    props = _plugin_props(dev)
     return props.get("friendly_name") or props.get("friendlyName") or ""
 
 
+def mqtt_prefix(dev):
+    """The base topic of the zigbee2mqtt instance this device belongs to (v1.5). The plugin
+    keys devices by (mqtt_prefix, friendly_name); a blank prefix falls back to the house one."""
+    value = str(_plugin_props(dev).get("mqtt_prefix") or "").strip().strip("/")
+    return value or str(_cfg("MQTT_TOPIC_PREFIX", "zigbee2mqtt"))
+
+
+def pinned_values(dev):
+    """{z2m key: stored text} for the settings the plugin pins on this device in its
+    z2mset_<key> props (v1.5).
+
+    Zigbee2MQTT Bridge re-sends a pinned value whenever the sensor reports, so this script
+    leaves those to the plugin and does not write them. A blank value means 'not managed'
+    there, so it is not a pin."""
+    out = {}
+    for key, value in _plugin_props(dev).items():
+        if not str(key).startswith("z2mset_"):
+            continue
+        if value is None or str(value).strip() == "":
+            continue
+        out[str(key)[len("z2mset_"):]] = str(value).strip()
+    return out
+
+
+def pinned_keys(dev):
+    """The z2m keys the plugin pins on this device (see pinned_values)."""
+    return set(pinned_values(dev))
+
+
+def split_pinned(drift, pinned):
+    """(to_write, left_to_plugin): drifted settings this script writes, and those it leaves.
+
+    The plugin re-asserts a pin only against a value the sensor has reported, never against an
+    absent or null state, so a pinned setting with no reading still has this script as its only
+    writer (v1.6)."""
+    left = [d for d in drift if d["z2m_key"] in pinned and not d.get("unreported")]
+    write = [d for d in drift if d not in left]
+    return write, left
+
+
+def pin_value(raw, item):
+    """A pin's stored text as the value to publish, or None when the plugin itself would
+    refuse that pin (v1.8). The value must convert to the kind of the value wanted here: an
+    on/off setting takes a true/false word as this script's "ON"/"OFF" token, a number takes
+    an int (kept as an int) or a finite float, and a text setting takes only the exact text
+    this script lists for it."""
+    text = str(raw).strip()
+    want = item.get("want")
+    if isinstance(want, bool):
+        if text.lower() in ("true", "1", "yes", "on"):
+            return "ON"
+        if text.lower() in ("false", "0", "no", "off"):
+            return "OFF"
+        return None
+    if isinstance(want, (int, float)):
+        try:
+            return int(text)
+        except ValueError:
+            pass
+        try:
+            number = float(text)
+        except ValueError:
+            return None
+        return number if number == number and number not in (float("inf"), float("-inf")) else None
+    return text if text == str(item.get("z2m_value")) else None
+
+
+def pin_unsendable(raw, item):
+    """True when the plugin's pin is not a value of this setting's kind, so the plugin's own check
+    refuses it and never sends it (v1.11): an on/off setting pinned to anything but a true/false
+    word, or a number setting pinned to anything but a finite number. A text pin is never judged
+    here, because this script does not hold the list of texts a setting takes."""
+    if isinstance(item.get("want"), (bool, int, float)):
+        return pin_value(raw, item) is None
+    return False
+
+
+def and_join(words):
+    """'a', 'a and b', 'a, b and c' (v1.11)."""
+    words = list(words)
+    if len(words) < 2:
+        return "".join(words)
+    return f"{', '.join(words[:-1])} and {words[-1]}"
+
+
+def with_pin_values(to_write, pins):
+    """(usable, unusable): to_write with a pinned setting's value taken from the pin, not from
+    this script, so a write from here never contradicts the plugin's own (v1.7), and the pinned
+    settings whose pin is not a value the plugin would accept, which are not written (v1.8)."""
+    usable, unusable = [], []
+    for d in to_write:
+        if d["z2m_key"] not in pins:
+            usable.append(d)
+            continue
+        value = pin_value(pins[d["z2m_key"]], d)
+        if value is None:
+            unusable.append(d)
+        else:
+            usable.append(dict(d, z2m_value=value))
+    return usable, unusable
+
+
+def warn_unusable_pins(unusable, pins, record, dev_name, now):
+    """One WARNING per key per day for a pin that cannot be used (v1.8), kept in the record."""
+    today = now.strftime("%Y-%m-%d")
+    warned = record.get("pin_warned")
+    if not isinstance(warned, dict):
+        warned = {}
+    for item in unusable:
+        key = item["z2m_key"]
+        if warned.get(key) == today:
+            continue
+        warned[key] = today
+        log(f"FP300 Config Watch: {dev_name}: the plugin pins {key} to {pins[key]!r}, which this "
+            f"script cannot send (it wants {item['z2m_value']!r}), so it leaves {key} unwritten. "
+            f"Make the plugin's setting for this device and this script agree", level="WARNING")
+    record["pin_warned"] = warned
+
+
+def _pin_agrees(raw, item):
+    """True when the plugin's stored pin text means the value this script wants."""
+    text = str(raw).strip().lower()
+    want = item["want"]
+    if isinstance(want, bool):
+        if text in ("true", "1", "yes", "on"):
+            return want is True
+        if text in ("false", "0", "no", "off"):
+            return want is False
+        return False
+    try:
+        return float(text) == float(item["z2m_value"])
+    except (TypeError, ValueError):
+        return text == str(item["z2m_value"]).strip().lower()
+
+
+def pin_disagreements(left_to_plugin, pins):
+    """Describe each pinned drifted setting whose pin is not the value this script wants. A pin
+    the plugin cannot send (pin_unsendable) is said to be one (v1.11)."""
+    out = []
+    for item in left_to_plugin:
+        raw = pins.get(item["z2m_key"])
+        if raw is not None and not _pin_agrees(raw, item):
+            sent = ", which it cannot send, and" if pin_unsendable(raw, item) else ","
+            out.append(f"{item['z2m_key']} (plugin pins {raw!r}{sent} this script wants "
+                       f"{item['z2m_value']!r})")
+    return out
+
+
+def disagreement_words(clash):
+    """'disagree about the setting: ...' and what to do, for the start 'The plugin and this
+    script'. The plugin puts its pin back only when its pin is a value the setting accepts, and
+    never a pin it cannot send, so this does not say it keeps putting its own value back (v1.11).
+    v1.12: "when the setting takes that value" read as "already has that value" (AUDIT-S1c N2)."""
+    noun = "the setting" if len(clash) == 1 else "the settings"
+    return (f"disagree about {noun}: {'; '.join(clash)}. The plugin puts its own value back only "
+            f"when its value is one the setting accepts, so change one of the two to match.")
+
+
+def unusable_words(unusable, pins):
+    """'this script does not write a and b, because ...', or "" when there are none (v1.11).
+
+    Neither writer sends such a setting: the plugin re-sends a pin only against a reading, these
+    have none, and this script cannot send the pin. So it is not called a disagreement."""
+    if not unusable:
+        return ""
+    keys = and_join(u["z2m_key"] for u in unusable)
+    pinned = "it to a value" if len(unusable) == 1 else "them to values"
+    cannot = "; ".join(f"{u['z2m_key']} (the plugin pins {pins[u['z2m_key']]!r}, "
+                       f"this script wants {u['z2m_value']!r})" for u in unusable)
+    return (f"this script does not write {keys}, because the plugin pins {pinned} this script "
+            f"cannot send: {cannot}. Make the plugin's setting for this device and this script "
+            f"agree.")
+
+
 def publish(sets, quiet=False):
-    """Publish {friendly_name: payload} to z2m. Returns the names accepted.
+    """Publish {(mqtt_prefix, friendly_name): payload} to z2m. Returns the keys accepted.
 
     Acceptance by the BROKER is all we can see here. Whether the sensor applied
     it is confirmed by the next run seeing the state flip, never by this return.
@@ -437,12 +658,18 @@ def publish(sets, quiet=False):
         client.connect_timeout = float(_cfg("MQTT_CONNECT_TIMEOUT", 20))
     except Exception:
         pass
-    client.connect(broker, port, keepalive=60)
+    try:
+        client.connect(broker, port, keepalive=60)
+    except Exception as exc:
+        # An unreachable broker must not end the run before main() saves its state (v1.5).
+        log(f"FP300 Config Watch: could not reach the MQTT broker ({exc}), "
+            f"skipping the re-assert this run", level="WARNING")
+        return []
     client.loop_start()
     done = []
     try:
-        prefix = _cfg("MQTT_TOPIC_PREFIX", "zigbee2mqtt")
-        for name, payload in sets.items():
+        for key, payload in sets.items():
+            prefix, name = key
             topic = f"{prefix}/{name}/set"
             try:
                 result = client.publish(topic, json.dumps(payload), qos=1)
@@ -452,7 +679,7 @@ def publish(sets, quiet=False):
                 accepted = False
                 log(f"FP300 Config Watch: publish to {name} failed: {exc}", level="WARNING")
             if accepted:
-                done.append(name)
+                done.append(key)
                 if not quiet:
                     log(f"FP300 Config Watch: re-asserted {json.dumps(payload)} "
                         f"-> {topic}")
@@ -618,6 +845,10 @@ def main(dry_run=False, quiet=False):
             sensors[key] = record
             continue
 
+        pins = pinned_values(dev)
+        to_write, left_to_plugin = split_pinned(drift, set(pins))
+        to_write, unusable = with_pin_values(to_write, pins)
+        warn_unusable_pins(unusable, pins, record, dev.name, now)
         drifted.append(f"{dev.name}: {describe(drift)}")
         record["drift_since"] = record.get("drift_since") or _fmt(now)
 
@@ -631,15 +862,45 @@ def main(dry_run=False, quiet=False):
         except (TypeError, ValueError):
             publishes = 0
         if drift_since and (now - drift_since) > timedelta(hours=stale_h):
-            if publishes:
+            # v1.11: an unusable pin (pinned, no reading, a value this script cannot send) is
+            # sent by neither writer, so it has its own words, not the disagreement's.
+            clash = pin_disagreements(left_to_plugin, pins)
+            cannot = unusable_words(unusable, pins)
+            note = ((f" {cannot[:1].upper()}{cannot[1:]}" if cannot else "")
+                    + (f" The plugin and this script also {disagreement_words(clash)}"
+                       if clash else ""))
+            if unusable and not to_write:
+                # Other drifted settings the plugin pins keep the sensor drifted too: say so,
+                # without naming the unusable pin twice.
+                if clash:
+                    extra = f" The plugin and this script also {disagreement_words(clash)}"
+                elif left_to_plugin:
+                    one = len(left_to_plugin) == 1
+                    extra = (f" The other drifted {'setting is' if one else 'settings are'} "
+                             f"pinned in the plugin, which writes {'it' if one else 'them'}: its "
+                             f"write is not landing, check its z2mset_ props and the z2m log.")
+                else:
+                    extra = ""
+                log(f"FP300 Config Watch: {dev.name} has been drifted since "
+                    f"{record['drift_since']} and {cannot}{extra}", level="WARNING")
+            elif publishes:
                 log(f"FP300 Config Watch: {dev.name} is still drifted after {publishes} "
-                    f"re-assert(s) since {record['drift_since']} — the broker accepts the "
+                    f"re-assert(s) since {record['drift_since']} - the broker accepts the "
                     f"writes but the sensor is not applying them: check its z2m "
-                    f"friendly_name and the z2m log", level="WARNING")
+                    f"friendly_name and the z2m log.{note}", level="WARNING")
+            elif left_to_plugin and not to_write and clash:
+                log(f"FP300 Config Watch: {dev.name} has been drifted since "
+                    f"{record['drift_since']} and the plugin and this script "
+                    f"{disagreement_words(clash)}", level="WARNING")
+            elif left_to_plugin and not to_write:
+                log(f"FP300 Config Watch: {dev.name} has been drifted since "
+                    f"{record['drift_since']} and every drifted setting is pinned in the "
+                    f"plugin, which writes it: the plugin's write is not landing, check its "
+                    f"z2mset_ props and the z2m log", level="WARNING")
             else:
                 log(f"FP300 Config Watch: {dev.name} has been drifted since "
-                    f"{record['drift_since']} and has never been awake when checked — "
-                    f"no re-assert has been sent yet", level="WARNING")
+                    f"{record['drift_since']} and has never been awake when checked - "
+                    f"no re-assert has been sent yet.{note}", level="WARNING")
 
         # An FP300 is a sleepy battery device. z2m does not reliably queue a
         # write for one, and an asleep sensor silently no-ops the set — so only
@@ -650,7 +911,11 @@ def main(dry_run=False, quiet=False):
         comm_age = _comm_age_hours(dev, now)
         stale = comm_age is not None and comm_age > 2.0
         name  = friendly_name(dev)
-        if not name:
+        if not to_write:
+            if not quiet and left_to_plugin:
+                log(f"FP300 Config Watch: {dev.name}: every drifted setting is pinned in the "
+                    f"plugin, which writes it, so not writing from here")
+        elif not name:
             log(f"FP300 Config Watch: {dev.name} has no z2m friendly_name in its "
                 f"plugin props — cannot address it over MQTT", level="WARNING")
         elif stale:
@@ -666,8 +931,9 @@ def main(dry_run=False, quiet=False):
                 log(f"FP300 Config Watch: {dev.name} written to recently — "
                     f"waiting for it to apply")
         else:
-            pending[name] = build_payload(drift)
-            record["_publish_key"] = name
+            pkey = (mqtt_prefix(dev), name)
+            pending[pkey] = build_payload(to_write)
+            record["_publish_key"] = pkey
 
         sensors[key] = record
 
@@ -690,7 +956,7 @@ def main(dry_run=False, quiet=False):
             record.pop("_publish_key", None)
         if pending and dry_run:
             log(f"FP300 Config Watch DRY RUN — would publish: "
-                f"{json.dumps(pending)}")
+                f"{json.dumps({f'{k[0]}/{k[1]}': v for k, v in pending.items()})}")
 
     state["version"]  = 1
     state["sensors"]  = sensors
@@ -706,7 +972,9 @@ def main(dry_run=False, quiet=False):
 def _run():
     """Take an exclusive lock so two runs can never interleave a state write."""
     try:
-        handle = open(_cfg("LOCK_PATH", "/tmp/fp300_config_watch.lock"), "w", encoding="utf-8")
+        lock_path = _cfg("LOCK_PATH", os.path.expanduser("~/Library/Caches/fp300_config_watch.lock"))
+        os.makedirs(os.path.dirname(lock_path), exist_ok=True)
+        handle = open(lock_path, "w", encoding="utf-8")
     except Exception:
         handle = None
     if handle is not None:

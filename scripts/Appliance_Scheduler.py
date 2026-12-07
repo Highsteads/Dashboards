@@ -4,8 +4,16 @@
 # Description: Says when to run each metered appliance so it costs the least grid import,
 #              using the solar forecast, the house's own load profile and the battery.
 # Author:      CliveS & Claude Opus 5
-# Date:        09-09-2026
-# Version:     2.0
+# Date:        07-12-2026 20:46
+# Version:     2.2
+# v2.2 (07-12-2026, ShellyDirect review follow-up) - SCRIPT_VERSION agrees with this header
+#      (it still read 1.0). push() sends only to a Pushover plugin that is installed, enabled
+#      AND running, is True only after a send that did not raise, and otherwise logs one
+#      WARNING saying why (an enabled plugin that is not running swallowed the send before).
+# v2.1 (07-12-2026, ShellyDirect deep review) - a NEW <key>_advice variable is created in the
+#      variable folder called "Server Room", found by name at run time, instead of at the top
+#      level. If no folder has that name it is created at the top level as before, and the log
+#      says so. Advice variables that already exist are not moved.
 # v2.0 (09-09-2026) - EVERY ApplianceMonitor device, not just the washing machine, and each
 #      one's cycle profile MEASURED FROM ITS OWN HISTORY rather than typed in here.
 #      Asked for a tumble dryer and a dishwasher; neither is metered (confirmed by CliveS,
@@ -48,7 +56,7 @@ try:
 except ImportError:                                   # pragma: no cover
     ZoneInfo = None
 
-SCRIPT_VERSION = "1.0"
+SCRIPT_VERSION = "2.2"                                # keep in step with # Version: above
 
 # Indigo execs a companion script without setting __file__, so this cannot simply ask where
 # it lives - the same guard every companion script here carries.
@@ -72,6 +80,8 @@ PROFILE_MAX_AGE_H = 24.0              # the medians barely move; the history rea
 
 HISTORY_DB = None                     # resolved at run time from the Indigo install folder
 HISTORY_LOOKBACK_ROWS = 30000         # PK range, never a ts filter - the ts column is unindexed
+
+ADVICE_FOLDER_NAME = "Server Room"    # where a NEW advice variable is filed; found by name
 
 RATES_TODAY    = "elec_rates_today_json"
 RATES_TOMORROW = "elec_rates_tomorrow_json"
@@ -415,27 +425,74 @@ def write_plan(plan_dict):
         log(f"could not write the plan: {err}", "WARNING")
 
 
+def advice_folder_id():
+    """The id of the variable folder called ADVICE_FOLDER_NAME, or None if there is none.
+    Looked up by name every time, so a folder that is renumbered or recreated is still found."""
+    try:
+        for folder in indigo.variables.folders:
+            if folder.name == ADVICE_FOLDER_NAME:
+                return folder.id
+    except Exception as err:                           # noqa: BLE001
+        log(f"could not read the variable folders: {err}", "WARNING")
+    return None
+
+
+_SAID = {}      # per run: Script Ticker gives each run fresh globals
+
+
 def set_advice(key, text):
-    """One variable per appliance, so a control page or a trigger can read any of them."""
+    """One variable per appliance, so a control page or a trigger can read any of them.
+    A new one is filed in the Server Room folder (v2.1); one that exists stays where it is."""
     name = f"{key}_advice"
     try:
         if name in indigo.variables:
             indigo.variable.updateValue(indigo.variables[name].id, str(text))
-        else:
+            return
+        folder_id = advice_folder_id()
+        if folder_id is None:
+            if not _SAID.get("no_folder"):
+                _SAID["no_folder"] = True
+                log(f"There is no variable folder called {ADVICE_FOLDER_NAME}, so new "
+                    f"advice variables are created at the top level.", "WARNING")
             indigo.variable.create(name, str(text))
+        else:
+            indigo.variable.create(name, str(text), folder=folder_id)
     except Exception as err:                           # noqa: BLE001
         log(f"could not publish the advice for {key}: {err}", "WARNING")
 
 
+def pushover_not_ready(plugin):
+    """Why the Pushover plugin cannot take a message now, in plain English, or "" when it can.
+    A plugin that is enabled but not running swallows executeAction without raising, so all
+    three are checked (as Qashqai_Battery.py does). Only an exception's class is named."""
+    try:
+        if plugin is None or not plugin.isInstalled():
+            return "Pushover is not installed"
+        if not plugin.isEnabled():
+            return "Pushover is switched off"
+        if not plugin.isRunning():
+            return "Pushover is not running"
+    except Exception as err:                           # noqa: BLE001
+        return f"Pushover could not be asked whether it is running ({type(err).__name__})"
+    return ""
+
+
 def push(title, body):
+    """True only once the message is handed to a running Pushover plugin without an error."""
     try:
         p = indigo.server.getPlugin("io.thechad.indigoplugin.pushover")
-        if p and p.isEnabled():
+    except Exception as err:                           # noqa: BLE001
+        p, why = None, f"Pushover could not be found ({type(err).__name__})"
+    else:
+        why = pushover_not_ready(p)
+    if not why:
+        try:
             p.executeAction("send", props={"msgTitle": title[:250], "msgBody": body[:1024],
                                            "msgPriority": "0", "msgSound": "vibrate"})
             return True
-    except Exception as err:                           # noqa: BLE001
-        log(f"could not send the push: {err}", "WARNING")
+        except Exception as err:                       # noqa: BLE001
+            why = f"Pushover refused the message ({type(err).__name__})"
+    log(f"The advice for {title} was not pushed, because {why}.", "WARNING")
     return False
 
 

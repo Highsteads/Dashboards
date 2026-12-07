@@ -9,9 +9,38 @@
 #              The FILE is still called Drive_Lights_Sun because the Dashboards
 #              plugin ticks it by name; only the drive lights were here at the
 #              start.
-# Author:      CliveS & Claude Fable 5.1
-# Date:        02-09-2026 + UK Time Now
-# Version:     1.7
+# Author:      CliveS & Claude Fable 5.1, Claude Opus 5.5, Claude Sonnet 5.5
+# Date:        07-12-2026 20:24
+# Version:     1.12
+#
+# v1.12 (07-12-2026, ShellyDirect deep review): the Christmas plug is not commanded while it
+#   reads offline (ShellyDirect's deviceOnline False; a missing state counts as online), where it
+#   used to be sent the same on or off every two minutes. One warning per outage, kept in
+#   TICK_MEMORY, and one line when it is back. The first tick it is back sends the command the
+#   window wants once, even if its on/off state already reads right, so an outage across sunset
+#   or 10pm is caught up.
+#
+# v1.11 (07-12-2026, Z2M Bridge deep review): a zigbee2mqtt bridge tile whose status reads "not
+#   answering" (z2mbridge 2.20.7: no answer to its health check) pauses the colours as "offline"
+#   does, with the reason "the zigbee2mqtt bridge is not answering".
+#
+# v1.10 (07-12-2026, Z2M Bridge deep review): the "paused" flag is cleared when a colour loop ends
+#   (at 10pm, on lease expiry or when the fade is no longer wanted) and when a new loop starts, so
+#   an outage that was still going when the loop ended does not silence the next night's warning.
+#
+# v1.9 (07-12-2026, Z2M Bridge deep review): FADE_VERSION now follows the script version, so an
+#   install replaces a running colour loop at once instead of at the next sunset. The link check
+#   finds the light's own bridge tile once and keeps its id in the loop's memory, fetching only
+#   that device on each pass (it looks again if the tile vanishes), where it used to walk every
+#   device twice per send. One warning per outage, even when the reason text changes.
+#
+# v1.8 (07-12-2026, Z2M Bridge deep review): the colour cycle no longer keeps sending while the
+#   plugin cannot deliver. Each send of the plugin's publishCustom action logs a WARNING and an
+#   ERROR in the Event Log when its MQTT link is down, about 24 lines a minute at 5 s a colour.
+#   Now a send is skipped while the light reads offline or carries an errorState, or while its
+#   bridge's coordinator tile shows the plugin's MQTT link lost or the bridge offline, and a send
+#   after which the tile shows that backs off for 60 s. One warning per outage. The tile is
+#   refreshed every 5 s, so the first send after a drop can still go undelivered.
 #
 # v1.7 (02-12-2026, CliveS & Claude Sonnet 5.5): the Garage Light now goes round
 #   green, red and blue, 5 seconds per colour, each blending into the next. A
@@ -112,8 +141,9 @@ XMAS_FIRST_NIGHT = date(2026, 12, 2)      # not touched before this day's sunset
 FADE_LIGHT_ID    = 1641214619             # "Garage Light"
 FADE_COLOURS     = (("green", "#00FF00"), ("red", "#FF0000"), ("blue", "#0000FF"))
 FADE_SECONDS     = 5                      # one colour every 5 s, blending all the way
+FADE_BACKOFF_SECONDS = 60                 # wait this long after a send the plugin could not deliver
 FADE_LEASE       = 300                    # the loop stops this long after the last tick
-FADE_VERSION     = "1.7"                  # change it to replace a running loop
+FADE_VERSION     = "1.12"                  # keep equal to the header Version: a change replaces a running loop
 WHITE_MIREDS     = 157                    # about 6,400 K, the white it had before
 Z2M_PLUGIN_ID    = "com.clives.indigoplugin.z2mbridge"
 
@@ -240,14 +270,40 @@ def christmas_window(now):
     return sunset <= now and now.hour < XMAS_OFF_HOUR
 
 
+def reads_offline(dev):
+    """True only when the plug's plugin says it cannot reach it (ShellyDirect's
+    deviceOnline False, or the string "false"). A missing state is no evidence
+    either way, so it counts as online and the plug is handled as before (v1.12)."""
+    value = dev.states.get("deviceOnline")
+    if value is None:
+        return False
+    return value is False or str(value).strip().lower() == "false"
+
+
 def christmas_lights(now=None):
     """On from sunset until XMAS_OFF_HOUR, off the rest of the time. Returns the
-    changes made, as a list."""
+    changes made, as a list.
+
+    While the plug reads offline it is left alone, with one warning per outage. The
+    first tick it is back sends what the window wants once, even if its last reading
+    already matches, then it is commanded only on a mismatch as before (v1.12)."""
     lit = christmas_window(now or datetime.now())
     if lit is None:
         return []
     dev = usable("christmas_plug", XMAS_PLUG_ID)
-    if dev is None or bool(dev.states.get("onOffState")) == lit:
+    if dev is None:
+        return []
+    if reads_offline(dev):
+        if not _MEM.get("xmas:plug_offline"):
+            _MEM["xmas:plug_offline"] = True
+            log(f"{dev.name} is not answering, so it will not be switched until it is back.",
+                level="WARNING")
+        return []
+    if _MEM.pop("xmas:plug_offline", None):
+        log(f"{dev.name} is answering again, so it is being put "
+            f"{'on' if lit else 'off'} to match the time of day.")
+        _MEM["xmas:plug_catch_up"] = True
+    if not _MEM.get("xmas:plug_catch_up") and bool(dev.states.get("onOffState")) == lit:
         return []
     try:
         if lit:
@@ -258,6 +314,7 @@ def christmas_lights(now=None):
         warn_once("cmd:christmas_plug",
                   f"Could not turn {'on' if lit else 'off'} {dev.name}: {e}", level="ERROR")
         return []
+    _MEM.pop("xmas:plug_catch_up", None)
     clear_once("cmd:christmas_plug")
     return [f"{dev.name} -> {'on' if lit else 'off'}"]
 
@@ -283,10 +340,93 @@ def showing_fade_colour(dev):
     return levels[2] >= 90 and levels[1] <= 15
 
 
+def _plugin_props(dev):
+    try:
+        return dev.globalProps.get(Z2M_PLUGIN_ID) or dev.pluginProps or {}
+    except Exception:
+        try:
+            return dev.pluginProps or {}
+        except Exception:
+            return {}
+
+
+TILE_RESCAN_SECONDS = 60    # when no tile was found, look through the devices again this soon
+
+
+def _is_tile_for(tile, prefix):
+    return (getattr(tile, "deviceTypeId", "") == "z2mCoordinator" and bool(tile.enabled)
+            and str(_plugin_props(tile).get("mqtt_prefix") or "").strip() == prefix)
+
+
+def _coordinator_tile(dev):
+    """The coordinator tile of the zigbee2mqtt instance this light belongs to, or None.
+
+    The tile's id is kept in _MEM, so a pass fetches one device. The full device list is read
+    only to find the tile the first time, or again if the remembered one has gone (v1.9). When
+    there is no tile, the list is not read again for TILE_RESCAN_SECONDS."""
+    prefix = str(_plugin_props(dev).get("mqtt_prefix") or "zigbee2mqtt").strip()
+    key = f"tile:{prefix}"
+    tile_id = _MEM.get(key)
+    if tile_id is not None:
+        try:
+            tile = indigo.devices[tile_id]
+            if _is_tile_for(tile, prefix):
+                return tile
+        except Exception:
+            pass
+        _MEM.pop(key, None)
+    now = time.monotonic()
+    last_scan = _MEM.get(f"{key}:scanned")
+    if last_scan is not None and now - last_scan < TILE_RESCAN_SECONDS:
+        return None
+    _MEM[f"{key}:scanned"] = now
+    try:
+        for tile in indigo.devices:
+            if _is_tile_for(tile, prefix):
+                _MEM[key] = tile.id
+                _MEM.pop(f"{key}:scanned", None)
+                return tile
+    except Exception:
+        return None
+    return None
+
+
+def link_problem(dev):
+    """Why a command to this light would not be delivered right now, or "" when nothing says so.
+    Reads only what the plugin publishes: the light's own errorState and availability, and its
+    bridge's coordinator tile (the plugin's MQTT link, and the bridge's own status). An absent or
+    unreadable value is no evidence either way, so it never blocks a send (v1.8)."""
+    error = str(getattr(dev, "errorState", "") or "").strip()
+    if error:
+        return f"{dev.name} reports '{error}'"
+    if str(dev.states.get("availability") or "").strip().lower() == "offline":
+        return f"{dev.name} reads offline"
+    tile = _coordinator_tile(dev)
+    if tile is not None:
+        if str(tile.states.get("mqttConnected")).strip().lower() == "false":
+            return "the Zigbee2MQTT plugin has lost its MQTT link"
+        status = str(tile.states.get("status") or "").strip().lower()
+        if status == "offline":
+            return "the zigbee2mqtt bridge reports offline"
+        if status == "not answering":           # z2mbridge 2.20.7: no answer to its health check
+            return "the zigbee2mqtt bridge is not answering"
+    return ""
+
+
 def _send_to_bulb(dev, payload):
     plugin = indigo.server.getPlugin(Z2M_PLUGIN_ID)
     plugin.executeAction("publishCustom", deviceId=dev.id,
                          props={"json_payload": json.dumps(payload)})
+
+
+def note_pause(reason):
+    """One warning per outage: the reason text can change part-way through one (the plugin marks
+    the light 'bridge down' after the tile shows the link lost), so it is the outage that is
+    remembered, not the text."""
+    if _MEM.get("paused:fade_light"):
+        return
+    _MEM["paused:fade_light"] = True
+    log(f"Christmas colour cycle paused, {reason}. It carries on when that clears.", level="WARNING")
 
 
 def fade_wanted(now):
@@ -303,6 +443,8 @@ def send_white(dev):
     """Put a lit bulb back to white. Returns True if it was sent."""
     if not dev.states.get("onOffState"):
         return False                      # a colour command would switch it on
+    if link_problem(dev):
+        return False                      # would not be delivered; a later tick tries again
     try:
         _send_to_bulb(dev, {"color_temp": WHITE_MIREDS, "transition": 5})
     except Exception as e:
@@ -324,17 +466,32 @@ def fade_loop(loop, clock=time.monotonic, now=datetime.now):
             if clock() - loop["renewed"] > FADE_LEASE or not fade_wanted(now()):
                 break
             dev = usable("fade_light", FADE_LIGHT_ID)
+            backoff = False
             if dev is not None:
-                try:
-                    send_colour(dev, step)
-                    step += 1
-                    clear_once("cmd:fade_light")
-                except Exception as e:
-                    warn_once("cmd:fade_light",
-                              f"Could not change the colour of {dev.name}: {e}", level="ERROR")
-            due = max(due + FADE_SECONDS, clock())
+                reason = link_problem(dev)
+                if reason:
+                    note_pause(reason)
+                else:
+                    _MEM.pop("paused:fade_light", None)
+                    try:
+                        send_colour(dev, step)
+                        clear_once("cmd:fade_light")
+                        doubt = link_problem(dev)
+                        if doubt:                     # the plugin could not deliver it
+                            note_pause(doubt)
+                            backoff = True
+                        else:
+                            step += 1
+                    except Exception as e:
+                        warn_once("cmd:fade_light",
+                                  f"Could not change the colour of {dev.name}: {e}", level="ERROR")
+            if backoff:
+                due = clock() + FADE_BACKOFF_SECONDS
+            else:
+                due = max(due + FADE_SECONDS, clock())
             stop.wait(due - clock())
         if not stop.is_set():
+            _MEM.pop("paused:fade_light", None)   # this loop's outage ends with it (v1.10)
             dev = usable("fade_light", FADE_LIGHT_ID)
             if dev is not None and send_white(dev):
                 log(f"Christmas lights: {dev.name} -> white")
@@ -343,6 +500,7 @@ def fade_loop(loop, clock=time.monotonic, now=datetime.now):
 
 
 def start_fade_loop():
+    _MEM.pop("paused:fade_light", None)   # a new loop warns afresh about a new outage (v1.10)
     loop = {"stop": threading.Event(), "renewed": time.monotonic(), "version": FADE_VERSION}
     loop["thread"] = threading.Thread(target=fade_loop, args=(loop,),
                                       name="xmas-fade", daemon=True)
