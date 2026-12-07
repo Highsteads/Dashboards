@@ -6,8 +6,8 @@
 #              the top of plugin.py, where no mixin could import them without
 #              importing plugin.py itself.
 # Author:      CliveS & Claude Opus 5.5
-# Date:        07-12-2026 23:15
-# Version:     1.1 (3.77.0: each purifier's own lists, levoit_lists)
+# Date:        07-12-2026 23:15, 23:31 review fixes (1.2)
+# Version:     1.2 (3.77.0: each purifier's own lists, levoit_lists; 1.2 ASCII speeds, "none" dropped)
 
 try:
     import indigo
@@ -728,11 +728,14 @@ LEVOIT_COMMANDS      = {
 # pet mode, an Everest Air turbo and three speeds, a Core 200S no automatic
 # mode. The Levoit plugin publishes what the model takes as three String device
 # states, each a comma-separated list ("auto,manual,sleep,pet", "1,2,3",
-# "default,efficient,quiet"; an empty list means none). When a purifier has
-# published neither modes nor speeds - a Levoit plugin older than 1.1.0, or a
-# newer one before its first reading - the fixed lists above apply, as before 3.77.0.
-# levoit-view.js reads them by the same rule; tests/fixtures/levoit_lists.json
-# pins the two together.
+# "default,efficient,quiet"; an empty list means none). Levoit 1.1.0 writes them
+# when the device starts, from the saved model, or its own wider fallback
+# ("auto,manual,sleep,pet,turbo", "1,2,3,4") when the model is not known. When a
+# purifier has published neither modes nor speeds - a Levoit plugin older than
+# 1.1.0, or states left blank or reading "None" - the fixed lists above apply, as
+# before 3.77.0. The word "none" is never a mode, speed or setting, so it is
+# dropped wherever it appears. levoit-view.js reads them by the same rule;
+# tests/fixtures/levoit_lists.json pins the two together.
 LEVOIT_LIST_STATES   = {
     "mode":           "supportedModes",
     "fanSpeed":       "supportedFanLevels",
@@ -745,15 +748,20 @@ _LEVOIT_WORD         = re.compile(r"^[a-z][a-z0-9_]{0,23}$")
 def _levoit_tokens(value, speeds=False):
     """A comma-separated list state as a tuple of clean tokens, in order, once
     each. Anything that is not text gives (); a token that is not a plain word
-    (or, for speeds, a whole number 1 to LEVOIT_MAX_FAN_LEVEL) is dropped, so
-    nothing odd can reach an action or a page."""
+    (or, for speeds, a whole number 1 to LEVOIT_MAX_FAN_LEVEL in ASCII digits)
+    is dropped, so nothing odd can reach an action or a page. "none" is a
+    placeholder, never a value, so it is dropped too."""
     if not isinstance(value, str):
         return ()
     out = []
     for raw in value.split(","):
         token = raw.strip().lower()
+        if token == "none":
+            continue
         if speeds:
-            if not token.isdigit() or not 1 <= int(token) <= LEVOIT_MAX_FAN_LEVEL:
+            # str.isdigit() is True for "\u00b2" (int() refuses it) and for
+            # Arabic-Indic digits (int() takes them, the page's /^\d+$/ does not).
+            if not (token.isascii() and token.isdigit()) or not 1 <= int(token) <= LEVOIT_MAX_FAN_LEVEL:
                 continue
             token = str(int(token))
         elif not _LEVOIT_WORD.match(token):

@@ -9,6 +9,8 @@
     "the order Levoit 1.0.2's levoit_logic.capabilities() puts them (auto, manual, sleep, pet,",
     "turbo; speeds sorted). The three state names and the comma-separated form are the contract",
     "Dashboards 3.77.0 reads and Levoit 1.1.0 publishes; Levoit 1.0.2 and older publish none.",
+    "Levoit 1.1.0 writes them when the device starts, from the saved model, or its own wider",
+    "fallback (levoit_logic.capabilities with no model) when the model is not known.",
     "'published' false means today's fixed Core 400S lists."
   ],
   "fallback": {"mode": ["auto", "manual", "sleep"], "fanSpeed": ["1", "2", "3", "4"],
@@ -16,9 +18,17 @@
   "cases": [
     {"name": "an older Levoit that publishes nothing", "states": {},
      "published": false},
-    {"name": "a newer Levoit before its first reading", "states":
+    {"name": "states left blank (nothing published)", "states":
        {"supportedModes": "", "supportedFanLevels": "", "supportedAutoPreferences": ""},
      "published": false},
+    {"name": "states reading None are nothing published", "states":
+       {"supportedModes": "None", "supportedFanLevels": "none", "supportedAutoPreferences": "None"},
+     "published": false},
+    {"name": "Levoit 1.1.0 with the model not known (its wider fallback)", "states":
+       {"supportedModes": "auto,manual,sleep,pet,turbo", "supportedFanLevels": "1,2,3,4",
+        "supportedAutoPreferences": "default,efficient,quiet"},
+     "published": true, "mode": ["auto", "manual", "sleep", "pet", "turbo"], "fanSpeed": ["1", "2", "3", "4"],
+     "autoPreference": ["default", "efficient", "quiet"]},
     {"name": "Core 400S (the house's purifier, proven)", "states":
        {"supportedModes": "auto,manual,sleep", "supportedFanLevels": "1,2,3,4",
         "supportedAutoPreferences": "default,efficient,quiet"},
@@ -48,6 +58,10 @@
      "states": {"supportedModes": " Auto , PET ,,auto, <b>x</b>, a b", "supportedFanLevels": "3, 1, x, 2, 1, 0, 99, 2.5",
                 "supportedAutoPreferences": "Quiet"},
      "published": true, "mode": ["auto", "pet"], "fanSpeed": ["1", "2", "3"], "autoPreference": ["quiet"]},
+    {"name": "none is never a value, and a speed is ASCII digits only", "states":
+       {"supportedModes": "auto,None,manual", "supportedFanLevels": "\u00b2,\u0663,2,\uff13",
+        "supportedAutoPreferences": "none,quiet"},
+     "published": true, "mode": ["auto", "manual"], "fanSpeed": ["2"], "autoPreference": ["quiet"]},
     {"name": "lists that are not text are not lists", "states":
        {"supportedModes": 7, "supportedFanLevels": null, "supportedAutoPreferences": ["quiet"]},
      "published": false}

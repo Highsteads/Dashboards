@@ -20,8 +20,8 @@
 #                 and this handler read them by one rule, pinned by
 #                 tests/fixtures/levoit_lists.json.
 # Author:      CliveS & Claude Opus 5.5
-# Date:        07-12-2026
-# Version:     1.1
+# Date:        07-12-2026; 23:31 ASCII speeds, "none", states reading None (1.2)
+# Version:     1.2
 
 import json
 import os
@@ -88,8 +88,10 @@ def rig(monkeypatch):
     core200 = _dev(4400, "Box Room Purifier", states=_case("Core 200S")["states"])
     pur131 = _dev(4500, "Landing Purifier", states=_case("LV-PUR131S")["states"])
     core400 = _dev(4600, "Lounge Purifier", states=_case("Core 400S")["states"])
+    said_none = _dev(4700, "Spare Purifier", states=_case("states reading None")["states"])
     monkeypatch.setattr(plugin.indigo, "devices",
-                        _Devices({d.id: d for d in (purifier, zappi, off, vital, everest, core200, pur131, core400)}),
+                        _Devices({d.id: d for d in (purifier, zappi, off, vital, everest, core200, pur131, core400,
+                                                    said_none)}),
                         raising=False)
     owner = MagicMock()
     owner.isInstalled.return_value = True
@@ -189,6 +191,15 @@ def test_lists_are_read_by_the_shared_rule(case):
     assert got == {k: tuple(case[k]) for k in ("mode", "fanSpeed", "autoPreference")}
 
 
+@pytest.mark.parametrize("text", ["\u00b2", "\u0663", "\uff13", "1\u00b2"])
+def test_a_speed_is_ascii_digits_only(text):
+    """str.isdigit() takes a superscript two (which int() then refuses) and an
+    Arabic-Indic three (which int() takes, though the page's /^\\d+$/ does not)."""
+    common = dash_common()
+    assert common._levoit_tokens(text, speeds=True) == ()
+    assert common._levoit_tokens(f"{text},2", speeds=True) == ("2",)
+
+
 def test_the_fallback_is_todays_fixed_lists():
     common = dash_common()
     for command, values in LISTS["fallback"].items():
@@ -204,6 +215,7 @@ def test_the_fallback_is_todays_fixed_lists():
     (4400, "fanSpeed", "3", "setFanSpeed", {"speed": "3"}),             # Core 200S's top speed
     (4600, "fanSpeed", "4", "setFanSpeed", {"speed": "4"}),             # Core 400S published, as before
     (4600, "autoPreference", "quiet", "setAutoPreference", {"preference": "quiet"}),
+    (4700, "mode", "auto", "setMode", {"mode": "auto"}),                # states reading None: fixed lists
 ])
 def test_a_purifier_is_sent_what_its_own_lists_hold(rig, dev_id, command, value, action_id, props):
     p, owner, _ = rig
@@ -219,6 +231,7 @@ def test_a_purifier_is_sent_what_its_own_lists_hold(rig, dev_id, command, value,
     (4300, "fanSpeed", "4", "1, 2 and 3"),                   # Everest Air has three speeds
     (4400, "mode", "auto", "manual and sleep"),              # Core 200S has no automatic mode
     (4500, "autoPreference", "quiet", "none"),               # LV-PUR131S has no settings for it
+    (4700, "mode", "none", "auto, manual and sleep"),        # a state reading None is not a mode
 ])
 def test_a_purifier_is_refused_what_its_own_lists_lack(rig, dev_id, command, value, words):
     """Never trust the page: a value the purifier does not list is refused here,

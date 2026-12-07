@@ -7,8 +7,8 @@
 //              From 3.77.0 also each purifier's own modes, speeds and
 //              automatic settings, from tests/fixtures/levoit_lists.json.
 // Author:      CliveS & Claude Opus 5.5
-// Date:        07-12-2026
-// Version:     1.1
+// Date:        07-12-2026; 1.2 the drawn card, none, constructor
+// Version:     1.2
 //
 // Run: node tests/test_levoit_view.mjs   (exit 0 = pass)
 
@@ -121,6 +121,15 @@ checkEq("Core 200S has no automatic mode", V.view(purifier(caseStates("Core 200S
 checkEq("LV-PUR131S has no automatic settings to offer", V.view(purifier(caseStates("LV-PUR131S"))).autoPrefs, []);
 checkEq("a mode the page has no word for shows its own name", V.lists({ supportedModes: "auto,fresh_air", supportedFanLevels: "1" }).modes,
         [["auto", "Auto"], ["fresh_air", "Fresh air"]]);
+checkEq("a mode named after an Object property gets its own label, not the prototype's",
+        V.lists({ supportedModes: "auto,constructor", supportedFanLevels: "1" }).modes,
+        [["auto", "Auto"], ["constructor", "Constructor"]]);
+checkEq("an automatic setting named constructor is labelled as a word",
+        V.lists({ supportedModes: "auto", supportedFanLevels: "1", supportedAutoPreferences: "constructor" }).autoPrefs,
+        [["constructor", "Constructor"]]);
+check("states reading None fall back to the fixed lists",
+      V.lists({ supportedModes: "None", supportedFanLevels: "None" }).published === false
+      && V.view(purifier({ supportedModes: "None", supportedFanLevels: "None" })).modes.map(m => m[0]).join() === "auto,manual,sleep");
 check("each list is the purifier's own, not shared", V.view(purifier(caseStates("Vital 100S"))).modes !== V.MODES
       && V.view(purifier()).modes !== V.MODES);
 
@@ -155,5 +164,24 @@ check("modes, speeds and automatic settings come from the purifier's view",
 check("never from the fixed lists", !/V\.(MODES|FAN_LEVELS|AUTO_PREFS)\.map\(/.test(html));
 check("the speed note counts the purifier's own speeds", html.includes("of ${v.fanMax}") && !html.includes(" of 4. "));
 check("no automatic-settings row for a purifier without any", /v\.autoPrefs\.length/.test(html));
+
+// ── the card itself, drawn by the page's own mainCard ──
+function pageFunction(name) {
+    const i = html.indexOf(`    function ${name}(`);
+    return html.slice(i, html.indexOf("\n    }\n", i) + 7);
+}
+const cardCtx = { V };
+vm.createContext(cardCtx);
+vm.runInContext("const _said = {}; function esc(s) { return String(s); }\n" + pageFunction("mainCard")
+                + "\nthis.mainCard = mainCard;", cardCtx);
+const card = states => cardCtx.mainCard(V.view(purifier(Object.assign({ mode: "auto" }, states))), {});
+const noSpeeds = card({ supportedModes: "auto,manual", supportedFanLevels: "", supportedAutoPreferences: "" });
+check("published lists with no speeds draw no speed row", !noSpeeds.includes("Fan speed") && !noSpeeds.includes(" of 0"));
+check("and still draw the modes", noSpeeds.includes('data-val="manual"'));
+const noModes = card({ supportedModes: "", supportedFanLevels: "1,2,3", supportedAutoPreferences: "" });
+check("published lists with no modes draw no mode row", !noModes.includes(">Mode<") && noModes.includes("Fan speed"));
+const core400 = card(caseStates("Core 400S"));
+check("a Core 400S card has both rows and counts to 4",
+      core400.includes(">Mode<") && core400.includes("Fan speed") && core400.includes("speed 2 of 4."));
 
 done("levoit view");

@@ -36,7 +36,7 @@ Controls go through the same PIN and guest rules as every other control on the d
 
 ## Worth knowing
 
-- The modes, speeds and automatic-mode settings come from the lists the Levoit Purifier plugin publishes for each purifier (Dashboards 3.77.0 with Levoit Purifier 1.1.0 or later). Where it publishes none, for example a version of that plugin older than 1.1.0, the page offers Auto, Manual and Sleep with speeds 1 to 4, as it always did.
+- The modes, speeds and automatic-mode settings come from the lists the Levoit Purifier plugin publishes for each purifier (Dashboards 3.77.0 with Levoit Purifier 1.1.0 or later). Where it publishes none, for example a version of that plugin older than 1.1.0, the page offers Auto, Manual and Sleep with speeds 1 to 4, as it always did. Where that plugin does not know a purifier's model, it lists every mode it knows, Pet and Turbo included, and the page offers all of them.
 - Proven here: the Core 400S. Built from the documents, not yet proven: every other model's modes and speeds, taken from the lists the Levoit Purifier plugin gives for that model. If you have one, please say how it behaves at [github.com/Highsteads/Dashboards/issues](https://github.com/Highsteads/Dashboards/issues).
 - Readings come from VeSync, refreshed by the Levoit Purifier plugin every minute unless its settings say otherwise, so a number can be up to a minute old.
 - The page refreshes every three seconds, and the chart every five minutes.

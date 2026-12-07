@@ -15,8 +15,8 @@
  *              same rule on the server, which never trusts this page;
  *              tests/fixtures/levoit_lists.json pins the two together.
  * Author:      CliveS & Claude Opus 5.5
- * Date:        07-12-2026
- * Version:     1.1
+ * Date:        07-12-2026 23:31, 1.2: "none" dropped, labels read own keys only
+ * Version:     1.2
  */
 
 (function (root) {
@@ -59,12 +59,14 @@
   }
 
   // A comma-separated list state as clean tokens, in order, once each; the
-  // same rule as dash_common._levoit_tokens. Not text: nothing.
+  // same rule as dash_common._levoit_tokens. Not text: nothing. "none" is a
+  // placeholder, never a value, so it is dropped.
   function tokens(value, speeds) {
     if (typeof value !== 'string') return [];
     var out = [];
     value.split(',').forEach(function (raw) {
       var t = raw.trim().toLowerCase();
+      if (t === 'none') return;
       if (speeds) {
         if (!/^\d+$/.test(t)) return;
         var n = parseInt(t, 10);
@@ -80,7 +82,8 @@
   }
 
   function label(labels, key) {
-    if (labels[key]) return labels[key];
+    // Own keys only: a token such as "constructor" must not find Object.prototype's.
+    if (Object.prototype.hasOwnProperty.call(labels, key)) return labels[key];
     var words = key.replace(/_/g, ' ');
     return words.charAt(0).toUpperCase() + words.slice(1);
   }

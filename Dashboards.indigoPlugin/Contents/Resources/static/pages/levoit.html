@@ -299,6 +299,14 @@
         const fans = v.fanLevels.map(n =>
             `<button data-cmd="fanSpeed" data-val="${n}" class="${cls("fanSpeed", n, v.on && v.fan === n && v.mode === "manual")}"${locked}
                      aria-label="Fan speed ${n}" aria-pressed="${v.on && v.fan === n && v.mode === "manual"}">${n}</button>`).join("");
+        // A row with nothing in it is not drawn: published lists with no modes
+        // or no speeds (a Core 400S always has both, so its card is unchanged).
+        const modeRow = v.modes.length
+            ? `<div><div class="ctl-label">Mode</div><div class="seg" data-dev="${v.id}">${modes}</div></div>` : "";
+        const fanRow = v.fanLevels.length
+            ? `<div><div class="ctl-label">Fan speed</div><div class="seg" data-dev="${v.id}">${fans}</div>
+                <div class="ctl-note">${v.on && v.mode !== "manual"
+                    ? (v.fan ? `Running at speed ${v.fan} of ${v.fanMax}. ` : "") + "Choosing a speed switches to manual." : ""}</div></div>` : "";
         const prefs = v.mode === "auto" && v.on && v.autoPrefs.length ? `<div>
                 <div class="ctl-label">Automatic mode works</div>
                 <div class="seg" data-dev="${v.id}">${v.autoPrefs.map(([key, label]) =>
@@ -322,10 +330,8 @@
                 <div><div class="aq-words ${v.band}">${esc(v.bandWords)}</div><div class="aq-unit">air quality</div></div>
             </div>
             ${off}
-            <div><div class="ctl-label">Mode</div><div class="seg" data-dev="${v.id}">${modes}</div></div>
-            <div><div class="ctl-label">Fan speed</div><div class="seg" data-dev="${v.id}">${fans}</div>
-                <div class="ctl-note">${v.on && v.mode !== "manual"
-                    ? (v.fan ? `Running at speed ${v.fan} of ${v.fanMax}. ` : "") + "Choosing a speed switches to manual." : ""}</div></div>
+            ${modeRow}
+            ${fanRow}
             ${prefs}
             <div class="ctl-note${_said[v.id] && /could not|not sent|incorrect|read-only/i.test(_said[v.id]) ? " bad" : ""}">${esc(said)}</div>`;
     }
