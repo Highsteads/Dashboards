@@ -1,0 +1,55 @@
+{
+  "_about": [
+    "Each purifier's own lists, as the Air page (levoit-view.js LevoitView.lists) and the",
+    "levoitControl handler (dash_common.levoit_lists) must both read them. One file, read by",
+    "tests/test_levoit_control.py and tests/test_levoit_view.mjs, so the page and the server",
+    "cannot drift apart.",
+    "The models' lists are from pyvesync 3.4.2's device map (pyvesync/device_map.py, the",
+    "PurifierMap entries for Core 400S, Core 200S, LV-PUR131S, Vital 100S and Everest Air), in",
+    "the order Levoit 1.0.2's levoit_logic.capabilities() puts them (auto, manual, sleep, pet,",
+    "turbo; speeds sorted). The three state names and the comma-separated form are the contract",
+    "Dashboards 3.77.0 reads and Levoit 1.1.0 publishes; Levoit 1.0.2 and older publish none.",
+    "'published' false means today's fixed Core 400S lists."
+  ],
+  "fallback": {"mode": ["auto", "manual", "sleep"], "fanSpeed": ["1", "2", "3", "4"],
+               "autoPreference": ["default", "efficient", "quiet"]},
+  "cases": [
+    {"name": "an older Levoit that publishes nothing", "states": {},
+     "published": false},
+    {"name": "a newer Levoit before its first reading", "states":
+       {"supportedModes": "", "supportedFanLevels": "", "supportedAutoPreferences": ""},
+     "published": false},
+    {"name": "Core 400S (the house's purifier, proven)", "states":
+       {"supportedModes": "auto,manual,sleep", "supportedFanLevels": "1,2,3,4",
+        "supportedAutoPreferences": "default,efficient,quiet"},
+     "published": true, "mode": ["auto", "manual", "sleep"], "fanSpeed": ["1", "2", "3", "4"],
+     "autoPreference": ["default", "efficient", "quiet"]},
+    {"name": "Vital 100S (pet mode, from the documents)", "states":
+       {"supportedModes": "auto,manual,sleep,pet", "supportedFanLevels": "1,2,3,4",
+        "supportedAutoPreferences": "default,efficient,quiet"},
+     "published": true, "mode": ["auto", "manual", "sleep", "pet"], "fanSpeed": ["1", "2", "3", "4"],
+     "autoPreference": ["default", "efficient", "quiet"]},
+    {"name": "Everest Air (turbo, three speeds, from the documents)", "states":
+       {"supportedModes": "auto,manual,sleep,turbo", "supportedFanLevels": "1,2,3",
+        "supportedAutoPreferences": "default,efficient,quiet"},
+     "published": true, "mode": ["auto", "manual", "sleep", "turbo"], "fanSpeed": ["1", "2", "3"],
+     "autoPreference": ["default", "efficient", "quiet"]},
+    {"name": "Core 200S (no automatic mode, three speeds, from the documents)", "states":
+       {"supportedModes": "manual,sleep", "supportedFanLevels": "1,2,3",
+        "supportedAutoPreferences": "default,efficient,quiet"},
+     "published": true, "mode": ["manual", "sleep"], "fanSpeed": ["1", "2", "3"],
+     "autoPreference": ["default", "efficient", "quiet"]},
+    {"name": "LV-PUR131S (automatic mode with no settings for it, from the documents)", "states":
+       {"supportedModes": "auto,manual,sleep", "supportedFanLevels": "1,2,3",
+        "supportedAutoPreferences": ""},
+     "published": true, "mode": ["auto", "manual", "sleep"], "fanSpeed": ["1", "2", "3"],
+     "autoPreference": []},
+    {"name": "untidy text is tidied, and anything that is not a plain word or speed is dropped",
+     "states": {"supportedModes": " Auto , PET ,,auto, <b>x</b>, a b", "supportedFanLevels": "3, 1, x, 2, 1, 0, 99, 2.5",
+                "supportedAutoPreferences": "Quiet"},
+     "published": true, "mode": ["auto", "pet"], "fanSpeed": ["1", "2", "3"], "autoPreference": ["quiet"]},
+    {"name": "lists that are not text are not lists", "states":
+       {"supportedModes": 7, "supportedFanLevels": null, "supportedAutoPreferences": ["quiet"]},
+     "published": false}
+  ]
+}

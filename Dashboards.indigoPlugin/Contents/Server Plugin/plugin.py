@@ -17,9 +17,9 @@
 #              browser for live tiles, and a small HTTP server on port 8177
 #              for the WebRTC signalling and the bootstrap routes. Tiles that
 #              are not live poll the snapshots.
-# Author:      CliveS & Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
-# Date:        06-12-2026 22:32
-# Version:     3.76.4
+# Author:      CliveS & Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
+# Date:        07-12-2026 23:15
+# Version:     3.77.0
 #
 # Version history: docs/changelog.md (what each release does, for users) and
 # `git log` (why, for developers). The per-version engineering notes that sat
@@ -103,7 +103,7 @@ except ImportError:
 # ============================================================
 
 PLUGIN_ID         = "com.clives.indigoplugin.dashboards"
-PLUGIN_VERSION = "3.76.4"
+PLUGIN_VERSION = "3.77.0"
 
 import logging
 from dash_common import (  # noqa: E402
@@ -121,6 +121,7 @@ from dash_common import (  # noqa: E402
     LEVOIT_COMMANDS,
     LEVOIT_DEVICE_TYPE,
     LEVOIT_PLUGIN_ID,
+    levoit_allowed,
     PROXY_PORT,
     STAMP_CHANGE_WRITE_GAP,
     STAMP_FILENAME,
@@ -3507,7 +3508,12 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         it to VeSync and reads the purifier back. On and off are not here: the
         device is a relay, so the page uses turnOn / turnOff like any switch.
         waitUntilDone=False: this handler runs on the web server's single
-        dispatch thread, so it must never wait on another plugin."""
+        dispatch thread, so it must never wait on another plugin.
+
+        The mode, fan speed and automatic setting are checked against the
+        purifier's own lists where the Levoit plugin publishes them (3.77.0:
+        pet on a Vital 100S, turbo on an Everest Air), else against the fixed
+        Core 400S lists. The page offers the same lists, but is never trusted."""
         payload, _reply = self._request_body(action, changes_state=True)
         if _reply:
             return _reply
@@ -3515,13 +3521,10 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         spec = LEVOIT_COMMANDS.get(command)
         if spec is None:
             return self._evo_reply({"ok": False, "error": f"unknown command {command!r}"}, status=400)
-        action_id, prop, allowed = spec
+        action_id, prop, _fixed = spec
         raw = payload.get("value")
         # A bool is refused rather than read as 1 or 0: true is not a fan speed.
         value = "" if isinstance(raw, bool) or raw is None else str(raw).strip()
-        if value not in allowed:
-            return self._evo_reply({"ok": False,
-                                    "error": f"{command} must be one of {', '.join(allowed)}"}, status=400)
         # Only a Levoit purifier: this must not become a way to fire any
         # plugin's actions at any device.
         try:
@@ -3533,6 +3536,10 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         dev = indigo.devices[dev_id]
         if dev.pluginId != LEVOIT_PLUGIN_ID or dev.deviceTypeId != LEVOIT_DEVICE_TYPE:
             return self._evo_reply({"ok": False, "error": f"{dev.name} is not an air purifier"}, status=400)
+        allowed = levoit_allowed(dev.states, command)
+        if value not in allowed:
+            return self._evo_reply({"ok": False, "device": dev.name,
+                                    "error": self._levoit_refusal(dev.name, command, value, allowed)}, status=400)
         blocked, status = self._device_command_blocked(dev)
         if blocked:
             self.logger.warning(f"[Air] {dev.name}: refused — {blocked}")
@@ -3547,6 +3554,31 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         # the device's states, which the page watches for.
         return self._evo_reply({"ok": True, "device": dev.name, "command": command, "value": value},
                                status=202)
+
+    # What each list command is called in a refusal (3.77.0).
+    LEVOIT_REFUSAL_WORDS = {"mode": ("mode", "modes"), "fanSpeed": ("fan speed", "fan speeds"),
+                            "autoPreference": ("setting for automatic mode", "settings for automatic mode"),
+                            "childLock": ("child lock setting", "child lock settings"),
+                            "display": ("display light setting", "display light settings")}
+
+    @classmethod
+    def _levoit_refusal(cls, name, command, value, allowed):
+        """'Hall Purifier has no fan speed 4 (its fan speeds are 1, 2 and 3)',
+        with no full stop: the page shows it after "Could not send that: "."""
+        one, many = cls.LEVOIT_REFUSAL_WORDS.get(command, (command, command))
+        value = value[:40]                     # it came from the request; keep the echo short
+        if not value:
+            asked = f"such {one}"
+        elif command == "fanSpeed":
+            asked = f"{one} {value}"
+        else:
+            asked = f"{value} {one}"
+        items = list(allowed)
+        if not items:
+            return f"{name} has no {asked} (it has none)"
+        if len(items) == 1:
+            return f"{name} has no {asked} (its only {one} is {items[0]})"
+        return f"{name} has no {asked} (its {many} are {', '.join(items[:-1])} and {items[-1]})"
 
     LEVOIT_ENERGY_TTL = 120          # the plug logs its energy about once a minute
     LEVOIT_ENERGY_WAIT = 0.75

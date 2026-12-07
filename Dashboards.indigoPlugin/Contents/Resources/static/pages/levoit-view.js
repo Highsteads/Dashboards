@@ -7,18 +7,33 @@
  *              The devices are the Levoit Purifier plugin's, found by STATE
  *              SIGNATURE (pm25 + filterLife + fanLevel), never by id, so the
  *              page works for any number of purifiers on any install.
+ *
+ *              Each purifier's own modes, fan speeds and automatic settings
+ *              (3.77.0) come from the lists the Levoit plugin publishes as
+ *              device states; with none published, the fixed Core 400S lists
+ *              below, as before. dash_common.levoit_lists reads them by the
+ *              same rule on the server, which never trusts this page;
+ *              tests/fixtures/levoit_lists.json pins the two together.
  * Author:      CliveS & Claude Opus 5.5
- * Date:        24-10-2026
- * Version:     1.0
+ * Date:        07-12-2026
+ * Version:     1.1
  */
 
 (function (root) {
   'use strict';
 
   var SIGNATURE = ['pm25', 'filterLife', 'fanLevel'];
+  // The fixed lists: the Core 400S's, used while a purifier publishes none.
   var MODES = [['auto', 'Auto'], ['manual', 'Manual'], ['sleep', 'Sleep']];
   var AUTO_PREFS = [['default', 'Default'], ['efficient', 'Efficient'], ['quiet', 'Quiet']];
   var FAN_LEVELS = [1, 2, 3, 4];
+  // Where the Levoit plugin publishes each purifier's own lists (3.77.0),
+  // comma-separated; dash_common.LEVOIT_LIST_STATES names the same three.
+  var LIST_STATES = { mode: 'supportedModes', fanSpeed: 'supportedFanLevels', autoPreference: 'supportedAutoPreferences' };
+  var MAX_FAN_LEVEL = 20;
+  var WORD = /^[a-z][a-z0-9_]{0,23}$/;
+  var MODE_LABELS = { auto: 'Auto', manual: 'Manual', sleep: 'Sleep', pet: 'Pet', turbo: 'Turbo' };
+  var AUTO_PREF_LABELS = { default: 'Default', efficient: 'Efficient', quiet: 'Quiet' };
   var FILTER_LOW = 10;          // the plugin warns below this too
   var CONFIRM_MS = 45000;       // a press not seen in the states by then is "not confirmed"
 
@@ -41,6 +56,56 @@
   function int(v, dflt) {
     var n = parseInt(v, 10);
     return isNaN(n) ? dflt : n;
+  }
+
+  // A comma-separated list state as clean tokens, in order, once each; the
+  // same rule as dash_common._levoit_tokens. Not text: nothing.
+  function tokens(value, speeds) {
+    if (typeof value !== 'string') return [];
+    var out = [];
+    value.split(',').forEach(function (raw) {
+      var t = raw.trim().toLowerCase();
+      if (speeds) {
+        if (!/^\d+$/.test(t)) return;
+        var n = parseInt(t, 10);
+        if (n < 1 || n > MAX_FAN_LEVEL) return;
+        t = String(n);
+      } else if (!WORD.test(t)) {
+        return;
+      }
+      if (out.indexOf(t) < 0) out.push(t);
+    });
+    if (speeds) out.sort(function (a, b) { return a - b; });
+    return out;
+  }
+
+  function label(labels, key) {
+    if (labels[key]) return labels[key];
+    var words = key.replace(/_/g, ' ');
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  }
+
+  /* One purifier's own lists: {published, modes: [[key, label]], fanLevels:
+     [n], autoPrefs: [[key, label]]}. Not published (neither modes nor speeds):
+     copies of the fixed lists. Always fresh arrays, never the shared ones. */
+  function lists(states) {
+    var s = states || {};
+    var modes = tokens(s[LIST_STATES.mode], false);
+    var fans = tokens(s[LIST_STATES.fanSpeed], true);
+    if (!modes.length && !fans.length) {
+      return {
+        published: false,
+        modes: MODES.map(function (m) { return [m[0], m[1]]; }),
+        fanLevels: FAN_LEVELS.slice(),
+        autoPrefs: AUTO_PREFS.map(function (m) { return [m[0], m[1]]; }),
+      };
+    }
+    return {
+      published: true,
+      modes: modes.map(function (k) { return [k, label(MODE_LABELS, k)]; }),
+      fanLevels: fans.map(Number),
+      autoPrefs: tokens(s[LIST_STATES.autoPreference], false).map(function (k) { return [k, label(AUTO_PREF_LABELS, k)]; }),
+    };
   }
 
   function purifiers(devices) {
@@ -71,6 +136,7 @@
                   || (!everRead && int(rawFilter, 0) === 0))
       ? null : Math.max(0, Math.min(100, int(rawFilter, 0)));
     var on = d && d.onState !== undefined ? truthy(d.onState) : truthy(s.onOffState);
+    var own = lists(s);
     return {
       id: d.id,
       name: d.name || 'Air purifier',
@@ -90,6 +156,10 @@
       display: truthy(s.displayOn),
       autoPref: String(s.autoPreference || '').toLowerCase(),
       lastUpdate: s.lastUpdate || '',
+      modes: own.modes,
+      fanLevels: own.fanLevels,
+      fanMax: own.fanLevels.length ? own.fanLevels[own.fanLevels.length - 1] : 0,
+      autoPrefs: own.autoPrefs,
     };
   }
 
@@ -135,8 +205,8 @@
 
   root.LevoitView = {
     purifiers: purifiers, view: view, airBand: airBand, confirmed: confirmed,
-    pressStatus: pressStatus, updatedWords: updatedWords,
-    MODES: MODES, AUTO_PREFS: AUTO_PREFS, FAN_LEVELS: FAN_LEVELS,
+    pressStatus: pressStatus, updatedWords: updatedWords, lists: lists,
+    MODES: MODES, AUTO_PREFS: AUTO_PREFS, FAN_LEVELS: FAN_LEVELS, LIST_STATES: LIST_STATES,
     FILTER_LOW: FILTER_LOW, CONFIRM_MS: CONFIRM_MS, SIGNATURE: SIGNATURE,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

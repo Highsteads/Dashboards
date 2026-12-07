@@ -16,9 +16,9 @@ For each purifier:
 
 **Power.** The switch top right turns it on and off, the same as any switch in Indigo.
 
-**Mode.** Auto, Manual or Sleep, the current one in blue. In Auto a second row chooses how hard it works: Default, Efficient or Quiet.
+**Mode.** The purifier's own modes, the current one in blue: Auto, Manual and Sleep on a Core 400S, with Pet as well on a Vital 100S or 200S and Turbo on an Everest Air, and only Manual and Sleep on a Core 200S. In Auto a second row chooses how hard it works, Default, Efficient or Quiet, on a purifier that has those settings.
 
-**Fan speed.** 1 to 4. Choosing a speed puts the purifier in manual mode, which the page says under the buttons while it is in another mode.
+**Fan speed.** The purifier's own speeds, 1 to 4 on a Core 400S, 1 to 3 on a Core 200S or an Everest Air. Choosing a speed puts the purifier in manual mode, which the page says under the buttons while it is in another mode.
 
 **Filter life**, as a bar. Below 10% the bar turns red and the page says it is time to order a new filter. Resetting the count after fitting one is an action in Indigo, not a button here, so it cannot be pressed by mistake.
 
@@ -30,12 +30,14 @@ For each purifier:
 
 ## What happens when you press something
 
-Every control except power goes to the Dashboards plugin, which checks it — only a Levoit purifier, only the values that purifier takes — and hands it to the Levoit Purifier plugin's own action. That plugin sends it to VeSync and shows the new setting straight away, holding it while VeSync's own status catches up, which can take a few minutes. The setting the purifier is on shows in blue. A button you press turns red straight away and stays red until the purifier shows the change, then turns blue; a switch you flick turns red the same way. Pressing the same red button again does nothing more. If nothing has shown after 45 seconds the page says so; VeSync can be slow, and the change appears when it lands. A refused command says why.
+Every control except power goes to the Dashboards plugin, which checks it — only a Levoit purifier, only the modes, speeds and settings that purifier lists — and hands it to the Levoit Purifier plugin's own action. That plugin sends it to VeSync and shows the new setting straight away, holding it while VeSync's own status catches up, which can take a few minutes. The setting the purifier is on shows in blue. A button you press turns red straight away and stays red until the purifier shows the change, then turns blue; a switch you flick turns red the same way. Pressing the same red button again does nothing more. If nothing has shown after 45 seconds the page says so; VeSync can be slow, and the change appears when it lands. A refused command says why.
 
 Controls go through the same PIN and guest rules as every other control on the dashboard. While a purifier is not connected to VeSync its controls are greyed out.
 
 ## Worth knowing
 
+- The modes, speeds and automatic-mode settings come from the lists the Levoit Purifier plugin publishes for each purifier (Dashboards 3.77.0 with Levoit Purifier 1.1.0 or later). Where it publishes none, for example a version of that plugin older than 1.1.0, the page offers Auto, Manual and Sleep with speeds 1 to 4, as it always did.
+- Proven here: the Core 400S. Built from the documents, not yet proven: every other model's modes and speeds, taken from the lists the Levoit Purifier plugin gives for that model. If you have one, please say how it behaves at [github.com/Highsteads/Dashboards/issues](https://github.com/Highsteads/Dashboards/issues).
 - Readings come from VeSync, refreshed by the Levoit Purifier plugin every minute unless its settings say otherwise, so a number can be up to a minute old.
 - The page refreshes every three seconds, and the chart every five minutes.
 - A purifier that is disabled in Indigo reads "Disabled in Indigo" with its controls off (from 3.73.6;

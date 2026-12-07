@@ -4,9 +4,11 @@
 //              fixture is shaped exactly as the Levoit Purifier plugin 1.0.0
 //              writes its states (levoit_logic.decode), as the v2 API returns
 //              a relay device.
+//              From 3.77.0 also each purifier's own modes, speeds and
+//              automatic settings, from tests/fixtures/levoit_lists.json.
 // Author:      CliveS & Claude Opus 5.5
-// Date:        24-10-2026
-// Version:     1.0
+// Date:        07-12-2026
+// Version:     1.1
 //
 // Run: node tests/test_levoit_view.mjs   (exit 0 = pass)
 
@@ -65,6 +67,7 @@ checkEq("a missing PM2.5 is null, not 0", V.view(purifier({ pm25: "" })).pm25, n
 
 // ── presses ──
 const sent = (command, value, ago = 0) => ({ command, value, sentAt: NOW - ago });
+function sent0(command, value) { return sent(command, value); }
 check("fan speed confirmed when the state reads it", V.confirmed(V.view(purifier({ fanLevel: 3 })), sent("fanSpeed", "3")));
 check("fan speed not yet", !V.confirmed(v, sent("fanSpeed", "3")));
 check("mode", V.confirmed(V.view(purifier({ mode: "sleep" })), sent("mode", "sleep")));
@@ -83,6 +86,43 @@ checkEq("singular", V.updatedWords("2026-10-24 13:31:05", NOW), "1 minute ago");
 checkEq("just now", V.updatedWords("2026-10-24 13:31:50", NOW), "just now");
 checkEq("hours", V.updatedWords("2026-10-24 10:30:05", NOW), "3 hours ago");
 checkEq("no stamp", V.updatedWords("", NOW), "");
+
+// ── each purifier's own lists (3.77.0) ──
+// The same cases test_levoit_control.py runs through dash_common.levoit_lists,
+// so the page and the server read the Levoit plugin's lists by one rule.
+const LISTS = JSON.parse(fs.readFileSync(path.join(HERE, "fixtures", "levoit_lists.json"), "utf8"));
+for (const c of LISTS.cases) {
+    const got = V.lists(c.states);
+    const want = c.published ? c : LISTS.fallback;
+    checkEq("lists: " + c.name + " (published)", got.published, c.published);
+    checkEq("lists: " + c.name + " (modes)", got.modes.map(m => m[0]), want.mode);
+    checkEq("lists: " + c.name + " (speeds)", got.fanLevels.map(String), want.fanSpeed);
+    checkEq("lists: " + c.name + " (automatic settings)", got.autoPrefs.map(m => m[0]), want.autoPreference);
+}
+checkEq("the fallback is the page's fixed lists", [V.MODES.map(m => m[0]), V.FAN_LEVELS.map(String), V.AUTO_PREFS.map(m => m[0])],
+        [LISTS.fallback.mode, LISTS.fallback.fanSpeed, LISTS.fallback.autoPreference]);
+const caseStates = name => LISTS.cases.find(c => c.name.startsWith(name)).states;
+
+// The house's Core 400S: with lists published or not, the page is as before.
+for (const st of [{}, caseStates("Core 400S")]) {
+    const c4 = V.view(purifier(st));
+    checkEq("Core 400S modes, labelled as before", c4.modes, [["auto", "Auto"], ["manual", "Manual"], ["sleep", "Sleep"]]);
+    checkEq("Core 400S speeds", [c4.fanLevels, c4.fanMax], [[1, 2, 3, 4], 4]);
+    checkEq("Core 400S automatic settings", c4.autoPrefs, [["default", "Default"], ["efficient", "Efficient"], ["quiet", "Quiet"]]);
+}
+const vital = V.view(purifier(caseStates("Vital 100S")));
+checkEq("Vital 100S offers pet mode", vital.modes.map(m => m[1]), ["Auto", "Manual", "Sleep", "Pet"]);
+const everest = V.view(purifier(Object.assign({ mode: "turbo", fanLevel: 3 }, caseStates("Everest Air"))));
+checkEq("Everest Air offers turbo and three speeds", [everest.modes.map(m => m[1]), everest.fanLevels, everest.fanMax],
+        [["Auto", "Manual", "Sleep", "Turbo"], [1, 2, 3], 3]);
+check("turbo is confirmed when the state reads it", V.confirmed(everest, sent0("mode", "turbo")));
+check("pet is confirmed when the state reads it", V.confirmed(V.view(purifier(Object.assign({ mode: "pet" }, caseStates("Vital 100S")))), sent0("mode", "pet")));
+checkEq("Core 200S has no automatic mode", V.view(purifier(caseStates("Core 200S"))).modes.map(m => m[0]), ["manual", "sleep"]);
+checkEq("LV-PUR131S has no automatic settings to offer", V.view(purifier(caseStates("LV-PUR131S"))).autoPrefs, []);
+checkEq("a mode the page has no word for shows its own name", V.lists({ supportedModes: "auto,fresh_air", supportedFanLevels: "1" }).modes,
+        [["auto", "Auto"], ["fresh_air", "Fresh air"]]);
+check("each list is the purifier's own, not shared", V.view(purifier(caseStates("Vital 100S"))).modes !== V.MODES
+      && V.view(purifier()).modes !== V.MODES);
 
 // ── the page sends only what the server allows ──
 const html = fs.readFileSync(path.join(PAGES, "levoit.html"), "utf8");
@@ -108,5 +148,12 @@ check("a flicked switch is red while it waits", /\.toggle\.waiting \.slider/.tes
 check("no dotted or dashed outline", !/dashed|dotted/.test(html));
 check("a repeat of the press on its way is ignored", /const busy = \(_press\[id\] \|\| \{\}\)\[command\];/.test(html) && /busy && String\(busy\.value\) === String\(value\)/.test(html));
 check("each control keeps its own press, so two quick presses both stay red", /\(_press\[id\] = _press\[id\] \|\| \{\}\)\[command\] =/.test(html));
+
+// ── the page draws each purifier's own lists (3.77.0) ──
+check("modes, speeds and automatic settings come from the purifier's view",
+      html.includes("v.modes.map(") && html.includes("v.fanLevels.map(") && html.includes("v.autoPrefs.map("));
+check("never from the fixed lists", !/V\.(MODES|FAN_LEVELS|AUTO_PREFS)\.map\(/.test(html));
+check("the speed note counts the purifier's own speeds", html.includes("of ${v.fanMax}") && !html.includes(" of 4. "));
+check("no automatic-settings row for a purifier without any", /v\.autoPrefs\.length/.test(html));
 
 done("levoit view");

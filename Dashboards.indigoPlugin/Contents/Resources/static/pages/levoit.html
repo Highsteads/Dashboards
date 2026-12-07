@@ -291,15 +291,17 @@
         const pm = v.pm25 === null ? "—" : String(v.pm25);
         const off = v.on ? "" : `<div class="off-note">Switched off, so this is the last reading before it stopped.</div>`;
         const locked = !v.online ? " disabled" : "";
-        const modes = V.MODES.map(([key, label]) =>
+        // The purifier's own modes, speeds and automatic settings (3.77.0):
+        // pet on a Vital 100S, turbo on an Everest Air, three speeds on a Core 200S.
+        const modes = v.modes.map(([key, label]) =>
             `<button data-cmd="mode" data-val="${key}" class="${cls("mode", key, v.on && v.mode === key)}"${locked}
                      aria-pressed="${v.on && v.mode === key}">${label}</button>`).join("");
-        const fans = V.FAN_LEVELS.map(n =>
+        const fans = v.fanLevels.map(n =>
             `<button data-cmd="fanSpeed" data-val="${n}" class="${cls("fanSpeed", n, v.on && v.fan === n && v.mode === "manual")}"${locked}
                      aria-label="Fan speed ${n}" aria-pressed="${v.on && v.fan === n && v.mode === "manual"}">${n}</button>`).join("");
-        const prefs = v.mode === "auto" && v.on ? `<div>
+        const prefs = v.mode === "auto" && v.on && v.autoPrefs.length ? `<div>
                 <div class="ctl-label">Automatic mode works</div>
-                <div class="seg" data-dev="${v.id}">${V.AUTO_PREFS.map(([key, label]) =>
+                <div class="seg" data-dev="${v.id}">${v.autoPrefs.map(([key, label]) =>
                     `<button data-cmd="autoPreference" data-val="${key}" class="${cls("autoPreference", key, v.autoPref === key)}"${locked}
                              aria-pressed="${v.autoPref === key}">${label}</button>`).join("")}</div></div>` : "";
         const said = _said[v.id] || (Object.keys(pending).length ? "Sent, waiting for the purifier to show it…" : "");
@@ -323,7 +325,7 @@
             <div><div class="ctl-label">Mode</div><div class="seg" data-dev="${v.id}">${modes}</div></div>
             <div><div class="ctl-label">Fan speed</div><div class="seg" data-dev="${v.id}">${fans}</div>
                 <div class="ctl-note">${v.on && v.mode !== "manual"
-                    ? (v.fan ? `Running at speed ${v.fan} of 4. ` : "") + "Choosing a speed switches to manual." : ""}</div></div>
+                    ? (v.fan ? `Running at speed ${v.fan} of ${v.fanMax}. ` : "") + "Choosing a speed switches to manual." : ""}</div></div>
             ${prefs}
             <div class="ctl-note${_said[v.id] && /could not|not sent|incorrect|read-only/i.test(_said[v.id]) ? " bad" : ""}">${esc(said)}</div>`;
     }

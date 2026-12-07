@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.76.4 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.77.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 24 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.76.4-5856d6" alt="Version 3.76.4">
+<img src="https://img.shields.io/badge/version-3.77.0-5856d6" alt="Version 3.77.0">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-24-0a84ff" alt="24 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -99,11 +99,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.77.0** (07-Dec-2026) - **The Air page offers each purifier's own modes and fan speeds.** Levoit's purifiers are not all alike: a Vital 100S or 200S has a pet mode, an Everest Air has turbo and three fan speeds, and a Core 200S has no automatic mode. With Levoit Purifier 1.1.0 or later, which publishes what each purifier takes, the page now shows exactly those modes, speeds and automatic-mode settings, and the Dashboards plugin refuses anything that purifier does not list, saying what it does take. A purifier whose lists are not published, for example with a Levoit Purifier plugin older than 1.1.0, gets Auto, Manual and Sleep with speeds 1 to 4, as before, and a Core 400S looks and works exactly as it did. Only the Core 400S has been tried on a real purifier: the other models are built from the documents, not yet proven.
+
 **3.76.4** (06-Dec-2026) - **Today's energy totals are not shown when they are yesterday's.** After a night when the inverter could not be read across midnight, its daily totals still hold the day before's figures. SigenEnergyManager 5.150.26 now says which day they belong to, and the Home page's energy card and the Energy page's battery tiles and Today picture show a dash or "no reading" until today's first totals arrive, where they would have shown yesterday's numbers as today's. On any ordinary day nothing changes.
 
 **3.76.3** (06-Dec-2026) - **The Cost page says when a week, month or year has a day it could not price.** From SigenEnergyManager 5.150.25 a day whose import has no price is left out of the bill and net totals, while its export income and standing charge stay in. The Week, Month and Year rows now say so under their label, for example "1 day's import is not priced, so the bill and net figures leave it out", and hovering shows about how many kWh that is. A period with every day priced looks exactly as it did.
-
-**3.76.2** (06-Dec-2026) - **The Flow page's power chart draws steps, not sloped lines.** The chart is built from SigenEnergyManager's half-hour records, one average per half hour, and straight lines between averages drew flows that never happened: on 6 December the cheap-rate charge stopped at 4:58am, yet the line sloped down to 5:15 and the tooltip read 631 W of grid import at 5:15 when the inverter showed none. Each reading now holds as a flat bar until halfway to the next, and the tooltip reads the same value the line shows. The battery, solar and history pop-up charts draw the same way.
 
 ## Acknowledgements
 

@@ -238,7 +238,9 @@
     <!-- POST /message/com.clives.indigoplugin.dashboards/levoitControl/
          Body: {"deviceId": N, "command": "fanSpeed"|"mode"|"autoPreference"|"childLock"|"display", "value": ...}
          The Air page's purifier controls (3.63.0): checked here, carried out
-         by the Levoit Purifier plugin's own actions. -->
+         by the Levoit Purifier plugin's own actions. From 3.77.0 the mode,
+         speed and automatic setting are checked against the purifier's own
+         lists where the Levoit plugin publishes them. -->
     <Action id="levoitControl" uiPath="hidden">
         <Name>Control Air Purifier</Name>
         <CallbackMethod>handleLevoitControl</CallbackMethod>

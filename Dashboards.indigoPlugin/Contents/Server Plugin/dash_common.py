@@ -6,8 +6,8 @@
 #              the top of plugin.py, where no mixin could import them without
 #              importing plugin.py itself.
 # Author:      CliveS & Claude Opus 5.5
-# Date:        23-09-2026
-# Version:     1.0
+# Date:        07-12-2026 23:15
+# Version:     1.1 (3.77.0: each purifier's own lists, levoit_lists)
 
 try:
     import indigo
@@ -708,7 +708,9 @@ CHARGER_BOOST_MAX_KWH = 99
 
 # Air purifier (3.63.0): the Levoit Purifier plugin owns its devices and its
 # actions; the levoitControl handler only checks and forwards. Each command is
-# (that plugin's action id, the prop its action reads, the values allowed).
+# (that plugin's action id, the prop its action reads, the values allowed);
+# for the mode, fan speed and automatic setting those values are the fallback,
+# used only while the purifier publishes no lists of its own (3.77.0, below).
 # The tokens are the Levoit plugin's own (Actions.xml, levoit_logic) and the
 # Air page's; tests/test_levoit_control.py pins them together. On and off go
 # through the ordinary /v2/api/command turnOn / turnOff - the device is a relay.
@@ -721,6 +723,68 @@ LEVOIT_COMMANDS      = {
     "childLock":      ("setChildLock",      "value",      ("on", "off")),
     "display":        ("setDisplay",        "value",      ("on", "off")),
 }
+
+# Each purifier's own lists (3.77.0). Purifier models differ: a Vital 100S has
+# pet mode, an Everest Air turbo and three speeds, a Core 200S no automatic
+# mode. The Levoit plugin publishes what the model takes as three String device
+# states, each a comma-separated list ("auto,manual,sleep,pet", "1,2,3",
+# "default,efficient,quiet"; an empty list means none). When a purifier has
+# published neither modes nor speeds - a Levoit plugin older than 1.1.0, or a
+# newer one before its first reading - the fixed lists above apply, as before 3.77.0.
+# levoit-view.js reads them by the same rule; tests/fixtures/levoit_lists.json
+# pins the two together.
+LEVOIT_LIST_STATES   = {
+    "mode":           "supportedModes",
+    "fanSpeed":       "supportedFanLevels",
+    "autoPreference": "supportedAutoPreferences",
+}
+LEVOIT_MAX_FAN_LEVEL = 20                     # no purifier has more; anything above is not a speed
+_LEVOIT_WORD         = re.compile(r"^[a-z][a-z0-9_]{0,23}$")
+
+
+def _levoit_tokens(value, speeds=False):
+    """A comma-separated list state as a tuple of clean tokens, in order, once
+    each. Anything that is not text gives (); a token that is not a plain word
+    (or, for speeds, a whole number 1 to LEVOIT_MAX_FAN_LEVEL) is dropped, so
+    nothing odd can reach an action or a page."""
+    if not isinstance(value, str):
+        return ()
+    out = []
+    for raw in value.split(","):
+        token = raw.strip().lower()
+        if speeds:
+            if not token.isdigit() or not 1 <= int(token) <= LEVOIT_MAX_FAN_LEVEL:
+                continue
+            token = str(int(token))
+        elif not _LEVOIT_WORD.match(token):
+            continue
+        if token not in out:
+            out.append(token)
+    if speeds:
+        out.sort(key=int)
+    return tuple(out)
+
+
+def levoit_lists(states):
+    """{"mode": (...), "fanSpeed": (...), "autoPreference": (...)} as one
+    purifier publishes them, or None when it has published neither modes nor
+    speeds (then LEVOIT_COMMANDS' fixed lists apply)."""
+    try:
+        get = states.get
+    except AttributeError:
+        return None
+    lists = {command: _levoit_tokens(get(state), speeds=(command == "fanSpeed"))
+             for command, state in LEVOIT_LIST_STATES.items()}
+    if not lists["mode"] and not lists["fanSpeed"]:
+        return None
+    return lists
+
+
+def levoit_allowed(states, command):
+    """The values one purifier takes for a command: its own list where it
+    publishes one, else LEVOIT_COMMANDS' fixed list."""
+    lists = levoit_lists(states) if command in LEVOIT_LIST_STATES else None
+    return lists[command] if lists is not None else LEVOIT_COMMANDS[command][2]
 
 
 # ============================================================

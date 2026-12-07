@@ -14,9 +14,14 @@
 #                 plugin stopped) is refused, not reported as sent.
 #              4. The action ids, prop names and values agree with the Levoit
 #                 plugin's Actions.xml and with the Air page.
+#              5. (3.77.0) The values allowed are the purifier's own, read from
+#                 the lists the Levoit plugin publishes as device states; with
+#                 none published, the fixed Core 400S lists as before. The page
+#                 and this handler read them by one rule, pinned by
+#                 tests/fixtures/levoit_lists.json.
 # Author:      CliveS & Claude Opus 5.5
-# Date:        24-10-2026
-# Version:     1.0
+# Date:        07-12-2026
+# Version:     1.1
 
 import json
 import os
@@ -32,7 +37,10 @@ from conftest import bare_plugin, load_plugin_module
 LEVOIT = "com.clives.indigoplugin.levoit"
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGES = os.path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages")
-LEVOIT_ACTIONS = os.path.expanduser("~/GitHub/Levoit/Levoit.indigoPlugin/Contents/Server Plugin/Actions.xml")
+# The Levoit clone beside this one (never ~, which the suite points at scratch).
+LEVOIT_REPO = os.environ.get("LEVOIT_REPO") or os.path.normpath(os.path.join(HERE, "..", "..", "Levoit"))
+LEVOIT_SERVER = os.path.join(LEVOIT_REPO, "Levoit.indigoPlugin", "Contents", "Server Plugin")
+LISTS = json.load(open(os.path.join(HERE, "fixtures", "levoit_lists.json"), encoding="utf-8"))
 
 
 class FakeAction:
@@ -51,10 +59,21 @@ class _Devices:
         return self._d[key]
 
 
-def _dev(dev_id, name, plugin_id=LEVOIT, type_id="levoitPurifier", enabled=True):
+def _dev(dev_id, name, plugin_id=LEVOIT, type_id="levoitPurifier", enabled=True, states=None):
     d = MagicMock()
     d.id, d.name, d.pluginId, d.deviceTypeId, d.enabled = dev_id, name, plugin_id, type_id, enabled
+    d.states = dict(states or {})
     return d
+
+
+def dash_common():
+    load_plugin_module()                       # puts Server Plugin on sys.path
+    import dash_common as common
+    return common
+
+
+def _case(name):
+    return next(c for c in LISTS["cases"] if c["name"].startswith(name))
 
 
 @pytest.fixture
@@ -64,7 +83,14 @@ def rig(monkeypatch):
     purifier = _dev(4100, "Bedroom Purifier")
     zappi = _dev(58134337, "Zappi", plugin_id="com.clives.indigoplugin.zappi", type_id="zappi")
     off = _dev(9, "Old Purifier", enabled=False)
-    monkeypatch.setattr(plugin.indigo, "devices", _Devices({d.id: d for d in (purifier, zappi, off)}), raising=False)
+    vital = _dev(4200, "Study Purifier", states=_case("Vital 100S")["states"])
+    everest = _dev(4300, "Hall Purifier", states=_case("Everest Air")["states"])
+    core200 = _dev(4400, "Box Room Purifier", states=_case("Core 200S")["states"])
+    pur131 = _dev(4500, "Landing Purifier", states=_case("LV-PUR131S")["states"])
+    core400 = _dev(4600, "Lounge Purifier", states=_case("Core 400S")["states"])
+    monkeypatch.setattr(plugin.indigo, "devices",
+                        _Devices({d.id: d for d in (purifier, zappi, off, vital, everest, core200, pur131, core400)}),
+                        raising=False)
     owner = MagicMock()
     owner.isInstalled.return_value = True
     owner.isRunning.return_value = True
@@ -150,32 +176,142 @@ def test_hidden_action_is_declared():
     assert action.get("uiPath") == "hidden" and action.find("CallbackMethod").text == "handleLevoitControl"
 
 
+# ── each purifier's own lists (3.77.0) ──
+
+@pytest.mark.parametrize("case", LISTS["cases"], ids=[c["name"] for c in LISTS["cases"]])
+def test_lists_are_read_by_the_shared_rule(case):
+    """The same cases test_levoit_view.mjs runs through LevoitView.lists."""
+    common = dash_common()
+    got = common.levoit_lists(case["states"])
+    if not case["published"]:
+        assert got is None
+        return
+    assert got == {k: tuple(case[k]) for k in ("mode", "fanSpeed", "autoPreference")}
+
+
+def test_the_fallback_is_todays_fixed_lists():
+    common = dash_common()
+    for command, values in LISTS["fallback"].items():
+        assert common.LEVOIT_COMMANDS[command][2] == tuple(values), command
+    assert common.levoit_allowed({}, "mode") == ("auto", "manual", "sleep")
+    assert common.levoit_allowed({}, "childLock") == ("on", "off")
+    assert set(common.LEVOIT_LIST_STATES) == {"mode", "fanSpeed", "autoPreference"}
+
+
+@pytest.mark.parametrize("dev_id, command, value, action_id, props", [
+    (4200, "mode", "pet", "setMode", {"mode": "pet"}),                  # Vital 100S
+    (4300, "mode", "turbo", "setMode", {"mode": "turbo"}),              # Everest Air
+    (4400, "fanSpeed", "3", "setFanSpeed", {"speed": "3"}),             # Core 200S's top speed
+    (4600, "fanSpeed", "4", "setFanSpeed", {"speed": "4"}),             # Core 400S published, as before
+    (4600, "autoPreference", "quiet", "setAutoPreference", {"preference": "quiet"}),
+])
+def test_a_purifier_is_sent_what_its_own_lists_hold(rig, dev_id, command, value, action_id, props):
+    p, owner, _ = rig
+    status, body = call(p, {"deviceId": dev_id, "command": command, "value": value})
+    assert status == 202 and body["ok"]
+    owner.executeAction.assert_called_once_with(action_id, deviceId=dev_id, props=props, waitUntilDone=False)
+
+
+@pytest.mark.parametrize("dev_id, command, value, words", [
+    (4100, "mode", "pet", "auto, manual and sleep"),         # no lists published: today's, so no pet
+    (4600, "mode", "turbo", "auto, manual and sleep"),       # Core 400S has no turbo
+    (4200, "mode", "turbo", "auto, manual, sleep and pet"),  # Vital 100S has pet, not turbo
+    (4300, "fanSpeed", "4", "1, 2 and 3"),                   # Everest Air has three speeds
+    (4400, "mode", "auto", "manual and sleep"),              # Core 200S has no automatic mode
+    (4500, "autoPreference", "quiet", "none"),               # LV-PUR131S has no settings for it
+])
+def test_a_purifier_is_refused_what_its_own_lists_lack(rig, dev_id, command, value, words):
+    """Never trust the page: a value the purifier does not list is refused here,
+    saying what it does take, and nothing is passed on."""
+    p, owner, _ = rig
+    status, body = call(p, {"deviceId": dev_id, "command": command, "value": value})
+    assert status == 400 and not body["ok"]
+    assert words in body["error"] and value in body["error"]
+    owner.executeAction.assert_not_called()
+
+
 def test_tokens_agree_with_the_air_page():
+    """The page sends exactly the commands the handler knows, through
+    levoitControl, and its fallback lists and state names are the handler's."""
     plugin = load_plugin_module()
     html = open(os.path.join(PAGES, "levoit.html"), encoding="utf-8").read()
     view = open(os.path.join(PAGES, "levoit-view.js"), encoding="utf-8").read()
     sent = set(re.findall(r'data-cmd="(\w+)"', html)) | set(re.findall(r'data-switch="(\w+)"', html))
     assert sent == set(plugin.LEVOIT_COMMANDS)
-    for key in plugin.LEVOIT_COMMANDS["mode"][2]:
-        assert f"['{key}'," in view
-    for key in plugin.LEVOIT_COMMANDS["autoPreference"][2]:
-        assert f"['{key}'," in view
-    assert "FAN_LEVELS = [1, 2, 3, 4]" in view
     assert "DashUI.message(\"levoitControl\"" in html
+    modes = re.search(r"var MODES = \[(.*?)\];", view).group(1)
+    assert re.findall(r"\['(\w+)',", modes) == list(plugin.LEVOIT_COMMANDS["mode"][2])
+    prefs = re.search(r"var AUTO_PREFS = \[(.*?)\];", view).group(1)
+    assert re.findall(r"\['(\w+)',", prefs) == list(plugin.LEVOIT_COMMANDS["autoPreference"][2])
+    fans = re.search(r"var FAN_LEVELS = \[(.*?)\];", view).group(1)
+    assert [x.strip() for x in fans.split(",")] == list(plugin.LEVOIT_COMMANDS["fanSpeed"][2])
+    states = dict(re.findall(r"(\w+): '(supported\w+)'", view))
+    assert states == dash_common().LEVOIT_LIST_STATES
+    # The page draws each purifier's own lists, never the fixed ones.
+    assert "v.modes.map(" in html and "v.fanLevels.map(" in html and "v.autoPrefs.map(" in html
+    assert "V.MODES.map(" not in html and "V.FAN_LEVELS.map(" not in html and "V.AUTO_PREFS.map(" not in html
+
+
+# ── against the Levoit plugin itself ──
+# Run where the Levoit clone sits beside this one (the development Mac); CI has
+# no Levoit clone and skips them.
+
+def _levoit_file(name):
+    path = os.path.join(LEVOIT_SERVER, name)
+    if not os.path.isfile(path):
+        pytest.skip(f"Levoit clone not beside this one ({LEVOIT_REPO}); checked on the development Mac")
+    return path
+
+
+def _levoit_tuple(name):
+    """A tuple constant from levoit_logic.py, read without importing it."""
+    import ast
+    tree = ast.parse(open(_levoit_file("levoit_logic.py"), encoding="utf-8").read())
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == name for t in node.targets):
+            return tuple(str(v) for v in ast.literal_eval(node.value))
+    raise AssertionError(f"levoit_logic.{name} not found")
 
 
 def test_tokens_agree_with_the_levoit_plugin():
+    """Every command goes to a Levoit action for its purifiers, in the field that
+    action reads. A field may list its values or fill them at run time from the
+    chosen purifier (Levoit 1.0.2); either way the action exists."""
     plugin = load_plugin_module()
-    if not os.path.isfile(LEVOIT_ACTIONS):
-        pytest.skip("Levoit repo not present; checked on the development Mac")
-    root = ET.parse(LEVOIT_ACTIONS).getroot()
+    root = ET.parse(_levoit_file("Actions.xml")).getroot()
     actions = {a.get("id"): a for a in root.iter("Action")}
     for command, (action_id, prop, allowed) in plugin.LEVOIT_COMMANDS.items():
         assert action_id in actions, command
+        assert actions[action_id].get("deviceFilter") == "self.levoitPurifier"
         field = next(f for f in actions[action_id].iter("Field") if f.get("id") == prop)
+        lst = field.find("List")
+        if lst is not None and lst.get("class") == "self":
+            assert lst.get("method"), (command, "a run-time list names its method")
+            continue
         offered = {o.get("value") for o in field.iter("Option")}
         assert set(allowed) <= offered, (command, set(allowed) - offered)
-        assert actions[action_id].get("deviceFilter") == "self.levoitPurifier"
+
+
+def test_every_value_dashboards_allows_is_one_levoit_knows():
+    """The fallback lists are values the Levoit plugin itself accepts: its own
+    Core 400S lists, and modes it knows."""
+    plugin = load_plugin_module()
+    assert set(plugin.LEVOIT_COMMANDS["mode"][2]) <= set(_levoit_tuple("MODES"))
+    assert plugin.LEVOIT_COMMANDS["fanSpeed"][2] == _levoit_tuple("FAN_LEVELS")
+    assert plugin.LEVOIT_COMMANDS["autoPreference"][2] == _levoit_tuple("AUTO_PREFERENCES")
+
+
+def test_the_list_states_are_the_ones_levoit_publishes():
+    """Dashboards reads each purifier's lists from three device states. Once the
+    Levoit plugin declares any of them, it must declare all three under these
+    names, or the Air page silently falls back to the fixed lists."""
+    root = ET.parse(_levoit_file("Devices.xml")).getroot()
+    declared = {s.get("id") for s in root.iter("State")}
+    wanted = set(dash_common().LEVOIT_LIST_STATES.values())
+    if not declared & wanted:
+        pytest.skip("this Levoit clone does not publish its lists as device states (1.1.0 does, 1.0.2 and older do not); "
+                    f"Dashboards reads {sorted(wanted)}")
+    assert wanted <= declared, sorted(wanted - declared)
 
 
 def test_levoit_flag_is_published(monkeypatch):
