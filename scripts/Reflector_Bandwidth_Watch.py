@@ -18,9 +18,14 @@
 #              Logs an hourly line, WARNs when an hour exceeds the budget, and
 #              keeps a per-hour history so a spike can be dated afterwards
 #              rather than guessed at.
-# Author:      CliveS & Claude Opus 5
-# Date:        03-09-2026
-# Version:     1.0
+# Author:      CliveS & Claude Opus 5; Claude Opus 5.5 (1.1)
+# Date:        07-12-2026 22:12 (1.0 was 03-09-2026)
+# Version:     1.1
+# v1.1 (07-12-2026, four-plugin review F109) - ps and nettop output is decoded
+#      as UTF-8 with errors replaced, and a ValueError (UnicodeDecodeError is
+#      one) is caught with the other failures. Under real Indigo the host
+#      decodes text=True output as ASCII, so one process argument with an
+#      accent in it would have made every run fail. Under Woad it was latent.
 
 import json
 import logging
@@ -85,8 +90,9 @@ def find_tunnel():
     """
     try:
         out = subprocess.run(["/bin/ps", "-Ao", "pid=,lstart=,args="],
-                             capture_output=True, text=True, timeout=NETTOP_TIMEOUT).stdout
-    except (OSError, subprocess.SubprocessError) as exc:
+                             capture_output=True, text=True, encoding="utf-8",
+                             errors="replace", timeout=NETTOP_TIMEOUT).stdout
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
         log(f"[ReflectorBW] could not list processes: {exc}", level="WARNING")
         return None, None
     for line in out.splitlines():
@@ -111,8 +117,9 @@ def read_counters(pid):
     """
     try:
         out = subprocess.run(["/usr/bin/nettop", "-m", "tcp", "-x", "-L", "1", "-p", str(pid)],
-                             capture_output=True, text=True, timeout=NETTOP_TIMEOUT).stdout
-    except (OSError, subprocess.SubprocessError) as exc:
+                             capture_output=True, text=True, encoding="utf-8",
+                             errors="replace", timeout=NETTOP_TIMEOUT).stdout
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
         log(f"[ReflectorBW] nettop failed: {exc}", level="WARNING")
         return None, None
     for line in out.splitlines():

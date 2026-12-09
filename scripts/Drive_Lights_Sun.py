@@ -10,8 +10,33 @@
 #              plugin ticks it by name; only the drive lights were here at the
 #              start.
 # Author:      CliveS & Claude Fable 5.1, Claude Opus 5.5, Claude Sonnet 5.5
-# Date:        07-12-2026 20:24
-# Version:     1.12
+# Date:        08-12-2026 03:45
+# Version:     1.13
+#
+# v1.13 (08-12-2026, four-plugin deep review S3): a camera whose lights cannot be set is
+#   reported once per outage in a fixed sentence by kind (not answering, refusing the
+#   login, or a reply that could not be understood), with no address or URL in it, and
+#   one line when it answers again; the raw error text goes to DEBUG, which is off unless
+#   DEBUG_LOGGING is set (it used to log a fresh ERROR every 5 minutes, because each
+#   error text carried a new object address). A refused login (HTTP 401), or a camera
+#   whose DahuaEvents device reads loginRefused, is held for 30 minutes, the same as
+#   DahuaEvents' own login hold, instead of being tried every 5 minutes. A camera request
+#   waits 2 s to connect and 5 s for the reply, and after one camera fails to answer the
+#   others are left until the next run, so a run is not held up by each in turn. The
+#   colour loop sends white only when it ended because the colour hours are over, not
+#   when its lease ran out (two loops after a handover from Dashboards flashed white).
+#   Audit follow-ups in the same release (S3b, S3c): cameras in trouble take turns, the
+#   one asked longest ago first, so two dead cameras cannot keep a third that has come
+#   back from being asked. A loginRefused state from DahuaEvents holds the camera 30
+#   minutes once per spell of that state, then it is asked anyway (DahuaEvents can show
+#   a stale refusal after a password fix until it restarts), so an ask that then fails
+#   another way does not bring the hold back and the warning stays put; a real refusal
+#   (HTTP 401) holds it again, about two logins an hour at most, and a login that works
+#   means the state is ignored until it changes. The warning for DahuaEvents' refusal
+#   says to restart DahuaEvents if the password has been corrected; the one for a
+#   refusal this script saw says to correct DAHUA_USER or DAHUA_PASS. The odd-reply
+#   error says plainly what came back ("the camera answered HTTP 403", or "the reply
+#   could not be read" and the error's class name).
 #
 # v1.12 (07-12-2026, ShellyDirect deep review): the Christmas plug is not commanded while it
 #   reads offline (ShellyDirect's deviceOnline False; a missing state counts as online), where it
@@ -143,7 +168,7 @@ FADE_COLOURS     = (("green", "#00FF00"), ("red", "#FF0000"), ("blue", "#0000FF"
 FADE_SECONDS     = 5                      # one colour every 5 s, blending all the way
 FADE_BACKOFF_SECONDS = 60                 # wait this long after a send the plugin could not deliver
 FADE_LEASE       = 300                    # the loop stops this long after the last tick
-FADE_VERSION     = "1.12"                  # keep equal to the header Version: a change replaces a running loop
+FADE_VERSION     = "1.13"                  # keep equal to the header Version: a change replaces a running loop
 WHITE_MIREDS     = 157                    # about 6,400 K, the white it had before
 Z2M_PLUGIN_ID    = "com.clives.indigoplugin.z2mbridge"
 
@@ -164,7 +189,8 @@ CAM_MODE_KEY          = "Lighting_V2[0][0][0].Mode"
 CAM_MODE_RE           = re.compile(r"^table\.(Lighting_V2\[0\]\[\d+\]\[0\]\.Mode)=(.*)$")
 CAM_RECHECK_SECONDS   = 1800             # re-read the camera at most this often
 CAM_RETRY_SECONDS     = 300              # after a failure, try again this soon
-CAM_TIMEOUT_SECONDS   = 5
+CAM_LOGIN_HOLD_SECONDS = 1800            # after a refused login: DahuaEvents' own login hold (v1.13)
+CAM_TIMEOUT_SECONDS   = (2, 5)           # (connect, read) seconds (v1.13)
 SECRETS_PATH          = "/Library/Application Support/Perceptive Automation/IndigoSecrets.py"
 
 BRIGHTNESS = 100        # per CliveS: full brightness, not a dimmed level
@@ -204,7 +230,12 @@ def _lvl(level):
     return _LOG_LEVELS.get(str(level).upper(), logging.INFO)
 
 
+DEBUG_LOGGING = False   # a DEBUG line reaches the event log like any other, so it is held here
+
+
 def log(message, level="INFO"):
+    if _lvl(level) < logging.INFO and not DEBUG_LOGGING:
+        return
     indigo.server.log(
         f"[{datetime.now().strftime('%H:%M:%S.%f')[:-3]}] [Drive Lights] {message}",
         level=_lvl(level))
@@ -457,13 +488,21 @@ def send_white(dev):
 def fade_loop(loop, clock=time.monotonic, now=datetime.now):
     """The background loop: one colour every FADE_SECONDS until told to stop,
     the ticks stop renewing it, or the fade is no longer wanted. A loop that was
-    replaced says nothing; one that ends for itself leaves the bulb white."""
+    replaced says nothing. One that ends because the fade is no longer wanted
+    leaves the bulb white; one whose lease ran out leaves it alone (v1.13), as
+    another host's loop may be running it, and garage_fade whitens a leftover
+    colour on a later tick once the hours are over."""
     stop = loop["stop"]
     due = clock()
     step = 0
+    ended = ""
     try:
         while not stop.is_set():
-            if clock() - loop["renewed"] > FADE_LEASE or not fade_wanted(now()):
+            if not fade_wanted(now()):
+                ended = "not wanted"
+                break
+            if clock() - loop["renewed"] > FADE_LEASE:
+                ended = "lease"
                 break
             dev = usable("fade_light", FADE_LIGHT_ID)
             backoff = False
@@ -492,9 +531,10 @@ def fade_loop(loop, clock=time.monotonic, now=datetime.now):
             stop.wait(due - clock())
         if not stop.is_set():
             _MEM.pop("paused:fade_light", None)   # this loop's outage ends with it (v1.10)
-            dev = usable("fade_light", FADE_LIGHT_ID)
-            if dev is not None and send_white(dev):
-                log(f"Christmas lights: {dev.name} -> white")
+            if ended == "not wanted":
+                dev = usable("fade_light", FADE_LIGHT_ID)
+                if dev is not None and send_white(dev):
+                    log(f"Christmas lights: {dev.name} -> white")
     except Exception as e:                # the next tick starts a fresh loop
         warn_once("fade_loop", f"The colour cycle stopped: {e}", level="ERROR")
 
@@ -584,29 +624,126 @@ def _dahua_creds():
     return getattr(mod, "DAHUA_USER", ""), getattr(mod, "DAHUA_PASS", "")
 
 
+class CameraLoginRefused(Exception):
+    """The camera answered HTTP 401 to the Dahua login (v1.13)."""
+
+
 def _http_get(url, user, password):
     """One digest-auth GET to the camera. Returns the body text."""
     import requests
     from requests.auth import HTTPDigestAuth
     r = requests.get(url, auth=HTTPDigestAuth(user, password), timeout=CAM_TIMEOUT_SECONDS)
+    if r.status_code == 401:
+        raise CameraLoginRefused("HTTP 401")
     r.raise_for_status()
     return r.text
 
 
-def _camera(key, device_id, label, want, now_ts):
+# What went wrong with a camera request, by kind, as the end of a sentence that starts
+# "The <label> camera ". Fixed text, so one outage is said once whatever the error's own
+# words, and no address or URL reaches the event log (v1.13).
+CAM_FAULTS = {
+    "no answer": ("is not answering, so its lights cannot be set. It is tried again "
+                  "every 5 minutes.", "WARNING"),
+    "refused":   ("is refusing the Dahua login, so its lights cannot be set. Correct "
+                  "DAHUA_USER or DAHUA_PASS in IndigoSecrets.py and restart the DahuaEvents "
+                  "plugin. It is tried again in 30 minutes, so as not to lock the account.",
+                  "WARNING"),
+    # DahuaEvents' own report, not a refusal this script saw: the password may already be
+    # right and DahuaEvents only showing its login from before the fix (S3c).
+    "dahua refused": ("refused its login to DahuaEvents, so this script leaves its lights "
+                      "for 30 minutes before trying it. If the password in IndigoSecrets.py "
+                      "has been corrected, restart the DahuaEvents plugin.", "WARNING"),
+    "odd reply": ("gave a reply this script could not understand ({cause}), so its lights "
+                  "cannot be set. It is tried again every 5 minutes.", "ERROR"),
+}
+_NO_ANSWER_NAMES = {"ConnectionError", "Timeout", "TimeoutError", "timeout"}
+
+
+def camera_fault(e):
+    """The kind of a camera request failure: "refused", "no answer" or "odd reply".
+    Read from the exception's class names, so requests need not be imported here:
+    its ConnectionError and Timeout (and Python's own) are no answer, any other
+    requests error (an HTTP error status, a broken reply) is an odd reply, and a
+    plain socket error is no answer."""
+    if isinstance(e, CameraLoginRefused):
+        return "refused"
+    names = {c.__name__ for c in type(e).__mro__}
+    if names & _NO_ANSWER_NAMES:
+        return "no answer"
+    if "RequestException" in names:
+        return "odd reply"
+    if isinstance(e, OSError):
+        return "no answer"
+    return "odd reply"
+
+
+def fault_cause(e):
+    """A short, fixed cause for an odd reply, in plain words: "the camera answered HTTP
+    403" when it gave a status, else "the reply could not be read: <error class>".
+    Never the URL, address or login (S3b, worded S3c)."""
+    status = getattr(getattr(e, "response", None), "status_code", None)
+    if isinstance(status, int):
+        return f"the camera answered HTTP {status}"
+    return f"the reply could not be read: {type(e).__name__}"
+
+
+def _camera_failed(key, label, kind, now_ts, cause=""):
+    """Hold the camera and say so once per outage of this kind."""
+    hold = CAM_LOGIN_HOLD_SECONDS if kind in ("refused", "dahua refused") else CAM_RETRY_SECONDS
+    _MEM[f"cam:{key}:retry_after"] = now_ts + hold
+    _MEM[f"cam:{key}:fault"] = kind
+    sentence, level = CAM_FAULTS[kind]
+    if kind == "odd reply":
+        sentence = sentence.format(cause=cause or "no cause given")
+    warn_once(f"cam:{key}", f"The {label} camera {sentence}", level=level)
+
+
+def _login_refused_by_plugin(cam_dev):
+    """True only when the camera's DahuaEvents device reads streamState loginRefused.
+    An absent or unreadable state is no evidence either way (v1.13)."""
+    try:
+        return str(cam_dev.states.get("streamState") or "").strip() == "loginRefused"
+    except Exception:
+        return False
+
+
+def _camera(key, device_id, label, want, now_ts, run=None):
     """Bring one camera's white lights to `want`. Returns a description of a
     change made, or None. Every lighting profile the camera lists is set, so it
     does not matter which one its day/night setting has it using (the Garage
-    camera runs VideoInMode 3, the other two 0)."""
+    camera runs VideoInMode 3, the other two 0).
+
+    `run` is this run's own record: a camera that does not answer sets
+    run["no_answer"], and camera_lights then leaves the rest until the next
+    run (v1.13)."""
     if (_MEM.get(f"cam:{key}:mode") == want
             and now_ts - _MEM.get(f"cam:{key}:checked", 0) < CAM_RECHECK_SECONDS):
         return None
     if now_ts < _MEM.get(f"cam:{key}:retry_after", 0):
         return None
     try:
-        address = (indigo.devices[device_id].address or "").strip()
+        cam_dev = indigo.devices[device_id]
+        address = (cam_dev.address or "").strip()
     except Exception as e:
         warn_once(f"cam:{key}", f"{label} camera device (id {device_id}) not found: {e}")
+        return None
+    # DahuaEvents' loginRefused holds the camera for CAM_LOGIN_HOLD_SECONDS, then it is
+    # asked once anyway: DahuaEvents keeps its login from its own start and keeps the
+    # state while stopped, so after a password fix the state can stay stale. A refused
+    # ask holds it again (about two logins an hour at most); a login that works marks
+    # the state stale until it changes (S3b). The hold is taken once per spell of the
+    # state reading loginRefused (S3c): an ask that then fails another way must not
+    # bring the hold back, or the warning flips between two texts every half hour.
+    plugin_refused = _login_refused_by_plugin(cam_dev)
+    if not plugin_refused:
+        _MEM.pop(f"cam:{key}:plugin_refusal_stale", None)
+        _MEM.pop(f"cam:{key}:plugin_refusal_held", None)
+    elif (not _MEM.get(f"cam:{key}:plugin_refusal_stale")
+          and not _MEM.get(f"cam:{key}:plugin_refusal_held")
+          and _MEM.get(f"cam:{key}:fault") != "refused"):
+        _MEM[f"cam:{key}:plugin_refusal_held"] = True
+        _camera_failed(key, label, "dahua refused", now_ts)
         return None
     if not address:
         warn_once(f"cam:{key}", f"{label} camera device has no address, so its lights cannot be set")
@@ -621,6 +758,7 @@ def _camera(key, device_id, label, want, now_ts):
                                 f"so the {label} camera lights cannot be set", level="ERROR")
         return None
     base = f"http://{address}/cgi-bin/configManager.cgi"
+    _MEM[f"cam:{key}:tried"] = now_ts           # for the fair order in camera_lights (S3b)
     try:
         body = _http_get(f"{base}?action=getConfig&name=Lighting_V2", user, password)
         modes = {}
@@ -642,13 +780,21 @@ def _camera(key, device_id, label, want, now_ts):
                       if modes[CAM_MODE_KEY] != want
                       else f"{label} camera lights -> {want} ({len(wrong)} other lighting profiles)")
     except Exception as e:
-        _MEM[f"cam:{key}:retry_after"] = now_ts + CAM_RETRY_SECONDS
-        warn_once(f"cam:{key}", f"Could not set the {label} camera lights to {want}: {e}", level="ERROR")
+        kind = camera_fault(e)
+        log(f"{label} camera lights to {want} failed ({kind}): {type(e).__name__}: {e}",
+            level="DEBUG")
+        _camera_failed(key, label, kind, now_ts, fault_cause(e))
+        if kind == "no answer" and run is not None:
+            run["no_answer"] = True
         return None
     _MEM[f"cam:{key}:mode"] = want
     _MEM[f"cam:{key}:checked"] = now_ts
     _MEM.pop(f"cam:{key}:retry_after", None)
     clear_once(f"cam:{key}")
+    if plugin_refused:
+        _MEM[f"cam:{key}:plugin_refusal_stale"] = True
+    if _MEM.pop(f"cam:{key}:fault", None):
+        log(f"The {label} camera is answering again, so its lights are set to {want}.")
     return change
 
 
@@ -658,13 +804,27 @@ def camera_lights(lit, now_ts=None):
     Returns the changes made, as a list. A camera is only asked when the wanted
     mode differs from the last one confirmed, or the last check is
     CAM_RECHECK_SECONDS old, so a two-minute tick is not an HTTP call. One
-    camera failing does not stop the others."""
+    camera failing does not stop the others, but once one has not answered the
+    rest wait for the next run, with their own retry times untouched, so one
+    run is not held up by each camera's timeout in turn. A camera already in
+    trouble is asked after the healthy ones, so it can never keep them waiting
+    (v1.13), and cameras in trouble take turns, the one asked longest ago first,
+    so a dead camera cannot keep one that has come back from being asked (S3b)."""
     now_ts = now_ts if now_ts is not None else time.time()
     want = CAM_MODE_DARK if lit else CAM_MODE_LIGHT
     changes = []
-    for key, (device_id, label) in CAMERAS.items():
+    run = {}
+    def turn(item):
+        key = item[0]
+        if not _MEM.get(f"cam:{key}:fault"):
+            return (0, 0)
+        return (1, _MEM.get(f"cam:{key}:tried", 0))
+    order = sorted(CAMERAS.items(), key=turn)
+    for key, (device_id, label) in order:
+        if run.get("no_answer"):
+            break
         try:
-            change = _camera(key, device_id, label, want, now_ts)
+            change = _camera(key, device_id, label, want, now_ts, run)
         except Exception as e:                    # never let one camera stop the tick
             warn_once(f"cam:{key}", f"{label} camera lights check failed: {e}", level="ERROR")
             change = None

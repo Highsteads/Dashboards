@@ -191,6 +191,10 @@ plug and colour cycle are left alone. The plug is not switched while its
 plugin says it is offline, and the colours pause while the bulb or its
 zigbee2mqtt bridge cannot take a command, with one warning per outage.
 
+A camera whose lights cannot be set is warned about once per outage, with one
+line when it answers again. A camera that refuses the login is left for 30
+minutes before it is tried again, so as not to lock the account.
+
 **Edit the device ids at the top before use** — they name this author's
 lights, plug and cameras.
 

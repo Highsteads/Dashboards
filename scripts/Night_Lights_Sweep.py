@@ -13,10 +13,17 @@
 #              written to catch exactly that at dawn, but it was attached to no
 #              trigger until 14-09-2026 and had never once run, so on 27-08 there
 #              was nothing downstream to stop it. This closes that gap.
-# Author:      CliveS & Claude Opus 5
-# Date:        08-11-2026 + UK Time Now
-# Version:     1.9
+# Author:      CliveS & Claude Opus 5; Claude Opus 5.5 (2.0)
+# Date:        07-12-2026 22:12
+# Version:     2.0
 #
+# v2.0 (07-12-2026, four-plugin review F94 and F108) - three standing faults are
+#   said once per change, not on every 2-minute tick: a zone with no readable
+#   sensor, an unreadable Lux_Level and an unreadable Nightime (warn_once, with
+#   one INFO line when it can be read again). Behaviour is unchanged: the zone
+#   still counts as occupied and the sweep still stands down. A run skipped by
+#   the 20-second debounce now says so in one INFO line instead of returning
+#   without a word (the lock name is unchanged).
 # v1.9 - Conservatory Lamp moved from the Shelly plug (974294416) to the Third Reality Zigbee plug 1295526983, 08-11-2026.
 # v1.8 (24-09-2026) — the Living Room Door Motion Sensor is out of the
 #   living room zone: CliveS is removing the device. The three FP300 presence
@@ -526,11 +533,16 @@ def zone_unoccupied(zone_name, zone):
     if not sensor_ids:
         return None
     readings = [read_presence(i) for i in sensor_ids]
-    if any(r is True for r in readings):
-        return False
+    key = f"zone-unreadable:{zone_name}"
     if all(r is None for r in readings):
-        log(f"No sensor in {zone_name} is readable — treating it as occupied",
-            level="WARNING")
+        # v2.0: once per outage, not every tick (F94).
+        warn_once(key, f"No presence sensor in {zone_name} can be read, so the "
+                       f"sweep treats it as occupied.")
+        return False
+    if _MEM.get(f"once:{key}"):
+        clear_once(key)
+        log(f"A presence sensor in {zone_name} can be read again.")
+    if any(r is True for r in readings):
         return False
     return True
 
@@ -717,20 +729,29 @@ def night_now(now):
     signal, so it counts as deep whatever the clock says.
     """
     try:
-        if str(indigo.variables[VARIABLE_IDS["lux_level"]].value).strip().lower() == "true":
-            return False, "it is daylight", False
+        lux_is_day = str(indigo.variables[VARIABLE_IDS["lux_level"]].value).strip().lower() == "true"
     except Exception as e:
-        log(f"Could not read Lux_Level ({e}) — standing down", level="WARNING")
+        # v2.0: once per change of fault, not every tick (F94).
+        warn_once("lux-unreadable", f"The sweep cannot read Lux_Level ({e}), so it "
+                                    f"stands down until it can.")
         return False, "lux unreadable", False
+    if _MEM.get("once:lux-unreadable"):
+        clear_once("lux-unreadable")
+        log("Lux_Level can be read again.")
+    if lux_is_day:
+        return False, "it is daylight", False
 
     deep_window    = _in_hour_window(now.hour, DEEP_NIGHT_START, DEEP_NIGHT_END)
     evening_window = _in_hour_window(now.hour, EVENING_START, DEEP_NIGHT_END)
     nighttime = False
     try:
         nighttime = str(indigo.variables[VARIABLE_IDS["nighttime"]].value).strip().lower() == "true"
+        if _MEM.get("once:nightime-unreadable"):
+            clear_once("nightime-unreadable")
+            log("Nightime can be read again.")
     except Exception as e:
-        log(f"Could not read Nightime ({e}) — relying on the clock window only",
-            level="WARNING")
+        warn_once("nightime-unreadable", f"The sweep cannot read Nightime ({e}), so "
+                                         f"it goes by the clock alone.")
 
     deep = deep_window or nighttime
     if deep:
@@ -742,6 +763,10 @@ def night_now(now):
 
 def main():
     if is_debounced():
+        # v2.0 (F108): a skipped run says so. Script Ticker serialises its own
+        # runs, so only a hand run or a handover can land here.
+        log(f"Skipped this run, because another one started less than "
+            f"{DEBOUNCE_SECONDS} seconds ago.")
         return
 
     now = datetime.now()

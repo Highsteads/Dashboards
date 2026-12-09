@@ -3,9 +3,15 @@
 # Filename:    Appliance_Scheduler.py
 # Description: Says when to run each metered appliance so it costs the least grid import,
 #              using the solar forecast, the house's own load profile and the battery.
-# Author:      CliveS & Claude Opus 5
-# Date:        07-12-2026 20:46
-# Version:     2.2
+# Author:      CliveS & Claude Opus 5; Claude Opus 5.5 (2.3)
+# Date:        07-12-2026 22:12
+# Version:     2.3
+# v2.3 (07-12-2026, four-plugin review F96, F95) - a standing fault is said once, not on
+#      every 15-minute run: an unreadable forecast or site file, a rates variable that is not
+#      JSON, an unreadable battery and a deadline that is not a time each WARN once (through
+#      TICK_MEMORY, which Script Ticker and Dashboards keep between runs) and are said again
+#      only if the fault changes or comes back after a good read. Run by hand, each run says
+#      it once as before. The header's note on cached modules is corrected (F95).
 # v2.2 (07-12-2026, ShellyDirect review follow-up) - SCRIPT_VERSION agrees with this header
 #      (it still read 1.0). push() sends only to a Pushover plugin that is installed, enabled
 #      AND running, is True only after a send that did not raise, and otherwise logs one
@@ -38,12 +44,14 @@
 # wash must be finished by. Blank or missing means 22:00 today (tomorrow, if it is already
 # past 21:00).
 #
-# TESTING THIS THROUGH ClaudeBridge WILL LIE TO YOU. A module is imported once per host
-# lifetime, so once a long-lived plugin host has run this, it keeps the appliance_planner
-# it first loaded and every later edit is invisible - with perfectly plausible output.
-# Run it from an Indigo trigger or schedule (each of those gets a fresh interpreter) or
-# from a plain shell, or restart the plugin. Deliberately no importlib.reload here: that
-# would pay a cost on every production run to fix a problem only a dev tool has.
+# CACHED MODULES. A module is imported once per host lifetime, and production now runs in
+# long-lived hosts, not fresh interpreters: Script Ticker every 15 minutes, Dashboards when
+# Script Ticker is stopped (v2.3 corrects the old note, which said production ran from
+# Indigo triggers and schedules). Script Ticker 1.9.0 and later drops the modules a run
+# imported from this folder after each run, so an edit to appliance_planner.py is read on
+# the next run. Dashboards, and any ClaudeBridge or older Script Ticker host, keeps the
+# copy it first loaded until that plugin restarts - with perfectly plausible output.
+# Restart the plugin that runs it after editing the planner if in doubt.
 
 import json
 import logging
@@ -56,7 +64,7 @@ try:
 except ImportError:                                   # pragma: no cover
     ZoneInfo = None
 
-SCRIPT_VERSION = "2.2"                                # keep in step with # Version: above
+SCRIPT_VERSION = "2.3"                                # keep in step with # Version: above
 
 # Indigo execs a companion script without setting __file__, so this cannot simply ask where
 # it lives - the same guard every companion script here carries.
@@ -106,17 +114,40 @@ def log(message, level="INFO"):
         print(f"[{stamp}] {level:<7} {message}")
 
 
+# v2.3: TICK_MEMORY outlives a run under Script Ticker and Dashboards; a hand run gets a
+# fresh dict, so it says each fault once.
+_MEM = globals().get("TICK_MEMORY")
+if not isinstance(_MEM, dict):
+    _MEM = {}
+
+
+def warn_once(key, message):
+    """WARN when the message for `key` changes, not on every run (F96)."""
+    if _MEM.get(f"laundry-once:{key}") == message:
+        return
+    _MEM[f"laundry-once:{key}"] = message
+    log(message, "WARNING")
+
+
+def clear_once(key):
+    """A good read: the next fault of this kind is said again."""
+    _MEM.pop(f"laundry-once:{key}", None)
+
+
 # ---------------------------------------------------------------------------
 # Live values. Each returns None rather than a plausible-looking default.
 # ---------------------------------------------------------------------------
 
 def read_json(path):
+    key = f"read:{os.path.basename(path)}"
     try:
         with open(path, encoding="utf-8") as handle:
-            return json.load(handle)
+            data = json.load(handle)
     except (OSError, ValueError) as err:
-        log(f"could not read {os.path.basename(path)}: {err}", "WARNING")
+        warn_once(key, f"could not read {os.path.basename(path)}: {err}")
         return None
+    clear_once(key)
+    return data
 
 
 def variable(name, default=""):
@@ -144,8 +175,9 @@ def rate_spans():
         try:
             rows = json.loads(raw)
         except ValueError:
-            log(f"{name} is not valid JSON", "WARNING")
+            warn_once(f"json:{name}", f"{name} is not valid JSON")
             continue
+        clear_once(f"json:{name}")
         for row in rows:
             try:
                 spans.append({"start": parse_iso(row["valid_from"]),
@@ -163,8 +195,9 @@ def live_battery(site):
         inv = indigo.devices[INVERTER_NAME]
         soc = float(inv.states["batterySoc"])
     except Exception as err:                           # noqa: BLE001
-        log(f"could not read the battery: {err}", "WARNING")
+        warn_once("battery", f"could not read the battery: {err}")
         return None
+    clear_once("battery")
     b = site.get("battery", {})
     r = site.get("resilience", {})
     month = datetime.now().month
@@ -187,10 +220,14 @@ def deadline_for(key, now):
             if not (0 <= hh <= 23 and 0 <= mm <= 59):
                 raise ValueError(raw)
             wanted = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
+            clear_once(f"deadline:{name}")
             return wanted if wanted > now else wanted + timedelta(days=1)
         except (ValueError, TypeError):
-            log(f"{name} is {raw!r}, which is not a time like 16:00 - using the default "
-                f"instead", "WARNING")
+            warn_once(f"deadline:{name}", f"{name} is {raw!r}, which is not a time like "
+                                          f"16:00 - using the default instead")
+            wanted = now.replace(hour=DEFAULT_DEADLINE_HOUR, minute=0, second=0, microsecond=0)
+            return wanted if wanted > now else wanted + timedelta(days=1)
+    clear_once(f"deadline:{name}")
     wanted = now.replace(hour=DEFAULT_DEADLINE_HOUR, minute=0, second=0, microsecond=0)
     return wanted if wanted > now else wanted + timedelta(days=1)
 
