@@ -65,8 +65,9 @@ def day_starts(today, days=PLUGS_DAYS):
 def plug_answering(dev):
     """Can this plug's readings be believed now? The pages' own rule
     (DashTile.isReachable): no errorState, and none of the ways a plugin says
-    it cannot reach a device. errorState alone was never set by ShellyDirect
-    or ESPHome Bridge, so a Shelly off the network read as answering."""
+    it cannot reach a device. errorState alone is not enough: ESPHome Bridge
+    never sets it, and ShellyDirect (which does from 4.7.0) leaves it empty
+    while Suppress Offline Alerts is ticked."""
     if str(getattr(dev, "errorState", "") or "").strip():
         return False
     try:

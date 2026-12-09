@@ -15,7 +15,7 @@
  *                zone.render(d, opts) / zone.bump(id, dir) and the helpers
  * Author:      CliveS & Claude Opus 5.5
  * Date:        23-09-2026
- * Version:     1.6 (a zone's temperature is as old as its last temperature report; seed zeros are
+ * Version:     1.7 (an 'unreachable' error reads 'not answering', not 'error'); 1.6 (a zone's temperature is as old as its last temperature report; seed zeros are
  *              no reading; no demand state, no "Not calling"; notes expire); 1.5 (one "cannot be believed" rule, not answering included; the zone tile uses it;
  *              server times read in the server's zone); 1.4 (a room held by hand says until when); 1.3 (a run of setpoint taps
  *              sends one command; a gateway that is offline is said at once); 1.2 (only the last setpoint press checks); 1.1 (pressDevice)
@@ -68,12 +68,16 @@
      'not answering', or ''. The room page's motion tile had this rule; light,
      sensor and appliance tiles painted a disabled device's frozen state as
      current. 3.73.4 adds 'not answering': a Shelly that has dropped off the
-     network keeps its last on/off and watts with an EMPTY errorState, so
-     isReachable had to be part of the one rule every tile asks. */
+     network keeps its last on/off and watts. ShellyDirect before 4.7.0, and
+     any Shelly with Suppress Offline Alerts ticked, leaves errorState empty,
+     so isReachable has to be part of the one rule every tile asks. */
   function unknownReason(d) {
     if (!d) return 'no reading';
     if (d.enabled === false) return 'disabled';
-    if (String(d.errorState || '').trim()) return 'error';
+    var err = String(d.errorState || '').trim();
+    // ShellyDirect 4.7.0 and Shelly Gen 1 mark a Shelly that has stopped
+    // answering with the error 'unreachable': that is 'not answering'.
+    if (err && err.toLowerCase() !== 'unreachable') return 'error';
     if (!isReachable(d)) return 'not answering';
     if (silentHours(d) > 0) return 'not heard from';
     return '';
