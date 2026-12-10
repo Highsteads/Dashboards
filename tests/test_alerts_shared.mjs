@@ -233,6 +233,23 @@ function server() {
     check("a firing's outcome per channel",
           A.firingOutcome({ delivered: ["pushover"], failed: [{ channel: "email", reason: "no address" }], channels: ["pushover", "email", "browser"] })
           === "pushover sent · email failed (no address) · browser");
+    // 3.78.0
+    check("a kept-back firing says so first",
+          A.firingOutcome({ held: "kept back: outside the hours set on the rule", channels: [], delivered: [], failed: [] })
+          .startsWith("kept back: outside the hours"));
+    check("an old rule's summary is unchanged", A.ruleSummary({ cond: "on" }) === "turns on");
+    check("a number rule's summary",
+          A.ruleSummary({ kind: "variable", cond: "below", limit: 20, hold: 90, priority: -1 })
+          === "goes below 20 · for 1 hour and 30 minutes · quiet");
+    check("clock words as a person says them",
+          ["22:00", "06:30", "00:00", "12:00", "12:05", "x"].map(A.clockWords).join(",")
+          === "10pm,6:30am,midnight,midday,12:05pm,x");
+    check("hours in words", A.hoursWords({ mode: "not", from: "23:00", to: "06:30" }) === "not between 11pm and 6:30am");
+    check("no episode, no words", A.episodeText({ episode: { on: false } }) === "" && A.episodeText({}) === "");
+    check("a kept-back episode", /^kept back since .*when its hours begin/.test(
+          A.episodeText({ hold: 0, episode: { on: true, since: 1000, done: true, owed: true } })));
+    check("a told episode", /^true since .*; told$/.test(
+          A.episodeText({ hold: 0, episode: { on: true, since: 1000, done: true, owed: false } })));
 }
 
 // ── nothing is judged in the browser any more ──

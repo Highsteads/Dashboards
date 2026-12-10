@@ -52,6 +52,19 @@ Tap any tile to open that page or room.
 
 At the foot of the page, **Look on this device** switches between **Current**, the look the pages have always had, and **Glass**: frosted, see-through cards over a soft coloured background and a tab bar floating along the bottom (Home, Rooms, Energy, Heating and Menu). The choice is kept by this browser only, so a phone and the wall tablet can each have their own. An iPhone set to Reduce Transparency gets solid cards in the glass look. On a phone the same switch is also in the Menu button at the top right of every page.
 
+Under it, **Wall panel on this device** is for a tablet fixed to a wall (3.78.0). Turned **On**, the
+dashboards ask the browser to keep the screen awake, go back to Home after a few minutes with no
+touch (or never), and between the night hours you choose show a dim clock on the idle screen,
+moved a little each minute so it does not mark the screen; a touch brings the page back. Home itself
+goes back to the top when idle, and reloads after six hours so it picks up an update. Settings,
+Setup and Alerts are never left in the middle of a change, and nor is a page with a box being typed
+in. Like the look, it is this browser's choice alone.
+
+A browser can keep the screen awake only on an `https://` address (see
+[Notifications and install need HTTPS](../remote-access.md#notifications-and-install-need-https)).
+Over plain `http://` the line under the switch says so, and the tablet's own setting to never sleep
+does the same job.
+
 ## Worth knowing
 
 - This is the only page that lists every page and every room.

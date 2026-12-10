@@ -96,7 +96,17 @@
   "ruleKey": [
     {"rule": {"kind": "device", "id": 12, "cond": "on"}, "expect": "device:12:on"},
     {"rule": {"kind": "device", "id": 12, "cond": "off"}, "expect": "device:12:off"},
-    {"rule": {"kind": "variable", "id": 9}, "expect": "variable:9:undefined"}
+    {"rule": {"kind": "variable", "id": 9}, "expect": "variable:9:undefined"},
+    {"rule": {"kind": "device", "id": 5, "cond": "above", "state": "temperature", "limit": -12}, "expect": "device:5:above:temperature:-12"},
+    {"rule": {"kind": "device", "id": 5, "cond": "below", "state": "humidity", "limit": 40.5}, "expect": "device:5:below:humidity:40.5"},
+    {"rule": {"kind": "variable", "id": 9, "cond": "above", "limit": 3}, "expect": "variable:9:above::3"},
+    {"rule": {"kind": "device", "id": 7, "cond": "on", "hold": 10}, "expect": "device:7:on:for10"},
+    {"rule": {"kind": "variable", "id": 9, "cond": "below", "limit": 0.00001}, "expect": "variable:9:below::0.00001"},
+    {"rule": {"kind": "variable", "id": 9, "cond": "below", "limit": 1e-7}, "expect": "variable:9:below::1e-7"},
+    {"rule": {"kind": "variable", "id": 9, "cond": "above", "limit": 0.30000000000000004}, "expect": "variable:9:above::0.30000000000000004"},
+    {"rule": {"kind": "variable", "id": 9, "cond": "above", "limit": -0.0}, "expect": "variable:9:above::0"},
+    {"rule": {"kind": "device", "id": 7, "cond": "on", "hold": 0}, "expect": "device:7:on"},
+    {"rule": {"kind": "device", "id": 7, "cond": "off", "hold": 5, "hours": {"mode": "only", "from": "22:00", "to": "07:00"}}, "expect": "device:7:off:for5:only:22:00-07:00"}
   ],
   "cooldown": [
     {"why": "30 s per rule, and two rules on one device keep their own",

@@ -148,7 +148,7 @@ def test_a_dead_channel_does_not_block_the_others(monkeypatch, tmp_path):
 
 def test_a_sender_that_raises_is_caught_by_the_loop(monkeypatch, tmp_path):
     p, ctx = alert_plugin(monkeypatch, tmp_path, email="house@example.com")
-    p._alert_send_pushover = lambda text: 1 / 0
+    p._alert_send_pushover = lambda text, rule=None: 1 / 0
     res = p._alert_deliver(["pushover", "email"], "x")
     assert res["pushover"]["ok"] is False and "ZeroDivisionError" in res["pushover"]["reason"]
     assert res["email"]["ok"] is True

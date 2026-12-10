@@ -143,6 +143,21 @@ time it opens the Alerts page, as long as the plugin has none yet. They are remo
 only once the plugin has them. The server-side error watch on the same page is a different thing:
 it is always on and sends its own notifications.
 
+From 3.78.0 a rule can also watch a number going above or below a limit (a freezer's temperature, a
+variable holding the oil level), wait until a condition has lasted some minutes before telling you,
+keep to hours (only between two times, or not between them for quiet hours, with anything kept back
+sent when the hours begin if it is still so), and choose its own Pushover priority and sound. A
+reading the plugin cannot trust, such as a device that has stopped answering, never sets a rule
+off. See [Alerts](pages/alerts.md).
+
+## Wall panel
+
+A tablet fixed to a wall can be put into wall-panel mode from the foot of the Menu page (3.78.0).
+It keeps the screen awake where the browser allows it (only on an `https://` address, otherwise use
+the tablet's own never-sleep setting), goes back to Home after a few minutes with no touch, and can
+show a dim clock at night. It is switched per browser, like the look, so phones are not affected.
+See [Menu](pages/menu.md).
+
 ## Standalone app
 
 The dashboard ships a web-app manifest, so it can be pinned as a proper standalone app rather than a

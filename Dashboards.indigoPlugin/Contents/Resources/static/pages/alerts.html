@@ -15,9 +15,13 @@
                1.1 (3.46.0): the watcher moved to dashboards-alerts.js; a
                plain-http address is named as the reason notifications cannot
                be allowed.
-  Author:      CliveS & Claude Fable 5
-  Date:        25-09-2026
-  Version:     2.0
+               2.1 (3.78.0): a rule can watch a number (goes above / below a
+               limit, on a device reading or a variable), wait until it has
+               held for some minutes, keep to hours, and choose its Pushover
+               priority and sound. The list says what each rule has seen.
+  Author:      CliveS & Claude Fable 5; Claude Opus 5.5 (2.1)
+  Date:        10-12-2026
+  Version:     2.1
 -->
 <html lang="en">
 <head>
@@ -68,6 +72,11 @@
     #log li time { color: var(--text-secondary); font-size: 12.5px; margin-right: 8px; }
     .pill { display: inline-block; font-size: 12.5px; color: var(--text-secondary);
             border: 1px solid var(--border); border-radius: var(--r-pill); padding: 3px 10px; }
+    input[type=number], input[type=time] { font-size: 15px; padding: 8px 10px; border-radius: var(--r-sm);
+        border: 1px solid var(--border); background: var(--bg); color: var(--text); max-width: 100%; }
+    input[type=number] { width: 7.5em; }
+    .row label.lead { font-size: 14px; color: var(--text-secondary); }
+    .rule .name .seen { display: block; font-size: 12.5px; color: var(--text-secondary); margin-top: 2px; }
 
     </style>
     <link rel="stylesheet" href="dashboards-chrome.css">
@@ -116,6 +125,16 @@
             pages open, and an https address. Each rule waits thirty seconds
             before it fires again, so a chattering sensor cannot flood you.
         </div>
+        <div class="hint" style="margin-top:8px;">
+            A rule can also watch a number, such as a freezer's temperature
+            going above -12, and tells you once each time it crosses. With
+            <b>for</b> it waits until the condition has lasted that long. With
+            hours it keeps quiet outside them, and if the condition is still so
+            when its hours begin, it tells you then (a "changes at all" rule is
+            simply not sent outside its hours). For quiet hours, choose
+            <b>not between</b>. A reading the plugin cannot trust, such as a
+            device that has stopped answering, never sets a rule off.
+        </div>
         <div class="row" id="channel-state">
             <span class="pill" id="pushover-state">Pushover: checking…</span>
             <span class="pill" id="email-state">Email: checking…</span>
@@ -163,7 +182,47 @@
                 <option value="on">turns on</option>
                 <option value="off">turns off</option>
                 <option value="change">changes at all</option>
+                <option value="above">goes above</option>
+                <option value="below">goes below</option>
             </select>
+        </div>
+        <div class="row" id="limit-row" hidden>
+            <select id="state" aria-label="Which reading"></select>
+            <input type="number" id="limit" step="any" placeholder="limit" aria-label="Limit">
+        </div>
+        <div class="row">
+            <label class="lead" for="hold">For</label>
+            <select id="hold" aria-label="How long it must last">
+                <option value="0">straight away</option>
+                <option value="1">1 minute</option>
+                <option value="2">2 minutes</option>
+                <option value="5">5 minutes</option>
+                <option value="10">10 minutes</option>
+                <option value="15">15 minutes</option>
+                <option value="30">30 minutes</option>
+                <option value="60">1 hour</option>
+                <option value="120">2 hours</option>
+                <option value="240">4 hours</option>
+            </select>
+            <select id="hours-mode" aria-label="When it may tell you">
+                <option value="">any time</option>
+                <option value="only">only between</option>
+                <option value="not">not between</option>
+            </select>
+            <span id="hours-times" hidden>
+                <input type="time" id="hours-from" value="22:00" aria-label="From">
+                and
+                <input type="time" id="hours-to" value="07:00" aria-label="To">
+            </span>
+        </div>
+        <div class="row">
+            <label class="lead" for="priority">Pushover</label>
+            <select id="priority" aria-label="Pushover priority">
+                <option value="-1">quiet</option>
+                <option value="0" selected>normal</option>
+                <option value="1">high priority</option>
+            </select>
+            <select id="sound" aria-label="Pushover sound"><option value="vibrate">vibrate</option></select>
         </div>
         <div class="row" id="add-channels">
             <label class="pill"><input type="checkbox" id="add-pushover"> Pushover</label>
@@ -208,7 +267,6 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
     const esc = t => DashUI.esc(t);
     const CHANNELS = ["pushover", "email", "browser"];
     const LABEL = { pushover: "Pushover", email: "Email", browser: "Browser" };
-    const COND_TEXT = { on: "turns on", off: "turns off", change: "changes" };
     let view = null;             // the last full alertRules reply
     let addTicked = false;       // the Add row's channel ticks were set from the defaults once
     let testTicked = false;
@@ -294,6 +352,10 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                         enabled: r.enabled !== false, channels: (r.channels || []).slice() };
             if (r.email) o.email = r.email;
             if (typeof r.own === "boolean") o.own = r.own;
+            // 3.78.0: every setting a rule carries goes back with it, or a
+            // pause or a channel tick would quietly strip its limit or hours.
+            ["state", "limit", "hold", "priority", "sound"].forEach(k => { if (r[k] !== undefined) o[k] = r[k]; });
+            if (r.hours) o.hours = { mode: r.hours.mode, from: r.hours.from, to: r.hours.to };
             return o;
         });
     }
@@ -312,6 +374,12 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         if (!testTicked) {
             testTicked = true;
             CHANNELS.forEach(c => { $("test-" + c).checked = c === "browser" || !!(ch[c] && ch[c].ready); });
+        }
+        const snd = $("sound");
+        if (!snd.dataset.filled && Array.isArray(view.sounds)) {
+            snd.dataset.filled = "1";
+            snd.innerHTML = view.sounds.map(x => `<option value="${esc(x)}">${esc(x === "pushover" ? "Pushover's own" : x)}</option>`).join("");
+            snd.value = "vibrate";
         }
         if (!addTicked) {
             addTicked = true;
@@ -400,20 +468,58 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
 
     // ── pickers (Indigo's REST API) ──────────────────────────────────────
     let devices = [], variables = [];
+    // A reading counts as a number the way the plugin counts it
+    // (alerts_mixin.number_of): a finite number, or plain number text.
+    function asNumber(v) {
+        if (typeof v === "boolean" || v === null || v === undefined) return null;
+        if (typeof v === "number") return isFinite(v) ? v : null;
+        const t = String(v).trim();
+        return /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(t) && isFinite(+t) ? +t : null;
+    }
+    function paintStatePicker() {
+        const sel = $("state");
+        if ($("kind").value !== "device") { sel.hidden = true; sel.innerHTML = ""; return; }
+        sel.hidden = false;
+        const dev = devices.find(x => x.id === parseInt($("entity").value, 10));
+        const states = (dev && dev.states) || {};
+        const keys = Object.keys(states).filter(k => asNumber(states[k]) !== null && !/\.ui$/.test(k))
+            .sort((a, b) => (b === "sensorValue") - (a === "sensorValue") || a.localeCompare(b));
+        sel.innerHTML = keys.map(k => `<option value="${esc(k)}">${esc(k)} (now ${esc(asNumber(states[k]))})</option>`).join("")
+            || "<option value=''>no number readings</option>";
+    }
+    function paintCondFields() {
+        const kind = $("kind").value, cond = $("cond").value;
+        const limit = cond === "above" || cond === "below";
+        $("limit-row").hidden = !limit;
+        if (limit) paintStatePicker();
+        $("hold").disabled = cond === "change";
+        if (cond === "change") $("hold").value = "0";
+        $("hours-times").hidden = !$("hours-mode").value;
+        $("add-hint").textContent = limit
+            ? (kind === "device"
+                ? "Tells you once each time the reading crosses the limit; exactly at the limit is not past it."
+                : "Tells you once each time the value crosses the limit; a value that is not a number never counts.")
+            : kind === "variable"
+                ? "Variable rules fire whenever the value changes."
+                : "“Turns on / turns off” use the device's on/off state; “changes at all” watches its display value too.";
+    }
     function paintEntityPicker() {
         const kind = $("kind").value;
         const list = kind === "device" ? devices : variables;
         $("entity").innerHTML = list.map(x =>
             `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")
             || "<option value=''>none found</option>";
-        // Variables only support "changes".
-        $("cond").disabled = kind === "variable";
-        if (kind === "variable") $("cond").value = "change";
-        $("add-hint").textContent = kind === "variable"
-            ? "Variable rules fire whenever the value changes."
-            : "“Turns on / turns off” use the device's on/off state; “changes at all” watches its display value too.";
+        // A variable has no on or off: changes, or above / below a limit.
+        Array.from($("cond").options || []).forEach(o => {
+            if (o.value === "on" || o.value === "off") o.disabled = kind === "variable";
+        });
+        if (kind === "variable" && ($("cond").value === "on" || $("cond").value === "off")) $("cond").value = "change";
+        paintCondFields();
     }
     $("kind").onchange = paintEntityPicker;
+    $("entity").onchange = paintCondFields;
+    $("cond").onchange = paintCondFields;
+    $("hours-mode").onchange = paintCondFields;
     async function loadEntities() {
         if (!api) return;
         try {
@@ -434,9 +540,34 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         if (!id) return;
         const ent = (kind === "device" ? devices : variables).find(x => x.id === id);
         if (!ent) return;
-        const cond = kind === "variable" ? "change" : $("cond").value;
+        const cond = $("cond").value;
+        if (kind === "variable" && (cond === "on" || cond === "off")) return;
+        const rule = { kind, id, cond, name: String(ent.name).slice(0, 80), enabled: true };
+        if (cond === "above" || cond === "below") {
+            const limit = asNumber($("limit").value);
+            if (limit === null) { say("rules-msg", "Type the limit as a number.", true); return; }
+            rule.limit = limit;
+            if (kind === "device") {
+                if (!$("state").value) { say("rules-msg", "That device has no number reading to watch.", true); return; }
+                rule.state = $("state").value;
+            }
+        }
+        const hold = parseInt($("hold").value, 10) || 0;
+        if (hold > 0 && cond !== "change") rule.hold = hold;
+        const mode = $("hours-mode").value;
+        if (mode) {
+            const from = $("hours-from").value, to = $("hours-to").value;
+            if (!/^\d\d:\d\d$/.test(from) || !/^\d\d:\d\d$/.test(to) || from === to) {
+                say("rules-msg", "Choose two different times for the hours.", true);
+                return;
+            }
+            rule.hours = { mode, from, to };
+        }
+        const priority = parseInt($("priority").value, 10) || 0;
+        if (priority) rule.priority = priority;
+        if ($("sound").value && $("sound").value !== "vibrate") rule.sound = $("sound").value;
         const rules = view.rules || [];
-        if (rules.some(r => r.kind === kind && r.id === id && r.cond === cond)) {
+        if (rules.some(r => DashAlerts.ruleKey(r) === DashAlerts.ruleKey(rule))) {
             say("rules-msg", "There is already a rule for that.", true);
             return;
         }
@@ -446,9 +577,9 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         }
         const channels = CHANNELS.filter(c => $("add-" + c).checked);
         if (!channels.length) { say("rules-msg", "Tick at least one way to be told.", true); return; }
-        const rule = { kind, id, cond, name: String(ent.name).slice(0, 80), enabled: true, channels };
+        rule.channels = channels;
         // The page names a rule after its device, so it is not a name of its own.
-        if (kind === "device" && (cond === "on" || cond === "off")) rule.own = false;
+        if (kind === "device" && cond !== "change") rule.own = false;
         const to = $("add-to").value.trim();
         if (to) rule.email = to;
         save({ rules: rulesForSave(rules.concat([rule])) }, "Added.").then(ok => { if (ok) $("add-to").value = ""; });
@@ -466,8 +597,10 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             const gone = r.target === "missing";
             const where = gone ? "deleted in Indigo" : (r.target === "disabled" ? "disabled in Indigo" : "now " + (r.now || "—"));
             const to = r.email ? " · to " + r.email : "";
+            const seen = DashAlerts.episodeText(r);
             row.innerHTML = `<div class="name"><b>${esc(r.name)}</b>
-                <span>${esc(r.kind)} · ${esc(COND_TEXT[r.cond] || r.cond)} · <span class="now${gone ? " gone" : ""}">${esc(where)}</span>${esc(to)}</span>
+                <span>${esc(r.kind)} · ${esc(DashAlerts.ruleSummary(r))} · <span class="now${gone ? " gone" : ""}">${esc(where)}</span>${esc(to)}</span>
+                ${seen ? `<span class="seen">${esc(seen)}</span>` : ""}
                 <span class="chans">${CHANNELS.map(c =>
                     `<label><input type="checkbox" data-ch="${c}"${(r.channels || []).indexOf(c) >= 0 ? " checked" : ""}> ${LABEL[c]}</label>`).join("")}</span></div>`;
             row.querySelectorAll("input[data-ch]").forEach(cb => {

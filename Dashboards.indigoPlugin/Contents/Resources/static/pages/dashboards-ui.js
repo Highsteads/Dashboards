@@ -13,8 +13,9 @@
  *              attributes and styles, so it can sit inside a card that
  *              repaints on a 3-second poll without tearing down animations.
  * Author:      CliveS & Claude Opus 5 (v1.0); Claude Fable 5 (v1.1); Claude Opus 5.5 (v1.2)
- * Date:        25-09-2026
- * Version:     1.8 (the header's Menu: one slim row on a phone);
+ * Date:        10-12-2026
+ * Version:     1.9 (wall-panel mode: wake lock, back to Home when idle, night clock);
+ *              1.8 (the header's Menu: one slim row on a phone);
  *              1.7 (the look: current or glass, and the glass tab bar);
  *              1.6 (noteStillWanted: the plugin takes stills only of the
  *              cameras a page reports it is showing); 1.5 (liveness: the top bar's "live" turns amber when the
@@ -1981,6 +1982,367 @@
 
   applyLook(storedLook());
 
+  /* ── wall-panel mode (3.78.0, competitor review wave 3) ──
+     For a tablet fixed to a wall. Switched per browser, like the look, and
+     kept in localStorage under dashboards_panel as {on, idle, night}:
+       - the screen is asked to stay awake (the Screen Wake Lock API, which a
+         browser offers only on an https address; the Menu page says which);
+       - after `idle` minutes with no touch it goes back to the hub, scrolled
+         to the top, and the hub reloads itself if it has been open six hours
+         (a fresh copy after an update). Settings, Setup and Alerts are left
+         alone, as is a page with a box being typed in. 0 = never;
+       - between the `night` times ("22:00-07:00", or '' for none) an idle
+         screen shows a dim clock, moved a little each minute so it does not
+         mark the screen. A touch takes it away.
+     Pages with no top bar (guest, setup) are left alone. Nothing here runs
+     until a browser turns it on. */
+  var PANEL_KEY = 'dashboards_panel';
+  var PANEL_IDLE_CHOICES = [0, 2, 5, 10, 15, 30];
+  var PANEL_NIGHT_CHOICES = ['', '21:00-07:00', '22:00-07:00', '23:00-06:00'];
+  var PANEL_KEEP = /^(settings|setup|alerts)\.html$/;
+  var PANEL_RELOAD_MS = 6 * 3600 * 1000;
+  var PANEL_CLOCK_IDLE_MS = 60 * 1000;   // the night clock when idle return is off
+  var PANEL_DEFAULT = { on: false, idle: 5, night: '' };
+
+  function panelWindow(night) {
+    var m = /^([01][0-9]|2[0-3]):([0-5][0-9])-([01][0-9]|2[0-3]):([0-5][0-9])$/.exec(String(night || ''));
+    if (!m) return null;
+    var from = (+m[1]) * 60 + (+m[2]), to = (+m[3]) * 60 + (+m[4]);
+    return from === to ? null : { from: from, to: to };
+  }
+
+  /* The stored choice, every field checked: anything odd is its default. */
+  function storedPanel() {
+    var out = { on: PANEL_DEFAULT.on, idle: PANEL_DEFAULT.idle, night: PANEL_DEFAULT.night };
+    try {
+      var raw = root.localStorage && root.localStorage.getItem(PANEL_KEY);
+      var v = raw ? JSON.parse(raw) : null;
+      if (v && typeof v === 'object') {
+        if (v.on === true) out.on = true;
+        if (PANEL_IDLE_CHOICES.indexOf(v.idle) >= 0) out.idle = v.idle;
+        if (v.night === '' || panelWindow(v.night)) out.night = v.night;
+      }
+    } catch (e) { /* the defaults */ }
+    return out;
+  }
+
+  /* Is minute-of-day `mins` inside the window? It may cross midnight; the
+     start minute is inside, the end minute is not. */
+  function inPanelWindow(win, mins) {
+    if (!win) return false;
+    return win.from < win.to ? (mins >= win.from && mins < win.to)
+                             : (mins >= win.from || mins < win.to);
+  }
+
+  /* What the panel should do now. Pure, so it can be tested:
+       s: {on, idle, night}; c: {now (ms), last (ms of the last touch),
+       file, loadedAt (ms), visible, typing (a text box has focus),
+       minutes (of the local day), returned (the idle return already
+       happened since the last touch)}.
+     Returns {go: 'stay' | 'top' | 'reload' | 'hub', clock: bool}. */
+  function panelPlan(s, c) {
+    var plan = { go: 'stay', clock: false };
+    if (!s || !s.on || !c.visible) return plan;
+    var quiet = c.now - c.last;
+    var hub = c.file === 'index.html' || c.file === '';
+    if (s.idle > 0 && quiet >= s.idle * 60000 && !c.typing && !PANEL_KEEP.test(c.file)) {
+      // The six-hour reload does not wait for a touch: a hub nobody uses is
+      // just the one that needs it (review 10-12-2026).
+      if (hub && c.now - c.loadedAt >= PANEL_RELOAD_MS) plan.go = 'reload';
+      else if (!c.returned) plan.go = hub ? 'top' : 'hub';
+    }
+    var clockAfter = s.idle > 0 ? s.idle * 60000 : PANEL_CLOCK_IDLE_MS;
+    if (quiet >= clockAfter && !c.typing && inPanelWindow(panelWindow(s.night), c.minutes)) plan.clock = true;
+    return plan;
+  }
+
+  /* "9:05pm", as the rest of the dashboards write a time. */
+  function panelClockText(d) {
+    var h = d.getHours(), m = d.getMinutes();
+    return ((h % 12) || 12) + ':' + (m < 10 ? '0' : '') + m + (h < 12 ? 'am' : 'pm');
+  }
+
+  var panel = { timer: 0, lock: null, asking: false, wake: '', last: Date.now(), loadedAt: Date.now(),
+                returned: false, wired: false, clock: null, going: false };
+  var panelPainters = [];
+
+  function paintPanels() {
+    panelPainters.forEach(function (paint) { try { paint(); } catch (e) { /* ignore */ } });
+  }
+
+  function panelFile() {
+    return String((root.location && root.location.pathname) || '').replace(/^.*\//, '');
+  }
+
+  function panelTouched() {
+    panel.last = Date.now();
+    panel.returned = false;
+    // The night clock stays until it is itself tapped (panelClock), so the
+    // tap that wakes the screen does not also press what is underneath.
+  }
+
+  /* Ask for the screen to stay awake; say why when it cannot. A lock the
+     browser drops when the page is hidden is asked for again on return. */
+  function panelWake(want) {
+    var nav = root.navigator || {};
+    if (!want) {
+      if (panel.lock) { try { panel.lock.release(); } catch (e) { /* gone */ } }
+      panel.lock = null;
+      panel.wake = '';
+      paintPanels();
+      return;
+    }
+    if ((panel.lock && !panel.lock.released) || panel.asking) return;
+    if (!nav.wakeLock || typeof nav.wakeLock.request !== 'function') {
+      panel.wake = root.isSecureContext === false
+        ? 'The screen cannot be kept awake from a plain http address; set the tablet never to sleep instead.'
+        : 'This browser cannot keep the screen awake; set the tablet never to sleep instead.';
+      paintPanels();
+      return;
+    }
+    if (doc && doc.hidden) return;
+    panel.asking = true;
+    try {
+      nav.wakeLock.request('screen').then(function (lock) {
+        panel.asking = false;
+        // Turned off while the browser was answering: let it go at once.
+        if (!storedPanel().on) { try { lock.release(); } catch (e) { /* gone */ } return; }
+        panel.lock = lock;
+        panel.wake = 'The screen is being kept awake.';
+        try {
+          lock.addEventListener('release', function () {
+            if (panel.lock !== lock) return;   // an older lock, already replaced
+            panel.lock = null;
+            if (!storedPanel().on) return;
+            panel.wake = 'The screen was allowed to sleep; it is kept awake again when this page is shown.';
+            paintPanels();
+          });
+        } catch (e) { /* older browsers */ }
+        paintPanels();
+      }, function (err) {
+        panel.asking = false;
+        panel.wake = 'The browser would not keep the screen awake (' + String((err && err.message) || err) + ').';
+        paintPanels();
+      });
+    } catch (e) {
+      panel.asking = false;
+      panel.wake = 'The browser would not keep the screen awake.';
+      paintPanels();
+    }
+  }
+
+  function panelClock(show) {
+    if (!doc || !doc.body) return;
+    var el = panel.clock;
+    if (!show) {
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+      panel.clock = null;
+      return;
+    }
+    if (!el) {
+      el = doc.createElement('div');
+      el.id = 'dash-night';
+      el.className = 'dash-night';
+      el.setAttribute('role', 'button');
+      el.setAttribute('aria-label', 'Night clock. Touch to wake the screen.');
+      var t = doc.createElement('span');
+      t.className = 'dash-night-time';
+      el.appendChild(t);
+      el.addEventListener('click', function (ev) {
+        try { ev.preventDefault(); ev.stopPropagation(); } catch (e) { /* ignore */ }
+        panelTouched();
+        panelClock(false);
+      });
+      doc.body.appendChild(el);
+      panel.clock = el;
+    }
+    var now = new Date();
+    el.children[0].textContent = panelClockText(now);
+    // A small step each minute, round a ring, so nothing stays lit in one place.
+    var step = now.getMinutes() % 8;
+    el.style.paddingTop = (8 + step * 3) + 'vh';
+    el.style.paddingLeft = (4 + ((step * 5) % 16)) + 'vw';
+  }
+
+  function panelCheck() {
+    var s = storedPanel();
+    var a = doc && doc.activeElement;
+    var tag = a && a.tagName ? String(a.tagName).toUpperCase() : '';
+    var kind = a && a.type ? String(a.type).toLowerCase() : 'text';
+    // A box being typed in; a focused list or button is not typing (review
+    // 10-12-2026: a chosen option kept its focus and stopped the return).
+    var typing = tag === 'TEXTAREA' || Boolean(a && a.isContentEditable)
+      || (tag === 'INPUT' && !/^(button|submit|reset|checkbox|radio|range|color|file|image)$/.test(kind));
+    var now = new Date();
+    var plan = panelPlan(s, {
+      now: now.getTime(), last: panel.last, file: panelFile(), loadedAt: panel.loadedAt,
+      visible: !(doc && doc.hidden), typing: typing,
+      minutes: now.getHours() * 60 + now.getMinutes(), returned: panel.returned,
+    });
+    if (plan.go === 'hub' || plan.go === 'reload') {
+      // Keep the night clock going while the server is not answering.
+      panelClock(plan.clock);
+      panelGo(plan.go);
+      return plan;
+    }
+    if (plan.go === 'top') {
+      panel.returned = true;
+      try { root.scrollTo(0, 0); } catch (e) { /* ignore */ }
+      var open = doc && doc.getElementById('dash-menu');
+      if (open) open.setAttribute('data-open', 'false');
+    }
+    panelClock(plan.clock);
+    return plan;
+  }
+
+  /* Leave the page only once the server answers for the hub, so a tablet
+     never strands itself on the browser's own error page while Indigo is
+     restarting; it tries again on the next check (review 10-12-2026). */
+  function panelGo(where) {
+    if (panel.going) return;
+    function go() {
+      panel.going = false;
+      panel.returned = true;
+      if (where === 'reload') root.location.reload();
+      else root.location.href = 'index.html';
+    }
+    if (typeof root.fetch !== 'function') { go(); return; }
+    panel.going = true;
+    try {
+      root.fetch('index.html', { cache: 'no-store' }).then(function (r) {
+        if (r && r.ok) go(); else panel.going = false;
+      }, function () { panel.going = false; });
+    } catch (e) { panel.going = false; }
+  }
+
+  function applyPanelNow() {
+    if (!doc || !doc.documentElement) return;
+    var s = storedPanel();
+    var framed = Boolean(doc.querySelector && doc.querySelector('body > header.topbar'));
+    if (!s.on || !framed) {
+      doc.documentElement.removeAttribute('data-panel');
+      if (panel.timer) { clearInterval(panel.timer); panel.timer = 0; }
+      panelClock(false);
+      panelWake(false);
+      return;
+    }
+    doc.documentElement.setAttribute('data-panel', 'on');
+    if (!panel.wired) {
+      panel.wired = true;
+      ['pointerdown', 'touchstart', 'keydown', 'wheel'].forEach(function (ev) {
+        doc.addEventListener(ev, panelTouched, { passive: true });
+      });
+      doc.addEventListener('visibilitychange', function () {
+        if (doc.hidden) return;
+        panelTouched();
+        if (storedPanel().on) panelWake(true);
+      });
+    }
+    if (!panel.timer) panel.timer = setInterval(panelCheck, 15000);
+    panelWake(true);
+  }
+
+  function applyPanel() {
+    try {
+      if (doc && doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', applyPanel);
+      else applyPanelNow();
+    } catch (e) { /* the panel must never stop a page loading */ }
+  }
+
+  /* Change the stored choice (any of on, idle, night) and apply it at once. */
+  function setPanel(change) {
+    var s = storedPanel();
+    change = change || {};
+    if (typeof change.on === 'boolean') s.on = change.on;
+    if (PANEL_IDLE_CHOICES.indexOf(change.idle) >= 0) s.idle = change.idle;
+    if (change.night === '' || panelWindow(change.night)) s.night = change.night;
+    try {
+      if (root.localStorage) {
+        if (!s.on && s.idle === PANEL_DEFAULT.idle && s.night === PANEL_DEFAULT.night) {
+          root.localStorage.removeItem(PANEL_KEY);
+        } else {
+          root.localStorage.setItem(PANEL_KEY, JSON.stringify(s));
+        }
+      }
+    } catch (e) { /* for this visit only */ }
+    panel.last = Date.now();
+    panel.returned = false;
+    applyPanel();
+    paintPanels();
+    return storedPanel();
+  }
+
+  function panelNightWords(night) {
+    if (!night) return 'No night clock';
+    var w = panelWindow(night);
+    var words = function (mins) {
+      var h = Math.floor(mins / 60), m = mins % 60;
+      if (!h && !m) return 'midnight';
+      return ((h % 12) || 12) + (m ? ':' + (m < 10 ? '0' : '') + m : '') + (h < 12 ? 'am' : 'pm');
+    };
+    return 'Night clock ' + words(w.from) + ' to ' + words(w.to);
+  }
+
+  /* The Menu page's controls: an Off | On switch, the idle return, the night
+     clock and a line saying whether the screen can be kept awake. */
+  function panelControls() {
+    var box = doc.createElement('div');
+    box.className = 'panel-controls';
+    var sw = doc.createElement('div');
+    sw.className = 'look-switch';
+    sw.setAttribute('role', 'group');
+    sw.setAttribute('aria-label', 'Wall panel');
+    [['off', 'Off'], ['on', 'On']].forEach(function (pair) {
+      var b = doc.createElement('button');
+      b.type = 'button';
+      b.setAttribute('data-panel', pair[0]);
+      b.textContent = pair[1];
+      b.addEventListener('click', function () { setPanel({ on: pair[0] === 'on' }); });
+      sw.appendChild(b);
+    });
+    var idle = doc.createElement('select');
+    idle.setAttribute('aria-label', 'When nobody touches it');
+    PANEL_IDLE_CHOICES.forEach(function (m) {
+      var o = doc.createElement('option');
+      o.value = String(m);
+      o.textContent = m ? 'Back to Home after ' + m + ' minutes' : 'Never go back to Home';
+      idle.appendChild(o);
+    });
+    idle.addEventListener('change', function () { setPanel({ idle: parseInt(idle.value, 10) }); });
+    var night = doc.createElement('select');
+    night.setAttribute('aria-label', 'Night clock');
+    PANEL_NIGHT_CHOICES.forEach(function (n) {
+      var o = doc.createElement('option');
+      o.value = n;
+      o.textContent = panelNightWords(n);
+      night.appendChild(o);
+    });
+    night.addEventListener('change', function () { setPanel({ night: night.value }); });
+    var note = doc.createElement('div');
+    note.className = 'panel-note';
+    box.appendChild(sw);
+    box.appendChild(idle);
+    box.appendChild(night);
+    box.appendChild(note);
+    function paint() {
+      var s = storedPanel();
+      Array.prototype.forEach.call(sw.children, function (b) {
+        var on = (b.getAttribute('data-panel') === 'on') === s.on;
+        b.classList.toggle('selected', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      idle.value = String(s.idle);
+      night.value = s.night;
+      idle.disabled = night.disabled = !s.on;
+      note.textContent = s.on ? (panel.wake || 'Asking for the screen to stay awake.') : '';
+    }
+    panelPainters.push(paint);
+    paint();
+    return box;
+  }
+
+  applyPanel();
+
   /* ── the header's Menu (3.76.0, CliveS 03-12-2026) ──
      The same idea as Woad's: on a phone the top bar is one slim row, the
      back button, the title and a Menu button, and Menu opens a panel holding
@@ -2156,6 +2518,15 @@
     goLinksFor: goLinksFor,
     buildHeaderMenu: buildHeaderMenu,
     LOOK_KEY: LOOK_KEY,
+    storedPanel: storedPanel,
+    setPanel: setPanel,
+    panelControls: panelControls,
+    panelPlan: panelPlan,
+    _panelCheck: panelCheck,
+    _panelState: panel,
+    panelClockText: panelClockText,
+    panelNightWords: panelNightWords,
+    PANEL_KEY: PANEL_KEY,
   };
 
   root.DashUI = API;

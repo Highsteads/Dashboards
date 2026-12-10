@@ -191,3 +191,20 @@ header.topbar {
     }
 }
 
+/* Wall-panel mode (3.78.0): its Menu-page row, and the night clock. */
+.panel-row { align-items: flex-start; flex-wrap: wrap; }
+.panel-controls { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.panel-controls select {
+    min-height: 40px; font: 500 15px var(--font-ui, -apple-system, sans-serif); color: var(--text);
+    background: var(--card-bg); border: 1px solid var(--border-soft); border-radius: 10px; padding: 0 10px;
+}
+.panel-controls select:disabled { opacity: 0.5; }
+.panel-note { max-width: 320px; text-align: right; font-size: 13px; font-weight: 500; }
+.dash-night {
+    position: fixed; inset: 0; z-index: 10000; background: #000; box-sizing: border-box;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.dash-night-time {
+    display: inline-block; color: #555; font: 200 18vmin var(--font-ui, -apple-system, sans-serif);
+    letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+}

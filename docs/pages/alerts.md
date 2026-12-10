@@ -53,13 +53,41 @@ turns off, so "Someone is at the front door" arrives as written (3.70.1). Whethe
 settled when the rule is saved, so renaming the device in Indigo afterwards does not change how the
 alert reads.
 
-**Your rules.** Every rule the plugin holds, each with its current value ("now on", "now 21.5"),
+From 3.78.0 a rule can do more:
+
+- **Goes above** or **goes below** a number. For a device, choose which of its readings to watch
+  (the list shows every reading that is a number, with its value now); a variable is compared as it
+  is. It tells you once each time the reading crosses the limit, "Garage Freezer went above -12 and
+  is now -5", and not again until it has come back. Exactly at the limit counts as neither side.
+- **For** a number of minutes: the rule waits until its condition has lasted that long, then tells
+  you, "Garage Door has been on for 10 minutes". If the condition ends during the wait, nothing is
+  sent. This works for turns on and turns off too, but not for changes at all.
+- **Hours**: **only between** two times, or **not between** them for quiet hours. The times may
+  cross midnight. Outside them nothing is sent, the alert shows in Recent alerts as "kept back", and
+  if the condition is still so when the hours begin you are told then, with the time it began:
+  "Garage Door turned on (since 9:40pm)". A "changes at all" rule outside its hours is simply kept
+  back.
+- **Pushover priority**: quiet, normal or high, and a **sound**. Email marks a high-priority alert
+  "Urgent" at the start of its subject.
+
+A reading the plugin cannot trust never sets one of these rules off, and never ends one either: a
+device that is disabled or has stopped answering, a reading it does not have, or text that is not a
+number. A rule added while its condition is already true does not tell you at once; one with a wait
+starts counting from when it was saved. What each rule has seen is kept in `alert_state.json`, so a
+restart neither repeats an alert nor loses a wait; something that became true while the plugin was
+stopped is told when it starts. To change a rule, delete it and add it again.
+
+**Your rules.** Every rule the plugin holds, with what it watches ("goes above -12 (temperature) ·
+for 10 minutes · only between 10pm and 7am · high priority"), its current value ("now on", "now
+21.5"; for a number rule the reading it compares, or why there is none), what a number or timed rule
+has seen ("true since 9:40pm; sends at 9:50pm if it holds"),
 its channel ticks, which save as you change them, pause or resume, and delete. A rule whose device
 or variable has been deleted in Indigo says "deleted in Indigo" and is badged "target gone", one on a
 disabled device says so.
 
 **Recent alerts.** The plugin's last fifty firings, newest first, each with what its channels did
-("pushover sent · email failed (no address) · browser"). The list survives a plugin restart.
+("pushover sent · email failed (no address) · browser"), or "kept back" for one that came outside
+its rule's hours. The list survives a plugin restart.
 
 ## Where the data comes from
 
@@ -71,7 +99,8 @@ disabled device says so.
 | Browser notifications on other pages | `dashboards-alerts.js`, which asks `alertRules` for new firings |
 
 The rules are stored in `dashboards_config.json` (`alertRules`, `alertsActive`, `alertEmail`), and
-the recent alerts in `alert_firings.json` beside it. Browser notifications are raised through the
+the recent alerts in `alert_firings.json` beside it, and what each number or timed rule has seen in
+`alert_state.json`. Browser notifications are raised through the
 service worker, because Android Chrome requires `registration.showNotification()` rather than a
 bare `Notification`.
 
@@ -79,14 +108,16 @@ bare `Notification`.
 
 The plugin judges a rule the moment Indigo reports the change, from the old and new copy of the
 device or variable it hands the plugin, so nothing is polled and an on-then-off inside a few
-seconds is two alerts rather than none. The rule list and its "now" column refresh every 15 s while
+seconds is two alerts rather than none. A rule's wait, and an alert kept back by its hours, are
+looked at every five seconds. The rule list and its "now" column refresh every 15 s while
 this page is on screen. Pages with Browser rules to raise ask for new firings every 5 s (every 30 s
 while no rule wants the browser), one tab at a time. A firing two tabs both see is raised once. The
 log-error card refreshes every five minutes.
 
 ## What you can do here
 
-- Add, pause, resume and delete rules, and choose each rule's channels and address.
+- Add, pause, resume and delete rules, and choose each rule's channels and address, its limit,
+  wait, hours, priority and sound.
 - Set the default email address, and send a test over any channel.
 - Turn every rule off with the "alerts active" tick without deleting them.
 - Grant browser notification permission for this device.
@@ -97,7 +128,8 @@ log-error card refreshes every five minutes.
 - The rules are the plugin's, so they are the same on every device, and a new rule added on your
   phone is watched at once. The Settings page's save never touches them.
 - Each rule has a thirty-second cooldown, so a chattering sensor cannot spam you. Two rules on one
-  device (turns on beside turns off) each keep their own.
+  device (turns on beside turns off) each keep their own. A number rule tells you once each time it
+  crosses, so the cooldown rarely matters to it.
 - A channel that fails — the Pushover plugin stopped, no address — is logged as a warning at most
   once every half hour for the same reason, and the other channels still go out.
 - Up to 100 rules.

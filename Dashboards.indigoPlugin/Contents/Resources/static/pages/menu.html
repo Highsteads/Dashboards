@@ -54,6 +54,7 @@
         <main class="grid" id="grid"></main>
     </div>
     <div class="look-row" id="look-row" hidden><span id="look-label">Look on this device</span></div>
+    <div class="look-row panel-row" id="panel-row" hidden><span id="panel-label">Wall panel on this device</span></div>
 
     <script src="config.js"></script>
     <script src="dashboards-auth.js"></script>
@@ -208,6 +209,16 @@
         const sw = DashUI.lookSwitch();
         sw.setAttribute("aria-labelledby", "look-label");
         row.appendChild(sw);
+        row.hidden = false;
+    })();
+
+    // v3.78.0: wall-panel mode, for this browser only (dashboards-ui.js).
+    (() => {
+        const row = document.getElementById("panel-row");
+        if (!row || !window.DashUI || !DashUI.panelControls) return;
+        const box = DashUI.panelControls();
+        box.setAttribute("aria-labelledby", "panel-label");
+        row.appendChild(box);
         row.hidden = false;
     })();
 

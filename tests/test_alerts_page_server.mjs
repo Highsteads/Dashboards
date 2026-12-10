@@ -247,4 +247,66 @@ check("the page script was found", !!PAGE);
     check("no copy says the rules live in this browser only", !/live in this browser only/.test(HTML));
 }
 
+// Key order is not part of a rule.
+function sorted(o) {
+    return JSON.stringify(o, (k, v) => (v && typeof v === "object" && !Array.isArray(v)
+        ? Object.fromEntries(Object.keys(v).sort().map(x => [x, v[x]])) : v));
+}
+
+// ── 3.78.0: a number rule with a wait, hours, priority and sound ──
+{
+    const store = storage();
+    const freezer = { kind: "device", id: 6, cond: "above", name: "Shed", enabled: true, channels: ["pushover"],
+                      state: "temperature", limit: -12, hold: 10, priority: 1, sound: "siren", own: false,
+                      hours: { mode: "only", from: "22:00", to: "07:00" },
+                      target: "ok", now: "-5", episode: { on: true, since: 1000, done: false, owed: false } };
+    let current = view({ rules: [freezer], sounds: ["vibrate", "siren", "none"] });
+    const saves = [];
+    const p = await page({ store, server: async (name, body) => {
+        if (name === "alertRules") return current;
+        if (name === "saveAlertRules") {
+            saves.push(body);
+            current = view(Object.assign({}, current, { rev: current.rev + 1,
+                rules: (body.rules || current.rules).map(r => Object.assign({ target: "ok", now: "1" }, r)) }));
+            return current;
+        }
+    } });
+    await sleep(10);
+    const row = p.els.rules.children[0].innerHTML;
+    check("the rule list says what the rule waits for",
+          row.includes("goes above -12 (temperature) · for 10 minutes · only between 10pm and 7am · high priority · sound: siren"), row);
+    check("and what it has seen", row.includes("true since") && row.includes("if it holds"), row);
+    check("the sound choices come from the plugin", p.els.sound.innerHTML.includes('value="siren"'));
+    check("nothing saved just for painting", saves.length === 0);
+
+    p.els.kind.value = "device"; p.els.entity.value = "5"; p.els.cond.value = "below";
+    p.els.state.value = "humidity"; p.els.limit.value = " 40.5 ";
+    p.els.hold.value = "5"; p.els["hours-mode"].value = "not";
+    p.els["hours-from"].value = "23:00"; p.els["hours-to"].value = "06:30";
+    p.els.priority.value = "-1"; p.els.sound.value = "none";
+    p.els["add-btn"].onclick();
+    await sleep(10);
+    const added = saves[0] && saves[0].rules[1];
+    check("the new number rule carries all its settings",
+          added && sorted(added) === sorted({ kind: "device", id: 5, cond: "below", name: "Hall",
+              enabled: true, limit: 40.5, state: "humidity", hold: 5,
+              hours: { mode: "not", from: "23:00", to: "06:30" }, priority: -1, sound: "none",
+              channels: ["email", "browser"], own: false }), JSON.stringify(added));
+    check("the first rule went back with its limit, wait and hours",
+          saves[0] && saves[0].rules[0].limit === -12 && saves[0].rules[0].hold === 10
+          && saves[0].rules[0].hours.from === "22:00" && saves[0].rules[0].sound === "siren"
+          && !("episode" in saves[0].rules[0]));
+
+    // A limit that is not a number is refused on the page.
+    p.els.cond.value = "above"; p.els.limit.value = "warm";
+    p.els["add-btn"].onclick();
+    await sleep(10);
+    check("a limit that is not a number is refused", saves.length === 1 && /as a number/.test(p.els["rules-msg"].textContent));
+    // Two equal times are refused too.
+    p.els.limit.value = "3"; p.els["hours-from"].value = "07:00"; p.els["hours-to"].value = "07:00";
+    p.els["add-btn"].onclick();
+    await sleep(10);
+    check("hours with the same start and end are refused", saves.length === 1 && /two different times/.test(p.els["rules-msg"].textContent));
+}
+
 done();

@@ -101,7 +101,7 @@
     },
     {
       "name": "list_alerts",
-      "description": "The alert rules the Dashboards plugin watches on the Indigo server (a device turns on, turns off or changes; a variable changes), each with its channels (pushover, email, browser), whether it is enabled and whether its device or variable still exists; which delivery channels are ready (the Pushover plugin running with a user key, an email address set); and the most recent firings with what each channel did. Read-only. Rules are edited on the dashboards' Alerts page.",
+      "description": "The alert rules the Dashboards plugin watches on the Indigo server (a device turns on, turns off or changes; a device state or a variable goes above or below a number; any of these held for some minutes, kept to hours, with its own Pushover priority and sound), each with its channels (pushover, email, browser), whether it is enabled and whether its device or variable still exists; which delivery channels are ready (the Pushover plugin running with a user key, an email address set); and the most recent firings with what each channel did, including any kept back because they came outside their rule's hours. Read-only. Rules are edited on the dashboards' Alerts page.",
       "write": false,
       "timeout_seconds": 15,
       "inputSchema": {

@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.77.2 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.78.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 24 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.77.2-5856d6" alt="Version 3.77.2">
+<img src="https://img.shields.io/badge/version-3.78.0-5856d6" alt="Version 3.78.0">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-24-0a84ff" alt="24 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -30,8 +30,9 @@ This plugin gives [Indigo](https://www.indigodomo.com) a set of web pages for yo
 - **Live camera video** from IP cameras with a video stream, with priority for the camera you select, full screen and an all-camera grid. Slow connections use still pictures, and every tile says how fresh its picture is.
 - **The solar and battery picture, and what the house costs to run**, for anyone with a Sigenergy solar and battery system, through my free SigenEnergyManager plugin.
 - **Any day replayed** — presence, lights, doors and heating hour by hour, and a chart of anything Indigo has recorded, from the SQL Logger that comes with Indigo.
-- **Alerts** when a device or variable changes, sent to your phone by Pushover or by email with no page open, or shown as a browser notification.
+- **Alerts** when a device or variable changes, or a reading goes above or below a limit, held for as long as you choose and kept to the hours you choose, sent to your phone by Pushover or by email with no page open, or shown as a browser notification.
 - **Heating, weather, Wi-Fi, every mains meter and the Indigo server's own health**, each on a page of its own.
+- **A wall-panel mode** for a tablet on the wall: the screen kept awake, back to Home when nobody is using it, and a dim clock at night.
 - **A read-only guest link** for a wall tablet or a visitor's phone, which can look at every page but switch nothing.
 
 Every page is my interpretation of my own house — my rooms, my solar and battery, my washing machine. Yours will be different, so take the ideas that suit your house and leave the rest. Every page, the plugin and the guide were written by Claude from conversation, and [Start with nothing but Claude](https://highsteads.github.io/Dashboards/no-coding-needed.html) shows how to have it build the pages you want without writing a line yourself.
@@ -99,11 +100,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.78.0** (10-Dec-2026) - **Alerts can watch a number, wait, keep to hours and choose their Pushover priority, and a wall tablet can stay awake.** A rule can now go off when a device reading or a variable goes above or below a limit, such as a freezer warmer than -12, and it tells you once each time it crosses, not again until it has come back. A rule can wait until its condition has lasted some minutes, so "the garage door has been open for 10 minutes" arrives only if it is still open. A rule can keep to hours, only between two times or not between them for quiet hours; anything outside them is kept back and sent when the hours begin if it is still so, with the time it began. Each rule can choose a quiet, normal or high Pushover priority and a sound, and a high one marks its email "Urgent". A reading the plugin cannot trust, such as a device that has stopped answering, never sets one of these rules off, and a restart neither repeats an alert nor forgets a wait. Existing rules work exactly as before. At the foot of the Menu page, Wall panel on this device keeps the screen awake where the browser allows it (only on an https address), goes back to Home after a few minutes with no touch, and can show a dim clock at night. It is this browser's choice alone, like the look.
+
 **3.77.2** (10-Dec-2026) - **A Shelly relay with no power monitoring is no longer listed as a plug that measures its energy.** ShellyDirect gives every relay the energy states, including one that cannot measure anything, so such a relay appeared on the Plugs page as using nothing. It is now left off.
 
 **3.77.1** (09-Dec-2026) - **A Shelly that has stopped answering says so.** ShellyDirect 4.7.0 and Shelly Gen 1 now mark such a device with an error in Indigo, and the room tiles, hub favourites, doors and locks showed that as a plain "error". They say "not answering" again. A Shelly that finds a different device at its address still says "error".
-
-**3.77.0** (07-Dec-2026) - **The Air page offers each purifier's own modes and fan speeds.** Levoit's purifiers are not all alike: a Vital 100S or 200S has a pet mode, an Everest Air has turbo and three fan speeds, and a Core 200S has no automatic mode. With Levoit Purifier 1.1.0 or later, which publishes what each purifier takes, the page now shows exactly those modes, speeds and automatic-mode settings, and the Dashboards plugin refuses anything that purifier does not list, saying what it does take. A purifier whose lists are not published, for example with a Levoit Purifier plugin older than 1.1.0, gets Auto, Manual and Sleep with speeds 1 to 4, as before, and a Core 400S looks and works exactly as it did, as long as the Levoit Purifier plugin knows its model. Only the Core 400S has been tried on a real purifier: the other models are built from the documents, not yet proven.
 
 ## Acknowledgements
 

@@ -16,7 +16,8 @@
 #              without `indigo` so the tests can drive it.
 # Author:      CliveS & Claude Fable 5.1
 # Date:        25-09-2026
-# Version:     1.3 (3.48.0: get_status says which cameras are being watched)
+# Version:     1.4 (3.78.0: list_alerts shows limits, waits, hours, priority, kept-back firings)
+#              1.3 (3.48.0: get_status says which cameras are being watched)
 #              1.2 (3.47.0: list_alerts)
 
 import json
@@ -525,12 +526,17 @@ def tool_list_alerts(plugin, args):
         "condition": r.get("cond"), "enabled": r.get("enabled", True) is not False,
         "channels": list(r.get("channels") or []), "email": r.get("email") or "",
         "target": r.get("target"), "now": r.get("now"),
+        # 3.78.0: limits, waits, hours, priority and sound, and what a level
+        # rule has seen (on, since, done, owed). Absent keys are the defaults.
+        **{k: r[k] for k in ("state", "limit", "hold", "hours", "priority", "sound", "episode")
+           if k in r},
     } for r in view.get("rules") or []]
     firings = [{
         "time": f.get("t"), "text": f.get("text"), "rule": {"kind": f.get("kind"), "id": f.get("id"),
                                                             "name": f.get("name"), "condition": f.get("cond")},
         "channels": f.get("channels"), "delivered": f.get("delivered"), "failed": f.get("failed"),
         "sending": bool(f.get("pending")),
+        "keptBack": f.get("held") or "",
     } for f in (view.get("firings") or [])[:limit]]
     return {
         "active":          view.get("active"),

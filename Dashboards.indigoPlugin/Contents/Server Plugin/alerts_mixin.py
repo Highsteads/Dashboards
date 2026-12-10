@@ -32,9 +32,25 @@
 #              kept on it as `own` (settle_own), so renaming the device later
 #              changes nothing; a rule saved before this is compared with the
 #              device's name when it fires.
-# Author:      CliveS & Claude; Claude Fable 5.2 (1.1)
-# Date:        10-11-2026 09:41 UK
-# Version:     1.1
+#
+#              2.0 (3.78.0, competitor review wave 3): a rule can watch a
+#              number ("above" / "below" a limit, on a named device state or
+#              a variable), wait until a condition has held for some minutes
+#              ("for"), keep to hours ("only between" / "not between"), and
+#              carry its own Pushover priority and sound. These "level" rules
+#              are judged by the plugin alone (the page's JavaScript port
+#              covers the old on / off / change rules, which keep their exact
+#              old path). An unknown reading (a device in error, a state that
+#              is missing or not a number) never satisfies a comparison. Each
+#              level rule remembers whether its condition is true now, since
+#              when, and whether it has been told, in alert_state.json, so a
+#              restart neither repeats an alert nor loses a wait. A firing
+#              outside a rule's hours is kept in the recent list as "kept
+#              back", and a condition still true when the hours begin is sent
+#              then.
+# Author:      CliveS & Claude; Claude Fable 5.2 (1.1); Claude Opus 5.5 (2.0)
+# Date:        10-12-2026 UK
+# Version:     2.0
 
 try:
     import indigo
@@ -50,6 +66,7 @@ import re
 import threading
 import time
 from datetime import datetime
+from decimal import Decimal
 
 from dash_common import log
 
@@ -58,7 +75,24 @@ from dash_common import log
 # ============================================================
 
 ALERT_KINDS      = ("device", "variable")
-ALERT_CONDS      = {"device": ("on", "off", "change"), "variable": ("change",)}
+ALERT_CONDS      = {"device": ("on", "off", "change", "above", "below"),
+                    "variable": ("change", "above", "below")}
+ALERT_LEVEL_CONDS = ("on", "off", "above", "below")   # a condition that is true or false NOW
+ALERT_LIMIT_CONDS = ("above", "below")                 # compare a number with a limit
+ALERT_LIMIT_MAX  = 1e9                                 # no sensor reads past this
+ALERT_HOLD_MAX_MIN = 1440                              # "for" at most a day
+ALERT_HOURS_MODES = ("only", "not")                    # only between / not between
+ALERT_PRIORITIES = (-1, 0, 1)                          # Pushover: quiet, normal, high
+ALERT_SOUND_DEFAULT = "vibrate"                        # CliveS's choice for every push
+# Pushover's own sound names (pushover.net/api#sounds, read 10-12-2026).
+ALERT_SOUNDS     = ("vibrate", "none", "pushover", "bike", "bugle", "cashregister", "classical",
+                    "cosmic", "falling", "gamelan", "incoming", "intermission", "magic",
+                    "mechanical", "pianobar", "siren", "spacealarm", "tugboat", "alien", "climb",
+                    "persistent", "echo", "updown")
+ALERT_TICK_S     = 5.0              # how often waits and kept-back alerts are looked at
+ALERT_STATE_RE   = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]{0,63}$")
+ALERT_HHMM_RE    = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
+ALERT_HELD_REASON = "kept back: outside the hours set on the rule"
 ALERT_CHANNELS   = ("pushover", "email", "browser")
 ALERT_RULES_MAX  = 100
 ALERT_NAME_MAX   = 80
@@ -108,7 +142,17 @@ def js_str(value):
             return "Infinity" if value > 0 else "-Infinity"
         if value.is_integer() and abs(value) < 1e21:
             return str(int(value))
-        return repr(value)
+        r = repr(value)
+        if "e" not in r:
+            return r
+        # Python writes an exponent below 1e-4 and from 1e16; JavaScript
+        # below 1e-6 and from 1e21, as "1e-7" / "1e+21" (3.78.0: a rule's
+        # limit is part of its key, which both languages build).
+        mant, ex = r.split("e")
+        ex = int(ex)
+        if -7 < ex < 21:
+            return format(Decimal(r), "f")
+        return f"{mant}e{'+' if ex > 0 else '-'}{abs(ex)}"
     return str(value)
 
 
@@ -135,9 +179,214 @@ def _field(obj, name):
 
 def rule_key(rule):
     """ruleKey: kind:id:cond. The cooldown is per key, so two rules on one
-    device with different conditions each keep their own."""
-    return (f"{js_str(rule.get('kind', _UNDEFINED))}:{js_str(rule.get('id', _UNDEFINED))}:"
-            f"{js_str(rule.get('cond', _UNDEFINED))}")
+    device with different conditions each keep their own.
+
+    3.78.0: everything else that decides WHEN a rule fires joins the key, so
+    "above -12" and "above -5" on one freezer, or "open" and "open for 10
+    minutes" on one door, are two rules: ":<state>:<limit>" for above and
+    below, ":for<minutes>" for a wait, ":<mode>:<from>-<to>" for hours. A rule
+    with none of them keeps the old three-part key. dashboards-alerts.js builds
+    the same string."""
+    key = (f"{js_str(rule.get('kind', _UNDEFINED))}:{js_str(rule.get('id', _UNDEFINED))}:"
+           f"{js_str(rule.get('cond', _UNDEFINED))}")
+    if rule.get("cond") in ALERT_LIMIT_CONDS:
+        limit = rule.get("limit")
+        if isinstance(limit, (int, float)) and not isinstance(limit, bool):
+            limit = float(limit)
+        key += f":{js_str(rule.get('state') or '')}:{js_str(limit)}"
+    hold = rule.get("hold")
+    if isinstance(hold, int) and not isinstance(hold, bool) and hold > 0:
+        key += f":for{hold}"
+    hours = rule.get("hours")
+    if isinstance(hours, dict):
+        key += f":{js_str(hours.get('mode'))}:{js_str(hours.get('from'))}-{js_str(hours.get('to'))}"
+    return key
+
+
+# ============================================================
+# Level rules (3.78.0): numbers, waits and hours
+# ============================================================
+
+def number_of(value):
+    """A finite number from a device state or a variable, else None.
+
+    True and False are not numbers here (True > 5 would be nonsense), nor is
+    empty text, NaN or infinity. A plain number written as text ("21.5", " -3 ")
+    counts: variables are always text, and the REST API hands custom states
+    back as text. An integer too long for a float is None, not an
+    OverflowError."""
+    if value is None or value is _UNDEFINED or isinstance(value, bool):
+        return None
+    try:
+        if isinstance(value, (int, float)):
+            f = float(value)
+        elif isinstance(value, str):
+            text = value.strip()
+            if not text or not re.fullmatch(r"[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?", text):
+                return None
+            f = float(text)
+        else:
+            return None
+    except (OverflowError, ValueError, TypeError):
+        return None
+    return f if math.isfinite(f) else None
+
+
+def is_level_rule(rule):
+    """True for a rule the level engine judges: above / below, or an on / off
+    rule with a wait or hours. A plain on / off / change rule is not one and
+    keeps the old edge path (judge_device). A "changes" rule with hours stays
+    on the old path too, and only its sending is gated by the hours."""
+    cond = rule.get("cond")
+    if cond in ALERT_LIMIT_CONDS:
+        return True
+    if cond in ("on", "off"):
+        return bool(rule.get("hold")) or isinstance(rule.get("hours"), dict)
+    return False
+
+
+def _states_get(states, key):
+    if states is None or states is _UNDEFINED:
+        return _UNDEFINED
+    try:
+        return states[key]
+    except Exception:
+        return _UNDEFINED
+
+
+def read_level(rule, target):
+    """(level, value) for a level rule against a device or a variable.
+
+    level is True or False when the reading is known, None when it is not:
+    no target, a device in error (it holds its last value, not a present one),
+    a state that is missing or not a number. None never fires and never ends a
+    wait or a kept-back alert; only a known reading does either. value is the
+    number compared (above / below), else None."""
+    if target is None:
+        return None, None
+    cond = rule.get("cond")
+    if rule.get("kind") == "device":
+        if _field(target, "enabled") is False:
+            return None, None
+        err = _field(target, "errorState")
+        if err is not _UNDEFINED and err is not None and str(err).strip():
+            return None, None
+        if cond == "on":
+            return _js_truthy(_field(target, "onState")), None
+        if cond == "off":
+            return not _js_truthy(_field(target, "onState")), None
+        raw = _states_get(_field(target, "states"), rule.get("state"))
+    else:
+        raw = _field(target, "value")
+    value = number_of(raw)
+    limit = number_of(rule.get("limit"))
+    if value is None or limit is None:
+        return None, None
+    if cond == "above":
+        return value > limit, value
+    if cond == "below":
+        return value < limit, value
+    return None, None
+
+
+def number_words(value):
+    """A number as a person writes it: at most two decimals, no trailing
+    zeros, never "-0". 21.0 -> "21", -12.345 -> "-12.35"."""
+    text = f"{round(float(value), 2):.2f}".rstrip("0").rstrip(".")
+    return "0" if text in ("-0", "") else text
+
+
+def minutes_words(minutes):
+    """"1 minute", "10 minutes", "1 hour", "2 hours and 30 minutes"."""
+    m = int(minutes)
+    if m < 60:
+        return f"{m} minute{'' if m == 1 else 's'}"
+    h, r = divmod(m, 60)
+    text = f"{h} hour{'' if h == 1 else 's'}"
+    if r:
+        text += f" and {r} minute{'' if r == 1 else 's'}"
+    return text
+
+
+def clock_words(hhmm):
+    """"22:00" -> "10pm", "06:30" -> "6:30am", "00:00" -> "midnight",
+    "12:00" -> "midday". Anything else is returned as it came."""
+    if not isinstance(hhmm, str) or not ALERT_HHMM_RE.match(hhmm):
+        return str(hhmm)
+    h, m = int(hhmm[:2]), int(hhmm[3:])
+    if m == 0 and h == 0:
+        return "midnight"
+    if m == 0 and h == 12:
+        return "midday"
+    h12 = h % 12 or 12
+    tail = "am" if h < 12 else "pm"
+    return f"{h12}{tail}" if m == 0 else f"{h12}:{m:02d}{tail}"
+
+
+def time_words(t):
+    """A moment as "9:40pm" (local time)."""
+    return clock_words(datetime.fromtimestamp(t).strftime("%H:%M"))
+
+
+def hours_words(hours):
+    """"only between 10pm and 7am", "not between 11pm and 6:30am", or ""."""
+    if not isinstance(hours, dict):
+        return ""
+    word = "only between" if hours.get("mode") == "only" else "not between"
+    return f"{word} {clock_words(hours.get('from'))} and {clock_words(hours.get('to'))}"
+
+
+def in_hours(hours, when):
+    """True when a rule may send at `when` (a datetime). No hours: always.
+    A window whose start is after its end crosses midnight (22:00 to 07:00).
+    "only" sends inside the window, "not" outside it. The start minute is
+    inside, the end minute is not."""
+    if not isinstance(hours, dict):
+        return True
+    try:
+        f = int(hours["from"][:2]) * 60 + int(hours["from"][3:])
+        e = int(hours["to"][:2]) * 60 + int(hours["to"][3:])
+    except Exception:
+        return True
+    m = when.hour * 60 + when.minute
+    inside = (f <= m < e) if f < e else (m >= f or m < e)
+    return inside if hours.get("mode") == "only" else not inside
+
+
+def level_text(rule, value, target_name=None, since=None):
+    """The alert text for a level rule whose condition has just come true
+    (after its wait, if it has one). `since`, when given, is when the
+    condition came true: an alert kept back by the rule's hours says so.
+
+    A rule whose name is not its device's own name (see has_own_name and the
+    stored `own`) is the message itself, so only the reading and the wait are
+    added to it."""
+    name = js_str(rule.get("name", _UNDEFINED))
+    cond = rule.get("cond")
+    flag = rule.get("own")
+    own = flag if isinstance(flag, bool) else has_own_name(rule, target_name)
+    hold = rule.get("hold") if isinstance(rule.get("hold"), int) else 0
+    wait = minutes_words(hold) if hold > 0 else ""
+    if cond in ("on", "off"):
+        word = "on" if cond == "on" else "off"
+        if own:
+            text = f"{name} (for {wait})" if wait else name
+        else:
+            text = f"{name} has been {word} for {wait}" if wait else f"{name} turned {word}"
+    else:
+        word = "above" if cond == "above" else "below"
+        limit = number_of(rule.get("limit"))
+        lim = number_words(limit) if limit is not None else "its limit"
+        now = number_words(value) if value is not None else "unknown"
+        if own:
+            text = f"{name}: now {now}" + (f", for {wait}" if wait else "")
+        elif wait:
+            text = f"{name} has been {word} {lim} for {wait} and is now {now}"
+        else:
+            text = f"{name} went {word} {lim} and is now {now}"
+    if since is not None:
+        text += f" (since {time_words(since)})"
+    return text
 
 
 def device_now(dev):
@@ -211,7 +460,7 @@ def settle_own(rules, have, name_of):
     out = []
     for r in rules:
         r = dict(r)
-        if r.get("kind") != "device" or r.get("cond") not in ("on", "off"):
+        if r.get("kind") != "device" or r.get("cond") not in ALERT_LEVEL_CONDS:
             r.pop("own", None)
         elif not isinstance(r.get("own"), bool):
             r.pop("own", None)
@@ -280,10 +529,15 @@ def _rules_rev(store):
 def validate_rules(rules, default_channels):
     """(clean, errors) for a list of rules sent by a page or an old browser.
 
-    Each rule: {kind, id, cond, name, enabled?, channels?, email?, own?}. A rule with
-    no `channels` key gets `default_channels` (how a rule moved from a browser,
-    which never had channels, is given some). Anything else malformed is an
-    error naming the rule; nothing is saved while there is one."""
+    Each rule: {kind, id, cond, name, enabled?, channels?, email?, own?} and,
+    from 3.78.0, state? and limit? (above / below), hold? (whole minutes, a
+    "for" wait on on / off / above / below), hours? ({mode: only|not, from,
+    to} as HH:MM), priority? (-1, 0 or 1, Pushover only) and sound? (a
+    Pushover sound name). A rule with no `channels` key gets
+    `default_channels` (how a rule moved from a browser, which never had
+    channels, is given some). Anything else malformed is an error naming the
+    rule; nothing is saved while there is one. A key that does not apply to
+    the rule's condition is dropped, not refused."""
     errors = []
     if not isinstance(rules, list):
         return [], ["rules must be a list"]
@@ -340,19 +594,79 @@ def validate_rules(rules, default_channels):
             email = email.strip()
         else:
             email = ""
-        key = rule_key({"kind": kind, "id": rid, "cond": cond})
+        extra, why = _validate_level_fields(r, kind, cond)
+        if why:
+            errors.append(f"{where}: {why}")
+            continue
+        key = rule_key(dict({"kind": kind, "id": rid, "cond": cond}, **extra))
         if key in seen:
-            errors.append(f"{where} repeats rule {seen[key] + 1} (same {kind} and condition)")
+            more = any(k in extra for k in ("limit", "hold", "hours"))
+            errors.append(f"{where} repeats rule {seen[key] + 1} (same {kind} and condition"
+                          f"{', limit, wait and hours' if more else ''})")
             continue
         seen[key] = i
         item = {"kind": kind, "id": rid, "cond": cond, "name": name.strip()[:ALERT_NAME_MAX],
                 "enabled": enabled, "channels": chans}
+        item.update(extra)
         if email:
             item["email"] = email
-        if isinstance(own, bool) and kind == "device" and cond in ("on", "off"):
+        if isinstance(own, bool) and kind == "device" and cond in ALERT_LEVEL_CONDS:
             item["own"] = own
         clean.append(item)
     return clean, errors
+
+
+def _validate_level_fields(r, kind, cond):
+    """({state?, limit?, hold?, hours?, priority?, sound?}, "") for the 3.78.0
+    keys of one rule, or ({}, why) when one is malformed. Defaults are left
+    out of the stored rule, so a rule that uses none of them is stored exactly
+    as before 3.78.0."""
+    out = {}
+    if cond in ALERT_LIMIT_CONDS:
+        limit = r.get("limit")
+        if isinstance(limit, bool) or not isinstance(limit, (int, float)) \
+                or number_of(limit) is None or abs(limit) > ALERT_LIMIT_MAX:
+            return {}, f"a limit must be a number between -{ALERT_LIMIT_MAX:.0f} and {ALERT_LIMIT_MAX:.0f}"
+        out["limit"] = int(limit) if isinstance(limit, int) else float(limit)
+        if kind == "device":
+            state = r.get("state")
+            if not isinstance(state, str) or not ALERT_STATE_RE.match(state):
+                return {}, "choose which of the device's readings to compare (a state name)"
+            out["state"] = state
+    hold = r.get("hold", 0)
+    if hold is None:
+        hold = 0
+    if isinstance(hold, bool) or not isinstance(hold, int) or not 0 <= hold <= ALERT_HOLD_MAX_MIN:
+        return {}, f"'for' must be a whole number of minutes from 0 to {ALERT_HOLD_MAX_MIN}"
+    if hold and cond not in ALERT_LEVEL_CONDS:
+        return {}, "'for' needs a condition that stays true (on, off, above or below), not 'changes'"
+    if hold:
+        out["hold"] = hold
+    hours = r.get("hours")
+    if hours is not None:
+        if not isinstance(hours, dict) or hours.get("mode") not in ALERT_HOURS_MODES:
+            return {}, "hours must say only between or not between"
+        fr, to = hours.get("from"), hours.get("to")
+        if not (isinstance(fr, str) and ALERT_HHMM_RE.match(fr)
+                and isinstance(to, str) and ALERT_HHMM_RE.match(to)):
+            return {}, "hours must be two times written as HH:MM"
+        if fr == to:
+            return {}, "the hours must start and end at different times"
+        out["hours"] = {"mode": hours["mode"], "from": fr, "to": to}
+    priority = r.get("priority", 0)
+    if priority is None:
+        priority = 0
+    if isinstance(priority, bool) or priority not in ALERT_PRIORITIES:
+        return {}, "priority must be -1 (quiet), 0 (normal) or 1 (high)"
+    if priority:
+        out["priority"] = int(priority)
+    sound = r.get("sound")
+    if sound is not None and sound != "":
+        if sound not in ALERT_SOUNDS:
+            return {}, f"{str(sound)[:30]!r} is not a Pushover sound"
+        if sound != ALERT_SOUND_DEFAULT:
+            out["sound"] = sound
+    return out, ""
 
 
 # ============================================================
@@ -381,8 +695,14 @@ class AlertsMixin:
                 "warned":   {},                    # (channel, reason) -> last WARNING time
                 "failing":  set(),                 # channels whose last attempt failed
                 "var_sub":  False,
+                # 3.78.0, level rules: rule_key -> rule, and rule_key ->
+                # {on, since, done, owed} (see _alert_level_seen).
+                "level_rules": {},
+                "level":    {},
+                "gen":      {},
+                "last_tick": 0.0,
             }
-            self._alert_reindex(st)
+            self._alert_reindex(st, seed=False)
         return st
 
     def _alert_rules(self):
@@ -392,19 +712,36 @@ class AlertsMixin:
     def _alerts_active(self):
         return (getattr(self, "cfg_store", None) or {}).get("alertsActive") is not False
 
-    def _alert_reindex(self, st=None):
+    def _alert_reindex(self, st=None, seed=True):
         """Rebuild the lookup the callbacks use: enabled rules by target.
-        Empty while the master switch is off, so a callback costs one dict miss."""
+        Empty while the master switch is off, so a callback costs one dict miss.
+
+        3.78.0: also the level rules by key. A rule that has gone (removed,
+        paused, changed, or every rule switched off) takes its remembered
+        state with it, and the rest are read once on the worker (`seed`), so
+        a rule added while its condition is already true starts its wait now
+        and a plain "goes above" rule stays quiet until the next crossing."""
         st = st or self._alerts()
-        index = {}
+        index, levels = {}, {}
         if self._alerts_active():
             for r in self._alert_rules():
                 if r.get("enabled", True) is not False:
                     index.setdefault((r.get("kind"), r.get("id")), []).append(r)
+                    if is_level_rule(r):
+                        levels[rule_key(r)] = r
         with st["lock"]:
             st["index"] = index
+            st["level_rules"] = levels
+            gone = [k for k in st["level"] if k not in levels]
+            for k in gone:
+                del st["level"][k]
+                st["gen"][k] = st["gen"].get(k, 0) + 1
         if any(k[0] == "variable" for k in index):
             self._alert_subscribe_variables(st)
+        if seed and levels:
+            self._alert_enqueue(st, ("seed",))
+        elif seed and gone:
+            self._alert_enqueue(st, ("state",))
 
     def _alert_subscribe_variables(self, st=None):
         """Variable changes reach the plugin only once it subscribes, and every
@@ -443,13 +780,20 @@ class AlertsMixin:
             if not getattr(new_dev, "enabled", True) or not getattr(orig_dev, "enabled", True):
                 return
             was, now = device_now(orig_dev), device_now(new_dev)
-            if was == now:
-                return                   # a state write that changed nothing we judge
             t = time.time()
+            name = getattr(new_dev, "name", None)
             # Every rule on the device is judged against the SAME earlier
             # reading, so "turns off" beside "turns on" fires too.
             for r in rules:
-                text = judge_device(r, was, now, getattr(new_dev, "name", None))
+                if is_level_rule(r):
+                    # A level rule reads its own state, which may move while
+                    # onState and the display value stay put.
+                    self._alert_level_seen(st, r, read_level(r, orig_dev)[0],
+                                           read_level(r, new_dev), name, t)
+                    continue
+                if was == now:
+                    continue             # a state write that changed nothing we judge
+                text = judge_device(r, was, now, name)
                 if text:
                     self._alert_fire(st, r, text, t)
         except Exception as exc:          # never into Indigo's callback
@@ -468,6 +812,10 @@ class AlertsMixin:
                 return                   # a rename, or the same value written again
             t = time.time()
             for r in rules:
+                if is_level_rule(r):
+                    self._alert_level_seen(st, r, read_level(r, orig_var)[0],
+                                           read_level(r, new_var), getattr(new_var, "name", None), t)
+                    continue
                 text = judge_variable(r, was, after)
                 if text:
                     self._alert_fire(st, r, text, t)
@@ -485,12 +833,23 @@ class AlertsMixin:
         except Exception:
             pass
 
-    def _alert_fire(self, st, rule, text, t):
+    def _alert_fire(self, st, rule, text, t, cool=True):
         """Record one firing and hand its delivery to the worker. In memory
-        only: this runs on the callback thread."""
-        if not st["cooldown"].claim(rule_key(rule), t):
+        only: this runs on the callback thread.
+
+        3.78.0: outside the rule's hours the firing is recorded with no
+        channels and `held` set, so it shows in the recent list as kept back
+        and no page raises it. A kept-back alert sent later, when the hours
+        begin, passes cool=False: the 30 s cooldown is for chattering
+        sensors, not for a message that has been waiting."""
+        if cool and not st["cooldown"].claim(rule_key(rule), t):
             return None
-        chans = [c for c in (rule.get("channels") or []) if c in ALERT_CHANNELS]
+        try:
+            allowed = in_hours(rule.get("hours"), datetime.fromtimestamp(t))
+        except Exception:
+            allowed = True
+        chans = ([c for c in (rule.get("channels") or []) if c in ALERT_CHANNELS]
+                 if allowed else [])
         with st["lock"]:
             st["seq"] = max(st["seq"] + 1, int(t * 1000))
             firing = {"seq": st["seq"], "t": t, "key": rule_key(rule), "text": text,
@@ -498,12 +857,222 @@ class AlertsMixin:
                       "name": rule.get("name"), "cond": rule.get("cond"),
                       "channels": chans, "delivered": [], "failed": [],
                       "pending": any(c != "browser" for c in chans)}
+            if not allowed:
+                firing["held"] = ALERT_HELD_REASON
+            if rule.get("priority") in (-1, 1):
+                firing["priority"] = rule["priority"]
+            if rule.get("sound") in ALERT_SOUNDS:
+                firing["sound"] = rule["sound"]
             st["firings"].appendleft(firing)
         if firing["pending"]:
             self._alert_enqueue(st, ("fire", firing, rule.get("email") or ""))
         else:
             self._alert_enqueue(st, ("save",))
         return firing
+
+    # --------------------------------------------------------
+    # Level rules (3.78.0)
+    # --------------------------------------------------------
+    # Each level rule keeps one small record, st["level"][rule_key]:
+    #   {"on": False}                      its condition is known to be false
+    #   {"on": True, "since": t,           true since t (when it was first seen
+    #    "done": bool, "owed": bool}       true); done = told (or kept back);
+    #                                      owed = kept back by its hours and
+    #                                      still to be sent when they begin
+    # No record means nothing is known yet. A reading that is not known
+    # (None) changes nothing: it neither fires, nor ends a wait, nor clears a
+    # kept-back alert. Only a known false reading ends an episode.
+    #
+    # Every change to a record bumps st["gen"][key]. The worker reads Indigo
+    # outside the lock, so the seed and the tick note the count first and act
+    # only if no callback has changed the record meanwhile (review 10-12-2026).
+    # A record is marked told under the lock BEFORE its alert is queued, so the
+    # worker always saves the told state first, and a stop mid-delivery cannot
+    # make a restart send it again.
+
+    @staticmethod
+    def _level_told(rule, t):
+        """The `owed` flag for an alert sent now: kept back by its hours."""
+        try:
+            return not in_hours(rule.get("hours"), datetime.fromtimestamp(t))
+        except Exception:
+            return False
+
+    def _level_set(self, st, key, entry):
+        """Replace a record and bump its count. Call with st["lock"] held."""
+        st["level"][key] = entry
+        st["gen"][key] = st["gen"].get(key, 0) + 1
+
+    def _alert_level_seen(self, st, rule, was_level, now_pair, target_name, t):
+        """A level rule's device or variable has changed. Callback thread:
+        in memory only (the record is saved by the worker)."""
+        level, value = now_pair
+        if level is None:
+            return
+        key = rule_key(rule)
+        hold = rule.get("hold") or 0
+        fire = changed = False
+        with st["lock"]:
+            if key not in st["level_rules"]:
+                return
+            entry = st["level"].get(key)
+            if level is False:
+                if entry is None or entry.get("on") or entry.get("owed"):
+                    self._level_set(st, key, {"on": False})
+                    changed = True
+            elif entry is not None and entry.get("on"):
+                pass                     # still true: the episode goes on
+            elif entry is None and was_level is True:
+                # First sight, and it was already true before this change: not
+                # a new episode, so a plain rule stays quiet. A rule with a
+                # wait starts counting from now.
+                self._level_set(st, key, {"on": True, "since": t, "done": hold == 0, "owed": False})
+                changed = True
+            else:
+                fire = hold == 0
+                self._level_set(st, key, {"on": True, "since": t, "done": fire,
+                                          "owed": fire and self._level_told(rule, t)})
+                changed = True
+        if fire:
+            self._alert_level_send_safe(st, rule, value, target_name, t)
+        elif changed:
+            self._alert_enqueue(st, ("state",))
+
+    def _alert_level_send(self, st, rule, value, target_name, t, since=None):
+        """Record and queue a level rule's alert. Its record is already marked.
+        No cooldown: a level rule tells once per episode by itself, and a
+        cooldown here once swallowed a kept-back alert for good (review
+        10-12-2026). `since` is given for a kept-back alert now being sent."""
+        return self._alert_fire(st, rule, level_text(rule, value, target_name, since), t, cool=False)
+
+    def _alert_read_now(self, rule):
+        """(level, value, name) for a rule's device or variable as it is now.
+        Worker thread. (None, None, None) when it cannot be read."""
+        try:
+            if rule.get("kind") == "device":
+                target = indigo.devices[rule.get("id")]
+            else:
+                target = indigo.variables[rule.get("id")]
+        except Exception:
+            return None, None, None
+        try:
+            level, value = read_level(rule, target)
+        except Exception:
+            return None, None, None
+        return level, value, getattr(target, "name", None)
+
+    def _alert_seed_levels(self, st):
+        """Read every level rule's device or variable once (worker thread),
+        after startup or a save. A rule with no record yet that is already
+        true starts an episode: a rule with a wait counts from now, a plain
+        one is marked told, so saving a rule (or restarting) never sends an
+        alert for something that was already so. A rule whose record says
+        false and that is now true became true while nobody was watching (the
+        plugin was stopped), which is a real new episode."""
+        with st["lock"]:
+            rules = dict(st["level_rules"])
+            gens = {k: st["gen"].get(k, 0) for k in rules}
+        now = time.time()
+        fire = []
+        for key, rule in rules.items():
+            level, value, name = self._alert_read_now(rule)
+            if level is None:
+                continue
+            hold = rule.get("hold") or 0
+            with st["lock"]:
+                if key not in st["level_rules"] or st["gen"].get(key, 0) != gens[key]:
+                    continue             # a callback has had its say since
+                cur = st["level"].get(key)
+                if level is False:
+                    if cur is None or cur.get("on") or cur.get("owed"):
+                        self._level_set(st, key, {"on": False})
+                elif cur is None:
+                    self._level_set(st, key, {"on": True, "since": now, "done": hold == 0, "owed": False})
+                elif not cur.get("on"):
+                    self._level_set(st, key, {"on": True, "since": now, "done": hold == 0,
+                                              "owed": hold == 0 and self._level_told(rule, now)})
+                    if hold == 0:
+                        fire.append((rule, value, name))
+        self._save_alert_state()
+        for rule, value, name in fire:
+            self._alert_level_send_safe(st, rule, value, name, now)
+
+    def _alert_tick(self, st, now=None):
+        """Worker thread, every ALERT_TICK_S: send the alert of every rule
+        whose wait has run out with its condition still true, and every
+        kept-back alert whose hours have begun with its condition still true.
+        Each is read again first: a false reading ends the episode, an unknown
+        one leaves it to be looked at on the next tick."""
+        now = time.time() if now is None else now
+        with st["lock"]:
+            st["last_tick"] = now
+            work = []
+            for key, e in st["level"].items():
+                rule = st["level_rules"].get(key)
+                if rule is None or not e.get("on"):
+                    continue
+                hold = rule.get("hold") or 0
+                due = (not e.get("done") and hold > 0 and now >= e.get("since", now) + hold * 60)
+                if due or e.get("owed"):
+                    work.append((key, rule, dict(e), st["gen"].get(key, 0)))
+        if not work:
+            return 0
+        changed = 0
+        send = []
+        when = datetime.fromtimestamp(now)
+        for key, rule, e, gen in work:
+            if e.get("owed") and not in_hours(rule.get("hours"), when):
+                continue
+            level, value, name = self._alert_read_now(rule)
+            if level is None:
+                continue
+            with st["lock"]:
+                # A callback changed it meanwhile (ended it, or began another).
+                if st["gen"].get(key, 0) != gen or key not in st["level_rules"]:
+                    continue
+                changed += 1
+                if level is False:
+                    self._level_set(st, key, {"on": False})
+                    continue
+                self._level_set(st, key, {"on": True, "since": e.get("since", now), "done": True,
+                                          "owed": self._level_told(rule, now)})
+            send.append((rule, value, name, e.get("since") if e.get("owed") else None))
+        if changed:
+            self._save_alert_state()
+        sent = 0
+        for rule, value, name, since in send:
+            if self._alert_level_send_safe(st, rule, value, name, now, since=since):
+                sent += 1
+        return sent
+
+    def _alert_level_send_safe(self, st, rule, value, name, t, since=None):
+        """_alert_level_send for the worker's batches: one that fails is
+        marked owed again, so it is tried on the next tick, and does not stop
+        the rest (second review 10-12-2026). Logged once per rule."""
+        try:
+            self._alert_level_send(st, rule, value, name, t, since=since)
+            st.get("send_failed", set()).discard(rule_key(rule))
+            return True
+        except Exception as exc:
+            key = rule_key(rule)
+            with st["lock"]:
+                e = st["level"].get(key)
+                if e and e.get("on"):
+                    e["owed"] = True
+                    if since is None:
+                        e["since"] = e.get("since", t)
+                failed = st.setdefault("send_failed", set())
+                first = key not in failed
+                failed.add(key)
+            self._alert_enqueue(st, ("state",))      # the owed mark, to disk
+            if first:
+                try:
+                    log(f"[Alerts] the alert for {rule.get('name')!r} could not be made "
+                        f"({type(exc).__name__}: {exc}); it is tried again every few seconds",
+                        level="WARNING")
+                except Exception:
+                    pass
+            return False
 
     # --------------------------------------------------------
     # The worker (all sending and file writing happens here)
@@ -527,7 +1096,8 @@ class AlertsMixin:
 
     def _stop_alert_worker(self):
         """Wake the worker and wait a second at most (the shutdown budget).
-        Deliveries still queued are dropped: the plugin is going away."""
+        Deliveries still queued are not sent now: the plugin is going away.
+        A level rule's one is left owed, to be sent after the restart."""
         st = self.__dict__.get("_alert_store")
         if not st:
             return
@@ -537,14 +1107,50 @@ class AlertsMixin:
         if th is not None and th.is_alive():
             th.join(timeout=1.0)
         st["thread"] = None
+        # 3.78.0: an alert still queued is not sent now. A level rule's record
+        # was marked told before it was queued, so mark it owed instead: after
+        # the restart the tick sends it, "(since ...)", if it is still so
+        # (second review 10-12-2026). The firing itself stays pending, which
+        # the load turns into "the plugin stopped before it was sent".
+        unsent = 0
+        while True:
+            try:
+                job = st["queue"].get_nowait()
+            except queue.Empty:
+                break
+            if not job or job[0] != "fire":
+                continue
+            unsent += 1
+            key = job[1].get("key")
+            with st["lock"]:
+                e = st["level"].get(key)
+                # Only the episode that queued it (marked told): a newer one
+                # still in its wait keeps its wait.
+                if key in st["level_rules"] and e and e.get("on") and e.get("done"):
+                    e["owed"] = True
+        try:
+            if unsent:
+                self._save_alert_firings()
+            if st["level"]:
+                self._save_alert_state()
+        except Exception:
+            pass
 
     def _alert_worker_main(self, st):
         while True:
-            job = st["queue"].get()
+            # 3.78.0: a timed wait, so a level rule's wait runs out and a
+            # kept-back alert goes when its hours begin even when nothing else
+            # is happening. With no level rules a tick is one dict walk.
+            try:
+                job = st["queue"].get(timeout=ALERT_TICK_S)
+            except queue.Empty:
+                job = ("tick",)
             if job is None or st["stop"].is_set():
                 return
             try:
                 self._alert_run_job(st, job)
+                if job[0] != "tick" and time.time() - st.get("last_tick", 0.0) >= ALERT_TICK_S:
+                    self._alert_tick(st)
             except Exception as exc:       # one bad job must not end the worker
                 try:
                     log(f"[Alerts] delivery job failed: {type(exc).__name__}: {exc}",
@@ -556,6 +1162,10 @@ class AlertsMixin:
         kind = job[0]
         if kind == "fire":
             _, firing, email = job
+            # A level rule's record is already marked told: write it before
+            # the slow send, so a stop part-way cannot repeat it on restart.
+            if st["level"]:
+                self._save_alert_state()
             wanted = [c for c in firing["channels"] if c != "browser"]
             results = self._alert_deliver(wanted, firing["text"], email=email, rule=firing)
             with st["lock"]:
@@ -568,6 +1178,14 @@ class AlertsMixin:
             self._save_alert_firings()
         elif kind == "save":
             self._save_alert_firings()
+            if st["level"]:
+                self._save_alert_state()
+        elif kind == "tick":
+            self._alert_tick(st)
+        elif kind == "seed":
+            self._alert_seed_levels(st)
+        elif kind == "state":
+            self._save_alert_state()
         elif kind == "test":
             _, channels = job
             results = self._alert_deliver(channels, ALERT_TEST_TEXT, test=True)
@@ -587,7 +1205,7 @@ class AlertsMixin:
         for ch in channels:
             try:
                 if ch == "pushover":
-                    ok, reason = self._alert_send_pushover(text)
+                    ok, reason = self._alert_send_pushover(text, rule=rule)
                 elif ch == "email":
                     ok, reason = self._alert_send_email(text, email, rule=rule)
                 elif ch == "browser":
@@ -628,19 +1246,25 @@ class AlertsMixin:
             return None, "Pushover plugin not running"
         return plug, ""
 
-    def _alert_send_pushover(self, text):
+    def _alert_send_pushover(self, text, rule=None):
+        """`rule` (the firing record) may carry its rule's priority (-1 quiet,
+        1 high; 3.78.0) and sound. Priorities go to the Pushover plugin as
+        text, as it expects."""
         user = self._alert_pushover_user()
         if not user:
             return False, "no Pushover user key (PUSHOVER_USER_TOKEN)"
         plug, why = self._alert_pushover_plugin()
         if plug is None:
             return False, why
+        rule = rule or {}
+        priority = rule.get("priority") if rule.get("priority") in ALERT_PRIORITIES else 0
+        sound = rule.get("sound") if rule.get("sound") in ALERT_SOUNDS else ALERT_SOUND_DEFAULT
         props = {
             "msgTitle":    self._alert_title(),
             "msgUser":     user,
             "msgBody":     text,
-            "msgSound":    "vibrate",
-            "msgPriority": "0",
+            "msgSound":    sound,
+            "msgPriority": str(priority),
         }
         try:
             plug.executeAction("send", props=props)
@@ -673,8 +1297,12 @@ class AlertsMixin:
                          f"{rule.get('cond')}).")
         lines += ["", "Sent by the Dashboards plugin. The rules are on the dashboards' "
                       "Alerts page."]
+        # A high-priority rule (3.78.0) says so at the front of the subject,
+        # where a mail list shows it.
+        urgent = "Urgent: " if rule and rule.get("priority") == 1 else ""
         try:
-            indigo.server.sendEmailTo(to, subject=f"{title}: {text}"[:200], body="\n".join(lines))
+            indigo.server.sendEmailTo(to, subject=f"{urgent}{title}: {text}"[:200],
+                                      body="\n".join(lines))
         except Exception as exc:
             return False, f"Indigo could not send the email: {str(exc)[:160]}"
         return True, "sent"
@@ -763,19 +1391,43 @@ class AlertsMixin:
         """(state, now_text, current_name) for a rule's device or variable:
         state is "ok", "disabled" or "missing"."""
         try:
+            limit_rule = rule.get("cond") in ALERT_LIMIT_CONDS
             if rule.get("kind") == "device":
                 dev = indigo.devices[rule.get("id")]
                 if not getattr(dev, "enabled", True):
                     return "disabled", "disabled", dev.name
+                if limit_rule:
+                    return "ok", self._alert_limit_now(rule, dev), dev.name
                 # A device in error holds its last value, not a present one
                 # (review 26-11-2026): say so beside it.
                 if str(getattr(dev, "errorState", "") or "").strip():
                     return "ok", f"not answering, last {device_text(device_now(dev))}", dev.name
                 return "ok", device_text(device_now(dev)), dev.name
             var = indigo.variables[rule.get("id")]
+            if limit_rule:
+                return "ok", self._alert_limit_now(rule, var), var.name
             return "ok", js_str(var.value), var.name
         except Exception:
             return "missing", "deleted in Indigo", ""
+
+    @staticmethod
+    def _alert_limit_now(rule, target):
+        """What an above / below rule compares right now, in words: the
+        number, or why there is none (3.78.0). Never a bare blank: a rule
+        that can never fire must say so on the page."""
+        if rule.get("kind") == "device":
+            raw = _states_get(_field(target, "states"), rule.get("state"))
+            if raw is _UNDEFINED:
+                return f"has no reading called {rule.get('state')}"
+        else:
+            raw = _field(target, "value")
+        value = number_of(raw)
+        if value is None:
+            return f"{js_str(raw)[:30]!r} is not a number"
+        text = number_words(value)
+        if rule.get("kind") == "device" and str(getattr(target, "errorState", "") or "").strip():
+            return f"not answering, last {text}"
+        return text
 
     # --------------------------------------------------------
     # Firings that survive a restart
@@ -813,6 +1465,70 @@ class AlertsMixin:
                 self.__dict__["_alert_save_logged"] = True
                 log(f"[Alerts] could not save the recent alerts list ({exc}); it is kept "
                     f"in memory until the plugin restarts", level="WARNING")
+
+    def _alert_state_path(self):
+        return os.path.join(os.path.dirname(self._alert_firings_path()), "alert_state.json")
+
+    def _save_alert_state(self):
+        """Write the level rules' records (3.78.0) beside the firings (0600,
+        atomic). Worker thread only; a failure is logged once."""
+        st = self._alerts()
+        with st["lock"]:
+            data = {"v": 1, "level": {k: dict(e) for k, e in st["level"].items()}}
+        try:
+            path = self._alert_state_path()
+            text = json.dumps(data, allow_nan=False)
+            tmp = f"{path}.tmp.{threading.get_ident()}"
+            try:
+                fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                    fh.write(text)
+                os.replace(tmp, path)
+            except BaseException:
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
+                raise
+        except Exception as exc:
+            if not self.__dict__.get("_alert_state_logged"):
+                self.__dict__["_alert_state_logged"] = True
+                log(f"[Alerts] could not save what the number and timed rules have seen ({exc}); "
+                    f"after a restart they start again from what they read then", level="WARNING")
+
+    def _load_alert_state(self):
+        """Read the level rules' records back at startup, before the rules are
+        indexed (which drops the records of rules that have gone). A record
+        that is malformed is dropped by itself; a file that cannot be read
+        starts empty. Returns how many records were kept."""
+        st = self._alerts()
+        try:
+            path = self._alert_state_path()
+            if not os.path.isfile(path):
+                return 0
+            with open(path, encoding="utf-8") as fh:
+                data = json.load(fh)
+        except Exception as exc:
+            log(f"[Alerts] the saved state of the number and timed rules could not be read "
+                f"({exc}); they start again from what they read now", level="WARNING")
+            return 0
+        kept = {}
+        raw = data.get("level") if isinstance(data, dict) else None
+        for key, e in (raw.items() if isinstance(raw, dict) else []):
+            if not isinstance(key, str) or not isinstance(e, dict) or not isinstance(e.get("on"), bool):
+                continue
+            if not e["on"]:
+                kept[key] = {"on": False}
+                continue
+            since = e.get("since")
+            if isinstance(since, bool) or not isinstance(since, (int, float)) \
+                    or not math.isfinite(since):
+                continue
+            kept[key] = {"on": True, "since": float(since), "done": e.get("done") is True,
+                         "owed": e.get("owed") is True}
+        with st["lock"]:
+            st["level"] = kept
+        return len(kept)
 
     def _load_alert_firings(self):
         """Read the list back at startup. Anything malformed is dropped; a
@@ -882,10 +1598,19 @@ class AlertsMixin:
 
     def _alert_full_view(self):
         status = self._alert_channel_status()
+        st = self._alerts()
+        with st["lock"]:
+            episodes = {k: dict(e) for k, e in st["level"].items()}
         rules = []
         for r in self._alert_rules():
             state, now_text, current = self._alert_target(r)
-            rules.append(dict(r, target=state, now=now_text, targetName=current))
+            row = dict(r, target=state, now=now_text, targetName=current)
+            # 3.78.0: what a level rule has seen, so the page can say "true
+            # since 9:40pm, sends at 9:50pm" or "kept back until its hours".
+            ep = episodes.get(rule_key(r)) if is_level_rule(r) else None
+            if ep is not None:
+                row["episode"] = ep
+            rules.append(row)
         addr, src = self._alert_default_email()
         store = getattr(self, "cfg_store", None) or {}
         rows, seq = self._alert_firings_view(0)
@@ -904,6 +1629,11 @@ class AlertsMixin:
             "seq": seq,
             "browserWindow": ALERT_BROWSER_WINDOW_S,
             "now": time.time(),
+            # 3.78.0: the choices the Add form offers, from the one list the
+            # save is checked against.
+            "sounds": list(ALERT_SOUNDS),
+            "holdMax": ALERT_HOLD_MAX_MIN,
+            "limitMax": ALERT_LIMIT_MAX,
         }
 
     def handleSaveAlertRules(self, action, dev=None, callerWaitingForResult=True):

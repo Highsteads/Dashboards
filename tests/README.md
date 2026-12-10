@@ -34,6 +34,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_alert_callbacks.py` | The alert rules fire from Indigo's own change callbacks, with |
 | `test_alert_delivery.py` | How a fired alert rule reaches the owner (3.47.0): Pushover |
 | `test_alert_endpoints.py` | The Alerts page's endpoints (3.47.0). alertRules hands the page |
+| `test_alert_level_rules.py` | The 3.78.0 alert rules (competitor review wave 3): a number |
 | `test_alert_rules_engine.py` | The alert rules are judged by the plugin now (3.47.0), in a |
 | `test_alerts_page_server.mjs` | alerts.html edits the rules in the PLUGIN (3.47.0), not in |
 | `test_alerts_settled_rows.mjs` | Node contract test for alerts.html's log-watch row renderer. |
@@ -252,6 +253,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_verify_pin.py` | handleVerifyPin — the control-PIN speed bump. Had no tests at |
 | `test_version_consistency.py` | Fails when the version signals disagree — the bundle's |
 | `test_vpp_card.mjs` | Contract tests for the Cost page's Grid events (Axle VPP) card. |
+| `test_wall_panel.mjs` | Wall-panel mode (3.78.0, competitor review wave 3). Drives the |
 | `test_weather_thread_restart.py` | A Configure save that restarts the weather thread while a fetch |
 | `test_webrtc_route.py` | Contract tests for the WHEP signalling forward (v2.68.0) — |
 | `test_when_to_run.mjs` | The "When to run it" card on the Energy page (v3.34.0), which |

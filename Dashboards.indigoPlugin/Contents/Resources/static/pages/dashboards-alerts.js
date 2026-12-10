@@ -37,9 +37,17 @@
  *              on / turns off rule whose name differs from it reads as that
  *              name alone (hasOwnName). A rule carrying `own`, settled by
  *              the plugin at save, is believed over that comparison.
- * Author:      CliveS & Claude
- * Date:        25-09-2026
- * Version:     2.0
+ *
+ *              2.1 (3.78.0): rules can compare a number with a limit (above /
+ *              below), wait until a condition has held ("for"), keep to hours
+ *              and carry a Pushover priority and sound. The PLUGIN alone
+ *              judges those (alerts_mixin.py); here are only ruleKey (built
+ *              the same way, so the page can spot a repeat), ruleSummary and
+ *              episodeText (what the rule list says), and firingOutcome's
+ *              "kept back" for an alert that came outside its rule's hours.
+ * Author:      CliveS & Claude; Claude Opus 5.5 (2.1)
+ * Date:        10-12-2026
+ * Version:     2.1
  */
 
 (function (root) {
@@ -74,7 +82,74 @@
   }
 
   /* ── what a rule means (pure; the plugin's Python is held to these) ─── */
-  function ruleKey(r) { return r.kind + ':' + r.id + ':' + r.cond; }
+  /* kind:id:cond, then (3.78.0) everything else that decides when a rule
+     fires: ":<state>:<limit>" for above / below, ":for<minutes>" for a wait,
+     ":<mode>:<from>-<to>" for hours. alerts_mixin.rule_key builds the same
+     string (tests/lib/alert_rule_cases.json holds both to it). */
+  function ruleKey(r) {
+    var key = r.kind + ':' + r.id + ':' + r.cond;
+    if (r.cond === 'above' || r.cond === 'below') {
+      key += ':' + (r.state || '') + ':' + (typeof r.limit === 'number' ? String(r.limit) : String(r.limit));
+    }
+    if (typeof r.hold === 'number' && Math.floor(r.hold) === r.hold && r.hold > 0) key += ':for' + r.hold;
+    if (r.hours && typeof r.hours === 'object') key += ':' + r.hours.mode + ':' + r.hours.from + '-' + r.hours.to;
+    return key;
+  }
+
+  /* ── what the rule list says (3.78.0) ──────────────────────────────── */
+  /* "22:00" -> "10pm", "06:30" -> "6:30am", as alerts_mixin.clock_words. */
+  function clockWords(hhmm) {
+    var m = /^([01][0-9]|2[0-3]):([0-5][0-9])$/.exec(String(hhmm));
+    if (!m) return String(hhmm);
+    var h = +m[1], mm = +m[2];
+    if (!h && !mm) return 'midnight';
+    if (h === 12 && !mm) return 'midday';
+    var h12 = (h % 12) || 12, tail = h < 12 ? 'am' : 'pm';
+    return mm ? h12 + ':' + m[2] + tail : h12 + tail;
+  }
+  function timeWords(tSeconds) {
+    var d = new Date(tSeconds * 1000);
+    var two = function (n) { return (n < 10 ? '0' : '') + n; };
+    return clockWords(two(d.getHours()) + ':' + two(d.getMinutes()));
+  }
+  function minutesWords(m) {
+    if (m < 60) return m + (m === 1 ? ' minute' : ' minutes');
+    var h = Math.floor(m / 60), r = m % 60;
+    return h + (h === 1 ? ' hour' : ' hours') + (r ? ' and ' + r + (r === 1 ? ' minute' : ' minutes') : '');
+  }
+  function hoursWords(hours) {
+    if (!hours || typeof hours !== 'object') return '';
+    return (hours.mode === 'only' ? 'only between ' : 'not between ')
+      + clockWords(hours.from) + ' and ' + clockWords(hours.to);
+  }
+  var COND_WORDS = { on: 'turns on', off: 'turns off', change: 'changes',
+                     above: 'goes above', below: 'goes below' };
+  var PRIORITY_WORDS = { '-1': 'quiet', '1': 'high priority' };
+  /* "goes above -12 (temperature) · for 10 minutes · only between 10pm and
+     7am · high priority · siren". The parts a rule does not use are left
+     out, so an old rule reads "turns on" as it always did. */
+  function ruleSummary(r) {
+    var bits = [COND_WORDS[r.cond] || String(r.cond)];
+    if (r.cond === 'above' || r.cond === 'below') {
+      bits[0] += ' ' + r.limit + (r.kind === 'device' && r.state ? ' (' + r.state + ')' : '');
+    }
+    if (r.hold > 0) bits.push('for ' + minutesWords(r.hold));
+    if (r.hours) bits.push(hoursWords(r.hours));
+    if (PRIORITY_WORDS[String(r.priority)]) bits.push(PRIORITY_WORDS[String(r.priority)]);
+    if (r.sound && r.sound !== 'vibrate') bits.push('sound: ' + r.sound);
+    return bits.join(' · ');
+  }
+  /* What a level rule has seen, from the plugin's `episode` record, or ''. */
+  function episodeText(r) {
+    var e = r && r.episode;
+    if (!e || !e.on) return '';
+    var since = typeof e.since === 'number' ? timeWords(e.since) : 'a while';
+    if (e.owed) return 'kept back since ' + since + '; sends when its hours begin, if still so';
+    if (!e.done && r.hold > 0) {
+      return 'true since ' + since + '; sends at ' + timeWords(e.since + r.hold * 60) + ' if it holds';
+    }
+    return 'true since ' + since + '; told';
+  }
   function deviceNow(d) {
     var ui = d.displayStateValUi;
     return { on: !!d.onState, ui: String(ui === null || ui === undefined ? '' : ui) };
@@ -150,6 +225,7 @@
   /* "pushover sent · email failed (no address) · browser". */
   function firingOutcome(f) {
     var bits = [];
+    if (f.held) bits.push(String(f.held));
     (f.delivered || []).forEach(function (c) { bits.push(c + ' sent'); });
     (f.failed || []).forEach(function (x) { bits.push(x.channel + ' failed (' + x.reason + ')'); });
     if (f.pending) bits.push('sending…');
@@ -320,6 +396,8 @@
 
   var API = {
     ruleKey: ruleKey, deviceNow: deviceNow, deviceText: deviceText,
+    ruleSummary: ruleSummary, episodeText: episodeText, clockWords: clockWords,
+    minutesWords: minutesWords, hoursWords: hoursWords,
     judgeDevice: judgeDevice, judgeVariable: judgeVariable, hasOwnName: hasOwnName,
     loadLegacy: loadLegacy, clearLegacy: clearLegacy, migrationRules: migrationRules,
     channelLine: channelLine, firingOutcome: firingOutcome, pickFirings: pickFirings,
