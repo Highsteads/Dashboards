@@ -7,7 +7,7 @@
 #              page (3.69.0) for every plug that measures its own energy.
 # Author:      CliveS & Claude Opus 5.5
 # Date:        08-11-2026 19:30
-# Version:     1.1
+# Version:     1.2
 #
 # 1.1 (08-11-2026): a small step back in a reading is jitter, not a restart
 #     (is_restart) - the Air page's "today" was counting the day again at each
@@ -213,11 +213,24 @@ Z2M_PLUGIN = "com.clives.indigoplugin.z2mbridge"
 ESPHOME_PLUGIN = "com.clives.indigoplugin.esphomebridge"
 
 
-def meter_for(plugin_id, state_keys):
+def _shelly_has_no_meter(type_id, props):
+    """A ShellyDirect relay with no power monitoring (has_pm false) still has
+    the metering states Devices.xml declares for every relay, never written.
+    Only relays: ShellyDirect writes an energy meter's states whatever its
+    has_pm says, and its catalogue has has_pm false for several of them.
+    A device with no has_pm counts as metered, as ShellyDirect reads it."""
+    if type_id != "shellyRelay":
+        return False
+    return str((props or {}).get("has_pm", True)).strip().lower() == "false"
+
+
+def meter_for(plugin_id, state_keys, type_id="", props=None):
     """(state, column, kind) for a device that measures its own energy, or
-    None. state_keys is the device's states, or just their names."""
+    None. state_keys is the device's states, or just their names; type_id and
+    props (the owning plugin's) tell an unmetered Shelly relay apart."""
     keys = set(state_keys or ())
-    if plugin_id == SHELLY_PLUGIN and "energyKwhToday" in keys:
+    if (plugin_id == SHELLY_PLUGIN and "energyKwhToday" in keys
+            and not _shelly_has_no_meter(type_id, props)):
         return ("energyKwhToday", "energykwhtoday", "daily")
     if plugin_id == Z2M_PLUGIN and "energy" in keys:
         return ("energy", "energy", "lifetime")

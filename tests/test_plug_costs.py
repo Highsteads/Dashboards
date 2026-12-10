@@ -101,6 +101,36 @@ def test_which_state_a_plug_counts_in(plugin_id, keys, want):
     assert C.meter_for(plugin_id, keys) == want
 
 
+@pytest.mark.parametrize("type_id, props, metered", [
+    ("shellyRelay", {"has_pm": False}, False),
+    ("shellyRelay", {"has_pm": "false"}, False),     # after a dialog save
+    ("shellyRelay", {"has_pm": True}, True),
+    ("shellyRelay", {"has_pm": "true"}, True),
+    ("shellyRelay", {}, True),                       # ShellyDirect's own default
+    ("shellyRelay", None, True),
+    ("shellyEM", {"has_pm": False}, True),           # written whatever has_pm says
+])
+def test_a_relay_with_no_power_monitoring_is_not_a_meter(type_id, props, metered):
+    C, _ = mods()
+    got = C.meter_for("com.clives.indigoplugin.shellydirect", ["energyKwhToday"], type_id, props)
+    assert (got is not None) is metered
+
+
+def test_the_plugs_list_reads_has_pm_from_the_owning_plugins_props(monkeypatch):
+    load_plugin_module()
+    import plugs_mixin
+    shelly = "com.clives.indigoplugin.shellydirect"
+
+    def dev(i, has_pm):
+        return types.SimpleNamespace(
+            id=i, enabled=True, pluginId=shelly, deviceTypeId="shellyRelay",
+            states={"energyKwhToday": 0.0}, pluginProps={},
+            globalProps={shelly: {"has_pm": has_pm}})
+
+    monkeypatch.setattr(plugs_mixin.indigo, "devices", [dev(1, True), dev(2, False)])
+    assert [d.id for d, _m in bare_plugin()._plug_meters()] == [1]
+
+
 # ---- 3: each day at its own rate ------------------------------------------
 
 def test_a_day_is_priced_at_the_rate_published_for_it(london):
@@ -212,6 +242,7 @@ def producer_rig(monkeypatch, tmp_path, today):
     p._history = lambda: _Hist(db)
     p._plug_ledger_path = lambda: str(tmp_path / "plug_costs.json")
     dev = types.SimpleNamespace(id=7, name="Kettle Plug", enabled=True, folderId=0, errorState="",
+                                deviceTypeId="shellyRelay", globalProps={},
                                 pluginId="com.clives.indigoplugin.shellydirect",
                                 states={"energyKwhToday": 0.401})
     fake = types.SimpleNamespace(

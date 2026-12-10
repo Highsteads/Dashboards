@@ -6,7 +6,7 @@ nav_order: 28
 
 # Plugs — `plugs.html`
 
-What every plug that measures its own energy costs a day, one by one and all of them together. It finds the plugs itself: Shelly plugs added with ShellyDirect, Zigbee plugs added with the Zigbee2MQTT Bridge, and ESPHome power monitors, wherever they report their energy. Reach it from the **Plugs** tile on the menu, or from the foot of the Cost page.
+What every plug that measures its own energy costs a day, one by one and all of them together. It finds the plugs itself: Shelly plugs added with ShellyDirect, Zigbee plugs added with the Zigbee2MQTT Bridge, and ESPHome power monitors, wherever they report their energy. A Shelly relay with no power monitoring is left off. Reach it from the **Plugs** tile on the menu, or from the foot of the Cost page.
 
 ## Down the page
 

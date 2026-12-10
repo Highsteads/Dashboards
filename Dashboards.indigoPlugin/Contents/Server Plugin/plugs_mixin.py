@@ -22,7 +22,7 @@
 #              Plugin inherits this.
 # Author:      CliveS & Claude Opus 5.5
 # Date:        08-11-2026 19:45
-# Version:     1.0
+# Version:     1.1
 
 try:
     import indigo
@@ -219,7 +219,9 @@ class PlugsMixin:
             try:
                 if not dev.enabled:
                     continue
-                meter = C.meter_for(dev.pluginId, dev.states.keys())
+                # globalProps: another plugin's pluginProps read empty here.
+                meter = C.meter_for(dev.pluginId, dev.states.keys(), dev.deviceTypeId,
+                                    dev.globalProps.get(dev.pluginId))
             except Exception:
                 continue
             if meter:
