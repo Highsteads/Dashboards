@@ -1,0 +1,218 @@
+// Filename:    test_floorplan_view.mjs
+// Description: Node contract test for FloorPlanView (floorplan-view.js), the
+//              Floor plan page (3.81.0). It loads the real DashTile and
+//              DashAction, so a room is read exactly as the room pages read
+//              it. The plan and devices are made up.
+// Author:      CliveS & Claude Opus 5.5
+// Date:        14-12-2026
+// Version:     1.1 (14-12-2026, after review: doors, fire, leak sensors, not reading, dot placement, sizes)
+//
+// Run: node tests/test_floorplan_view.mjs   (exit 0 = pass)
+
+import fs from "node:fs";
+import vm from "node:vm";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { checkOk as check, done } from "./lib/check.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
+const ctx = { window: { INDIGO_CONFIG: { serverTz: "Europe/London" } }, console, Date, Math, JSON, Intl, setTimeout, clearTimeout };
+ctx.window.window = ctx.window;
+vm.createContext(ctx);
+for (const f of ["dashboards-ui.js", "dashboards-action.js", "dashboards-controls.js", "floorplan-view.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(PAGES, f), "utf8"), ctx);
+}
+const V = ctx.window.FloorPlanView;
+check(!!(V && ctx.window.DashTile && ctx.window.DashAction), "the page's readers load together");
+
+const PLAN = { width: 400, height: 300,
+    rooms: [{ room: "Kitchen", label: "Kitchen", points: [[0, 0], [200, 0], [200, 150], [0, 150]] },
+            { room: "Hall", label: "Hall", at: [300, 60], points: [[200, 0], [400, 0], [400, 300], [300, 300], [300, 100], [200, 100]] },
+            { room: "Hall", label: "", points: [[0, 150], [100, 150], [100, 300], [0, 300]] },
+            { room: "Attic", label: "Attic", points: [[100, 150], [300, 150], [300, 300], [100, 300]] }],
+    shapes: [{ label: "Cupboard", points: [[150, 100], [200, 100], [200, 150], [150, 150]] }] };
+const ROOMS = {
+    Kitchen: { lights: [1, 2], windows: [3], motion: [4], radiators: [5] },
+    Hall: { lights: [6], windows: [7], radiators: [8, 9], mainLight: [6],
+            doors: [{ deviceId: 20, label: "Garage Door", openAction: 1, closeAction: 2 }] },
+    Lounge: { lights: [30, 31], openLoop: [31], motion: [32, 33], radiators: [34, 35] },
+    Garage: { lights: [10], windows: [] },
+    Porch: { doors: [{ statusContactId: 40, relayIds: [41], label: "Side", openWhenContactOnState: true }] },
+    "Server Room": { extras: [11], plugs: [12] }
+};
+const now = Date.now();
+const fresh = Math.floor(now / 1000);
+const dev = (id, o) => Object.assign({ id, name: "Dev " + id, enabled: true, errorState: "", states: {}, onState: false,
+                                        lastChanged: new Date(now).toISOString() }, o);
+const rad = (id, t, o) => dev(id, Object.assign({ states: { temperatureInput1: t, setpointHeat: 20, temperatureSeenEpoch: fresh },
+                                                  setpointHeat: 20 }, o));
+function devices(over) {
+    const list = [dev(1, { onState: true }), dev(2, {}), dev(3, { name: "Kitchen Window" }), dev(4, { name: "Kitchen Motion" }), rad(5, 19.46),
+                  dev(6, {}), dev(7, { name: "Front Door" }), rad(8, 18), rad(9, 19), dev(10, {}),
+                  dev(20, { name: "Garage Door", states: { doorState: "closed" } }),
+                  dev(30, {}), dev(31, { name: "Fire", onState: true, states: { measuredState: "off" } }),
+                  dev(32, { name: "Lounge Presence" }), dev(33, { name: "Lounge Water Leak" }),
+                  rad(34, 20), rad(35, 8, { name: "Floor probe" }), dev(40, { name: "Side Contact" })];
+    for (const [id, o0] of Object.entries(over || {})) {
+        const d = list.find(x => x.id === Number(id));
+        const o = o0.states ? Object.assign({}, o0, { states: Object.assign({}, d.states, o0.states) }) : o0;
+        Object.assign(d, o);
+    }
+    return Object.fromEntries(list.map(d => [d.id, d]));
+}
+const S = (room, over, opts) => V.summarise(ROOMS[room], devices(over), opts);
+
+// ── one room, read as the room pages read it ─────────────────────────────
+let k = S("Kitchen");
+check(k.lightsOn === 1 && k.open.length === 0 && !k.moving && k.temp === 19.5 && !k.heating && k.unread === 0,
+      "kitchen: one light on, nothing open, 19.5 degrees: " + JSON.stringify(k));
+check(V.words(k) === "1 light on and 19.5°", "in words: " + V.words(k));
+check(V.words(S("Garage")) === "all quiet", "a quiet room says so");
+check(V.words(S("Hall", { 6: { onState: false } })) === "all quiet, 18.5°", "quiet with a temperature: " + V.words(S("Hall")));
+k = S("Kitchen", { 3: { onState: true }, 4: { onState: true }, 5: { states: { temperatureInput1: 18, setpointHeat: 21, "valve-position": 40 } } });
+check(V.words(k) === "1 light on, a window open, movement, 18.0° and heating", "everything at once: " + V.words(k));
+check(S("Kitchen", { 1: { onState: "True" } }).lightsOn === 1, "a plugin's \"True\" string is on, by DashAction's one rule");
+// a device that cannot be read is never off or shut, and the room says so
+for (const [what, over] of [["disabled", { enabled: false }], ["in error", { errorState: "timeout" }], ["no reading", { onState: null }]]) {
+    const r = S("Kitchen", { 1: Object.assign({ onState: true }, over), 3: Object.assign({ onState: true }, over) });
+    check(r.lightsOn === 0 && r.open.length === 0 && r.unread === 2, "a light and window " + what + " are not reading, not off: " + JSON.stringify(r));
+    check(/2 devices not reading/.test(V.words(r)) && !/all quiet/.test(V.words(r)), "and the words never say all quiet: " + V.words(r));
+}
+check(V.words(S("Kitchen", { 1: { onState: false }, 3: { onState: null } })) === "a device not reading and 19.5°", "one device not reading");
+// the lounge: fire, leak sensor, presence, the probe the Settings rule out
+const l = S("Lounge");
+check(l.lightsOn === 0 && !l.fire, "the open-loop fire is not a light that is on, whatever its last command");
+check(S("Lounge", { 31: { states: { measuredState: "on" } } }).fire, "the fire is on when its plug was measured on");
+check(V.words(S("Lounge", { 31: { states: { measuredState: "on" } } })).startsWith("the fire on"), "and says so");
+check(S("Lounge", { 33: { onState: true } }).wet === 1 && !S("Lounge", { 33: { onState: true } }).moving,
+      "a wet leak sensor is water found, never movement");
+check(V.words(S("Lounge", { 33: { onState: true } })).startsWith("water found"), "water found leads the words");
+check(S("Lounge", { 32: { onState: true } }).moving, "presence is movement");
+check(S("Lounge", { 32: { errorState: "lost" } }).unread === 1, "a motion sensor that cannot be read is counted as not reading");
+check(!S("Lounge", { 31: { enabled: false, states: { measuredState: "on" } } }).fire, "a fire that cannot be read is never counted on");
+check(V.words(S("Lounge", { 31: { name: "Patio Heater", states: { measuredState: "on" } } })).startsWith("Patio Heater on"),
+      "an open-loop device that is not a fire is named, not called the fire");
+check(V.sensorKind({ name: "Back Door Motion" }) === "open" && V.sensorKind({ name: "x", deviceTypeId: "z2mContactSensor" }) === "open",
+      "a contact in the motion list is an opening, as the room page words it");
+check(l.temp === 14, "both radiators average with nothing ruled out: " + l.temp);
+check(S("Lounge", {}, { notRoomTemp: ["35"] }).temp === 20, "a thermostat ticked as not measuring the room is left out");
+// radiators that cannot be believed
+const h = S("Hall");
+check(h.temp === 18.5, "two radiators average: " + h.temp);
+check(S("Hall", { 8: { enabled: false } }).temp === 19, "a disabled radiator is left out");
+check(S("Hall", { 8: { errorState: "lost" } }).temp === 19, "a radiator in error is left out");
+check(S("Hall", { 8: { states: { gatewayStatus: "offline" } } }).temp === 19, "a radiator behind an offline gateway is left out");
+check(S("Hall", { 8: { states: { temperatureSeenEpoch: 1000 } } }).temp === 19, "a radiator not heard for hours is left out");
+check(!S("Hall", { 8: { states: { temperatureSeenEpoch: 1000, "valve-position": 50 } } }).heating, "and so is its call for heat");
+check(S("Hall", { 8: { states: { temperatureInput1: 0, temperatureSeenEpoch: 0 } } }).temp === 19, "a zone that has never reported is not 0 degrees");
+check(S("Garage", {}).temp === null && !S("Garage", {}).heating, "no radiator, no temperature or heating");
+// doors the GarageDoor plugin reports
+check(S("Hall").open.length === 0, "a closed garage door is shut");
+for (const st of ["open", "opening", "moving", "stuck"]) {
+    check(S("Hall", { 20: { states: { doorState: st } } }).open[0] === "Garage Door", "a garage door that is " + st + " is open");
+}
+check(S("Hall", { 20: { enabled: false } }).unread === 1 && S("Hall", { 20: { states: { doorState: "" } } }).unread === 1,
+      "a garage door that cannot be read is not reading, not shut");
+check(V.words(S("Hall", { 6: { onState: false }, 20: { states: { doorState: "open" } } })) === "a door open and 18.5\u00b0", "a door open in words: " + V.words(S("Hall", { 6: { onState: false }, 20: { states: { doorState: "open" } } })));
+check(V.words(S("Hall", { 7: { onState: true } })).startsWith("a door open"), "a contact named door is a door");
+// an older relay-pulse door, read from its contact
+check(S("Porch").open.length === 0 && S("Porch").unread === 0, "a relay door whose contact is shut is shut");
+check(S("Porch", { 40: { onState: true } }).open[0] === "Side door", "a relay door whose contact reads open is open");
+check(S("Porch", { 40: { onState: null } }).unread === 1, "a relay door whose contact cannot be read is not reading");
+const inverted = { doors: [{ statusContactId: 40, label: "Side", openWhenContactOnState: false }] };
+check(V.summarise(inverted, devices({ 40: { onState: false } })).open.length === 1 &&
+      V.summarise(inverted, devices({ 40: { onState: true } })).open.length === 0,
+      "a relay door whose contact is off when open follows openWhenContactOnState");
+check(V.openWords(["Bay Window", "Side Window", "Back Door"]) === "2 windows and a door open", "windows and doors counted apart");
+
+// ── the picture ──────────────────────────────────────────────────────────
+const states = { Kitchen: S("Kitchen", { 3: { onState: true }, 4: { onState: true } }), Hall: S("Hall", { 7: { onState: null } }) };
+const svg = V.svg(PLAN, states, { scale: 2 });
+check(/viewBox="0 0 400 300"/.test(svg), "drawn at the plan's own size");
+check((svg.match(/class="fp-room[^"]*"/g) || []).length === 4, "every outline drawn, the hall's two included");
+check(/class="fp-room lit open" points="0,0 200,0 200,150 0,150"/.test(svg), "the kitchen is lit and outlined as open");
+check(/class="fp-room unread" points="200,0/.test(svg), "a room with a device not reading is marked");
+check(/href="room.html\?room=Kitchen"/.test(svg) && /href="room.html\?room=Hall"/.test(svg), "each room opens its page");
+check(/data-fp="plan:0"/.test(svg) && /data-fp="plan:2"/.test(svg), "each outline has its own focus key, the hall's two apart");
+check((svg.match(/>Hall</g) || []).length === 1, "the hall is named once, not on its second outline");
+check(/<text class="fp-name" x="300" /.test(svg), "a room's own label point is used");
+check(/class="fp-fixture"/.test(svg) && />Cupboard</.test(svg), "fixtures are drawn and named");
+check(/aria-label="Kitchen: 1 light on, a window open, movement and 19.5°"/.test(svg), "each room is described for a screen reader");
+check(/aria-label="Attic: not read yet"/.test(svg), "a room with no state is drawn plain");
+check(!/ lit|open"|fp-move/.test(V.svg(PLAN, null)), "before the first poll nothing is coloured");
+// the movement dot falls inside its own room, for every room of a real-shaped plan
+function inside(pt, poly) {
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, yi] = poly[i], [xj, yj] = poly[j];
+        if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+}
+const HOUSE = JSON.parse(fs.readFileSync(path.join(HERE, "fixtures", "floor_plan_shapes.json"), "utf8"));
+for (const scale of [1, 0.36, 0.28, 0.2]) {
+    const all = {};
+    HOUSE.rooms.forEach(r => { all[r.room] = { lightsOn: 0, open: [], wet: 0, moving: true, fire: false, unread: 0, temp: 20.5, heating: false }; });
+    const out = V.svg(HOUSE, all, { scale });
+    const links = out.split('<a class="fp-link"').slice(1);
+    let bad = [];
+    links.forEach((chunk, i) => {
+        const m = chunk.match(/<circle class="fp-move" cx="([^"]+)" cy="([^"]+)"/);
+        if (m && !inside([Number(m[1]), Number(m[2])], HOUSE.rooms[i].points)) bad.push(HOUSE.rooms[i].room);
+    });
+    check(!bad.length, "at scale " + scale + " every movement dot is inside its own room: " + bad.join(", "));
+    // a name is either drawn inside its room's width or left out
+    const spill = [];
+    links.forEach((chunk, i) => {
+        const t = chunk.match(/<text class="fp-name" x="([^"]+)" y="[^"]+" font-size="([^"]+)">([^<]*)</);
+        if (!t) return;
+        const b = V.bbox(HOUSE.rooms[i].points), half = t[3].length * Number(t[2]) * 0.58 / 2;
+        if (Number(t[1]) - half < b.x - 1 || Number(t[1]) + half > b.x + b.w + 1) spill.push(HOUSE.rooms[i].room);
+    });
+    check(!spill.length, "at scale " + scale + " no name runs over its room's walls: " + spill.join(", "));
+    // and never on the room's name
+    const onName = [];
+    links.forEach((chunk, i) => {
+        const m = chunk.match(/<circle class="fp-move" cx="([^"]+)" cy="([^"]+)" r="([^"]+)"/);
+        const t = chunk.match(/<text class="fp-name" x="([^"]+)" y="([^"]+)" font-size="([^"]+)">([^<]*)</);
+        if (!m || !t) return;
+        const [cx, cy, r] = [Number(m[1]), Number(m[2]), Number(m[3])], [tx, ty, fs] = [Number(t[1]), Number(t[2]), Number(t[3])];
+        const half = t[4].length * fs * 0.58 / 2;
+        if (cx + r > tx - half && cx - r < tx + half && cy + r > ty - fs * 0.8 && cy - r < ty + fs * 0.2) onName.push(HOUSE.rooms[i].room);
+    });
+    check(!onName.length, "at scale " + scale + " no movement dot covers a room's name: " + onName.join(", "));
+    const named = [...out.matchAll(/class="fp-name"[^>]*font-size="([^"]+)"/g)].map(m => Number(m[1]) * scale);
+    check(named.length && named.every(px => px >= 9.95), "at scale " + scale + " no room name is under 10px: " + named.map(n => n.toFixed(1)).join(","));
+    const subs = [...out.matchAll(/class="fp-(?:temp|mark)[^"]*"[^>]*font-size="([^"]+)"/g)].map(m => Number(m[1]) * scale);
+    check(subs.every(px => px >= 8.95), "at scale " + scale + " no smaller line is under 9px");
+}
+const evil = JSON.parse(JSON.stringify(PLAN));
+evil.rooms[0].room = '"><script>x()</script>'; evil.rooms[0].label = "<b>K</b>"; evil.shapes[0].label = "<i>c</i>";
+const e = V.svg(evil, {});
+check(!/<script>x|<b>K|<i>c/.test(e) && /room=%22%3E%3Cscript/.test(e), "names from the settings are escaped and the link encoded");
+
+// ── the list ─────────────────────────────────────────────────────────────
+const rows = V.list(PLAN, ROOMS, states);
+check(JSON.stringify(rows.map(r => r.room + ":" + r.where)) === JSON.stringify(["Kitchen:plan", "Hall:plan", "Garage:elsewhere", "Lounge:elsewhere", "Porch:elsewhere"]),
+      "plan rooms in plan order, the hall once, the unknown plan room left out, then the others; a folder with nothing to read skipped: " +
+      rows.map(r => r.room).join(","));
+check(rows[0].busy && !rows[1].busy, "a room with something on is marked");
+check(rows[2].text === "not read yet", "a room with no state yet says so");
+check(JSON.stringify(V.unknownRooms(PLAN, ROOMS)) === JSON.stringify(["Attic"]), "a plan room with no folder is named");
+const none = V.list(null, ROOMS, {});
+check(none.length === 5 && none.every(r => r.where === "elsewhere"), "with no plan, every readable room is listed");
+
+// ── geometry ─────────────────────────────────────────────────────────────
+const c = V.centre([[0, 0], [10, 0], [10, 10], [0, 10]]);
+check(c[0] === 5 && c[1] === 5, "the middle of a square");
+const flat = V.centre([[0, 0], [10, 0], [20, 0]]);
+check(flat[0] === 10 && flat[1] === 0, "a shape with no area falls back to its box's middle");
+
+
+// keyboard focus comes back by each link's own key, not its address
+const page = fs.readFileSync(path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages", "floorplan.html"), "utf8");
+check(/getAttribute\("data-fp"\) === focused/.test(page) && !/getAttribute\("href"\) === focused/.test(page),
+      "focus is restored by data-fp, which an outline and its list row do not share");
+
+done();

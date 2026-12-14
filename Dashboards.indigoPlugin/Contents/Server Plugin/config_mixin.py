@@ -30,6 +30,7 @@ from dash_common import (
     camera_problem,
     _safe_int_list,
     clean_contact_silent,
+    clean_floor_plan,
     log,
 )
 from savings_model import clean_savings_settings
@@ -777,6 +778,16 @@ class ConfigMixin:
             if not isinstance(nrt, list):
                 return self._evo_reply({"ok": False, "error": "notRoomTemp must be a list of device ids"}, status=400)
             clean["notRoomTemp"] = sorted(set(_safe_int_list(nrt)))
+        # 3.81.0: the floor plan, set through the Raw JSON box. An empty one
+        # removes it; a bad one is refused with the part named.
+        if "floorPlan" in cfg:
+            fp, fp_err = clean_floor_plan(cfg.get("floorPlan"))
+            if fp_err:
+                return self._evo_reply({"ok": False, "error": fp_err}, status=400)
+            if fp is None:
+                clean.pop("floorPlan", None)
+            else:
+                clean["floorPlan"] = fp
         if cfg.get("contactSilent") is not None:
             silent, silent_err = clean_contact_silent(cfg.get("contactSilent"))
             if silent_err:

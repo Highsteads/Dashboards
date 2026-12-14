@@ -1,0 +1,16 @@
+{
+ "_about": "A made-up house drawn to be awkward for labels and markers: an L-shaped hall whose middle falls outside it, a bay room, a slanted wall, rooms whose box corner lies in a neighbour, and small rooms. Not any real house.",
+ "width": 800, "height": 700,
+ "rooms": [
+  {"room": "Kitchen", "points": [[0,0],[300,0],[300,120],[220,120],[220,200],[0,200]]},
+  {"room": "Store", "label": "Store", "points": [[220,120],[300,120],[300,200],[220,200]]},
+  {"room": "Lounge", "points": [[320,0],[600,0],[620,60],[700,90],[700,200],[620,230],[600,280],[320,280]]},
+  {"room": "Hall", "at": [450, 330], "points": [[300,0],[320,0],[320,300],[700,300],[700,370],[380,370],[380,700],[300,700]]},
+  {"room": "Bath", "points": [[0,220],[300,220],[300,330],[0,330]]},
+  {"room": "WC", "label": "WC", "points": [[0,340],[110,340],[110,420],[0,420]]},
+  {"room": "En Suite", "points": [[120,340],[230,340],[230,420],[120,420]]},
+  {"room": "Bedroom 1", "points": [[0,430],[300,430],[300,700],[0,690]]},
+  {"room": "Bedroom 2", "points": [[390,380],[800,380],[800,700],[390,660]]}
+ ],
+ "shapes": []
+}

@@ -1,0 +1,58 @@
+---
+title: Floor plan
+parent: Every page
+nav_order: 31
+---
+
+# Floor plan — `floorplan.html`
+
+The house from above, with each room coloured by what is happening in it. Tap a room to open its room page. The **Floor plan** tile is on the menu under Right now, and first in the Rooms list.
+
+## What it shows
+
+Each room is coloured by its own devices, read the same way its room page reads them:
+
+- **Lights on**: the room is filled amber, and says how many lights are on. A light whose state is only the last command sent (a fire worked by radio, listed under `openLoop`) is not counted as a light. It shows as "the fire on" only when its plug measures it on.
+- **A window or door open**: the room has a thick red outline, and says what is open. A contact sensor whose name has the word "door" in it counts as a door; any other counts as a window. A garage door run by the GarageDoor plugin counts as open whenever it is not closed, including while it moves.
+- **Movement**: a blue dot beside the room's name while a motion or presence sensor sees someone.
+- **Water found**: the room is filled blue when a leak sensor in it is wet. A leak sensor never counts as movement.
+- **A device not reading**: the room has a dashed outline and says how many devices are not reading. A device that is switched off in Indigo, showing an error, not heard from, or with no reading is never shown as off or shut, so a window sensor with a flat battery shows as not reading. A room says "all quiet" only when every device in it can be read.
+- **Temperature**: the room's radiator reading, the average when it has two, with "heating" while the radiator is heating. A radiator reading that has not been refreshed for hours is left out, and so is its call for heat. A thermostat ticked in Settings as not measuring the room's air is left out too, as on the Heating page.
+
+Under the plan, **Room by room** says the same in words for every room, with the rooms that are not on the plan (a garage, the drive, the garden) listed under **Not on the plan**. A room folder with nothing the page reads, such as one holding only plugs, is left out.
+
+## Drawing your plan
+
+The plan is a list of room outlines you add in **Settings → Raw JSON**, under the key `floorPlan`. Until you add one, the page lists every room in words.
+
+Take a floor plan picture (an estate agent's drawing, or a photo of a sketch) and note its width and height in pixels. Then give each room's corners as `[x, y]` points measured from the picture's top left, in order round the room:
+
+```json
+"floorPlan": {
+  "width": 900, "height": 600,
+  "rooms": [
+    {"room": "Kitchen", "points": [[0, 0], [400, 0], [400, 250], [0, 250]]},
+    {"room": "Hall", "at": [600, 120], "points": [[400, 0], [900, 0], [900, 250], [700, 250], [700, 600], [400, 600]]},
+    {"room": "Hall", "label": "", "points": [[400, 250], [500, 250], [500, 350], [400, 350]]},
+    {"room": "Bedroom 1", "label": "Main bedroom", "points": [[0, 250], [400, 250], [400, 600], [0, 600]]}
+  ],
+  "shapes": [
+    {"label": "Wardrobe", "points": [[300, 250], [400, 250], [400, 320], [300, 320]]}
+  ]
+}
+```
+
+- `room` is the room's Indigo folder name, exactly as it appears in the Rooms list.
+- `label` is the name drawn on the plan. Leave it out to use the folder name, or set it to `""` for no name, as for a second outline of the same room (a hall and its lobby).
+- `at` is where the name goes, for a room whose middle falls outside it, such as an L-shaped hall.
+- `shapes` are fixtures such as wardrobes and cupboards: drawn, but not tied to a room.
+
+A plan with a mistake is refused when you save, with the part named. A room name may be up to 60 characters and a label up to 40; a longer one is refused, not cut short. A room named on the plan that has no device folder is listed under the plan, so a typing slip shows. To take the plan away, set `"floorPlan": {}`.
+
+## Good to know
+
+- The page reads the devices every few seconds, as the room pages do, and the room list once a minute.
+- Only one floor is drawn. A house with more floors can draw them side by side on one picture.
+- Nothing on this page switches anything; it only opens room pages.
+- The plan is sent only to a page that has the API key, like the device states. It is not in `rooms.json`, which the web server hands to anyone who can reach it. Anyone with the key can still see your house's layout, so share the key with care.
+- On a phone a small room may show only its name: a line that would be too small to read is left out, and the colours and the list below still say it.

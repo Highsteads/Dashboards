@@ -196,6 +196,107 @@ CONTACT_SILENT_HOURS_DEFAULT = 25
 CONTACT_SILENT_HOURS_MAX = 24 * 30
 
 
+# The floor plan (3.81.0): rooms drawn as outlines on one picture, each tied to
+# a room name from rooms.json. Kept in the settings store as `floorPlan` and
+# sent by the hidden floorPlan action behind the API key, never in rooms.json,
+# which anyone who reaches the web server can read. Limits keep
+# a hand-edited plan from growing without end; a bad one is refused with the
+# part named, never half-kept.
+FLOOR_PLAN_MAX_SHAPES = 80
+FLOOR_PLAN_MAX_POINTS = 60
+FLOOR_PLAN_SIZE_MIN = 50
+FLOOR_PLAN_SIZE_MAX = 5000
+
+
+def clean_floor_plan(raw):
+    """(plan or None, error). The store's floorPlan key, cleaned for the page:
+    {"width": w, "height": h, "rooms": [{"room", "label", "points"}],
+     "shapes": [{"label", "points"}]}. `rooms` tie an outline to a room name
+    (two outlines may share one, as a hall and its lobby); `shapes` are
+    fixtures such as wardrobes, drawn but not tied to a room. None or {} is
+    no plan."""
+    if raw is None or raw == {}:
+        return None, ""
+    if not isinstance(raw, dict):
+        return None, "floorPlan must be an object"
+
+    def size(key):
+        v = raw.get(key)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v \
+                or not FLOOR_PLAN_SIZE_MIN <= v <= FLOOR_PLAN_SIZE_MAX:
+            return None, (f"floorPlan.{key} must be a number from {FLOOR_PLAN_SIZE_MIN} "
+                          f"to {FLOOR_PLAN_SIZE_MAX}")
+        return (int(v) if v == int(v) else round(float(v), 1)), ""
+
+    w, err = size("width")
+    if err:
+        return None, err
+    h, err = size("height")
+    if err:
+        return None, err
+
+    def points(pts, what):
+        if not isinstance(pts, list) or not 3 <= len(pts) <= FLOOR_PLAN_MAX_POINTS:
+            return None, f"{what}.points must be a list of 3 to {FLOOR_PLAN_MAX_POINTS} [x, y] pairs"
+        out = []
+        for p in pts:
+            if not isinstance(p, (list, tuple)) or len(p) != 2:
+                return None, f"{what}.points holds something that is not an [x, y] pair"
+            x, y = p
+            if any(isinstance(v, bool) or not isinstance(v, (int, float)) or v != v for v in (x, y)):
+                return None, f"{what}.points holds a value that is not a number"
+            if not (0 <= x <= w and 0 <= y <= h):
+                return None, f"{what}.points has a point outside the {w} by {h} picture"
+            out.append([round(float(x), 1), round(float(y), 1)])
+        return out, ""
+
+    def text(v, n):
+        return str(v if v is not None else "").strip()[:n]
+
+    out = {"width": w, "height": h, "rooms": [], "shapes": []}
+    for key in ("rooms", "shapes"):
+        items = raw.get(key, [])
+        if not isinstance(items, list):
+            return None, f"floorPlan.{key} must be a list"
+        if len(items) > FLOOR_PLAN_MAX_SHAPES:
+            return None, f"floorPlan.{key} may hold at most {FLOOR_PLAN_MAX_SHAPES} outlines"
+        for i, item in enumerate(items):
+            what = f"floorPlan.{key}[{i}]"
+            if not isinstance(item, dict):
+                return None, f"{what} must be an object"
+            pts, err = points(item.get("points"), what)
+            if err:
+                return None, err
+            # Too long is refused, never cut short: a room name cut short no
+            # longer matches its room, and the page would draw it dead.
+            label = text(item.get("label"), 10_000)
+            if len(label) > 40:
+                return None, f"{what}.label may be at most 40 characters"
+            entry = {"label": label, "points": pts}
+            if key == "rooms":
+                room = text(item.get("room"), 10_000)
+                if not room:
+                    return None, f"{what}.room must name a room"
+                if len(room) > 60:
+                    return None, f"{what}.room may be at most 60 characters"
+                entry["room"] = room
+                if "label" not in item:
+                    entry["label"] = room if len(room) <= 40 else ""
+                    if not entry["label"]:
+                        return None, f"{what} needs a label of at most 40 characters, as its room name is longer"
+                # Where the words go, for a room whose middle falls outside
+                # it (an L-shaped hall). Optional; inside the picture.
+                at = item.get("at")
+                if at is not None:
+                    at_pts, err = points([at, at, at], what + ".at")
+                    if err:
+                        return None, f"{what}.at must be one [x, y] point inside the picture"
+                    entry["at"] = at_pts[0]
+            out[key].append(entry)
+    if not out["rooms"]:
+        return None, "floorPlan.rooms must hold at least one room"
+    return out, ""
+
 def clean_contact_silent(raw):
     """({"hours": h, "byDevice": {"<id>": h}}, error). The store's
     contactSilent key, cleaned for the pages: `hours` for every sensor,

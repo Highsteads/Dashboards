@@ -78,6 +78,7 @@
     const SECTIONS = [
         { key: "now", title: "Right now", tiles: [
             ["active.html",   "Active",   "What is on",                        "active",   "bolt"],
+            ["floorplan.html", "Floor plan", "Every room at a glance",         "",         "house"],
             ["scenes.html",   "Scenes",   "Run an action group",               "scenes",   "scenes"],
             ["heating.html",  "Heating",  "Zones, schedules, boost",           "heating",  "thermo"],
             ["cameras.html",  "Cameras",  "Every camera, live",                "cameras",  "camera"],
@@ -234,7 +235,8 @@
             const sw = document.getElementById("menu-switch");
             sw.href = "menu.html"; sw.innerHTML = "Menu &rarr;";
             main.classList.add("grid");
-            main.innerHTML = await roomTiles();
+            // 3.81.0: the floor plan leads the rooms, as the whole-house view.
+            main.innerHTML = tile("floorplan.html", "Floor plan", "Every room at a glance", "room", "house") + await roomTiles();
         } else {
             document.getElementById("menu-title").textContent = document.title = "Menu";
             main.classList.remove("grid");

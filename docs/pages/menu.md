@@ -22,7 +22,7 @@ The old `?g=house` and `?g=tools` addresses open the menu.
 
 ## Down the page
 
-**Right now.** Active, Scenes, Heating, Cameras and Weather.
+**Right now.** Active, Floor plan, Scenes, Heating, Cameras, Weather and Air (Air only with the Levoit Purifier plugin).
 
 **Energy.** Energy and Cost. Laundry and Grid Carbon advice is no longer shown. Both tiles need SigenEnergyManager, and without it this whole section is left
 out.
@@ -34,7 +34,7 @@ and the house diary.
 
 **Setup.** Settings, then any custom links from Settings.
 
-**Rooms** (`?g=rooms`). Built from `rooms.json` rather than a fixed list, so a room added in Settings
+**Rooms** (`?g=rooms`). The Floor plan comes first, then each room. Built from `rooms.json` rather than a fixed list, so a room added in Settings
 appears without touching any HTML. Each tile names its lights, motion and windows.
 
 ## Where the numbers come from

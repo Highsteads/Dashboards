@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Actions>
 
+    <!-- POST /message/com.clives.indigoplugin.dashboards/floorPlan/
+         Read-only: the Floor plan page's drawing from the settings (3.81.0). -->
+    <Action id="floorPlan" uiPath="hidden">
+        <Name>Floor Plan</Name>
+        <CallbackMethod>handleFloorPlan</CallbackMethod>
+    </Action>
+
     <!-- POST /message/com.clives.indigoplugin.dashboards/evoHomeStatus/
          Read-only saved heating timer status; no heating commands. -->
     <Action id="evoHomeStatus" uiPath="hidden">

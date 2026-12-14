@@ -2,13 +2,13 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.80.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.81.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
-**[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 25 pages, and what to do when something goes wrong.
+**[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 26 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.80.0-5856d6" alt="Version 3.80.0">
+<img src="https://img.shields.io/badge/version-3.81.0-5856d6" alt="Version 3.81.0">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
-<img src="https://img.shields.io/badge/pages-25-0a84ff" alt="25 pages">
+<img src="https://img.shields.io/badge/pages-26-0a84ff" alt="26 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
 
 <img src="docs/screenshots/index.png" width="860" alt="The hub — whether anything needs a look, who is home, the heating, the battery and a strip of named camera pictures">
@@ -54,12 +54,13 @@ It needs Indigo 2025.2 and nothing else. Each of these adds to it, and a page th
 
 ## The pages
 
-Twenty-one pages you use, plus four that hold the whole thing together (the menu, Settings, Setup and Guest). Each one has its own page of notes in the guide.
+Twenty-two pages you use, plus four that hold the whole thing together (the menu, Settings, Setup and Guest). Each one has its own page of notes in the guide.
 
 | Page | What it is for |
 |---|---|
 | **[Hub](docs/pages/hub.md)** | The front page: whether anything needs a look, who is home, the heating, your favourites, the cameras, the battery and the solar day so far |
 | **[Menu](docs/pages/menu.md)** | Every page in one list, with each room as its own entry |
+| **[Floor plan](docs/pages/floorplan.md)** | The house from above, each room coloured by its lights, open windows and doors, movement and temperature |
 | **[Room](docs/pages/room.md)** | One room end to end — lights and sockets with real controls, blinds, sensors, cameras and doors |
 | **[Active](docs/pages/active.md)** | Everything that is on right now, across the whole house |
 | **[Scenes](docs/pages/scenes.md)** | Every Indigo action group as a button, each saying what actually happened |
@@ -101,11 +102,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.81.0** (14-Dec-2026) - **A Floor plan page: the house from above, each room coloured by what is happening in it.** Draw your rooms once in Settings, under Raw JSON as `floorPlan`: give each room's folder name and its corners, measured from any floor plan picture. The page then fills a room amber while a light is on, outlines it in red while a window or door is open, fills it blue when a leak sensor in it is wet, puts a blue dot beside its name while someone is moving in it, and gives its temperature and whether it is heating. A device that cannot be read gives the room a dashed outline and says so, so a window sensor with a flat battery is never shown as shut. Tap a room to open its room page. Under the plan, every room is described in words, including those not on the plan such as the garage. The plan is sent only to a page that has the API key, not left in the public room list. A plan with a mistake is refused when you save, with the part named. Find the page on the Menu under Right now, and first in the Rooms list. Nothing on it switches anything.
+
 **3.80.0** (14-Dec-2026) - **A Battery plan page: what the battery will do over the next day, and why.** SigenEnergyManager 5.152.0 and later works out a plan every five minutes for the next day, half hour by half hour, and the new Battery plan page shows it. At the top is the plan in the manager's own words, with the battery level now, when it will be full, its lowest point and what it will sell or buy. A chart follows the battery level through the plan, with a coloured band for each step, the reserve as a dashed line and the lowest point marked. Each step gives its times, what the battery does, its level at the start and end and the energy it buys, sells or takes from the sun, and a Why under each step gives the manager's reason. Times are the house's clock. When there is no plan, the plan is old, or the manager is too old to make one, the page says so. Find it on the Menu next to Flow, or from the Energy page's Manager decision card. Nothing on it changes what the battery does.
 
 **3.79.0** (14-Dec-2026) - **Tidier pages that keep up with the house.** The Flow page's pop-ups give times and days by the house's clock, so "yesterday at 6:58pm" is right on a phone set to another time zone. In dark mode every button and pill with the lilac fill now has dark text: the white text was hard to read, about 2:1 against the fill, and is now 8.7:1. The Heating page's boost buttons keep their flame while the countdown runs. The Energy page's notice bar gives each notice its own colour, so a booked free hour shows green and only a real fault shows red, where the whole bar used to turn one colour. On a narrow phone the status line under a page's name can take two lines rather than being cut short, and the page moves down to make room only when the bar has grown. Favourite names on Home break between words. An open page, the Cameras page included, now reloads once by itself when the camera list changes, so a phone left open after a camera is removed stops asking for its pictures. Settings, Setup and Alerts never reload by themselves, so an edit in progress is never lost.
-
-**3.78.0** (10-Dec-2026) - **Alerts can watch a number, wait, keep to hours and choose their Pushover priority, and a wall tablet can stay awake.** A rule can now go off when a device reading or a variable goes above or below a limit, such as a freezer warmer than -12, and it tells you once each time it crosses, not again until it has come back. A rule can wait until its condition has lasted some minutes, so "the garage door has been open for 10 minutes" arrives only if it is still open. A rule can keep to hours, only between two times or not between them for quiet hours; anything outside them is kept back and sent when the hours begin if it is still so, with the time it began. Each rule can choose a quiet, normal or high Pushover priority and a sound, and a high one marks its email "Urgent". A reading the plugin cannot trust, such as a device that has stopped answering, never sets one of these rules off, and a restart neither repeats an alert nor forgets a wait. Existing rules work exactly as before. At the foot of the Menu page, Wall panel on this device keeps the screen awake where the browser allows it (only on an https address), goes back to Home after a few minutes with no touch, and can show a dim clock at night. It is this browser's choice alone, like the look.
 
 ## Acknowledgements
 
