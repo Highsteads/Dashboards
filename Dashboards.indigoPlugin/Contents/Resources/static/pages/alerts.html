@@ -20,8 +20,8 @@
                held for some minutes, keep to hours, and choose its Pushover
                priority and sound. The list says what each rule has seen.
   Author:      CliveS & Claude Fable 5; Claude Opus 5.5 (2.1)
-  Date:        10-12-2026
-  Version:     2.1
+  Date:        14-12-2026
+  Version:     2.2
 -->
 <html lang="en">
 <head>
@@ -58,6 +58,8 @@
     .badge { font-size: 12px; padding: 3px 8px; border-radius: var(--r-sm); color: #fff; }
     .badge.ok { background: var(--green); } .badge.off { background: var(--text-secondary); }
     .badge.bad { background: var(--red); }
+    /* Dark mode's pastel greens, greys and reds take dark words, not white (3.97.0). */
+    @media (prefers-color-scheme: dark) { .badge { color: #11151b; } }
     input[type=email] { font-size: 15px; padding: 8px 10px; border-radius: var(--r-sm);
         border: 1px solid var(--border); background: var(--bg); color: var(--text);
         max-width: 100%; min-width: 0; flex: 1 1 180px; }
@@ -753,7 +755,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             // those rules exist to remove.
             const settled = r.muted || r.recovered || r.explained;
             const colour = settled ? "var(--text-secondary)"
-                : (r.level === "error" ? "var(--red)" : "#ff9500");
+                : (r.level === "error" ? "var(--red)" : "var(--warn)");
             const count = r.count > 1 ? ` <span class="pill">x${esc(r.count)}</span>` : "";
             const label = r.muted ? "muted"
                 : r.recovered ? "answered"

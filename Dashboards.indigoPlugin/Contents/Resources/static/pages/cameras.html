@@ -122,7 +122,7 @@
         .cam-frame .placeholder {
             position: absolute; inset: 0;
             display: flex; align-items: center; justify-content: center;
-            color: var(--text-secondary);
+            color: #c9d1db;   /* the frame is always dark, whatever the page */
             font-size: 13px;
             background: #111;
             pointer-events: none;
@@ -130,7 +130,7 @@
         .cam-frame.has-image .placeholder { display: none; }
         .cam-frame.error .placeholder {
             display: flex;
-            color: var(--bad); background: #1a0808;
+            color: #ff9a92; background: #1a0808;
         }
         .cam-frame.paused::after {
             content: "PAUSED";
@@ -219,7 +219,7 @@
             text-transform: uppercase; letter-spacing: 0.4px;
             margin-right: 4px;
         }
-        .cam-meta .mode[data-mode="still"]  { background: rgba(255, 149, 0, 0.18); color: #ff9500; }
+        .cam-meta .mode[data-mode="still"]  { background: rgba(255, 149, 0, 0.18); color: var(--warn); }
         .cam-meta .mode[data-mode="webrtc"] { background: rgba(52, 199, 89, 0.18); color: var(--on-color); }
         body:not(.camera-details) .cam-meta .mode[data-mode="webrtc"] { display: none; }
         .cam-meta .mode[data-mode="off"]    { background: rgba(255, 69, 58, 0.18); color: var(--bad); }
@@ -253,7 +253,7 @@
             letter-spacing: 0.2px;
         }
         .cam-meta .age:empty { display: none; }
-        .cam-meta .age.old { color: #ff9500; background: rgba(255, 149, 0, 0.18); }
+        .cam-meta .age.old { color: var(--warn); background: rgba(255, 149, 0, 0.18); }
 
         .config-warn {
             background: var(--card-bg); border: 1px solid var(--bad);
@@ -1615,7 +1615,7 @@
                               : { state: "ok", health: data && data._cameraHealth };
         if (v.state === "down") {
             el.textContent = "camera service down";
-            el.style.color = "var(--bad)";
+            el.style.color = "var(--text-bad, var(--bad))";
             return;
         }
         if (v.state === "checking") {
@@ -1628,7 +1628,7 @@
         }
         if (v.state !== "ok") {
             el.textContent = "health unknown";
-            el.style.color = "var(--warn)";
+            el.style.color = "var(--text-warn, var(--warn))";
             return;
         }
         paintCameraHealth(v.health);
@@ -1652,7 +1652,7 @@
         // off, a camera nobody is watching is never asked for a picture.
         const unchecked = rows.filter(x => !x || x.state === "unknown").length;
         el.textContent = cameraHealthWords(offline, retrying, unchecked);
-        el.style.color = offline ? "var(--bad)" : retrying ? "var(--warn)" : unchecked ? "" : "var(--on-color)";
+        el.style.color = offline ? "var(--text-bad, var(--bad))" : retrying ? "var(--text-warn, var(--warn))" : unchecked ? "" : "var(--text-good, var(--on-color))";
     }
     /* One owner for both readouts. The top bar has room for the word, the
        footer has not — and the footer's line must not grow (see .foot-line). */

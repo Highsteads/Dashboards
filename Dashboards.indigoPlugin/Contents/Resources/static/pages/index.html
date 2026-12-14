@@ -164,6 +164,12 @@
         .fav-tile.fav-door-stuck { background: var(--warn); border-color: var(--warn); }
         .fav-tile.fav-door-stuck .fav-name, .fav-tile.fav-door-stuck .fav-state { color: #fff; }
         .fav-tile.fav-door-unknown { cursor: default; }
+        /* Dark mode's red and amber are pale, so their words are dark (3.97.0). */
+        @media (prefers-color-scheme: dark) {
+            .fav-tile.fav-door-open .fav-name, .fav-tile.fav-door-open .fav-state,
+            .fav-tile.fav-door-stuck .fav-name, .fav-tile.fav-door-stuck .fav-state,
+            #house-banner.bad, #house-banner.warn { color: #11151b; }
+        }
         .fav-tile.fav-door-unknown .fav-state { color: var(--text-muted); }
         /* v2.77.0 — lock-flavoured door (front door): Unlocked is the blue
            transitional state, but nothing is moving, so no sweep bar. */

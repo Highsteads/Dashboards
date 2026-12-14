@@ -11,8 +11,8 @@
  *              at least 64 % opaque, so their contrast holds. The iPhone's
  *              Reduce Transparency setting turns every card solid.
  * Author:      CliveS & Claude Opus 5.5
- * Date:        02-12-2026 23:55 GMT
- * Version:     1.0
+ * Date:        14-12-2026
+ * Version:     1.1 (3.97.0: text colours that read on the background)
  */
 
 :root[data-look="glass"] {
@@ -27,6 +27,57 @@
     --card-bg: rgba(255, 255, 255, 0.64);
     --card-bg-alt: rgba(255, 255, 255, 0.5);
     --shadow: var(--glass-shadow);
+}
+
+/* Words in glass (3.97.0). Text sits on see-through cards over a coloured
+   background, or straight on that background (section labels, the status
+   line, the Menu's headings). In light the greys and the blue go a shade
+   deeper, to 4.5:1 or better on the brightest part of the background and on
+   a card over it. Green, amber and red go deeper only as far as their own
+   tinted chips on a card need, as they also fill tiles and dots, where amber
+   and red must still look different. In dark only the greys and the blue get
+   paler; the status colours stay the palette's, as they fill tiles too.
+   Status words get their own shade, --text-good, --text-warn and --text-bad,
+   deeper in light and paler in dark, for chips and lines of text that sit on
+   the see-through glass. The Energy pages set these colours on .energy-page,
+   so it is named as well. */
+:root[data-look="glass"],
+:root[data-look="glass"] .energy-page {
+    --text-secondary: #3e4a5a;
+    --text-muted: #435062;
+    --accent: #403ea8;
+    --on-color: #1d6339; --good: #1d6339; --ok: #1d6339;
+    --warn: #7d4800; --bad: #a3261f; --solar-text: #6e4700;
+    --text-good: #1b5532; --text-warn: #6b3e00; --text-bad: #8c211c;
+}
+@media (prefers-color-scheme: dark) {
+    :root[data-look="glass"],
+    :root[data-look="glass"] .energy-page {
+        --text-secondary: #cdd5df;
+        --text-muted: #c4cdd8;
+        --accent: #bcb8ff;
+        --on-color: #81d5a5; --good: #81d5a5; --ok: #81d5a5;
+        --warn: #ffc378; --bad: #ff9a92; --solar-text: #ffca70;
+        --text-good: #a3e6bf; --text-warn: #ffd59e; --text-bad: #ff9a92;
+    }
+}
+
+/* Status chips in glass take the status words' shade (3.97.0). */
+:root[data-look="glass"] :is(.chip.good, .chip.ok) { color: var(--text-good); }
+:root[data-look="glass"] .chip.warn { color: var(--text-warn); }
+:root[data-look="glass"] .chip.bad { color: var(--text-bad); }
+
+/* Room temperatures in glass light (3.97.0). The pages draw warm and hot by
+   mixing amber and red towards the text colour; glass light's amber and red
+   are already deep, so mixed they came close to the text itself. Here they
+   are used as they are. */
+@media not all and (prefers-color-scheme: dark) {
+    :root[data-look="glass"] .fp .t-warm { fill: var(--warn); }
+    :root[data-look="glass"] .fp .t-hot { fill: var(--bad); }
+    :root[data-look="glass"] .legend .tk.t-warm,
+    :root[data-look="glass"] .room-air .env-temp.t-warm { color: var(--warn); }
+    :root[data-look="glass"] .legend .tk.t-hot,
+    :root[data-look="glass"] .room-air .env-temp.t-hot { color: var(--bad); }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -65,6 +116,10 @@
     box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-edge),
         inset 0 -1px 0 var(--glass-low);
 }
+
+/* A camera picture's caption sits on the picture's grey, not on the wall,
+   so it takes the stronger glass (3.97.0). */
+:root[data-look="glass"] .home-cam-caption { background: var(--glass-strong); }
 
 /* ── frosted top bar and status footer ── */
 :root[data-look="glass"] header.topbar {

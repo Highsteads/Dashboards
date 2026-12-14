@@ -153,6 +153,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_live_dot_stale.mjs` | The top bar's "· live" can say it is not (3.46.0). The hub, |
 | `test_live_pool_size.py` | config.js publishes the SAVED livePoolSize (3.46.0). Settings |
 | `test_log_watch_alive.py` | The plugin ticks Log_Error_Watch.py hourly, so the plugin is |
+| `test_look_contrast.py` | Words that read in both looks (3.97.0). A survey of every page |
 | `test_mains_meters.py` | Contract tests for the Mains instrument page's pure helpers |
 | `test_mains_reference_quality.py` | The Mains page's reference and offsets (review 24-09-2026): |
 | `test_mcp_manifest.py` | The plugin-provided MCP tool contract (v3.12.0), checked from |

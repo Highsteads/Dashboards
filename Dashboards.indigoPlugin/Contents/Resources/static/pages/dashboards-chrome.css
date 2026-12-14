@@ -11,9 +11,11 @@
  *              v1.4 (3.76.0): the header's Menu. On a phone the bar is one
  *              slim row (back, title, Menu) and Menu opens a panel of the
  *              page's own buttons, links to the main pages and the look.
+ *              v1.5 (3.97.0): muted and amber text a shade darker, so they
+ *              read on the tinted cards and chips as well as on white.
  * Author:      CliveS & Claude Opus 5.5
- * Date:        25-09-2026
- * Version:     1.4
+ * Date:        14-12-2026
+ * Version:     1.5
  */
 @import url("dashboards-glass.css");
 /* ═══ Shared Apple/Safari polish (v2.25.0) ═════════════════
@@ -63,13 +65,13 @@ a, button, input, select, textarea { -webkit-tap-highlight-color: transparent; }
    Descendants are wrapped in :where() to keep their specificity low, so a
    page's own state styling (.topbar-status.stale, say) still wins. */
 :root {
-    --bg: #f3f5f7; --text: #202936; --text-secondary: #586574; --text-muted: #637080;
+    --bg: #f3f5f7; --text: #202936; --text-secondary: #586574; --text-muted: #5d6a79;
     --border-soft: #dfe5eb; --shadow: 0 2px 5px #172b4d04, 0 8px 28px #172b4d05;
     --r-lg: 20px; --r-xl: 24px;
     /* Energy's deeper status colours (energy-refresh.css), readable on white. */
     --on-color: #267347; --good: #267347; --ok: #267347; --solar-text: #956000;
     --on-good: #fff;   /* white on #267347 is 5.9:1 */
-    --warn: #995900; --bad: #bb3029;
+    --warn: #8f5300; --bad: #b02b25;   /* 3.97.0: #995900 and #bb3029 were under 4.5:1 on their own tinted chips */
 }
 @media (prefers-color-scheme: dark) {
     :root {

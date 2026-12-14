@@ -160,7 +160,7 @@ body{
 .wh-badge.prov{color:var(--text-secondary);border:1px dashed var(--border-soft)}
 .wh-badge.unknown{color:var(--text-muted);border:1px dashed var(--border-soft)}
 .note{font-size:11px;color:var(--text-muted);margin-top:12px;line-height:1.45}
-.note a{color:var(--accent)}
+.note a,.muted a{color:var(--accent)}
 
 /* ── metric tiles ── */
 .mtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
@@ -200,7 +200,7 @@ body{
 .tier-hours{grid-column:1;font-size:11.5px;color:var(--text-secondary);font-variant-numeric:tabular-nums}
 .tier-p{grid-column:2;grid-row:1 / span 2;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;
   letter-spacing:-.02em;color:var(--warn)}
-.tier-p.exp{color:var(--grid-exp)}
+.tier-p.exp{color:color-mix(in srgb, var(--grid-exp) 65%, var(--text))}
 .tier-p small{font-size:12px;font-weight:600;margin-left:1px}
 
 /* ── tables ── */

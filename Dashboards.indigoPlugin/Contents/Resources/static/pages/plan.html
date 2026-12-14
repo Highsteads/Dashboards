@@ -9,7 +9,7 @@
                declares its own layout (see mains.html's header for why).
   Author:      CliveS & Claude Opus 5.5
   Date:        14-12-2026
-  Version:     1.0
+  Version:     1.1
 -->
 <html lang="en">
 <head>
@@ -171,6 +171,8 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
 .plan-chart .lowest{fill:var(--card-bg);stroke:var(--text);stroke-width:2}
 .plan-chart .lolab{font-size:12.5px;font-weight:700;fill:var(--text)}
 .plan-chart .nowlab{font-size:12px;fill:var(--text-muted)}
+/* The two labels that sit on the coloured bands get a halo in the page colour (3.97.0). */
+.plan-chart .rlab,.plan-chart .nowlab{paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12px;color:var(--text-secondary)}
 .legend .key{display:inline-flex;align-items:center;gap:6px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;opacity:.8}

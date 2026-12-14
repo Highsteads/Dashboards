@@ -456,7 +456,7 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
          are the forecast, pale. Tap any hour for its breakdown. -->
     <div class="sol-legend" id="sol-legend" style="display:none"></div>
     <svg id="sol-hours-svg" viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg">
-      <text x="378" y="95" text-anchor="middle" fill="#86868b" font-size="13">Loading hours&#8230;</text>
+      <text x="378" y="95" text-anchor="middle" style="fill:var(--text-muted)" font-size="13">Loading hours&#8230;</text>
     </svg>
     <div class="sol-score" id="sol-score" style="display:none"></div>
     <div class="sol-hour-detail" id="sol-hour-detail" style="display:none"></div>
@@ -465,7 +465,7 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
       <span class="sol-delta" id="sol-delta" style="display:none">&#8212;</span>
     </div>
     <svg id="sol-prog-svg" viewBox="0 0 600 190" xmlns="http://www.w3.org/2000/svg">
-      <text x="378" y="75" text-anchor="middle" fill="#86868b" font-size="13">Waiting for today&#8217;s history&#8230;</text>
+      <text x="378" y="75" text-anchor="middle" style="fill:var(--text-muted)" font-size="13">Waiting for today&#8217;s history&#8230;</text>
     </svg>
     <div class="sol-range-note" id="sol-range-note" style="display:none"></div>
     <div class="eco-divider"></div>
@@ -821,7 +821,7 @@ function renderSankey(summary, chg, dis) {
   ].filter(fl => fl.val > 0.01);
 
   if (!sources.length || !flows.length) {
-    svg.innerHTML = '<text x="350" y="160" text-anchor="middle" fill="#86868b" font-size="13">No flow data yet today</text>';
+    svg.innerHTML = '<text x="350" y="160" text-anchor="middle" style="fill:var(--text-muted)" font-size="13">No flow data yet today</text>';
     return;
   }
 
@@ -1357,7 +1357,9 @@ function update(d) {
   const socPct = document.getElementById('soc-pct');
   if (socKnown) tweenNumber(socPct, soc, { decimals: 1, suffix: '%', duration: 700 });
   else { socPct.textContent = '—'; delete socPct.dataset._val; }
-  socPct.style.color = socCol;
+  // The ring keeps the plain colour; the figure is drawn a shade towards the
+  // page's text colour so amber reads on white and on glass (3.97.0).
+  socPct.style.color = 'color-mix(in srgb, ' + socCol + ' 65%, var(--text))';
   setText('soc-kwh', socKnown ? (soc * BATTERY_KWH / 100).toFixed(1) + ' kWh' : '—');
   const bs = document.getElementById('bat-state');
   bs.textContent = batState + (batState !== 'Idle' ? ' · ' + fmtKw(Math.abs(batW)) : '');

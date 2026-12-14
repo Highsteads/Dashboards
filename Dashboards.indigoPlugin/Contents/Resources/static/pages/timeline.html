@@ -9,8 +9,8 @@
                ?view=nights|chart|diary opens a view; ?view=chart&device=<id>
                &state=<name> opens a chart. The old page names redirect here.
   Author:      CliveS & Claude Opus 5.5
-  Date:        23-09-2026
-  Version:     2.0
+  Date:        14-12-2026
+  Version:     2.1
 -->
 <html lang="en-GB">
 <head>
@@ -420,7 +420,7 @@ function setPlayhead(min){
       // Each name opens that device on the Chart view (v3.33.0).
       const names = active.slice(0,4).map(d => `<button class="nc-dev" data-dev="${esc(d.id)}">${esc(shortName(d.name))}</button>`).join(", ")
                   + (active.length>4?` +${active.length-4}`:"");
-      chips.push(`<span class="nchip" style="border-color:${lane.colour}66"><b style="color:${lane.colour}">${laneIcon(lane.key)} ${active.length}</b> <span class="nc-list">${names}</span></span>`);
+      chips.push(`<span class="nchip" style="border-color:${lane.colour}66"><b style="color:color-mix(in srgb, ${lane.colour} 50%, var(--text))">${laneIcon(lane.key)} ${active.length}</b> <span class="nc-list">${names}</span></span>`);
     }
   }
   const e = energyAt(playMin);

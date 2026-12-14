@@ -6,8 +6,8 @@
                scenes.json; execution goes straight to the Indigo REST API
                (indigo.actionGroup.execute).
   Author:      CliveS & Claude Fable 5
-  Date:        11-06-2026
-  Version:     1.0
+  Date:        14-12-2026
+  Version:     1.1
 -->
 <html lang="en">
 <head>
@@ -54,6 +54,7 @@
             gap: 10px;
         }
         .scene-btn {
+            overflow-wrap: anywhere;   /* a name like Kitchen_Spot_Lights_Off has no spaces to break at (3.97.0) */
             background: var(--card-bg); border: 1px solid var(--border);
             border-radius: var(--r-lg); box-shadow: var(--shadow);
             padding: 16px 14px; font-size: 15px; font-weight: 600;
