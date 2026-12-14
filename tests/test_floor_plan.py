@@ -218,3 +218,16 @@ def test_opening_kind_hinge_flip():
     assert clean_floor_plan(dict(base, openings=[dict(good, kind="overhead")]))[1] == ""
     for bad in ({"kind": "folding"}, {"hinge": "left"}, {"flip": "yes"}):
         assert clean_floor_plan(dict(base, openings=[dict(good, **bad)]))[0] is None
+
+
+def test_opening_without_sensor_and_lines():
+    base = {"width": 400, "height": 300, "rooms": [{"room": "Garage", "points": [[0, 0], [300, 0], [300, 300]]}]}
+    plan, err = dash_common.clean_floor_plan(dict(base, openings=[{"label": " Left door ", "from": [20, 300], "to": [120, 300]}],
+                                      lines=[{"from": [150, 0], "to": [150, 300]}]))
+    assert err == ""
+    assert plan["openings"] == [{"from": [20, 300], "to": [120, 300], "label": "Left door"}]
+    assert plan["lines"] == [{"from": [150, 0], "to": [150, 300]}]
+    assert dash_common.clean_floor_plan(dict(base, openings=[{"id": 0, "from": [1, 1], "to": [2, 2]}]))[1]
+    assert dash_common.clean_floor_plan(dict(base, openings=[{"label": 5, "from": [1, 1], "to": [2, 2]}]))[1]
+    assert dash_common.clean_floor_plan(dict(base, lines=[{"from": [1, 1], "to": [1, 1]}]))[1]
+    assert dash_common.clean_floor_plan(dict(base, lines=[{"from": [1, 1], "to": [900, 1]}]))[1]

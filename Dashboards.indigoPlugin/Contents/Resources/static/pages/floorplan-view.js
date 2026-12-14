@@ -14,7 +14,8 @@
  *              counts as not reading, never as off or shut.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     2.5 (3.90.0: a garage door on the plan, read by its doorState; overhead doors)
+ * Version:     2.6 (3.91.0: openings with no sensor, drawn shut; plain dashed lines)
+ *              2.5 (3.90.0: a garage door on the plan, read by its doorState; overhead doors)
  *              2.4 (3.89.1: the leaf opens 20 degrees)
  *              2.3 (3.89.0: openings drawn as a plan draws them, a leaf 15 degrees out or a gap)
  *              2.2 (3.88.1: a placed opening does not also redden the room's outline)
@@ -546,24 +547,30 @@
     // degrees outwards from its hinge (`from`, or `to` with hinge "to"). A
     // sliding door shows the gap alone. Not reading: a dashed line. A
     // sensor switched off in Indigo is not drawn.
+    // Plain dashed lines, such as a roof ridge (3.91.0).
+    (plan.lines || []).forEach(function (l) {
+      out.push('<line class="fp-line" x1="' + f(l.from[0]) + '" y1="' + f(l.from[1]) + '" x2="' + f(l.to[0]) + '" y2="' + f(l.to[1]) +
+               '" stroke-width="' + f(Math.max(base * 0.08, 1.5 / scale)) + '" stroke-dasharray="' + f(base * 0.6) + ' ' + f(base * 0.4) + '"/>');
+    });
     var byId = (opts && opts.byId) || null;
     if (byId) {
       var lw = Math.max(base * 0.14, 2 / scale), gw = Math.max(base * 0.3, 5 / scale);
       (plan.openings || []).forEach(function (o) {
-        var d = byId[o.id];
+        // One with no sensor (3.91.0) is drawn shut, named by its label.
+        var d = o.id == null ? { name: o.label || 'Door or window with no sensor' } : byId[o.id];
         if (!d || d.enabled === false) return;
-        var r = reading(d);
+        var r = o.id == null ? false : reading(d);
         // A door the GarageDoor plugin reports (3.90.0): its own doorState,
         // read as the room page's door tile reads it; anything but closed or
         // unknown is open (opening, closing and stopped part way included).
         var ds = (d.states || {}).doorState;
-        if (ds != null) {
+        if (o.id != null && ds != null) {
           var dk = !believed(d) ? 'unknown'
             : (root.DashAction && root.DashAction.doorTile ? root.DashAction.doorTile(ds).key : String(ds).toLowerCase());
           r = dk === 'closed' ? false : dk === 'unknown' ? null : true;
         }
         var cls = r === true ? 'open' : r === false ? 'shut' : 'unread';
-        var title = '<title>' + esc(String(d.name || 'Window or door') + (r === true ? ': open' : r === false ? ': shut' : ': not reading')) + '</title>';
+        var title = '<title>' + esc(String(d.name || 'Window or door') + (o.id == null ? '' : r === true ? ': open' : r === false ? ': shut' : ': not reading')) + '</title>';
         var seg = ' x1="' + f(o.from[0]) + '" y1="' + f(o.from[1]) + '" x2="' + f(o.to[0]) + '" y2="' + f(o.to[1]) + '"';
         // A short mark across the wall at each end, so a shut one still shows
         // where it is.

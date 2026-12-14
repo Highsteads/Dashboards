@@ -342,6 +342,17 @@ check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-siz
   check(!/<polygon class="fp-room[^"]* open"/.test(out), "so a drawn garage door leaves the Hall outline alone");
 }
 
+// a door with no sensor, and a plain dashed line (3.91.0)
+{
+  const plan = { width: 400, height: 300, rooms: [{ room: "Garage", points: [[0, 0], [300, 0], [300, 300], [0, 300]] }],
+                 openings: [{ label: "Left garage door", kind: "overhead", from: [20, 300], to: [120, 300] }],
+                 lines: [{ from: [150, 0], to: [150, 300] }] };
+  const out = V.svg(plan, {}, { scale: 1, byId: {} });
+  check(/fp-opening shut/.test(out) && /<title>Left garage door<\/title>/.test(out), "a door with no sensor is drawn shut and named");
+  check(/<line class="fp-line" x1="150" y1="0" x2="150" y2="300"/.test(out), "a plain line is drawn");
+  check(!/fp-opening/.test(V.svg(plan, {}, { scale: 1 })), "openings still need the device list");
+}
+
 // other switches: named when on, never counted as lights
 {
   const def = { lights: [], switches: [70] };

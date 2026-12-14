@@ -344,15 +344,25 @@ def clean_floor_plan(raw):
             ow = f"floorPlan.openings[{j}]"
             if not isinstance(op, dict):
                 return None, f"{ow} must be an object"
+            # No id (3.91.0): a door or window with no sensor, always drawn
+            # shut, named by its optional label.
             oid = op.get("id")
-            if isinstance(oid, bool) or not isinstance(oid, int) or oid <= 0:
+            if oid is not None and (isinstance(oid, bool) or not isinstance(oid, int) or oid <= 0):
                 return None, f"{ow}.id must be a device id"
             ends, err = points([op.get("from"), op.get("to"), op.get("from")], ow)
             if err:
                 return None, f"{ow}.from and .to must each be one [x, y] point inside the picture"
             if ends[0] == ends[1]:
                 return None, f"{ow}.from and .to must be two different points"
-            entry = {"id": oid, "from": ends[0], "to": ends[1]}
+            entry = {"from": ends[0], "to": ends[1]}
+            if oid is not None:
+                entry["id"] = oid
+            label = op.get("label")
+            if label is not None:
+                if not isinstance(label, str) or len(label) > 60:
+                    return None, f"{ow}.label must be text of at most 60 characters"
+                if label.strip():
+                    entry["label"] = label.strip()
             # How it opens (3.89.0): hinged by default, from its `from` end,
             # outwards; or sliding. All optional.
             kind = op.get("kind")
@@ -372,6 +382,25 @@ def clean_floor_plan(raw):
             op_out.append(entry)
         if op_out:
             out["openings"] = op_out
+    # Plain lines (3.91.0), such as a roof ridge: each the two ends of a
+    # straight line, drawn dashed. Optional.
+    lines = raw.get("lines")
+    if lines is not None:
+        if not isinstance(lines, list) or len(lines) > FLOOR_PLAN_MAX_SHAPES:
+            return None, f"floorPlan.lines must be a list of at most {FLOOR_PLAN_MAX_SHAPES} entries"
+        ln_out = []
+        for j, ln in enumerate(lines):
+            lw_ = f"floorPlan.lines[{j}]"
+            if not isinstance(ln, dict):
+                return None, f"{lw_} must be an object"
+            ends, err = points([ln.get("from"), ln.get("to"), ln.get("from")], lw_)
+            if err:
+                return None, f"{lw_}.from and .to must each be one [x, y] point inside the picture"
+            if ends[0] == ends[1]:
+                return None, f"{lw_}.from and .to must be two different points"
+            ln_out.append({"from": ends[0], "to": ends[1]})
+        if ln_out:
+            out["lines"] = ln_out
     return out, ""
 
 def clean_contact_silent(raw):
