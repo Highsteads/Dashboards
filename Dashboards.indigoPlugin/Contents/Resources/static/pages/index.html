@@ -125,7 +125,10 @@
         @media (max-width: 600px) {
             #favourites .fav-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; grid-auto-rows: 112px; }
             .fav-tile { min-width: 0; padding: 10px 8px; }
-            .fav-name, .fav-state { overflow-wrap: anywhere; flex-shrink: 0; }
+            /* 3.79.0: break a word only when it cannot fit at all, and then
+               with a hyphen. "anywhere" split ordinary words mid-way. */
+            .fav-name, .fav-state { overflow-wrap: break-word; word-break: normal; max-width: 100%;
+                -webkit-hyphens: auto; hyphens: auto; flex-shrink: 0; }
             .fav-state.val { font-size: 14px; line-height: 1.2; }
         }
 
@@ -343,7 +346,7 @@
         }
         #config-form button {
             margin-top: 16px; width: 100%; padding: 12px; border: none; border-radius: var(--r-md);
-            background: var(--accent); color: white; font-size: 16px; font-weight: 600; cursor: pointer;
+            background: var(--accent); color: var(--on-accent, #fff); font-size: 16px; font-weight: 600; cursor: pointer;
         }
         #config-form p { font-size: 13px; color: var(--text-secondary); margin-top: 8px; }
     

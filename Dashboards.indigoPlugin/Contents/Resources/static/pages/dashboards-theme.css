@@ -42,7 +42,9 @@
 
     /* ── states ── */
     --accent:         #5856d6;
+    --on-accent:      #fff;        /* text on an accent fill (3.79.0) */
     --on-color:       #34c759;
+    --on-good:        #0b2a17;     /* text on that green: white is 2.2:1 (3.79.0) */
     --off-color:      #d2d2d7;
     --warn:           #ff9500;
     --bad:            #ff3b30;
@@ -144,6 +146,8 @@
         --track:          #2c2c2e;
 
         --accent:         #7d7aff;
+        --on-accent:      #15142e;     /* white on #7d7aff is 3.4:1; this is 5.2:1 */
+        --on-good:        #0b2a17;     /* text on the dark-mode green */
         --on-color:       #30d158;
         --off-color:      #48484a;
         --warn:           #ff9f0a;

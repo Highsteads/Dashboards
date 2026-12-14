@@ -63,6 +63,24 @@ def test_stamp_schema_and_atomicity(tmp_path):
     assert leftovers == []
 
 
+def test_stamp_carries_the_camera_list_fingerprint(tmp_path):
+    """3.79.0: the stamp and config.js carry the same short fingerprint of the
+    camera list; it moves when a camera is removed or renamed, and only then."""
+    p = _stamp_plugin(tmp_path)
+    p.cameras = [{"host": "192.0.2.1", "name": "Drive"}, {"host": "192.0.2.2", "name": "Garage"}]
+    with p._stamp_lock:
+        p._write_stamp_locked("run")
+    first = _read(tmp_path)["cams"]
+    assert first == p._cameras_sig() and len(first) == 12
+    assert p._cameras_sig() == first                      # stable
+    p.cameras = p.cameras[:1]
+    assert p._cameras_sig() != first                      # a removed camera
+    p.cameras = [{"host": "192.0.2.1", "name": "Drive 2"}, {"host": "192.0.2.2", "name": "Garage"}]
+    assert p._cameras_sig() != first                      # a renamed camera
+    p.cameras = None
+    assert len(p._cameras_sig()) == 12                    # nothing configured still signs
+
+
 def test_ledger_hwm_spans_both_dicts_and_empty_is_zero(tmp_path):
     p = _stamp_plugin(tmp_path)
     assert p._ledger_hwm() == 0.0
@@ -198,3 +216,12 @@ def test_a_device_change_is_written_by_the_stamp_thread_not_the_caller(tmp_path,
     assert writers and writers[0] == "dashboards-stamp", writers
     assert threading.current_thread().name not in writers[:1]
     assert _read(tmp_path)["state"] == "stopping"
+
+
+def test_config_js_names_the_same_camera_fingerprint():
+    """The page's half of the 3.79.0 camera-list reload: config.js must carry
+    _cameras_sig() as DASHBOARDS_CAMS, or the gate never has anything to
+    compare and a removed camera is asked for until someone reloads."""
+    src = open(os.path.join(os.path.dirname(plugin.__file__), "publish_mixin.py"),
+               encoding="utf-8").read()
+    assert 'window.DASHBOARDS_CAMS = {json.dumps(self._cameras_sig())}' in src

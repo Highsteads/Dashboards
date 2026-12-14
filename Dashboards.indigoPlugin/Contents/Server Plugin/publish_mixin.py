@@ -475,6 +475,9 @@ class PublishMixin:
             # 2.13.0, and 2.65.0 against a 2.65.1 plist). A version display is
             # worse than none if it can lie, and the hub now shows this one.
             f"window.DASHBOARDS_BUILD = {json.dumps(self.pluginVersion)};\n"
+            # 3.79.0: the camera list this page was loaded with; the stamp
+            # carries the server's, and dashboards-gate.js reloads on a change.
+            f"window.DASHBOARDS_CAMS = {json.dumps(self._cameras_sig())};\n"
         )
         path = self._config_js_path()
         try:

@@ -74,7 +74,7 @@
             transition: background .15s, color .15s;
         }
         .section-action:hover { background: rgba(88,86,214,0.10); }
-        .section-action.is-on  { background: var(--accent); color: #fff; }
+        .section-action.is-on  { background: var(--accent); color: var(--on-accent, #fff); }
         .section-action:disabled { opacity: 0.5; cursor: default; }
         .section-action.busy { opacity: 0.6; cursor: progress; }
         @media (prefers-color-scheme: dark) {
@@ -142,7 +142,7 @@
         .door-state-open   { background: var(--bad);    border-color: var(--bad);    color: #fff; }
         .door-state-opening,
         .door-state-closing,
-        .door-state-moving { background: var(--accent); border-color: var(--accent); color: #fff; }
+        .door-state-moving { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
         .door-state-stuck  { background: var(--warn);   border-color: var(--warn);   color: #fff; }
         .door-state-open .light-name,   .door-state-open .light-state,
         .door-state-opening .light-name, .door-state-opening .light-state,
@@ -262,7 +262,7 @@
         }
         .modal-btn:hover { background: var(--bg); }
         .modal-btn-primary {
-            background: var(--accent); color: #fff; border-color: var(--accent);
+            background: var(--accent); color: var(--on-accent, #fff); border-color: var(--accent);
         }
         .modal-btn-primary:hover { background: var(--accent); opacity: 0.9; }
         .brightness-row .pct {
@@ -289,7 +289,7 @@
             padding: 14px;
             border-radius: var(--r-md);
             border: none;
-            background: var(--accent); color: #fff;
+            background: var(--accent); color: var(--on-accent, #fff);
             font-size: 16px; font-weight: 600;
             cursor: pointer; font-family: inherit;
             min-height: 48px;
@@ -359,7 +359,7 @@
             font-size: 12px; padding: 3px 10px; border-radius: var(--r-pill);
             background: var(--off-color); color: var(--text-secondary);
         }
-        .appliance-pill.running { background: var(--accent); color: #fff; }
+        .appliance-pill.running { background: var(--accent); color: var(--on-accent, #fff); }
         .appliance-pill.ready   { background: #ff9f0a; color: #fff; }
         .appliance-meta {
             display: flex; justify-content: space-between;

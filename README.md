@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.78.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.79.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 24 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.78.0-5856d6" alt="Version 3.78.0">
+<img src="https://img.shields.io/badge/version-3.79.0-5856d6" alt="Version 3.79.0">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-24-0a84ff" alt="24 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -100,11 +100,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.79.0** (14-Dec-2026) - **Tidier pages that keep up with the house.** The Flow page's pop-ups give times and days by the house's clock, so "yesterday at 6:58pm" is right on a phone set to another time zone. In dark mode every button and pill with the lilac fill now has dark text: the white text was hard to read, about 2:1 against the fill, and is now 8.7:1. The Heating page's boost buttons keep their flame while the countdown runs. The Energy page's notice bar gives each notice its own colour, so a booked free hour shows green and only a real fault shows red, where the whole bar used to turn one colour. On a narrow phone the status line under a page's name can take two lines rather than being cut short, and the page moves down to make room only when the bar has grown. Favourite names on Home break between words. An open page, the Cameras page included, now reloads once by itself when the camera list changes, so a phone left open after a camera is removed stops asking for its pictures. Settings, Setup and Alerts never reload by themselves, so an edit in progress is never lost.
+
 **3.78.0** (10-Dec-2026) - **Alerts can watch a number, wait, keep to hours and choose their Pushover priority, and a wall tablet can stay awake.** A rule can now go off when a device reading or a variable goes above or below a limit, such as a freezer warmer than -12, and it tells you once each time it crosses, not again until it has come back. A rule can wait until its condition has lasted some minutes, so "the garage door has been open for 10 minutes" arrives only if it is still open. A rule can keep to hours, only between two times or not between them for quiet hours; anything outside them is kept back and sent when the hours begin if it is still so, with the time it began. Each rule can choose a quiet, normal or high Pushover priority and a sound, and a high one marks its email "Urgent". A reading the plugin cannot trust, such as a device that has stopped answering, never sets one of these rules off, and a restart neither repeats an alert nor forgets a wait. Existing rules work exactly as before. At the foot of the Menu page, Wall panel on this device keeps the screen awake where the browser allows it (only on an https address), goes back to Home after a few minutes with no touch, and can show a dim clock at night. It is this browser's choice alone, like the look.
 
 **3.77.2** (10-Dec-2026) - **A Shelly relay with no power monitoring is no longer listed as a plug that measures its energy.** ShellyDirect gives every relay the energy states, including one that cannot measure anything, so such a relay appeared on the Plugs page as using nothing. It is now left off.
-
-**3.77.1** (09-Dec-2026) - **A Shelly that has stopped answering says so.** ShellyDirect 4.7.0 and Shelly Gen 1 now mark such a device with an error in Indigo, and the room tiles, hub favourites, doors and locks showed that as a plain "error". They say "not answering" again. A Shelly that finds a different device at its address still says "error".
 
 ## Acknowledgements
 

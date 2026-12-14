@@ -32,4 +32,15 @@ check("failure says unknown",elements["evo-timer-status"].textContent.includes("
 reply={ok:true,serverNow:1000,boostHours:1,boostExpiry:4600,summerExpiry:null};await ctx.refreshEvoTimers();
 clock+=16000;ctx.renderEvoTimers();
 check("stale status loses active claim",!elements["evo-boost1"].active && elements["evo-timer-status"].textContent.includes("unavailable"));
+// 3.79.0: the countdown goes in the label span, so the flame icon stays.
+{
+  const label = {textContent: "22°C for 1 hour"};
+  const btn = elements["evo-boost1"];
+  btn.textContent = "ICON+LABEL"; btn.querySelector = sel => sel === ".btn-label" ? label : null;
+  reply={ok:true,serverNow:1000,boostHours:1,boostExpiry:4600,summerExpiry:null};clock=200000;await ctx.refreshEvoTimers();
+  check("countdown lands in the label", label.textContent.endsWith("1:00:00 left"));
+  check("button content (the icon) left alone", btn.textContent === "ICON+LABEL");
+  const html = page.slice(page.indexOf('id="evo-boost1"'), page.indexOf('id="evo-boost1"') + 300);
+  check("boost button carries a separate label span", /data-icon="flame"><\/span><span class="btn-label">/.test(html));
+}
 done();

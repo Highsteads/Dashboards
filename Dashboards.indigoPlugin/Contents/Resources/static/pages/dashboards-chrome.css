@@ -68,6 +68,7 @@ a, button, input, select, textarea { -webkit-tap-highlight-color: transparent; }
     --r-lg: 20px; --r-xl: 24px;
     /* Energy's deeper status colours (energy-refresh.css), readable on white. */
     --on-color: #267347; --good: #267347; --ok: #267347; --solar-text: #956000;
+    --on-good: #fff;   /* white on #267347 is 5.9:1 */
     --warn: #995900; --bad: #bb3029;
 }
 @media (prefers-color-scheme: dark) {
@@ -76,10 +77,12 @@ a, button, input, select, textarea { -webkit-tap-highlight-color: transparent; }
         --text-secondary: #bac5d1; --text-muted: #a8b5c4; --border-soft: #35404d;
         --on-color: #81d5a5; --good: #81d5a5; --ok: #81d5a5; --solar-text: #ffca70;
         --warn: #ffc378; --bad: #ff9a92; --accent: #b0acff;
+        --on-accent: #15142e;   /* white on #b0acff was 2.1:1 (3.79.0); this is 8.7:1 */
+        --on-good: #0b2a17;     /* text on the dark-mode green */
     }
 }
 body { background: var(--bg); color: var(--text); }
-body:has(> header.topbar) { padding-top: 100px; }
+body:has(> header.topbar) { padding-top: calc(100px + var(--topbar-grow, 0px)); }
 
 header.topbar {
     display: grid; grid-template-columns: 1fr 2fr 1fr; align-items: center; gap: 8px;
@@ -103,7 +106,11 @@ header.topbar {
 }
 :where(header.topbar) .topbar-status {
     font-size: 11px; color: var(--text-secondary); font-variant-numeric: tabular-nums;
-    white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+    max-width: 100%; overflow: hidden;
+    /* 3.79.0: up to two lines rather than clipping on a narrow phone; the
+       page moves down by --topbar-grow (dashboards-ui.js) when it wraps. */
+    white-space: normal; text-wrap: balance;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
 }
 :where(header.topbar) .topbar-status .ts::before {
     content: '●'; color: var(--on-color); margin-right: 4px;
@@ -129,10 +136,10 @@ header.topbar {
     transition: transform .08s ease-out, background .15s, border-color .15s;
 }
 .nav-btn:hover { background: var(--card-bg-alt); border-color: var(--accent); }
-.nav-btn:active { transform: translateY(2px) scale(.96); background: var(--accent); color: #fff; }
+.nav-btn:active { transform: translateY(2px) scale(.96); background: var(--accent); color: var(--on-accent, #fff); }
 
 @media (max-width: 700px) {
-    body:has(> header.topbar) { padding-top: 94px; }
+    body:has(> header.topbar) { padding-top: calc(94px + var(--topbar-grow, 0px)); }
 }
 @media (max-width: 480px) {
     header.topbar { padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top)); }
@@ -154,12 +161,12 @@ header.topbar {
         padding-top: max(6px, env(safe-area-inset-top));
         padding-bottom: 6px;
     }
-    body:has(> header.topbar) { padding-top: 72px; }
+    body:has(> header.topbar) { padding-top: calc(72px + var(--topbar-grow, 0px)); }
     :where(header.topbar) .nav-btn { padding: 6px 12px; }
     .dash-menu-btn { display: inline-flex; border-radius: 999px; }
     /* CliveS's rule: the chosen thing is blue, here the open menu. */
     .dash-menu-btn[aria-expanded="true"] {
-        background: var(--accent); border-color: var(--accent); color: #fff;
+        background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff);
     }
     .dash-menu { display: none; }
     .dash-menu[data-open="true"] {
@@ -183,7 +190,7 @@ header.topbar {
         color: var(--accent); font-weight: 600; font-size: 16px; text-decoration: none;
         border-radius: 10px;
     }
-    .dash-menu-go a:active { background: var(--accent); color: #fff; }
+    .dash-menu-go a:active { background: var(--accent); color: var(--on-accent, #fff); }
     .dash-menu[data-open="true"] .dash-menu-look {
         display: flex; align-items: center; justify-content: space-between; gap: 12px;
         padding-top: 10px; border-top: 1px solid var(--border-soft);

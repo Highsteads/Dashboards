@@ -7,7 +7,7 @@
 //              equals signs, times as a person says them.
 // Author:      CliveS & Claude Opus 5.5
 // Date:        29-10-2026
-// Version:     1.0
+// Version:     1.1 (13-12-2026, house time)
 //
 // Run: node tests/test_flow_popups.mjs   (exit 0 = pass)
 
@@ -132,7 +132,9 @@ checkEq(T.hoursWords(0.3), "about 20 minutes", "minutes of backup");
     checkEq(text(v)[1], "Then peak: 35.8p to buy and 29p to sell.", "the next band");
     check(text(v).includes("Today the house has bought 17 kWh for £2.64 and sold nothing."), "today, money and energy");
     check(text(v).includes("The supply is at 251 volts, inside the legal 216 to 253, at 50.12 hertz."), "supply");
-    check(text(v).some(t => /^The last power cut was 25 October at (6:58pm|7:58pm|6:58am|.*) and lasted about 2\.3 hours\.$/.test(t)), "last cut, the later of two");
+    // No DashUI in this context, so the device's own clock stands (the fallback);
+    // the exact house-time wording is pinned in the "House time" block below.
+    check(text(v).some(t => /^The last power cut was 2[56] October at \d{1,2}(:\d\d)?[ap]m and lasted about 2\.3 hours\.$/.test(t)), "last cut, the later of two");
     checkEq(v.lines.find(l => l.key === "price").tone, "", "day rate is not a warning");
 
     const peak = P.gridView({ ...STATUS, grid: { power_w: 2500 },
@@ -174,6 +176,42 @@ checkEq(T.hoursWords(0.3), "about 20 minutes", "minutes of backup");
     check(/socButton/.test(page), "a tap on the battery % is left to his own history window");
     const card = fs.readFileSync(path.join(PAGES, "sigenergy-flow-card.js"), "utf8");
     check(card.includes('<strong id="battery">') && card.includes('<strong id="grid">'), "his card still names the readings battery and grid");
+}
+
+// ── House time (3.79.0) ───────────────────────────────────────────────────
+// The pop-ups say the house's time, not the reader's. With dashboards-ui.js
+// loaded and the plugin saying the house is in London, the 18:58 UTC cut on
+// 25 October (after the clocks went back) reads 6:58pm on 25 October whatever
+// zone the test machine runs in. Run this file under TZ=Pacific/Kiritimati
+// and TZ=Pacific/Honolulu to see it hold: before 3.79.0 Kiritimati read
+// "26 October at 8:58am".
+{
+    const hctx = { window: { INDIGO_CONFIG: { serverTz: "Europe/London" } }, console, Date, Math, JSON, Intl };
+    vm.createContext(hctx);
+    vm.runInContext(fs.readFileSync(path.join(PAGES, "dashboards-ui.js"), "utf8"), hctx);
+    vm.runInContext(fs.readFileSync(path.join(PAGES, "flow-popups.js"), "utf8"), hctx);
+    const H = hctx.window.FlowPopups;
+    const now = Date.UTC(2026, 9, 29, 9, 30);
+    const g = H.gridView(STATUS, now);
+    check(text(g).some(t => /^The last power cut was 25 October at 6:58pm and lasted/.test(t)),
+          "last cut in house time: 25 October at 6:58pm");
+    checkEq(H._t.dayWords(Date.UTC(2026, 9, 28, 23, 30), Date.UTC(2026, 9, 29, 0, 30)), "yesterday",
+            "11:30pm the evening before is yesterday in the house");
+    checkEq(H._t.dayWords(Date.UTC(2026, 6, 1, 23, 30), Date.UTC(2026, 6, 1, 22, 30)), "tomorrow",
+            "00:30 BST on 2 July is tomorrow seen from 11:30pm on 1 July");
+}
+
+// The same with the house in Tokyo, so the check fails on a London machine
+// too if the pop-ups ever fall back to the device clock (a London-only house
+// zone passed with the fix removed when the tests ran in London).
+{
+    const tctx = { window: { INDIGO_CONFIG: { serverTz: "Asia/Tokyo" } }, console, Date, Math, JSON, Intl };
+    vm.createContext(tctx);
+    vm.runInContext(fs.readFileSync(path.join(PAGES, "dashboards-ui.js"), "utf8"), tctx);
+    vm.runInContext(fs.readFileSync(path.join(PAGES, "flow-popups.js"), "utf8"), tctx);
+    const g = tctx.window.FlowPopups.gridView(STATUS, Date.UTC(2026, 9, 29, 9, 30));
+    check(text(g).some(t => /^The last power cut was 26 October at 3:58am and lasted/.test(t)),
+          "a Tokyo house reads the 18:58 UTC cut as 26 October at 3:58am");
 }
 
 done();

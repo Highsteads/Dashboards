@@ -87,7 +87,7 @@
 :root[data-look="glass"] .dash-menu-btn[aria-expanded="true"] {
     background: var(--accent);
     border-color: var(--accent);
-    color: #fff;
+    color: var(--on-accent, #fff);
 }
 
 /* ── the floating tab bar (built by DashUI only in the glass look) ── */
@@ -132,7 +132,7 @@
 }
 :root[data-look="glass"] .dash-tabbar a:active {
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent, #fff);
 }
 
 /* ── the header's Menu panel: solid, as it sits inside the frosted bar and a
@@ -158,7 +158,7 @@
     cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
 /* CliveS's rule: the chosen one is blue. */
-.look-switch button.selected { background: var(--accent); color: #fff; }
+.look-switch button.selected { background: var(--accent); color: var(--on-accent, #fff); }
 
 /* iPhone: Settings, Accessibility, Display and Text Size, Reduce Transparency. */
 @media (prefers-reduced-transparency: reduce) {

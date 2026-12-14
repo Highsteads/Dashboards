@@ -141,8 +141,8 @@ check(alerts({ upcoming: [Object.assign(row(), { start: "nonsense" })] }, NOW).l
 
 // ── structural: the bar colour is a flag, not a substring ──────
 const ua = fn("updateAlerts");
-check(/msgs\.some\(m => m\.warn\)/.test(ua),
-      "the bar's warn class reads the flag");
+check(/tones\.includes\('warn'\)/.test(ua) && /m\.tone \|\| \(m\.warn \?/.test(ua),
+      "the bar's warn class reads each notice's tone (its warn flag when it has none)");
 check(!/m\.text\.includes\('Storm'\)/.test(ua),
       "and no longer sniffs the rendered text for 'Storm'");
 check(/savingSessionAlerts\(d\.octopus_sessions/.test(ua),

@@ -2461,6 +2461,43 @@
     }
   } catch (e) { /* never stop a page loading */ }
 
+  /* The header's status line may wrap to a second line on a narrow phone
+     (3.79.0). It used to stay on one line and clip: Heating lost 60 pixels of
+     it and Cameras 70 on a 325-pixel screen. The header is fixed, so when the
+     line wraps the page below must move down by the same amount: this sets
+     --topbar-grow to the height added beyond one line, and the chrome adds it
+     to the page's top padding. */
+  function trackTopbarStatus() {
+    try {
+      var st = doc.querySelector('header.topbar .topbar-status');
+      if (!st || typeof ResizeObserver === 'undefined' || !root.getComputedStyle) return;
+      var rootStyle = doc.documentElement.style;
+      var header = st.closest ? st.closest('header.topbar') : null;
+      var measure = function () {
+        var lh = parseFloat(root.getComputedStyle(st).lineHeight) || 13;
+        var grow = Math.max(0, Math.round(st.offsetHeight - lh));
+        // Only what the HEADER grew by: on a phone its min-height often has
+        // room for the second line already, and moving the page then left a
+        // gap and made it jump as the text crossed the wrap point.
+        if (header) {
+          var minH = parseFloat(root.getComputedStyle(header).minHeight) || 0;
+          grow = Math.min(grow, Math.max(0, Math.round(header.offsetHeight - minH)));
+        }
+        rootStyle.setProperty('--topbar-grow', (grow > 2 ? grow : 0) + 'px');
+      };
+      var ro = new ResizeObserver(measure);
+      ro.observe(st);
+      if (header) ro.observe(header);
+      measure();
+    } catch (e) { /* layout help only: never stop a page loading */ }
+  }
+  try {
+    if (doc) {
+      if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', trackTopbarStatus);
+      else trackTopbarStatus();
+    }
+  } catch (e) { /* never stop a page loading */ }
+
 
   var API = {
     cssVar: cssVar,

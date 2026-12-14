@@ -384,17 +384,17 @@
     'display:flex;align-items:center;justify-content:center;',
     'padding:8px 10px;text-align:center;overflow:hidden;z-index:2;',
     'font-family:inherit;font-size:13px;font-weight:700;line-height:1.25;',
-    'letter-spacing:-.01em;color:#fff;background:var(--accent,#5856d6);',
+    'letter-spacing:-.01em;color:var(--on-accent,#fff);background:var(--accent,#5856d6);',
     'animation:dsh-act-in .16s ease-out}',
     '@keyframes dsh-act-in{from{opacity:0}to{opacity:1}}',
-    '.dsh-act-done .dsh-act-veil{background:var(--on-color,#34c759)}',
+    '.dsh-act-done .dsh-act-veil{background:var(--on-color,#34c759);color:var(--on-good,#fff)}',
     '.dsh-act-timeout .dsh-act-veil{background:var(--warn,#ff9500)}',
     '.dsh-act-error .dsh-act-veil{background:var(--bad,#ff3b30)}',
     /* Door theme: the in-flight veil is BLUE to match the tile's own moving
        colour (and the hall lamp convention) — same value in both schemes,
        as the palette's other blues are. Result veils keep their colours. */
     '.dsh-act-t-door.dsh-act-sending .dsh-act-veil,',
-    '.dsh-act-t-door.dsh-act-working .dsh-act-veil{background:#0a84ff}',
+    '.dsh-act-t-door.dsh-act-working .dsh-act-veil{background:#0a84ff;color:#fff}',
     '.dsh-act-txt{display:block;overflow-wrap:anywhere}',
     /* Indeterminate sweep: the door takes as long as it takes, so a
        percentage bar would be a fiction. */

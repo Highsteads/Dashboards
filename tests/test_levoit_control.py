@@ -424,6 +424,23 @@ def energy_rig(monkeypatch, plug_props=True, spans=REAL_SPANS):
     p._evo_reply = lambda payload, status=200: {"status": status, "content": json.dumps(payload)}
     p.logger = MagicMock()
     p._offpath_get = lambda key, producer, ttl, wait=None: ("fresh", producer())
+    # Every energy test places its readings between midnight and "now". Run
+    # just after midnight (00:02 on 14-Dec-2026) that gap was a minute, a
+    # reading of 0.8 kWh in it was rightly judged impossible and dropped, and
+    # the test failed. So the clock is pinned to midday on a fixed day, for the
+    # plugin and for the test's own arithmetic alike.
+    import time as _time
+    import sys as _sys
+    frozen = _time.mktime((2026, 12, 10, 12, 0, 0, 0, 0, -1))
+
+    class _Noon(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.fromtimestamp(frozen, tz)
+
+    monkeypatch.setattr(_time, "time", lambda: frozen)
+    monkeypatch.setattr(plugin, "datetime", _Noon)
+    monkeypatch.setattr(_sys.modules[__name__], "datetime", _Noon)
     return p
 
 

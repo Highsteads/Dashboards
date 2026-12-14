@@ -41,7 +41,7 @@
 .setpoint-label { font-size: 12px; color: var(--text-secondary); }
 .setpoint-val { font-size: 16px; font-weight: 600; min-width: 50px; text-align: center; }
 .setpoint-btn { width: 36px; height: 36px; border-radius: var(--r-md); border: none; background: var(--off-color); color: var(--text); font-size: 18px; font-weight: 600; cursor: pointer; }
-.setpoint-btn:active { background: var(--accent); color: white; }
+.setpoint-btn:active { background: var(--accent); color: var(--on-accent, #fff); }
 .setpoint-btn:disabled { opacity: 0.5; }
 .zone-meta { font-size: 12px; color: var(--text-secondary); display: flex; gap: 6px 12px; flex-wrap: wrap; }
 .zone-meta .trv-age { color: var(--text-secondary); }

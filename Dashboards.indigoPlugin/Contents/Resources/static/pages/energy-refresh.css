@@ -55,4 +55,4 @@
 .energy-page .wow-delta.bad { color:var(--bad); }
 @media(prefers-color-scheme:dark){ .energy-page { --on-color:#81d5a5; --good:#81d5a5; --ok:#81d5a5; --solar-text:#ffca70; --warn:#ffc378; --bad:#ff9a92; } }
 .energy-page #hs-soc { color:var(--text)!important; }
-@media(prefers-color-scheme:dark){ .energy-page { --accent:#b0acff; } }
+@media(prefers-color-scheme:dark){ .energy-page { --accent:#b0acff; --on-accent:#15142e; } }

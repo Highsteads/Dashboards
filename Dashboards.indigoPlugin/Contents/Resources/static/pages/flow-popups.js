@@ -10,8 +10,8 @@
  *              translated, an unknown one shown in quotes rather than dropped;
  *              times as a person says them ("4pm", "6:58pm").
  * Author:      CliveS & Claude Opus 5.5
- * Date:        29-10-2026
- * Version:     1.0
+ * Date:        29-10-2026; 13-12-2026 (1.1, house time)
+ * Version:     1.1
  */
 (function (root) {
   'use strict';
@@ -53,17 +53,30 @@
   }
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
                 'August', 'September', 'October', 'November', 'December'];
+  /* The house's wall clock at an instant (3.79.0): its date and minute of the
+     day, from DashUI.serverNow, which knows the server's zone. These popups
+     took both from the phone in the reader's hand, so from abroad a power cut
+     at 6:58pm in the house read 8:58am, on the next day from Kiritimati.
+     With no DashUI (or no zone from the plugin) the device's clock stands. */
+  function houseAt(ms) {
+    var ui = root.DashUI;
+    if (ui && typeof ui.serverNow === 'function') {
+      var p = ui.serverNow(ms), ymd = p.ymd.split('-').map(Number);
+      return { y: ymd[0], m: ymd[1] - 1, d: ymd[2], min: p.min };
+    }
+    var dt = new Date(ms);
+    return { y: dt.getFullYear(), m: dt.getMonth(), d: dt.getDate(),
+             min: dt.getHours() * 60 + dt.getMinutes() };
+  }
   function dayWords(ms, nowMs) {
-    var d = new Date(ms), n = new Date(nowMs);
-    var a = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-    var b = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
-    var diff = Math.round((a - b) / 86400000);
+    var d = houseAt(ms), n = houseAt(nowMs);
+    var diff = Math.round((Date.UTC(d.y, d.m, d.d) - Date.UTC(n.y, n.m, n.d)) / 86400000);
     if (diff === 0) return 'today';
     if (diff === -1) return 'yesterday';
     if (diff === 1) return 'tomorrow';
-    return d.getDate() + ' ' + MONTHS[d.getMonth()];
+    return d.d + ' ' + MONTHS[d.m];
   }
-  function timeOf(ms) { var d = new Date(ms); return clock(d.getHours() * 60 + d.getMinutes()); }
+  function timeOf(ms) { return clock(houseAt(ms).min); }
   function hoursWords(h) {
     if (h >= 48) return 'about ' + Math.round(h / 24) + ' days';
     if (h >= 2) return 'about ' + Math.round(h) + ' hours';

@@ -57,11 +57,21 @@ svg{max-width:100%}
 /* ── header ── */
 @keyframes live-pulse{0%,100%{opacity:1}50%{opacity:.35}}
 
+/* 3.79.0: each notice carries its own tone. The bar used to take ONE colour
+   for everything in it, and its calm colour was the fault red, so a booked
+   free hour (good news) wore the same red as a real fault and a genuine fault
+   could hide among routine notices. */
 #alert-bar{
-  display:none;padding:10px 16px;font-size:13px;font-weight:500;
-  background:rgba(255,69,58,0.12);border-bottom:1px solid rgba(255,69,58,0.30);color:var(--bad);
+  display:none;padding:8px 16px;font-size:13px;font-weight:500;
+  border-bottom:1px solid var(--border-soft);
 }
-#alert-bar.warn{background:rgba(255,149,0,0.12);border-color:rgba(255,149,0,0.30);color:var(--warn)}
+#alert-bar .ab-msg{display:block;padding:2px 0}
+#alert-bar .ab-good{color:var(--good)}
+#alert-bar .ab-info{color:var(--text-secondary)}
+#alert-bar .ab-warn{color:var(--warn)}
+#alert-bar .ab-bad{color:var(--bad)}
+#alert-bar.bad{background:rgba(255,69,58,0.10)}
+#alert-bar.warn{background:rgba(255,149,0,0.10)}
 
 /* ── layout ── */
 .main{padding:16px;display:flex;flex-direction:column;gap:12px;max-width:1140px;margin:0 auto}
@@ -294,7 +304,7 @@ svg{max-width:100%}
   transition:background .15s, color .15s, border-color .15s;
 }
 .chart-tab:hover{color:var(--text)}
-.chart-tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.chart-tab.active{background:var(--accent);color: var(--on-accent, #fff);border-color:var(--accent)}
 
 /* card entrance */
 .card{animation:card-in .4s ease-out both}
@@ -959,11 +969,12 @@ function savingSessionAlerts(oct, nowMs) {
     if (r.isHappyHour) {
       /* Only BOOKED free hours reach here — DashCalc.savingSessions leaves the
          unbooked ones out — and a booked one is good news, so it never warns. */
-      out.push({ icon: I('money'), warn: false,
+      out.push({ icon: I('money'), warn: false, tone: 'good',
                  text: r.live ? ' FREE HOUR ACTIVE — charging ' + when
                               : (r.hours > 1 ? ' Free hours booked ' : ' Free hour booked ') + when });
     } else if (r.isTurnDown) {
       out.push({ icon: I('money'), warn: r.needsAttention,
+                 tone: r.needsAttention ? 'warn' : (r.joined ? 'good' : 'info'),
                  text: r.joined
                    ? (r.live ? ' SAVING SESSION ACTIVE — exporting ' + when
                              : ' Saving Session ' + when + ' — opted in' + extra)
@@ -973,7 +984,7 @@ function savingSessionAlerts(oct, nowMs) {
          battery is not driven, and quoting an unknown value beats dropping it
          so a new session type surfaces instead of vanishing. */
       const name = r.direction === 'TURN_UP' ? 'Power Up' : 'Session "' + r.direction + '"';
-      out.push({ icon: I('money'), warn: false,
+      out.push({ icon: I('money'), warn: false, tone: 'info',
                  text: ' ' + name + ' ' + when + ' — uses more power, the battery is not driven' });
     }
   }
@@ -996,10 +1007,10 @@ function updateAlerts(d) {
      escaped icon and unescaped API text, and both are wrong. */
   const msgs = [];
   if (d.vpp && d.vpp.active) {
-    msgs.push({icon: I('bolt'), text: ' VPP EVENT ACTIVE — Axle controlling battery'
+    msgs.push({icon: I('bolt'), tone: 'warn', text: ' VPP EVENT ACTIVE — Axle controlling battery'
                                       + (d.vpp.event_str ? ' · ' + d.vpp.event_str : '')});
   } else if (d.vpp && d.vpp.state === 'announced') {
-    msgs.push({icon: I('bolt'), text: ' VPP event announced: ' + (d.vpp.event_str || '')});
+    msgs.push({icon: I('bolt'), tone: 'info', text: ' VPP event announced: ' + (d.vpp.event_str || '')});
   }
   /* Octopus Saving Sessions, in the same bar as the Axle VPP event above and
      for the same reason: an announced window changes what the battery is about
@@ -1011,24 +1022,27 @@ function updateAlerts(d) {
     .filter(c => c.state === 'late' || c.state === 'short');
   if (owedLate.length) {
     const owedP = owedLate.reduce((t, c) => t + (Number(c.owed_p) || 0), 0);
-    msgs.push({icon: I('money'), warn: true,
+    msgs.push({icon: I('money'), warn: true, tone: 'warn',
                text: ' Octopus still owes ' + DashCalc.penceWords(owedP) + ' for free hours'});
   }
   if (d.storm && d.storm.level !== 'none') {
     msgs.push({icon: I('storm'), text: ' Storm watch: ' + d.storm.level + ' — dawn SOC target raised',
-               warn: true});
+               warn: true, tone: 'warn'});
   }
-  if (d.flags && d.flags.import_active) msgs.push({icon: '', text: '↓ Charging from grid'});
+  if (d.flags && d.flags.import_active) msgs.push({icon: '', text: '↓ Charging from grid', tone: 'info'});
   if (!d.flags || !d.flags.modbus_connected) msgs.push({icon: I('cross'), text: ' Modbus disconnected',
-                                                        warn: true});
+                                                        warn: true, tone: 'bad'});
   if (msgs.length) {
     bar.style.display = 'block';
     /* Carried as a flag, not sniffed out of the rendered text. The old test
        matched the substrings "Storm" and "Modbus", so any new message had to
        either contain one of those words or silently render in the calm colour —
        and a NOT-OPTED-IN warning rendering as calm is the wrong way round. */
-    bar.className = msgs.some(m => m.warn) ? 'warn' : '';
-    bar.innerHTML = msgs.map(m => m.icon + esc(m.text)).join(' • ');
+    /* Each line wears its own tone (3.79.0); the bar's tint follows the worst
+       of them, and a message with no tone falls back on its warn flag. */
+    const tones = msgs.map(m => m.tone || (m.warn ? 'warn' : 'info'));
+    bar.className = tones.includes('bad') ? 'bad' : (tones.includes('warn') ? 'warn' : '');
+    bar.innerHTML = msgs.map((m, i) => '<span class="ab-msg ab-' + tones[i] + '">' + m.icon + esc(m.text) + '</span>').join('');
   } else {
     bar.style.display = 'none';
     bar.innerHTML = '';

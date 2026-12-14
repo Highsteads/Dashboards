@@ -73,17 +73,30 @@
     // no cache can answer with the old page.
     let _reloadPending = false;
     function maybeReloadForBuild(build) {
-        const mine = window.DASHBOARDS_BUILD;
-        if (!mine || build === mine || _reloadPending) return;
+        reloadOnce("build", window.DASHBOARDS_BUILD, build);
+    }
+    // The camera list changed under an open page (3.79.0). A phone left on
+    // the old list asked for a removed camera's stills about twice a second
+    // until someone reloaded it (12-Dec-2026). Same once-per-value rule as a
+    // new build, but never on a page where someone may be part-way through
+    // an edit: those reload on their own next visit.
+    const EDITING_PAGES = /(?:^|\/)(?:settings|setup|alerts)\.html$/;
+    function maybeReloadForCams(cams) {
+        if (EDITING_PAGES.test(location.pathname)) return;
+        reloadOnce("cams", window.DASHBOARDS_CAMS, cams);
+    }
+    function reloadOnce(kind, mine, theirs) {
+        if (!mine || !theirs || theirs === mine || _reloadPending) return;
+        const key = kind === "build" ? "dash_reload_" + theirs : "dash_reload_" + kind + "_" + theirs;
         let tries = 0;
-        try { tries = Number(sessionStorage.getItem("dash_reload_" + build) || 0); } catch (e) {}
+        try { tries = Number(sessionStorage.getItem(key) || 0); } catch (e) {}
         if (tries >= 2) return;                       // gave it two goes; leave it be
-        try { sessionStorage.setItem("dash_reload_" + build, String(tries + 1)); } catch (e) {}
+        try { sessionStorage.setItem(key, String(tries + 1)); } catch (e) {}
         _reloadPending = true;
         const go = () => {
             if (tries === 0) { location.reload(); return; }
             const u = new URL(location.href);
-            u.searchParams.set("build", build);
+            u.searchParams.set(kind, theirs);
             location.replace(u.toString());
         };
         if (!document.hidden) { go(); return; }
@@ -126,6 +139,7 @@
                 st.boot = j.boot;
             }
             if (j.build) maybeReloadForBuild(String(j.build));
+            if (j.cams) maybeReloadForCams(String(j.cams));
             const firstSight = st.lastTs === 0;
             const prevTs = st.lastTs, prevLook = st.lastLookAt || 0, lookAt = Date.now();
             st.lastLookAt = lookAt;

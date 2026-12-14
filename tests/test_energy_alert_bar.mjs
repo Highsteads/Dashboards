@@ -109,6 +109,7 @@ reset();
 updateAlerts({ ...HEALTHY, vpp: { active: true, state: "active", event_str: "19:00-20:00" } });
 check("VPP active renders an <svg> ELEMENT", bar.innerHTML.includes("<svg"));
 check("VPP active keeps its wording", bar.innerHTML.includes("VPP EVENT ACTIVE"));
+check("VPP active alone is amber, line and bar", bar.innerHTML.includes("ab-warn") && bar.className === "warn");
 
 // 3. Storm + Modbus still drive the warn class.
 reset();
@@ -117,7 +118,8 @@ check("storm sets the warn class", bar.className === "warn");
 check("storm renders an <svg> ELEMENT", bar.innerHTML.includes("<svg"));
 reset();
 updateAlerts({ flags: { modbus_connected: false } });
-check("modbus loss sets the warn class", bar.className === "warn");
+check("modbus loss tints the bar as a fault", bar.className === "bad");
+check("modbus loss line is red", bar.innerHTML.includes('class="ab-msg ab-bad"'));
 
 // 4. An icon-less message still renders (the grid-charging branch passes '').
 reset();
@@ -137,5 +139,13 @@ bar.innerHTML = "stale";
 updateAlerts(HEALTHY);
 check("healthy system hides the bar", bar.style.display === "none");
 check("healthy system clears the bar", bar.innerHTML === "", JSON.stringify(bar.innerHTML));
+
+// 7. 3.79.0: a booked free hour is good news, never the fault red.
+reset();
+updateAlerts({ ...HEALTHY, octopus_sessions: { upcoming: [{ id: 1, points: 72, direction: "WEEKEND_HAPPY_HOUR", joined: true, capacity: null,
+    start: new Date(Date.now() + 3600e3).toISOString(), end: new Date(Date.now() + 7200e3).toISOString() }] } });
+check("free hour line reads booked", /Free hour booked/.test(bar.innerHTML), bar.innerHTML.slice(0, 160));
+check("free hour line is green", bar.innerHTML.includes("ab-good"));
+check("free hour is not a fault", !bar.innerHTML.includes("ab-bad") && bar.className !== "bad");
 
 done();
