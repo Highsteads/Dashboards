@@ -383,6 +383,8 @@ class HealthMixin:
             known = None
 
         for d in indigo.devices:
+            if self._not_used(d):
+                continue
             total += 1
             is_on = bool(d.enabled)
             if is_on:

@@ -158,6 +158,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_mcp_tools.py` | Behaviour of the plugin-provided MCP tools (v3.12.0): the |
 | `test_no_orphan_pages.py` | Every page can be reached from another page (v3.33.0). The |
 | `test_no_private_strings.py` | This repository is public. Nothing in it may carry a real |
+| `test_not_used_devices.mjs` | A device whose name says NOT USED (the spare channel of a |
 | `test_observe_all_generation.mjs` | observeAll used to JSON.stringify the whole device list (685 kB |
 | `test_octopus_card.mjs` | Contract test for the Energy page's Octopus sessions card (3.49.0): |
 | `test_offpath_day_keys.py` | A Timeline day (and a Solar string-hours day) built while it |

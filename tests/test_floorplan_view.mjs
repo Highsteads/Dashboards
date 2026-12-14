@@ -221,6 +221,28 @@ const sm = V.svg(small, busyK, { scale: 2 });
 check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-size/.test(sm),
       "with movement in a small room the size gives way first: " + sm.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "));
 
+// the room's temperature: a sensor, else sampling presence sensors, else the radiator
+{
+  const by = (list) => Object.fromEntries(list.map(d => [d.id, d]));
+  const def = { sensors: [50], motion: [51, 52, 53], radiators: [54] };
+  const sensor = (o) => dev(50, Object.assign({ name: "Room T&H", states: { temperature: 20.04, humidity: 95 } }, o));
+  const fp = (id, t, samp, h) => dev(id, { name: "Presence " + id, states: { temperature: t, humidity: h, tempAndHumiditySampling: samp } });
+  const radv = rad(54, 21.6, { states: { temperatureInput1: 21.6, setpointHeat: 22, temperatureSeenEpoch: fresh, "valve-position": 60 } });
+  let rt = V.roomTemp(def, by([sensor(), fp(51, 18, "low", 60), fp(52, 25, false, 40), dev(53, { name: "Leak", states: { temperature: 0, deviceTemperature: 22 } }), radv]));
+  check(rt && rt.from === "sensor" && rt.temp === 20 && rt.humidity === 95, "a temperature sensor wins: " + JSON.stringify(rt));
+  check(rt.heating === true, "the radiator's call for heat is kept whichever source gave the temperature");
+  rt = V.roomTemp(def, by([sensor({ errorState: "timeout" }), fp(51, 18, "low", 60), fp(52, 25, false, 40), fp(53, 17, "custom", 50), radv]));
+  check(rt && rt.from === "presence" && rt.temp === 17.5 && rt.humidity === 55 && rt.count === 2,
+        "with the sensor in error, the sampling presence sensors average and the one not sampling is left out: " + JSON.stringify(rt));
+  rt = V.roomTemp(def, by([sensor({ enabled: false }), fp(51, 18, "off", 60), fp(52, 25, "False", 40), dev(53, { name: "Leak", states: { temperature: 0 } }), radv]));
+  check(rt && rt.from === "radiator" && rt.temp === 21.6 && rt.humidity === null, "with no air reading, the radiator valve: " + JSON.stringify(rt));
+  check(/radiator valve/.test(V.roomTempSource(rt)) && /low/.test(V.roomTempSource(rt)), "and the page says it came from the valve: " + V.roomTempSource(rt));
+  check(V.roomTemp({ motion: [53] }, by([dev(53, { states: { temperature: 0 } })])) === null, "a room where nothing measures the air has no temperature");
+  check(V.roomTempSource({ from: "presence", count: 1 }) === "from the presence sensor", "one presence sensor in words");
+  const fl = V.summarise(def, by([sensor(), fp(51, 18, "low", 60), fp(52, 25, false, 40), dev(53, { name: "Leak" }), radv]), {});
+  check(fl.temp === 20 && fl.heating === true, "the floor plan shows the same temperature as the room page: " + fl.temp);
+}
+
 // other switches: named when on, never counted as lights
 {
   const def = { lights: [], switches: [70] };

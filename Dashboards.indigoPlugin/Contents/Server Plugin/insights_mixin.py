@@ -227,6 +227,8 @@ class InsightsMixin:
             # ── batteries falling fast ──────────────────────────────────
             try:
                 for d in indigo.devices:
+                    if self._not_used(d):
+                        continue
                     pct, _alarm = self._battery_pct(d)
                     if pct is None:
                         continue

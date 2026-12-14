@@ -104,6 +104,12 @@ after a restart, and a save landing on a restarting plugin used to stall the web
 
 The same fields are on the Settings page's Cameras card, which is the easier way to enter them.
 
+## Devices named NOT USED
+
+A device whose name has the words NOT USED in it, such as the spare second channel of a double wall
+switch, is left off every page: the rooms, the floor plan, Plugs, Mains, the battery list and the
+device counts. Rename it to bring it back.
+
 ## Room extras
 
 Optional, per room. A room with nothing here still shows its lights, motion sensors and contact

@@ -147,6 +147,20 @@ def test_a_pinned_switch_leaves_lights_even_when_forced_into_them():
     assert r["lights"] == [] and r["extras"] == []
 
 
+def test_a_device_named_not_used_is_on_no_page():
+    """The spare channel of a double wall switch is named NOT USED and must
+    not be filed in any room section (3.84.0)."""
+    from dash_common import is_not_used
+    assert is_not_used(".En Suite Floor Heating - Switch 2 - NOT USED")
+    assert is_not_used("Conservatory Fan Switch 2 - not  used")
+    assert not is_not_used("Unused Room Light") and not is_not_used("Notused") and not is_not_used("")
+    p = _plugin({})
+    dev = type("D", (), {"deviceTypeId": "zwRelayType", "name": ".Bathroom Light - Switch 2 - NOT USED",
+                         "__class__": None})()
+    assert p._classify_device(dev) is None
+    assert p._not_used(dev) is True
+
+
 def test_the_sort_order_only_rescues_from_extras():
     """A device the classifier shows in another section stays where it is
     shown, and an id that is not in this room is not pulled into it."""

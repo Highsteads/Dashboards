@@ -17,9 +17,9 @@
 #              browser for live tiles, and a small HTTP server on port 8177
 #              for the WebRTC signalling and the bootstrap routes. Tiles that
 #              are not live poll the snapshots.
-# Author:      CliveS & Claude Opus 5.5 (3.78.0-3.83.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
+# Author:      CliveS & Claude Opus 5.5 (3.78.0-3.84.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
 # Date:        10-12-2026
-# Version:     3.83.0
+# Version:     3.84.0
 #
 # Version history: docs/changelog.md (what each release does, for users) and
 # `git log` (why, for developers). The per-version engineering notes that sat
@@ -104,12 +104,13 @@ except ImportError:
 # ============================================================
 
 PLUGIN_ID         = "com.clives.indigoplugin.dashboards"
-PLUGIN_VERSION = "3.83.0"
+PLUGIN_VERSION = "3.84.0"
 
 import logging
 from dash_common import (  # noqa: E402
     as_bool,
     clean_floor_plan,
+    is_not_used,
     _safe_int_list,
     CAMERA_POLL_SECONDS,
     CHARGER_BOOST_MAX_KWH,
@@ -450,6 +451,11 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         toks = set(name.lower().replace("-", " ").split())
         return any(w in toks for w in words)
 
+    @staticmethod
+    def _not_used(dev):
+        """For the mixins: a device whose name says NOT USED (3.84.0)."""
+        return is_not_used(getattr(dev, "name", ""))
+
     def _classify_device(self, dev):
         """Return one of: 'light', 'motion', 'radiator', 'window', 'sensor',
         'extras', None. None means skip entirely (HK bridge etc.). Radiator
@@ -457,6 +463,9 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         needs name-prefix matching across all folders, not just room ones."""
         typ = dev.deviceTypeId or ""
         if typ in self._SKIP_TYPES:
+            return None
+        # A device named NOT USED is on no page (3.84.0).
+        if is_not_used(dev.name):
             return None
         cls  = dev.__class__.__name__
         name = dev.name or ""
@@ -572,6 +581,8 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         # Pass 1: radiators by name-prefix (regardless of folder).
         radiator_ids = set()
         for d in indigo.devices.iter():
+            if is_not_used(d.name):
+                continue
             if not ("setpointHeat" in d.states or "setpoint" in d.states):
                 continue
             for room in room_names_sorted:

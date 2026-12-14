@@ -14,7 +14,8 @@
  *              counts as not reading, never as off or shut.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     1.5 (3.83.0: other switches named, never lights)
+ * Version:     1.6 (3.84.0: room temperature from the best sensor in it)
+ *              1.5 (3.83.0: other switches named, never lights)
  *              1.4 (3.82.1: fixture names shown on a phone where they fit)
  *              1.3 (3.82.0: a room's size under its name)
  *              1.2 (3.81.1: a device switched off in Indigo is left out)
@@ -58,6 +59,81 @@
     return 'move';
   }
 
+  /* ── the room's temperature (3.84.0) ─────────────────────────────────── */
+  /* Is this device's air reading switched on? An Aqara presence sensor has a
+     tempAndHumiditySampling setting; with it off, its temperature is a value
+     frozen months ago, so it is not a reading. A sensor without the setting
+     (a plain temperature sensor) always samples. */
+  function samples(d) {
+    var st = d.states || {};
+    if (!('tempAndHumiditySampling' in st)) return null;
+    var v = st.tempAndHumiditySampling;
+    return !(v === false || v == null || /^(false|off|none|)$/i.test(String(v)));
+  }
+  function airOf(d) {
+    var st = d.states || {}, t = parseFloat(st.temperature), h = parseFloat(st.humidity);
+    if (!isFinite(t)) return null;
+    return { t: t, h: isFinite(h) ? h : null };
+  }
+  function mean(list) { return list.reduce(function (a, b) { return a + b; }, 0) / list.length; }
+  function round1(v) { return Math.round(v * 10) / 10; }
+  /* The room's air temperature, from the best thing that measures it:
+     1. a temperature sensor in the room's Sensors list;
+     2. else presence sensors with their temperature sampling switched on;
+     3. else the radiator valve, which sits by a hot radiator and often reads
+        a degree or so away from the room's air.
+     Never from a device that is off, in error or not heard from, a sensor
+     whose sampling is off, or a thermostat ticked as not measuring the room.
+     Returns { temp, humidity, from: 'sensor'|'presence'|'radiator', count,
+     heating } or null when nothing in the room measures it. heating is
+     whether a live radiator in the room is calling for heat, whichever
+     source gave the temperature. */
+  function roomTemp(def, byId, opts) {
+    def = def || {};
+    var notRoom = {};
+    ((opts && opts.notRoomTemp) || []).forEach(function (id) { notRoom[Number(id)] = true; });
+    var live = function (key) {
+      return (def[key] || []).map(function (id) { return byId[id]; })
+        .filter(function (d) { return d && d.enabled !== false && believed(d); });
+    };
+    var zone = tile().zone || {};
+    var rads = [], heating = false;
+    live('radiators').forEach(function (d) {
+      if (notRoom[d.id]) return;
+      if (zone.notLive && zone.notLive(d)) return;
+      // A reading the valve has not refreshed for hours is not this room now,
+      // and nor is its call for heat.
+      if (zone.stale && zone.stale(d)) return;
+      var t = zone.currentTemp ? zone.currentTemp(d) : null;
+      if (t == null) return;
+      rads.push(t);
+      if (zone.heating && zone.heating(d)) heating = true;
+    });
+    var pickAir = function (list) {
+      return list.map(airOf).filter(function (a) { return a; });
+    };
+    var air = pickAir(live('sensors').filter(function (d) { return samples(d) !== false; })), from = 'sensor';
+    if (!air.length) {
+      air = pickAir(live('motion').filter(function (d) { return samples(d) === true; }));
+      from = 'presence';
+    }
+    if (air.length) {
+      var hs = air.map(function (a) { return a.h; }).filter(function (h) { return h != null; });
+      return { temp: round1(mean(air.map(function (a) { return a.t; }))),
+               humidity: hs.length ? Math.round(mean(hs)) : null,
+               from: from, count: air.length, heating: heating };
+    }
+    if (rads.length) return { temp: round1(mean(rads)), humidity: null, from: 'radiator', count: rads.length, heating: heating };
+    return null;
+  }
+  /* Where a room's temperature came from, in words for its page. */
+  function roomTempSource(rt) {
+    if (!rt) return '';
+    if (rt.from === 'sensor') return rt.count > 1 ? 'the average of ' + rt.count + ' temperature sensors' : 'from the temperature sensor';
+    if (rt.from === 'presence') return rt.count > 1 ? 'the average of ' + rt.count + ' presence sensors' : 'from the presence sensor';
+    return (rt.count > 1 ? 'the average of ' + rt.count + ' radiator valves' : 'from the radiator valve') + ', which often reads a degree or so low';
+  }
+
   /* ── one room's state ──────────────────────────────────────────────── */
   /* def: the room's rooms.json entry. byId: id -> device. opts.notRoomTemp:
      ids of thermostats that do not measure the room's air (Settings), left
@@ -65,8 +141,6 @@
   function summarise(def, byId, opts) {
     def = def || {};
     var roomName = (opts && opts.room) || '';
-    var notRoom = {};
-    ((opts && opts.notRoomTemp) || []).forEach(function (id) { notRoom[Number(id)] = true; });
     // A device switched off in Indigo is left out: it was turned off on
     // purpose (a retired camera's sensors), so it is neither counted as on
     // or open nor reported as not reading for ever (3.81.1).
@@ -138,24 +212,12 @@
       if (t.key === 'unknown') unread++;
       else if (t.key !== 'closed') open.push(String(door.label || d.name || 'Door') + (/\bdoor\b/i.test(door.label || d.name || '') ? '' : ' door'));
     });
-    var zone = tile().zone || {};
-    var temps = [], heating = false;
-    pick('radiators').forEach(function (d) {
-      if (notRoom[d.id]) return;
-      if (!believed(d) || (zone.notLive && zone.notLive(d))) return;
-      // A reading the valve has not refreshed for hours is not this room now,
-      // and nor is its call for heat.
-      if (zone.stale && zone.stale(d)) return;
-      var t = zone.currentTemp ? zone.currentTemp(d) : null;
-      if (t == null) return;
-      temps.push(t);
-      if (zone.heating && zone.heating(d)) heating = true;
-    });
-    var temp = temps.length ? temps.reduce(function (a, b) { return a + b; }, 0) / temps.length : null;
+    // The room's air temperature, as its page shows it (3.84.0).
+    var rt = roomTemp(def, byId, opts);
     return {
       lightsOn: lit, switchesOn: switchesOn, open: open, wet: wet, moving: moving, fire: fire, unread: unread,
-      temp: temp == null ? null : Math.round(temp * 10) / 10,
-      heating: heating
+      temp: rt ? rt.temp : null,
+      heating: rt ? rt.heating : false
     };
   }
 
@@ -415,7 +477,7 @@
   }
 
   root.FloorPlanView = {
-    summarise: summarise, words: words, openWords: openWords, sensorKind: sensorKind, svg: svg, list: list,
+    summarise: summarise, roomTemp: roomTemp, roomTempSource: roomTempSource, words: words, openWords: openWords, sensorKind: sensorKind, svg: svg, list: list,
     unknownRooms: unknownRooms, centre: centre, bbox: bbox
   };
 })(typeof window !== 'undefined' ? window : globalThis);

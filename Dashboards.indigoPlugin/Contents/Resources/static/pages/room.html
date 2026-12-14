@@ -414,6 +414,7 @@
         .env-humidity { color: var(--text-secondary); }
         .env-sep { color: var(--text-secondary); }
         .env-meta { color: var(--text-secondary); font-size: 12px; margin-left: 4px; }
+        .room-temp-from { display: block; margin: 4px 0 0; }
         .motion-dot {
             width: 14px; height: 14px; border-radius: 50%;
             background: var(--off-color);
@@ -533,6 +534,7 @@
     <script src="dashboards-action.js"></script>
     <script src="dashboards-controls.js"></script>
     <script src="capabilities.js"></script>
+    <script src="floorplan-view.js"></script>   <!-- 3.84.0: the room temperature, chosen as the floor plan chooses it -->
     <script>
     // ── Refresh status: drives Updated / Next refresh in both top + bottom bar.
     const POLL_INTERVAL_MS = 3000;
@@ -585,6 +587,7 @@
     let   PLUG_IDS     = new Set();        // rooms.json `plugs` list — mains sockets, toggleable (v2.32.0)
     let   FIRE_IDS     = new Set();        // rooms.json `fire` list — the living room fire, toggleable (v2.85.0)
     let   SWITCH_IDS   = new Set();        // rooms.json `switches` — other on/off devices, not lights (3.83.0)
+    let   ROOM_DEF     = null;             // this room's rooms.json record, for its temperature (3.84.0)
     // Lights the room's bulk "All On / All Off" must LEAVE ALONE — the room's
     // main light, typically. It still renders as its own tile and is still
     // switchable on its own; it is simply not part of the group.
@@ -645,6 +648,7 @@
             room = Object.keys(cfg.rooms).sort()[0];
         }
         const r0 = cfg.rooms[room] || {};
+        ROOM_DEF = r0;
         // Every section normalised — a room entry missing (say) `lights`
         // used to kill the whole page via [...undefined].
         const sec = k => Array.isArray(r0[k]) ? r0[k] : [];
@@ -770,6 +774,12 @@
         const tvAllOn   = tvLive.length > 0 && tvOnCount === tvLive.length;
 
         let html = "";
+
+        // The room's temperature (3.84.0): every room shows it first, from
+        // the best thing in it that measures the air (a temperature sensor,
+        // else presence sensors that sample, else the radiator valve), chosen
+        // exactly as the Floor plan chooses it. No card when nothing does.
+        html += renderRoomTemp(devices);
 
         // NOTE: Cameras are rendered ONCE in _initRoomFromConfig into a
         // separate sibling element (#cameras-section), not here, so a 5s poll
@@ -1175,6 +1185,27 @@
     function batteryPercent(s) {
         const n = parseFloat((s || {}).battery);
         return isFinite(n) && n > 0 ? Math.round(n) : null;
+    }
+
+    function renderRoomTemp(devices) {
+        if (!ROOM_DEF || !window.FloorPlanView || !FloorPlanView.roomTemp) return "";
+        const byId = {};
+        devices.forEach(d => { byId[d.id] = d; });
+        const cfgNow = window.INDIGO_CONFIG || {};
+        const rt = FloorPlanView.roomTemp(ROOM_DEF, byId, { notRoomTemp: cfgNow.notRoomTemp || [] });
+        if (!rt) return "";
+        const hum = rt.humidity != null ? `<span class="env-sep">·</span><span class="env-humidity">${rt.humidity}% humidity</span>` : "";
+        const heat = rt.heating ? `<span class="env-sep">·</span><span class="env-meta">heating</span>` : "";
+        return renderSectionHeader("Temperature") + `
+            <div class="grid"><div class="env-card room-temp">
+                <div class="env-info">
+                    <div class="name-row"><div class="env-name">Room</div></div>
+                    <div class="env-readouts">
+                        <span class="env-temp">${rt.temp.toFixed(1)}°C</span>${hum}${heat}
+                    </div>
+                    <div class="env-meta room-temp-from">${escapeHtml(FloorPlanView.roomTempSource(rt))}</div>
+                </div>
+            </div></div>`;
     }
 
     function renderEnvSensor(d) {

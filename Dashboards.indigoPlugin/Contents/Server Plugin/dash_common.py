@@ -208,6 +208,16 @@ FLOOR_PLAN_SIZE_MIN = 50
 FLOOR_PLAN_SIZE_MAX = 5000
 
 
+_NOT_USED_RE = re.compile(r"\bnot\s+used\b", re.IGNORECASE)
+
+
+def is_not_used(name):
+    """True for a device whose name says NOT USED (3.84.0): the spare
+    second channel of a double wall switch, say. Dashboards leaves such a
+    device off every page, whatever folder it sits in."""
+    return bool(_NOT_USED_RE.search(str(name or "")))
+
+
 def clean_floor_plan(raw):
     """(plan or None, error). The store's floorPlan key, cleaned for the page:
     {"width": w, "height": h, "rooms": [{"room", "label", "points", "at"?, "size"?}],

@@ -66,7 +66,11 @@ class IndigoAPI {
         this._guestBase = location.protocol + "//" + location.hostname + ":8177";
         this._errH = []; this._authH = [];
     }
-    static isConfigured() {
+    // A device whose name says NOT USED, such as the spare second channel of
+    // a double wall switch, is on no page (3.84.0). Same rule as the plugin's
+    // dash_common.is_not_used.
+    static isNotUsed(d) { return /\bnot\s+used\b/i.test(String((d && d.name) || "")); }
+        static isConfigured() {
         const c = window.INDIGO_CONFIG || IndigoAPI.getStoredConfig();
         return !!(c && c.baseURL && (c.apiKey || c.guestToken));
     }
@@ -239,9 +243,11 @@ class IndigoAPI {
     // Measured before the fix: 685 kB of device list every 3 s per open page
     // where the delta reply is 498 bytes.
     async _fullDeviceFetch(now) {
-        const list = this._guest
+        const all = this._guest
             ? await this._guestFetch("/guest/devices")
             : await this._fetch("/v2/api/indigo.devices");
+        // A device named NOT USED is on no page (3.84.0).
+        const list = (Array.isArray(all) ? all : []).filter(d => !IndigoAPI.isNotUsed(d));
         _INDIGO_STORE.devices  = new Map(list.map(d => [d.id, d]));
         _INDIGO_STORE.lastFull = Date.now();
         _INDIGO_STORE.gen++;
@@ -325,7 +331,8 @@ class IndigoAPI {
             const fetched = await Promise.all(
                 ids.map(id => this.getDevice(id).catch(() => null)));
             fetched.forEach((d, i) => {
-                if (d) { s.devices.set(d.id, d); s.gen++; }
+                if (d && IndigoAPI.isNotUsed(d)) { if (s.devices.delete(d.id)) s.gen++; }
+                else if (d) { s.devices.set(d.id, d); s.gen++; }
                 else allOk = false;   // this id will reappear next window
             });
         }

@@ -575,6 +575,8 @@ class MainsMixin:
         running = {}
         rows, metered_w = [], 0.0
         for dev in indigo.devices:
+            if self._not_used(dev):
+                continue
             row = self._mains_row(dev, running, now)
             if row is None:
                 continue

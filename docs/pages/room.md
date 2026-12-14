@@ -20,6 +20,14 @@ On" for lights, "All Off" for the TV group.
 
 ## Down the page
 
+**Temperature.** The room's air temperature comes first, from the best thing in the room that
+measures it: a temperature sensor in the room, else the presence sensors that have their temperature
+sampling switched on (averaged), else the radiator valve, which often reads a degree or so low. The
+card says which, gives the humidity where the source has it, and says "heating" while a radiator in
+the room calls for heat. A device that is off, in error or not heard from is never used, nor a
+presence sensor whose sampling is off (its temperature is an old value), nor a thermostat ticked as
+not measuring the room. A room where nothing measures the air has no card.
+
 **Lights.** One card per light: the name, an info button, the state and the device class ("Off ·
 relay"), and its control — a toggle, and a brightness slider for a dimmer. A colour-capable light
 gets scene chips underneath (Warm white and Movie by default) and a "More…" chip that opens a full

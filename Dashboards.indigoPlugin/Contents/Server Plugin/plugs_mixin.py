@@ -217,7 +217,7 @@ class PlugsMixin:
         out = []
         for dev in indigo.devices:
             try:
-                if not dev.enabled:
+                if not dev.enabled or self._not_used(dev):
                     continue
                 # globalProps: another plugin's pluginProps read empty here.
                 meter = C.meter_for(dev.pluginId, dev.states.keys(), dev.deviceTypeId,
