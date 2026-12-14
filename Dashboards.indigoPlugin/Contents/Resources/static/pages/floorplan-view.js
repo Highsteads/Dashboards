@@ -14,7 +14,8 @@
  *              counts as not reading, never as off or shut.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     1.9 (3.86.0: temperatures coloured by the radiator tiles' four bands)
+ * Version:     2.0 (3.87.0: humidity beside the temperature)
+ *              1.9 (3.86.0: temperatures coloured by the radiator tiles' four bands)
  *              1.8 (3.85.0: radiator valves never averaged; placed readings)
  *              1.7 (3.84.1: source counts in words, verb agrees)
  *              1.6 (3.84.0: room temperature from the best sensor in it)
@@ -245,6 +246,7 @@
     return {
       lightsOn: lit, switchesOn: switchesOn, open: open, wet: wet, moving: moving, fire: fire, unread: unread,
       temp: rt ? rt.temp : null,
+      humidity: rt && rt.temp != null && rt.humidity != null ? rt.humidity : null,
       parts: rt && rt.temp == null && rt.parts && rt.parts.length > 1 ? rt.parts : null,
       heating: rt ? rt.heating : false
     };
@@ -273,6 +275,7 @@
     if (s.unread) bits.push(s.unread === 1 ? 'a device not reading' : s.unread + ' devices not reading');
     var temp = [];
     if (s.temp != null) temp.push(s.temp.toFixed(1) + '\u00b0');
+    if (s.temp != null && s.humidity != null) temp.push(s.humidity + '% humidity');
     if (s.temp != null && s.heating) temp.push('heating');
     // Two or more radiators, each by itself: "bedroom radiator 16.3\u00b0
     // and kitchen radiator 17.7\u00b0 heating".
@@ -412,7 +415,20 @@
       var lines = [];
       if (name && r.size) lines.push({ t: r.size, k: 'fp-size', at: 0, pri: 2 });
       if (name && s) {
-        if (s.temp != null) lines.push({ t: s.temp.toFixed(1) + '\u00b0' + (s.heating ? ' heating' : ''), k: 'fp-temp' + (s.heating ? ' heat' : '') + (tempBand(s.temp) ? ' ' + tempBand(s.temp) : ''), at: 1, pri: 0 });
+        if (s.temp != null) {
+          // The temperature in its band's colour, then the humidity where the
+          // room's source measures it (3.87.0). A room too narrow for both
+          // keeps the temperature alone (alt).
+          var tt = s.temp.toFixed(1) + '\u00b0', heatT = s.heating ? ' heating' : '', band = tempBand(s.temp);
+          var tl = { t: tt + heatT, k: 'fp-temp' + (s.heating ? ' heat' : '') + (band ? ' ' + band : ''), at: 1, pri: 0 };
+          if (s.humidity != null) {
+            tl.alt = { t: tl.t, k: tl.k };
+            tl.t = tt + ' \u00b7 ' + s.humidity + '%' + heatT;
+            tl.k = 'fp-temp' + (s.heating ? ' heat' : '');
+            tl.segs = [{ t: tt, k: band || 'fp-tnum' }, { t: ' \u00b7 ' + s.humidity + '%', k: 'fp-hum' }].concat(heatT ? [{ t: heatT, k: '' }] : []);
+          }
+          lines.push(tl);
+        }
         // Radiators shown each by itself: at its own place when the plan
         // gives one (readings), else together on one line under the name.
         var placed = {};
@@ -450,6 +466,7 @@
         kept.push({ t: name, k: 'fp-name', size: fs });
         var sub = Math.max(subMin, fs * 0.82), used = fs * 1.25, fits = [];
         lines.slice().sort(function (x, y) { return x.pri - y.pri; }).forEach(function (l) {
+          if (l.alt && l.t.length * sub * 0.58 > b.w * 0.92) l = { t: l.alt.t, k: l.alt.k, at: l.at, pri: l.pri };
           if (l.t.length * sub * 0.58 <= b.w * 0.92 && used + sub * 1.25 <= b.h * 0.9) {
             fits.push({ t: l.t, segs: l.segs, k: l.k, size: sub, at: l.at, pri: l.pri }); used += sub * 1.25;
           }

@@ -176,6 +176,7 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
 .fp-temp.heat{font-weight:700}
 /* 3.86.0: the radiator tiles' four bands, mixed toward the text colour so a
    small number stays readable on a white, dark or amber (lit) room. */
+.fp .fp-hum{fill:var(--text-secondary);font-weight:400}
 .fp .t-cold{fill:color-mix(in srgb, #007aff 70%, var(--text))}
 .fp .t-warm{fill:color-mix(in srgb, var(--warn) 60%, var(--text))}
 .fp .t-hot{fill:color-mix(in srgb, var(--bad) 70%, var(--text))}
@@ -315,7 +316,7 @@ function render() {
             <span class="key"><i class="move"></i>Movement</span>
             <span class="key"><i class="wet"></i>Water found</span>
             <span class="key"><i class="unread"></i>A device not reading</span>
-            <span class="key"><b class="tk t-cold">Blue</b> under 16°, <b class="tk t-warm">amber</b> 21° to 24°, <b class="tk t-hot">red</b> 24° and over</span>
+            <span class="key"><b class="tk t-cold">Blue</b> under 16°, <b class="tk t-warm">amber</b> 21° to 24°, <b class="tk t-hot">red</b> 24° and over; the % beside it is humidity</span>
             <span class="key">Tap a room to open it</span></div>
             ${missing.length ? `<p class="note" style="margin-top:8px">The plan names ${missing.length === 1 ? "a room" : "rooms"} with no device folder: ${missing.map(esc).join(", ")}. Check the name in Settings.</p>` : ""}
             </section>`;

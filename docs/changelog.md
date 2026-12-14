@@ -9,6 +9,8 @@ Every release, newest first. The three most recent also appear under **What's ne
 [README](https://github.com/Highsteads/Dashboards#whats-new). This page is the whole record.
 Dates are day-month-year.
 
+**3.87.0** (14-Dec-2026) - **Humidity on the Floor plan.** Each room's humidity is shown beside its temperature ("18.0° · 60%") where its temperature comes from a sensor that measures humidity, and the room list says it in words. A room too narrow for both keeps the temperature.
+
 **3.86.0** (14-Dec-2026) - **Temperatures in colour.** The room temperature on each room page and every figure on the Floor plan are coloured in the radiator tiles' four bands: blue under 16°, plain from 16° to 21°, amber from 21° to 24° and red from 24°. Only the number is coloured, darkened or lightened a little so it reads on any room fill, and the Floor plan's key says what the colours mean.
 
 **3.85.0** (14-Dec-2026) - **Radiator valves are never averaged.** A room with two or more radiator valves, such as a hall with one by the bedrooms and one by the kitchen, now shows each reading by itself on its room page and the Floor plan. The plan can put each reading at its own place in the room (`readings` on the room's outline).

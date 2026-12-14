@@ -275,6 +275,22 @@ check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-siz
   check(/class="fp-temp t-hot"[^>]*>24\.5°/.test(out), "a room at 24 or over is red");
 }
 
+// humidity beside the temperature (3.87.0)
+{
+  const plan = { width: 400, height: 300, rooms: [{ room: "Den", label: "Den", points: [[0, 0], [300, 0], [300, 200], [0, 200]] },
+                                                   { room: "Slot", label: "Slot", points: [[300, 0], [400, 0], [400, 200], [300, 200]] }] };
+  const q = (o) => Object.assign({ lightsOn: 0, open: [], wet: 0, moving: false, fire: false, unread: 0, temp: null, heating: false }, o);
+  const out = V.svg(plan, { Den: q({ temp: 15.2, humidity: 61 }), Slot: q({ temp: 18, humidity: 55 }) }, { scale: 0.42 });
+  check(/<tspan class="t-cold">15\.2°<\/tspan><tspan class="fp-hum"> · 61%<\/tspan>/.test(out), "humidity beside the temperature, the number in its band");
+  check(V.words(q({ temp: 18, humidity: 55 })) === "all quiet, 18.0° and 55% humidity", "and in words: " + V.words(q({ temp: 18, humidity: 55 })));
+  const narrow = { width: 913, height: 1000, rooms: [{ room: "Slot", label: "WC", points: [[0, 0], [70, 0], [70, 200], [0, 200]] }] };
+  const n = V.svg(narrow, { Slot: q({ temp: 18, humidity: 55 }) }, { scale: 0.42 });
+  const drawn = (n.match(/<text[^]*?<\/text>/g) || []).join("");
+  check(/>18\.0°</.test(drawn) && !/55%/.test(drawn), "a room too narrow for both keeps the temperature: " + drawn.replace(/<[^>]+>/g, " ").trim());
+  const rt = V.summarise({ sensors: [60] }, { 60: dev(60, { states: { temperature: 19.6, humidity: 88 } }) }, {});
+  check(rt.humidity === 88, "summarise carries the room's humidity: " + rt.humidity);
+}
+
 // other switches: named when on, never counted as lights
 {
   const def = { lights: [], switches: [70] };
