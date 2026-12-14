@@ -14,7 +14,8 @@
  *              counts as not reading, never as off or shut.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     2.3 (3.89.0: openings drawn as a plan draws them, a leaf 15 degrees out or a gap)
+ * Version:     2.4 (3.89.1: the leaf opens 20 degrees)
+ *              2.3 (3.89.0: openings drawn as a plan draws them, a leaf 15 degrees out or a gap)
  *              2.2 (3.88.1: a placed opening does not also redden the room's outline)
  *              2.1 (3.88.0: windows and doors drawn where they are)
  *              2.0 (3.87.0: humidity beside the temperature)
@@ -536,7 +537,7 @@
     });
     // Windows and doors where they are on the walls (3.89.0), drawn as a
     // plan draws them rather than in colour. Shut: a thin line on the wall.
-    // Open: a gap in the wall and, for a hinged one, its leaf swung 15
+    // Open: a gap in the wall and, for a hinged one, its leaf swung 20
     // degrees outwards from its hinge (`from`, or `to` with hinge "to"). A
     // sliding door shows the gap alone. Not reading: a dashed line. A
     // sensor switched off in Indigo is not drawn.
@@ -572,7 +573,7 @@
           var inRoom = function (p) { return (plan.rooms || []).some(function (rm) { return inside(p, rm.points); }); };
           if (inRoom([mid[0] + nx * eps, mid[1] + ny * eps]) && !inRoom([mid[0] - nx * eps, mid[1] - ny * eps])) { nx = -nx; ny = -ny; }
           if (o.flip) { nx = -nx; ny = -ny; }
-          var c15 = Math.cos(Math.PI / 12), s15 = Math.sin(Math.PI / 12);
+          var c15 = Math.cos(Math.PI / 9), s15 = Math.sin(Math.PI / 9);   // 20 degrees (3.89.1)
           var tip = [h[0] + len * (c15 * ux + s15 * nx), h[1] + len * (c15 * uy + s15 * ny)];
           out.push('<line class="fp-leaf" x1="' + f(h[0]) + '" y1="' + f(h[1]) + '" x2="' + f(tip[0]) + '" y2="' + f(tip[1]) +
                    '" stroke-width="' + f(lw) + '"/>');

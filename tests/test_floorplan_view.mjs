@@ -301,10 +301,10 @@ check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-siz
                  72: dev(72, { name: "Side Door", onState: true, errorState: "timeout" }), 73: dev(73, { name: "Old Door", onState: true, enabled: false }) };
   const out = V.svg(plan, q, { scale: 1, byId });
   check(/<g class="fp-opening open"><title>Left Window: open<\/title><line class="fp-gap" x1="0" y1="50" x2="0" y2="120"/.test(out), "an open window leaves a gap in its wall");
-  // Hinged at (0,50), 70 long, swung 15 degrees outwards (x < 0, outside the room).
+  // Hinged at (0,50), 70 long, swung 20 degrees outwards (x < 0, outside the room).
   const leaf = out.match(/<line class="fp-leaf" x1="0" y1="50" x2="([-\d.]+)" y2="([-\d.]+)"/);
-  check(leaf && Math.abs(Number(leaf[1]) - (-70 * Math.sin(Math.PI / 12))) < 0.2 && Math.abs(Number(leaf[2]) - (50 + 70 * Math.cos(Math.PI / 12))) < 0.2,
-        "its leaf swings 15 degrees outwards from the hinge: " + (leaf && leaf.slice(1)));
+  check(leaf && Math.abs(Number(leaf[1]) - (-70 * Math.sin(Math.PI / 9))) < 0.2 && Math.abs(Number(leaf[2]) - (50 + 70 * Math.cos(Math.PI / 9))) < 0.2,
+        "its leaf swings 20 degrees outwards from the hinge: " + (leaf && leaf.slice(1)));
   check(/<g class="fp-opening shut"><title>Outside Door: shut<\/title><line class="fp-glass"/.test(out) && !/Outside Door: shut[^]*?fp-leaf[^]*?<\/g>[^]*?Side Door/.test(out),
         "a shut door is a thin line with its ends marked, no leaf or gap");
   check(/<g class="fp-opening unread"><title>Side Door: not reading/.test(out), "a sensor in error is never drawn open or shut");
