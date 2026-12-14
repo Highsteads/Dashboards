@@ -191,6 +191,7 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
 .legend i.unread{background:var(--card-bg-alt);border:2px dashed var(--text-secondary)}
 .legend i.open{background:var(--card-bg-alt);border:3px solid var(--bad)}
 .legend i.move{background:var(--move);border-radius:50%}
+.legend .key.tkey{display:inline}
 .legend .tk.t-cold{color:color-mix(in srgb, #007aff 70%, var(--text))}
 .legend .tk.t-warm{color:color-mix(in srgb, var(--warn) 60%, var(--text))}
 .legend .tk.t-hot{color:color-mix(in srgb, var(--bad) 70%, var(--text))}
@@ -316,7 +317,8 @@ function render() {
             <span class="key"><i class="move"></i>Movement</span>
             <span class="key"><i class="wet"></i>Water found</span>
             <span class="key"><i class="unread"></i>A device not reading</span>
-            <span class="key"><b class="tk t-cold">Blue</b> under 16°, <b class="tk t-warm">amber</b> 21° to 24°, <b class="tk t-hot">red</b> 24° and over; the % beside it is humidity</span>
+            <span class="key tkey"><b class="tk t-cold">Blue</b> under 16°, <b class="tk t-warm">amber</b> 21° to 24°, <b class="tk t-hot">red</b> 24° and over</span>
+            <span class="key">The % beside it is humidity</span>
             <span class="key">Tap a room to open it</span></div>
             ${missing.length ? `<p class="note" style="margin-top:8px">The plan names ${missing.length === 1 ? "a room" : "rooms"} with no device folder: ${missing.map(esc).join(", ")}. Check the name in Settings.</p>` : ""}
             </section>`;
