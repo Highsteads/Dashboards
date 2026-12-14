@@ -9,6 +9,8 @@ Every release, newest first. The three most recent also appear under **What's ne
 [README](https://github.com/Highsteads/Dashboards#whats-new). This page is the whole record.
 Dates are day-month-year.
 
+**3.85.0** (14-Dec-2026) - **Radiator valves are never averaged.** A room with two or more radiator valves, such as a hall with one by the bedrooms and one by the kitchen, now shows each reading by itself on its room page and the Floor plan. The plan can put each reading at its own place in the room (`readings` on the room's outline).
+
 **3.84.1** (14-Dec-2026) - **Room temperature wording.** The line under a room's temperature counts its sources in words ("the average of two presence sensors"), and says two radiator valves "read" low, not "reads".
 
 **3.84.0** (14-Dec-2026) - **Room temperature on every room page, and NOT USED devices left out.** Each room page now opens with the room's temperature, from the best thing in the room that measures the air: a temperature sensor, else the presence sensors that sample temperature, else the radiator valve. The card says which. The Floor plan shows the same figure. A device whose name says NOT USED, such as the spare second channel of a double wall switch, is left off every page.

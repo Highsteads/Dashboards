@@ -69,7 +69,7 @@ check(k.lightsOn === 1 && k.open.length === 0 && !k.moving && k.temp === 19.5 &&
       "kitchen: one light on, nothing open, 19.5 degrees: " + JSON.stringify(k));
 check(V.words(k) === "1 light on and 19.5°", "in words: " + V.words(k));
 check(V.words(S("Garage")) === "all quiet", "a quiet room says so");
-check(V.words(S("Hall", { 6: { onState: false } })) === "all quiet, 18.5°", "quiet with a temperature: " + V.words(S("Hall")));
+check(V.words(S("Hall", { 6: { onState: false }, 9: { enabled: false } })) === "all quiet, 18.0°", "quiet with a temperature: " + V.words(S("Hall", { 9: { enabled: false } })));
 k = S("Kitchen", { 3: { onState: true }, 4: { onState: true }, 5: { states: { temperatureInput1: 18, setpointHeat: 21, "valve-position": 40 } } });
 check(V.words(k) === "1 light on, a window open, movement, 18.0° and heating", "everything at once: " + V.words(k));
 check(S("Kitchen", { 1: { onState: "True" } }).lightsOn === 1, "a plugin's \"True\" string is on, by DashAction's one rule");
@@ -102,11 +102,15 @@ check(V.words(S("Lounge", { 31: { name: "Patio Heater", states: { measuredState:
       "an open-loop device that is not a fire is named, not called the fire");
 check(V.sensorKind({ name: "Back Door Motion" }) === "open" && V.sensorKind({ name: "x", deviceTypeId: "z2mContactSensor" }) === "open",
       "a contact in the motion list is an opening, as the room page words it");
-check(l.temp === 14, "both radiators average with nothing ruled out: " + l.temp);
+check(l.temp === null && l.parts.length === 2 && l.parts[0].temp === 20 && l.parts[1].temp === 8,
+      "two radiators are never averaged: each is kept by itself: " + JSON.stringify(l.parts));
 check(S("Lounge", {}, { notRoomTemp: ["35"] }).temp === 20, "a thermostat ticked as not measuring the room is left out");
 // radiators that cannot be believed
-const h = S("Hall");
-check(h.temp === 18.5, "two radiators average: " + h.temp);
+const h = S("Hall", {}, { room: "Hall" });
+check(h.temp === null && h.parts.map(p => p.temp).join() === "18,19", "the Hall's two radiators each by itself: " + JSON.stringify(h.parts));
+check(V.words(S("Hall", { 6: { onState: false }, 8: { name: "Hall Bedroom Radiator" }, 9: { name: "Hall Kitchen Radiator" } }, { room: "Hall" }))
+      === "all quiet, bedroom radiator 18.0° and kitchen radiator 19.0°", "and in words, named by place: "
+      + V.words(S("Hall", { 6: { onState: false }, 8: { name: "Hall Bedroom Radiator" }, 9: { name: "Hall Kitchen Radiator" } }, { room: "Hall" })));
 check(S("Hall", { 8: { enabled: false } }).temp === 19, "a disabled radiator is left out");
 check(S("Hall", { 8: { errorState: "lost" } }).temp === 19, "a radiator in error is left out");
 check(S("Hall", { 8: { states: { gatewayStatus: "offline" } } }).temp === 19, "a radiator behind an offline gateway is left out");
@@ -121,7 +125,7 @@ for (const st of ["open", "opening", "moving", "stuck"]) {
 }
 check(S("Hall", { 20: { errorState: "x" } }).unread === 1 && S("Hall", { 20: { states: { doorState: "" } } }).unread === 1,
       "a garage door that cannot be read is not reading, not shut");
-check(V.words(S("Hall", { 6: { onState: false }, 20: { states: { doorState: "open" } } })) === "a door open and 18.5\u00b0", "a door open in words: " + V.words(S("Hall", { 6: { onState: false }, 20: { states: { doorState: "open" } } })));
+check(V.words(S("Hall", { 6: { onState: false }, 9: { enabled: false }, 20: { states: { doorState: "open" } } })) === "a door open and 18.0\u00b0", "a door open in words: " + V.words(S("Hall", { 6: { onState: false }, 9: { enabled: false }, 20: { states: { doorState: "open" } } })));
 check(V.words(S("Hall", { 7: { onState: true } })).startsWith("a door open"), "a contact named door is a door");
 // an older relay-pulse door, read from its contact
 check(S("Porch").open.length === 0 && S("Porch").unread === 0, "a relay door whose contact is shut is shut");
@@ -240,9 +244,21 @@ check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-siz
   check(V.roomTemp({ motion: [53] }, by([dev(53, { states: { temperature: 0 } })])) === null, "a room where nothing measures the air has no temperature");
   check(V.roomTempSource({ from: "presence", count: 1 }) === "from the presence sensor", "one presence sensor in words");
   check(V.roomTempSource({ from: "presence", count: 2 }) === "the average of two presence sensors", "two in words");
-  check(V.roomTempSource({ from: "radiator", count: 2 }) === "the average of two radiator valves, which often read a degree or so low", "plural valves, plural verb");
+  check(V.roomTempSource({ from: "radiator", count: 2 }) === "from two radiator valves, each shown by itself, which often read a degree or so low", "plural valves, plural verb");
   const fl = V.summarise(def, by([sensor(), fp(51, 18, "low", 60), fp(52, 25, false, 40), dev(53, { name: "Leak" }), radv]), {});
   check(fl.temp === 20 && fl.heating === true, "the floor plan shows the same temperature as the room page: " + fl.temp);
+}
+
+// radiator readings placed on the plan, each at its own spot
+{
+  const plan = { width: 400, height: 300, rooms: [{ room: "Hall", label: "Hall", points: [[0, 0], [400, 0], [400, 300], [0, 300]],
+                 readings: [{ id: 8, at: [50, 250] }] }] };
+  const st = { Hall: { lightsOn: 0, open: [], wet: 0, moving: false, fire: false, unread: 0, temp: null, heating: false,
+                       parts: [{ id: 8, name: "Bedroom", temp: 16.3, heating: false }, { id: 9, name: "Kitchen", temp: 17.7, heating: true }] } };
+  const out = V.svg(plan, st, { scale: 1 });
+  check(/class="fp-temp fp-spot" x="50" y="25\d[^"]*"[^>]*>16\.3°</.test(out), "a placed reading is drawn at its spot: " + (out.match(/fp-spot[^<]*/) || [""])[0]);
+  check(/class="fp-temp heat"[^>]*>17\.7° heating</.test(out), "the one not placed goes under the name, with heating");
+  check(!/>16\.3° · 17\.7°/.test(out), "a placed reading is not repeated under the name");
 }
 
 // other switches: named when on, never counted as lights

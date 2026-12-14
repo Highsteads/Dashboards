@@ -182,3 +182,15 @@ def test_size_limits_are_enforced():
     many = [{"room": "A", "points": sq}] * (dash_common.FLOOR_PLAN_MAX_SHAPES + 1)
     _, err = dash_common.clean_floor_plan({"width": 400, "height": 300, "rooms": many})
     assert err
+
+
+def test_a_room_may_place_each_radiator_reading():
+    """3.85.0: a long hall with a valve at each end places each reading."""
+    from dash_common import clean_floor_plan
+    base = {"width": 100, "height": 100, "rooms": [{"room": "Hall", "points": [[0, 0], [100, 0], [100, 100]],
+            "readings": [{"id": 7, "at": [10, 90]}]}]}
+    plan, err = clean_floor_plan(base)
+    assert err == "" and plan["rooms"][0]["readings"] == [{"id": 7, "at": [10.0, 90.0]}]
+    for bad in ([{"id": "7", "at": [1, 1]}], [{"id": 7, "at": [500, 1]}], "x", [{"id": True, "at": [1, 1]}]):
+        b = dict(base, rooms=[dict(base["rooms"][0], readings=bad)])
+        assert clean_floor_plan(b)[0] is None

@@ -14,7 +14,8 @@
  *              counts as not reading, never as off or shut.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     1.7 (3.84.1: source counts in words, verb agrees)
+ * Version:     1.8 (3.85.0: radiator valves never averaged; placed readings)
+ *              1.7 (3.84.1: source counts in words, verb agrees)
  *              1.6 (3.84.0: room temperature from the best sensor in it)
  *              1.5 (3.83.0: other switches named, never lights)
  *              1.4 (3.82.1: fixture names shown on a phone where they fit)
@@ -98,7 +99,7 @@
         .filter(function (d) { return d && d.enabled !== false && believed(d); });
     };
     var zone = tile().zone || {};
-    var rads = [], heating = false;
+    var rads = [], parts = [], heating = false;
     live('radiators').forEach(function (d) {
       if (notRoom[d.id]) return;
       if (zone.notLive && zone.notLive(d)) return;
@@ -108,7 +109,9 @@
       var t = zone.currentTemp ? zone.currentTemp(d) : null;
       if (t == null) return;
       rads.push(t);
-      if (zone.heating && zone.heating(d)) heating = true;
+      var heat = !!(zone.heating && zone.heating(d));
+      if (heat) heating = true;
+      parts.push({ id: d.id, name: valveName(d.name, opts && opts.room), temp: round1(t), heating: heat });
     });
     var pickAir = function (list) {
       return list.map(airOf).filter(function (a) { return a; });
@@ -124,8 +127,20 @@
                humidity: hs.length ? Math.round(mean(hs)) : null,
                from: from, count: air.length, heating: heating };
     }
-    if (rads.length) return { temp: round1(mean(rads)), humidity: null, from: 'radiator', count: rads.length, heating: heating };
+    // Radiator valves are never averaged (3.85.0, CliveS): two in one room
+    // sit in different places, as the Hall's by the bedrooms and by the
+    // kitchen, so each is shown by itself and the room has no one figure.
+    if (rads.length === 1) return { temp: round1(rads[0]), humidity: null, from: 'radiator', count: 1, heating: heating, parts: parts };
+    if (rads.length) return { temp: null, humidity: null, from: 'radiator', count: rads.length, heating: heating, parts: parts };
     return null;
+  }
+  /* A valve's own name, the room and "Radiator" taken off: "Hall Bedroom
+     Radiator" in the Hall is "Bedroom". */
+  function valveName(name, room) {
+    var n = String(name || '').trim();
+    if (room && n.toLowerCase().indexOf(String(room).toLowerCase() + ' ') === 0) n = n.slice(String(room).length + 1);
+    n = n.replace(/\s+(radiator|thermostat|trv|valve)$/i, '').trim();
+    return n || 'Radiator';
   }
   /* Where a room's temperature came from, in words for its page. */
   function roomTempSource(rt) {
@@ -133,7 +148,7 @@
     var n = rt.count, many = n > 1, num = ['', 'one', 'two', 'three', 'four', 'five', 'six'][n] || String(n);
     if (rt.from === 'sensor') return many ? 'the average of ' + num + ' temperature sensors' : 'from the temperature sensor';
     if (rt.from === 'presence') return many ? 'the average of ' + num + ' presence sensors' : 'from the presence sensor';
-    return many ? 'the average of ' + num + ' radiator valves, which often read a degree or so low'
+    return many ? 'from ' + num + ' radiator valves, each shown by itself, which often read a degree or so low'
                 : 'from the radiator valve, which often reads a degree or so low';
   }
 
@@ -220,6 +235,7 @@
     return {
       lightsOn: lit, switchesOn: switchesOn, open: open, wet: wet, moving: moving, fire: fire, unread: unread,
       temp: rt ? rt.temp : null,
+      parts: rt && rt.temp == null && rt.parts && rt.parts.length > 1 ? rt.parts : null,
       heating: rt ? rt.heating : false
     };
   }
@@ -248,6 +264,13 @@
     var temp = [];
     if (s.temp != null) temp.push(s.temp.toFixed(1) + '\u00b0');
     if (s.temp != null && s.heating) temp.push('heating');
+    // Two or more radiators, each by itself: "bedroom radiator 16.3\u00b0
+    // and kitchen radiator 17.7\u00b0 heating".
+    if (s.temp == null && s.parts) {
+      temp.push(joinAnd(s.parts.map(function (p) {
+        return p.name.toLowerCase() + ' radiator ' + p.temp.toFixed(1) + '\u00b0' + (p.heating ? ' heating' : '');
+      })));
+    }
     if (!bits.length) return 'all quiet' + (temp.length ? ', ' + joinAnd(temp) : '');
     return joinAnd(bits.concat(temp));
   }
@@ -380,6 +403,13 @@
       if (name && r.size) lines.push({ t: r.size, k: 'fp-size', at: 0, pri: 2 });
       if (name && s) {
         if (s.temp != null) lines.push({ t: s.temp.toFixed(1) + '\u00b0' + (s.heating ? ' heating' : ''), k: 'fp-temp' + (s.heating ? ' heat' : ''), at: 1, pri: 0 });
+        // Radiators shown each by itself: at its own place when the plan
+        // gives one (readings), else together on one line under the name.
+        var placed = {};
+        (r.readings || []).forEach(function (p) { placed[p.id] = p.at; });
+        var loose = (s.parts || []).filter(function (p) { return !placed[p.id]; });
+        if (loose.length) lines.push({ t: loose.map(function (p) { return p.temp.toFixed(1) + '\u00b0'; }).join(' \u00b7 ') + (loose.some(function (p) { return p.heating; }) ? ' heating' : ''),
+                                      k: 'fp-temp' + (loose.some(function (p) { return p.heating; }) ? ' heat' : ''), at: 1, pri: 0 });
         var marks = [];
         if (s.wet) marks.push('water found');
         if (s.lightsOn) marks.push(plural(s.lightsOn, 'light') + ' on');
@@ -440,6 +470,16 @@
         if (i + 1 < kept.length) y += l.size * 0.35 + kept[i + 1].size * 0.9;
       });
       if (dot) out.push('<circle class="fp-move" cx="' + f(dot.x) + '" cy="' + f(dot.y) + '" r="' + f(dot.r) + '"/>');
+      // Each placed radiator reading at its own spot in the room.
+      if (s && s.parts) {
+        var pf = Math.max(subMin, base * 0.5);
+        (r.readings || []).forEach(function (p) {
+          var part = s.parts.filter(function (x) { return x.id === p.id; })[0];
+          if (!part) return;
+          out.push('<text class="fp-temp fp-spot' + (part.heating ? ' heat' : '') + '" x="' + f(p.at[0]) + '" y="' + f(p.at[1] + pf / 3) +
+                   '" font-size="' + f(pf) + '">' + esc(part.temp.toFixed(1) + '\u00b0') + '</text>');
+        });
+      }
       out.push('</a>');
     });
     out.push('</svg>');

@@ -1192,8 +1192,22 @@
         const byId = {};
         devices.forEach(d => { byId[d.id] = d; });
         const cfgNow = window.INDIGO_CONFIG || {};
-        const rt = FloorPlanView.roomTemp(ROOM_DEF, byId, { notRoomTemp: cfgNow.notRoomTemp || [] });
+        const rt = FloorPlanView.roomTemp(ROOM_DEF, byId, { notRoomTemp: cfgNow.notRoomTemp || [], room: window.__ROOM_NAME || ROOM_NAME });
         if (!rt) return "";
+        // Two or more radiator valves are shown each by itself (3.85.0): they
+        // sit in different places, as the Hall's by the bedrooms and the kitchen.
+        if (rt.temp == null && rt.parts && rt.parts.length > 1) {
+            return renderSectionHeader("Temperature") + '<div class="grid">' + rt.parts.map(p => `
+            <div class="env-card room-temp">
+                <div class="env-info">
+                    <div class="name-row"><div class="env-name">${escapeHtml(p.name)} radiator</div></div>
+                    <div class="env-readouts">
+                        <span class="env-temp">${p.temp.toFixed(1)}°C</span>${p.heating ? `<span class="env-sep">·</span><span class="env-meta">heating</span>` : ""}
+                    </div>
+                    <div class="env-meta room-temp-from">from its valve, which often reads a degree or so low</div>
+                </div>
+            </div>`).join("") + '</div>';
+        }
         const hum = rt.humidity != null ? `<span class="env-sep">·</span><span class="env-humidity">${rt.humidity}% humidity</span>` : "";
         const heat = rt.heating ? `<span class="env-sep">·</span><span class="env-meta">heating</span>` : "";
         return renderSectionHeader("Temperature") + `

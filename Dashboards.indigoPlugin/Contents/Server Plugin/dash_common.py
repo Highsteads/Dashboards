@@ -309,6 +309,27 @@ def clean_floor_plan(raw):
                     if err:
                         return None, f"{what}.at must be one [x, y] point inside the picture"
                     entry["at"] = at_pts[0]
+                # Where each radiator's own reading is drawn (3.85.0), for a
+                # room with two valves in different places, as a long hall.
+                # Optional: [{"id": device id, "at": [x, y]}].
+                readings = item.get("readings")
+                if readings is not None:
+                    if not isinstance(readings, list) or len(readings) > 8:
+                        return None, f"{what}.readings must be a list of at most 8 entries"
+                    rd = []
+                    for j, rdg in enumerate(readings):
+                        rw = f"{what}.readings[{j}]"
+                        if not isinstance(rdg, dict):
+                            return None, f"{rw} must be an object"
+                        rid = rdg.get("id")
+                        if isinstance(rid, bool) or not isinstance(rid, int) or rid <= 0:
+                            return None, f"{rw}.id must be a device id"
+                        r_pts, err = points([rdg.get("at")] * 3, rw + ".at")
+                        if err:
+                            return None, f"{rw}.at must be one [x, y] point inside the picture"
+                        rd.append({"id": rid, "at": r_pts[0]})
+                    if rd:
+                        entry["readings"] = rd
             out[key].append(entry)
     if not out["rooms"]:
         return None, "floorPlan.rooms must hold at least one room"

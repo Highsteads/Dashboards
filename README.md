@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.84.1 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.85.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 26 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.84.1-5856d6" alt="Version 3.84.1">
+<img src="https://img.shields.io/badge/version-3.85.0-5856d6" alt="Version 3.85.0">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-26-0a84ff" alt="26 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -102,11 +102,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.85.0** (14-Dec-2026) - **Radiator valves are never averaged.** A room with two or more radiator valves, such as a hall with one by the bedrooms and one by the kitchen, now shows each reading by itself on its room page and the Floor plan. The plan can put each reading at its own place in the room (`readings` on the room's outline).
+
 **3.84.1** (14-Dec-2026) - **Room temperature wording.** The line under a room's temperature counts its sources in words ("the average of two presence sensors"), and says two radiator valves "read" low, not "reads".
 
 **3.84.0** (14-Dec-2026) - **Room temperature on every room page, and NOT USED devices left out.** Each room page now opens with the room's temperature, from the best thing in the room that measures the air: a temperature sensor, else the presence sensors that sample temperature, else the radiator valve. The card says which. The Floor plan shows the same figure. A device whose name says NOT USED, such as the spare second channel of a double wall switch, is left off every page.
-
-**3.83.0** (14-Dec-2026) - **Other switches.** A room can list on/off devices that are not lights, such as a floor-heating switch or a fan, under Other switches in Settings. They get their own Switches section on the room page, a toggle each and no bulk button, and are never counted as lights on the menu or the floor plan, which names one that is on ("floor heating on").
 
 ## Acknowledgements
 
