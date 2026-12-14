@@ -14,7 +14,8 @@
  *              counts as not reading, never as off or shut.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     2.1 (3.88.0: windows and doors drawn where they are)
+ * Version:     2.2 (3.88.1: a placed opening does not also redden the room's outline)
+ *              2.1 (3.88.0: windows and doors drawn where they are)
  *              2.0 (3.87.0: humidity beside the temperature)
  *              1.9 (3.86.0: temperatures coloured by the radiator tiles' four bands)
  *              1.8 (3.85.0: radiator valves never averaged; placed readings)
@@ -179,7 +180,7 @@
       return (def[key] || []).map(function (id) { return byId[id]; })
         .filter(function (d) { return d && !off(d); });
     };
-    var unread = 0, lit = 0, open = [], wet = 0, moving = false, fire = false;
+    var unread = 0, lit = 0, open = [], openIds = [], wet = 0, moving = false, fire = false;
     // Lights are the room page's Lights list, less anything open-loop: a
     // device whose state is only the last command sent (the RF fire) is not
     // a light that is on. The fire says so only when its plug was measured.
@@ -205,14 +206,14 @@
     pick('windows').forEach(function (d) {
       var r = reading(d);
       if (r === null) unread++;
-      else if (r) open.push(d.name);
+      else if (r) { open.push(d.name); openIds.push(d.id); }
     });
     pick('motion').forEach(function (d) {
       var r = reading(d), k = sensorKind(d);
       if (r === null) { unread++; return; }
       if (!r) return;
       if (k === 'wet') wet++;
-      else if (k === 'open') open.push(d.name);
+      else if (k === 'open') { open.push(d.name); openIds.push(d.id); }
       else moving = true;
     });
     // A door the GarageDoor plugin reports (its own doorState), as the room
@@ -245,7 +246,7 @@
     // The room's air temperature, as its page shows it (3.84.0).
     var rt = roomTemp(def, byId, opts);
     return {
-      lightsOn: lit, switchesOn: switchesOn, open: open, wet: wet, moving: moving, fire: fire, unread: unread,
+      lightsOn: lit, switchesOn: switchesOn, open: open, openIds: openIds, wet: wet, moving: moving, fire: fire, unread: unread,
       temp: rt ? rt.temp : null,
       humidity: rt && rt.temp != null && rt.humidity != null ? rt.humidity : null,
       parts: rt && rt.temp == null && rt.parts && rt.parts.length > 1 ? rt.parts : null,
@@ -399,11 +400,22 @@
         }
       }
     });
+    // A window or door drawn on its wall (3.88.1) says it is open there, so
+    // it does not also turn the room's outline red: the outline is for what
+    // is open somewhere the plan does not place.
+    var onWall = {};
+    if (opts && opts.byId) {
+      (plan.openings || []).forEach(function (o) {
+        var d = opts.byId[o.id];
+        if (d && d.enabled !== false) onWall[o.id] = true;
+      });
+    }
     (plan.rooms || []).forEach(function (r, idx) {
       var s = states[r.room], cls = 'fp-room';
       if (s) {
         if (s.lightsOn || s.fire) cls += ' lit';
-        if (s.open.length) cls += ' open';
+        var unplaced = s.open.length - (s.openIds || []).filter(function (id) { return onWall[id]; }).length;
+        if (unplaced > 0) cls += ' open';
         if (s.wet) cls += ' wet';
         if (s.unread) cls += ' unread';
       }

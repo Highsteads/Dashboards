@@ -305,6 +305,12 @@ check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-siz
   check(/class="fp-opening unread"[^>]*><title>Side Door: not reading/.test(out), "a sensor in error is never drawn open or shut");
   check(!/Old Door/.test(out) && (out.match(/fp-opening/g) || []).length === 3, "a sensor switched off, or not in the house, is not drawn");
   check(!/fp-opening/.test(V.svg(plan, q, { scale: 1 })), "with no devices yet, nothing is drawn");
+  const two = { width: 400, height: 300, rooms: [{ room: "A", points: [[0, 0], [200, 0], [200, 300], [0, 300]] }, { room: "B", points: [[200, 0], [400, 0], [400, 300], [200, 300]] }],
+                openings: [{ id: 70, from: [200, 50], to: [200, 120] }] };
+  const qa = (o) => Object.assign({ lightsOn: 0, open: [], openIds: [], wet: 0, moving: false, fire: false, unread: 0, temp: null, heating: false }, o);
+  const t2 = V.svg(two, { A: qa({ open: ["Left Window"], openIds: [70] }), B: qa({ open: ["Left Window", "Back Door"], openIds: [70, 99] }) }, { scale: 1, byId });
+  const rooms = t2.match(/<polygon class="fp-room[^"]*"/g) || [];
+  check(rooms.length === 2 && !/ open/.test(rooms[0]) && / open/.test(rooms[1]), "a placed opening does not redden the room; one not placed still does: " + rooms.join(" | "));
 }
 
 // other switches: named when on, never counted as lights
