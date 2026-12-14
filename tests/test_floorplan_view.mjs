@@ -239,6 +239,8 @@ check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-siz
   check(/radiator valve/.test(V.roomTempSource(rt)) && /low/.test(V.roomTempSource(rt)), "and the page says it came from the valve: " + V.roomTempSource(rt));
   check(V.roomTemp({ motion: [53] }, by([dev(53, { states: { temperature: 0 } })])) === null, "a room where nothing measures the air has no temperature");
   check(V.roomTempSource({ from: "presence", count: 1 }) === "from the presence sensor", "one presence sensor in words");
+  check(V.roomTempSource({ from: "presence", count: 2 }) === "the average of two presence sensors", "two in words");
+  check(V.roomTempSource({ from: "radiator", count: 2 }) === "the average of two radiator valves, which often read a degree or so low", "plural valves, plural verb");
   const fl = V.summarise(def, by([sensor(), fp(51, 18, "low", 60), fp(52, 25, false, 40), dev(53, { name: "Leak" }), radv]), {});
   check(fl.temp === 20 && fl.heating === true, "the floor plan shows the same temperature as the room page: " + fl.temp);
 }

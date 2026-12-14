@@ -14,7 +14,8 @@
  *              counts as not reading, never as off or shut.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     1.6 (3.84.0: room temperature from the best sensor in it)
+ * Version:     1.7 (3.84.1: source counts in words, verb agrees)
+ *              1.6 (3.84.0: room temperature from the best sensor in it)
  *              1.5 (3.83.0: other switches named, never lights)
  *              1.4 (3.82.1: fixture names shown on a phone where they fit)
  *              1.3 (3.82.0: a room's size under its name)
@@ -129,9 +130,11 @@
   /* Where a room's temperature came from, in words for its page. */
   function roomTempSource(rt) {
     if (!rt) return '';
-    if (rt.from === 'sensor') return rt.count > 1 ? 'the average of ' + rt.count + ' temperature sensors' : 'from the temperature sensor';
-    if (rt.from === 'presence') return rt.count > 1 ? 'the average of ' + rt.count + ' presence sensors' : 'from the presence sensor';
-    return (rt.count > 1 ? 'the average of ' + rt.count + ' radiator valves' : 'from the radiator valve') + ', which often reads a degree or so low';
+    var n = rt.count, many = n > 1, num = ['', 'one', 'two', 'three', 'four', 'five', 'six'][n] || String(n);
+    if (rt.from === 'sensor') return many ? 'the average of ' + num + ' temperature sensors' : 'from the temperature sensor';
+    if (rt.from === 'presence') return many ? 'the average of ' + num + ' presence sensors' : 'from the presence sensor';
+    return many ? 'the average of ' + num + ' radiator valves, which often read a degree or so low'
+                : 'from the radiator valve, which often reads a degree or so low';
   }
 
   /* ── one room's state ──────────────────────────────────────────────── */
