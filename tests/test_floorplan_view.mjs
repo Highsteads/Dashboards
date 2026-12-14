@@ -261,6 +261,20 @@ check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-siz
   check(!/>16\.3° · 17\.7°/.test(out), "a placed reading is not repeated under the name");
 }
 
+// temperatures in the radiator tiles' four bands (3.86.0)
+{
+  check(V.tempBand(15.9) === "t-cold" && V.tempBand(16) === "" && V.tempBand(20.9) === "" && V.tempBand(21) === "t-warm"
+        && V.tempBand(23.9) === "t-warm" && V.tempBand(24) === "t-hot" && V.tempBand(null) === "", "the four bands, as the radiator tiles use");
+  const plan = { width: 400, height: 300, rooms: [{ room: "Hall", label: "Hall", points: [[0, 0], [400, 0], [400, 300], [0, 300]],
+                 readings: [{ id: 8, at: [50, 250] }] }, { room: "Den", label: "Den", points: [[0, 0], [100, 0], [100, 100], [0, 100]] }] };
+  const q = (o) => Object.assign({ lightsOn: 0, open: [], wet: 0, moving: false, fire: false, unread: 0, temp: null, heating: false }, o);
+  const out = V.svg(plan, { Hall: q({ parts: [{ id: 8, name: "Bedroom", temp: 15.2 }, { id: 9, name: "Kitchen", temp: 22 }, { id: 10, name: "Back", temp: 18 }] }),
+                            Den: q({ temp: 24.5 }) }, { scale: 1 });
+  check(/class="fp-temp fp-spot t-cold"[^>]*>15\.2°/.test(out), "a placed reading under 16 is blue");
+  check(/<tspan class="t-warm">22\.0°<\/tspan> · 18\.0°/.test(out), "on a shared line each number has its own band, a plain one none");
+  check(/class="fp-temp t-hot"[^>]*>24\.5°/.test(out), "a room at 24 or over is red");
+}
+
 // other switches: named when on, never counted as lights
 {
   const def = { lights: [], switches: [70] };

@@ -24,7 +24,9 @@ On" for lights, "All Off" for the TV group.
 measures it: a temperature sensor in the room, else the presence sensors that have their temperature
 sampling switched on (averaged), else the radiator valve, which often reads a degree or so low. Two
 or more radiator valves are never averaged, as they sit in different places: each gets its own card,
-named from the valve ("Bedroom radiator", "Kitchen radiator" in the Hall). The card says which, gives the humidity where the source has it, and says "heating" while a radiator in
+named from the valve ("Bedroom radiator", "Kitchen radiator" in the Hall). The figure is coloured in
+the radiator tiles' four bands: blue under 16°, plain from 16° to 21°, amber from 21° to 24° and red
+from 24°. The card says which, gives the humidity where the source has it, and says "heating" while a radiator in
 the room calls for heat. A device that is off, in error or not heard from is never used, nor a
 presence sensor whose sampling is off (its temperature is an old value), nor a thermostat ticked as
 not measuring the room. A room where nothing measures the air has no card.

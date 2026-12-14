@@ -14,7 +14,8 @@
  *              counts as not reading, never as off or shut.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     1.8 (3.85.0: radiator valves never averaged; placed readings)
+ * Version:     1.9 (3.86.0: temperatures coloured by the radiator tiles' four bands)
+ *              1.8 (3.85.0: radiator valves never averaged; placed readings)
  *              1.7 (3.84.1: source counts in words, verb agrees)
  *              1.6 (3.84.0: room temperature from the best sensor in it)
  *              1.5 (3.83.0: other switches named, never lights)
@@ -141,6 +142,15 @@
     if (room && n.toLowerCase().indexOf(String(room).toLowerCase() + ' ') === 0) n = n.slice(String(room).length + 1);
     n = n.replace(/\s+(radiator|thermostat|trv|valve)$/i, '').trim();
     return n || 'Radiator';
+  }
+  /* The colour band for a temperature (3.86.0): the radiator tiles' own
+     four bands (DashTile.zone.tempClass): under 16 cold, 16 to 21 plain, 21
+     to 24 warm, 24 and over hot. Returned as a class: 't-cold', '' ... */
+  function tempBand(t) {
+    if (t == null || !isFinite(t)) return '';
+    var z = tile().zone || {};
+    var k = z.tempClass ? z.tempClass(t) : (t < 16 ? 'cold' : t < 21 ? '' : t < 24 ? 'warm' : 'hot');
+    return k ? 't-' + k : '';
   }
   /* Where a room's temperature came from, in words for its page. */
   function roomTempSource(rt) {
@@ -402,14 +412,24 @@
       var lines = [];
       if (name && r.size) lines.push({ t: r.size, k: 'fp-size', at: 0, pri: 2 });
       if (name && s) {
-        if (s.temp != null) lines.push({ t: s.temp.toFixed(1) + '\u00b0' + (s.heating ? ' heating' : ''), k: 'fp-temp' + (s.heating ? ' heat' : ''), at: 1, pri: 0 });
+        if (s.temp != null) lines.push({ t: s.temp.toFixed(1) + '\u00b0' + (s.heating ? ' heating' : ''), k: 'fp-temp' + (s.heating ? ' heat' : '') + (tempBand(s.temp) ? ' ' + tempBand(s.temp) : ''), at: 1, pri: 0 });
         // Radiators shown each by itself: at its own place when the plan
         // gives one (readings), else together on one line under the name.
         var placed = {};
         (r.readings || []).forEach(function (p) { placed[p.id] = p.at; });
         var loose = (s.parts || []).filter(function (p) { return !placed[p.id]; });
-        if (loose.length) lines.push({ t: loose.map(function (p) { return p.temp.toFixed(1) + '\u00b0'; }).join(' \u00b7 ') + (loose.some(function (p) { return p.heating; }) ? ' heating' : ''),
-                                      k: 'fp-temp' + (loose.some(function (p) { return p.heating; }) ? ' heat' : ''), at: 1, pri: 0 });
+        if (loose.length) {
+          // One line, each number in its own band's colour.
+          var segs = [];
+          loose.forEach(function (p, i) {
+            if (i) segs.push({ t: ' \u00b7 ', k: '' });
+            segs.push({ t: p.temp.toFixed(1) + '\u00b0', k: tempBand(p.temp) });
+          });
+          var anyHeat = loose.some(function (p) { return p.heating; });
+          if (anyHeat) segs.push({ t: ' heating', k: '' });
+          lines.push({ t: segs.map(function (g) { return g.t; }).join(''), segs: segs,
+                       k: 'fp-temp' + (anyHeat ? ' heat' : ''), at: 1, pri: 0 });
+        }
         var marks = [];
         if (s.wet) marks.push('water found');
         if (s.lightsOn) marks.push(plural(s.lightsOn, 'light') + ' on');
@@ -431,7 +451,7 @@
         var sub = Math.max(subMin, fs * 0.82), used = fs * 1.25, fits = [];
         lines.slice().sort(function (x, y) { return x.pri - y.pri; }).forEach(function (l) {
           if (l.t.length * sub * 0.58 <= b.w * 0.92 && used + sub * 1.25 <= b.h * 0.9) {
-            fits.push({ t: l.t, k: l.k, size: sub, at: l.at, pri: l.pri }); used += sub * 1.25;
+            fits.push({ t: l.t, segs: l.segs, k: l.k, size: sub, at: l.at, pri: l.pri }); used += sub * 1.25;
           }
         });
         fits.sort(function (x, y) { return x.at - y.at; }).forEach(function (l) { kept.push(l); });
@@ -466,7 +486,8 @@
       var total = kept.reduce(function (n, l) { return n + l.size * 1.25; }, 0);
       var y = c[1] - total / 2 + (kept.length ? kept[0].size * 0.9 : 0);
       kept.forEach(function (l, i) {
-        out.push('<text class="' + l.k + '" x="' + f(c[0]) + '" y="' + f(y) + '" font-size="' + f(l.size) + '">' + esc(l.t) + '</text>');
+        var body = l.segs ? l.segs.map(function (g) { return g.k ? '<tspan class="' + g.k + '">' + esc(g.t) + '</tspan>' : esc(g.t); }).join('') : esc(l.t);
+        out.push('<text class="' + l.k + '" x="' + f(c[0]) + '" y="' + f(y) + '" font-size="' + f(l.size) + '">' + body + '</text>');
         if (i + 1 < kept.length) y += l.size * 0.35 + kept[i + 1].size * 0.9;
       });
       if (dot) out.push('<circle class="fp-move" cx="' + f(dot.x) + '" cy="' + f(dot.y) + '" r="' + f(dot.r) + '"/>');
@@ -476,7 +497,7 @@
         (r.readings || []).forEach(function (p) {
           var part = s.parts.filter(function (x) { return x.id === p.id; })[0];
           if (!part) return;
-          out.push('<text class="fp-temp fp-spot' + (part.heating ? ' heat' : '') + '" x="' + f(p.at[0]) + '" y="' + f(p.at[1] + pf / 3) +
+          out.push('<text class="fp-temp fp-spot' + (part.heating ? ' heat' : '') + (tempBand(part.temp) ? ' ' + tempBand(part.temp) : '') + '" x="' + f(p.at[0]) + '" y="' + f(p.at[1] + pf / 3) +
                    '" font-size="' + f(pf) + '">' + esc(part.temp.toFixed(1) + '\u00b0') + '</text>');
         });
       }
@@ -520,7 +541,7 @@
   }
 
   root.FloorPlanView = {
-    summarise: summarise, roomTemp: roomTemp, roomTempSource: roomTempSource, words: words, openWords: openWords, sensorKind: sensorKind, svg: svg, list: list,
+    summarise: summarise, roomTemp: roomTemp, roomTempSource: roomTempSource, tempBand: tempBand, words: words, openWords: openWords, sensorKind: sensorKind, svg: svg, list: list,
     unknownRooms: unknownRooms, centre: centre, bbox: bbox
   };
 })(typeof window !== 'undefined' ? window : globalThis);

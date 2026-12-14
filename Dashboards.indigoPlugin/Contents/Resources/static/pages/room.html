@@ -415,6 +415,12 @@
         .env-sep { color: var(--text-secondary); }
         .env-meta { color: var(--text-secondary); font-size: 12px; margin-left: 4px; }
         .room-temp-from { display: block; margin: 4px 0 0; }
+        /* 3.86.0: the room temperature in the radiator tiles' four bands;
+           16 to 21 is the plain text colour, as on those tiles. */
+        .room-air .env-temp { color: var(--text); }
+        .room-air .env-temp.t-cold { color: color-mix(in srgb, #007aff 80%, var(--text)); }
+        .room-air .env-temp.t-warm { color: color-mix(in srgb, var(--warn) 70%, var(--text)); }
+        .room-air .env-temp.t-hot  { color: color-mix(in srgb, var(--bad) 80%, var(--text)); }
         .motion-dot {
             width: 14px; height: 14px; border-radius: 50%;
             background: var(--off-color);
@@ -1198,11 +1204,11 @@
         // sit in different places, as the Hall's by the bedrooms and the kitchen.
         if (rt.temp == null && rt.parts && rt.parts.length > 1) {
             return renderSectionHeader("Temperature") + '<div class="grid">' + rt.parts.map(p => `
-            <div class="env-card room-temp">
+            <div class="env-card room-air">
                 <div class="env-info">
                     <div class="name-row"><div class="env-name">${escapeHtml(p.name)} radiator</div></div>
                     <div class="env-readouts">
-                        <span class="env-temp">${p.temp.toFixed(1)}°C</span>${p.heating ? `<span class="env-sep">·</span><span class="env-meta">heating</span>` : ""}
+                        <span class="env-temp ${FloorPlanView.tempBand(p.temp)}">${p.temp.toFixed(1)}°C</span>${p.heating ? `<span class="env-sep">·</span><span class="env-meta">heating</span>` : ""}
                     </div>
                     <div class="env-meta room-temp-from">from its valve, which often reads a degree or so low</div>
                 </div>
@@ -1211,11 +1217,11 @@
         const hum = rt.humidity != null ? `<span class="env-sep">·</span><span class="env-humidity">${rt.humidity}% humidity</span>` : "";
         const heat = rt.heating ? `<span class="env-sep">·</span><span class="env-meta">heating</span>` : "";
         return renderSectionHeader("Temperature") + `
-            <div class="grid"><div class="env-card room-temp">
+            <div class="grid"><div class="env-card room-air">
                 <div class="env-info">
                     <div class="name-row"><div class="env-name">Room</div></div>
                     <div class="env-readouts">
-                        <span class="env-temp">${rt.temp.toFixed(1)}°C</span>${hum}${heat}
+                        <span class="env-temp ${FloorPlanView.tempBand(rt.temp)}">${rt.temp.toFixed(1)}°C</span>${hum}${heat}
                     </div>
                     <div class="env-meta room-temp-from">${escapeHtml(FloorPlanView.roomTempSource(rt))}</div>
                 </div>
