@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.87.1 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.88.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 26 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.87.1-5856d6" alt="Version 3.87.1">
+<img src="https://img.shields.io/badge/version-3.88.0-5856d6" alt="Version 3.88.0">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-26-0a84ff" alt="26 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -102,11 +102,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.88.0** (14-Dec-2026) - **Windows and doors on the Floor plan.** A window or door contact sensor can be drawn where it is on a wall, as a bar that turns red and thick while it is open and is pale while shut. The plan lists each under `openings` with the two ends of its stretch of wall.
+
 **3.87.1** (14-Dec-2026) - **Floor plan key.** The temperature colours in the key read as one line again on a phone, and the humidity note has its own entry.
 
 **3.87.0** (14-Dec-2026) - **Humidity on the Floor plan.** Each room's humidity is shown beside its temperature ("18.0° · 60%") where its temperature comes from a sensor that measures humidity, and the room list says it in words. A room too narrow for both keeps the temperature.
-
-**3.86.0** (14-Dec-2026) - **Temperatures in colour.** The room temperature on each room page and every figure on the Floor plan are coloured in the radiator tiles' four bands: blue under 16°, plain from 16° to 21°, amber from 21° to 24° and red from 24°. Only the number is coloured, darkened or lightened a little so it reads on any room fill, and the Floor plan's key says what the colours mean.
 
 ## Acknowledgements
 

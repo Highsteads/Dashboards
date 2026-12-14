@@ -14,7 +14,8 @@
  *              counts as not reading, never as off or shut.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     2.0 (3.87.0: humidity beside the temperature)
+ * Version:     2.1 (3.88.0: windows and doors drawn where they are)
+ *              2.0 (3.87.0: humidity beside the temperature)
  *              1.9 (3.86.0: temperatures coloured by the radiator tiles' four bands)
  *              1.8 (3.85.0: radiator valves never averaged; placed readings)
  *              1.7 (3.84.1: source counts in words, verb agrees)
@@ -520,6 +521,21 @@
       }
       out.push('</a>');
     });
+    // Windows and doors where they are on the walls (3.88.0): a short bar
+    // over the wall, red and thick when open, pale when shut, dashed when its
+    // sensor cannot be read. A sensor switched off in Indigo is not drawn.
+    var byId = (opts && opts.byId) || null;
+    if (byId) {
+      var ow = Math.max(base * 0.32, 4 / scale);
+      (plan.openings || []).forEach(function (o) {
+        var d = byId[o.id];
+        if (!d || d.enabled === false) return;
+        var r = reading(d), cls = r === true ? 'open' : r === false ? 'shut' : 'unread';
+        out.push('<line class="fp-opening ' + cls + '" x1="' + f(o.from[0]) + '" y1="' + f(o.from[1]) + '" x2="' + f(o.to[0]) +
+                 '" y2="' + f(o.to[1]) + '" stroke-width="' + f(cls === 'open' ? ow * 1.6 : ow) + '"><title>' +
+                 esc(String(d.name || 'Window or door') + (r === true ? ': open' : r === false ? ': shut' : ': not reading')) + '</title></line>');
+      });
+    }
     out.push('</svg>');
     return out.join('');
   }

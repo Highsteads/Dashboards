@@ -183,6 +183,10 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
 .fp .fp-temp.t-cold,.fp .fp-temp.t-warm,.fp .fp-temp.t-hot,.fp tspan.t-cold,.fp tspan.t-warm,.fp tspan.t-hot{font-weight:700}
 .fp-mark{fill:var(--text);font-weight:600}
 .fp-move{fill:var(--move);stroke:var(--card-bg);stroke-width:3}
+.fp-opening{stroke-linecap:round;pointer-events:none}
+.fp-opening.shut{stroke:color-mix(in srgb, var(--grid-exp) 45%, var(--card-bg))}
+.fp-opening.open{stroke:var(--bad)}
+.fp-opening.unread{stroke:var(--text-secondary);stroke-dasharray:6 6}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12px;color:var(--text-secondary)}
 .legend .key{display:inline-flex;align-items:center;gap:6px}
 .legend i{display:inline-block;width:14px;height:14px;border-radius:3px}
@@ -191,6 +195,7 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
 .legend i.unread{background:var(--card-bg-alt);border:2px dashed var(--text-secondary)}
 .legend i.open{background:var(--card-bg-alt);border:3px solid var(--bad)}
 .legend i.move{background:var(--move);border-radius:50%}
+.legend i.opening{height:6px;border-radius:3px;background:color-mix(in srgb, var(--grid-exp) 45%, var(--card-bg));box-shadow:inset 0 0 0 1px var(--text-secondary)}
 .legend .key.tkey{display:inline}
 .legend .tk.t-cold{color:color-mix(in srgb, #007aff 70%, var(--text))}
 .legend .tk.t-warm{color:color-mix(in srgb, var(--warn) 60%, var(--text))}
@@ -311,9 +316,10 @@ function render() {
         const shown = Math.min((host && host.clientWidth ? host.clientWidth - 40 : 700),
                                window.innerHeight * 0.78 * PLAN.width / PLAN.height);
         const scale = Math.max(0.1, shown / PLAN.width);
-        html += `<section class="card"><h2>The house</h2>${FloorPlanView.svg(PLAN, DEVICES ? states : null, { scale })}
+        html += `<section class="card"><h2>The house</h2>${FloorPlanView.svg(PLAN, DEVICES ? states : null, { scale, byId: DEVICES ? byId : null })}
             <div class="legend"><span class="key"><i class="lit"></i>Lights on</span>
             <span class="key"><i class="open"></i>A window or door open</span>
+            ${PLAN && PLAN.openings && PLAN.openings.length ? `<span class="key"><i class="opening"></i>A window or door, red when open</span>` : ""}
             <span class="key"><i class="move"></i>Movement</span>
             <span class="key"><i class="wet"></i>Water found</span>
             <span class="key"><i class="unread"></i>A device not reading</span>

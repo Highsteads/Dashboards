@@ -291,6 +291,22 @@ check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-siz
   check(rt.humidity === 88, "summarise carries the room's humidity: " + rt.humidity);
 }
 
+// windows and doors drawn where they are (3.88.0)
+{
+  const plan = { width: 400, height: 300, rooms: [{ room: "Den", label: "Den", points: [[0, 0], [400, 0], [400, 300], [0, 300]] }],
+                 openings: [{ id: 70, from: [0, 50], to: [0, 120] }, { id: 71, from: [100, 0], to: [180, 0] },
+                            { id: 72, from: [400, 50], to: [400, 90] }, { id: 73, from: [200, 300], to: [260, 300] }, { id: 74, from: [1, 1], to: [2, 2] }] };
+  const q = { Den: { lightsOn: 0, open: [], wet: 0, moving: false, fire: false, unread: 0, temp: null, heating: false } };
+  const byId = { 70: dev(70, { name: "Left Window", onState: true }), 71: dev(71, { name: "Outside Door", onState: false }),
+                 72: dev(72, { name: "Side Door", onState: true, errorState: "timeout" }), 73: dev(73, { name: "Old Door", onState: true, enabled: false }) };
+  const out = V.svg(plan, q, { scale: 1, byId });
+  check(/class="fp-opening open"[^>]*x1="0" y1="50"[^>]*><title>Left Window: open<\/title>/.test(out), "an open window is drawn red where it is");
+  check(/class="fp-opening shut"[^>]*><title>Outside Door: shut/.test(out), "a shut door is drawn too, so its place shows");
+  check(/class="fp-opening unread"[^>]*><title>Side Door: not reading/.test(out), "a sensor in error is never drawn open or shut");
+  check(!/Old Door/.test(out) && (out.match(/fp-opening/g) || []).length === 3, "a sensor switched off, or not in the house, is not drawn");
+  check(!/fp-opening/.test(V.svg(plan, q, { scale: 1 })), "with no devices yet, nothing is drawn");
+}
+
 // other switches: named when on, never counted as lights
 {
   const def = { lights: [], switches: [70] };

@@ -333,6 +333,28 @@ def clean_floor_plan(raw):
             out[key].append(entry)
     if not out["rooms"]:
         return None, "floorPlan.rooms must hold at least one room"
+    # Windows and doors drawn where they are on a wall (3.88.0): each a
+    # contact sensor's id and the two ends of its stretch of wall. Optional.
+    openings = raw.get("openings")
+    if openings is not None:
+        if not isinstance(openings, list) or len(openings) > FLOOR_PLAN_MAX_SHAPES:
+            return None, f"floorPlan.openings must be a list of at most {FLOOR_PLAN_MAX_SHAPES} entries"
+        op_out = []
+        for j, op in enumerate(openings):
+            ow = f"floorPlan.openings[{j}]"
+            if not isinstance(op, dict):
+                return None, f"{ow} must be an object"
+            oid = op.get("id")
+            if isinstance(oid, bool) or not isinstance(oid, int) or oid <= 0:
+                return None, f"{ow}.id must be a device id"
+            ends, err = points([op.get("from"), op.get("to"), op.get("from")], ow)
+            if err:
+                return None, f"{ow}.from and .to must each be one [x, y] point inside the picture"
+            if ends[0] == ends[1]:
+                return None, f"{ow}.from and .to must be two different points"
+            op_out.append({"id": oid, "from": ends[0], "to": ends[1]})
+        if op_out:
+            out["openings"] = op_out
     return out, ""
 
 def clean_contact_silent(raw):

@@ -194,3 +194,15 @@ def test_a_room_may_place_each_radiator_reading():
     for bad in ([{"id": "7", "at": [1, 1]}], [{"id": 7, "at": [500, 1]}], "x", [{"id": True, "at": [1, 1]}]):
         b = dict(base, rooms=[dict(base["rooms"][0], readings=bad)])
         assert clean_floor_plan(b)[0] is None
+
+
+def test_openings_are_cleaned():
+    """3.88.0: windows and doors placed on the walls."""
+    from dash_common import clean_floor_plan
+    base = {"width": 100, "height": 100, "rooms": [{"room": "Den", "points": [[0, 0], [100, 0], [100, 100]]}],
+            "openings": [{"id": 5, "from": [0, 10], "to": [0, 40]}]}
+    plan, err = clean_floor_plan(base)
+    assert err == "" and plan["openings"] == [{"id": 5, "from": [0.0, 10.0], "to": [0.0, 40.0]}]
+    for bad in ("x", [{"id": "5", "from": [0, 1], "to": [0, 2]}], [{"id": 5, "from": [0, 1], "to": [0, 1]}],
+                [{"id": 5, "from": [0, 1], "to": [0, 200]}], [{"id": 5, "from": [0, 1]}]):
+        assert clean_floor_plan(dict(base, openings=bad))[0] is None

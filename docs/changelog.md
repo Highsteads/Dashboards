@@ -9,6 +9,8 @@ Every release, newest first. The three most recent also appear under **What's ne
 [README](https://github.com/Highsteads/Dashboards#whats-new). This page is the whole record.
 Dates are day-month-year.
 
+**3.88.0** (14-Dec-2026) - **Windows and doors on the Floor plan.** A window or door contact sensor can be drawn where it is on a wall, as a bar that turns red and thick while it is open and is pale while shut. The plan lists each under `openings` with the two ends of its stretch of wall.
+
 **3.87.1** (14-Dec-2026) - **Floor plan key.** The temperature colours in the key read as one line again on a phone, and the humidity note has its own entry.
 
 **3.87.0** (14-Dec-2026) - **Humidity on the Floor plan.** Each room's humidity is shown beside its temperature ("18.0° · 60%") where its temperature comes from a sensor that measures humidity, and the room list says it in words. A room too narrow for both keeps the temperature.
