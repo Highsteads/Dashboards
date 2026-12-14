@@ -300,11 +300,21 @@ check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-siz
   const byId = { 70: dev(70, { name: "Left Window", onState: true }), 71: dev(71, { name: "Outside Door", onState: false }),
                  72: dev(72, { name: "Side Door", onState: true, errorState: "timeout" }), 73: dev(73, { name: "Old Door", onState: true, enabled: false }) };
   const out = V.svg(plan, q, { scale: 1, byId });
-  check(/class="fp-opening open"[^>]*x1="0" y1="50"[^>]*><title>Left Window: open<\/title>/.test(out), "an open window is drawn red where it is");
-  check(/class="fp-opening shut"[^>]*><title>Outside Door: shut/.test(out), "a shut door is drawn too, so its place shows");
-  check(/class="fp-opening unread"[^>]*><title>Side Door: not reading/.test(out), "a sensor in error is never drawn open or shut");
-  check(!/Old Door/.test(out) && (out.match(/fp-opening/g) || []).length === 3, "a sensor switched off, or not in the house, is not drawn");
+  check(/<g class="fp-opening open"><title>Left Window: open<\/title><line class="fp-gap" x1="0" y1="50" x2="0" y2="120"/.test(out), "an open window leaves a gap in its wall");
+  // Hinged at (0,50), 70 long, swung 15 degrees outwards (x < 0, outside the room).
+  const leaf = out.match(/<line class="fp-leaf" x1="0" y1="50" x2="([-\d.]+)" y2="([-\d.]+)"/);
+  check(leaf && Math.abs(Number(leaf[1]) - (-70 * Math.sin(Math.PI / 12))) < 0.2 && Math.abs(Number(leaf[2]) - (50 + 70 * Math.cos(Math.PI / 12))) < 0.2,
+        "its leaf swings 15 degrees outwards from the hinge: " + (leaf && leaf.slice(1)));
+  check(/<g class="fp-opening shut"><title>Outside Door: shut<\/title><line class="fp-glass"/.test(out) && !/Outside Door: shut[^]*?fp-leaf[^]*?<\/g>[^]*?Side Door/.test(out),
+        "a shut door is a thin line with its ends marked, no leaf or gap");
+  check(/<g class="fp-opening unread"><title>Side Door: not reading/.test(out), "a sensor in error is never drawn open or shut");
+  check(!/Old Door/.test(out) && (out.match(/class="fp-opening/g) || []).length === 3, "a sensor switched off, or not in the house, is not drawn");
   check(!/fp-opening/.test(V.svg(plan, q, { scale: 1 })), "with no devices yet, nothing is drawn");
+  const sl = V.svg({ width: 400, height: 300, rooms: plan.rooms, openings: [{ id: 70, kind: "sliding", from: [0, 50], to: [0, 120] }] }, q, { scale: 1, byId });
+  check(/fp-gap/.test(sl) && !/fp-leaf/.test(sl), "an open sliding door is a gap alone");
+  const fl = V.svg({ width: 400, height: 300, rooms: plan.rooms, openings: [{ id: 70, hinge: "to", flip: true, from: [0, 50], to: [0, 120] }] }, q, { scale: 1, byId });
+  const lf = fl.match(/<line class="fp-leaf" x1="0" y1="120" x2="([-\d.]+)"/);
+  check(lf && Number(lf[1]) > 0, "hinge to and flip: the leaf swings from the other end, into the room: " + (lf && lf[1]));
   const two = { width: 400, height: 300, rooms: [{ room: "A", points: [[0, 0], [200, 0], [200, 300], [0, 300]] }, { room: "B", points: [[200, 0], [400, 0], [400, 300], [200, 300]] }],
                 openings: [{ id: 70, from: [200, 50], to: [200, 120] }] };
   const qa = (o) => Object.assign({ lightsOn: 0, open: [], openIds: [], wet: 0, moving: false, fire: false, unread: 0, temp: null, heating: false }, o);

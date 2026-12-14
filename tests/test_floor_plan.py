@@ -206,3 +206,14 @@ def test_openings_are_cleaned():
     for bad in ("x", [{"id": "5", "from": [0, 1], "to": [0, 2]}], [{"id": 5, "from": [0, 1], "to": [0, 1]}],
                 [{"id": 5, "from": [0, 1], "to": [0, 200]}], [{"id": 5, "from": [0, 1]}]):
         assert clean_floor_plan(dict(base, openings=bad))[0] is None
+
+
+def test_opening_kind_hinge_flip():
+    """3.89.0: how an opening opens."""
+    from dash_common import clean_floor_plan
+    base = {"width": 100, "height": 100, "rooms": [{"room": "Den", "points": [[0, 0], [100, 0], [100, 100]]}]}
+    good = {"id": 5, "from": [0, 10], "to": [0, 40], "kind": "sliding", "hinge": "to", "flip": True}
+    plan, err = clean_floor_plan(dict(base, openings=[good]))
+    assert err == "" and plan["openings"][0]["kind"] == "sliding" and plan["openings"][0]["hinge"] == "to" and plan["openings"][0]["flip"] is True
+    for bad in ({"kind": "folding"}, {"hinge": "left"}, {"flip": "yes"}):
+        assert clean_floor_plan(dict(base, openings=[dict(good, **bad)]))[0] is None

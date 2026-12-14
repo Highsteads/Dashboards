@@ -352,7 +352,24 @@ def clean_floor_plan(raw):
                 return None, f"{ow}.from and .to must each be one [x, y] point inside the picture"
             if ends[0] == ends[1]:
                 return None, f"{ow}.from and .to must be two different points"
-            op_out.append({"id": oid, "from": ends[0], "to": ends[1]})
+            entry = {"id": oid, "from": ends[0], "to": ends[1]}
+            # How it opens (3.89.0): hinged by default, from its `from` end,
+            # outwards; or sliding. All optional.
+            kind = op.get("kind")
+            if kind is not None:
+                if kind not in ("hinged", "sliding"):
+                    return None, f"{ow}.kind must be hinged or sliding"
+                entry["kind"] = kind
+            hinge = op.get("hinge")
+            if hinge is not None:
+                if hinge not in ("from", "to"):
+                    return None, f"{ow}.hinge must be from or to"
+                entry["hinge"] = hinge
+            if op.get("flip") is not None:
+                if not isinstance(op.get("flip"), bool):
+                    return None, f"{ow}.flip must be true or false"
+                entry["flip"] = op["flip"]
+            op_out.append(entry)
         if op_out:
             out["openings"] = op_out
     return out, ""

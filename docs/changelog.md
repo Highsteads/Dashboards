@@ -9,6 +9,8 @@ Every release, newest first. The three most recent also appear under **What's ne
 [README](https://github.com/Highsteads/Dashboards#whats-new). This page is the whole record.
 Dates are day-month-year.
 
+**3.89.0** (14-Dec-2026) - **Windows and doors drawn as on a plan.** On the Floor plan an open window or door now leaves a gap in its wall and swings 15 degrees outwards from its hinge, and an open sliding door shows the gap alone; shut, each is a thin line with its ends marked. No more red bars. The plan's `openings` take an optional `kind` (sliding), `hinge` and `flip`.
+
 **3.88.1** (14-Dec-2026) - **Floor plan.** A window or door drawn on its wall no longer also turns the room's outline red, so the red bar stands out; the outline is kept for something open that the plan does not place.
 
 **3.88.0** (14-Dec-2026) - **Windows and doors on the Floor plan.** A window or door contact sensor can be drawn where it is on a wall, as a bar that turns red and thick while it is open and is pale while shut. The plan lists each under `openings` with the two ends of its stretch of wall.

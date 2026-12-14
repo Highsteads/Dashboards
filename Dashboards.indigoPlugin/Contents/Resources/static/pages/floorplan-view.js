@@ -14,7 +14,8 @@
  *              counts as not reading, never as off or shut.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     2.2 (3.88.1: a placed opening does not also redden the room's outline)
+ * Version:     2.3 (3.89.0: openings drawn as a plan draws them, a leaf 15 degrees out or a gap)
+ *              2.2 (3.88.1: a placed opening does not also redden the room's outline)
  *              2.1 (3.88.0: windows and doors drawn where they are)
  *              2.0 (3.87.0: humidity beside the temperature)
  *              1.9 (3.86.0: temperatures coloured by the radiator tiles' four bands)
@@ -533,19 +534,50 @@
       }
       out.push('</a>');
     });
-    // Windows and doors where they are on the walls (3.88.0): a short bar
-    // over the wall, red and thick when open, pale when shut, dashed when its
-    // sensor cannot be read. A sensor switched off in Indigo is not drawn.
+    // Windows and doors where they are on the walls (3.89.0), drawn as a
+    // plan draws them rather than in colour. Shut: a thin line on the wall.
+    // Open: a gap in the wall and, for a hinged one, its leaf swung 15
+    // degrees outwards from its hinge (`from`, or `to` with hinge "to"). A
+    // sliding door shows the gap alone. Not reading: a dashed line. A
+    // sensor switched off in Indigo is not drawn.
     var byId = (opts && opts.byId) || null;
     if (byId) {
-      var ow = Math.max(base * 0.32, 4 / scale);
+      var lw = Math.max(base * 0.14, 2 / scale), gw = Math.max(base * 0.3, 5 / scale);
       (plan.openings || []).forEach(function (o) {
         var d = byId[o.id];
         if (!d || d.enabled === false) return;
         var r = reading(d), cls = r === true ? 'open' : r === false ? 'shut' : 'unread';
-        out.push('<line class="fp-opening ' + cls + '" x1="' + f(o.from[0]) + '" y1="' + f(o.from[1]) + '" x2="' + f(o.to[0]) +
-                 '" y2="' + f(o.to[1]) + '" stroke-width="' + f(cls === 'open' ? ow * 1.6 : ow) + '"><title>' +
-                 esc(String(d.name || 'Window or door') + (r === true ? ': open' : r === false ? ': shut' : ': not reading')) + '</title></line>');
+        var title = '<title>' + esc(String(d.name || 'Window or door') + (r === true ? ': open' : r === false ? ': shut' : ': not reading')) + '</title>';
+        var seg = ' x1="' + f(o.from[0]) + '" y1="' + f(o.from[1]) + '" x2="' + f(o.to[0]) + '" y2="' + f(o.to[1]) + '"';
+        // A short mark across the wall at each end, so a shut one still shows
+        // where it is.
+        var jx = o.to[0] - o.from[0], jy = o.to[1] - o.from[1], jl = Math.sqrt(jx * jx + jy * jy) || 1;
+        var px = -jy / jl * gw * 0.7, py = jx / jl * gw * 0.7;
+        var jambs = [o.from, o.to].map(function (p) {
+          return '<line class="fp-jamb" x1="' + f(p[0] - px) + '" y1="' + f(p[1] - py) + '" x2="' + f(p[0] + px) + '" y2="' + f(p[1] + py) +
+                 '" stroke-width="' + f(lw * 0.8) + '"/>';
+        }).join('');
+        if (cls !== 'open') {
+          out.push('<g class="fp-opening ' + cls + '">' + title + '<line class="fp-glass"' + seg + ' stroke-width="' + f(lw * 0.45) + '"/>' + jambs + '</g>');
+          return;
+        }
+        out.push('<g class="fp-opening open">' + title + '<line class="fp-gap"' + seg + ' stroke-width="' + f(gw) + '"/>' + jambs);
+        if (o.kind !== 'sliding') {
+          var h = o.hinge === 'to' ? o.to : o.from, e = o.hinge === 'to' ? o.from : o.to;
+          var dx = e[0] - h[0], dy = e[1] - h[1], len = Math.sqrt(dx * dx + dy * dy) || 1;
+          var ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+          // Outwards is the side of the wall that lies outside every room;
+          // a wall between two rooms keeps the first side unless flip is set.
+          var mid = [(h[0] + e[0]) / 2, (h[1] + e[1]) / 2], eps = Math.max(len * 0.05, 2);
+          var inRoom = function (p) { return (plan.rooms || []).some(function (rm) { return inside(p, rm.points); }); };
+          if (inRoom([mid[0] + nx * eps, mid[1] + ny * eps]) && !inRoom([mid[0] - nx * eps, mid[1] - ny * eps])) { nx = -nx; ny = -ny; }
+          if (o.flip) { nx = -nx; ny = -ny; }
+          var c15 = Math.cos(Math.PI / 12), s15 = Math.sin(Math.PI / 12);
+          var tip = [h[0] + len * (c15 * ux + s15 * nx), h[1] + len * (c15 * uy + s15 * ny)];
+          out.push('<line class="fp-leaf" x1="' + f(h[0]) + '" y1="' + f(h[1]) + '" x2="' + f(tip[0]) + '" y2="' + f(tip[1]) +
+                   '" stroke-width="' + f(lw) + '"/>');
+        }
+        out.push('</g>');
       });
     }
     out.push('</svg>');
