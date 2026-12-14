@@ -360,11 +360,12 @@ check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-siz
   const lamp = (on) => dev(90, { name: "Garage Light", onState: on, brightness: on ? 100 : 0 });
   const pir = (on, extra) => Object.assign(dev(91, { name: "Drive Left Motion", onState: on }), extra || {});
   const draw = (a, b) => V.svg(plan, {}, { scale: 1, byId: { 90: a, 91: b } });
-  check(/fp-mark light on"/.test(draw(lamp(true), pir(false))), "a lamp that is on is filled");
-  check(/fp-mark light"/.test(draw(lamp(false), pir(false))), "a lamp that is off is a ring");
-  check(/fp-mark motion on"/.test(draw(lamp(false), pir(true))) && /Drive Left Motion: movement/.test(draw(lamp(false), pir(true))), "a sensor seeing movement is filled and says so");
-  check(/fp-mark motion unread"/.test(draw(lamp(false), pir(true, { errorState: "timeout" }))), "a sensor in error is not reading");
-  check(!/fp-mark/.test(draw(lamp(true), pir(true, { enabled: false })).replace(/fp-mark light on/, "")), "a disabled device is not drawn");
+  check(/fp-dev light on"/.test(draw(lamp(true), pir(false))), "a lamp that is on is filled");
+  check(/fp-dev light"/.test(draw(lamp(false), pir(false))), "a lamp that is off is a ring");
+  check(/fp-dev motion on"/.test(draw(lamp(false), pir(true))) && /Drive Left Motion: movement/.test(draw(lamp(false), pir(true))), "a sensor seeing movement is filled and says so");
+  check(/fp-dev motion unread"/.test(draw(lamp(false), pir(true, { errorState: "timeout" }))), "a sensor in error is not reading");
+  check(!/fp-dev/.test(draw(lamp(true), pir(true, { enabled: false })).replace(/fp-dev light on/, "")), "a disabled device is not drawn");
+  check(!/class="fp-mark/.test(draw(lamp(true), pir(true))), "placed devices never take the room text class");
 }
 
 // other switches: named when on, never counted as lights

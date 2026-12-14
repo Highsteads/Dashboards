@@ -9,6 +9,8 @@ Every release, newest first. The three most recent also appear under **What's ne
 [README](https://github.com/Highsteads/Dashboards#whats-new). This page is the whole record.
 Dates are day-month-year.
 
+**3.92.1** (14-Dec-2026) - The lamps and sensors placed on the Floor plan no longer change how a room's "a door open" line is drawn.
+
 **3.92.0** (14-Dec-2026) - **Lamps and sensors where they are.** The Floor plan can put a single lamp or motion sensor at its place on the plan, filled yellow when the lamp is on and blue when the sensor sees movement, such as the light and sensors over a garage's doors.
 
 **3.91.0** (14-Dec-2026) - **Doors with no sensor, and roof lines.** The Floor plan can draw a door or window that has no sensor (always shut, named by its label), and plain dashed lines such as a garage's roof ridge.

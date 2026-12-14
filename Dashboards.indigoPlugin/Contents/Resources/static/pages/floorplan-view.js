@@ -14,7 +14,8 @@
  *              counts as not reading, never as off or shut.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     2.7 (3.92.0: single lamps and motion sensors placed on the plan)
+ * Version:     2.7.1 (3.92.1: placed devices use their own class, fp-dev, not the room text's fp-mark)
+ *              2.7 (3.92.0: single lamps and motion sensors placed on the plan)
  *              2.6 (3.91.0: openings with no sensor, drawn shut; plain dashed lines)
  *              2.5 (3.90.0: a garage door on the plan, read by its doorState; overhead doors)
  *              2.4 (3.89.1: the leaf opens 20 degrees)
@@ -612,7 +613,7 @@
         var st = d.states || {};
         var kind = m.kind || (d.brightness != null || st.brightnessLevel != null || d.supportsColor ? 'light' : 'motion');
         var r = reading(d);
-        var cls = 'fp-mark ' + kind + (r === true ? ' on' : r === false ? '' : ' unread');
+        var cls = 'fp-dev ' + kind + (r === true ? ' on' : r === false ? '' : ' unread');
         var what = kind === 'light' ? (r === true ? ': on' : r === false ? ': off' : ': not reading')
                                     : (r === true ? ': movement' : r === false ? ': no movement' : ': not reading');
         out.push('<circle class="' + cls + '" cx="' + f(m.at[0]) + '" cy="' + f(m.at[1]) + '" r="' + f(base * (kind === 'light' ? 0.42 : 0.3)) +
