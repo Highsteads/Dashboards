@@ -167,13 +167,68 @@ check(/not signed in/.test(R.failure({ status: 401 })), "no key");
     const listed = strip(R.listHtml(seen, null, d0 + 7400));
     check(/1am to 2am people twice and a vehicle an hour/.test(listed), "the recordings list carries the summary");
 }
-check(/seen-row[\s\S]{0,120}RV\.detectionStart\(day\.clips, Number\(b\.dataset\.at\)/.test(page),
+check(/seen-row[\s\S]{0,600}RV\.detectionStart\(day\.clips, Number\(b\.dataset\.at\)/.test(page),
       "a tap on a sighting plays from it");
 check(/id="seen-card" hidden/.test(page) && /!day\.detections\) \{ \$\("seen-card"\)\.hidden = true/.test(page),
       "the card shows only when the plugin sent detections");
 check(/if \(!opts\.quiet\) \{ day = null; seenKind = "all"/.test(page), "another camera or day starts on All");
 check(/RV\.seenCount\(day, seenKind\)/.test(page), "the corner follows the filter");
-check(/querySelector\(`\.seen-row\[data-at="\$\{anchor\}"\]`\)/.test(page), "a refresh keeps the row the reader was on");
+check(/anchor = `\.seen-row\[data-at="\$\{anchor\.dataset\.at\}"\]` \+ \(anchor\.dataset\.host/.test(page) &&
+      /list\.querySelector\(anchor\)/.test(page), "a refresh keeps the row the reader was on, camera and all");
+
+// ── every camera's day (3.95.0) ──────────────────────────────────────────
+{
+    const d0 = at("2026-12-14T00:00:00Z");
+    const all = { all: true, dayStart: d0, dayEnd: d0 + 86400, detections: [
+        { at: d0 + 3600, kind: "person", host: "192.0.2.1" },
+        { at: d0 + 3630, kind: "person", host: "192.0.2.2" },   // another camera, 30 s later: its own line
+        { at: d0 + 3660, kind: "person", host: "192.0.2.1" },   // the first camera again: the same visit
+        { at: d0 + 7200, kind: "vehicle", host: "192.0.2.9" }    // a camera the page has no name for
+    ] };
+    const names = { "192.0.2.1": "Drive", "192.0.2.2": "Front <Door>" };
+    const g = R.groupDetections(all.detections);
+    check(g.length === 3 && g.find(x => x.host === "192.0.2.1").count === 2,
+          "visits are each camera's own: two cameras at once are two lines");
+    const html = R.seenHtml(all, "all", d0 + 9000, names), text = strip(html);
+    check(/2:00am 192\.0\.2\.9 Vehicle/.test(text), "a camera with no name shows its address");
+    check(/1:00am Front &lt;Door&gt; Person/.test(text) && !html.includes("<Door>"),
+          "each line names its camera, escaped");
+    check(/1:00am Drive Person twice within a minute/.test(text), "with its repeats");
+    check(!/disabled/.test(html), "nothing greyed: a camera's recordings are asked for on a tap");
+    check((html.match(/data-host="192\.0\.2\.1"/g) || []).length === 1, "each line carries its camera's address");
+    check(strip(R.seenHtml({ all: true, detections: [] }, "all")) === "No camera saw people or vehicles that day.",
+          "an empty day for every camera says so");
+    const one = R.seenHtml({ clips: [], detections: [{ at: d0, kind: "person" }] }, "all", d0, names);
+    check(!/data-host|seen-cam/.test(one), "one camera's list names no camera");
+}
+check(/data-host="\$\{ALL\}" aria-pressed="\$\{every\(\)\}">All cameras</.test(page), "an All cameras choice first");
+check(/every\(\) \? \{ all: true, date: dayYmd \}/.test(page), "which asks for every camera's day");
+check(/every\(\) && !r\.detections && r\.detectionsWhy === "none" && !opts\.quiet\)[\s\S]{0,200}allWorks = false;[\s\S]{0,80}host = cameras\[0\]\.host/.test(page),
+      "and goes to a camera where nothing records sightings");
+check(/host = b\.dataset\.host;[\s\S]{0,80}loadDay\(\{ seenAt: Number\(b\.dataset\.at\) \}\)/.test(page),
+      "a tap opens that camera's day at the sighting");
+check(/if \(!host \|\| host === ALL\) host = ALL;/.test(page), "the page opens on every camera's day");
+check(/\.goto\[hidden\]\{display:none\}/.test(page) && /\$\("goto"\)\.hidden = every\(\)/.test(page),
+      "Go to a time, which needs one camera, is hidden for every camera");
+
+// ── 3.95.0 review fixes and muted playback ───────────────────────────────
+{
+    const d0 = at("2026-12-14T00:00:00Z");
+    const base = { all: true, dayStart: d0, dayEnd: d0 + 86400, detections: [{ at: d0 + 40000, kind: "person", host: "a" }] };
+    check(/^Some cameras' sightings that day are kept only from 3am\./.test(strip(R.seenHtml(
+          Object.assign({}, base, { detectionsFrom: d0 - 9, detectionsLatestFrom: d0 + 10800 }), "all", d0))),
+          "every camera's day says when one camera's sightings start late");
+    check(/may be missing some/.test(R.seenHtml(Object.assign({}, base, { detectionsPartial: true }), "all", d0)),
+          "and when not every camera could be read in time");
+    check(!/seen-from/.test(R.seenHtml(Object.assign({}, base, { detectionsFrom: d0 - 9, detectionsLatestFrom: d0 - 5 }), "all", d0)),
+          "and nothing when every camera's history covers the day");
+}
+check(/<video id="video" controls playsinline muted /.test(page) && /video\.muted = !wantSound;/.test(page) &&
+      /addEventListener\("volumechange", \(\) => \{ wantSound = !\$\("video"\)\.muted; \}\)/.test(page),
+      "playback starts muted, and the sound once turned on stays on for the visit");
+check(/The sightings could not be read just now/.test(page), "a history that cannot be read keeps All cameras and says so");
+check(/if \(!opts\.quiet && every\(\)\) \{ \$\("list-card"\)\.hidden = true; \$\("goto"\)\.hidden = true; \}/.test(page),
+      "a camera's list goes at once when All cameras is chosen");
 
 // ── the proxy address ────────────────────────────────────────────────────
 check(R.streamUrl("/recording/5?t=x", { protocol: "http:", hostname: "192.0.2.1" }, { proxyPort: 8177 })

@@ -8,7 +8,9 @@
 #              login. Read only: it never changes anything on the recorder.
 # Author:      CliveS & Claude Opus 5.5
 # Date:        14-12-2026
-# Version:     1.1
+# Version:     1.2
+#
+# 1.2 (3.95.0): {"all": true} answers every camera's sightings in one list.
 #
 # 1.1 (3.94.0): each day also carries what the camera itself saw - person,
 # vehicle and doorbell detections from DahuaEvents devices at the camera's
@@ -407,6 +409,7 @@ class RecordingsMixin:
         Body {} -> which cameras have recordings, and since when.
         Body {"host": camera address, "date": "YYYY-MM-DD"} -> that day's
         clips, gaps, and a ticket for each clip's /recording/<id> on :8177.
+        Body {"all": true, "date": ...} -> every camera's sightings that day.
         Bearer-authenticated by IWS; reads only."""
         body, refused = self._request_body(action)
         if refused:
@@ -420,6 +423,24 @@ class RecordingsMixin:
             return self._ss_failed("read the Synology's cameras", exc)
         listing = [{"host": h, "name": known[h]} for h in known if h in cams]
         host = body.get("host")
+        if body.get("all"):
+            # Every camera's day (3.95.0): the sightings of every camera with
+            # recordings, each carrying its address; no clips, which the page
+            # asks for one camera at a time when a sighting is tapped.
+            day = parse_day(body.get("date"))
+            if day is None or day > date.today() + timedelta(days=1):
+                return self._evo_reply({"ok": False, "error": "date must be YYYY-MM-DD"}, status=400)
+            start, end = day_window(day)
+            hosts = {c["host"] for c in listing}
+            detections, seen_from, info = self._ss_detections(
+                hosts, start, end, with_host=True, budget=DETECTION_BUDGET_S * 2)
+            return self._evo_reply({"ok": True, "enabled": True, "cameras": listing, "all": True,
+                                    "date": day.isoformat(), "dayStart": start, "dayEnd": end,
+                                    "now": int(time.time()), "detections": detections,
+                                    "detectionsFrom": seen_from,
+                                    "detectionsLatestFrom": info["latestFrom"],
+                                    "detectionsWhy": info["why"],
+                                    "detectionsPartial": info["partial"]})
         if host is None:
             return self._evo_reply({"ok": True, "enabled": True, "cameras": listing,
                                     "now": int(time.time())})
@@ -441,7 +462,7 @@ class RecordingsMixin:
         expires, secret = now + SS_TICKET_TTL_S, self._ss_secret_bytes()
         for c in clips:
             c["src"] = f"/recording/{c['id']}?t={make_ticket(secret, c['id'], expires)}"
-        detections, seen_from = self._ss_detections(host, start, end)
+        detections, seen_from, _info = self._ss_detections(host, start, end)
         return self._evo_reply({"ok": True, "enabled": True, "cameras": listing,
                                 "host": host, "name": known[host], "date": day.isoformat(),
                                 "oldest": oldest,
@@ -452,49 +473,60 @@ class RecordingsMixin:
                                 "gaps": gaps_between(clips, start, end, now,
                                                      since=oldest)})
 
-    def _ss_detection_devices(self, host):
-        """[(device id, kind)] of the DahuaEvents devices watching this camera.
-        Switched-off ones too: their history is still the camera's."""
-        if indigo is None or not host:
+    def _ss_detection_devices(self, hosts):
+        """[(device id, kind, host)] of the DahuaEvents devices watching these
+        cameras (one address, or a set of them). Switched-off ones too: their
+        history is still the camera's."""
+        hosts = {hosts} if isinstance(hosts, str) else set(hosts or ())
+        hosts.discard("")
+        if indigo is None or not hosts:
             return []
         out = []
         try:
             for dev in indigo.devices.iter(DETECTION_PLUGIN):
-                if str(getattr(dev, "address", "") or "").strip() != host:
+                where = str(getattr(dev, "address", "") or "").strip()
+                if where not in hosts:
                     continue
                 kind = detection_kind(dev)
                 if kind:
-                    out.append((int(dev.id), kind))
+                    out.append((int(dev.id), kind, where))
         except Exception as exc:
             self.logger.debug(f"[Recordings] could not list detection devices: {exc}")
             return []
         return out
 
-    def _ss_detections(self, host, start, end):
-        """(detections, from) for the camera in [start, end): the sightings
-        oldest first, and the epoch of the oldest history any of its devices
-        still has (None if unknown). (None, None) when nothing records them
-        for this camera (no DahuaEvents device, or no history to read), so the
-        page can leave the list out rather than say the camera saw nothing.
-        Never raises, and gives up after DETECTION_BUDGET_S: the recordings
-        come first."""
+    def _ss_detections(self, host, start, end, with_host=False, budget=DETECTION_BUDGET_S):
+        """(detections, from, info) for the camera in [start, end) - or for
+        every camera in a set of addresses, each sighting then carrying its
+        host (with_host). `detections` oldest first; `from` the oldest history
+        any device still has. (None, None, info) when there is nothing to
+        show, info["why"] saying whether nothing records sightings for these
+        cameras ("none") or the history could not be read ("unreadable"), so
+        the page can leave the list out rather than say nothing was seen.
+        info["latestFrom"] is the newest of the cameras' oldest history, and
+        info["partial"] says the time budget ran out before every device was
+        read. Never raises: the recordings come first."""
+        info = {"why": None, "partial": False, "latestFrom": None}
         devices = self._ss_detection_devices(host)
         if not devices:
-            return None, None
+            info["why"] = "none"
+            return None, None, info
         began = time.monotonic()
         try:
             hist = self._history()
             conn = hist.connect()
         except Exception as exc:
             self.logger.debug(f"[Recordings] no history for detections: {exc}")
-            return None, None
-        found, oldest, read_any = [], None, False
+            info["why"] = "unreadable"
+            return None, None, info
+        found, oldest, read_any, firsts = [], None, False, {}
         try:
             ep = hist.epoch("ts")
             lo, hi = int(start) - DETECTION_MARGIN_S, int(end) + DETECTION_MARGIN_S
-            for dev_id, kind in devices:
-                if time.monotonic() - began > DETECTION_BUDGET_S:
+            for dev_id, kind, where in devices:
+                if time.monotonic() - began > budget:
                     self.logger.debug("[Recordings] detections: history too slow, gave up")
+                    info["partial"] = True
                     break
                 table = hist.quote(f"device_history_{dev_id}")
                 try:
@@ -515,18 +547,25 @@ class RecordingsMixin:
                     try:
                         t0 = int(float(first[0]))
                         oldest = t0 if oldest is None else min(oldest, t0)
+                        firsts[where] = min(firsts.get(where, t0), t0)
                     except (TypeError, ValueError):
                         pass
-                found.extend(detections_from_rows(rows, kind, start, end))
+                got = detections_from_rows(rows, kind, start, end)
+                if with_host:
+                    for d in got:
+                        d["host"] = where
+                found.extend(got)
         finally:
             try:
                 conn.close()
             except Exception:
                 pass
         if not read_any:
-            return None, None
-        found.sort(key=lambda d: (d["at"], d["kind"]))
-        return found, oldest
+            info["why"] = "unreadable"
+            return None, None, info
+        found.sort(key=lambda d: (d["at"], d.get("host", ""), d["kind"]))
+        info["latestFrom"] = max(firsts.values()) if firsts else None
+        return found, oldest, info
 
     def _ss_failed(self, doing, exc):
         """The page's answer when the Synology could not be asked: our own

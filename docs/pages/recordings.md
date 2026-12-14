@@ -20,15 +20,17 @@ A camera is matched to its Synology channel by its address, so a camera the Syno
 
 ## Down the page
 
-**Camera**: a button for each camera the Synology records. Under it, the day: **←** and **→** move a day at a time, **Today** comes back to today. You cannot go back past the oldest recording the Synology still has.
+**Camera**: **All cameras** first, then a button for each camera the Synology records. Under it, the day: **←** and **→** move a day at a time, **Today** comes back to today. You cannot go back past the oldest recording the Synology still has.
 
 **Go to a time**: write a time such as 14:30 and press **Play from there**; the player opens the recording that holds that moment and starts at it.
 
-**The player**: the recording, with the usual controls to pause, skip and drag through it. Under it, which camera and which hour, and the time of the picture on screen by the house's clock.
+**The player**: the recording, with the usual controls to pause, skip and drag through it. It starts with the sound off; the speaker button turns it on, and it then stays on for the next recording you play until you leave the page. Under it, which camera and which hour, and the time of the picture on screen by the house's clock.
 
 **Recorded**: each recording that day, newest first, with its times and length. The Synology records in blocks of up to an hour. The block being recorded now says **still recording** and plays up to the moment you opened it. A stretch with nothing recorded (the camera dropped off, or the Synology was restarting) is listed in amber with how long it lasted, so a missing hour is not taken for a quiet one.
 
 **Seen by the camera**: the people, vehicles and doorbell presses the camera itself detected that day, newest first, with the time of each. Tap one and the recording plays from a few seconds before it. The same thing seen again within two minutes is one line, saying how many times. Buttons above the list show one kind at a time. A sighting at a moment with nothing recorded is greyed and says **not recorded**. Each recording in the **Recorded** list also says what it holds, such as "people twice and a vehicle".
+
+**All cameras** is the page's first view: the same list for every camera at once, each line naming its camera. Tap one and the page moves to that camera's day and plays from a few seconds before the sighting; **All cameras** brings you back. **Go to a time** needs one camera, so it is hidden here.
 
 This needs the [DahuaEvents](https://highsteads.github.io/DahuaEvents/) plugin watching the camera (its devices' address is the camera's) and Indigo's SQL Logger recording their history. Without them the card is not shown.
 

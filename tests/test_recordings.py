@@ -672,5 +672,43 @@ def test_a_slow_history_gives_up(monkeypatch, tmp_path):
                                   FakeDev(2, "A Vehicle", CAM_A, "vehicle")], path)
     clock = iter([0.0, 0.0, 99.0, 99.0])
     monkeypatch.setattr(rm.time, "monotonic", lambda: next(clock))
-    found, _ = p._ss_detections(CAM_A, s, s + 86400)
+    found, _, info = p._ss_detections(CAM_A, s, s + 86400)
     assert found == [{"at": s + 10, "kind": "person"}]     # the second device was not read
+    assert info["partial"] is True
+
+
+# ── every camera's day (3.95.0) ─────────────────────────────────────────────
+def test_every_cameras_day(monkeypatch, tmp_path):
+    s, e = rm.day_window(date(2026, 12, 13))
+    path = history_file(tmp_path, {1: [s + 100, s + 5000], 2: [s + 100], 3: [s + 300], 4: [s + 50]})
+    devs = [FakeDev(1, "Drive Person", CAM_A, "person"), FakeDev(2, "Patio Vehicle", CAM_B, "vehicle"),
+            FakeDev(3, "Garden Person", CAM_C, "person"),          # no Synology channel: left out
+            FakeDev(4, "Elsewhere Person", "192.0.2.99", "person")]  # not one of the dashboards' cameras
+    p = make_plugin(monkeypatch, FakeNAS())
+    with_history(monkeypatch, p, devs, path)
+    status, body = reply(p.handleRecordings(Action({"all": True, "date": "2026-12-13"})))
+    assert status == 200 and body["all"] is True
+    assert (body["dayStart"], body["dayEnd"]) == (s, e)
+    assert body["detections"] == [
+        {"at": s + 100, "kind": "person", "host": CAM_A},
+        {"at": s + 100, "kind": "vehicle", "host": CAM_B},
+        {"at": s + 5000, "kind": "person", "host": CAM_A},
+    ]
+    assert "clips" not in body          # each camera's are asked for when one is tapped
+    assert body["detectionsWhy"] is None and body["detectionsPartial"] is False
+    assert body["detectionsFrom"] == s + 100              # cameras without recordings are not read
+    assert body["detectionsLatestFrom"] == s + 100       # CAM_A's and CAM_B's first rows; the newest
+    # one camera's day keeps its shape: no host on each sighting
+    one = reply(p.handleRecordings(Action({"host": CAM_A, "date": "2026-12-13"})))[1]
+    assert one["detections"] == [{"at": s + 100, "kind": "person"}, {"at": s + 5000, "kind": "person"}]
+    # a bad date is refused
+    assert reply(p.handleRecordings(Action({"all": True, "date": "13/12/2026"})))[0] == 400
+    # the history cannot be read: None, and why, so the page keeps All
+    # cameras and says so rather than leaving it for good
+    p._history = lambda: (_ for _ in ()).throw(RuntimeError("locked"))
+    body = reply(p.handleRecordings(Action({"all": True, "date": "2026-12-13"})))[1]
+    assert body["detections"] is None and body["detectionsWhy"] == "unreadable"
+    # nothing records sightings: None and "none", so the page goes to a camera
+    monkeypatch.setattr(rm, "indigo", None)
+    body = reply(p.handleRecordings(Action({"all": True, "date": "2026-12-13"})))[1]
+    assert body["detections"] is None and body["detectionsWhy"] == "none"

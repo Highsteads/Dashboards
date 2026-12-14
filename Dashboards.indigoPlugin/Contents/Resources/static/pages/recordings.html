@@ -198,6 +198,9 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
 .seen-what{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;flex:1;flex-wrap:wrap}
 .seen-more{font-size:12px;color:var(--text-secondary)}
 .seen-none{font-size:12px;color:var(--text-muted)}
+.goto[hidden]{display:none}
+.seen-cam{font-weight:600;font-size:13.5px;min-width:96px}
+@media(max-width:420px){.seen-cam{min-width:0}}
 .seen-from{font-size:12.5px;color:var(--warn);padding:2px 2px 4px}
 .seen-dot{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none}
 .kind-vehicle .seen-dot{background:var(--warn)}
@@ -237,15 +240,15 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
     </form>
   </section>
   <section class="card player" id="player">
-    <video id="video" controls playsinline preload="metadata"></video>
+    <video id="video" controls playsinline muted preload="metadata"></video>
     <div class="cap"><b id="cap"></b><span id="at"></span></div>
     <div class="perr" id="perr" role="alert"></div>
   </section>
   <section class="card" id="seen-card" hidden>
-    <h2><span>Seen by the camera</span><span class="pill" id="seen-count"></span></h2>
+    <h2><span id="seen-title">Seen by the camera</span><span class="pill" id="seen-count"></span></h2>
     <div class="seen-filter" id="seen-filter" role="group" aria-label="Show"></div>
     <div class="seen" id="seen"></div>
-    <p class="note">The camera's own person and vehicle detection. Tap one to play the recording from a few seconds before it; the same thing seen again within two minutes is kept as one line. Only what was seen while the camera's detection was being listened to is here.</p>
+    <p class="note"><span id="seen-who">The camera's</span> own person and vehicle detection. Tap one to play the recording from a few seconds before it; the same thing seen again within two minutes is kept as one line. Only what was seen while the camera's detection was being listened to is here.</p>
   </section>
   <section class="card" id="list-card" hidden>
     <h2><span>Recorded</span><span class="pill" id="count"></span></h2>
@@ -285,6 +288,11 @@ let asking = 0;                      // drops a late answer to an older question
 let retried = 0;                     // the clip already given a fresh ticket once
 let lastT = 0;                       // the last position that played, for a retry
 let seenKind = "all";                // which detections the list shows
+let wantSound = false;               // playback starts muted; the speaker button turns it on for the visit
+const ALL = "all";                   // the "camera" that is every camera's day
+let allWorks = true;                 // false once the plugin says nothing records sightings
+function every() { return host === ALL; }
+function camName(h) { return (cameras.find(c => c.host === h) || {}).name || h; }
 
 function today() { return RV.houseAt(Date.now()).ymd; }
 function setTs() {
@@ -297,14 +305,16 @@ function keepAddress() {
     if (host) q.set("camera", host);
     if (dayYmd && dayYmd !== today()) q.set("date", dayYmd);
     history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : ""));
-    $("back").href = "cameras.html" + (host ? "?camera=" + encodeURIComponent(host) : "");
+    $("back").href = "cameras.html" + (host && !every() ? "?camera=" + encodeURIComponent(host) : "");
 }
 function setupCard(title, text) {
     $("setup").innerHTML = `<section class="card"><h2>${RV.esc(title)}</h2><div class="empty">${text}</div></section>`;
 }
 
 function drawCameras() {
-    $("cams").innerHTML = cameras.map(c =>
+    $("cams").innerHTML = (allWorks
+        ? `<button type="button" class="cam-chip" data-host="${ALL}" aria-pressed="${every()}">All cameras</button>` : "") +
+        cameras.map(c =>
         `<button type="button" class="cam-chip" data-host="${RV.esc(c.host)}" aria-pressed="${c.host === host}">${RV.esc(c.name)}</button>`
     ).join("");
 }
@@ -318,13 +328,17 @@ function drawDay() {
     $("day").textContent = RV.dayWords(dayYmd, t);
     $("next").disabled = dayYmd >= t;
     $("today").disabled = dayYmd === t;
-    $("prev").disabled = !!old && dayYmd <= old;
+    $("prev").disabled = every()
+        ? !!(day && day.all && day.detectionsFrom && day.detectionsFrom >= day.dayStart)
+        : !!old && dayYmd <= old;
 }
 function drawSeen() {
     if (!day || !day.detections) { $("seen-card").hidden = true; return; }
     const nowSec = Math.floor(Date.now() / 1000);
     if (seenKind !== "all" && !RV.kindsSeen(day.detections).includes(seenKind)) seenKind = "all";
     $("seen-card").hidden = false;
+    $("seen-title").textContent = every() ? "Seen by every camera" : "Seen by the camera";
+    $("seen-who").textContent = every() ? "Each camera's" : "The camera's";
     $("seen-filter").innerHTML = RV.filterHtml(day, seenKind);
     // A refresh keeps the reader's place: the row at the top of the view stays
     // there even when a new sighting arrives above it.
@@ -332,16 +346,20 @@ function drawSeen() {
     let anchor = null, delta = 0;
     if (list.scrollTop > 0) {
         anchor = [...list.querySelectorAll(".seen-row")].find(r => r.offsetTop + r.offsetHeight > list.scrollTop);
-        if (anchor) { delta = anchor.offsetTop - list.scrollTop; anchor = anchor.dataset.at; }
+        if (anchor) {
+            delta = anchor.offsetTop - list.scrollTop;
+            anchor = `.seen-row[data-at="${anchor.dataset.at}"]` + (anchor.dataset.host ? `[data-host="${CSS.escape(anchor.dataset.host)}"]` : "");
+        }
     }
-    list.innerHTML = RV.seenHtml(day, seenKind, nowSec);
-    const again = anchor && list.querySelector(`.seen-row[data-at="${anchor}"]`);
+    list.innerHTML = RV.seenHtml(day, seenKind, nowSec, Object.fromEntries(cameras.map(c => [c.host, c.name])));
+    const again = anchor && list.querySelector(anchor);
     list.scrollTop = again ? again.offsetTop - delta : 0;
     $("seen-count").textContent = RV.seenCount(day, seenKind);
 }
 function drawList() {
     drawSeen();
-    if (!day) { $("list-card").hidden = true; return; }
+    $("goto").hidden = every();          // a time needs one camera
+    if (!day || every()) { $("list-card").hidden = true; return; }
     $("list-card").hidden = false;
     $("clips").innerHTML = RV.listHtml(day, playing && playing.id, Math.floor(Date.now() / 1000));
     const n = (day.clips || []).length;
@@ -354,22 +372,55 @@ async function ask(body) {
 async function loadDay(opts) {
     opts = opts || {};
     const mine = ++asking;
-    if (!opts.quiet) { day = null; seenKind = "all"; $("seen").scrollTop = 0; $("seen-card").hidden = true; $("clips").innerHTML = '<div class="empty">Reading the Synology&#8230;</div>'; $("list-card").hidden = false; }
+    if (!opts.quiet) { day = null; seenKind = "all"; $("seen").scrollTop = 0; $("seen-card").hidden = true; }
+    if (!opts.quiet && every()) { $("list-card").hidden = true; $("goto").hidden = true; }
+    if (!opts.quiet && !every()) { $("clips").innerHTML = '<div class="empty">Reading the Synology&#8230;</div>'; $("list-card").hidden = false; }
     drawCameras(); drawDay(); keepAddress();
     try {
-        const r = await ask({ host, date: dayYmd });
+        const r = await ask(every() ? { all: true, date: dayYmd } : { host, date: dayYmd });
         if (mine !== asking) return;
         if (!r.ok) throw { body: r };
+        if (every() && !r.detections && r.detectionsWhy === "none" && !opts.quiet) {
+            // Nothing records the cameras' sightings here: go to a camera.
+            allWorks = false;
+            host = cameras[0].host;
+            return loadDay(opts);
+        }
+        if (every() && !r.detections) {
+            // The history could not be read this time: stay, say so, and let
+            // the next refresh try again.
+            if (opts.quiet && day) return;
+            day = r;
+            drawDay();
+            $("seen-card").hidden = false;
+            $("seen-title").textContent = "Seen by every camera";
+            $("seen-filter").innerHTML = "";
+            $("seen").innerHTML = '<div class="empty">The sightings could not be read just now. They will be tried again in a minute.</div>';
+            $("seen-count").textContent = "";
+            setTs();
+            return;
+        }
         day = r;
         if (r.oldest) oldestByHost[host] = r.oldest;
         drawDay();
         drawList();
         setTs();
         if (opts.at != null) playAt(opts.at);
+        if (opts.seenAt != null) {
+            const hit = RV.detectionStart(day.clips, opts.seenAt, Math.floor(Date.now() / 1000));
+            if (hit) play(hit.clip, hit.offset);
+            else $("goto-msg").textContent = "Nothing was recorded at that time on " + camName(host) + ".";
+        }
     } catch (e) {
         if (mine !== asking) return;
         if (opts.quiet && day) return;     // keep the list on screen; the next refresh tries again
         console.error("[Recordings] list failed:", e);
+        if (every()) {
+            $("seen-card").hidden = false;
+            $("seen").innerHTML = `<div class="empty">${RV.esc(RV.failure(e))}</div>`;
+            $("seen-count").textContent = "";
+            return;
+        }
         $("list-card").hidden = false;
         $("clips").innerHTML = `<div class="empty">${RV.esc(RV.failure(e))}</div>`;
         $("count").textContent = "";
@@ -385,6 +436,7 @@ function play(clip, offset, again) {
     $("perr").textContent = "";
     $("player").classList.add("on");
     $("cap").textContent = RV.caption((cameras.find(c => c.host === host) || {}).name || host, dayYmd, today(), clip);
+    video.muted = !wantSound;
     video.src = RV.streamUrl(clip.src, location, CAMCFG);
     video.play().catch(() => {});        // a phone may want a tap first; the controls are there
     drawList();
@@ -401,6 +453,7 @@ function playAt(sec) {
     return true;
 }
 
+$("video").addEventListener("volumechange", () => { wantSound = !$("video").muted; });
 $("video").addEventListener("loadedmetadata", () => {
     if (pendingSeek != null) {
         try { $("video").currentTime = pendingSeek; } catch (e) { /* the browser keeps the start */ }
@@ -446,6 +499,14 @@ $("clips").addEventListener("click", e => {
 $("seen").addEventListener("click", e => {
     const b = e.target.closest(".seen-row");
     if (!b || b.disabled || !day) return;
+    if (every()) {
+        // To that camera's day, playing from just before the sighting.
+        if (!cameras.some(c => c.host === b.dataset.host)) return;
+        host = b.dataset.host;
+        stopPlayer();
+        loadDay({ seenAt: Number(b.dataset.at) });
+        return;
+    }
     const hit = RV.detectionStart(day.clips, Number(b.dataset.at), Math.floor(Date.now() / 1000));
     if (hit) play(hit.clip, hit.offset);
 });
@@ -498,14 +559,15 @@ async function start() {
     $("setup").innerHTML = "";
     $("pick").hidden = false;
 
-    if (host && !cameras.some(c => c.host === host)) {
+    if (!host || host === ALL) host = ALL;
+    else if (!cameras.some(c => c.host === host)) {
         const named = (CAMCFG.names || {})[host] || "That camera";
         $("goto-msg").textContent = "";
         $("setup").innerHTML = `<section class="card"><div class="empty">${RV.esc(named)} has no recordings on the Synology, so here is ${RV.esc(cameras[0].name)}.</div></section>`;
     }
-    if (!cameras.some(c => c.host === host)) host = cameras[0].host;
+    if (!every() && !cameras.some(c => c.host === host)) host = cameras[0].host;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dayYmd) || dayYmd > today()) dayYmd = today();
-    const at = params.get("time") ? RV.timeOnDay(dayYmd, params.get("time")) : NaN;
+    const at = params.get("time") && !every() ? RV.timeOnDay(dayYmd, params.get("time")) : NaN;
     await loadDay({ at: isNaN(at) ? null : at });
 }
 

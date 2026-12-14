@@ -14,10 +14,12 @@
  *                - (1.1, 3.94.0) what the camera itself saw - people,
  *                  vehicles, doorbell presses - listed by time, repeats of
  *                  one kind close together kept as one line, each one a
- *                  way into the recording a few seconds before it.
+ *                  way into the recording a few seconds before it;
+ *                - (1.2, 3.95.0) every camera's day: the same list for all
+ *                  the cameras at once, each line naming its camera.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     1.1
+ * Version:     1.2
  */
 (function (root) {
   'use strict';
@@ -162,10 +164,12 @@
     var open = {}, out = [];
     (dets || []).slice().sort(function (a, b) { return a.at - b.at; }).forEach(function (d) {
       if (!KIND[d.kind]) return;
-      var g = open[d.kind];
+      var key = d.kind + '|' + (d.host || '');      // one camera's visits, not two cameras'
+      var g = open[key];
       if (g && d.at - g.last <= GROUP_GAP_S) { g.last = d.at; g.count += 1; return; }
       g = { at: d.at, last: d.at, kind: d.kind, count: 1 };
-      open[d.kind] = g;
+      if (d.host) g.host = d.host;
+      open[key] = g;
       out.push(g);
     });
     return out;
@@ -213,8 +217,12 @@
     if (hit) return { clip: hit.clip, offset: Math.max(0, hit.offset - LEAD_S) };
     return clipAt(clips, at - LEAD_S, nowSec);
   }
-  /* The list of what was seen, newest first, filtered to one kind or 'all'. */
-  function seenHtml(day, kind, nowSec) {
+  /* The list of what was seen, newest first, filtered to one kind or 'all'.
+     For every camera's day (day.all) each line names its camera (names:
+     host -> name) and none is greyed: that camera's recordings are asked
+     for when the line is tapped. */
+  function seenHtml(day, kind, nowSec, names) {
+    var every = !!(day && day.all);
     var dets = day && day.detections;
     if (!dets) return '';
     var from = day.detectionsFrom;
@@ -222,24 +230,31 @@
       return '<div class="empty">Sightings are not kept from that far back. The oldest are from ' +
         esc(dayWordsAt(from)) + '.</div>';
     }
-    var partly = from && day.dayStart && from > day.dayStart
-      ? '<div class="seen-from">Sightings that day are kept only from ' + esc(clockAt(from)) + '.</div>' : '';
+    var later = every ? day.detectionsLatestFrom : from;
+    var partly = later && day.dayStart && later > day.dayStart && later < day.dayEnd
+      ? '<div class="seen-from">' + (every ? "Some cameras' sightings" : 'Sightings') +
+        ' that day are kept only from ' + esc(clockAt(later)) + '.</div>' : '';
+    if (every && day.detectionsPartial) {
+      partly += '<div class="seen-from">Not every camera could be read in time; this list may be missing some.</div>';
+    }
     var groups = groupDetections(dets).filter(function (g) {
       return kind === 'all' || !kind || g.kind === kind;
     });
     if (!groups.length) {
       return partly + '<div class="empty">' + (kind && kind !== 'all' && KIND[kind]
         ? 'No ' + esc(KIND[kind].many) + ' seen that day.'
-        : 'No people or vehicles were seen that day.') + '</div>';
+        : every ? 'No camera saw people or vehicles that day.'
+                : 'No people or vehicles were seen that day.') + '</div>';
     }
     groups.sort(function (a, b) { return b.at - a.at; });
     return partly + groups.map(function (g) {
-      var k = KIND[g.kind], hit = detectionStart(day.clips, g.at, nowSec);
+      var k = KIND[g.kind], hit = every || detectionStart(day.clips, g.at, nowSec);
+      var cam = every ? '<span class="seen-cam">' + esc((names && names[g.host]) || g.host || '') + '</span>' : '';
       var more = g.count > 1 ? ' <span class="seen-more">' + esc(againWords(g)) + '</span>' : '';
       return '<button type="button" class="seen-row kind-' + esc(g.kind) + '" data-at="' + esc(g.at) + '"' +
-        (hit ? '' : ' disabled') + '>' +
+        (every ? ' data-host="' + esc(g.host || '') + '"' : '') + (hit ? '' : ' disabled') + '>' +
         '<span class="seen-time">' + esc(clockSecs(g.at).replace(/:\d\d(?=[ap]m$)/, '')) + '</span>' +
-        '<span class="seen-what"><span class="seen-dot"></span>' + esc(k.label) + more + '</span>' +
+        cam + '<span class="seen-what"><span class="seen-dot"></span>' + esc(k.label) + more + '</span>' +
         (hit ? '' : '<span class="seen-none">not recorded</span>') +
         '</button>';
     }).join('');
