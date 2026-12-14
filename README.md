@@ -2,13 +2,13 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.92.1 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.93.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
-**[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 26 pages, and what to do when something goes wrong.
+**[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 27 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.92.1-5856d6" alt="Version 3.92.1">
+<img src="https://img.shields.io/badge/version-3.93.0-5856d6" alt="Version 3.93.0">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
-<img src="https://img.shields.io/badge/pages-26-0a84ff" alt="26 pages">
+<img src="https://img.shields.io/badge/pages-27-0a84ff" alt="27 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
 
 <img src="docs/screenshots/index.png" width="860" alt="The hub — whether anything needs a look, who is home, the heating, the battery and a strip of named camera pictures">
@@ -54,7 +54,7 @@ It needs Indigo 2025.2 and nothing else. Each of these adds to it, and a page th
 
 ## The pages
 
-Twenty-two pages you use, plus four that hold the whole thing together (the menu, Settings, Setup and Guest). Each one has its own page of notes in the guide.
+Twenty-three pages you use, plus four that hold the whole thing together (the menu, Settings, Setup and Guest). Each one has its own page of notes in the guide.
 
 | Page | What it is for |
 |---|---|
@@ -75,6 +75,7 @@ Twenty-two pages you use, plus four that hold the whole thing together (the menu
 | **[Timeline](docs/pages/timeline.md)** | A day replayed, presence night by night, a chart of anything recorded, and the house diary |
 | **[Heating](docs/pages/heating.md)** | Every heating zone, its temperature and its setpoint, with controls |
 | **[Cameras](docs/pages/cameras.md)** | Live video or fresh stills, selected view or full grid, and full screen |
+| **[Recordings](docs/pages/recordings.md)** | Play back what the cameras recorded, a day at a time. Needs a Synology running Surveillance Station |
 | **[Weather](docs/pages/ecowitt.md)** | The weather station in full |
 | **[Air](docs/pages/levoit.md)** | The air purifiers: air quality, fan, mode and filter, with controls. Needs the Levoit plugin |
 | **[System](docs/pages/system-health.md)** | The Indigo Mac's own health, devices in trouble, and what the automation is about to do |
@@ -102,11 +103,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.93.0** (14-Dec-2026) - **Recordings.** A new page plays back what a Synology Surveillance Station recorded, one camera and one day at a time: each recording with its times, a stretch with nothing recorded named in amber, Go to a time, and the recording still being made playing up to a minute or so ago. Each camera on the Cameras page has a button to its recordings. The video comes through the plugin's own camera server, so it plays at home and over Tailscale and the Synology's login never reaches the phone. It only reads from the Synology. Set up with a Synology user that may view and play back (SYNOLOGY_SS_URL, SYNOLOGY_SS_USER and SYNOLOGY_SS_PASSWORD in IndigoSecrets.py, or Configure).
+
 **3.92.1** (14-Dec-2026) - The lamps and sensors placed on the Floor plan no longer change how a room's "a door open" line is drawn.
 
 **3.92.0** (14-Dec-2026) - **Lamps and sensors where they are.** The Floor plan can put a single lamp or motion sensor at its place on the plan, filled yellow when the lamp is on and blue when the sensor sees movement, such as the light and sensors over a garage's doors.
-
-**3.91.0** (14-Dec-2026) - **Doors with no sensor, and roof lines.** The Floor plan can draw a door or window that has no sensor (always shut, named by its label), and plain dashed lines such as a garage's roof ridge.
 
 ## Acknowledgements
 

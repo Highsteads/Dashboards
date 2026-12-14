@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<!--
+  Filename:    recordings.html
+  Description: Recordings: play back what a Synology Surveillance Station
+               recorded, one camera and one day at a time (3.93.0). The plugin
+               lists the day (the recordings action) and streams a recording
+               through its own :8177 server with byte ranges, so the video
+               seeks and the Synology login never reaches the browser.
+               recordings-view.js says it in the house's words. The base
+               styles are copied from plan.html, as every page declares its
+               own layout (see mains.html's header for why).
+  Author:      CliveS & Claude Opus 5.5
+  Date:        14-12-2026
+  Version:     1.0
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="indigo-page-name" content="Recordings">
+    <meta name="indigo-page-icon" content="camera">
+    <meta name="indigo-page-description" content="Play back what the cameras recorded">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Dashboards">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#5856d6">
+    <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
+    <title>Recordings &middot; Dashboards</title>
+<link rel="stylesheet" href="dashboards-theme.css">
+<style>
+:root {
+    --hero-grad: linear-gradient(160deg, rgba(245,166,35,0.07), rgba(88,86,214,0.04) 55%, rgba(255,255,255,0));
+}
+@media (prefers-color-scheme: dark){
+  :root {
+    --hero-grad: linear-gradient(160deg, rgba(255,179,64,0.12), rgba(125,122,255,0.06) 55%, rgba(0,0,0,0));
+}
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{overflow-x:hidden;width:100%;max-width:100vw}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:var(--font-ui);
+  font-size:14px;min-height:100vh;-webkit-overflow-scrolling:touch;
+  padding-top:max(80px, calc(72px + env(safe-area-inset-top)));
+}
+@keyframes live-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+.main{padding:16px;display:flex;flex-direction:column;gap:12px;max-width:940px;margin:0 auto}
+.main > *{min-width:0}
+.sec-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--text-secondary);margin:14px 4px 0}
+.card{
+  background:var(--card-bg);border:1px solid var(--border-soft);
+  border-radius: var(--r-xl);padding:18px;box-shadow:var(--shadow);
+  animation:card-in .4s ease-out both;
+}
+@keyframes card-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.card h2{font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.7px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.card h2 .pill{font-weight:500;text-transform:none;letter-spacing:0;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.muted{color:var(--text-muted)}
+.good{color:var(--on-color)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+
+/* verdict hero */
+.hero{background:var(--card-bg);background-image:var(--hero-grad)}
+.hero-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.hero-icon{font-size:34px;line-height:1}
+.hero-verdict{font-size:24px;font-weight:800;letter-spacing:-.02em}
+.hero-sub{font-size:12.5px;color:var(--text-secondary);margin-top:2px}
+.hero-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:6px 11px;border-radius: var(--r-md);
+  background:var(--card-bg-alt);border:1px solid var(--border-soft);color:var(--text);font-variant-numeric:tabular-nums}
+.chip.good{background:rgba(52,199,89,.14);border-color:rgba(52,199,89,.25);color:var(--on-color)}
+.chip.warn{background:rgba(255,149,0,.14);border-color:rgba(255,149,0,.25);color:var(--warn)}
+.chip.bad{background:rgba(255,69,58,.14);border-color:rgba(255,69,58,.25);color:var(--bad)}
+
+/* gauges */
+.strip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media(max-width:720px){.strip{grid-template-columns:repeat(2,1fr)}}
+.strip.strip-two{grid-template-columns:repeat(2,1fr)}
+.gauge{background:var(--card-bg);border:1px solid var(--border-soft);border-radius: var(--r-lg);padding:14px 16px;box-shadow:var(--shadow)}
+.gauge-lab{font-size:10.5px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.6px}
+.gauge-big{font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:4px;letter-spacing:-.02em}
+.gauge-sub{font-size:11.5px;color:var(--text-muted);margin-top:2px}
+.gauge .bar{margin-top:8px}
+.gauge.warn .gauge-big{color:var(--warn)}
+.gauge.bad .gauge-big{color:var(--bad)}
+
+/* meters / kv */
+.meter{margin-bottom:14px}
+.meter:last-child{margin-bottom:0}
+.bar{height:8px;border-radius:5px;background:var(--track);overflow:hidden}
+.bar-fill{height:100%;border-radius:5px;transition:width .4s ease}
+.kv{display:flex;justify-content:space-between;font-size:12.5px;padding:5px 0;color:var(--text-secondary);border-top:1px solid var(--border-soft)}
+.kv:first-child{border-top:0}
+.kv b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius: var(--r-sm)}
+.badge.good{background:rgba(52,199,89,.16);color:var(--on-color)}
+.badge.warn{background:rgba(255,149,0,.16);color:var(--warn)}
+.badge.bad{background:rgba(255,69,58,.16);color:var(--bad)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:720px){.grid2{grid-template-columns:1fr}}
+.empty{font-size:12.5px;color:var(--text-muted);padding:4px 0}
+
+table.ptable{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+table.ptable th,table.ptable td{text-align:right;padding:7px 6px;border-bottom:1px solid var(--border-soft)}
+table.ptable th:first-child,table.ptable td:first-child{text-align:left}
+table.ptable th{font-size:11px;color:var(--text-secondary);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+table.ptable tr:last-child td{border-bottom:none}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--off-color);margin-right:6px;vertical-align:middle}
+.dot.on{background:var(--on-color)}.dot.off{background:var(--bad)}
+
+details{margin-top:8px}
+summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent)}
+.note{font-size:11px;color:var(--text-muted);margin-top:10px;line-height:1.5}
+.loading{text-align:center;padding:60px 20px;color:var(--text-secondary)}
+.spinner{width:24px;height:24px;border:3px solid var(--off-color);border-top-color:var(--accent);
+  border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Safari / a11y polish */
+html{-webkit-text-size-adjust:100%}
+body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+@supports (min-height:100dvh){body{min-height:100dvh}}
+a,button,input,select,textarea{-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{transition-duration:.01ms !important;animation-duration:.01ms !important;scroll-behavior:auto !important}
+}
+@media(max-width:480px){
+  .main{padding:10px;gap:10px}
+  .card{padding:14px}
+  .gauge-big{font-size:22px}
+  .hero-verdict{font-size:20px}
+}
+
+h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;opacity:.85}
+
+/* ── the status line says when it has stopped ────────────────────────────────
+   A page that has rendered once could never report that it had stopped: the
+   error handler only speaks when #content is EMPTY, so a dead poll left
+   plausible-looking readings on screen with nothing but a quietly frozen clock
+   to say so. Neither CliveS nor I could settle it from what was visible. The
+   dot goes amber and stops pulsing, and the line says how long it has been. */
+.topbar-status.stale{color:var(--warn);font-weight:600}
+.topbar-status.stale .ts::before{color:var(--warn);animation:none}
+
+/* ── why this page does not flash ────────────────────────────────────────────
+   The house `.card` carries `animation:card-in .4s ease-out both` — a fade-up
+   meant as a FIRST-PAINT flourish. These pages replace the whole of #content on
+   every 30-second poll, which recreates every card and replays it, so the
+   entire page faded up from transparent twice a minute. That is the flashing.
+   It runs once now and never again. */
+.card{animation:none}
+#content.first-paint .card{animation:card-in .4s ease-out both}
+
+/* ── Recordings (3.93.0) ───────────────────────────────────────────────── */
+.cams{display:flex;flex-wrap:wrap;gap:8px}
+.cam-chip{font:inherit;font-size:13px;font-weight:600;padding:8px 12px;border-radius:var(--r-md);cursor:pointer;
+  background:var(--card-bg-alt);border:1px solid var(--border-soft);color:var(--text)}
+.cam-chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.daynav{display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap}
+.daynav .day{font-size:16px;font-weight:700;flex:1;min-width:150px;text-align:center}
+.navb{font:inherit;font-size:13px;font-weight:600;padding:8px 12px;border-radius:var(--r-md);cursor:pointer;
+  background:var(--card-bg-alt);border:1px solid var(--border-soft);color:var(--text)}
+.navb:disabled{opacity:.35;cursor:default}
+.goto{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px;color:var(--text-secondary);flex-wrap:wrap}
+.goto input{font:inherit;font-size:14px;padding:6px 8px;border-radius:var(--r-sm);border:1px solid var(--border-soft);
+  background:var(--card-bg-alt);color:var(--text)}
+.goto-msg{font-size:12.5px}
+.player{display:none}
+.player.on{display:block}
+.player video{width:100%;max-height:70vh;background:#000;border-radius:var(--r-lg);display:block}
+.player .cap{font-size:13px;color:var(--text-secondary);margin-top:8px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.player .cap b{color:var(--text)}
+.player .perr{color:var(--bad);font-size:13px;margin-top:6px}
+.clips{display:flex;flex-direction:column;gap:6px}
+.clip{font:inherit;display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;
+  padding:11px 12px;border-radius:var(--r-md);cursor:pointer;background:var(--card-bg-alt);
+  border:1px solid var(--border-soft);color:var(--text);font-variant-numeric:tabular-nums}
+.clip.playing{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.clip-time{font-weight:700;font-size:14px}
+.clip-len{font-size:12.5px;color:var(--text-secondary);display:inline-flex;align-items:center;gap:6px}
+.rec-dot{width:8px;height:8px;border-radius:50%;background:var(--bad);animation:live-pulse 1.6s ease-in-out infinite}
+.gap{font-size:12.5px;color:var(--warn);padding:4px 12px}
+@media (prefers-reduced-motion: reduce){.rec-dot{animation:none}}
+</style>
+<link rel="stylesheet" href="dashboards-chrome.css">
+</head>
+<body>
+<header class="topbar">
+    <div class="hdr-left">
+        <a class="nav-btn" href="cameras.html" id="back">&larr; Cameras</a>
+    </div>
+    <div class="hdr-center">
+        <h1><span data-icon="camera"></span> Recordings</h1>
+        <span class="topbar-status" id="freshness"><span class="ts">Updated <span id="ts">&#8212;</span></span></span>
+    </div>
+    <div class="hdr-right"></div>
+</header>
+
+<main class="main">
+  <div id="setup"><div class="loading"><div class="spinner"></div><p>Connecting&#8230;</p></div></div>
+  <section class="card" id="pick" hidden>
+    <h2>Camera</h2>
+    <div class="cams" id="cams" role="group" aria-label="Camera"></div>
+    <div class="daynav">
+      <button type="button" class="navb" id="prev" aria-label="The day before">&larr;</button>
+      <span class="day" id="day" aria-live="polite">&#8212;</span>
+      <button type="button" class="navb" id="next" aria-label="The day after">&rarr;</button>
+      <button type="button" class="navb" id="today">Today</button>
+    </div>
+    <form class="goto" id="goto">
+      <label for="goto-time">Go to a time</label>
+      <input type="time" id="goto-time" required>
+      <button type="submit" class="navb">Play from there</button>
+      <span class="goto-msg" id="goto-msg" aria-live="polite"></span>
+    </form>
+  </section>
+  <section class="card player" id="player">
+    <video id="video" controls playsinline preload="metadata"></video>
+    <div class="cap"><b id="cap"></b><span id="at"></span></div>
+    <div class="perr" id="perr" role="alert"></div>
+  </section>
+  <section class="card" id="list-card" hidden>
+    <h2><span>Recorded</span><span class="pill" id="count"></span></h2>
+    <div class="clips" id="clips"></div>
+    <p class="note">Each recording is a block of up to an hour. Tap one to play it; the bar under the picture moves through it. Recordings are kept as long as the Synology has room.</p>
+  </section>
+</main>
+
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-auth.js"></script>
+<script src="dashboards-ui.js"></script>
+<script src="dashboards-gate.js"></script>
+<script src="recordings-view.js"></script>
+<script>
+/* Reload once when the server's camera list or build changes (dashboards-gate.js). */
+setInterval(function () {
+    if (!document.hidden && window.DashGate) window.DashGate.check().catch(function () {});
+}, 30000);
+</script>
+<script>
+"use strict";
+if (!window.INDIGO_CONFIG || !window.INDIGO_CONFIG.apiKey) { location.href = "index.html"; }
+
+const RV = window.RecordingsView;
+const CAMCFG = window.CAMERA_CONFIG || {};
+const REFRESH_MS = 60000;            // today's list grows by one recording an hour
+const $ = id => document.getElementById(id);
+
+const params = new URLSearchParams(location.search);
+let cameras = [];                    // [{host, name}]
+let host = params.get("camera") || "";
+let dayYmd = params.get("date") || "";
+let day = null;                      // the plugin's answer for host + dayYmd
+let playing = null;                  // the clip in the player
+let pendingSeek = null;              // seconds into the clip, once it can seek
+let asking = 0;                      // drops a late answer to an older question
+let retried = 0;                     // the clip already given a fresh ticket once
+let lastT = 0;                       // the last position that played, for a retry
+
+function today() { return RV.houseAt(Date.now()).ymd; }
+function setTs() {
+    // The house's clock, as every time on this page.
+    const now = Date.now(), a = RV.houseAt(now), p = n => String(n).padStart(2, "0");
+    $("ts").textContent = p(Math.floor(a.min / 60)) + ":" + p(a.min % 60) + ":" + p(Math.floor(now / 1000) % 60);
+}
+function keepAddress() {
+    const q = new URLSearchParams();
+    if (host) q.set("camera", host);
+    if (dayYmd && dayYmd !== today()) q.set("date", dayYmd);
+    history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : ""));
+    $("back").href = "cameras.html" + (host ? "?camera=" + encodeURIComponent(host) : "");
+}
+function setupCard(title, text) {
+    $("setup").innerHTML = `<section class="card"><h2>${RV.esc(title)}</h2><div class="empty">${text}</div></section>`;
+}
+
+function drawCameras() {
+    $("cams").innerHTML = cameras.map(c =>
+        `<button type="button" class="cam-chip" data-host="${RV.esc(c.host)}" aria-pressed="${c.host === host}">${RV.esc(c.name)}</button>`
+    ).join("");
+}
+let oldestByHost = {};               // the oldest recording kept, from each day's answer
+function oldestYmd() {
+    const o = oldestByHost[host];
+    return o ? RV.houseAt(o * 1000).ymd : null;
+}
+function drawDay() {
+    const t = today(), old = oldestYmd();
+    $("day").textContent = RV.dayWords(dayYmd, t);
+    $("next").disabled = dayYmd >= t;
+    $("today").disabled = dayYmd === t;
+    $("prev").disabled = !!old && dayYmd <= old;
+}
+function drawList() {
+    if (!day) { $("list-card").hidden = true; return; }
+    $("list-card").hidden = false;
+    $("clips").innerHTML = RV.listHtml(day, playing && playing.id);
+    const n = (day.clips || []).length;
+    $("count").textContent = n === 1 ? "1 recording" : n + " recordings";
+}
+
+async function ask(body) {
+    return DashUI.message("recordings", body);
+}
+async function loadDay(opts) {
+    opts = opts || {};
+    const mine = ++asking;
+    if (!opts.quiet) { day = null; $("clips").innerHTML = '<div class="empty">Reading the Synology&#8230;</div>'; $("list-card").hidden = false; }
+    drawCameras(); drawDay(); keepAddress();
+    try {
+        const r = await ask({ host, date: dayYmd });
+        if (mine !== asking) return;
+        if (!r.ok) throw { body: r };
+        day = r;
+        if (r.oldest) oldestByHost[host] = r.oldest;
+        drawDay();
+        drawList();
+        setTs();
+        if (opts.at != null) playAt(opts.at);
+    } catch (e) {
+        if (mine !== asking) return;
+        if (opts.quiet && day) return;     // keep the list on screen; the next refresh tries again
+        console.error("[Recordings] list failed:", e);
+        $("list-card").hidden = false;
+        $("clips").innerHTML = `<div class="empty">${RV.esc(RV.failure(e))}</div>`;
+        $("count").textContent = "";
+    }
+}
+
+function play(clip, offset, again) {
+    const video = $("video");
+    if (!again) retried = 0;
+    lastT = offset > 0 ? offset : 0;
+    playing = clip;
+    pendingSeek = offset > 0 ? offset : null;
+    $("perr").textContent = "";
+    $("player").classList.add("on");
+    $("cap").textContent = RV.caption((cameras.find(c => c.host === host) || {}).name || host, dayYmd, today(), clip);
+    video.src = RV.streamUrl(clip.src, location, CAMCFG);
+    video.play().catch(() => {});        // a phone may want a tap first; the controls are there
+    drawList();
+    if (!again) $("player").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function playAt(sec) {
+    const hit = day && RV.clipAt(day.clips, sec, Math.floor(Date.now() / 1000));
+    if (!hit) {
+        $("goto-msg").textContent = "Nothing was recorded at that time.";
+        return false;
+    }
+    $("goto-msg").textContent = "";
+    play(hit.clip, hit.offset);
+    return true;
+}
+
+$("video").addEventListener("loadedmetadata", () => {
+    if (pendingSeek != null) {
+        try { $("video").currentTime = pendingSeek; } catch (e) { /* the browser keeps the start */ }
+        pendingSeek = null;
+    }
+});
+$("video").addEventListener("timeupdate", () => {
+    if (!playing) return;
+    if ($("video").currentTime > 0) lastT = $("video").currentTime;
+    $("at").textContent = RV.clockSecs(playing.start + $("video").currentTime);
+});
+/* A ticket runs out after six hours and every one is void after a plugin
+   restart, so the first failure asks for the day again (fresh tickets) and
+   tries once more from where it was; only a second failure is shown. */
+$("video").addEventListener("error", async () => {
+    if (!playing || !$("video").getAttribute("src")) return;
+    const id = playing.id, at = $("video").currentTime || lastT;
+    if (retried !== id) {
+        retried = id;
+        await loadDay({ quiet: true });
+        const fresh = day && (day.clips || []).find(c => c.id === id);
+        if (fresh) { play(fresh, at, true); return; }
+    }
+    $("perr").textContent = "This recording would not play. The Synology may be busy or the recording gone; pick it again in a moment.";
+});
+
+$("cams").addEventListener("click", e => {
+    const b = e.target.closest(".cam-chip");
+    if (!b || b.dataset.host === host) return;
+    host = b.dataset.host;
+    $("setup").innerHTML = "";           // a "no recordings for that camera" note no longer applies
+    const old = oldestYmd();
+    if (old && dayYmd < old) dayYmd = old;
+    stopPlayer();
+    loadDay();
+});
+$("clips").addEventListener("click", e => {
+    const b = e.target.closest(".clip");
+    if (!b || !day) return;
+    const clip = (day.clips || []).find(c => String(c.id) === b.dataset.clip);
+    if (clip) play(clip, 0);
+});
+$("prev").addEventListener("click", () => { dayYmd = RV.shiftDay(dayYmd, -1); stopPlayer(); loadDay(); });
+$("next").addEventListener("click", () => { dayYmd = RV.shiftDay(dayYmd, 1); stopPlayer(); loadDay(); });
+$("today").addEventListener("click", () => { dayYmd = today(); stopPlayer(); loadDay(); });
+$("goto").addEventListener("submit", e => {
+    e.preventDefault();
+    const sec = RV.timeOnDay(dayYmd, $("goto-time").value);
+    if (isNaN(sec)) { $("goto-msg").textContent = "Write a time such as 14:30."; return; }
+    playAt(sec);
+});
+function stopPlayer() {
+    const video = $("video");
+    playing = null; pendingSeek = null;
+    video.pause(); video.removeAttribute("src"); video.load();
+    $("player").classList.remove("on");
+    $("goto-msg").textContent = "";
+}
+
+async function start() {
+    let r;
+    try {
+        r = await ask({});
+    } catch (e) {
+        setupCard("Not reading", RV.esc(RV.failure(e)));
+        return;
+    }
+    if (!r.enabled) {
+        setupCard("Recordings are not set up",
+            "To play back recordings, give the plugin a Synology Surveillance Station user that may view and play back: " +
+            "SYNOLOGY_SS_URL, SYNOLOGY_SS_USER and SYNOLOGY_SS_PASSWORD in IndigoSecrets.py, or the Synology fields in " +
+            "Plugins &gt; Dashboards &gt; Configure. Then restart the plugin.");
+        return;
+    }
+    if (!r.ok) { setupCard("Not reading", RV.esc(r.error || "The Synology did not answer.")); return; }
+    cameras = r.cameras || [];
+    if (!cameras.length) {
+        setupCard("No recordings", "The Synology has no recordings for any of the dashboards' cameras, or its user may not see them. " +
+            "Check the user's privilege profile in Surveillance Station.");
+        return;
+    }
+    $("setup").innerHTML = "";
+    $("pick").hidden = false;
+
+    if (host && !cameras.some(c => c.host === host)) {
+        const named = (CAMCFG.names || {})[host] || "That camera";
+        $("goto-msg").textContent = "";
+        $("setup").innerHTML = `<section class="card"><div class="empty">${RV.esc(named)} has no recordings on the Synology, so here is ${RV.esc(cameras[0].name)}.</div></section>`;
+    }
+    if (!cameras.some(c => c.host === host)) host = cameras[0].host;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dayYmd) || dayYmd > today()) dayYmd = today();
+    const at = params.get("time") ? RV.timeOnDay(dayYmd, params.get("time")) : NaN;
+    await loadDay({ at: isNaN(at) ? null : at });
+}
+
+/* Today's list grows: look again each minute while it is on screen, and on
+   past midnight while its last recording was still being made. The player is
+   outside the list, so a refresh never stops what is playing. */
+setInterval(() => {
+    if (document.hidden || !day) return;
+    const running = (day.clips || []).some(c => c.recording);
+    if (dayYmd === today() || running) loadDay({ quiet: true });
+}, REFRESH_MS);
+
+start();
+</script>
+<script src="dashboards-icons.js"></script>
+<script src="a11y.js"></script>
+<script src="standalone-nav.js"></script>
+</body>
+</html>

@@ -6,7 +6,7 @@ has_children: true
 
 # Every page
 
-Twenty-two pages you use, plus four that hold the whole thing together. Every one is a plain HTML
+Twenty-three pages you use, plus four that hold the whole thing together. Every one is a plain HTML
 file, and every one reads live Indigo data through the same Bearer-authed API. Each has a page of
 notes here: what is on it, where the numbers come from, how often it refreshes, what you can do,
 and the things worth knowing before you trust it.
@@ -39,6 +39,7 @@ and the things worth knowing before you trust it.
 | [Room](room.md) | `room.html?room=Name` | One room end to end — lights and sockets with real controls, blinds, sensors, cameras, doors |
 | [Heating](heating.md) | `heating.html` | Every zone, its temperature and its setpoint, with controls |
 | [Cameras](cameras.md) | `cameras.html` | Every camera as a live stream, tap to enlarge |
+| [Recordings](recordings.md) | `recordings.html` | Play back what the cameras recorded, a day at a time. Needs a Synology running Surveillance Station |
 | [Active](active.md) | `active.html` | Everything currently on, across the whole house |
 | [Scenes](scenes.md) | `scenes.html` | Every Indigo action group as a button, grouped by folder |
 | [Weather](ecowitt.md) | `ecowitt.html` | The weather station in full |

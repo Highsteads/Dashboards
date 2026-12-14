@@ -200,6 +200,15 @@
         <CallbackMethod>handleChangedSince</CallbackMethod>
     </Action>
 
+    <!-- POST /message/com.clives.indigoplugin.dashboards/recordings/
+         Body {} lists the cameras with recordings on the Synology; body
+         {"host": address, "date": "YYYY-MM-DD"} lists that day's clips, each
+         with a ticket to stream it from /recording/<id> on :8177 (3.93.0). -->
+    <Action id="recordings" uiPath="hidden">
+        <Name>Recordings</Name>
+        <CallbackMethod>handleRecordings</CallbackMethod>
+    </Action>
+
     <!-- Settings editor (v2.0.0). Both Bearer-authenticated by IWS upstream.
          getDashboardsConfig — effective config + device index for pickers
          saveDashboardsConfig — validate, persist dashboards_config.json,

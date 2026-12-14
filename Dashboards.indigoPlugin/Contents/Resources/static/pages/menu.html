@@ -82,6 +82,7 @@
             ["scenes.html",   "Scenes",   "Run an action group",               "scenes",   "scenes"],
             ["heating.html",  "Heating",  "Zones, schedules, boost",           "heating",  "thermo"],
             ["cameras.html",  "Cameras",  "Every camera, live",                "cameras",  "camera"],
+            ["recordings.html", "Recordings", "Play back what the cameras recorded", "cameras", "camera", "recordings"],
             ["ecowitt.html",  "Weather",  "The weather station",               "",         "cloudsun"],
             ["levoit.html",   "Air",      "Purifier, air quality, filter",     "",         "purifier", "levoit"],
         ]},
@@ -184,7 +185,9 @@
         cfgM = cfgM || {};
         return String(t[5] || "").split("+").filter(Boolean).some(need =>
             (need === "sigen" && cfgM.sigenAvailable === false) ||
-            (need === "levoit" && cfgM.levoitAvailable === false));
+            (need === "levoit" && cfgM.levoitAvailable === false) ||
+            // 3.93.0: shown only once the plugin has a Synology login.
+            (need === "recordings" && cfgM.recordings !== true));
     }
 
     /* A tile's seventh element (3.48.4) is its description without

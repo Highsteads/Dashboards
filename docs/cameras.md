@@ -254,6 +254,13 @@ page's Cameras card. When you have added or changed a camera yourself: open Conf
 and restart the plugin. The first start of 3.46.0 approves every camera already running, so nothing
 changes for an existing install.
 
+## Recordings
+
+The Cameras page shows the cameras live. To play back what they recorded, the plugin can read a
+Synology Surveillance Station: see [Recordings](pages/recordings.md). Each camera is matched to
+its Synology channel by its address, and the recording comes through the plugin's own camera
+server on port 8177, the same one the live cameras use.
+
 ## Things worth knowing
 
 - A tile that cannot get a still says so on the tile — "No snapshot (HTTP 404)" — rather than

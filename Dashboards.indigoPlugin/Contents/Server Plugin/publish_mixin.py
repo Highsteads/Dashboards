@@ -221,6 +221,8 @@ class PublishMixin:
             # 3.63.0: the Air page draws Levoit Purifier devices; its menu
             # tile is dropped on an install without that plugin.
             "levoitAvailable": self._plugin_present(LEVOIT_PLUGIN_ID),
+            # 3.93.0: recordings playback is set up (a Synology login).
+            "recordings":      self._ss_enabled(),
             # v3.33.0: views and cards that draw what a companion script
             # writes hide when it is not installed, so a new user never
             # meets an empty page (Timeline's Nights view, the laundry plan).

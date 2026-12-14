@@ -17,9 +17,9 @@
 #              browser for live tiles, and a small HTTP server on port 8177
 #              for the WebRTC signalling and the bootstrap routes. Tiles that
 #              are not live poll the snapshots.
-# Author:      CliveS & Claude Opus 5.5 (3.78.0-3.92.1); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
-# Date:        10-12-2026
-# Version:     3.92.1
+# Author:      CliveS & Claude Opus 5.5 (3.78.0-3.93.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
+# Date:        14-12-2026
+# Version:     3.93.0
 #
 # Version history: docs/changelog.md (what each release does, for users) and
 # `git log` (why, for developers). The per-version engineering notes that sat
@@ -104,7 +104,7 @@ except ImportError:
 # ============================================================
 
 PLUGIN_ID         = "com.clives.indigoplugin.dashboards"
-PLUGIN_VERSION = "3.92.1"
+PLUGIN_VERSION = "3.93.0"
 
 import logging
 from dash_common import (  # noqa: E402
@@ -165,13 +165,14 @@ import open_since  # noqa: E402
 from mains_mixin import MainsMixin  # noqa: E402
 from plugs_mixin import PlugsMixin  # noqa: E402
 from publish_mixin import PublishMixin  # noqa: E402
+from recordings_mixin import RecordingsMixin  # noqa: E402
 from savings_mixin import SavingsMixin  # noqa: E402
 from scripts_mixin import ScriptsMixin  # noqa: E402
 
 
 class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
              CarbonMixin, InsightsMixin, MainsMixin, HistoryMixin, AlertsMixin,
-             PlugsMixin, SavingsMixin, indigo.PluginBase):
+             PlugsMixin, SavingsMixin, RecordingsMixin, indigo.PluginBase):
     cameras       = ()          # the running camera list; __init__ sets it
     swap_out_host = ""
 
@@ -3046,6 +3047,18 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         # Alerts page's own default overrides. Neither is ever logged.
         self.pushover_user = str(g("PUSHOVER_USER_TOKEN") or p("pushoverUserToken") or "").strip()
         self.alert_email_secret = str(g("DASHBOARDS_ALERT_EMAIL") or "").strip()
+        # Recordings playback (3.93.0): a Synology Surveillance Station user
+        # that may view and play back. All three, or the feature stays off.
+        # Never logged.
+        self._ss_set_credentials(g("SYNOLOGY_SS_URL") or p("synologyUrl"),
+                                 g("SYNOLOGY_SS_USER") or p("synologyUser"),
+                                 g("SYNOLOGY_SS_PASSWORD") or p("synologyPassword"))
+        _ss_given = [bool(self.ss_url), bool(self.ss_user), bool(self.ss_password)]
+        if any(_ss_given) and not all(_ss_given):
+            log("[Recordings] Recordings playback needs the Synology's address, user and password; "
+                "one is missing, so it stays off. Set SYNOLOGY_SS_URL, SYNOLOGY_SS_USER and "
+                "SYNOLOGY_SS_PASSWORD in IndigoSecrets.py, or fill in the Synology fields in "
+                "Plugins > Dashboards > Configure.", level="WARNING")
 
     def menuRegenerateConfig(self, valuesDict=None, typeId=None):
         """Menu: re-read IndigoSecrets, rewrite config.js AND re-sync the HTML

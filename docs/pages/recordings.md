@@ -1,0 +1,39 @@
+---
+title: Recordings
+parent: Every page
+nav_order: 32
+---
+
+# Recordings — `recordings.html`
+
+Play back what the cameras recorded, one camera and one day at a time. Needs a Synology NAS running Surveillance Station that records the cameras; the **Recordings** tile sits next to Cameras on the menu, and each camera on the Cameras page has a ⏪ button that opens its recordings.
+
+The page only reads from the Synology. It never changes a recording, a setting or a camera there.
+
+## Setting it up
+
+1. In Surveillance Station, make a user of its own for the dashboards, and give it a privilege profile that allows live view and playback only. A user with no profile signs in but sees no cameras.
+2. Give the plugin the Synology's address, that user and its password: `SYNOLOGY_SS_URL` (such as `https://192.168.1.20:5001`), `SYNOLOGY_SS_USER` and `SYNOLOGY_SS_PASSWORD` in `IndigoSecrets.py`, or the Synology fields in **Plugins > Dashboards > Configure**.
+3. Restart the plugin. The Recordings tile and buttons appear once all three are set.
+
+A camera is matched to its Synology channel by its address, so a camera the Synology does not record (a doorbell with no channel, say) has no recordings to show.
+
+## Down the page
+
+**Camera**: a button for each camera the Synology records. Under it, the day: **←** and **→** move a day at a time, **Today** comes back to today. You cannot go back past the oldest recording the Synology still has.
+
+**Go to a time**: write a time such as 14:30 and press **Play from there**; the player opens the recording that holds that moment and starts at it.
+
+**The player**: the recording, with the usual controls to pause, skip and drag through it. Under it, which camera and which hour, and the time of the picture on screen by the house's clock.
+
+**Recorded**: each recording that day, newest first, with its times and length. The Synology records in blocks of up to an hour. The block being recorded now says **still recording** and plays up to the moment you opened it. A stretch with nothing recorded (the camera dropped off, or the Synology was restarting) is listed in amber with how long it lasted, so a missing hour is not taken for a quiet one.
+
+Today's list is looked at again every minute while the page is open, without stopping what is playing.
+
+## Away from home
+
+The recording comes through the Dashboards plugin's own camera server (port 8177), the same one the live cameras use, so it plays at home and over Tailscale alike, and the Synology's login never reaches the phone. An hour of a high-resolution camera is a few hundred megabytes; the player fetches only the part you watch, but on mobile data a long watch still adds up.
+
+## Where the numbers come from
+
+Surveillance Station's own recording list, through the plugin, each time you choose a camera or a day. Times are the house's clock, so a recording reads the same on a phone set to another time zone.

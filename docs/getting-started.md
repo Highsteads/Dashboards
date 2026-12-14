@@ -37,6 +37,7 @@ showing an empty chart:
 | **EvoHomeControl** plugin | The heating page's boost and force buttons. Zone temperatures and setpoints work with any thermostat device |
 | **UniFiHealth** plugin (v0.2.0 or later) | The Wi-Fi pages |
 | **OpenWeatherMap** key | The hub's weather card forecast and sun times |
+| A **Synology** running Surveillance Station, and a user of its own on it | The Recordings page: playing back what the cameras recorded (3.93.0). See [Recordings](pages/recordings.md) |
 | **Pushover** plugin and a user key | Alert rules sent to your phone (3.47.0). Without it a rule can still email you, through Indigo's own mail settings, or raise a browser notification. See [Alerts](using.md#alerts) |
 | **Pillow** and **qrcode** | Camera thumbnails and setup-link QR codes. These install themselves from `requirements.txt` the first time the plugin starts |
 | **The companion scripts** in `scripts/` | The Timeline's Nights view, the hourly error watch behind the Alerts page and the hub's needs-a-look check. Copy the ones you want into Indigo's `Python Scripts` folder. The plugin picks them up on its next tick and logs which are missing at startup. See [How it works](how-it-works.md#companion-scripts) |

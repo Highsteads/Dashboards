@@ -2,7 +2,7 @@
 <PluginConfig>
 
 	<Field id="label_intro" type="label">
-		<Label>Dashboards reads INDIGO_URL / INDIGO_API_KEY / DAHUA_USER / DAHUA_PASS / CAMERA_LOGINS / PUSHOVER_USER_TOKEN from IndigoSecrets.py first. If you don't use IndigoSecrets.py, fill in the fallback fields below. Cameras, the main-mosaic cameras, room extras and hidden scenes are edited on the dashboards' Settings page, not here.</Label>
+		<Label>Dashboards reads INDIGO_URL / INDIGO_API_KEY / DAHUA_USER / DAHUA_PASS / CAMERA_LOGINS / SYNOLOGY_SS_* / PUSHOVER_USER_TOKEN from IndigoSecrets.py first. If you don't use IndigoSecrets.py, fill in the fallback fields below. Cameras, the main-mosaic cameras, room extras and hidden scenes are edited on the dashboards' Settings page, not here.</Label>
 	</Field>
 
 	<Field id="sep_creds" type="separator"/>
@@ -36,6 +36,19 @@
 	</Field>
 	<Field id="hlpCameraLogins" type="label" fontSize="mini" alignWithControl="true">
 		<Label>Only for a camera whose login differs from the shared one above, such as one of another make. Written as {"192.168.1.50": {"user": "admin", "password": "secret"}}, with one entry per camera address. Each login goes only to the address it is written against, so it needs no approval. Leave blank if every camera uses the shared login. Fallback for IndigoSecrets.CAMERA_LOGINS. Shown and stored in plain text. Restart the plugin after changing it.</Label>
+	</Field>
+
+	<Field id="synologyUrl" type="textfield" defaultValue="">
+		<Label>Synology Address:</Label>
+	</Field>
+	<Field id="synologyUser" type="textfield" defaultValue="">
+		<Label>Synology User:</Label>
+	</Field>
+	<Field id="synologyPassword" type="textfield" defaultValue="" secure="true">
+		<Label>Synology Password:</Label>
+	</Field>
+	<Field id="hlpSynology" type="label" fontSize="mini" alignWithControl="true">
+		<Label>For playing back recordings from a Synology Surveillance Station, on the dashboards' Recordings page. The address is the Synology's own, such as https://192.168.1.20:5001. Give it a user of its own whose privilege profile allows live view and playback only. Fallbacks for IndigoSecrets.SYNOLOGY_SS_URL / SYNOLOGY_SS_USER / SYNOLOGY_SS_PASSWORD. Leave blank to keep recordings off. Stored in plain text in the prefs file (see the API-key note above). Restart the plugin after changing them.</Label>
 	</Field>
 
 	<Field id="pushoverUserToken" type="textfield" defaultValue="" secure="true">

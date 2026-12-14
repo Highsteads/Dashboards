@@ -299,6 +299,14 @@ DAHUA_CAM_IPS = []                          # e.g. ["192.168.x.10", "192.168.x.1
 CAMERA_LOGINS = {}
 
 # ============================
+# Synology Surveillance Station (Dashboards 3.93.0, recordings playback)
+# A user of its own whose privilege profile allows live view and playback only.
+# ============================
+SYNOLOGY_SS_URL      = ""      # e.g. "https://192.168.1.20:5001"
+SYNOLOGY_SS_USER     = ""
+SYNOLOGY_SS_PASSWORD = ""
+
+# ============================
 # Ecowitt Weather Station plugin
 # Required by: Ecowitt plugin (optional PASSKEY routing).
 # When set, the plugin only accepts pushes whose PASSKEY matches.

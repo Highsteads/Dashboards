@@ -179,7 +179,7 @@
             border-radius: var(--r-sm); border: none;
             background: rgba(0,0,0,0.6); color: #fff;
             font-size: 15px; cursor: pointer; padding: 0;
-            font-family: inherit;
+            font-family: inherit; text-decoration: none;
             backdrop-filter: blur(8px);
             -webkit-backdrop-filter: blur(8px);
             -webkit-tap-highlight-color: transparent;
@@ -309,7 +309,7 @@
             <h1>Cameras</h1>
             <span class="topbar-status">Updated <span id="ts">—</span> · <span id="total-bw">—</span></span>
         </div>
-        <div class="hdr-right"></div>
+        <div class="hdr-right"><a class="nav-btn" id="rec-link" href="recordings.html" hidden>Recordings &rarr;</a></div>
     </header>
 
     <div class="container">
@@ -378,6 +378,8 @@
     // Per-tile features: snapshot, focus and full screen. Views share the same stream budget.
 
     const cfg          = window.CAMERA_CONFIG || {};
+    // 3.93.0: recordings playback is set up (a Synology login in the plugin).
+    const RECORDINGS   = !!(window.INDIGO_CONFIG || {}).recordings;
     const hosts        = cfg.hosts || [];
     const names        = cfg.names || {};
     const slugs        = cfg.slugs || {};
@@ -497,6 +499,7 @@
     let allCamerasView = false;
     let expandedCamera = null;
     let fullscreenReturnFocus = null;
+    if ((window.INDIGO_CONFIG || {}).recordings) document.getElementById("rec-link").hidden = false;
     function initialCamera(search, available) {
         const params = new URLSearchParams(search);
         const chosen = params.get("camera") || params.get("focus");
@@ -1462,6 +1465,7 @@
                     <div class="cam-toolbar">
                         <button class="cam-btn" data-action="full" title="Full screen" aria-label="Full screen">⛶</button>
                         <button class="cam-btn" data-action="snap" title="Snapshot" aria-label="Snapshot">⤓</button>
+                        ${RECORDINGS ? `<a class="cam-btn" data-action="rec" href="recordings.html?camera=${encodeURIComponent(host)}" title="Recordings" aria-label="Recordings of ${escAttr(name)}">⏪</a>` : ""}
                     </div>
                     <div class="placeholder">Connecting…</div>
                     <img alt="${escAttr(name)}">
@@ -1544,6 +1548,10 @@
             wrap.querySelector('[data-action="snap"]').addEventListener("click", (e) => {
                 e.stopPropagation(); takeSnapshot(host);
             });
+            // 3.93.0: a link to this camera's recordings; it must not also
+            // select the tile underneath it.
+            const recLink = wrap.querySelector('[data-action="rec"]');
+            if (recLink) recLink.addEventListener("click", e => e.stopPropagation());
         }
         document.getElementById("grid-cam-count").textContent = String(hosts.length);
     }

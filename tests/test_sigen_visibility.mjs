@@ -109,16 +109,21 @@ console.log("\nmenu.html — exactly the right tiles go");
     const tiles = sections.flatMap(sec => sec.tiles);
     const hidden = cfg => tiles.filter(t => ctx.__h(t, cfg)).map(t => t[0]).sort();
     check("absent: energy, cost, flow, battery plan and savings are dropped",
-          JSON.stringify(hidden({ sigenAvailable: false })) === JSON.stringify(["cost.html", "energy.html", "flow.html", "plan.html", "savings.html"]));
-    check("present: nothing dropped", hidden({ sigenAvailable: true }).length === 0);
-    check("no key: nothing dropped", hidden({}).length === 0 && hidden(undefined).length === 0);
+          JSON.stringify(hidden({ sigenAvailable: false, recordings: true })) === JSON.stringify(["cost.html", "energy.html", "flow.html", "plan.html", "savings.html"]));
+    check("present: nothing dropped", hidden({ sigenAvailable: true, recordings: true }).length === 0);
+    // 3.93.0: Recordings is the other way about: shown only when config.js says
+    // a Synology login is set, so a missing key (an older plugin) hides it.
+    check("no key: nothing dropped but Recordings",
+          JSON.stringify(hidden({})) === '["recordings.html"]' && JSON.stringify(hidden(undefined)) === '["recordings.html"]');
+    check("Recordings shows only when set up",
+          hidden({ recordings: true }).length === 0 && JSON.stringify(hidden({ recordings: false })) === '["recordings.html"]');
     check("carbon and laundry are no longer menu tiles (v3.34.0: a card on Energy)",
           !tiles.some(t => t[0] === "carbon.html" || t[0] === "laundry.html"));
     const tagged = tiles.filter(t => t[5]).map(t => t[0] + ":" + t[5]).sort();
     // 3.63.0: the Air tile needs the Levoit Purifier plugin, not Sigen. 3.66.0: Flow needs Sigen.
     // 3.71.0: Savings needs Sigen.
     check("only those tiles carry a needs-key",
-          JSON.stringify(tagged) === JSON.stringify(["cost.html:sigen", "energy.html:sigen", "flow.html:sigen", "levoit.html:levoit", "plan.html:sigen", "savings.html:sigen"]),
+          JSON.stringify(tagged) === JSON.stringify(["cost.html:sigen", "energy.html:sigen", "flow.html:sigen", "levoit.html:levoit", "plan.html:sigen", "recordings.html:recordings", "savings.html:sigen"]),
           JSON.stringify(tagged));
     check("the filter is the one the sections use",
           /\.filter\(t => !tileHidden\(t, cfgM\)\)\.map\(t => tile\(\.\.\.tileArgs\(t, cfgM\)\)\)/.test(menu),

@@ -806,6 +806,23 @@ class CamerasMixin:
                         plugin_self.logger.debug(f"[Bootstrap] API key re-seeded to {_ip}")
                     return
 
+                # Recordings playback (3.93.0): a Synology recording, passed
+                # through with its byte ranges. The ticket comes from the
+                # Bearer-authenticated recordings action, so only a page that
+                # holds the API key can name a clip; trusted sources only.
+                if parsed.path.startswith("/recording/"):
+                    rid = parsed.path[len("/recording/"):]
+                    if not (rid.isascii() and rid.isdigit() and len(rid) <= 12):
+                        self.send_error(404, "not found")
+                        return
+                    if not self._client_is_trusted():
+                        self.send_error(403, "forbidden")
+                        return
+                    from urllib.parse import parse_qs
+                    ticket = (parse_qs(parsed.query or "").get("t") or [""])[0]
+                    plugin_self._ss_stream(self, int(rid), ticket)
+                    return
+
                 # /mjpeg/<host> went in v3.36.0: live video is WebRTC, whose
                 # media never touches this process.
                 self.send_error(404, "not found")
