@@ -500,3 +500,177 @@ def test_the_feature_flag_follows_the_login(monkeypatch):
     assert flags["recordings"] is True
     p._ss_set_credentials("", "", "")
     assert p._feature_flags()["recordings"] is False
+
+
+# ── what the camera saw (3.94.0) ────────────────────────────────────────────
+# Rows have the shape measured on 14-12-2026 in the house's SQL Logger history
+# for a DahuaEvents detection device: one row per state write, `ts` in UTC
+# (SQLite's CURRENT_TIMESTAMP; it read an hour behind lastdetection in
+# September), `lastdetection` the camera's own event time as LOCAL text.
+import sqlite3  # noqa: E402
+from datetime import datetime, timezone  # noqa: E402
+
+import history_db  # noqa: E402
+
+
+class FakeDev:
+    def __init__(self, dev_id, name, address, kind=None):
+        self.id, self.name, self.address = dev_id, name, address
+        self.globalProps = {rm.DETECTION_PLUGIN: ({"detectionClass": kind} if kind else {})}
+
+
+class FakeIndigo:
+    def __init__(self, devs):
+        outer = self
+
+        class Devices:
+            def iter(self, plugin_id):
+                assert plugin_id == rm.DETECTION_PLUGIN
+                return iter(outer.devs)
+        self.devs = devs
+        self.devices = Devices()
+
+
+def local_text(epoch):
+    return datetime.fromtimestamp(epoch).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def utc_text(epoch):
+    return datetime.fromtimestamp(epoch, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def history_file(tmp_path, tables):
+    """tables: {device id: [detection epochs, or a raw lastdetection value]}"""
+    path = str(tmp_path / "indigo_history.sqlite")
+    c = sqlite3.connect(path)
+    for dev_id, seen in tables.items():
+        c.execute(f'CREATE TABLE "device_history_{dev_id}" (id INTEGER PRIMARY KEY, '
+                  "ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP, detectionstoday INTEGER, "
+                  "lastdetection TEXT, onoffstate BOOL)")
+        for n, at in enumerate(seen, 1):
+            ts = utc_text(at if isinstance(at, int) else time.time())
+            raw = local_text(at) if isinstance(at, int) else at
+            c.execute(f'INSERT INTO "device_history_{dev_id}" (ts, lastdetection) VALUES (?, ?)', (ts, raw))
+            c.execute(f'INSERT INTO "device_history_{dev_id}" (ts, detectionstoday) VALUES (?, ?)', (ts, n))
+            c.execute(f'INSERT INTO "device_history_{dev_id}" (ts, onoffstate) VALUES (?, 1)', (ts,))
+    c.commit()
+    c.close()
+    return path
+
+
+def with_history(monkeypatch, p, devs, path):
+    monkeypatch.setattr(rm, "indigo", FakeIndigo(devs))
+    p._history = lambda: history_db.HistoryDB(history_db.SQLITE, sqlite_path=path)
+
+
+def test_a_day_carries_what_the_camera_saw(monkeypatch, tmp_path):
+    s, e = rm.day_window(date(2026, 12, 13))
+    path = history_file(tmp_path, {
+        1: [s - 30, s + 100, s + 100, s + 4000, "not a time", e + 5],   # person (first row s - 30)
+        2: [s + 4000, s + 9000],                                         # vehicle
+        3: [s + 200],                                                    # another camera's
+        4: [s + 300],                                                    # doorbell, kind from its name
+    })
+    devs = [FakeDev(1, "Drive Person", CAM_A, "person"), FakeDev(2, "Drive Vehicle", CAM_A, "vehicle"),
+            FakeDev(3, "Patio Person", CAM_B, "person"), FakeDev(4, "Doorbell Pressed", CAM_A),
+            FakeDev(5, "Drive Doorbell Tripwire", CAM_A, "tripwire"),   # named doorbell, is not one
+            FakeDev(6, "No History Person", CAM_A, "person")]
+    p = make_plugin(monkeypatch, FakeNAS(events={11: [ev(5, s, s + 3600)]}))
+    with_history(monkeypatch, p, devs, path)
+    body = reply(p.handleRecordings(Action({"host": CAM_A, "date": "2026-12-13"})))[1]
+    assert body["detections"] == [
+        {"at": s + 100, "kind": "person"},          # the same second written twice: once
+        {"at": s + 300, "kind": "doorbell"},
+        {"at": s + 4000, "kind": "person"},
+        {"at": s + 4000, "kind": "vehicle"},        # two kinds at one moment: both
+        {"at": s + 9000, "kind": "vehicle"},
+    ]
+    assert body["detectionsFrom"] == s - 30      # the oldest row any of its devices has
+
+
+def test_detections_are_left_out_when_nothing_records_them(monkeypatch, tmp_path):
+    s, _ = rm.day_window(date(2026, 12, 13))
+    p = make_plugin(monkeypatch, FakeNAS(events={11: [ev(5, s, s + 3600)]}))
+    ask = Action({"host": CAM_A, "date": "2026-12-13"})
+    # no detection devices for this camera
+    with_history(monkeypatch, p, [FakeDev(3, "Patio Person", CAM_B, "person")],
+                 history_file(tmp_path, {3: [s + 5]}))
+    assert reply(p.handleRecordings(ask))[1]["detections"] is None
+    # a device, but no SQL Logger history at all: the recordings still come
+    with_history(monkeypatch, p, [FakeDev(1, "Drive Person", CAM_A, "person")],
+                 str(tmp_path / "missing.sqlite"))
+    status, body = reply(p.handleRecordings(ask))
+    assert status == 200 and body["detections"] is None and len(body["clips"]) == 1
+    # the history is there but has nothing that day: an empty list, and
+    # detectionsFrom before the day says that empty means nothing was seen
+    p2 = tmp_path / "b"
+    p2.mkdir()
+    with_history(monkeypatch, p, [FakeDev(1, "Drive Person", CAM_A, "person")],
+                 history_file(p2, {1: [s - 90000]}))
+    body = reply(p.handleRecordings(ask))[1]
+    assert body["detections"] == [] and body["detectionsFrom"] == s - 90000
+    # a day older than the history: detectionsFrom after the day's end, so
+    # the page says it is not kept rather than that nothing came
+    p3 = tmp_path / "c"
+    p3.mkdir()
+    with_history(monkeypatch, p, [FakeDev(1, "Drive Person", CAM_A, "person")],
+                 history_file(p3, {1: [s + 200000]}))
+    body = reply(p.handleRecordings(ask))[1]
+    assert body["detections"] == [] and body["detectionsFrom"] > body["dayEnd"]
+    # without Indigo's module (the tests' stub world) it is simply absent
+    monkeypatch.setattr(rm, "indigo", None)
+    assert reply(p.handleRecordings(ask))[1]["detections"] is None
+
+
+def test_a_broken_history_never_costs_the_recordings(monkeypatch):
+    s, _ = rm.day_window(date(2026, 12, 13))
+    p = make_plugin(monkeypatch, FakeNAS(events={11: [ev(5, s, s + 3600)]}))
+    monkeypatch.setattr(rm, "indigo", FakeIndigo([FakeDev(1, "Drive Person", CAM_A, "person")]))
+
+    def boom():
+        raise RuntimeError("SQL Logger has gone")
+    p._history = boom
+    status, body = reply(p.handleRecordings(Action({"host": CAM_A, "date": "2026-12-13"})))
+    assert status == 200 and body["detections"] is None and body["clips"]
+
+
+def test_detection_kind_and_rows():
+    assert rm.detection_kind(FakeDev(1, "Front Door Vehicle", CAM_A)) == "vehicle"
+    assert rm.detection_kind(FakeDev(1, "Odd name", CAM_A, "PERSON")) == "person"
+    assert rm.detection_kind(FakeDev(1, "Odd name", CAM_A, "tripwire")) is None
+    assert rm.detection_kind(FakeDev(1, "Doorbell Intrusion", CAM_A, "intrusion")) is None
+    s, e = rm.day_window(date(2026, 3, 29))            # a clock-change day, 23 hours
+    rows = [(local_text(s + 3 * 3600),), (datetime.fromtimestamp(s + 60),), (None,), ("",)]
+    assert rm.detections_from_rows(rows, "person", s, e) == [
+        {"at": s + 60, "kind": "person"}, {"at": s + 3 * 3600, "kind": "person"}]
+
+
+def test_the_repeated_autumn_hour_is_settled_by_the_row_time(monkeypatch):
+    # Whatever zone the tests run in, put the process in the house's zone so
+    # 25 October 2026 really has two 1:30ams.
+    monkeypatch.setenv("TZ", "Europe/London")
+    time.tzset()
+    try:
+        first = int(datetime(2026, 10, 25, 0, 30, tzinfo=timezone.utc).timestamp())   # 1:30 BST
+        second = first + 3600                                                          # 1:30 GMT
+        s, e = rm.day_window(date(2026, 10, 25))
+        assert e - s == 25 * 3600
+        rows = [("2026-10-25 01:30:00", first), ("2026-10-25 01:30:00", second),
+                ("2026-10-25 01:30:00", None)]
+        got = rm.detections_from_rows(rows, "person", s, e)
+        assert [d["at"] for d in got] == [first, second]   # the one with no ts reads as the first
+    finally:
+        monkeypatch.delenv("TZ")
+        time.tzset()
+
+
+def test_a_slow_history_gives_up(monkeypatch, tmp_path):
+    s, _ = rm.day_window(date(2026, 12, 13))
+    p = make_plugin(monkeypatch, FakeNAS(events={11: [ev(5, s, s + 3600)]}))
+    path = history_file(tmp_path, {1: [s + 10], 2: [s + 20]})
+    with_history(monkeypatch, p, [FakeDev(1, "A Person", CAM_A, "person"),
+                                  FakeDev(2, "A Vehicle", CAM_A, "vehicle")], path)
+    clock = iter([0.0, 0.0, 99.0, 99.0])
+    monkeypatch.setattr(rm.time, "monotonic", lambda: next(clock))
+    found, _ = p._ss_detections(CAM_A, s, s + 86400)
+    assert found == [{"at": s + 10, "kind": "person"}]     # the second device was not read

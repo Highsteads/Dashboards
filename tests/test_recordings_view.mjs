@@ -26,6 +26,7 @@ function load(serverTz) {
     return ctx.window.RecordingsView;
 }
 const R = load("Europe/London");
+const page = fs.readFileSync(path.join(PAGES, "recordings.html"), "utf8");
 const strip = html => html.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 const at = s => Math.floor(Date.parse(s) / 1000);        // a UTC time, in epoch seconds
 
@@ -103,6 +104,77 @@ check(R.failure({ status: 400, body: { error: "That camera has no recordings on 
 check(/older than this page/.test(R.failure({ status: 404 })), "an old plugin");
 check(/not signed in/.test(R.failure({ status: 401 })), "no key");
 
+// ── what the camera saw (3.94.0) ─────────────────────────────────────────
+{
+    const d0 = at("2026-12-14T00:00:00Z");
+    const seen = {
+        clips: [
+            { id: 1, start: d0 + 3600, stop: d0 + 7200, recording: false, src: "/recording/1?t=a" },
+            { id: 2, start: d0 + 7200, stop: d0 + 7300, recording: true, src: "/recording/2?t=b" }
+        ],
+        detections: [
+            { at: d0 + 3700, kind: "person" }, { at: d0 + 3760, kind: "vehicle" },
+            { at: d0 + 3790, kind: "person" }, { at: d0 + 3900, kind: "person" },   // 110 s after the last: same visit
+            { at: d0 + 4100, kind: "person" },                                      // 200 s: a new one
+            { at: d0 + 7202, kind: "doorbell" },                                    // 2 s into the running clip
+            { at: d0 + 600, kind: "person" },                                       // before anything was recorded
+            { at: d0 + 5000, kind: "smoke" }                                        // a kind the page does not know
+        ]
+    };
+    const g = R.groupDetections(seen.detections);
+    check(g.length === 5, "repeats of one kind close together are one visit; an unknown kind is left out");
+    const visit = g.find(x => x.at === d0 + 3700);
+    check(visit && visit.count === 3 && visit.last === d0 + 3900, "a vehicle in between does not split the visit");
+    check(R.againWords(visit) === "three times within 4 minutes" &&
+          R.againWords({ at: 0, last: 40, count: 2 }) === "twice within a minute", "repeats said in words");
+    check(R.clipSummary(seen.clips[0], g) === "people twice and a vehicle", "a clip says what it holds, by visits");
+    check(R.clipSummary(seen.clips[1], g, d0 + 7400) === "the doorbell", "the running clip counts up to now");
+    check(R.clipSummary({ start: d0 + 3800, stop: d0 + 3850 }, g) === "a person",
+          "a visit running across the start of a clip counts in it");
+    check(R.clipSummary({ start: d0, stop: d0 + 10, recording: false }, g) === "", "and nothing when nothing");
+    const hit = R.detectionStart(seen.clips, d0 + 3700, d0 + 7400);
+    check(hit && hit.clip.id === 1 && hit.offset === 95, "a sighting plays from five seconds before it");
+    const edge = R.detectionStart(seen.clips, d0 + 7202, d0 + 7400);
+    check(edge && edge.clip.id === 2 && edge.offset === 0,
+          "two seconds into a recording: from its start, not the end of the one before");
+    check(R.detectionStart(seen.clips, d0 + 600, d0 + 7400) === null, "nothing recorded, nothing to play");
+    const html = R.seenHtml(seen, "all", d0 + 7400), text = strip(html);
+    check(text.indexOf("Doorbell pressed") < text.indexOf("Person"), "newest first");
+    check(/1:01am Person three times within 4 minutes/.test(text), "time, kind and repeats");
+    check(/data-at="\d+" disabled>[\s\S]*not recorded/.test(html) && (html.match(/disabled/g) || []).length === 1,
+          "only the one with no recording is greyed, and says so");
+    check(!/smoke/.test(html), "an unknown kind is not shown");
+    check(strip(R.seenHtml(seen, "vehicle", d0 + 7400)) === "1:02am Vehicle", "the filter shows one kind");
+    check(strip(R.seenHtml({ clips: [], detections: [] }, "all")) === "No people or vehicles were seen that day.",
+          "an empty day says so");
+    check(/not kept from that far back\. The oldest are from/.test(strip(R.seenHtml(
+          { clips: [], detections: [], dayStart: d0, dayEnd: d0 + 86400, detectionsFrom: d0 + 90000 }, "all"))),
+          "a day older than the history is not called a quiet day");
+    check(/^Sightings that day are kept only from 3am\. No people/.test(strip(R.seenHtml(
+          { clips: [], detections: [], dayStart: d0, dayEnd: d0 + 86400, detectionsFrom: d0 + 10800 }, "all"))),
+          "a day the history starts part-way through says from when");
+    check(!/kept only/.test(R.seenHtml({ clips: [], detections: [], dayStart: d0, dayEnd: d0 + 86400,
+          detectionsFrom: d0 - 5 }, "all")), "nothing said when the history covers the day");
+    check(strip(R.seenHtml({ clips: [], detections: [{ at: d0, kind: "person" }] }, "vehicle")) === "No vehicles seen that day.",
+          "an empty filter says so");
+    check(R.seenHtml({ clips: [] }, "all") === "", "no detections at all: nothing, the card stays hidden");
+    check(R.seenCount(seen) === "5 seen" && R.seenCount({ detections: [{ at: 1, kind: "person" }] }) === "1 seen",
+          "the corner counts visits");
+    check(R.seenCount(seen, "vehicle") === "1 seen" && R.seenCount(seen, "all") === "5 seen", "and follows the filter");
+    check(/data-kind="all"[^>]*aria-pressed="true"/.test(R.filterHtml(seen, "all")) &&
+          /data-kind="doorbell"/.test(R.filterHtml(seen, "all")), "a filter chip for each kind seen");
+    check(R.filterHtml({ detections: [{ at: 1, kind: "person" }] }, "all") === "", "no filter for a single kind");
+    const listed = strip(R.listHtml(seen, null, d0 + 7400));
+    check(/1am to 2am people twice and a vehicle an hour/.test(listed), "the recordings list carries the summary");
+}
+check(/seen-row[\s\S]{0,120}RV\.detectionStart\(day\.clips, Number\(b\.dataset\.at\)/.test(page),
+      "a tap on a sighting plays from it");
+check(/id="seen-card" hidden/.test(page) && /!day\.detections\) \{ \$\("seen-card"\)\.hidden = true/.test(page),
+      "the card shows only when the plugin sent detections");
+check(/if \(!opts\.quiet\) \{ day = null; seenKind = "all"/.test(page), "another camera or day starts on All");
+check(/RV\.seenCount\(day, seenKind\)/.test(page), "the corner follows the filter");
+check(/querySelector\(`\.seen-row\[data-at="\$\{anchor\}"\]`\)/.test(page), "a refresh keeps the row the reader was on");
+
 // ── the proxy address ────────────────────────────────────────────────────
 check(R.streamUrl("/recording/5?t=x", { protocol: "http:", hostname: "192.0.2.1" }, { proxyPort: 8177 })
       === "http://192.0.2.1:8177/recording/5?t=x", "the page's host, the proxy's port");
@@ -110,7 +182,6 @@ check(R.streamUrl("/recording/5?t=x", { protocol: "https:", hostname: "house.exa
       === "https://house.example:8177/recording/5?t=x", "8177 when config.js does not say");
 
 // ── the page uses the module, the links are there ────────────────────────
-const page = fs.readFileSync(path.join(PAGES, "recordings.html"), "utf8");
 check(/DashUI\.message\("recordings"/.test(page), "the page asks the plugin's recordings action");
 check(/<video id="video" controls playsinline/.test(page), "the player plays inline on a phone");
 check(!/SYNOLOGY_SS_PASSWORD\s*=|passwd|_sid/.test(page), "the page holds no Synology login");

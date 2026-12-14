@@ -11,7 +11,20 @@
 #              start.
 # Author:      CliveS & Claude Fable 5.1, Claude Opus 5.5, Claude Sonnet 5.5
 # Date:        08-12-2026 03:45
-# Version:     1.13
+# Version:     1.16
+#
+# v1.16 (14-12-2026): the dim level is 30% (was 20%).
+#
+# v1.15 (14-12-2026): the Back Door Light stays full for 2 minutes from each movement
+#   ("Back Door 2 Minute Timer", restarted by the motion trigger), and longer while the
+#   sensor is still on.
+#
+# v1.14 (14-12-2026, CliveS & Claude Sonnet 5.5): the Back Door Light now has a motion
+#   sensor under the eaves ("Back Door Motion"). It follows Lux_Level instead of the sun:
+#   off in daylight, 20% when dark, 100% while the sensor sees movement. Two Woad triggers
+#   ("Back Door Motion Full Brightness" and "Back Door Motion Cleared Dim") act on the
+#   sensor at once; this script holds the same rule every tick. If Lux_Level cannot be
+#   read, sunset to sunrise decides.
 #
 # v1.13 (08-12-2026, four-plugin deep review S3): a camera whose lights cannot be set is
 #   reported once per outage in a fixed sentence by kind (not answering, refusing the
@@ -168,7 +181,7 @@ FADE_COLOURS     = (("green", "#00FF00"), ("red", "#FF0000"), ("blue", "#0000FF"
 FADE_SECONDS     = 5                      # one colour every 5 s, blending all the way
 FADE_BACKOFF_SECONDS = 60                 # wait this long after a send the plugin could not deliver
 FADE_LEASE       = 300                    # the loop stops this long after the last tick
-FADE_VERSION     = "1.13"                  # keep equal to the header Version: a change replaces a running loop
+FADE_VERSION     = "1.16"                  # keep equal to the header Version: a change replaces a running loop
 WHITE_MIREDS     = 157                    # about 6,400 K, the white it had before
 Z2M_PLUGIN_ID    = "com.clives.indigoplugin.z2mbridge"
 
@@ -195,6 +208,13 @@ SECRETS_PATH          = "/Library/Application Support/Perceptive Automation/Indi
 
 BRIGHTNESS = 100        # per CliveS: full brightness, not a dimmed level
 BRIGHTNESS_SLACK = 2    # a bulb reporting 98-99% after a 100% command is AT 100%
+
+# The Back Door Light (v1.14): dim when dark, full while the sensor sees movement.
+MOTION_LIGHT_KEY    = "back_door_light"
+MOTION_SENSOR_ID    = 782032607        # "Back Door Motion" (Third Reality PIR, z2m)
+HOLD_TIMER_ID       = 180723711        # "Back Door 2 Minute Timer" (Timers and Pesters)
+LUX_LEVEL_VAR_ID    = 241032502        # "Lux_Level": "true" is daylight, "false" is dark
+DIM_BRIGHTNESS      = 30
 
 _MEM = globals().get("TICK_MEMORY")
 _TICKED = isinstance(_MEM, dict)          # False when run by hand
@@ -575,6 +595,43 @@ def garage_fade(now=None):
     return [f"{dev.name} -> white"]
 
 
+def is_dark(lit):
+    """Lux_Level's verdict; sunset to sunrise (`lit`) if it cannot be read."""
+    try:
+        value = str(indigo.variables[LUX_LEVEL_VAR_ID].value).strip().lower()
+    except Exception as e:
+        warn_once("lux", f"Lux_Level could not be read, using sunset and sunrise: {e}")
+        return lit
+    if value not in ("true", "false"):
+        warn_once("lux", f"Lux_Level reads '{value}', using sunset and sunrise")
+        return lit
+    clear_once("lux")
+    return value == "false"
+
+
+def hold_running():
+    """True while the 2-minute timer restarted by each movement is still counting."""
+    try:
+        timer = indigo.devices[HOLD_TIMER_ID]
+    except Exception as e:
+        warn_once("missing:hold_timer", f"Back door hold timer not found: {e}")
+        return False
+    clear_once("missing:hold_timer")
+    if not timer.enabled or not owner_plugin_running(timer):
+        return False                   # a frozen "active" must not hold the light up
+    return str(timer.states.get("timerStatus.active")).lower() == "true"
+
+
+def motion_level(lit):
+    """The brightness the motion-sensor light should be at; 0 is off. A sensor that
+    cannot be judged counts as no movement."""
+    if not is_dark(lit):
+        return 0
+    sensor = usable("back_door_motion", MOTION_SENSOR_ID)
+    moving = sensor is not None and sensor.states.get("onOffState")
+    return BRIGHTNESS if moving or hold_running() else DIM_BRIGHTNESS
+
+
 def apply(lit):
     """Bring every light to the wanted state. Commands only on a mismatch, so a
     2-minute tick does not spam the Zigbee mesh all night."""
@@ -583,23 +640,26 @@ def apply(lit):
         dev = usable(key, device_id)
         if dev is None:
             continue
+        if key == MOTION_LIGHT_KEY:
+            level = motion_level(lit)
+        else:
+            level = BRIGHTNESS if lit else 0
         is_on = bool(dev.states.get("onOffState"))
         bright = dev.states.get("brightnessLevel")
-        if lit:
-            # Also correct a light that is on but dimmed — being at 40% is as
-            # wrong as being off when the whole point is full brightness.
+        if level:
+            # Also correct a light that is on at the wrong level.
             try:
-                at_full = bright is not None and int(float(bright)) >= BRIGHTNESS - BRIGHTNESS_SLACK
+                at_level = bright is not None and abs(int(float(bright)) - level) <= BRIGHTNESS_SLACK
             except (TypeError, ValueError):
-                at_full = False
-            if is_on and at_full:
+                at_level = False
+            if is_on and at_level:
                 continue
             try:
-                indigo.dimmer.setBrightness(dev, value=BRIGHTNESS)
-                changed.append(f"{dev.name} -> {BRIGHTNESS}%")
+                indigo.dimmer.setBrightness(dev, value=level)
+                changed.append(f"{dev.name} -> {level}%")
                 clear_once(f"cmd:{key}")
             except Exception as e:
-                warn_once(f"cmd:{key}", f"Could not set {dev.name} to {BRIGHTNESS}%: {e}", level="ERROR")
+                warn_once(f"cmd:{key}", f"Could not set {dev.name} to {level}%: {e}", level="ERROR")
         else:
             if not is_on:
                 continue
@@ -838,7 +898,7 @@ def main():
     changed = apply(lit)
     changed.extend(camera_lights(lit))
     if changed:
-        log(f"{'Sunset' if lit else 'Sunrise'} state applied: {', '.join(changed)}")
+        log(f"{'Night' if lit else 'Day'} state applied: {', '.join(changed)}")
     christmas = christmas_lights() + garage_fade()
     if christmas:
         log(f"Christmas lights: {', '.join(christmas)}")

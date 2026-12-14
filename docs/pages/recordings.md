@@ -28,7 +28,11 @@ A camera is matched to its Synology channel by its address, so a camera the Syno
 
 **Recorded**: each recording that day, newest first, with its times and length. The Synology records in blocks of up to an hour. The block being recorded now says **still recording** and plays up to the moment you opened it. A stretch with nothing recorded (the camera dropped off, or the Synology was restarting) is listed in amber with how long it lasted, so a missing hour is not taken for a quiet one.
 
-Today's list is looked at again every minute while the page is open, without stopping what is playing.
+**Seen by the camera**: the people, vehicles and doorbell presses the camera itself detected that day, newest first, with the time of each. Tap one and the recording plays from a few seconds before it. The same thing seen again within two minutes is one line, saying how many times. Buttons above the list show one kind at a time. A sighting at a moment with nothing recorded is greyed and says **not recorded**. Each recording in the **Recorded** list also says what it holds, such as "people twice and a vehicle".
+
+This needs the [DahuaEvents](https://highsteads.github.io/DahuaEvents/) plugin watching the camera (its devices' address is the camera's) and Indigo's SQL Logger recording their history. Without them the card is not shown.
+
+Today's lists are looked at again every minute while the page is open, without stopping what is playing.
 
 ## Away from home
 
@@ -36,4 +40,4 @@ The recording comes through the Dashboards plugin's own camera server (port 8177
 
 ## Where the numbers come from
 
-Surveillance Station's own recording list, through the plugin, each time you choose a camera or a day. Times are the house's clock, so a recording reads the same on a phone set to another time zone.
+Surveillance Station's own recording list, through the plugin, each time you choose a camera or a day. The sightings are the cameras' own detections, as DahuaEvents recorded them in the SQL Logger's history, timed when DahuaEvents heard them. A day older than that history says so instead of looking like a quiet day, and only what was seen while DahuaEvents was listening to the camera is there. Times are the house's clock, so a recording reads the same on a phone set to another time zone.

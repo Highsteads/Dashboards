@@ -8,7 +8,15 @@
 #              login. Read only: it never changes anything on the recorder.
 # Author:      CliveS & Claude Opus 5.5
 # Date:        14-12-2026
-# Version:     1.0
+# Version:     1.1
+#
+# 1.1 (3.94.0): each day also carries what the camera itself saw - person,
+# vehicle and doorbell detections from DahuaEvents devices at the camera's
+# address, read from SQL Logger history. State lastDetection is the server's
+# local time when DahuaEvents heard the event ("YYYY-MM-DD HH:MM:SS"); the
+# row's ts is the true instant (UTC on SQLite) and settles the repeated hour
+# of an autumn clock change. A day older than a device's oldest history row
+# says so (detectionsFrom), rather than reading as a day with nothing seen.
 #
 # Synology Web API, measured on 14-12-2026 against Surveillance Station 9.3.0
 # (build 12143) with a user whose profile allows live view and playback only:
@@ -35,6 +43,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta
+
+try:
+    import indigo  # noqa: F401  (absent under the tests' stub)
+except ImportError:
+    indigo = None
 
 # Synology error codes meaning "sign in again": 105 no permission for the
 # session, 106 session timed out, 107 session interrupted by another login,
@@ -133,6 +146,69 @@ def gaps_between(clips, start, end, now, min_gap=30, since=None):
     if stop_at - cursor >= min_gap and not (clips and clips[-1]["recording"]):
         out.append({"from": cursor, "to": stop_at})
     return out
+
+
+# Camera detections (1.1). DahuaEvents makes one device per camera and kind,
+# its address the camera's; each detection writes lastDetection once.
+DETECTION_PLUGIN = "com.clives.indigoplugin.dahuaevents"
+DETECTION_KINDS = ("person", "vehicle", "doorbell")
+DETECTION_ROW_LIMIT = 20000     # per device and day: far above any real day
+DETECTION_MARGIN_S = 300        # ts is written within a second of the event
+DETECTION_BUDGET_S = 3.0        # a slow history (Postgres down) must not hold the page
+
+
+def detection_kind(dev):
+    """person / vehicle / doorbell for a DahuaEvents device, or None."""
+    try:
+        props = dev.globalProps.get(DETECTION_PLUGIN, {}) or {}
+        kind = str(props.get("detectionClass") or "").strip().lower()
+    except Exception:
+        kind = ""
+    if kind:
+        # set, so the name never overrides it: a camera called "Doorbell"
+        # has a "Doorbell Tripwire" device that is not a doorbell press
+        return kind if kind in DETECTION_KINDS else None
+    name = str(getattr(dev, "name", "") or "").lower()
+    for k in DETECTION_KINDS:
+        if k in name:
+            return k
+    return None
+
+
+def local_epoch(text, near=None):
+    """A local "YYYY-MM-DD HH:MM:SS" (or a datetime) as epoch seconds, or
+    None. In the repeated hour of an autumn clock change the text means two
+    moments; `near` (the row's true ts) picks the right one."""
+    try:
+        dt = datetime.strptime(str(text).strip()[:19], "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return None
+    first, second = int(dt.timestamp()), int(dt.replace(fold=1).timestamp())
+    if near is not None and first != second:
+        try:
+            near = float(near)
+            return second if abs(second - near) < abs(first - near) else first
+        except (TypeError, ValueError):
+            pass
+    return first
+
+
+def detections_from_rows(rows, kind, start, end):
+    """[{at, kind}] from (lastDetection, ts epoch) rows - lastDetection a
+    local "YYYY-MM-DD HH:MM:SS" or a datetime from Postgres, ts optional -
+    that fall in [start, end), each second once, oldest first."""
+    seen = set()
+    for row in rows or ():
+        row = row if isinstance(row, (tuple, list)) else (row,)
+        val, near = row[0], (row[1] if len(row) > 1 else None)
+        if val is None:
+            continue
+        at = local_epoch(val, near)
+        if at is None:
+            continue
+        if start <= at < end:
+            seen.add(at)
+    return [{"at": a, "kind": kind} for a in sorted(seen)]
 
 
 def make_ticket(secret, rec_id, expires):
@@ -365,13 +441,92 @@ class RecordingsMixin:
         expires, secret = now + SS_TICKET_TTL_S, self._ss_secret_bytes()
         for c in clips:
             c["src"] = f"/recording/{c['id']}?t={make_ticket(secret, c['id'], expires)}"
+        detections, seen_from = self._ss_detections(host, start, end)
         return self._evo_reply({"ok": True, "enabled": True, "cameras": listing,
                                 "host": host, "name": known[host], "date": day.isoformat(),
                                 "oldest": oldest,
                                 "dayStart": start, "dayEnd": end, "now": now,
                                 "clips": clips,
+                                "detections": detections,
+                                "detectionsFrom": seen_from,
                                 "gaps": gaps_between(clips, start, end, now,
                                                      since=oldest)})
+
+    def _ss_detection_devices(self, host):
+        """[(device id, kind)] of the DahuaEvents devices watching this camera.
+        Switched-off ones too: their history is still the camera's."""
+        if indigo is None or not host:
+            return []
+        out = []
+        try:
+            for dev in indigo.devices.iter(DETECTION_PLUGIN):
+                if str(getattr(dev, "address", "") or "").strip() != host:
+                    continue
+                kind = detection_kind(dev)
+                if kind:
+                    out.append((int(dev.id), kind))
+        except Exception as exc:
+            self.logger.debug(f"[Recordings] could not list detection devices: {exc}")
+            return []
+        return out
+
+    def _ss_detections(self, host, start, end):
+        """(detections, from) for the camera in [start, end): the sightings
+        oldest first, and the epoch of the oldest history any of its devices
+        still has (None if unknown). (None, None) when nothing records them
+        for this camera (no DahuaEvents device, or no history to read), so the
+        page can leave the list out rather than say the camera saw nothing.
+        Never raises, and gives up after DETECTION_BUDGET_S: the recordings
+        come first."""
+        devices = self._ss_detection_devices(host)
+        if not devices:
+            return None, None
+        began = time.monotonic()
+        try:
+            hist = self._history()
+            conn = hist.connect()
+        except Exception as exc:
+            self.logger.debug(f"[Recordings] no history for detections: {exc}")
+            return None, None
+        found, oldest, read_any = [], None, False
+        try:
+            ep = hist.epoch("ts")
+            lo, hi = int(start) - DETECTION_MARGIN_S, int(end) + DETECTION_MARGIN_S
+            for dev_id, kind in devices:
+                if time.monotonic() - began > DETECTION_BUDGET_S:
+                    self.logger.debug("[Recordings] detections: history too slow, gave up")
+                    break
+                table = hist.quote(f"device_history_{dev_id}")
+                try:
+                    if "lastdetection" not in hist.column_names(conn, dev_id):
+                        continue
+                    first = conn.execute(f"SELECT {ep} FROM {table} ORDER BY id LIMIT 1").fetchone()
+                    rows = conn.execute(
+                        f"SELECT lastdetection, {ep} FROM {table} "
+                        f"WHERE lastdetection IS NOT NULL AND {ep} >= {lo} AND {ep} < {hi} "
+                        f"ORDER BY id DESC LIMIT {DETECTION_ROW_LIMIT}")
+                except Exception as exc:
+                    self.logger.debug(f"[Recordings] detections of device {dev_id}: {exc}")
+                    if hist.backend != "sqlite":
+                        break           # one failed psql is enough to know
+                    continue
+                read_any = True
+                if first and first[0] is not None:
+                    try:
+                        t0 = int(float(first[0]))
+                        oldest = t0 if oldest is None else min(oldest, t0)
+                    except (TypeError, ValueError):
+                        pass
+                found.extend(detections_from_rows(rows, kind, start, end))
+        finally:
+            try:
+                conn.close()
+            except Exception:
+                pass
+        if not read_any:
+            return None, None
+        found.sort(key=lambda d: (d["at"], d["kind"]))
+        return found, oldest
 
     def _ss_failed(self, doing, exc):
         """The page's answer when the Synology could not be asked: our own

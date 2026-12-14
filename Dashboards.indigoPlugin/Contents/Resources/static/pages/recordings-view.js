@@ -10,10 +10,14 @@
  *                - a recording still being written is "still recording", and
  *                  plays up to the moment it was asked for;
  *                - a stretch of the day with nothing recorded is said, so a
- *                  missing hour is not mistaken for a quiet one.
+ *                  missing hour is not mistaken for a quiet one;
+ *                - (1.1, 3.94.0) what the camera itself saw - people,
+ *                  vehicles, doorbell presses - listed by time, repeats of
+ *                  one kind close together kept as one line, each one a
+ *                  way into the recording a few seconds before it.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     1.0
+ * Version:     1.1
  */
 (function (root) {
   'use strict';
@@ -116,8 +120,9 @@
 
   /* The day's list: each clip a button, each gap a quiet line, oldest at
      the bottom so the most recent is nearest the player. */
-  function listHtml(day, playingId) {
+  function listHtml(day, playingId, nowSec) {
     var clips = (day && day.clips) || [], gaps = (day && day.gaps) || [];
+    var groups = groupDetections(day && day.detections);
     if (!clips.length) {
       return '<div class="empty">Nothing was recorded on this camera that day.</div>';
     }
@@ -125,7 +130,9 @@
       return { at: c.start, html:
         '<button type="button" class="clip' + (c.id === playingId ? ' playing' : '') +
         '" data-clip="' + esc(c.id) + '"' + (c.id === playingId ? ' aria-current="true"' : '') + '>' +
-        '<span class="clip-time">' + esc(clipRange(c)) + '</span>' +
+        '<span class="clip-time">' + esc(clipRange(c)) +
+          (clipSummary(c, groups, nowSec) ? '<span class="clip-seen">' + esc(clipSummary(c, groups, nowSec)) + '</span>' : '') +
+        '</span>' +
         '<span class="clip-len">' + (c.recording ? '<span class="rec-dot"></span>still recording'
                                                  : esc(lengthWords(c.stop - c.start))) + '</span>' +
         '</button>' };
@@ -138,6 +145,125 @@
   }
   function clipRange(c) {
     return clockAt(c.start) + ' to ' + (c.recording ? 'now' : clockAt(c.stop));
+  }
+
+  /* ── what the camera saw (1.1) ─────────────────────────────────────── */
+  var KIND = {
+    person:   { one: 'person', many: 'people', label: 'Person', filter: 'People' },
+    vehicle:  { one: 'vehicle', many: 'vehicles', label: 'Vehicle', filter: 'Vehicles' },
+    doorbell: { one: 'doorbell press', many: 'doorbell presses', label: 'Doorbell pressed', filter: 'Doorbell' }
+  };
+  var GROUP_GAP_S = 120;     // one kind again within two minutes is the same visit
+  var LEAD_S = 5;            // start a little before, to see them arrive
+
+  /* Detections of one kind close together become one: {at, last, kind,
+     count}, oldest first. A different kind in between does not split them. */
+  function groupDetections(dets) {
+    var open = {}, out = [];
+    (dets || []).slice().sort(function (a, b) { return a.at - b.at; }).forEach(function (d) {
+      if (!KIND[d.kind]) return;
+      var g = open[d.kind];
+      if (g && d.at - g.last <= GROUP_GAP_S) { g.last = d.at; g.count += 1; return; }
+      g = { at: d.at, last: d.at, kind: d.kind, count: 1 };
+      open[d.kind] = g;
+      out.push(g);
+    });
+    return out;
+  }
+  function kindsSeen(dets) {
+    return Object.keys(KIND).filter(function (k) {
+      return (dets || []).some(function (d) { return d.kind === k; });
+    });
+  }
+  function countWords(n) {
+    return ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] || String(n);
+  }
+  /* "twice within a minute", "five times within 3 minutes" */
+  function againWords(g) {
+    var mins = Math.max(1, Math.ceil((g.last - g.at) / 60));
+    return timesWords(g.count) + ' within ' +
+      (mins === 1 ? 'a minute' : mins + ' minutes');
+  }
+  /* What one clip holds, by visits (a visit is the same kind seen again
+     within two minutes, so it counts sightings, not heads): "people twice
+     and a vehicle", or ''. A visit running across the start of the clip
+     counts in it too. */
+  var ONCE = { person: 'a person', vehicle: 'a vehicle', doorbell: 'the doorbell' };
+  var OFTEN = { person: 'people', vehicle: 'vehicles', doorbell: 'the doorbell' };
+  function timesWords(n) { return n === 2 ? 'twice' : countWords(n) + ' times'; }
+  function clipSummary(clip, groups, nowSec) {
+    if (!clip) return '';
+    var stop = clip.recording && nowSec ? Math.max(clip.stop, nowSec) : clip.stop;
+    var parts = [];
+    Object.keys(KIND).forEach(function (k) {
+      var n = (groups || []).filter(function (g) {
+        return g.kind === k && g.last >= clip.start && g.at < stop;
+      }).length;
+      if (n) parts.push(n === 1 ? ONCE[k] : OFTEN[k] + ' ' + timesWords(n));
+    });
+    if (parts.length < 2) return parts.join('');
+    return parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
+  }
+  /* Where to start playing for a detection: in the recording that holds it,
+     a few seconds before it, or from that recording's start when it began
+     less than that before (rather than the last seconds of the one before,
+     which would end almost at once). */
+  function detectionStart(clips, at, nowSec) {
+    var hit = clipAt(clips, at, nowSec);
+    if (hit) return { clip: hit.clip, offset: Math.max(0, hit.offset - LEAD_S) };
+    return clipAt(clips, at - LEAD_S, nowSec);
+  }
+  /* The list of what was seen, newest first, filtered to one kind or 'all'. */
+  function seenHtml(day, kind, nowSec) {
+    var dets = day && day.detections;
+    if (!dets) return '';
+    var from = day.detectionsFrom;
+    if (from && day.dayEnd && from >= day.dayEnd) {
+      return '<div class="empty">Sightings are not kept from that far back. The oldest are from ' +
+        esc(dayWordsAt(from)) + '.</div>';
+    }
+    var partly = from && day.dayStart && from > day.dayStart
+      ? '<div class="seen-from">Sightings that day are kept only from ' + esc(clockAt(from)) + '.</div>' : '';
+    var groups = groupDetections(dets).filter(function (g) {
+      return kind === 'all' || !kind || g.kind === kind;
+    });
+    if (!groups.length) {
+      return partly + '<div class="empty">' + (kind && kind !== 'all' && KIND[kind]
+        ? 'No ' + esc(KIND[kind].many) + ' seen that day.'
+        : 'No people or vehicles were seen that day.') + '</div>';
+    }
+    groups.sort(function (a, b) { return b.at - a.at; });
+    return partly + groups.map(function (g) {
+      var k = KIND[g.kind], hit = detectionStart(day.clips, g.at, nowSec);
+      var more = g.count > 1 ? ' <span class="seen-more">' + esc(againWords(g)) + '</span>' : '';
+      return '<button type="button" class="seen-row kind-' + esc(g.kind) + '" data-at="' + esc(g.at) + '"' +
+        (hit ? '' : ' disabled') + '>' +
+        '<span class="seen-time">' + esc(clockSecs(g.at).replace(/:\d\d(?=[ap]m$)/, '')) + '</span>' +
+        '<span class="seen-what"><span class="seen-dot"></span>' + esc(k.label) + more + '</span>' +
+        (hit ? '' : '<span class="seen-none">not recorded</span>') +
+        '</button>';
+    }).join('');
+  }
+  /* "Saturday 12 December" style words for an epoch, on the house's clock */
+  function dayWordsAt(sec) {
+    var a = houseAt(sec * 1000);
+    return dayWords(a.ymd, houseAt(Date.now()).ymd);
+  }
+  /* "12 seen" for the card's corner: counts visits, as the list does, of
+     the kind the list is showing. */
+  function seenCount(day, kind) {
+    var n = groupDetections(day && day.detections).filter(function (g) {
+      return !kind || kind === 'all' || g.kind === kind;
+    }).length;
+    return n === 1 ? '1 seen' : n + ' seen';
+  }
+  function filterHtml(day, kind) {
+    var kinds = kindsSeen(day && day.detections);
+    if (kinds.length < 2) return '';
+    return ['all'].concat(kinds).map(function (k) {
+      return '<button type="button" class="cam-chip" data-kind="' + esc(k) + '" aria-pressed="' +
+        ((kind || 'all') === k) + '">' + esc(k === 'all' ? 'All' : KIND[k].filter) + '</button>';
+    }).join('');
   }
 
   /* What the player's caption says. */
@@ -180,6 +306,15 @@
     clipRange: clipRange,
     caption: caption,
     failure: failure,
-    streamUrl: streamUrl
+    streamUrl: streamUrl,
+    groupDetections: groupDetections,
+    againWords: againWords,
+    dayWordsAt: dayWordsAt,
+    kindsSeen: kindsSeen,
+    clipSummary: clipSummary,
+    detectionStart: detectionStart,
+    seenHtml: seenHtml,
+    seenCount: seenCount,
+    filterHtml: filterHtml
   };
 })(typeof window !== 'undefined' ? window : globalThis);

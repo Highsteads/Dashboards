@@ -9,6 +9,8 @@ Every release, newest first. The three most recent also appear under **What's ne
 [README](https://github.com/Highsteads/Dashboards#whats-new). This page is the whole record.
 Dates are day-month-year.
 
+**3.94.0** (14-Dec-2026) - **What the camera saw.** The Recordings page now lists the people, vehicles and doorbell presses the camera itself detected that day, newest first, with buttons to show one kind. Tap one and the recording plays from a few seconds before it. The same thing seen again within two minutes is one line ("twice within a minute"), and each recording in the list says what it holds, such as "people twice and a vehicle". It reads the detections the DahuaEvents plugin records, matched to the camera by its address, from the SQL Logger's history; a day older than that history says so rather than looking quiet, and without those devices the page is as before.
+
 **3.93.0** (14-Dec-2026) - **Recordings.** A new page plays back what a Synology Surveillance Station recorded, one camera and one day at a time: each recording with its times, a stretch with nothing recorded named in amber, Go to a time, and the recording still being made playing up to a minute or so ago. Each camera on the Cameras page has a button to its recordings. The video comes through the plugin's own camera server, so it plays at home and over Tailscale and the Synology's login never reaches the phone. It only reads from the Synology. Set up with a Synology user that may view and play back (SYNOLOGY_SS_URL, SYNOLOGY_SS_USER and SYNOLOGY_SS_PASSWORD in IndigoSecrets.py, or Configure).
 
 **3.92.1** (14-Dec-2026) - The lamps and sensors placed on the Floor plan no longer change how a room's "a door open" line is drawn.
