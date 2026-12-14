@@ -14,7 +14,8 @@
  *              counts as not reading, never as off or shut.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     1.1 (after review: doors, fire, leak sensors, not reading,
+ * Version:     1.2 (3.81.1: a device switched off in Indigo is left out)
+ *              1.1 (after review: doors, fire, leak sensors, not reading,
  *              dot placement, text sizes)
  */
 (function (root) {
@@ -62,8 +63,13 @@
     def = def || {};
     var notRoom = {};
     ((opts && opts.notRoomTemp) || []).forEach(function (id) { notRoom[Number(id)] = true; });
+    // A device switched off in Indigo is left out: it was turned off on
+    // purpose (a retired camera's sensors), so it is neither counted as on
+    // or open nor reported as not reading for ever (3.81.1).
+    var off = function (d) { return !!d && d.enabled === false; };
     var pick = function (key) {
-      return (def[key] || []).map(function (id) { return byId[id]; }).filter(Boolean);
+      return (def[key] || []).map(function (id) { return byId[id]; })
+        .filter(function (d) { return d && !off(d); });
     };
     var unread = 0, lit = 0, open = [], wet = 0, moving = false, fire = false;
     // Lights are the room page's Lights list, less anything open-loop: a
@@ -103,7 +109,9 @@
         // the room page's door tile reads it. Its contact is kept out of
         // `windows`, so this is the only place it is counted.
         if (!door.statusContactId) return;
-        var cd = byId[Number(door.statusContactId)], cr = reading(cd);
+        var cd = byId[Number(door.statusContactId)];
+        if (off(cd)) return;
+        var cr = reading(cd);
         if (cr === null) { unread++; return; }
         if (cr === !!door.openWhenContactOnState) {
           var cl = String(door.label || (cd && cd.name) || 'Door');
@@ -112,6 +120,7 @@
         return;
       }
       var d = byId[Number(door.deviceId)];
+      if (off(d)) return;
       if (!believed(d)) { unread++; return; }
       var raw = (d.states || {})[door.state || 'doorState'];
       var t = root.DashAction && root.DashAction.doorTile ? root.DashAction.doorTile(raw) : { key: String(raw || '').toLowerCase() };

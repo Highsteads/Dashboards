@@ -74,11 +74,18 @@ k = S("Kitchen", { 3: { onState: true }, 4: { onState: true }, 5: { states: { te
 check(V.words(k) === "1 light on, a window open, movement, 18.0° and heating", "everything at once: " + V.words(k));
 check(S("Kitchen", { 1: { onState: "True" } }).lightsOn === 1, "a plugin's \"True\" string is on, by DashAction's one rule");
 // a device that cannot be read is never off or shut, and the room says so
-for (const [what, over] of [["disabled", { enabled: false }], ["in error", { errorState: "timeout" }], ["no reading", { onState: null }]]) {
+for (const [what, over] of [["in error", { errorState: "timeout" }], ["no reading", { onState: null }]]) {
     const r = S("Kitchen", { 1: Object.assign({ onState: true }, over), 3: Object.assign({ onState: true }, over) });
     check(r.lightsOn === 0 && r.open.length === 0 && r.unread === 2, "a light and window " + what + " are not reading, not off: " + JSON.stringify(r));
     check(/2 devices not reading/.test(V.words(r)) && !/all quiet/.test(V.words(r)), "and the words never say all quiet: " + V.words(r));
 }
+// a device switched off in Indigo was turned off on purpose: left out, never on, never "not reading"
+const offK = S("Kitchen", { 1: { onState: true, enabled: false }, 3: { onState: true, enabled: false }, 4: { onState: true, enabled: false } });
+check(offK.lightsOn === 0 && offK.open.length === 0 && !offK.moving && offK.unread === 0, "devices switched off are left out: " + JSON.stringify(offK));
+check(S("Hall", { 20: { enabled: false, states: { doorState: "open" } } }).open.length === 0 && S("Hall", { 20: { enabled: false } }).unread === 0,
+      "a door device switched off is left out");
+check(S("Porch", { 40: { enabled: false, onState: true } }).unread === 0 && S("Porch", { 40: { enabled: false, onState: true } }).open.length === 0,
+      "a relay door whose contact is switched off is left out");
 check(V.words(S("Kitchen", { 1: { onState: false }, 3: { onState: null } })) === "a device not reading and 19.5°", "one device not reading");
 // the lounge: fire, leak sensor, presence, the probe the Settings rule out
 const l = S("Lounge");
@@ -90,7 +97,7 @@ check(S("Lounge", { 33: { onState: true } }).wet === 1 && !S("Lounge", { 33: { o
 check(V.words(S("Lounge", { 33: { onState: true } })).startsWith("water found"), "water found leads the words");
 check(S("Lounge", { 32: { onState: true } }).moving, "presence is movement");
 check(S("Lounge", { 32: { errorState: "lost" } }).unread === 1, "a motion sensor that cannot be read is counted as not reading");
-check(!S("Lounge", { 31: { enabled: false, states: { measuredState: "on" } } }).fire, "a fire that cannot be read is never counted on");
+check(!S("Lounge", { 31: { errorState: "x", states: { measuredState: "on" } } }).fire && !S("Lounge", { 31: { enabled: false, states: { measuredState: "on" } } }).fire, "a fire that cannot be read is never counted on");
 check(V.words(S("Lounge", { 31: { name: "Patio Heater", states: { measuredState: "on" } } })).startsWith("Patio Heater on"),
       "an open-loop device that is not a fire is named, not called the fire");
 check(V.sensorKind({ name: "Back Door Motion" }) === "open" && V.sensorKind({ name: "x", deviceTypeId: "z2mContactSensor" }) === "open",
@@ -112,7 +119,7 @@ check(S("Hall").open.length === 0, "a closed garage door is shut");
 for (const st of ["open", "opening", "moving", "stuck"]) {
     check(S("Hall", { 20: { states: { doorState: st } } }).open[0] === "Garage Door", "a garage door that is " + st + " is open");
 }
-check(S("Hall", { 20: { enabled: false } }).unread === 1 && S("Hall", { 20: { states: { doorState: "" } } }).unread === 1,
+check(S("Hall", { 20: { errorState: "x" } }).unread === 1 && S("Hall", { 20: { states: { doorState: "" } } }).unread === 1,
       "a garage door that cannot be read is not reading, not shut");
 check(V.words(S("Hall", { 6: { onState: false }, 20: { states: { doorState: "open" } } })) === "a door open and 18.5\u00b0", "a door open in words: " + V.words(S("Hall", { 6: { onState: false }, 20: { states: { doorState: "open" } } })));
 check(V.words(S("Hall", { 7: { onState: true } })).startsWith("a door open"), "a contact named door is a door");
