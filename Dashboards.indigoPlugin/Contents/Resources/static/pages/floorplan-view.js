@@ -14,7 +14,8 @@
  *              counts as not reading, never as off or shut.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     1.3 (3.82.0: a room's size under its name)
+ * Version:     1.4 (3.82.1: fixture names shown on a phone where they fit)
+ *              1.3 (3.82.0: a room's size under its name)
  *              1.2 (3.81.1: a device switched off in Indigo is left out)
  *              1.1 (after review: doors, fire, leak sensors, not reading,
  *              dot placement, text sizes)
@@ -268,7 +269,9 @@
       out.push('<polygon class="fp-fixture" points="' + ptsAttr(s.points) + '"/>');
       if (s.label) {
         var b = bbox(s.points), c = centre(s.points);
-        var fs = Math.min(base * 0.6, b.w / (s.label.length * 0.6), b.h * 0.5);
+        // Up to the smallest readable size even where base * 0.6 is under it
+        // (a phone), so a porch or wardrobe that has room keeps its name.
+        var fs = Math.min(Math.max(base * 0.6, subMin), b.w / (s.label.length * 0.6), b.h * 0.5);
         if (fs >= subMin) {
           out.push('<text class="fp-fixlab" x="' + f(c[0]) + '" y="' + f(c[1] + fs / 3) + '" font-size="' + f(fs) + '">' +
                    esc(s.label) + '</text>');

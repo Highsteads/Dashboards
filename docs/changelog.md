@@ -9,6 +9,8 @@ Every release, newest first. The three most recent also appear under **What's ne
 [README](https://github.com/Highsteads/Dashboards#whats-new). This page is the whole record.
 Dates are day-month-year.
 
+**3.82.1** (14-Dec-2026) - **Fixtures on the Floor plan keep their names on a phone.** A porch, cupboard or wardrobe drawn on the plan lost its name on a small screen, even with room to spare, because its name was held to a size smaller than the page allows. It is now drawn at a readable size wherever it fits.
+
 **3.82.0** (14-Dec-2026) - **The Floor plan can show each room's size.** Give a room a `size` in its floor plan entry, written as you like it, such as "3.5m x 2.6m", and the plan shows it under the room's name. In a small room the size gives way first, so the temperature and what is on or open keep their place.
 
 **3.81.1** (14-Dec-2026) - **The Floor plan leaves out a device you have switched off in Indigo.** A device turned off on purpose, such as the sensors of a retired camera, made its room say "2 devices not reading" for ever. It is now left out of the room altogether, and still never counted as on or open. A device in error, not heard from, or with no reading is still marked as not reading.

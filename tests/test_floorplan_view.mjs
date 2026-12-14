@@ -221,6 +221,15 @@ const sm = V.svg(small, busyK, { scale: 2 });
 check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-size/.test(sm),
       "with movement in a small room the size gives way first: " + sm.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "));
 
+// a fixture with room for its name keeps it on a phone
+const porch = { width: 913, height: 1000, rooms: [{ room: "Kitchen", points: [[0, 0], [400, 0], [400, 300], [0, 300]] }],
+                shapes: [{ label: "Porch", points: [[772, 322], [852, 322], [852, 455], [772, 455]] }] };
+const pk = V.svg(porch, {}, { scale: 0.42 });
+const pm = pk.match(/class="fp-fixlab"[^>]*font-size="([^"]+)">Porch</);
+check(pm && Number(pm[1]) * 0.42 >= 8.95, "a porch name is drawn at a readable size on a phone: " + (pm ? (pm[1] * 0.42).toFixed(1) + "px" : "missing"));
+const tiny = { width: 913, height: 1000, rooms: porch.rooms, shapes: [{ label: "Wardrobe", points: [[0, 900], [40, 900], [40, 930], [0, 930]] }] };
+check(!/>Wardrobe</.test(V.svg(tiny, {}, { scale: 0.42 })), "a fixture too small for its name at a readable size shows none");
+
 // ── the list ─────────────────────────────────────────────────────────────
 const rows = V.list(PLAN, ROOMS, states);
 check(JSON.stringify(rows.map(r => r.room + ":" + r.where)) === JSON.stringify(["Kitchen:plan", "Hall:plan", "Garage:elsewhere", "Lounge:elsewhere", "Porch:elsewhere"]),
