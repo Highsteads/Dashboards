@@ -161,6 +161,16 @@
             <button id="email-save">Save</button>
         </div>
         <div class="hint" id="email-hint" style="margin-top:8px;"></div>
+        <div id="link-block" hidden>
+            <div class="row" style="margin-top:12px;">
+                <label for="link-base">Recording links open at</label>
+                <input type="url" id="link-base" placeholder="https://house.example:8176" autocomplete="off" spellcheck="false">
+                <button id="link-here" type="button">Use this device's address</button>
+                <button id="link-save" type="button">Save</button>
+            </div>
+            <div class="hint" id="link-msg" role="status" style="margin-top:8px;"></div>
+            <div class="hint" id="link-hint" style="margin-top:8px;"></div>
+        </div>
         <div class="row" id="test-channels">
             <label class="pill"><input type="checkbox" id="test-pushover"> Pushover</label>
             <label class="pill"><input type="checkbox" id="test-email"> Email</label>
@@ -326,22 +336,23 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         }
     }
 
-    async function save(body, okText) {
+    async function save(body, okText, where) {
         if (!view) return false;
+        where = where || "rules-msg";
         try {
             view = await DashUI.message("saveAlertRules", Object.assign({ rev: view.rev }, body));
             paint();
-            say("rules-msg", okText || "");
+            say(where, okText || "");
             return true;
         } catch (e) {
             if (e.status === 409 && e.body && e.body.reason === "stale") {
                 await load();
-                say("rules-msg", e.message, true);
+                say(where, e.message, true);
             } else {
                 // Put every control back to what is stored: a tick that was
                 // not saved must not go on showing as though it were.
                 try { paint(); } catch (_) { /* nothing to draw yet */ }
-                say("rules-msg", "Not saved: " + e.message, true);
+                say(where, "Not saved: " + e.message, true);
             }
             return false;
         }
@@ -368,6 +379,16 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         $("master").disabled = false;
         $("master").checked = view.active !== false;
         if (document.activeElement !== $("default-email")) $("default-email").value = view.defaultEmail || "";
+        // 3.96.0: an alert on a camera carries a link to its recording, which
+        // opens at the address the phone uses for the dashboards.
+        $("link-block").hidden = !view.recordings;
+        if (document.activeElement !== $("link-base")) $("link-base").value = view.linkBase || "";
+        $("link-hint").textContent = "An alert on a camera carries a link to its recording at that moment. " +
+            "It opens at this address, so set it from your phone with Use this device's address. " +
+            (view.linkBase ? "" : view.linkBaseNow
+                ? "While this is blank, links open at " + view.linkBaseNow + "."
+                : "While this is blank, alerts carry no link.") +
+            " This Mac's own name for itself (localhost) is refused, as a phone cannot open it.";
         $("email-hint").textContent = view.emailSource === "secrets"
             ? "While this is blank, email goes to the address in IndigoSecrets (DASHBOARDS_ALERT_EMAIL). A rule can name its own address too."
             : "A rule can name its own address too; one without sends here. Pushover goes to the user key in IndigoSecrets or Configure.";
@@ -434,6 +455,8 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
     $("master").onchange = () => save({ active: $("master").checked },
         $("master").checked ? "Alerts are on." : "Alerts are off; the rules are kept.");
     $("email-save").onclick = () => save({ defaultEmail: $("default-email").value.trim() }, "Saved.");
+    $("link-here").onclick = () => { $("link-base").value = location.origin; $("link-base").focus(); };
+    $("link-save").onclick = () => save({ linkBase: $("link-base").value.trim() }, "Saved.", "link-msg");
 
     // ── send test ────────────────────────────────────────────────────────
     $("test-btn").onclick = async () => {
@@ -648,6 +671,16 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             t.textContent = new Date(f.t * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
             li.appendChild(t);
             li.appendChild(document.createTextNode(f.text));
+            // 3.96.0: an alert on a camera opens its recording at that moment
+            const watch = DashAlerts.recordingPath && DashAlerts.recordingPath(f.link);
+            if (watch) {
+                const a = document.createElement("a");
+                a.className = "watch";
+                a.href = watch;
+                a.textContent = "Watch the recording";
+                li.appendChild(document.createTextNode(" "));
+                li.appendChild(a);
+            }
             const how = DashAlerts.firingOutcome(f);
             if (how) {
                 const s = document.createElement("span");

@@ -28,6 +28,6 @@ check("the visibility handler asks before it draws",
 console.log("\nAlerts page: messages follow what is true");
 const alerts = read("alerts.html");
 check("a load that works clears an earlier 'could not be asked'", /if \(_loadFailed\) \{ _loadFailed = false; say\("rules-msg", ""\); \}/.test(alerts));
-check("a save that fails puts the controls back", /try \{ paint\(\); \} catch \(_\) \{[^}]*\}\s*say\("rules-msg", "Not saved: " \+ e\.message, true\);/.test(alerts));
+check("a save that fails puts the controls back", /try \{ paint\(\); \} catch \(_\) \{[^}]*\}\s*say\(where, "Not saved: " \+ e\.message, true\);/.test(alerts));
 
 done();

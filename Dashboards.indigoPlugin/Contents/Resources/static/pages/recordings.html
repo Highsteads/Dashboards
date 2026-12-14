@@ -559,16 +559,31 @@ async function start() {
     $("setup").innerHTML = "";
     $("pick").hidden = false;
 
+    // A camera the Synology does not record (the doorbell): its moment means
+    // nothing on another camera, so show every camera's day instead, or the
+    // first camera's with no moment where sightings are not kept.
+    let swapped = false;
     if (!host || host === ALL) host = ALL;
     else if (!cameras.some(c => c.host === host)) {
         const named = (CAMCFG.names || {})[host] || "That camera";
+        swapped = true;
         $("goto-msg").textContent = "";
-        $("setup").innerHTML = `<section class="card"><div class="empty">${RV.esc(named)} has no recordings on the Synology, so here is ${RV.esc(cameras[0].name)}.</div></section>`;
+        $("setup").innerHTML = `<section class="card"><div class="empty">${RV.esc(named)} has no recordings on the Synology, so here is ${allWorks ? "what every camera saw that day" : RV.esc(cameras[0].name)}.</div></section>`;
+        host = allWorks ? ALL : cameras[0].host;
     }
     if (!every() && !cameras.some(c => c.host === host)) host = cameras[0].host;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dayYmd) || dayYmd > today()) dayYmd = today();
-    const at = params.get("time") && !every() ? RV.timeOnDay(dayYmd, params.get("time")) : NaN;
-    await loadDay({ at: isNaN(at) ? null : at });
+    const at = params.get("time") && !every() && !swapped ? RV.timeOnDay(dayYmd, params.get("time")) : NaN;
+    // ?seen= (3.96.0, an alert's link): play from just before that moment,
+    // inside the recording that holds it, as a tapped sighting does. ?at=
+    // is the same moment as a number, which settles the hour the clocks go
+    // back twice; seen is used without it.
+    let seen = NaN;
+    if (!every() && !swapped) {
+        const exact = RV.momentOnDay(params.get("at"), dayYmd);
+        seen = !isNaN(exact) ? exact : (params.get("seen") ? RV.timeOnDay(dayYmd, params.get("seen")) : NaN);
+    }
+    await loadDay({ at: isNaN(at) ? null : at, seenAt: isNaN(seen) ? null : seen });
 }
 
 /* Today's list grows: look again each minute while it is on screen, and on

@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.95.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.96.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 27 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.95.0-5856d6" alt="Version 3.95.0">
+<img src="https://img.shields.io/badge/version-3.96.0-5856d6" alt="Version 3.96.0">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-27-0a84ff" alt="27 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -103,11 +103,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.96.0** (14-Dec-2026) - **Alerts that open the recording.** An alert on a device at one of the cameras' addresses, such as a DahuaEvents person sensor, now carries a link to that camera's recording at the moment it fired: Pushover shows **Watch the recording** under the message, email adds it as a line, a browser notification opens it when tapped, and the Alerts page's recent list offers it too. The Recordings page opens at that moment and plays from a few seconds before. A new **Recording links open at** setting on the Alerts page says which address the link uses; press **Use this device's address** on your phone to set it. Needs recordings set up (3.93.0).
+
 **3.95.0** (14-Dec-2026) - **Every camera's day.** The Recordings page opens on a new **All cameras** choice: one list of what every camera saw that day, newest first, each line naming its camera, with the same People and Vehicles buttons. Tap one and that camera's recording plays from a few seconds before it. Without DahuaEvents sightings the page opens on a camera as before. Playback now starts with the sound off; the player's speaker button turns it on, and it stays on for the rest of the visit.
 
 **3.94.0** (14-Dec-2026) - **What the camera saw.** The Recordings page now lists the people, vehicles and doorbell presses the camera itself detected that day, newest first, with buttons to show one kind. Tap one and the recording plays from a few seconds before it. The same thing seen again within two minutes is one line ("twice within a minute"), and each recording in the list says what it holds, such as "people twice and a vehicle". It reads the detections the DahuaEvents plugin records, matched to the camera by its address, from the SQL Logger's history; a day older than that history says so rather than looking quiet, and without those devices the page is as before.
-
-**3.93.0** (14-Dec-2026) - **Recordings.** A new page plays back what a Synology Surveillance Station recorded, one camera and one day at a time: each recording with its times, a stretch with nothing recorded named in amber, Go to a time, and the recording still being made playing up to a minute or so ago. Each camera on the Cameras page has a button to its recordings. The video comes through the plugin's own camera server, so it plays at home and over Tailscale and the Synology's login never reaches the phone. It only reads from the Synology. Set up with a Synology user that may view and play back (SYNOLOGY_SS_URL, SYNOLOGY_SS_USER and SYNOLOGY_SS_PASSWORD in IndigoSecrets.py, or Configure).
 
 ## Acknowledgements
 

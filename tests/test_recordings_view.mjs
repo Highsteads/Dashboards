@@ -94,6 +94,20 @@ for (const bad of ["", "24:00", "7", "12:60", "ab:cd"]) {
     check(Number.isNaN(R.timeOnDay("2026-12-14", bad)), "refuses " + JSON.stringify(bad));
 }
 check(Number.isNaN(R.timeOnDay("nonsense", "12:00")), "refuses a bad day");
+// 3.96.0: an alert's link carries the second
+check(R.timeOnDay("2026-12-14", "17:15:31") === at("2026-12-14T17:15:31Z"), "a time with seconds, from an alert's link");
+check(Number.isNaN(R.timeOnDay("2026-12-14", "17:15:60")), "refuses a 60th second");
+// ?at= settles the hour the clocks go back twice (25 Oct 2026: 01:30 BST, then 01:30 GMT)
+{
+    const firstHalf = at("2026-10-25T00:30:00Z"), secondHalf = at("2026-10-25T01:30:00Z");
+    check(R.momentOnDay(String(firstHalf), "2026-10-25") === firstHalf, "an alert's exact moment in the first 1:30am");
+    check(R.momentOnDay(String(secondHalf), "2026-10-25") === secondHalf, "and in the second");
+    check(R.timeOnDay("2026-10-25", "01:30:00") === secondHalf, "(the clock time alone can only name one of them)");
+    check(Number.isNaN(R.momentOnDay(String(at("2026-10-26T00:30:00Z")), "2026-10-25")), "a moment on another day is ignored");
+    for (const bad of ["", null, "abc", "1.5e9", "-5", "17:15"]) {
+        check(Number.isNaN(R.momentOnDay(bad, "2026-10-25")), "refuses ?at=" + JSON.stringify(bad));
+    }
+}
 
 // ── caption and failure ──────────────────────────────────────────────────
 check(R.caption("Drive", "2026-12-14", "2026-12-14", day.clips[1]) === "Drive, today, 1am to 2am", "caption today");
@@ -226,6 +240,13 @@ check(/\.goto\[hidden\]\{display:none\}/.test(page) && /\$\("goto"\)\.hidden = e
 check(/<video id="video" controls playsinline muted /.test(page) && /video\.muted = !wantSound;/.test(page) &&
       /addEventListener\("volumechange", \(\) => \{ wantSound = !\$\("video"\)\.muted; \}\)/.test(page),
       "playback starts muted, and the sound once turned on stays on for the visit");
+check(/const exact = RV\.momentOnDay\(params\.get\("at"\), dayYmd\);/.test(page) &&
+      /seen = !isNaN\(exact\) \? exact : \(params\.get\("seen"\) \? RV\.timeOnDay\(dayYmd, params\.get\("seen"\)\) : NaN\);/.test(page) &&
+      /await loadDay\(\{ at: isNaN\(at\) \? null : at, seenAt: isNaN\(seen\) \? null : seen \}\)/.test(page),
+      "an alert's link (?at=, else ?seen=) plays from just before that moment, as a tapped sighting does");
+check(/if \(!every\(\) && !swapped\) \{/.test(page) && /!every\(\) && !swapped \? RV\.timeOnDay\(dayYmd, params\.get\("time"\)\)/.test(page) &&
+      /host = allWorks \? ALL : cameras\[0\]\.host;/.test(page),
+      "a camera with no recordings (the doorbell) opens every camera's day, and its moment is not played on another camera");
 check(/The sightings could not be read just now/.test(page), "a history that cannot be read keeps All cameras and says so");
 check(/if \(!opts\.quiet && every\(\)\) \{ \$\("list-card"\)\.hidden = true; \$\("goto"\)\.hidden = true; \}/.test(page),
       "a camera's list goes at once when All cameras is chosen");

@@ -43,6 +43,14 @@ falls back to `DASHBOARDS_ALERT_EMAIL` in `IndigoSecrets.py`, which the page nam
 Then **Send test**: tick the channels and it sends "Test from Dashboards" over each, and lists what
 happened to every one — sent, or failed and why. The browser line is raised by this page itself.
 
+**Recording links** (shown once recordings are set up). An alert on a device at one of the cameras'
+addresses, such as a DahuaEvents person sensor, carries a link to that camera's recording at the
+moment it fired: Pushover shows it as **Watch the recording** under the message, email adds it as a
+line, and a browser notification opens it when tapped. **Recording links open at** is the address
+the link uses. Open this page on your phone, press **Use this device's address**, then **Save**, so
+the link opens the way your phone reaches the dashboards. While it is blank the link uses the Indigo
+address from Configure, or this Mac's address on the network.
+
 **Add a rule.** Pick Device or Variable, choose one from the list, choose the condition — turns on,
 turns off, or changes at all — tick how you want to be told, optionally give the rule its own email
 address, and Add. Turns on and turns off use the device's on/off state, while "changes at all"
@@ -87,7 +95,8 @@ disabled device says so.
 
 **Recent alerts.** The plugin's last fifty firings, newest first, each with what its channels did
 ("pushover sent · email failed (no address) · browser"), or "kept back" for one that came outside
-its rule's hours. The list survives a plugin restart.
+its rule's hours, and **Watch the recording** for an alert on a camera. The list survives a plugin
+restart.
 
 ## Where the data comes from
 
@@ -119,6 +128,7 @@ log-error card refreshes every five minutes.
 - Add, pause, resume and delete rules, and choose each rule's channels and address, its limit,
   wait, hours, priority and sound.
 - Set the default email address, and send a test over any channel.
+- Set the address an alert's recording link opens at.
 - Turn every rule off with the "alerts active" tick without deleting them.
 - Grant browser notification permission for this device.
 - Move a browser's pre-3.47.0 rules into the plugin, once.

@@ -309,4 +309,16 @@ function sorted(o) {
     check("hours with the same start and end are refused", saves.length === 1 && /two different times/.test(p.els["rules-msg"].textContent));
 }
 
+// 3.96.0: where an alert's recording link opens
+check("the Alerts page has the recording-link address, shown only with recordings",
+      /id="link-block" hidden/.test(HTML) && /\$\("link-block"\)\.hidden = !view\.recordings;/.test(HTML));
+check("Use this device's address fills in this page's own address",
+      /\$\("link-here"\)\.onclick = \(\) => \{ \$\("link-base"\)\.value = location\.origin;/.test(HTML));
+check("and Save sends it as linkBase",
+      /\$\("link-save"\)\.onclick = \(\) => save\(\{ linkBase: \$\("link-base"\)\.value\.trim\(\) \}, "Saved\.", "link-msg"\);/.test(HTML) &&
+      /id="link-msg" role="status"/.test(HTML));
+check("the recent list offers the recording for an alert that has one",
+      /const watch = DashAlerts\.recordingPath && DashAlerts\.recordingPath\(f\.link\);/.test(HTML) &&
+      /a\.textContent = "Watch the recording";/.test(HTML));
+
 done();

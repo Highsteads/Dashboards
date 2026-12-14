@@ -41,12 +41,12 @@ const throwingStorage = {
 // One browser tab: its own module instance, a storage it may share.
 function tab(storage) {
     const shown = [];
-    function Notification(title, opts) { shown.push({ title, body: opts.body }); }
+    function Notification(title, opts) { shown.push({ title, body: opts.body, data: opts.data, n: this }); }
     Notification.permission = "granted";
     const win = { localStorage: storage, Notification, INDIGO_CONFIG: { siteName: "Home" },
                   setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {},
                   Map, JSON, Math, Date, Object, String, Array, Promise, isFinite,
-                  navigator: {} };
+                  navigator: {}, location: { href: "" }, focus() {} };
     win.window = win;
     vm.createContext(win);
     vm.runInContext(SRC, win, { filename: "dashboards-alerts.js" });
@@ -274,6 +274,34 @@ function server() {
     }
     const guest = fs.readFileSync(path.join(PAGES, "guest.html"), "utf8");
     check("the guest page does not", !guest.includes("dashboards-alerts.js"));
+}
+
+// ── 3.96.0: an alert on a camera opens its recording ──
+{
+    const { A, win, shown } = tab(sharedStorage());
+    const link = "https://house.example:8176/public/dashboards/recordings.html?camera=192.0.2.57&date=2026-12-14&seen=17:15:31";
+    const path_ = "/public/dashboards/recordings.html?camera=192.0.2.57&date=2026-12-14&seen=17:15:31";
+    check("a recording link becomes a path on this page's own address", A.recordingPath(link) === path_);
+    for (const bad of ["", null, undefined, 5, "javascript:alert(1)",
+                       "https://house.example/public/dashboards/index.html?x=1",
+                       "https://house.example/public/dashboards/recordings.html",
+                       "//evil.example/public/dashboards/recordings.html?x=1"]) {
+        check("not a recording link: " + JSON.stringify(bad), A.recordingPath(bad) === null);
+    }
+    check("a notification with a link carries it", A.notify("Home", "Someone", path_) && shown[0].data.url === path_);
+    shown[0].n.onclick();
+    check("and tapping it opens the recording", win.location.href === path_);
+    A.notify("Home", "Plain");
+    check("one without a link carries none", shown[1].data === undefined && !shown[1].n.onclick);
+}
+{
+    const SW = fs.readFileSync(path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources",
+                                         "static", "pages", "sw.js"), "utf8");
+    check("the service worker opens a notification's recording link, only under /public/dashboards/",
+          /data\.url\.startsWith\("\/public\/dashboards\/"\)/.test(SW) &&
+          /self\.clients\.openWindow\(url \|\| "index\.html"\)/.test(SW));
+    check("it brings the window forward before it moves it", SW.indexOf("await c.focus()") >= 0 &&
+          SW.indexOf("await c.focus()") < SW.indexOf(".navigate(url)"));
 }
 
 done();

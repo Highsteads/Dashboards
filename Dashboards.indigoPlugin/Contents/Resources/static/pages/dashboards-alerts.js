@@ -301,14 +301,28 @@
       }
     } catch (e) { /* no worker: new Notification() below still works on desktop */ }
   }
-  /* True when a notification was handed to the browser. */
-  function notify(title, body) {
+  /* 3.96.0: a firing's recording link as a path on this page's own address
+     (the link the plugin built may name another address for the phone), or
+     null when it is not a link to the Recordings page. */
+  function recordingPath(link) {
+    if (typeof link !== 'string' || !link) return null;
+    var m = /^https?:\/\/[^\/?#]+(\/public\/dashboards\/recordings\.html\?[^#\s]*)$/.exec(link);
+    return m ? m[1] : null;
+  }
+
+  /* True when a notification was handed to the browser. `url` (optional, a
+     path on this address) is opened when the notification is tapped. */
+  function notify(title, body, url) {
     var N = root.Notification;
     if (!N || N.permission !== 'granted') return false;
     try {
       var opts = { body: body, icon: 'apple-touch-icon-192.png', tag: title + '|' + body };
+      if (url) opts.data = { url: url };
       if (_swReg && _swReg.showNotification) _swReg.showNotification(title, opts);
-      else new N(title, opts);
+      else {
+        var n = new N(title, opts);
+        if (url) n.onclick = function () { try { root.focus(); root.location.href = url; } catch (e) { /* closed */ } };
+      }
       return true;
     } catch (e) { return false; }
   }
@@ -339,7 +353,7 @@
       setTimeout(function () {
         if (!stillOurs(key, tab, storage())) return;
         var cfg = root.INDIGO_CONFIG || {};
-        notify(cfg.siteName || 'Dashboards', f.text);
+        notify(cfg.siteName || 'Dashboards', f.text, recordingPath(f.link));
         if (typeof o.onRaise === 'function') { try { o.onRaise(f); } catch (e) { /* page's problem */ } }
       }, CONFIRM_MS);
     }
@@ -402,7 +416,7 @@
     loadLegacy: loadLegacy, clearLegacy: clearLegacy, migrationRules: migrationRules,
     channelLine: channelLine, firingOutcome: firingOutcome, pickFirings: pickFirings,
     claim: claim, stillOurs: stillOurs, mayPoll: mayPoll,
-    registerWorker: registerWorker, notify: notify,
+    registerWorker: registerWorker, notify: notify, recordingPath: recordingPath,
     watch: watch, autoStart: autoStart,
     LEGACY_KEY: LEGACY_KEY, SEEN_KEY: SEEN_KEY, COOLDOWN_MS: COOLDOWN_MS,
     BEAT_STALE_MS: BEAT_STALE_MS, RULES_MAX: RULES_MAX

@@ -35,6 +35,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_alert_delivery.py` | How a fired alert rule reaches the owner (3.47.0): Pushover |
 | `test_alert_endpoints.py` | The Alerts page's endpoints (3.47.0). alertRules hands the page |
 | `test_alert_level_rules.py` | The 3.78.0 alert rules (competitor review wave 3): a number |
+| `test_alert_recording_link.py` | Alerts that open the recording (3.96.0): an alert on a camera's |
 | `test_alert_rules_engine.py` | The alert rules are judged by the plugin now (3.47.0), in a |
 | `test_alerts_page_server.mjs` | alerts.html edits the rules in the PLUGIN (3.47.0), not in |
 | `test_alerts_settled_rows.mjs` | Node contract test for alerts.html's log-watch row renderer. |

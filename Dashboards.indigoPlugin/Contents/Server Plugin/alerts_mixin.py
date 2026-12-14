@@ -48,9 +48,17 @@
 #              outside a rule's hours is kept in the recent list as "kept
 #              back", and a condition still true when the hours begin is sent
 #              then.
-# Author:      CliveS & Claude; Claude Fable 5.2 (1.1); Claude Opus 5.5 (2.0)
-# Date:        10-12-2026 UK
-# Version:     2.0
+#
+#              2.1 (3.96.0): an alert on a camera's device (its address one of
+#              the dashboards' cameras, recordings set up) carries a link to
+#              the Recordings page at that camera and moment: Pushover as its
+#              supplementary URL ("Watch the recording"), email as a line.
+#              The link opens at alertLinkBase, the address the phone uses
+#              (set on the Alerts page), else the configured Indigo address,
+#              else this Mac's LAN address.
+# Author:      CliveS & Claude; Claude Fable 5.2 (1.1); Claude Opus 5.5 (2.0, 2.1)
+# Date:        14-12-2026 UK
+# Version:     2.1
 
 try:
     import indigo
@@ -103,6 +111,12 @@ ALERT_WARN_GAP_S = 1800.0           # one WARNING per channel and reason per hal
 ALERT_BROWSER_WINDOW_S = 600        # a page raises a firing no older than this
 ALERT_TEST_TTL_S = 300              # how long a test's answer is kept for the page to collect
 PUSHOVER_PLUGIN_ID = "io.thechad.indigoplugin.pushover"
+
+# 2.1: the address a recording link opens at - a scheme, a host and perhaps a
+# port, nothing else (no path, query, login or spaces).
+LINK_BASE_RE = re.compile(r"https?://[A-Za-z0-9.\-]+(:\d{1,5})?|https?://\[[0-9A-Fa-f:.]+\](:\d{1,5})?")
+RECORDINGS_PAGE = "/public/dashboards/recordings.html"
+ALERT_LINK_TITLE = "Watch the recording"
 ALERT_TEST_TEXT  = "Test from Dashboards"
 
 # Plausible, not RFC 5322: one @, no spaces, commas, semicolons, angle brackets
@@ -515,6 +529,36 @@ def plausible_email(text):
             and _EMAIL_RE.match(text) is not None)
 
 
+def clean_link_base(text):
+    """The address a recording link opens at, tidied, or None if it is not
+    one: "https://house.example:8176/" -> "https://house.example:8176"."""
+    if not isinstance(text, str):
+        return None
+    t = text.strip().rstrip("/")
+    if not LINK_BASE_RE.fullmatch(t):
+        return None
+    from urllib.parse import urlsplit
+    host = (urlsplit(t).hostname or "").lower()
+    # This Mac's own name for itself opens nothing on a phone.
+    if (host in ("localhost", "0.0.0.0", "::", "::1") or host.startswith("127.")
+            or host.endswith(".localhost")):
+        return None
+    return t
+
+
+def recording_link(base, host, t):
+    """The Recordings page at one camera and moment (epoch t, this Mac's
+    clock, which is the house's), or "" without an address. `at` carries the
+    moment itself, so the hour the clocks go back twice is not mistaken;
+    date and seen keep the link readable and serve an older page."""
+    from urllib.parse import quote
+    if not base or not host:
+        return ""
+    at = datetime.fromtimestamp(t)
+    return (f"{base}{RECORDINGS_PAGE}?camera={quote(str(host), safe='')}"
+            f"&date={at.strftime('%Y-%m-%d')}&seen={at.strftime('%H:%M:%S')}&at={int(t)}")
+
+
 def _rules_rev(store):
     """The stored revision of the alert rules, 0 when it is missing or not a
     whole number. A hand edit that left text there raised in both the read
@@ -723,6 +767,7 @@ class AlertsMixin:
         and a plain "goes above" rule stays quiet until the next crossing."""
         st = st or self._alerts()
         index, levels = {}, {}
+        self._alert_camera_hosts = self._alert_camera_map()
         if self._alerts_active():
             for r in self._alert_rules():
                 if r.get("enabled", True) is not False:
@@ -833,7 +878,7 @@ class AlertsMixin:
         except Exception:
             pass
 
-    def _alert_fire(self, st, rule, text, t, cool=True):
+    def _alert_fire(self, st, rule, text, t, cool=True, at=None):
         """Record one firing and hand its delivery to the worker. In memory
         only: this runs on the callback thread.
 
@@ -850,6 +895,9 @@ class AlertsMixin:
             allowed = True
         chans = ([c for c in (rule.get("channels") or []) if c in ALERT_CHANNELS]
                  if allowed else [])
+        # 3.96.0: the recording at the moment it happened (`at`: when a
+        # level rule's condition began), not when the alert went out.
+        link = self._alert_recording_link(rule, at or t)
         with st["lock"]:
             st["seq"] = max(st["seq"] + 1, int(t * 1000))
             firing = {"seq": st["seq"], "t": t, "key": rule_key(rule), "text": text,
@@ -863,6 +911,8 @@ class AlertsMixin:
                 firing["priority"] = rule["priority"]
             if rule.get("sound") in ALERT_SOUNDS:
                 firing["sound"] = rule["sound"]
+            if link:
+                firing["link"] = link
             st["firings"].appendleft(firing)
         if firing["pending"]:
             self._alert_enqueue(st, ("fire", firing, rule.get("email") or ""))
@@ -943,7 +993,11 @@ class AlertsMixin:
         No cooldown: a level rule tells once per episode by itself, and a
         cooldown here once swallowed a kept-back alert for good (review
         10-12-2026). `since` is given for a kept-back alert now being sent."""
-        return self._alert_fire(st, rule, level_text(rule, value, target_name, since), t, cool=False)
+        began = since
+        if began is None:
+            began = (st["level"].get(rule_key(rule)) or {}).get("since")
+        return self._alert_fire(st, rule, level_text(rule, value, target_name, since), t, cool=False,
+                                at=began)
 
     def _alert_read_now(self, rule):
         """(level, value, name) for a rule's device or variable as it is now.
@@ -1219,6 +1273,64 @@ class AlertsMixin:
                 self._alert_note_result(ch, ok, reason, test=test)
         return results
 
+    def _alert_link_base(self):
+        """(address, where from) for recording links: the Alerts page's
+        setting, else the configured Indigo address unless it is this Mac's
+        own, else this Mac's LAN address; ("", "none") when there is none."""
+        saved = clean_link_base((getattr(self, "cfg_store", None) or {}).get("alertLinkBase") or "")
+        if saved:
+            return saved, "saved"
+        api = clean_link_base(str(getattr(self, "api_url", "") or ""))     # loopback refused there
+        if api:
+            return api, "indigo"
+        try:
+            lan = clean_link_base(self._lan_origin() or "")
+        except Exception:
+            lan = None
+        return (lan, "lan") if lan else ("", "none")
+
+    def _alert_camera_map(self):
+        """{device id: camera address} for the device rules whose device sits
+        at one of the dashboards' cameras. Read from Indigo when the rules
+        change (in _alert_reindex), so a firing needs no server call. A
+        camera the Synology does not record (the doorbell here) is kept: its
+        link opens every camera's day, which the Recordings page does for a
+        camera it has no recordings for."""
+        out = {}
+        try:
+            cams = {c.get("host") for c in (getattr(self, "cameras", None) or ()) if c.get("host")}
+            if not cams:
+                return out
+            for r in self._alert_rules():
+                if r.get("kind") != "device":
+                    continue
+                try:
+                    dev = indigo.devices[int(r.get("id"))]
+                except Exception:
+                    continue
+                host = str(getattr(dev, "address", "") or "").strip()
+                if host in cams:
+                    out[int(r.get("id"))] = host
+        except Exception as exc:
+            self.logger.debug(f"[Alerts] camera map not built: {exc}")
+        return out
+
+    def _alert_recording_link(self, rule, t):
+        """The Recordings link for a firing of this rule at moment t, or "".
+        Only a device rule on a device at one of the cameras, and only while
+        recordings are set up. Memory only (the map is built in
+        _alert_reindex): this runs on Indigo's callback thread."""
+        try:
+            if rule.get("kind") != "device" or not self._ss_enabled():
+                return ""
+            host = (getattr(self, "_alert_camera_hosts", None) or {}).get(int(rule.get("id")))
+            if not host:
+                return ""
+            base, _src = self._alert_link_base()
+            return recording_link(base, host, t)
+        except Exception:
+            return ""
+
     def _alert_pushover_user(self):
         return str(getattr(self, "pushover_user", "") or "").strip()
 
@@ -1266,6 +1378,9 @@ class AlertsMixin:
             "msgSound":    sound,
             "msgPriority": str(priority),
         }
+        if rule.get("link"):
+            props["msgSupLinkUrl"] = rule["link"]
+            props["msgSupLinkTitle"] = ALERT_LINK_TITLE
         try:
             plug.executeAction("send", props=props)
         except Exception as exc:
@@ -1292,6 +1407,8 @@ class AlertsMixin:
         title = self._alert_title()
         when = datetime.now().strftime("%H:%M:%S on %d-%b-%Y")
         lines = [text, "", f"At {when}."]
+        if rule and rule.get("link"):
+            lines += ["", f"{ALERT_LINK_TITLE}: {rule['link']}"]
         if rule:
             lines.append(f"Rule: {rule.get('name')} ({rule.get('kind')} {rule.get('id')}, "
                          f"{rule.get('cond')}).")
@@ -1621,6 +1738,10 @@ class AlertsMixin:
             "rev": _rules_rev(store),
             "max": ALERT_RULES_MAX,
             "defaultEmail": str(store.get("alertEmail") or ""),
+            # 2.1: where recording links open, and what they use while unset
+            "linkBase": str(store.get("alertLinkBase") or ""),
+            "linkBaseNow": self._alert_link_base()[0],
+            "recordings": bool(getattr(self, "_ss_enabled", lambda: False)()),
             # The IndigoSecrets fallback is named, not shown.
             "emailSource": src,
             "channels": status,
@@ -1671,6 +1792,15 @@ class AlertsMixin:
                 errors.append(f"{str(de)[:60]!r} does not look like an email address")
             else:
                 new_email = de.strip()
+        new_link = store.get("alertLinkBase") or ""
+        if "linkBase" in payload:
+            lb = payload.get("linkBase")
+            if lb is None or (isinstance(lb, str) and not lb.strip()):
+                new_link = ""
+            elif clean_link_base(lb) is None:
+                errors.append(f"{str(lb)[:60]!r} is not an address such as https://house.example:8176")
+            else:
+                new_link = clean_link_base(lb)
         active = payload.get("active", self._alerts_active())
         if not isinstance(active, bool):
             errors.append("active must be true or false")
@@ -1688,6 +1818,7 @@ class AlertsMixin:
                                     + (f" (and {len(errors) - 6} more)" if len(errors) > 6 else "")},
                                    status=400)
         store.update({"alertRules": clean, "alertsActive": active, "alertEmail": new_email,
+                      "alertLinkBase": new_link,
                       "alertRulesRev": rev + 1})
         try:
             self.cfg_store = self._save_config_store(store)

@@ -109,12 +109,22 @@
     return best ? { clip: best, offset: sec - best.start } : null;
   }
 
-  /* "13:45" on a house day -> epoch seconds, or NaN. Through serverTime, so a
-     time on a clock-change day lands on the right hour. */
+  /* "13:45" or "13:45:20" on a house day -> epoch seconds, or NaN. Through
+     serverTime, so a time on a clock-change day lands on the right hour. */
+  /* An alert link's ?at= (epoch seconds) if it falls on that house day,
+     else NaN. */
+  function momentOnDay(text, ymd) {
+    var t = /^\d{9,11}$/.test(String(text == null ? '' : text).trim()) ? +text : NaN;
+    var d = parseYmd(ymd);
+    if (isNaN(t) || isNaN(d)) return NaN;
+    var first = timeOnDay(ymd, '00:00'), last = timeOnDay(ymd, '23:59:59');
+    return (t >= first && t <= last) ? t : NaN;
+  }
+
   function timeOnDay(ymd, hhmm) {
-    var m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '').trim());
-    if (!m || +m[1] > 23 || +m[2] > 59 || isNaN(parseYmd(ymd))) return NaN;
-    var s = ymd + 'T' + pad(+m[1]) + ':' + m[2] + ':00';
+    var m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(String(hhmm || '').trim());
+    if (!m || +m[1] > 23 || +m[2] > 59 || (m[3] && +m[3] > 59) || isNaN(parseYmd(ymd))) return NaN;
+    var s = ymd + 'T' + pad(+m[1]) + ':' + m[2] + ':' + (m[3] || '00');
     var ui = root.DashUI;
     var ms = ui && typeof ui.serverTime === 'function' ? ui.serverTime(s) : Date.parse(s);
     return isNaN(ms) ? NaN : Math.floor(ms / 1000);
@@ -317,6 +327,7 @@
     lengthWords: lengthWords,
     clipAt: clipAt,
     timeOnDay: timeOnDay,
+    momentOnDay: momentOnDay,
     listHtml: listHtml,
     clipRange: clipRange,
     caption: caption,
