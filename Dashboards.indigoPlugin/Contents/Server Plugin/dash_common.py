@@ -357,8 +357,8 @@ def clean_floor_plan(raw):
             # outwards; or sliding. All optional.
             kind = op.get("kind")
             if kind is not None:
-                if kind not in ("hinged", "sliding"):
-                    return None, f"{ow}.kind must be hinged or sliding"
+                if kind not in ("hinged", "sliding", "overhead"):
+                    return None, f"{ow}.kind must be hinged, sliding or overhead"
                 entry["kind"] = kind
             hinge = op.get("hinge")
             if hinge is not None:

@@ -323,6 +323,25 @@ check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-siz
   check(rooms.length === 2 && !/ open/.test(rooms[0]) && / open/.test(rooms[1]), "a placed opening does not redden the room; one not placed still does: " + rooms.join(" | "));
 }
 
+// a garage door on the plan, read by its doorState (3.90.0)
+{
+  const plan = { width: 400, height: 300, rooms: [{ room: "Garage", points: [[0, 0], [300, 0], [300, 300], [0, 300]] }, { room: "Hall", points: [[300, 0], [400, 0], [400, 300], [300, 300]] }],
+                 openings: [{ id: 80, kind: "overhead", from: [0, 50], to: [0, 150] }] };
+  const gd = (st, extra) => Object.assign(dev(80, { name: "Garage Door", states: { doorState: st } }), extra || {});
+  const draw = (d) => V.svg(plan, {}, { scale: 1, byId: { 80: d } });
+  check(/fp-opening shut/.test(draw(gd("closed"))), "a closed garage door is drawn shut");
+  check(/fp-opening open/.test(draw(gd("open"))) && /fp-gap/.test(draw(gd("open"))) && !/fp-leaf/.test(draw(gd("open"))), "an open overhead door is a gap alone");
+  check(/fp-opening open/.test(draw(gd("opening"))), "opening counts as open");
+  check(/fp-opening unread/.test(draw(gd("unknown"))), "an unknown door state is not reading");
+  check(/fp-opening unread/.test(draw(gd("open", { errorState: "timeout" }))), "a door device in error is not reading");
+  // The Hall lists the same door: drawn on the garage wall, it does not redden the Hall outline.
+  const byId = { 80: gd("open") };
+  const sum = V.summarise({ doors: [{ deviceId: 80, label: "Garage Door" }] }, byId, {});
+  check(sum.open.length === 1 && sum.openIds[0] === 80, "an open door the room lists gives its id: " + JSON.stringify(sum.openIds));
+  const out = V.svg(plan, { Hall: sum }, { scale: 1, byId });
+  check(!/<polygon class="fp-room[^"]* open"/.test(out), "so a drawn garage door leaves the Hall outline alone");
+}
+
 // other switches: named when on, never counted as lights
 {
   const def = { lights: [], switches: [70] };

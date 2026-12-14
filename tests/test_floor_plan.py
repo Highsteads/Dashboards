@@ -215,5 +215,6 @@ def test_opening_kind_hinge_flip():
     good = {"id": 5, "from": [0, 10], "to": [0, 40], "kind": "sliding", "hinge": "to", "flip": True}
     plan, err = clean_floor_plan(dict(base, openings=[good]))
     assert err == "" and plan["openings"][0]["kind"] == "sliding" and plan["openings"][0]["hinge"] == "to" and plan["openings"][0]["flip"] is True
+    assert clean_floor_plan(dict(base, openings=[dict(good, kind="overhead")]))[1] == ""
     for bad in ({"kind": "folding"}, {"hinge": "left"}, {"flip": "yes"}):
         assert clean_floor_plan(dict(base, openings=[dict(good, **bad)]))[0] is None

@@ -14,7 +14,8 @@
  *              counts as not reading, never as off or shut.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     2.4 (3.89.1: the leaf opens 20 degrees)
+ * Version:     2.5 (3.90.0: a garage door on the plan, read by its doorState; overhead doors)
+ *              2.4 (3.89.1: the leaf opens 20 degrees)
  *              2.3 (3.89.0: openings drawn as a plan draws them, a leaf 15 degrees out or a gap)
  *              2.2 (3.88.1: a placed opening does not also redden the room's outline)
  *              2.1 (3.88.0: windows and doors drawn where they are)
@@ -234,6 +235,7 @@
         if (cr === !!door.openWhenContactOnState) {
           var cl = String(door.label || (cd && cd.name) || 'Door');
           open.push(cl + (/\bdoor\b/i.test(cl) ? '' : ' door'));
+          openIds.push(Number(door.statusContactId));
         }
         return;
       }
@@ -243,7 +245,10 @@
       var raw = (d.states || {})[door.state || 'doorState'];
       var t = root.DashAction && root.DashAction.doorTile ? root.DashAction.doorTile(raw) : { key: String(raw || '').toLowerCase() };
       if (t.key === 'unknown') unread++;
-      else if (t.key !== 'closed') open.push(String(door.label || d.name || 'Door') + (/\bdoor\b/i.test(door.label || d.name || '') ? '' : ' door'));
+      else if (t.key !== 'closed') {
+        open.push(String(door.label || d.name || 'Door') + (/\bdoor\b/i.test(door.label || d.name || '') ? '' : ' door'));
+        openIds.push(Number(door.deviceId));
+      }
     });
     // The room's air temperature, as its page shows it (3.84.0).
     var rt = roomTemp(def, byId, opts);
@@ -547,7 +552,17 @@
       (plan.openings || []).forEach(function (o) {
         var d = byId[o.id];
         if (!d || d.enabled === false) return;
-        var r = reading(d), cls = r === true ? 'open' : r === false ? 'shut' : 'unread';
+        var r = reading(d);
+        // A door the GarageDoor plugin reports (3.90.0): its own doorState,
+        // read as the room page's door tile reads it; anything but closed or
+        // unknown is open (opening, closing and stopped part way included).
+        var ds = (d.states || {}).doorState;
+        if (ds != null) {
+          var dk = !believed(d) ? 'unknown'
+            : (root.DashAction && root.DashAction.doorTile ? root.DashAction.doorTile(ds).key : String(ds).toLowerCase());
+          r = dk === 'closed' ? false : dk === 'unknown' ? null : true;
+        }
+        var cls = r === true ? 'open' : r === false ? 'shut' : 'unread';
         var title = '<title>' + esc(String(d.name || 'Window or door') + (r === true ? ': open' : r === false ? ': shut' : ': not reading')) + '</title>';
         var seg = ' x1="' + f(o.from[0]) + '" y1="' + f(o.from[1]) + '" x2="' + f(o.to[0]) + '" y2="' + f(o.to[1]) + '"';
         // A short mark across the wall at each end, so a shut one still shows
@@ -563,7 +578,7 @@
           return;
         }
         out.push('<g class="fp-opening open">' + title + '<line class="fp-gap"' + seg + ' stroke-width="' + f(gw) + '"/>' + jambs);
-        if (o.kind !== 'sliding') {
+        if (o.kind !== 'sliding' && o.kind !== 'overhead') {
           var h = o.hinge === 'to' ? o.to : o.from, e = o.hinge === 'to' ? o.from : o.to;
           var dx = e[0] - h[0], dy = e[1] - h[1], len = Math.sqrt(dx * dx + dy * dy) || 1;
           var ux = dx / len, uy = dy / len, nx = -uy, ny = ux;

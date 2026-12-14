@@ -9,6 +9,8 @@ Every release, newest first. The three most recent also appear under **What's ne
 [README](https://github.com/Highsteads/Dashboards#whats-new). This page is the whole record.
 Dates are day-month-year.
 
+**3.90.0** (14-Dec-2026) - **A garage on the Floor plan.** A garage door the GarageDoor plugin reports can now be drawn on its wall like any other door, read from its own door state, and an up-and-over door (`"kind": "overhead"`) shows a gap when open. A door drawn on the plan no longer turns the outline of another room that lists it red.
+
 **3.89.1** (14-Dec-2026) - **Floor plan.** An open window or door now swings 20 degrees out from its wall instead of 15, so it reads as open at a glance.
 
 **3.89.0** (14-Dec-2026) - **Windows and doors drawn as on a plan.** On the Floor plan an open window or door now leaves a gap in its wall and swings 15 degrees outwards from its hinge, and an open sliding door shows the gap alone; shut, each is a thin line with its ends marked. No more red bars. The plan's `openings` take an optional `kind` (sliding), `hinge` and `flip`.

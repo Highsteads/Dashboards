@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.89.1 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.90.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 26 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.89.1-5856d6" alt="Version 3.89.1">
+<img src="https://img.shields.io/badge/version-3.90.0-5856d6" alt="Version 3.90.0">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-26-0a84ff" alt="26 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -102,11 +102,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.90.0** (14-Dec-2026) - **A garage on the Floor plan.** A garage door the GarageDoor plugin reports can now be drawn on its wall like any other door, read from its own door state, and an up-and-over door (`"kind": "overhead"`) shows a gap when open. A door drawn on the plan no longer turns the outline of another room that lists it red.
+
 **3.89.1** (14-Dec-2026) - **Floor plan.** An open window or door now swings 20 degrees out from its wall instead of 15, so it reads as open at a glance.
 
 **3.89.0** (14-Dec-2026) - **Windows and doors drawn as on a plan.** On the Floor plan an open window or door now leaves a gap in its wall and swings 15 degrees outwards from its hinge, and an open sliding door shows the gap alone; shut, each is a thin line with its ends marked. No more red bars. The plan's `openings` take an optional `kind` (sliding), `hinge` and `flip`.
-
-**3.88.1** (14-Dec-2026) - **Floor plan.** A window or door drawn on its wall no longer also turns the room's outline red, so the red bar stands out; the outline is kept for something open that the plan does not place.
 
 ## Acknowledgements
 
