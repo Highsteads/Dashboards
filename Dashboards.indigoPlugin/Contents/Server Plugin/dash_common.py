@@ -210,7 +210,7 @@ FLOOR_PLAN_SIZE_MAX = 5000
 
 def clean_floor_plan(raw):
     """(plan or None, error). The store's floorPlan key, cleaned for the page:
-    {"width": w, "height": h, "rooms": [{"room", "label", "points"}],
+    {"width": w, "height": h, "rooms": [{"room", "label", "points", "at"?, "size"?}],
      "shapes": [{"label", "points"}]}. `rooms` tie an outline to a room name
     (two outlines may share one, as a hall and its lobby); `shapes` are
     fixtures such as wardrobes, drawn but not tied to a room. None or {} is
@@ -280,6 +280,13 @@ def clean_floor_plan(raw):
                 if len(room) > 60:
                     return None, f"{what}.room may be at most 60 characters"
                 entry["room"] = room
+                # The room's size as the owner writes it ("3.5m x 2.6m"),
+                # drawn under its name (3.82.0). Optional.
+                room_size = text(item.get("size"), 10_000)
+                if len(room_size) > 30:
+                    return None, f"{what}.size may be at most 30 characters"
+                if room_size:
+                    entry["size"] = room_size
                 if "label" not in item:
                     entry["label"] = room if len(room) <= 40 else ""
                     if not entry["label"]:

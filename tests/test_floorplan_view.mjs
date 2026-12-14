@@ -199,6 +199,28 @@ evil.rooms[0].room = '"><script>x()</script>'; evil.rooms[0].label = "<b>K</b>";
 const e = V.svg(evil, {});
 check(!/<script>x|<b>K|<i>c/.test(e) && /room=%22%3E%3Cscript/.test(e), "names from the settings are escaped and the link encoded");
 
+// a room's size sits under its name, and gives way before the live lines
+const sized = JSON.parse(JSON.stringify(PLAN));
+sized.rooms[0].size = "4.4m x 3.4m";
+const sv = V.svg(sized, states, { scale: 2 });
+const kitchen = sv.split('data-fp="plan:0"')[1].split("</a>")[0];
+const order = [...kitchen.matchAll(/<text class="([^"]+)"/g)].map(m => m[1]);
+check(/>4\.4m x 3\.4m</.test(kitchen) && order.indexOf("fp-size") === 1, "the size is drawn straight under the name: " + order.join(","));
+check(order.indexOf("fp-temp") > order.indexOf("fp-size"), "the temperature comes after the size");
+check(/>4\.4m x 3\.4m</.test(V.svg(sized, null, { scale: 2 })), "the size is shown before the first poll");
+const tight = JSON.parse(JSON.stringify(sized));
+tight.rooms[0].points = [[0, 0], [200, 0], [200, 46], [0, 46]];
+const tk = V.svg(tight, states, { scale: 2 }).split('data-fp="plan:0"')[1].split("</a>")[0];
+check(/fp-temp/.test(tk) && !/fp-size/.test(tk), "in a short room the temperature is kept before the size: " + tk.replace(/<[^>]+>/g, " "));
+const evilSize = JSON.parse(JSON.stringify(sized)); evilSize.rooms[0].size = "<b>x</b>";
+check(!/<b>x/.test(V.svg(evilSize, states, { scale: 2 })) && /&lt;b&gt;x&lt;\/b&gt;/.test(V.svg(evilSize, states, { scale: 2 })), "the size is escaped, not dropped");
+// a small room with someone moving: the size gives way before the temperature and marks
+const small = { width: 400, height: 300, rooms: [{ room: "Kitchen", size: "4.4m x 3.4m", points: [[0, 0], [64, 0], [64, 54], [0, 54]] }], shapes: [] };
+const busyK = { Kitchen: { lightsOn: 1, open: [], wet: 0, moving: true, fire: false, unread: 0, temp: 19.5, heating: false } };
+const sm = V.svg(small, busyK, { scale: 2 });
+check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-size/.test(sm),
+      "with movement in a small room the size gives way first: " + sm.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "));
+
 // ── the list ─────────────────────────────────────────────────────────────
 const rows = V.list(PLAN, ROOMS, states);
 check(JSON.stringify(rows.map(r => r.room + ":" + r.where)) === JSON.stringify(["Kitchen:plan", "Hall:plan", "Garage:elsewhere", "Lounge:elsewhere", "Porch:elsewhere"]),

@@ -14,7 +14,8 @@
  *              counts as not reading, never as off or shut.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     1.2 (3.81.1: a device switched off in Indigo is left out)
+ * Version:     1.3 (3.82.0: a room's size under its name)
+ *              1.2 (3.81.1: a device switched off in Indigo is left out)
  *              1.1 (after review: doors, fire, leak sensors, not reading,
  *              dot placement, text sizes)
  */
@@ -286,16 +287,19 @@
       // No label given is the room's name; an empty one is none (a lobby
       // drawn as a second outline of the hall).
       var name = r.label == null ? r.room : r.label;
+      // Each line has a place under the name (at) and a priority (pri): when
+      // the room is short of space the live lines are kept before the size.
       var lines = [];
+      if (name && r.size) lines.push({ t: r.size, k: 'fp-size', at: 0, pri: 2 });
       if (name && s) {
-        if (s.temp != null) lines.push({ t: s.temp.toFixed(1) + '\u00b0' + (s.heating ? ' heating' : ''), k: 'fp-temp' + (s.heating ? ' heat' : '') });
+        if (s.temp != null) lines.push({ t: s.temp.toFixed(1) + '\u00b0' + (s.heating ? ' heating' : ''), k: 'fp-temp' + (s.heating ? ' heat' : ''), at: 1, pri: 0 });
         var marks = [];
         if (s.wet) marks.push('water found');
         if (s.lightsOn) marks.push(plural(s.lightsOn, 'light') + ' on');
         if (s.fire) marks.push(fireWords(s.fire));
         if (s.open.length) marks.push(openWords(s.open));
         if (s.unread) marks.push('not reading');
-        if (marks.length) lines.push({ t: marks.join(' \u00b7 '), k: 'fp-mark' });
+        if (marks.length) lines.push({ t: marks.join(' \u00b7 '), k: 'fp-mark', at: 2, pri: 1 });
       }
       // The name sets the size, fitted to the room, never under nameMin. Each
       // line under it is kept only while it fits the room at subMin or more.
@@ -306,12 +310,13 @@
       if (name) {
         fs = Math.max(nameMin, Math.min(base, (b.w * 0.9) / (name.length * 0.58), b.h * 0.4));
         kept.push({ t: name, k: 'fp-name', size: fs });
-        var sub = Math.max(subMin, fs * 0.82), used = fs * 1.25;
-        lines.forEach(function (l) {
+        var sub = Math.max(subMin, fs * 0.82), used = fs * 1.25, fits = [];
+        lines.slice().sort(function (x, y) { return x.pri - y.pri; }).forEach(function (l) {
           if (l.t.length * sub * 0.58 <= b.w * 0.92 && used + sub * 1.25 <= b.h * 0.9) {
-            kept.push({ t: l.t, k: l.k, size: sub }); used += sub * 1.25;
+            fits.push({ t: l.t, k: l.k, size: sub, at: l.at, pri: l.pri }); used += sub * 1.25;
           }
         });
+        fits.sort(function (x, y) { return x.at - y.at; }).forEach(function (l) { kept.push(l); });
       }
       // Movement: a dot beside the name, never in a corner of the room's box,
       // which can fall in the next room. The first place wholly inside the
@@ -321,8 +326,12 @@
       var dot = null;
       if (s && s.moving) {
         dot = placeDot(r.points, b, c, kept, name ? fs : 0, Math.max(base * 0.3, 5 / scale), scale);
-        if (!dot && kept.length > 1) {
-          kept = kept.slice(0, 1);
+        // Short of room: drop the lines under the name one at a time, least
+        // needed first (the size, then the marks, then the temperature).
+        while (!dot && kept.length > 1) {
+          var worst = 1;
+          for (var q = 2; q < kept.length; q++) if (kept[q].pri > kept[worst].pri) worst = q;
+          kept.splice(worst, 1);
           dot = placeDot(r.points, b, c, kept, fs, Math.max(base * 0.3, 5 / scale), scale);
         }
         if (!dot && kept.length) {

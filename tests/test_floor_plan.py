@@ -160,6 +160,16 @@ def test_the_plan_message_is_declared_and_read_only():
     assert act[0].findtext("CallbackMethod") == "handleFloorPlan"
 
 
+def test_a_room_size_is_kept_and_checked():
+    sq = [[0, 0], [10, 0], [10, 10]]
+    out, err = dash_common.clean_floor_plan({"width": 400, "height": 300, "rooms": [{"room": "A", "size": " 3.5m x 2.6m ", "points": sq}]})
+    assert err == "" and out["rooms"][0]["size"] == "3.5m x 2.6m"
+    out, _ = dash_common.clean_floor_plan({"width": 400, "height": 300, "rooms": [{"room": "A", "size": "", "points": sq}]})
+    assert "size" not in out["rooms"][0], "an empty size is left out"
+    _, err = dash_common.clean_floor_plan({"width": 400, "height": 300, "rooms": [{"room": "A", "size": "x" * 31, "points": sq}]})
+    assert "size" in err
+
+
 def test_size_limits_are_enforced():
     pts = [[i % 400, (i * 7) % 300] for i in range(dash_common.FLOOR_PLAN_MAX_POINTS + 1)]
     _, err = dash_common.clean_floor_plan({"width": 400, "height": 300, "rooms": [{"room": "A", "points": pts}]})

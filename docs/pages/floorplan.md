@@ -34,7 +34,7 @@ Take a floor plan picture (an estate agent's drawing, or a photo of a sketch) an
     {"room": "Kitchen", "points": [[0, 0], [400, 0], [400, 250], [0, 250]]},
     {"room": "Hall", "at": [600, 120], "points": [[400, 0], [900, 0], [900, 250], [700, 250], [700, 600], [400, 600]]},
     {"room": "Hall", "label": "", "points": [[400, 250], [500, 250], [500, 350], [400, 350]]},
-    {"room": "Bedroom 1", "label": "Main bedroom", "points": [[0, 250], [400, 250], [400, 600], [0, 600]]}
+    {"room": "Bedroom 1", "label": "Main bedroom", "size": "3.7m x 3.5m", "points": [[0, 250], [400, 250], [400, 600], [0, 600]]}
   ],
   "shapes": [
     {"label": "Wardrobe", "points": [[300, 250], [400, 250], [400, 320], [300, 320]]}
@@ -44,6 +44,7 @@ Take a floor plan picture (an estate agent's drawing, or a photo of a sketch) an
 
 - `room` is the room's Indigo folder name, exactly as it appears in the Rooms list.
 - `label` is the name drawn on the plan. Leave it out to use the folder name, or set it to `""` for no name, as for a second outline of the same room (a hall and its lobby).
+- `size` is the room's size as you want it written, such as `"3.7m x 3.5m"`, shown under its name. It may be up to 30 characters. In a small room it gives way first, so the live lines keep their place. It is shown only where the room's name is: a room with `"label": ""`, or a name too long for the room, shows no size.
 - `at` is where the name goes, for a room whose middle falls outside it, such as an L-shaped hall.
 - `shapes` are fixtures such as wardrobes and cupboards: drawn, but not tied to a room.
 
