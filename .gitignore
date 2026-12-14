@@ -34,3 +34,6 @@ screenshots/theme-run-*.log
 # Private by design — the public set is docs/screenshots/, captured through
 # the sanitising proxy. Never committed to the public repo.
 Examples/
+
+# A test whose stand-in Indigo has gone writes here (14-12-2026)
+MagicMock/

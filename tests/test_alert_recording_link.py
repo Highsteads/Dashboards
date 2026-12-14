@@ -31,6 +31,9 @@ def _am():
 
 def _plugin(monkeypatch, tmp_path, link_base=BASE, address=CAM, recordings=True, synology=None):
     p, ctx = alert_plugin(monkeypatch, tmp_path)
+    # Nothing is saved: the saving job would run after the test, with the
+    # stand-in Indigo gone, and write into the repo (MagicMock/...).
+    p._alert_enqueue = lambda st, job: None
     p.cfg_store["alertLinkBase"] = link_base
     p.cameras = [{"host": CAM, "name": "Front Door"}]
     p.api_url = ""
