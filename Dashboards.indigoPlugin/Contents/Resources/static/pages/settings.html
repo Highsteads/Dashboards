@@ -841,6 +841,8 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             body.appendChild(idField("TV group (toggleable relays)", ex.tv, "f-tv"));
             body.appendChild(idField("Plugs & sockets (toggleable)", ex.plugs, "f-plugs",
                 "Mains sockets / smart plugs — own section on the room page, counted as a socket, not a light, on the hub tile"));
+            body.appendChild(idField("Other switches (toggleable)", ex.switches, "f-switches",
+                "On/off devices that are not lights, such as a floor-heating switch or a fan: own section on the room page, never counted as a light"));
             body.appendChild(idField("Hide devices on this page", ex.hideDeviceIds, "f-hide"));
             const inc = ex.include || {};
             body.appendChild(idField("Force into Lights", inc.lights, "f-inc-lights"));
@@ -939,6 +941,8 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                 setOrDelete(ex, "tv", tv, tv.length);
                 const plugs = strToIds(d.querySelector(".f-plugs").value);
                 setOrDelete(ex, "plugs", plugs, plugs.length);
+                const switches = strToIds(d.querySelector(".f-switches").value);
+                setOrDelete(ex, "switches", switches, switches.length);
                 const hide = strToIds(d.querySelector(".f-hide").value);
                 setOrDelete(ex, "hideDeviceIds", hide, hide.length);
                 const inc = Object.assign({}, ex.include || {});

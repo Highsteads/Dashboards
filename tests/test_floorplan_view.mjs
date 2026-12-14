@@ -221,6 +221,18 @@ const sm = V.svg(small, busyK, { scale: 2 });
 check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-size/.test(sm),
       "with movement in a small room the size gives way first: " + sm.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "));
 
+// other switches: named when on, never counted as lights
+{
+  const def = { lights: [], switches: [70] };
+  const on  = { 70: { id: 70, name: "En Suite Floor Heating Switch", onState: true, states: { onOffState: true } } };
+  const s = V.summarise(def, on, { room: "En Suite" });
+  check(s.lightsOn === 0, "a switch that is on is not a light");
+  check(s.switchesOn.length === 1 && s.switchesOn[0] === "floor heating", "a switch is named in words: " + JSON.stringify(s.switchesOn));
+  check(V.words(s) === "floor heating on", "the room reads floor heating on: " + V.words(s));
+  const off = { 70: { id: 70, name: "En Suite Floor Heating Switch", onState: false, states: { onOffState: false } } };
+  check(V.words(V.summarise(def, off, { room: "En Suite" })) === "all quiet", "a switch that is off is quiet");
+}
+
 // a fixture with room for its name keeps it on a phone
 const porch = { width: 913, height: 1000, rooms: [{ room: "Kitchen", points: [[0, 0], [400, 0], [400, 300], [0, 300]] }],
                 shapes: [{ label: "Porch", points: [[772, 322], [852, 322], [852, 455], [772, 455]] }] };

@@ -135,6 +135,18 @@ def test_the_sort_order_never_undoes_a_hide_a_pin_or_a_door():
     assert r["extras"] == []
 
 
+def test_a_pinned_switch_leaves_lights_even_when_forced_into_them():
+    """A floor-heating switch is not a light (3.83.0): pinned under
+    `switches` it gets its own section and leaves `lights`, a "Force into
+    Lights" pin included, so no page counts it as a light."""
+    p = _plugin({"En Suite": {"include": {"lights": [5]}, "switches": [5]}})
+    rooms = {"En Suite": _room(lights=[5], extras=[5])}
+    p._merge_room_extras(rooms)
+    r = rooms["En Suite"]
+    assert r["switches"] == [5]
+    assert r["lights"] == [] and r["extras"] == []
+
+
 def test_the_sort_order_only_rescues_from_extras():
     """A device the classifier shows in another section stays where it is
     shown, and an id that is not in this room is not pulled into it."""

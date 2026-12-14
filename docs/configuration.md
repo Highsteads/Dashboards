@@ -123,6 +123,10 @@ folder). The Settings page's Rooms card edits most of this. `fire`, `openLoop`, 
 - **`plugs`** — device ids shown in their own Plugs & Sockets section with a toggle each. They are
   kept out of the "lights on" count and there is deliberately no bulk button: a freezer or a router
   could be on one.
+- **`switches`** — device ids for on/off devices that are not lights, such as a floor-heating
+  switch or a fan (Settings: Other switches). Shown in their own Switches section with a toggle
+  each and no bulk button, and never counted as a light on the menu or the floor plan. A switch here
+  leaves Lights even if it is also under Force into Lights.
 - **`fire`** — device ids treated as a fire: an open-loop relay whose state is the last thing sent,
   not a reading. Shown separately, and the night sweep re-asserts them off.
 - **`openLoop`** — device ids whose state cannot be read back (RF relays, IR blasters). A group

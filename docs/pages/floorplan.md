@@ -13,6 +13,7 @@ The house from above, with each room coloured by what is happening in it. Tap a 
 Each room is coloured by its own devices, read the same way its room page reads them:
 
 - **Lights on**: the room is filled amber, and says how many lights are on. A light whose state is only the last command sent (a fire worked by radio, listed under `openLoop`) is not counted as a light. It shows as "the fire on" only when its plug measures it on.
+- **A switch on**: a device listed under Other switches (a floor-heating switch, say) is named when it is on, as "floor heating on", and never counted as a light.
 - **A window or door open**: the room has a thick red outline, and says what is open. A contact sensor whose name has the word "door" in it counts as a door; any other counts as a window. A garage door run by the GarageDoor plugin counts as open whenever it is not closed, including while it moves.
 - **Movement**: a blue dot beside the room's name while a motion or presence sensor sees someone.
 - **Water found**: the room is filled blue when a leak sensor in it is wet. A leak sensor never counts as movement.

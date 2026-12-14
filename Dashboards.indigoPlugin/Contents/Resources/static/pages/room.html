@@ -584,6 +584,7 @@
     let   TV_IDS       = new Set();        // populated from rooms.json `tv` list (Living Room etc.)
     let   PLUG_IDS     = new Set();        // rooms.json `plugs` list — mains sockets, toggleable (v2.32.0)
     let   FIRE_IDS     = new Set();        // rooms.json `fire` list — the living room fire, toggleable (v2.85.0)
+    let   SWITCH_IDS   = new Set();        // rooms.json `switches` — other on/off devices, not lights (3.83.0)
     // Lights the room's bulk "All On / All Off" must LEAVE ALONE — the room's
     // main light, typically. It still renders as its own tile and is still
     // switchable on its own; it is simply not part of the group.
@@ -657,11 +658,13 @@
         OPEN_LOOP_IDS = new Set(sec("openLoop"));
         MAIN_LIGHT_IDS = new Set(sec("mainLight"));
         FIRE_IDS     = new Set(sec("fire"));
+        SWITCH_IDS   = new Set(sec("switches"));
         SECTION_ORDER = {
             lights:    sec("lights"),
             tv:        sec("tv"),
             plugs:     sec("plugs"),
             fire:      sec("fire"),
+            switches:  sec("switches"),
             motion:    sec("motion"),
             radiators: sec("radiators"),
             windows:   sec("windows"),
@@ -755,6 +758,7 @@
         const tv        = devices.filter(d => TV_IDS.has(d.id)).sort(bySection("tv"));
         const plugs     = devices.filter(d => PLUG_IDS.has(d.id)).sort(bySection("plugs"));
         const fire      = devices.filter(d => FIRE_IDS.has(d.id)).sort(bySection("fire"));
+        const switches  = devices.filter(d => SWITCH_IDS.has(d.id)).sort(bySection("switches"));
         const motion    = devices.filter(d => MOTION_IDS.has(d.id)).sort(bySection("motion"));
         const radiators = devices.filter(d => RADIATOR_IDS.has(d.id)).sort(bySection("radiators"));
         const windows   = devices.filter(d => WINDOW_IDS.has(d.id)).sort(bySection("windows"));
@@ -845,6 +849,14 @@
         if (fire.length) {
             html += renderSectionHeader("Fire");
             html += '<div class="grid">' + fire.map(renderLight).join("") + '</div>';
+        }
+
+        // Switches (3.83.0): on/off devices that are not lights, such as a
+        // floor-heating switch, pinned via roomExtras `switches`. Same tile,
+        // own header, no bulk control, and never counted as a light.
+        if (switches.length) {
+            html += renderSectionHeader(switches.length > 1 ? "Switches" : "Switch");
+            html += '<div class="grid">' + switches.map(renderLight).join("") + '</div>';
         }
 
         if (motion.length) {

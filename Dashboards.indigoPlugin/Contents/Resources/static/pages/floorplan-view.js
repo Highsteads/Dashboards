@@ -14,7 +14,8 @@
  *              counts as not reading, never as off or shut.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     1.4 (3.82.1: fixture names shown on a phone where they fit)
+ * Version:     1.5 (3.83.0: other switches named, never lights)
+ *              1.4 (3.82.1: fixture names shown on a phone where they fit)
  *              1.3 (3.82.0: a room's size under its name)
  *              1.2 (3.81.1: a device switched off in Indigo is left out)
  *              1.1 (after review: doors, fire, leak sensors, not reading,
@@ -63,6 +64,7 @@
      out of the temperature as the Heating page leaves them out. */
   function summarise(def, byId, opts) {
     def = def || {};
+    var roomName = (opts && opts.room) || '';
     var notRoom = {};
     ((opts && opts.notRoomTemp) || []).forEach(function (id) { notRoom[Number(id)] = true; });
     // A device switched off in Indigo is left out: it was turned off on
@@ -88,6 +90,13 @@
       var r = reading(d);
       if (r === null) unread++;
       else if (r) lit++;
+    });
+    // Other switches (3.83.0): named when on, never counted as lights.
+    var switchesOn = [];
+    pick('switches').forEach(function (d) {
+      var r = reading(d);
+      if (r === null) unread++;
+      else if (r) switchesOn.push(switchWords(d.name, roomName));
     });
     pick('windows').forEach(function (d) {
       var r = reading(d);
@@ -144,7 +153,7 @@
     });
     var temp = temps.length ? temps.reduce(function (a, b) { return a + b; }, 0) / temps.length : null;
     return {
-      lightsOn: lit, open: open, wet: wet, moving: moving, fire: fire, unread: unread,
+      lightsOn: lit, switchesOn: switchesOn, open: open, wet: wet, moving: moving, fire: fire, unread: unread,
       temp: temp == null ? null : Math.round(temp * 10) / 10,
       heating: heating
     };
@@ -167,6 +176,7 @@
     if (s.wet) bits.push('water found');
     if (s.fire) bits.push(fireWords(s.fire));
     if (s.lightsOn) bits.push(plural(s.lightsOn, 'light') + ' on');
+    (s.switchesOn || []).forEach(function (n) { bits.push(n + ' on'); });
     if (s.open.length) bits.push(openWords(s.open));
     if (s.moving) bits.push('movement');
     if (s.unread) bits.push(s.unread === 1 ? 'a device not reading' : s.unread + ' devices not reading');
@@ -181,7 +191,16 @@
     name = String(name || '');
     return /\bfire\b/i.test(name) || !name ? 'the fire on' : name + ' on';
   }
-  function busy(s) { return !!(s && (s.wet || s.fire || s.lightsOn || s.open.length || s.moving)); }
+  function busy(s) { return !!(s && (s.wet || s.fire || s.lightsOn || (s.switchesOn || []).length || s.open.length || s.moving)); }
+  /* A switch's name as words: the room's name and a trailing "Switch" taken
+     off, in lower case. "En Suite Floor Heating Switch" in the En Suite is
+     "floor heating". */
+  function switchWords(name, room) {
+    var n = String(name || '').trim();
+    if (room && n.toLowerCase().indexOf(String(room).toLowerCase() + ' ') === 0) n = n.slice(String(room).length + 1);
+    n = n.replace(/\s+switch$/i, '').trim();
+    return (n || 'a switch').toLowerCase();
+  }
 
   /* ── geometry ──────────────────────────────────────────────────────── */
   function bbox(pts) {
@@ -299,6 +318,7 @@
         var marks = [];
         if (s.wet) marks.push('water found');
         if (s.lightsOn) marks.push(plural(s.lightsOn, 'light') + ' on');
+        (s.switchesOn || []).forEach(function (n) { marks.push(n + ' on'); });
         if (s.fire) marks.push(fireWords(s.fire));
         if (s.open.length) marks.push(openWords(s.open));
         if (s.unread) marks.push('not reading');
@@ -373,7 +393,7 @@
     });
     var reads = function (n) {
       var d = rooms[n] || {};
-      return ['lights', 'windows', 'motion', 'radiators', 'doors'].some(function (k) { return (d[k] || []).length; });
+      return ['lights', 'switches', 'windows', 'motion', 'radiators', 'doors'].some(function (k) { return (d[k] || []).length; });
     };
     var others = Object.keys(rooms || {}).filter(function (n) { return !seen[n] && reads(n); }).sort();
     var row = function (n, where) {

@@ -291,7 +291,7 @@ function render() {
     (DEVICES || []).forEach(d => { byId[d.id] = d; });
     const states = {};
     const opts = { notRoomTemp: (window.INDIGO_CONFIG || {}).notRoomTemp || [] };
-    if (DEVICES) Object.keys(ROOMS).forEach(n => { states[n] = FloorPlanView.summarise(ROOMS[n], byId, opts); });
+    if (DEVICES) Object.keys(ROOMS).forEach(n => { states[n] = FloorPlanView.summarise(ROOMS[n], byId, Object.assign({ room: n }, opts)); });
     let html = "";
     if (PLAN) {
         const missing = FloorPlanView.unknownRooms(PLAN, ROOMS);

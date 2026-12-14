@@ -9,6 +9,8 @@ Every release, newest first. The three most recent also appear under **What's ne
 [README](https://github.com/Highsteads/Dashboards#whats-new). This page is the whole record.
 Dates are day-month-year.
 
+**3.83.0** (14-Dec-2026) - **Other switches.** A room can list on/off devices that are not lights, such as a floor-heating switch or a fan, under Other switches in Settings. They get their own Switches section on the room page, a toggle each and no bulk button, and are never counted as lights on the menu or the floor plan, which names one that is on ("floor heating on").
+
 **3.82.1** (14-Dec-2026) - **Fixtures on the Floor plan keep their names on a phone.** A porch, cupboard or wardrobe drawn on the plan lost its name on a small screen, even with room to spare, because its name was held to a size smaller than the page allows. It is now drawn at a readable size wherever it fits.
 
 **3.82.0** (14-Dec-2026) - **The Floor plan can show each room's size.** Give a room a `size` in its floor plan entry, written as you like it, such as "3.5m x 2.6m", and the plan shows it under the room's name. In a small room the size gives way first, so the temperature and what is on or open keep their place.
