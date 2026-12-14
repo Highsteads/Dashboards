@@ -170,6 +170,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_parse_cameras.py` | Contract test for the module-level _parse_cameras — JSON-string vs |
 | `test_pending_retry_client.mjs` | dashboard.js's _fetch must wait out a "pending" 503 rather than |
 | `test_pin_redaction.py` | Security contract test for Plugin._parse_lock_code_trigger — the |
+| `test_plan_view.mjs` | Node contract test for PlanView (plan-view.js), the Battery plan |
 | `test_plug_costs.py` | Contract test for the Plugs page (3.69.0): what every plug that |
 | `test_plugin_config_secure.py` | Every credential field in the Configure dialog is masked |
 | `test_plugs_page.mjs` | The Plugs page must not say "used nothing" where nothing was |
