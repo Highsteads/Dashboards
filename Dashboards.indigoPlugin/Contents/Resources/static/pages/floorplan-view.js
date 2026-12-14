@@ -14,7 +14,8 @@
  *              counts as not reading, never as off or shut.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     2.6 (3.91.0: openings with no sensor, drawn shut; plain dashed lines)
+ * Version:     2.7 (3.92.0: single lamps and motion sensors placed on the plan)
+ *              2.6 (3.91.0: openings with no sensor, drawn shut; plain dashed lines)
  *              2.5 (3.90.0: a garage door on the plan, read by its doorState; overhead doors)
  *              2.4 (3.89.1: the leaf opens 20 degrees)
  *              2.3 (3.89.0: openings drawn as a plan draws them, a leaf 15 degrees out or a gap)
@@ -601,6 +602,21 @@
                    '" stroke-width="' + f(lw) + '"/>');
         }
         out.push('</g>');
+      });
+      // Single lamps and sensors where they are (3.92.0): a lamp is a ring,
+      // filled when on; a motion sensor a smaller ring, filled blue when it
+      // sees movement; dashed when not reading.
+      (plan.marks || []).forEach(function (m) {
+        var d = byId[m.id];
+        if (!d || d.enabled === false) return;
+        var st = d.states || {};
+        var kind = m.kind || (d.brightness != null || st.brightnessLevel != null || d.supportsColor ? 'light' : 'motion');
+        var r = reading(d);
+        var cls = 'fp-mark ' + kind + (r === true ? ' on' : r === false ? '' : ' unread');
+        var what = kind === 'light' ? (r === true ? ': on' : r === false ? ': off' : ': not reading')
+                                    : (r === true ? ': movement' : r === false ? ': no movement' : ': not reading');
+        out.push('<circle class="' + cls + '" cx="' + f(m.at[0]) + '" cy="' + f(m.at[1]) + '" r="' + f(base * (kind === 'light' ? 0.42 : 0.3)) +
+                 '" stroke-width="' + f(Math.max(base * 0.1, 1.5 / scale)) + '"><title>' + esc(String(d.name || 'Device') + what) + '</title></circle>');
       });
     }
     out.push('</svg>');

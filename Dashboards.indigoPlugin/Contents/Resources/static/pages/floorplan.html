@@ -184,6 +184,10 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
 .fp-mark{fill:var(--text);font-weight:600}
 .fp-move{fill:var(--move);stroke:var(--card-bg);stroke-width:3}
 .fp-opening{pointer-events:none}
+    .fp-mark{fill:var(--card-bg);stroke:var(--text-secondary);pointer-events:auto}
+    .fp-mark.light.on{fill:var(--solar);stroke:var(--text)}
+    .fp-mark.motion.on{fill:var(--move);stroke:var(--text)}
+    .fp-mark.unread{stroke-dasharray:3 3}
     .fp-line{stroke:var(--text-secondary);pointer-events:none;opacity:.7}
 .fp-opening .fp-glass{stroke:var(--card-bg)}
 .fp-opening.unread .fp-glass{stroke:var(--text-secondary);stroke-dasharray:6 6}
@@ -197,6 +201,7 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
 .legend i.wet{background:color-mix(in srgb, var(--grid-exp) 40%, var(--card-bg));border:1px solid var(--text-secondary)}
 .legend i.unread{background:var(--card-bg-alt);border:2px dashed var(--text-secondary)}
 .legend i.open{background:var(--card-bg-alt);border:3px solid var(--bad)}
+.legend i.mark{background:var(--card-bg);border:2px solid var(--text-secondary);border-radius:50%}
 .legend i.move{background:var(--move);border-radius:50%}
 .legend i.opening{height:4px;border-radius:0;background:var(--card-bg);box-shadow:0 0 0 2px var(--text-secondary)}
 .legend .key.tkey{display:inline}
@@ -324,6 +329,7 @@ function render() {
             <span class="key"><i class="open"></i>A window or door open</span>
             ${PLAN && PLAN.openings && PLAN.openings.length ? `<span class="key"><i class="opening"></i>A window or door; open, it swings out or a sliding door leaves a gap</span>` : ""}
             <span class="key"><i class="move"></i>Movement</span>
+            <span class="key"><i class="mark"></i>A lamp or sensor where it is, filled when on</span>
             <span class="key"><i class="wet"></i>Water found</span>
             <span class="key"><i class="unread"></i>A device not reading</span>
             <span class="key tkey"><b class="tk t-cold">Blue</b> under 16°, <b class="tk t-warm">amber</b> 21° to 24°, <b class="tk t-hot">red</b> 24° and over</span>

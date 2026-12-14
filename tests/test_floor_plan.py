@@ -231,3 +231,12 @@ def test_opening_without_sensor_and_lines():
     assert dash_common.clean_floor_plan(dict(base, openings=[{"label": 5, "from": [1, 1], "to": [2, 2]}]))[1]
     assert dash_common.clean_floor_plan(dict(base, lines=[{"from": [1, 1], "to": [1, 1]}]))[1]
     assert dash_common.clean_floor_plan(dict(base, lines=[{"from": [1, 1], "to": [900, 1]}]))[1]
+
+
+def test_marks_are_cleaned():
+    base = {"width": 400, "height": 300, "rooms": [{"room": "Garage", "points": [[0, 0], [300, 0], [300, 300]]}]}
+    plan, err = dash_common.clean_floor_plan(dict(base, marks=[{"id": 5, "at": [10, 20]}, {"id": 6, "at": [30, 40], "kind": "motion"}]))
+    assert err == ""
+    assert plan["marks"] == [{"id": 5, "at": [10, 20]}, {"id": 6, "at": [30, 40], "kind": "motion"}]
+    for bad in ({"id": 0, "at": [1, 1]}, {"id": 5, "at": [900, 1]}, {"id": 5, "at": [1, 1], "kind": "camera"}, {"id": 5}):
+        assert dash_common.clean_floor_plan(dict(base, marks=[bad]))[1]

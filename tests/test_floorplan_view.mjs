@@ -353,6 +353,20 @@ check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-siz
   check(!/fp-opening/.test(V.svg(plan, {}, { scale: 1 })), "openings still need the device list");
 }
 
+// single lamps and sensors placed on the plan (3.92.0)
+{
+  const plan = { width: 400, height: 300, rooms: [{ room: "Garage", points: [[0, 0], [300, 0], [300, 300], [0, 300]] }],
+                 marks: [{ id: 90, at: [150, 310 - 20] }, { id: 91, at: [60, 290], kind: "motion" }] };
+  const lamp = (on) => dev(90, { name: "Garage Light", onState: on, brightness: on ? 100 : 0 });
+  const pir = (on, extra) => Object.assign(dev(91, { name: "Drive Left Motion", onState: on }), extra || {});
+  const draw = (a, b) => V.svg(plan, {}, { scale: 1, byId: { 90: a, 91: b } });
+  check(/fp-mark light on"/.test(draw(lamp(true), pir(false))), "a lamp that is on is filled");
+  check(/fp-mark light"/.test(draw(lamp(false), pir(false))), "a lamp that is off is a ring");
+  check(/fp-mark motion on"/.test(draw(lamp(false), pir(true))) && /Drive Left Motion: movement/.test(draw(lamp(false), pir(true))), "a sensor seeing movement is filled and says so");
+  check(/fp-mark motion unread"/.test(draw(lamp(false), pir(true, { errorState: "timeout" }))), "a sensor in error is not reading");
+  check(!/fp-mark/.test(draw(lamp(true), pir(true, { enabled: false })).replace(/fp-mark light on/, "")), "a disabled device is not drawn");
+}
+
 // other switches: named when on, never counted as lights
 {
   const def = { lights: [], switches: [70] };

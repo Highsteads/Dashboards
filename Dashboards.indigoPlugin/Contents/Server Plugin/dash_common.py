@@ -401,6 +401,32 @@ def clean_floor_plan(raw):
             ln_out.append({"from": ends[0], "to": ends[1]})
         if ln_out:
             out["lines"] = ln_out
+    # Single lamps and sensors drawn where they are (3.92.0): a device id, a
+    # point, and optionally whether it is a light or a motion sensor.
+    marks = raw.get("marks")
+    if marks is not None:
+        if not isinstance(marks, list) or len(marks) > FLOOR_PLAN_MAX_SHAPES:
+            return None, f"floorPlan.marks must be a list of at most {FLOOR_PLAN_MAX_SHAPES} entries"
+        mk_out = []
+        for j, mk in enumerate(marks):
+            mw = f"floorPlan.marks[{j}]"
+            if not isinstance(mk, dict):
+                return None, f"{mw} must be an object"
+            mid = mk.get("id")
+            if isinstance(mid, bool) or not isinstance(mid, int) or mid <= 0:
+                return None, f"{mw}.id must be a device id"
+            at, err = points([mk.get("at")] * 3, mw + ".at")
+            if err:
+                return None, f"{mw}.at must be one [x, y] point inside the picture"
+            entry = {"id": mid, "at": at[0]}
+            kind = mk.get("kind")
+            if kind is not None:
+                if kind not in ("light", "motion"):
+                    return None, f"{mw}.kind must be light or motion"
+                entry["kind"] = kind
+            mk_out.append(entry)
+        if mk_out:
+            out["marks"] = mk_out
     return out, ""
 
 def clean_contact_silent(raw):

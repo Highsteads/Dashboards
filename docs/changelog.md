@@ -9,6 +9,8 @@ Every release, newest first. The three most recent also appear under **What's ne
 [README](https://github.com/Highsteads/Dashboards#whats-new). This page is the whole record.
 Dates are day-month-year.
 
+**3.92.0** (14-Dec-2026) - **Lamps and sensors where they are.** The Floor plan can put a single lamp or motion sensor at its place on the plan, filled yellow when the lamp is on and blue when the sensor sees movement, such as the light and sensors over a garage's doors.
+
 **3.91.0** (14-Dec-2026) - **Doors with no sensor, and roof lines.** The Floor plan can draw a door or window that has no sensor (always shut, named by its label), and plain dashed lines such as a garage's roof ridge.
 
 **3.90.0** (14-Dec-2026) - **A garage on the Floor plan.** A garage door the GarageDoor plugin reports can now be drawn on its wall like any other door, read from its own door state, and an up-and-over door (`"kind": "overhead"`) shows a gap when open. A door drawn on the plan no longer turns the outline of another room that lists it red.
