@@ -16,7 +16,7 @@
  *              v1.6 (3.100.0): the "Whose device is this?" question.
  * Author:      CliveS & Claude Opus 5.5; Claude Fable 5.2 (v1.6)
  * Date:        15-12-2026
- * Version:     1.6
+ * Version:     1.7 (3.101.0: the Menu page's Open this device on row)
  */
 @import url("dashboards-glass.css");
 /* ═══ Shared Apple/Safari polish (v2.25.0) ═════════════════
@@ -202,7 +202,7 @@ header.topbar {
 }
 
 /* Wall-panel mode (3.78.0): its Menu-page row, and the night clock. */
-.panel-row { align-items: flex-start; flex-wrap: wrap; }
+.panel-row, .home-row { align-items: flex-start; flex-wrap: wrap; }
 .panel-controls { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .panel-controls select {
     min-height: 40px; font: 500 15px var(--font-ui, -apple-system, sans-serif); color: var(--text);

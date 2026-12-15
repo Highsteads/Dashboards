@@ -56,11 +56,13 @@
     <div class="look-row" id="look-row" hidden><span id="look-label">Look on this device</span></div>
     <div class="look-row panel-row" id="panel-row" hidden><span id="panel-label">Wall panel on this device</span></div>
 
+    <div class="look-row home-row" id="home-row" hidden><label for="home-choice" id="home-label">Open this device on</label></div>
     <div class="look-row device-row" id="device-row" hidden><span id="device-label">Whose device is this?</span></div>
 
     <script src="config.js"></script>
     <script src="dashboards-auth.js"></script>
     <script src="dashboards-ui.js"></script>
+    <script src="dashboards-home.js"></script>
     <script src="dashboards-icons.js"></script>
     <script src="a11y.js"></script>
     <script>
@@ -149,6 +151,13 @@
                 <div class="card-desc">External</div></a>`).join("");
     }
 
+    // Living Room first, then the rest alphabetically (v2.97.0) — it is
+    // the room opened most and a strict alphabet put it sixth. Shared by the
+    // rooms list and the Open this device on list (3.101.0).
+    const FIRST_ROOMS = ["living room"];
+    const roomRank = n => { const i = FIRST_ROOMS.indexOf(String(n).toLowerCase()); return i < 0 ? FIRST_ROOMS.length : i; };
+    const roomOrder = (a, b) => (roomRank(a) - roomRank(b)) || a.localeCompare(b);
+
     async function roomTiles() {
         let rooms = {};
         let failed = "";            // a read that failed is not "no rooms"
@@ -157,12 +166,7 @@
             if (r.ok) rooms = (await r.json()).rooms || {};
             else failed = "the server answered " + r.status;
         } catch (e) { failed = (e && e.message) || "no answer"; }
-        // Living Room first, then the rest alphabetically (v2.97.0) — it is
-        // the room opened most and a strict alphabet put it sixth.
-        const FIRST = ["living room"];
-        const rank  = n => { const i = FIRST.indexOf(String(n).toLowerCase()); return i < 0 ? FIRST.length : i; };
-        const names = Object.keys(rooms).sort((a, b) =>
-            (rank(a) - rank(b)) || a.localeCompare(b));
+        const names = Object.keys(rooms).sort(roomOrder);
         if (!names.length) {
             return failed
                 ? `<div class="menu-empty">Could not load the room list (${failed}). Reload the page to try again.</div>`
@@ -227,6 +231,89 @@
         const box = DashUI.panelControls();
         box.setAttribute("aria-labelledby", "panel-label");
         row.appendChild(box);
+        row.hidden = false;
+    })();
+
+    // 3.101.0: the page this browser opens on (dashboards-home.js). Every
+    // menu page this browser can see, then the rooms. A choice no longer on
+    // offer (a room renamed) stays listed, so it is not changed by accident.
+    (async () => {
+        const row = document.getElementById("home-row");
+        if (!row || !window.DashHome) return;
+        const box = document.createElement("div");
+        box.className = "panel-controls home-controls";
+        const sel = document.createElement("select");
+        sel.id = "home-choice";
+        const note = document.createElement("div");
+        note.className = "panel-note";
+        note.id = "home-note";
+        sel.setAttribute("aria-describedby", "home-note");
+        box.appendChild(sel);
+        box.appendChild(note);
+        row.appendChild(box);
+        const cfgM = window.INDIGO_CONFIG || {};
+        const opt = (value, words) => { const o = document.createElement("option"); o.value = value; o.textContent = words; return o; };
+        const names = { "": "The usual Home page" };
+        sel.appendChild(opt("", names[""]));
+        SECTIONS.forEach(sec => {
+            // A page this server does not offer is named, should it be the choice.
+            sec.tiles.forEach(t => { if (tileHidden(t, cfgM)) names[t[0]] = t[1] + " (not offered here)"; });
+            const tiles = sec.tiles.filter(t => !tileHidden(t, cfgM) && DashHome.valid(t[0]));
+            if (!tiles.length) return;
+            const g = document.createElement("optgroup");
+            g.label = sec.title;
+            tiles.forEach(t => { names[t[0]] = t[1]; g.appendChild(opt(t[0], t[1])); });
+            sel.appendChild(g);
+        });
+        const roomsGroup = document.createElement("optgroup");
+        roomsGroup.label = "Rooms";
+        let roomsRead = false;
+        try {
+            const r = await fetch("rooms.json?t=" + Date.now(), { cache: "no-store" });
+            if (r.ok) {
+                const rooms = (await r.json()).rooms || {};
+                Object.keys(rooms).sort(roomOrder).forEach(n => {
+                    const href = "room.html?room=" + encodeURIComponent(n);
+                    if (!DashHome.valid(href)) return;
+                    names[href] = n;
+                    roomsGroup.appendChild(opt(href, n));
+                });
+                roomsRead = true;
+            }
+        } catch (e) { /* the rooms are left out, and the note says so */ }
+        if (roomsGroup.children.length) sel.appendChild(roomsGroup);
+        const now = DashHome.get();
+        if (now && !sel.querySelector(`option[value="${CSS.escape(now)}"]`)) {
+            let words = names[now] || now;
+            if (now.startsWith("room.html?room=")) {
+                try { words = decodeURIComponent(now.slice(15)); } catch (e) { words = now.slice(15); }
+                if (roomsRead) words += " (no longer a room)";
+            }
+            names[now] = words;
+            sel.appendChild(opt(now, words));
+        }
+        function paint() {
+            const h = DashHome.get();
+            sel.value = h;
+            let panelOn = false;
+            try { panelOn = JSON.parse(localStorage.getItem("dashboards_panel") || "{}").on === true; } catch (e) { /* off */ }
+            if (!h) {
+                note.textContent = "Opening the dashboards on this device shows the usual Home page.";
+            } else {
+                note.textContent = "Opening the dashboards on this device shows " + names[h]
+                    + ". Home in the top bar still opens the usual Home page."
+                    + (panelOn ? " Left alone, the wall panel goes back to " + names[h] + "." : "");
+            }
+            if (!roomsRead) note.textContent += " The rooms could not be read just now.";
+        }
+        sel.addEventListener("change", () => {
+            const want = sel.value, kept = DashHome.set(want);
+            paint();
+            if (kept !== want) note.textContent = "This browser would not keep the choice, so it is unchanged.";
+        });
+        // The wall panel's switch changes what the note says.
+        document.getElementById("panel-row")?.addEventListener("click", () => setTimeout(paint, 0));
+        paint();
         row.hidden = false;
     })();
 

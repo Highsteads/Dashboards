@@ -154,9 +154,17 @@ off. See [Alerts](pages/alerts.md).
 
 A tablet fixed to a wall can be put into wall-panel mode from the foot of the Menu page (3.78.0).
 It keeps the screen awake where the browser allows it (only on an `https://` address, otherwise use
-the tablet's own never-sleep setting), goes back to Home after a few minutes with no touch, and can
-show a dim clock at night. It is switched per browser, like the look, so phones are not affected.
+the tablet's own never-sleep setting), goes back to Home after a few minutes with no touch (or to the
+page it opens on, below), and can show a dim clock at night. It is switched per browser, like the look, so phones are not affected.
 See [Menu](pages/menu.md).
+
+## Each screen its own page
+
+Each browser can open on a page of its own (3.101.0): pick it under **Open this device on** at the foot
+of the Menu page. The kitchen tablet can open on the Kitchen, a phone on Energy and another on Night
+check, while the rest keep the usual Home page. The **Home** button in the top bar still opens the
+usual Home page. A wall panel left alone goes back to the chosen page. An icon on the iPhone's Home
+Screen keeps its own choice, separate from Safari's.
 
 ## Standalone app
 

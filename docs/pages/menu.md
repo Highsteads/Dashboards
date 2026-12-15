@@ -60,6 +60,16 @@ goes back to the top when idle, and reloads after six hours so it picks up an up
 Setup and Alerts are never left in the middle of a change, and nor is a page with a box being typed
 in. Like the look, it is this browser's choice alone.
 
+**Open this device on** picks the page this browser shows when the dashboards are opened (3.101.0):
+any page on the menu, or a room. It is used when the dashboards are opened in a new tab or window,
+from the icon on the iPhone's Home Screen, or from a notification; the **Home** button in the top bar,
+any page of the dashboards leading back to Home, and a tab that has already shown the dashboards still
+open the usual Home page, and so does an address ending `index.html?hub=1`. A wall panel left alone
+goes back to the chosen page, even from the usual Home page, and treats the chosen page as its Home:
+it goes back to the top of it and reloads it after six hours. Leave it on **The usual Home page** for
+no change. Like the look, it is this browser's choice alone, and an icon on the iPhone's Home Screen
+keeps its own choice, separate from Safari's.
+
 A browser can keep the screen awake only on an `https://` address (see
 [Notifications and install need HTTPS](../remote-access.md#notifications-and-install-need-https)).
 Over plain `http://` the line under the switch says so, and the tablet's own setting to never sleep

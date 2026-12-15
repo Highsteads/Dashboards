@@ -1,0 +1,105 @@
+/*
+ * Filename:    dashboards-home.js
+ * Description: The page this browser opens on (3.101.0, CliveS 15-12-2026).
+ *              Each screen can open on its own page: the kitchen tablet on
+ *              the Kitchen, a phone on Energy, another on Night check. The
+ *              choice is this browser's own, kept in localStorage under
+ *              dashboards_home, like the look and the wall panel.
+ *
+ *              Loaded in the <head> of the Home page (index.html), so the
+ *              move happens before the Home page draws anything, and on the
+ *              Menu page, which offers the choice. The Home page moves on
+ *              only when the dashboards are being OPENED - no page of the
+ *              dashboards led here in this tab - so the Home button in the
+ *              top bar still opens the usual Home page. index.html?home=1
+ *              (what a wall panel left alone goes back to) always moves on.
+ * Author:      CliveS & Claude Opus 5.5
+ * Date:        15-12-2026
+ * Version:     1.1 (the review: only pages that exist, a room page needs its room)
+ */
+(function (root) {
+  'use strict';
+
+  var KEY = 'dashboards_home';
+  var SEEN = 'dashboards_home_seen';   // sessionStorage: this tab has opened once
+
+  // A page of the dashboards, with at most a room name. Only the pages that
+  // exist (a test holds this list to the files and the Menu page's tiles),
+  // so a page renamed in a later release reads as no choice rather than
+  // sending a Home Screen app, which has no address bar, to a missing page.
+  // Never Home itself, the first-run setup or the guest page.
+  var SHAPE = /^([a-z0-9][a-z0-9-]*\.html)(\?room=[^&#]+)?$/;
+  var PAGES = ['active.html', 'activity.html', 'alerts.html', 'cameras.html', 'carbon.html',
+    'cost.html', 'ecowitt.html', 'energy.html', 'floorplan.html', 'flow.html', 'heating.html',
+    'history.html', 'laundry.html', 'levoit.html', 'mains.html', 'menu.html', 'meter.html',
+    'nightcheck.html', 'plan.html', 'plugs.html', 'presence.html', 'recordings.html',
+    'room.html', 'savings.html', 'scenes.html', 'settings.html', 'system-health.html',
+    'timeline.html', 'wifi-ap.html', 'wifi.html'];
+
+  function valid(href) {
+    var m = SHAPE.exec(String(href || ''));
+    if (!m || PAGES.indexOf(m[1]) < 0) return false;
+    // A room page needs its room, and only a room page has one.
+    if ((m[1] === 'room.html') !== Boolean(m[2])) return false;
+    if (m[2]) { try { decodeURIComponent(m[2].slice(6)); } catch (e) { return false; } }
+    return true;
+  }
+
+  function get() {
+    try {
+      var v = root.localStorage && root.localStorage.getItem(KEY);
+      return valid(v) ? v : '';
+    } catch (e) { return ''; }
+  }
+
+  /* '' or anything not a page goes back to the usual Home page. */
+  function set(href) {
+    try {
+      if (!root.localStorage) return get();
+      if (valid(href)) root.localStorage.setItem(KEY, href);
+      else root.localStorage.removeItem(KEY);
+    } catch (e) { /* for this visit only */ }
+    return get();
+  }
+
+  /* Did one of the dashboards' own pages lead here? */
+  function fromOurPages(referrer, here) {
+    try {
+      if (!referrer) return false;
+      var r = new URL(referrer), h = new URL(here);
+      if (r.origin !== h.origin) return false;
+      var dir = h.pathname.replace(/[^\/]*$/, '');
+      return r.pathname.indexOf(dir) === 0;
+    } catch (e) { return false; }
+  }
+
+  /* Where the Home page should send this visit, or '' to stay. Pure, so it
+     can be tested: c = {home, search, referrer, href, seen}. */
+  function target(c) {
+    if (!valid(c.home)) return '';
+    if (/(?:^|[?&])home=1(?:&|$)/.test(String(c.search || '').replace(/^\?/, ''))) return c.home;
+    if (/(?:^|[?&])hub=1(?:&|$)/.test(String(c.search || '').replace(/^\?/, ''))) return '';
+    if (c.seen) return '';
+    if (fromOurPages(c.referrer, c.href)) return '';
+    return c.home;
+  }
+
+  /* Run in the Home page's <head>. */
+  function onHomePage() {
+    try {
+      var loc = root.location;
+      var seen = false;
+      try { seen = root.sessionStorage && root.sessionStorage.getItem(SEEN) === '1'; } catch (e) { /* no store */ }
+      var go = target({
+        home: get(), search: loc.search, seen: seen,
+        referrer: root.document ? root.document.referrer : '', href: loc.href,
+      });
+      try { if (root.sessionStorage) root.sessionStorage.setItem(SEEN, '1'); } catch (e) { /* no store */ }
+      if (go) loc.replace(go);
+    } catch (e) { /* the Home page must always be able to load */ }
+  }
+
+  var API = { KEY: KEY, PAGES: PAGES, valid: valid, get: get, set: set, target: target, fromOurPages: fromOurPages, onHomePage: onHomePage };
+  root.DashHome = API;
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+})(typeof window !== 'undefined' ? window : globalThis);

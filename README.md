@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.100.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.101.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 28 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.100.0-5856d6" alt="Version 3.100.0">
+<img src="https://img.shields.io/badge/version-3.101.0-5856d6" alt="Version 3.101.0">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-28-0a84ff" alt="28 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -103,11 +103,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.101.0** (15-Dec-2026) - **Each screen opens on its own page.** At the foot of the Menu page, **Open this device on** picks the page this browser shows when the dashboards are opened: a menu page such as Energy or Night check, or a room. The kitchen tablet can open on the Kitchen and a phone on Energy, while another keeps the usual Home page. Home in the top bar still opens the usual Home page, and a wall panel left alone goes back to the chosen page instead. Like the look, it is this browser's choice alone, and an icon on the iPhone's Home Screen keeps its own choice, separate from Safari's.
+
 **3.100.0** (15-Dec-2026) - **Whose device is this?** List your phones, tablets and computers on the Settings page, such as "Sam's iPhone", and each browser asks once which of them it is. From then on every command sent from that browser, and whatever it asks the plugin, carries the name in an `X-Dashboards-Device` header, so a server or proxy that keeps a record of requests can say whose phone it was. Indigo itself does not show it. Change the answer at the foot of the Menu page. A wall panel is not asked; set its name there. It is a label, not a login, and with no names listed nothing is asked or sent.
 
 **3.99.0** (15-Dec-2026) - **Night check.** A new page answers "is the house shut?" in one line at the top: "All shut", or the window, door, lock or garage door that is not. Under it, every outside window and door, the locks (read only) and the garage doors, each shut or open with how long it has been open, and the cameras' last sightings today, each a link to the recording. A sensor that is in error or has stopped reporting reads "cannot tell", never shut. Press **Choose what is counted** to tick the windows and doors to the outside, so an inside door or a freezer door is left out; the choice is kept for every screen. The tile is on the menu under Right now.
-
-**3.98.0** (15-Dec-2026) - **Away from home.** When a phone or tablet loses its connection to the house, the pages now say they can't reach the house, where they used to say the Dashboards plugin was restarting, which sent you looking for a fault at home. The Weather, Air, Wi-Fi and access point pages now turn their top bar amber when their readings stop updating, as the other pages already did, and the Weather and Air pages keep the last readings on screen through a dropped connection instead of swapping them for an error. Energy and Cost keep the time of their last good reading instead of showing "Fetch error". A recording that stops playing names a dropped connection as one likely cause.
 
 ## Acknowledgements
 

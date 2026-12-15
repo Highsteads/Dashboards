@@ -14,7 +14,8 @@
  *              repaints on a 3-second poll without tearing down animations.
  * Author:      CliveS & Claude Opus 5 (v1.0); Claude Fable 5 (v1.1); Claude Opus 5.5 (v1.2)
  * Date:        10-12-2026
- * Version:     1.10 (whose device is this: the question and the Menu page's row);
+ * Version:     1.11 (a wall panel goes back to the page this screen opens on);
+ *              1.10 (whose device is this: the question and the Menu page's row);
  *              1.9 (wall-panel mode: wake lock, back to Home when idle, night clock);
  *              1.8 (the header's Menu: one slim row on a phone);
  *              1.7 (the look: current or glass, and the glass tab bar);
@@ -2062,7 +2063,9 @@
     var plan = { go: 'stay', clock: false };
     if (!s || !s.on || !c.visible) return plan;
     var quiet = c.now - c.last;
-    var hub = c.file === 'index.html' || c.file === '';
+    // 3.101.0: where this screen has a page of its own (atHome says whether
+    // this is it), that page is its Home and the usual Home page is not.
+    var hub = typeof c.atHome === 'boolean' ? c.atHome : (c.file === 'index.html' || c.file === '');
     if (s.idle > 0 && quiet >= s.idle * 60000 && !c.typing && !PANEL_KEEP.test(c.file)) {
       // The six-hour reload does not wait for a touch: a hub nobody uses is
       // just the one that needs it (review 10-12-2026).
@@ -2086,6 +2089,35 @@
 
   function paintPanels() {
     panelPainters.forEach(function (paint) { try { paint(); } catch (e) { /* ignore */ } });
+  }
+
+  /* 3.101.0: the page this screen opens on (dashboards-home.js), read
+     straight from the store so every page can tell without loading that
+     file. Only a page that looks like one counts; the Home page itself
+     checks the choice properly when it is asked to move on. */
+  function panelHomeChoice() {
+    try {
+      var v = root.localStorage && root.localStorage.getItem('dashboards_home');
+      return /^[a-z0-9][a-z0-9-]*\.html(\?room=[^&#]+)?$/.test(String(v || '')) ? v : '';
+    } catch (e) { return ''; }
+  }
+
+  /* Is this the page this screen opens on? The file must match; for a room
+     page, the room too, compared decoded (a browser may spell the address
+     differently: Jane's Room arrives as Jane%27s%20Room). Other parts of the
+     address are ignored, as a page such as Recordings adds its own. */
+  function panelAtHome() {
+    var h = panelHomeChoice();
+    if (!h) return false;
+    var q = h.indexOf('?room=');
+    var file = q < 0 ? h : h.slice(0, q);
+    if (panelFile() !== file) return false;
+    if (q < 0) return true;
+    try {
+      var want = decodeURIComponent(h.slice(q + 6));
+      var have = new URLSearchParams(String((root.location && root.location.search) || '')).get('room');
+      return have === want;
+    } catch (e) { return false; }
   }
 
   function panelFile() {
@@ -2194,6 +2226,7 @@
     var now = new Date();
     var plan = panelPlan(s, {
       now: now.getTime(), last: panel.last, file: panelFile(), loadedAt: panel.loadedAt,
+      atHome: panelHomeChoice() ? panelAtHome() : undefined,
       visible: !(doc && doc.hidden), typing: typing,
       minutes: now.getHours() * 60 + now.getMinutes(), returned: panel.returned,
     });
@@ -2222,12 +2255,12 @@
       panel.going = false;
       panel.returned = true;
       if (where === 'reload') root.location.reload();
-      else root.location.href = 'index.html';
+      else root.location.href = panelHomeChoice() ? 'index.html?home=1' : 'index.html';
     }
     if (typeof root.fetch !== 'function') { go(); return; }
     panel.going = true;
     try {
-      root.fetch('index.html', { cache: 'no-store' }).then(function (r) {
+      root.fetch(where === 'reload' ? root.location.href : 'index.html', { cache: 'no-store' }).then(function (r) {
         if (r && r.ok) go(); else panel.going = false;
       }, function () { panel.going = false; });
     } catch (e) { panel.going = false; }
