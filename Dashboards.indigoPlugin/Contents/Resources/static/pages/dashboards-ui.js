@@ -2363,12 +2363,14 @@
 
   /* ── whose device is this? (3.100.0, CliveS 15-12-2026) ──
      Asked once in each browser when the settings hold some names: the answer
-     goes with every command this browser sends (dashboards-auth.js,
-     DashDevice), so a server that keeps a record can say whose phone it was.
-     "Not now" and Escape ask again in a week. Never asked of a guest, of a
-     browser being driven by a program (the screenshots), or over a hidden
-     page. A tap in the first half second is not an answer: the question can
-     arrive under a finger already on its way to a tile. */
+     goes with every command this browser sends, and with what it asks the
+     plugin (dashboards-auth.js, DashDevice), so a server that keeps a record
+     can say whose phone it was. "Not now" and Escape ask again in a week.
+     Never asked of a guest, of a wall panel (which nobody may be standing at;
+     the Menu page can still set it), of a browser that says a program is
+     driving it, or over a hidden page. A tap in the first half second is not
+     an answer: the question can arrive under a finger already on its way to
+     a tile. */
   var deviceAsk = { open: null, painters: [] };
   var DEVICE_TAP_MS = 500;
 
@@ -2411,7 +2413,8 @@
     }
     names.forEach(function (n) {
       var b = button(n, 'dash-ask-name', function () { root.DashDevice.choose(n); });
-      if (n === now) { b.classList.add('selected'); b.setAttribute('aria-pressed', 'true'); }
+      b.setAttribute('aria-pressed', n === now ? 'true' : 'false');
+      if (n === now) b.classList.add('selected');
     });
     button('None of these', 'dash-ask-other', function () { root.DashDevice.choose(''); });
     button('Not now', 'dash-ask-other', function () { if (!now) root.DashDevice.later(); });
@@ -2439,6 +2442,7 @@
     try {
       if (!doc || !root.DashDevice || !root.DashDevice.wanted()) return;
       if (root.navigator && root.navigator.webdriver) return;
+      if (storedPanel().on) return;
       if (doc.readyState === 'loading') { doc.addEventListener('DOMContentLoaded', maybeAskDevice, { once: true }); return; }
       if (doc.hidden) { doc.addEventListener('visibilitychange', maybeAskDevice, { once: true }); return; }
       askDevice().catch(function () { /* no answer now: the next page asks */ });
@@ -2455,6 +2459,10 @@
     b.type = 'button';
     b.className = 'nav-btn';
     b.addEventListener('click', function () {
+      if (typeof doc.createElement('dialog').showModal !== 'function') {
+        name.textContent = 'This browser is too old to show the list.';
+        return;
+      }
       b.disabled = true;
       askDevice().then(function (shown) {
         if (!shown) name.textContent = 'No names to choose from. Add some on the Settings page.';

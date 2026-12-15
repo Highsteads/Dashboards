@@ -43,7 +43,7 @@ warmest. And the number of hours a window or door sensor may go unheard before t
 counting its last state (25 unless you change it; 0 switches the check off). Added in 3.74.0.
 
 **Whose device is this?** The phones, tablets and computers that use the pages, one name to a line.
-Each browser then asks once which it is and sends that name with every command, for a server that keeps
+Each browser then asks once which it is and sends that name with every command, and with what it asks the plugin, for a server that keeps
 a record of who sent what. It is a label, not a login. Blank, and nothing is asked or sent. Added in 3.100.0.
 
 **Savings.** What the solar and battery cost, the date they started working, and what the installer's quote promised a year and for payback. All optional; the [Savings page](savings.md) uses them to show how far the system has paid for itself.

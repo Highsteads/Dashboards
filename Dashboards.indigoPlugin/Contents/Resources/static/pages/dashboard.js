@@ -110,8 +110,6 @@ class IndigoAPI {
             this._errH.forEach(h => h(err)); throw err;
         }
         const headers = { Authorization: "Bearer " + this._key, Accept: "application/json", ...(opts.headers || {}) };
-        // 3.100.0: whose device this is, with anything sent (never with a read).
-        if (opts.method === "POST" && window.DashDevice) Object.assign(headers, window.DashDevice.headers());
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs || _FETCH_TIMEOUT_MS);
         try {
@@ -219,12 +217,15 @@ class IndigoAPI {
        lamp half-set with nothing said. The plugin now runs the sequence and
        reports each step, so a failure is a thrown error here rather than a
        silence. Pass either {preset:"warm"} or explicit level keys. */
+    // Whose device this is (3.100.0): goes with a command, never with a read.
+    _sender() { return window.DashDevice ? window.DashDevice.headers() : {}; }
+
     async applyColour(objectId, payload) {
         await this._gate(objectId);
         const res = await this._fetch(
             "/message/com.clives.indigoplugin.dashboards/applyColour/", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: { "Content-Type": "application/json", ...this._sender() },
                 body: JSON.stringify(Object.assign({ deviceId: objectId }, payload || {}))
             });
         if (!res || res.ok !== true) {
@@ -241,7 +242,7 @@ class IndigoAPI {
         if (parameters) body.parameters = parameters;
         return this._fetch("/v2/api/command", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", ...this._sender() },
             body: JSON.stringify(body)
         });
     }

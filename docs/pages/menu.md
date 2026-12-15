@@ -74,5 +74,5 @@ does the same job.
 
 Where the Settings page lists some device names, **Whose device is this?** shows the name this browser
 goes by, with a button to change it (3.100.0). A browser that has not been told asks by itself the first
-time; **Not now** asks again in a week, and **None of these** does not ask again. Safari and a page on the
+time; **Not now** asks again in a week, and **None of these** does not ask again. A browser in wall panel mode is not asked; set its name here. Safari and a page on the
 iPhone's Home Screen keep separate memories, so each asks once.

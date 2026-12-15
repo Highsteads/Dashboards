@@ -89,7 +89,7 @@
             return !(d.later && since >= 0 && since < DEVICE_AGAIN_MS);
         },
         // "" is an answer too: none of these, so do not ask again.
-        choose: function (name) { return deviceWrite({ name: String(name || "").slice(0, 40) }); },
+        choose: function (name) { return deviceWrite({ name: String(name || "") }); },
         later: function () { return deviceWrite({ later: Date.now() }); },
         // A header holds plain characters only, so the name is percent-encoded.
         headers: function () {

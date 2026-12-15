@@ -9,6 +9,7 @@
 # Date:        23-09-2026
 # Version:     1.0
 import importlib.util
+import json
 from pathlib import Path
 
 TOOL = Path(__file__).resolve().parents[1] / "tools/capture_screenshots.py"
@@ -116,3 +117,21 @@ def test_an_address_after_a_word_and_a_hyphen_is_still_an_address():
     fake = s.map["192.168.1.61"]
     assert s.unscrub_path(f"/public/dashboards/cam-{fake}.jpg") == "/public/dashboards/cam-192.168.1.61.jpg"
     assert s.residue(b"cam-192.168.1.61.jpg") == ["192.168.1.61"]
+
+
+def test_a_household_s_device_names_never_reach_a_picture():
+    """They are free text, so --rename cannot be relied on to cover them."""
+    s = cap.Sanitiser()
+    for body in (b'{"a": 1, "deviceNames": ["Jo\\u2019s iPhone", "The \\"old\\" one]"], "z": 2}',
+                 b'{"deviceNames":["Jo"]}', b'{"deviceNames" : [ "Jo" , "Al" ]}'):
+        out = json.loads(s.scrub(body))
+        assert out["deviceNames"] == ["Sam's iPhone", "Kitchen tablet"]
+        assert out.get("z", 2) == 2
+    plugs = b'{"names": ["Fridge"], "deviceNames": []}'
+    assert s.scrub(plugs) == plugs
+
+
+def test_the_question_never_covers_a_captured_page():
+    for tool in ("capture_screenshots.py", "theme_shots.py"):
+        src = (TOOL.parent / tool).read_text(encoding="utf-8")
+        assert """localStorage.setItem('dash_device','{\\"name\\":\\"\\"}')""" in src, tool

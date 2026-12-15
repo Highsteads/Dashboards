@@ -229,6 +229,7 @@ header.topbar {
     box-shadow: 0 12px 34px rgba(0, 0, 0, 0.3);
     font: 500 15px/1.45 var(--font-ui, -apple-system, sans-serif);
 }
+@supports (max-height: 100dvh) { .dash-ask { max-height: calc(100dvh - 48px); } }
 .dash-ask::backdrop { background: rgba(0, 0, 0, 0.45); }
 .dash-ask h2 { margin: 0 0 6px; font-size: 19px; outline: none; }
 .dash-ask p { margin: 0 0 14px; color: var(--text-secondary); font-size: 14px; }

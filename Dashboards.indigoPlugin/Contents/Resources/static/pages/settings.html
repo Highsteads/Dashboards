@@ -1045,10 +1045,10 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             const names = Array.isArray(cfg.deviceNames) ? cfg.deviceNames : [];
             return el(`<section class="card"><h2>Whose device is this?</h2>
                 <div class="hint">List the phones, tablets and computers that use these pages, one to a line, such as
-                    "Sam's iPhone". Each browser then asks once which it is, and sends that name with every command in an
+                    "Sam's iPhone". Each browser then asks once which it is, and sends that name with every command, and with what it asks the plugin, in an
                     <code>X-Dashboards-Device</code> header, for a server that keeps a record of who sent what. It is a
                     label, not a login. Leave it blank and nothing is asked or sent.</div>
-                <div class="field"><label for="device-names">Names, one to a line (20 at most)</label>
+                <div class="field"><label for="device-names">Names, one to a line (20 at most, 40 characters each)</label>
                     <textarea id="device-names" rows="6" style="min-height:0;font-family:inherit;font-size:14px" spellcheck="false">${esc(names.join("\n"))}</textarea></div>
             </section>`);
         }

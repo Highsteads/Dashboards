@@ -7,7 +7,10 @@
 #              network config.
 # Author:      CliveS & Claude Sonnet 5
 # Date:        10-09-2026
-# Version:     1.6 (an address must stand on its own, and public ones are
+# Version:     1.7 (the "Whose device is this?" question is answered before a
+#              page asks it, and the household's own list of names is never
+#              in a picture of Settings)
+#              1.6 (an address must stand on its own, and public ones are
 #              rewritten in data only: 1.5 rewrote "1.6.8.8" inside an SVG path)
 #              1.5 (public addresses are rewritten too: the Wi-Fi page shows
 #              the house's own internet address)
@@ -134,6 +137,12 @@ def header_value(headers, name, default=""):
 MAC_RE = re.compile(rb"(?<![0-9A-Fa-f:-])(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f:-])")
 FAKE_MAC_PREFIX = b"02:00:00:00:"
 
+# The names of a household's phones (v1.7), as the Settings page lists them.
+# Swapped whole for made-up ones: they are free text, so no list of --rename
+# names can be trusted to cover them.
+DEVICE_NAMES_RE = re.compile(rb'"deviceNames"(\s*:\s*)\[\s*"(?:[^"\\]|\\.)*"(?:\s*,\s*"(?:[^"\\]|\\.)*")*\s*\]')
+EXAMPLE_DEVICES = b'["Sam\'s iPhone", "Kitchen tablet"]'
+
 
 class Sanitiser:
     """Maps each real private address to a stable documentation address.
@@ -216,6 +225,7 @@ class Sanitiser:
         self._public = public
         body = IP_RE.sub(self._sub, body)
         body = MAC_RE.sub(self._mac, body)
+        body = DEVICE_NAMES_RE.sub(lambda m: b'"deviceNames"' + m.group(1) + EXAMPLE_DEVICES, body)
         for rx, new in self.renames:
             body = rx.sub(new, body)
         return body
@@ -374,7 +384,8 @@ def make_handler(upstream, sanitiser, seen_lock, api_key=None, seen_paths=None,
             if api_key:
                 seed = (
                     "<script>try{localStorage.setItem('indigo_config',"
-                    "JSON.stringify({baseURL:location.origin,apiKey:'%s'}));}"
+                    "JSON.stringify({baseURL:location.origin,apiKey:'%s'}));"
+                    "localStorage.setItem('dash_device','{\"name\":\"\"}');}"
                     "catch(e){}</script>" % api_key
                 ).encode() + seed
             if b"<head>" in body:

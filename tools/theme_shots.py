@@ -86,7 +86,9 @@ def head_inject(api_key, scheme):
     seed = ""
     if api_key:
         seed = ("try{localStorage.setItem('indigo_config',JSON.stringify("
-                "{baseURL:location.origin,apiKey:'%s'}));}catch(e){}" % api_key)
+                "{baseURL:location.origin,apiKey:'%s'}));"
+                # "Whose device is this?" answered, so it never covers a page.
+                "localStorage.setItem('dash_device','{\"name\":\"\"}');}catch(e){}" % api_key)
     shim = (
         "const _mm=window.matchMedia.bind(window);"
         "window.matchMedia=function(q){"

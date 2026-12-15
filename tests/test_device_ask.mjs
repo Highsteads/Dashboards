@@ -3,10 +3,10 @@
 //              shipped dashboards-auth.js and dashboards-ui.js: nothing is
 //              asked or sent until the settings hold names; then each browser
 //              is asked once, "Not now" and Escape ask again in a week and
-//              "None of these" does not; a guest, a driven browser and a
-//              hidden page are not asked; a tap in the first half second is
+//              "None of these" does not; a guest, a wall panel, a driven
+//              browser and a hidden page are not asked; a tap in the first half second is
 //              not an answer; the chosen name goes, percent-encoded, with
-//              commands and messages and never with a read; the Menu page
+//              commands and plugin messages, never with a plain read; the Menu page
 //              shows it and can change it.
 // Author:      CliveS & Claude Fable 5.2
 // Date:        15-12-2026
@@ -86,7 +86,8 @@ const header = call => call.opts.headers["X-Dashboards-Device"];
 
 console.log("nothing is asked or sent unless the settings hold names");
 for (const [what, opts] of [["switched off", { ask: false }], ["an older config.js", { ask: null }],
-                            ["no key yet", { key: "" }], ["a guest", { key: "", guest: "g1" }],
+                            ["no key yet, or a guest", { key: "", guest: "g1" }],
+                            ["a wall panel", { store: { dashboards_panel: '{"on":true,"idle":0,"night":""}' } }],
                             ["a browser driven by a program", { webdriver: true }]]) {
     const t = load(opts); await tick();
     check(what + ": no question, no request", !t.dialog() && t.calls.length === 0);
@@ -156,7 +157,13 @@ console.log("\nwhat is sent");
     const want = encodeURIComponent(NAMES[0]);
     check("a message carries the name, in plain characters", header(t.calls[0]) === want && /^[\x21-\x7e]+$/.test(want));
     check("so does a command, beside its key", header(t.calls[1]) === want && t.calls[1].opts.headers.Authorization === "Bearer k1");
-    check("a read does not", header(t.calls[2]) === undefined);
+    await api._fetch("/message/com.clives.indigoplugin.dashboards/changedSince/", { method: "POST", body: "{}" });
+    check("a read does not, nor the poll for changes", header(t.calls[2]) === undefined && header(t.calls[3]) === undefined);
+    await api.applyColour(5, { preset: "warm" });
+    check("a colour does", header(t.calls[4]) === want);
+    const long = "x".repeat(36) + "\u{1F4F1}".repeat(4);
+    t.win.DashDevice.choose(long);
+    check("a 40-character name with pictures in it is sent whole", decodeURIComponent(t.win.DashDevice.headers()["X-Dashboards-Device"]) === long);
     t.win.DashDevice.choose("\ud800");
     checkEq("a name that cannot be encoded sends none, and stops nothing", { ...t.win.DashDevice.headers() }, {});
 }

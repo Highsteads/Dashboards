@@ -56,8 +56,14 @@ def test_cleaning():
 
 def test_a_settings_save_keeps_refuses_or_removes_them():
     p, saved = _plugin({"deviceNames": NAMES})
-    r = p.handleSaveDashboardsConfig(Action({"config": {"siteName": "Home"}, "rev": p._config_rev()}))
-    assert r["status"] == 200 and saved[-1].get("deviceNames", NAMES) == NAMES
+    # What an open page does: it sends back the settings it was given.
+    for name, value in (("main_cameras", []), ("swap_out_host", ""), ("room_extras", {}), ("control_pin", ""),
+                        ("pin_required", []), ("favourites", []), ("custom_links", [])):
+        setattr(p, name, value)
+    p._hidden_scenes = lambda: set()
+    loaded = p._effective_config()
+    r = p.handleSaveDashboardsConfig(Action({"config": dict(loaded, siteName="Home"), "rev": p._config_rev()}))
+    assert r["status"] == 200 and saved[-1]["deviceNames"] == NAMES
     r = p.handleSaveDashboardsConfig(Action({"config": {"deviceNames": [*NAMES, " "]}, "rev": p._config_rev()}))
     assert r["status"] == 200 and saved[-1]["deviceNames"] == NAMES
     count = len(saved)

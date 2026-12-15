@@ -19,7 +19,7 @@ CAM_PASS = "cam-password-must-never-leak"
 PIN      = "4321"
 
 
-def _write(tmp_path):
+def _write(tmp_path, store=None):
     p = bare_plugin()
     p.api_url = "http://192.168.1.10:8176"
     p.api_key = API_KEY
@@ -33,7 +33,7 @@ def _write(tmp_path):
     p.main_cameras = []
     p.lan_ip = "192.168.1.10"
     p.pluginVersion = "0.0.0-test"
-    p.cfg_store = {"arrayKwp": 14.25}
+    p.cfg_store = {"arrayKwp": 14.25, **(store or {})}
     p._public_dashboards_dir = lambda: str(tmp_path)
     p._write_config_js()
     return (tmp_path / "config.js").read_text(encoding="utf-8")
@@ -55,3 +55,13 @@ def test_the_benign_fields_still_publish(tmp_path):
     assert "baseURL" in js and "192.168.1.10" in js
     assert "arrayKwp" in js
     assert "pinRequired" in js
+
+
+def test_the_names_of_people_s_devices_are_never_written(tmp_path):
+    """3.100.0: only whether there are any, so a page knows to ask."""
+    written = _write(tmp_path, {"deviceNames": ["Sam's iPhone", "Kitchen tablet"]})
+    text = (tmp_path / "config.js").read_text(encoding="utf-8")
+    assert '"askDevice": true' in text and written is not None
+    assert "Sam" not in text and "Kitchen tablet" not in text
+    _write(tmp_path)
+    assert '"askDevice": false' in (tmp_path / "config.js").read_text(encoding="utf-8")
