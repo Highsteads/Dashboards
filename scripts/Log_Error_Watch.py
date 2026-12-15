@@ -11,8 +11,11 @@
 #              doubles as the feed for the Dashboards alerts page.
 #              Errors alert; warnings are recorded and shown but never pushed.
 # Author:      CliveS & Claude Opus 5.5
-# Date:        03-12-2026 08:30
-# Version:     2.4
+# Date:        15-12-2026 08:00
+# Version:     2.5
+# v2.5 - 15-12-2026: the run summary line ("N new, M unresolved") is an ordinary
+#   line, not a Warning. The alert itself is the Pushover and email, and the errors
+#   it names are already in the log, so a Warning here only counted them twice.
 # v2.4 - 03-12-2026: send_email returns False when the Email+ plugin is not
 #   running, so the alert stays pending instead of being marked sent.
 #
@@ -297,9 +300,9 @@ EXPLAINED_BY = [
      "IWS wedge after a plugin restart"),
 ]
 
-# This script's own summary line logs at WARNING when it finds something, which
-# the next run would otherwise collapse into a signature and report on. Skip our
-# own output so the watcher never watches itself.
+# This script's own lines (its summary logged at WARNING until v2.5, and its
+# other warnings still do) would otherwise be collapsed into a signature and
+# reported on by the next run. Skip our own output so the watcher never watches itself.
 SELF_PREFIX = "Log Error Watch"
 
 # Lines written on purpose by a test harness: a row whose message opens with one
@@ -1752,8 +1755,7 @@ def main(dry_run=False, quiet=False):
             f"{lookback:g}h — nothing alerted on a first run")
     elif new or unresolved:
         log(f"Log Error Watch: {len(new)} new, {len(unresolved)} unresolved "
-            f"(from {len(current)} signatures in window)",
-            level="WARNING")
+            f"(from {len(current)} signatures in window)")
     elif accepted_now:
         # Said every time, quiet flag or not: an acceptance must never be able
         # to hide something without the log showing that it did.
