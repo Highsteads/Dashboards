@@ -158,6 +158,8 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_mains_reference_quality.py` | The Mains page's reference and offsets (review 24-09-2026): |
 | `test_mcp_manifest.py` | The plugin-provided MCP tool contract (v3.12.0), checked from |
 | `test_mcp_tools.py` | Behaviour of the plugin-provided MCP tools (v3.12.0): the |
+| `test_night_check.py` | The Night check page's server side (3.99.0): the nightCheck |
+| `test_nightcheck_view.mjs` | Node contract test for NightCheckView (nightcheck-view.js), |
 | `test_no_orphan_pages.py` | Every page can be reached from another page (v3.33.0). The |
 | `test_no_private_strings.py` | This repository is public. Nothing in it may carry a real |
 | `test_not_used_devices.mjs` | A device whose name says NOT USED (the spare channel of a |

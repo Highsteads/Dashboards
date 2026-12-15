@@ -6,7 +6,7 @@ has_children: true
 
 # Every page
 
-Twenty-three pages you use, plus four that hold the whole thing together. Every one is a plain HTML
+Twenty-four pages you use, plus four that hold the whole thing together. Every one is a plain HTML
 file, and every one reads live Indigo data through the same Bearer-authed API. Each has a page of
 notes here: what is on it, where the numbers come from, how often it refreshes, what you can do,
 and the things worth knowing before you trust it.
@@ -35,6 +35,7 @@ and the things worth knowing before you trust it.
 
 | Page | File | What it is for |
 |---|---|---|
+| [Night check](nightcheck.md) | `nightcheck.html` | Is the house shut? Every outside window and door, the locks and the garage, with the answer in one line, and the cameras' last sightings today |
 | [Floor plan](floorplan.md) | `floorplan.html` | The house from above, each room coloured by its lights, open windows and doors, movement and temperature; tap a room to open it |
 | [Room](room.md) | `room.html?room=Name` | One room end to end — lights and sockets with real controls, blinds, sensors, cameras, doors |
 | [Heating](heating.md) | `heating.html` | Every zone, its temperature and its setpoint, with controls |

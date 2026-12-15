@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<!--
+  Filename:    nightcheck.html
+  Description: Night check (3.99.0): one page that answers "is the house
+               shut?". Every outside window and door, the locks and the garage
+               doors, each read from the same device poll as the room pages,
+               with the answer in one line at the top ("All shut", "Kitchen
+               Window is open"). A sensor that cannot be read says so, never
+               "shut". Which devices count is chosen on the page and kept in
+               the settings (key nightCheck, behind the API key); until then
+               every window and door sensor, lock and garage door counts.
+               Under that, the cameras' last sightings today, each a link to
+               the recording. nightcheck-view.js does the reading. The base
+               styles are copied from floorplan.html, as every page declares
+               its own layout.
+  Author:      CliveS & Claude Opus 5.5
+  Date:        15-12-2026
+  Version:     1.1 (15-12-2026, after review and live check: the chooser keeps its own revision
+               and every chosen device; house today; notes)
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="indigo-page-name" content="Night check">
+    <meta name="indigo-page-icon" content="lock">
+    <meta name="indigo-page-description" content="Is the house shut? Every outside window and door, the locks and the garage">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Dashboards">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#5856d6">
+    <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
+    <title>Night check · Dashboards</title>
+<link rel="stylesheet" href="dashboards-theme.css">
+<style>
+:root {
+    --hero-grad: linear-gradient(160deg, rgba(245,166,35,0.07), rgba(88,86,214,0.04) 55%, rgba(255,255,255,0));
+}
+@media (prefers-color-scheme: dark){
+  :root {
+    --hero-grad: linear-gradient(160deg, rgba(255,179,64,0.12), rgba(125,122,255,0.06) 55%, rgba(0,0,0,0));
+}
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{overflow-x:hidden;width:100%;max-width:100vw}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:var(--font-ui);
+  font-size:14px;min-height:100vh;-webkit-overflow-scrolling:touch;
+  padding-top:max(80px, calc(72px + env(safe-area-inset-top)));
+}
+@keyframes live-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+.main{padding:16px;display:flex;flex-direction:column;gap:12px;max-width:940px;margin:0 auto}
+.main > *{min-width:0}
+.sec-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--text-secondary);margin:14px 4px 0}
+.card{
+  background:var(--card-bg);border:1px solid var(--border-soft);
+  border-radius: var(--r-xl);padding:18px;box-shadow:var(--shadow);
+  animation:card-in .4s ease-out both;
+}
+@keyframes card-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.card h2{font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.7px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.card h2 .pill{font-weight:500;text-transform:none;letter-spacing:0;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.muted{color:var(--text-muted)}
+.good{color:var(--on-color)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+
+/* verdict hero */
+.hero{background:var(--card-bg);background-image:var(--hero-grad)}
+.hero-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.hero-icon{font-size:34px;line-height:1}
+.hero-verdict{font-size:24px;font-weight:800;letter-spacing:-.02em}
+.hero-sub{font-size:12.5px;color:var(--text-secondary);margin-top:2px}
+.hero-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:6px 11px;border-radius: var(--r-md);
+  background:var(--card-bg-alt);border:1px solid var(--border-soft);color:var(--text);font-variant-numeric:tabular-nums}
+.chip.good{background:rgba(52,199,89,.14);border-color:rgba(52,199,89,.25);color:var(--on-color)}
+.chip.warn{background:rgba(255,149,0,.14);border-color:rgba(255,149,0,.25);color:var(--warn)}
+.chip.bad{background:rgba(255,69,58,.14);border-color:rgba(255,69,58,.25);color:var(--bad)}
+
+/* gauges */
+.strip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media(max-width:720px){.strip{grid-template-columns:repeat(2,1fr)}}
+.strip.strip-two{grid-template-columns:repeat(2,1fr)}
+.gauge{background:var(--card-bg);border:1px solid var(--border-soft);border-radius: var(--r-lg);padding:14px 16px;box-shadow:var(--shadow)}
+.gauge-lab{font-size:10.5px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.6px}
+.gauge-big{font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:4px;letter-spacing:-.02em}
+.gauge-sub{font-size:11.5px;color:var(--text-muted);margin-top:2px}
+.gauge .bar{margin-top:8px}
+.gauge.warn .gauge-big{color:var(--warn)}
+.gauge.bad .gauge-big{color:var(--bad)}
+
+/* meters / kv */
+.meter{margin-bottom:14px}
+.meter:last-child{margin-bottom:0}
+.bar{height:8px;border-radius:5px;background:var(--track);overflow:hidden}
+.bar-fill{height:100%;border-radius:5px;transition:width .4s ease}
+.kv{display:flex;justify-content:space-between;font-size:12.5px;padding:5px 0;color:var(--text-secondary);border-top:1px solid var(--border-soft)}
+.kv:first-child{border-top:0}
+.kv b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius: var(--r-sm)}
+.badge.good{background:rgba(52,199,89,.16);color:var(--on-color)}
+.badge.warn{background:rgba(255,149,0,.16);color:var(--warn)}
+.badge.bad{background:rgba(255,69,58,.16);color:var(--bad)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:720px){.grid2{grid-template-columns:1fr}}
+.empty{font-size:12.5px;color:var(--text-muted);padding:4px 0}
+
+table.ptable{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+table.ptable th,table.ptable td{text-align:right;padding:7px 6px;border-bottom:1px solid var(--border-soft)}
+table.ptable th:first-child,table.ptable td:first-child{text-align:left}
+table.ptable th{font-size:11px;color:var(--text-secondary);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+table.ptable tr:last-child td{border-bottom:none}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--off-color);margin-right:6px;vertical-align:middle}
+.dot.on{background:var(--on-color)}.dot.off{background:var(--bad)}
+
+details{margin-top:8px}
+summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent)}
+.note{font-size:11px;color:var(--text-muted);margin-top:10px;line-height:1.5}
+.loading{text-align:center;padding:60px 20px;color:var(--text-secondary)}
+.spinner{width:24px;height:24px;border:3px solid var(--off-color);border-top-color:var(--accent);
+  border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Safari / a11y polish */
+html{-webkit-text-size-adjust:100%}
+body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+@supports (min-height:100dvh){body{min-height:100dvh}}
+a,button,input,select,textarea{-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{transition-duration:.01ms !important;animation-duration:.01ms !important;scroll-behavior:auto !important}
+}
+@media(max-width:480px){
+  .main{padding:10px;gap:10px}
+  .card{padding:14px}
+  .gauge-big{font-size:22px}
+  .hero-verdict{font-size:20px}
+}
+
+h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;opacity:.85}
+
+/* ── the status line says when it has stopped ────────────────────────────────
+   A page that has rendered once could never report that it had stopped: the
+   error handler only speaks when #content is EMPTY, so a dead poll left
+   plausible-looking readings on screen with nothing but a quietly frozen clock
+   to say so. Neither CliveS nor I could settle it from what was visible. The
+   dot goes amber and stops pulsing, and the line says how long it has been. */
+.topbar-status.stale{color:var(--warn);font-weight:600}
+.topbar-status.stale .ts::before{color:var(--warn);animation:none}
+
+/* ── why this page does not flash ────────────────────────────────────────────
+   The house `.card` carries `animation:card-in .4s ease-out both` — a fade-up
+   meant as a FIRST-PAINT flourish. These pages replace the whole of #content on
+   every 30-second poll, which recreates every card and replays it, so the
+   entire page faded up from transparent twice a minute. That is the flashing.
+   It runs once now and never again. */
+.card{animation:none}
+#content.first-paint .card{animation:card-in .4s ease-out both}
+
+/* ── Floor plan (3.81.0) ───────────────────────────────────────────────── */
+.fp{width:100%;height:auto;display:block;max-height:78vh}
+.fp-room{fill:var(--card-bg-alt);stroke:var(--text-secondary);stroke-width:3;stroke-linejoin:round;transition:fill .3s}
+.fp-room.lit{fill:color-mix(in srgb, var(--solar) 48%, var(--card-bg))}
+.fp-room.open{stroke:var(--bad);stroke-width:7}
+.fp-room.wet{fill:color-mix(in srgb, var(--grid-exp) 40%, var(--card-bg))}
+.fp-room.unread{stroke-dasharray:14 9}
+.fp-fixture{fill:var(--card-bg);stroke:var(--border);stroke-width:2}
+.fp-fixlab{fill:var(--text-secondary);text-anchor:middle}
+.fp-link{cursor:pointer;outline:none}
+.fp-link:hover .fp-room,.fp-link:focus-visible .fp-room{stroke:var(--accent);stroke-width:6}
+.fp text{text-anchor:middle;pointer-events:none}
+.fp-name{font-weight:700;fill:var(--text)}
+.fp-temp{fill:var(--text);font-variant-numeric:tabular-nums}
+.fp-size{fill:var(--text);font-style:italic;font-variant-numeric:tabular-nums}
+.fp-temp.heat{font-weight:700}
+/* 3.86.0: the radiator tiles' four bands, mixed toward the text colour so a
+   small number stays readable on a white, dark or amber (lit) room. */
+.fp .fp-hum{fill:var(--text-secondary);font-weight:400}
+.fp .t-cold{fill:color-mix(in srgb, #007aff 70%, var(--text))}
+.fp .t-warm{fill:color-mix(in srgb, var(--warn) 60%, var(--text))}
+.fp .t-hot{fill:color-mix(in srgb, var(--bad) 70%, var(--text))}
+.fp .fp-temp.t-cold,.fp .fp-temp.t-warm,.fp .fp-temp.t-hot,.fp tspan.t-cold,.fp tspan.t-warm,.fp tspan.t-hot{font-weight:700}
+.fp-mark{fill:var(--text);font-weight:600}
+.fp-move{fill:var(--move);stroke:var(--card-bg);stroke-width:3}
+.fp-opening{pointer-events:none}
+    .fp-dev{fill:var(--card-bg);stroke:var(--text-secondary);pointer-events:auto}
+    .fp-dev.light.on{fill:var(--solar);stroke:var(--text)}
+    .fp-dev.motion.on{fill:var(--move);stroke:var(--text)}
+    .fp-dev.unread{stroke-dasharray:3 3}
+    .fp-line{stroke:var(--text-secondary);pointer-events:none;opacity:.7}
+.fp-opening .fp-glass{stroke:var(--card-bg)}
+.fp-opening.unread .fp-glass{stroke:var(--text-secondary);stroke-dasharray:6 6}
+.fp-opening .fp-jamb{stroke:var(--text-secondary)}
+.fp-opening .fp-gap{stroke:var(--card-bg)}
+.fp-opening .fp-leaf{stroke:var(--text);stroke-linecap:round}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12px;color:var(--text-secondary)}
+.legend .key{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px}
+.legend i.lit{background:color-mix(in srgb, var(--solar) 48%, var(--card-bg));border:1px solid var(--text-secondary)}
+.legend i.wet{background:color-mix(in srgb, var(--grid-exp) 40%, var(--card-bg));border:1px solid var(--text-secondary)}
+.legend i.unread{background:var(--card-bg-alt);border:2px dashed var(--text-secondary)}
+.legend i.open{background:var(--card-bg-alt);border:3px solid var(--bad)}
+.legend i.mark{background:var(--card-bg);border:2px solid var(--text-secondary);border-radius:50%}
+.legend i.move{background:var(--move);border-radius:50%}
+.legend i.opening{height:4px;border-radius:0;background:var(--card-bg);box-shadow:0 0 0 2px var(--text-secondary)}
+.legend .key.tkey{display:inline}
+.legend .tk.t-cold{color:color-mix(in srgb, #007aff 70%, var(--text))}
+.legend .tk.t-warm{color:color-mix(in srgb, var(--warn) 60%, var(--text))}
+.legend .tk.t-hot{color:color-mix(in srgb, var(--bad) 70%, var(--text))}
+
+.verdict{display:flex;align-items:center;gap:14px}
+.verdict .vicon{font-size:30px;line-height:1;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+.verdict.good .vicon{background:rgba(52,199,89,.16);color:var(--on-color)}
+.verdict.warn .vicon{background:rgba(255,149,0,.16);color:var(--warn)}
+.verdict.bad .vicon{background:rgba(255,69,58,.16);color:var(--bad)}
+.verdict.none .vicon{background:var(--card-bg-alt);color:var(--text-muted)}
+.verdict .vt{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.verdict.bad .vt{color:var(--bad)}
+.verdict.warn .vt{color:var(--warn)}
+.verdict .vs{font-size:13px;color:var(--text-secondary);margin-top:3px;line-height:1.45}
+.rows{list-style:none;display:flex;flex-direction:column}
+.rows li{display:flex;justify-content:space-between;gap:12px;padding:9px 2px;border-bottom:1px solid var(--border-soft);font-size:14px}
+.rows li:last-child{border-bottom:0}
+.rows .rname{font-weight:600}
+.rows .rtext{text-align:right;color:var(--text-secondary)}
+.rows li.open .rtext{color:var(--bad);font-weight:700}
+.rows li.unknown .rtext{color:var(--warn);font-weight:600}
+.rows li a{color:inherit;text-decoration:none;display:flex;justify-content:space-between;gap:12px;width:100%}
+.rows li a .rtext{color:var(--accent)}
+.chooser h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);margin:14px 0 6px}
+.chooser label{display:flex;align-items:center;gap:10px;padding:7px 2px;border-bottom:1px solid var(--border-soft);font-size:14px;cursor:pointer}
+.chooser label input{width:18px;height:18px;flex:none}
+.chooser .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.btn{font:inherit;font-size:13.5px;font-weight:600;padding:9px 14px;border-radius:var(--r-md);border:1px solid var(--border-soft);background:var(--card-bg-alt);color:var(--text);cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent, #fff)}
+.btn[disabled]{opacity:.55;cursor:default}
+.saymsg{font-size:12.5px;margin-top:10px;color:var(--text-secondary)}
+.saymsg.bad{color:var(--bad)}
+.linkbtn{background:none;border:0;padding:0;font:inherit;font-size:13px;font-weight:600;color:var(--accent);cursor:pointer}
+</style>
+<link rel="stylesheet" href="dashboards-chrome.css">
+</head>
+<body>
+<header class="topbar">
+    <div class="hdr-left">
+        <a class="nav-btn" href="menu.html?g=now">&larr; Menu</a>
+    </div>
+    <div class="hdr-center">
+        <h1><span data-icon="lock"></span> Night check</h1>
+        <span class="topbar-status" id="freshness"><span class="ts">Updated <span id="ts">&#8212;</span></span> <span id="cadence">&middot; every few seconds</span></span>
+    </div>
+    <div class="hdr-right">
+        <a class="nav-btn" href="index.html">Home &rarr;</a>
+    </div>
+</header>
+
+<main class="main">
+  <div id="content"><div class="loading"><div class="spinner"></div><p>Connecting&#8230;</p></div></div>
+  <div id="chooser"></div>
+</main>
+
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-auth.js"></script>
+<script src="dashboards-ui.js"></script>
+<script src="dashboards-gate.js"></script>
+<script src="dashboard.js"></script>
+<script src="dashboards-action.js"></script>   <!-- DashAction.doorTile and truthy -->
+<script src="dashboards-controls.js"></script> <!-- DashTile: on/off and "cannot tell" -->
+<script src="nightcheck-view.js"></script>
+<script>
+const POLL_INTERVAL_MS = 5000;            // as the room pages
+const SETUP_EVERY_MS   = 60000;           // the saved choice, in case another screen changed it
+
+if (!window.INDIGO_CONFIG || !window.INDIGO_CONFIG.apiKey) { location.href = "index.html"; }
+
+function esc(t) { return DashUI.esc(t); }
+
+const STALE_AFTER_MS = 30000;             // six missed polls
+let _lastGood = 0;
+function setTs() {
+    const p = n => String(n).padStart(2, "0"), d = new Date();
+    const el = document.getElementById("ts");
+    if (el) el.textContent = p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+    _lastGood = Date.now();
+    markFreshness();
+}
+function markFreshness() {
+    const bar = document.getElementById("freshness"), cad = document.getElementById("cadence");
+    if (!bar || !cad || !_lastGood) return;
+    const age = Date.now() - _lastGood, stale = age > STALE_AFTER_MS;
+    bar.classList.toggle("stale", stale);
+    const down = window.DashGate && DashGate.reason && DashGate.reason() === "unreachable";
+    cad.innerHTML = !stale ? "&middot; every few seconds"
+        : down ? "&middot; can&rsquo;t reach the house"
+        : "&middot; not updating for " + DashUI.ago(age, { words: true });
+}
+setInterval(markFreshness, 5000);
+
+let DEVICES = null, SETUP = null, SETUP_ERR = "", REV = null, SETUP_READ = false;
+let CHOOSER_REV = null;   // the revision the open chooser's ticks came from
+
+async function loadSetup() {
+    try {
+        const r = await DashUI.message("nightCheck", {});
+        SETUP = (r && r.setup) || null;
+        SETUP_ERR = (r && r.error) || "";
+        REV = r ? r.rev : null;
+        SETUP_READ = true;
+    } catch (e) {
+        if (!SETUP_READ) SETUP_ERR = "the saved choice could not be read (" + ((e && e.message) || "no answer") + "), so everything is counted for now";
+    }
+}
+
+/* One writer: identical output touches nothing. */
+let _painted = false, _lastHtml = "";
+function paint(html) {
+    const host = document.getElementById("content");
+    if (!host || html === _lastHtml) return;
+    _lastHtml = html;
+    if (!_painted) host.classList.add("first-paint");
+    host.innerHTML = html;
+    if (!_painted) { _painted = true; setTimeout(() => host.classList.remove("first-paint"), 600); }
+}
+
+const ICON = { good: "&#10003;", warn: "?", bad: "!", none: "&#8211;" };
+
+function rowsHtml(list, openKeys) {
+    return `<ul class="rows">` + list.map(x => {
+        const k = x.r.key, cls = openKeys.indexOf(k) >= 0 ? "open" : k === "unknown" ? "unknown" : "";
+        let text = x.r.words;
+        if (k === "open" && x.r.words === "open" && DashUI.openWords) text = DashUI.openWords(x.id);
+        if (k === "unknown") text = "cannot tell (" + x.r.words + ")";
+        return `<li class="${cls}"><span class="rname">${esc(x.name)}</span><span class="rtext">${esc(text)}</span></li>`;
+    }).join("") + `</ul>`;
+}
+
+/* The house day's date and a time as the camera wrote it ("2026-12-15 18:20:54"). */
+function sightings() {
+    const out = [];
+    // The house's today, not the phone's (a phone abroad is in another day).
+    const today = (() => {
+        if (DashUI.serverNow) { try { return DashUI.serverNow(Date.now()).ymd; } catch (_) {} }
+        const d = new Date(), p = n => String(n).padStart(2, "0"); return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+    })();
+    (DEVICES || []).forEach(d => {
+        if (!d || d.enabled === false || d.deviceTypeId !== "dahuaDetection") return;
+        const last = String((d.states || {}).lastDetection || "");
+        const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(last);
+        if (!m || m[1] !== today) return;
+        out.push({ name: d.name, day: m[1], hh: +m[2], mm: +m[3], ss: m[4], host: d.address || "", sort: m[2] + m[3] + m[4] });
+    });
+    out.sort((a, b) => b.sort.localeCompare(a.sort));
+    return out.slice(0, 6);
+}
+function clock(h, m) {
+    const ap = h < 12 ? "am" : "pm", h12 = h % 12 || 12;
+    return h12 + (m ? ":" + String(m).padStart(2, "0") : "") + ap;
+}
+
+function render() {
+    if (!DEVICES) return;
+    const res = NightCheckView.check(DEVICES, SETUP);
+    const v = res.verdict, r = res.rows;
+    let html = `<section class="card"><div class="verdict ${v.level}" role="status" aria-live="polite">
+        <div class="vicon" aria-hidden="true">${ICON[v.level] || ""}</div>
+        <div><div class="vt">${esc(v.title)}</div>${v.sub ? `<div class="vs">${esc(v.sub)}</div>` : ""}</div></div></section>`;
+    if (r.openings.length) html += `<section class="card"><h2>Windows and doors <span class="pill">${r.openings.length}</span></h2>${rowsHtml(r.openings, ["open"])}</section>`;
+    if (r.locks.length) html += `<section class="card"><h2>Locks</h2>${rowsHtml(r.locks, ["unlocked", "jammed"])}</section>`;
+    if (r.garages.length) html += `<section class="card"><h2>Garage</h2>${rowsHtml(r.garages, ["open"])}</section>`;
+    const seen = sightings();
+    if (seen.length) {
+        html += `<section class="card"><h2>Last seen by the cameras today</h2><ul class="rows">` + seen.map(s => {
+            const q = "recordings.html?" + (s.host ? "camera=" + encodeURIComponent(s.host) + "&" : "") +
+                      "date=" + s.day + "&seen=" + String(s.hh).padStart(2, "0") + ":" + String(s.mm).padStart(2, "0") + ":" + s.ss;
+            return `<li><a href="${esc(q)}"><span class="rname">${esc(s.name)}</span><span class="rtext">${esc(clock(s.hh, s.mm))} &rsaquo;</span></a></li>`;
+        }).join("") + `</ul></section>`;
+    }
+    let note = "";
+    if (SETUP_ERR) note += `<p class="note">${esc(SETUP_ERR.charAt(0).toUpperCase() + SETUP_ERR.slice(1))}.</p>`;
+    if (!res.chosen && !SETUP_ERR) note += `<p class="note">Every window and door sensor, lock and garage door is counted, because none have been chosen. Choose which ones are on the outside of the house, so an inside door or a freezer door is not counted.</p>`;
+    if (res.missing.length) note += `<p class="note">${res.missing.length === 1 ? "One chosen device is" : res.missing.length + " chosen devices are"} no longer in the house, perhaps swapped for a new one. Choose again, ticking the new one.</p>`;
+    html += `<section class="card">${note}<button class="linkbtn" type="button" id="choose-open">${res.chosen ? "Change what is counted" : "Choose what is counted"}</button></section>`;
+    paint(html);
+}
+
+/* The chooser lives outside #content, so the five-second repaint never
+   touches a tick being set. */
+function openChooser() {
+    const box = document.getElementById("chooser");
+    if (!box || !DEVICES) return;
+    CHOOSER_REV = REV;
+    const all = NightCheckView.candidates(DEVICES);
+    const byId = new Map((DEVICES || []).map(d => [Number(d.id), d]));
+    const chosen = SETUP || { openings: [], locks: [], garages: [] };
+    const ticked = new Set(SETUP ? [].concat(chosen.openings, chosen.locks, chosen.garages).map(Number)
+                                 : [].concat(all.openings, all.locks, all.garages).map(d => Number(d.id)));
+    // A chosen device the list would not offer (switched off, gone, or set
+    // through Raw JSON) is shown too, ticked, so a save never drops it unseen.
+    const group = (title, kind, list) => {
+        const ids = new Set(list.map(d => Number(d.id)));
+        const extra = (chosen[kind] || []).map(Number).filter(id => !ids.has(id)).map(id => {
+            const d = byId.get(id);
+            return { id, name: d ? d.name : "Device " + id, note: !d ? " (no longer in the house)" : d.enabled === false ? " (switched off in Indigo)" : "" };
+        });
+        const rows = list.map(d => ({ id: d.id, name: d.name, note: "" })).concat(extra);
+        return rows.length ? `<h3>${esc(title)}</h3>` + rows.map(d =>
+            `<label><input type="checkbox" data-kind="${kind}" value="${d.id}"${ticked.has(Number(d.id)) ? " checked" : ""}> ${esc(d.name)}${d.note ? `<span class="muted">${esc(d.note)}</span>` : ""}</label>`).join("") : "";
+    };
+    box.innerHTML = `<section class="card chooser"><h2>What is counted</h2>
+        <p class="note" style="margin-top:0">Tick the windows and doors to the outside, the locks and the garage doors. Leave out inside doors and things like a freezer door. This is kept for every screen.</p>
+        ${group("Windows and doors", "openings", all.openings)}${group("Locks", "locks", all.locks)}${group("Garage doors", "garages", all.garages)}
+        <div class="btns"><button class="btn primary" type="button" id="choose-save">Save</button>
+        <button class="btn" type="button" id="choose-cancel">Cancel</button>
+        ${SETUP ? `<button class="btn" type="button" id="choose-reset">Count everything again</button>` : ""}</div>
+        <div class="saymsg" id="choose-msg" role="status"></div></section>`;
+    box.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+async function saveChoice(setup) {
+    const msg = document.getElementById("choose-msg");
+    const btns = Array.from(document.querySelectorAll("#chooser button"));
+    btns.forEach(b => b.disabled = true);
+    if (msg) { msg.className = "saymsg"; msg.textContent = "Saving..."; }
+    try {
+        const r = await DashUI.message("saveNightCheck", { setup: setup, rev: CHOOSER_REV });
+        if (r && r.ok) {
+            SETUP = r.setup || null; REV = r.rev; SETUP_ERR = "";
+            document.getElementById("chooser").innerHTML = "";
+            _lastHtml = ""; render();
+            return;
+        }
+        throw new Error((r && r.error) || "the plugin did not say why");
+    } catch (e) {
+        const stale = (e && (e.status === 409 || /changed since this page was opened/.test(e.message || "")));
+        if (msg) { msg.className = "saymsg bad"; msg.textContent = stale
+            ? "Not saved: another screen changed the choice since this list was opened. Press Cancel, then open the list again."
+            : "Not saved: " + ((e && e.message) || "no answer") + "."; }
+        btns.forEach(b => b.disabled = false);
+    }
+}
+document.addEventListener("click", ev => {
+    const t = ev.target;
+    if (!t || !t.id) return;
+    if (t.id === "choose-open") openChooser();
+    else if (t.id === "choose-cancel") document.getElementById("chooser").innerHTML = "";
+    else if (t.id === "choose-reset") saveChoice(null);
+    else if (t.id === "choose-save") {
+        const setup = { openings: [], locks: [], garages: [] };
+        document.querySelectorAll("#chooser input[type=checkbox]:checked").forEach(cb => {
+            setup[cb.dataset.kind].push(Number(cb.value));
+        });
+        saveChoice(setup);
+    }
+});
+
+async function start() {
+    await loadSetup();
+    DashUI.poll(async () => { await loadSetup(); render(); }, SETUP_EVERY_MS);
+    const indigo = new IndigoAPI();
+    DashTile.bind(indigo);
+    const auth = DashUI.authStrikes();
+    indigo.onAuthFailure(auth.fail);
+    indigo.observeAll(d => { DEVICES = d; render(); }, POLL_INTERVAL_MS, undefined, () => { auth.ok(); setTs(); });
+}
+start();
+</script>
+<script src="dashboards-icons.js"></script>
+<script src="a11y.js"></script>
+<script src="standalone-nav.js"></script>
+</body>
+</html>

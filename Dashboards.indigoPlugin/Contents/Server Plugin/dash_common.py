@@ -429,6 +429,58 @@ def clean_floor_plan(raw):
             out["marks"] = mk_out
     return out, ""
 
+# The Night check page (3.99.0): which windows and doors to the outside, which
+# locks and which garage doors answer "is the house shut?". Device ids only.
+# Kept in the settings store as `nightCheck`, set from the page's own chooser
+# or the Settings page's Raw JSON box, and sent by the hidden nightCheck
+# action behind the API key. Absent, the page counts every window and door
+# sensor, every lock and every garage door, and says it has not been chosen.
+NIGHT_CHECK_KINDS = ("openings", "locks", "garages")
+NIGHT_CHECK_MAX = 300
+
+
+def clean_night_check(raw):
+    """(setup or None, error). Each kind a list of device ids, whole numbers
+    above zero, each once, in the order given. None (no error) for nothing at
+    all, which removes the setting; a key that is not one of the three, or a
+    list that is not a list of ids, is refused by name."""
+    if raw is None:
+        return None, ""
+    if not isinstance(raw, dict):
+        return None, "nightCheck must be an object"
+    extra = [k for k in raw if k not in NIGHT_CHECK_KINDS]
+    if extra:
+        return None, f"nightCheck.{extra[0]} is not one of {', '.join(NIGHT_CHECK_KINDS)}"
+    out = {}
+    for kind in NIGHT_CHECK_KINDS:
+        val = raw.get(kind)
+        if val is None:
+            continue
+        if not isinstance(val, list):
+            return None, f"nightCheck.{kind} must be a list of device ids"
+        if len(val) > NIGHT_CHECK_MAX:
+            return None, f"nightCheck.{kind} may hold at most {NIGHT_CHECK_MAX} devices"
+        ids, seen = [], set()
+        for v in val:
+            if isinstance(v, bool):
+                return None, f"nightCheck.{kind} must be a list of device ids"
+            try:
+                n = int(v)
+            except (TypeError, ValueError):
+                return None, f"nightCheck.{kind} must be a list of device ids"
+            if n <= 0 or (isinstance(v, float) and v != n) or (isinstance(v, str) and v.strip() != str(n)):
+                return None, f"nightCheck.{kind} must be a list of device ids"
+            if n not in seen:
+                seen.add(n)
+                ids.append(n)
+        out[kind] = ids
+    if not out:
+        return None, ""
+    for kind in NIGHT_CHECK_KINDS:
+        out.setdefault(kind, [])
+    return out, ""
+
+
 def clean_contact_silent(raw):
     """({"hours": h, "byDevice": {"<id>": h}}, error). The store's
     contactSilent key, cleaned for the pages: `hours` for every sensor,

@@ -8,6 +8,20 @@
         <CallbackMethod>handleFloorPlan</CallbackMethod>
     </Action>
 
+    <!-- POST /message/com.clives.indigoplugin.dashboards/nightCheck/
+         Read-only: what the Night check page counts (3.99.0). -->
+    <Action id="nightCheck" uiPath="hidden">
+        <Name>Night Check</Name>
+        <CallbackMethod>handleNightCheck</CallbackMethod>
+    </Action>
+
+    <!-- POST /message/com.clives.indigoplugin.dashboards/saveNightCheck/
+         Saves the Night check page's choice, with the store's revision (3.99.0). -->
+    <Action id="saveNightCheck" uiPath="hidden">
+        <Name>Save Night Check</Name>
+        <CallbackMethod>handleSaveNightCheck</CallbackMethod>
+    </Action>
+
     <!-- POST /message/com.clives.indigoplugin.dashboards/evoHomeStatus/
          Read-only saved heating timer status; no heating commands. -->
     <Action id="evoHomeStatus" uiPath="hidden">

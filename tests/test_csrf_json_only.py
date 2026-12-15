@@ -111,7 +111,8 @@ def test_exactly_the_state_changing_handlers_are_guarded():
     assert guarded == {"handleSaveDashboardsConfig", "handleEvoHomeAction", "handleLaundryDeadline",
                        "handleVerifyPin", "handleApplyColour", "handleBurnSetupToken",
                        "handleSaveAlertRules", "handleSendTestAlert", "handleWatchCameras",
-                       "handleChargerMode", "handleChargerBoost", "handleLevoitControl"}, guarded
+                       "handleChargerMode", "handleChargerBoost", "handleLevoitControl",
+                       "handleSaveNightCheck"}, guarded
 
 
 def test_every_page_post_to_the_plugin_says_json():

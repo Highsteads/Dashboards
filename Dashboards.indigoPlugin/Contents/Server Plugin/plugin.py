@@ -19,7 +19,7 @@
 #              are not live poll the snapshots.
 # Author:      CliveS & Claude Opus 5.5 (3.78.0-3.97.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
 # Date:        14-12-2026
-# Version:     3.98.0
+# Version:     3.99.0
 #
 # Version history: docs/changelog.md (what each release does, for users) and
 # `git log` (why, for developers). The per-version engineering notes that sat
@@ -104,12 +104,13 @@ except ImportError:
 # ============================================================
 
 PLUGIN_ID         = "com.clives.indigoplugin.dashboards"
-PLUGIN_VERSION = "3.98.0"
+PLUGIN_VERSION = "3.99.0"
 
 import logging
 from dash_common import (  # noqa: E402
     as_bool,
     clean_floor_plan,
+    clean_night_check,
     is_not_used,
     _safe_int_list,
     CAMERA_POLL_SECONDS,
@@ -2169,6 +2170,51 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
             return self._evo_reply({"ok": True, "plan": None, "error": err})
         self._floor_plan_warned = ""
         return self._evo_reply({"ok": True, "plan": plan})
+
+    def handleNightCheck(self, action, dev=None, callerWaitingForResult=True):
+        """POST /message/com.clives.indigoplugin.dashboards/nightCheck/  (3.99.0)
+        Which windows and doors, locks and garage doors the Night check page
+        counts, from the settings store, with the store's revision for a save.
+        setup is null when none has been chosen (the page then counts them
+        all and says so) or when the stored value is bad (the error says why)."""
+        _, reply = self._request_body(action)
+        if reply:
+            return reply
+        setup, err = clean_night_check((getattr(self, "cfg_store", None) or {}).get("nightCheck"))
+        body = {"ok": True, "setup": setup, "rev": self._config_rev()}
+        if err:
+            body["error"] = err
+        return self._evo_reply(body)
+
+    def handleSaveNightCheck(self, action, dev=None, callerWaitingForResult=True):
+        """POST /message/com.clives.indigoplugin.dashboards/saveNightCheck/  (3.99.0)
+        Body {"setup": {openings, locks, garages}, "rev"}. Saves that one
+        setting and nothing else. The revision must be the store's, as for a
+        Settings save, so a page opened before another save cannot write over
+        it; a setup of null removes the choice."""
+        payload, reply = self._request_body(action, changes_state=True)
+        if reply:
+            return reply
+        if str(payload.get("rev", "<none>")) != self._config_rev():
+            return self._evo_reply(
+                {"ok": False, "stale": True,
+                 "error": "the settings have changed since this page was opened, so nothing was "
+                          "saved. Reload the page and choose again"}, status=409)
+        setup, err = clean_night_check(payload.get("setup"))
+        if err:
+            return self._evo_reply({"ok": False, "error": err}, status=400)
+        new = dict(getattr(self, "cfg_store", None) or {})
+        if setup is None:
+            new.pop("nightCheck", None)
+        else:
+            new["nightCheck"] = setup
+        try:
+            self.cfg_store = self._save_config_store(new)
+        except Exception as exc:
+            self.logger.error(f"[Night check] could not save the choice: {exc}")
+            return self._evo_reply({"ok": False, "error": "the choice could not be saved; the event log says why"},
+                                   status=500)
+        return self._evo_reply({"ok": True, "setup": setup, "rev": self._config_rev()})
 
     def handleEvoHomeStatus(self, action, dev=None, callerWaitingForResult=True):
         """Read-only timer status. Never expose the rest of the saved state."""

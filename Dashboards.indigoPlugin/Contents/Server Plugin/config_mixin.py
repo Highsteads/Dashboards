@@ -31,6 +31,7 @@ from dash_common import (
     _safe_int_list,
     clean_contact_silent,
     clean_floor_plan,
+    clean_night_check,
     log,
 )
 from savings_model import clean_savings_settings
@@ -788,6 +789,15 @@ class ConfigMixin:
                 clean.pop("floorPlan", None)
             else:
                 clean["floorPlan"] = fp
+        # 3.99.0: the Night check page's choice, kept or removed the same way.
+        if "nightCheck" in cfg:
+            nc, nc_err = clean_night_check(cfg.get("nightCheck"))
+            if nc_err:
+                return self._evo_reply({"ok": False, "error": nc_err}, status=400)
+            if nc is None:
+                clean.pop("nightCheck", None)
+            else:
+                clean["nightCheck"] = nc
         if cfg.get("contactSilent") is not None:
             silent, silent_err = clean_contact_silent(cfg.get("contactSilent"))
             if silent_err:

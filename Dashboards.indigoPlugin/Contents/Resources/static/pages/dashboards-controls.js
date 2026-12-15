@@ -15,7 +15,7 @@
  *                zone.render(d, opts) / zone.bump(id, dir) and the helpers
  * Author:      CliveS & Claude Opus 5.5
  * Date:        23-09-2026
- * Version:     1.7 (an 'unreachable' error reads 'not answering', not 'error'); 1.6 (a zone's temperature is as old as its last temperature report; seed zeros are
+ * Version:     1.8 (a contact state on a device named window, door or contact makes it a contact sensor, so it is checked for silence; isContact exported); 1.7 (an 'unreachable' error reads 'not answering', not 'error'); 1.6 (a zone's temperature is as old as its last temperature report; seed zeros are
  *              no reading; no demand state, no "Not calling"; notes expire); 1.5 (one "cannot be believed" rule, not answering included; the zone tile uses it;
  *              server times read in the server's zone); 1.4 (a room held by hand says until when); 1.3 (a run of setpoint taps
  *              sends one command; a gateway that is offline is said at once); 1.2 (only the last setpoint press checks); 1.1 (pressDevice)
@@ -91,7 +91,19 @@
      one that checks in more often; 0 is off). Returns the hours of silence
      when over the limit, else 0. Contact sensors only: other devices keep
      other rhythms, and nobody has measured those. */
-  function isContact(d) { return /contact/i.test(String((d && d.deviceTypeId) || '')); }
+  /* A contact sensor: its type says so, or (3.99.0) it has a contact state
+     and its name says window, door or contact. Zigbee2MQTT Bridge makes some
+     window and door sensors a plain z2mSensor (this house's Front Door and
+     Kitchen Window), and those were never checked for silence. The name is
+     needed because its motion, presence and leak sensors carry a contact
+     state too. */
+  function isContact(d) {
+    if (!d) return false;
+    var typ = String(d.deviceTypeId || '');
+    if (/contact/i.test(typ)) return true;
+    if (/occupancy|motion|presence/i.test(typ)) return false;
+    return !!(d.states && 'contact' in d.states) && /\b(contact|window|door)\b/i.test(String(d.name || ''));
+  }
   function silentHours(d, nowMs) {
     if (!d || !isContact(d)) return 0;
     var c = (root.INDIGO_CONFIG || {}).contactSilent;
@@ -577,6 +589,7 @@
     isReachable: isReachable,
     unknownReason: unknownReason,
     silentHours: silentHours,
+    isContact: isContact,
     toggle: toggle,
     pressDevice: pressDevice,
     slide: slide,

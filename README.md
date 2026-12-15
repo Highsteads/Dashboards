@@ -2,13 +2,13 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.98.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.99.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
-**[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 27 pages, and what to do when something goes wrong.
+**[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 28 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.98.0-5856d6" alt="Version 3.98.0">
+<img src="https://img.shields.io/badge/version-3.99.0-5856d6" alt="Version 3.99.0">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
-<img src="https://img.shields.io/badge/pages-27-0a84ff" alt="27 pages">
+<img src="https://img.shields.io/badge/pages-28-0a84ff" alt="28 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
 
 <img src="docs/screenshots/index.png" width="860" alt="The hub — whether anything needs a look, who is home, the heating, the battery and a strip of named camera pictures">
@@ -54,7 +54,7 @@ It needs Indigo 2025.2 and nothing else. Each of these adds to it, and a page th
 
 ## The pages
 
-Twenty-three pages you use, plus four that hold the whole thing together (the menu, Settings, Setup and Guest). Each one has its own page of notes in the guide.
+Twenty-four pages you use, plus four that hold the whole thing together (the menu, Settings, Setup and Guest). Each one has its own page of notes in the guide.
 
 | Page | What it is for |
 |---|---|
@@ -103,11 +103,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.99.0** (15-Dec-2026) - **Night check.** A new page answers "is the house shut?" in one line at the top: "All shut", or the window, door, lock or garage door that is not. Under it, every outside window and door, the locks (read only) and the garage doors, each shut or open with how long it has been open, and the cameras' last sightings today, each a link to the recording. A sensor that is in error or has stopped reporting reads "cannot tell", never shut. Press **Choose what is counted** to tick the windows and doors to the outside, so an inside door or a freezer door is left out; the choice is kept for every screen. The tile is on the menu under Right now.
+
 **3.98.0** (15-Dec-2026) - **Away from home.** When a phone or tablet loses its connection to the house, the pages now say they can't reach the house, where they used to say the Dashboards plugin was restarting, which sent you looking for a fault at home. The Weather, Air, Wi-Fi and access point pages now turn their top bar amber when their readings stop updating, as the other pages already did, and the Weather and Air pages keep the last readings on screen through a dropped connection instead of swapping them for an error. Energy and Cost keep the time of their last good reading instead of showing "Fetch error". A recording that stops playing names a dropped connection as one likely cause.
 
 **3.97.0** (14-Dec-2026) - **Both looks tidied.** Every page was checked in Current and Glass, light and dark, on a phone and a computer, and any words that were hard to read now stand out properly. Grey notes and amber and red warnings are a shade deeper in the light current look. In Glass, words on the see-through cards and the coloured background have their own deeper or paler shades, and status chips read clearly, while red and amber tiles (an open or stuck garage door, the house banner) still look different from each other. In dark mode, open and stuck doors and the house banner have dark words on their pale fills, and moving doors match. Smaller fixes: the battery figure on Energy, the selected camera on Recordings, the Plugs page's chosen column, the Cost page's links and export figures, the Timeline's counts, labels on the Battery plan chart, and long names on the Scenes and Mains pages, which now wrap instead of running off a phone screen.
-
-**3.96.0** (14-Dec-2026) - **Alerts that open the recording.** An alert on a device at one of the cameras' addresses, such as a DahuaEvents person sensor, now carries a link to that camera's recording at the moment it fired: Pushover shows **Watch the recording** under the message, email adds it as a line, a browser notification opens it when tapped, and the Alerts page's recent list offers it too. The Recordings page opens at that moment and plays from a few seconds before. A new **Recording links open at** setting on the Alerts page says which address the link uses; press **Use this device's address** on your phone to set it. Needs recordings set up (3.93.0).
 
 ## Acknowledgements
 
