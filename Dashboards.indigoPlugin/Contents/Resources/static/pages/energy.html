@@ -2394,7 +2394,11 @@ async function fetchStatus() {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     update(await r.json());
   } catch (e) {
-    setText('ts', 'Fetch error: ' + e.message);
+    // The time of the last good reading stays put and the bar turns amber
+    // after 30 s (3.98.0). This used to replace it with "Fetch error: Failed
+    // to fetch", which hid how old the figures were behind a raw message.
+    console.warn('[energy] status poll failed:', e);
+    if (!_lastStatus) setText('ts', 'No reading yet: ' + e.message);
   } finally {
     _statusBusy = false;
   }

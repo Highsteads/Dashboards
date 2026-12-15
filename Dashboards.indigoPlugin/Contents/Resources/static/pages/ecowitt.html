@@ -260,7 +260,7 @@
         </div>
         <div class="hdr-center">
             <h1>Ecowitt Weather</h1>
-            <span class="topbar-status">Updated <span id="ts">—</span> · Next refresh <span id="cdwn">—</span>s</span>
+            <span class="topbar-status" data-live>Updated <span id="ts">—</span> <span class="live-cadence">· Next refresh <span id="cdwn">—</span>s</span></span>
         </div>
         <div class="hdr-right">
             <button class="nav-btn" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Back to top">↑ Top</button>
@@ -282,8 +282,13 @@
     const POLL_INTERVAL_MS = 3000;
     let _lastUpdate = 0;
     function _pad(n) { return String(n).padStart(2, "0"); }
+    // The top bar says when the page has stopped updating (3.98.0): with no
+    // good poll for 15 seconds it turns amber and says so (or that the house
+    // cannot be reached), where it used to sit at "Next 0s" over old readings.
+    const _liveness = DashUI.liveness({ staleAfterMs: 15000 });
     function markRefreshed() {
         _lastUpdate = Date.now();
+        _liveness.mark();
         tickRefreshStatus();
     }
     function tickRefreshStatus() {
@@ -364,19 +369,25 @@
         indigo.onAuthFailure(auth.fail);
         // The error banner REPLACES #content, and the change-callback only
         // fires when device JSON changes — so one failed tick used to wedge
-        // the page on "Connection error" until the next estate-wide change.
+        // the page on its error banner until the next estate-wide change.
         // onOk (every successful poll) clears the banner by re-rendering.
         let _errShown = false;
         indigo.observeAll(d => render(d), POLL_INTERVAL_MS, e => {
             // The last known readings while the plugin restarts: keep them on
             // screen; the "Updated" clock going stale says they are not live.
             if (e && e.fromCache) return;
+            // Readings already on screen stay there: the top bar turns amber
+            // when they stop being fresh (3.98.0). One failed poll on a
+            // patchy phone signal used to wipe the whole page.
+            // Only a failed POLL is kept quiet; a fault drawing the page still
+            // shows (review 15-12-2026).
+            if (_lastUpdate && e instanceof IndigoAPIError) { console.warn("[ecowitt] tick failed:", e); return; }
             _errShown = true;
             const c = document.getElementById("content");
             if (c) c.innerHTML =
-                `<div style="padding:16px;color:#c00">
-                    <strong>Connection error</strong><br>
-                    ${escapeHtml((e && e.message) || String(e))}
+                `<div style="padding:16px">
+                    <strong>No reading yet.</strong> This page asks again every few seconds.<br>
+                    <small>${escapeHtml((e && e.message) || String(e))}</small>
                  </div>`;
             console.error("[ecowitt] tick failed:", e);
         }, d => {

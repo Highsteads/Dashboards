@@ -144,7 +144,7 @@
         </div>
         <div class="hdr-center">
             <h1>Air</h1>
-            <span class="topbar-status">Updated <span id="ts">—</span> · Next refresh <span id="cdwn">—</span>s</span>
+            <span class="topbar-status" data-live>Updated <span id="ts">—</span> <span class="live-cadence">· Next refresh <span id="cdwn">—</span>s</span></span>
         </div>
         <div class="hdr-right">
             <button class="nav-btn" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Back to top">↑ Top</button>
@@ -171,7 +171,11 @@
     const V = window.LevoitView;
     let _lastUpdate = 0;
     function _pad(n) { return String(n).padStart(2, "0"); }
-    function markRefreshed() { _lastUpdate = Date.now(); tickRefreshStatus(); }
+    // The top bar says when the page has stopped updating (3.98.0): with no
+    // good poll for 15 seconds it turns amber and says so (or that the house
+    // cannot be reached), where it used to sit at "Next 0s" over old readings.
+    const _liveness = DashUI.liveness({ staleAfterMs: 15000 });
+    function markRefreshed() { _lastUpdate = Date.now(); _liveness.mark(); tickRefreshStatus(); }
     function tickRefreshStatus() {
         let tsStr = "—";
         if (_lastUpdate) {
@@ -209,9 +213,13 @@
         let _errShown = false;
         indigo.observeAll(d => render(d), POLL_INTERVAL_MS, e => {
             if (e && e.fromCache) return;      // keep the last readings while the plugin restarts
+            // Readings already on screen stay there; the top bar turns amber
+            // when they stop being fresh (3.98.0). One failed poll used to
+            // wipe the page.
+            if (_lastUpdate && e instanceof IndigoAPIError) return;   // a failed poll, not a drawing fault
             _errShown = true;
             const c = document.getElementById("content");
-            if (c) c.innerHTML = `<div class="empty"><strong>Connection error</strong><br>${esc((e && e.message) || String(e))}</div>`;
+            if (c) c.innerHTML = `<div class="empty"><strong>No reading yet.</strong> This page asks again every few seconds.<br><small>${esc((e && e.message) || String(e))}</small></div>`;
             _ids = "";
         }, d => {
             auth.ok();

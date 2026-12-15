@@ -109,6 +109,81 @@ const tests = {
         assert.equal(await g.check(), "down");
     },
 
+    // 3.98.0: "down" says why, so a phone with no signal is not told the
+    // plugin is restarting.
+    async "no answer at all is down because the house is unreachable"() {
+        const g = fresh();
+        RESPONDER = async () => { throw new TypeError("Failed to fetch"); };
+        await g.check();
+        assert.equal(g.reason(), "unreachable");
+        assert.match(g.downWords(), /not answering/);
+        assert.doesNotMatch(g.downWords(), /restarting/);
+    },
+
+    async "a stopping plugin is down because it stopped"() {
+        const g = fresh();
+        RESPONDER = async () => mkResp(200, { v: 1, boot: 10, ts: 500, state: "stopping" });
+        await g.check();
+        assert.equal(g.reason(), "stopped");
+        assert.match(g.downWords(), /restarting/);
+    },
+
+    async "a 5xx is down because the plugin is unwell, not unreachable"() {
+        const g = fresh();
+        RESPONDER = async () => mkResp(500, {});
+        await g.check();
+        assert.equal(g.reason(), "stopped");
+    },
+
+    async "the reason clears when the house answers again"() {
+        const g = fresh();
+        RESPONDER = async () => { throw new TypeError("Failed to fetch"); };
+        await g.check();
+        NOW += C.BACKOFF_MAX_MS + 1;
+        RESPONDER = async () => mkResp(200, { v: 1, boot: 10, ts: 500, state: "run" });
+        assert.equal(await g.check(), "ok");
+        assert.equal(g.reason(), "");
+    },
+
+    async "back online, an unreachable gate looks again at once"() {
+        const g = fresh();
+        RESPONDER = async () => { throw new TypeError("Failed to fetch"); };
+        await g.check(); NOW += 1; await g.check(); NOW += 1;
+        assert.ok(g._state.backoffUntil > NOW, "it is backing off");
+        RESPONDER = async () => mkResp(200, { v: 1, boot: 10, ts: 500, state: "run" });
+        WINDOW_EVENTS.online();
+        assert.equal(await g.check(), "ok", "the next check asks the house straight away");
+    },
+
+    async "back online does not cut short a stopping plugin's back-off"() {
+        const g = fresh();
+        RESPONDER = async () => mkResp(200, { v: 1, boot: 10, ts: 500, state: "stopping" });
+        await g.check();
+        const before = FETCHES;
+        WINDOW_EVENTS.online();
+        NOW += 1;
+        assert.equal(await g.check(), "down");
+        assert.equal(FETCHES, before, "no extra look while the plugin stops");
+    },
+
+    async "a second look that gets no answer is unreachable"() {
+        const g = fresh();
+        g._setSleep(async () => {});
+        NOW = (1e9 + 1000) * 1000;
+        let n = 0;
+        RESPONDER = async () => { n++; if (n === 1) return mkResp(200, { v: 1, boot: 10, ts: 1e9 + 1, state: "run" });
+                                  throw new TypeError("Failed to fetch"); };
+        assert.equal(await g.check(), "down");
+        assert.equal(g.reason(), "unreachable");
+    },
+
+    async "a 404 (no gate) has no reason"() {
+        const g = fresh();
+        RESPONDER = async () => mkResp(404, {});
+        await g.check();
+        assert.equal(g.reason(), "");
+    },
+
     async "a 5xx is down"() {
         const g = fresh();
         RESPONDER = async () => mkResp(500, {});

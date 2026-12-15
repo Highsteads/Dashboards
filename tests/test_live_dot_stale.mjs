@@ -145,4 +145,50 @@ for (const [page, window] of [["index.html", 30000], ["energy.html", 30000],
           /<span data-live>Updated <span id="ts-bot">/.test(hub));
 }
 
+// ── 3.98.0: a page that cannot reach the house says so ──
+{
+    const w = world();
+    let why = "unreachable";
+    w.win.DashGate = { reason: () => why };
+    const bar = fakeBar("&middot; live");
+    const live = w.win.DashUI.liveness({ staleAfterMs: 30000, bars: [bar], now: w.now });
+    live.mark();
+    w.advance(31000);
+    check("stale with no answer from the house says it cannot reach it",
+          bar.cad.innerHTML === "&middot; can&rsquo;t reach the house", bar.cad.innerHTML);
+    why = "stopped";
+    w.advance(5000);
+    check("stale while the plugin restarts still says out of date",
+          bar.cad.innerHTML === "&middot; out of date", bar.cad.innerHTML);
+    live.mark();
+    check("and the next good poll puts the page's words back", bar.cad.innerHTML === "&middot; live");
+    // The page's own countdown moves on between marks; a fresh bar is left alone.
+    bar.cad.innerHTML = "&middot; Next 2s";
+    w.advance(5000);
+    check("a fresh bar is not rewritten, so a running countdown is not put back",
+          bar.cad.innerHTML === "&middot; Next 2s", bar.cad.innerHTML);
+}
+
+// ── 3.98.0: four pages that sat at "Next 0s" through an outage ──
+for (const page of ["ecowitt.html", "levoit.html", "wifi.html", "wifi-ap.html"]) {
+    const src = fs.readFileSync(path.join(PAGES, page), "utf8");
+    const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    check(`${page}: its status bar is watched (data-live + .live-cadence)`,
+          /class="topbar-status" data-live>[\s\S]{0,120}<span class="live-cadence">/.test(src));
+    check(`${page}: it uses the shared helper`, /DashUI\.liveness\(\{\s*staleAfterMs:\s*15000\s*\}\)/.test(code));
+    check(`${page}: marked only where a good poll is recorded`,
+          /function markRefreshed\(\) \{[^}]*_liveness\.mark\(\)/.test(code)
+          && code.split("_liveness.mark()").length - 1 === 1);
+}
+for (const page of ["ecowitt.html", "levoit.html"]) {
+    const src = fs.readFileSync(path.join(PAGES, page), "utf8");
+    check(`${page}: a failed poll leaves readings already shown on screen`,
+          /if \(e && e\.fromCache\) return;[\s\S]{0,600}if \(_lastUpdate && e instanceof IndigoAPIError\)[^\n]*return;/.test(src));
+    check(`${page}: no bare "Connection error" banner`, !/Connection error/.test(src));
+}
+for (const page of ["energy.html", "cost.html"]) {
+    const src = fs.readFileSync(path.join(PAGES, page), "utf8");
+    check(`${page}: a failed poll no longer replaces the time with "Fetch error"`, !/'Fetch error: '/.test(src));
+}
+
 done();

@@ -1309,6 +1309,7 @@ async function refreshVpp() {
 // 3.46.0: "· every 30s" turns amber and says "out of date" after three missed
 // polls, as Mains does (DashUI.liveness).
 const _liveness = DashUI.liveness({ staleAfterMs: 90000 });
+let _costShown = false;   // a good reply has been shown (3.98.0)
 async function load() {
   try {
     const r = await sigenFetch('status');
@@ -1320,9 +1321,13 @@ async function load() {
     if (d && d.error) { setText('ts', 'Error: ' + d.error); return; }
     setText('ts', d.timestamp || new Date().toLocaleTimeString('en-GB'));
     _liveness.mark();
+    _costShown = true;
     render(d);
   } catch (e) {
-    setText('ts', 'Fetch error: ' + e.message);
+    // The last good time stays and the bar turns amber once it is stale
+    // (3.98.0); a raw "Fetch error" used to replace the time.
+    console.warn('[cost] poll failed:', e);
+    if (!_costShown) setText('ts', 'No reading yet: ' + e.message);
   }
 }
 if (!window.INDIGO_CONFIG || !window.INDIGO_CONFIG.apiKey) { location.href = 'index.html'; }

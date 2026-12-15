@@ -26,6 +26,17 @@
 // The pages ship inside the plugin, so the endpoint is always there: a 404
 // is treated as the outage it would be, not as an older plugin (v3.26.0).
 
+// What DashGate's "down" means, in words (3.98.0). A phone that has lost its
+// signal is not looking at a restarting plugin, and used to be told it was.
+// Given `lower`, the words come as they are, for use mid-sentence; without
+// it the first letter is a capital, for a message on its own.
+function _gateDownWords(lower) {
+    const g = window.DashGate;
+    const w = g && typeof g.downWords === "function" ? g.downWords()
+            : "the Dashboards plugin is restarting";
+    return lower ? w : w.charAt(0).toUpperCase() + w.slice(1);
+}
+
 class IndigoAPIError extends Error {
     constructor(msg, status) { super(msg); this.name = "IndigoAPIError"; this.status = status; }
 }
@@ -95,7 +106,7 @@ class IndigoAPI {
         // restarting plugin wedges the whole IWS loop for ~5 minutes.
         if (window.DashGate && path.startsWith("/message/")
                 && await window.DashGate.check() === "down") {
-            const err = new IndigoAPIError("Dashboards plugin is restarting", 0);
+            const err = new IndigoAPIError(_gateDownWords(), 0);
             this._errH.forEach(h => h(err)); throw err;
         }
         const headers = { Authorization: "Bearer " + this._key, Accept: "application/json", ...(opts.headers || {}) };
@@ -286,7 +297,7 @@ class IndigoAPI {
                     cached.fromCache = true;
                     return cached;
                 }
-                throw new IndigoAPIError("Dashboards plugin is restarting", 0);
+                throw new IndigoAPIError(_gateDownWords(), 0);
             }
             if (window.DashGate.bootChanged()) s.sinceTs = 0;
         }
@@ -406,7 +417,7 @@ class IndigoAPI {
                 if (d && d.fromCache) {
                     if (onErr) {
                         const err = new IndigoAPIError(
-                            "Showing the last known states: the Dashboards plugin is restarting", 0);
+                            "Showing the last known states: " + _gateDownWords(true), 0);
                         err.fromCache = true;
                         try { onErr(err); } catch {}
                     }

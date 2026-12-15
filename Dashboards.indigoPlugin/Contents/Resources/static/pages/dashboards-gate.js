@@ -8,7 +8,7 @@
 //              pollers whether it is safe to call /message/ right now.
 // Author:      CliveS & Claude Fable 5
 // Date:        31-07-2026
-// Version:     1.1
+// Version:     1.2
 //
 // Load order: config.js → dashboards-auth.js → dashboards-gate.js → the rest.
 //
@@ -19,6 +19,13 @@
 //   "nogate" — no stamp exists (older plugin, or a host that never had it):
 //              behave exactly as before this file existed. 404 must never
 //              read as "down" or a mixed-version deploy bricks every page.
+//
+// v1.2 (3.98.0): "down" now says WHY. A stamp that could not be fetched at
+// all (no connection, a timeout) is "unreachable"; one that answered but says
+// the plugin is stopping, has frozen, or came back 5xx is "stopped". Away from
+// home a phone that lost its signal was told "the Dashboards plugin is
+// restarting" on every page, which sent the reader looking for a fault in the
+// house. DashGate.reason() and DashGate.downWords() carry the difference.
 //
 // Staleness is judged SKEW-IMMUNE: we never compare the server's ts with the
 // client clock. We track when the ts VALUE last advanced, on the client
@@ -45,10 +52,12 @@
         bootFlag:     false,    // set on boot change, cleared by bootChanged()
         backoffMs:    0,        // 0 = not backing off
         backoffUntil: 0,
+        why:          "",       // when down: "unreachable" (no answer at all) or "stopped"
         inflight:     null      // shared promise so concurrent callers coalesce
     };
 
-    function noteDown() {
+    function noteDown(why) {
+        st.why = why === "unreachable" ? "unreachable" : "stopped";
         st.backoffMs = st.backoffMs ? Math.min(st.backoffMs * 2, BACKOFF_MAX_MS)
                                     : BACKOFF_BASE_MS;
         st.backoffUntil = Date.now() + st.backoffMs;
@@ -57,6 +66,7 @@
     }
 
     function noteOk() {
+        st.why = "";
         st.backoffMs = 0;
         st.backoffUntil = 0;
         st.lastVerdict = "ok";
@@ -111,7 +121,10 @@
     // Wait, then read the stamp once more: has it moved from `ts`?
     const SECOND_LOOK_MS = 2500;
     let _sleep = ms => new Promise(r => setTimeout(r, ms));
+    // "unreachable" when the second look itself got no answer (3.98.0).
+    let _secondLookNoAnswer = false;
     async function movedOnSecondLook(ts) {
+        _secondLookNoAnswer = false;
         try {
             await _sleep(SECOND_LOOK_MS);
             const r = await fetch(STAMP_URL + "?t=" + Date.now(), { cache: "no-store" });
@@ -121,7 +134,7 @@
             if (j.ts === ts) return false;
             st.lastTs = j.ts; st.lastAdvance = Date.now(); st.lastLookAt = Date.now();
             return true;
-        } catch (e) { return false; }
+        } catch (e) { _secondLookNoAnswer = true; return false; }
     }
 
     async function fetchStamp() {
@@ -130,7 +143,7 @@
         try {
             const r = await fetch(STAMP_URL + "?t=" + Date.now(),
                                   { cache: "no-store", signal: ctrl.signal });
-            if (r.status === 404) { st.lastVerdict = "nogate"; return "nogate"; }
+            if (r.status === 404) { st.why = ""; st.lastVerdict = "nogate"; return "nogate"; }
             if (!r.ok) return noteDown();          // 5xx = IWS/plugin unwell
             const j = await r.json();
             if (!j || typeof j.ts !== "number") return noteDown();
@@ -164,7 +177,8 @@
             // second look settles which without trusting either clock: a
             // live writer has moved the stamp on by then.
             if (firstSight && j.ts > 1e9 && (Date.now() / 1000 - j.ts) > 300) {
-                return (await movedOnSecondLook(j.ts)) ? noteOk() : noteDown();
+                return (await movedOnSecondLook(j.ts)) ? noteOk()
+                     : noteDown(_secondLookNoAnswer ? "unreachable" : "stopped");
             }
             // Between two looks, the stamp must have kept up with the clock
             // (3.73.13). A page that looks every five or fifteen minutes
@@ -182,7 +196,7 @@
             if (Date.now() - st.lastAdvance > STALE_MS) return noteDown();
             return noteOk();
         } catch (e) {
-            return noteDown();                     // network error / timeout
+            return noteDown("unreachable");        // network error / timeout
         } finally {
             clearTimeout(timer);
         }
@@ -199,9 +213,25 @@
     function quiet() {
         return _leaving || (typeof document !== "undefined" && document.hidden === true);
     }
+    // Back in signal (3.98.0): a page that could not reach the house backs
+    // off to a minute between looks, so a phone that has just got its
+    // connection back could say "can't reach the house" for up to a minute.
+    // When the browser says it is online again, or the page comes back on
+    // screen, the next check looks at once. Only for "unreachable": a
+    // stopping plugin keeps its back-off, which is what protects IWS.
+    function lookAgainSoon() {
+        if (st.lastVerdict === "down" && st.why === "unreachable") {
+            st.backoffUntil = 0;
+            st.lastFetchAt = 0;
+        }
+    }
     if (typeof window.addEventListener === "function") {
         window.addEventListener("pagehide", () => { _leaving = true; });
-        window.addEventListener("pageshow", () => { _leaving = false; });
+        window.addEventListener("pageshow", () => { _leaving = false; lookAgainSoon(); });
+        window.addEventListener("online", lookAgainSoon);
+    }
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) lookAgainSoon(); });
     }
 
     async function check() {
@@ -229,6 +259,18 @@
             if (!st.bootFlag) return false;
             st.bootFlag = false;
             return true;
+        },
+        // Why the last verdict was "down": "unreachable" when the house did
+        // not answer at all, "stopped" when it answered that the plugin is
+        // stopping or has stalled, "" when not down.
+        reason() {
+            return st.lastVerdict === "down" ? (st.why || "stopped") : "";
+        },
+        // The same, as words: what is wrong, in a phrase a sentence can carry.
+        downWords() {
+            return this.reason() === "unreachable"
+                ? "the house is not answering: this device may have lost its connection, or the server may be down"
+                : "the Dashboards plugin is restarting";
         },
         // Test hook: expose internals so the node suite can drive the clock.
         _state: st,

@@ -1322,7 +1322,8 @@
       // memoises its stamp fetch, so this costs nothing on a healthy plugin.
       if (root.DashGate && typeof root.DashGate.check === 'function'
           && await root.DashGate.check() === 'down') {
-        throw msgError('the Dashboards plugin is restarting', 0, null);
+        throw msgError(typeof root.DashGate.downWords === 'function'
+                       ? root.DashGate.downWords() : 'the Dashboards plugin is restarting', 0, null);
       }
       // ONE deadline covers the headers AND the body (review 02-10-2026): the
       // timer used to stop when the headers arrived, so a reply that stalled
@@ -1789,6 +1790,14 @@
      poll has had its chance. Before the first mark there is nothing to be
      stale about; the page's loading state already says so. */
   var LIVE_STALE_TEXT = '&middot; out of date';
+  /* When the gate's last look got no answer at all, the reader is most likely
+     somewhere with no signal, so say that rather than "out of date" (3.98.0). */
+  var LIVE_UNREACHABLE_TEXT = '&middot; can&rsquo;t reach the house';
+  function liveStaleText() {
+    var g = root.DashGate;
+    return g && typeof g.reason === 'function' && g.reason() === 'unreachable'
+      ? LIVE_UNREACHABLE_TEXT : LIVE_STALE_TEXT;
+  }
   function livenessState(ageMs, staleAfterMs) {
     if (!(ageMs >= 0) || !(staleAfterMs > 0)) return { stale: false };
     return { stale: ageMs > staleAfterMs };
@@ -1817,8 +1826,15 @@
       bars.forEach(function (b) {
         if (b.bar.classList) b.bar.classList.toggle('stale', st.stale);
         if (b.cad) {
-          var want = st.stale ? LIVE_STALE_TEXT : b.fresh;
-          if (b.cad.innerHTML !== want) b.cad.innerHTML = want;
+          // Written only when it changes between fresh and stale (3.98.0).
+          // Comparing against the copy every paint put a page's running
+          // countdown back to the copied value every few seconds.
+          var want = st.stale ? liveStaleText() : b.fresh;
+          var shown = st.stale ? want : 'fresh';
+          if (b.shown !== shown) {
+            if (b.shown !== undefined || b.cad.innerHTML !== want) b.cad.innerHTML = want;
+            b.shown = shown;
+          }
         }
       });
     }

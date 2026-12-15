@@ -58,6 +58,22 @@ function page({ gate = "up", key = "k123", replies = [] } = {}) {
     check("refuses while the plugin restarts, without a request", err && /restarting/.test(err.message) && calls.length === 0);
 }
 {
+    // 3.98.0: the gate's own words reach the caller, so a phone with no
+    // signal is told the house is not answering, not that the plugin restarts.
+    const win = { setTimeout, clearTimeout, setInterval, clearInterval, Date, Math, JSON, Promise,
+                  AbortController, INDIGO_CONFIG: { apiKey: "k" },
+                  DashGate: { check: async () => "down",
+                              downWords: () => "the house is not answering: this device may have lost its connection, or the server may be down" } };
+    win.window = win;
+    win.fetch = async () => { throw new Error("must not fetch"); };
+    vm.createContext(win);
+    vm.runInContext(src, win);
+    let err = null;
+    try { await win.DashUI.message("x"); } catch (e) { err = e; }
+    check("an unreachable house says so, not 'restarting'",
+          err && /not answering/.test(err.message) && !/restarting/.test(err.message), err && err.message);
+}
+{
     const { M, calls } = page({ key: "" });
     let err = null; try { await M("x"); } catch (e) { err = e; }
     check("no key, no request", err && calls.length === 0);

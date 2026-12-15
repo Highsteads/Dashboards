@@ -34,6 +34,10 @@ function loadApi() {
         fetch: async () => { throw new Error("no network in test"); },
         Date: FakeDate,
         console,
+        // For observeAll (3.98.0 test): a page on screen, timers that never fire.
+        document: { hidden: false, addEventListener: () => {}, removeEventListener: () => {} },
+        setInterval: () => 0,
+        clearInterval: () => {},
     };
     vm.createContext(ctx);
     const code = fs.readFileSync(SRC, "utf8") +
@@ -246,6 +250,30 @@ const tests = {
         WIN.DashGate = { check: async () => "down", bootChanged: () => false };
         const api = newApi();
         await assert.rejects(() => api.getDevices(), /restarting/);
+    },
+
+    // 3.98.0: no answer from the house is not a restarting plugin.
+    async "gate down because unreachable says the house is not answering"() {
+        resetStore();
+        WIN.DashGate = { check: async () => "down", bootChanged: () => false,
+                         downWords: () => "the house is not answering: this device may have lost its connection, or the server may be down" };
+        const api = newApi();
+        await assert.rejects(() => api.getDevices(), e => /^The house is not answering/.test(e.message) && !/restarting/.test(e.message));
+    },
+
+    async "the cached list under an unreachable gate names the house, not the plugin"() {
+        resetStore();
+        STORE.devices = new Map([[4, { id: 4, name: "cached" }]]);
+        STORE.lastFull = FakeDate.now();
+        WIN.DashGate = { check: async () => "down", bootChanged: () => false,
+                         downWords: () => "the house is not answering: this device may have lost its connection, or the server may be down" };
+        const api = newApi();
+        let seen = null;
+        const obs = api.observeAll(() => {}, 1e9, e => { seen = e; });
+        await new Promise(r => setTimeout(r, 0)); await new Promise(r => setTimeout(r, 0));
+        obs.stop();
+        assert.ok(seen && seen.fromCache, "the page is told it is looking at the cache");
+        assert.match(seen.message, /^Showing the last known states: the house is not answering/);
     },
 
     async "gate nogate proceeds exactly as before"() {

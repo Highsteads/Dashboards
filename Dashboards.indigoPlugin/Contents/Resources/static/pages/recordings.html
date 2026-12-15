@@ -477,7 +477,8 @@ $("video").addEventListener("error", async () => {
         const fresh = day && (day.clips || []).find(c => c.id === id);
         if (fresh) { play(fresh, at, true); return; }
     }
-    $("perr").textContent = "This recording would not play. The Synology may be busy or the recording gone; pick it again in a moment.";
+    // Away from home the usual cause is the connection, not the Synology (3.98.0).
+    $("perr").textContent = "This recording would not play. The connection may have dropped, the Synology may be busy, or the recording may have gone. Pick it again in a moment.";
 });
 
 $("cams").addEventListener("click", e => {
