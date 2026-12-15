@@ -439,6 +439,34 @@ NIGHT_CHECK_KINDS = ("openings", "locks", "garages")
 NIGHT_CHECK_MAX = 300
 
 
+# Whose device is this? (3.100.0): the names a browser is offered, once, so the
+# commands it sends can carry one. Kept in the settings store as `deviceNames`,
+# sent only by the hidden deviceNames action behind the API key: config.js is
+# public and says no more than whether there are any.
+DEVICE_NAME_LEN = 40
+DEVICE_NAMES_MAX = 20
+
+
+def clean_device_names(raw):
+    """(names, error). One line each, in the order given, each once without
+    regard to case, blanks left out. [] (no error) switches the question off."""
+    if raw is None:
+        return [], ""
+    if not isinstance(raw, list) or not all(isinstance(n, str) for n in raw):
+        return [], "deviceNames must be a list of names"
+    out, seen = [], set()
+    for n in raw:
+        name = " ".join("".join(c if c.isprintable() else " " for c in n).split())
+        if len(name) > DEVICE_NAME_LEN:
+            return [], f"deviceNames: \"{name[:20]}...\" is longer than {DEVICE_NAME_LEN} characters"
+        if name and name.lower() not in seen:
+            seen.add(name.lower())
+            out.append(name)
+    if len(out) > DEVICE_NAMES_MAX:
+        return [], f"deviceNames may hold at most {DEVICE_NAMES_MAX} names"
+    return out, ""
+
+
 def clean_night_check(raw):
     """(setup or None, error). Each kind a list of device ids, whole numbers
     above zero, each once, in the order given. None (no error) for nothing at

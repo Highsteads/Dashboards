@@ -31,6 +31,7 @@ from dash_common import (
     PUBLIC_SUBDIR,
     _safe_int_list,
     clean_contact_silent,
+    clean_device_names,
     log,
 )
 from dash_util import live_pool_size
@@ -377,6 +378,9 @@ class PublishMixin:
         nrt = store.get("notRoomTemp")
         cfg["notRoomTemp"] = _safe_int_list(nrt) if isinstance(nrt, list) else []
         cfg["contactSilent"] = clean_contact_silent(store.get("contactSilent"))[0]
+        # 3.100.0: whether a browser should ask whose device it is. The names
+        # themselves are people's, so they come from the deviceNames action.
+        cfg["askDevice"] = bool(clean_device_names(store.get("deviceNames"))[0])
         # Optional-plugin flags (v3.13.0): heatingControls (the heating page's
         # boost/force panel is wired to EvoHomeControl's action ids) and
         # sigenAvailable (Energy, Cost, Laundry and the hub's Energy card). ONE

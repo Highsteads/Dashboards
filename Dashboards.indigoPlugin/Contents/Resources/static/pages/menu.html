@@ -56,6 +56,8 @@
     <div class="look-row" id="look-row" hidden><span id="look-label">Look on this device</span></div>
     <div class="look-row panel-row" id="panel-row" hidden><span id="panel-label">Wall panel on this device</span></div>
 
+    <div class="look-row device-row" id="device-row" hidden><span id="device-label">Whose device is this?</span></div>
+
     <script src="config.js"></script>
     <script src="dashboards-auth.js"></script>
     <script src="dashboards-ui.js"></script>
@@ -224,6 +226,18 @@
         if (!row || !window.DashUI || !DashUI.panelControls) return;
         const box = DashUI.panelControls();
         box.setAttribute("aria-labelledby", "panel-label");
+        row.appendChild(box);
+        row.hidden = false;
+    })();
+
+    // 3.100.0: the name this browser gives with its commands. Only where the
+    // settings hold some names to choose from.
+    (() => {
+        const row = document.getElementById("device-row");
+        if (!row || !window.DashUI || !DashUI.deviceControls || !window.DashDevice || !DashDevice.on()) return;
+        const box = DashUI.deviceControls();
+        box.setAttribute("role", "group");
+        box.setAttribute("aria-labelledby", "device-label");
         row.appendChild(box);
         row.hidden = false;
     })();

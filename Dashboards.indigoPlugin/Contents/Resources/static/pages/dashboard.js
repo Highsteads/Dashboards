@@ -110,6 +110,8 @@ class IndigoAPI {
             this._errH.forEach(h => h(err)); throw err;
         }
         const headers = { Authorization: "Bearer " + this._key, Accept: "application/json", ...(opts.headers || {}) };
+        // 3.100.0: whose device this is, with anything sent (never with a read).
+        if (opts.method === "POST" && window.DashDevice) Object.assign(headers, window.DashDevice.headers());
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs || _FETCH_TIMEOUT_MS);
         try {

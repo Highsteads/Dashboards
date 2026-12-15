@@ -71,3 +71,8 @@ does the same job.
 - A room icon comes from matching the room's name against a small set of patterns (bed, kitchen,
   bathroom, garage, and so on). An unmatched name gets a plain house icon rather than an empty
   square.
+
+Where the Settings page lists some device names, **Whose device is this?** shows the name this browser
+goes by, with a button to change it (3.100.0). A browser that has not been told asks by itself the first
+time; **Not now** asks again in a week, and **None of these** does not ask again. Safari and a page on the
+iPhone's Home Screen keep separate memories, so each asks once.

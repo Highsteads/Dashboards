@@ -191,6 +191,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             main.appendChild(renderRooms());
             main.appendChild(renderScenes());
             main.appendChild(renderHeatingSensors());
+            main.appendChild(renderDeviceNames());
             main.appendChild(renderSavings());
             main.appendChild(renderSecurity());
             main.appendChild(renderRawJson());
@@ -1039,6 +1040,23 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             return { notRoomTemp: ids, contactSilent: silent };
         }
 
+        // ── whose device is this? (3.100.0) ──────────────────────────────
+        function renderDeviceNames() {
+            const names = Array.isArray(cfg.deviceNames) ? cfg.deviceNames : [];
+            return el(`<section class="card"><h2>Whose device is this?</h2>
+                <div class="hint">List the phones, tablets and computers that use these pages, one to a line, such as
+                    "Sam's iPhone". Each browser then asks once which it is, and sends that name with every command in an
+                    <code>X-Dashboards-Device</code> header, for a server that keeps a record of who sent what. It is a
+                    label, not a login. Leave it blank and nothing is asked or sent.</div>
+                <div class="field"><label for="device-names">Names, one to a line (20 at most)</label>
+                    <textarea id="device-names" rows="6" style="min-height:0;font-family:inherit;font-size:14px" spellcheck="false">${esc(names.join("\n"))}</textarea></div>
+            </section>`);
+        }
+        function collectDeviceNames(root) {
+            const box = root.querySelector("#device-names");
+            return box ? box.value.split("\n").map(n => n.trim()).filter(Boolean) : null;
+        }
+
         // ── security: guest access + control PIN ─────────────────────────
         // The Savings page's figures (3.71.0). All optional: without a cost the
         // page shows what was saved and leaves out how far it has paid back.
@@ -1159,6 +1177,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             const siteIn = main.querySelector("#site-name-in");
             const savings = collectSavings(main);
             const heatSens = collectHeatingSensors(main);
+            const deviceNames = collectDeviceNames(main);
             return {
                 // controlPinSet is derived on load, never a stored key
                 ...Object.fromEntries(Object.entries(cfg || {}).filter(([k]) => k !== "controlPinSet")),
@@ -1166,6 +1185,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                 ...(siteIn ? { siteName: siteIn.value.trim() } : {}),
                 ...(savings ? { savings } : {}),
                 ...(heatSens || {}),
+                ...(deviceNames ? { deviceNames } : {}),
                 cameras:      cams,
                 mainCameras:  mainCams,
                 swapOutHost:  swap,

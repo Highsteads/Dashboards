@@ -82,6 +82,8 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_day_patterns.mjs` | Node contract test for DashCalc.dayPattern / dayPatternCaption / |
 | `test_decisions_2026_11_26.mjs` | The page side of CliveS's answers to the deep review's |
 | `test_decisions_2026_11_26.py` | The server side of CliveS's answers to the deep review's |
+| `test_device_ask.mjs` | Whose device is this? (3.100.0), the browser's side. Drives the |
+| `test_device_names.py` | Whose device is this? (3.100.0), the server's side: the names |
 | `test_diagnostic_banner.py` | Every diagnostic menu dumps the SAME banner, extras included |
 | `test_docs_site.py` | The documentation site (docs/, GitHub Pages) and the README |
 | `test_door_tile.mjs` | Contract test for the hub's state-driven door favourite — |

@@ -8,6 +8,13 @@
         <CallbackMethod>handleFloorPlan</CallbackMethod>
     </Action>
 
+    <!-- POST /message/com.clives.indigoplugin.dashboards/deviceNames/
+         Read-only: the names offered by "Whose device is this?" (3.100.0). -->
+    <Action id="deviceNames" uiPath="hidden">
+        <Name>Device Names</Name>
+        <CallbackMethod>handleDeviceNames</CallbackMethod>
+    </Action>
+
     <!-- POST /message/com.clives.indigoplugin.dashboards/nightCheck/
          Read-only: what the Night check page counts (3.99.0). -->
     <Action id="nightCheck" uiPath="hidden">

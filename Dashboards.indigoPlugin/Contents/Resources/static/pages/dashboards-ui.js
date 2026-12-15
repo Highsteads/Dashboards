@@ -14,7 +14,8 @@
  *              repaints on a 3-second poll without tearing down animations.
  * Author:      CliveS & Claude Opus 5 (v1.0); Claude Fable 5 (v1.1); Claude Opus 5.5 (v1.2)
  * Date:        10-12-2026
- * Version:     1.9 (wall-panel mode: wake lock, back to Home when idle, night clock);
+ * Version:     1.10 (whose device is this: the question and the Menu page's row);
+ *              1.9 (wall-panel mode: wake lock, back to Home when idle, night clock);
  *              1.8 (the header's Menu: one slim row on a phone);
  *              1.7 (the look: current or glass, and the glass tab bar);
  *              1.6 (noteStillWanted: the plugin takes stills only of the
@@ -1344,7 +1345,8 @@
         try {
           var req = root.fetch(MSG_BASE + name + '/', {
             method: 'POST',
-            headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
+            headers: Object.assign({ 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
+              root.DashDevice ? root.DashDevice.headers() : {}),
             body: JSON.stringify(body || {}),
             signal: ctrl ? ctrl.signal : undefined
           });
@@ -2359,6 +2361,121 @@
 
   applyPanel();
 
+  /* ── whose device is this? (3.100.0, CliveS 15-12-2026) ──
+     Asked once in each browser when the settings hold some names: the answer
+     goes with every command this browser sends (dashboards-auth.js,
+     DashDevice), so a server that keeps a record can say whose phone it was.
+     "Not now" and Escape ask again in a week. Never asked of a guest, of a
+     browser being driven by a program (the screenshots), or over a hidden
+     page. A tap in the first half second is not an answer: the question can
+     arrive under a finger already on its way to a tile. */
+  var deviceAsk = { open: null, painters: [] };
+  var DEVICE_TAP_MS = 500;
+
+  function paintDevices() { deviceAsk.painters.forEach(function (fn) { fn(); }); }
+
+  function deviceDialog(names) {
+    if (deviceAsk.open) return deviceAsk.open;
+    var box = doc.createElement('dialog');
+    if (typeof box.showModal !== 'function') return null;
+    var now = root.DashDevice.name(), shownAt = Date.now();
+    box.className = 'dash-ask';
+    box.setAttribute('aria-labelledby', 'dash-ask-title');
+    var h = doc.createElement('h2');
+    h.id = 'dash-ask-title';
+    h.tabIndex = -1;
+    h.textContent = 'Whose device is this?';
+    var p = doc.createElement('p');
+    p.textContent = 'The name goes with every command sent from this browser. '
+      + 'You can change it at the foot of the Menu page.';
+    box.appendChild(h);
+    box.appendChild(p);
+    function finish() {
+      deviceAsk.open = null;
+      if (box.open) box.close();
+      box.remove();
+      paintDevices();
+    }
+    function button(words, cls, act) {
+      var b = doc.createElement('button');
+      b.type = 'button';
+      b.className = cls;
+      b.textContent = words;
+      b.addEventListener('click', function () {
+        if (Date.now() - shownAt < DEVICE_TAP_MS) return;
+        act();
+        finish();
+      });
+      box.appendChild(b);
+      return b;
+    }
+    names.forEach(function (n) {
+      var b = button(n, 'dash-ask-name', function () { root.DashDevice.choose(n); });
+      if (n === now) { b.classList.add('selected'); b.setAttribute('aria-pressed', 'true'); }
+    });
+    button('None of these', 'dash-ask-other', function () { root.DashDevice.choose(''); });
+    button('Not now', 'dash-ask-other', function () { if (!now) root.DashDevice.later(); });
+    box.addEventListener('cancel', function (e) {
+      if (e && e.preventDefault) e.preventDefault();
+      if (!now) root.DashDevice.later();
+      finish();
+    });
+    doc.body.appendChild(box);
+    box.showModal();
+    h.focus();
+    deviceAsk.open = box;
+    return box;
+  }
+
+  async function askDevice() {
+    var r = await message('deviceNames', {});
+    var names = (r && Array.isArray(r.names) ? r.names : []).filter(function (n) {
+      return typeof n === 'string' && n;
+    });
+    return names.length ? deviceDialog(names) : null;
+  }
+
+  function maybeAskDevice() {
+    try {
+      if (!doc || !root.DashDevice || !root.DashDevice.wanted()) return;
+      if (root.navigator && root.navigator.webdriver) return;
+      if (doc.readyState === 'loading') { doc.addEventListener('DOMContentLoaded', maybeAskDevice, { once: true }); return; }
+      if (doc.hidden) { doc.addEventListener('visibilitychange', maybeAskDevice, { once: true }); return; }
+      askDevice().catch(function () { /* no answer now: the next page asks */ });
+    } catch (e) { /* the question must never stop a page loading */ }
+  }
+
+  /* The Menu page's row: the name this browser goes by, and Change. */
+  function deviceControls() {
+    var box = doc.createElement('div');
+    box.className = 'device-controls';
+    var name = doc.createElement('span');
+    name.className = 'device-name';
+    var b = doc.createElement('button');
+    b.type = 'button';
+    b.className = 'nav-btn';
+    b.addEventListener('click', function () {
+      b.disabled = true;
+      askDevice().then(function (shown) {
+        if (!shown) name.textContent = 'No names to choose from. Add some on the Settings page.';
+      }, function (e) {
+        name.textContent = 'Could not get the names: ' + ((e && e.message) || 'no answer');
+      }).then(function () { b.disabled = false; });
+    });
+    box.appendChild(name);
+    box.appendChild(b);
+    function paint() {
+      var n = root.DashDevice ? root.DashDevice.name() : '';
+      name.textContent = n || 'Not set';
+      b.textContent = n ? 'Change' : 'Choose';
+    }
+    deviceAsk.painters.push(paint);
+    paint();
+    return box;
+  }
+
+  maybeAskDevice();
+
   /* ── the header's Menu (3.76.0, CliveS 03-12-2026) ──
      The same idea as Woad's: on a phone the top bar is one slim row, the
      back button, the title and a Menu button, and Menu opens a panel holding
@@ -2580,6 +2697,9 @@
     panelClockText: panelClockText,
     panelNightWords: panelNightWords,
     PANEL_KEY: PANEL_KEY,
+    askDevice: askDevice,
+    maybeAskDevice: maybeAskDevice,
+    deviceControls: deviceControls,
   };
 
   root.DashUI = API;

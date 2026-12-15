@@ -4,7 +4,7 @@
 //              page that talks to the Indigo REST API.
 // Author:      CliveS & Claude Fable 5
 // Date:        11-06-2026
-// Version:     1.3
+// Version:     1.4 (DashDevice: whose device this is, 3.100.0)
 //
 // As of plugin v1.20.0 the server no longer publishes the Indigo API key in
 // config.js — the /public/ namespace is served by IWS with NO authentication
@@ -54,6 +54,50 @@
         location.replace("index.html");
         return true;
     }
+
+    // --- Whose device is this? (v1.4, plugin 3.100.0) -----------------------
+    // The name this browser was given when it asked, sent with each command as
+    // a header so a server that keeps a record can say who sent it. Only a
+    // label: it opens nothing. Off, and nothing is sent, until the settings
+    // hold some names (config.js askDevice). dashboards-ui.js asks the question.
+    var DEVICE_KEY = "dash_device";
+    var DEVICE_AGAIN_MS = 7 * 86400000;          // "Not now" asks again in a week
+    function deviceRead() {
+        try { return JSON.parse(localStorage.getItem(DEVICE_KEY) || "null") || {}; }
+        catch (e) { return {}; }
+    }
+    function deviceWrite(v) {
+        try { localStorage.setItem(DEVICE_KEY, JSON.stringify(v)); return true; }
+        catch (e) { return false; }              // a private window: ask again next time
+    }
+    function deviceOn() {
+        var c = window.INDIGO_CONFIG || {};
+        return c.askDevice === true && !!c.apiKey && !c.guestToken;
+    }
+    window.DashDevice = {
+        on: deviceOn,
+        name: function () {
+            var n = deviceRead().name;
+            return typeof n === "string" ? n : "";
+        },
+        // True when the question has not been answered (or put off lately).
+        wanted: function () {
+            if (!deviceOn()) return false;
+            var d = deviceRead();
+            if (typeof d.name === "string") return false;
+            var since = Date.now() - Number(d.later || 0);
+            return !(d.later && since >= 0 && since < DEVICE_AGAIN_MS);
+        },
+        // "" is an answer too: none of these, so do not ask again.
+        choose: function (name) { return deviceWrite({ name: String(name || "").slice(0, 40) }); },
+        later: function () { return deviceWrite({ later: Date.now() }); },
+        // A header holds plain characters only, so the name is percent-encoded.
+        headers: function () {
+            var n = deviceOn() ? this.name() : "";
+            try { return n ? { "X-Dashboards-Device": encodeURIComponent(n) } : {}; }
+            catch (e) { return {}; }
+        }
+    };
 
     var cfg = window.INDIGO_CONFIG || {};
     var stored = null;

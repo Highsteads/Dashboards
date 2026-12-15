@@ -31,6 +31,7 @@ from dash_common import (
     _safe_int_list,
     clean_contact_silent,
     clean_floor_plan,
+    clean_device_names,
     clean_night_check,
     log,
 )
@@ -798,6 +799,15 @@ class ConfigMixin:
                 clean.pop("nightCheck", None)
             else:
                 clean["nightCheck"] = nc
+        # 3.100.0: the names offered by "Whose device is this?"; none switches it off.
+        if "deviceNames" in cfg:
+            dn, dn_err = clean_device_names(cfg.get("deviceNames"))
+            if dn_err:
+                return self._evo_reply({"ok": False, "error": dn_err}, status=400)
+            if dn:
+                clean["deviceNames"] = dn
+            else:
+                clean.pop("deviceNames", None)
         if cfg.get("contactSilent") is not None:
             silent, silent_err = clean_contact_silent(cfg.get("contactSilent"))
             if silent_err:
