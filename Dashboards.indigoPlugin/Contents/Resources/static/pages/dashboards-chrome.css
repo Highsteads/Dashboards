@@ -222,6 +222,7 @@ header.topbar {
 /* Whose device is this? (3.100.0): the question, and the Menu page's row. Solid
    in both looks, as a blur behind small words makes them hard to read. */
 .dash-ask {
+    margin: auto;   /* the pages' reset takes a dialog's own centring away */
     width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow-y: auto;
     padding: 20px; box-sizing: border-box; color: var(--text);
     background: var(--dash-menu-bg, var(--card-bg));

@@ -189,6 +189,11 @@ console.log("\nthe Menu page's row");
           /id="device-row" hidden/.test(menu) && /DashDevice\.on\(\)\) return;/.test(menu));
 }
 
+{
+    const rule = /\.dash-ask \{([^}]*)\}/.exec(read("dashboards-chrome.css"))[1];
+    check("the question is centred: the pages' reset zeroes a dialog's own margin", /margin: auto;/.test(rule));
+}
+
 console.log("\nthe Settings page");
 {
     const src = read("settings.html");
