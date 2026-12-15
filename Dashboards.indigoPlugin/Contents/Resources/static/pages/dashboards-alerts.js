@@ -47,7 +47,7 @@
  *              "kept back" for an alert that came outside its rule's hours.
  * Author:      CliveS & Claude; Claude Opus 5.5 (2.1)
  * Date:        10-12-2026
- * Version:     2.1
+ * Version:     2.2 (3.101.0: no worker while the Home page is moving on)
  */
 
 (function (root) {
@@ -293,6 +293,9 @@
   var _swReg = null, _swAsked = false;
   function registerWorker() {
     if (_swAsked) return;
+    // 3.101.0: the Home page is moving on to this screen's own page; the
+    // next page registers it, and a fetch cut off here only logs an error.
+    if (root.DASH_HOME_LEAVING) return;
     _swAsked = true;
     try {
       var nav = root.navigator;

@@ -86,6 +86,15 @@ const chosen = () => storage({ dashboards_home: "room.html?room=Kitchen" });
 t = openHome({ store: chosen() });
 check("opened with no page before it: goes to the chosen page", t.went.join() === "room.html?room=Kitchen");
 check("and the tab remembers it has opened", t.session.getItem("dashboards_home_seen") === "1");
+{
+    const w = { localStorage: chosen(), sessionStorage: storage(), URL, document: { referrer: "" },
+                location: { search: "", href: BASE + "index.html", replace() {} } };
+    w.window = w;
+    vm.runInContext(HOME_SRC, vm.createContext(w)); w.DashHome.onHomePage();
+    check("moving on tells the rest of the Home page so", w.DASH_HOME_LEAVING === true);
+    const ALERTS = fs.readFileSync(path.join(PAGES, "dashboards-alerts.js"), "utf8");
+    check("and the alerts code starts no worker then", /if \(root\.DASH_HOME_LEAVING\) return;/.test(ALERTS));
+}
 t = openHome({ store: chosen(), referrer: BASE + "energy.html" });
 check("Home from a page of ours stays on Home", t.went.length === 0);
 t = openHome({ store: chosen(), referrer: BASE + "room.html?room=Kitchen" });

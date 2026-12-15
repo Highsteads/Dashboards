@@ -15,7 +15,8 @@
  *              (what a wall panel left alone goes back to) always moves on.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        15-12-2026
- * Version:     1.1 (the review: only pages that exist, a room page needs its room)
+ * Version:     1.2 (the Home page says it is moving on);
+ *              1.1 (the review: only pages that exist, a room page needs its room)
  */
 (function (root) {
   'use strict';
@@ -95,7 +96,12 @@
         referrer: root.document ? root.document.referrer : '', href: loc.href,
       });
       try { if (root.sessionStorage) root.sessionStorage.setItem(SEEN, '1'); } catch (e) { /* no store */ }
-      if (go) loc.replace(go);
+      if (go) {
+        // The rest of the Home page still loads for a moment; tell it not to
+        // start anything that the move would cut off (dashboards-alerts.js).
+        root.DASH_HOME_LEAVING = true;
+        loc.replace(go);
+      }
     } catch (e) { /* the Home page must always be able to load */ }
   }
 
