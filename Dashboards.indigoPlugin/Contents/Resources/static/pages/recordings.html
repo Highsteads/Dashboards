@@ -430,7 +430,8 @@ async function loadDay(opts) {
         }
         if (every() && !r.detections) {
             // The history could not be read this time: stay, say so, and let
-            // the next refresh try again.
+            // the next refresh try again, a minute on, whatever the day.
+            lastAsked = 0;
             if (opts.quiet && day) return;
             day = r;
             drawDay();
@@ -457,7 +458,9 @@ async function loadDay(opts) {
         if (mine !== asking) return;
         // Keep the list on screen and let the next refresh try again. Once it
         // is old the top bar turns amber and a running recording no longer
-        // says "now" (review 16-12-2026).
+        // says "now" (review 16-12-2026). A failed read is asked again at
+        // the next minute's tick, a past day too (3.106.1).
+        lastAsked = 0;
         if (opts.quiet && day) { drawList(); return; }
         console.error("[Recordings] list failed:", e);
         if (every()) {

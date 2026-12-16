@@ -372,10 +372,13 @@
   /* How often the page asks again for the day it shows (3.106.1). Today,
      or a past day with a recording still being made (one running past
      midnight), grows every minute. Any other past day changes only when the
-     Synology deletes old recordings, so every ten minutes is plenty. */
+     Synology deletes old recordings, so every ten minutes is plenty. A day
+     with no answer yet, or whose sightings could not be read in full, is
+     asked again each minute, as the page says it will be. */
   var REFRESH_MS = 60000, PAST_REFRESH_MS = 10 * 60000;
   function refreshEvery(dayYmd, todayYmd, day) {
     if (!dayYmd || dayYmd === todayYmd) return REFRESH_MS;
+    if (!day || day.detectionsWhy === 'unreadable' || day.detectionsPartial) return REFRESH_MS;
     var clips = day && day.clips;
     if (Array.isArray(clips) && clips.some(function (c) { return c && c.recording; })) return REFRESH_MS;
     return PAST_REFRESH_MS;

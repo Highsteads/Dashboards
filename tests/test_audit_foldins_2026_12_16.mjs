@@ -46,6 +46,20 @@ const c = N.candidates([sensor(1, "Block Door"), sensor(2, "Bleak House Door"), 
                         sensor(7, "Side Door", { deviceTypeId: "zwLockType" })]);
 check(c.openings.map(d => d.id).join() === "2,1,3", "1: Block, Bleak and Waterloo doors are counted, lock, motion and doorbell are not: " + c.openings.map(d => d.id).join());
 
+// 1 (audit of 44b9af0): a stop word may carry a common ending or "un",
+// but must start a word.
+for (const name of ["Back Door Leaks", "Kitchen Door Leaking", "Back Door Waterleak", "Hall Door Motionsensor",
+                    "Front Door Motionsensors", "Hall Door Presences", "Back Door Leaked", "Back Door Waterleaking"]) {
+    check(!DC.isContact(z2m(name)), `1: ${name} is not a contact`);
+}
+for (const name of ["Front Door Locked", "Back Door Unlocked", "Back Door Unlock", "Back Door Tampered", "Kitchen Door Leaking",
+                    "Back Door Waterleak", "Hall Door Motionsensor", "Front Door PIRsensor", "Back Door Locks", "Back Door Leaks", "Back Door Waterleaking"]) {
+    check(N.candidates([sensor(9, name)]).openings.length === 0, `1: ${name} is left out of the windows and doors`);
+}
+for (const name of ["Bleak House Door", "Block Door", "Waterloo Window", "Blocked Door", "Pirate Door"]) {
+    check(N.candidates([sensor(9, name)]).openings.length === 1, `1: ${name} is still counted`);
+}
+
 // ── 2: only a device with a temperature counts as not reading ─────────────
 const now = Date.now(), fresh = Math.floor(now / 1000);
 const dev = (id, o) => Object.assign({ id, name: "Dev " + id, enabled: true, errorState: "", states: {}, onState: false,
@@ -77,14 +91,22 @@ const day = { clips: [{ recording: false }] }, live = { clips: [{ recording: fal
 check(RV.refreshEvery("2026-12-16", "2026-12-16", day) === 60000, "6: today every minute");
 check(RV.refreshEvery("2026-12-15", "2026-12-16", day) === 600000, "6: a past day every ten minutes");
 check(RV.refreshEvery("2026-12-15", "2026-12-16", live) === 60000, "6: a past day still recording every minute");
-check(RV.refreshEvery("2026-12-15", "2026-12-16", null) === 600000 && RV.refreshEvery("", "2026-12-16", null) === 60000,
-      "6: no answer yet on a past day is ten minutes, no day at all is one");
+check(RV.refreshEvery("2026-12-15", "2026-12-16", null) === 60000 && RV.refreshEvery("", "2026-12-16", null) === 60000,
+      "6: a past day with no answer (a failed read) is asked again in a minute");
+check(RV.refreshEvery("2026-12-15", "2026-12-16", { detections: null, detectionsWhy: "unreadable" }) === 60000,
+      "6: a past day whose sightings could not be read is asked again in a minute");
+check(RV.refreshEvery("2026-12-15", "2026-12-16", { clips: [], detectionsPartial: true }) === 60000,
+      "6: a past day with only part of its sightings is asked again in a minute");
 check(RV.dueAgain(0, 1000, 600000), "6: never asked is due");
 check(!RV.dueAgain(1000, 1000 + 60000, 600000) && !RV.dueAgain(1000, 1000 + 540000, 600000), "6: a minute or nine after is not due");
 check(RV.dueAgain(1000, 1000 + 599000, 600000) && RV.dueAgain(1000, 1000 + 61000, 60000), "6: a tick a moment early is due");
 const rp = read("recordings.html");
 check(/if \(!RV\.dueAgain\(lastAsked, Date\.now\(\), cadenceMs\(\)\)\) return;\s*loadDay\(\{ quiet: !!day \}\);/.test(rp) &&
       /const mine = \+\+asking;\s*lastAsked = Date\.now\(\);/.test(rp), "6: the page asks only when due, and notes each ask");
+check(/\} catch \(e\) \{\s*if \(mine !== asking\) return;[\s\S]{0,400}lastAsked = 0;\s*if \(opts\.quiet && day\) \{ drawList\(\); return; \}/.test(rp),
+      "6: a failed read is asked again at the next minute, before the quiet early return");
+check(/if \(every\(\) && !r\.detections\) \{[\s\S]{0,200}lastAsked = 0;\s*if \(opts\.quiet && day\) return;/.test(rp),
+      "6: so is a sightings read that failed");
 check(/function staleMs\(\) \{ return 3\.5 \* cadenceMs\(\); \}/.test(rp) && /staleAfterMs: staleMs \}/.test(rp) &&
       /Date\.now\(\) - lastGood > staleMs\(\)/.test(rp), "6: the list is old after three of its own refreshes are missed");
 

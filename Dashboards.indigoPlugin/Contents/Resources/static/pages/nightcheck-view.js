@@ -39,13 +39,14 @@
   /* Words that make a sensor something other than a window or door,
      whatever its name says: a camera's person at the front door, a doorbell
      press, a motion or leak sensor beside the back door, a freezer door. */
-  /* 3.106.1: in a NAME these are whole words (with a plural s), so a door
-     called "Block", "Bleak House" or "Waterloo" still counts. A TYPE is
-     camelCase (zwLockType, dahuaDetection), so there they are matched
-     anywhere in it. */
+  /* 3.106.1: in a NAME a stop word must start a word, so a door called
+     "Block", "Bleak House" or "Waterloo" still counts. It may carry "un"
+     before it and a common ending after it (Locked, Unlocked, Tampered,
+     Leaking, Waterleak, Motionsensor, PIRsensor). A TYPE is camelCase
+     (zwLockType, dahuaDetection), so there they are matched anywhere in it. */
   var NOT_OPENING_WORDS = 'motion|presence|occupancy|pir|leak|water|person|vehicle|detection|bell|doorbell|smoke|tamper|freezer|fridge|lock';
   var NOT_OPENING = new RegExp(NOT_OPENING_WORDS, 'i');
-  var NOT_OPENING_NAME = new RegExp('(^|[^a-z])(' + NOT_OPENING_WORDS + ')s?([^a-z]|$)', 'i');
+  var NOT_OPENING_NAME = new RegExp('(^|[^a-z])(?:un)?(' + NOT_OPENING_WORDS + ')(?:s|es|ed|ing|sensors?|detectors?|leaks?|leaking)?([^a-z]|$)', 'i');
   /* A window or door sensor: a contact type, or a contact state (some
      Zigbee window sensors are a plain z2mSensor with one), as DashControls
      says. Since review 16-12-2026 also any on/off sensor named window, door

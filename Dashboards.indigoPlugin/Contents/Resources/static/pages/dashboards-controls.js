@@ -101,12 +101,13 @@
      so "Kitchen_Window" counts (\b treats _ as a letter), and a sensor whose
      type or name says it is a leak, water, motion, presence or occupancy
      sensor is never a contact sensor, whatever else its name says. */
-  /* 3.106.1: in a NAME these are whole words (with a plural s), so "Bleak
-     House Door" or "Waterloo Window" is not a leak or water sensor. A TYPE
-     is camelCase (z2mWaterLeak, zwLeakSensorType), so there they are matched
-     anywhere in it. */
+  /* 3.106.1: in a NAME a stop word must start a word, so "Bleak House
+     Door" or "Waterloo Window" is not a leak or water sensor. It may carry a
+     common ending (Leaks, Leaking, Waterleak, Motionsensor). A TYPE is
+     camelCase (z2mWaterLeak, zwLeakSensorType), so there they are matched
+     anywhere in it. Night check's NOT_OPENING_NAME follows the same shape. */
   var NOT_CONTACT = /leak|water|motion|presence|occupancy/i;
-  var NOT_CONTACT_NAME = /(^|[^a-z])(leak|water|motion|presence|occupancy)s?([^a-z]|$)/i;
+  var NOT_CONTACT_NAME = /(^|[^a-z])(leak|water|motion|presence|occupancy)(?:s|es|ed|ing|sensors?|detectors?|leaks?|leaking)?([^a-z]|$)/i;
   function isContact(d) {
     if (!d) return false;
     var typ = String(d.deviceTypeId || ''), name = String(d.name || '');
