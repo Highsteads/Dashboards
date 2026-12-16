@@ -3,8 +3,9 @@
   Filename:    automation.html
   Description: Automation (3.102.0): every variable, schedule and trigger in
                plain lists, grouped by folder, with a search box. 3.103.0: Run
-               now and Switch on/off on schedules and triggers, each asked
-               first, the PIN checked by the plugin; variables read only.
+               now and Switch on/off on schedules and triggers, the switches
+               asked first (3.103.1: Run now goes at once), the PIN checked
+               by the plugin; variables read only.
                The plugin builds the lists (automation_lists.py, hidden action
                automationLists, behind the API key) and says each schedule and
                trigger in words; automation-view.js does the searching and the
@@ -206,7 +207,7 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
   <input class="search" id="search" type="search" placeholder="Search" aria-label="Search the list" autocomplete="off" autocapitalize="off" spellcheck="false">
   <div class="count" id="count" aria-live="polite"></div>
   <div id="content"><div class="loading"><div class="spinner"></div><p>Connecting&#8230;</p></div></div>
-  <p class="note">Each schedule and trigger is said from what Indigo tells a plugin about it, which leaves out its conditions, its actions, the days a schedule keeps to and how long a repeating timer waits. Run now keeps its conditions, so it may do nothing. Every button asks first, and asks for the control PIN when one is set. Variables are read only. Anything set not to show in remote clients is left out.</p>
+  <p class="note">Each schedule and trigger is said from what Indigo tells a plugin about it, which leaves out its conditions, its actions, the days a schedule keeps to and how long a repeating timer waits. Run now goes at once and keeps its conditions, so it may do nothing. Switch off and Switch on ask first. Each asks for the control PIN when one is set. Variables are read only. Anything set not to show in remote clients is left out.</p>
 </main>
 
 <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
@@ -337,7 +338,10 @@ document.getElementById("content").addEventListener("click", async e => {
     if (!row || kind === "variables") return;
     const key = kind + ":" + id;
     if ((STATUS.get(key) || {}).busy) return;
-    if (!confirm(V.askWords(kind, op, row.name, row.autoDelete))) return;
+    // Run now goes at once (3.103.1, CliveS: pressing it is the choice). It
+    // asks only for a schedule that deletes itself after it runs. Switching
+    // still asks: a switch-off by mistake is silent and lasts.
+    if ((op !== "run" || row.autoDelete) && !confirm(V.askWords(kind, op, row.name, row.autoDelete))) return;
     if (LISTS.pin && PIN == null) {
         const p = prompt("Enter the control PIN:");
         if (p == null) return;

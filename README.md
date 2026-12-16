@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.103.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.103.1 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 29 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.103.0-5856d6" alt="Version 3.103.0">
+<img src="https://img.shields.io/badge/version-3.103.1-5856d6" alt="Version 3.103.1">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-29-0a84ff" alt="29 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -105,11 +105,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.103.1** (16-Dec-2026) - **Run now goes at once.** On the Automation page, **Run now** no longer asks "Run ... now?" before it runs: pressing it is the choice. It still asks for a schedule set to delete itself after it runs. **Switch off** and **Switch on** still ask first, because a schedule or trigger switched off by mistake does nothing and says nothing.
+
 **3.103.0** (16-Dec-2026) - **Run and switch from the Automation page.** Each schedule and trigger on the Automation page now has a **Run now** button and a **Switch off** (or **Switch on**) button. Every press asks first, and asks for the control PIN when one is set on the Settings page; the plugin checks the PIN itself, so a page cannot skip it. Run now keeps the schedule's or trigger's conditions, as Indigo's Execute Conditional Actions does, so it may do nothing, and the row says it was sent rather than claiming the actions ran. Each change is written to the event log with the device that sent it. Variables stay read only, and anything set not to show in remote clients is still left out.
 
 **3.102.0** (16-Dec-2026) - **Automation lists.** A new page, **Automation** (on the menu under Setup), lists every Indigo variable, schedule and trigger, grouped by folder, with a search box. Variables show their value now; schedules say when they run in words, such as "Every day 30 minutes before sunrise", and when they run next; triggers say what sets them off, such as "When Hall Door turns on". It only reads, and anything set not to show in remote clients is left out. Indigo does not tell a plugin a schedule's days, a trigger's conditions or either's actions, so the page leaves those out rather than guess.
-
-**3.101.0** (15-Dec-2026) - **Each screen opens on its own page.** At the foot of the Menu page, **Open this device on** picks the page this browser shows when the dashboards are opened: a menu page such as Energy or Night check, or a room. The kitchen tablet can open on the Kitchen and a phone on Energy, while another keeps the usual Home page. Home in the top bar still opens the usual Home page, and a wall panel left alone goes back to the chosen page instead. Like the look, it is this browser's choice alone, and an icon on the iPhone's Home Screen keeps its own choice, separate from Safari's.
 
 ## Acknowledgements
 

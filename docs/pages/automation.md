@@ -35,11 +35,12 @@ Each schedule and trigger has two buttons (3.103.0):
 
 - **Run now** runs its actions now, as Indigo's Execute Conditional Actions does. A trigger runs as
   if its event had happened. Its conditions still apply, so it may do nothing; the row says "Sent at
-  10:52am" rather than claiming the actions ran. A schedule set to delete itself after it runs says
-  so when it asks.
+  10:52am" rather than claiming the actions ran.
 - **Switch off** stops it running until it is switched on again, and **Switch on** starts it again.
 
-Every press asks first. When a control PIN is set on the Settings page, the first press on a visit
+**Run now** goes as soon as you press it; it asks first only for a schedule set to delete itself
+after it runs (3.103.1). **Switch off** and **Switch on** always ask first, because a schedule
+switched off by mistake does nothing and says nothing. When a control PIN is set on the Settings page, the first press on a visit
 asks for it, and the plugin checks it on every press, so a page cannot skip it. A wrong PIN is asked
 for again on the next press. If the house does not answer within a few seconds the row says the
 press may still have happened: look in the event log before pressing again. Each run or switch is written to the Indigo event log, naming the device

@@ -8,7 +8,8 @@
 //              page asks the read-only message and is on the Menu.
 // Author:      CliveS & Claude Opus 5.5
 // Date:        15-12-2026
-// Version:     1.2 (3.103.0: the Run now and Switch buttons, asked first, the PIN)
+// Version:     1.3 (3.103.1: Run now goes at once; the switches still ask)
+//              1.2 (3.103.0: the Run now and Switch buttons, asked first, the PIN)
 //              1.1 (the review: midnight tonight, the year 1, unread items)
 //
 // Run: node tests/test_automation_view.mjs   (exit 0 = pass)
@@ -92,8 +93,11 @@ check("a refusal shows the plugin's words", dw("run", { ok: false, error: "That 
 check("no answer is not success", dw("run", null, "").bad === true && dw("run", undefined, "").text === "No answer from the house.");
 const at = (h, m) => V.clockWords(new Date(2026, 11, 16, h, m));
 check("clock words", at(0, 5) === "12:05am" && at(12, 0) === "12:00pm" && at(21, 7) === "9:07pm" && at(9, 30) === "9:30am");
-check("every button asks first", /if \(!confirm\(V\.askWords\(kind, op, row\.name, row\.autoDelete\)\)\) return;/.test(PAGE)
+check("the switches ask first; Run now only for a self-deleting schedule (3.103.1)",
+      /if \(\(op !== "run" \|\| row\.autoDelete\) && !confirm\(V\.askWords\(kind, op, row\.name, row\.autoDelete\)\)\) return;/.test(PAGE)
       && PAGE.indexOf("confirm(V.askWords") < PAGE.indexOf('DashUI.message("automationControl"'));
+check("a second tap while one is sending is ignored", /if \(\(STATUS\.get\(key\) \|\| \{\}\)\.busy\) return;/.test(PAGE)
+      && PAGE.indexOf("STATUS.get(key) || {}).busy) return;") < PAGE.indexOf("confirm(V.askWords"));
 check("the PIN is asked only when one is set, and forgotten when wrong", /if \(LISTS\.pin && PIN == null\)/.test(PAGE) && /reply\.pinWrong\) PIN = null/.test(PAGE));
 check("variables get no buttons", /if \(kind !== "variables"\) \{\s*const st = STATUS/.test(PAGE) && /kind === "variables"\) return;/.test(PAGE));
 check("what the plugin says goes through esc", /esc\(st\.text\)/.test(PAGE));
