@@ -9,6 +9,8 @@ Every release, newest first. The three most recent also appear under **What's ne
 [README](https://github.com/Highsteads/Dashboards#whats-new). This page is the whole record.
 Dates are day-month-year.
 
+**3.105.0** (16-Dec-2026) - **A fridge or freezer on its room page.** A room's Appliances section can now pair a plug with Appliance Monitor 1.15.0's Fridge or Freezer Monitor. Its card shows the status in the pill (OK, Learning, or a problem such as Running for too long, in red), the plug's watts, whether the compressor is running, and the sentence saying how it is doing against its usual. Watts now come from a plug's `power` state as well as `powerWatts`. A washing machine's card is unchanged.
+
 **3.104.1** (16-Dec-2026) - The Recordings page no longer says recordings are kept as long as the Synology has room: each camera on the Synology keeps them for the days set there (here 20). It now says so.
 
 **3.104.0** (16-Dec-2026) - **Compare and download on the Timeline.** The Timeline's Chart view gains three buttons. **Compare with the day before** (or the week before, or the 30 days before, following the range chosen) draws the same reading over the period before, dashed, on the same axis, so this week can be set against last week. **Add a reading** puts up to two more devices' readings on the same chart, such as a bedroom's temperature against the outside temperature, or the battery against the solar; a reading of a different kind gets its own scale on the right. **Download** saves what is drawn as a spreadsheet (CSV). Under the chart, each reading's average over the range, weighed by how long each value held, or for a switch the share of the time it was on.

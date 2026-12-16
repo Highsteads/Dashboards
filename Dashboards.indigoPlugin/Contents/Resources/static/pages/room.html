@@ -368,6 +368,10 @@
         }
         .appliance-pill.running { background: var(--accent); color: var(--on-accent, #fff); }
         .appliance-pill.ready   { background: #ff9f0a; color: #fff; }
+        /* A fridge or freezer with a problem (Appliance Monitor 1.15.0):
+           the house's warning chip, tinted with the words in the red. */
+        .appliance-pill.problem { background: rgba(255,59,48,.14); color: var(--bad); font-weight: 600; }
+        .appliance-health { font-size: 12px; color: var(--text-secondary); }
         .appliance-meta {
             display: flex; justify-content: space-between;
             font-size: 12px; color: var(--text-secondary);
@@ -1297,9 +1301,18 @@
         const why = (mon && DashTile.unknownReason(mon)) || (cyc && DashTile.unknownReason(cyc)) || "";
         // Pill — cycle state takes priority; falls back to monitor on/off.
         const cycleState = why ? "" : (cst.cycleState || "").toString().toLowerCase();
+        // A fridge or freezer (Appliance Monitor's Fridge or Freezer Monitor,
+        // 1.15.0) has a health in place of a cycle: its own status words in
+        // the pill, red for a problem, and its sentence under the watts.
+        const health = why ? "" : (cst.health || "").toString();
+        const problem = ["meterFault", "plugOff", "runningLong", "notRunning",
+                         "workingHarder"].includes(health);
         let pillCls = "", pillTxt = "—";
         if (why) {
             pillTxt = `— · ${why}`;
+        } else if (health) {
+            pillCls = problem ? "problem" : "";
+            pillTxt = (cst.status || health).toString();
         } else if (cycleState) {
             pillCls =
                 cycleState === "running"   ? "running" :
@@ -1315,8 +1328,8 @@
             pillTxt  = on ? "On" : "Off";
         }
 
-        // Wattage — only if the monitor device exposes powerWatts.
-        const watts = parseFloat(mst.powerWatts);
+        // Wattage — powerWatts (Shelly) or power (a Zigbee plug).
+        const watts = parseFloat(mst.powerWatts != null ? mst.powerWatts : mst.power);
         const hasWatts = !why && isFinite(watts);
         const wattsStr = hasWatts ? `${watts.toFixed(0)} W` : "";
         const live     = hasWatts && watts >= 1.0;
@@ -1333,14 +1346,22 @@
         if (isFinite(lastCost) && lastCost > 0) lastParts.push(`£${lastCost.toFixed(2)}`);
         const lastLine = lastParts.length ? `Last cycle · ${lastParts.join(" · ")}` : "";
 
+        // A fridge says whether its compressor is running beside the watts.
+        const runWords = health && !why
+            ? (cst.runState === "running" ? "Compressor running"
+               : cst.runState === "resting" ? "Compressor resting" : "")
+            : "";
         // Suppress the meta row entirely if there's nothing useful to show.
-        const hasMeta = hasWatts || lastLine;
+        const hasMeta = hasWatts || lastLine || runWords;
         const metaHtml = hasMeta
             ? `<div class="appliance-meta">
                    <span class="appliance-watts ${live ? "live" : ""}">${escapeHtml(wattsStr)}</span>
-                   <span>${escapeHtml(lastLine)}</span>
+                   <span>${escapeHtml(lastLine || runWords)}</span>
                </div>`
             : "";
+        const healthText = health && !why ? (cst.healthText || "").toString() : "";
+        const healthHtml = healthText
+            ? `<div class="appliance-health">${escapeHtml(healthText)}</div>` : "";
 
         return `
             <div class="appliance-card${why ? ' unknown' : ''}">
@@ -1349,6 +1370,7 @@
                     <span class="appliance-pill ${pillCls}">${escapeHtml(pillTxt)}</span>
                 </div>
                 ${metaHtml}
+                ${healthHtml}
             </div>`;
     }
 
