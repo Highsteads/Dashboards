@@ -2,13 +2,13 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.101.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.102.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
-**[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 28 pages, and what to do when something goes wrong.
+**[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 29 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.101.0-5856d6" alt="Version 3.101.0">
+<img src="https://img.shields.io/badge/version-3.102.0-5856d6" alt="Version 3.102.0">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
-<img src="https://img.shields.io/badge/pages-28-0a84ff" alt="28 pages">
+<img src="https://img.shields.io/badge/pages-29-0a84ff" alt="29 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
 
 <img src="docs/screenshots/index.png" width="860" alt="The hub — whether anything needs a look, who is home, the heating, the battery and a strip of named camera pictures">
@@ -54,12 +54,13 @@ It needs Indigo 2025.2 and nothing else. Each of these adds to it, and a page th
 
 ## The pages
 
-Twenty-four pages you use, plus four that hold the whole thing together (the menu, Settings, Setup and Guest). Each one has its own page of notes in the guide.
+Twenty-five pages you use, plus four that hold the whole thing together (the menu, Settings, Setup and Guest). Each one has its own page of notes in the guide.
 
 | Page | What it is for |
 |---|---|
 | **[Hub](docs/pages/hub.md)** | The front page: whether anything needs a look, who is home, the heating, your favourites, the cameras, the battery and the solar day so far |
 | **[Menu](docs/pages/menu.md)** | Every page in one list, with each room as its own entry |
+| **[Night check](docs/pages/nightcheck.md)** | Is the house shut? Every outside window and door, the locks and the garage, with the answer in one line |
 | **[Floor plan](docs/pages/floorplan.md)** | The house from above, each room coloured by its lights, open windows and doors, movement and temperature |
 | **[Room](docs/pages/room.md)** | One room end to end — lights and sockets with real controls, blinds, sensors, cameras and doors |
 | **[Active](docs/pages/active.md)** | Everything that is on right now, across the whole house |
@@ -81,6 +82,7 @@ Twenty-four pages you use, plus four that hold the whole thing together (the men
 | **[System](docs/pages/system-health.md)** | The Indigo Mac's own health, devices in trouble, and what the automation is about to do |
 | **[Wi-Fi](docs/pages/wifi.md)** | Every access point and how hard it is working, with [a page for each one](docs/pages/wifi-ap.md). Needs UniFiHealth |
 | **[Alerts](docs/pages/alerts.md)** | The alert rules, how each one reaches you, and Indigo's recent errors |
+| **[Automation](docs/pages/automation.md)** | Every variable, schedule and trigger in plain lists, with a search box. Read only |
 | **[Settings](docs/pages/settings.md)** | Favourites, links, cameras, rooms, scenes and security, set in the browser |
 | **[Setup](docs/pages/setup.md)** and **[Guest](docs/pages/guest.md)** | Pairing a browser, and pairing a look-only guest device |
 
@@ -103,11 +105,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.102.0** (15-Dec-2026) - **Automation lists.** A new page, **Automation** (on the menu under Setup), lists every Indigo variable, schedule and trigger, grouped by folder, with a search box. Variables show their value now; schedules say when they run in words, such as "Every day 30 minutes before sunrise", and when they run next; triggers say what sets them off, such as "When Hall Door turns on". It only reads, and anything set not to show in remote clients is left out. Indigo does not tell a plugin a schedule's days, a trigger's conditions or either's actions, so the page leaves those out rather than guess.
+
 **3.101.0** (15-Dec-2026) - **Each screen opens on its own page.** At the foot of the Menu page, **Open this device on** picks the page this browser shows when the dashboards are opened: a menu page such as Energy or Night check, or a room. The kitchen tablet can open on the Kitchen and a phone on Energy, while another keeps the usual Home page. Home in the top bar still opens the usual Home page, and a wall panel left alone goes back to the chosen page instead. Like the look, it is this browser's choice alone, and an icon on the iPhone's Home Screen keeps its own choice, separate from Safari's.
 
 **3.100.0** (15-Dec-2026) - **Whose device is this?** List your phones, tablets and computers on the Settings page, such as "Sam's iPhone", and each browser asks once which of them it is. From then on every command sent from that browser, and whatever it asks the plugin, carries the name in an `X-Dashboards-Device` header, so a server or proxy that keeps a record of requests can say whose phone it was. Indigo itself does not show it. Change the answer at the foot of the Menu page. A wall panel is not asked; set its name there. It is a label, not a login, and with no names listed nothing is asked or sent.
-
-**3.99.0** (15-Dec-2026) - **Night check.** A new page answers "is the house shut?" in one line at the top: "All shut", or the window, door, lock or garage door that is not. Under it, every outside window and door, the locks (read only) and the garage doors, each shut or open with how long it has been open, and the cameras' last sightings today, each a link to the recording. A sensor that is in error or has stopped reporting reads "cannot tell", never shut. Press **Choose what is counted** to tick the windows and doors to the outside, so an inside door or a freezer door is left out; the choice is kept for every screen. The tile is on the menu under Right now.
 
 ## Acknowledgements
 

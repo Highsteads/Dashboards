@@ -15,7 +15,8 @@
  *              (what a wall panel left alone goes back to) always moves on.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        15-12-2026
- * Version:     1.2 (the Home page says it is moving on);
+ * Version:     1.3 (3.102.0: the Automation page);
+ *              1.2 (the Home page says it is moving on);
  *              1.1 (the review: only pages that exist, a room page needs its room)
  */
 (function (root) {
@@ -30,7 +31,7 @@
   // sending a Home Screen app, which has no address bar, to a missing page.
   // Never Home itself, the first-run setup or the guest page.
   var SHAPE = /^([a-z0-9][a-z0-9-]*\.html)(\?room=[^&#]+)?$/;
-  var PAGES = ['active.html', 'activity.html', 'alerts.html', 'cameras.html', 'carbon.html',
+  var PAGES = ['active.html', 'activity.html', 'alerts.html', 'automation.html', 'cameras.html', 'carbon.html',
     'cost.html', 'ecowitt.html', 'energy.html', 'floorplan.html', 'flow.html', 'heating.html',
     'history.html', 'laundry.html', 'levoit.html', 'mains.html', 'menu.html', 'meter.html',
     'nightcheck.html', 'plan.html', 'plugs.html', 'presence.html', 'recordings.html',
