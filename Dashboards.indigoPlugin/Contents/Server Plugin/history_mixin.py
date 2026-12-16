@@ -11,7 +11,7 @@
 #              rest) stay on Plugin beside the off-path pool they belong to.
 # Author:      CliveS & Claude Opus 5.5
 # Date:        23-09-2026
-# Version:     1.0
+# Version:     1.1 (3.104.0: offsetHours, a series window that ends in the past)
 
 import json
 import os
@@ -149,8 +149,17 @@ class HistoryMixin:
         action = action if action in ("states", "heating") else "series"
         if action == "heating":
             hours = min(168.0, hours)
+        # How far back the window ENDS (3.104.0): 0 is "up to now"; the
+        # Timeline's compare asks for the same length ending one period ago.
+        try:
+            offset = float(params.get("offsetHours") or 0)
+        except (ValueError, TypeError):
+            offset = 0.0
+        if not math.isfinite(offset) or action != "series":
+            offset = 0.0
+        offset = min(2160.0, max(0.0, offset))
         return {"action": action, "dev_id": dev_id, "state": state,
-                "hours": hours, "max_points": max_points}
+                "hours": hours, "max_points": max_points, "offset": offset}
 
     def _history_query(self, params):
         """Shared core for the Bearer endpoint and the guest passthrough.
@@ -223,17 +232,21 @@ class HistoryMixin:
             if requested not in by_name:
                 raise ValueError(f"state {requested!r} not recorded for device {dev_id}")
             col = hist.quote(requested)
-            hours, max_points = q["hours"], q["max_points"]
+            hours, max_points, offset = q["hours"], q["max_points"], q["offset"]
             bucket = max(60, int(hours * 3600 / max_points))
 
             # PK-range the window before touching it. The ts filter stays as
             # the correctness boundary; the rowid bound is what stops the
             # query full-scanning a multi-million-row table and locking the
-            # SQL Logger out of its own writes (see _pk_window).
-            cutoff = (datetime.now(timezone.utc).replace(tzinfo=None)
-                      - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
-            lo, _hi = self._pk_window(hist, conn, f"device_history_{dev_id}", cutoff)
-            pk_sql, pk_args = self._pk_clause(lo, None)
+            # SQL Logger out of its own writes (see _pk_window). With an
+            # offset (3.104.0) the window also ends in the past, bounded the
+            # same way at both ends.
+            now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+            cutoff = (now_utc - timedelta(hours=hours + offset)).strftime("%Y-%m-%d %H:%M:%S")
+            end_cut = (now_utc - timedelta(hours=offset)).strftime("%Y-%m-%d %H:%M:%S") if offset else None
+            lo, hi = self._pk_window(hist, conn, f"device_history_{dev_id}", cutoff, end_cut)
+            pk_sql, pk_args = self._pk_clause(lo, hi if offset else None)
+            ts_end = f"  AND ts < {hist.utc_now_minus(offset)} " if offset else ""
 
             # `requested` is guaranteed to be an existing column name (checked
             # against the live column list above), so interpolating it is
@@ -245,7 +258,8 @@ class HistoryMixin:
                 f'       min({num}), '
                 f'       max({num}), count(*) '
                 f'FROM {table} '
-                f'WHERE ts >= {hist.utc_now_minus(hours)} '
+                f'WHERE ts >= {hist.utc_now_minus(hours + offset)} '
+                f'{ts_end}'
                 f"  AND {col} IS NOT NULL AND CAST({col} AS TEXT) != '' "
                 f'{pk_sql} '
                 f'GROUP BY bucket ORDER BY bucket', tuple(pk_args))
@@ -274,8 +288,10 @@ class HistoryMixin:
                     before = None       # the chart is still drawn from what is in range
             return {"ok": True, "deviceId": dev_id, "state": requested,
                     "type": by_name[requested]["type"], "backend": hist.backend,
-                    "hours": hours, "bucketSeconds": bucket,
-                    "now": int(datetime.now(timezone.utc).timestamp()), "before": before,
+                    "hours": hours, "bucketSeconds": bucket, "offsetHours": offset,
+                    # "now" is where the window ENDS: now itself, or one
+                    # offset ago for a compare (chartSeries draws to it).
+                    "now": int(datetime.now(timezone.utc).timestamp() - offset * 3600), "before": before,
                     "points": [{"t": int(r[0]), "avg": _f(r[1]), "min": _f(r[2]),
                                 "max": _f(r[3]), "n": int(r[4])} for r in rows]}
         finally:
@@ -338,8 +354,8 @@ class HistoryMixin:
         so two pages asking the same thing share a build and two different
         questions never collide."""
         q = cls._history_params(params)
-        return "history:{}:{}:{}:{!r}:{}".format(
-            q["action"], q["dev_id"] or 0, q["state"], q["hours"], q["max_points"])
+        return "history:{}:{}:{}:{!r}:{}:{!r}".format(
+            q["action"], q["dev_id"] or 0, q["state"], q["hours"], q["max_points"], q["offset"])
 
     def _history_producer(self, params):
         """Run the query on a worker. A ValueError from _history_query means

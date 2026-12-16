@@ -74,11 +74,29 @@ chart: the bucketed average as a line with a lighter band for the lowest and hig
 bucket, so a spike stays a spike. An on/off state is drawn as a step, with the share of time it was
 on. The strip underneath gives the latest, lowest and highest values.
 
+**Compare, more readings and Download (3.104.0).** Under the range buttons:
+
+- **Compare with the day before** draws the same reading over the period before, dashed in the
+  same colour: the day before for 24 h, the week before for 7 days, the 30 days before for 30 days,
+  the 6 hours before for 6 h. It is how to set this week against last week.
+- **Add a reading** puts up to two more readings on the same chart, from any device, such as a
+  bedroom's temperature against the outside temperature. A reading of the same state shares the
+  left-hand scale; a different kind gets its own scale on the right, and every on/off reading
+  shares one on/off scale. Remove takes one off again.
+- **Download** saves what is drawn as a spreadsheet (a CSV file), one row per moment with a column
+  for each reading. With one reading it is the recorded buckets: the average, lowest and highest.
+
+With more than one reading the tooltip shows them all at the moment under your finger, and the
+strip under the chart gives each reading's average over the range, each value weighed by how long
+it held, or for a switch the share of the time it was on. A reading that cannot be read says so
+there, and the others are still drawn.
+
 Data: `historyQuery`. The plugin buckets server-side and turns the window into a row-id range
 before reading anything, so even a 30-day chart of a busy device stays bounded. The state list
 comes from the history table's real columns: a state that has never been logged does not appear,
 which is the correct answer rather than a gap. Rows are written only on change, so the server fills
-forward before bucketing. Timestamps are stored in UTC and drawn in local time.
+forward before bucketing. For the compare, `offsetHours` asks for the same length of window ending
+that many hours ago, bounded by row id at both ends. Timestamps are stored in UTC and drawn in local time.
 
 ## Diary
 

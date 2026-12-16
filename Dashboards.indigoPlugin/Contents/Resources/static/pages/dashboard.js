@@ -377,17 +377,20 @@ class IndigoAPI {
             body: JSON.stringify({ action: "states", deviceId })
         });
     }
-    async getHistory(deviceId, state, hours, maxPoints) {
+    // offsetHours (3.104.0): the same length of window, ending that many hours ago.
+    async getHistory(deviceId, state, hours, maxPoints, offsetHours) {
+        const off = Number(offsetHours) > 0 ? Number(offsetHours) : 0;
         if (this._guest) {
             return this._guestFetch("/guest/history?action=series&deviceId=" + deviceId +
                 "&state=" + encodeURIComponent(state) + "&hours=" + (hours || 24) +
-                "&maxPoints=" + (maxPoints || 240));
+                "&maxPoints=" + (maxPoints || 240) + (off ? "&offsetHours=" + off : ""));
         }
+        const q = { action: "series", deviceId, state, hours: hours || 24, maxPoints: maxPoints || 240 };
+        if (off) q.offsetHours = off;
         return this._fetch("/message/com.clives.indigoplugin.dashboards/historyQuery/", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action: "series", deviceId, state,
-                                   hours: hours || 24, maxPoints: maxPoints || 240 })
+            body: JSON.stringify(q)
         });
     }
     async getVariables() {

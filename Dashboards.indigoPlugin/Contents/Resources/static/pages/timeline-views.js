@@ -10,7 +10,8 @@
                tabs, the Day view and the status line.
   Author:      CliveS & Claude Opus 5.5
   Date:        23-09-2026
-  Version:     1.0
+  Version:     1.1 (3.104.0: Chart compares with the period before, takes up to
+               two more readings, and downloads what is drawn as a spreadsheet)
 */
 (function (root) {
     "use strict";
@@ -267,6 +268,101 @@
         return out;
     }
 
+    /* Pure (3.104.0): the words for the period a compare looks back over. */
+    function compareLabel(hours) {
+        const h = Number(hours) || 24;
+        if (h === 24) return "the day before";
+        if (h === 168) return "the week before";
+        if (h % 24 === 0) return "the " + (h / 24) + " days before";
+        return "the " + h + " hours before";
+    }
+    /* Pure (3.104.0): how far to move the period before onto this one's
+       axis: exactly the offset it was asked with. Not the gap between the two
+       replies' clocks, which are read a second or more apart (one may come
+       from the cache) and put every value a bucket late. */
+    function compareShift(reply, hours) {
+        const off = Number(reply && reply.offsetHours);
+        return (off > 0 ? off : (Number(hours) || 24)) * 3600;
+    }
+    /* Pure (3.104.0): the moments every series is drawn at when there is
+       more than one, so the tooltip can show them side by side: the start,
+       each bucket boundary, and the end. */
+    function gridTimes(start, end, step) {
+        const out = [];
+        if (!(step > 0) || !(end > start)) return out;
+        out.push(start);
+        for (let t = Math.ceil(start / step) * step; t < end; t += step) if (t > start) out.push(t);
+        out.push(end);
+        return out;
+    }
+    /* Pure (3.104.0): a series' value at each of those moments: the last
+       value known by then, as a value holds until it changes (the SQL Logger
+       writes a row only on a change). shift moves an earlier period onto
+       this one's axis. null before the first value. */
+    function onGrid(pts, times, shift) {
+        const src = (pts || []).map(p => ({ t: p.t + (shift || 0), v: p.avg }))
+            .filter(p => p.v != null && isFinite(p.v)).sort((a, b) => a.t - b.t);
+        let i = 0, cur = null;
+        return (times || []).map(t => {
+            while (i < src.length && src[i].t <= t + 1e-6) cur = src[i++].v;
+            return { t, v: cur };
+        });
+    }
+    /* Pure (3.104.0): the average over the time a series is known, each
+       value weighed by how long it held. For an on/off state it is the share
+       of the time it was on. null when nothing is known. */
+    function timeMean(grid) {
+        let sum = 0, known = 0;
+        for (let i = 0; i < (grid || []).length - 1; i++) {
+            const dur = grid[i + 1].t - grid[i].t, v = grid[i].v;
+            if (v == null || !isFinite(v) || !(dur > 0)) continue;
+            sum += v * dur; known += dur;
+        }
+        return known ? sum / known : null;
+    }
+    /* Pure (3.104.0): which y axis each series uses. The first reading's
+       state has the left axis; another reading of the same state shares it;
+       every on/off state shares one on/off axis; anything else gets its own
+       on the right. */
+    function axisIds(series) {
+        const ids = {}, out = [];
+        let n = 0;
+        (series || []).forEach((s, i) => {
+            const k = s.bool ? "\u0000onoff" : "state:" + String(s.state || "");
+            if (!ids[k]) ids[k] = i === 0 ? "y" : "y" + (++n);
+            out.push(ids[k]);
+        });
+        return out;
+    }
+    /* Pure (3.104.0): a spreadsheet (CSV) from a header row and data rows.
+       A cell a spreadsheet could take for a formula (=, +, -, @) is quoted
+       with a leading apostrophe; numbers are written as numbers. */
+    function csvCell(v) {
+        if (v == null) return "";
+        if (typeof v === "number") return isFinite(v) ? String(Math.round(v * 1000) / 1000) : "";
+        let s = String(v);
+        if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+        return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }
+    function csvText(head, rows) {
+        return [head].concat(rows || []).map(r => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+    }
+    /* Pure (3.104.0): "2026-12-16 09:05" in this device's time. */
+    function localStamp(sec) {
+        const d = new Date(sec * 1000);
+        return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    }
+    /* Pure (3.104.0): "2026-12-16T09:05:00Z", so the two 1:30s on the night
+       the clocks go back stay apart in the spreadsheet. */
+    function utcStamp(sec) {
+        return new Date(Math.round(sec) * 1000).toISOString().slice(0, 19) + "Z";
+    }
+    /* Pure (3.104.0): a file name from a label: letters, digits and dashes. */
+    function fileName(label, sec) {
+        const base = String(label || "chart").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "chart";
+        return "timeline-" + base + "-" + localStamp(sec).slice(0, 10) + ".csv";
+    }
+
     function Chart_(el, setStatus) {
         el.innerHTML = `
             <section class="card">
@@ -283,6 +379,12 @@
                     <button class="range-chip" data-h="168">7 days</button>
                     <button class="range-chip" data-h="720">30 days</button>
                 </div>
+                <div class="c-extras"></div>
+                <div class="ranges c-tools">
+                    <button type="button" class="range-chip c-cmp" aria-pressed="false">Compare with the day before</button>
+                    <button type="button" class="range-chip c-add">Add a reading</button>
+                    <button type="button" class="range-chip c-dl" disabled>Download</button>
+                </div>
             </section>
             <section class="card">
                 <div class="chart-wrap"><canvas></canvas></div>
@@ -296,12 +398,16 @@
         const api = new (typeof IndigoAPI !== "undefined" ? IndigoAPI : root.IndigoAPI)();
         let DEVICES = [], byName = {}, chart = null, ready = null, wantState = null;
         const current = { id: 0, state: "", hours: 24, types: {} };
+        // 3.104.0: the compare, up to two more readings, and what Download saves.
+        const MAX_EXTRAS = 2;
+        let compareOn = false, chartMode = "", lastExport = null;
+        const extras = [];               // {id, state, types, states}
         // Request order. Replies render in the order they FINISH, and a
         // 30-day series takes 5-6 s against well under a second for 24 h, so an
         // older, slower reply used to land last and draw 30 days under a lit
         // 24 h chip, or one device's states under another device's name.
         // Every request takes a ticket; only the newest may paint.
-        let drawSeq = 0;
+        let drawSeq = 0, pickSeq = 0;
 
         function prettyState(s) {
             const dev = DEVICES.find(d => d.id === current.id);
@@ -316,17 +422,35 @@
         function noChart(msg) {
             const e = $(".c-empty"); e.hidden = false; e.textContent = msg;
             if (chart) { chart.destroy(); chart = null; }
+            chartMode = "";
             $(".stats").innerHTML = "";
+            setExport(null);
+        }
+        function setExport(x) {
+            lastExport = x;
+            $(".c-dl").disabled = !x;
+        }
+        function devName(id) { return (DEVICES.find(d => d.id === id) || {}).name || ""; }
+        function readingLabel(id, state, types) {
+            const dev = DEVICES.find(d => d.id === id);
+            const m = dev && dev.states && Object.keys(dev.states).find(k => k.toLowerCase().replace(/[^a-z0-9_]/g, "") === state);
+            return (devName(id) || "Device " + id) + " " + (m || state);
         }
         async function pickDevice(id) {
-            const seq = ++drawSeq;
+            // Its own ticket (3.104.0): a draw started by the compare or an
+            // extra reading must not strand this pick on "Loading". ++drawSeq
+            // still stops any draw in flight from painting the old device, and
+            // with no state chosen draw() does nothing until this pick ends.
+            const seq = ++pickSeq;
+            ++drawSeq;
             current.id = id;
+            current.state = "";
             const sel = $("#c-state");
             sel.disabled = true;
             sel.innerHTML = "<option>Loading&hellip;</option>";
             try {
                 const res = await api.getHistoryStates(id);
-                if (seq !== drawSeq) return;            // a later pick or draw owns the chart
+                if (seq !== pickSeq) return;            // a later pick owns the picker
                 const states = res.states || [];
                 current.types = res.types || {};
                 if (!states.length) throw new Error("nothing recorded");
@@ -339,7 +463,7 @@
                 current.state = sel.value;
                 draw();
             } catch (e) {
-                if (seq !== drawSeq) return;
+                if (seq !== pickSeq) return;
                 sel.innerHTML = "<option>&mdash;</option>";
                 const noDb = String((e && e.message) || "").indexOf("SQL Logger") !== -1;
                 setStatus(noDb ? "SQL Logger not running" : "Nothing recorded for that device");
@@ -354,19 +478,32 @@
             // drawn, not whatever the chips say by the time it paints.
             const hours = current.hours;
             setStatus("Loading\u2026");
-            let res;
-            try { res = await api.getHistory(current.id, current.state, hours); }
+            // 3.104.0: the compare and any other readings come in alongside;
+            // one of them failing never costs the main chart.
+            const want = wanted();
+            let res, more = [];
+            try {
+                const all = await Promise.all([api.getHistory(current.id, current.state, hours)].concat(
+                    want.map(w => (w.kind === "cmp"
+                        ? api.getHistory(current.id, current.state, hours, undefined, hours)
+                        : api.getHistory(w.x.id, w.x.state, hours))
+                        .catch(e => ({ __err: (e && e.message) || "no answer" })))));
+                res = all[0]; more = all.slice(1);
+            }
             catch (e) { if (seq === drawSeq) setStatus("Query failed: " + e.message); return; }
             if (seq !== drawSeq) return;
             // To scale, and from the left edge to now (3.73.13). See chartSeries.
             const S = chartSeries(res, Date.now() / 1000);
             const pts = S.pts;
-            if (!pts.length) {
+            if (!pts.length && !want.some(w => w.kind === "x")) {
                 setStatus((DEVICES.find(d => d.id === current.id) || {}).name || "");
                 noChart("Nothing recorded in this range. Try a longer one.");
                 return;
             }
             $(".c-empty").hidden = true;
+            if (want.length && (pts.length || want.some(w => w.kind === "x"))) { drawMulti(res, S, want, more, hours); return; }
+            if (chart && chartMode !== "single") { chart.destroy(); chart = null; }
+            chartMode = "single";
             const xy = k => pts.map(p => ({ x: p.t * 1000, y: p[k] }));
             const avg = pts.map(p => p.avg), mins = pts.map(p => p.min), maxs = pts.map(p => p.max);
             const tickAt = timeTicks(S.start * 1000, S.end * 1000);
@@ -424,16 +561,229 @@
                 const f = v => (v == null ? "&mdash;" : v.toFixed(1));
                 $(".stats").innerHTML = `<span>Latest <b>${f(last)}</b>${sinceTxt}</span><span>Lowest <b>${f(lo)}</b></span><span>Highest <b>${f(hi)}</b></span>`;
             }
+            // Download (3.104.0): what is drawn, the carried-in start and the
+            // carried-on end included (a lamp on all week has no row today).
+            const label = readingLabel(current.id, current.state);
+            setExport({
+                name: fileName(label, S.end),
+                text: isBool
+                    ? csvText(["Time", "Time (UTC)", label + " (share of the time on, 0 to 1)"],
+                              pts.map(p => [localStamp(p.t), utcStamp(p.t), p.avg]))
+                    : csvText(["Time", "Time (UTC)", label + " average", "Lowest", "Highest"],
+                              pts.map(p => [localStamp(p.t), utcStamp(p.t), p.avg, p.min, p.max])),
+            });
             setStatus((DEVICES.find(d => d.id === current.id) || {}).name || "");
+        }
+        function wanted() {
+            const w = [];
+            if (compareOn) w.push({ kind: "cmp" });
+            extras.forEach(x => { if (x.id && x.state) w.push({ kind: "x", x }); });
+            return w;
+        }
+        // More than one series (3.104.0): every series on one time grid, so
+        // the tooltip can line them up; each different state gets its own
+        // axis, and the compare is the main reading's colour, dashed.
+        function drawMulti(res, S, want, more, hours) {
+            const css = getComputedStyle(document.documentElement);
+            const cv = k => css.getPropertyValue(k).trim();
+            const palette = [cv("--accent"), cv("--solar"), cv("--bat")];
+            const muted = css.getPropertyValue("--text-secondary");
+            const gridC = css.getPropertyValue("--border");
+            const clock = d => pad(d.getHours()) + ":" + pad(d.getMinutes());
+            const dayOf = d => d.getDate() + "/" + (d.getMonth() + 1);
+            const step = Number(res.bucketSeconds) || Math.max(60, Math.round(hours * 3600 / 240));
+            const times = gridTimes(S.start, S.end, step);
+            const mainBool = (res.type || current.types[current.state]) === "bool";
+            const mainLabel = readingLabel(current.id, current.state);
+            const series = [{ label: mainLabel, state: current.state, bool: mainBool,
+                              grid: onGrid(S.pts, times, 0), colour: palette[0], cmp: false }];
+            const failed = [];
+            let xi = 0;
+            want.forEach((w, i) => {
+                const r = more[i];
+                const label = w.kind === "cmp" ? mainLabel + ", " + compareLabel(hours) : readingLabel(w.x.id, w.x.state);
+                if (!r || r.__err || r.ok === false) {
+                    failed.push(label + (r && r.__err ? " (" + r.__err + ")" : ""));
+                    return;
+                }
+                const S2 = chartSeries(r, Date.now() / 1000);
+                if (w.kind === "cmp") {
+                    series.push({ label, state: current.state, bool: mainBool,
+                                  grid: onGrid(S2.pts, times, compareShift(r, hours)), colour: palette[0], cmp: true });
+                } else {
+                    xi += 1;
+                    series.push({ label, state: w.x.state, bool: (r.type || w.x.types[w.x.state]) === "bool",
+                                  grid: onGrid(S2.pts, times, 0), colour: palette[xi] || palette[0], cmp: false });
+                }
+            });
+            const axes = axisIds(series);
+            const datasets = series.map((s, i) => ({
+                label: s.label, data: s.grid.map(g => ({ x: g.t * 1000, y: g.v })),
+                borderColor: s.cmp ? s.colour + "99" : s.colour, backgroundColor: s.colour,
+                borderWidth: 2, borderDash: s.cmp ? [6, 4] : [], pointRadius: 0, fill: false,
+                stepped: s.bool ? "before" : false, tension: s.bool ? 0 : 0.25, spanGaps: false,
+                yAxisID: axes[i],
+            }));
+            const scales = {
+                x: { type: "linear", min: S.start * 1000, max: S.end * 1000, grid: { display: false },
+                     afterBuildTicks: axis => { axis.ticks = timeTicks(S.start * 1000, S.end * 1000).map(v => ({ value: v })); },
+                     ticks: { color: muted, autoSkip: true, maxRotation: 0,
+                              callback: v => { const d = new Date(v); return hours <= 48 ? clock(d) : dayOf(d); } } },
+            };
+            axes.forEach((id, i) => {
+                if (scales[id]) return;
+                const first = id === "y";
+                // Each scale says whose it is, in that reading's colour (review).
+                const tc = first ? muted : series[i].colour;
+                const title = { display: true, text: series[i].bool ? "on/off" : prettyFor(i === 0 ? current.id : (want[i - 1] && want[i - 1].x ? want[i - 1].x.id : current.id), series[i].state), color: tc };
+                scales[id] = series[i].bool
+                    ? { position: first ? "left" : "right", min: 0, max: 1, title,
+                        ticks: { stepSize: 1, color: tc, callback: v => (v ? "on" : "off") },
+                        grid: first ? { color: gridC } : { drawOnChartArea: false } }
+                    : { position: first ? "left" : "right", title, ticks: { color: tc },
+                        grid: first ? { color: gridC } : { drawOnChartArea: false } };
+            });
+            if (chart && chartMode !== "multi") { chart.destroy(); chart = null; }
+            chartMode = "multi";
+            chart = root.DashUI.chartRender($("canvas"), {
+                type: "line",
+                data: { datasets },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    interaction: { mode: "index", intersect: false },
+                    plugins: {
+                        legend: { display: true, position: "bottom", labels: { color: muted, boxWidth: 18, boxHeight: 2 } },
+                        tooltip: { callbacks: {
+                            title: items => { const d = new Date(items[0].parsed.x); return (hours <= 48 ? "" : dayOf(d) + " ") + clock(d); },
+                            label: ctx => {
+                                const s = series[ctx.datasetIndex], v = ctx.parsed.y;
+                                return s.label + ": " + (v == null ? "no reading" : s.bool ? (v > 0.5 ? "on" : "off") : v.toFixed(1));
+                            } } },
+                    },
+                    scales,
+                },
+            });
+            const f = v => (v == null || !isFinite(v) ? "&mdash;" : v.toFixed(1));
+            const parts = series.map(s => {
+                const m = timeMean(s.grid);
+                const last = s.grid.slice().reverse().find(g => g.v != null);
+                const what = s.bool ? `on for <b>${m == null ? "&mdash;" : Math.round(m * 100) + "%"}</b> of the time`
+                                    : `averaged <b>${f(m)}</b>`;
+                const now = s.cmp ? "" : s.bool ? `, now <b>${last ? (last.v > 0.5 ? "on" : "off") : "&mdash;"}</b>`
+                                               : `, latest <b>${f(last && last.v)}</b>`;
+                return `<span>${esc(s.label)}: ${what}${now}</span>`;
+            });
+            if (failed.length) parts.push(`<span class="bad">Could not read ${esc(joinLabels(failed))}</span>`);
+            $(".stats").innerHTML = parts.join("");
+            setExport({
+                name: fileName(mainLabel, S.end),
+                text: csvText(["Time", "Time (UTC)"].concat(series.map(s => s.label + (s.bool ? " (share of the time on, 0 to 1)" : ""))),
+                              times.map((t, j) => [localStamp(t), utcStamp(t)].concat(series.map(s => s.grid[j].v)))),
+            });
+            setStatus(devName(current.id));
+        }
+        function prettyFor(id, s) {
+            const dev = DEVICES.find(d => d.id === id);
+            const m = dev && dev.states && Object.keys(dev.states).find(k => k.toLowerCase().replace(/[^a-z0-9_]/g, "") === s);
+            return m || s;
+        }
+        function paintExtras() {
+            // A redraw keeps what is being typed and where (review): the
+            // text lives in x.typed, and focus and caret are put back.
+            const act = document.activeElement;
+            const keep = act && act.id && $(".c-extras").contains(act)
+                ? { id: act.id, a: act.selectionStart, b: act.selectionEnd } : null;
+            $(".c-extras").innerHTML = extras.map((x, i) => `
+                <div class="pickers c-extra" data-i="${i}">
+                    <div><label for="c-xdev${i}">Another reading</label>
+                        <input type="text" class="c-xdev" id="c-xdev${i}" list="c-devlist" placeholder="Start typing a device name&hellip;" value="${esc(x.typed != null ? x.typed : x.id ? devName(x.id) : "")}"></div>
+                    <div><label for="c-xstate${i}">Recorded state</label>
+                        <select class="c-xstate" id="c-xstate${i}"${x.states.length ? "" : " disabled"}>${x.states.length
+                            ? x.states.map(s => `<option value="${esc(s)}"${s === x.state ? " selected" : ""}>${esc(prettyFor(x.id, s))}</option>`).join("")
+                            : `<option>${x.loading ? "Loading&hellip;" : x.note ? esc(x.note) : "&mdash;"}</option>`}</select></div>
+                    <div class="c-rm-wrap"><button type="button" class="range-chip c-rm" aria-label="Remove this reading">Remove</button></div>
+                </div>`).join("");
+            $(".c-add").disabled = extras.length >= MAX_EXTRAS;
+            const back = keep && document.getElementById(keep.id);
+            if (back) { back.focus(); try { if (keep.a != null) back.setSelectionRange(keep.a, keep.b); } catch (e) { /* a select has no caret */ } }
+        }
+        async function pickExtra(x, id) {
+            x.typed = devName(id);
+            x.id = id; x.states = []; x.state = ""; x.types = {}; x.note = ""; x.loading = true;
+            paintExtras();
+            let res;
+            try { res = await api.getHistoryStates(id); }
+            catch (e) { res = null; }
+            if (!extras.includes(x) || x.id !== id) return;      // removed or changed while it loaded
+            x.loading = false;
+            const states = (res && res.states) || [];
+            if (!states.length) { x.note = "Nothing recorded"; paintExtras(); draw(); return; }
+            x.states = states; x.types = res.types || {};
+            x.state = states.includes(current.state) ? current.state
+                    : states.find(s => /onoffstate|temperature|batterysoc|power|humidity|lux/.test(s)) || states[0];
+            paintExtras();
+            draw();
+        }
+        function download(x) {
+            // The byte-order mark makes a spreadsheet read the names as UTF-8.
+            const blob = new Blob(["\ufeff" + x.text], { type: "text/csv;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url; a.download = x.name;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 30000);
         }
         $("#c-dev").addEventListener("change", () => { const id = byName[$("#c-dev").value]; if (id) pickDevice(id); });
         $("#c-state").addEventListener("change", () => { current.state = $("#c-state").value; draw(); });
         el.querySelector(".ranges").addEventListener("click", e => {
             const chip = e.target.closest(".range-chip");
             if (!chip) return;
-            el.querySelectorAll(".range-chip").forEach(c => c.classList.toggle("on", c === chip));
+            el.querySelectorAll(".ranges:not(.c-tools) .range-chip").forEach(c => c.classList.toggle("on", c === chip));
             current.hours = parseFloat(chip.dataset.h);
+            $(".c-cmp").textContent = "Compare with " + compareLabel(current.hours);
             draw();
+        });
+        $(".c-cmp").addEventListener("click", () => {
+            compareOn = !compareOn;
+            $(".c-cmp").classList.toggle("on", compareOn);
+            $(".c-cmp").setAttribute("aria-pressed", String(compareOn));
+            draw();
+        });
+        $(".c-add").addEventListener("click", () => {
+            if (extras.length >= MAX_EXTRAS) return;
+            extras.push({ id: 0, state: "", types: {}, states: [] });
+            paintExtras();
+            const inp = $("#c-xdev" + (extras.length - 1));
+            if (inp) inp.focus();
+        });
+        $(".c-dl").addEventListener("click", () => { if (lastExport) download(lastExport); });
+        $(".c-extras").addEventListener("change", e => {
+            const row = e.target.closest(".c-extra");
+            if (!row) return;
+            const x = extras[Number(row.dataset.i)];
+            if (!x) return;
+            if (e.target.classList.contains("c-xdev")) {
+                const id = byName[e.target.value];
+                x.typed = e.target.value;
+                if (id) pickExtra(x, id);
+            } else if (e.target.classList.contains("c-xstate")) {
+                x.state = e.target.value;
+                draw();
+            }
+        });
+        $(".c-extras").addEventListener("input", e => {
+            const row = e.target.closest(".c-extra");
+            if (row && e.target.classList.contains("c-xdev") && extras[Number(row.dataset.i)]) extras[Number(row.dataset.i)].typed = e.target.value;
+        });
+        $(".c-extras").addEventListener("click", e => {
+            const b = e.target.closest(".c-rm");
+            if (!b) return;
+            const i = Number(b.closest(".c-extra").dataset.i);
+            const had = extras[i] && extras[i].id && extras[i].state;
+            extras.splice(i, 1);
+            paintExtras();
+            $(".c-add").focus();                 // the row and its button are gone (review)
+            if (had) draw();
         });
         return {
             show() {
@@ -488,5 +838,6 @@
     }
 
     root.TimelineViews = { nights: Nights, chart: Chart_, diary: Diary,
-                           _t: { presenceAge, chartSeries, onShare, timeTicks } };
+                           _t: { presenceAge, chartSeries, onShare, timeTicks, compareLabel, compareShift, gridTimes,
+                                 onGrid, timeMean, axisIds, csvCell, csvText, localStamp, utcStamp, fileName } };
 })(typeof window !== "undefined" ? window : globalThis);

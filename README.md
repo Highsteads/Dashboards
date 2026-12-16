@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.103.1 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.104.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 29 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.103.1-5856d6" alt="Version 3.103.1">
+<img src="https://img.shields.io/badge/version-3.104.0-5856d6" alt="Version 3.104.0">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-29-0a84ff" alt="29 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -105,11 +105,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.104.0** (16-Dec-2026) - **Compare and download on the Timeline.** The Timeline's Chart view gains three buttons. **Compare with the day before** (or the week before, or the 30 days before, following the range chosen) draws the same reading over the period before, dashed, on the same axis, so this week can be set against last week. **Add a reading** puts up to two more devices' readings on the same chart, such as a bedroom's temperature against the outside temperature, or the battery against the solar; a reading of a different kind gets its own scale on the right. **Download** saves what is drawn as a spreadsheet (CSV). Under the chart, each reading's average over the range, weighed by how long each value held, or for a switch the share of the time it was on.
+
 **3.103.1** (16-Dec-2026) - **Run now goes at once.** On the Automation page, **Run now** no longer asks "Run ... now?" before it runs: pressing it is the choice. It still asks for a schedule set to delete itself after it runs. **Switch off** and **Switch on** still ask first, because a schedule or trigger switched off by mistake does nothing and says nothing.
 
 **3.103.0** (16-Dec-2026) - **Run and switch from the Automation page.** Each schedule and trigger on the Automation page now has a **Run now** button and a **Switch off** (or **Switch on**) button. Every press asks first, and asks for the control PIN when one is set on the Settings page; the plugin checks the PIN itself, so a page cannot skip it. Run now keeps the schedule's or trigger's conditions, as Indigo's Execute Conditional Actions does, so it may do nothing, and the row says it was sent rather than claiming the actions ran. Each change is written to the event log with the device that sent it. Variables stay read only, and anything set not to show in remote clients is still left out.
-
-**3.102.0** (16-Dec-2026) - **Automation lists.** A new page, **Automation** (on the menu under Setup), lists every Indigo variable, schedule and trigger, grouped by folder, with a search box. Variables show their value now; schedules say when they run in words, such as "Every day 30 minutes before sunrise", and when they run next; triggers say what sets them off, such as "When Hall Door turns on". It only reads, and anything set not to show in remote clients is left out. Indigo does not tell a plugin a schedule's days, a trigger's conditions or either's actions, so the page leaves those out rather than guess.
 
 ## Acknowledgements
 

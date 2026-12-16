@@ -132,6 +132,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_heating_timers.mjs` |  |
 | `test_heating_timers.py` | Heating timers use persisted, offset-aware expiries, never button press times.""" |
 | `test_heating_truth.mjs` | The heating tiles and summary say only what is measured |
+| `test_history_compare.py` | The Timeline chart's compare (3.104.0): offsetHours asks for the |
 | `test_history_db.py` | Contract tests for history_db.py — the SQL Logger artefact |
 | `test_history_pk_range.py` | Contract test for the PK-range window helpers — the mechanism |
 | `test_history_query.py` | Contract test for Plugin._history_query against a fixture SQL |
@@ -263,6 +264,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_timeline.py` | Contract test for the timeline-replay helpers (v2.40.0): |
 | `test_timeline_carry.py` | The Timeline page's "state at the start of the day" query must |
 | `test_timeline_clock_change.py` | On the two clock-change days the Timeline and the solar hours |
+| `test_timeline_compare.mjs` | The Timeline chart's compare, extra readings and Download |
 | `test_timeline_views.mjs` | Timeline as the one history page (v3.33.0): the four tabs, the |
 | `test_trusted_networks.py` | DB-R1 (audit 05-10-2026). The :8177 server hands out the full |
 | `test_verify_pin.py` | handleVerifyPin — the control-PIN speed bump. Had no tests at |
