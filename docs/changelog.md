@@ -9,6 +9,8 @@ Every release, newest first. The three most recent also appear under **What's ne
 [README](https://github.com/Highsteads/Dashboards#whats-new). This page is the whole record.
 Dates are day-month-year.
 
+**3.104.1** (16-Dec-2026) - The Recordings page no longer says recordings are kept as long as the Synology has room: each camera on the Synology keeps them for the days set there (here 20). It now says so.
+
 **3.104.0** (16-Dec-2026) - **Compare and download on the Timeline.** The Timeline's Chart view gains three buttons. **Compare with the day before** (or the week before, or the 30 days before, following the range chosen) draws the same reading over the period before, dashed, on the same axis, so this week can be set against last week. **Add a reading** puts up to two more devices' readings on the same chart, such as a bedroom's temperature against the outside temperature, or the battery against the solar; a reading of a different kind gets its own scale on the right. **Download** saves what is drawn as a spreadsheet (CSV). Under the chart, each reading's average over the range, weighed by how long each value held, or for a switch the share of the time it was on.
 
 **3.103.1** (16-Dec-2026) - **Run now goes at once.** On the Automation page, **Run now** no longer asks "Run ... now?" before it runs: pressing it is the choice. It still asks for a schedule set to delete itself after it runs. **Switch off** and **Switch on** still ask first, because a schedule or trigger switched off by mistake does nothing and says nothing.
