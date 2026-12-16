@@ -200,7 +200,7 @@ body{
 .tier-hours{grid-column:1;font-size:11.5px;color:var(--text-secondary);font-variant-numeric:tabular-nums}
 .tier-p{grid-column:2;grid-row:1 / span 2;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;
   letter-spacing:-.02em;color:var(--warn)}
-.tier-p.exp{color:color-mix(in srgb, var(--grid-exp) 65%, var(--text))}
+.tier-p.exp{color:var(--grid-exp);color:color-mix(in srgb, var(--grid-exp) 65%, var(--text))}
 .tier-p small{font-size:12px;font-weight:600;margin-left:1px}
 
 /* ── tables ── */
@@ -868,11 +868,18 @@ function incompleteNote(p) {
 }
 function moneyRow(label, p) {
   const days = (p && p.days != null) ? p.days : 0;
-  if (!days) return '<tr><td>' + label + '</td><td class="tdays">0</td><td colspan="6" class="muted">no data</td></tr>';
+  const note = incompleteNote(p);
+  if (!days) {
+    // A period none of whose days could be priced still says so, with the
+    // export it did earn (review 16-12-2026): "no data" hid both.
+    if (note) return '<tr><td>' + label + note + '</td><td class="tdays">0</td><td colspan="3" class="muted">no priced days</td>'
+      + moneyCell(p.export_total_gbp, null, false) + '<td colspan="2" class="muted">—</td></tr>';
+    return '<tr><td>' + label + '</td><td class="tdays">0</td><td colspan="6" class="muted">no data</td></tr>';
+  }
   const elec = p.elec_whole_house_total_gbp;
   const elecAvg = (p.elec_whole_house_avg_gbp != null) ? p.elec_whole_house_avg_gbp
     : ((elec != null && days) ? elec / days : null);
-  return '<tr><td>' + label + incompleteNote(p) + '</td><td class="tdays">' + days + '</td>'
+  return '<tr><td>' + label + note + '</td><td class="tdays">' + days + '</td>'
     + moneyCell(p.benefit_total_gbp,  p.benefit_avg_gbp,  true)
     + moneyCell(p.no_solar_total_gbp, p.no_solar_avg_gbp, false)
     + moneyCell(elec, elecAvg, false)
@@ -934,7 +941,7 @@ function renderCalendarMonths(cal) {
   const tbody = document.getElementById('cal-tbody');
   if (!tbody) return;
   tbody.innerHTML = cal.months.map(m => {
-    if (!m.days) return '<tr><td>' + esc(m.month_name) + '</td><td class="tdays">0</td><td colspan="6" class="muted">—</td></tr>';
+    if (!m.days && !incompleteNote(m)) return '<tr><td>' + esc(m.month_name) + '</td><td class="tdays">0</td><td colspan="6" class="muted">—</td></tr>';
     const label = esc(m.month_name) + (m.partial ? ' <span class="muted">(partial)</span>' : '');
     return moneyRow(label, m);
   }).join('');
@@ -944,6 +951,9 @@ function renderCalendarMonths(cal) {
   const sums = { days: 0, benefit: 0, net: 0, nosol: 0, imp: 0, exp: 0, elec: 0 };
   let any = false, incomplete = false;
   cal.months.forEach(m => {
+    // A month with unpriced days leaves their import out of its bill and net,
+    // so the year's are not whole either (review 16-12-2026).
+    if (m.incomplete === true) incomplete = true;
     if (!m.days) return;
     any = true;
     // A month with days but no benefit/net figure (rate missing, older
@@ -1310,6 +1320,16 @@ async function refreshVpp() {
 // polls, as Mains does (DashUI.liveness).
 const _liveness = DashUI.liveness({ staleAfterMs: 90000 });
 let _costShown = false;   // a good reply has been shown (3.98.0)
+/* The top bar's words before the first reading (review 16-12-2026): with no
+   reading there is nothing "Updated" and no cadence to claim, so both go and
+   the bar says only what went wrong. ok puts them back. */
+function statusWords(text, ok) {
+  const span = document.querySelector('.topbar-status .ts');
+  if (span && span.firstChild && span.firstChild.nodeType === 3) span.firstChild.nodeValue = ok ? 'Updated ' : '';
+  const cad = document.querySelector('.topbar-status .live-cadence');
+  if (cad) cad.hidden = !ok;
+  setText('ts', text);
+}
 async function load() {
   try {
     const r = await sigenFetch('status');
@@ -1318,16 +1338,23 @@ async function load() {
     // An upstream error payload has no economics; rendering it blanked every
     // bill to "awaiting settlement" under a fresh timestamp (v2.95.3). Name
     // the error in the header and keep the last good figures on screen.
-    if (d && d.error) { setText('ts', 'Error: ' + d.error); return; }
-    setText('ts', d.timestamp || new Date().toLocaleTimeString('en-GB'));
+    if (d && d.error) { statusWords('Error: ' + d.error, _costShown); return; }
+    // Drawn first, then the time and the mark (review 16-12-2026): a fault
+    // while drawing used to sit silent under a fresh time.
+    try { render(d); }
+    catch (e) {
+      console.error('[cost] drawing failed:', e);
+      statusWords('This page could not draw the reading: ' + ((e && e.message) || String(e)), true);
+      return;
+    }
+    statusWords(d.timestamp || new Date().toLocaleTimeString('en-GB'), true);
     _liveness.mark();
     _costShown = true;
-    render(d);
   } catch (e) {
     // The last good time stays and the bar turns amber once it is stale
     // (3.98.0); a raw "Fetch error" used to replace the time.
     console.warn('[cost] poll failed:', e);
-    if (!_costShown) setText('ts', 'No reading yet: ' + e.message);
+    if (!_costShown) statusWords('No reading yet: ' + e.message, false);
   }
 }
 if (!window.INDIGO_CONFIG || !window.INDIGO_CONFIG.apiKey) { location.href = 'index.html'; }

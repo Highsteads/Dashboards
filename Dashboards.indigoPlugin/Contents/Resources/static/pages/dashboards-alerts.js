@@ -107,9 +107,21 @@
     var h12 = (h % 12) || 12, tail = h < 12 ? 'am' : 'pm';
     return mm ? h12 + ':' + m[2] + tail : h12 + tail;
   }
+  /* A moment in the house's time, as the rule's hours and the alert's own
+     text are (review 16-12-2026): a phone in another zone was shown its own
+     clock. The device's clock only while the plugin has not said its zone. */
   function timeWords(tSeconds) {
-    var d = new Date(tSeconds * 1000);
     var two = function (n) { return (n < 10 ? '0' : '') + n; };
+    var ui = root.DashUI;
+    if (ui && typeof ui.serverNow === 'function') {
+      try {
+        var house = ui.serverNow(tSeconds * 1000);
+        if (house && house.known && typeof house.min === 'number') {
+          return clockWords(two(Math.floor(house.min / 60)) + ':' + two(house.min % 60));
+        }
+      } catch (e) { /* fall back to this device's clock */ }
+    }
+    var d = new Date(tSeconds * 1000);
     return clockWords(two(d.getHours()) + ':' + two(d.getMinutes()));
   }
   function minutesWords(m) {
@@ -139,16 +151,26 @@
     if (r.sound && r.sound !== 'vibrate') bits.push('sound: ' + r.sound);
     return bits.join(' · ');
   }
-  /* What a level rule has seen, from the plugin's `episode` record, or ''. */
+  /* What a level rule has seen, from the plugin's `episode` record, or ''.
+     Review 16-12-2026: `quiet` is a rule first seen already true, marked done
+     with nothing sent, which read "told". `until` is an alert waiting out the
+     rule's 30 s between alerts. */
   function episodeText(r) {
     var e = r && r.episode;
     if (!e || !e.on) return '';
     var since = typeof e.since === 'number' ? timeWords(e.since) : 'a while';
-    if (e.owed) return 'kept back since ' + since + '; sends when its hours begin, if still so';
-    if (!e.done && r.hold > 0) {
-      return 'true since ' + since + '; sends at ' + timeWords(e.since + r.hold * 60) + ' if it holds';
+    if (e.owed && typeof e.until === 'number') {
+      return 'true since ' + since + ', sends at ' + timeWords(e.until)
+        + ' if still so, as each rule waits 30 seconds between alerts';
     }
-    return 'true since ' + since + '; told';
+    if (e.owed) return 'kept back since ' + since + ', sends when its hours begin if still so';
+    if (!e.done && r.hold > 0) {
+      return 'true since ' + since + ', sends at ' + timeWords(e.since + r.hold * 60) + ' if it holds';
+    }
+    if (e.quiet) {
+      return 'already so when first seen at ' + since + ', so nothing was sent. It tells you the next time it happens';
+    }
+    return 'true since ' + since + ', told';
   }
   function deviceNow(d) {
     var ui = d.displayStateValUi;

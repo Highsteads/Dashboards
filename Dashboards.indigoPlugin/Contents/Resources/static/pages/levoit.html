@@ -134,6 +134,8 @@
         .range-chip.on { background: var(--sel-blue); border-color: var(--sel-blue); color: #fff; }
         .chart-box { position: relative; height: 200px; }
         .chart-note { font-size: 13px; color: var(--text-secondary); text-align: center; padding: 40px 8px; }
+    /* The bottom line turns amber with the top bar when readings stop (review 16-12-2026). */
+    .bottombar [data-live].stale { color: var(--warn); font-weight: 600; }
     </style>
     <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
@@ -219,7 +221,7 @@
             if (_lastUpdate && e instanceof IndigoAPIError) return;   // a failed poll, not a drawing fault
             _errShown = true;
             const c = document.getElementById("content");
-            if (c) c.innerHTML = `<div class="empty"><strong>No reading yet.</strong> This page asks again every few seconds.<br><small>${esc((e && e.message) || String(e))}</small></div>`;
+            if (c) c.innerHTML = `<div class="empty"><strong>${e instanceof IndigoAPIError ? "No reading yet." : "This page could not show the reading."}</strong>${e instanceof IndigoAPIError ? " This page asks again every few seconds." : ""}<br><small>${esc((e && e.message) || String(e))}</small></div>`;
             _ids = "";
         }, d => {
             auth.ok();
@@ -528,7 +530,7 @@
 
     <footer class="bottombar">
         <div class="bottombar-inner">
-            Updated <span id="ts-bot">—</span> · Next refresh <span id="cdwn-bot">—</span>s
+            <span data-live>Updated <span id="ts-bot">—</span> <span class="live-cadence">· Next refresh <span id="cdwn-bot">—</span>s</span></span>
         </div>
     </footer>
 

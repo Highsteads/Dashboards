@@ -95,7 +95,7 @@ disabled device says so.
 
 **Recent alerts.** The plugin's last fifty firings, newest first, each with what its channels did
 ("pushover sent · email failed (no address) · browser"), or "kept back" for one that came outside
-its rule's hours, and **Watch the recording** for an alert on a camera. The list survives a plugin
+its rule's hours ("not sent" for a "changes at all" rule), and **Watch the recording** for an alert on a camera. The list survives a plugin
 restart.
 
 ## Where the data comes from
@@ -137,9 +137,11 @@ log-error card refreshes every five minutes.
 
 - The rules are the plugin's, so they are the same on every device, and a new rule added on your
   phone is watched at once. The Settings page's save never touches them.
-- Each rule has a thirty-second cooldown, so a chattering sensor cannot spam you. Two rules on one
-  device (turns on beside turns off) each keep their own. A number rule tells you once each time it
-  crosses, so the cooldown rarely matters to it.
+- Each rule waits thirty seconds between alerts, so a chattering sensor cannot spam you. Two rules on
+  one device (turns on beside turns off) each keep their own. A number rule tells you once each time
+  it crosses, and a crossing inside the thirty seconds is not lost: it is sent once they have passed,
+  if the reading is still past its limit, so a reading hovering at its limit tells you at most twice
+  a minute.
 - A channel that fails — the Pushover plugin stopped, no address — is logged as a warning at most
   once every half hour for the same reason, and the other channels still go out.
 - Up to 100 rules.

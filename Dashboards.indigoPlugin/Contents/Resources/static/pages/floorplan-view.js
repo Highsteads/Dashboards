@@ -14,7 +14,13 @@
  *              counts as not reading, never as off or shut.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     2.7.1 (3.92.1: placed devices use their own class, fp-dev, not the room text's fp-mark)
+ * Version:     2.8 (review 16-12-2026: a motion or camera sensor named door is
+ *              movement, not an open door; a placed door is drawn as the room reads
+ *              it; a temperature sensor 3 hours silent or reading the seed zero is
+ *              not reading; a valve or sensor that cannot be read is counted; the
+ *              Fire section read; a missing device drawn and named; a relay lamp
+ *              is a light)
+ *              2.7.1 (3.92.1: placed devices use their own class, fp-dev, not the room text's fp-mark)
  *              2.7 (3.92.0: single lamps and motion sensors placed on the plan)
  *              2.6 (3.91.0: openings with no sensor, drawn shut; plain dashed lines)
  *              2.5 (3.90.0: a garage door on the plan, read by its doorState; overhead doors)
@@ -62,13 +68,18 @@
 
   /* What a sensor in the room's `motion` list is, by the room page's own
      rule (room.html _motionWording): water or leak in the name is a leak
-     sensor, a contact sensor or a name saying contact, window or door is an
-     opening, and the rest see movement. */
+     sensor, a contact sensor (DashTile.isContact: its type says so, or it
+     has a contact state and its name says contact, window or door) is an
+     opening, and the rest see movement. A name alone is not enough (review
+     16-12-2026): "Front Door Motion" and the camera's "Front Door Person"
+     are movement, never an open door. */
   function sensorKind(d) {
     var name = String(d.name || ''), typ = String(d.deviceTypeId || '');
     if (/\b(water|leak)\b/i.test(name)) return 'wet';
-    if (typ === 'z2mContactSensor' || typ === 'zwContactSensorType' || /\b(contact|window|door)\b/i.test(name)) return 'open';
-    return 'move';
+    if (typ === 'z2mContactSensor' || typ === 'zwContactSensorType') return 'open';
+    var t = tile();
+    if (t.isContact) return t.isContact(d) ? 'open' : 'move';
+    return /\b(contact|window|door)\b/i.test(name) && !/occupancy|motion|presence|detection/i.test(typ) ? 'open' : 'move';
   }
 
   /* ── the room's temperature (3.84.0) ─────────────────────────────────── */
@@ -82,10 +93,26 @@
     var v = st.tempAndHumiditySampling;
     return !(v === false || v == null || /^(false|off|none|)$/i.test(String(v)));
   }
+  /* A sensor's air reading, or null. 0 degrees with 0% humidity is the
+     bridge's seed before the sensor first reports (Zigbee2MQTT Bridge seeds
+     both to 0.0), not a reading. */
   function airOf(d) {
     var st = d.states || {}, t = parseFloat(st.temperature), h = parseFloat(st.humidity);
     if (!isFinite(t)) return null;
+    if (t === 0 && h === 0) return null;
     return { t: t, h: isFinite(h) ? h : null };
+  }
+  /* An air sensor not heard from for longer than the valves' own limit
+     (DashTile.zone.TRV_STALE_MS, 3 hours) keeps its last figure for good, so
+     that figure is not the room now. One that does not say when it was last
+     heard is never called silent: absence is not evidence. */
+  var AIR_STALE_MS = 3 * 3600 * 1000;
+  function airStale(d, now) {
+    var z = tile().zone || {};
+    var seen = z.lastSeen ? z.lastSeen(d) : null;
+    if (seen == null || !isFinite(seen)) return false;
+    var limit = z.TRV_STALE_MS || AIR_STALE_MS;
+    return ((now == null ? Date.now() : now) - seen) > limit;
   }
   function mean(list) { return list.reduce(function (a, b) { return a + b; }, 0) / list.length; }
   function round1(v) { return Math.round(v * 10) / 10; }
@@ -101,48 +128,79 @@
      whether a live radiator in the room is calling for heat, whichever
      source gave the temperature. */
   function roomTemp(def, byId, opts) {
+    return airSources(def, byId, opts).rt;
+  }
+  /* roomTemp's working, with what it had to leave out: { rt, skipped,
+     staleSensors }. skipped counts the radiators and temperature sensors in
+     the room's lists that could not be read (in error, not heard, silent
+     for 3 hours, no reading) and are not shown some other way, so the room
+     says "a device not reading" rather than "all quiet" (review 16-12-2026).
+     A device switched off in Indigo, or ticked as not measuring the room, is
+     left out without a word. Presence sensors are counted by the motion list. */
+  function airSources(def, byId, opts) {
     def = def || {};
+    var now = opts && opts.now != null ? opts.now : null;
     var notRoom = {};
     ((opts && opts.notRoomTemp) || []).forEach(function (id) { notRoom[Number(id)] = true; });
-    var live = function (key) {
+    var listed = function (key) {
       return (def[key] || []).map(function (id) { return byId[id]; })
-        .filter(function (d) { return d && d.enabled !== false && believed(d); });
+        .filter(function (d) { return d && d.enabled !== false; });
     };
+    var live = function (key) { return listed(key).filter(function (d) { return believed(d); }); };
     var zone = tile().zone || {};
-    var rads = [], parts = [], heating = false;
-    live('radiators').forEach(function (d) {
-      if (notRoom[d.id]) return;
-      if (zone.notLive && zone.notLive(d)) return;
-      // A reading the valve has not refreshed for hours is not this room now,
-      // and nor is its call for heat.
-      if (zone.stale && zone.stale(d)) return;
-      var t = zone.currentTemp ? zone.currentTemp(d) : null;
-      if (t == null) return;
+    var rads = [], parts = [], heating = false, radSkipped = 0, sensSkipped = 0, staleSensors = 0;
+    var valves = listed('radiators').filter(function (d) { return !notRoom[d.id]; });
+    valves.forEach(function (d) {
+      var name = valveName(d.name, opts && opts.room);
+      var t = null;
+      // A reading the valve has not refreshed for hours is not this room
+      // now, and nor is its call for heat.
+      if (believed(d) && !(zone.notLive && zone.notLive(d)) && !(zone.stale && zone.stale(d, now))) {
+        t = zone.currentTemp ? zone.currentTemp(d) : null;
+      }
+      if (t == null) {
+        radSkipped++;
+        parts.push({ id: d.id, name: name, temp: null, heating: false, notReading: true });
+        return;
+      }
       rads.push(t);
       var heat = !!(zone.heating && zone.heating(d));
       if (heat) heating = true;
-      parts.push({ id: d.id, name: valveName(d.name, opts && opts.room), temp: round1(t), heating: heat });
+      parts.push({ id: d.id, name: name, temp: round1(t), heating: heat });
     });
-    var pickAir = function (list) {
-      return list.map(airOf).filter(function (a) { return a; });
-    };
-    var air = pickAir(live('sensors').filter(function (d) { return samples(d) !== false; })), from = 'sensor';
+    var air = [];
+    listed('sensors').forEach(function (d) {
+      if (samples(d) === false) return;
+      var a = believed(d) && !airStale(d, now) ? airOf(d) : null;
+      if (a) { air.push(a); return; }
+      sensSkipped++;
+      if (believed(d) && airStale(d, now)) staleSensors++;
+    });
+    var from = 'sensor';
     if (!air.length) {
-      air = pickAir(live('motion').filter(function (d) { return samples(d) === true; }));
+      air = live('motion').filter(function (d) { return samples(d) === true && !airStale(d, now); })
+        .map(airOf).filter(function (a) { return a; });
       from = 'presence';
     }
+    var rt = null;
     if (air.length) {
       var hs = air.map(function (a) { return a.h; }).filter(function (h) { return h != null; });
-      return { temp: round1(mean(air.map(function (a) { return a.t; }))),
-               humidity: hs.length ? Math.round(mean(hs)) : null,
-               from: from, count: air.length, heating: heating };
+      rt = { temp: round1(mean(air.map(function (a) { return a.t; }))),
+             humidity: hs.length ? Math.round(mean(hs)) : null,
+             from: from, count: air.length, heating: heating };
+    } else if (valves.length > 1 && rads.length) {
+      // Radiator valves are never averaged (3.85.0, CliveS): two in one room
+      // sit in different places, as the Hall's by the bedrooms and by the
+      // kitchen, so each is shown by itself and the room has no one figure.
+      // One that cannot be read is shown as not reading beside the other,
+      // never dropped so the other stands for the room.
+      rt = { temp: null, humidity: null, from: 'radiator', count: valves.length, heating: heating, parts: parts };
+      radSkipped = 0;   // each is named in the parts
+    } else if (rads.length === 1) {
+      rt = { temp: round1(rads[0]), humidity: null, from: 'radiator', count: 1, heating: heating, parts: parts };
     }
-    // Radiator valves are never averaged (3.85.0, CliveS): two in one room
-    // sit in different places, as the Hall's by the bedrooms and by the
-    // kitchen, so each is shown by itself and the room has no one figure.
-    if (rads.length === 1) return { temp: round1(rads[0]), humidity: null, from: 'radiator', count: 1, heating: heating, parts: parts };
-    if (rads.length) return { temp: null, humidity: null, from: 'radiator', count: rads.length, heating: heating, parts: parts };
-    return null;
+    if (rt && staleSensors) rt.staleSensors = staleSensors;
+    return { rt: rt, skipped: radSkipped + sensSkipped, staleSensors: staleSensors };
   }
   /* A valve's own name, the room and "Radiator" taken off: "Hall Bedroom
      Radiator" in the Hall is "Bedroom". */
@@ -187,20 +245,33 @@
         .filter(function (d) { return d && !off(d); });
     };
     var unread = 0, lit = 0, open = [], openIds = [], wet = 0, moving = false, fire = false;
+    // How each window and door this room reads was judged (true open, false
+    // shut, null not reading), by id, so the plan draws a placed one exactly
+    // as the room's words read it (review 16-12-2026).
+    var seen = {};
     // Lights are the room page's Lights list, less anything open-loop: a
     // device whose state is only the last command sent (the RF fire) is not
     // a light that is on. The fire says so only when its plug was measured.
     var openLoop = {};
     (def.openLoop || []).forEach(function (id) { openLoop[id] = true; });
+    var measuredOn = function (d) {
+      var m = String(((d.states || {}).measuredState) || '').toLowerCase();
+      if (believed(d) && m === 'on' && !fire) fire = String(d.name || 'the fire');
+    };
     pick('lights').forEach(function (d) {
-      if (openLoop[d.id]) {
-        var m = String(((d.states || {}).measuredState) || '').toLowerCase();
-        if (believed(d) && m === 'on' && !fire) fire = String(d.name || 'the fire');
-        return;
-      }
+      if (openLoop[d.id]) { measuredOn(d); return; }
       var r = reading(d);
       if (r === null) unread++;
       else if (r) lit++;
+    });
+    // The room's Fire section (review 16-12-2026), the documented home for a
+    // fire: read the same way, by its measured plug where it has one, else
+    // by its own on/off.
+    pick('fire').forEach(function (d) {
+      if (openLoop[d.id] || 'measuredState' in (d.states || {})) { measuredOn(d); return; }
+      var r = reading(d);
+      if (r === null) unread++;
+      else if (r && !fire) fire = String(d.name || 'the fire');
     });
     // Other switches (3.83.0): named when on, never counted as lights.
     var switchesOn = [];
@@ -211,11 +282,13 @@
     });
     pick('windows').forEach(function (d) {
       var r = reading(d);
+      seen[d.id] = r;
       if (r === null) unread++;
       else if (r) { open.push(d.name); openIds.push(d.id); }
     });
     pick('motion').forEach(function (d) {
       var r = reading(d), k = sensorKind(d);
+      if (k === 'open') seen[d.id] = r;
       if (r === null) { unread++; return; }
       if (!r) return;
       if (k === 'wet') wet++;
@@ -234,6 +307,7 @@
         var cd = byId[Number(door.statusContactId)];
         if (off(cd)) return;
         var cr = reading(cd);
+        seen[Number(door.statusContactId)] = cr === null ? null : cr === !!door.openWhenContactOnState;
         if (cr === null) { unread++; return; }
         if (cr === !!door.openWhenContactOnState) {
           var cl = String(door.label || (cd && cd.name) || 'Door');
@@ -244,9 +318,10 @@
       }
       var d = byId[Number(door.deviceId)];
       if (off(d)) return;
-      if (!believed(d)) { unread++; return; }
+      if (!believed(d)) { unread++; seen[Number(door.deviceId)] = null; return; }
       var raw = (d.states || {})[door.state || 'doorState'];
       var t = root.DashAction && root.DashAction.doorTile ? root.DashAction.doorTile(raw) : { key: String(raw || '').toLowerCase() };
+      seen[Number(door.deviceId)] = t.key === 'unknown' ? null : t.key !== 'closed';
       if (t.key === 'unknown') unread++;
       else if (t.key !== 'closed') {
         open.push(String(door.label || d.name || 'Door') + (/\bdoor\b/i.test(door.label || d.name || '') ? '' : ' door'));
@@ -254,9 +329,10 @@
       }
     });
     // The room's air temperature, as its page shows it (3.84.0).
-    var rt = roomTemp(def, byId, opts);
+    var air = airSources(def, byId, opts), rt = air.rt;
+    unread += air.skipped;
     return {
-      lightsOn: lit, switchesOn: switchesOn, open: open, openIds: openIds, wet: wet, moving: moving, fire: fire, unread: unread,
+      lightsOn: lit, switchesOn: switchesOn, open: open, openIds: openIds, seen: seen, wet: wet, moving: moving, fire: fire, unread: unread,
       temp: rt ? rt.temp : null,
       humidity: rt && rt.temp != null && rt.humidity != null ? rt.humidity : null,
       parts: rt && rt.temp == null && rt.parts && rt.parts.length > 1 ? rt.parts : null,
@@ -293,7 +369,7 @@
     // and kitchen radiator 17.7\u00b0 heating".
     if (s.temp == null && s.parts) {
       temp.push(joinAnd(s.parts.map(function (p) {
-        return p.name.toLowerCase() + ' radiator ' + p.temp.toFixed(1) + '\u00b0' + (p.heating ? ' heating' : '');
+        return p.name.toLowerCase() + ' radiator ' + (p.temp == null ? 'not reading' : p.temp.toFixed(1) + '\u00b0' + (p.heating ? ' heating' : ''));
       })));
     }
     if (!bits.length) return 'all quiet' + (temp.length ? ', ' + joinAnd(temp) : '');
@@ -384,6 +460,67 @@
   function f(v) { return Math.round(v * 10) / 10; }
   function ptsAttr(pts) { return pts.map(function (p) { return f(p[0]) + ',' + f(p[1]); }).join(' '); }
 
+  /* A placed lamp or sensor with no kind given: a dimmer, a relay or
+     anything with brightness or colour is a light, the rest sensors. */
+  function markKind(d) {
+    var st = d.states || {}, cls = String(d['class'] || '');
+    if (d.brightness != null || st.brightnessLevel != null || d.supportsColor) return 'light';
+    if (/Dimmer|Relay/.test(cls)) return 'light';
+    return 'motion';
+  }
+  /* id -> true (open), false (shut) or null (not reading), as the rooms'
+     own words judged each window and door (summarise's seen). */
+  function judgedOpenings(states) {
+    var out = {};
+    Object.keys(states || {}).forEach(function (n) {
+      var sn = (states[n] && states[n].seen) || {};
+      Object.keys(sn).forEach(function (id) {
+        // Should two rooms list one device, not reading wins, then open.
+        if (!(id in out) || sn[id] === null || (sn[id] === true && out[id] === false)) out[id] = sn[id];
+      });
+    });
+    return out;
+  }
+  /* A placed opening: true open, false shut, null not reading. One with no
+     sensor (3.91.0) is always shut. One a room reads is drawn as that room
+     reads it, so a relay door whose contact is off when open is open on the
+     wall as in the words (review 16-12-2026). A device not in Indigo is not
+     reading. Otherwise: a door the GarageDoor plugin reports (3.90.0) by its
+     own doorState, anything but closed or unknown open; else its on/off. */
+  function openingState(o, d, judged) {
+    if (o.id == null) return false;
+    if (!d) return null;
+    if (judged && Object.prototype.hasOwnProperty.call(judged, String(o.id))) return judged[String(o.id)];
+    var ds = (d.states || {}).doorState;
+    if (ds != null) {
+      var dk = !believed(d) ? 'unknown'
+        : (root.DashAction && root.DashAction.doorTile ? root.DashAction.doorTile(ds).key : String(ds).toLowerCase());
+      return dk === 'closed' ? false : dk === 'unknown' ? null : true;
+    }
+    return reading(d);
+  }
+  /* Names of the placed windows and doors that cannot be read, and the ids
+     the plan names that are not in Indigo, for the note under the plan. */
+  function placedProblems(plan, byId, states) {
+    var judged = judgedOpenings(states), unread = [], missing = [];
+    (plan && plan.openings || []).forEach(function (o) {
+      if (o.id == null) return;
+      var d = byId[o.id];
+      if (!d) { if (missing.indexOf(o.id) < 0) missing.push(o.id); return; }
+      if (d.enabled === false) return;
+      if (openingState(o, d, judged) === null) unread.push(String(d.name || 'Window or door'));
+    });
+    (plan && plan.marks || []).forEach(function (m) {
+      if (!byId[m.id] && missing.indexOf(m.id) < 0) missing.push(m.id);
+    });
+    (plan && plan.rooms || []).forEach(function (r) {
+      (r.readings || []).forEach(function (p) {
+        if (!byId[p.id] && missing.indexOf(p.id) < 0) missing.push(p.id);
+      });
+    });
+    return { unread: unread, missing: missing };
+  }
+
   /* ── the picture ───────────────────────────────────────────────────── */
   /* plan: the floor plan. states: room name -> summarise() result, or absent
      before the first poll (then nothing is coloured). opts.scale: screen
@@ -462,7 +599,7 @@
           var segs = [];
           loose.forEach(function (p, i) {
             if (i) segs.push({ t: ' \u00b7 ', k: '' });
-            segs.push({ t: p.temp.toFixed(1) + '\u00b0', k: tempBand(p.temp) });
+            segs.push(p.temp == null ? { t: 'not reading', k: '' } : { t: p.temp.toFixed(1) + '\u00b0', k: tempBand(p.temp) });
           });
           var anyHeat = loose.some(function (p) { return p.heating; });
           if (anyHeat) segs.push({ t: ' heating', k: '' });
@@ -538,7 +675,7 @@
           var part = s.parts.filter(function (x) { return x.id === p.id; })[0];
           if (!part) return;
           out.push('<text class="fp-temp fp-spot' + (part.heating ? ' heat' : '') + (tempBand(part.temp) ? ' ' + tempBand(part.temp) : '') + '" x="' + f(p.at[0]) + '" y="' + f(p.at[1] + pf / 3) +
-                   '" font-size="' + f(pf) + '">' + esc(part.temp.toFixed(1) + '\u00b0') + '</text>');
+                   '" font-size="' + f(pf) + '">' + esc(part.temp == null ? 'not reading' : part.temp.toFixed(1) + '\u00b0') + '</text>');
         });
       }
       out.push('</a>');
@@ -557,22 +694,14 @@
     var byId = (opts && opts.byId) || null;
     if (byId) {
       var lw = Math.max(base * 0.14, 2 / scale), gw = Math.max(base * 0.3, 5 / scale);
+      var judged = judgedOpenings(states);
       (plan.openings || []).forEach(function (o) {
-        // One with no sensor (3.91.0) is drawn shut, named by its label.
         var d = o.id == null ? { name: o.label || 'Door or window with no sensor' } : byId[o.id];
-        if (!d || d.enabled === false) return;
-        var r = o.id == null ? false : reading(d);
-        // A door the GarageDoor plugin reports (3.90.0): its own doorState,
-        // read as the room page's door tile reads it; anything but closed or
-        // unknown is open (opening, closing and stopped part way included).
-        var ds = (d.states || {}).doorState;
-        if (o.id != null && ds != null) {
-          var dk = !believed(d) ? 'unknown'
-            : (root.DashAction && root.DashAction.doorTile ? root.DashAction.doorTile(ds).key : String(ds).toLowerCase());
-          r = dk === 'closed' ? false : dk === 'unknown' ? null : true;
-        }
+        if (d && d.enabled === false) return;
+        var r = openingState(o, d, judged);
         var cls = r === true ? 'open' : r === false ? 'shut' : 'unread';
-        var title = '<title>' + esc(String(d.name || 'Window or door') + (o.id == null ? '' : r === true ? ': open' : r === false ? ': shut' : ': not reading')) + '</title>';
+        var who = d ? String(d.name || 'Window or door') : String(o.label || 'Device ' + o.id) + ' (device ' + o.id + ' is not in Indigo)';
+        var title = '<title>' + esc(who + (o.id == null ? '' : !d ? ': not reading' : r === true ? ': open' : r === false ? ': shut' : ': not reading')) + '</title>';
         var seg = ' x1="' + f(o.from[0]) + '" y1="' + f(o.from[1]) + '" x2="' + f(o.to[0]) + '" y2="' + f(o.to[1]) + '"';
         // A short mark across the wall at each end, so a shut one still shows
         // where it is.
@@ -608,11 +737,12 @@
       // filled when on; a motion sensor a smaller ring, filled blue when it
       // sees movement; dashed when not reading.
       (plan.marks || []).forEach(function (m) {
-        var d = byId[m.id];
-        if (!d || d.enabled === false) return;
-        var st = d.states || {};
-        var kind = m.kind || (d.brightness != null || st.brightnessLevel != null || d.supportsColor ? 'light' : 'motion');
-        var r = reading(d);
+        // A device no longer in Indigo (a sensor swapped for a new one) is
+        // drawn as not reading and named under the plan, never left out.
+        var d = byId[m.id] || { name: 'Device ' + m.id + ' (not in Indigo)', missing: true };
+        if (d.enabled === false) return;
+        var kind = m.kind || markKind(d);
+        var r = d.missing ? null : reading(d);
         var cls = 'fp-dev ' + kind + (r === true ? ' on' : r === false ? '' : ' unread');
         var what = kind === 'light' ? (r === true ? ': on' : r === false ? ': off' : ': not reading')
                                     : (r === true ? ': movement' : r === false ? ': no movement' : ': not reading');
@@ -636,7 +766,7 @@
     });
     var reads = function (n) {
       var d = rooms[n] || {};
-      return ['lights', 'switches', 'windows', 'motion', 'radiators', 'doors'].some(function (k) { return (d[k] || []).length; });
+      return ['lights', 'switches', 'windows', 'motion', 'radiators', 'doors', 'sensors', 'fire'].some(function (k) { return (d[k] || []).length; });
     };
     var others = Object.keys(rooms || {}).filter(function (n) { return !seen[n] && reads(n); }).sort();
     var row = function (n, where) {
@@ -658,7 +788,7 @@
   }
 
   root.FloorPlanView = {
-    summarise: summarise, roomTemp: roomTemp, roomTempSource: roomTempSource, tempBand: tempBand, words: words, openWords: openWords, sensorKind: sensorKind, svg: svg, list: list,
-    unknownRooms: unknownRooms, centre: centre, bbox: bbox
+    summarise: summarise, roomTemp: roomTemp, airSources: airSources, roomTempSource: roomTempSource, tempBand: tempBand, words: words, openWords: openWords, sensorKind: sensorKind, svg: svg, list: list,
+    unknownRooms: unknownRooms, placedProblems: placedProblems, markKind: markKind, centre: centre, bbox: bbox, AIR_STALE_MS: AIR_STALE_MS
   };
 })(typeof window !== 'undefined' ? window : globalThis);

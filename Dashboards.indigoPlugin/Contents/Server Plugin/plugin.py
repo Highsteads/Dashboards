@@ -19,7 +19,7 @@
 #              are not live poll the snapshots.
 # Author:      CliveS & Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
 # Date:        16-12-2026
-# Version:     3.105.0
+# Version:     3.106.0
 #
 # Version history: docs/changelog.md (what each release does, for users) and
 # `git log` (why, for developers). The per-version engineering notes that sat
@@ -104,7 +104,7 @@ except ImportError:
 # ============================================================
 
 PLUGIN_ID         = "com.clives.indigoplugin.dashboards"
-PLUGIN_VERSION = "3.105.0"
+PLUGIN_VERSION = "3.106.0"
 
 import logging
 from dash_common import (  # noqa: E402
@@ -929,6 +929,14 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
                     room_data["extras"] = [i for i in room_data["extras"]
                                            if i not in stranded]
 
+        # (last) hide again (review 16-12-2026): hideDeviceIds ran first, but
+        # tv, plugs, fire, switches and include were added after it, so a
+        # hidden id listed there still showed its tile.
+        if hide_ids:
+            for k in ["tv", "plugs", "fire", "switches"] + list(self.ROOM_SECTIONS):
+                if isinstance(room_data.get(k), list):
+                    room_data[k] = [i for i in room_data[k] if i not in hide_ids]
+
     # --------------------------------------------------------
     # Weather card extras (Sunset + OWM forecast → weather.json)
     # --------------------------------------------------------
@@ -1321,6 +1329,11 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         self._stop_go2rtc()
         self._stop_snapshot_pool()
         self._stop_proxy()
+        # Sign the Synology session out (2 s at most), so it is not left idle.
+        try:
+            self._ss_logout()
+        except Exception:
+            pass
         self._stop_weather_thread()
         # Workers are daemon threads blocked on a queue, so this only has to
         # wake them; each join is capped at a second and the budget above
@@ -1886,11 +1899,8 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
             else ("not found — the Timeline page, the hub's Home Insights check and the "
                   "Mains and Meter history need the SQL Logger plugin"),
             optional=True)
-        ticker = self._ticker_running()
-        chk("Script Ticker", ticker,
-            "running — it runs the companion scripts, so Dashboards does not" if ticker
-            else "not running — Dashboards runs the companion scripts itself",
-            optional=True)
+        runner, words = self._scripts_run_by()
+        chk("Script Ticker", runner == "Script Ticker", words, optional=True)
         scripts_dir = self._scripts_dir()
         for name in (v[0] for v in self.COMPANION_SCRIPTS.values()):
             chk(name, os.path.isfile(os.path.join(scripts_dir, name)),
@@ -2187,12 +2197,15 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         """POST /message/com.clives.indigoplugin.dashboards/automationLists/  (3.102.0)
         Every variable, schedule and trigger, each schedule and trigger said
         in words (automation_lists.py), for the Automation page. Reads only;
-        objects set not to show in remote clients are left out."""
+        objects set not to show in remote clients are left out. A door-code
+        trigger's name goes through _safe_automation_name, as on the System
+        page, so a code kept in its label never reaches the browser (review
+        16-12-2026)."""
         _, reply = self._request_body(action)
         if reply:
             return reply
         try:
-            body = automation_lists.build_lists(indigo)
+            body = automation_lists.build_lists(indigo, name_of=self._safe_automation_name)
         except Exception as exc:
             self.logger.error(f"Automation page: the lists could not be built: {exc}")
             return self._evo_reply({"ok": False, "error": "the lists could not be built; the event log says why"})
@@ -2215,12 +2228,20 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         kind = str(payload.get("kind") or "")
         op = str(payload.get("op") or "")
         try:
-            body, line = automation_lists.control(indigo, kind, payload.get("id"), op)
+            body, line = automation_lists.control(indigo, kind, payload.get("id"), op,
+                                                  name_of=self._safe_automation_name)
         except Exception as exc:
-            self.logger.error(f"Automation page: could not {op} the {kind} {payload.get('id')}: {exc}")
+            what = automation_lists.OP_WORDS.get(op, "change")
+            kind_words = automation_lists.KIND_WORDS.get(kind, "object")
+            ident = automation_lists._whole_id(payload.get("id"))
+            self.logger.error(f"[Automation] {self._sender_words(action)} could not {what} the "
+                              f"{kind_words} {ident if ident is not None else '(no id)'}: {exc}")
             return self._evo_reply({"ok": False, "error": "Indigo refused it; the event log says why"})
         if line:
-            log(f"[Automation] {self._sender_words(action)} {line}")
+            # A switch Indigo did not make comes back with ok False and a line
+            # of its own (review 16-12-2026): a warning, not silence.
+            log(f"[Automation] {self._sender_words(action)} {line}",
+                level="INFO" if body.get("ok") else "WARNING")
         return self._evo_reply(body)
 
     def _pin_refusal(self, pin):
@@ -2385,7 +2406,7 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
     # leave Timeline, System Health and the charts "Building..." until it
     # recovered. Two Sigen workers, so a slow status fetch still leaves one for
     # daily and vpp, as the shared pool did in the normal case.
-    OFFPATH_LANES   = {"sigen": 2, "alerts": 1, "plugs": 1, "savings": 1}
+    OFFPATH_LANES   = {"sigen": 2, "alerts": 1, "plugs": 1, "savings": 1, "recordings": 1}
     # 3.47.0: a test alert waits on the Pushover plugin and Indigo's mail
     # server, either of which can hang, so it has a lane of its own too.
     # 3.69.0: the Plugs page's first build reads 30 days for every plug (about

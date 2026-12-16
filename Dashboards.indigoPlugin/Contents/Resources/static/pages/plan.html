@@ -273,22 +273,33 @@ async function fetchPlan() {
     }
 }
 
+/* The last plan read, kept so a failed read can draw it again against the
+   clock (review 16-12-2026): its age words and the "now" step move on, and a
+   line says it could not be refreshed, instead of a frozen plan. */
+let LAST_PLAN = null, LAST_FAIL = "";
+function redraw() {
+    if (!LAST_PLAN) return;
+    paint(PlanView.render(LAST_PLAN, Date.now(), { narrow: window.innerWidth < 600, refreshFailed: LAST_FAIL }));
+}
 async function tick() {
     try {
         const plan = await fetchPlan();
-        paint(PlanView.render(plan, Date.now(), { narrow: window.innerWidth < 600 }));
+        LAST_PLAN = plan; LAST_FAIL = "";
+        redraw();
         setTs();
     } catch (e) {
         console.error("[Plan] poll failed:", e);
-        const el = document.getElementById("content");
-        // Only over an empty page: a good plan on screen beats an error card,
-        // and the status line already says when polling has stopped.
-        if (el && !el.querySelector(".card")) {
-            paint(`<section class="card"><h2>Not reading</h2>
-                <div class="empty">${esc(PlanView.failure(e))}</div></section>`);
-        }
+        LAST_FAIL = PlanView.failure(e);
+        if (LAST_PLAN) { redraw(); return; }
+        // No plan yet: the error card, repainted with each new reason. It has
+        // its own class so it never counts as a plan on screen (review
+        // 16-12-2026: the first reason used to stay for good).
+        paint(`<section class="card plan-error"><h2>Not reading</h2>
+            <div class="empty">${esc(LAST_FAIL)}</div></section>`);
     }
 }
+// Between polls too, so a plan left on screen ages by the minute.
+setInterval(redraw, 60000);
 DashUI.poll(tick, POLL_INTERVAL_MS);
 </script>
 <script src="dashboards-icons.js"></script>

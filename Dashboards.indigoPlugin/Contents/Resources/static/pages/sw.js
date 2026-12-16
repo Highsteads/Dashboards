@@ -29,7 +29,8 @@ self.addEventListener("notificationclick", event => {
             if (c.url.includes("/public/dashboards/") && "focus" in c) {
                 // Focus first: the right to bring a window forward can lapse
                 // while a page loads.
-                const won = await c.focus();
+                let won = null;
+                try { won = await c.focus(); } catch (e) { return self.clients.openWindow(url || "index.html"); }
                 if (url && "navigate" in c) {
                     try { await (won || c).navigate(url); } catch (e) { return self.clients.openWindow(url); }
                 }

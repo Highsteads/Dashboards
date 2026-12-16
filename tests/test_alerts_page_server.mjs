@@ -62,7 +62,7 @@ function view(over) {
     }, over || {});
 }
 
-async function page({ server, store, secure = true }) {
+async function page({ server, store, secure = true, Api = null }) {
     const els = {};
     const calls = [];
     const document = {
@@ -83,7 +83,7 @@ async function page({ server, store, secure = true }) {
         console,
     };
     ctx.window = ctx;
-    ctx.IndigoAPI = class { static isConfigured() { return true; }
+    ctx.IndigoAPI = Api || class { static isConfigured() { return true; }
                             async getDevices() { return [{ id: 5, name: "Hall" }, { id: 6, name: "Shed" }]; }
                             async getVariables() { return [{ id: 9, name: "Mode" }]; } };
     ctx.DashUI = {
@@ -313,12 +313,84 @@ function sorted(o) {
 check("the Alerts page has the recording-link address, shown only with recordings",
       /id="link-block" hidden/.test(HTML) && /\$\("link-block"\)\.hidden = !view\.recordings;/.test(HTML));
 check("Use this device's address fills in this page's own address",
-      /\$\("link-here"\)\.onclick = \(\) => \{ \$\("link-base"\)\.value = location\.origin;/.test(HTML));
+      /\$\("link-here"\)\.onclick = \(\) => \{ \$\("link-base"\)\.value = location\.origin; typed\["link-base"\] = true;/.test(HTML));
 check("and Save sends it as linkBase",
-      /\$\("link-save"\)\.onclick = \(\) => save\(\{ linkBase: \$\("link-base"\)\.value\.trim\(\) \}, "Saved\.", "link-msg"\);/.test(HTML) &&
+      /\$\("link-save"\)\.onclick = \(\) => saveTyped\("link-base", \{ linkBase: \$\("link-base"\)\.value\.trim\(\) \}, "link-msg"\);/.test(HTML) &&
       /id="link-msg" role="status"/.test(HTML));
 check("the recent list offers the recording for an alert that has one",
       /const watch = DashAlerts\.recordingPath && DashAlerts\.recordingPath\(f\.link\);/.test(HTML) &&
       /a\.textContent = "Watch the recording";/.test(HTML));
+
+// ── the review of 16-12-2026 ──
+// A <select> as a browser has it: new options put its value back to the first.
+class SelectEl extends El {
+    set innerHTML(v) { super.innerHTML = v; const m = /value="([^"]*)"/.exec(String(v)); this.value = m ? m[1] : ""; }
+    get innerHTML() { return super.innerHTML; }
+}
+{
+    const store = storage();
+    let current = view({ recordings: true, linkBase: "", linkBaseNow: "http://192.168.1.20:8176" });
+    const saves = [];
+    let fresh = { id: 5, states: { sensorValue: 20, humidity: 60, temperature: 21, co2: 400 } };
+    const Api = class { static isConfigured() { return true; }
+        async getDevices() { return [{ id: 5, name: "Hall", states: { sensorValue: 20, humidity: 55, temperature: 19 } }]; }
+        async getVariables() { return []; }
+        async getDevice(id) { if (!fresh) throw new Error("offline"); return Object.assign({ id }, fresh); } };
+    const p = await page({ store, Api, server: async (name, body) => {
+        if (name === "alertRules") return current;
+        if (name === "saveAlertRules") {
+            saves.push(body);
+            current = view(Object.assign({}, current, body, { rev: current.rev + 1 }));
+            return current;
+        }
+    } });
+    await sleep(10);
+    p.els.state = new SelectEl("state");
+    p.els.kind.value = "device"; p.els.entity.value = "5"; p.els.cond.value = "above";
+    p.els.cond.onchange();
+    await sleep(10);
+    const opts = p.els.state.innerHTML;
+    check("the picker asks Indigo for the device again: its now is today's",
+          opts.includes("humidity (now 60)") && opts.includes("temperature (now 21)"), opts);
+    check("and offers a reading that has only just started", opts.includes("co2 (now 400)"), opts);
+    p.els.state.value = "temperature";
+    p.els["hours-mode"].value = "only";
+    p.els["hours-mode"].onchange();
+    check("choosing hours keeps the chosen reading", p.els.state.value === "temperature", p.els.state.value);
+    p.els.cond.value = "below";
+    p.els.cond.onchange();
+    await sleep(10);
+    check("so does another condition", p.els.state.value === "temperature", p.els.state.value);
+    fresh = null;
+    p.els.entity.onchange();
+    await sleep(10);
+    check("a device that cannot be read again shows no stale now", !/\(now /.test(p.els.state.innerHTML),
+          p.els.state.innerHTML);
+    check("and keeps the choice", p.els.state.value === "temperature");
+
+    // Unsaved typing in the link box survives a repaint once it has lost focus.
+    p.els["link-base"].value = "https://house.example:8176";
+    p.els["link-base"].oninput();
+    p.els.master.checked = false;
+    await p.els.master.onchange();
+    await sleep(10);
+    check("a repaint keeps the typed link address", p.els["link-base"].value === "https://house.example:8176",
+          p.els["link-base"].value);
+    p.els["default-email"].value = "me@example.com";
+    p.els["default-email"].oninput();
+    p.els.master.checked = true;
+    await p.els.master.onchange();
+    await sleep(10);
+    check("and the typed email address", p.els["default-email"].value === "me@example.com");
+    await p.els["link-save"].onclick();
+    check("Save sends what was typed", saves[saves.length - 1].linkBase === "https://house.example:8176");
+    current = view(Object.assign({}, current, { linkBase: "https://other.example" }));
+    await p.els.master.onchange();
+    await sleep(10);
+    check("once saved, the box follows the plugin again", p.els["link-base"].value === "https://other.example",
+          p.els["link-base"].value);
+}
+check("the page says what the cooldown does now",
+      /waits thirty seconds\s+between alerts/.test(HTML) && /tells you once\s+they have passed, if the reading is still past its limit/.test(HTML));
 
 done();

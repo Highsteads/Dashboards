@@ -292,7 +292,7 @@ def tool_get_status(plugin, args):
             "sqliteFound": os.path.isfile(db),
         },
         "companionScripts": {"present": present, "missing": missing,
-                             "runBy": "Script Ticker" if plugin._ticker_running() else "Dashboards"},
+                             "runBy": plugin._scripts_run_by()[0]},
         "pluginLog": _log_path(plugin),
         # Which optional plugins are present (v3.13.0) — the answer to "why is
         # there no Energy page": the pages hide themselves when this is false.

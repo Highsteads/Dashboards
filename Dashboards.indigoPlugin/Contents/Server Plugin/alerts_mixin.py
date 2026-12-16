@@ -101,6 +101,9 @@ ALERT_TICK_S     = 5.0              # how often waits and kept-back alerts are l
 ALERT_STATE_RE   = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]{0,63}$")
 ALERT_HHMM_RE    = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
 ALERT_HELD_REASON = "kept back: outside the hours set on the rule"
+# 16-12-2026: a "changes" rule outside its hours is never sent later, so its row
+# must not say "kept back" (review 16-12-2026, finding 16).
+ALERT_SKIPPED_REASON = "not sent: outside the hours set on the rule"
 ALERT_CHANNELS   = ("pushover", "email", "browser")
 ALERT_RULES_MAX  = 100
 ALERT_NAME_MAX   = 80
@@ -285,10 +288,13 @@ def read_level(rule, target):
         err = _field(target, "errorState")
         if err is not _UNDEFINED and err is not None and str(err).strip():
             return None, None
-        if cond == "on":
-            return _js_truthy(_field(target, "onState")), None
-        if cond == "off":
-            return not _js_truthy(_field(target, "onState")), None
+        if cond in ("on", "off"):
+            # A device with no on/off state (a thermostat, a sensor without
+            # SupportsOnState) is unknown, never "off" (review 16-12-2026).
+            on = _field(target, "onState")
+            if on is _UNDEFINED or on is None:
+                return None, None
+            return (_js_truthy(on) if cond == "on" else not _js_truthy(on)), None
         raw = _states_get(_field(target, "states"), rule.get("state"))
     else:
         raw = _field(target, "value")
@@ -303,11 +309,57 @@ def read_level(rule, target):
     return None, None
 
 
-def number_words(value):
-    """A number as a person writes it: at most two decimals, no trailing
-    zeros, never "-0". 21.0 -> "21", -12.345 -> "-12.35"."""
-    text = f"{round(float(value), 2):.2f}".rstrip("0").rstrip(".")
+def number_words(value, places=2):
+    """A number as a person writes it: at most two decimals (or `places`), no
+    trailing zeros, never "-0". 21.0 -> "21", -12.345 -> "-12.35"."""
+    text = f"{round(float(value), places):.{places}f}".rstrip("0").rstrip(".")
     return "0" if text in ("-0", "") else text
+
+
+def hold_of(rule):
+    """A rule's "for" wait in whole minutes: an int above 0, else 0. A hand
+    edit that left text there ("10") made every tick raise (review
+    16-12-2026); rule_key reads it the same way."""
+    hold = rule.get("hold")
+    if isinstance(hold, bool) or not isinstance(hold, int) or hold <= 0:
+        return 0
+    return hold
+
+
+# Plain words for the common native readings. sensorValue is a device's main
+# value, which its name already says, so it gets none.
+_STATE_LABELS = {"sensorValue": "", "temperatureInput1": "temperature",
+                 "humidityInput1": "humidity", "curEnergyLevel": "power",
+                 "accumEnergyTotal": "energy used", "batteryLevel": "battery",
+                 "brightnessLevel": "brightness", "setpointHeat": "heat setpoint",
+                 "setpointCool": "cool setpoint"}
+
+
+def reading_label(state):
+    """The reading an above / below device rule watches, in words:
+    "temperatureInput1" -> "temperature", "linkQuality" -> "link quality",
+    "sensorValue" -> "" (review 16-12-2026: several readings on one device gave
+    alerts that differed only in their numbers)."""
+    if not isinstance(state, str) or not state:
+        return ""
+    if state in _STATE_LABELS:
+        return _STATE_LABELS[state]
+    words = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", re.sub(r"[_.]+", " ", state))
+    return " ".join(words.lower().split())
+
+
+def _limit_and_now(limit, value):
+    """(limit, reading) as words that differ whenever the numbers do: 21.004
+    against 21 is "21" and "21.004", not "21" twice (review 16-12-2026); one
+    too close for four decimals is "just over 21"."""
+    lim, now = number_words(limit), number_words(value)
+    if lim != now or value == limit:
+        return lim, now
+    for places in (3, 4):
+        lim_p, now_p = number_words(limit, places), number_words(value, places)
+        if lim_p != now_p:
+            return lim_p, now_p
+    return lim, f"just {'over' if value > limit else 'under'} {lim}"
 
 
 def minutes_words(minutes):
@@ -379,7 +431,7 @@ def level_text(rule, value, target_name=None, since=None):
     cond = rule.get("cond")
     flag = rule.get("own")
     own = flag if isinstance(flag, bool) else has_own_name(rule, target_name)
-    hold = rule.get("hold") if isinstance(rule.get("hold"), int) else 0
+    hold = hold_of(rule)
     wait = minutes_words(hold) if hold > 0 else ""
     if cond in ("on", "off"):
         word = "on" if cond == "on" else "off"
@@ -390,14 +442,23 @@ def level_text(rule, value, target_name=None, since=None):
     else:
         word = "above" if cond == "above" else "below"
         limit = number_of(rule.get("limit"))
-        lim = number_words(limit) if limit is not None else "its limit"
-        now = number_words(value) if value is not None else "unknown"
-        if own:
-            text = f"{name}: now {now}" + (f", for {wait}" if wait else "")
-        elif wait:
-            text = f"{name} has been {word} {lim} for {wait} and is now {now}"
+        if limit is not None and value is not None:
+            lim, now = _limit_and_now(limit, value)
         else:
-            text = f"{name} went {word} {lim} and is now {now}"
+            lim = number_words(limit) if limit is not None else "its limit"
+            now = number_words(value) if value is not None else "unknown"
+        # 16-12-2026: say which reading, unless the name already does.
+        label = reading_label(rule.get("state")) if rule.get("kind") == "device" else ""
+        if label and label.lower() in name.lower():
+            label = ""
+        if own:
+            text = f"{name}: {label + ' ' if label else ''}now {now}" + (f", for {wait}" if wait else "")
+        else:
+            subject = f"{name} {label}" if label else name
+            if wait:
+                text = f"{subject} has been {word} {lim} for {wait} and is now {now}"
+            else:
+                text = f"{subject} went {word} {lim} and is now {now}"
     if since is not None:
         text += f" (since {time_words(since)})"
     return text
@@ -522,6 +583,17 @@ class Cooldown:
             if len(self._last) > 500:
                 self._last = {k: t for k, t in self._last.items() if now - t < 86400}
             return True
+
+    def until(self, key):
+        """When `key` may fire again (epoch seconds), 0.0 when it may now."""
+        with self._lock:
+            last = self._last.get(key)
+            return 0.0 if last is None else last + self.seconds
+
+    def mark(self, key, now):
+        """Note that `key` fired at `now`, whether or not it asked first."""
+        with self._lock:
+            self._last[key] = now
 
 
 def plausible_email(text):
@@ -886,7 +958,12 @@ class AlertsMixin:
         channels and `held` set, so it shows in the recent list as kept back
         and no page raises it. A kept-back alert sent later, when the hours
         begin, passes cool=False: the 30 s cooldown is for chattering
-        sensors, not for a message that has been waiting."""
+        sensors, not for a message that has been waiting.
+
+        Review 16-12-2026: a rule that is not a level rule is never
+        sent later, so its row says "not sent", not "kept back". Either way a
+        rule keeps one such row: a newer one replaces it, so a busy sensor
+        outside its hours cannot push real alerts off the list."""
         if cool and not st["cooldown"].claim(rule_key(rule), t):
             return None
         try:
@@ -906,7 +983,10 @@ class AlertsMixin:
                       "channels": chans, "delivered": [], "failed": [],
                       "pending": any(c != "browser" for c in chans)}
             if not allowed:
-                firing["held"] = ALERT_HELD_REASON
+                firing["held"] = ALERT_HELD_REASON if is_level_rule(rule) else ALERT_SKIPPED_REASON
+                older = [f for f in st["firings"] if f.get("held") and f.get("key") == firing["key"]]
+                for f in older:
+                    st["firings"].remove(f)
             if rule.get("priority") in (-1, 1):
                 firing["priority"] = rule["priority"]
             if rule.get("sound") in ALERT_SOUNDS:
@@ -929,6 +1009,11 @@ class AlertsMixin:
     #    "done": bool, "owed": bool}       true); done = told (or kept back);
     #                                      owed = kept back by its hours and
     #                                      still to be sent when they begin
+    #   "quiet": True                      (16-12-2026) first seen already true,
+    #                                      so marked done with nothing sent
+    #   "until": t                         (16-12-2026) owed because the rule's
+    #                                      30 s cooldown had not run out; the
+    #                                      tick sends it from t if still so
     # No record means nothing is known yet. A reading that is not known
     # (None) changes nothing: it neither fires, nor ends a wait, nor clears a
     # kept-back alert. Only a known false reading ends an episode.
@@ -960,7 +1045,7 @@ class AlertsMixin:
         if level is None:
             return
         key = rule_key(rule)
-        hold = rule.get("hold") or 0
+        hold = hold_of(rule)
         fire = changed = False
         with st["lock"]:
             if key not in st["level_rules"]:
@@ -976,7 +1061,17 @@ class AlertsMixin:
                 # First sight, and it was already true before this change: not
                 # a new episode, so a plain rule stays quiet. A rule with a
                 # wait starts counting from now.
-                self._level_set(st, key, {"on": True, "since": t, "done": hold == 0, "owed": False})
+                self._level_set(st, key, self._first_sight(t, hold))
+                changed = True
+            elif hold == 0 and not self._level_told(rule, t) \
+                    and not st["cooldown"].claim(key, t):
+                # Review 16-12-2026: a new episode inside the
+                # rule's 30 s cooldown, so a reading hovering at its limit
+                # cannot send one alert per crossing. Not swallowed: it is
+                # owed, and the tick sends it once the 30 s have passed if
+                # the reading is still so.
+                self._level_set(st, key, {"on": True, "since": t, "done": True, "owed": True,
+                                          "until": st["cooldown"].until(key)})
                 changed = True
             else:
                 fire = hold == 0
@@ -988,11 +1083,23 @@ class AlertsMixin:
         elif changed:
             self._alert_enqueue(st, ("state",))
 
+    @staticmethod
+    def _first_sight(t, hold):
+        """The record for a rule first seen already true: a wait counts from
+        now, a plain rule is marked done with nothing sent (`quiet`, so the
+        page does not say it was told; review 16-12-2026)."""
+        if hold:
+            return {"on": True, "since": t, "done": False, "owed": False}
+        return {"on": True, "since": t, "done": True, "owed": False, "quiet": True}
+
     def _alert_level_send(self, st, rule, value, target_name, t, since=None):
         """Record and queue a level rule's alert. Its record is already marked.
-        No cooldown: a level rule tells once per episode by itself, and a
-        cooldown here once swallowed a kept-back alert for good (review
-        10-12-2026). `since` is given for a kept-back alert now being sent."""
+        The cooldown is never asked here: it once swallowed a kept-back alert
+        for good (review 10-12-2026). A fresh episode asks it before it gets
+        here (_alert_level_seen) and waits, owed, if it must. Every send is
+        noted in it, so the next fresh episode waits its 30 s. `since` is
+        given for a kept-back alert now being sent."""
+        st["cooldown"].mark(rule_key(rule), t)
         began = since
         if began is None:
             began = (st["level"].get(rule_key(rule)) or {}).get("since")
@@ -1032,7 +1139,7 @@ class AlertsMixin:
             level, value, name = self._alert_read_now(rule)
             if level is None:
                 continue
-            hold = rule.get("hold") or 0
+            hold = hold_of(rule)
             with st["lock"]:
                 if key not in st["level_rules"] or st["gen"].get(key, 0) != gens[key]:
                     continue             # a callback has had its say since
@@ -1041,7 +1148,7 @@ class AlertsMixin:
                     if cur is None or cur.get("on") or cur.get("owed"):
                         self._level_set(st, key, {"on": False})
                 elif cur is None:
-                    self._level_set(st, key, {"on": True, "since": now, "done": hold == 0, "owed": False})
+                    self._level_set(st, key, self._first_sight(now, hold))
                 elif not cur.get("on"):
                     self._level_set(st, key, {"on": True, "since": now, "done": hold == 0,
                                               "owed": hold == 0 and self._level_told(rule, now)})
@@ -1065,7 +1172,7 @@ class AlertsMixin:
                 rule = st["level_rules"].get(key)
                 if rule is None or not e.get("on"):
                     continue
-                hold = rule.get("hold") or 0
+                hold = hold_of(rule)
                 due = (not e.get("done") and hold > 0 and now >= e.get("since", now) + hold * 60)
                 if due or e.get("owed"):
                     work.append((key, rule, dict(e), st["gen"].get(key, 0)))
@@ -1075,7 +1182,8 @@ class AlertsMixin:
         send = []
         when = datetime.fromtimestamp(now)
         for key, rule, e, gen in work:
-            if e.get("owed") and not in_hours(rule.get("hours"), when):
+            if e.get("owed") and (not in_hours(rule.get("hours"), when)
+                                  or now < (e.get("until") or 0)):
                 continue
             level, value, name = self._alert_read_now(rule)
             if level is None:
@@ -1166,13 +1274,19 @@ class AlertsMixin:
         # the restart the tick sends it, "(since ...)", if it is still so
         # (second review 10-12-2026). The firing itself stays pending, which
         # the load turns into "the plugin stopped before it was sent".
-        unsent = 0
+        # Review 16-12-2026: any job drained, or any firing still
+        # pending, is saved too, not only a queued "fire": a queued "save"
+        # for a kept-back or browser-only firing was thrown away.
+        unsent = drained = 0
         while True:
             try:
                 job = st["queue"].get_nowait()
             except queue.Empty:
                 break
-            if not job or job[0] != "fire":
+            if not job:
+                continue
+            drained += 1
+            if job[0] != "fire":
                 continue
             unsent += 1
             key = job[1].get("key")
@@ -1182,8 +1296,10 @@ class AlertsMixin:
                 # still in its wait keeps its wait.
                 if key in st["level_rules"] and e and e.get("on") and e.get("done"):
                     e["owed"] = True
+        with st["lock"]:
+            pending = any(f.get("pending") for f in st["firings"])
         try:
-            if unsent:
+            if unsent or drained or pending:
                 self._save_alert_firings()
             if st["level"]:
                 self._save_alert_state()
@@ -1200,17 +1316,41 @@ class AlertsMixin:
             except queue.Empty:
                 job = ("tick",)
             if job is None or st["stop"].is_set():
+                # Review 16-12-2026: a real job taken after the stop
+                # was asked for goes back on the queue, where the stop's drain
+                # marks it owed. Dropped here, it was lost for good.
+                if job is not None and job[0] != "tick":
+                    st["queue"].put(job)
                 return
             try:
                 self._alert_run_job(st, job)
                 if job[0] != "tick" and time.time() - st.get("last_tick", 0.0) >= ALERT_TICK_S:
                     self._alert_tick(st)
             except Exception as exc:       # one bad job must not end the worker
-                try:
-                    log(f"[Alerts] delivery job failed: {type(exc).__name__}: {exc}",
-                        level="WARNING")
-                except Exception:
-                    pass
+                self._alert_job_fault(st, exc)
+
+    def _alert_job_fault(self, st, exc):
+        """A job that failed: a WARNING once per fault per ALERT_WARN_GAP_S,
+        as one that fails on every tick would otherwise log every five
+        seconds (review 16-12-2026)."""
+        try:
+            what = f"{type(exc).__name__}: {exc}"[:300]
+            now = time.time()
+            with st["lock"]:
+                seen = st.setdefault("job_warned", {})
+                last = seen.get(what)
+                loud = last is None or now - last >= ALERT_WARN_GAP_S
+                if loud:
+                    seen[what] = now
+                    if len(seen) > 100:
+                        st["job_warned"] = {k: v for k, v in seen.items() if now - v < ALERT_WARN_GAP_S}
+            if loud:
+                log(f"[Alerts] delivery job failed: {what} (said once per half hour)",
+                    level="WARNING")
+            else:
+                self.logger.debug(f"[Alerts] delivery job failed again: {what}")
+        except Exception:
+            pass
 
     def _alert_run_job(self, st, job):
         kind = job[0]
@@ -1515,6 +1655,11 @@ class AlertsMixin:
                     return "disabled", "disabled", dev.name
                 if limit_rule:
                     return "ok", self._alert_limit_now(rule, dev), dev.name
+                # A device with no on/off state can never meet a turns on /
+                # turns off rule (review 16-12-2026): say so, not "OFF".
+                if rule.get("cond") in ("on", "off") \
+                        and getattr(dev, "onState", None) is None:
+                    return "ok", "has no on/off state", dev.name
                 # A device in error holds its last value, not a present one
                 # (review 26-11-2026): say so beside it.
                 if str(getattr(dev, "errorState", "") or "").strip():
@@ -1643,6 +1788,13 @@ class AlertsMixin:
                 continue
             kept[key] = {"on": True, "since": float(since), "done": e.get("done") is True,
                          "owed": e.get("owed") is True}
+            # 16-12-2026: first seen already true, and the cooldown's send time
+            if e.get("quiet") is True:
+                kept[key]["quiet"] = True
+            until = e.get("until")
+            if not isinstance(until, bool) and isinstance(until, (int, float)) \
+                    and math.isfinite(until):
+                kept[key]["until"] = float(until)
         with st["lock"]:
             st["level"] = kept
         return len(kept)

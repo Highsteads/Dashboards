@@ -238,3 +238,71 @@ def test_ticker_id_matches_the_ticker_bundle():
     # is copied, so pin it to the string the ticker ships.
     plugin = load_plugin_module()
     assert plugin.Plugin._TICKER_PLUGIN_ID == "com.clives.indigoplugin.scriptticker"
+
+
+def test_a_ticker_switched_on_but_not_yet_up_at_start_is_waited_for(monkeypatch):
+    """Review 16-12-2026 (52): at a whole-server start Dashboards' first look can
+    come before Script Ticker is running. Taking the scripts at once ran each of
+    them twice, once from each plugin."""
+    load_plugin_module()
+    import scripts_mixin
+    lines = []
+    monkeypatch.setattr(scripts_mixin, "log", lambda msg, **k: lines.append(msg))
+    p = bare_plugin()
+    state = {"running": False, "enabled": True}
+    p._ticker_running = lambda: state["running"]
+    p._ticker_enabled = lambda: state["enabled"]
+    assert p._note_ticker(now=0.0) is True      # switched on, not up yet: wait
+    assert p._scripts_elsewhere is True
+    assert p._note_ticker(now=30.0) is True
+    state["running"] = True
+    assert p._note_ticker(now=40.0) is True     # it came up: leave them to it
+    assert len(lines) == 1 and "is leaving them to it" in lines[0]
+    # one that is switched on but never starts gets the same minute, then Dashboards runs them
+    q = bare_plugin()
+    lines.clear()
+    q._ticker_running = lambda: False
+    q._ticker_enabled = lambda: True
+    assert q._note_ticker(now=0.0) is True
+    assert q._note_ticker(now=59.0) is True
+    assert q._note_ticker(now=61.0) is False
+    assert len(lines) == 1 and "has not started" in lines[0]
+    # one switched off, or not installed, is not waited for
+    r = bare_plugin()
+    r._ticker_running = lambda: False
+    r._ticker_enabled = lambda: False
+    assert r._note_ticker(now=0.0) is False
+
+
+def test_ticker_enabled_reads_the_plugin(monkeypatch):
+    plugin = load_plugin_module()
+    p = bare_plugin()
+    info = _plugin_info(running=False)
+    info.isEnabled.return_value = True
+    monkeypatch.setattr(plugin.indigo.server, "getPlugin", lambda pid: info)
+    assert p._ticker_enabled() is True
+    info.isEnabled.return_value = False
+    assert p._ticker_enabled() is False
+    monkeypatch.setattr(plugin.indigo.server, "getPlugin", lambda pid: None)
+    assert p._ticker_enabled() is False
+
+
+def test_status_words_follow_the_loop_decision():
+    """Review 16-12-2026 (97): during the hand-over minute the status must not
+    say Dashboards runs the scripts, because neither plugin does."""
+    load_plugin_module()
+    p = bare_plugin()
+    state = {"running": True}
+    p._ticker_running = lambda: state["running"]
+    p._ticker_enabled = lambda: False
+    p._note_ticker(now=0.0)
+    assert p._scripts_run_by()[0] == "Script Ticker"
+    state["running"] = False
+    p._note_ticker(now=10.0)
+    assert p._scripts_run_by()[0] == "nobody, for a minute"
+    assert "waits a minute" in p._scripts_run_by()[1]
+    p._note_ticker(now=80.0)
+    assert p._scripts_run_by()[0] == "Dashboards"
+    fresh = bare_plugin()
+    fresh._ticker_running = lambda: False
+    assert fresh._scripts_run_by()[0] == "Dashboards"   # before the first check

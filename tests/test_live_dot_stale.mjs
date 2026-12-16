@@ -82,9 +82,13 @@ function world() {
     const w = world();
     const bar = fakeBar("&middot; live");
     const live = w.win.DashUI.liveness({ staleAfterMs: 30000, bars: [bar], now: w.now });
-    w.advance(120000);
-    check("before the first mark nothing turns amber", !bar.classList.contains("stale")
+    w.advance(29000);
+    check("before the first mark, inside the window, nothing turns amber", !bar.classList.contains("stale")
           && bar.cad.innerHTML === "&middot; live");
+    // review 16-12-2026 (58): a page that never gets a reading says so
+    w.advance(91000);
+    check("a page that never gets a first reading turns amber after the window", bar.classList.contains("stale")
+          && bar.cad.innerHTML === "&middot; out of date");
     live.mark();
     check("a mark is live", !bar.classList.contains("stale"));
     w.advance(29000);
@@ -106,6 +110,16 @@ function world() {
     check("coming back does not flash amber before the first poll", !bar.classList.contains("stale"));
     w.advance(31000);
     check("but a poll that stays dead after coming back is caught", bar.classList.contains("stale"));
+    // review 16-12-2026 (56): amber when hidden stays amber on return until a mark
+    w.doc.hidden = true;
+    w.advance(5000);
+    w.doc.hidden = false;
+    w.fire("visibilitychange");
+    check("a bar that was amber when hidden stays amber on return", bar.classList.contains("stale"));
+    w.advance(5000);
+    check("and stays so with no new data", bar.classList.contains("stale"));
+    live.mark();
+    check("until a poll returns data", !bar.classList.contains("stale"));
 }
 
 // ── the stylesheet ──
@@ -133,13 +147,13 @@ for (const [page, window] of [["index.html", 30000], ["energy.html", 30000],
 {
     const energy = fs.readFileSync(path.join(PAGES, "energy.html"), "utf8");
     check("energy: an error reply returns before the mark",
-          /if \(d\.error\) \{ setText\('ts', 'Error: ' \+ d\.error\); return; \}[\s\S]{0,700}_liveness\.mark\(\)/.test(energy));
+          /if \(d\.error\) \{ statusWords\('Error: ' \+ d\.error, !!_lastStatus\); return; \}[\s\S]{0,1100}_liveness\.mark\(\)/.test(energy));
     // 3.73.5: and not for readings held over from before the inverter link dropped.
     check("energy: nor is a reply marked live while the inverter link is down",
           /if \(!linkDown\) _liveness\.mark\(\);/.test(energy));
     const cost = fs.readFileSync(path.join(PAGES, "cost.html"), "utf8");
     check("cost: an error reply returns before the mark",
-          /if \(d && d\.error\) \{ setText\('ts', 'Error: ' \+ d\.error\); return; \}[\s\S]{0,120}_liveness\.mark\(\)/.test(cost));
+          /if \(d && d\.error\) \{ statusWords\('Error: ' \+ d\.error, _costShown\); return; \}[\s\S]{0,600}_liveness\.mark\(\)/.test(cost));
     const hub = fs.readFileSync(path.join(PAGES, "index.html"), "utf8");
     check("hub: the footer line is watched too",
           /<span data-live>Updated <span id="ts-bot">/.test(hub));
@@ -185,6 +199,15 @@ for (const page of ["ecowitt.html", "levoit.html"]) {
     check(`${page}: a failed poll leaves readings already shown on screen`,
           /if \(e && e\.fromCache\) return;[\s\S]{0,600}if \(_lastUpdate && e instanceof IndigoAPIError\)[^\n]*return;/.test(src));
     check(`${page}: no bare "Connection error" banner`, !/Connection error/.test(src));
+}
+// review 16-12-2026 (61): the bottom line goes amber with the top bar
+for (const page of ["ecowitt.html", "levoit.html", "wifi.html", "wifi-ap.html", "heating.html", "room.html"]) {
+    const src = fs.readFileSync(path.join(PAGES, page), "utf8");
+    check(`${page}: the bottom line is watched, its countdown inside the cadence`,
+          /<span data-live>Updated <span id="ts-bot">[^<]*<\/span> <span class="live-cadence">· Next refresh <span id="cdwn-bot">/.test(src));
+    check(`${page}: and turns amber`, /\.bottombar \[data-live\]\.stale \{ color: var\(--warn\)/.test(src));
+    check(`${page}: no bare "Next refresh" line left outside a cadence`,
+          src.split("· Next refresh <span").length === src.split('<span class="live-cadence">· Next refresh <span').length);
 }
 for (const page of ["energy.html", "cost.html"]) {
     const src = fs.readFileSync(path.join(PAGES, page), "utf8");

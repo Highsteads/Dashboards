@@ -157,3 +157,26 @@ def test_the_chooser_saves_with_its_own_revision_and_keeps_every_chosen_device()
     assert 'message("saveNightCheck", { setup: setup, rev: CHOOSER_REV })' in page
     assert "rev: REV" not in page
     assert "no longer in the house" in page and "switched off in Indigo" in page
+
+
+def test_an_infinite_number_is_a_plain_refusal():
+    """Findings 50 and 64: JSON's Infinity and 1e999 read as float('inf'),
+    and int() of that raised OverflowError past the guard: a 500."""
+    clean = dash_common.clean_night_check
+    for bad in (float("inf"), float("-inf"), float("nan"), 10 ** 400):
+        out, err = clean({"openings": [bad]})
+        assert out is None and "nightCheck.openings" in err, bad
+    p, saved = _plugin({"_savedAt": 5.0})
+    act = Action({})
+    act.props["request_body"] = '{"setup": {"openings": [Infinity, 1e999]}, "rev": "%s"}' % p._config_rev()
+    status, body = _reply(p.handleSaveNightCheck(act))
+    assert status == 400 and "nightCheck.openings" in body["error"] and not saved
+    # A store damaged by hand: the read still answers, naming the fault.
+    p.cfg_store = {"nightCheck": {"openings": [float("inf")]}}
+    status, body = _reply(p.handleNightCheck(Action({})))
+    assert status == 200 and body["setup"] is None and "nightCheck.openings" in body["error"]
+
+
+def test_contact_silent_hours_too_long_for_a_float_are_refused():
+    out, err = dash_common.clean_contact_silent({"hours": 10 ** 400})
+    assert "contactSilent.hours" in err

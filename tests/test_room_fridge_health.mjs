@@ -76,6 +76,35 @@ check(!gone.includes("OK") && gone.includes("disabled") && !gone.includes("69 W"
 const escaped = card({ power: 1 }, { health: "ok", status: "<b>OK</b>", healthText: "<i>x</i>" });
 check(!escaped.includes("<b>") && !escaped.includes("<i>"), "its words are escaped");
 
+// review 16-12-2026 (38): with the real DashTile, a meter fault puts the health
+// device in error, and its verdict must still show, red, with its sentence.
+{
+    const PAGES = path.dirname(PAGE);
+    const real = { window: { INDIGO_CONFIG: { serverTz: "Europe/London" } }, console, Date, Math, JSON, Intl, setTimeout, clearTimeout };
+    real.window.window = real.window;
+    vm.createContext(real);
+    for (const f of ["dashboards-ui.js", "dashboards-action.js", "dashboards-controls.js"]) {
+        vm.runInContext(fs.readFileSync(path.join(PAGES, f), "utf8"), real);
+    }
+    vm.runInContext("var DashTile = window.DashTile; var escapeHtml = s => String(s == null ? '' : s).replace(/</g, '&lt;');", real);
+    vm.runInContext(extractFn(page, "renderAppliance"), real);
+    const draw = (plug, health, extra) => {
+        real.__spec = { label: "Fridge-Freezer", monitorId: 1, cycleId: 2 };
+        real.__devs = [Object.assign({ id: 1, enabled: true, onState: true, errorState: "", states: { power: 69 } }, plug),
+                       Object.assign({ id: 2, enabled: true, errorState: "", states: health }, extra)];
+        return vm.runInContext("renderAppliance(__spec, __devs)", real);
+    };
+    const fault = draw({ errorState: "unreachable" }, { health: "meterFault", status: "Cannot read the meter", runState: "running",
+                        healthText: "The fridge-freezer's plug has not reported for 2 hours." }, { errorState: "meter silent" });
+    check(/appliance-pill problem">Cannot read the meter</.test(fault), "a meter fault shows its red verdict, not a grey error: " + fault.replace(/\s+/g, " "));
+    check(fault.includes("has not reported for 2 hours") && !fault.includes("69 W") && !fault.includes("Compressor"),
+          "with its sentence, and no frozen watts or compressor state");
+    const off = draw({}, { health: "meterFault", status: "Cannot read the meter" }, { errorState: "meter silent", enabled: false });
+    check(off.includes("disabled") && !off.includes("Cannot read"), "a health device switched off still reads disabled");
+    const other = draw({}, { health: "ok", status: "OK" }, { errorState: "something else" });
+    check(other.includes("— · error") && !other.includes(">OK<"), "an error that is not a meter fault still hides the verdict");
+}
+
 ctx.__spec = { label: "Washer", monitorId: 1, cycleId: 2 };
 ctx.__devs = [{ id: 1, enabled: true, onState: true, states: { powerWatts: "450" } },
               { id: 2, enabled: true, states: { cycleState: "running", lastCycleMinutes: 63 } }];

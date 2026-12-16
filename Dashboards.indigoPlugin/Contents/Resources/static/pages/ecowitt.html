@@ -231,6 +231,8 @@
         @keyframes spin { to { transform: rotate(360deg); } }
     
         .wx-card.stale { opacity: .55; }
+    /* The bottom line turns amber with the top bar when readings stop (review 16-12-2026). */
+    .bottombar [data-live].stale { color: var(--warn); font-weight: 600; }
     </style>
     <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
@@ -386,7 +388,7 @@
             const c = document.getElementById("content");
             if (c) c.innerHTML =
                 `<div style="padding:16px">
-                    <strong>No reading yet.</strong> This page asks again every few seconds.<br>
+                    <strong>${e instanceof IndigoAPIError ? "No reading yet." : "This page could not show the reading."}</strong>${e instanceof IndigoAPIError ? " This page asks again every few seconds." : ""}<br>
                     <small>${escapeHtml((e && e.message) || String(e))}</small>
                  </div>`;
             console.error("[ecowitt] tick failed:", e);
@@ -770,7 +772,7 @@
 
     <footer class="bottombar">
         <div class="bottombar-inner">
-            Updated <span id="ts-bot">—</span> · Next refresh <span id="cdwn-bot">—</span>s
+            <span data-live>Updated <span id="ts-bot">—</span> <span class="live-cadence">· Next refresh <span id="cdwn-bot">—</span>s</span></span>
         </div>
     </footer>
 

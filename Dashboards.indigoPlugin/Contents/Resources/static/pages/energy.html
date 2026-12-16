@@ -1210,16 +1210,37 @@ let _lastStatus = null;
 // (five seconds apart) have brought nothing back (DashUI.liveness).
 const _liveness = DashUI.liveness({ staleAfterMs: 30000 });
 
+/* The top bar's words before the first reading (review 16-12-2026): with
+   no reading there is nothing "Updated" and nothing "live", so both go and
+   the bar says only what went wrong. ok puts them back. */
+function statusWords(text, ok) {
+  const span = document.querySelector('.topbar-status .ts');
+  if (span && span.firstChild && span.firstChild.nodeType === 3) span.firstChild.nodeValue = ok ? 'Updated ' : '';
+  const cad = document.querySelector('.topbar-status .live-cadence');
+  if (cad) cad.hidden = !ok;
+  setText('ts', text);
+}
+
 function update(d) {
-  if (d.error) { setText('ts', 'Error: ' + d.error); return; }
+  if (d.error) { statusWords('Error: ' + d.error, !!_lastStatus); return; }
   _lastStatus = d;
   /* With the inverter link down SigenEnergyManager goes on sending its last
      known readings under a new timestamp. They are not live, so the page is
      not marked live for them and says why (review 26-11-2026). */
   const linkDown = !!(d.flags && d.flags.modbus_connected === false);
-  setText('ts', linkDown ? 'Inverter link down, last readings shown' : (d.timestamp || '—'));
+  /* Drawn first, then the time and the live mark (review 16-12-2026): a fault
+     while drawing used to sit silent under a fresh time and a live mark. */
+  try { drawStatus(d); }
+  catch (e) {
+    console.error('[energy] drawing failed:', e);
+    statusWords('This page could not draw the reading: ' + ((e && e.message) || String(e)), true);
+    return;
+  }
+  statusWords(linkDown ? 'Inverter link down, last readings shown' : (d.timestamp || '—'), true);
   if (!linkDown) _liveness.mark();
+}
 
+function drawStatus(d) {
   /* Pack size from the plugin (v5.52.0+); the constant is only the fallback. */
   if (d.battery && d.battery.capacity_kwh > 0 && BATTERY_KWH !== d.battery.capacity_kwh) {
     // The balance chart was drawn with the default capacity before the first
@@ -1359,6 +1380,8 @@ function update(d) {
   else { socPct.textContent = '—'; delete socPct.dataset._val; }
   // The ring keeps the plain colour; the figure is drawn a shade towards the
   // page's text colour so amber reads on white and on glass (3.97.0).
+  // Plain colour first: a browser without color-mix keeps it (review 16-12-2026).
+  socPct.style.color = socCol;
   socPct.style.color = 'color-mix(in srgb, ' + socCol + ' 65%, var(--text))';
   setText('soc-kwh', socKnown ? (soc * BATTERY_KWH / 100).toFixed(1) + ' kWh' : '—');
   const bs = document.getElementById('bat-state');
@@ -2398,7 +2421,7 @@ async function fetchStatus() {
     // after 30 s (3.98.0). This used to replace it with "Fetch error: Failed
     // to fetch", which hid how old the figures were behind a raw message.
     console.warn('[energy] status poll failed:', e);
-    if (!_lastStatus) setText('ts', 'No reading yet: ' + e.message);
+    if (!_lastStatus) statusWords('No reading yet: ' + e.message, false);
   } finally {
     _statusBusy = false;
   }

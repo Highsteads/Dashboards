@@ -141,7 +141,7 @@ class El {
     removeAttribute(k) { delete this.attrs[k]; } hasAttribute(k) { return k in this.attrs; }
     appendChild(c) { this.children.push(c); return c; } removeChild() {} addEventListener() {}
 }
-function ui({ store, file, search = "" }) {
+function ui({ store, file, search = "", withHome = false }) {
     const went = [];
     const doc = { readyState: "complete", documentElement: new El("html"), body: new El("body"), hidden: false,
                   activeElement: null, createElement: t => new El(t), getElementById: () => null,
@@ -155,7 +155,9 @@ function ui({ store, file, search = "" }) {
                   setTimeout, clearTimeout, setInterval: () => 1, clearInterval() {},
                   fetch: () => Promise.resolve({ ok: true }), URLSearchParams };
     win.window = win;
-    vm.runInContext(UI_SRC, vm.createContext(win));
+    const box = vm.createContext(win);
+    if (withHome) vm.runInContext(HOME_SRC, box);
+    vm.runInContext(UI_SRC, box);
     return { ui: win.DashUI, went, win };
 }
 const tick = () => new Promise(r => setTimeout(r, 5));
@@ -174,8 +176,8 @@ check("panelPlan: and its six-hour reload is of the chosen page",
 check("panelPlan: no atHome given is the old rule",
       P(ON, Object.assign({}, idle, { file: "room.html" })).go === "hub");
 
-async function idleReturn(store, file, search) {
-    const u = ui({ store, file, search });
+async function idleReturn(store, file, search, withHome) {
+    const u = ui({ store, file, search, withHome });
     u.ui._panelState.last = Date.now() - 10 * 60000;
     u.ui._panelState.returned = false;
     u.ui._panelCheck();
@@ -198,6 +200,14 @@ went = await idleReturn(panelOn({ dashboards_home: "recordings.html" }), "record
 check("a page that adds to its own address is still the screen's own page", went.join() === "top");
 went = await idleReturn(panelOn({ dashboards_home: "https://example.com/x.html" }), "energy.html");
 check("a damaged choice is no choice", went.join() === "index.html");
+// review 16-12-2026 (54): on the Home page, where dashboards-home.js is loaded,
+// a stored page that has gone is no choice: scroll to the top, never reload for ever
+went = await idleReturn(panelOn({ dashboards_home: "gone.html" }), "index.html", "", true);
+check("a Home-page wall panel with a gone page stored scrolls to the top: " + went.join(), went.join() === "top");
+went = await idleReturn(panelOn({ dashboards_home: "room.html" }), "index.html", "", true);
+check("and so with a room page stored without its room: " + went.join(), went.join() === "top");
+went = await idleReturn(panelOn({ dashboards_home: "room.html?room=Kitchen" }), "index.html", "", true);
+check("a real choice still sends it on: " + went.join(), went.join() === "index.html?home=1");
 check("the panel's own reading of the choice has the same shape as dashboards-home.js",
       UI_SRC.includes("/^[a-z0-9][a-z0-9-]*\\.html(\\?room=[^&#]+)?$/") && HOME_SRC.includes("/^([a-z0-9][a-z0-9-]*\\.html)(\\?room=[^&#]+)?$/"));
 

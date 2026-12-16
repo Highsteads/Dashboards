@@ -232,6 +232,24 @@ const tests = {
         assert.ok(STORE.sinceTs > 0, "cursor must not be left pinned at 0");
     },
 
+    // review 16-12-2026 (55): a reply that is not a list is a failed read,
+    // never an empty house under a fresh update time.
+    async "a device list reply that is not a list fails, and keeps the old list"() {
+        resetStore();
+        STORE.devices = new Map([[9, { id: 9, name: "kept" }]]);
+        const gen = STORE.gen;
+        for (const bad of [null, { error: "x" }, "oops"]) {
+            const api = newApi();
+            delete api._fullDeviceFetch;
+            api._fetch = async (p) => (String(p).includes("changedSince") ? { ok: true, full: true, now: 5 } : bad);
+            let threw = null;
+            try { await api.getDevices(); } catch (e) { threw = e; }
+            assert.ok(threw && /did not arrive/.test(threw.message), "a reply of " + JSON.stringify(bad) + " must fail");
+            assert.equal(STORE.devices.get(9).name, "kept", "the list already held is not wiped");
+            assert.equal(STORE.gen, gen, "and nothing is drawn as new");
+        }
+    },
+
     // ── v2.70.0: the DashGate liveness gate ──────────────────────────────
     async "gate down serves the cached list with zero network calls"() {
         resetStore();

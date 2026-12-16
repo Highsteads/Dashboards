@@ -111,4 +111,39 @@ for (const page of ["mains.html", "meter.html"]) {
     check(/console\.error\(/.test(code), "a failed poll is logged");
 }
 
+// review 16-12-2026 (67): the Floor plan's own marking, driven with a fake clock
+{
+    console.log("\nfloorplan.html");
+    const src = fs.readFileSync(path.join(PAGES, "floorplan.html"), "utf8");
+    const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    const els = {};
+    const el = (id) => els[id] || (els[id] = { id, textContent: "", innerHTML: "", _cls: new Set(),
+        classList: { toggle(c, on) { if (on) this.o._cls.add(c); else this.o._cls.delete(c); }, o: null } });
+    for (const id of ["freshness", "cadence", "ts"]) el(id).classList.o = el(id);
+    let clock = 1_000_000;
+    const FakeDate = class extends Date { constructor(...a) { super(...(a.length ? a : [clock])); } static now() { return clock; } };
+    const ctx = { Math, Date: FakeDate, document: { getElementById: (id) => els[id] || null } };
+    ctx.window = ctx;
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(PAGES, "dashboards-ui.js"), "utf8"), ctx);
+    const stale = /const STALE_AFTER_MS = (\d+)/.exec(code);
+    check(!!stale, "the page names its stale limit");
+    vm.runInContext("const STALE_AFTER_MS = " + (stale ? stale[1] : 30000) + "; let _lastGood = 0;\n"
+        + fnSource(code, "setTs") + "\n" + fnSource(code, "markFreshness"), ctx);
+    vm.runInContext("markFreshness()", ctx);
+    check(!els.freshness._cls.has("stale"), "before the first reading it is not marked stale");
+    vm.runInContext("setTs()", ctx);
+    check(!els.freshness._cls.has("stale") && /every few seconds/.test(els.cadence.innerHTML), "a fresh reading shows the cadence");
+    clock += 29000; vm.runInContext("markFreshness()", ctx);
+    check(!els.freshness._cls.has("stale"), "29 s on it is not yet stale");
+    clock += 4 * 60000; vm.runInContext("markFreshness()", ctx);
+    check(els.freshness._cls.has("stale") && /not updating for 4 minutes/.test(els.cadence.innerHTML),
+          "four minutes on it is amber and says how long: " + els.cadence.innerHTML);
+    vm.runInContext("setTs()", ctx);
+    check(!els.freshness._cls.has("stale"), "a good poll clears it");
+    check(/setInterval\(markFreshness,\s*\d+\)/.test(code), "it is driven by its own timer, not by the poll");
+    check(code.split("_lastGood = Date.now()").length - 1 === 1, "only setTs resets the clock");
+    check(/observeAll\([^\n]*setTs\(\)/.test(code), "setTs is called only from a poll that returned data");
+}
+
 done();

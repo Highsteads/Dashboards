@@ -6,7 +6,9 @@
  *              the tests drive the same code the page runs.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        15-12-2026
- * Version:     1.2 (3.103.0: the words for the Run now and Switch buttons)
+ * Version:     1.3 (review 16-12-2026: a next run already past says so; a press that
+ *              never left this device says why; the time of a press on the house's clock)
+ *              1.2 (3.103.0: the words for the Run now and Switch buttons)
  *              1.1 (the review: midnight tonight, the year 1 is no time)
  */
 (function (root) {
@@ -60,8 +62,21 @@
 
   /* "today at 11:47pm", "tomorrow at 12:30am", "Sunday 21 December at 8am",
      or "none planned". iso is the server's wall clock with no zone
-     (YYYY-MM-DDTHH:MM:SS); today is the house's date as YYYY-MM-DD. */
-  function nextWords(iso, today) {
+     (YYYY-MM-DDTHH:MM:SS); today is the house's date as YYYY-MM-DD, and
+     nowMin (optional) the house's minute of the day. A moment already past
+     is not a coming run (review 16-12-2026): it reads "none planned (it was
+     due ...)". A minute's grace covers a schedule caught just as it runs. */
+  function nextWords(iso, today, nowMin) {
+    var w = nextWordsRaw(iso, today);
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(iso || ''));
+    var t = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(today || ''));
+    if (!m || !t || +m[1] < 1000) return w;
+    var day = m[1] + m[2] + m[3], now = t[1] + t[2] + t[3];
+    var past = day < now ||
+      (day === now && typeof nowMin === 'number' && isFinite(nowMin) && (+m[4]) * 60 + (+m[5]) < nowMin - 1);
+    return past ? 'none planned (it was due ' + w + ')' : w;
+  }
+  function nextWordsRaw(iso, today) {
     var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(iso || ''));
     if (!m) return 'none planned';
     var y = +m[1], mo = +m[2], d = +m[3], h = +m[4], mi = +m[5];
@@ -115,6 +130,20 @@
     return 'Switch on the ' + one + ' ' + n + '?';
   }
 
+  /* True when a DashUI.message error was thrown before the request left
+     this device (review 16-12-2026): no API key, or the gate saying the
+     plugin is restarting or the house cannot be reached. Nothing can have
+     happened then, so the page says the real reason, never "it may still
+     have happened". downWords is DashGate.downWords() when there is one. */
+  function notSent(err, downWords) {
+    if (!err) return false;
+    if (err.sent === false) return true;
+    if (err.status !== 0) return false;
+    var msg = String(err.message || '');
+    return msg === 'this device has no API key' || msg === 'the Dashboards plugin is restarting' ||
+      (!!downWords && msg === String(downWords));
+  }
+
   /* What the row says after the plugin answers. at is "10:52am" or "". */
   function doneWords(op, reply, at) {
     var r = reply || {};
@@ -129,13 +158,19 @@
   /* "10:52am", "12:05pm", for the line under a row. */
   function clockWords(d) {
     var h = d.getHours(), m = d.getMinutes();
+    return minuteWords(h * 60 + m);
+  }
+  /* The same from a minute of the day (the house's, from DashUI.serverNow). */
+  function minuteWords(min) {
+    var h = Math.floor(min / 60) % 24, m = min % 60;
     var h12 = h % 12 === 0 ? 12 : h % 12;
     return h12 + ':' + (m < 10 ? '0' : '') + m + (h < 12 ? 'am' : 'pm');
   }
 
   var API = { KINDS: KINDS, matches: matches, filter: filter, groups: groups,
               nextWords: nextWords, valueWords: valueWords, countWords: countWords,
-              askWords: askWords, doneWords: doneWords, clockWords: clockWords };
+              askWords: askWords, doneWords: doneWords, clockWords: clockWords,
+              minuteWords: minuteWords, notSent: notSent };
   root.AutomationView = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

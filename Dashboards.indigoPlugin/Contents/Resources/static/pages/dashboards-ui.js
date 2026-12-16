@@ -1314,7 +1314,7 @@
     var o = opts || {};
     var cfg = root.INDIGO_CONFIG || {};
     var key = cfg.apiKey || '';
-    if (!key) throw msgError('this device has no API key', 0, null);
+    if (!key) { var nk = msgError('this device has no API key', 0, null); nk.sent = false; throw nk; }
     var deadline = Date.now() + (o.pendingMs || 30000);
     var onWait = o.onWait;
     for (;;) {
@@ -1324,8 +1324,10 @@
       // memoises its stamp fetch, so this costs nothing on a healthy plugin.
       if (root.DashGate && typeof root.DashGate.check === 'function'
           && await root.DashGate.check() === 'down') {
-        throw msgError(typeof root.DashGate.downWords === 'function'
+        var gd = msgError(typeof root.DashGate.downWords === 'function'
                        ? root.DashGate.downWords() : 'the Dashboards plugin is restarting', 0, null);
+        gd.sent = false;
+        throw gd;
       }
       // ONE deadline covers the headers AND the body (review 02-10-2026): the
       // timer used to stop when the headers arrived, so a reply that stalled
@@ -1790,8 +1792,11 @@
      It runs on its OWN timer, never the poll's: a poll that has died cannot
      report that it has died. Time spent hidden does not count — a hidden tab
      does not poll, and coming back should not flash amber before the first
-     poll has had its chance. Before the first mark there is nothing to be
-     stale about; the page's loading state already says so. */
+     poll has had its chance, unless the bar was already amber when the page
+     was hidden: then it stays amber until a mark (review 16-12-2026, a phone
+     woken with no route to the house read "live" for a window). A page that
+     never gets a first reading is measured from when it started, so it too
+     turns amber rather than spinning on "Connecting" for ever. */
   var LIVE_STALE_TEXT = '&middot; out of date';
   /* When the gate's last look got no answer at all, the reader is most likely
      somewhere with no signal, so say that rather than "out of date" (3.98.0). */
@@ -1810,7 +1815,7 @@
     var d = root.document;
     var staleAfter = o.staleAfterMs > 0 ? o.staleAfterMs : 90000;
     var now = typeof o.now === 'function' ? o.now : function () { return Date.now(); };
-    var last = 0, resumed = 0;
+    var last = 0, resumed = 0, born = now(), staleShown = false;
     var bars = [];
     function collect() {
       var list = o.bars || (d && d.querySelectorAll ? d.querySelectorAll('[data-live]') : []);
@@ -1823,9 +1828,10 @@
       }
     }
     function paint() {
-      if (!last || (d && d.hidden)) return;
+      if (d && d.hidden) return;
       if (!bars.length) collect();
-      var st = livenessState(now() - Math.max(last, resumed), staleAfter);
+      var st = livenessState(now() - Math.max(last || born, resumed), staleAfter);
+      staleShown = st.stale;
       bars.forEach(function (b) {
         if (b.bar.classList) b.bar.classList.toggle('stale', st.stale);
         if (b.cad) {
@@ -1842,7 +1848,13 @@
       });
     }
     function mark() { last = now(); paint(); }
-    function onVisible() { if (d && !d.hidden) { resumed = now(); paint(); } }
+    function onVisible() {
+      if (!d || d.hidden) return;
+      // A bar that was amber when the page was hidden stays amber until a
+      // poll returns data: coming back has proved nothing.
+      if (!staleShown) resumed = now();
+      paint();
+    }
     if (d && typeof d.addEventListener === 'function') {
       d.addEventListener('visibilitychange', onVisible);
       // A page may mark before its footer bar has been parsed; look again
@@ -2098,7 +2110,13 @@
   function panelHomeChoice() {
     try {
       var v = root.localStorage && root.localStorage.getItem('dashboards_home');
-      return /^[a-z0-9][a-z0-9-]*\.html(\?room=[^&#]+)?$/.test(String(v || '')) ? v : '';
+      if (!/^[a-z0-9][a-z0-9-]*\.html(\?room=[^&#]+)?$/.test(String(v || ''))) return '';
+      // Where dashboards-home.js is loaded (the Home page), its own full
+      // check decides (review 16-12-2026): a stored page that has gone, or a
+      // room page with no room, is no choice, or a wall panel on the Home
+      // page reloaded itself every idle period looking for it.
+      if (root.DashHome && root.DashHome.valid && !root.DashHome.valid(v)) return '';
+      return v;
     } catch (e) { return ''; }
   }
 
@@ -2404,7 +2422,7 @@
      driving it, or over a hidden page. A tap in the first half second is not
      an answer: the question can arrive under a finger already on its way to
      a tile. */
-  var deviceAsk = { open: null, painters: [] };
+  var deviceAsk = { open: null, painters: [], names: null };
   var DEVICE_TAP_MS = 500;
 
   function paintDevices() { deviceAsk.painters.forEach(function (fn) { fn(); }); }
@@ -2414,6 +2432,10 @@
     var box = doc.createElement('dialog');
     if (typeof box.showModal !== 'function') return null;
     var now = root.DashDevice.name(), shownAt = Date.now();
+    // "Not now" and Escape put the question off only for a browser that has
+    // not answered: one that chose "None of these" keeps that answer (review
+    // 16-12-2026), as one that chose a name keeps the name.
+    var answered = root.DashDevice.answered ? root.DashDevice.answered() : !!now;
     box.className = 'dash-ask';
     box.setAttribute('aria-labelledby', 'dash-ask-title');
     var h = doc.createElement('h2');
@@ -2425,6 +2447,14 @@
       + 'You can change it at the foot of the Menu page.';
     box.appendChild(h);
     box.appendChild(p);
+    // A name taken out of Settings since it was chosen (review 16-12-2026)
+    // still goes with every command until it is changed, so say so.
+    if (now && names.indexOf(now) < 0) {
+      var gone = doc.createElement('p');
+      gone.className = 'dash-ask-gone';
+      gone.textContent = 'This browser is called ' + now + ', which is no longer in the list.';
+      box.appendChild(gone);
+    }
     function finish() {
       deviceAsk.open = null;
       if (box.open) box.close();
@@ -2450,10 +2480,10 @@
       if (n === now) b.classList.add('selected');
     });
     button('None of these', 'dash-ask-other', function () { root.DashDevice.choose(''); });
-    button('Not now', 'dash-ask-other', function () { if (!now) root.DashDevice.later(); });
+    button('Not now', 'dash-ask-other', function () { if (!answered) root.DashDevice.later(); });
     box.addEventListener('cancel', function (e) {
       if (e && e.preventDefault) e.preventDefault();
-      if (!now) root.DashDevice.later();
+      if (!answered) root.DashDevice.later();
       finish();
     });
     doc.body.appendChild(box);
@@ -2463,16 +2493,26 @@
     return box;
   }
 
-  async function askDevice() {
+  async function deviceNames() {
     var r = await message('deviceNames', {});
     var names = (r && Array.isArray(r.names) ? r.names : []).filter(function (n) {
       return typeof n === 'string' && n;
     });
+    deviceAsk.names = names;
+    paintDevices();
+    return names;
+  }
+
+  async function askDevice() {
+    var names = await deviceNames();
     return names.length ? deviceDialog(names) : null;
   }
 
   function maybeAskDevice() {
     try {
+      // A Home page about to move on to this screen's own page (DashHome)
+      // asks nothing: the move would only abandon the request (review 16-12-2026).
+      if (root.DASH_HOME_LEAVING) return;
       if (!doc || !root.DashDevice || !root.DashDevice.wanted()) return;
       if (root.navigator && root.navigator.webdriver) return;
       if (storedPanel().on) return;
@@ -2507,11 +2547,15 @@
     box.appendChild(b);
     function paint() {
       var n = root.DashDevice ? root.DashDevice.name() : '';
-      name.textContent = n || 'Not set';
+      // A name since taken out of Settings is still sent until it is changed.
+      var gone = n && deviceAsk.names && deviceAsk.names.indexOf(n) < 0;
+      name.textContent = n ? n + (gone ? ' (no longer in the list)' : '') : 'Not set';
       b.textContent = n ? 'Change' : 'Choose';
     }
     deviceAsk.painters.push(paint);
     paint();
+    // Fetch the list once, quietly, so a name no longer in it shows as such.
+    if (root.DashDevice && root.DashDevice.name()) deviceNames().catch(function () {});
     return box;
   }
 

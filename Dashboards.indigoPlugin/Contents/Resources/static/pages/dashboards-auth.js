@@ -4,7 +4,9 @@
 //              page that talks to the Indigo REST API.
 // Author:      CliveS & Claude Fable 5
 // Date:        11-06-2026
-// Version:     1.4 (DashDevice: whose device this is, 3.100.0)
+// Version:     1.5 (DashDevice.answered: a "None of these" survives the list
+//              being opened again and put away, review 16-12-2026)
+//              1.4 (DashDevice: whose device this is, 3.100.0)
 //
 // As of plugin v1.20.0 the server no longer publishes the Indigo API key in
 // config.js — the /public/ namespace is served by IWS with NO authentication
@@ -88,6 +90,9 @@
             var since = Date.now() - Number(d.later || 0);
             return !(d.later && since >= 0 && since < DEVICE_AGAIN_MS);
         },
+        // Has this browser answered, a name or "None of these" ("")? Then
+        // putting the list away again must not wipe the answer.
+        answered: function () { return typeof deviceRead().name === "string"; },
         // "" is an answer too: none of these, so do not ask again.
         choose: function (name) { return deviceWrite({ name: String(name || "") }); },
         later: function () { return deviceWrite({ later: Date.now() }); },

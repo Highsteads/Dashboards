@@ -162,6 +162,8 @@
         #heat-events li { padding:8px 0; font-size:14px; line-height:1.5; }
         #heat-events time { color:var(--text-secondary); display:block; font-size:12px; }
         @media(max-width:500px) { .heat-detail { padding:12px; } .heat-chart { height:280px; } }
+    /* The bottom line turns amber with the top bar when readings stop (review 16-12-2026). */
+    .bottombar [data-live].stale { color: var(--warn); font-weight: 600; }
 </style>
     <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
@@ -613,7 +615,7 @@
 
     <footer class="bottombar">
         <div class="bottombar-inner">
-            Updated <span id="ts-bot">—</span> · Next refresh <span id="cdwn-bot">—</span>s
+            <span data-live>Updated <span id="ts-bot">—</span> <span class="live-cadence">· Next refresh <span id="cdwn-bot">—</span>s</span></span>
         </div>
     </footer>
 

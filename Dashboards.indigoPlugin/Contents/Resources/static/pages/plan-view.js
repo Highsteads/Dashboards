@@ -20,7 +20,9 @@
  *                  and a missing or older manager says what is needed.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     1.0
+ * Version:     1.1 (review 16-12-2026: a missing figure is missing, never 0, and the
+ *              chart leaves a gap for it; a plan that could not be refreshed says so)
+ *              1.0
  */
 (function (root) {
   'use strict';
@@ -52,7 +54,13 @@
     return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
-  function num(v) { var n = Number(v); return isFinite(n) ? n : null; }
+  /* A figure, or null when there is none: Number(null) and Number('') are 0,
+     which read a missing battery level as an empty battery. */
+  function num(v) {
+    if (v == null || v === '' || typeof v === 'boolean') return null;
+    var n = Number(v);
+    return isFinite(n) ? n : null;
+  }
   function ms(iso) { var t = Date.parse(iso); return isFinite(t) ? t : null; }
 
   /* ── words for numbers ─────────────────────────────────────────────── */
@@ -243,10 +251,12 @@
     var y = function (p) { return PT + (H - PT - PB) * (1 - Math.max(0, Math.min(100, p)) / 100); };
     var f = function (v) { return Math.round(v * 10) / 10; };
     var anchorAt = function (px, half) { return px > W - PR - half ? 'end' : (px < PL + half ? 'start' : 'middle'); };
-    var levels = [num(slots[0].socStartPct) || 0].concat(slots.map(function (s) { return num(s.socEndPct) || 0; }));
+    // A level the plan does not give is null: a gap in the line, never 0%.
+    var levels = [num(slots[0].socStartPct)].concat(slots.map(function (s) { return num(s.socEndPct); }));
     var reserve = num(plan.reservePct);
-    var lo = 0;
-    for (var i = 1; i < levels.length; i++) if (levels[i] < levels[lo]) lo = i;
+    var lo = -1;
+    for (var i = 0; i < levels.length; i++) if (levels[i] != null && (lo < 0 || levels[i] < levels[lo])) lo = i;
+    if (lo < 0) return '';
     var out = [];
     var label = 'The battery level through the plan: ' + pct(levels[0]) + ' now, lowest ' + pct(levels[lo]) +
                 (lo === 0 ? ' now' : ' at ' + when(ms(slots[lo - 1].end), nowMs)) + ', ' +
@@ -285,8 +295,15 @@
       out.push('<text class="rlab" x="' + (PL + 4) + '" y="' + f(y(reserve) + 14) + '">reserve ' + pct(reserve) + '</text>');
     }
     // the battery level
-    var pts = levels.map(function (v, j) { return [x(edges[j]), y(v)]; });
-    out.push('<polyline class="soc" points="' + pts.map(function (q) { return f(q[0]) + ',' + f(q[1]); }).join(' ') + '"/>');
+    var pts = levels.map(function (v, j) { return v == null ? null : [x(edges[j]), y(v)]; });
+    var run = [];
+    var flush = function () {
+      if (run.length > 1)
+        out.push('<polyline class="soc" points="' + run.map(function (q) { return f(q[0]) + ',' + f(q[1]); }).join(' ') + '"/>');
+      run = [];
+    };
+    pts.forEach(function (q) { if (q) run.push(q); else flush(); });
+    flush();
     // its lowest point: the label above it, or below when that would leave the
     // picture or sit on "now" in the top-left corner
     var lx = pts[lo][0], ly = pts[lo][1];
@@ -338,9 +355,11 @@
              '<p class="hero-sub">' + esc(v.text) + '</p></section>';
     }
     var h = [];
+    var failed = opts && opts.refreshFailed ? String(opts.refreshFailed) : '';
     h.push('<section class="card hero' + (v.state === 'old' ? ' old' : '') + '">');
     h.push('<div class="hero-verdict">' + esc(plan.headline || 'The plan ahead') + '</div>');
     if (v.text) h.push('<p class="hero-note' + (v.state === 'old' ? ' warn' : '') + '">' + esc(v.text) + '</p>');
+    if (failed) h.push('<p class="hero-note warn">This plan could not be refreshed: ' + esc(failed) + '</p>');
     h.push('<div class="hero-chips">' + chips(plan, nowMs).map(function (c) {
       return '<span class="chip' + (c.cls ? ' ' + c.cls : '') + '">' + esc(c.text) + '</span>';
     }).join('') + '</div></section>');

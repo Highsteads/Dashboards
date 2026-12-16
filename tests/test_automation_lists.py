@@ -10,7 +10,9 @@
 #              Names and ids are made up.
 # Author:      CliveS & Claude Opus 5.5
 # Date:        15-12-2026
-# Version:     1.2 (3.103.0: the buttons: run, switch on and off, the PIN checked by the plugin)
+# Version:     1.3 (review 16-12-2026: door codes scrubbed from names, a bad trigger row,
+#              hidden schedules and triggers, names looked up once, a bad id, the log lines)
+#              1.2 (3.103.0: the buttons: run, switch on and off, the PIN checked by the plugin)
 #              1.1 (the review: untimed schedules, repeating timers, missing devices, the cache, bad rows)
 import json
 from datetime import datetime
@@ -101,13 +103,13 @@ def test_trigger_words(tmp_path):
     tw = A.trigger_when
     assert tw(_mk("DeviceStateChangeTrigger", deviceId=10, stateSelector="sensorValue",
                   stateChangeType="indigo.kStateChange.BecomesEqual", stateValue="Open"), n) \
-        == "When Hall Door's sensorValue becomes \"Open\"."
+        == "When Hall Door's sensor value becomes \"Open\"."
     assert tw(_mk("DeviceStateChangeTrigger", deviceId=10, stateSelector="onOffState",
                   stateChangeType="BecomesTrue", stateValue=""), n) == "When Hall Door turns on."
     assert tw(_mk("DeviceStateChangeTrigger", deviceId=10, stateSelector="onOffState",
                   stateChangeType="BecomesFalse", stateValue=""), n) == "When Hall Door turns off."
     assert tw(_mk("DeviceStateChangeTrigger", deviceId=10, stateSelector="batteryLevel",
-                  stateChangeType="BecomesLessThan", stateValue="20"), n) == "When Hall Door's batteryLevel goes below \"20\"."
+                  stateChangeType="BecomesLessThan", stateValue="20"), n) == "When Hall Door's battery level goes below \"20\"."
     assert tw(_mk("DeviceStateChangeTrigger", deviceId=99, stateSelector="contact",
                   stateChangeType="Changes", stateValue=""), n) == "When the contact of a device that is no longer in the house changes."
     assert tw(_mk("DeviceStateChangeTrigger", deviceId=99, stateSelector="onOffState",
@@ -216,12 +218,12 @@ class Action:
 def test_the_message_answers_and_hides_a_failures_detail(monkeypatch):
     p = bare_plugin()
     p.logger = MagicMock()
-    monkeypatch.setattr(A, "build_lists", lambda ind: {"variables": [], "schedules": [], "triggers": [], "hidden": 0})
+    monkeypatch.setattr(A, "build_lists", lambda ind, **k: {"variables": [], "schedules": [], "triggers": [], "hidden": 0})
     r = p.handleAutomationLists(Action({}))
     body = json.loads(r["content"])
     assert r["status"] == 200 and body["ok"] is True and body["variables"] == []
 
-    def boom(ind):
+    def boom(ind, **k):
         raise RuntimeError("secret detail /Users/x")
     monkeypatch.setattr(A, "build_lists", boom)
     body = json.loads(p.handleAutomationLists(Action({}))["content"])
@@ -312,7 +314,9 @@ def test_indigo_own_schedules_are_never_listed_or_touched():
 def test_control_says_when_indigo_did_not_switch():
     ind = _ctl_ind(refuse=True)
     r, line = A.control(ind, "schedule", 5, "off")
-    assert r["ok"] is False and r["enabled"] is True and line is None
+    # review 16-12-2026: a switch Indigo did not make is logged, with ok False
+    assert r["ok"] is False and r["enabled"] is True
+    assert line == "asked Indigo to switch the schedule 'Morning' off, but it is still on"
 
 
 class HAction(Action):
@@ -366,7 +370,7 @@ def test_the_control_message_wants_json_and_hides_a_failure(monkeypatch):
     r = p.handleAutomationControl(HAction({"kind": "schedule", "id": 5, "op": "run"}, ctype="text/plain"))
     assert r["status"] == 415 and ind.schedule.calls == []
 
-    def boom(*a):
+    def boom(*a, **k):
         raise RuntimeError("secret detail /Users/x")
     monkeypatch.setattr(A, "control", boom)
     body = json.loads(p.handleAutomationControl(HAction({"kind": "schedule", "id": 5, "op": "run"}))["content"])
@@ -375,7 +379,7 @@ def test_the_control_message_wants_json_and_hides_a_failure(monkeypatch):
 
 def test_the_lists_say_whether_a_pin_is_asked(monkeypatch):
     p = bare_plugin()
-    monkeypatch.setattr(A, "build_lists", lambda ind: {"variables": [], "schedules": [], "triggers": [], "hidden": 0})
+    monkeypatch.setattr(A, "build_lists", lambda ind, **k: {"variables": [], "schedules": [], "triggers": [], "hidden": 0})
     assert json.loads(p.handleAutomationLists(Action({}))["content"])["pin"] is False
     p.control_pin = "1"
     assert json.loads(p.handleAutomationLists(Action({}))["content"])["pin"] is True
@@ -388,3 +392,151 @@ def test_the_control_message_is_declared_hidden():
     root = ET.parse(plugin.__file__.replace("plugin.py", "Actions.xml")).getroot()
     act = [a for a in root.findall("Action") if a.get("id") == "automationControl"]
     assert act and act[0].get("uiPath") == "hidden" and act[0].findtext("CallbackMethod") == "handleAutomationControl"
+
+
+# ── review 16-12-2026 ──
+CODE_TRIGGER = "Lock Jane Front Door Unlock Code (3) 4471"
+
+
+def test_door_codes_never_reach_the_lists_or_the_log(monkeypatch):
+    """Finding 7: a door-code trigger's name goes through the same scrub as
+    the System page (_safe_automation_name), in the lists and the log line."""
+    p, ind, said = _ctl_plugin(monkeypatch)
+    t = _mk("Trigger", id=8, name=CODE_TRIGGER, enabled=True)
+    ind.triggers[8] = t
+    body = json.loads(p.handleAutomationLists(Action({}))["content"])
+    names = [r["name"] for r in body["triggers"]]
+    assert "Lock Jane Front Door Unlock Code (3)" in names
+    assert "4471" not in p.handleAutomationLists(Action({}))["content"]
+    p.handleAutomationControl(HAction({"kind": "trigger", "id": 8, "op": "run"}))
+    p.handleAutomationControl(HAction({"kind": "trigger", "id": 8, "op": "off"}))
+    assert said and all("4471" not in m for m in said), said
+    assert "ran the trigger 'Lock Jane Front Door Unlock Code (3)'" in said[0]
+
+
+def test_one_unreadable_trigger_costs_only_itself():
+    good = _mk("ServerStartupTrigger", id=1, name="Start up")
+    bad = _mk("ServerStartupTrigger", id=2, name="x")
+    type(bad).name = property(lambda s: 1 / 0)
+    out = A.build_lists(_ind(triggers=[good, bad]))
+    assert [r["name"] for r in out["triggers"]] == ["Start up"] and out["unread"] == 1
+
+
+def test_hidden_schedules_and_triggers_are_left_out():
+    sch = [_mk("Schedule", id=5, name="Shown sched", dateType="EveryDay", timeType="Sunset", absoluteTime=None,
+               absoluteDate=None, sunDelta=0, randomizeBy=0, nextExecution=None),
+           _mk("Schedule", id=6, name="Hidden sched", remoteDisplay=False, dateType="EveryDay", timeType="Sunset",
+               absoluteTime=None, absoluteDate=None, sunDelta=0, randomizeBy=0, nextExecution=None)]
+    trg = [_mk("ServerStartupTrigger", id=7, name="Shown trig"),
+           _mk("ServerStartupTrigger", id=8, name="Hidden trig", remoteDisplay=False)]
+    var = [_mk("Variable", id=9, name="hidden_var", value="x", remoteDisplay=False)]
+    out = A.build_lists(_ind(schedules=sch, triggers=trg, variables=var))
+    assert out["hidden"] == 3
+    assert [r["name"] for r in out["schedules"]] == ["Shown sched"]
+    assert [r["name"] for r in out["triggers"]] == ["Shown trig"]
+    assert "Hidden" not in json.dumps(out)
+
+
+def test_device_and_variable_names_are_looked_up_once_a_call():
+    """Finding 35: fifty triggers on one device were fifty lookups; the
+    variable loop's names are reused."""
+    class Counting(Coll):
+        reads = 0
+
+        def __getitem__(self, k):
+            type(self).reads += 1
+            return super().__getitem__(k)
+    devs = Counting([SimpleNamespace(id=10, name="Hall Door")])
+    var = _mk("Variable", id=20, name="Lux_Level", value="1")
+    vars_ = Counting([var])
+    trg = [_mk("DeviceStateChangeTrigger", id=100 + i, name=f"t{i}", deviceId=10, stateSelector="onOffState",
+               stateChangeType="BecomesTrue", stateValue="") for i in range(20)]
+    trg += [_mk("VariableValueChangeTrigger", id=200 + i, name=f"v{i}", variableId=20,
+                variableChangeType="Changes", variableValue="") for i in range(20)]
+    ind = _ind(triggers=trg)
+    ind.devices, ind.variables = devs, vars_
+    out = A.build_lists(ind)
+    assert len(out["triggers"]) == 40 and out["unread"] == 0
+    assert Counting.reads == 1, Counting.reads      # the one device read; the variable came from its loop
+    assert all(r["when"] in ("When Hall Door turns on.", "When the variable Lux_Level changes.")
+               for r in out["triggers"])
+
+
+def test_a_repeating_timer_with_no_date_type_adds_nothing():
+    assert A.schedule_when(None, "Countdown") == "On a repeating timer."
+    assert A.schedule_when("Weird", "Countdown") == "On a repeating timer."
+    assert A.schedule_when("DaysOfMonth", "Countdown") == "On a repeating timer, on chosen days of the month."
+
+
+def test_a_state_is_said_in_words_and_an_input_by_number():
+    n = A.Namer(_ind(devices=[SimpleNamespace(id=10, name="Hall")]))
+    tw = A.trigger_when
+    assert tw(_mk("DeviceStateChangeTrigger", deviceId=10, stateSelector="indigo.kStateSelector.TemperatureInput",
+                  stateSelectorIndex=1, stateChangeType="BecomesGreaterThan", stateValue="20"), n) \
+        == "When Hall's temperature input 2 goes above \"20\"."
+    assert tw(_mk("DeviceStateChangeTrigger", deviceId=10, stateSelector="brightnessLevel", stateSelectorIndex=3,
+                  stateChangeType="Changes", stateValue=""), n) == "When Hall's brightness level changes."
+
+
+def test_a_bad_id_is_no_such_object():
+    """Findings 64 and 84: infinity raised OverflowError past the guard; a
+    float was cut to a whole number."""
+    ind = _ctl_ind()
+    for bad in (float("inf"), float("nan"), 1e999, 5.9, 5.0, True, -5, 0, "5.0", "inf", [5], {"a": 1}):
+        r, line = A.control(ind, "schedule", bad, "run")
+        assert r == {"ok": False, "error": "no such schedule"} and line is None, bad
+    assert ind.schedule.calls == []
+    r, _ = A.control(ind, "schedule", " 5 ", "run")
+    assert r["ok"] is True
+
+
+def test_an_infinite_id_in_the_request_is_refused_cleanly(monkeypatch):
+    p, ind, said = _ctl_plugin(monkeypatch)
+    act = HAction({})
+    act.props["request_body"] = '{"kind": "schedule", "id": Infinity, "op": "run"}'
+    r = p.handleAutomationControl(act)
+    body = json.loads(r["content"])
+    assert r["status"] == 200 and body["error"] == "no such schedule"
+    assert not p.logger.error.called and ind.schedule.calls == []
+
+
+def test_only_indigos_own_schedules_are_refused_as_its_own():
+    """Finding 85: a trigger named _internal_... is listed, so it can be pressed."""
+    t = _mk("Trigger", id=3, name="_internal_thing", enabled=True)
+    s = _mk("Schedule", id=4, name="_internal_sunset_")
+    ind = _ind(triggers=[t], schedules=[s])
+    ind.trigger, ind.schedule = _NS(ind.triggers), _NS(ind.schedules)
+    assert [r["name"] for r in A.build_lists(ind)["triggers"]] == ["_internal_thing"]
+    r, line = A.control(ind, "trigger", 3, "run")
+    assert r["ok"] is True and ind.trigger.calls == [("execute", 3)]
+    r, _ = A.control(ind, "schedule", 4, "run")
+    assert r["ok"] is False and "Indigo's own" in r["error"] and ind.schedule.calls == []
+
+
+def test_a_failed_press_and_a_switch_that_did_not_take_are_logged_in_words(monkeypatch):
+    """Finding 34: 'could not on the schedule 5' and a silent did-not-switch."""
+    p, ind, said = _ctl_plugin(monkeypatch)
+    levels = []
+    monkeypatch.setattr(plugin, "log", lambda m, level="INFO": (said.append(m), levels.append(level)))
+    ind.schedule.refuse = True
+    p.handleAutomationControl(HAction({"kind": "schedule", "id": 5, "op": "off"}, "Clive%27s%20iPad"))
+    assert said[-1] == ("[Automation] From Clive's iPad, the Automation page asked Indigo to switch the "
+                        "schedule 'Morning' off, but it is still on") and levels[-1] == "WARNING"
+
+    def boom(*a, **k):
+        raise RuntimeError("refused")
+    monkeypatch.setattr(A, "control", boom)
+    for op, words in (("on", "switch on"), ("off", "switch off"), ("run", "run")):
+        p.handleAutomationControl(HAction({"kind": "trigger", "id": 7, "op": op}))
+        msg = p.logger.error.call_args[0][0]
+        assert f"could not {words} the trigger 7: refused" in msg and "The Automation page" in msg, msg
+
+
+def test_the_logged_sender_name_is_one_short_printable_line():
+    """Finding 73: the header becomes one log line, never a forged second one."""
+    sw = plugin.Plugin._sender_words
+    act = HAction({}, "Clive%0A%0D%1B[31mX")
+    words = sw(act)
+    assert "\n" not in words and "\r" not in words and "\x1b" not in words and words.startswith("From Clive")
+    assert sw(HAction({}, "A" * 60)) == "From " + "A" * 40 + ", the Automation page"
+    assert sw(HAction({}, "%0A%0D%1B")) == "The Automation page"

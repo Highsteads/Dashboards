@@ -106,6 +106,8 @@
             border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
         @keyframes spin { to { transform: rotate(360deg); } }
 
+    /* The bottom line turns amber with the top bar when readings stop (review 16-12-2026). */
+    .bottombar [data-live].stale { color: var(--warn); font-weight: 600; }
     </style>
     <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
@@ -167,7 +169,26 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         // a reflector refusal is shown, never counted (DashUI.authStrikes).
         const auth = DashUI.authStrikes();
         indigo.onAuthFailure(auth.fail);
-        indigo.observeAll(d => render(d), POLL_INTERVAL_MS, undefined, () => { auth.ok(); markRefreshed(); });
+        // A first poll that fails, or a fault drawing the page, is said on
+        // the page (review 16-12-2026): it used to spin on "Connecting" for
+        // ever. A failed poll after readings are shown keeps them on screen;
+        // the top bar turns amber when they stop being fresh.
+        let _errShown = false;
+        indigo.observeAll(d => render(d), POLL_INTERVAL_MS, e => {
+            if (e && e.fromCache) return;
+            const poll = e instanceof IndigoAPIError;
+            if (_lastUpdate && poll) return;
+            _errShown = true;
+            const c = document.getElementById("content");
+            if (c) c.innerHTML = `<div style="padding:16px">
+                    <strong>${poll ? "No reading yet." : "This page could not show the reading."}</strong>${poll ? " This page asks again every few seconds." : ""}<br>
+                    <small>${escapeHtml((e && e.message) || String(e))}</small>
+                 </div>`;
+        }, d => {
+            auth.ok();
+            markRefreshed();
+            if (_errShown) { _errShown = false; render(d); }
+        });
     }
 
     // ── helpers (shared shape with wifi.html) ───────────────────────────────
@@ -411,7 +432,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
     </script>
 
     <footer class="bottombar">
-        <div class="bottombar-inner">Updated <span id="ts-bot">—</span> · Next refresh <span id="cdwn-bot">—</span>s</div>
+        <div class="bottombar-inner"><span data-live>Updated <span id="ts-bot">—</span> <span class="live-cadence">· Next refresh <span id="cdwn-bot">—</span>s</span></span></div>
     </footer>
     <script src="dashboards-icons.js"></script>
 <script src="a11y.js"></script>

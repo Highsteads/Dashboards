@@ -20,8 +20,6 @@ import time
 import urllib.parse
 from datetime import date
 
-import pytest
-
 from conftest import bare_plugin, SP
 
 sys.path.insert(0, SP)
@@ -140,6 +138,21 @@ def make_plugin(monkeypatch, nas, configured=True):
     p.cameras = [{"host": CAM_A, "name": "Front Door"}, {"host": CAM_B, "name": "Drive"},
                  {"host": CAM_C, "name": "Doorbell"}]
     p.pluginPrefs = {}
+    p._ss_oldest, p._ss_down_at = None, 0.0
+    p._ss_shared_warned, p._ss_no_history_warned = frozenset(), False
+    # The off-path pool, run in line: the producer's answer straight back,
+    # as a worker would leave it. test_the_question_runs_off_the_dispatch_path
+    # drives the real pool.
+    asked = p._offpath_asked = []
+
+    def offpath(key, producer, ttl, wait=None, lane=None):
+        asked.append((key, ttl, wait, lane))
+        try:
+            return "fresh", producer()
+        except Exception as exc:
+            return "failed", str(exc)
+    p._offpath_get = offpath
+    p._offpath_forget = lambda key: asked.append(("forget", key))
     monkeypatch.setattr(rm.urllib.request, "urlopen", nas)
     return p
 
@@ -288,10 +301,11 @@ def test_an_expired_session_signs_in_again(monkeypatch):
 
 def test_a_wrong_password_says_so(monkeypatch):
     p = make_plugin(monkeypatch, FakeNAS())
-    p._ss_set_credentials(NAS, "viewer", "wrong")
+    p._ss_set_credentials(NAS, "viewer", "hunter3")
     status, body = reply(p.handleRecordings(Action({})))
-    assert body["ok"] is False and "refused the login" in body["error"]
-    assert "wrong" not in body["error"]
+    assert body["ok"] is False and "hunter3" not in body["error"]
+    assert body["error"] == ("Could not read the Synology's cameras: the user name or password is wrong "
+                             "(Synology error 400).")
 
 
 def test_the_nas_down_is_an_answer_not_a_crash(monkeypatch):
@@ -493,10 +507,7 @@ def test_the_feature_flag_follows_the_login(monkeypatch):
     p._plugin_present = lambda _id: False
     p._companion_scripts_installed = lambda: {}
     p._catalog_published = lambda: False
-    try:
-        flags = p._feature_flags()
-    except Exception as exc:          # other flags need more set-up than this
-        pytest.skip(f"feature flags need more set-up: {exc}")
+    flags = p._feature_flags()
     assert flags["recordings"] is True
     p._ss_set_credentials("", "", "")
     assert p._feature_flags()["recordings"] is False

@@ -14,7 +14,11 @@
  *              is how a dead sensor lies.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        15-12-2026
- * Version:     1.1 (15-12-2026, after review: a chosen sensor switched off or
+ * Version:     1.2 (review 16-12-2026: a window or door sensor of any plugin, by
+ *              its name and its on/off reading, not only a contact type; other on/off
+ *              sensors offered in the chooser; a garage door moving says moving; a
+ *              lower-case lock type; the verdict withdrawn when the readings stop)
+ *              1.1 (15-12-2026, after review: a chosen sensor switched off or
  *              gone is cannot tell; every lock word read; a lock not answering;
  *              a blank lockState; clock is not a lock)
  */
@@ -23,12 +27,32 @@
 
   function tile() { return root.DashTile || {}; }
   function notUsed(d) { return /\bnot used\b/i.test(String((d && d.name) || '')); }
+  /* An on/off sensor of any kind: not a relay or dimmer (an output), not a
+     button or remote, and it gives a true or false on state. */
+  function isBinarySensor(d) {
+    if (!d || typeof d.onState !== 'boolean') return false;
+    if (/relay|dimmer/i.test(String(d['class'] || ''))) return false;
+    return !/button|remote|scene/i.test(String(d.deviceTypeId || ''));
+  }
+  /* Words that make a sensor something other than a window or door,
+     whatever its name says: a camera's person at the front door, a doorbell
+     press, a motion or leak sensor beside the back door, a freezer door. */
+  var NOT_OPENING = /motion|presence|occupancy|pir|leak|water|person|vehicle|detection|bell|smoke|tamper|freezer|fridge|lock/i;
   /* A window or door sensor: a contact type, or a contact state (some
-     Zigbee window sensors are a plain z2mSensor with one). */
+     Zigbee window sensors are a plain z2mSensor with one), as DashControls
+     says. Since review 16-12-2026 also any on/off sensor named window, door
+     or contact, as the server's own rule (plugin.py _classify_device) puts
+     them on the room pages: a Z-Wave, Insteon, ESPHome or Shelly door
+     sensor has no contact type or state, and the page used to leave it out
+     and still say every sensor was counted. */
   function isOpening(d) {
+    if (!d) return false;
     var dc = root.DashControls || root.DashTile || {};
-    if (dc.isContact) return dc.isContact(d);
-    return !!d && /contact/i.test(String(d.deviceTypeId || ''));
+    if (dc.isContact ? dc.isContact(d) : /contact/i.test(String(d.deviceTypeId || ''))) return true;
+    if (!isBinarySensor(d)) return false;
+    var name = String(d.name || '');
+    if (!/(^|[^a-z])(contact|window|door)([^a-z]|$)/i.test(name)) return false;
+    return !NOT_OPENING.test(String(d.deviceTypeId || '')) && !NOT_OPENING.test(name);
   }
   /* A garage door: a doorState from a device that says garage in its type
      or its name. Appliance Monitor gives a washing machine a doorState too. */
@@ -41,8 +65,12 @@
     var typ = String(d.deviceTypeId || ''), st = d.states || {};
     // lock as a word or a camelCase part (zwLockType, zwaveLock, doorLock,
     // lock): never the lock inside clock or block.
-    if (!/(?:^|[^A-Za-z])lock|[a-z0-9]Lock|^Lock/.test(typ)) return false;
-    return st.lockState != null || st.jammed != null || typeof d.onState === 'boolean';
+    var hasLockState = st.lockState != null || st.jammed != null;
+    // A lower-case compound type (doorlock, smartlock) counts when the device
+    // carries a lock's own state (review 16-12-2026).
+    var compound = /lock$/i.test(typ) && !/(?:^|[^a-z])[bc]lock$/i.test(typ);   // never clock or block
+    if (!/(?:^|[^A-Za-z])lock|[a-z0-9]Lock|^Lock/.test(typ) && !(compound && hasLockState)) return false;
+    return hasLockState || typeof d.onState === 'boolean';
   }
   /* "Kitchen Window Contact Sensor" says "Kitchen Window": the answer reads
      "Kitchen Window is open". A name that would be left empty is kept. */
@@ -53,16 +81,20 @@
   function byName(a, b) { return String(a.name || '').localeCompare(String(b.name || '')); }
 
   /* Every device that could be counted, by kind, sorted by name. Devices
-     switched off in Indigo and spare channels marked NOT USED are left out. */
+     switched off in Indigo and spare channels marked NOT USED are left out.
+     others (review 16-12-2026) is every other on/off sensor: never counted
+     unless chosen, but offered in the chooser, so a door sensor this page
+     does not recognise can still be ticked as a window or door. */
   function candidates(devices) {
-    var out = { openings: [], locks: [], garages: [] };
+    var out = { openings: [], locks: [], garages: [], others: [] };
     (devices || []).forEach(function (d) {
       if (!d || d.enabled === false || notUsed(d)) return;
       if (isGarage(d)) out.garages.push(d);
       else if (isLock(d)) out.locks.push(d);
       else if (isOpening(d)) out.openings.push(d);
+      else if (isBinarySensor(d)) out.others.push(d);
     });
-    out.openings.sort(byName); out.locks.sort(byName); out.garages.sort(byName);
+    out.openings.sort(byName); out.locks.sort(byName); out.garages.sort(byName); out.others.sort(byName);
     return out;
   }
 
@@ -152,6 +184,9 @@
     if (k === 'stuck') return { key: 'open', words: 'stuck part way' };
     if (k === 'opening') return { key: 'open', words: 'opening' };
     if (k === 'closing') return { key: 'open', words: 'closing' };
+    // Moving with no direction known (after a restart): still not shut,
+    // but not "open" either (review 16-12-2026).
+    if (k === 'moving') return { key: 'open', words: 'moving' };
     return { key: 'open', words: 'open' };
   }
 
@@ -228,8 +263,24 @@
     return { rows: rows, verdict: v, chosen: p.chosen, missing: p.missing };
   }
 
+  /* The verdict once the readings have stopped (review 16-12-2026). A
+     green "All shut" left on a wall panel after the plugin or the connection
+     stopped kept saying all shut, with only the small status line amber. A
+     verdict older than its limit is withdrawn: cannot tell, and what it last
+     said, and when. lastWords is "10:52pm" (the time of the last good
+     read), ago "5 minutes" or similar; down says the house cannot be reached. */
+  function staleVerdict(v, ago, lastWords, down) {
+    var was = v && v.level === 'good' ? 'all shut'
+            : v && v.level === 'bad' ? 'something open'
+            : v && v.level === 'warn' ? 'that it could not tell' : '';
+    var why = down ? 'The house cannot be reached' : 'No reading has come for ' + (ago || 'a while');
+    return { level: 'warn', title: 'Cannot tell: the readings have stopped',
+             sub: why + '.' + (was ? ' It last read ' + was + (lastWords ? ' at ' + lastWords : '') + '.' : ''),
+             bad: [], unknown: [], stale: true };
+  }
+
   root.NightCheckView = {
-    candidates: candidates, pick: pick, check: check,
+    candidates: candidates, pick: pick, check: check, staleVerdict: staleVerdict, isOpening: isOpening,
     readOpening: readOpening, readLock: readLock, readGarage: readGarage, joinAnd: joinAnd, shortName: shortName
   };
 })(typeof window !== 'undefined' ? window : this);

@@ -45,9 +45,9 @@ function load(src, names) {
 const now = load(html, ["function moneyCell", "function incompleteNote", "function moneyRow"]);
 /* The row as it was before the note: the shipped moneyRow with the one call taken out.
    (Built from the page itself, not from git, so the test does not depend on what HEAD is.) */
-const CALL = "label + incompleteNote(p) + ";
+const CALL = "const note = incompleteNote(p);";
 if (html.split(CALL).length !== 2) throw new Error("moneyRow no longer calls incompleteNote exactly once");
-const old = load(html.replace(CALL, "label + "), ["function moneyCell", "function moneyRow"]);
+const old = load(html.replace(CALL, "const note = '';"), ["function moneyCell", "function moneyRow"]);
 
 const BASE = {
   days: 7, benefit_total_gbp: 3.5, benefit_avg_gbp: 0.5, no_solar_total_gbp: 10,
@@ -111,6 +111,20 @@ ok("pinned exact row for a period with no such fields",
   + '<td class="">£2.00<span class="avg">£0.29/day</span></td>'
   + '<td class="">£1.20<span class="avg">£0.17/day</span></td>'
   + '<td class="period-neg">−£0.80<span class="avg">−£0.11/day</span></td></tr>');
+
+console.log("\n== review 16-12-2026: a period with no priced days ==");
+const unpriced = { days: 0, incomplete: true, import_unknown_days: 3, export_total_gbp: 1.25 };
+const r0 = now.moneyRow("March", unpriced);
+ok("keeps its note", r0.includes("3 days&#39; import is not priced"));
+ok("shows the export it earned", r0.includes("£1.25") && r0.includes("no priced days"));
+ok("still eight columns", (r0.match(/<td/g) || []).length === 5
+   && r0.includes('colspan="3"') && r0.includes('colspan="2"'));
+{
+  const at = html.indexOf("function renderCalendarMonths");
+  const body = extract(html, "function renderCalendarMonths");
+  ok("the calendar sends such a month to moneyRow", /if \(!m\.days && !incompleteNote\(m\)\) return/.test(body));
+  ok("and the year total is marked incomplete by it", /if \(m\.incomplete === true\) incomplete = true;/.test(body) && at > 0);
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -429,9 +429,9 @@
         /* 3.86.0: the room temperature in the radiator tiles' four bands;
            16 to 21 is the plain text colour, as on those tiles. */
         .room-air .env-temp { color: var(--text); }
-        .room-air .env-temp.t-cold { color: color-mix(in srgb, #007aff 80%, var(--text)); }
-        .room-air .env-temp.t-warm { color: color-mix(in srgb, var(--warn) 70%, var(--text)); }
-        .room-air .env-temp.t-hot  { color: color-mix(in srgb, var(--bad) 80%, var(--text)); }
+        .room-air .env-temp.t-cold { color: #007aff; color: color-mix(in srgb, #007aff 80%, var(--text)); }
+        .room-air .env-temp.t-warm { color: var(--warn); color: color-mix(in srgb, var(--warn) 70%, var(--text)); }
+        .room-air .env-temp.t-hot  { color: var(--bad); color: color-mix(in srgb, var(--bad) 80%, var(--text)); }
         .motion-dot {
             width: 14px; height: 14px; border-radius: 50%;
             background: var(--off-color);
@@ -455,6 +455,8 @@
         }
         @keyframes spin { to { transform: rotate(360deg); } }
 
+    /* The bottom line turns amber with the top bar when readings stop (review 16-12-2026). */
+    .bottombar [data-live].stale { color: var(--warn); font-weight: 600; }
     </style>
     <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
@@ -1121,18 +1123,18 @@
     }
 
     // Pick the right on/off wording for a state-only sensor tile based on
-    // what the device is. Water/leak → Wet/Dry; contact/window/door → Open/Closed;
+    // what the device is. Water/leak → Wet/Dry; a contact sensor → Open/Closed;
     // everything else → Motion/Clear (presence sensors, generic z2mSensors etc.).
+    // The floor plan's own rule (FloorPlanView.sensorKind), so the page and
+    // the plan agree: a name saying door is not enough, as "Front Door
+    // Motion" and the camera's "Front Door Person" see movement (review
+    // 16-12-2026).
     function _motionWording(d) {
-        const name = d.name || "";
-        const typ  = d.deviceTypeId || "";
-        if (/\b(water|leak)\b/i.test(name)) {
-            return { on: "Wet",  off: "Dry"    };
-        }
-        if (typ === "z2mContactSensor" || typ === "zwContactSensorType"
-            || /\b(contact|window|door)\b/i.test(name)) {
-            return { on: "Open", off: "Closed" };
-        }
+        const fpv = typeof window !== "undefined" ? window.FloorPlanView : null;
+        const kind = fpv && fpv.sensorKind ? fpv.sensorKind(d)
+            : (/\b(water|leak)\b/i.test(d.name || "") ? "wet" : DashTile.isContact(d) ? "open" : "move");
+        if (kind === "wet")  return { on: "Wet",  off: "Dry"    };
+        if (kind === "open") return { on: "Open", off: "Closed" };
         return { on: "Motion", off: "Clear" };
     }
 
@@ -1214,17 +1216,21 @@
         // Two or more radiator valves are shown each by itself (3.85.0): they
         // sit in different places, as the Hall's by the bedrooms and the kitchen.
         if (rt.temp == null && rt.parts && rt.parts.length > 1) {
+            // A valve that cannot be read is shown as not reading beside the
+            // other, never left out so the other stands for the room.
             return renderSectionHeader("Temperature") + '<div class="grid">' + rt.parts.map(p => `
-            <div class="env-card room-air">
+            <div class="env-card room-air${p.temp == null ? " unknown" : ""}">
                 <div class="env-info">
                     <div class="name-row"><div class="env-name">${escapeHtml(p.name)} radiator</div></div>
                     <div class="env-readouts">
-                        <span class="env-temp ${FloorPlanView.tempBand(p.temp)}">${p.temp.toFixed(1)}°C</span>${p.heating ? `<span class="env-sep">·</span><span class="env-meta">heating</span>` : ""}
+                        ${p.temp == null ? `<span class="env-meta">— · not reading</span>`
+                          : `<span class="env-temp ${FloorPlanView.tempBand(p.temp)}">${p.temp.toFixed(1)}°C</span>${p.heating ? `<span class="env-sep">·</span><span class="env-meta">heating</span>` : ""}`}
                     </div>
                     <div class="env-meta room-temp-from">from its valve, which often reads a degree or so low</div>
                 </div>
             </div>`).join("") + '</div>';
         }
+        if (rt.temp == null) return "";
         const hum = rt.humidity != null ? `<span class="env-sep">·</span><span class="env-humidity">${rt.humidity}% humidity</span>` : "";
         const heat = rt.heating ? `<span class="env-sep">·</span><span class="env-meta">heating</span>` : "";
         return renderSectionHeader("Temperature") + `
@@ -1235,6 +1241,7 @@
                         <span class="env-temp ${FloorPlanView.tempBand(rt.temp)}">${rt.temp.toFixed(1)}°C</span>${hum}${heat}
                     </div>
                     <div class="env-meta room-temp-from">${escapeHtml(FloorPlanView.roomTempSource(rt))}</div>
+                    ${rt.staleSensors ? `<div class="env-meta room-temp-stale">${rt.staleSensors === 1 ? "A temperature sensor here has" : "Temperature sensors here have"} not been heard from for over 3 hours, so ${rt.staleSensors === 1 ? "it is" : "they are"} left out.</div>` : ""}
                 </div>
             </div></div>`;
     }
@@ -1298,7 +1305,15 @@
 
         // A disabled or errored device's readings are frozen: a
         // disabled plug read 'On' with its last watts, with no reason given.
-        const why = (mon && DashTile.unknownReason(mon)) || (cyc && DashTile.unknownReason(cyc)) || "";
+        const monWhy = (mon && DashTile.unknownReason(mon)) || "";
+        const cycWhy = (cyc && DashTile.unknownReason(cyc)) || "";
+        // A fridge's health device is put in error by Appliance Monitor for
+        // the whole of a meter fault (review 16-12-2026): its "Cannot read the
+        // meter" verdict is then the news, not a reason to hide it. Shown
+        // while the device is switched on; its plug's watts are still hidden.
+        const meterFault = !!cyc && cyc.enabled !== false
+            && (cst.health || "").toString() === "meterFault";
+        const why = meterFault ? "" : (monWhy || cycWhy);
         // Pill — cycle state takes priority; falls back to monitor on/off.
         const cycleState = why ? "" : (cst.cycleState || "").toString().toLowerCase();
         // A fridge or freezer (Appliance Monitor's Fridge or Freezer Monitor,
@@ -1330,7 +1345,7 @@
 
         // Wattage — powerWatts (Shelly) or power (a Zigbee plug).
         const watts = parseFloat(mst.powerWatts != null ? mst.powerWatts : mst.power);
-        const hasWatts = !why && isFinite(watts);
+        const hasWatts = !why && !monWhy && isFinite(watts);
         const wattsStr = hasWatts ? `${watts.toFixed(0)} W` : "";
         const live     = hasWatts && watts >= 1.0;
 
@@ -1347,7 +1362,7 @@
         const lastLine = lastParts.length ? `Last cycle · ${lastParts.join(" · ")}` : "";
 
         // A fridge says whether its compressor is running beside the watts.
-        const runWords = health && !why
+        const runWords = health && !why && !meterFault
             ? (cst.runState === "running" ? "Compressor running"
                : cst.runState === "resting" ? "Compressor resting" : "")
             : "";
@@ -2093,7 +2108,7 @@
 
     <footer class="bottombar">
         <div class="bottombar-inner">
-            Updated <span id="ts-bot">—</span> · Next refresh <span id="cdwn-bot">—</span>s
+            <span data-live>Updated <span id="ts-bot">—</span> <span class="live-cadence">· Next refresh <span id="cdwn-bot">—</span>s</span></span>
         </div>
     </footer>
 

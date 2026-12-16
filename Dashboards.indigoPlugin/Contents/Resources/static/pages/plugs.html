@@ -98,7 +98,7 @@
         .cell { text-align: right; font-variant-numeric: tabular-nums; }
         .cell-val { font-size: 15px; font-weight: 600; }
         .cell-sub { font-size: 11px; color: var(--text-secondary); }
-        .cell.sorted .cell-val { color: color-mix(in srgb, var(--sel-blue) 55%, var(--text)); }
+        .cell.sorted .cell-val { color: var(--sel-blue); color: color-mix(in srgb, var(--sel-blue) 55%, var(--text)); }
         .cols { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, 70px); gap: 8px; padding: 0 11px;
                 font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 10px; }
         .cols > span { text-align: right; }

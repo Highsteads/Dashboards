@@ -6,7 +6,9 @@
 #              Split out of plugin.py in v3.32.0; Plugin inherits it.
 # Author:      CliveS & Claude Opus 5.5
 # Date:        23-09-2026
-# Version:     1.0
+# Version:     1.1 (review 16-12-2026: at a whole-server start a Script Ticker
+#              that is switched on but not yet running is waited for, so the
+#              companion scripts do not run twice)
 
 try:
     import indigo
@@ -43,6 +45,16 @@ class ScriptsMixin:
         except Exception:
             return False
 
+    def _ticker_enabled(self):
+        """Is Script Ticker installed and switched on, running or not? At a
+        whole-server start it may be on but not yet up when Dashboards first
+        asks. Only a real True counts."""
+        try:
+            p = indigo.server.getPlugin(self._TICKER_PLUGIN_ID)
+            return bool(p) and p.isInstalled() is True and p.isEnabled() is True
+        except Exception:
+            return False
+
     # A ticker that was running must read as not running on two checks at least
     # this far apart before Dashboards takes the scripts back (v3.76.1). On
     # 02-12-2026 a server restart stopped Script Ticker 30 ms before Dashboards'
@@ -56,16 +68,26 @@ class ScriptsMixin:
 
         Taking the scripts back waits TICKER_TAKEOVER_SECONDS (see above), so a
         shutdown of the whole server finishes first. A ticker that was never
-        seen running is not waited for: there is nothing to hand back from."""
+        seen running is not waited for: there is nothing to hand back from,
+        unless this is Dashboards' first look and Script Ticker is switched on
+        but not yet running (review 16-12-2026): at a whole-server start it may
+        come up seconds later, and taking the scripts at once ran each of them
+        twice. It gets the same TICKER_TAKEOVER_SECONDS to come up."""
         now = time.time() if now is None else now
         running = self._ticker_running()
         was = getattr(self, "_scripts_elsewhere", None)
         if running:
             self._ticker_gone_since = None
             self._scripts_elsewhere = True
-            if not was:
+            if not was or getattr(self, "_ticker_boot_wait", False):
                 log("[Scripts] Script Ticker is running the companion scripts, so Dashboards "
                     "is leaving them to it")
+            self._ticker_boot_wait = False
+            return True
+        if was is None and self._ticker_enabled():
+            self._scripts_elsewhere = True
+            self._ticker_gone_since = now
+            self._ticker_boot_wait = True
             return True
         if not was:
             self._scripts_elsewhere = False
@@ -78,9 +100,30 @@ class ScriptsMixin:
             return True
         self._ticker_gone_since = None
         self._scripts_elsewhere = False
-        log("[Scripts] Script Ticker is not running, so Dashboards is running the "
+        boot = getattr(self, "_ticker_boot_wait", False)
+        self._ticker_boot_wait = False
+        log("[Scripts] Script Ticker is switched on but has not started, so Dashboards is "
+            "running the companion scripts" if boot else
+            "[Scripts] Script Ticker is not running, so Dashboards is running the "
             "companion scripts again")
         return False
+
+    def _scripts_run_by(self):
+        """(runner, words) for the setup check and the MCP status, from the
+        decision the loop acts on (_scripts_elsewhere), not from whether Script
+        Ticker happens to be running (review 16-12-2026): during the minute's
+        hand-over wait neither plugin runs the scripts. runner is "Script
+        Ticker", "Dashboards" or "nobody, for a minute"."""
+        elsewhere = getattr(self, "_scripts_elsewhere", None)
+        if elsewhere is None:
+            elsewhere = self._ticker_running()
+        if not elsewhere:
+            return "Dashboards", "not running, so Dashboards runs the companion scripts itself"
+        if getattr(self, "_ticker_gone_since", None) is not None:
+            return ("nobody, for a minute",
+                    "not running, and Dashboards waits a minute before it runs the companion "
+                    "scripts, in case the server is starting or stopping")
+        return "Script Ticker", "running, and it runs the companion scripts, so Dashboards does not"
 
     def _run_presence_watch(self):
         """Tick the standalone Presence_Watch.py script — the single source of

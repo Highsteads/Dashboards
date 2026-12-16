@@ -17,9 +17,13 @@
  *                  way into the recording a few seconds before it;
  *                - (1.2, 3.95.0) every camera's day: the same list for all
  *                  the cameras at once, each line naming its camera.
+ *                - (1.3, review 16-12-2026) a day older than the Synology
+ *                  keeps, a sightings read that failed, and a link the
+ *                  recordings cannot be played over are each said, not
+ *                  shown as a quiet day; an old answer stops saying "now".
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     1.2
+ * Version:     1.3
  */
 (function (root) {
   'use strict';
@@ -84,6 +88,12 @@
     return DAYS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()];
   }
 
+  /* "Today" and "Yesterday" begin a heading; inside a sentence they are
+     "today" and "yesterday". */
+  function inSentence(words) {
+    return String(words).replace(/^(Today|Yesterday)$/, function (w) { return w.toLowerCase(); });
+  }
+
   /* A length of time in words: "an hour", "45 minutes", "2 hours 10 minutes" */
   function lengthWords(secs) {
     var mins = Math.round(Math.max(0, secs) / 60);
@@ -130,23 +140,42 @@
     return isNaN(ms) ? NaN : Math.floor(ms / 1000);
   }
 
+  /* True when the day shown is older than anything the Synology still
+     keeps for the camera: its recordings were deleted for room. */
+  function beforeKept(day) {
+    return !!(day && day.oldest && day.dayEnd && day.dayEnd <= day.oldest);
+  }
+  /* What to say when nothing was recorded at a moment (atTime) or all day.
+     Plain text: the caller escapes it for HTML. */
+  function nothingWords(day, name, atTime) {
+    if (beforeKept(day)) {
+      return 'The Synology no longer keeps ' + (name ? name + "'s" : "this camera's") +
+        ' recordings from that day. The oldest it keeps are from ' + inSentence(dayWordsAt(day.oldest)) + '.';
+    }
+    return atTime ? 'Nothing was recorded at that time' + (name ? ' on ' + name : '') + '.'
+                  : 'Nothing was recorded on this camera that day.';
+  }
+
   /* The day's list: each clip a button, each gap a quiet line, oldest at
-     the bottom so the most recent is nearest the player. */
-  function listHtml(day, playingId, nowSec) {
+     the bottom so the most recent is nearest the player. `stale` (the
+     answer is old) stops a running recording saying "now": the page no
+     longer knows that it is still running. */
+  function listHtml(day, playingId, nowSec, stale) {
     var clips = (day && day.clips) || [], gaps = (day && day.gaps) || [];
     var groups = groupDetections(day && day.detections);
     if (!clips.length) {
-      return '<div class="empty">Nothing was recorded on this camera that day.</div>';
+      return '<div class="empty">' + esc(nothingWords(day)) + '</div>';
     }
     var rows = clips.map(function (c) {
       return { at: c.start, html:
         '<button type="button" class="clip' + (c.id === playingId ? ' playing' : '') +
         '" data-clip="' + esc(c.id) + '"' + (c.id === playingId ? ' aria-current="true"' : '') + '>' +
-        '<span class="clip-time">' + esc(clipRange(c)) +
+        '<span class="clip-time">' + esc(clipRange(c, stale)) +
           (clipSummary(c, groups, nowSec) ? '<span class="clip-seen">' + esc(clipSummary(c, groups, nowSec)) + '</span>' : '') +
         '</span>' +
-        '<span class="clip-len">' + (c.recording ? '<span class="rec-dot"></span>still recording'
-                                                 : esc(lengthWords(c.stop - c.start))) + '</span>' +
+        '<span class="clip-len">' + (c.recording && !stale ? '<span class="rec-dot"></span>still recording'
+                                     : c.recording ? 'recording when last heard'
+                                     : esc(lengthWords(c.stop - c.start))) + '</span>' +
         '</button>' };
     }).concat(gaps.map(function (g) {
       return { at: g.from, html: '<div class="gap">Nothing recorded from ' + esc(clockAt(g.from)) +
@@ -155,8 +184,8 @@
     rows.sort(function (a, b) { return b.at - a.at; });
     return rows.map(function (r) { return r.html; }).join('');
   }
-  function clipRange(c) {
-    return clockAt(c.start) + ' to ' + (c.recording ? 'now' : clockAt(c.stop));
+  function clipRange(c, stale) {
+    return clockAt(c.start) + ' to ' + (c.recording && !stale ? 'now' : clockAt(c.stop));
   }
 
   /* ── what the camera saw (1.1) ─────────────────────────────────────── */
@@ -234,18 +263,31 @@
   function seenHtml(day, kind, nowSec, names) {
     var every = !!(day && day.all);
     var dets = day && day.detections;
-    if (!dets) return '';
+    if (!dets) {
+      // Nothing to list. A read that failed says so; nothing recording
+      // sightings at all leaves the card out (the page hides it).
+      return day && day.detectionsWhy === 'unreadable'
+        ? '<div class="empty">The sightings could not be read just now. They will be tried again in a minute.</div>'
+        : '';
+    }
     var from = day.detectionsFrom;
     if (from && day.dayEnd && from >= day.dayEnd) {
       return '<div class="empty">Sightings are not kept from that far back. The oldest are from ' +
-        esc(dayWordsAt(from)) + '.</div>';
+        esc(inSentence(dayWordsAt(from))) + '.</div>';
     }
     var later = every ? day.detectionsLatestFrom : from;
     var partly = later && day.dayStart && later > day.dayStart && later < day.dayEnd
       ? '<div class="seen-from">' + (every ? "Some cameras' sightings" : 'Sightings') +
         ' that day are kept only from ' + esc(clockAt(later)) + '.</div>' : '';
-    if (every && day.detectionsPartial) {
-      partly += '<div class="seen-from">Not every camera could be read in time; this list may be missing some.</div>';
+    if (every && later && day.dayEnd && later >= day.dayEnd && from && from < day.dayEnd) {
+      // One camera's history starts after this day: its absence is not a
+      // quiet day either.
+      partly += '<div class="seen-from">Some cameras\' sightings are not kept from that far back.</div>';
+    }
+    if (day.detectionsPartial) {
+      partly += '<div class="seen-from">' + (every ? 'Not every camera could be read in time'
+                                                   : 'Not all of the camera\'s sightings could be read') +
+        ', so this list may be missing some.</div>';
     }
     var groups = groupDetections(dets).filter(function (g) {
       return kind === 'all' || !kind || g.kind === kind;
@@ -309,6 +351,15 @@
     return 'The Dashboards plugin did not answer' + (status ? ' (' + status + ')' : '') + '.';
   }
 
+  /* Why a recording cannot play over this link, or '' when it can. The
+     recordings come through the plugin's own :8177 server, which the Indigo
+     reflector does not carry. `linkCls` is DashUI.linkClass(). */
+  function blockedHere(linkCls) {
+    return linkCls === 'reflector'
+      ? 'Recordings play only at home or over Tailscale. The Indigo reflector does not carry them.'
+      : '';
+  }
+
   /* The proxy address for a clip: the page's own host, the proxy's port. */
   function streamUrl(src, loc, cameraCfg) {
     loc = loc || {};
@@ -330,6 +381,10 @@
     momentOnDay: momentOnDay,
     listHtml: listHtml,
     clipRange: clipRange,
+    inSentence: inSentence,
+    beforeKept: beforeKept,
+    nothingWords: nothingWords,
+    blockedHere: blockedHere,
     caption: caption,
     failure: failure,
     streamUrl: streamUrl,

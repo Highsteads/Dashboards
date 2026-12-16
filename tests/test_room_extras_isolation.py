@@ -188,3 +188,17 @@ def test_a_device_pinned_by_include_is_not_also_rescued():
     p._merge_room_extras(rooms)
     assert rooms["Living Room"]["motion"] == [5]
     assert rooms["Living Room"]["lights"] == []
+
+
+def test_a_hidden_device_listed_in_another_section_stays_hidden():
+    """Review 16-12-2026 finding 89: hideDeviceIds ran before tv, plugs, fire,
+    switches and include were added, so a hidden id listed in one of those
+    still showed its tile (the En Suite floor heating switch is hidden this way)."""
+    p = _plugin({"En Suite": {"hideDeviceIds": [5], "switches": [5], "plugs": [5],
+                              "tv": [5], "fire": [5], "include": {"sensors": [5]}}})
+    rooms = {"En Suite": _room(lights=[5, 6], extras=[5])}
+    p._merge_room_extras(rooms)
+    r = rooms["En Suite"]
+    for k in ("switches", "plugs", "tv", "fire", "lights", "sensors", "extras"):
+        assert 5 not in (r.get(k) or []), k
+    assert r["lights"] == [6]

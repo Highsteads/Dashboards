@@ -129,8 +129,17 @@ const scope = new Proxy({}, {
     },
     set(_t, k, v) { globalThis[k] = v; return true; },
 });
-const update = new Function("scope",
-    `with (scope) { ${grab("update")}; return update; }`)(scope);
+// Since the review of 16-12-2026 update() draws through drawStatus() inside a
+// try, and says a drawing fault in the bar instead of throwing. Both are the
+// shipped functions; a fault caught there is thrown on here so the checks
+// below still see it.
+const shipped = new Function("scope",
+    `with (scope) { ${grab("statusWords")}; ${grab("drawStatus")}; ${grab("update")}; return update; }`)(scope);
+const update = (d) => {
+    shipped(d);
+    const ts = el("ts").textContent;
+    if (/^This page could not draw the reading/.test(ts)) throw new Error(ts);
+};
 
 // ── payloads ───────────────────────────────────────────────────────────────
 const base = {

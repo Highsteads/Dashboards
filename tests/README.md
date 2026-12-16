@@ -70,6 +70,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_charger_mode.py` | Contract test for Plugin.handleChargerMode — the Energy page's |
 | `test_classify_device.py` | Truth-table contract test for Plugin._classify_device — the |
 | `test_closed_prefs.py` | The credential resolution every NON-IndigoSecrets user relies |
+| `test_color_mix_fallback.mjs` | Review 16-12-2026, finding 102. Every color-mix() in the pages |
 | `test_colour_one_call.mjs` | Contract test for the browser half of the v2.94.0 colour move — |
 | `test_command_guards.py` | applyColour must refuse a command Indigo would swallow |
 | `test_config_js_no_secrets.py` | Pins the plugin's single most important security invariant: |
@@ -176,6 +177,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_other_camera.py` | The "other" camera make and per-camera logins (3.52.0). |
 | `test_page_batch_fixes.mjs` | The page half of the 24-09-2026 bug batch. Where a fix is a |
 | `test_page_count_claims.py` | Every place the docs say how many pages the plugin ships agrees |
+| `test_page_first_poll.mjs` | Review 16-12-2026, findings 58 and 60. Wi-Fi and its access |
 | `test_page_frame.py` | Every page's top bar matches the Energy page (v3.29.0): one |
 | `test_page_info_a11y.mjs` | The page half of the 24-09-2026 deep review's INFO findings on |
 | `test_page_lows.mjs` | The page half of the 24-09-2026 deep review's LOW findings. |
@@ -196,6 +198,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_pv_string_sanity.py` | The solarStringHours reader must reject the impossible |
 | `test_record_tour.py` | tools/record_tour.py: the tour script names real pages, the |
 | `test_recordings.py` | Recordings playback (3.93.0): the Synology client, the |
+| `test_recordings_review_2026_12_16.py` | Regression tests for the Recordings findings of the Dashboards |
 | `test_recordings_view.mjs` | Node contract test for RecordingsView (recordings-view.js), the |
 | `test_reflector_block.mjs` | Contract test for "refuse the reflector" (v3.1.0). Indigo |
 | `test_reflector_guard.py` | Every browser-facing handler refuses the reflector when the |
@@ -204,6 +207,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_repo_notes_size.py` | The repo's CLAUDE.md holds CURRENT facts only. It had grown to |
 | `test_review_2026_10_02.py` | Three faults from the independent review of 3.58.1, each one a |
 | `test_review_2026_11_26.py` | Server-side fixes from the 25/26-Nov-2026 deep review that have |
+| `test_review_2026_12_16_pages.mjs` | Regression tests for the review of 16-12-2026 on the Automation |
 | `test_review_batch10.mjs` | Tenth group from the 25/26-Nov-2026 review (3.73.12), the |
 | `test_review_batch10.py` | Server-side camera fixes from the 25/26-Nov-2026 deep review |
 | `test_review_batch11.mjs` | Eleventh group from the 25/26-Nov-2026 review (3.73.13), the |
@@ -236,6 +240,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_security.py` | Regression tests for the /public credential-leak fixes. The |
 | `test_self_suff_reason.mjs` | v3.40.0. A low self-sufficiency figure on a day the grid |
 | `test_server_zone.py` | config.js tells the pages which zone the server's clock is in |
+| `test_session_house_time.mjs` | Review 16-12-2026, findings 62 and 103. DashCalc.sessionRange |
 | `test_settings_door_passthrough.mjs` | Contract test for the Settings page carrying a room door it |
 | `test_settings_fav_passthrough.mjs` | Contract test for the settings editor carrying favourites it |
 | `test_settings_other_camera.mjs` | The Settings page's camera table and the "other" make (3.52.0). |
@@ -253,6 +258,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_solar_hours_chart.mjs` | Contract test for DashUI.solarHoursChart — the stacked hourly |
 | `test_solar_string_hours.py` | Contract tests for Plugin._string_hours_payload — the pure half |
 | `test_stamp_gate.mjs` | Node contract test for dashboards-gate.js (v2.70.0) — the |
+| `test_status_draw_fault.mjs` | Review 16-12-2026, findings 57 and 58. Energy and Cost draw a |
 | `test_still_conditional_refresh.mjs` | The hub strip and the room tiles added a ?_t= cache-buster to |
 | `test_streams_health_always.py` | streams.json is the only carrier of _cameraHealth, and it was |
 | `test_sync_pages.py` | _sync_pages_to_public — the startup copy of the bundle's pages |

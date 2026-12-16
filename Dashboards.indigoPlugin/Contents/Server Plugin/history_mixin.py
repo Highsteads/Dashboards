@@ -11,7 +11,9 @@
 #              rest) stay on Plugin beside the off-path pool they belong to.
 # Author:      CliveS & Claude Opus 5.5
 # Date:        23-09-2026
-# Version:     1.1 (3.104.0: offsetHours, a series window that ends in the past)
+# Version:     1.2 (review 16-12-2026: a compare of whole days lines up the same clock
+#              time across a clock change; a number too long for a float is refused cleanly)
+#              1.1 (3.104.0: offsetHours, a series window that ends in the past)
 
 import json
 import os
@@ -121,6 +123,27 @@ class HistoryMixin:
         )
 
     @staticmethod
+    def _wall_clock_offset(hours, now_epoch=None):
+        """A whole number of days back, in hours, to the same clock time on
+        this Mac (review 16-12-2026). The Timeline's compare asks for 24, 168
+        or 720 hours; across a clock change the same wall-clock time is 23 or
+        25 hours (167/169, 719/721) back, so a fixed offset drew the period
+        before an hour out. mktime reads the Mac's own zone rules, the house's
+        clock. Anything that is not whole days, or that the clock cannot
+        answer, is left as it was. Whole seconds, so the answer (and the cache
+        key built from it) stays the same within the hour."""
+        if not (hours > 0) or hours % 24:
+            return hours
+        now = int(time.time() if now_epoch is None else now_epoch)
+        try:
+            wall = datetime.fromtimestamp(now) - timedelta(days=int(hours // 24))
+            then = time.mktime(wall.timetuple())
+        except (OverflowError, ValueError, OSError):
+            return hours
+        off = (now - then) / 3600.0
+        return off if abs(off - hours) <= 2 else hours
+
+    @staticmethod
     def _history_params(params):
         """The one reading of a history request's parameters (review
         24-09-2026). The cache key and the query used to parse them apart:
@@ -136,7 +159,7 @@ class HistoryMixin:
         state = re.sub(r"[^a-z0-9_]", "", str(params.get("state") or "").strip().lower())
         try:
             hours = float(params.get("hours") or 24)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             hours = 24.0
         if not math.isfinite(hours):
             hours = 24.0
@@ -153,11 +176,12 @@ class HistoryMixin:
         # Timeline's compare asks for the same length ending one period ago.
         try:
             offset = float(params.get("offsetHours") or 0)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             offset = 0.0
         if not math.isfinite(offset) or action != "series":
             offset = 0.0
         offset = min(2160.0, max(0.0, offset))
+        offset = HistoryMixin._wall_clock_offset(offset)
         return {"action": action, "dev_id": dev_id, "state": state,
                 "hours": hours, "max_points": max_points, "offset": offset}
 

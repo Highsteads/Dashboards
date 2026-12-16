@@ -347,6 +347,10 @@
     function csvText(head, rows) {
         return [head].concat(rows || []).map(r => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
     }
+    /* The CSV's first column is in this device's clock, as the chart's axis
+       is, and its heading says so (review 16-12-2026): a file downloaded
+       abroad is not in house time. The UTC column beside it is exact. */
+    const TIME_HEAD = "Time (this device)";
     /* Pure (3.104.0): "2026-12-16 09:05" in this device's time. */
     function localStamp(sec) {
         const d = new Date(sec * 1000);
@@ -567,9 +571,9 @@
             setExport({
                 name: fileName(label, S.end),
                 text: isBool
-                    ? csvText(["Time", "Time (UTC)", label + " (share of the time on, 0 to 1)"],
+                    ? csvText([TIME_HEAD, "Time (UTC)", label + " (share of the time on, 0 to 1)"],
                               pts.map(p => [localStamp(p.t), utcStamp(p.t), p.avg]))
-                    : csvText(["Time", "Time (UTC)", label + " average", "Lowest", "Highest"],
+                    : csvText([TIME_HEAD, "Time (UTC)", label + " average", "Lowest", "Highest"],
                               pts.map(p => [localStamp(p.t), utcStamp(p.t), p.avg, p.min, p.max])),
             });
             setStatus((DEVICES.find(d => d.id === current.id) || {}).name || "");
@@ -595,7 +599,10 @@
             const times = gridTimes(S.start, S.end, step);
             const mainBool = (res.type || current.types[current.state]) === "bool";
             const mainLabel = readingLabel(current.id, current.state);
-            const series = [{ label: mainLabel, state: current.state, bool: mainBool,
+            // Each series carries its own device id (review 16-12-2026): a
+            // failed reading drops out of series but not of want, so the
+            // axis titles were looked up by the wrong index.
+            const series = [{ id: current.id, label: mainLabel, state: current.state, bool: mainBool,
                               grid: onGrid(S.pts, times, 0), colour: palette[0], cmp: false }];
             const failed = [];
             let xi = 0;
@@ -608,11 +615,11 @@
                 }
                 const S2 = chartSeries(r, Date.now() / 1000);
                 if (w.kind === "cmp") {
-                    series.push({ label, state: current.state, bool: mainBool,
+                    series.push({ id: current.id, label, state: current.state, bool: mainBool,
                                   grid: onGrid(S2.pts, times, compareShift(r, hours)), colour: palette[0], cmp: true });
                 } else {
                     xi += 1;
-                    series.push({ label, state: w.x.state, bool: (r.type || w.x.types[w.x.state]) === "bool",
+                    series.push({ id: w.x.id, label, state: w.x.state, bool: (r.type || w.x.types[w.x.state]) === "bool",
                                   grid: onGrid(S2.pts, times, 0), colour: palette[xi] || palette[0], cmp: false });
                 }
             });
@@ -635,7 +642,7 @@
                 const first = id === "y";
                 // Each scale says whose it is, in that reading's colour (review).
                 const tc = first ? muted : series[i].colour;
-                const title = { display: true, text: series[i].bool ? "on/off" : prettyFor(i === 0 ? current.id : (want[i - 1] && want[i - 1].x ? want[i - 1].x.id : current.id), series[i].state), color: tc };
+                const title = { display: true, text: series[i].bool ? "on/off" : prettyFor(series[i].id, series[i].state), color: tc };
                 scales[id] = series[i].bool
                     ? { position: first ? "left" : "right", min: 0, max: 1, title,
                         ticks: { stepSize: 1, color: tc, callback: v => (v ? "on" : "off") },
@@ -677,7 +684,7 @@
             $(".stats").innerHTML = parts.join("");
             setExport({
                 name: fileName(mainLabel, S.end),
-                text: csvText(["Time", "Time (UTC)"].concat(series.map(s => s.label + (s.bool ? " (share of the time on, 0 to 1)" : ""))),
+                text: csvText([TIME_HEAD, "Time (UTC)"].concat(series.map(s => s.label + (s.bool ? " (share of the time on, 0 to 1)" : ""))),
                               times.map((t, j) => [localStamp(t), utcStamp(t)].concat(series.map(s => s.grid[j].v)))),
             });
             setStatus(devName(current.id));

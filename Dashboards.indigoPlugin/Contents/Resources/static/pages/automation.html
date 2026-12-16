@@ -258,13 +258,31 @@ function today() {
     return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
 }
 
+function now() {
+    // The house's date and minute of the day, so "Next run" and "Sent at"
+    // read on the same clock on a phone abroad (review 16-12-2026).
+    if (DashUI.serverNow) { try { return DashUI.serverNow(Date.now()); } catch (_) {} }
+    const d = new Date();
+    return { ymd: today(), min: d.getHours() * 60 + d.getMinutes() };
+}
+
+/* The tab buttons are made once and then only marked (review 16-12-2026):
+   rebuilding them on every poll took the keyboard focus off a tab. */
 function paintTabs() {
     const box = document.getElementById("tabs");
-    box.innerHTML = V.KINDS.map(k => {
-        const n = LISTS ? (LISTS[k] || []).length : "";
-        const on = k === SHOW;
-        return `<button type="button" class="tab${on ? " selected" : ""}" data-kind="${k}" aria-pressed="${on}">${LABELS[k]}<span class="n">${n}</span></button>`;
-    }).join("");
+    if (!box.querySelector("button[data-kind]")) {
+        box.innerHTML = V.KINDS.map(k =>
+            `<button type="button" class="tab" data-kind="${k}" aria-pressed="false">${LABELS[k]}<span class="n"></span></button>`).join("");
+    }
+    V.KINDS.forEach(k => {
+        const b = box.querySelector(`button[data-kind="${k}"]`);
+        if (!b) return;
+        const on = k === SHOW, n = LISTS ? String((LISTS[k] || []).length) : "";
+        b.classList.toggle("selected", on);
+        if (b.getAttribute("aria-pressed") !== String(on)) b.setAttribute("aria-pressed", String(on));
+        const span = b.querySelector(".n");
+        if (span && span.textContent !== n) span.textContent = n;
+    });
 }
 
 function rowHtml(r, kind, day) {
@@ -281,7 +299,7 @@ function rowHtml(r, kind, day) {
     } else {
         more += `<div class="row-when">${esc(r.when)}</div>`;
         if (kind === "schedules") {
-            more += `<div class="row-next">${off ? "Off, so it will not run." : "Next run: " + esc(V.nextWords(r.next, day)) + "."}</div>`;
+            more += `<div class="row-next">${off ? "Off, so it will not run." : "Next run: " + esc(V.nextWords(r.next, day.ymd, day.min)) + "."}</div>`;
         }
     }
     if (r.description) more += `<div class="row-desc">${esc(r.description)}</div>`;
@@ -309,14 +327,30 @@ function render() {
     const q = document.getElementById("search").value;
     const all = LISTS[SHOW] || [], rows = V.filter(all, SHOW, q);
     count.textContent = V.countWords(rows.length, all.length, SHOW)
+        + (LISTS.hidden ? ". " + LISTS.hidden + (LISTS.hidden === 1 ? " item is" : " items are") + " set not to show in remote clients and left out" : "")
         + (LISTS.unread ? ". " + LISTS.unread + (LISTS.unread === 1 ? " item" : " items") + " could not be read and " + (LISTS.unread === 1 ? "is" : "are") + " left out" : "")
         + (ERR ? ". The last read failed (" + ERR + "), so this may be out of date." : "");
-    const day = today();
+    const day = now();
     const html = rows.length
         ? V.groups(rows).map(g => `<section class="card"><h2>${esc(g.folder || "No folder")}<span class="pill">${g.rows.length}</span></h2>`
             + `<ul class="rows">${g.rows.map(r => rowHtml(r, SHOW, day)).join("")}</ul></section>`).join("")
         : `<div class="card"><p class="empty">${all.length ? "Nothing matches that search." : "There are none."}</p></div>`;
-    if (html !== _lastHtml) { content.innerHTML = html; _lastHtml = html; }
+    if (html === _lastHtml) return;
+    // Text being selected in the list is left alone until it is let go
+    // (review 16-12-2026): a value changing elsewhere replaced the whole list
+    // and dropped the selection. The next poll or keystroke draws it.
+    const sel = window.getSelection ? window.getSelection() : null;
+    if (sel && !sel.isCollapsed && sel.anchorNode && content.contains(sel.anchorNode)) return;
+    // A row button with the keyboard focus gets it back after the redraw.
+    const act = document.activeElement;
+    const keep = act && content.contains(act) && act.matches && act.matches("button[data-op]")
+        ? { id: act.getAttribute("data-id"), op: act.getAttribute("data-op") } : null;
+    content.innerHTML = html; _lastHtml = html;
+    if (keep) {
+        const b = content.querySelector(`button[data-id="${keep.id}"][data-op="${keep.op}"]`)
+            || content.querySelector(`button[data-id="${keep.id}"]`);
+        if (b) b.focus();
+    }
 }
 
 document.getElementById("tabs").addEventListener("click", e => {
@@ -356,12 +390,17 @@ document.getElementById("content").addEventListener("click", async e => {
     } catch (err) {
         // status 0: no answer (timed out or the connection dropped). The press
         // may still have reached the house, so never invite a second run.
-        reply = err && err.status === 0 ? { ok: false, unsure: true }
+        // A press that never left this device (no key, plugin restarting,
+        // house out of reach) says the real reason instead (review 16-12-2026).
+        const down = window.DashGate && DashGate.downWords ? DashGate.downWords() : "";
+        reply = V.notSent(err, down)
+            ? { ok: false, error: "Not sent: " + ((err && err.message) || "no connection") + ". Nothing happened, so it is safe to press again." }
+            : err && err.status === 0 ? { ok: false, unsure: true }
             : { ok: false, error: (err && err.message) || "No answer from the house." };
     }
     if (reply && reply.pinWrong) PIN = null;
     if (reply && typeof reply.enabled === "boolean") row.enabled = reply.enabled;
-    STATUS.set(key, Object.assign(V.doneWords(op, reply, V.clockWords(new Date())), { t: Date.now() }));
+    STATUS.set(key, Object.assign(V.doneWords(op, reply, V.minuteWords(now().min)), { t: Date.now() }));
     render();
     const nb = document.querySelector(`button[data-id="${id}"][data-op="run"]`);
     if (nb && document.activeElement === document.body) nb.focus();

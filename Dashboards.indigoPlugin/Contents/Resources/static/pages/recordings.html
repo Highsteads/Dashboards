@@ -11,7 +11,9 @@
                own layout (see mains.html's header for why).
   Author:      CliveS & Claude Opus 5.5
   Date:        14-12-2026
-  Version:     1.2 (3.104.1: says the Synology sets how long recordings are kept)
+  Version:     1.3 (review 16-12-2026: follows today past midnight, says when
+               its list is old or a read failed, waits for a slow Synology,
+               uses the house's clock, and tries a failed start again)
 -->
 <html lang="en">
 <head>
@@ -216,7 +218,7 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
     </div>
     <div class="hdr-center">
         <h1><span data-icon="camera"></span> Recordings</h1>
-        <span class="topbar-status" id="freshness"><span class="ts">Updated <span id="ts">&#8212;</span></span></span>
+        <span class="topbar-status" id="freshness" data-live><span class="ts">Updated <span id="ts">&#8212;</span></span> <span class="live-cadence"></span></span>
     </div>
     <div class="hdr-right"></div>
 </header>
@@ -275,6 +277,8 @@ if (!window.INDIGO_CONFIG || !window.INDIGO_CONFIG.apiKey) { location.href = "in
 const RV = window.RecordingsView;
 const CAMCFG = window.CAMERA_CONFIG || {};
 const REFRESH_MS = 60000;            // today's list grows by one recording an hour
+const STALE_MS = 3.5 * REFRESH_MS;   // three refreshes missed: the list is old, and says so
+const RETRY_MS = 30000;              // a failed first question is asked again
 const $ = id => document.getElementById(id);
 
 const params = new URLSearchParams(location.search);
@@ -291,13 +295,31 @@ let seenKind = "all";                // which detections the list shows
 let wantSound = false;               // playback starts muted; the speaker button turns it on for the visit
 const ALL = "all";                   // the "camera" that is every camera's day
 let allWorks = true;                 // false once the plugin says nothing records sightings
+let swappedFrom = "";                // the camera asked for that the Synology does not record
+let followToday = false;             // the day shown was today when it was chosen
+let started = false;                 // the cameras are known
+let skewMs = 0;                      // the plugin's clock less this device's
+let lastGood = 0;                    // when the last good answer came (this device's clock)
+let retryTimer = null;
+const live = window.DashUI && DashUI.liveness
+    ? DashUI.liveness({ bars: ["freshness"], staleAfterMs: STALE_MS }) : null;
+/* The house's clock: the plugin sends its own "now" with every answer, so a
+   phone whose clock is wrong does not move where "now" is. */
+function nowMs() { return Date.now() + skewMs; }
+function nowSec() { return Math.floor(nowMs() / 1000); }
+function stale() { return !!lastGood && Date.now() - lastGood > STALE_MS; }
+function noteAnswer(r) {
+    if (r && typeof r.now === "number" && isFinite(r.now)) skewMs = r.now * 1000 - Date.now();
+    lastGood = Date.now();
+    if (live) live.mark();
+}
 function every() { return host === ALL; }
 function camName(h) { return (cameras.find(c => c.host === h) || {}).name || h; }
 
-function today() { return RV.houseAt(Date.now()).ymd; }
+function today() { return RV.houseAt(nowMs()).ymd; }
 function setTs() {
     // The house's clock, as every time on this page.
-    const now = Date.now(), a = RV.houseAt(now), p = n => String(n).padStart(2, "0");
+    const now = nowMs(), a = RV.houseAt(now), p = n => String(n).padStart(2, "0");
     $("ts").textContent = p(Math.floor(a.min / 60)) + ":" + p(a.min % 60) + ":" + p(Math.floor(now / 1000) % 60);
 }
 function keepAddress() {
@@ -333,8 +355,9 @@ function drawDay() {
         : !!old && dayYmd <= old;
 }
 function drawSeen() {
-    if (!day || !day.detections) { $("seen-card").hidden = true; return; }
-    const nowSec = Math.floor(Date.now() / 1000);
+    // A read that failed is said (review 16-12-2026); only "nothing records
+    // sightings here" leaves the card out.
+    if (!day || (!day.detections && day.detectionsWhy !== "unreadable")) { $("seen-card").hidden = true; return; }
     if (seenKind !== "all" && !RV.kindsSeen(day.detections).includes(seenKind)) seenKind = "all";
     $("seen-card").hidden = false;
     $("seen-title").textContent = every() ? "Seen by every camera" : "Seen by the camera";
@@ -351,39 +374,52 @@ function drawSeen() {
             anchor = `.seen-row[data-at="${anchor.dataset.at}"]` + (anchor.dataset.host ? `[data-host="${CSS.escape(anchor.dataset.host)}"]` : "");
         }
     }
-    list.innerHTML = RV.seenHtml(day, seenKind, nowSec, Object.fromEntries(cameras.map(c => [c.host, c.name])));
+    list.innerHTML = RV.seenHtml(day, seenKind, nowSec(), Object.fromEntries(cameras.map(c => [c.host, c.name])));
     const again = anchor && list.querySelector(anchor);
     list.scrollTop = again ? again.offsetTop - delta : 0;
-    $("seen-count").textContent = RV.seenCount(day, seenKind);
+    $("seen-count").textContent = day.detections ? RV.seenCount(day, seenKind) : "";
 }
 function drawList() {
     drawSeen();
     $("goto").hidden = every();          // a time needs one camera
     if (!day || every()) { $("list-card").hidden = true; return; }
     $("list-card").hidden = false;
-    $("clips").innerHTML = RV.listHtml(day, playing && playing.id, Math.floor(Date.now() / 1000));
+    $("clips").innerHTML = RV.listHtml(day, playing && playing.id, nowSec(), stale());
     const n = (day.clips || []).length;
     $("count").textContent = n === 1 ? "1 recording" : n + " recordings";
 }
 
-async function ask(body) {
-    return DashUI.message("recordings", body);
+/* The plugin answers "pending" while it asks the Synology (off its shared
+   thread since the review of 16-12-2026); DashUI.message asks again, and
+   onWait says so once. Long enough for a slow Synology's few calls. */
+async function ask(body, onWait) {
+    return DashUI.message("recordings", body, { pendingMs: 45000, onWait: onWait });
 }
 async function loadDay(opts) {
     opts = opts || {};
     const mine = ++asking;
+    if (!opts.quiet) followToday = dayYmd === today();
     if (!opts.quiet) { day = null; seenKind = "all"; $("seen").scrollTop = 0; $("seen-card").hidden = true; }
     if (!opts.quiet && every()) { $("list-card").hidden = true; $("goto").hidden = true; }
     if (!opts.quiet && !every()) { $("clips").innerHTML = '<div class="empty">Reading the Synology&#8230;</div>'; $("list-card").hidden = false; }
     drawCameras(); drawDay(); keepAddress();
     try {
-        const r = await ask(every() ? { all: true, date: dayYmd } : { host, date: dayYmd });
+        const r = await ask(every() ? { all: true, date: dayYmd } : { host, date: dayYmd }, () => {
+            if (opts.quiet || mine !== asking) return;
+            if (every()) { $("seen-card").hidden = false; $("seen").innerHTML = '<div class="empty">Waiting for the history&#8230;</div>'; }
+            else $("clips").innerHTML = '<div class="empty">Waiting for the Synology to answer&#8230;</div>';
+        });
         if (mine !== asking) return;
         if (!r.ok) throw { body: r };
+        noteAnswer(r);
         if (every() && !r.detections && r.detectionsWhy === "none" && !opts.quiet) {
             // Nothing records the cameras' sightings here: go to a camera.
             allWorks = false;
             host = cameras[0].host;
+            if (swappedFrom) {
+                // The note said every camera's day: say which camera it is.
+                $("setup").innerHTML = `<section class="card"><div class="empty">${RV.esc(swappedFrom)} has no recordings on the Synology, so here is ${RV.esc(cameras[0].name)}.</div></section>`;
+            }
             return loadDay(opts);
         }
         if (every() && !r.detections) {
@@ -407,13 +443,16 @@ async function loadDay(opts) {
         setTs();
         if (opts.at != null) playAt(opts.at);
         if (opts.seenAt != null) {
-            const hit = RV.detectionStart(day.clips, opts.seenAt, Math.floor(Date.now() / 1000));
+            const hit = RV.detectionStart(day.clips, opts.seenAt, nowSec());
             if (hit) play(hit.clip, hit.offset);
-            else $("goto-msg").textContent = "Nothing was recorded at that time on " + camName(host) + ".";
+            else $("goto-msg").textContent = RV.nothingWords(day, camName(host), true);
         }
     } catch (e) {
         if (mine !== asking) return;
-        if (opts.quiet && day) return;     // keep the list on screen; the next refresh tries again
+        // Keep the list on screen and let the next refresh try again. Once it
+        // is old the top bar turns amber and a running recording no longer
+        // says "now" (review 16-12-2026).
+        if (opts.quiet && day) { drawList(); return; }
         console.error("[Recordings] list failed:", e);
         if (every()) {
             $("seen-card").hidden = false;
@@ -436,6 +475,15 @@ function play(clip, offset, again) {
     $("perr").textContent = "";
     $("player").classList.add("on");
     $("cap").textContent = RV.caption((cameras.find(c => c.host === host) || {}).name || host, dayYmd, today(), clip);
+    // Over the Indigo reflector the :8177 server cannot be reached at all,
+    // so say so rather than fail and blame the connection (review 16-12-2026).
+    const blocked = RV.blockedHere(window.DashUI && DashUI.linkClass ? DashUI.linkClass() : "home");
+    if (blocked) {
+        video.removeAttribute("src");
+        $("perr").textContent = blocked;
+        drawList();
+        return;
+    }
     video.muted = !wantSound;
     video.src = RV.streamUrl(clip.src, location, CAMCFG);
     video.play().catch(() => {});        // a phone may want a tap first; the controls are there
@@ -443,9 +491,9 @@ function play(clip, offset, again) {
     if (!again) $("player").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 function playAt(sec) {
-    const hit = day && RV.clipAt(day.clips, sec, Math.floor(Date.now() / 1000));
+    const hit = day && RV.clipAt(day.clips, sec, nowSec());
     if (!hit) {
-        $("goto-msg").textContent = "Nothing was recorded at that time.";
+        $("goto-msg").textContent = RV.nothingWords(day, "", true);
         return false;
     }
     $("goto-msg").textContent = "";
@@ -486,6 +534,7 @@ $("cams").addEventListener("click", e => {
     if (!b || b.dataset.host === host) return;
     host = b.dataset.host;
     $("setup").innerHTML = "";           // a "no recordings for that camera" note no longer applies
+    swappedFrom = "";
     const old = oldestYmd();
     if (old && dayYmd < old) dayYmd = old;
     stopPlayer();
@@ -508,7 +557,7 @@ $("seen").addEventListener("click", e => {
         loadDay({ seenAt: Number(b.dataset.at) });
         return;
     }
-    const hit = RV.detectionStart(day.clips, Number(b.dataset.at), Math.floor(Date.now() / 1000));
+    const hit = RV.detectionStart(day.clips, Number(b.dataset.at), nowSec());
     if (hit) play(hit.clip, hit.offset);
 });
 $("seen-filter").addEventListener("click", e => {
@@ -535,12 +584,24 @@ function stopPlayer() {
     $("goto-msg").textContent = "";
 }
 
-async function start() {
+/* A first question that fails is asked again on a timer (review
+   16-12-2026): a page opened from an alert link during a blip used to stay
+   on "Not reading" for good. */
+function failedStart(text) {
+    setupCard("Not reading", RV.esc(text) + " Trying again in half a minute.");
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => start(), RETRY_MS);
+}
+async function start(opts) {
+    opts = opts || {};
+    clearTimeout(retryTimer);
     let r;
     try {
-        r = await ask({});
+        r = await ask(opts.refresh ? { refresh: true } : {}, () => {
+            $("setup").innerHTML = '<div class="loading"><div class="spinner"></div><p>Waiting for the Synology to answer&#8230;</p></div>';
+        });
     } catch (e) {
-        setupCard("Not reading", RV.esc(RV.failure(e)));
+        failedStart(RV.failure(e));
         return;
     }
     if (!r.enabled) {
@@ -550,15 +611,19 @@ async function start() {
             "Plugins &gt; Dashboards &gt; Configure. Then restart the plugin.");
         return;
     }
-    if (!r.ok) { setupCard("Not reading", RV.esc(r.error || "The Synology did not answer.")); return; }
+    if (!r.ok) { failedStart(r.error || "The Synology did not answer."); return; }
+    noteAnswer(r);
     cameras = r.cameras || [];
     if (!cameras.length) {
         setupCard("No recordings", "The Synology has no recordings for any of the dashboards' cameras, or its user may not see them. " +
-            "Check the user's privilege profile in Surveillance Station.");
+            "Check the user's privilege profile in Surveillance Station, then look again. " +
+            '<button type="button" class="navb" id="look-again">Look again</button>');
+        $("look-again").addEventListener("click", () => start({ refresh: true }));
         return;
     }
     $("setup").innerHTML = "";
     $("pick").hidden = false;
+    started = true;
 
     // A camera the Synology does not record (the doorbell): its moment means
     // nothing on another camera, so show every camera's day instead, or the
@@ -568,6 +633,7 @@ async function start() {
     else if (!cameras.some(c => c.host === host)) {
         const named = (CAMCFG.names || {})[host] || "That camera";
         swapped = true;
+        swappedFrom = named;
         $("goto-msg").textContent = "";
         $("setup").innerHTML = `<section class="card"><div class="empty">${RV.esc(named)} has no recordings on the Synology, so here is ${allWorks ? "what every camera saw that day" : RV.esc(cameras[0].name)}.</div></section>`;
         host = allWorks ? ALL : cameras[0].host;
@@ -587,13 +653,17 @@ async function start() {
     await loadDay({ at: isNaN(at) ? null : at, seenAt: isNaN(seen) ? null : seen });
 }
 
-/* Today's list grows: look again each minute while it is on screen, and on
-   past midnight while its last recording was still being made. The player is
-   outside the list, so a refresh never stops what is playing. */
+/* Look again each minute while the page is on screen: today's list grows,
+   and an answer that cannot be had makes the top bar say the list is old.
+   A page that was showing today moves on to the new day at midnight
+   (review 16-12-2026: it used to keep "Today" over yesterday's list). The
+   player is outside the list, so a refresh never stops what is playing. */
 setInterval(() => {
-    if (document.hidden || !day) return;
-    const running = (day.clips || []).some(c => c.recording);
-    if (dayYmd === today() || running) loadDay({ quiet: true });
+    if (document.hidden || !started) return;
+    const t = today();
+    if (followToday && dayYmd !== t) { dayYmd = t; loadDay(); return; }
+    drawDay();
+    loadDay({ quiet: !!day });
 }, REFRESH_MS);
 
 start();

@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.105.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.106.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 29 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.105.0-5856d6" alt="Version 3.105.0">
+<img src="https://img.shields.io/badge/version-3.106.0-5856d6" alt="Version 3.106.0">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-29-0a84ff" alt="29 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -105,11 +105,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.106.0** (16-Dec-2026) - **A fresh review of everything added since November, and 107 things put right.** The Recordings page no longer holds up the other dashboards while it waits for the Synology, moves on to the new day at midnight, turns amber when its list stops updating, and says when a day is older than the Synology keeps. Alerts honour the thirty-second wait the page always promised, so a reading hovering at its limit no longer sends an alert on every crossing, and a number alert now says which reading it is about. Choosing hours on an alert rule no longer swaps the reading you picked. Night check counts a window or door sensor from any plugin, lets you tick one it does not recognise, and says Cannot tell when readings stop instead of staying on All shut. The Floor plan never draws an open or unreadable window as shut, or a motion sensor as an open door, and leaves out a room sensor not heard from for three hours. The Automation page no longer shows a door code kept in a lock trigger's name. The Battery plan keeps its last plan on screen and ages it when SigenEnergyManager stops answering. Timeline's compare lines up across a clock change. Pages that never get a first reading turn amber instead of waiting for ever, and at a whole-server start the companion scripts no longer run twice.
+
 **3.105.0** (16-Dec-2026) - **A fridge or freezer on its room page.** A room's Appliances section can now pair a plug with Appliance Monitor 1.15.0's Fridge or Freezer Monitor. Its card shows the status in the pill (OK, Learning, or a problem such as Running for too long, in red), the plug's watts, whether the compressor is running, and the sentence saying how it is doing against its usual. Watts now come from a plug's `power` state as well as `powerWatts`. A washing machine's card is unchanged.
 
 **3.104.1** (16-Dec-2026) - The Recordings page no longer says recordings are kept as long as the Synology has room: each camera on the Synology keeps them for the days set there (here 20). It now says so.
-
-**3.104.0** (16-Dec-2026) - **Compare and download on the Timeline.** The Timeline's Chart view gains three buttons. **Compare with the day before** (or the week before, or the 30 days before, following the range chosen) draws the same reading over the period before, dashed, on the same axis, so this week can be set against last week. **Add a reading** puts up to two more devices' readings on the same chart, such as a bedroom's temperature against the outside temperature, or the battery against the solar; a reading of a different kind gets its own scale on the right. **Download** saves what is drawn as a spreadsheet (CSV). Under the chart, each reading's average over the range, weighed by how long each value held, or for a switch the share of the time it was on.
 
 ## Acknowledgements
 

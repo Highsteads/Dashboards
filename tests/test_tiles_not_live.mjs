@@ -157,6 +157,11 @@ const room = read("room.html");
     ctx.d = { id: 5, name: "Rear Garage Person", onState: false, lastChanged: "2026-11-25T23:12:32", states: {} };
     const plain = vm.runInContext("renderMotion(d)", ctx);
     check("one that does not keeps the record's time", /Clear · <2026-11-25T23:12:32>/.test(plain), (/motion-state">([^<]*)/.exec(plain) || [])[1]);
+    // review 16-12-2026 (8): a motion or camera sensor named door sees movement, it is not a door
+    ctx.d = { id: 6, name: "Front Door Person", deviceTypeId: "dahuaDetection", enabled: true, errorState: "", onState: true, lastChanged: "x", states: {} };
+    check("a camera's Front Door Person reads Motion, not Open", /motion-state">\s*Motion ·/.test(vm.runInContext("renderMotion(d)", ctx)));
+    ctx.d = { id: 7, name: "Back Door", deviceTypeId: "z2mSensor", enabled: true, errorState: "", onState: true, lastChanged: "x", states: { contact: false } };
+    check("a contact sensor named door still reads Open", /motion-state">\s*Open ·/.test(vm.runInContext("renderMotion(d)", ctx)));
 }
 {
     // The door tile that follows a door device.

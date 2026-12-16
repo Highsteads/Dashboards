@@ -183,8 +183,9 @@ check(/not signed in/.test(R.failure({ status: 401 })), "no key");
 }
 check(/seen-row[\s\S]{0,600}RV\.detectionStart\(day\.clips, Number\(b\.dataset\.at\)/.test(page),
       "a tap on a sighting plays from it");
-check(/id="seen-card" hidden/.test(page) && /!day\.detections\) \{ \$\("seen-card"\)\.hidden = true/.test(page),
-      "the card shows only when the plugin sent detections");
+check(/id="seen-card" hidden/.test(page) &&
+      /!day\.detections && day\.detectionsWhy !== "unreadable"\)\) \{ \$\("seen-card"\)\.hidden = true/.test(page),
+      "the card shows only when the plugin sent detections, or says their read failed");
 check(/if \(!opts\.quiet\) \{ day = null; seenKind = "all"/.test(page), "another camera or day starts on All");
 check(/RV\.seenCount\(day, seenKind\)/.test(page), "the corner follows the filter");
 check(/anchor = `\.seen-row\[data-at="\$\{anchor\.dataset\.at\}"\]` \+ \(anchor\.dataset\.host/.test(page) &&
@@ -268,10 +269,82 @@ check(/RECORDINGS \?/.test(cams), "only when recordings are set up");
 check(/retried !== id[\s\S]{0,200}loadDay\(\{ quiet: true \}\)[\s\S]{0,200}play\(fresh, at, true\)/.test(page),
       "a failed clip asks for fresh tickets and tries once more from where it was");
 check(/function setTs\(\)[\s\S]{0,200}RV\.houseAt\(now\)/.test(page), "Updated is on the house's clock");
-check(/dayYmd === today\(\) \|\| running/.test(page), "the list is looked at again past midnight while one is still recording");
-check(/RV\.clipAt\(day\.clips, sec, Math\.floor\(Date\.now\(\) \/ 1000\)\)/.test(page), "Go to a time passes now");
+check(/RV\.clipAt\(day\.clips, sec, nowSec\(\)\)/.test(page), "Go to a time passes now");
 const menu = fs.readFileSync(path.join(PAGES, "menu.html"), "utf8");
 check(/\["recordings\.html", "Recordings",[^\]]*"recordings"\]/.test(menu), "the Menu tile needs recordings");
 check(/need === "recordings" && cfgM\.recordings !== true/.test(menu), "and is hidden without them");
+
+// ── review of 16-12-2026 ─────────────────────────────────────────────────
+{
+    const d0 = at("2026-12-14T00:00:00Z");
+    // 23: a day older than the Synology keeps is not "nothing recorded"
+    const gone = { clips: [], gaps: [], dayStart: d0, dayEnd: d0 + 86400, oldest: d0 + 5 * 86400 };
+    check(R.beforeKept(gone) && !R.beforeKept({ clips: [], dayEnd: d0 + 86400, oldest: d0 - 9 }), "before the oldest kept");
+    check(/^The Synology no longer keeps this camera&#39;s recordings from that day\. The oldest it keeps are from /.test(strip(R.listHtml(gone))),
+          "the list says the recordings were deleted, not missed: " + strip(R.listHtml(gone)));
+    check(/^The Synology no longer keeps Drive's recordings/.test(R.nothingWords(gone, "Drive", true)),
+          "and Go to a time or an alert's link says it too");
+    check(R.nothingWords({ clips: [], dayEnd: d0 + 86400, oldest: d0 - 9 }, "Drive", true) === "Nothing was recorded at that time on Drive.",
+          "a kept day with nothing at that time says so as before");
+    check(R.nothingWords({}, "", true) === "Nothing was recorded at that time.", "with no camera named");
+    // 80: Today and Yesterday inside a sentence
+    check(R.inSentence("Today") === "today" && R.inSentence("Yesterday") === "yesterday" &&
+          R.inSentence("Saturday 12 December") === "Saturday 12 December", "day words inside a sentence");
+    const nowish = Math.floor(Date.now() / 1000);
+    const late = strip(R.seenHtml({ clips: [], detections: [], dayStart: d0, dayEnd: d0 + 86400, detectionsFrom: nowish }, "all"));
+    check(/The oldest are from today\./.test(late) && !/from Today/.test(late), "'The oldest are from today.' " + late);
+    // 6 and 12: a failed read is said, in one camera's view too
+    check(/Not all of the camera's sightings could be read, so this list may be missing some\./.test(strip(R.seenHtml(
+          { clips: [], detections: [{ at: d0, kind: "person" }], detectionsPartial: true }, "all", d0))),
+          "one camera's partial list says so");
+    check(/Not every camera could be read in time, so this list may be missing some\./.test(strip(R.seenHtml(
+          { all: true, detections: [], detectionsPartial: true }, "all", d0))), "every camera's too, without a semicolon");
+    check(/could not be read just now/.test(R.seenHtml({ clips: [], detections: null, detectionsWhy: "unreadable" }, "all")),
+          "a sightings read that failed is said, not a hidden card");
+    check(R.seenHtml({ clips: [], detections: null, detectionsWhy: "none" }, "all") === "",
+          "nothing recording sightings still shows nothing");
+    // 24: one camera's history starting after the day
+    check(/Some cameras' sightings are not kept from that far back\./.test(strip(R.seenHtml(
+          { all: true, dayStart: d0, dayEnd: d0 + 86400, detections: [], detectionsFrom: d0 - 9,
+            detectionsLatestFrom: d0 + 3 * 86400 }, "all", d0))),
+          "a camera whose sightings start later is not shown as a quiet one");
+    // 5: an old answer stops saying "now"
+    const running = { clips: [{ id: 3, start: d0, stop: d0 + 600, recording: true }], gaps: [] };
+    check(/still recording/.test(R.listHtml(running, null, d0 + 700)) && /to now/.test(strip(R.listHtml(running, null, d0 + 700))),
+          "a fresh list says still recording");
+    const old = strip(R.listHtml(running, null, d0 + 700, true));
+    check(!/still recording|to now/.test(old) && /midnight to 12:10am recording when last heard/.test(old),
+          "an old list does not: " + old);
+    // 26: the reflector cannot carry a recording
+    check(/play only at home or over Tailscale/.test(R.blockedHere("reflector")) &&
+          R.blockedHere("home") === "" && R.blockedHere("vpn") === "", "the reflector is named, home and Tailscale play");
+}
+check(/const blocked = RV\.blockedHere\(window\.DashUI && DashUI\.linkClass \? DashUI\.linkClass\(\) : "home"\);[\s\S]{0,160}\$\("perr"\)\.textContent = blocked;[\s\S]{0,40}return;/.test(page),
+      "over the reflector a tap says why instead of loading the video");
+// 4: past midnight the page follows today
+check(/if \(followToday && dayYmd !== t\) \{ dayYmd = t; loadDay\(\); return; \}/.test(page) &&
+      /if \(!opts\.quiet\) followToday = dayYmd === today\(\);/.test(page),
+      "a page showing today moves to the new day at midnight");
+check(/setInterval\(\(\) => \{\s*if \(document\.hidden \|\| !started\) return;[\s\S]{0,200}drawDay\(\);\s*loadDay\(\{ quiet: !!day \}\);/.test(page),
+      "and every day shown is looked at again each minute, its heading redrawn");
+// 5: liveness and a retried start
+check(/id="freshness" data-live>[\s\S]{0,120}class="live-cadence"/.test(page) &&
+      /DashUI\.liveness\(\{ bars: \["freshness"\], staleAfterMs: STALE_MS \}\)/.test(page) &&
+      /function noteAnswer\(r\)[\s\S]{0,200}live\.mark\(\)/.test(page), "the top bar turns amber when the list is old");
+check(/if \(opts\.quiet && day\) \{ drawList\(\); return; \}/.test(page), "a failed refresh redraws, so an old list stops saying now");
+check(/function failedStart\(text\)[\s\S]{0,200}setTimeout\(\(\) => start\(\), RETRY_MS\)/.test(page) &&
+      (page.match(/failedStart\(/g) || []).length >= 3, "a failed first question is asked again");
+// 27: Look again
+check(/id="look-again"[\s\S]{0,200}start\(\{ refresh: true \}\)/.test(page) && /opts\.refresh \? \{ refresh: true \} : \{\}/.test(page),
+      "No recordings has a Look again that asks the Synology afresh");
+// 1: waiting for the Synology
+check(/DashUI\.message\("recordings", body, \{ pendingMs: 45000, onWait: onWait \}\)/.test(page) &&
+      /Waiting for the Synology to answer/.test(page), "the page waits for a slow Synology and says so");
+// 25: the swap note names the camera shown
+check(/if \(swappedFrom\) \{[\s\S]{0,200}has no recordings on the Synology, so here is \$\{RV\.esc\(cameras\[0\]\.name\)\}/.test(page),
+      "the note names the camera shown when every camera's day is not there");
+// 78: the house's clock
+check(!/Date\.now\(\) \/ 1000/.test(page) && /skewMs = r\.now \* 1000 - Date\.now\(\)/.test(page),
+      "every 'now' on the page is the plugin's, not the phone's");
 
 done();

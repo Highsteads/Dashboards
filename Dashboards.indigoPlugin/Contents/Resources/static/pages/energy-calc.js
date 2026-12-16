@@ -7,7 +7,9 @@
  *              can drive it directly.
  * Author:      CliveS & Claude Opus 5 (v1.0); Claude Fable 5 (v1.1-1.2)
  * Date:        13-08-2026
- * Version:     1.9 (chargerBoostView + boost in chargerView — the car
+ * Version:     1.10 (sessionRange and sessionEndTime in house time, with the
+ *              date for a booking six or more days away, review 16-12-2026);
+ *              1.9 (chargerBoostView + boost in chargerView — the car
  *              charger card's boost buttons, Dashboards 3.58.0)
  *              prior 1.8 (chargerModeButtons — the car charger card's mode
  *              buttons, Dashboards 3.57.0)
@@ -586,21 +588,55 @@
      booking that can exist. */
   var SS_HAPPY_LOOKAHEAD_MS = 8 * 24 * 3600 * 1000;
 
-  /* "18:00-19:00", with a weekday in front when it is not today. Shared so the
-     hub and the Energy page render the identical string — the one part of this
-     that genuinely must not differ between them. Uses the viewer's locale, like
-     every other clock on these pages, so a UK browser gets 24-hour. */
+  /* "18:00-19:00", with a weekday in front when it is not today, and the date
+     too when it is six or more days away, so a booking a week ahead cannot
+     read as today's ("Sun 20 Dec 13:00-14:00"). Shared so the hub and the
+     Energy page render the identical string. In the house's time when the
+     plugin has said what zone it is in (review 16-12-2026: Flow showed the
+     same booking in house time, these in the device's), else the viewer's
+     clock and locale as before. */
+  var WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var DATE_FROM_DAYS = 6;
+  function houseClock(ms) {
+    var ui = root.DashUI;
+    if (!ui || typeof ui.serverNow !== 'function') return null;
+    try {
+      var p = ui.serverNow(ms);
+      if (!p || !p.known) return null;
+      var ymd = String(p.ymd).split('-').map(Number);
+      return { y: ymd[0], m: ymd[1] - 1, d: ymd[2], min: p.min };
+    } catch (e) { return null; }
+  }
+  function houseHm(h) {
+    var hh = Math.floor(h.min / 60), mm = h.min % 60;
+    return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+  }
   function sessionRange(startMs, endMs, nowMs) {
+    var hs = houseClock(startMs), he = houseClock(endMs), hn = houseClock(nowMs);
+    if (hs && he && hn) {
+      var days = Math.round((Date.UTC(hs.y, hs.m, hs.d) - Date.UTC(hn.y, hn.m, hn.d)) / 86400000);
+      var wd = WEEKDAYS[new Date(Date.UTC(hs.y, hs.m, hs.d)).getUTCDay()];
+      var dayH = days === 0 ? ''
+        : wd + (days >= DATE_FROM_DAYS ? ' ' + hs.d + ' ' + MONTHS_SHORT[hs.m] : '') + ' ';
+      return dayH + houseHm(hs) + '-' + houseHm(he);
+    }
     function t(ms) {
       return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
     var sameDay = new Date(startMs).toDateString() === new Date(nowMs).toDateString();
+    var a = new Date(startMs), b = new Date(nowMs);
+    var far = Math.round((new Date(a.getFullYear(), a.getMonth(), a.getDate())
+      - new Date(b.getFullYear(), b.getMonth(), b.getDate())) / 86400000) >= DATE_FROM_DAYS;
     var day = sameDay ? ''
-      : new Date(startMs).toLocaleDateString([], { weekday: 'short' }) + ' ';
+      : new Date(startMs).toLocaleDateString([], far ? { weekday: 'short', day: 'numeric', month: 'short' }
+                                                     : { weekday: 'short' }) + ' ';
     return day + t(startMs) + '-' + t(endMs);
   }
 
   function sessionEndTime(endMs) {
+    var he = houseClock(endMs);
+    if (he) return houseHm(he);
     return new Date(endMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
 

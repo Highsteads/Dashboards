@@ -9,7 +9,11 @@
 #              Objects marked not to show in remote clients are left out.
 # Author:      CliveS & Claude Opus 5.5
 # Date:        15-12-2026
-# Version:     1.2 (3.103.0: control() runs a schedule or trigger, or switches it on or off)
+# Version:     1.3 (review 16-12-2026: a repeating timer with no chosen days says so plainly;
+#              device and variable names looked up once a call; a state said in words; a bad
+#              trigger row skipped; a bad id refused; a switch Indigo did not make is logged;
+#              only Indigo's own schedules refused as its own; names passed through a filter)
+#              1.2 (3.103.0: control() runs a schedule or trigger, or switches it on or off)
 #              1.1 (the review: untimed schedules, a repeating timer on any days, midnight,
 #              missing devices, acronyms, an Events.xml cache, a bad row skipped)
 
@@ -95,8 +99,10 @@ def schedule_when(dateType, timeType, absoluteTime=None, absoluteDate=None,
     else:
         at = ""
     if tt == "Countdown":
-        # A repeating timer runs whatever the date type; only chosen days add anything.
-        words = "On a repeating timer" + ("" if dt in ("EveryDay", "Absolute") else ", " + day[0].lower() + day[1:])
+        # A repeating timer runs whatever the date type; only chosen days add
+        # anything. No date type (None is a documented value) adds nothing.
+        chosen = dt in ("DaysOfWeek", "DaysOfMonth", "DaysOfMonthInterval")
+        words = "On a repeating timer" + (", " + day[0].lower() + day[1:] if chosen else "")
     else:
         words = day + (" " + at if at else "")
     try:
@@ -173,25 +179,50 @@ def _event_names(path):
 
 class Namer:
     """Names of devices, variables, plugins and plugin events, looked up once
-    a call. `indigo` is the module (a stub in the tests)."""
+    a call. `indigo` is the module (a stub in the tests). Device and variable
+    names are kept for the call (review 16-12-2026): the page asks for the
+    lists every 30 seconds, and fifty triggers on one device were fifty
+    lookups on the plugin's one handler thread. build_lists hands over the
+    variable names it has just read, so those cost nothing."""
 
     def __init__(self, indigo):
         self.indigo = indigo
         self._plugins = {}
+        self._devices = {}
+        self._variables = {}
 
     def device(self, dev_id):
         """The device's name, or None when it is not in the house."""
         try:
-            return self.indigo.devices[int(dev_id)].name
+            key = int(dev_id)
         except Exception:
             return None
+        if key not in self._devices:
+            try:
+                self._devices[key] = self.indigo.devices[key].name
+            except Exception:
+                self._devices[key] = None
+        return self._devices[key]
 
     def variable(self, var_id):
         """The variable's name, or None when it is not in the house."""
         try:
-            return self.indigo.variables[int(var_id)].name
+            key = int(var_id)
         except Exception:
             return None
+        if key not in self._variables:
+            try:
+                self._variables[key] = self.indigo.variables[key].name
+            except Exception:
+                self._variables[key] = None
+        return self._variables[key]
+
+    def know_variable(self, var_id, name):
+        """A variable name already read, kept so a trigger on it needs no lookup."""
+        try:
+            self._variables[int(var_id)] = name
+        except Exception:
+            pass
 
     def _plugin(self, plugin_id):
         if plugin_id not in self._plugins:
@@ -222,8 +253,16 @@ def trigger_when(tr, namer):
     kind = type(tr).__name__
     if kind == "DeviceStateChangeTrigger":
         # The documents allow an indigo.kStateSelector here; Woad gives the name.
-        state = _enum_name(getattr(tr, "stateSelector", "")) or "state"
-        on_off = state.lower() in ("onoffstate", "onstate")
+        raw = _enum_name(getattr(tr, "stateSelector", "")) or "state"
+        on_off = raw.lower() in ("onoffstate", "onstate")
+        # Said in words ("battery level", not "batteryLevel"), and an indexed
+        # selector (one of several inputs or outputs) says which one: the
+        # index is 0-based in Indigo's documents, so input 0 is the first.
+        state = _split_words(raw) or "state"
+        idx = getattr(tr, "stateSelectorIndex", None)
+        if (raw.endswith(("Input", "Output")) or raw == "Zone") and isinstance(idx, int) \
+                and not isinstance(idx, bool) and idx >= 0:
+            state += f" {idx + 1}"
         what = change_words(getattr(tr, "stateChangeType", ""), getattr(tr, "stateValue", ""), on_off)
         dev = namer.device(getattr(tr, "deviceId", 0))
         if dev is None:
@@ -261,8 +300,10 @@ def _iso(t):
     return t.isoformat(timespec="seconds") if t else None
 
 
-def build_lists(indigo):
-    """Everything the Lists page shows. Reads only."""
+def build_lists(indigo, name_of=None):
+    """Everything the Lists page shows. Reads only. name_of, when given,
+    rewrites each trigger's name as the browser may see it (plugin.py passes
+    the door-code scrub, review 16-12-2026)."""
     namer = Namer(indigo)
     out = {"variables": [], "schedules": [], "triggers": [], "hidden": 0, "unread": 0}
 
@@ -276,6 +317,7 @@ def build_lists(indigo):
         except Exception:
             out["unread"] += 1
             continue
+        namer.know_variable(v.id, v.name)
         out["variables"].append({
             "id": v.id, "name": v.name, "folder": vf.get(v.folderId, ""),
             "value": val[:VALUE_MAX], "cut": len(val) > VALUE_MAX,
@@ -311,18 +353,28 @@ def build_lists(indigo):
 
     tf = _folders(indigo.triggers)
     for tr in indigo.triggers:
-        if not getattr(tr, "remoteDisplay", True):
-            out["hidden"] += 1
-            continue
         try:
-            when = trigger_when(tr, namer)
+            if not getattr(tr, "remoteDisplay", True):
+                out["hidden"] += 1
+                continue
+            try:
+                when = trigger_when(tr, namer)
+            except Exception:
+                when = "On an event this page cannot put into words."
+            name = tr.name
+            if name_of is not None:
+                name = name_of(name)
+            row = {
+                "id": tr.id, "name": name, "folder": tf.get(tr.folderId, ""),
+                "enabled": bool(tr.enabled), "when": when,
+                "description": getattr(tr, "description", "") or "",
+            }
         except Exception:
-            when = "On an event this page cannot put into words."
-        out["triggers"].append({
-            "id": tr.id, "name": tr.name, "folder": tf.get(tr.folderId, ""),
-            "enabled": bool(tr.enabled), "when": when,
-            "description": getattr(tr, "description", "") or "",
-        })
+            # One unreadable trigger is counted, as a variable or schedule is,
+            # and never costs the whole page (review 16-12-2026).
+            out["unread"] += 1
+            continue
+        out["triggers"].append(row)
 
     for k in ("variables", "schedules", "triggers"):
         out[k].sort(key=lambda r: (r["folder"].lower(), r["name"].lower()))
@@ -341,11 +393,31 @@ KIND_WORDS = {"schedule": "schedule", "trigger": "trigger"}
 OPS = ("run", "on", "off")
 
 
-def control(indigo, kind, ident, op):
+def _whole_id(ident):
+    """An object id as Indigo gives it: a whole number that is not a bool, or
+    a string of digits. Anything else, infinity and 1.9 included, is None
+    (review 16-12-2026: int(inf) raised OverflowError past the guard)."""
+    if isinstance(ident, bool):
+        return None
+    if isinstance(ident, int):
+        return ident if ident > 0 else None
+    if isinstance(ident, str) and ident.strip().isdigit() and len(ident.strip()) <= 12:
+        n = int(ident.strip())
+        return n if n > 0 else None
+    return None
+
+
+OP_WORDS = {"run": "run", "on": "switch on", "off": "switch off"}
+
+
+def control(indigo, kind, ident, op, name_of=None):
     """Run a schedule or trigger, or switch it on or off.
 
     Returns (reply, log_line): reply is the JSON answer for the page, and
     log_line the event-log sentence for a change (None when nothing changed).
+    A switch Indigo did not make gives a log line too, with ok False in the
+    reply, so the caller logs it as a warning. name_of, when given, is the
+    name filter build_lists used, so the log line never carries a door code.
     Only what the Automation page lists can be touched: an object set not to
     show in remote clients, or one of Indigo's own schedules, is refused, as
     the page never offers it. Running keeps its conditions, as Indigo's
@@ -355,9 +427,8 @@ def control(indigo, kind, ident, op):
         return {"ok": False, "error": "only a schedule or a trigger can be run or switched"}, None
     if op not in OPS:
         return {"ok": False, "error": "unknown request"}, None
-    try:
-        ident = int(ident)
-    except (TypeError, ValueError):
+    ident = _whole_id(ident)
+    if ident is None:
         return {"ok": False, "error": "no such " + kind}, None
     coll = indigo.schedules if kind == "schedule" else indigo.triggers
     ns = indigo.schedule if kind == "schedule" else indigo.trigger
@@ -365,9 +436,13 @@ def control(indigo, kind, ident, op):
         return {"ok": False, "gone": True,
                 "error": "That " + kind + " is no longer in the house."}, None
     obj = coll[ident]
-    if _indigo_own(obj) or not getattr(obj, "remoteDisplay", True):
+    if kind == "schedule" and _indigo_own(obj):
+        return {"ok": False, "error": "That schedule is one of Indigo's own, so the page leaves it alone."}, None
+    if not getattr(obj, "remoteDisplay", True):
         return {"ok": False, "error": "That " + kind + " is set not to show in remote clients."}, None
     name = obj.name
+    if name_of is not None:
+        name = name_of(name)
     if op == "run":
         ns.execute(ident)
         line = "ran the " + kind + " '" + name + "'"
@@ -379,7 +454,9 @@ def control(indigo, kind, ident, op):
     now = bool(coll[ident].enabled)
     if now != want:
         return {"ok": False, "enabled": now, "id": ident,
-                "error": "Indigo did not switch it " + op + "."}, None
+                "error": "Indigo did not switch it " + op + "."}, \
+            "asked Indigo to switch the " + kind + " '" + name + "' " + op + ", but it is still " + \
+            ("on" if now else "off")
     line = "switched the " + kind + " '" + name + "' " + op
     return {"ok": True, "enabled": now, "id": ident}, line
 

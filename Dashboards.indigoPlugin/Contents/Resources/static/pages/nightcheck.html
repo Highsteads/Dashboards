@@ -298,6 +298,19 @@ function markFreshness() {
     cad.innerHTML = !stale ? "&middot; every few seconds"
         : down ? "&middot; can&rsquo;t reach the house"
         : "&middot; not updating for " + DashUI.ago(age, { words: true });
+    // The verdict itself is withdrawn while the readings have stopped
+    // (review 16-12-2026), not only the status line.
+    if (stale !== STALE) { STALE = stale; render(); }
+    else if (stale) render();
+}
+let STALE = false;            // no good read for longer than STALE_AFTER_MS
+let FROM_CACHE = false;       // the last poll was the cached list of a stopped plugin
+let LAST_GOOD_WORDS = "";     // the house's time of the last good read, "10:52pm"
+function houseClock() {
+    let min;
+    if (DashUI.serverNow) { try { min = DashUI.serverNow(Date.now()).min; } catch (_) {} }
+    if (typeof min !== "number") { const d = new Date(); min = d.getHours() * 60 + d.getMinutes(); }
+    return clock(Math.floor(min / 60), min % 60);
 }
 setInterval(markFreshness, 5000);
 
@@ -311,8 +324,10 @@ async function loadSetup() {
         SETUP_ERR = (r && r.error) || "";
         REV = r ? r.rev : null;
         SETUP_READ = true;
+        return true;
     } catch (e) {
         if (!SETUP_READ) SETUP_ERR = "the saved choice could not be read (" + ((e && e.message) || "no answer") + "), so everything is counted for now";
+        return false;
     }
 }
 
@@ -365,7 +380,13 @@ function clock(h, m) {
 function render() {
     if (!DEVICES) return;
     const res = NightCheckView.check(DEVICES, SETUP);
-    const v = res.verdict, r = res.rows;
+    const r = res.rows;
+    let v = res.verdict;
+    if (STALE || FROM_CACHE) {
+        const down = window.DashGate && DashGate.reason && DashGate.reason() === "unreachable";
+        v = NightCheckView.staleVerdict(v, _lastGood ? DashUI.ago(Date.now() - _lastGood, { words: true }) : "",
+                                        LAST_GOOD_WORDS, down);
+    }
     let html = `<section class="card"><div class="verdict ${v.level}" role="status" aria-live="polite">
         <div class="vicon" aria-hidden="true">${ICON[v.level] || ""}</div>
         <div><div class="vt">${esc(v.title)}</div>${v.sub ? `<div class="vs">${esc(v.sub)}</div>` : ""}</div></div></section>`;
@@ -381,8 +402,13 @@ function render() {
         }).join("") + `</ul></section>`;
     }
     let note = "";
-    if (SETUP_ERR) note += `<p class="note">${esc(SETUP_ERR.charAt(0).toUpperCase() + SETUP_ERR.slice(1))}.</p>`;
-    if (!res.chosen && !SETUP_ERR) note += `<p class="note">Every window and door sensor, lock and garage door is counted, because none have been chosen. Choose which ones are on the outside of the house, so an inside door or a freezer door is not counted.</p>`;
+    // A stored choice the server refused is said in words, and so is what
+    // the page does instead (review 16-12-2026). The read-failure text from
+    // loadSetup already says so.
+    if (SETUP_ERR) note += SETUP_READ
+        ? `<p class="note">The saved choice could not be used (${esc(SETUP_ERR)}), so everything is counted for now. Choose again to put it right.</p>`
+        : `<p class="note">${esc(SETUP_ERR.charAt(0).toUpperCase() + SETUP_ERR.slice(1))}.</p>`;
+    if (!res.chosen && !SETUP_ERR) note += `<p class="note">Every window and door sensor, lock and garage door this page recognises is counted, because none have been chosen. Choose which ones are on the outside of the house, so an inside door or a freezer door is not counted. A door sensor the page does not recognise can be ticked from Other on/off sensors.</p>`;
     if (res.missing.length) note += `<p class="note">${res.missing.length === 1 ? "One chosen device is" : res.missing.length + " chosen devices are"} no longer in the house, perhaps swapped for a new one. Choose again, ticking the new one.</p>`;
     html += `<section class="card">${note}<button class="linkbtn" type="button" id="choose-open">${res.chosen ? "Change what is counted" : "Choose what is counted"}</button></section>`;
     paint(html);
@@ -390,9 +416,13 @@ function render() {
 
 /* The chooser lives outside #content, so the five-second repaint never
    touches a tick being set. */
-function openChooser() {
+async function openChooser() {
     const box = document.getElementById("chooser");
     if (!box || !DEVICES) return;
+    // Read the saved choice afresh, so the list starts from the store's own
+    // revision (review 16-12-2026): after a refusal the old one was reused
+    // until the minute's poll, and was refused again.
+    await loadSetup();
     CHOOSER_REV = REV;
     const all = NightCheckView.candidates(DEVICES);
     const byId = new Map((DEVICES || []).map(d => [Number(d.id), d]));
@@ -411,9 +441,17 @@ function openChooser() {
         return rows.length ? `<h3>${esc(title)}</h3>` + rows.map(d =>
             `<label><input type="checkbox" data-kind="${kind}" value="${d.id}"${ticked.has(Number(d.id)) ? " checked" : ""}> ${esc(d.name)}${d.note ? `<span class="muted">${esc(d.note)}</span>` : ""}</label>`).join("") : "";
     };
+    // Every other on/off sensor, unticked unless already chosen, saved as a
+    // window or door when ticked (review 16-12-2026).
+    const chosenOpen = new Set((chosen.openings || []).map(Number));
+    const others = all.others.filter(d => !chosenOpen.has(Number(d.id)));
+    const otherRows = others.length ? `<details class="others"><summary>Other on/off sensors (${others.length})</summary>`
+        + `<p class="note">Not recognised as a window or door. Tick one only if it is a window or door sensor: it is then counted with the windows and doors.</p>`
+        + others.map(d => `<label><input type="checkbox" data-kind="openings" value="${d.id}"> ${esc(d.name)}</label>`).join("")
+        + `</details>` : "";
     box.innerHTML = `<section class="card chooser"><h2>What is counted</h2>
         <p class="note" style="margin-top:0">Tick the windows and doors to the outside, the locks and the garage doors. Leave out inside doors and things like a freezer door. This is kept for every screen.</p>
-        ${group("Windows and doors", "openings", all.openings)}${group("Locks", "locks", all.locks)}${group("Garage doors", "garages", all.garages)}
+        ${group("Windows and doors", "openings", all.openings)}${otherRows}${group("Locks", "locks", all.locks)}${group("Garage doors", "garages", all.garages)}
         <div class="btns"><button class="btn primary" type="button" id="choose-save">Save</button>
         <button class="btn" type="button" id="choose-cancel">Cancel</button>
         ${SETUP ? `<button class="btn" type="button" id="choose-reset">Count everything again</button>` : ""}</div>
@@ -425,6 +463,16 @@ async function saveChoice(setup) {
     const btns = Array.from(document.querySelectorAll("#chooser button"));
     btns.forEach(b => b.disabled = true);
     if (msg) { msg.className = "saymsg"; msg.textContent = "Saving..."; }
+    if (CHOOSER_REV == null) {
+        // The saved choice has never been read, so there is no revision to
+        // save against: say so rather than blame another screen.
+        if (await loadSetup()) CHOOSER_REV = REV;
+        if (CHOOSER_REV == null) {
+            if (msg) { msg.className = "saymsg bad"; msg.textContent = "Not saved: the saved choice has not been read yet. Try again in a moment."; }
+            btns.forEach(b => b.disabled = false);
+            return;
+        }
+    }
     try {
         const r = await DashUI.message("saveNightCheck", { setup: setup, rev: CHOOSER_REV });
         if (r && r.ok) {
@@ -436,6 +484,12 @@ async function saveChoice(setup) {
         throw new Error((r && r.error) || "the plugin did not say why");
     } catch (e) {
         const stale = (e && (e.status === 409 || /changed since this page was opened/.test(e.message || "")));
+        if (stale) {
+            // Read the choice again now, so opening the list again works at
+            // once (review 16-12-2026), and redraw the page under it.
+            await loadSetup();
+            _lastHtml = ""; render();
+        }
         if (msg) { msg.className = "saymsg bad"; msg.textContent = stale
             ? "Not saved: another screen changed the choice since this list was opened. Press Cancel, then open the list again."
             : "Not saved: " + ((e && e.message) || "no answer") + "."; }
@@ -464,7 +518,12 @@ async function start() {
     DashTile.bind(indigo);
     const auth = DashUI.authStrikes();
     indigo.onAuthFailure(auth.fail);
-    indigo.observeAll(d => { DEVICES = d; render(); }, POLL_INTERVAL_MS, undefined, () => { auth.ok(); setTs(); });
+    // A list served from the cache while the plugin is down comes to onErr
+    // (dashboard.js observeAll): the verdict is withdrawn at once then, not
+    // after the status line's wait (review 16-12-2026).
+    indigo.observeAll(d => { DEVICES = d; render(); }, POLL_INTERVAL_MS,
+        e => { if (e && e.fromCache && !FROM_CACHE) { FROM_CACHE = true; render(); } },
+        () => { auth.ok(); FROM_CACHE = false; LAST_GOOD_WORDS = houseClock(); setTs(); render(); });
 }
 start();
 </script>

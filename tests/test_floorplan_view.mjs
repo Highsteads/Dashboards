@@ -100,8 +100,19 @@ check(S("Lounge", { 32: { errorState: "lost" } }).unread === 1, "a motion sensor
 check(!S("Lounge", { 31: { errorState: "x", states: { measuredState: "on" } } }).fire && !S("Lounge", { 31: { enabled: false, states: { measuredState: "on" } } }).fire, "a fire that cannot be read is never counted on");
 check(V.words(S("Lounge", { 31: { name: "Patio Heater", states: { measuredState: "on" } } })).startsWith("Patio Heater on"),
       "an open-loop device that is not a fire is named, not called the fire");
-check(V.sensorKind({ name: "Back Door Motion" }) === "open" && V.sensorKind({ name: "x", deviceTypeId: "z2mContactSensor" }) === "open",
+check(V.sensorKind({ name: "Back Door", deviceTypeId: "z2mSensor", states: { contact: true } }) === "open" && V.sensorKind({ name: "x", deviceTypeId: "z2mContactSensor" }) === "open",
       "a contact in the motion list is an opening, as the room page words it");
+// review 16-12-2026 (8): a motion or camera sensor named door is movement, never an open door
+check(V.sensorKind({ name: "Front Door Motion", deviceTypeId: "z2mOccupancySensor", states: { contact: false } }) === "move",
+      "an occupancy sensor named ... Door Motion is movement");
+check(V.sensorKind({ name: "Front Door Person", deviceTypeId: "dahuaDetection" }) === "move", "a camera's person detection named door is movement");
+check(V.sensorKind({ name: "Front Door Motion", deviceTypeId: "z2mSensor", states: { occupancy: true } }) === "move",
+      "a plain z2mSensor named door with no contact state is movement");
+{
+    const drive = { motion: [95] };
+    const s = V.summarise(drive, { 95: dev(95, { name: "Front Door Person", deviceTypeId: "dahuaDetection", onState: true }) }, {});
+    check(s.moving && s.open.length === 0 && V.words(s) === "movement", "a person at the front door reads movement, not a door open: " + V.words(s));
+}
 check(l.temp === null && l.parts.length === 2 && l.parts[0].temp === 20 && l.parts[1].temp === 8,
       "two radiators are never averaged: each is kept by itself: " + JSON.stringify(l.parts));
 check(S("Lounge", {}, { notRoomTemp: ["35"] }).temp === 20, "a thermostat ticked as not measuring the room is left out");
@@ -112,11 +123,27 @@ check(V.words(S("Hall", { 6: { onState: false }, 8: { name: "Hall Bedroom Radiat
       === "all quiet, bedroom radiator 18.0° and kitchen radiator 19.0°", "and in words, named by place: "
       + V.words(S("Hall", { 6: { onState: false }, 8: { name: "Hall Bedroom Radiator" }, 9: { name: "Hall Kitchen Radiator" } }, { room: "Hall" })));
 check(S("Hall", { 8: { enabled: false } }).temp === 19, "a disabled radiator is left out");
-check(S("Hall", { 8: { errorState: "lost" } }).temp === 19, "a radiator in error is left out");
-check(S("Hall", { 8: { states: { gatewayStatus: "offline" } } }).temp === 19, "a radiator behind an offline gateway is left out");
-check(S("Hall", { 8: { states: { temperatureSeenEpoch: 1000 } } }).temp === 19, "a radiator not heard for hours is left out");
+// review 16-12-2026 (39): of two valves, one that cannot be read is shown as not
+// reading beside the other, never dropped so the other stands for the room
+const silentPart = (r) => r.temp === null && r.parts && r.parts.length === 2 && r.parts[0].temp === null && r.parts[0].notReading && r.parts[1].temp === 19;
+check(silentPart(S("Hall", { 8: { errorState: "lost" } })), "a radiator in error is not reading, the other is not the room's figure");
+check(silentPart(S("Hall", { 8: { states: { gatewayStatus: "offline" } } })), "a radiator behind an offline gateway is not reading");
+check(silentPart(S("Hall", { 8: { states: { temperatureSeenEpoch: 1000 } } })), "a radiator not heard for hours is not reading");
 check(!S("Hall", { 8: { states: { temperatureSeenEpoch: 1000, "valve-position": 50 } } }).heating, "and so is its call for heat");
-check(S("Hall", { 8: { states: { temperatureInput1: 0, temperatureSeenEpoch: 0 } } }).temp === 19, "a zone that has never reported is not 0 degrees");
+check(silentPart(S("Hall", { 8: { states: { temperatureInput1: 0, temperatureSeenEpoch: 0 } } })), "a zone that has never reported is not 0 degrees");
+check(V.words(S("Hall", { 6: { onState: false }, 8: { name: "Hall Bedroom Radiator", errorState: "lost" }, 9: { name: "Hall Kitchen Radiator" } }, { room: "Hall" }))
+      === "all quiet, bedroom radiator not reading and kitchen radiator 19.0°", "and the words name the one not reading");
+{
+    // one valve, in error, and nothing else measuring: no temperature, and not all quiet
+    const one = V.summarise({ radiators: [5] }, devices({ 5: { errorState: "timeout" } }), {});
+    check(one.temp === null && one.unread === 1 && V.words(one) === "a device not reading", "a room whose only valve is in error says so: " + V.words(one));
+    // an air sensor in error, with a fresh valve giving the figure, still counts as not reading
+    const two = V.summarise({ sensors: [60], radiators: [5] }, Object.assign(devices(), { 60: dev(60, { errorState: "timeout", states: { temperature: 20, humidity: 50 } }) }), {});
+    check(two.temp === 19.5 && two.unread === 1, "a sensor that cannot be read is counted, the valve gives the figure: " + JSON.stringify(two));
+    const plan = { width: 400, height: 300, rooms: [{ room: "Hall", label: "Hall", points: [[0, 0], [400, 0], [400, 300], [0, 300]], readings: [{ id: 8, at: [50, 250] }] }] };
+    const st = S("Hall", { 8: { errorState: "lost" } });
+    check(/fp-spot[^>]*>not reading</.test(V.svg(plan, { Hall: st }, { scale: 1 })), "a placed valve that cannot be read says not reading at its spot");
+}
 check(S("Garage", {}).temp === null && !S("Garage", {}).heating, "no radiator, no temperature or heating");
 // doors the GarageDoor plugin reports
 check(S("Hall").open.length === 0, "a closed garage door is shut");
@@ -308,7 +335,13 @@ check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-siz
   check(/<g class="fp-opening shut"><title>Outside Door: shut<\/title><line class="fp-glass"/.test(out) && !/Outside Door: shut[^]*?fp-leaf[^]*?<\/g>[^]*?Side Door/.test(out),
         "a shut door is a thin line with its ends marked, no leaf or gap");
   check(/<g class="fp-opening unread"><title>Side Door: not reading/.test(out), "a sensor in error is never drawn open or shut");
-  check(!/Old Door/.test(out) && (out.match(/class="fp-opening/g) || []).length === 3, "a sensor switched off, or not in the house, is not drawn");
+  check(!/Old Door/.test(out), "a sensor switched off is not drawn");
+  // review 16-12-2026 (43): one whose device is gone is drawn not reading and named, never left out
+  check((out.match(/class="fp-opening/g) || []).length === 4 && /<g class="fp-opening unread"><title>Device 74 \(device 74 is not in Indigo\): not reading/.test(out),
+        "an opening whose device is not in Indigo is drawn not reading");
+  const pp = V.placedProblems(plan, byId, q);
+  check(JSON.stringify(pp.missing) === "[74]" && JSON.stringify(pp.unread) === JSON.stringify(["Side Door"]),
+        "and the plan names it, with the one not reading: " + JSON.stringify(pp));
   check(!/fp-opening/.test(V.svg(plan, q, { scale: 1 })), "with no devices yet, nothing is drawn");
   const sl = V.svg({ width: 400, height: 300, rooms: plan.rooms, openings: [{ id: 70, kind: "sliding", from: [0, 50], to: [0, 120] }] }, q, { scale: 1, byId });
   check(/fp-gap/.test(sl) && !/fp-leaf/.test(sl), "an open sliding door is a gap alone");
@@ -380,6 +413,53 @@ check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-siz
   check(V.words(V.summarise(def, off, { room: "En Suite" })) === "all quiet", "a switch that is off is quiet");
 }
 
+// review 16-12-2026: findings 9, 37, 40, 41, 42, 88
+{
+  const by = (list) => Object.fromEntries(list.map(d => [d.id, d]));
+  // (9) a relay door whose contact is OFF when open, placed on the wall, is drawn open as the words say
+  const plan = { width: 400, height: 300, rooms: [{ room: "Porch", points: [[0, 0], [300, 0], [300, 300], [0, 300]] }],
+                 openings: [{ id: 40, from: [0, 50], to: [0, 150] }] };
+  const def = { doors: [{ statusContactId: 40, label: "Side", openWhenContactOnState: false }] };
+  for (const [on, want] of [[false, "open"], [true, "shut"]]) {
+    const byId = by([dev(40, { name: "Side Contact", onState: on })]);
+    const st = { Porch: V.summarise(def, byId, {}) };
+    const out = V.svg(plan, st, { scale: 1, byId });
+    check(new RegExp('fp-opening ' + want).test(out), "a relay door, contact " + (on ? "on" : "off") + ", is drawn " + want + " as the room reads it");
+    check(!/<polygon class="fp-room[^"]* open"/.test(out), "and, drawn on its wall, does not also redden the room");
+  }
+  // (37) an air sensor silent for over 3 hours is not the room now: the fresh valve gives the figure
+  const nowMs = Date.now();
+  const old = new Date(nowMs - 4 * 3600 * 1000), recent = new Date(nowMs - 10 * 60 * 1000);
+  const local = (d) => d.toISOString();
+  const sens = (seen) => dev(60, { name: "Den T&H", states: { temperature: 25.2, humidity: 70, lastSeen: local(seen) } });
+  const valve = rad(61, 18.4);
+  let a = V.airSources({ sensors: [60], radiators: [61] }, by([sens(old), valve]), {});
+  check(a.rt && a.rt.from === "radiator" && a.rt.temp === 18.4 && a.skipped === 1 && a.rt.staleSensors === 1,
+        "a sensor 4 hours silent is left out and the valve gives the figure: " + JSON.stringify(a));
+  a = V.airSources({ sensors: [60], radiators: [61] }, by([sens(recent), valve]), {});
+  check(a.rt && a.rt.from === "sensor" && a.rt.temp === 25.2 && a.skipped === 0, "a sensor heard 10 minutes ago is used: " + JSON.stringify(a));
+  check(V.summarise({ sensors: [60], radiators: [61] }, by([sens(old), valve]), {}).unread === 1, "and the silent sensor counts as not reading");
+  // (40) the bridge's seed 0.0 and 0% is no reading
+  a = V.airSources({ sensors: [60], radiators: [61] }, by([dev(60, { states: { temperature: 0, humidity: 0 } }), valve]), {});
+  check(a.rt && a.rt.temp === 18.4 && a.rt.from === "radiator" && a.skipped === 1, "a new sensor's seed 0 degrees and 0% is not a reading: " + JSON.stringify(a));
+  check(V.roomTemp({ sensors: [60] }, by([dev(60, { states: { temperature: 0, humidity: 41 } })])).temp === 0, "0 degrees with a real humidity is a reading");
+  // (41) a relay lamp with no brightness placed on the plan is a light, a sensor is a sensor
+  check(V.markKind({ "class": "indigo.RelayDevice" }) === "light" && V.markKind({ "class": "indigo.DimmerDevice" }) === "light"
+        && V.markKind({ "class": "indigo.SensorDevice" }) === "motion", "a relay or dimmer is a light, a sensor a sensor");
+  const mk = V.svg({ width: 400, height: 300, rooms: plan.rooms, marks: [{ id: 62, at: [50, 50] }, { id: 63, at: [80, 80] }] }, {},
+                   { scale: 1, byId: by([dev(62, { name: "Outside Light", "class": "indigo.RelayDevice", onState: true })]) });
+  check(/fp-dev light on"[^>]*><title>Outside Light: on</.test(mk), "a relay outside light is drawn as a light that is on");
+  check(/fp-dev motion unread"[^>]*><title>Device 63 \(not in Indigo\): not reading</.test(mk), "a mark whose device is gone is drawn not reading and named");
+  // (42) a fire in the room's Fire section is reported
+  check(V.words(V.summarise({ fire: [64] }, by([dev(64, { name: "Fire", onState: false, states: { measuredState: "on" } })]), {})) === "the fire on",
+        "a fire in the Fire section measured on says so");
+  check(V.summarise({ fire: [64] }, by([dev(64, { name: "Fire", onState: true })]), {}).fire, "a fire with no measured plug, on, is on");
+  check(V.summarise({ fire: [64] }, by([dev(64, { name: "Fire", onState: true, errorState: "x" })]), {}).unread === 1, "a fire that cannot be read is not reading");
+  // (88) a room with only a temperature sensor is listed
+  const rows2 = V.list(null, { Loft: { sensors: [60] }, Shed: { fire: [64] } }, {});
+  check(rows2.map(r => r.room).join() === "Loft,Shed", "a room with only a sensor, or only a fire, has a row: " + rows2.map(r => r.room).join());
+}
+
 // a fixture with room for its name keeps it on a phone
 const porch = { width: 913, height: 1000, rooms: [{ room: "Kitchen", points: [[0, 0], [400, 0], [400, 300], [0, 300]] }],
                 shapes: [{ label: "Porch", points: [[772, 322], [852, 322], [852, 455], [772, 455]] }] };
@@ -411,5 +491,13 @@ check(flat[0] === 10 && flat[1] === 0, "a shape with no area falls back to its b
 const page = fs.readFileSync(path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages", "floorplan.html"), "utf8");
 check(/getAttribute\("data-fp"\) === focused/.test(page) && !/getAttribute\("href"\) === focused/.test(page),
       "focus is restored by data-fp, which an outline and its list row do not share");
+// review 16-12-2026 (44, 45, 90): the page around the picture
+check(/\.fp-opening\.unread \.fp-glass\{stroke:var\(--warn\)/.test(page) && /<i class="opening-unread"><\/i>A window or door not reading/.test(page),
+      "a window or door not reading is drawn in the warning colour, with a key");
+check(!/\.fp-opening\{pointer-events:none\}/.test(page), "an opening's name can show on hover");
+check(/\$\{hasMarks \? `<span class="key"><i class="mark">/.test(page), "the lamp-or-sensor key shows only when the plan places one");
+check(/<h2>The plan could not be shown<\/h2>/.test(page), "a plan that could not be read is not headed No plan drawn yet");
+check(/for \(;;\) \{\s*try \{ await loadRooms\(\); break; \}/.test(page) && /setTimeout\(res, FIRST_RETRY_MS\)/.test(page),
+      "a first load that fails is tried again, not left on the error card");
 
 done();

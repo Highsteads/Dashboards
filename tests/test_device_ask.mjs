@@ -47,7 +47,7 @@ class El {
     focus() { this.focused = true; }
 }
 
-function load({ ask = true, key = "k1", store = {}, names = NAMES, webdriver = false, hidden = false, guest = "", fail = false } = {}) {
+function load({ ask = true, key = "k1", store = {}, names = NAMES, webdriver = false, hidden = false, guest = "", fail = false, leaving = false } = {}) {
     const m = new Map(Object.entries(store));
     if (key) m.set("indigo_config", JSON.stringify({ apiKey: key }));
     if (guest) m.set("dash_guest", guest);
@@ -74,6 +74,7 @@ function load({ ask = true, key = "k1", store = {}, names = NAMES, webdriver = f
                                clone() { return this; }, json: async () => ({ ok: true, names }) };
                   } };
     win.window = win;
+    if (leaving) win.DASH_HOME_LEAVING = true;
     vm.createContext(win);
     vm.runInContext(AUTH, win);
     vm.runInContext(UI, win);
@@ -187,6 +188,37 @@ console.log("\nthe Menu page's row");
     const menu = read("menu.html");
     check("the Menu page carries the row, hidden until it applies",
           /id="device-row" hidden/.test(menu) && /DashDevice\.on\(\)\) return;/.test(menu));
+}
+
+console.log("\nreview 16-12-2026");
+for (const [what, act] of [["Not now", t => t.press("Not now")],
+                           ["Escape", t => t.dialog().fire("cancel", { preventDefault() {} })]]) {
+    // (53) None of these, then the list opened again from the Menu page and put away
+    const t = load({ store: { dash_device: '{"name":""}' } });
+    const [, b] = t.win.DashUI.deviceControls().children;
+    b.fire("click"); await tick(); t.clock.at += 600; act(t);
+    t.clock.at += 10 * WEEK;
+    check(what + " after None of these keeps the answer: never asked again",
+          !t.dialog() && t.saved().name === "" && !t.win.DashDevice.wanted());
+}
+{
+    // (98) a Home page about to move on asks nothing
+    const t = load({ leaving: true }); await tick();
+    check("a Home page that is leaving neither asks nor sends a request", !t.dialog() && t.calls.length === 0);
+    const u = load(); await tick();
+    check("the question is still asked on an ordinary page", !!u.dialog());
+}
+{
+    // (99) a name since taken out of Settings is marked
+    const t = load({ store: { dash_device: '{"name":"Old phone"}' } });
+    const [name, b] = t.win.DashUI.deviceControls().children;
+    await tick();
+    check("the Menu row says a name is no longer in the list", name.textContent === "Old phone (no longer in the list)");
+    b.fire("click"); await tick();
+    check("and so does the question", t.dialog().children.some(c => c.className === "dash-ask-gone" && /Old phone, which is no longer in the list/.test(c.textContent)));
+    const u = load({ store: { dash_device: '{"name":"Kitchen tablet"}' } });
+    const [n2] = u.win.DashUI.deviceControls().children; await tick();
+    check("a name still in the list is shown plain", n2.textContent === "Kitchen tablet");
 }
 
 {

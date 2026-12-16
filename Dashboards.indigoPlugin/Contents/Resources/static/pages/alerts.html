@@ -125,7 +125,9 @@
             as well and any device showing the hub, a room page, Energy or this
             page also raises a notification; that part still needs one of those
             pages open, and an https address. Each rule waits thirty seconds
-            before it fires again, so a chattering sensor cannot flood you.
+            between alerts, so a chattering sensor cannot flood you. A number
+            rule that crosses again inside those thirty seconds tells you once
+            they have passed, if the reading is still past its limit.
         </div>
         <div class="hint" style="margin-top:8px;">
             A rule can also watch a number, such as a freezer's temperature
@@ -282,6 +284,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
     let view = null;             // the last full alertRules reply
     let addTicked = false;       // the Add row's channel ticks were set from the defaults once
     let testTicked = false;
+    const typed = { "default-email": false, "link-base": false };   // unsaved typing in a box
 
     if (!IndigoAPI.isConfigured()) { location.href = "index.html"; return; }
     let api = null;
@@ -380,11 +383,13 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         $("email-state").textContent = DashAlerts.channelLine("email", ch.email);
         $("master").disabled = false;
         $("master").checked = view.active !== false;
-        if (document.activeElement !== $("default-email")) $("default-email").value = view.defaultEmail || "";
+        // Review 16-12-2026: typing not yet saved survives the 15 s refresh,
+        // also once the box has lost focus.
+        if (document.activeElement !== $("default-email") && !typed["default-email"]) $("default-email").value = view.defaultEmail || "";
         // 3.96.0: an alert on a camera carries a link to its recording, which
         // opens at the address the phone uses for the dashboards.
         $("link-block").hidden = !view.recordings;
-        if (document.activeElement !== $("link-base")) $("link-base").value = view.linkBase || "";
+        if (document.activeElement !== $("link-base") && !typed["link-base"]) $("link-base").value = view.linkBase || "";
         $("link-hint").textContent = "An alert on a camera carries a link to its recording at that moment. " +
             "It opens at this address, so set it from your phone with Use this device's address. " +
             (view.linkBase ? "" : view.linkBaseNow
@@ -456,9 +461,21 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
     // ── master switch and default address ────────────────────────────────
     $("master").onchange = () => save({ active: $("master").checked },
         $("master").checked ? "Alerts are on." : "Alerts are off; the rules are kept.");
-    $("email-save").onclick = () => save({ defaultEmail: $("default-email").value.trim() }, "Saved.");
-    $("link-here").onclick = () => { $("link-base").value = location.origin; $("link-base").focus(); };
-    $("link-save").onclick = () => save({ linkBase: $("link-base").value.trim() }, "Saved.", "link-msg");
+    // A box someone has typed in keeps its text until it is saved.
+    $("default-email").oninput = () => { typed["default-email"] = true; };
+    $("link-base").oninput = () => { typed["link-base"] = true; };
+    function saveTyped(id, body, where) {
+        return save(body, "Saved.", where).then(ok => {
+            if (ok) {
+                typed[id] = false;
+                $(id).value = (id === "link-base" ? view.linkBase : view.defaultEmail) || "";
+            }
+            return ok;
+        });
+    }
+    $("email-save").onclick = () => saveTyped("default-email", { defaultEmail: $("default-email").value.trim() });
+    $("link-here").onclick = () => { $("link-base").value = location.origin; typed["link-base"] = true; $("link-base").focus(); };
+    $("link-save").onclick = () => saveTyped("link-base", { linkBase: $("link-base").value.trim() }, "link-msg");
 
     // ── send test ────────────────────────────────────────────────────────
     $("test-btn").onclick = async () => {
@@ -501,16 +518,47 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         const t = String(v).trim();
         return /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(t) && isFinite(+t) ? +t : null;
     }
+    // Devices whose readings could not be fetched again: their "now" is old,
+    // so it is left out (review 16-12-2026).
+    const unsure = new Set();
     function paintStatePicker() {
         const sel = $("state");
         if ($("kind").value !== "device") { sel.hidden = true; sel.innerHTML = ""; return; }
         sel.hidden = false;
-        const dev = devices.find(x => x.id === parseInt($("entity").value, 10));
+        // Review 16-12-2026: repainting (a new condition or hours) kept
+        // nothing, so the chosen reading went back to the first in the list.
+        const keep = sel.value;
+        const id = parseInt($("entity").value, 10);
+        const dev = devices.find(x => x.id === id);
         const states = (dev && dev.states) || {};
         const keys = Object.keys(states).filter(k => asNumber(states[k]) !== null && !/\.ui$/.test(k))
             .sort((a, b) => (b === "sensorValue") - (a === "sensorValue") || a.localeCompare(b));
-        sel.innerHTML = keys.map(k => `<option value="${esc(k)}">${esc(k)} (now ${esc(asNumber(states[k]))})</option>`).join("")
+        const old = unsure.has(id);
+        sel.innerHTML = keys.map(k => `<option value="${esc(k)}">${esc(k)}${old ? "" : ` (now ${esc(asNumber(states[k]))})`}</option>`).join("")
             || "<option value=''>no number readings</option>";
+        if (keep && keys.includes(keep)) sel.value = keep;
+    }
+    // The device list is read once, when the page opens, so a page left open
+    // showed hours-old readings as "now" and could not offer a reading that
+    // has only just started. Ask Indigo for the chosen device again first.
+    let pickerAsk = 0;
+    async function refreshPickedDevice() {
+        const cond = $("cond").value;
+        if ($("kind").value !== "device" || (cond !== "above" && cond !== "below")) return;
+        const id = parseInt($("entity").value, 10);
+        if (!id || !api || typeof api.getDevice !== "function") return;
+        const ask = ++pickerAsk;
+        let fresh = null;
+        try { fresh = await api.getDevice(id); } catch (e) { fresh = null; }
+        if (ask !== pickerAsk || parseInt($("entity").value, 10) !== id) return;   // a later choice won
+        const i = devices.findIndex(x => x.id === id);
+        if (fresh && typeof fresh === "object" && fresh.states && typeof fresh.states === "object") {
+            unsure.delete(id);
+            if (i >= 0) devices[i] = Object.assign({}, devices[i], { states: fresh.states });
+        } else {
+            unsure.add(id);
+        }
+        if (!$("limit-row").hidden) paintStatePicker();
     }
     function paintCondFields() {
         const kind = $("kind").value, cond = $("cond").value;
@@ -542,8 +590,8 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         paintCondFields();
     }
     $("kind").onchange = paintEntityPicker;
-    $("entity").onchange = paintCondFields;
-    $("cond").onchange = paintCondFields;
+    $("entity").onchange = () => { paintCondFields(); refreshPickedDevice(); };
+    $("cond").onchange = () => { paintCondFields(); refreshPickedDevice(); };
     $("hours-mode").onchange = paintCondFields;
     async function loadEntities() {
         if (!api) return;

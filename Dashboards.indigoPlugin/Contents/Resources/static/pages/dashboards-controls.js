@@ -97,12 +97,17 @@
      Kitchen Window), and those were never checked for silence. The name is
      needed because its motion, presence and leak sensors carry a contact
      state too. */
+  /* Review 16-12-2026: the name words are matched between any non-letters,
+     so "Kitchen_Window" counts (\b treats _ as a letter), and a sensor whose
+     type or name says it is a leak, water, motion, presence or occupancy
+     sensor is never a contact sensor, whatever else its name says. */
+  var NOT_CONTACT = /leak|water|motion|presence|occupancy/i;
   function isContact(d) {
     if (!d) return false;
-    var typ = String(d.deviceTypeId || '');
+    var typ = String(d.deviceTypeId || ''), name = String(d.name || '');
     if (/contact/i.test(typ)) return true;
-    if (/occupancy|motion|presence/i.test(typ)) return false;
-    return !!(d.states && 'contact' in d.states) && /\b(contact|window|door)\b/i.test(String(d.name || ''));
+    if (NOT_CONTACT.test(typ) || NOT_CONTACT.test(name)) return false;
+    return !!(d.states && 'contact' in d.states) && /(^|[^a-z])(contact|window|door)([^a-z]|$)/i.test(name);
   }
   function silentHours(d, nowMs) {
     if (!d || !isContact(d)) return 0;

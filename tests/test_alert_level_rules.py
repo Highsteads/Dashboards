@@ -162,11 +162,11 @@ def test_numbers_minutes_and_clock_as_a_person_says_them():
 
 
 def test_level_texts():
-    assert am.level_text(_above(own=False), -5.2) == "Garage Freezer went above -12 and is now -5.2"
+    assert am.level_text(_above(own=False), -5.2) == "Garage Freezer temperature went above -12 and is now -5.2"
     assert am.level_text(_above(own=False, hold=10), -5.2) == \
-        "Garage Freezer has been above -12 for 10 minutes and is now -5.2"
+        "Garage Freezer temperature has been above -12 for 10 minutes and is now -5.2"
     assert am.level_text(_above(name="The freezer is warm", own=True, hold=10), -5) == \
-        "The freezer is warm: now -5, for 10 minutes"
+        "The freezer is warm: temperature now -5, for 10 minutes"
     door = {"kind": "device", "id": 7, "cond": "on", "name": "Garage Door", "hold": 10, "own": False}
     assert am.level_text(door, None) == "Garage Door has been on for 10 minutes"
     assert am.level_text(dict(door, hold=0), None) == "Garage Door turned on"
@@ -260,7 +260,7 @@ def test_one_alert_per_episode_and_an_unknown_blip_changes_nothing(monkeypatch, 
     cold, warm = Dev(states={"temperature": -18}), Dev(states={"temperature": -5})
     lost = Dev(states={"temperature": -5}, error="timeout")
     _seen(p, rule, cold, warm, 1000.0)
-    assert [f["text"] for f in _fired(ctx)] == ["Garage Freezer went above -12 and is now -5"]
+    assert [f["text"] for f in _fired(ctx)] == ["Garage Freezer temperature went above -12 and is now -5"]
     _seen(p, rule, warm, Dev(states={"temperature": -4}), 1100.0)     # still above
     _seen(p, rule, warm, lost, 1200.0)                                 # unknown
     _seen(p, rule, lost, warm, 1300.0)                                 # back, still above
@@ -278,7 +278,9 @@ def test_first_sight_already_true_is_quiet_but_a_wait_counts_from_now(monkeypatc
     _seen(p, held, warm, Dev(states={"temperature": -4}), 1000.0)
     assert _fired(ctx) == []
     st = p._alerts()
-    assert st["level"][am.rule_key(plain)] == {"on": True, "since": 1000.0, "done": True, "owed": False}
+    # quiet: marked done with nothing sent, so the page does not say "told"
+    assert st["level"][am.rule_key(plain)] == {"on": True, "since": 1000.0, "done": True, "owed": False,
+                                               "quiet": True}
     assert st["level"][am.rule_key(held)]["done"] is False
 
 
@@ -296,7 +298,7 @@ def test_a_wait_fires_only_when_it_has_run_out_and_the_reading_still_holds(monke
     ctx.devices[5] = Dev(states={"temperature": -4.5})
     assert p._alert_tick(st, now=_at(14, 11)) == 1
     assert [f["text"] for f in _fired(ctx)] == \
-        ["Garage Freezer has been above -12 for 10 minutes and is now -4.5"]
+        ["Garage Freezer temperature has been above -12 for 10 minutes and is now -4.5"]
     assert p._alert_tick(st, now=_at(14, 30)) == 0                      # told once
 
 
@@ -364,7 +366,7 @@ def test_a_wait_running_out_outside_the_hours_is_kept_back(monkeypatch, tmp_path
     assert _fired(ctx) == [] and _all_firings(p)[0]["held"]
     assert p._alert_tick(st, now=_at(20, 0)) == 1
     assert [f["text"] for f in _fired(ctx)] == \
-        ["Garage Freezer has been above -12 for 10 minutes and is now -5 (since 7pm)"]
+        ["Garage Freezer temperature has been above -12 for 10 minutes and is now -5 (since 7pm)"]
 
 
 def test_a_changes_rule_with_hours_is_recorded_but_not_sent_outside_them(monkeypatch, tmp_path):
@@ -386,7 +388,7 @@ def test_the_callback_reads_the_rules_own_state_even_when_display_and_onstate_st
     p, ctx = _wired(monkeypatch, tmp_path, [rule])
     p._alert_device_changed(Dev(ui="On", on=True, states={"temperature": -18}),
                             Dev(ui="On", on=True, states={"temperature": -3}))
-    assert [f["text"] for f in _fired(ctx)] == ["Garage Freezer went above -12 and is now -3"]
+    assert [f["text"] for f in _fired(ctx)] == ["Garage Freezer temperature went above -12 and is now -3"]
 
 
 def test_a_plain_on_rule_keeps_the_old_path(monkeypatch, tmp_path):
@@ -427,7 +429,7 @@ def test_seeding_alerts_for_what_changed_while_the_plugin_was_stopped(monkeypatc
     st["level"][am.rule_key(rule)] = {"on": False}
     ctx.devices[5] = Dev(states={"temperature": -5})
     p._alert_seed_levels(st)
-    assert [f["text"] for f in _fired(ctx)] == ["Garage Freezer went above -12 and is now -5"]
+    assert [f["text"] for f in _fired(ctx)] == ["Garage Freezer temperature went above -12 and is now -5"]
 
 
 def test_the_record_survives_a_restart_and_gone_rules_drop_theirs(monkeypatch, tmp_path):
@@ -550,21 +552,76 @@ def test_the_cooldown_never_swallows_a_kept_back_alert(monkeypatch, tmp_path):
     _seen(p, rule, cold, warm, t0)                 # kept back
     _seen(p, rule, warm, cold, t0 + 10)
     _seen(p, rule, cold, warm, t0 + 20)            # a new episode inside 30 s
-    assert [f.get("held") for f in _all_firings(p)] == [am.ALERT_HELD_REASON] * 2
+    # One kept-back row per rule: the newer replaces the older (review 16-12-2026).
+    assert [f.get("held") for f in _all_firings(p)] == [am.ALERT_HELD_REASON]
     ctx.devices[5] = warm
     assert p._alert_tick(st, now=_at(7, 0) + 5) == 1
     assert [f["text"] for f in _fired(ctx)] == \
-        ["Garage Freezer went above -12 and is now -5 (since 6:59am)"]
+        ["Garage Freezer temperature went above -12 and is now -5 (since 6:59am)"]
 
 
 def test_two_episodes_inside_thirty_seconds_are_two_alerts(monkeypatch, tmp_path):
+    """Two episodes inside 30 s are still two alerts, but the second waits.
+
+    Until the review of 16-12-2026 the second went at once, so a reading
+    hovering at its limit sent one alert per crossing while the page promised
+    a 30 s wait per rule. Now the second episode is owed, and the tick sends
+    it once the 30 s have passed, if the reading is still so: nothing is
+    swallowed."""
     rule = _above(own=False)
     p, ctx = _wired(monkeypatch, tmp_path, [rule])
+    st = p._alerts()
     warm, cold = Dev(states={"temperature": -5}), Dev(states={"temperature": -18})
     _seen(p, rule, cold, warm, 1000.0)
     _seen(p, rule, warm, cold, 1005.0)
     _seen(p, rule, cold, warm, 1010.0)
+    assert len(_fired(ctx)) == 1
+    e = st["level"][am.rule_key(rule)]
+    assert e["owed"] is True and e["until"] == 1030.0
+    ctx.devices[5] = warm
+    assert p._alert_tick(st, now=1029.0) == 0                     # not yet
+    assert p._alert_tick(st, now=1031.0) == 1
     assert len(_fired(ctx)) == 2
+    assert st["level"][am.rule_key(rule)]["owed"] is False
+
+
+def test_a_reading_hovering_at_its_limit_sends_at_most_one_alert_per_thirty_seconds(monkeypatch, tmp_path):
+    rule = _above(own=False)
+    p, ctx = _wired(monkeypatch, tmp_path, [rule])
+    st = p._alerts()
+    warm, cold = Dev(states={"temperature": -11.9}), Dev(states={"temperature": -12.1})
+    for i in range(7):                               # a crossing every 4 s, for 28 s
+        _seen(p, rule, cold, warm, 1000.0 + 4 * i)
+        _seen(p, rule, warm, cold, 1002.0 + 4 * i)
+    assert len(_fired(ctx)) == 1
+    ctx.devices[5] = cold                            # ended before the 30 s were up
+    assert p._alert_tick(st, now=1100.0) == 0
+    assert len(_fired(ctx)) == 1
+
+
+def test_a_cooldown_owed_alert_survives_a_restart(monkeypatch, tmp_path):
+    rule = _above(own=False)
+    p, ctx = _wired(monkeypatch, tmp_path, [rule])
+    st = p._alerts()
+    key = am.rule_key(rule)
+    st["level"][key] = {"on": True, "since": 1010.0, "done": True, "owed": True, "until": 1030.0}
+    p._save_alert_state()
+    q, qctx = _wired(monkeypatch, tmp_path, [rule])
+    assert q._load_alert_state() == 1
+    assert q._alerts()["level"][key]["until"] == 1030.0
+
+
+def test_an_on_rule_with_hours_keeps_its_cooldown(monkeypatch, tmp_path):
+    pir = {"kind": "device", "id": 7, "cond": "on", "name": "Hall PIR", "own": False,
+           "enabled": True, "channels": ["pushover"],
+           "hours": {"mode": "only", "from": "22:00", "to": "07:00"}}
+    p, ctx = _wired(monkeypatch, tmp_path, [pir])
+    off, on = Dev(dev_id=7, on=False, name="Hall PIR"), Dev(dev_id=7, on=True, name="Hall PIR")
+    t = _at(23)
+    for i in range(5):
+        _seen(p, pir, off, on, t + 4 * i)
+        _seen(p, pir, on, off, t + 2 + 4 * i)
+    assert len(_fired(ctx)) == 1
 
 
 def test_the_told_state_is_on_disk_before_the_send_and_at_stop(monkeypatch, tmp_path):
@@ -654,7 +711,7 @@ def test_an_alert_still_queued_at_stop_is_sent_after_the_restart(monkeypatch, tm
     qctx.devices[5] = Dev(states={"temperature": -5})
     assert q._alert_tick(q._alerts(), now=_at(14, 2)) == 1
     assert [x["text"] for x in _fired(qctx)] == \
-        ["Garage Freezer went above -12 and is now -5 (since 2pm)"]
+        ["Garage Freezer temperature went above -12 and is now -5 (since 2pm)"]
 
 
 def test_one_alert_that_cannot_be_made_does_not_stop_the_rest(monkeypatch, tmp_path):
@@ -673,10 +730,137 @@ def test_one_alert_that_cannot_be_made_does_not_stop_the_rest(monkeypatch, tmp_p
         return real(rule, *args, **kw)
     monkeypatch.setattr(am, "level_text", flaky)
     assert p._alert_tick(st, now=_at(14, 10)) == 1
-    assert [f["text"] for f in _fired(ctx)] == ["Shed Freezer has been above -12 for 10 minutes and is now -5"]
+    assert [f["text"] for f in _fired(ctx)] == ["Shed Freezer temperature has been above -12 for 10 minutes and is now -5"]
     assert st["level"][am.rule_key(a)]["owed"] is True
     p._alert_tick(st, now=_at(14, 11))
     assert sum("could not be made" in m for _, m in ctx.logs) == 1      # logged once
     monkeypatch.setattr(am, "level_text", real)
     assert p._alert_tick(st, now=_at(14, 12)) == 1
-    assert _fired(ctx)[-1]["text"].startswith("Garage Freezer has been above -12")
+    assert _fired(ctx)[-1]["text"].startswith("Garage Freezer temperature has been above -12")
+
+
+# ── the review of 16-12-2026 ─────────────────────────────────────────────
+class NoOnState:
+    """A device with no on/off state at all (a thermostat, a lux sensor)."""
+    def __init__(self, dev_id=5, name="Lounge Thermostat"):
+        self.id, self.name, self.enabled, self.errorState = dev_id, name, True, ""
+        self.states, self.displayStateValUi, self.pluginId = {}, "20.5", ""
+
+
+@pytest.mark.parametrize("cond", ["on", "off"])
+def test_a_device_with_no_on_off_state_is_unknown_not_off(cond):
+    rule = {"kind": "device", "id": 5, "cond": cond, "hold": 10}
+    assert am.read_level(rule, Dev(on=None)) == (None, None)
+    assert am.read_level(rule, NoOnState()) == (None, None)
+    assert am.read_level(rule, {"enabled": True}) == (None, None)
+
+
+def test_a_turns_off_wait_on_a_device_with_no_on_off_state_never_sends(monkeypatch, tmp_path):
+    rule = {"kind": "device", "id": 5, "cond": "off", "name": "Lounge Thermostat", "hold": 10,
+            "own": False, "enabled": True, "channels": ["pushover"]}
+    p, ctx = _wired(monkeypatch, tmp_path, [rule])
+    st = p._alerts()
+    ctx.devices[5] = NoOnState()
+    p._alert_seed_levels(st)
+    assert p._alert_tick(st, now=_at(14)) == 0
+    assert p._alert_tick(st, now=_at(15)) == 0
+    assert _fired(ctx) == [] and st["level"] == {}
+    assert p._alert_target(rule)[1] == "has no on/off state"
+
+
+def test_seeding_marks_a_plain_rule_already_true_as_quiet(monkeypatch, tmp_path):
+    plain = _above()
+    p, ctx = _wired(monkeypatch, tmp_path, [plain])
+    ctx.devices[5] = Dev(states={"temperature": -5})
+    st = p._alerts()
+    p._alert_seed_levels(st)
+    assert st["level"][am.rule_key(plain)]["quiet"] is True
+    p._save_alert_state()
+    q, _ = _wired(monkeypatch, tmp_path, [plain])
+    q._load_alert_state()
+    assert q._alerts()["level"][am.rule_key(plain)]["quiet"] is True
+
+
+def test_a_job_taken_after_the_stop_is_left_owed_not_lost(monkeypatch, tmp_path):
+    rule = _above(own=False)
+    p, ctx = alert_plugin(monkeypatch, tmp_path, rules=[rule])
+    p._dev_changes = {}
+    p._stamp_note_change = lambda: None
+    p._alert_reindex(seed=False)
+    st = p._alerts()
+    p._start_alert_worker = lambda: None             # no real worker: nothing is sent
+    p._alert_deliver = lambda *a, **k: pytest.fail("nothing may be sent at a stop")
+    p._alert_level_seen(st, rule, False, (True, -5.0), "Garage Freezer", _at(14))
+    st["stop"].set()
+    p._alert_worker_main(st)                          # takes the job, sees the stop
+    p._stop_alert_worker()
+    assert st["level"][am.rule_key(rule)]["owed"] is True
+    assert os.path.isfile(p._alert_firings_path())
+
+
+def test_a_queued_save_is_written_at_the_stop(monkeypatch, tmp_path):
+    p, ctx = alert_plugin(monkeypatch, tmp_path, rules=[])
+    st = p._alerts()
+    p._start_alert_worker = lambda: None
+    st["firings"].appendleft({"seq": 1, "t": 1.0, "key": "k", "text": "x", "channels": ["browser"],
+                              "delivered": [], "failed": [], "pending": False})
+    st["queue"].put(("save",))
+    p._stop_alert_worker()
+    assert os.path.isfile(p._alert_firings_path())
+
+
+def test_a_changes_rule_outside_its_hours_keeps_one_not_sent_row(monkeypatch, tmp_path):
+    rule = {"kind": "device", "id": 5, "cond": "change", "name": "Hall", "enabled": True,
+            "channels": ["pushover"], "hours": {"mode": "only", "from": "22:00", "to": "07:00"}}
+    p, ctx = _wired(monkeypatch, tmp_path, [rule])
+    for i in range(5):
+        monkeypatch.setattr(am.time, "time", lambda i=i: _at(12) + 60 * i)
+        p._alert_device_changed(Dev(ui=str(i), name="Hall"), Dev(ui=str(i + 1), name="Hall"))
+    rows = _all_firings(p)
+    assert len(rows) == 1 and rows[0]["held"] == am.ALERT_SKIPPED_REASON
+    assert rows[0]["text"] == "Hall: 5"
+    assert "kept back" not in rows[0]["held"]
+
+
+def test_a_text_hold_neither_breaks_the_tick_nor_floods_the_log(monkeypatch, tmp_path):
+    bad = _above(hold="10")                          # a hand edit of the settings store
+    good = _above(id=6, hold=10, own=False, name="Shed Freezer")
+    p, ctx = _wired(monkeypatch, tmp_path, [bad, good])
+    st = p._alerts()
+    st["level"][am.rule_key(bad)] = {"on": True, "since": _at(14), "done": False, "owed": False}
+    ctx.devices[6] = Dev(dev_id=6, states={"temperature": -5}, name="Shed Freezer")
+    _seen(p, good, Dev(dev_id=6, states={"temperature": -18}), ctx.devices[6], _at(14))
+    assert p._alert_tick(st, now=_at(14, 10)) == 1
+    assert am.hold_of(bad) == 0 and am.hold_of(good) == 10 and am.hold_of({"hold": True}) == 0
+    before = len(ctx.logs)
+    for _ in range(3):
+        p._alert_job_fault(st, TypeError("boom"))
+    assert sum("delivery job failed" in m for _, m in ctx.logs[before:]) == 1
+
+
+def test_a_number_alert_names_its_reading():
+    lounge = {"kind": "device", "id": 5, "cond": "above", "name": "Lounge Sensor", "own": False,
+              "limit": 60, "state": "humidity"}
+    assert am.level_text(lounge, 61) == "Lounge Sensor humidity went above 60 and is now 61"
+    assert am.level_text(dict(lounge, state="sensorValue"), 61) == \
+        "Lounge Sensor went above 60 and is now 61"
+    assert am.level_text(dict(lounge, state="temperatureInput1"), 61) == \
+        "Lounge Sensor temperature went above 60 and is now 61"
+    assert am.level_text(dict(lounge, state="linkQuality", cond="below"), 50) == \
+        "Lounge Sensor link quality went below 60 and is now 50"
+    assert am.level_text(dict(lounge, name="Lounge Humidity"), 61) == \
+        "Lounge Humidity went above 60 and is now 61"
+    assert am.level_text(dict(lounge, name="Too damp", own=True), 61) == \
+        "Too damp: humidity now 61"
+    var = {"kind": "variable", "id": 9, "cond": "below", "name": "Oil_level", "limit": 20}
+    assert am.level_text(var, 19.5) == "Oil_level went below 20 and is now 19.5"
+
+
+def test_a_crossing_never_reads_as_the_same_number_twice():
+    rule = {"kind": "device", "id": 5, "cond": "above", "name": "Lounge", "own": False,
+            "limit": 21, "state": "sensorValue"}
+    assert am.level_text(rule, 21.004) == "Lounge went above 21 and is now 21.004"
+    assert am.level_text(rule, 21.00001) == "Lounge went above 21 and is now just over 21"
+    assert am.level_text(dict(rule, cond="below"), 20.9999) == \
+        "Lounge went below 21 and is now 20.9999"
+    assert am.level_text(rule, 21.5) == "Lounge went above 21 and is now 21.5"

@@ -206,6 +206,11 @@ FLOOR_PLAN_MAX_SHAPES = 80
 FLOOR_PLAN_MAX_POINTS = 60
 FLOOR_PLAN_SIZE_MIN = 50
 FLOOR_PLAN_SIZE_MAX = 5000
+# The keys each part of the plan may hold; any other is refused by name.
+FLOOR_PLAN_KEYS = ("width", "height", "rooms", "shapes", "openings", "lines", "marks")
+FLOOR_PLAN_ROOM_KEYS = ("room", "label", "points", "at", "size", "readings")
+FLOOR_PLAN_SHAPE_KEYS = ("label", "points")
+FLOOR_PLAN_OPENING_KEYS = ("id", "from", "to", "label", "kind", "hinge", "flip")
 
 
 _NOT_USED_RE = re.compile(r"\bnot\s+used\b", re.IGNORECASE)
@@ -229,6 +234,19 @@ def clean_floor_plan(raw):
         return None, ""
     if not isinstance(raw, dict):
         return None, "floorPlan must be an object"
+
+    # A key the page never reads is refused by name (review 16-12-2026): a
+    # typing slip such as "opening" for "openings" used to save cleanly and
+    # the windows simply never appeared.
+    def unknown(item, allowed, what):
+        extra = sorted(str(k) for k in item if k not in allowed)
+        if extra:
+            return f"{what}.{extra[0]} is not one of {', '.join(allowed)}"
+        return ""
+
+    err = unknown(raw, FLOOR_PLAN_KEYS, "floorPlan")
+    if err:
+        return None, err
 
     def size(key):
         v = raw.get(key)
@@ -274,6 +292,9 @@ def clean_floor_plan(raw):
             what = f"floorPlan.{key}[{i}]"
             if not isinstance(item, dict):
                 return None, f"{what} must be an object"
+            err = unknown(item, FLOOR_PLAN_ROOM_KEYS if key == "rooms" else FLOOR_PLAN_SHAPE_KEYS, what)
+            if err:
+                return None, err
             pts, err = points(item.get("points"), what)
             if err:
                 return None, err
@@ -321,6 +342,9 @@ def clean_floor_plan(raw):
                         rw = f"{what}.readings[{j}]"
                         if not isinstance(rdg, dict):
                             return None, f"{rw} must be an object"
+                        err = unknown(rdg, ("id", "at"), rw)
+                        if err:
+                            return None, err
                         rid = rdg.get("id")
                         if isinstance(rid, bool) or not isinstance(rid, int) or rid <= 0:
                             return None, f"{rw}.id must be a device id"
@@ -344,6 +368,9 @@ def clean_floor_plan(raw):
             ow = f"floorPlan.openings[{j}]"
             if not isinstance(op, dict):
                 return None, f"{ow} must be an object"
+            err = unknown(op, FLOOR_PLAN_OPENING_KEYS, ow)
+            if err:
+                return None, err
             # No id (3.91.0): a door or window with no sensor, always drawn
             # shut, named by its optional label.
             oid = op.get("id")
@@ -393,6 +420,9 @@ def clean_floor_plan(raw):
             lw_ = f"floorPlan.lines[{j}]"
             if not isinstance(ln, dict):
                 return None, f"{lw_} must be an object"
+            err = unknown(ln, ("from", "to"), lw_)
+            if err:
+                return None, err
             ends, err = points([ln.get("from"), ln.get("to"), ln.get("from")], lw_)
             if err:
                 return None, f"{lw_}.from and .to must each be one [x, y] point inside the picture"
@@ -412,6 +442,9 @@ def clean_floor_plan(raw):
             mw = f"floorPlan.marks[{j}]"
             if not isinstance(mk, dict):
                 return None, f"{mw} must be an object"
+            err = unknown(mk, ("id", "at", "kind"), mw)
+            if err:
+                return None, err
             mid = mk.get("id")
             if isinstance(mid, bool) or not isinstance(mid, int) or mid <= 0:
                 return None, f"{mw}.id must be a device id"
@@ -494,9 +527,12 @@ def clean_night_check(raw):
                 return None, f"nightCheck.{kind} must be a list of device ids"
             try:
                 n = int(v)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
+                # OverflowError: JSON's Infinity and 1e999 read as float('inf')
+                # (review 16-12-2026), which used to end the request in a 500.
                 return None, f"nightCheck.{kind} must be a list of device ids"
-            if n <= 0 or (isinstance(v, float) and v != n) or (isinstance(v, str) and v.strip() != str(n)):
+            if n <= 0 or n >= 2 ** 63 or (isinstance(v, float) and v != n) or \
+                    (isinstance(v, str) and v.strip() != str(n)):
                 return None, f"nightCheck.{kind} must be a list of device ids"
             if n not in seen:
                 seen.add(n)
@@ -525,7 +561,8 @@ def clean_contact_silent(raw):
             return None, f"{what} must be a number of hours"
         try:
             h = float(v)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
+            # OverflowError: a whole number too long for a float (review 16-12-2026).
             return None, f"{what} must be a number of hours"
         if h != h or h < 0 or h > CONTACT_SILENT_HOURS_MAX:
             return None, f"{what} must be between 0 and {CONTACT_SILENT_HOURS_MAX} hours"

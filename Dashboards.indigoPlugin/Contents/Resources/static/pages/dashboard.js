@@ -260,8 +260,11 @@ class IndigoAPI {
         const all = this._guest
             ? await this._guestFetch("/guest/devices")
             : await this._fetch("/v2/api/indigo.devices");
+        // A reply that is not a list is a failed read, never a house with no
+        // devices (review 16-12-2026): the pages must say they cannot read it.
+        if (!Array.isArray(all)) throw new IndigoAPIError("The device list did not arrive", 0);
         // A device named NOT USED is on no page (3.84.0).
-        const list = (Array.isArray(all) ? all : []).filter(d => !IndigoAPI.isNotUsed(d));
+        const list = all.filter(d => !IndigoAPI.isNotUsed(d));
         _INDIGO_STORE.devices  = new Map(list.map(d => [d.id, d]));
         _INDIGO_STORE.lastFull = Date.now();
         _INDIGO_STORE.gen++;

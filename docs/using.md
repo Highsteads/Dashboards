@@ -119,8 +119,10 @@ device's state and see the cameras, so treat a guest link as a view of the house
 The Alerts page is where you tell the plugin what to watch: pick a device or a variable, choose a
 condition ("turns on", "turns off", "changes at all", a variable fires whenever its value changes),
 and choose how you want to be told. From 3.47.0 the **plugin** keeps the rules and watches them on
-the Indigo server itself, so they fire whether or not any dashboard is open, with a thirty-second
-per-rule cooldown so a chattering sensor cannot spam you. Each rule can go out by:
+the Indigo server itself, so they fire whether or not any dashboard is open. Each rule waits thirty
+seconds between alerts, so a chattering sensor cannot spam you, and a number rule that crosses again
+inside those thirty seconds tells you once they have passed, if the reading is still past its limit.
+Each rule can go out by:
 
 - **Pushover**, to your phone, through the Pushover plugin (it must be installed, enabled and
   running) and the user key in `IndigoSecrets.py` (`PUSHOVER_USER_TOKEN`) or Configure,

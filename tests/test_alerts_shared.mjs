@@ -248,8 +248,34 @@ function server() {
     check("no episode, no words", A.episodeText({ episode: { on: false } }) === "" && A.episodeText({}) === "");
     check("a kept-back episode", /^kept back since .*when its hours begin/.test(
           A.episodeText({ hold: 0, episode: { on: true, since: 1000, done: true, owed: true } })));
-    check("a told episode", /^true since .*; told$/.test(
+    check("a told episode", /^true since .*, told$/.test(
           A.episodeText({ hold: 0, episode: { on: true, since: 1000, done: true, owed: false } })));
+    // Review 16-12-2026
+    check("a rule first seen already true does not say told",
+          /^already so when first seen at .*, so nothing was sent/.test(
+          A.episodeText({ hold: 0, episode: { on: true, since: 1000, done: true, owed: false, quiet: true } })));
+    check("an alert waiting out the 30 s says when it goes",
+          /^true since .*, sends at .* if still so, as each rule waits 30 seconds between alerts$/.test(
+          A.episodeText({ hold: 0, episode: { on: true, since: 1000, done: true, owed: true, until: 1030 } })));
+    check("no semicolons in what the rule list says",
+          [{ owed: true }, { owed: true, until: 1030 }, { done: false }, { quiet: true, done: true }, { done: true }]
+              .every(e => !A.episodeText({ hold: 10, episode: Object.assign({ on: true, since: 1000 }, e) }).includes(";")));
+}
+
+// ── episode times are the house's, not this device's (review 16-12-2026) ──
+{
+    const { win, A } = tab(sharedStorage());
+    const asked = [];
+    win.DashUI = { serverNow: (ms) => { asked.push(ms); return { ymd: "2026-12-16", min: 21 * 60 + 40, known: true }; } };
+    const text = A.episodeText({ hold: 0, episode: { on: true, since: 1000, done: true, owed: false } });
+    check("the since time is the house's clock", text === "true since 9:40pm, told", text);
+    check("and it was asked for that moment", asked[0] === 1000 * 1000);
+    win.DashUI = { serverNow: () => ({ ymd: "2026-12-16", min: 21 * 60 + 40, known: false }) };
+    const d = new Date(1000 * 1000);
+    const two = n => (n < 10 ? "0" : "") + n;
+    check("an unknown house zone falls back to this device's clock",
+          A.episodeText({ hold: 0, episode: { on: true, since: 1000, done: true, owed: false } })
+          === "true since " + A.clockWords(two(d.getHours()) + ":" + two(d.getMinutes())) + ", told");
 }
 
 // ── nothing is judged in the browser any more ──

@@ -240,3 +240,45 @@ def test_marks_are_cleaned():
     assert plan["marks"] == [{"id": 5, "at": [10, 20]}, {"id": 6, "at": [30, 40], "kind": "motion"}]
     for bad in ({"id": 0, "at": [1, 1]}, {"id": 5, "at": [900, 1]}, {"id": 5, "at": [1, 1], "kind": "camera"}, {"id": 5}):
         assert dash_common.clean_floor_plan(dict(base, marks=[bad]))[1]
+
+
+def test_an_unknown_key_is_refused_by_name():
+    # review 16-12-2026 (87): a typing slip used to save cleanly and the
+    # windows never appeared.
+    import copy
+    base = copy.deepcopy(PLAN)
+    base["openings"] = [{"id": 5, "from": [0, 50], "to": [0, 100]}]
+    base["marks"] = [{"id": 6, "at": [10, 10]}]
+    base["lines"] = [{"from": [10, 10], "to": [20, 20]}]
+    base["rooms"][0]["readings"] = [{"id": 7, "at": [20, 20]}]
+    assert dash_common.clean_floor_plan(base)[1] == ""
+    cases = [
+        ((), "opening", "floorPlan.opening is not one of"),
+        (("rooms", 0), "sise", "floorPlan.rooms[0].sise is not one of"),
+        (("shapes", 0), "room", "floorPlan.shapes[0].room is not one of"),
+        (("openings", 0), "hinged", "floorPlan.openings[0].hinged is not one of"),
+        (("lines", 0), "dash", "floorPlan.lines[0].dash is not one of"),
+        (("marks", 0), "type", "floorPlan.marks[0].type is not one of"),
+        (("rooms", 0, "readings", 0), "where", "floorPlan.rooms[0].readings[0].where is not one of"),
+    ]
+    for where, key, words in cases:
+        plan = copy.deepcopy(base)
+        node = plan
+        for step in where:
+            node = node[step]
+        node[key] = 1
+        out, err = dash_common.clean_floor_plan(plan)
+        assert out is None and err.startswith(words), (where, key, err)
+
+
+def test_the_live_shape_of_plan_still_passes():
+    # Every key the house's own plan uses (16-12-2026) is still accepted.
+    plan = {"width": 913, "height": 1570,
+            "rooms": [{"room": "Hall", "label": "Hall", "size": "1m", "at": [10, 10],
+                       "readings": [{"id": 1, "at": [5, 5]}], "points": [[0, 0], [100, 0], [100, 100]]}],
+            "shapes": [{"label": "Coats", "points": [[0, 0], [10, 0], [10, 10]]}],
+            "openings": [{"id": 2, "label": "x", "kind": "hinged", "hinge": "to", "flip": True, "from": [0, 1], "to": [0, 9]}],
+            "lines": [{"from": [1, 1], "to": [2, 2]}],
+            "marks": [{"id": 3, "at": [4, 4], "kind": "light"}]}
+    out, err = dash_common.clean_floor_plan(plan)
+    assert err == "" and out["openings"][0]["flip"] is True
