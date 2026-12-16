@@ -18,8 +18,8 @@
 #              for the WebRTC signalling and the bootstrap routes. Tiles that
 #              are not live poll the snapshots.
 # Author:      CliveS & Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
-# Date:        15-12-2026
-# Version:     3.102.0
+# Date:        16-12-2026
+# Version:     3.103.0
 #
 # Version history: docs/changelog.md (what each release does, for users) and
 # `git log` (why, for developers). The per-version engineering notes that sat
@@ -104,7 +104,7 @@ except ImportError:
 # ============================================================
 
 PLUGIN_ID         = "com.clives.indigoplugin.dashboards"
-PLUGIN_VERSION = "3.102.0"
+PLUGIN_VERSION = "3.103.0"
 
 import logging
 from dash_common import (  # noqa: E402
@@ -2197,7 +2197,63 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
             self.logger.error(f"Automation page: the lists could not be built: {exc}")
             return self._evo_reply({"ok": False, "error": "the lists could not be built; the event log says why"})
         body["ok"] = True
+        body["pin"] = bool(getattr(self, "control_pin", ""))
         return self._evo_reply(body)
+
+    def handleAutomationControl(self, action, dev=None, callerWaitingForResult=True):
+        """POST /message/com.clives.indigoplugin.dashboards/automationControl/  (3.103.0)
+        Body: {"kind": "schedule"|"trigger", "id": <id>, "op": "run"|"on"|"off",
+        "pin": "<control PIN>"}. Runs a schedule or trigger (its conditions still
+        apply) or switches it on or off. When a control PIN is set it is checked
+        HERE on every request, not only in the browser, so a page cannot skip it."""
+        payload, reply = self._request_body(action, changes_state=True)
+        if reply:
+            return reply
+        bad = self._pin_refusal(payload.get("pin"))
+        if bad:
+            return self._evo_reply(bad)
+        kind = str(payload.get("kind") or "")
+        op = str(payload.get("op") or "")
+        try:
+            body, line = automation_lists.control(indigo, kind, payload.get("id"), op)
+        except Exception as exc:
+            self.logger.error(f"Automation page: could not {op} the {kind} {payload.get('id')}: {exc}")
+            return self._evo_reply({"ok": False, "error": "Indigo refused it; the event log says why"})
+        if line:
+            log(f"[Automation] {self._sender_words(action)} {line}")
+        return self._evo_reply(body)
+
+    def _pin_refusal(self, pin):
+        """None when the control PIN matches (or none is set), else the reply
+        to send (3.103.0). The same check and half-second lockout as
+        handleVerifyPin, which keeps its own reply shape."""
+        want = str(getattr(self, "control_pin", "") or "")
+        if not want:
+            return None
+        import hmac
+        nowp = time.time()
+        if nowp < getattr(self, "_pin_locked_until", 0):
+            return {"ok": False, "pinBusy": True, "error": "Wait a moment and press again."}
+        if hmac.compare_digest(str(pin or "").encode("utf-8"),
+                               want.encode("utf-8")):
+            return None
+        self._pin_locked_until = nowp + 0.5
+        self.logger.warning("[PIN] Incorrect control PIN entered")
+        return {"ok": False, "pinWrong": True, "error": "That PIN is not right."}
+
+    @staticmethod
+    def _sender_words(action):
+        """'Clive's iPhone' from the page's X-Dashboards-Device header, else
+        'A Dashboards page' (3.103.0). Only a label for the log line."""
+        from urllib.parse import unquote
+        try:
+            hdrs = {str(k).lower(): str(v) for k, v in
+                    dict((getattr(action, "props", None) or {}).get("headers") or {}).items()}
+            name = unquote(hdrs.get("x-dashboards-device", "")).strip()
+        except Exception:
+            name = ""
+        name = "".join(ch for ch in name if ch.isprintable())[:40]
+        return f"From {name}, the Automation page" if name else "The Automation page"
 
     def handleNightCheck(self, action, dev=None, callerWaitingForResult=True):
         """POST /message/com.clives.indigoplugin.dashboards/nightCheck/  (3.99.0)

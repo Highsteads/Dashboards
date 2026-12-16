@@ -9,7 +9,8 @@
 #              Objects marked not to show in remote clients are left out.
 # Author:      CliveS & Claude Opus 5.5
 # Date:        15-12-2026
-# Version:     1.1 (the review: untimed schedules, a repeating timer on any days, midnight,
+# Version:     1.2 (3.103.0: control() runs a schedule or trigger, or switches it on or off)
+#              1.1 (the review: untimed schedules, a repeating timer on any days, midnight,
 #              missing devices, acronyms, an Events.xml cache, a bad row skipped)
 
 import os
@@ -285,12 +286,15 @@ def build_lists(indigo):
     sf = _folders(indigo.schedules)
     for s in indigo.schedules:
         try:
+            if _indigo_own(s):
+                continue
             if not getattr(s, "remoteDisplay", True):
                 out["hidden"] += 1
                 continue
             row = {
                 "id": s.id, "name": s.name, "folder": sf.get(s.folderId, ""),
                 "enabled": bool(s.enabled),
+                "autoDelete": bool(getattr(s, "autoDelete", False)),
                 "when": schedule_when(getattr(s, "dateType", None), getattr(s, "timeType", None),
                                       getattr(s, "absoluteTime", None), getattr(s, "absoluteDate", None),
                                       getattr(s, "sunDelta", 0), getattr(s, "randomizeBy", 0)),
@@ -323,3 +327,59 @@ def build_lists(indigo):
     for k in ("variables", "schedules", "triggers"):
         out[k].sort(key=lambda r: (r["folder"].lower(), r["name"].lower()))
     return out
+
+
+def _indigo_own(obj):
+    """Indigo's own sunrise and sunset schedules (_internal_sunrise_ and
+    _internal_sunset_) belong to the server, not the house: never listed,
+    never run or switched from the page (3.103.0)."""
+    return str(getattr(obj, "name", "") or "").startswith("_internal_")
+
+
+# ── The buttons (3.103.0) ──────────────────────────────────────────────────
+KIND_WORDS = {"schedule": "schedule", "trigger": "trigger"}
+OPS = ("run", "on", "off")
+
+
+def control(indigo, kind, ident, op):
+    """Run a schedule or trigger, or switch it on or off.
+
+    Returns (reply, log_line): reply is the JSON answer for the page, and
+    log_line the event-log sentence for a change (None when nothing changed).
+    Only what the Automation page lists can be touched: an object set not to
+    show in remote clients, or one of Indigo's own schedules, is refused, as
+    the page never offers it. Running keeps its conditions, as Indigo's
+    Execute Conditional Actions does, so a run whose conditions are not met
+    does nothing, which the page says may happen."""
+    if kind not in KIND_WORDS:
+        return {"ok": False, "error": "only a schedule or a trigger can be run or switched"}, None
+    if op not in OPS:
+        return {"ok": False, "error": "unknown request"}, None
+    try:
+        ident = int(ident)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "no such " + kind}, None
+    coll = indigo.schedules if kind == "schedule" else indigo.triggers
+    ns = indigo.schedule if kind == "schedule" else indigo.trigger
+    if ident not in coll:
+        return {"ok": False, "gone": True,
+                "error": "That " + kind + " is no longer in the house."}, None
+    obj = coll[ident]
+    if _indigo_own(obj) or not getattr(obj, "remoteDisplay", True):
+        return {"ok": False, "error": "That " + kind + " is set not to show in remote clients."}, None
+    name = obj.name
+    if op == "run":
+        ns.execute(ident)
+        line = "ran the " + kind + " '" + name + "'"
+        return {"ok": True, "enabled": bool(obj.enabled), "id": ident}, line
+    want = op == "on"
+    if bool(obj.enabled) == want:
+        return {"ok": True, "enabled": want, "id": ident, "unchanged": True}, None
+    ns.enable(ident, value=want)
+    now = bool(coll[ident].enabled)
+    if now != want:
+        return {"ok": False, "enabled": now, "id": ident,
+                "error": "Indigo did not switch it " + op + "."}, None
+    line = "switched the " + kind + " '" + name + "' " + op
+    return {"ok": True, "enabled": now, "id": ident}, line
+

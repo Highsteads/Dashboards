@@ -6,7 +6,8 @@
  *              the tests drive the same code the page runs.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        15-12-2026
- * Version:     1.1 (the review: midnight tonight, the year 1 is no time)
+ * Version:     1.2 (3.103.0: the words for the Run now and Switch buttons)
+ *              1.1 (the review: midnight tonight, the year 1 is no time)
  */
 (function (root) {
   'use strict';
@@ -98,8 +99,43 @@
     return shown === total ? total + ' ' + noun(total) : shown + ' of ' + total + ' ' + noun(total);
   }
 
+  /* The buttons (3.103.0). kind is 'schedules' or 'triggers', op 'run',
+     'on' or 'off'. The question asked before anything is sent. */
+  function askWords(kind, op, name, autoDelete) {
+    var one = kind === 'schedules' ? 'schedule' : 'trigger';
+    var n = '\u201c' + String(name == null ? '' : name) + '\u201d';
+    if (op === 'run') {
+      return (kind === 'schedules'
+        ? 'Run the schedule ' + n + ' now?'
+        : 'Run the trigger ' + n + ' now, as if its event had happened?')
+        + ' Its conditions still apply.'
+        + (autoDelete && kind === 'schedules' ? ' It is set to delete itself after it runs.' : '');
+    }
+    if (op === 'off') return 'Switch off the ' + one + ' ' + n + '? It will do nothing until it is switched on again.';
+    return 'Switch on the ' + one + ' ' + n + '?';
+  }
+
+  /* What the row says after the plugin answers. at is "10:52am" or "". */
+  function doneWords(op, reply, at) {
+    var r = reply || {};
+    var when = at ? ' at ' + at : '';
+    if (r.unsure) return { text: 'No answer in time. It may still have happened: look in the event log before pressing again.', bad: true };
+    if (r.ok !== true) return { text: String(r.error || 'No answer from the house.'), bad: true };
+    if (op === 'run') return { text: 'Sent' + when + '. Its conditions decide whether its actions ran.', bad: false };
+    if (r.unchanged) return { text: 'It was already ' + op + '.', bad: false };
+    return { text: 'Switched ' + op + when + '.', bad: false };
+  }
+
+  /* "10:52am", "12:05pm", for the line under a row. */
+  function clockWords(d) {
+    var h = d.getHours(), m = d.getMinutes();
+    var h12 = h % 12 === 0 ? 12 : h % 12;
+    return h12 + ':' + (m < 10 ? '0' : '') + m + (h < 12 ? 'am' : 'pm');
+  }
+
   var API = { KINDS: KINDS, matches: matches, filter: filter, groups: groups,
-              nextWords: nextWords, valueWords: valueWords, countWords: countWords };
+              nextWords: nextWords, valueWords: valueWords, countWords: countWords,
+              askWords: askWords, doneWords: doneWords, clockWords: clockWords };
   root.AutomationView = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

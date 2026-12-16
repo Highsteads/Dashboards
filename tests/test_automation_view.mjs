@@ -8,7 +8,8 @@
 //              page asks the read-only message and is on the Menu.
 // Author:      CliveS & Claude Opus 5.5
 // Date:        15-12-2026
-// Version:     1.1 (the review: midnight tonight, the year 1, unread items)
+// Version:     1.2 (3.103.0: the Run now and Switch buttons, asked first, the PIN)
+//              1.1 (the review: midnight tonight, the year 1, unread items)
 //
 // Run: node tests/test_automation_view.mjs   (exit 0 = pass)
 
@@ -69,8 +70,34 @@ check("counts", V.countWords(82, 82, "variables") === "82 variables" && V.countW
 
 // ── the page ──
 check("the page says when items could not be read", /LISTS\.unread/.test(PAGE));
-check("the page asks the read-only message", /DashUI\.message\("automationLists", \{\}\)/.test(PAGE));
-check("and sends nothing that changes the house", !/saveAutomation|executeAction|updateValue|DashUI\.message\("(?!automationLists)/.test(PAGE));
+check("the page asks the lists message", /DashUI\.message\("automationLists", \{\}\)/.test(PAGE));
+check("and only the control message besides", !/saveAutomation|executeAction|updateValue|DashUI\.message\("(?!automationLists|automationControl)/.test(PAGE));
+
+// ── the buttons (3.103.0) ──
+const ask = V.askWords;
+check("run a schedule asks and says conditions apply", ask("schedules", "run", "Morning") === "Run the schedule \u201cMorning\u201d now? Its conditions still apply.");
+check("run a trigger says as if its event happened", /as if its event had happened\? Its conditions still apply\.$/.test(ask("triggers", "run", "Door")));
+check("switch off says it will do nothing", ask("schedules", "off", "Morning") === "Switch off the schedule \u201cMorning\u201d? It will do nothing until it is switched on again.");
+check("switch on", ask("triggers", "on", "Door") === "Switch on the trigger \u201cDoor\u201d?");
+check("a self-deleting schedule says so", /set to delete itself after it runs\.$/.test(ask("schedules", "run", "Once", true)) && !/delete/.test(ask("schedules", "run", "Daily", false)));
+check("no answer in time never reads as failed or done", /may still have happened/.test(V.doneWords("run", { ok: false, unsure: true }, "1pm").text));
+check("the page treats a dropped answer as unsure and reads the lists again", /err\.status === 0 \? \{ ok: false, unsure: true \}/.test(PAGE) && /reply\.ok \|\| reply\.unsure\)\) load\(\)/.test(PAGE));
+check("a result line is forgotten after a minute", /SAID_FOR_MS = 60000/.test(PAGE) && /STATUS\.delete\(k\)/.test(PAGE));
+check("a PIN wait does not forget the PIN", !/pinBusy\) PIN = null/.test(PAGE));
+const dw = V.doneWords;
+check("a run never claims the actions ran", dw("run", { ok: true }, "10:52am").text === "Sent at 10:52am. Its conditions decide whether its actions ran.");
+check("switched", dw("off", { ok: true, enabled: false }, "9:05pm").text === "Switched off at 9:05pm." && !dw("on", { ok: true }, "").bad);
+check("already so", dw("on", { ok: true, unchanged: true }, "1pm").text === "It was already on.");
+check("a refusal shows the plugin's words", dw("run", { ok: false, error: "That PIN is not right." }, "1pm").text === "That PIN is not right." && dw("run", { ok: false }, "").bad);
+check("no answer is not success", dw("run", null, "").bad === true && dw("run", undefined, "").text === "No answer from the house.");
+const at = (h, m) => V.clockWords(new Date(2026, 11, 16, h, m));
+check("clock words", at(0, 5) === "12:05am" && at(12, 0) === "12:00pm" && at(21, 7) === "9:07pm" && at(9, 30) === "9:30am");
+check("every button asks first", /if \(!confirm\(V\.askWords\(kind, op, row\.name, row\.autoDelete\)\)\) return;/.test(PAGE)
+      && PAGE.indexOf("confirm(V.askWords") < PAGE.indexOf('DashUI.message("automationControl"'));
+check("the PIN is asked only when one is set, and forgotten when wrong", /if \(LISTS\.pin && PIN == null\)/.test(PAGE) && /reply\.pinWrong\) PIN = null/.test(PAGE));
+check("variables get no buttons", /if \(kind !== "variables"\) \{\s*const st = STATUS/.test(PAGE) && /kind === "variables"\) return;/.test(PAGE));
+check("what the plugin says goes through esc", /esc\(st\.text\)/.test(PAGE));
+check("the plugin checks the PIN, the page only passes it", /pin: PIN \|\| ""/.test(PAGE) && !/verifyPin/.test(PAGE));
 check("names and words go through esc", /esc\(r\.name\)/.test(PAGE) && /esc\(r\.when\)/.test(PAGE) && /esc\(v\.text\)/.test(PAGE) && /esc\(r\.description\)/.test(PAGE));
 check("it is on the Menu", /\["automation\.html", "Automation"/.test(MENU));
 check("and can be a screen's own page", /'automation\.html'/.test(HOME));

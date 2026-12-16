@@ -95,7 +95,7 @@ def test_the_other_state_changing_handlers_refuse_a_form_too():
     for name in ("handleEvoHomeAction", "handleLaundryDeadline", "handleVerifyPin",
                  "handleApplyColour", "handleBurnSetupToken", "handleSaveAlertRules",
                  "handleSendTestAlert", "handleWatchCameras", "handleChargerMode", "handleChargerBoost",
-                 "handleLevoitControl"):
+                 "handleLevoitControl", "handleAutomationControl"):
         reply = getattr(p, name)(Action("{}", form))
         assert reply["status"] == 415, name
 
@@ -112,7 +112,7 @@ def test_exactly_the_state_changing_handlers_are_guarded():
                        "handleVerifyPin", "handleApplyColour", "handleBurnSetupToken",
                        "handleSaveAlertRules", "handleSendTestAlert", "handleWatchCameras",
                        "handleChargerMode", "handleChargerBoost", "handleLevoitControl",
-                       "handleSaveNightCheck"}, guarded
+                       "handleSaveNightCheck", "handleAutomationControl"}, guarded
 
 
 def test_every_page_post_to_the_plugin_says_json():

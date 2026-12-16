@@ -2,7 +2,9 @@
 <!--
   Filename:    automation.html
   Description: Automation (3.102.0): every variable, schedule and trigger in
-               plain lists, grouped by folder, with a search box. Read only.
+               plain lists, grouped by folder, with a search box. 3.103.0: Run
+               now and Switch on/off on schedules and triggers, each asked
+               first, the PIN checked by the plugin; variables read only.
                The plugin builds the lists (automation_lists.py, hidden action
                automationLists, behind the API key) and says each schedule and
                trigger in words; automation-view.js does the searching and the
@@ -176,6 +178,12 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
 .row-val{font-size:13.5px;margin-top:3px;font-variant-numeric:tabular-nums;white-space:pre-wrap;word-break:break-word}
 .row-val.empty{color:var(--text-muted);font-style:italic}
 .row.off .row-name,.row.off .row-when{color:var(--text-secondary)}
+.row-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.act{font:inherit;font-size:13px;font-weight:600;padding:7px 12px;min-height:34px;border-radius:var(--r-md);
+  border:1px solid var(--border-soft);background:var(--card-bg);color:var(--accent);cursor:pointer}
+.act[disabled]{opacity:.55;cursor:default}
+.row-said{font-size:12.5px;margin-top:6px;color:var(--text-secondary)}
+.row-said.bad{color:var(--bad)}
 </style>
 <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
@@ -198,7 +206,7 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
   <input class="search" id="search" type="search" placeholder="Search" aria-label="Search the list" autocomplete="off" autocapitalize="off" spellcheck="false">
   <div class="count" id="count" aria-live="polite"></div>
   <div id="content"><div class="loading"><div class="spinner"></div><p>Connecting&#8230;</p></div></div>
-  <p class="note">Read only. Each schedule and trigger is said from what Indigo tells a plugin about it, which leaves out its conditions, its actions, the days a schedule keeps to and how long a repeating timer waits. Anything set not to show in remote clients is left out.</p>
+  <p class="note">Each schedule and trigger is said from what Indigo tells a plugin about it, which leaves out its conditions, its actions, the days a schedule keeps to and how long a repeating timer waits. Run now keeps its conditions, so it may do nothing. Every button asks first, and asks for the control PIN when one is set. Variables are read only. Anything set not to show in remote clients is left out.</p>
 </main>
 
 <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
@@ -239,6 +247,9 @@ setInterval(markFreshness, 5000);
 const params = new URLSearchParams(location.search);
 let SHOW = V.KINDS.includes(params.get("show")) ? params.get("show") : "variables";
 let LISTS = null, ERR = "";
+const STATUS = new Map();                 // "schedules:<id>" -> {busy, text, bad, t}
+const SAID_FOR_MS = 60000;                // a result line is forgotten after a minute
+let PIN = null;                           // asked once a visit, only when one is set
 
 function today() {
     if (DashUI.serverNow) { try { return DashUI.serverNow(Date.now()).ymd; } catch (_) {} }
@@ -273,6 +284,16 @@ function rowHtml(r, kind, day) {
         }
     }
     if (r.description) more += `<div class="row-desc">${esc(r.description)}</div>`;
+    if (kind !== "variables") {
+        const st = STATUS.get(kind + ":" + r.id) || {};
+        const dis = st.busy ? " disabled" : "";
+        const flip = r.enabled ? "off" : "on";
+        more += `<div class="row-acts">`
+            + `<button type="button" class="act" data-op="run" data-id="${r.id}"${dis}>Run now</button>`
+            + `<button type="button" class="act" data-op="${flip}" data-id="${r.id}"${dis}>Switch ${flip}</button></div>`;
+        if (st.busy) more += `<div class="row-said" role="status">Sending&#8230;</div>`;
+        else if (st.text) more += `<div class="row-said${st.bad ? " bad" : ""}" role="status">${esc(st.text)}</div>`;
+    }
     return `<li class="row${off ? " off" : ""}">${top}${more}</li>`;
 }
 
@@ -308,11 +329,48 @@ document.getElementById("tabs").addEventListener("click", e => {
 });
 document.getElementById("search").addEventListener("input", render);
 
+document.getElementById("content").addEventListener("click", async e => {
+    const b = e.target.closest("button[data-op]");
+    if (!b || b.disabled || !LISTS) return;
+    const kind = SHOW, op = b.getAttribute("data-op"), id = Number(b.getAttribute("data-id"));
+    const row = (LISTS[kind] || []).find(x => x.id === id);
+    if (!row || kind === "variables") return;
+    const key = kind + ":" + id;
+    if ((STATUS.get(key) || {}).busy) return;
+    if (!confirm(V.askWords(kind, op, row.name, row.autoDelete))) return;
+    if (LISTS.pin && PIN == null) {
+        const p = prompt("Enter the control PIN:");
+        if (p == null) return;
+        PIN = p;
+    }
+    STATUS.set(key, { busy: true });
+    render();
+    let reply;
+    try {
+        reply = await DashUI.message("automationControl",
+            { kind: kind === "schedules" ? "schedule" : "trigger", id, op, pin: PIN || "" });
+    } catch (err) {
+        // status 0: no answer (timed out or the connection dropped). The press
+        // may still have reached the house, so never invite a second run.
+        reply = err && err.status === 0 ? { ok: false, unsure: true }
+            : { ok: false, error: (err && err.message) || "No answer from the house." };
+    }
+    if (reply && reply.pinWrong) PIN = null;
+    if (reply && typeof reply.enabled === "boolean") row.enabled = reply.enabled;
+    STATUS.set(key, Object.assign(V.doneWords(op, reply, V.clockWords(new Date())), { t: Date.now() }));
+    render();
+    const nb = document.querySelector(`button[data-id="${id}"][data-op="run"]`);
+    if (nb && document.activeElement === document.body) nb.focus();
+    if (reply && (reply.ok || reply.unsure)) load();
+});
+
 async function load() {
     try {
         const r = await DashUI.message("automationLists", {});
         if (!r || r.ok !== true) throw new Error((r && r.error) || "no answer");
         LISTS = r; ERR = "";
+        const now = Date.now();
+        for (const [k, st] of STATUS) if (!st.busy && now - (st.t || 0) > SAID_FOR_MS) STATUS.delete(k);
         setTs();
     } catch (e) {
         ERR = (e && e.message) || "no answer";

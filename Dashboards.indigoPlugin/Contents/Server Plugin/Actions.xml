@@ -22,6 +22,13 @@
         <CallbackMethod>handleAutomationLists</CallbackMethod>
     </Action>
 
+    <!-- POST /message/com.clives.indigoplugin.dashboards/automationControl/
+         Run a schedule or trigger, or switch it on or off, from the Automation page (3.103.0). -->
+    <Action id="automationControl" uiPath="hidden">
+        <Name>Automation Control</Name>
+        <CallbackMethod>handleAutomationControl</CallbackMethod>
+    </Action>
+
     <!-- POST /message/com.clives.indigoplugin.dashboards/nightCheck/
          Read-only: what the Night check page counts (3.99.0). -->
     <Action id="nightCheck" uiPath="hidden">

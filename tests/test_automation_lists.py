@@ -10,7 +10,8 @@
 #              Names and ids are made up.
 # Author:      CliveS & Claude Opus 5.5
 # Date:        15-12-2026
-# Version:     1.1 (the review: untimed schedules, repeating timers, missing devices, the cache, bad rows)
+# Version:     1.2 (3.103.0: the buttons: run, switch on and off, the PIN checked by the plugin)
+#              1.1 (the review: untimed schedules, repeating timers, missing devices, the cache, bad rows)
 import json
 from datetime import datetime
 from types import SimpleNamespace
@@ -235,10 +236,155 @@ def test_the_message_is_declared_hidden():
     assert act and act[0].get("uiPath") == "hidden" and act[0].findtext("CallbackMethod") == "handleAutomationLists"
 
 
-def test_the_message_changes_nothing():
+def test_the_lists_message_changes_nothing():
     import inspect
     src = inspect.getsource(plugin.Plugin.handleAutomationLists)
     assert "changes_state=True" not in src
-    lsrc = inspect.getsource(A)
+    lsrc = inspect.getsource(A.build_lists) + inspect.getsource(A.trigger_when) + inspect.getsource(A.schedule_when)
     for word in ("replaceOnServer", "updateValue", "execute(", "enable(", "delete("):
         assert word not in lsrc, word
+
+
+# ── the buttons (3.103.0) ──
+class _NS:
+    """indigo.schedule / indigo.trigger: records what was asked of it."""
+    def __init__(self, coll, refuse=False):
+        self.coll, self.calls, self.refuse = coll, [], refuse
+
+    def execute(self, ident):
+        self.calls.append(("execute", ident))
+
+    def enable(self, ident, value):
+        self.calls.append(("enable", ident, value))
+        if not self.refuse:
+            self.coll[ident].enabled = value
+
+
+def _ctl_ind(refuse=False):
+    s = _mk("Schedule", id=5, name="Morning", enabled=True)
+    hid = _mk("Schedule", id=6, name="Hidden", remoteDisplay=False)
+    t = _mk("Trigger", id=7, name="Door", enabled=False)
+    ind = _ind(schedules=[s, hid], triggers=[t])
+    ind.schedule = _NS(ind.schedules, refuse)
+    ind.trigger = _NS(ind.triggers, refuse)
+    return ind
+
+
+def test_control_runs_and_switches():
+    ind = _ctl_ind()
+    r, line = A.control(ind, "schedule", 5, "run")
+    assert r["ok"] and ind.schedule.calls == [("execute", 5)] and line == "ran the schedule 'Morning'"
+    r, line = A.control(ind, "trigger", "7", "on")      # the page may send the id as a string
+    assert r == {"ok": True, "enabled": True, "id": 7} and ind.trigger.calls == [("enable", 7, True)]
+    assert line == "switched the trigger 'Door' on"
+    r, line = A.control(ind, "trigger", 7, "on")        # already on: nothing sent, nothing logged
+    assert r["unchanged"] and line is None and len(ind.trigger.calls) == 1
+    r, line = A.control(ind, "schedule", 5, "off")
+    assert r["enabled"] is False and ind.schedules[5].enabled is False
+
+
+def test_control_refuses_what_the_page_never_offers():
+    ind = _ctl_ind()
+    for kind, ident, op in (("variable", 5, "run"), ("actionGroup", 5, "run"), ("schedule", 5, "delete"),
+                            ("schedule", "x", "run"), ("schedule", None, "run")):
+        r, line = A.control(ind, kind, ident, op)
+        assert r["ok"] is False and line is None, (kind, ident, op)
+    r, _ = A.control(ind, "schedule", 99, "run")
+    assert r["ok"] is False and r.get("gone") and "no longer" in r["error"]
+    r, _ = A.control(ind, "schedule", 6, "run")          # set not to show in remote clients
+    assert r["ok"] is False and "remote clients" in r["error"]
+    assert ind.schedule.calls == [] and ind.trigger.calls == []
+
+
+def test_indigo_own_schedules_are_never_listed_or_touched():
+    own = _mk("Schedule", id=8, name="_internal_sunrise_")
+    ind = _ind(schedules=[own, _mk("Schedule", id=9, name="Mine", autoDelete=True)])
+    ind.schedule = _NS(ind.schedules)
+    out = A.build_lists(ind)
+    assert [r["name"] for r in out["schedules"]] == ["Mine"] and out["hidden"] == 0
+    assert out["schedules"][0]["autoDelete"] is True
+    for op in A.OPS:
+        r, line = A.control(ind, "schedule", 8, op)
+        assert r["ok"] is False and line is None
+    assert ind.schedule.calls == []
+
+
+def test_control_says_when_indigo_did_not_switch():
+    ind = _ctl_ind(refuse=True)
+    r, line = A.control(ind, "schedule", 5, "off")
+    assert r["ok"] is False and r["enabled"] is True and line is None
+
+
+class HAction(Action):
+    def __init__(self, body, device=None, ctype="application/json"):
+        super().__init__(body)
+        self.props["headers"] = {"Content-Type": ctype}
+        if device is not None:
+            self.props["headers"]["X-Dashboards-Device"] = device
+
+
+def _ctl_plugin(monkeypatch, pin=""):
+    p = bare_plugin()
+    p.logger = MagicMock()
+    p.control_pin = pin
+    ind = _ctl_ind()
+    monkeypatch.setattr(plugin, "indigo", ind, raising=False)
+    said = []
+    monkeypatch.setattr(plugin, "log", lambda m, level="INFO": said.append(m))
+    return p, ind, said
+
+
+def test_the_control_message_runs_and_logs_who(monkeypatch):
+    p, ind, said = _ctl_plugin(monkeypatch)
+    r = p.handleAutomationControl(HAction({"kind": "schedule", "id": 5, "op": "run"}, "Clive%27s%20iPhone"))
+    assert json.loads(r["content"])["ok"] is True and ind.schedule.calls == [("execute", 5)]
+    assert said == ["[Automation] From Clive's iPhone, the Automation page ran the schedule 'Morning'"]
+    p.handleAutomationControl(HAction({"kind": "trigger", "id": 7, "op": "on"}))
+    assert said[-1] == "[Automation] The Automation page switched the trigger 'Door' on"
+
+
+def test_the_control_message_checks_the_pin_itself(monkeypatch):
+    p, ind, said = _ctl_plugin(monkeypatch, pin="4321")
+    for wrong in (None, "", "1234"):
+        p._pin_locked_until = 0
+        body = json.loads(p.handleAutomationControl(
+            HAction({"kind": "schedule", "id": 5, "op": "run", "pin": wrong}))["content"])
+        assert body["ok"] is False and body["pinWrong"] is True
+    assert ind.schedule.calls == [] and said == []
+    # the half-second lockout holds even the right PIN back, without calling it wrong
+    body = json.loads(p.handleAutomationControl(
+        HAction({"kind": "schedule", "id": 5, "op": "run", "pin": "4321"}))["content"])
+    assert body["pinBusy"] is True and "pinWrong" not in body and ind.schedule.calls == []
+    p._pin_locked_until = 0
+    body = json.loads(p.handleAutomationControl(
+        HAction({"kind": "schedule", "id": 5, "op": "run", "pin": "4321"}))["content"])
+    assert body["ok"] is True and ind.schedule.calls == [("execute", 5)]
+
+
+def test_the_control_message_wants_json_and_hides_a_failure(monkeypatch):
+    p, ind, said = _ctl_plugin(monkeypatch)
+    r = p.handleAutomationControl(HAction({"kind": "schedule", "id": 5, "op": "run"}, ctype="text/plain"))
+    assert r["status"] == 415 and ind.schedule.calls == []
+
+    def boom(*a):
+        raise RuntimeError("secret detail /Users/x")
+    monkeypatch.setattr(A, "control", boom)
+    body = json.loads(p.handleAutomationControl(HAction({"kind": "schedule", "id": 5, "op": "run"}))["content"])
+    assert body["ok"] is False and "secret" not in body["error"]
+
+
+def test_the_lists_say_whether_a_pin_is_asked(monkeypatch):
+    p = bare_plugin()
+    monkeypatch.setattr(A, "build_lists", lambda ind: {"variables": [], "schedules": [], "triggers": [], "hidden": 0})
+    assert json.loads(p.handleAutomationLists(Action({}))["content"])["pin"] is False
+    p.control_pin = "1"
+    assert json.loads(p.handleAutomationLists(Action({}))["content"])["pin"] is True
+    p.control_pin = "8642"
+    assert "8642" not in p.handleAutomationLists(Action({}))["content"]
+
+
+def test_the_control_message_is_declared_hidden():
+    import xml.etree.ElementTree as ET
+    root = ET.parse(plugin.__file__.replace("plugin.py", "Actions.xml")).getroot()
+    act = [a for a in root.findall("Action") if a.get("id") == "automationControl"]
+    assert act and act[0].get("uiPath") == "hidden" and act[0].findtext("CallbackMethod") == "handleAutomationControl"
