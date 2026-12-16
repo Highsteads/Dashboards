@@ -21,9 +21,11 @@
  *                  keeps, a sightings read that failed, and a link the
  *                  recordings cannot be played over are each said, not
  *                  shown as a quiet day; an old answer stops saying "now".
+ *                - (1.4, 3.106.1) a past day is asked again every ten
+ *                  minutes, not every minute (refreshEvery, dueAgain).
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     1.3
+ * Version:     1.4
  */
 (function (root) {
   'use strict';
@@ -367,7 +369,29 @@
     return (loc.protocol || 'http:') + '//' + (loc.hostname || '') + ':' + port + src;
   }
 
+  /* How often the page asks again for the day it shows (3.106.1). Today,
+     or a past day with a recording still being made (one running past
+     midnight), grows every minute. Any other past day changes only when the
+     Synology deletes old recordings, so every ten minutes is plenty. */
+  var REFRESH_MS = 60000, PAST_REFRESH_MS = 10 * 60000;
+  function refreshEvery(dayYmd, todayYmd, day) {
+    if (!dayYmd || dayYmd === todayYmd) return REFRESH_MS;
+    var clips = day && day.clips;
+    if (Array.isArray(clips) && clips.some(function (c) { return c && c.recording; })) return REFRESH_MS;
+    return PAST_REFRESH_MS;
+  }
+  /* Is it time to ask again? A timer tick may land a moment early, so five
+     seconds short counts. Never asked is always due. */
+  function dueAgain(lastAskedMs, nowMs, everyMs) {
+    if (!(lastAskedMs > 0)) return true;
+    return nowMs - lastAskedMs >= everyMs - 5000;
+  }
+
   root.RecordingsView = {
+    refreshEvery: refreshEvery,
+    dueAgain: dueAgain,
+    REFRESH_MS: REFRESH_MS,
+    PAST_REFRESH_MS: PAST_REFRESH_MS,
     esc: esc,
     houseAt: houseAt,
     clock: clock,

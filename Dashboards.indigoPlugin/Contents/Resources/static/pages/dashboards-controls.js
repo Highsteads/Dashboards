@@ -15,7 +15,7 @@
  *                zone.render(d, opts) / zone.bump(id, dir) and the helpers
  * Author:      CliveS & Claude Opus 5.5
  * Date:        23-09-2026
- * Version:     1.8 (a contact state on a device named window, door or contact makes it a contact sensor, so it is checked for silence; isContact exported); 1.7 (an 'unreachable' error reads 'not answering', not 'error'); 1.6 (a zone's temperature is as old as its last temperature report; seed zeros are
+ * Version:     1.9 (3.106.1: the words that rule a contact sensor out are whole words in a name); 1.8 (a contact state on a device named window, door or contact makes it a contact sensor, so it is checked for silence; isContact exported); 1.7 (an 'unreachable' error reads 'not answering', not 'error'); 1.6 (a zone's temperature is as old as its last temperature report; seed zeros are
  *              no reading; no demand state, no "Not calling"; notes expire); 1.5 (one "cannot be believed" rule, not answering included; the zone tile uses it;
  *              server times read in the server's zone); 1.4 (a room held by hand says until when); 1.3 (a run of setpoint taps
  *              sends one command; a gateway that is offline is said at once); 1.2 (only the last setpoint press checks); 1.1 (pressDevice)
@@ -101,12 +101,17 @@
      so "Kitchen_Window" counts (\b treats _ as a letter), and a sensor whose
      type or name says it is a leak, water, motion, presence or occupancy
      sensor is never a contact sensor, whatever else its name says. */
+  /* 3.106.1: in a NAME these are whole words (with a plural s), so "Bleak
+     House Door" or "Waterloo Window" is not a leak or water sensor. A TYPE
+     is camelCase (z2mWaterLeak, zwLeakSensorType), so there they are matched
+     anywhere in it. */
   var NOT_CONTACT = /leak|water|motion|presence|occupancy/i;
+  var NOT_CONTACT_NAME = /(^|[^a-z])(leak|water|motion|presence|occupancy)s?([^a-z]|$)/i;
   function isContact(d) {
     if (!d) return false;
     var typ = String(d.deviceTypeId || ''), name = String(d.name || '');
     if (/contact/i.test(typ)) return true;
-    if (NOT_CONTACT.test(typ) || NOT_CONTACT.test(name)) return false;
+    if (NOT_CONTACT.test(typ) || NOT_CONTACT_NAME.test(name)) return false;
     return !!(d.states && 'contact' in d.states) && /(^|[^a-z])(contact|window|door)([^a-z]|$)/i.test(name);
   }
   function silentHours(d, nowMs) {

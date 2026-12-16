@@ -42,6 +42,8 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_alerts_shared.mjs` | The Alerts rules as the pages see them (2.0, 3.47.0). The |
 | `test_apply_colour.py` | Contract test for Plugin.handleApplyColour — the v2.94.0 endpoint |
 | `test_atomic_write_cleanup.py` | _write_atomic and _copy_atomic leave no temp file behind when |
+| `test_audit_foldins_2026_12_16.mjs` | Regression tests for the audit fold-ins of 3.106.1 (the |
+| `test_audit_foldins_2026_12_16.py` | Regression tests for the server-side audit fold-ins of 3.106.1: |
 | `test_automation_lists.py` | The Automation page's server side (3.102.0): schedules and |
 | `test_automation_view.mjs` | The Automation page (3.102.0). Drives the shipped |
 | `test_battery_pct.py` | Truth-table test for Plugin._battery_pct — the estate's three |

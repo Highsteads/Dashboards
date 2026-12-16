@@ -14,7 +14,7 @@
  *              repaints on a 3-second poll without tearing down animations.
  * Author:      CliveS & Claude Opus 5 (v1.0); Claude Fable 5 (v1.1); Claude Opus 5.5 (v1.2)
  * Date:        10-12-2026
- * Version:     1.11 (a wall panel goes back to the page this screen opens on);
+ * Version:     1.12 (3.106.1: liveness takes a limit that may change); 1.11 (a wall panel goes back to the page this screen opens on);
  *              1.10 (whose device is this: the question and the Menu page's row);
  *              1.9 (wall-panel mode: wake lock, back to Home when idle, night clock);
  *              1.8 (the header's Menu: one slim row on a phone);
@@ -1813,7 +1813,12 @@
   function liveness(opts) {
     var o = opts || {};
     var d = root.document;
-    var staleAfter = o.staleAfterMs > 0 ? o.staleAfterMs : 90000;
+    // staleAfterMs may be a function (3.106.1), for a page whose own pace
+    // changes, as Recordings asks less often for a past day.
+    var staleAfterOf = function () {
+      var v = typeof o.staleAfterMs === 'function' ? o.staleAfterMs() : o.staleAfterMs;
+      return v > 0 ? v : 90000;
+    };
     var now = typeof o.now === 'function' ? o.now : function () { return Date.now(); };
     var last = 0, resumed = 0, born = now(), staleShown = false;
     var bars = [];
@@ -1830,7 +1835,7 @@
     function paint() {
       if (d && d.hidden) return;
       if (!bars.length) collect();
-      var st = livenessState(now() - Math.max(last || born, resumed), staleAfter);
+      var st = livenessState(now() - Math.max(last || born, resumed), staleAfterOf());
       staleShown = st.stale;
       bars.forEach(function (b) {
         if (b.bar.classList) b.bar.classList.toggle('stale', st.stale);
@@ -1861,7 +1866,7 @@
       // once the whole document is there.
       if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', function () { bars = []; paint(); });
     }
-    var timer = setInterval(paint, Math.max(1000, Math.min(5000, staleAfter / 6)));
+    var timer = setInterval(paint, Math.max(1000, Math.min(5000, staleAfterOf() / 6)));
     return {
       mark: mark,
       paint: paint,

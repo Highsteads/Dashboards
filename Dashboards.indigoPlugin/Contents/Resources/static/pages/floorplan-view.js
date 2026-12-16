@@ -14,7 +14,10 @@
  *              counts as not reading, never as off or shut.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     2.8 (review 16-12-2026: a motion or camera sensor named door is
+ * Version:     2.9 (3.106.1: only a sensor with a temperature counts as not
+ *              reading; an on/off door sensor in a motion list is an opening,
+ *              by Night check's rule)
+ *              2.8 (review 16-12-2026: a motion or camera sensor named door is
  *              movement, not an open door; a placed door is drawn as the room reads
  *              it; a temperature sensor 3 hours silent or reading the seed zero is
  *              not reading; a valve or sensor that cannot be read is counted; the
@@ -73,10 +76,15 @@
      opening, and the rest see movement. A name alone is not enough (review
      16-12-2026): "Front Door Motion" and the camera's "Front Door Person"
      are movement, never an open door. */
+  /* 3.106.1: Night check's opening rule (NightCheckView.isOpening) when the
+     page loads it, so an on/off door sensor with no contact type or state
+     (a Z-Wave "Back Door") reads open or closed, not motion or clear. */
   function sensorKind(d) {
     var name = String(d.name || ''), typ = String(d.deviceTypeId || '');
     if (/\b(water|leak)\b/i.test(name)) return 'wet';
     if (typ === 'z2mContactSensor' || typ === 'zwContactSensorType') return 'open';
+    var nc = root.NightCheckView;
+    if (nc && nc.isOpening) return nc.isOpening(d) ? 'open' : 'move';
     var t = tile();
     if (t.isContact) return t.isContact(d) ? 'open' : 'move';
     return /\b(contact|window|door)\b/i.test(name) && !/occupancy|motion|presence|detection/i.test(typ) ? 'open' : 'move';
@@ -171,6 +179,10 @@
     var air = [];
     listed('sensors').forEach(function (d) {
       if (samples(d) === false) return;
+      // 3.106.1: only a device that has a temperature counts. A door or
+      // light sensor in the Sensors list never measures the air, so it is
+      // not "not reading".
+      if (!d.states || !('temperature' in d.states)) return;
       var a = believed(d) && !airStale(d, now) ? airOf(d) : null;
       if (a) { air.push(a); return; }
       sensSkipped++;

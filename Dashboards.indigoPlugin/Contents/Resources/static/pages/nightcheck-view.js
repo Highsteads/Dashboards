@@ -14,7 +14,9 @@
  *              is how a dead sensor lies.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        15-12-2026
- * Version:     1.2 (review 16-12-2026: a window or door sensor of any plugin, by
+ * Version:     1.3 (3.106.1: the words that rule an opening out are whole
+ *              words in a name, so a door named Block or Waterloo counts)
+ *              1.2 (review 16-12-2026: a window or door sensor of any plugin, by
  *              its name and its on/off reading, not only a contact type; other on/off
  *              sensors offered in the chooser; a garage door moving says moving; a
  *              lower-case lock type; the verdict withdrawn when the readings stop)
@@ -37,7 +39,13 @@
   /* Words that make a sensor something other than a window or door,
      whatever its name says: a camera's person at the front door, a doorbell
      press, a motion or leak sensor beside the back door, a freezer door. */
-  var NOT_OPENING = /motion|presence|occupancy|pir|leak|water|person|vehicle|detection|bell|smoke|tamper|freezer|fridge|lock/i;
+  /* 3.106.1: in a NAME these are whole words (with a plural s), so a door
+     called "Block", "Bleak House" or "Waterloo" still counts. A TYPE is
+     camelCase (zwLockType, dahuaDetection), so there they are matched
+     anywhere in it. */
+  var NOT_OPENING_WORDS = 'motion|presence|occupancy|pir|leak|water|person|vehicle|detection|bell|doorbell|smoke|tamper|freezer|fridge|lock';
+  var NOT_OPENING = new RegExp(NOT_OPENING_WORDS, 'i');
+  var NOT_OPENING_NAME = new RegExp('(^|[^a-z])(' + NOT_OPENING_WORDS + ')s?([^a-z]|$)', 'i');
   /* A window or door sensor: a contact type, or a contact state (some
      Zigbee window sensors are a plain z2mSensor with one), as DashControls
      says. Since review 16-12-2026 also any on/off sensor named window, door
@@ -52,7 +60,7 @@
     if (!isBinarySensor(d)) return false;
     var name = String(d.name || '');
     if (!/(^|[^a-z])(contact|window|door)([^a-z]|$)/i.test(name)) return false;
-    return !NOT_OPENING.test(String(d.deviceTypeId || '')) && !NOT_OPENING.test(name);
+    return !NOT_OPENING.test(String(d.deviceTypeId || '')) && !NOT_OPENING_NAME.test(name);
   }
   /* A garage door: a doorState from a device that says garage in its type
      or its name. Appliance Monitor gives a washing machine a doorState too. */

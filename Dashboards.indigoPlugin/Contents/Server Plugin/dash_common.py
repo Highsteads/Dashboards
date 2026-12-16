@@ -7,7 +7,8 @@
 #              importing plugin.py itself.
 # Author:      CliveS & Claude Opus 5.5
 # Date:        07-12-2026 23:15, 23:31 review fixes (1.2)
-# Version:     1.2 (3.77.0: each purifier's own lists, levoit_lists; 1.2 ASCII speeds, "none" dropped)
+# Version:     1.3 (3.106.1: clean_floor_plan can leave out unknown keys for the read)
+#              1.2 (3.77.0: each purifier's own lists, levoit_lists; 1.2 ASCII speeds, "none" dropped)
 
 try:
     import indigo
@@ -223,13 +224,18 @@ def is_not_used(name):
     return bool(_NOT_USED_RE.search(str(name or "")))
 
 
-def clean_floor_plan(raw):
+def clean_floor_plan(raw, dropped=None):
     """(plan or None, error). The store's floorPlan key, cleaned for the page:
     {"width": w, "height": h, "rooms": [{"room", "label", "points", "at"?, "size"?}],
      "shapes": [{"label", "points"}]}. `rooms` tie an outline to a room name
     (two outlines may share one, as a hall and its lobby); `shapes` are
     fixtures such as wardrobes, drawn but not tied to a room. None or {} is
-    no plan."""
+    no plan.
+
+    A key the page never reads is refused by name, as a save must be. With
+    `dropped` (a list, 3.106.1) such keys are left out instead and their
+    places added to the list: the read for the page draws the rest of the
+    plan rather than hiding all of it for one stray key."""
     if raw is None or raw == {}:
         return None, ""
     if not isinstance(raw, dict):
@@ -240,6 +246,9 @@ def clean_floor_plan(raw):
     # the windows simply never appeared.
     def unknown(item, allowed, what):
         extra = sorted(str(k) for k in item if k not in allowed)
+        if extra and dropped is not None:
+            dropped.extend(f"{what}.{k}" for k in extra)
+            return ""
         if extra:
             return f"{what}.{extra[0]} is not one of {', '.join(allowed)}"
         return ""

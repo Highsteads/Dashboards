@@ -11,7 +11,8 @@
                own layout (see mains.html's header for why).
   Author:      CliveS & Claude Opus 5.5
   Date:        14-12-2026
-  Version:     1.3 (review 16-12-2026: follows today past midnight, says when
+  Version:     1.4 (3.106.1: a past day is asked again every ten minutes)
+               1.3 (review 16-12-2026: follows today past midnight, says when
                its list is old or a read failed, waits for a slow Synology,
                uses the house's clock, and tries a failed start again)
 -->
@@ -276,8 +277,11 @@ if (!window.INDIGO_CONFIG || !window.INDIGO_CONFIG.apiKey) { location.href = "in
 
 const RV = window.RecordingsView;
 const CAMCFG = window.CAMERA_CONFIG || {};
-const REFRESH_MS = 60000;            // today's list grows by one recording an hour
-const STALE_MS = 3.5 * REFRESH_MS;   // three refreshes missed: the list is old, and says so
+const REFRESH_MS = RV.REFRESH_MS;    // today's list grows by one recording an hour
+/* A past day is asked again every ten minutes (3.106.1), so the list is old
+   only once three of ITS refreshes are missed. */
+function cadenceMs() { return RV.refreshEvery(dayYmd, today(), day); }
+function staleMs() { return 3.5 * cadenceMs(); }
 const RETRY_MS = 30000;              // a failed first question is asked again
 const $ = id => document.getElementById(id);
 
@@ -300,14 +304,15 @@ let followToday = false;             // the day shown was today when it was chos
 let started = false;                 // the cameras are known
 let skewMs = 0;                      // the plugin's clock less this device's
 let lastGood = 0;                    // when the last good answer came (this device's clock)
+let lastAsked = 0;                   // when the list was last asked for (this device's clock)
 let retryTimer = null;
 const live = window.DashUI && DashUI.liveness
-    ? DashUI.liveness({ bars: ["freshness"], staleAfterMs: STALE_MS }) : null;
+    ? DashUI.liveness({ bars: ["freshness"], staleAfterMs: staleMs }) : null;
 /* The house's clock: the plugin sends its own "now" with every answer, so a
    phone whose clock is wrong does not move where "now" is. */
 function nowMs() { return Date.now() + skewMs; }
 function nowSec() { return Math.floor(nowMs() / 1000); }
-function stale() { return !!lastGood && Date.now() - lastGood > STALE_MS; }
+function stale() { return !!lastGood && Date.now() - lastGood > staleMs(); }
 function noteAnswer(r) {
     if (r && typeof r.now === "number" && isFinite(r.now)) skewMs = r.now * 1000 - Date.now();
     lastGood = Date.now();
@@ -398,6 +403,7 @@ async function ask(body, onWait) {
 async function loadDay(opts) {
     opts = opts || {};
     const mine = ++asking;
+    lastAsked = Date.now();
     if (!opts.quiet) followToday = dayYmd === today();
     if (!opts.quiet) { day = null; seenKind = "all"; $("seen").scrollTop = 0; $("seen-card").hidden = true; }
     if (!opts.quiet && every()) { $("list-card").hidden = true; $("goto").hidden = true; }
@@ -657,12 +663,15 @@ async function start(opts) {
    and an answer that cannot be had makes the top bar say the list is old.
    A page that was showing today moves on to the new day at midnight
    (review 16-12-2026: it used to keep "Today" over yesterday's list). The
-   player is outside the list, so a refresh never stops what is playing. */
+   player is outside the list, so a refresh never stops what is playing.
+   A past day is asked again only every ten minutes (3.106.1); its heading
+   is still redrawn each minute. */
 setInterval(() => {
     if (document.hidden || !started) return;
     const t = today();
     if (followToday && dayYmd !== t) { dayYmd = t; loadDay(); return; }
     drawDay();
+    if (!RV.dueAgain(lastAsked, Date.now(), cadenceMs())) return;
     loadDay({ quiet: !!day });
 }, REFRESH_MS);
 

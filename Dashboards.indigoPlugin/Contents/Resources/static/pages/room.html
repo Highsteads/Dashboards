@@ -553,6 +553,7 @@
     <script src="dashboards-action.js"></script>
     <script src="dashboards-controls.js"></script>
     <script src="capabilities.js"></script>
+    <script src="nightcheck-view.js"></script>   <!-- 3.106.1: the opening rule a door sensor is read by -->
     <script src="floorplan-view.js"></script>   <!-- 3.84.0: the room temperature, chosen as the floor plan chooses it -->
     <script>
     // ── Refresh status: drives Updated / Next refresh in both top + bottom bar.
@@ -1131,8 +1132,10 @@
     // 16-12-2026).
     function _motionWording(d) {
         const fpv = typeof window !== "undefined" ? window.FloorPlanView : null;
+        const ncv = typeof window !== "undefined" ? window.NightCheckView : null;
         const kind = fpv && fpv.sensorKind ? fpv.sensorKind(d)
-            : (/\b(water|leak)\b/i.test(d.name || "") ? "wet" : DashTile.isContact(d) ? "open" : "move");
+            : (/\b(water|leak)\b/i.test(d.name || "") ? "wet"
+               : (ncv ? ncv.isOpening(d) : DashTile.isContact(d)) ? "open" : "move");
         if (kind === "wet")  return { on: "Wet",  off: "Dry"    };
         if (kind === "open") return { on: "Open", off: "Closed" };
         return { on: "Motion", off: "Clear" };

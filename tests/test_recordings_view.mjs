@@ -325,11 +325,11 @@ check(/const blocked = RV\.blockedHere\(window\.DashUI && DashUI\.linkClass \? D
 check(/if \(followToday && dayYmd !== t\) \{ dayYmd = t; loadDay\(\); return; \}/.test(page) &&
       /if \(!opts\.quiet\) followToday = dayYmd === today\(\);/.test(page),
       "a page showing today moves to the new day at midnight");
-check(/setInterval\(\(\) => \{\s*if \(document\.hidden \|\| !started\) return;[\s\S]{0,200}drawDay\(\);\s*loadDay\(\{ quiet: !!day \}\);/.test(page),
-      "and every day shown is looked at again each minute, its heading redrawn");
+check(/setInterval\(\(\) => \{\s*if \(document\.hidden \|\| !started\) return;[\s\S]{0,200}drawDay\(\);\s*if \(!RV\.dueAgain\(lastAsked, Date\.now\(\), cadenceMs\(\)\)\) return;\s*loadDay\(\{ quiet: !!day \}\);/.test(page),
+      "and every day shown is looked at again when due (today each minute), its heading redrawn");
 // 5: liveness and a retried start
 check(/id="freshness" data-live>[\s\S]{0,120}class="live-cadence"/.test(page) &&
-      /DashUI\.liveness\(\{ bars: \["freshness"\], staleAfterMs: STALE_MS \}\)/.test(page) &&
+      /DashUI\.liveness\(\{ bars: \["freshness"\], staleAfterMs: staleMs \}\)/.test(page) &&
       /function noteAnswer\(r\)[\s\S]{0,200}live\.mark\(\)/.test(page), "the top bar turns amber when the list is old");
 check(/if \(opts\.quiet && day\) \{ drawList\(\); return; \}/.test(page), "a failed refresh redraws, so an old list stops saying now");
 check(/function failedStart\(text\)[\s\S]{0,200}setTimeout\(\(\) => start\(\), RETRY_MS\)/.test(page) &&

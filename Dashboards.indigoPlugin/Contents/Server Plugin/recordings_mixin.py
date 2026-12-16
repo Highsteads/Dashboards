@@ -8,7 +8,8 @@
 #              login. Read only: it never changes anything on the recorder.
 # Author:      CliveS & Claude Opus 5.5
 # Date:        14-12-2026
-# Version:     1.3
+# Version:     1.4 (3.106.1: the sign-out uses the plugin's own context, is skipped when the
+#              Synology was just down, and never holds shutdown past about 2 s)
 #
 # 1.3 (review 16-12-2026): the Synology and SQL Logger work runs on the
 # plugin's off-path pool, never the dispatch thread; a failed read says so;
@@ -341,21 +342,39 @@ class RecordingsMixin:
 
     def _ss_logout(self, url=None, sid=None):
         """Sign a Surveillance Station session out, quickly and quietly.
-        With no arguments, the current one (the plugin's shutdown)."""
+        With no arguments, the current one (the plugin's shutdown).
+
+        3.106.1: it uses the plugin's own connection rule (_ss_context), is
+        skipped when the Synology did not answer in the last SS_DOWN_BACKOFF
+        seconds, and the whole sign-out, address lookup included, runs on a
+        daemon thread that is waited for SS_LOGOUT_TIMEOUT_S at most. The
+        urlopen timeout does not cover a slow address lookup, so on its own
+        it could hold the plugin's shutdown far longer."""
         if url is None:
             with self._ss_lock:
                 url, sid, self._ss_sid = self.ss_url, self._ss_sid, None
         if not (url and sid):
             return
-        try:
-            req = urllib.request.Request(f"{url}/webapi/entry.cgi", data=urllib.parse.urlencode(
-                {"api": "SYNO.API.Auth", "version": 6, "method": "logout",
-                 "session": "SurveillanceStation", "_sid": sid}).encode())
-            ctx = ssl._create_unverified_context() if url.startswith("https") else None
-            with urllib.request.urlopen(req, context=ctx, timeout=SS_LOGOUT_TIMEOUT_S) as r:
-                r.read(65536)
-        except Exception as exc:
-            self.logger.debug("[Recordings] sign-out: " + scrub(exc, sid))
+        if time.time() - self._ss_down_at < SS_DOWN_BACKOFF:
+            self.logger.debug("[Recordings] sign-out skipped: the Synology did not answer a moment ago")
+            return
+        ctx = self._ss_context(url)
+
+        def send():
+            try:
+                req = urllib.request.Request(f"{url}/webapi/entry.cgi", data=urllib.parse.urlencode(
+                    {"api": "SYNO.API.Auth", "version": 6, "method": "logout",
+                     "session": "SurveillanceStation", "_sid": sid}).encode())
+                with urllib.request.urlopen(req, context=ctx, timeout=SS_LOGOUT_TIMEOUT_S) as r:
+                    r.read(65536)
+            except Exception as exc:
+                try:
+                    self.logger.debug("[Recordings] sign-out: " + scrub(exc, sid))
+                except Exception:
+                    pass
+        t = threading.Thread(target=send, daemon=True, name="dashboards-ss-signout")
+        t.start()
+        t.join(SS_LOGOUT_TIMEOUT_S)
 
     def _ss_enabled(self):
         return bool(self.ss_url and self.ss_user and self.ss_password)
@@ -365,11 +384,13 @@ class RecordingsMixin:
             self._ss_secret = os.urandom(32)
         return self._ss_secret
 
-    def _ss_context(self):
+    def _ss_context(self, url=None):
         # A Synology's own certificate is self-signed, and the recorder is on
         # the owner's network by its address, so the certificate is not
         # checked; https still keeps the login off the wire in the clear.
-        return ssl._create_unverified_context() if self.ss_url.startswith("https") else None
+        # `url` is for signing out an old address after a change (3.106.1).
+        url = self.ss_url if url is None else url
+        return ssl._create_unverified_context() if url.startswith("https") else None
 
     # ── the Web API ───────────────────────────────────────────────────
     def _ss_url_for(self, params):
