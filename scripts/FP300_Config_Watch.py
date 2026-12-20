@@ -16,9 +16,12 @@
 #              presence — i.e. the next time somebody is in the room. It also
 #              watches powerOutageCount, the early sign a sensor has been reset.
 # Author:      CliveS & Claude Fable 5.1, Claude Opus 5.5, Claude Sonnet 5.5
-# Date:        19-12-2026 15:25
-# Version:     1.13
+# Date:        20-12-2026 16:05
+# Version:     1.14
 #
+# v1.14 (20-12-2026): the Dining Room Presence Sensor (1570416666, an FP300 fitted 20-12-2026
+#   in place of the FP1) joins TEMP_SENSOR_IDS, so it reports temperature and humidity every
+#   10 minutes like the others.
 # v1.13 (19-12-2026): the Utility Room Presence Sensor (1375665397, fitted 19-12-2026) joins
 #   TEMP_SENSOR_IDS, so it reports temperature and humidity every 10 minutes like the others.
 #   Its presence settings stay at the factory values, as the kitchen sensors' do.
@@ -139,6 +142,7 @@ TEMP_SENSOR_IDS = [
     623198824,    # Bedroom 1 Headboard Presence Sensor
     1881897017,   # Bedroom 1 Wall Presence Sensor
     1375665397,   # Utility Room Presence Sensor (19-12-2026)
+    1570416666,   # Dining Room Presence Sensor (20-12-2026)
 ]
 
 # The z2m model this watch understands. Used ONLY to work out the denominator:

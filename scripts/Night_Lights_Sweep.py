@@ -13,9 +13,11 @@
 #              written to catch exactly that at dawn, but it was attached to no
 #              trigger until 14-09-2026 and had never once run, so on 27-08 there
 #              was nothing downstream to stop it. This closes that gap.
-# Author:      CliveS & Claude Opus 5; Claude Opus 5.5 (2.0, 2.1)
-# Date:        19-12-2026 15:20
-# Version:     2.1
+# Author:      CliveS & Claude Opus 5; Claude Opus 5.5 (2.0, 2.1, 2.2)
+# Date:        20-12-2026 16:05
+# Version:     2.2
+# v2.2 (20-12-2026) - the dining room zone reads the new Aqara FP300 (1570416666) in place
+#   of the FP1 (631401728), which is being taken out.
 # v2.1 (19-12-2026) - the Utility Room Presence Sensor (1375665397) joins the kitchen
 #   zone, so someone in the utility room holds the kitchen lights.
 #
@@ -269,7 +271,7 @@ ZONES = {
                     24644862],    # Kitchen Cupboard Lights
     },
     "dining_room": {
-        "sensors": [631401728],   # Dining Room Presence Sensor
+        "sensors": [1570416666],  # Dining Room Presence Sensor (FP300, 20-12-2026)
         "lights":  [1519699078],  # Dining Room Light
     },
     "garage": {
