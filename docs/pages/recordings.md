@@ -13,7 +13,7 @@ The page only reads from the Synology. It never changes a recording, a setting o
 ## Setting it up
 
 1. In Surveillance Station, make a user of its own for the dashboards, and give it a privilege profile that allows live view and playback only. A user with no profile signs in but sees no cameras.
-2. Give the plugin the Synology's address, that user and its password: `SYNOLOGY_SS_URL` (such as `https://192.168.1.20:5001`), `SYNOLOGY_SS_USER` and `SYNOLOGY_SS_PASSWORD` in `IndigoSecrets.py`, or the Synology fields in **Plugins > Dashboards > Configure**.
+2. Give the plugin the Synology's address, that user and its password: `SYNOLOGY_SS_URL` (such as `https://192.168.1.20:5001`), `SYNOLOGY_SS_USER` and `SYNOLOGY_SS_PASSWORD` in `IndigoSecrets.py`, or the Synology fields in **Plugins > Dashboards > Configure**. Use the `https://` address: with `http://` the login crosses your network unprotected, and the event log says so once.
 3. Restart the plugin. The Recordings tile and buttons appear once all three are set.
 
 A camera is matched to its Synology channel by its address, so a camera the Synology does not record (a doorbell with no channel, say) has no recordings to show.

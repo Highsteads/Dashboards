@@ -200,6 +200,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_pv_string_sanity.py` | The solarStringHours reader must reject the impossible |
 | `test_record_tour.py` | tools/record_tour.py: the tour script names real pages, the |
 | `test_recordings.py` | Recordings playback (3.93.0): the Synology client, the |
+| `test_recordings_3_106_2.py` | Dashboards 3.106.2, the two small leftovers of the 16-Dec review |
 | `test_recordings_review_2026_12_16.py` | Regression tests for the Recordings findings of the Dashboards |
 | `test_recordings_view.mjs` | Node contract test for RecordingsView (recordings-view.js), the |
 | `test_reflector_block.mjs` | Contract test for "refuse the reflector" (v3.1.0). Indigo |

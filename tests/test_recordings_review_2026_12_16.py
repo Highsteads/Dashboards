@@ -157,7 +157,7 @@ def test_a_stream_failure_is_worded_not_a_class_name(monkeypatch):
     p = make_plugin(monkeypatch, nas)
 
     def refuse(req, context=None, timeout=None):
-        if "Stream" in getattr(req, "full_url", ""):
+        if b"Stream" in (getattr(req, "data", None) or b""):
             raise urllib.error.HTTPError(req.full_url, 503, "busy", {}, None)
         return nas(req, context, timeout)
     monkeypatch.setattr(rm.urllib.request, "urlopen", refuse)

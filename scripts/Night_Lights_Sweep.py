@@ -13,9 +13,11 @@
 #              written to catch exactly that at dawn, but it was attached to no
 #              trigger until 14-09-2026 and had never once run, so on 27-08 there
 #              was nothing downstream to stop it. This closes that gap.
-# Author:      CliveS & Claude Opus 5; Claude Opus 5.5 (2.0)
-# Date:        07-12-2026 22:12
-# Version:     2.0
+# Author:      CliveS & Claude Opus 5; Claude Opus 5.5 (2.0, 2.1)
+# Date:        19-12-2026 15:20
+# Version:     2.1
+# v2.1 (19-12-2026) - the Utility Room Presence Sensor (1375665397) joins the kitchen
+#   zone, so someone in the utility room holds the kitchen lights.
 #
 # v2.0 (07-12-2026, four-plugin review F94 and F108) - three standing faults are
 #   said once per change, not on every 2-minute tick: a zone with no readable
@@ -261,7 +263,8 @@ ZONES = {
     },
     "kitchen": {
         "sensors": [557577796,    # Kitchen Left Presence Sensor
-                    1459746226],  # Kitchen Right Presence Sensor
+                    1459746226,   # Kitchen Right Presence Sensor
+                    1375665397],  # Utility Room Presence Sensor (FP300, through the kitchen)
         "lights":  [367205956,    # Kitchen Spot Lights
                     24644862],    # Kitchen Cupboard Lights
     },

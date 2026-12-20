@@ -8,8 +8,11 @@
 #              login. Read only: it never changes anything on the recorder.
 # Author:      CliveS & Claude Opus 5.5
 # Date:        14-12-2026
-# Version:     1.4 (3.106.1: the sign-out uses the plugin's own context, is skipped when the
-#              Synology was just down, and never holds shutdown past about 2 s)
+# Version:     1.5 (3.106.2: the stream request is a POST, so the session id is never in a
+#              URL; an http:// Synology address is warned about once)
+#
+# 1.4 (3.106.1): the sign-out uses the plugin's own context, is skipped when the
+# Synology was just down, and never holds shutdown past about 2 s.
 #
 # 1.3 (review 16-12-2026): the Synology and SQL Logger work runs on the
 # plugin's off-path pool, never the dispatch thread; a failed read says so;
@@ -35,6 +38,8 @@
 #   SYNO.SurveillanceStation.Recording v6 Stream (recordingId, dsId) -> 206
 #     video/mp4 with Accept-Ranges, honouring Range; moov comes first, so a
 #     recording still being written plays up to now. v5 Stream answers 103.
+#     (20-12-2026: a POST with the parameters in its body gets the same 206
+#     and honours Range; with no session id at all it answers error 105.)
 # A user with no profile signs in but lists no cameras (Info userPriv 0).
 
 import hashlib
@@ -334,6 +339,12 @@ class RecordingsMixin:
             if changed:
                 self._ss_sid, self._ss_cams, self._ss_oldest = None, None, None
                 self._ss_login_failed, self._ss_down_at = (0.0, ""), 0.0
+        if changed and url.startswith("http://"):
+            # Said once per address (3.106.2): it works, but the login then
+            # crosses the network as plain text.
+            self.logger.warning("[Recordings] The Synology address starts with http://, so its login "
+                                "crosses the network unprotected. Use https:// and the Synology's "
+                                "https port (5001 unless it was changed).")
         if old and old[0] and old[1]:
             # The old session is signed out in the background: the Synology
             # would otherwise keep it idle until it timed out.
@@ -393,8 +404,13 @@ class RecordingsMixin:
         return ssl._create_unverified_context() if url.startswith("https") else None
 
     # ── the Web API ───────────────────────────────────────────────────
-    def _ss_url_for(self, params):
-        return f"{self.ss_url}/webapi/entry.cgi?" + urllib.parse.urlencode(params)
+    def _ss_post_request(self, params, headers=None):
+        """A POST to entry.cgi with every parameter in the body, so the
+        password and session id never sit in a URL (where a proxy or the
+        Synology's own access log could keep them)."""
+        return urllib.request.Request(f"{self.ss_url}/webapi/entry.cgi",
+                                      data=urllib.parse.urlencode(params).encode(),
+                                      headers=headers or {})
 
     def _ss_post_json(self, params):
         """A POST to entry.cgi (measured 14-12-2026: every call here takes
@@ -405,8 +421,7 @@ class RecordingsMixin:
         if time.time() - self._ss_down_at < SS_DOWN_BACKOFF:
             raise SynologyProblem("the Synology did not answer")
         try:
-            req = urllib.request.Request(f"{self.ss_url}/webapi/entry.cgi",
-                                         data=urllib.parse.urlencode(params).encode())
+            req = self._ss_post_request(params)
             with urllib.request.urlopen(req, context=self._ss_context(), timeout=SS_TIMEOUT_S) as r:
                 reply = json.loads(r.read(4 * 1024 * 1024))
         except SynologyProblem:
@@ -854,11 +869,13 @@ class RecordingsMixin:
         for attempt in (1, 2):
             try:
                 sid = self._ss_session(stale=sid if attempt == 2 else None)
-                req = urllib.request.Request(
-                    self._ss_url_for({"api": "SYNO.SurveillanceStation.Recording", "version": 6,
-                                      "method": "Stream", "recordingId": int(rec_id), "dsId": 0,
-                                      "_sid": sid}),
-                    headers={"Range": want.strip()} if want else {})
+                # A POST like every other call (3.106.2): the Stream answers
+                # a POST with the same 206 and honours its Range (measured
+                # 20-12-2026), so the session id stays out of the URL.
+                req = self._ss_post_request(
+                    {"api": "SYNO.SurveillanceStation.Recording", "version": 6,
+                     "method": "Stream", "recordingId": int(rec_id), "dsId": 0, "_sid": sid},
+                    headers={"Range": want.strip()} if want else None)
                 resp = urllib.request.urlopen(req, context=self._ss_context(), timeout=30)
             except Exception as exc:
                 # One line per stream would fill the log while the Synology is

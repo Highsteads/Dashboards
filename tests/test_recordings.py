@@ -77,10 +77,10 @@ class FakeNAS:
         self.calls.append((q, headers))
         if self.down:
             raise OSError(f"timed out reaching {url}?{query}")
-        if q.get("method") == "Stream" and q["_post"]:
-            raise AssertionError("a stream is a GET, so the browser's range can be passed on")
-        if q.get("method") != "Stream" and not q["_post"]:
-            raise AssertionError("a JSON call must be a POST, keeping the login out of URLs")
+        if not q["_post"]:
+            # every call, the stream included since 3.106.2, is a POST, so the
+            # login and session id never sit in a URL
+            raise AssertionError("a Synology call must be a POST, keeping the login out of URLs")
         api, method = q.get("api"), q.get("method")
         if api == "SYNO.API.Auth" and method == "login":
             if q.get("passwd") != "pw":
@@ -433,7 +433,7 @@ def test_stream_cut_short_by_the_nas_is_not_an_exception(monkeypatch):
 
     def cut(req, context=None, timeout=None):
         r = real(req, context, timeout)
-        if "Stream" in req.full_url:
+        if b"Stream" in (req.data or b""):
             s = Short(b"", headers=r.headers)
             return s
         return r

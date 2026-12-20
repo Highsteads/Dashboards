@@ -11,8 +11,14 @@
 #              doubles as the feed for the Dashboards alerts page.
 #              Errors alert; warnings are recorded and shown but never pushed.
 # Author:      CliveS & Claude Opus 5.5
-# Date:        15-12-2026 08:00
-# Version:     2.5
+# Date:        20-12-2026 11:55
+# Version:     2.6
+# v2.6 - 20-12-2026: a credential in a URL query (token=, user=, key=, apikey=,
+#   password=...) is redacted by its shape as well as by its IndigoSecrets value.
+#   The Pushover plugin logged its app token in a sounds.json URL when DNS was
+#   down after the 20-12 restart; that token lives in the plugin's own settings,
+#   not IndigoSecrets, so v2.0's value list could not catch it and the warning
+#   reached the state file whole.
 # v2.5 - 15-12-2026: the run summary line ("N new, M unresolved") is an ordinary
 #   line, not a Warning. The alert itself is the Pushover and email, and the errors
 #   it names are already in the log, so a Warning here only counted them twice.
@@ -477,13 +483,20 @@ def secret_values(module=None):
 SECRET_VALUES = secret_values()
 
 
+# A credential carried as a URL query parameter (v2.6). Only the value goes; the
+# parameter name and the rest of the URL stay, since they carry the diagnosis.
+_QUERY_SECRET_RE = re.compile(
+    r"([?&](?:token|access_token|user|key|apikey|api_key|password|passwd|pass|"
+    r"secret|auth|sig|signature)=)[^&\s\"'()<>]+", re.IGNORECASE)
+
+
 def redact(text, values=None):
     """`text` with every credential value replaced by <redacted>."""
     text = str(text or "")
     for value in (SECRET_VALUES if values is None else values):
         if value in text:
             text = text.replace(value, REDACTED)
-    return text
+    return _QUERY_SECRET_RE.sub(lambda m: m.group(1) + REDACTED, text)
 
 
 def scrub_state(state, values=None):
