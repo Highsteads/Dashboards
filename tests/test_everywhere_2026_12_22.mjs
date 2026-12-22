@@ -346,4 +346,56 @@ process.env.TZ = HOME_TZ || "Europe/London";
           read("timeline.html").includes("replayDay(selDate) + asAtWords("));
 }
 
+// Cost's month, when the plugin names none, is the house's.
+{
+    process.env.TZ = "America/New_York";
+    const w = world(LONDON);
+    const real = w.DashUI.houseDate;
+    w.DashUI.houseDate = () => new Date(2031, 4, 1, 0, 30);
+    const said = {};
+    Object.assign(w, { setText: (id, v) => { said[id] = v; }, setTile() {}, setBar() {}, gbp: String,
+                       serverMonthKey: () => null, MIN_PROJECTION_DAYS: 5, renderChart30() {}, renderChartCum() {}, renderMix() {} });
+    vm.runInContext(fn(read("cost.html"), "renderMonth"), w);
+    w.renderMonth({});
+    check("Cost's spare month is the house's", /^May 2031:/.test(said["month-sub"] || ""));
+    w.DashUI.houseDate = real;
+    process.env.TZ = HOME_TZ || "Europe/London";
+}
+// Home: a second free hour drops its weekday only on the same day.
+{
+    const w = world(LONDON);
+    w.DashCalc = { sessionRange: s => (new Date(s).getUTCDate() === 22 ? "Tue" : "Wed") + " 12:00-13:00" };
+    vm.runInContext(fn(read("index.html"), "freeHourRanges"), w);
+    const free = (d, h) => ({ isHappyHour: true, startMs: Date.UTC(2026, 11, d, h), endMs: Date.UTC(2026, 11, d, h + 1) });
+    check("two free hours on two days keep both weekdays",
+          w.freeHourRanges([free(22, 12), free(23, 12)], 0).join("|") === "Tue 12:00-13:00|Wed 12:00-13:00");
+    check("two on one day name it once",
+          w.freeHourRanges([free(22, 12), free(22, 14)], 0).join("|") === "Tue 12:00-13:00|12:00-13:00");
+}
+// Nights, once the watch has stopped: the night is named by its date and year.
+{
+    const bits = {};
+    const bit = () => ({ textContent: "", innerHTML: "", addEventListener() {} });
+    const el = { innerHTML: "", querySelector: s => (bits[s] = bits[s] || bit()), querySelectorAll: () => [] };
+    const w = world(LONDON, ["timeline-views.js"], { DashUI: {
+        yearTail: y => (Number(y) === 2027 ? "" : " " + y), esc: String,
+        message: async () => ({ dates: ["2026-12-20"], labels: {}, rooms: {}, ageSeconds: 9e6 }),
+        poll: f => { f(); return { stop() {} }; } } });
+    const views = w.TimelineViews;
+    views.nights(el, () => {}).show();
+    await new Promise(r => setTimeout(r, 20));
+    check("a stale night's short date has its year", / 2026$/.test((bits[".n-dlabel"] || {}).textContent || ""));
+    check("and its long date", / 2026$/.test((bits[".n-dsub"] || {}).textContent || ""));
+}
+// Savings says the year its prices were read, when it is not this one.
+{
+    process.env.TZ = "Europe/London";
+    const w = world(LONDON, ["dashboards-ui.js", "savings-view.js"]);
+    w.DashUI.yearTail = y => (Number(y) === 2027 ? "" : " " + y);
+    const html = w.SavingsView._t.notesCard({ first: "2026-03-27", last: "2026-11-20",
+        rates: { fetched: Date.UTC(2026, 11, 20, 12) / 1000, products: {} } }, {});
+    check("the day the prices were read carries its year", /read 20 December 2026\./.test(html));
+    process.env.TZ = HOME_TZ || "Europe/London";
+}
+
 done();
