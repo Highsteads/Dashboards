@@ -147,7 +147,7 @@ console.log("\nmeter: the 24-hour chart survives the next poll");
         DEV_ID: 5,
         document: { getElementById: id => els[id] || null },
         esc: s => String(s),
-        sparkline: pts => `<svg data-n="${pts.length}"></svg>`,
+        sparkline: res => `<svg data-n="${res.points.length}"></svg>`,
         post: async () => ({ points: [1, 2, 3] }),
     };
     vm.createContext(box);

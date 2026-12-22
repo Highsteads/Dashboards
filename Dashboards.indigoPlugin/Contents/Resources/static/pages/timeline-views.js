@@ -264,7 +264,9 @@
        at the share of it spent on, not at the average of its records. A
        stretch with no record at all (res.gaps) is a break in the line.
        latest is the newest reading {v, t}, and lastAt its time. A reply from
-       an older plugin has no last values and is drawn from its averages. */
+       an older plugin has no last values and is drawn from its averages.
+       holds marks a value nothing was written after until the next point: the
+       Meter page draws it flat to there. */
     function chartSeries(res, nowS) {
         const end = Number(res && res.now) > 0 ? Number(res.now) : nowS;
         const start = end - (Number(res && res.hours) || 24) * 3600;
@@ -281,7 +283,7 @@
             pts.push({ t, avg: share && p.on != null ? p.on : p.avg, min: p.min, max: p.max });
             const after = p.t + step, next = slots[i + 1];
             if (p.last != null && step && after > start && after < end && (!next || next.t > after)) {
-                pts.push({ t: after, avg: p.last, min: p.last, max: p.last });
+                pts.push({ t: after, avg: p.last, min: p.last, max: p.last, holds: true });
             }
         });
         const b = res && res.before;
@@ -292,7 +294,7 @@
         else if (z) latest = { v: z.avg, t: pts[pts.length - 1].t };
         else if (carried) latest = { v: b.v, t: Number(b.t) || null };
         if (carried && (!pts.length || pts[0].t > start)) {
-            pts.unshift({ t: start, avg: b.v, min: b.v, max: b.v });
+            pts.unshift({ t: start, avg: b.v, min: b.v, max: b.v, holds: true });
         }
         if (pts.length && latest && latest.v != null && pts[pts.length - 1].t < end) {
             pts.push({ t: end, avg: latest.v, min: latest.v, max: latest.v });
@@ -1030,7 +1032,8 @@
         };
     }
 
-    root.TimelineViews = { nights: Nights, chart: Chart_, diary: Diary,
+    // chartSeries is shared with the Meter page: one rule for what a reading holds.
+    root.TimelineViews = { nights: Nights, chart: Chart_, diary: Diary, chartSeries,
                            _t: { presenceAge, isTemperature, chartSeries, onShare, timeTicks, compareLabel, compareShift, gridTimes,
                                  onGrid, timeMean, axisIds, csvCell, csvText, localStamp, utcStamp, fileName,
                                  spanWords, isOpening, onWords, scaleWords } };

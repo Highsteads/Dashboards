@@ -217,6 +217,7 @@ details[open] summary{margin-bottom:6px}
 <script src="dashboards-auth.js"></script>
 <script src="dashboards-ui.js"></script>
 <script src="dashboards-gate.js"></script>
+<script src="timeline-views.js"></script>
 <script>
 const POLL_INTERVAL_MS = 30000;
 const DEV_ID = parseInt(new URLSearchParams(location.search).get("id") || "0", 10);
@@ -256,38 +257,40 @@ function hhmm(epoch, withDay) {
 /* ── the sparkline ───────────────────────────────────────────────────────────
    A flat line, a square wave and a slow sag say completely different things
    about what a plug is feeding, which is the whole reason this chart is here. */
-/* Each point is the average of its few minutes, and carries the last reading
-   in them. Where nothing was written after it, that reading stands until the
-   next point: the line used to slope from one average to the next across hours
-   when nothing had changed. */
-function heldLine(pts, step) {
-    const out = [];
-    pts.forEach((p, i) => {
-        out.push({ t: p.t, v: p.avg });
-        const next = pts[i + 1];
-        if (step > 0 && next && next.t > p.t + step && p.last !== null && p.last !== undefined) {
-            out.push({ t: p.t + step, v: p.last }, { t: next.t, v: p.last });
-        }
-    });
-    return out;
-}
-function sparkline(points, colourVar, dp, step) {
-    const pts = (points || []).filter(p => p.avg !== null && p.avg !== undefined);
-    if (pts.length < 2)
+/* The points come from the Timeline's own rule (chartSeries in
+   timeline-views.js), so the two pages say the same: the chart runs from 24
+   hours ago to now, opens at the value held from before it, and holds each last
+   reading until the next one, because a value that has not changed is still that
+   value. The line used to slope from one average to the next across hours when
+   nothing had been written, and stopped at the last thing that was. */
+function sparkline(res, colourVar, dp) {
+    const S = TimelineViews.chartSeries(res, Date.now() / 1000);
+    const known = S.pts.filter(p => p.avg !== null && p.avg !== undefined);
+    if (known.length < 2)
         return `<div class="empty">Not enough history yet to draw a line.</div>`;
     const W = 600, H = 110, PAD = 4;
-    const xs = pts.map(p => p.t);
-    const t0 = Math.min(...xs), t1 = Math.max(...xs);
-    let lo = Math.min(...pts.map(p => (p.min === null || p.min === undefined) ? p.avg : p.min));
-    let hi = Math.max(...pts.map(p => (p.max === null || p.max === undefined) ? p.avg : p.max));
+    const t0 = S.start, t1 = S.end;
+    let lo = Math.min(...known.map(p => (p.min === null || p.min === undefined) ? p.avg : p.min));
+    let hi = Math.max(...known.map(p => (p.max === null || p.max === undefined) ? p.avg : p.max));
+    const low = lo, high = hi;
     // A dead-flat series has no range to scale against and every point would
     // land on one edge. Open a small window round it so the line sits centred.
-    if (hi - lo < 1e-9) { const c = hi || 1; lo = c - Math.abs(c) * 0.05 - 0.5; hi = c + Math.abs(c) * 0.05 + 0.5; }
+    if (hi - lo < 1e-9) { const room = Math.abs(hi) * 0.05 + 0.5; lo -= room; hi += room; }
     const span = (t1 - t0) || 1;
     const x = t => PAD + ((t - t0) / span) * (W - PAD * 2);
     const y = v => PAD + (1 - (v - lo) / (hi - lo)) * (H - PAD * 2);
-    const d = heldLine(pts, step).map((p, i) => (i ? "L" : "M") + x(p.t).toFixed(1) + " " + y(p.v).toFixed(1)).join(" ");
-    const area = d + ` L${x(t1).toFixed(1)} ${H - PAD} L${x(t0).toFixed(1)} ${H - PAD} Z`;
+    // A stretch the logger was not running for is a break in the line.
+    const runs = [];
+    let run = null;
+    for (const p of S.pts) {
+        if (p.avg === null || p.avg === undefined) { run = null; continue; }
+        if (!run) runs.push(run = []);
+        run.push(p);
+    }
+    const spot = (t, v) => x(t).toFixed(1) + " " + y(v).toFixed(1);
+    const lineOf = r => "M" + r.map((p, i) => (i && r[i - 1].holds ? spot(p.t, r[i - 1].avg) + " L" : "") + spot(p.t, p.avg)).join(" L");
+    const d = runs.map(lineOf).join(" ");
+    const area = runs.map(r => lineOf(r) + ` L${x(r[r.length - 1].t).toFixed(1)} ${H - PAD} L${x(r[0].t).toFixed(1)} ${H - PAD} Z`).join(" ");
     const crossesMidnight =
         DashUI.houseDate(t0 * 1000).toDateString() !== DashUI.houseDate(t1 * 1000).toDateString();
     const mid = (lo + hi) / 2;
@@ -295,11 +298,9 @@ function sparkline(points, colourVar, dp, step) {
         `<line class="grid" x1="0" y1="${y(v).toFixed(1)}" x2="${W}" y2="${y(v).toFixed(1)}"/>`).join("");
     // The last reading, not the average of the minutes it fell in: a plug that
     // had just gone from 1.8 kW to nothing was given the figure between.
-    const end = pts[pts.length - 1];
-    const last = end.last !== null && end.last !== undefined ? end.last : end.avg;
     return `<div class="spark-head">
-        <span>low <b>${num(lo, dp)}</b> &middot; high <b>${num(hi, dp)}</b></span>
-        <span>last logged <b>${num(last, dp)}</b></span>
+        <span>low <b>${num(low, dp)}</b> &middot; high <b>${num(high, dp)}</b></span>
+        <span>last logged <b>${num(S.latest.v, dp)}</b></span>
       </div>
       <svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
         ${grid}
@@ -691,7 +692,7 @@ async function drawHistory(d) {
             const r = await post("historyQuery",
                 { action: "series", deviceId: DEV_ID, state: state, hours: 24, maxPoints: 180 });
             put(elId, `<div class="gauge-lab" style="margin-top:10px">${label}</div>`
-                + sparkline(r.points, colour, dp, r.bucketSeconds));
+                + sparkline(r, colour, dp));
             drawn++;
         } catch (e) {
             put(elId, `<div class="gauge-lab" style="margin-top:10px">${label}</div>

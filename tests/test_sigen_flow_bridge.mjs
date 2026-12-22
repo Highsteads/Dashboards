@@ -292,6 +292,40 @@ const SLOTS = [
           "the page passes the house's date");
 }
 
+// ── a day the half hours do not cover ────────────────────────────────────
+// They go back a week, to the same time of day. The oldest day was drawn from
+// the hours that were there: 0.03 kWh bought on a day that bought 32.
+{
+    const RealDate = Date, at = new RealDate(2026, 9, 29, 16, 5, 0).getTime();
+    class Clock extends RealDate {
+        constructor(...a) { super(...(a.length ? a : [at])); }
+        static now() { return at; }
+    }
+    const p2 = n => String(n).padStart(2, "0");
+    const local = ms => { const d = new RealDate(ms); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:00`; };
+    const slots = [];                                   // half hours of 0.5 kWh bought, from a week ago to now
+    for (let t = at - 168 * 3600e3; t <= at; t += 1800e3) slots.push({ start: local(t - 1800e3), t: local(t), import_kwh: 0.5, home_kwh: 0.5 });
+    const records = [20, 21, 22, 23].map(d => ({ date: `2026-10-${d}`, grid_import_kwh: 30 + d }));
+    // As the card asks: half hours first, and the day's record if there are none.
+    const day = async d => {
+        ctx.Date = Clock;
+        const b = new B.Bridge({ message: (name, body) => Promise.resolve(/history/.test(JSON.stringify([name, body])) ? { slots } : { records }), wx: null });
+        b.status = STATUS;
+        const ask = period => b.hass().callWS({ type: "recorder/statistics_during_period", period, types: ["change"],
+            start_time: new RealDate(2026, 9, d).toISOString(), end_time: new RealDate(2026, 9, d + 1).toISOString(), statistic_ids: [E.statImport] });
+        let from = "half hours", st = await ask("5minute");
+        if (!(st[E.statImport] || []).length) { from = "record"; st = await ask("day"); }
+        ctx.Date = RealDate;
+        return from + " " + (st[E.statImport] || []).reduce((a, r) => a + r.change, 0);
+    };
+    checkEq(await day(23), "half hours 24", "a day the half hours cover from its start is drawn from them");
+    checkEq(await day(22), "record 52", "the oldest day, only part there, is its daily record");
+    checkEq(await day(20), "record 50", "and so is a day before them all, which used to say nothing was recorded");
+    checkEq(await day(29), "half hours 16", "today so far is half hours");
+    check(/if \(period === '5minute' && !ids\.some\(id => result\[id\]\?\.length\)\) result = await fetchStatistics\(period = 'day'\);/.test(CARD)
+          && /day: 'daily' \}\[period\]/.test(CARD), "the card asks for the record, and says it is daily data");
+}
+
 // ── solar forecast ───────────────────────────────────────────────────────
 {
     const f = T.solarForecast(STATUS.hourly_forecast, NOW).sigenergy_manager.wh_hours;

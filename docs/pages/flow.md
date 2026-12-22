@@ -32,12 +32,12 @@ The picture and the card are the [Sigenergy Flow Card](https://github.com/jyaven
 
 **Power metrics**: the day from midnight, with what supplies the house (solar, battery discharging, grid import) above the line and what uses it (house, battery charging, export, car) below. The rest of the day is a dashed forecast: solar from SigenEnergyManager's forecast, the house from its average at each hour over the last seven days. The lines are steps, because the history is one average per half hour: each average holds as a flat bar rather than sloping to the next, so a stop shows as a stop. Hover or tap for the values at any time. Sunrise and sunset are underneath, the same two times Home shows, from the weather file.
 
-**Energy statistics**: where the energy went over a day, week, month, year or all time, as a diagram from sources on the left to uses on the right. The figures are the records' own totals, and the house's is what the others leave over. How much went from which to which is an estimate. Tap a block to see its split: where a day's records do not add up, the part nobody can place is shown as not accounted for. Week, month, year and all time include today so far.
+**Energy statistics**: where the energy went over a day, week, month, year or all time, as a diagram from sources on the left to uses on the right. The figures are the records' own totals, and the house's is what the others leave over. How much went from which to which is an estimate. Tap a block to see its split. Where a day's records do not add up, the part nobody can place is shown as not accounted for, and that part of the block has no ribbon. Week, month, year and all time include today so far.
 
 ## Where the numbers come from
 
 - **Now:** SigenEnergyManager's status, every five seconds.
-- **The chart and the day's statistics:** SigenEnergyManager's half-hourly records, so the history is in half-hour steps, drawn as steps. A record cut short by a restart or midnight is worked out over its own length. The line then follows the live readings for as long as the page is open.
+- **The chart and the day's statistics:** SigenEnergyManager's half-hourly records, so the history is in half-hour steps, drawn as steps. A record cut short by a restart or midnight is worked out over its own length. The line then follows the live readings for as long as the page is open. Those records go back a week: a day they do not cover from its start is drawn from its daily record instead.
 - **Longer statistics:** SigenEnergyManager's daily records, with today's running totals added.
 - **Battery in a half hour:** its own charge and discharge figures. Older records without them are worked out from what came in and went out, which ignores battery losses.
 - **Strings:** the SQL Logger's per-string history, by the hour.
@@ -47,4 +47,4 @@ The picture and the card are the [Sigenergy Flow Card](https://github.com/jyaven
 - The charger drawn on the garage wall is too small to tap; tap its reading instead.
 - His card asks Home Assistant for things Indigo does not have. A few taps that open Home Assistant's own details windows (a single reading's history) do nothing here.
 - The page needs a browser that shows AVIF pictures: iOS 16, macOS 13 Ventura, or a current Chrome, Edge or Firefox. On older systems the readings work but there is no picture.
-- When his card gets a new version, Dashboards can take it as it is; the stand-in that feeds it is `sigen-flow-bridge.js`.
+- When his card gets a new version, the places marked "Changed by Dashboards" in `sigenergy-flow-card.js` have to be carried over to it. The stand-in that feeds it is `sigen-flow-bridge.js`.

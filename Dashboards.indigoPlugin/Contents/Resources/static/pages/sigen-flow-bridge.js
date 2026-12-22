@@ -391,7 +391,13 @@
   /* hass.callWS({type:'recorder/statistics_during_period', ...}).
      'change' rows feed the Energy statistics panel; 'mean' rows feed the
      forecast's seven-day profile. Spans up to two days are answered from the
-     half-hourly slots, longer ones from the daily records. */
+     half-hourly slots, longer ones from the daily records. The slots go back
+     a week, to this time of day, so the oldest day they reach is only part
+     there: a day they do not cover from its start gets no answer from them,
+     and the card asks again for its daily record. */
+  function reachesBack(figs, from) {
+    return !!figs.length && figs[0].start <= from + SLOT_MS;
+  }
   var CHANGE = {};
   CHANGE[E.statPv] = 'pv'; CHANGE[E.statImport] = 'imp'; CHANGE[E.statExport] = 'exp';
   CHANGE[E.statCharge] = 'charge'; CHANGE[E.statDischarge] = 'discharge';
@@ -425,7 +431,8 @@
       });
       return out;
     }
-    var short = to - from <= 2 * 86400000;
+    var short = msg.period !== 'day' && to - from <= 2 * 86400000;
+    if (short && !reachesBack(figs, from)) return out;
     ids.forEach(function (id) {
       var key = CHANGE[id];
       if (!key) return;
@@ -526,7 +533,7 @@
         if (msg && msg.type === 'recorder/statistics_during_period') {
           var from = Date.parse(msg.start_time), to = Date.parse(msg.end_time);
           if (!isFinite(from) || !isFinite(to)) return Promise.resolve({});
-          if (to - from <= 2 * 86400000 || (msg.types || []).indexOf('mean') >= 0) {
+          if ((msg.period !== 'day' && to - from <= 2 * 86400000) || (msg.types || []).indexOf('mean') >= 0) {
             return self._slots((Date.now() - from) / 3600000 + 1).then(function (figs) { return statistics(msg, figs, null); });
           }
           var days = Math.ceil((Date.now() - from) / 86400000) + 1;

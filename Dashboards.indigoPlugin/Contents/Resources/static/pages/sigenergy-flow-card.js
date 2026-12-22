@@ -349,16 +349,35 @@ const allocateFlows = (sources, sinks) => {
 };
 // Changed by Dashboards: a box shows the records' own total, not what the split gave it. The split makes every interval
 // add up, so a day whose records do not (a battery charged from nowhere) put energy nobody bought into the year. Now no
-// source gives more than it recorded, so a flow is one figure whichever end it is read from, and what the records
-// leave unexplained is said as such. [total] is the records' figure, on the box; [split] is what its ribbons share.
+// box gives or takes more than it recorded, so a flow is one figure whichever end it is read from, and what the records
+// leave unexplained is said as such. [total] is the records' figure, on the box; [split] is what its ribbons carry.
+//
+// The fitting can stop a little short on a day that does add up, so what is left over is matched up here: straight
+// across where one box may feed the other, else by way of a flow already there (a battery's spare unit goes to the
+// house, and the solar unit it frees goes to the battery). What then remains cannot be matched at all.
+const settleFlows = (flows, sources, sinks) => {
+    const given = i => flows[i].reduce((a, b) => a + b, 0), taken = j => flows.reduce((a, row) => a + row[j], 0);
+    sources.forEach((v, i) => { const sum = given(i); if (sum > v) flows[i].forEach((flow, j) => { flows[i][j] = flow * v / sum; }); });
+    sinks.forEach((v, j) => { const sum = taken(j); if (sum > v) flows.forEach(row => { row[j] *= v / sum; }); });
+    const spare = sources.map((v, i) => Math.max(0, v - given(i))), wanted = sinks.map((v, j) => Math.max(0, v - taken(j)));
+    const feeds = (i, j) => STAT_AFFINITY[i][j] > 0;
+    spare.forEach((_, i) => wanted.forEach((_, j) => {
+        if (!feeds(i, j)) return;
+        const v = Math.min(spare[i], wanted[j]);
+        flows[i][j] += v; spare[i] -= v; wanted[j] -= v;
+    }));
+    spare.forEach((_, i) => wanted.forEach((_, j) => flows.forEach((row, p) => row.forEach((_, q) => {
+        if (feeds(i, j) || p === i || q === j || !feeds(i, q) || !feeds(p, j)) return;
+        const v = Math.min(spare[i], wanted[j], row[q]);
+        row[q] -= v; row[j] += v; flows[i][q] += v; spare[i] -= v; wanted[j] -= v;
+    }))));
+    return flows;
+};
 const splitIntervals = intervals => {
     const flows = STAT_SOURCES.map(() => STAT_SINKS.map(() => 0));
     const totals = { src: STAT_SOURCES.map(() => 0), snk: STAT_SINKS.map(() => 0) };
     for (const [sources, sinks] of intervals) {
-        allocateFlows(sources, sinks).forEach((row, i) => {
-            const given = row.reduce((a, b) => a + b, 0), kept = given > sources[i] ? sources[i] / given : 1;
-            row.forEach((v, j) => { flows[i][j] += v * kept; });
-        });
+        settleFlows(allocateFlows(sources, sinks), sources, sinks).forEach((row, i) => row.forEach((v, j) => { flows[i][j] += v; }));
         sources.forEach((v, i) => { totals.src[i] += v; });
         sinks.forEach((v, j) => { totals.snk[j] += v; });
     }
@@ -1396,7 +1415,8 @@ class SigenergyFlowCard extends HTMLElement {
         const fetchStatistics = period => this._hass.callWS({ type: 'recorder/statistics_during_period', start_time: start.toISOString(), end_time: end.toISOString(), statistic_ids: ids, period, types: ['change'] });
         try {
             let period = STAT_PERIODS[stat.range], result = await fetchStatistics(period);
-            if (period === '5minute' && !ids.some(id => result[id]?.length)) result = await fetchStatistics(period = 'hour');
+            // Changed by Dashboards: a day the half hours do not cover is answered by its daily record.
+            if (period === '5minute' && !ids.some(id => result[id]?.length)) result = await fetchStatistics(period = 'day');
             if (request !== this._statRequest) return;
             const buckets = new Map();
             for (const id of ids) {
@@ -1475,7 +1495,8 @@ class SigenergyFlowCard extends HTMLElement {
             const value = flows[a.i][b.i];
             if (!(value > 0)) continue;
             // Each end covers its node in proportion, so a node taller than its energy (minimum height) is still filled.
-            const heightA = value / a.split * a.h, heightB = value / b.split * b.h, y0 = a.y + (used.get(a) ?? 0), y1 = b.y + (used.get(b) ?? 0);
+            // Changed by Dashboards: in proportion to the box's own total, so what is not accounted for is left bare.
+            const heightA = value / a.total * a.h, heightB = value / b.total * b.h, y0 = a.y + (used.get(a) ?? 0), y1 = b.y + (used.get(b) ?? 0);
             used.set(a, (used.get(a) ?? 0) + heightA);
             used.set(b, (used.get(b) ?? 0) + heightB);
             const related = selection && (selection.side === 'src' ? a.i === selection.index : b.i === selection.index);
