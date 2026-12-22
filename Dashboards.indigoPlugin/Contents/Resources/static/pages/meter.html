@@ -421,8 +421,8 @@ function renderStrip(d) {
                     ? `switched off, last drew ${num(m.lastKnownWatts, 1)} W`
                     : "as the meter reports it"))}
       ${g("Voltage", (gone || !has(m.volts)) ? "&#8212;" : num(m.volts, 1) + " V",
-          m.voltsImplausible ? "not a believable reading" : "raw, uncorrected",
-          m.voltsImplausible ? "bad" : "")}
+          m.voltsNote ? esc(m.voltsNote) : m.voltsImplausible ? "not a believable reading" : "raw, uncorrected",
+          m.voltsImplausible && !m.voltsNote ? "bad" : "")}
       ${g("Current", (gone || !has(m.amps)) ? "&#8212;" : num(m.amps, 3) + " A", "RMS")}
       ${g("Power factor", (gone || !has(m.pf)) ? "&#8212;" : num(m.pf, 2),
           m.pf === null || m.pf === undefined ? "not available"

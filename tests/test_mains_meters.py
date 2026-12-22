@@ -9,6 +9,9 @@
 # Date:        08-09-2026
 # Version:     1.0
 
+from datetime import datetime, timedelta
+from types import SimpleNamespace
+
 import pytest
 from conftest import bare_plugin
 
@@ -493,3 +496,95 @@ def test_a_disconnected_meter_is_dead_however_fresh_its_timestamp(P):
     connected flag said False and its reading had been frozen for minutes."""
     assert P._mains_liveness(30, owner_running=True, continuous=True,
                              online=False) == ("dead", "the device is not answering")
+
+
+# ── volts that have not been written for a week ──────────────────────────────
+# Two Zigbee plugs stopped sending volts and amps soon after pairing and went on
+# showing "246.5 V 0.000 A" beside live watts for a month.
+
+def _row(P, states, old=(), dev_id=7, **kw):
+    P._mains_owner_running = lambda pid, cache: True
+    P._mains_volts_old_ids = lambda: set(old)
+    base = dict(id=dev_id, name="Boiler Plug", pluginId="com.example.z2m", deviceTypeId="plug",
+                enabled=True, errorState="", globalProps={}, sharedProps={},
+                lastSuccessfulComm=datetime.now() - timedelta(seconds=5), states=states)
+    base.update(kw)
+    return P._mains_row(SimpleNamespace(**base), {}, datetime.now())
+
+
+def test_old_volts_and_nought_amps_are_not_shown():
+    states = {"power": 5.7, "voltage": 246.5, "current": 0.0, "powerFactor": 0.5}
+    row = _row(bare_plugin(), states, old={7})
+    assert row["volts"] is None and row["amps"] is None and row["pf"] is None
+    assert row["voltsNote"] == "none for over a week"
+    # Everything that judges the meter still uses the figure it last sent.
+    assert row["state"] == _row(bare_plugin(), states)["state"]
+    assert row["sources"]["volts"] == "voltage"
+
+
+def test_a_meter_that_polls_is_still_judged_as_polling_when_its_volts_are_old():
+    row = _row(bare_plugin(), {"power": 5.7, "voltage": 246.5}, old={7},
+               lastSuccessfulComm=datetime.now() - timedelta(hours=2))
+    assert row["state"] == "stale"
+
+
+def test_nought_amps_beside_real_watts_are_not_shown():
+    states = {"power": 63.8, "voltage": 246.5, "current": 0.0}
+    row = _row(bare_plugin(), states)
+    assert row["amps"] is None and row["volts"] == 246.5 and row["voltsNote"] is None
+    low = _row(bare_plugin(), dict(states, power=1.0))
+    assert low["amps"] == 0.0, "a small load can honestly read nought"
+    assert _row(bare_plugin(), dict(states, power=0.0), old={7})["amps"] == 0.0
+
+
+def test_another_meters_old_volts_change_nothing():
+    row = _row(bare_plugin(), {"power": 63.8, "voltage": 246.5, "current": 0.3}, old={99})
+    assert row["volts"] == 246.5 and row["amps"] == 0.3 and row["voltsNote"] is None
+
+
+def test_the_old_volts_are_found_in_the_history(monkeypatch, tmp_path):
+    import sqlite3
+    import time as _t
+    from datetime import timezone
+    P = bare_plugin()
+    db = str(tmp_path / "h.sqlite")
+    conn = sqlite3.connect(db)
+    now = _t.time()
+    utc = lambda e: datetime.fromtimestamp(e, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    tables = {
+        1: [(now - 20 * 86400, 246.5, 5.0), (now - 3600, None, 6.0)],     # volts old, watts written
+        2: [(now - 3600, 244.0, 5.0)],                                     # volts fresh
+        3: [(now - 20 * 86400, 246.5, 5.0)],                               # silent: not known
+        4: [(now - 20 * 86400, 246.5, 5.0), (now - 3600, None, 6.0)],     # volts not logged at all
+    }
+    for dev_id, rows in tables.items():
+        conn.execute(f"CREATE TABLE device_history_{dev_id} (id INTEGER PRIMARY KEY, ts TIMESTAMP,"
+                     " voltage REAL, power REAL)")
+        conn.executemany(f"INSERT INTO device_history_{dev_id} (ts, voltage, power) VALUES (?, ?, ?)",
+                         [(utc(e), v, w) for e, v, w in rows])
+    conn.commit()
+    conn.close()
+
+    class Hist:
+        def connect(self):
+            return sqlite3.connect(db)
+
+        def column_names(self, conn, dev_id):
+            return [r[1] for r in conn.execute(f'PRAGMA table_info("device_history_{int(dev_id)}")')]
+
+    import mains_mixin
+    devs = [SimpleNamespace(id=i, states={"voltage": 246.0},
+                            sharedProps={"sqlLoggerIgnoreStates": "lqi, voltage"} if i == 4 else {})
+            for i in (1, 2, 3, 4, 5)]                                      # 5 has no table
+    devs.append(SimpleNamespace(id=6, states={"power": 1.0}, sharedProps={}))
+    monkeypatch.setattr(mains_mixin, "indigo", SimpleNamespace(devices=devs), raising=False)
+    P._history = lambda: Hist()
+    assert P._mains_volts_old() == {"ids": [1]}
+
+
+def test_a_cold_or_failed_look_shows_the_volts_as_now():
+    P = bare_plugin()
+    P._offpath_swr = lambda key, producer, ttl, fail_ttl, placeholder, on_fail: placeholder
+    assert P._mains_volts_old_ids() == set()
+    P._offpath_swr = lambda key, producer, ttl, fail_ttl, placeholder, on_fail: on_fail("no history")
+    assert P._mains_volts_old_ids() == set()

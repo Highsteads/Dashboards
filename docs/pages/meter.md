@@ -25,7 +25,7 @@ Read-only throughout.
 is not answering shows a dash here and moves its last reading into the sub-line as history.
 
 **Live tiles.** Power, voltage (raw, uncorrected), current and power factor — the last marked
-"worked out from W, V and A" when the meter does not report it directly.
+"worked out from W, V and A" when the meter does not report it directly. A voltage the meter has not sent for over a week is not shown, and the tile says "none for over a week". A current of nought is left out too when the meter is plainly drawing: 10 W or more, or any load at all while its voltage is that old.
 
 **Identity.** Which device this actually is: Indigo name, room, model, address, channel, device id,
 device type, driving plugin and version, and when it last spoke. Two identically named devices never
