@@ -140,6 +140,22 @@ console.log("\n== free hours credit ==");
   ok("week net adds the credit", w.net === -5 && w.bill === 10 && w.exp === 2 && w.free === 3);
 }
 
+/* ── F-071: week on week at minus nought, and the export tile's colour ── */
+console.log("\n== week on week ==");
+{
+  const p = page();
+  const records = Array.from({ length: 14 }, (_, i) => ({ date: `2030-05-${String(i + 1).padStart(2, "0")}` }));
+  p.ctx.DashUI.message = async () => ({ records });
+  p.ctx.DashCalc.winMoney = () => ({ bill: 1, exp: 1, net: -0.001, found: 7, standingKnown: 7, rateKnown: 7 });
+  await p.ctx.refreshWeekCompare();
+  const t = p.get("wow-table").innerHTML;
+  ok("week table is drawn", t.includes("Net position") && t.includes("&pound;0.00"));
+  ok("week table has no minus on nought", !t.includes("&#8722;"));
+  p.ctx.renderMonth({ whole_house: { month: { days: 2, bill_gbp: 5, export_gbp: 1, net_gbp: -4 } } });
+  p.ctx.renderMonth({ whole_house: { month: null } });
+  ok("an empty export tile keeps its green", p.get("m-export").className === "mt-val good");
+}
+
 /* ── F-065: a month with nothing settled clears the card, and no early projection ── */
 console.log("\n== month card ==");
 {
@@ -257,6 +273,25 @@ console.log("\n== calendar years ==");
   p.state.failYears = false;
   await p.reply(2026);
   ok("and is asked again", p.tabs() === "2025 2026");
+
+  p = calendarPage();
+  await p.reply(2026);
+  await p.tap(2025);
+  p.get("cal-year").textContent = "";
+  await p.reply(2025);
+  ok("after a tap, a reply for that year still redraws it", p.shown() === "2025");
+
+  p = calendarPage();
+  const wait = new Map();
+  p.ctx.DashUI.message = (_cmd, o) => new Promise((done) => {
+    if (o.path === "years") done({ years: ["2025", "2026"] });
+    else wait.set(String(o.query.year), () => done(cal(Number(o.query.year))));
+  });
+  const first = p.ctx.switchCalYear("2024"), second = p.ctx.switchCalYear("2025");
+  await tick();
+  wait.get("2025")(); await second;
+  wait.get("2024")(); await first;
+  ok("a late reply to an earlier tap is dropped", p.shown() === "2025");
 
   ok("render hands the calendar over", /showCalendar\(econ\.calendar_months\);/.test(html));
 }
