@@ -8,6 +8,8 @@ nav_order: 1
 
 ![The hub](../screenshots/index.png)
 
+*Times and dates read by the house's clock on every page, on a phone set to another time zone too. The "Updated" time at the top is your own device's. A date from another year carries its year, and an alert six days old or more carries its date.*
+
 *Earlier layout shown above. Camera names, picture ages and the new view controls were added in 3.65.0.*
 
 The page every other page hangs off, and the one to keep open on a phone, laptop or tablet. It answers "is the
@@ -64,7 +66,7 @@ forecast or above it. Like Energy · now, it needs SigenEnergyManager and is lef
 and the page then never asks the server for the hourly chart either.
 
 **Weather station.** What the local station reads: outdoor temperature, humidity, wind with gust
-and maximum, rain today, pressure, UV index and the indoor reading. Conditions, today's range and
+and maximum, rain today, pressure (named "at the house" when the station has no sea-level figure), UV index and the indoor reading. Conditions, today's range and
 the sun times are in the greeting card, so this card does not repeat them, and without a station
 of its own it steps aside.
 

@@ -169,7 +169,8 @@
     }
     function dayWords(iso) {
         const d = new Date(iso + "T12:00:00");
-        return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+        return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })
+            + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(d.getFullYear()) : "");
     }
 
     if (!IndigoAPI.isConfigured()) {

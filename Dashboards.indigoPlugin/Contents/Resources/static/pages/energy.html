@@ -1947,7 +1947,7 @@ const CHART_BASE = {
 function fmtT(iso) {
   const d = new Date(iso.replace(' ', 'T'));
   if (isNaN(d)) return iso.slice(11, 16);
-  const today = new Date();
+  const today = DashUI.houseDate(Date.now());
   if (d.toDateString() === today.toDateString()) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   return d.toLocaleDateString([], { weekday: 'short' }) + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }

@@ -246,7 +246,7 @@ function setTs() {
     markFreshness();
 }
 function hhmm(epoch, withDay) {
-    const d = new Date(epoch * 1000), p = n => String(n).padStart(2, "0");
+    const d = DashUI.houseDate(epoch * 1000), p = n => String(n).padStart(2, "0");
     const t = p(d.getHours()) + ":" + p(d.getMinutes());
     // A 24-hour window opens YESTERDAY, so a bare pair of times reads
     // "19:08 to 18:44" and looks like the chart is drawn backwards.
@@ -275,7 +275,7 @@ function sparkline(points, colourVar, dp) {
     const d = pts.map((p, i) => (i ? "L" : "M") + x(p.t).toFixed(1) + " " + y(p.avg).toFixed(1)).join(" ");
     const area = d + ` L${x(t1).toFixed(1)} ${H - PAD} L${x(t0).toFixed(1)} ${H - PAD} Z`;
     const crossesMidnight =
-        new Date(t0 * 1000).toDateString() !== new Date(t1 * 1000).toDateString();
+        DashUI.houseDate(t0 * 1000).toDateString() !== DashUI.houseDate(t1 * 1000).toDateString();
     const mid = (lo + hi) / 2;
     const grid = [lo, mid, hi].map(v =>
         `<line class="grid" x1="0" y1="${y(v).toFixed(1)}" x2="${W}" y2="${y(v).toFixed(1)}"/>`).join("");
@@ -515,13 +515,15 @@ function usedLabel(m) {
     if (!m.todayOf) return "Used today";
     const d = new Date(m.todayOf + "T12:00:00");
     return "Used on " + (isNaN(d) ? esc(m.todayOf)
-        : d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", ""));
+        : d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", "")
+        + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(d.getFullYear()) : ""));
 }
 function totalLabel(m, source) {
     if (!/month/i.test(source)) return "Lifetime total";
     if (!m.totalMonthOf) return "Used this month";
     const d = new Date(m.totalMonthOf + "T12:00:00");
-    return "Used in " + (isNaN(d) ? esc(m.totalMonthOf) : d.toLocaleDateString("en-GB", { month: "long" }));
+    return "Used in " + (isNaN(d) ? esc(m.totalMonthOf) : d.toLocaleDateString("en-GB", { month: "long" })
+        + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(d.getFullYear()) : ""));
 }
 
 function renderEnergy(d) {

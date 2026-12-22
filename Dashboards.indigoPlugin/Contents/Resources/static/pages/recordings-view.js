@@ -87,7 +87,10 @@
     if (diff === 0) return 'Today';
     if (diff === -1) return 'Yesterday';
     var d = new Date(t);
-    return DAYS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()];
+    // A day in another year than today's says which (F-199).
+    var year = String(d.getUTCFullYear());
+    return DAYS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()]
+      + (year === String(todayYmd || '').slice(0, 4) || !todayYmd ? '' : ' ' + year);
   }
 
   /* "Today" and "Yesterday" begin a heading; inside a sentence they are

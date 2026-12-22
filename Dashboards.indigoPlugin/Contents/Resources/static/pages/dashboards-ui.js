@@ -73,7 +73,7 @@
       return Math.round((wall - Math.floor(utcMs / 1000) * 1000) / 60000);
     } catch (e) { return null; }
   }
-  function serverTime(v) {
+  function serverTime(v, nowMs) {
     if (v == null || v === '') return NaN;
     if (typeof v === 'number') return v;
     var s = String(v).trim();
@@ -90,7 +90,17 @@
       off = cfg.serverUtcOffsetMin;
     }
     if (off == null) return Date.parse(s.replace(' ', 'T'));
-    return wall - off * 60000;
+    var at = wall - off * 60000;
+    /* The hour the clocks go back happens twice. A time in it that would be
+       still to come, but has already been once, is the first one. Without
+       this an age read "just now" for about an hour. */
+    var now = typeof nowMs === 'number' && nowMs > 1e11 ? nowMs : Date.now();
+    if (at > now + 60000 && cfg.serverTz && typeof Intl !== 'undefined') {
+      var was = zoneOffsetMin(cfg.serverTz, at - 3 * 3600000);
+      var first = was == null ? at : wall - was * 60000;
+      if (first < at && first <= now + 60000 && zoneOffsetMin(cfg.serverTz, first) === was) return first;
+    }
+    return at;
   }
 
   /* The house's wall clock: its date and the minute of its day (3.73.13).
@@ -116,6 +126,24 @@
     d = new Date(now + off * 60000);
     return { ymd: d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()),
              min: d.getUTCHours() * 60 + d.getUTCMinutes(), known: true };
+  }
+
+  /* A Date whose getHours, getDate and toLocale... read the HOUSE's wall
+     clock, for a time that is to be read out (F-198). Only for words: never
+     take it from Date.now(). With no zone from the plugin it is the instant
+     itself, read on the device's clock as before. */
+  function houseDate(ms) {
+    if (!isFinite(ms)) return new Date(NaN);
+    var p = serverNow(ms), real = new Date(ms);
+    if (!p.known) return real;
+    var y = p.ymd.split('-').map(Number);
+    return new Date(y[0], y[1] - 1, y[2], Math.floor(p.min / 60), p.min % 60, real.getSeconds());
+  }
+
+  /* ' 2026' when that year is not the house's current one, else ''. For a
+     date read out without its year (F-199). */
+  function yearTail(year, nowMs) {
+    return Number(year) === houseDate(nowMs == null ? Date.now() : nowMs).getFullYear() ? '' : ' ' + year;
   }
 
   /* What the Flux controller is doing, while it holds the inverter (3.74.0,
@@ -180,7 +208,7 @@
     if (typeof when === 'number') {
       ms = when;
     } else {
-      var t = serverTime(when);
+      var t = serverTime(when, now);
       if (isNaN(t)) return (o.bad != null) ? o.bad : (when ? String(when) : '');
       ms = now - t;
     }
@@ -883,7 +911,7 @@
     var pastCol = cssVar('--solar', '#d98e04');
     var nowCol  = cssVar('--accent', '#5856d6');
     var maxK = Math.max.apply(null, entries.map(function (e) { return Number(e[1]) || 0; }).concat([0.1]));
-    var curHr = opts.hour == null ? new Date().getHours() : opts.hour;
+    var curHr = opts.hour == null ? Math.floor(serverNow().min / 60) : opts.hour;
     var lblH = opts.labels === false ? 0 : (opts.labelSize || 9) + 5;
     var chartH = H - lblH - 2;
     var pad = 6, n = entries.length;
@@ -1769,6 +1797,14 @@
       s = s || {};
       var u = String(s.pressureRelativeUnit || s.pressureAbsoluteUnit || 'hPa').trim();
       return u || 'hPa';
+    },
+    /* A station whose two pressures agree, or which gives only the absolute
+       one, has no sea-level figure: it reads the air at the house (F-147). */
+    pressLabel: function (s) {
+      s = s || {};
+      var read = function (v) { return v == null || v === '' || !isFinite(v) ? null : Number(v); };
+      var abs = read(s.pressureAbsolute), rel = read(s.pressureRelative);
+      return abs !== null && (rel === null || Math.abs(rel - abs) < 1e-6) ? 'Pressure at the house' : 'Pressure';
     },
     /* A pressure in hPa, whatever it was published in — for trends and
        thresholds, which are set in hPa. null for a unit it does not know. */
@@ -2739,6 +2775,8 @@
     deg: deg,
     serverTime: serverTime,
     serverNow: serverNow,
+    houseDate: houseDate,
+    yearTail: yearTail,
     fluxDoing: fluxDoing,
     noteOpenSince: noteOpenSince,
     openFor: openFor,

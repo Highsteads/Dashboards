@@ -330,7 +330,8 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         const ch24 = (rf && rf.ch24) || {};
         const order = ["1","2","3","4","5","6","7","8","9","10","11","12","13","14"].filter(c => ch24[c] != null);
         if (!order.length) return "";
-        const total = num(s.neighbourApCount) ?? rf.total ?? 0;
+        // The sum of the bars drawn: the other counts take in 5 GHz too (F-177).
+        const total = order.reduce((a, c) => a + Number(ch24[c] || 0), 0);
         const maxN = Math.max(...order.map(c => ch24[c]), 1);
         const rows = order.map(c => {
             const n = ch24[c];
@@ -370,6 +371,10 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         const s = d.states || {};
         const connected = (s.status === "Connected");
         const audit = num(s.auditIssues) || 0;
+        // The weakest Wi-Fi device, from the same list as "Least happy". The
+        // worst-score state can count a wired device (F-176).
+        const list = parseJson(s.worstClientsJson, []);
+        const weak = (Array.isArray(list) ? list : []).find(c => c && num(c.sat) !== null && num(c.sat) >= 0);
         return `
             <div class="summary ${connected ? '' : 'bad'}">
                 <div class="summary-grid">
@@ -377,7 +382,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                     <div class="metric"><div class="m-val">${s.numAPs ?? '—'}</div><div class="m-lab">APs</div></div>
                     <div class="metric"><div class="m-val">${s.numClients ?? '—'}</div><div class="m-lab">Clients</div></div>
                     <div class="metric"><div class="m-val ${utilClass(s.worstApUtilisation)}">${num(s.worstApUtilisation) === null ? '—' : num(s.worstApUtilisation) + '%'}</div><div class="m-lab">Worst util</div></div>
-                    <div class="metric"><div class="m-val ${satClass(s.worstClientSatisfaction)}">${fmtSat(s.worstClientSatisfaction)}</div><div class="m-lab">Worst sat</div></div>
+                    <div class="metric"><div class="m-val ${weak ? satClass(weak.sat) : ''}">${weak ? fmtSat(weak.sat) : '—'}</div><div class="m-lab">${weak ? 'Weakest: ' + escapeHtml(weak.n || '—') : 'Weakest connection'}</div></div>
                     <div class="metric"><div class="m-val ${audit > 0 ? 'warn' : 'good'}">${audit}</div><div class="m-lab">Audit issues</div></div>
                     ${s.apsNeedingUpdate !== undefined ? `<div class="metric"><div class="m-val ${num(s.apsNeedingUpdate) ? 'warn' : 'good'}">${s.apsNeedingUpdate}</div><div class="m-lab">FW updates</div></div>` : ''}
                 </div>

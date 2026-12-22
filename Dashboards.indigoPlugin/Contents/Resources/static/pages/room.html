@@ -1903,7 +1903,8 @@
                 return null;
             })();
             if (cur != null) out += _detailRow("Current temp", DashUI.deg(cur) + " °C");
-            if (d.setpointHeat != null) out += _detailRow("Setpoint (heat)", d.setpointHeat + " °C");
+            if (DashUI.deg(d.setpointHeat) != null) out += _detailRow("Setpoint (heat)",
+                (Number.isInteger(Number(d.setpointHeat)) ? Number(d.setpointHeat) : DashUI.deg(d.setpointHeat)) + " °C");
             if (s["valve-position"] != null) out += _detailRow("Valve position", s["valve-position"] + "%");
             if (d.hvacMode) out += _detailRow("HVAC mode", d.hvacMode.replace(/^indigo\.kHvacMode\./, ""));
             if (d.hvacHeaterIsOn != null) out += _detailRow("Heater on", d.hvacHeaterIsOn ? "Yes" : "No");
@@ -1912,7 +1913,7 @@
             if (batteryPercent(s) != null) out += _detailRow("Battery", batteryPercent(s) + "%");
             if (d.batteryLevel != null) out += _detailRow("Battery level", d.batteryLevel + "%");
             if (s.linkQuality != null) out += _detailRow("Link quality", s.linkQuality + " / 255");
-            if (s.temperature != null) out += _detailRow("Temperature", s.temperature + " °C");
+            if (DashUI.deg(s.temperature) != null) out += _detailRow("Temperature", DashUI.deg(s.temperature) + " °C");
             if (s.humidity != null)    out += _detailRow("Humidity", s.humidity + "%");
             if (s.illuminance != null) out += _detailRow("Illuminance", s.illuminance + " lux");
         }

@@ -186,6 +186,14 @@ function num(v, dp) { return (v === null || v === undefined || isNaN(Number(v)))
 function gb(v) { return (v === null || v === undefined || isNaN(Number(v))) ? "—" : Number(v).toFixed(Number(v) < 10 ? 2 : 1) + " GB"; }
 function band(v, warnAt, badAt) { if (v >= badAt) return "bad"; if (v >= warnAt) return "warn"; return ""; }
 function barColour(cls) { return cls === "bad" ? "var(--bad)" : cls === "warn" ? "var(--warn)" : "var(--on-color)"; }
+/* "Wed 30 Dec, 09:12" on the house's clock. A year that is not this one goes
+   after the date and before the time (F-199). */
+function bootWords(epochS) {
+    const d = DashUI.houseDate(epochS * 1000);
+    return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })
+        + (DashUI.yearTail ? DashUI.yearTail(d.getFullYear()) : "")
+        + ", " + d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
 function setTs() {
     const d = new Date();
     const p = n => String(n).padStart(2, "0");
@@ -409,9 +417,7 @@ function render(d) {
     }
     html += meter("Memory", `${num(ram.used_gb)} / ${num(ram.total_gb)} GB · ${num(ram.used_pct,0)}%`,
         ram.used_pct, ramCls, ramNote);
-    const bootTxt = mac.boot_epoch
-        ? new Date(mac.boot_epoch * 1000).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
-        : null;
+    const bootTxt = mac.boot_epoch ? bootWords(mac.boot_epoch) : null;
     html += `<div style="margin-top:6px">`;
     html += `<div class="kv"><span>Load average</span><b>${load.length ? load.map(x => num(x,2)).join("  /  ") : "—"}</b></div>`;
     html += `<div class="kv"><span>Up since</span><b>${bootTxt ? esc(bootTxt) : esc(mac.uptime_text || "—")}${bootTxt ? ` · ${esc(mac.uptime_text || "")}` : ""}</b></div>`;

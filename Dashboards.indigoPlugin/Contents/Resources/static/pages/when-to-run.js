@@ -25,9 +25,15 @@
 
     // ── words ───────────────────────────────────────────────────────────
     /** "1:30pm", "9am" — the way a person says a time. */
+    /* A Date to read words from, on the house's clock (F-198). */
+    function houseOf(iso) {
+        const ui = root.DashUI;
+        if (!(ui && ui.houseDate)) return new Date(iso);
+        return ui.houseDate(ui.serverTime(iso));
+    }
     function clock(iso) {
         if (!iso) return "";
-        const d = new Date(iso);
+        const d = houseOf(iso);
         const h = d.getHours() % 12 || 12, m = d.getMinutes();
         return h + (m ? ":" + pad(m) : "") + (d.getHours() < 12 ? "am" : "pm");
     }
@@ -41,7 +47,7 @@
     // ── laundry ─────────────────────────────────────────────────────────
     function currentDeadline(a) {
         if (!a || !a.deadline) return null;
-        const d = new Date(a.deadline);
+        const d = houseOf(a.deadline);
         return pad(d.getHours()) + ":" + pad(d.getMinutes());
     }
     function chipsFor(a) {
@@ -122,9 +128,11 @@
     const IDX_COLOUR = { "very low": "#34c759", "low": "#8ccf3f", "moderate": "#ff9500", "high": "#ff6b35", "very high": "#ff453a" };
     const idxColour = (idx) => IDX_COLOUR[String(idx || "").toLowerCase()] || "#86868b";
     function localHM(iso) {
-        const d = new Date(iso);
+        const d = houseOf(iso);
         if (isNaN(d)) return String(iso || "");
-        return clock(iso) + (d.getDate() !== new Date().getDate() ? " tomorrow" : "");
+        const ui = root.DashUI;
+        const now = ui && ui.houseDate ? ui.houseDate(Date.now()) : new Date();
+        return clock(iso) + (d.getDate() !== now.getDate() ? " tomorrow" : "");
     }
     function carbonHtml(d) {
         const carbon = (d && d.carbon) || {}, adv = (d && d.advice) || {};

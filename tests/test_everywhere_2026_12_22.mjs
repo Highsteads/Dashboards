@@ -1,0 +1,401 @@
+// Filename:    test_everywhere_2026_12_22.mjs
+// Description: Figures put right on 22-12-2026: pressure at the house, the
+//              weakest Wi-Fi device, networks on 2.4 GHz, the house's clock on
+//              every listed time, the year on an old date, and three smaller
+//              matters of the same kinds. PAGES can point at another copy of
+//              the pages, to show each check failing on the old code.
+// Author:      CliveS & Claude Sonnet 5.6
+// Date:        22-12-2026
+// Version:     1.0
+//
+// Run: node tests/test_everywhere_2026_12_22.mjs (exit 0 = pass)
+
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+import { check, done } from "./lib/check.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const PAGES = process.env.PAGES
+    || path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
+const read = f => fs.readFileSync(path.join(PAGES, f), "utf8");
+
+// The text of one top-level function in a page, by counting braces.
+function fn(src, name) {
+    const at = src.indexOf("function " + name + "(");
+    if (at < 0) return "function " + name + "(){ return undefined; }";
+    let i = src.indexOf("{", src.indexOf(")", at)), depth = 0;
+    for (; i < src.length; i++) {
+        if (src[i] === "{") depth++;
+        else if (src[i] === "}" && --depth === 0) break;
+    }
+    return src.slice(at, i + 1);
+}
+
+function world(cfg, files, extra) {
+    const node = () => ({ style: {}, setAttribute() {}, appendChild() {}, addEventListener() {} });
+    const doc = { readyState: "complete", hidden: false, addEventListener() {}, removeEventListener() {},
+                  querySelector: () => null, querySelectorAll: () => [], getElementById: () => null,
+                  createElement: node, documentElement: Object.assign(node(), { getAttribute: () => null }),
+                  body: Object.assign(node(), { classList: { add() {}, remove() {} } }), head: node() };
+    const store = { getItem: () => null, setItem() {}, removeItem() {} };
+    const win = { document: doc, INDIGO_CONFIG: cfg, location: { hostname: "192.168.1.5", pathname: "/x", search: "" },
+                  setInterval: () => 0, clearInterval() {}, setTimeout, clearTimeout, Intl,
+                  addEventListener() {}, removeEventListener() {}, navigator: { userAgent: "t" },
+                  sessionStorage: store, localStorage: store,
+                  matchMedia: () => ({ matches: false, addEventListener() {} }) };
+    Object.assign(win, extra || {});
+    win.window = win;
+    vm.createContext(win);
+    (files || ["dashboards-ui.js"]).forEach(f => vm.runInContext(read(f), win));
+    return win;
+}
+
+// ── F-147: pressure ────────────────────────────────────────────────────
+{
+    const label = world({}).DashUI.wx.pressLabel || (() => undefined);
+    check("F-147 two equal pressures are the house's",
+          label({ pressureAbsolute: "979.3", pressureRelative: "979.3" }) === "Pressure at the house");
+    check("F-147 a sea-level figure is plain Pressure",
+          label({ pressureAbsolute: "967.0", pressureRelative: "995.0" }) === "Pressure");
+    check("F-147 the absolute figure alone is the house's", label({ pressureAbsolute: "967" }) === "Pressure at the house");
+    check("F-147 the sea-level figure alone is plain Pressure", label({ pressureRelative: "995" }) === "Pressure");
+    check("F-147 an empty state is not a nought",
+          label({ pressureAbsolute: "", pressureRelative: "" }) === "Pressure");
+
+    const eco = world({});
+    eco.weatherCard = (id, name, head, rows) => rows;
+    vm.runInContext("var escapeHtml = DashUI.esc, pressUnit = DashUI.wx.pressUnit;"
+        + "var tempUnit = DashUI.wx.tempUnit, tempC = DashUI.wx.tempC; function tempClass(){return ''}"
+        + fn(read("ecowitt.html"), "num") + fn(read("ecowitt.html"), "renderIndoor"), eco);
+    const row = states => (eco.renderIndoor({ id: 1, states }).filter(r => /Pressure/.test(r[0]))[0] || []).join(": ");
+    check("F-147 weather page names it", row({ pressureAbsolute: "979.3", pressureRelative: "979.3" }) === "Pressure at the house: 979 hPa");
+    check("F-147 weather page shows the absolute figure when it is all there is",
+          row({ pressureAbsolute: "967", pressureRelative: "" }) === "Pressure at the house: 967 hPa");
+    check("F-147 no pressure, no row", row({ pressureAbsolute: "", pressureRelative: "" }) === "");
+    check("F-147 the home page uses the same words",
+          read("index.html").includes("${escapeAttr(WX.pressLabel(i))}"));
+}
+
+// ── the Wi-Fi page ─────────────────────────────────────────────────────
+function wifi() {
+    const w = world({});
+    const src = read("wifi.html");
+    vm.runInContext("function controllerStaleNote(){return ''}"
+        + ["num", "utilClass", "satClass", "fmtSat", "parseJson", "staleSub", "escapeHtml", "renderController", "renderRF"]
+            .map(n => fn(src, n)).join("\n"), w);
+    return w;
+}
+// F-176
+{
+    const card = states => wifi().renderController({ states });
+    const metric = html => {
+        const m = /<div class="m-val ([a-z]*)">([^<]*)<\/div><div class="m-lab">(Weak[^<]*|Worst sat)<\/div>/.exec(html);
+        return m ? [m[2], m[3], m[1]].join("|") : "";
+    };
+    check("F-176 the headline is the first Wi-Fi device, not the state",
+          metric(card({ worstClientSatisfaction: "75", worstClientsJson: JSON.stringify([{ n: "Plug A", sat: 88 }, { n: "Plug B", sat: 99 }]) }))
+          === "88|Weakest: Plug A|warn");
+    check("F-176 a device with no score is passed over",
+          metric(card({ worstClientsJson: JSON.stringify([{ n: "Plug A", sat: -1 }, { n: "Plug B" }, { n: "Plug C", sat: 94 }]) }))
+          === "94|Weakest: Plug C|good");
+    check("F-176 nothing scored is a dash",
+          metric(card({ worstClientSatisfaction: "75", worstClientsJson: "[]" })) === "\u2014|Weakest connection|");
+    check("F-176 no list at all is a dash", metric(card({ worstClientSatisfaction: "75" })) === "\u2014|Weakest connection|");
+    check("F-176 the name is escaped",
+          card({ worstClientsJson: JSON.stringify([{ n: "<b>x", sat: 90 }]) }).includes("Weakest: &lt;b&gt;x"));
+}
+
+// F-177
+{
+    const html = wifi().renderRF({ states: { neighbourApCount: "123",
+        rfJson: JSON.stringify({ total: 123, ch24: { 6: 37, 11: 33, 1: 21, 8: 1 }, n5: 31 }) } });
+    check("F-177 the 2.4 GHz card counts its own bars", html.includes(">92 networks nearby<"));
+}
+
+// ── F-198: the house's clock, wherever the reader is ───────────────────
+const LONDON = { serverTz: "Europe/London" };
+const at17 = Date.UTC(2026, 11, 21, 17, 0), now22 = Date.UTC(2026, 11, 22, 12, 0);
+const HOME_TZ = process.env.TZ;
+for (const zone of ["America/New_York", "Australia/Perth", "Europe/London"]) {
+    process.env.TZ = zone;
+    const t = s => "F-198 " + zone + ": " + s;
+    const w = world(LONDON, ["energy-calc.js", "dashboards-ui.js", "sigen-flow-bridge.js",
+                             "when-to-run.js", "levoit-view.js", "dashboards-controls.js", "savings-view.js"]);
+    const ui = w.DashUI, hd = ui.houseDate || (() => new Date(NaN));
+    check(t("houseDate reads the house's hour and day"),
+          hd(at17).getHours() === 17 && hd(at17).getDate() === 21 && hd(Date.UTC(2026, 11, 21, 23, 59)).getDate() === 21);
+    check(t("houseDate in summer is British Summer Time"), hd(Date.UTC(2026, 6, 1, 11, 0)).getHours() === 12);
+    check(t("houseDate of nothing is no date"), isNaN(hd(NaN)));
+    const row = w.DashCalc.sessionHistoryRows([{ start: "2026-12-21T17:00:00+00:00", end: "2026-12-21T18:00:00+00:00",
+        direction: "TURN_UP", results: "SUCCESS", results_set_at: "2026-12-22T23:30:00+00:00" }], now22)[0];
+    check(t("session history gives the house's hours"), /21/.test(row.when) && /17:00.*18:00|05:00.*06:00 pm/i.test(row.when));
+    check(t("and the house's day of scoring"), /22/.test(row.scored));
+    const line = w.DashCalc.freeHourCreditLines([{ date: "2026-12-20", state: "paid", paid_p: 100,
+        start: "2026-12-20T11:00:00+00:00", end: "2026-12-20T12:00:00+00:00",
+        credits: [{ posted: "2026-12-21T23:30:00+00:00" }] }], now22)[0];
+    check(t("a free hour keeps its own Sunday"), /20/.test(line.head) && /Sunday/.test(line.head) && /11:00/.test(line.head));
+    check(t("and the day it was paid"), /21/.test(line.text));
+    const sig = w.SigenFlowBridge._t;
+    check(t("Flow reads a half hour in the house's time"),
+          sig.localStamp("2026-12-22 14:00:00") === Date.UTC(2026, 11, 22, 14, 0));
+    check(t("and says nothing for a bad stamp"), sig.localStamp("never") === null);
+    check(t("Flow's solar forecast starts at the house's midnight"),
+          Object.keys(sig.solarForecast({ "13:00": 1 }, now22).sigenergy_manager.wh_hours)[0] === "2026-12-22T13:00:00.000Z");
+    const B = new w.SigenFlowBridge.Bridge({ wx: {}, message: null, ymdOf: null });
+    check(t("the card is told the house's zone"), B.hass({}).config.time_zone === "Europe/London");
+    const wtr = w.WhenToRun._t;
+    check(t("a run time is the house's"), wtr.clock("2026-12-22T13:30:00+00:00") === "1:30pm");
+    check(t("a run time written without a zone is the house's too"), wtr.clock("2026-12-22T13:30:00") === "1:30pm");
+    check(t("the lit finish-by chip is the house's"),
+          wtr.chipsFor({ key: "w", deadline: "2026-12-22T16:00:00+00:00" })
+             .includes('data-v="16:00" aria-pressed="true"'));
+    check(t("an age is counted from the server's clock"),
+          w.LevoitView.updatedWords("2026-12-22 11:50:00", now22) === "10 minutes ago");
+    w.DashTile.zone.setHolds([{ id: 5, until: Date.UTC(2099, 0, 2, 14, 5) / 1000 }]);
+    check(t("a hand hold ends at the house's time"), /2:05pm/.test(w.DashTile.zone.holdText(5)));
+    const heat = world(LONDON);
+    vm.runInContext("function _pad(n){return String(n).padStart(2,'0')}" + fn(read("heating.html"), "_clockWords"), heat);
+    check(t("a heating boost ends at the house's time"), heat._clockWords(at17) === "5pm");
+    const met = world(LONDON);
+    vm.runInContext(fn(read("meter.html"), "hhmm"), met);
+    check(t("a meter chart's end is the house's time"), met.hhmm(at17 / 1000, false) === "17:00");
+    const hub = world(LONDON);
+    vm.runInContext(fn(read("index.html"), "spokenWhen"), hub);
+    check(t("Home says today by the house's day"),
+          vm.runInContext("DashUI.houseDate = (f => ms => f(" + Date.UTC(2026, 11, 22, 23, 30) + "))(DashUI.houseDate);"
+              + "spokenWhen('2026-12-22 20:00:00')", hub) === "8pm today");
+    const sv = world(LONDON, ["dashboards-ui.js"]);
+    sv.DashCalc = { sessionRange: () => "x", sessionEndTime: () => "x",
+                    savingSessions: () => [{ startMs: at17, endMs: at17 + 3600e3, isTurnDown: false,
+                                             isHappyHour: false, direction: "TURN_UP" }] };
+    vm.runInContext("function escapeAttr(s){return s}" + fn(read("index.html"), "savingSessionChip"), sv);
+    check(t("the hub chip says tonight by the house's clock"),
+          / tonight/.test(JSON.stringify(sv.savingSessionChip({}, Date.UTC(2026, 11, 21, 9, 0)))));
+    check(t("the highlighted solar hour is the house's"),
+          read("dashboards-ui.js").includes("Math.floor(serverNow().min / 60)"));
+}
+// Fourteen hours ahead, noon on the reader's clock is still the day before in
+// the house.
+{
+    process.env.TZ = "Pacific/Kiritimati";
+    const w = world(LONDON, ["energy-calc.js", "dashboards-ui.js"]);
+    const line = w.DashCalc.freeHourCreditLines([{ date: "2026-12-20", state: "measuring" }], now22)[0];
+    check("F-198 a free hour's day is not the reader's noon", /Sunday/.test(line.head) && /20/.test(line.head));
+}
+process.env.TZ = HOME_TZ || "Europe/London";
+// Every place that reads a moment out as words, in one list.
+{
+    const want = { "alerts.html": 2, "energy.html": 1, "system-health.html": 1, "meter.html": 3, "timeline.html": 1,
+                   "cost.html": 1, "index.html": 3, "savings-view.js": 1, "heating.html": 1 };
+    const short = Object.keys(want).filter(f => (read(f).match(/houseDate\(/g) || []).length < want[f]);
+    check("F-198 every listed page reads moments on the house's clock " + short.join(" "), !short.length);
+    check("F-198 the Timeline measures from the house's midnight",
+          read("timeline.html").includes('DashUI.serverTime(ymd(selDate) + " 00:00")'));
+}
+
+// ── F-199: a date from another year says which ─────────────────────────
+{
+    process.env.TZ = "Europe/London";
+    const jan = Date.UTC(2027, 0, 2, 12, 0), dec = Date.UTC(2026, 11, 22, 12, 0);
+    const w = world(LONDON, ["dashboards-ui.js", "energy-calc.js", "savings-view.js", "recordings-view.js", "flow-popups.js"]);
+    const tail = w.DashUI.yearTail || (() => undefined);
+    check("F-199 no year for this year", tail(2027, jan) === "" && tail("2026", dec) === "");
+    check("F-199 a year for another", tail("2026", jan) === " 2026");
+    check("F-199 the year turns at the house's midnight",
+          world(LONDON).DashUI.yearTail && world({ serverTz: "Australia/Perth" }).DashUI.yearTail(2026, Date.UTC(2026, 11, 31, 20, 0)) === " 2026");
+    const words = w.SavingsView._t.dateWords;
+    check("F-199 Savings carries last year", words("2026-03-27", false, jan) === "27 March 2026");
+    check("F-199 and not this one", words("2026-03-27", false, dec) === "27 March" && words("2027-01-01", false, jan) === "1 January");
+    check("F-199 a year asked for is not said twice", words("2026-03-27", true, jan) === "27 March 2026");
+    const C = w.DashCalc;
+    const row = C.sessionHistoryRows([{ start: "2026-12-21T17:00:00+00:00", end: "2026-12-21T18:00:00+00:00",
+        direction: "TURN_UP", results: "SUCCESS", results_set_at: "2026-12-22T10:00:00+00:00" }], jan)[0];
+    check("F-199 a session from last year says so", /2026/.test(row.when) && /2026/.test(row.scored));
+    const credit = [{ date: "2026-12-20", state: "paid", paid_p: 100, start: "2026-12-20T11:00:00+00:00",
+        end: "2026-12-20T12:00:00+00:00", credits: [{ posted: "2026-12-21T12:00:00+00:00" }] }];
+    const late = C.freeHourCreditLines(credit, jan)[0], same = C.freeHourCreditLines(credit, dec)[0];
+    check("F-199 a free hour from last year says so", /2026/.test(late.head) && /2026/.test(late.text));
+    check("F-199 and not in its own year", !/2026/.test(same.head + same.text));
+    const other = C.freeHourCreditLines([Object.assign({}, credit[0], { state: "awaiting",
+        other_credits: [{ posted: "2026-12-21T12:00:00+00:00", amount_p: 5 }] })], jan)[0];
+    check("F-199 another credit too", /2026/.test(other.others));
+    const rec = w.RecordingsView.dayWords;
+    check("F-199 a recording from last year", rec("2026-12-20", "2027-01-02") === "Sunday 20 December 2026");
+    check("F-199 a recording from this year", rec("2026-12-12", "2026-12-14") === "Saturday 12 December");
+    const flow = w.FlowPopups._t.dayWords;
+    check("F-199 a power cut from last year", flow(Date.UTC(2026, 11, 20, 12), jan) === "20 December 2026");
+    check("F-199 a power cut from this year", flow(Date.UTC(2026, 11, 12, 12), dec) === "12 December");
+
+    const al = world(LONDON);
+    vm.runInContext(fn(read("alerts.html"), "alertWhen"), al);
+    const when = (d, n) => String(al.alertWhen(d, n));
+    const today = new Date(2026, 11, 22, 9, 0);
+    check("F-199 an alert five days old: the weekday", when(new Date(2026, 11, 17, 16, 27), today) === "Thu 16:27");
+    check("F-199 six days old: the date as well", when(new Date(2026, 11, 16, 16, 27), today) === "Wed 16 Dec 16:27");
+    check("F-199 a week old", when(new Date(2026, 11, 15, 16, 27), today) === "Tue 15 Dec 16:27");
+    check("F-199 last year's", when(new Date(2026, 11, 31, 8, 5), new Date(2027, 0, 1, 9, 0)) === "Thu 31 Dec 2026 08:05");
+    check("F-199 both alert lists use it", (read("alerts.html").match(/alertWhen\(/g) || []).length === 3);
+
+    // The one-line makers of a date, run against a house clock a year on.
+    const later = world(LONDON);
+    later.DashUI.yearTail = y => (Number(y) === 2027 ? "" : " " + y);
+    vm.runInContext("var pad=n=>String(n).padStart(2,'0'); var esc=DashUI.esc; var CARRY_OLD_DAYS=7;"
+        + "function has(v){return v!=null&&v!==''} function num(v,p){return Number(v).toFixed(p)}"
+        + fn(read("cost.html"), "fmtDate") + fn(read("plugs.html"), "dayWords") + fn(read("meter.html"), "usedLabel")
+        + fn(read("meter.html"), "totalLabel") + fn(read("mains.html"), "todayWords")
+        + "function houseToday(){return new Date(2027,0,2,12)}" + fn(read("timeline.html"), "dayLabel")
+        + fn(read("timeline.html"), "carriedSince") + fn(read("timeline-views.js"), "presenceAge").replace("PRESENCE_OLD_S", "0"), later);
+    check("F-199 Cost", /2026/.test(later.fmtDate("2026-12-20")) && !/2027/.test(later.fmtDate("2027-01-01")));
+    check("F-199 Plugs", /2026/.test(later.dayWords("2026-12-20")));
+    check("F-199 a meter's day", /20 December 2026$/.test(later.usedLabel({ todayOf: "2026-12-20" })));
+    check("F-199 a meter's month", later.totalLabel({ totalMonthOf: "2026-11-30" }, "month") === "Used in November 2026");
+    check("F-199 Mains", / 2026$/.test(later.todayWords({ todayKwh: 1, todayOf: "2026-03-03" })));
+    check("F-199 the Timeline's day", /2026/.test(later.dayLabel(new Date(2026, 11, 20, 12))));
+    check("F-199 the Timeline's on since",
+          /2026/.test(later.carriedSince({ onSince: Date.UTC(2026, 11, 1) / 1000 }, [0, 10], Date.UTC(2027, 0, 2) / 1000).words));
+    check("F-199 presence last built", /2026/.test(later.presenceAge({ ageSeconds: 99999, generatedLocal: "2026-12-20 10:00" }).words));
+    check("F-199 the rest of the pages ask",
+          ["system-health.html", "timeline-views.js", "savings-view.js"].every(f => /yearTail\(/.test(read(f))));
+    process.env.TZ = HOME_TZ || "Europe/London";
+}
+
+// ── one reading, one figure ────────────────────────────────────────────
+{
+    const heat = world(LONDON);
+    vm.runInContext(fn(read("heating.html"), "_deg"), heat);
+    check("boost wording rounds a half as the tiles do", heat._deg(17.45) === "17.5" && heat._deg("-0.04") === "0.0");
+    check("boost wording keeps a whole number whole, and no reading a dash",
+          heat._deg(21) === "21" && heat._deg(null) === "—" && heat._deg("") === "—");
+    const room = world(LONDON);
+    const src = read("room.html");
+    const branch = (from, to) => src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from)));
+    const rows = (s, d) => {
+        room.s = s; room.d = d;
+        return vm.runInContext("(function(){ var out=''; var _detailRow=(k,v)=>k+'='+v+';';"
+            + "var cur=null;" + branch('if (cur != null) out += _detailRow("Current temp"', 'if (s["valve-position"]')
+            + branch('if (DashUI.deg(s.temperature)', 'if (s.humidity != null)')
+            + branch('if (s.temperature != null) out += _detailRow("Temperature"', 'if (s.humidity != null)')
+            + "return out; })()", room);
+    };
+    const got = rows({ temperature: "17.45" }, { setpointHeat: 16.25 });
+    check("the details panel rounds a temperature as the tiles do", got.includes("Temperature=17.5 °C;"));
+    check("and a target", got.includes("Setpoint (heat)=16.3 °C;"));
+    check("a whole target stays whole", rows({}, { setpointHeat: 21 }).includes("Setpoint (heat)=21 °C;"));
+    check("no temperature, no row", !rows({ temperature: "" }, {}).includes("Temperature="));
+}
+
+// ── the target line steps when the target was changed ──────────────────
+{
+    // Chart.js's own stepped-line drawing, run on the page's own setting.
+    const lib = read("chart.umd.min.js");
+    const m = /function (\w+)\(t,e,i,s,n\)\{if\(!e\)return t\.lineTo\(i\.x,i\.y\);if\("middle"===n\)/.exec(lib);
+    const box = {};
+    vm.createContext(box);
+    if (m) vm.runInContext(fn(lib, m[1]) + ";var draw=" + m[1], box);
+    const mode = (/label:'Target temperature'[^}]*stepped:'(\w+)'/.exec(read("heating-history.js")) || [])[1];
+    const path = [];
+    if (box.draw) box.draw({ lineTo: (x, y) => path.push([x, y]) }, { x: 10, y: 17 }, { x: 20, y: 21 }, false, mode);
+    check("the target keeps its old value until the time it was changed",
+          JSON.stringify(path) === "[[20,17],[20,21]]");
+}
+
+// The boot line: the year goes after the date and before the time.
+{
+    process.env.TZ = "America/New_York";
+    const w = world(LONDON);
+    vm.runInContext(fn(read("system-health.html"), "bootWords"), w);
+    const epoch = Date.UTC(2026, 11, 30, 9, 12) / 1000;
+    const tail = w.DashUI.yearTail;
+    w.DashUI.yearTail = () => " 2026";
+    check("boot line: year before the time, on the house's clock",
+          /^Wed,? 30 Dec 2026, 09:12$/.test(String(w.bootWords(epoch))));
+    w.DashUI.yearTail = () => "";
+    check("boot line: no year for this year", /^Wed,? 30 Dec, 09:12$/.test(String(w.bootWords(epoch))));
+    w.DashUI.yearTail = tail;
+    check("boot line is what the page shows", read("system-health.html").includes("? bootWords(mac.boot_epoch) : null"));
+    process.env.TZ = HOME_TZ || "Europe/London";
+}
+
+// The clocks go back on 31 October 2027: 01:30 happens twice.
+{
+    process.env.TZ = "Europe/London";
+    const w = world(LONDON, ["dashboards-ui.js", "levoit-view.js"]);
+    const first = Date.UTC(2027, 9, 31, 0, 30), second = Date.UTC(2027, 9, 31, 1, 30);
+    const stamp = "2027-10-31 01:30:00", age = now => w.LevoitView.updatedWords(stamp, now);
+    check("clocks back: five minutes after the first 01:30", age(first + 5 * 60000) === "5 minutes ago");
+    check("clocks back: half an hour after it", age(first + 30 * 60000) === "30 minutes ago");
+    check("clocks back: five minutes after the second 01:30", age(second + 5 * 60000) === "5 minutes ago");
+    check("clocks back: the shared age says the same", w.DashUI.ago(stamp, { now: first + 5 * 60000 }) === "5m ago");
+    check("clocks back: before either, the time is left as it was",
+          w.DashUI.serverTime(stamp, first - 3600000) === second);
+    check("an ordinary time still to come is left alone",
+          w.DashUI.serverTime("2027-10-31 05:00:00", first) === Date.UTC(2027, 9, 31, 5, 0));
+    process.env.TZ = HOME_TZ || "Europe/London";
+}
+
+// The line under the Timeline's replay time.
+{
+    const w = world(LONDON);
+    w.DashUI.yearTail = y => (Number(y) === 2027 ? "" : " " + y);
+    vm.runInContext(fn(read("timeline.html"), "replayDay"), w);
+    check("replay line carries an old year", /^Thu,? 31 Dec 2026$/.test(String(w.replayDay(new Date(2026, 11, 31, 12)))));
+    check("replay line: none for this year", !/2027/.test(String(w.replayDay(new Date(2027, 0, 1, 12)))));
+    check("replay line is what the page shows",
+          read("timeline.html").includes("replayDay(selDate) + asAtWords("));
+}
+
+// Cost's month, when the plugin names none, is the house's.
+{
+    process.env.TZ = "America/New_York";
+    const w = world(LONDON);
+    const real = w.DashUI.houseDate;
+    w.DashUI.houseDate = () => new Date(2031, 4, 1, 0, 30);
+    const said = {};
+    Object.assign(w, { setText: (id, v) => { said[id] = v; }, setTile() {}, setBar() {}, gbp: String,
+                       serverMonthKey: () => null, MIN_PROJECTION_DAYS: 5, renderChart30() {}, renderChartCum() {}, renderMix() {} });
+    vm.runInContext(fn(read("cost.html"), "renderMonth"), w);
+    w.renderMonth({});
+    check("Cost's spare month is the house's", /^May 2031:/.test(said["month-sub"] || ""));
+    w.DashUI.houseDate = real;
+    process.env.TZ = HOME_TZ || "Europe/London";
+}
+// Home: a second free hour drops its weekday only on the same day.
+{
+    const w = world(LONDON);
+    w.DashCalc = { sessionRange: s => (new Date(s).getUTCDate() === 22 ? "Tue" : "Wed") + " 12:00-13:00" };
+    vm.runInContext(fn(read("index.html"), "freeHourRanges"), w);
+    const free = (d, h) => ({ isHappyHour: true, startMs: Date.UTC(2026, 11, d, h), endMs: Date.UTC(2026, 11, d, h + 1) });
+    check("two free hours on two days keep both weekdays",
+          w.freeHourRanges([free(22, 12), free(23, 12)], 0).join("|") === "Tue 12:00-13:00|Wed 12:00-13:00");
+    check("two on one day name it once",
+          w.freeHourRanges([free(22, 12), free(22, 14)], 0).join("|") === "Tue 12:00-13:00|12:00-13:00");
+}
+// Nights, once the watch has stopped: the night is named by its date and year.
+{
+    const bits = {};
+    const bit = () => ({ textContent: "", innerHTML: "", addEventListener() {} });
+    const el = { innerHTML: "", querySelector: s => (bits[s] = bits[s] || bit()), querySelectorAll: () => [] };
+    const w = world(LONDON, ["timeline-views.js"], { DashUI: {
+        yearTail: y => (Number(y) === 2027 ? "" : " " + y), esc: String,
+        message: async () => ({ dates: ["2026-12-20"], labels: {}, rooms: {}, ageSeconds: 9e6 }),
+        poll: f => { f(); return { stop() {} }; } } });
+    const views = w.TimelineViews;
+    views.nights(el, () => {}).show();
+    await new Promise(r => setTimeout(r, 20));
+    check("a stale night's short date has its year", / 2026$/.test((bits[".n-dlabel"] || {}).textContent || ""));
+    check("and its long date", / 2026$/.test((bits[".n-dsub"] || {}).textContent || ""));
+}
+// Savings says the year its prices were read, when it is not this one.
+{
+    process.env.TZ = "Europe/London";
+    const w = world(LONDON, ["dashboards-ui.js", "savings-view.js"]);
+    w.DashUI.yearTail = y => (Number(y) === 2027 ? "" : " " + y);
+    const html = w.SavingsView._t.notesCard({ first: "2026-03-27", last: "2026-11-20",
+        rates: { fetched: Date.UTC(2026, 11, 20, 12) / 1000, products: {} } }, {});
+    check("the day the prices were read carries its year", /read 20 December 2026\./.test(html));
+    process.env.TZ = HOME_TZ || "Europe/London";
+}
+
+done();

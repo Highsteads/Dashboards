@@ -44,7 +44,8 @@
         if (!(age > PRESENCE_OLD_S)) return { old: false, words: "" };
         const g = String((data && data.generatedLocal) || "");
         const d = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(g) ? new Date(g.slice(0, 16).replace(" ", "T")) : null;
-        const when = d && !isNaN(d) ? d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) + " at " + g.slice(11, 16) : "";
+        const when = d && !isNaN(d) ? d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })
+            + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(d.getFullYear()) : "") + " at " + g.slice(11, 16) : "";
         return { old: true, words: "Last built " + (when || "some time ago") + "; the presence watch has stopped" };
     }
 
@@ -218,9 +219,10 @@
             const age = presenceAge(DATA);
             STALE = age.old;
             $(".n-dlabel").textContent = STALE
-                ? new Date(selDate + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })
+                ? new Date(selDate + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(selDate.slice(0, 4)) : "")
                 : (DATA.labels[selDate] || selDate);
-            $(".n-dsub").textContent = new Date(selDate + "T00:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+            $(".n-dsub").textContent = new Date(selDate + "T00:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })
+                + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(selDate.slice(0, 4)) : "");
             $(".n-next").disabled = idx <= 0;
             $(".n-prev").disabled = idx >= DATA.dates.length - 1;
             // Every room the script watches, in the order it wrote them. The

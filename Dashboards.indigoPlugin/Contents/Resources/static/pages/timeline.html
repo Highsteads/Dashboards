@@ -281,7 +281,7 @@ function dayLabel(d){
   const dd = new Date(d); dd.setHours(0,0,0,0);
   const diff = Math.round((today - dd)/86400000);
   const base = d.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
-  return base + (diff===0?" · Today":diff===1?" · Yesterday":"");
+  return base + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(d.getFullYear()) : "") + (diff===0?" · Today":diff===1?" · Yesterday":"");
 }
 
 /* Pure: what to say about a span that was already running at midnight.
@@ -291,7 +291,9 @@ const CARRY_OLD_DAYS = 7;
 function carriedSince(dev, span, dayStartS){
   const since = Number(dev && dev.onSince);
   if (!(since > 0) || !span || span[0] !== 0 || !(dayStartS > since)) return { words: "", old: false };
-  const when = new Date(since * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const then = (typeof DashUI !== "undefined" && DashUI.houseDate) ? DashUI.houseDate(since * 1000) : new Date(since * 1000);
+  const when = then.toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+    + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(then.getFullYear()) : "");
   const old = (dayStartS - since) / 86400 > CARRY_OLD_DAYS;
   return { words: ` · on since ${when}` + (old ? ", nothing recorded since" : ""), old };
 }
@@ -311,7 +313,9 @@ function render(){
 
   const lanes = (DAY.lanes||[]).filter(l => l.devices.length || l.key==="heating");
   const limit = limitMin();
-  const dayStartS = new Date(selDate.getFullYear(), selDate.getMonth(), selDate.getDate()).getTime() / 1000;
+  // The house's midnight, so a span's age is right from another time zone.
+  const dayStartS = ((typeof DashUI !== "undefined" && DashUI.serverTime) ? DashUI.serverTime(ymd(selDate) + " 00:00")
+    : new Date(selDate.getFullYear(), selDate.getMonth(), selDate.getDate()).getTime()) / 1000;
 
   const staleDb = historyStaleWords(DAY.historyAgeSeconds);
   let h = (staleDb ? `<div class="empty" role="status" style="color:var(--warn)">${esc(staleDb)}</div>` : "")
@@ -427,8 +431,7 @@ function setPlayhead(min){
   const hn = houseNow();
   const isToday = ymd(selDate)===hn.ymd;
   document.getElementById("now-sub").textContent =
-    selDate.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})
-    + asAtWords(isToday, hn.min, limit);
+    replayDay(selDate) + asAtWords(isToday, hn.min, limit);
   const chips = [];
   for (const lane of (DAY.lanes||[])){
     const active = lane.devices.filter(d => d.spans.some(s => playMin>=s[0] && playMin<s[1]));
@@ -449,6 +452,11 @@ function setPlayhead(min){
 }
 // " · now" only at the end of a day read in the last few minutes. At the end
 // of an older reading, say when that was.
+/* The day under the replay time, with its year when it is not this one. */
+function replayDay(d){
+  return d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})
+    + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(d.getFullYear()) : "");
+}
 function asAtWords(isToday, houseMin, limit){
   if (playMin < limit - 1) return "";
   const built = DAY && typeof DAY.builtMin === "number";

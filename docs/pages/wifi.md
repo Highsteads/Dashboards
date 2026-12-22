@@ -14,7 +14,7 @@ later). Nothing here talks to the controller directly.
 
 ## Down the page
 
-**Summary strip.** Controller state, AP count, client count, worst utilisation, worst satisfaction,
+**Summary strip.** Controller state, AP count, client count, worst utilisation, the weakest Wi-Fi device by name with its satisfaction score (a dash when none has a score),
 open audit issues, and firmware updates pending. Each figure is coloured by severity, so a red
 utilisation is visible before you read the label.
 
@@ -26,8 +26,8 @@ and legacy — with a warning pill when a legacy client is present, because one 
 the whole 2.4 GHz band. Below that, "least happy": the five clients with the worst satisfaction,
 each with the AP it is on, its score and its signal.
 
-**RF neighbourhood, 2.4 GHz.** How many networks are visible on each channel, with the total nearby
-count, and what to do with it: the APs do best on the quietest of 1, 6 and 11.
+**RF neighbourhood, 2.4 GHz.** How many networks are visible on each channel, with the total on 2.4 GHz,
+and what to do with it: the APs do best on the quietest of 1, 6 and 11.
 
 **AP cards.** One per access point. Each gives the model, uplink type, client count and uptime,
 firmware version, CPU, memory and uplink speed. Then a row per band with channel, width, client
