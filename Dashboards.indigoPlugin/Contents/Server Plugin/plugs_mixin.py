@@ -331,15 +331,6 @@ class PlugsMixin:
         return [(int(e), float(v)) for e, v in list(lead) + list(rows) if e is not None and v is not None]
 
     @staticmethod
-    def _plug_first_epoch(hist, conn, dev_id):
-        """When the plug's history begins, or None."""
-        table = f"device_history_{int(dev_id)}"
-        # Raises when the read fails: the caller tells that apart from "no
-        # history", which this used to answer for both.
-        row = conn.execute(f'SELECT {hist.epoch()} FROM "{table}" ORDER BY id LIMIT 1').fetchone()
-        return int(row[0]) if row and row[0] is not None else None
-
-    @staticmethod
     def _rate_history(hist, conn, var_id, start_epoch):
         """[(epoch, rates json)] written to the rates variable since
         start_epoch, oldest first. [] when nothing was written. Raises when
@@ -413,21 +404,22 @@ class PlugsMixin:
                 need_days = [i for i, need in missing.items() if dev.id in need]
                 first_i = min(need_days) if need_days else len(starts) - 1
                 values = [None] * len(starts)
-                rows = first = None
+                rows = None
                 if conn is not None:
                     try:
                         rows = self._plug_rows(hist, conn, dev.id, col, starts[first_i])
-                        if rows is not None:
-                            first = self._plug_first_epoch(hist, conn, dev.id)
                     except Exception as exc:
                         failed[dev.id] = f"{dev.name}: {exc}"
                         rows = None
-                if rows is not None:
+                # No reading of the counter on record is no figure, not nought,
+                # and so is any day that ended before the first one (rows[0] is
+                # it, when there is none before the window).
+                if rows:
                     got = C.daily_kwh(C.slices_for(rows, kind), starts[first_i:])
                     for j, kwh in enumerate(got):
                         i = first_i + j
                         end = starts[i + 1] if i + 1 < len(starts) else now
-                        values[i] = None if (first is None or first >= end) else kwh
+                        values[i] = None if rows[0][0] >= end else kwh
                 if values[-1] is None and kind == "daily":
                     try:                                  # no history: the plug's own count
                         values[-1] = round(float(dev.states[state]), 4)

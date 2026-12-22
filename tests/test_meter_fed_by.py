@@ -486,3 +486,45 @@ def test_the_settings_reply_carries_the_list(monkeypatch):
     reply = p.handleGetDashboardsConfig(_Action({}))
     assert reply["status"] == 200, reply["content"]
     assert json.loads(reply["content"])["meterDevices"] == [{"id": 2, "name": "Disk Station Plug"}]
+
+
+# ---- no reading is not nought ------------------------------------------------------
+
+def counter_rows(tmp_path, rows):
+    conn = sqlite3.connect(str(tmp_path / "h.sqlite"))
+    conn.execute("DELETE FROM device_history_8")
+    conn.executemany("INSERT INTO device_history_8 (ts, accumenergytotal) VALUES (?, ?)", rows)
+    conn.commit()
+    conn.close()
+
+
+def saved_for_8(tmp_path):
+    return [d["kwh"].get("8") for d in json.load(open(tmp_path / "plug_costs.json"))["days"].values()]
+
+
+@pytest.mark.usefixtures("london")
+def test_a_counter_never_recorded_has_no_figure(monkeypatch, tmp_path):
+    p, _M, starts = rig(monkeypatch, tmp_path)
+    counter_rows(tmp_path, [(_utc(starts[-20] + 60), None), (_utc(starts[-3] + 60), None)])
+    out = p._plug_costs()
+    assert kwhs(by_id(out)[8]["days"]) == [None] * 30
+    assert by_id(out)[8]["month"]["kwh"] is None and by_id(out)[8]["month"]["pence"] is None
+    assert saved_for_8(tmp_path) == [None] * 29        # and no nought is kept
+
+
+@pytest.mark.usefixtures("london")
+def test_days_before_the_first_reading_of_the_counter_have_no_figure(monkeypatch, tmp_path):
+    p, _M, starts = rig(monkeypatch, tmp_path)
+    counter_rows(tmp_path, [(_utc(starts[-20] + 60), None),            # the table is older
+                            (_utc(starts[-3] + 60), 100.0), (_utc(starts[-3] + 7200), 103.0)])
+    out = p._plug_costs()
+    assert kwhs(by_id(out)[8]["days"])[:27] == [None] * 27
+    assert kwhs(by_id(out)[8]["days"])[-3:] == last([3.0, 0.0, 0.0], 3)
+
+
+@pytest.mark.usefixtures("london")
+def test_a_counter_that_has_not_moved_used_nothing(monkeypatch, tmp_path):
+    p, _M, starts = rig(monkeypatch, tmp_path)
+    counter_rows(tmp_path, [(_utc(starts[0] - 86400), 100.0)])         # one reading, before the page
+    out = p._plug_costs()
+    assert kwhs(by_id(out)[8]["days"]) == [0.0] * 30
