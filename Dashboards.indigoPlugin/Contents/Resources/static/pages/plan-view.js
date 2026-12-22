@@ -340,6 +340,12 @@
   }
   function smallPrint(plan, nowMs) {
     var out = [], s = plan.summary || {};
+    /* SigenEnergyManager 5.154.2 on: until Octopus sends the next day's prices the
+       plan goes on with today's, and says from when. */
+    var assumed = ms(plan.pricesAssumedFrom);
+    if (assumed !== null)
+      out.push('No prices have come from Octopus beyond ' + when(assumed, nowMs)
+               + " yet, so from then on it uses today's.");
     if (plan.stopped && s.to)
       out.push('It stops at ' + when(ms(s.to), nowMs) + ' because ' + plan.stopped + '.');
     var left = Array.isArray(plan.notInPlan) ? plan.notInPlan.filter(Boolean) : [];

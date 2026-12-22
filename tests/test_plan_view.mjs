@@ -64,6 +64,15 @@ check(notes[0] === "It stops at 2am tomorrow because the published Flux rates do
 check(/^It leaves out the daytime manager's .+, grid events .+ and tomorrow's prices where they differ from today's\.$/.test(notes[1]),
       "what it leaves out, joined with 'and'");
 
+// ── today's prices until tomorrow's arrive (SigenEnergyManager 5.154.2) ─────
+const onToday = P.smallPrint({ ...LIVE, stopped: "", pricesAssumedFrom: LIVE.summary.to }, NOW);
+check(onToday.length === 2 && onToday[0] === "No prices have come from Octopus beyond 2am tomorrow yet, so from then on it uses today's.",
+      "a plan on today's prices says so, and from when: " + onToday[0]);
+check(P.smallPrint({ ...LIVE, stopped: "", pricesAssumedFrom: null }, NOW).length === 1,
+      "with tomorrow's prices out there is nothing to say about them");
+check(P.smallPrint({ ...LIVE, stopped: "", pricesAssumedFrom: "<b>soon</b>" }, NOW).length === 1,
+      "a time that cannot be read is left out, not shown");
+
 // ── the plain-English rules, over everything the page says ────────────────
 const page = P.render(LIVE, NOW);
 const words = strip(page);

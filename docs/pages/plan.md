@@ -20,7 +20,7 @@ The plan is SigenEnergyManager's own. It works it out every five minutes from th
 
 **Over the whole plan**: what the house uses, the sun forecast, and what is bought from and sold to the grid.
 
-**The small print**: why the plan stops where it does (usually at 2am, because the published Flux prices go no further) and what it leaves out: the daytime manager's own moves outside the 2am and 4pm windows, grid events and free hours not announced yet, and tomorrow's prices where they differ from today's.
+**The small print**: the time from which the plan goes by today's prices, while Octopus has not sent tomorrow's (they come late in the morning), why it stops early if it does, and what it leaves out: the daytime manager's own moves outside the 2am and 4pm windows, grid events and free hours not announced yet, and tomorrow's prices where they differ from today's.
 
 ## When there is no plan
 

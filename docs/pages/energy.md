@@ -139,14 +139,15 @@ mode and boost buttons.
 
 ## Worth knowing
 
-- The plan ahead only reaches as far as the prices Octopus has sent. So from sunrise until
-  tomorrow's prices arrive, usually late in the morning, and for a minute or two after a restart, it
-  stops short of the next sunrise. The card then says "not known yet", because all that is left is a simpler sum
-  that leaves out the evening sale and tonight's charge. From 7pm, with the sale over, that sum is used
+- Octopus sends tomorrow's prices late in the morning. Until then the plan ahead goes by today's,
+  which on Flux are nearly always the same, so the battery at sunrise is there all day. For a minute or
+  two after a restart there is no fresh plan and the card says "not known yet", because all that is
+  left is a simpler sum that leaves out the evening sale and tonight's charge. From 7pm, with the sale over, that sum is used
   when there is no plan. If the battery would last even so, the card says yes and gives the figure
   ("even without tonight's charge"). If not, "Lasts until sunrise" stays "not known yet", and the
-  figure is given only as what it would be without the charge. With an older SigenEnergyManager the
-  figure carries "not counting any charge still to come".
+  figure is given only as what it would be without the charge. SigenEnergyManager before
+  5.154.2 has no figure from sunrise until tomorrow's prices arrive, and before 5.154.0 the figure
+  carries "not counting any charge still to come".
 - The Sankey is a picture of the day rather than a meter reading. The meters say how much went in and
   out of each thing, not which source fed which.
 - Forecast accuracy compares the day's forecast against what arrived, so a low number after an
