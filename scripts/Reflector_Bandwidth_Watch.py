@@ -25,7 +25,7 @@
 #      as UTF-8 with errors replaced, and a ValueError (UnicodeDecodeError is
 #      one) is caught with the other failures. Under real Indigo the host
 #      decodes text=True output as ASCII, so one process argument with an
-#      accent in it would have made every run fail. Under Woad it was latent.
+#      accent in it would have made every run fail. It had not happened here yet.
 
 import json
 import logging

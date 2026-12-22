@@ -181,16 +181,18 @@ loaded from the Zigbee2MQTTBridge plugin's bundled `Packages` folder.
 
 ## Drive_Lights_Sun.py
 
-The drive lights on at full from sunset to sunrise and off the rest of the
-time. One script owns them; it replaced seven separate pieces of automation
-that used to share the job. The plugin ticks it every two minutes alongside
-the night sweep.
+The outside lights. Two are on at full from sunset to sunrise and off by day.
+A third goes by a light level kept in the variable `Lux_Level`: 30% when it is
+dark, 100% while its motion sensor sees movement, off in daylight. One script
+owns them; it replaced seven separate pieces of automation that used to share
+the job. The plugin ticks it every two minutes alongside the night sweep.
 
 It also puts three Dahua cameras' white lights on from sunset to sunrise
 (login from `DAHUA_USER` / `DAHUA_PASS` in `IndigoSecrets.py`), switches a
 Christmas lights plug from sunset to 10pm, and over those hours cycles one
-colour bulb through green, red and blue. Disable the plug's device and the
-plug and colour cycle are left alone. The plug is not switched while its
+colour bulb through green, red and blue. `XMAS_FIRST_NIGHT` and
+`XMAS_LAST_NIGHT` near the top say between which dates. Disable the plug's
+device and the plug and colour cycle are left alone. The plug is not switched while its
 plugin says it is offline, and the colours pause while the bulb or its
 zigbee2mqtt bridge cannot take a command, with one warning per outage.
 

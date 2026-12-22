@@ -1,17 +1,35 @@
 #! /usr/bin/env python
 # -*- coding: utf-8 -*-
 # Filename:    Drive_Lights_Sun.py
-# Description: The outside lights — Garage Light, Front Door Light and Back Door
-#              Light — on at 100% from sunset to sunrise, off the rest of the
-#              time. One script owns them; it replaces seven separate pieces of
-#              automation that used to share the job between them.
+# Description: The outside lights. The Garage Light and the Front Door Light are on at
+#              100% from sunset to sunrise and off by day. The Back Door Light goes by
+#              Lux_Level: 30% when it is dark, 100% for movement, off in daylight. The
+#              cameras' own white lights go with the sun, and at Christmas so do the
+#              garage's Christmas lights and colours. One script owns them all; it
+#              replaced seven separate pieces of automation.
 #
-#              The FILE is still called Drive_Lights_Sun because the Dashboards
-#              plugin ticks it by name; only the drive lights were here at the
-#              start.
-# Author:      CliveS & Claude Fable 5.1, Claude Opus 5.5, Claude Sonnet 5.5
-# Date:        08-12-2026 03:45
-# Version:     1.16
+#              The FILE is still called Drive_Lights_Sun because that is the name its
+#              runners look for: Script Ticker, and the Dashboards plugin while Script
+#              Ticker is stopped. Only the drive lights were here at the start.
+# Author:      CliveS & Claude Fable 5.1, Claude Opus 5.5, Claude Sonnet 5.5, Claude Opus 5.6
+# Date:        22-12-2026 19:14
+# Version:     1.17
+#
+# v1.17 (22-12-2026): the Christmas lights have a last night, 6 January 2027 (XMAS_LAST_NIGHT).
+#   They end at 10pm that night, the next day still switches off a plug and whitens a bulb
+#   that were out of reach at 10pm, and after that neither is touched. In a December whose
+#   nights have not been set, one line says so. A slip in IndigoSecrets.py is one ERROR with
+#   the kind of error and its line number, where it used to log Python's own words, once for
+#   each camera: those can name a password.
+#   From sunset to sunrise the Back Door Light is lit even if Lux_Level says it is day. Its
+#   motion sensor is not believed while it is not answering, or once it has read movement for
+#   30 minutes without a break. A light that does not obey is still told every two minutes,
+#   but the log claims it once, warns after five tries and says when it obeys. The line for a
+#   change begins "Outside lights:", not "Day state applied:". The colour cycle is announced
+#   once an evening, and one that stops on an error is started again after 10 minutes. The
+#   camera login is read once a run, a camera whose device is disabled is left alone, and
+#   DahuaEvents' word on a login counts only while it is running. An unforeseen fault in one
+#   part of a run no longer stops the parts after it.
 #
 # v1.16 (14-12-2026): the dim level is 30% (was 20%).
 #
@@ -21,7 +39,7 @@
 #
 # v1.14 (14-12-2026, CliveS & Claude Sonnet 5.5): the Back Door Light now has a motion
 #   sensor under the eaves ("Back Door Motion"). It follows Lux_Level instead of the sun:
-#   off in daylight, 20% when dark, 100% while the sensor sees movement. Two Woad triggers
+#   off in daylight, 20% when dark, 100% while the sensor sees movement. Two triggers
 #   ("Back Door Motion Full Brightness" and "Back Door Motion Cleared Dim") act on the
 #   sensor at once; this script holds the same rule every tick. If Lux_Level cannot be
 #   read, sunset to sunrise decides.
@@ -145,8 +163,8 @@
 # WHY A TICKED SCRIPT AND NOT A SCHEDULE
 # indigo.schedule.create() takes no ACTION STEP, and a schedule's timing fields
 # are read-only through the API, so neither making a new schedule nor retiming
-# the old one is possible from here. This is ticked every 2 minutes by the
-# Dashboards plugin, alongside the night sweep.
+# the old one is possible from here. This is ticked every 2 minutes by Script
+# Ticker, or by the Dashboards plugin while Script Ticker is stopped.
 #
 # Being ticked rather than fired once at sunset is the better shape anyway: it
 # SELF-HEALS. A missed Zigbee command, a bulb that dropped off the mesh and came
@@ -158,6 +176,7 @@ import logging
 import re
 import threading
 import time
+import traceback
 from datetime import date, datetime, timedelta
 
 # ======================================
@@ -169,10 +188,11 @@ DEVICE_IDS = {
     "back_door_light"  : 10602184,     # "Back Door Light"   (z2mLight, added 09-09-2026)
 }
 
-# The outdoor Christmas LEDs (v1.5): sunset to 10pm only.
+# The outdoor Christmas LEDs (v1.5): sunset to 10pm only, between two dates set each winter.
 XMAS_PLUG_ID     = 1314649474             # "Garage Christmas Lights Plug" (ShellyDirect)
 XMAS_OFF_HOUR    = 22                     # off at 10pm
 XMAS_FIRST_NIGHT = date(2026, 12, 2)      # not touched before this day's sunset
+XMAS_LAST_NIGHT  = date(2027, 1, 6)       # the last evening they light (CliveS, 22-12-2026); None: no end
 
 # The colour cycle (v1.7), on the Garage Light while the Christmas plug is
 # enabled and in its hours.
@@ -181,7 +201,8 @@ FADE_COLOURS     = (("green", "#00FF00"), ("red", "#FF0000"), ("blue", "#0000FF"
 FADE_SECONDS     = 5                      # one colour every 5 s, blending all the way
 FADE_BACKOFF_SECONDS = 60                 # wait this long after a send the plugin could not deliver
 FADE_LEASE       = 300                    # the loop stops this long after the last tick
-FADE_VERSION     = "1.16"                  # keep equal to the header Version: a change replaces a running loop
+FADE_RETRY_SECONDS = 600                  # a loop that stopped on an error is not started again before this (v1.17)
+FADE_VERSION     = "1.17"                  # keep equal to the header Version: a change replaces a running loop
 WHITE_MIREDS     = 157                    # about 6,400 K, the white it had before
 Z2M_PLUGIN_ID    = "com.clives.indigoplugin.z2mbridge"
 
@@ -208,6 +229,7 @@ SECRETS_PATH          = "/Library/Application Support/Perceptive Automation/Indi
 
 BRIGHTNESS = 100        # per CliveS: full brightness, not a dimmed level
 BRIGHTNESS_SLACK = 2    # a bulb reporting 98-99% after a 100% command is AT 100%
+WARN_AFTER_TRIES = 5    # of the lights that did obey in the end, the slowest took five (v1.17)
 
 # The Back Door Light (v1.14): dim when dark, full while the sensor sees movement.
 MOTION_LIGHT_KEY    = "back_door_light"
@@ -215,6 +237,7 @@ MOTION_SENSOR_ID    = 782032607        # "Back Door Motion" (Third Reality PIR, 
 HOLD_TIMER_ID       = 180723711        # "Back Door 2 Minute Timer" (Timers and Pesters)
 LUX_LEVEL_VAR_ID    = 241032502        # "Lux_Level": "true" is daylight, "false" is dark
 DIM_BRIGHTNESS      = 30
+MOTION_LONGEST_SECONDS = 1800          # one spell of movement longer than this is a stuck sensor (v1.17)
 
 _MEM = globals().get("TICK_MEMORY")
 _TICKED = isinstance(_MEM, dict)          # False when run by hand
@@ -305,7 +328,7 @@ def usable(key, device_id):
     if not owner_plugin_running(dev):
         return None                    # command would be swallowed
     if dev.states.get("onOffState") is None:
-        warn_once(f"unreadable:{key}", f"{dev.name} has no readable onOffState \u2014 skipped")
+        warn_once(f"unreadable:{key}", f"{dev.name} has no readable onOffState, so it is skipped")
         return None
     clear_once(f"unreadable:{key}")
     return dev
@@ -313,10 +336,15 @@ def usable(key, device_id):
 
 def christmas_window(now):
     """True from sunset until XMAS_OFF_HOUR, False otherwise, and None before the
-    first night, when nothing Christmas is touched."""
+    first night and once the season is over, when nothing Christmas is touched.
+
+    The day after the last night is False all day, not None: a plug or bulb that was
+    offline at 10pm is then still switched off and put back to white (v1.17)."""
     offset = timedelta(minutes=SUNSET_OFFSET_MINUTES)
     if now < indigo.server.calculateSunset(XMAS_FIRST_NIGHT) + offset:
         return None
+    if XMAS_LAST_NIGHT is not None and now.date() > XMAS_LAST_NIGHT:
+        return False if now.date() == XMAS_LAST_NIGHT + timedelta(days=1) else None
     sunset = indigo.server.calculateSunset(now.date()) + offset
     return sunset <= now and now.hour < XMAS_OFF_HOUR
 
@@ -338,8 +366,14 @@ def christmas_lights(now=None):
     While the plug reads offline it is left alone, with one warning per outage. The
     first tick it is back sends what the window wants once, even if its last reading
     already matches, then it is commanded only on a mismatch as before (v1.12)."""
-    lit = christmas_window(now or datetime.now())
+    now = now or datetime.now()
+    lit = christmas_window(now)
     if lit is None:
+        if now.month == 12 and XMAS_LAST_NIGHT is not None and now.date() > XMAS_LAST_NIGHT:
+            warn_once("christmas_dates",        # or all there is to see is lights that stay off
+                      f"The Christmas lights will not come on this winter: their last night was "
+                      f"{XMAS_LAST_NIGHT.day} {XMAS_LAST_NIGHT:%B %Y}. If they are wanted, set "
+                      f"XMAS_FIRST_NIGHT and XMAS_LAST_NIGHT in Drive_Lights_Sun.py.", level="INFO")
         return []
     dev = usable("christmas_plug", XMAS_PLUG_ID)
     if dev is None:
@@ -541,6 +575,9 @@ def fade_loop(loop, clock=time.monotonic, now=datetime.now):
                             backoff = True
                         else:
                             step += 1
+                            clear_once("fade_loop")
+                            if _MEM.pop("xmas:loop_died", None) is not None:
+                                log("The colour cycle is going again.")
                     except Exception as e:
                         warn_once("cmd:fade_light",
                                   f"Could not change the colour of {dev.name}: {e}", level="ERROR")
@@ -555,7 +592,8 @@ def fade_loop(loop, clock=time.monotonic, now=datetime.now):
                 dev = usable("fade_light", FADE_LIGHT_ID)
                 if dev is not None and send_white(dev):
                     log(f"Christmas lights: {dev.name} -> white")
-    except Exception as e:                # the next tick starts a fresh loop
+    except Exception as e:                # garage_fade starts a fresh loop in a while
+        _MEM["xmas:loop_died"] = clock()
         warn_once("fade_loop", f"The colour cycle stopped: {e}", level="ERROR")
 
 
@@ -571,8 +609,12 @@ def start_fade_loop():
 def garage_fade(now=None):
     """Keep the colour cycle running during the Christmas hours. Outside them a
     bulb still showing one of its colours (left by a restart) is put back to
-    white. Returns the changes worth logging."""
-    wanted = fade_wanted(now or datetime.now())
+    white, but not before the first night or once the season is over (v1.17), when a
+    colour is somebody else's. Returns the changes worth logging."""
+    now = now or datetime.now()
+    if christmas_window(now) is None:
+        return []
+    wanted = fade_wanted(now)
     loop = _MEM.get("xmas:loop")
     alive = bool(loop) and loop["thread"].is_alive()
     dev = usable("fade_light", FADE_LIGHT_ID)
@@ -585,7 +627,13 @@ def garage_fade(now=None):
             loop["thread"].join(2)
         if dev is None or not _TICKED:
             return []
+        died = _MEM.get("xmas:loop_died")
+        if died is not None and time.monotonic() - died < FADE_RETRY_SECONDS:
+            return []                     # or one that dies at once is started every two minutes
         _MEM["xmas:loop"] = start_fade_loop()
+        if _MEM.get("xmas:announced") == now.date():
+            return []                     # said once an evening
+        _MEM["xmas:announced"] = now.date()
         return [f"{dev.name} -> green, red and blue cycle"]
     if alive:
         return []                         # the loop sees this itself within seconds
@@ -596,7 +644,9 @@ def garage_fade(now=None):
 
 
 def is_dark(lit):
-    """Lux_Level's verdict; sunset to sunrise (`lit`) if it cannot be read."""
+    """Dark from sunset to sunrise (`lit`) whatever Lux_Level says: one that says day at
+    night is one nobody is writing, as while Script Ticker is stopped (v1.17). By day
+    Lux_Level decides, and if it cannot be read it is light."""
     try:
         value = str(indigo.variables[LUX_LEVEL_VAR_ID].value).strip().lower()
     except Exception as e:
@@ -606,7 +656,7 @@ def is_dark(lit):
         warn_once("lux", f"Lux_Level reads '{value}', using sunset and sunrise")
         return lit
     clear_once("lux")
-    return value == "false"
+    return lit or value == "false"
 
 
 def hold_running():
@@ -622,14 +672,84 @@ def hold_running():
     return str(timer.states.get("timerStatus.active")).lower() == "true"
 
 
-def motion_level(lit):
-    """The brightness the motion-sensor light should be at; 0 is off. A sensor that
-    cannot be judged counts as no movement."""
-    if not is_dark(lit):
-        return 0
+def sees_movement():
+    """True while the back door sensor reads movement and can be believed. A sensor that
+    cannot be judged counts as no movement, and so does one whose last word was movement
+    before its battery died: it is not answering, or, as zigbee2mqtt takes 25 hours to say
+    so, it has read movement for MOTION_LONGEST_SECONDS without a break. That is timed from
+    the run that first saw it, because lastChanged moves on any state write (v1.17)."""
     sensor = usable("back_door_motion", MOTION_SENSOR_ID)
-    moving = sensor is not None and sensor.states.get("onOffState")
-    return BRIGHTNESS if moving or hold_running() else DIM_BRIGHTNESS
+    if sensor is None or not sensor.states.get("onOffState"):
+        _MEM.pop("motion:since", None)
+        clear_once("motion")
+        return False
+    now = time.monotonic()
+    doubt = link_problem(sensor)
+    if not doubt and now - _MEM.setdefault("motion:since", now) > MOTION_LONGEST_SECONDS:
+        doubt = (f"{sensor.name} has read movement for over {MOTION_LONGEST_SECONDS // 60} minutes "
+                 f"without a break, so its battery may be flat")
+    if doubt:
+        warn_once("motion", f"Movement at the back door is not believed: {doubt}.")
+        return False
+    clear_once("motion")
+    return True
+
+
+def motion_level(lit):
+    """The brightness the motion-sensor light should be at; 0 is off."""
+    if not is_dark(lit):
+        _MEM.pop("motion:since", None)     # not looked at by day, so timed afresh each night
+        return 0
+    return BRIGHTNESS if sees_movement() or hold_running() else DIM_BRIGHTNESS
+
+
+def reads(what):
+    return "off" if what == "off" else f"at {what}"
+
+
+def told(key, dev, what):
+    """Count a command just sent, and return what to log for it. Sent is not obeyed: a light
+    is told again on every run until it is right, but each level is claimed once, with one
+    warning when WARN_AFTER_TRIES commands have not done it (v1.17)."""
+    spell = _MEM.setdefault(f"tries:{key}", {"sent": 0, "claimed": []})
+    if spell["sent"] == WARN_AFTER_TRIES:
+        log(f"{dev.name} is still not {reads(what)} after {WARN_AFTER_TRIES} tries: "
+            f"{link_problem(dev) or 'nothing says why'}. It is told again every two minutes.",
+            level="WARNING")
+    spell["sent"] += 1
+    spell["last"] = what
+    if what in spell["claimed"]:
+        return []
+    spell["claimed"].append(what)
+    return [f"{dev.name} -> {what}"]
+
+
+def is_right(key, dev, what):
+    """The light reads as wanted, so its count ends, with a line if it took more than one
+    try. No line when it was told something else last: then it is what is wanted that has
+    changed, not the light, which may still be dead."""
+    spell = _MEM.pop(f"tries:{key}", None)
+    if spell and spell["sent"] > 1 and spell["last"] == what:
+        log(f"{dev.name} is {reads(what)} now, after {spell['sent']} tries.")
+
+
+def shows(dev, what):
+    """True if the light reads as it was told: "off", or on at a level such as "30%"."""
+    is_on = bool(dev.states.get("onOffState"))
+    if what == "off":
+        return not is_on
+    try:
+        return is_on and abs(int(float(dev.states.get("brightnessLevel"))) - int(what[:-1])) <= BRIGHTNESS_SLACK
+    except (TypeError, ValueError):
+        return False
+
+
+def new_wish(key, dev, what):
+    """End the count of a light that did as it was last told and is now wanted otherwise. If the
+    count ran on, one that obeyed every time would be said to have needed several tries (v1.17)."""
+    spell = _MEM.get(f"tries:{key}")
+    if spell and spell["last"] != what and shows(dev, spell["last"]):
+        is_right(key, dev, spell["last"])
 
 
 def apply(lit):
@@ -639,6 +759,7 @@ def apply(lit):
     for key, device_id in DEVICE_IDS.items():
         dev = usable(key, device_id)
         if dev is None:
+            _MEM.pop(f"tries:{key}", None)
             continue
         if key == MOTION_LIGHT_KEY:
             level = motion_level(lit)
@@ -646,6 +767,7 @@ def apply(lit):
             level = BRIGHTNESS if lit else 0
         is_on = bool(dev.states.get("onOffState"))
         bright = dev.states.get("brightnessLevel")
+        new_wish(key, dev, f"{level}%" if level else "off")
         if level:
             # Also correct a light that is on at the wrong level.
             try:
@@ -653,19 +775,21 @@ def apply(lit):
             except (TypeError, ValueError):
                 at_level = False
             if is_on and at_level:
+                is_right(key, dev, f"{level}%")
                 continue
             try:
                 indigo.dimmer.setBrightness(dev, value=level)
-                changed.append(f"{dev.name} -> {level}%")
+                changed.extend(told(key, dev, f"{level}%"))
                 clear_once(f"cmd:{key}")
             except Exception as e:
                 warn_once(f"cmd:{key}", f"Could not set {dev.name} to {level}%: {e}", level="ERROR")
         else:
             if not is_on:
+                is_right(key, dev, "off")
                 continue
             try:
                 indigo.device.turnOff(dev)
-                changed.append(f"{dev.name} -> off")
+                changed.extend(told(key, dev, "off"))
                 clear_once(f"cmd:{key}")
             except Exception as e:
                 warn_once(f"cmd:{key}", f"Could not turn off {dev.name}: {e}", level="ERROR")
@@ -682,6 +806,41 @@ def _dahua_creds():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return getattr(mod, "DAHUA_USER", ""), getattr(mod, "DAHUA_PASS", "")
+
+
+def settings_fault(e):
+    """Where reading IndigoSecrets.py went wrong, as "SyntaxError at line 12". Never the
+    error's own words: Python quotes the faulty line, or names a password that has lost
+    its quotes (v1.17)."""
+    line = getattr(e, "lineno", None)
+    for frame, lineno in traceback.walk_tb(e.__traceback__):
+        if frame.f_code.co_filename.endswith("IndigoSecrets.py"):
+            line = lineno
+    return type(e).__name__ + (f" at line {line}" if line else "")
+
+
+def camera_login(run, now_ts):
+    """The cameras' login as (user, password), or None when there is none to use. It is read
+    once a run and kept in `run`. A fault in the file is one fault, not one for each camera,
+    and the file is then left for CAM_RETRY_SECONDS before it is read again (v1.17)."""
+    if "login" in run:
+        return run["login"]
+    run["login"] = None
+    if now_ts < _MEM.get("cam:login_retry_after", 0):
+        return None
+    try:
+        login = _dahua_creds()
+        fault = "" if all(login) else "DAHUA_USER or DAHUA_PASS is missing from IndigoSecrets.py"
+    except Exception as e:
+        fault = f"IndigoSecrets.py could not be read ({settings_fault(e)})"
+    if fault:
+        _MEM["cam:login_retry_after"] = now_ts + CAM_RETRY_SECONDS
+        warn_once("settings", f"{fault}, so the camera lights cannot be set until it is put right.",
+                  level="ERROR")
+        return None
+    clear_once("settings")
+    run["login"] = login
+    return login
 
 
 class CameraLoginRefused(Exception):
@@ -761,14 +920,17 @@ def _camera_failed(key, label, kind, now_ts, cause=""):
 
 def _login_refused_by_plugin(cam_dev):
     """True only when the camera's DahuaEvents device reads streamState loginRefused.
-    An absent or unreadable state is no evidence either way (v1.13)."""
+    An absent or unreadable state is no evidence either way (v1.13), and nor is one left
+    standing by a DahuaEvents that is not running (v1.17)."""
+    if not owner_plugin_running(cam_dev):
+        return False
     try:
         return str(cam_dev.states.get("streamState") or "").strip() == "loginRefused"
     except Exception:
         return False
 
 
-def _camera(key, device_id, label, want, now_ts, run=None):
+def _camera(key, device_id, label, want, now_ts, run):
     """Bring one camera's white lights to `want`. Returns a description of a
     change made, or None. Every lighting profile the camera lists is set, so it
     does not matter which one its day/night setting has it using (the Garage
@@ -776,7 +938,7 @@ def _camera(key, device_id, label, want, now_ts, run=None):
 
     `run` is this run's own record: a camera that does not answer sets
     run["no_answer"], and camera_lights then leaves the rest until the next
-    run (v1.13)."""
+    run (v1.13). It also holds the login, read once for all of them (v1.17)."""
     if (_MEM.get(f"cam:{key}:mode") == want
             and now_ts - _MEM.get(f"cam:{key}:checked", 0) < CAM_RECHECK_SECONDS):
         return None
@@ -787,6 +949,10 @@ def _camera(key, device_id, label, want, now_ts, run=None):
         address = (cam_dev.address or "").strip()
     except Exception as e:
         warn_once(f"cam:{key}", f"{label} camera device (id {device_id}) not found: {e}")
+        return None
+    if not cam_dev.enabled:
+        warn_once(f"cam:{key}", f"The {label} camera's device is disabled, so its lights are left "
+                                f"as they are.", level="INFO")
         return None
     # DahuaEvents' loginRefused holds the camera for CAM_LOGIN_HOLD_SECONDS, then it is
     # asked once anyway: DahuaEvents keeps its login from its own start and keeps the
@@ -808,15 +974,10 @@ def _camera(key, device_id, label, want, now_ts, run=None):
     if not address:
         warn_once(f"cam:{key}", f"{label} camera device has no address, so its lights cannot be set")
         return None
-    try:
-        user, password = _dahua_creds()
-    except Exception as e:
-        warn_once(f"cam:{key}", f"Could not read the Dahua login from IndigoSecrets: {e}", level="ERROR")
+    login = camera_login(run, now_ts)
+    if login is None:
         return None
-    if not user or not password:
-        warn_once(f"cam:{key}", "DAHUA_USER or DAHUA_PASS is missing from IndigoSecrets.py, "
-                                f"so the {label} camera lights cannot be set", level="ERROR")
-        return None
+    user, password = login
     base = f"http://{address}/cgi-bin/configManager.cgi"
     _MEM[f"cam:{key}:tried"] = now_ts           # for the fair order in camera_lights (S3b)
     try:
@@ -844,7 +1005,7 @@ def _camera(key, device_id, label, want, now_ts, run=None):
         log(f"{label} camera lights to {want} failed ({kind}): {type(e).__name__}: {e}",
             level="DEBUG")
         _camera_failed(key, label, kind, now_ts, fault_cause(e))
-        if kind == "no answer" and run is not None:
+        if kind == "no answer":
             run["no_answer"] = True
         return None
     _MEM[f"cam:{key}:mode"] = want
@@ -894,14 +1055,27 @@ def camera_lights(lit, now_ts=None):
 
 
 def main():
+    """One run. A fault nobody foresaw in one part does not stop the others. It is raised
+    once they have had their turn, because the runner says what failed and where, once, and
+    says it louder if it goes on (v1.17)."""
+    faults = []
+
+    def part(step, *args):
+        try:
+            return step(*args)
+        except Exception as e:
+            faults.append(e)
+            return []
+
     lit = should_be_lit()
-    changed = apply(lit)
-    changed.extend(camera_lights(lit))
+    changed = part(apply, lit) + part(camera_lights, lit)
     if changed:
-        log(f"{'Night' if lit else 'Day'} state applied: {', '.join(changed)}")
-    christmas = christmas_lights() + garage_fade()
+        log(f"Outside lights: {', '.join(changed)}")
+    christmas = part(christmas_lights) + part(garage_fade)
     if christmas:
         log(f"Christmas lights: {', '.join(christmas)}")
+    if faults:
+        raise faults[0]
 
 
 main()
