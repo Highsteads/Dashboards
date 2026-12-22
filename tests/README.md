@@ -116,6 +116,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_flow_chart_steps.mjs` | The Flow page's power chart draws steps, not sloped lines (06-Dec-2026): half-hour averages joined by straight |
 | `test_flow_motion.mjs` | The power-flow diagram's motion (v3.38.0). The dots used to be |
 | `test_flow_popups.mjs` | Node contract test for FlowPopups (flow-popups.js), the Flow |
+| `test_flow_split_totals.mjs` | The Flow page's energy picture: each box says what the records |
 | `test_footer_stable_height.mjs` | The cameras page footer must not change height (v2.99.1). |
 | `test_free_hours_past_lookahead.mjs` | A booked free hour shows from the moment it is booked, a free hour |
 | `test_freshness_indicator.mjs` | Contract test for the "not updating" status line on mains.html |
@@ -285,6 +286,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_timeline_carry.py` | The Timeline page's "state at the start of the day" query must |
 | `test_timeline_clock_change.py` | On the two clock-change days the Timeline and the solar hours |
 | `test_timeline_compare.mjs` | The Timeline chart's compare, extra readings and Download |
+| `test_timeline_energy.py` | The Timeline's battery and solar trace. Each point is the average |
 | `test_timeline_nights.mjs` | What the Nights view says about a night: no Up time while the |
 | `test_timeline_on_time.mjs` | What the Chart says of an on/off state and of the latest |
 | `test_timeline_views.mjs` | Timeline as the one history page (v3.33.0): the four tabs, the |

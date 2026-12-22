@@ -32,7 +32,7 @@ The picture and the card are the [Sigenergy Flow Card](https://github.com/jyaven
 
 **Power metrics**: the day from midnight, with what supplies the house (solar, battery discharging, grid import) above the line and what uses it (house, battery charging, export, car) below. The rest of the day is a dashed forecast: solar from SigenEnergyManager's forecast, the house from its average at each hour over the last seven days. The lines are steps, because the history is one average per half hour: each average holds as a flat bar rather than sloping to the next, so a stop shows as a stop. Hover or tap for the values at any time. Sunrise and sunset are underneath, the same two times Home shows, from the weather file.
 
-**Energy statistics**: where the energy went over a day, week, month, year or all time, as a diagram from sources on the left to uses on the right. Each block's figure is what the records hold; how much went from which to which is an estimate. Tap a block to see its split. Week, month, year and all time include today so far.
+**Energy statistics**: where the energy went over a day, week, month, year or all time, as a diagram from sources on the left to uses on the right. The figures are the records' own totals, and the house's is what the others leave over. How much went from which to which is an estimate. Tap a block to see its split: where a day's records do not add up, the part nobody can place is shown as not accounted for. Week, month, year and all time include today so far.
 
 ## Where the numbers come from
 

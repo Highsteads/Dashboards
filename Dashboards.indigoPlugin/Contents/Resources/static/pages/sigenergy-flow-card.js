@@ -348,14 +348,17 @@ const allocateFlows = (sources, sinks) => {
     return flows;
 };
 // Changed by Dashboards: a box shows the records' own total, not what the split gave it. The split makes every interval
-// add up, so a day whose records do not (a battery charged from nowhere) put energy nobody bought into the year.
-// [total] is the records' figure, on the box; [split] is what its ribbons and percentages are shares of, so they
-// still fill the box and add up to 100. [statPart] is a share of a box in kWh, so a box's parts add up to the box.
+// add up, so a day whose records do not (a battery charged from nowhere) put energy nobody bought into the year. Now no
+// source gives more than it recorded, so a flow is one figure whichever end it is read from, and what the records
+// leave unexplained is said as such. [total] is the records' figure, on the box; [split] is what its ribbons share.
 const splitIntervals = intervals => {
     const flows = STAT_SOURCES.map(() => STAT_SINKS.map(() => 0));
     const totals = { src: STAT_SOURCES.map(() => 0), snk: STAT_SINKS.map(() => 0) };
     for (const [sources, sinks] of intervals) {
-        allocateFlows(sources, sinks).forEach((row, i) => row.forEach((v, j) => { flows[i][j] += v; }));
+        allocateFlows(sources, sinks).forEach((row, i) => {
+            const given = row.reduce((a, b) => a + b, 0), kept = given > sources[i] ? sources[i] / given : 1;
+            row.forEach((v, j) => { flows[i][j] += v * kept; });
+        });
         sources.forEach((v, i) => { totals.src[i] += v; });
         sinks.forEach((v, j) => { totals.snk[j] += v; });
     }
@@ -367,7 +370,8 @@ const statNodes = (list, ids, { flows, totals }) => list.map((def, i) => ({
     split: list === STAT_SOURCES ? flows[i].reduce((a, b) => a + b, 0) : flows.reduce((a, row) => a + row[i], 0),
     shown: !!ids[i],
 })).filter(node => node.shown);
-const statPart = (node, flow) => flow / node.split * node.total;
+// What the records leave unexplained in a box, in kWh; less than shows at two decimals is nothing.
+const statUnexplained = node => node.total - node.split >= .005 ? node.total - node.split : 0;
 
 // Dates and times follow Home Assistant's time zone ([zone]), not the browser's; undefined is the browser's.
 const zoneFormats = new Map();
@@ -1485,7 +1489,7 @@ class SigenergyFlowCard extends HTMLElement {
             const chosen = selection?.side === side && selection.index === node.i;
             const dim = selection && !chosen && !touched.has(node) ? ' dim' : '';
             // Opposite the selected node, a connected node shows just what it exchanged with the selection.
-            const exchanged = selection && selection.side !== side && touched.has(node) ? statPart(picked, side === 'snk' ? flows[selection.index][node.i] : flows[node.i][selection.index]) : null;
+            const exchanged = selection && selection.side !== side && touched.has(node) ? (side === 'snk' ? flows[selection.index][node.i] : flows[node.i][selection.index]) : null;
             const value = kWh(exchanged ?? node.total), size = Math.min(15, (nodeWidth - 14) / (value.length * .6));
             const text = (exchanged ?? node.total) > 0
                 ? `<text class="sktext" x="${x + 8}" y="${node.y + 15}" font-size="11" font-weight="700">${node.name}</text><text class="sktext" x="${x + 8}" y="${node.y + 32}" font-size="${size.toFixed(1)}" font-weight="700">${value}</text><text class="sktext" x="${x + 8}" y="${node.y + 45}" font-size="11">kWh</text>${selection || node.h < 76 ? '' : `<text class="sktext" x="${x + 8}" y="${node.y + node.h - 8}" font-size="11">${(node.total / sum(list) * 100).toFixed(2)}%</text>`}`
@@ -1497,8 +1501,8 @@ class SigenergyFlowCard extends HTMLElement {
         svg.innerHTML = `<defs>${ribbons.map(r => `<linearGradient id="skg${r.a.i}-${r.b.i}"><stop offset="0" style="stop-color:${r.a.color}"/><stop offset="1" style="stop-color:${r.b.color}"/></linearGradient>`).join('')}</defs>`
             + ribbons.map(r => `<path class="skr${selection ? (r.related ? ' on' : ' dim') : ''}" fill="url(#skg${r.a.i}-${r.b.i})" d="M${xLeft} ${r.y0} C${middle} ${r.y0} ${middle} ${r.y1} ${xRight} ${r.y1} L${xRight} ${r.y1 + r.heightB} C${middle} ${r.y1 + r.heightB} ${middle} ${r.y0 + r.heightA} ${xLeft} ${r.y0 + r.heightA} Z"/>`).join('')
             + labels.map(({ r, y }) => selection.side === 'src'
-                ? `<text class="skpct" x="${xLeft + 6}" y="${y + 4}">${(r.value / r.a.split * 100).toFixed(2)}%</text>`
-                : `<text class="skpct" text-anchor="end" x="${xRight - 6}" y="${y + 4}">${(r.value / r.b.split * 100).toFixed(2)}%</text>`).join('')
+                ? `<text class="skpct" x="${xLeft + 6}" y="${y + 4}">${(r.value / r.a.total * 100).toFixed(2)}%</text>`
+                : `<text class="skpct" text-anchor="end" x="${xRight - 6}" y="${y + 4}">${(r.value / r.b.total * 100).toFixed(2)}%</text>`).join('')
             + column(left, 'src', 0) + column(right, 'snk', width - nodeWidth);
         if (!selection) {
             summary.hidden = true;
@@ -1508,10 +1512,11 @@ class SigenergyFlowCard extends HTMLElement {
         const others = selection.side === 'src' ? right : left;
         summary.hidden = false;
         summary.innerHTML = `<b>${kWh(picked.total)}</b><small>kWh</small><div>${picked.caption}</div>`;
+        const card = (value, caption) => `<div class="statcard"><b>${(value / picked.total * 100).toFixed(2)}%</b><span>${caption}</span><span>${kWh(value)} kWh</span></div>`;
         cards.innerHTML = others.map(other => {
             const value = selection.side === 'src' ? flows[picked.i][other.i] : flows[other.i][picked.i];
-            return value > 0 ? `<div class="statcard"><b>${(value / picked.split * 100).toFixed(2)}%</b><span>${other.caption}</span><span>${kWh(statPart(picked, value))} kWh</span></div>` : '';
-        }).join('');
+            return value > 0 ? card(value, other.caption) : '';
+        }).join('') + (statUnexplained(picked) ? card(statUnexplained(picked), 'Not accounted for') : '');
     }
     async _loadHistory() {
         if (!this._hass || this._loading)
