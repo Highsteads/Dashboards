@@ -137,6 +137,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_heating_truth.mjs` | The heating tiles and summary say only what is measured |
 | `test_history_compare.py` | The Timeline chart's compare (3.104.0): offsetHours asks for the |
 | `test_history_db.py` | Contract tests for history_db.py — the SQL Logger artefact |
+| `test_history_on_time.py` | The chart's series reply measures an on/off state by time, not by |
 | `test_history_pk_range.py` | Contract test for the PK-range window helpers — the mechanism |
 | `test_history_query.py` | Contract test for Plugin._history_query against a fixture SQL |
 | `test_home_insights.py` | Contract tests for the Home Insights evaluators (v2.42.0) — the |
@@ -167,6 +168,8 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_mains_reference_quality.py` | The Mains page's reference and offsets (review 24-09-2026): |
 | `test_mcp_manifest.py` | The plugin-provided MCP tool contract (v3.12.0), checked from |
 | `test_mcp_tools.py` | Behaviour of the plugin-provided MCP tools (v3.12.0): the |
+| `test_meter_fed_by.py` | Contract test for two things the Plugs and Mains totals got |
+| `test_meter_fed_by_pages.mjs` | The page half of "one plug fed by another" (meterFedBy): the |
 | `test_night_check.py` | The Night check page's server side (3.99.0): the nightCheck |
 | `test_nightcheck_view.mjs` | Node contract test for NightCheckView (nightcheck-view.js), |
 | `test_no_orphan_pages.py` | Every page can be reached from another page (v3.33.0). The |
@@ -275,6 +278,8 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_timeline_carry.py` | The Timeline page's "state at the start of the day" query must |
 | `test_timeline_clock_change.py` | On the two clock-change days the Timeline and the solar hours |
 | `test_timeline_compare.mjs` | The Timeline chart's compare, extra readings and Download |
+| `test_timeline_nights.mjs` | What the Nights view says about a night: no Up time while the |
+| `test_timeline_on_time.mjs` | What the Chart says of an on/off state and of the latest |
 | `test_timeline_views.mjs` | Timeline as the one history page (v3.33.0): the four tabs, the |
 | `test_trusted_networks.py` | DB-R1 (audit 05-10-2026). The :8177 server hands out the full |
 | `test_verify_pin.py` | handleVerifyPin — the control-PIN speed bump. Had no tests at |
