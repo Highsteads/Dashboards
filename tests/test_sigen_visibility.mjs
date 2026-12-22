@@ -212,8 +212,8 @@ console.log("\nindex.html — the Solar card and its chart stand down without th
 console.log("\nmains.html and meter.html — the meters stay, the inverter parts go (3.48.4)");
 {
     const mainsSrc = read("mains.html"), meterSrc = read("meter.html");
-    const fns = ["sigenOn", "renderTrust", "refMissingWhy", "renderStrip", "renderStripMetersOnly",
-                 "renderUnmetered", "meterTile", "renderMeters", "render"];
+    const fns = ["sigenOn", "renderTrust", "refMissingWhy", "answeringWords", "renderStrip", "renderStripMetersOnly",
+                 "renderUnmetered", "todayWords", "meterTile", "renderMeters", "render"];
     const ctx = { console };
     vm.runInNewContext(
         "function esc(t){return String(t==null?'':t);} function has(v){return v!==null&&v!==undefined&&!isNaN(Number(v));}" +

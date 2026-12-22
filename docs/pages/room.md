@@ -57,7 +57,7 @@ switch: a toggle each, with no bulk button, and never counted as a light.
 rather than a switch — these are readings, not controls. A sensor that is detecting pulses gently.
 
 **Appliances.** A power meter paired with an ApplianceMonitor cycle device: live watts, Idle /
-Running / Door open, and last-cycle stats. A fridge or freezer paired with Appliance Monitor's
+Running / Door open, and last-cycle stats, the cost in whole pence under a pound. A fridge or freezer paired with Appliance Monitor's
 Fridge or Freezer Monitor shows its status instead (OK, Learning, or a problem in red such as
 Running for too long), whether the compressor is running, and a sentence saying how it is doing
 against its usual.

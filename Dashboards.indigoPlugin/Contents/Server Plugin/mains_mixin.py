@@ -68,6 +68,9 @@ class MainsMixin:
 
     MAINS_OFFSET_DAYS = 7
 
+    # A meter that has written no voltage for this long is showing an old one.
+    MAINS_VOLTS_OLD_DAYS = 7
+
     # Below this the pairing is too thin to quote an offset from.
     MAINS_OFFSET_MIN_PAIRS = 50
 
@@ -490,6 +493,54 @@ class MainsMixin:
                 cache[pid] = True
         return cache[pid]
 
+    def _mains_volts_old(self):
+        """{"ids": [...]}: meters whose history has rows in the last week but no
+        voltage in any of them. A meter that wrote nothing at all, one the SQL
+        Logger is told to leave voltage out for, and one with no history are
+        not known, and are left out. Off the dispatch path."""
+        meters = []
+        for dev in indigo.devices:
+            try:
+                if "voltage" not in dev.states:
+                    continue
+                ignored = str((dev.sharedProps or {}).get("sqlLoggerIgnoreStates") or "").lower()
+                names = [n.strip() for n in ignored.split(",")]
+                if "voltage" not in names and "*" not in names:
+                    meters.append(dev.id)
+            except Exception:
+                continue
+        if not meters:
+            return {"ids": []}
+        since = (datetime.now(timezone.utc) - timedelta(days=self.MAINS_VOLTS_OLD_DAYS)
+                 ).strftime("%Y-%m-%d %H:%M:%S")
+        hist = self._history()
+        conn = hist.connect()
+        old = []
+        try:
+            for dev_id in meters:
+                if "voltage" not in hist.column_names(conn, dev_id):
+                    continue
+                table = f"device_history_{int(dev_id)}"
+                lo, _hi = self._pk_window(hist, conn, table, since)
+                if lo is None:
+                    continue
+                query = f'SELECT 1 FROM "{table}" WHERE id >= ? AND ts >= ?'
+                if not conn.execute(query + " LIMIT 1", (lo, since)).fetchone():
+                    continue
+                if not conn.execute(query + " AND voltage IS NOT NULL LIMIT 1", (lo, since)).fetchone():
+                    old.append(dev_id)
+        finally:
+            conn.close()
+        return {"ids": old}
+
+    def _mains_volts_old_ids(self):
+        """The ids from _mains_volts_old as last worked out; empty until then,
+        and when it could not be."""
+        found = self._offpath_swr("mains-volts-old", self._mains_volts_old,
+                                  ttl=self.MAINS_OFFSET_TTL_SECONDS, fail_ttl=600,
+                                  placeholder={"ids": []}, on_fail=lambda d: {"ids": []})
+        return set((found or {}).get("ids") or ())
+
     def _mains_row(self, dev, running, now):
         """One meter's live reading, or None if this device is not a mains
         meter. Lifted out of _mains_live so the per-device detail endpoint
@@ -499,6 +550,14 @@ class MainsMixin:
             states = dev.states
         except Exception:
             return None
+        # A ShellyDirect relay with no power monitoring still carries the power
+        # states, never written. The Plugs page leaves it out by the same rule.
+        if getattr(dev, "pluginId", "") == C.SHELLY_PLUGIN:
+            try:
+                if C._shelly_has_no_meter(dev.deviceTypeId, dev.globalProps.get(C.SHELLY_PLUGIN)):
+                    return None
+            except Exception:
+                pass
         volts = self._mains_pick(states, self.MAINS_STATE_NAMES["volts"])
         if volts is not None and not (self.MAINS_VOLTS_SANE[0] <= volts
                                       <= self.MAINS_VOLTS_SANE[1]):
@@ -508,10 +567,6 @@ class MainsMixin:
             return None                       # no power reading: not a meter
         # Believe the switch over a frozen number — see the helpers above.
         watts, last_known_watts = self._mains_settled_watts(watts, volts, states)
-        amps = self._mains_pick(states, self.MAINS_STATE_NAMES["amps"])
-        pf, pf_source = self._mains_power_factor(
-            watts, volts, amps, self._mains_pick(states, self.MAINS_STATE_NAMES["pf"]))
-
         pid = getattr(dev, "pluginId", "") or ""
         owner_running = self._mains_owner_running(pid, running)
         age = None
@@ -533,6 +588,24 @@ class MainsMixin:
         implausible = (volts is not None
                        and not (self.MAINS_VOLTS_PLAUSIBLE[0] <= volts
                                 <= self.MAINS_VOLTS_PLAUSIBLE[1]))
+        # Volts that have not moved for a week are not a reading of now. Hidden
+        # only here: everything above has already judged the meter by them. Nor
+        # are nought amps beside a load that is plainly drawing.
+        volts_old = volts is not None and dev.id in self._mains_volts_old_ids()
+        amps = self._mains_pick(states, self.MAINS_STATE_NAMES["amps"])
+        if amps == 0 and (watts >= 10 or (volts_old and watts > 0)):
+            amps = None
+        reported_pf = self._mains_pick(states, self.MAINS_STATE_NAMES["pf"])
+        if volts_old:
+            volts = reported_pf = None
+        pf, pf_source = self._mains_power_factor(watts, volts, amps, reported_pf)
+        # "Today" and "this month" belong to the date the plug puts on them.
+        dated = str(states.get("energyDate") or "")
+        today = now.date().isoformat()
+        today_of = (dated if dated and dated != today
+                    and self._mains_source(states, self.MAINS_STATE_NAMES["today"]) == "energyKwhToday" else None)
+        month_of = (dated if dated and dated[:7] != today[:7]
+                    and self._mains_source(states, self.MAINS_STATE_NAMES["total"]) == "energyKwhMonth" else None)
         return {
             "id": dev.id, "name": dev.name, "plugin": pid,
             "type": getattr(dev, "deviceTypeId", ""),
@@ -543,10 +616,12 @@ class MainsMixin:
             "pf": pf, "pfSource": pf_source,
             "todayKwh": self._mains_pick(states, self.MAINS_STATE_NAMES["today"]),
             "totalKwh": self._mains_pick(states, self.MAINS_STATE_NAMES["total"]),
+            "todayOf": today_of, "totalMonthOf": month_of,
             "state": state, "why": why,
             "ageSeconds": None if age is None else int(age),
             "ago": self._mains_ago(age) if age is not None else None,
             "voltsImplausible": implausible,
+            "voltsNote": "none for over a week" if volts_old else None,
             "lastKnownWatts": last_known_watts,
             "onState": (None if "onOffState" not in states
                         else bool(states["onOffState"])),
@@ -822,7 +897,7 @@ class MainsMixin:
                     "states": self._mains_states(dev.states),
                     "props": self._mains_redact(dict(dev.globalProps.get(dev.pluginId, {}))),
                     "offset": None, "reference": None,
-                    "why": "this device reports no power, so it is not a mains meter"}
+                    "why": "this device has no power meter, so it is not a mains meter"}
 
         offsets = self._mains_offsets_if_sigen() or {}
         offset = (offsets.get("meters") or {}).get(str(dev_id))

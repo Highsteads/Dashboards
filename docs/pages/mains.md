@@ -28,14 +28,15 @@ these meters has.
 
 **House now.** What the house is drawing according to the reference, what the meters below account
 for between them, what nothing measures, and how many meters exist against how many are not
-answering. A meter marked in Settings as fed by another is counted once: whichever is larger is
+answering. A meter disabled in Indigo is counted as switched off, not as one that has stopped
+answering, and a Shelly relay with no power monitoring is not a meter at all. A meter marked in Settings as fed by another is counted once: whichever is larger is
 added, the feeding meter's reading or the fed meters' readings together. The card of one that is not
 added says "counted in" and the other's name. A meter with no live reading is left out of that.
 
 **The meters.** Every meter as its own card, green-bordered while live and red-bordered while not
 answering, each showing its watts, voltage, current and power factor (marked "calc" when worked out
-from watts against volts times amps rather than reported), and its measured offset in the corner. A
-meter reading exactly 0.0 W still shows volts and amps — it is switched off, not absent. The "not
+from watts against volts times amps rather than reported), and its measured offset in the corner. A plug's own figure for a day is shown at the foot, naming the day when it is not today's. A
+meter reading exactly 0.0 W still shows volts and amps — it is switched off, not absent. A card leaves out a voltage the meter has not sent for over a week, and a current of nought beside a load that is plainly drawing. The "not
 answering" group at the bottom gives the last value sent and why it stopped: no acknowledgement, or
 its owning plugin is not running.
 

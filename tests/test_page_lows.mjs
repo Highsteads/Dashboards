@@ -522,7 +522,7 @@ await section(async () => {
     // absent case out of the page altogether; test_sigen_visibility covers it).
     const ctx = { Number, isNaN, Math, String, esc, I: () => "", window: { INDIGO_CONFIG: { sigenAvailable: true } } };
     vm.createContext(ctx);
-    vm.runInContext(["has", "num", "plural", "sigenOn", "refMissingWhy", "renderStrip", "renderStripMetersOnly", "renderUnmetered"].map(n => extractFn(src, n)).join("\n")
+    vm.runInContext(["has", "num", "plural", "sigenOn", "refMissingWhy", "answeringWords", "renderStrip", "renderStripMetersOnly", "renderUnmetered"].map(n => extractFn(src, n)).join("\n")
         + "\nglobalThis.__m = { renderStrip, renderUnmetered, refMissingWhy };", ctx);
     const d = { reference: { id: 1, name: "Sigen Inverter", houseWatts: null, volts: null, stale: "SigenEnergyManager is not running" },
                 meters: [], meteredWatts: 350, unmeteredWatts: null, unmeteredWhy: "no whole-house reading" };

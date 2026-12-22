@@ -25,7 +25,7 @@ Read-only throughout.
 is not answering shows a dash here and moves its last reading into the sub-line as history.
 
 **Live tiles.** Power, voltage (raw, uncorrected), current and power factor — the last marked
-"worked out from W, V and A" when the meter does not report it directly.
+"worked out from W, V and A" when the meter does not report it directly. A voltage the meter has not sent for over a week is not shown, and the tile says "none for over a week". A current of nought is left out too when the meter is plainly drawing: 10 W or more, or any load at all while its voltage is that old.
 
 **Identity.** Which device this actually is: Indigo name, room, model, address, channel, device id,
 device type, driving plugin and version, and when it last spoke. Two identically named devices never
@@ -44,7 +44,7 @@ meter in the house. Neither instrument is calibrated, so this is a distance betw
 not an error. The reference is the Sigenergy inverter, so without SigenEnergyManager this card is
 left out.
 
-**Energy and condition.** Used today, used this month, how long it has been powered, its own
+**Energy and condition.** Used today, used this month (when the plug says its figure is for an earlier day or month, the line names it, as in "Used on Monday 21 December"), how long it has been powered, its own
 temperature, and its Wi-Fi signal — whichever of those the device reports.
 
 **Everything else.** Every raw reading the device publishes, as a table. The whole of what the

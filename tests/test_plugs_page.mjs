@@ -50,4 +50,28 @@ checkEq("a plug that answers and used nothing says so", vm.runInContext('cellWor
 ctx.p = { answering: true, today: { kwh: 1, pence: null } };
 checkEq("energy with no price shows a dash for the money", vm.runInContext('cellWords(p, "today")', ctx), { val: "—", sub: "1 kWh" });
 
+console.log("plugs page: a meter that disagrees with its watts");
+vm.runInContext(extractFn(src, "disagreeWords") + "\n" + extractFn(src, "disagreeNote") + "\n" + extractFn(src, "listWords"), ctx);
+ctx.p = { meterDisagrees: { days: 7, kwh: 12.3, wattsKwh: 6 } };
+checkEq("the row says both figures", vm.runInContext("disagreeWords(p)", ctx),
+    "its meter and its watts disagree: 12.3 kWh on the meter, about 6.0 kWh by its watts, over 7 days");
+checkEq("an agreeing plug says nothing", vm.runInContext("disagreeWords({})", ctx), "");
+ctx.plugs = [{ name: "Boiler", meterDisagrees: { days: 7, kwh: 2, wattsKwh: 1 } }, { name: "Kettle" },
+             { name: "Lamp", meterDisagrees: { days: 7, kwh: 2, wattsKwh: 1 } }];
+checkEq("the totals card names them", vm.runInContext("disagreeNote(plugs)", ctx),
+    "The totals include Boiler and Lamp, whose meters and watts disagree.");
+checkEq("and one of them", vm.runInContext("disagreeNote(plugs.slice(0, 2))", ctx),
+    "The totals include Boiler, whose meter and watts disagree.");
+checkEq("or says nothing", vm.runInContext("disagreeNote([{name:'Kettle'}])", ctx), "");
+check("the row and the card use them", /plug-sub bad">\$\{esc\(disagreeWords\(p\)\)/.test(src) && /esc\(disagreeNote\(plugs\)\)/.test(src));
+
+console.log("plugs page: a day with nothing recorded is said");
+vm.runInContext(extractFn(src, "missingWords"), ctx);
+checkEq("one day", vm.runInContext("missingWords({ kwh: 1, missing: 1 })", ctx), ", 1 day not recorded");
+checkEq("two days", vm.runInContext("missingWords({ kwh: 1, missing: 2 })", ctx), ", 2 days not recorded");
+checkEq("none", vm.runInContext("missingWords({ kwh: 1, missing: 0 })", ctx), "");
+checkEq("the installed server sends no count", vm.runInContext("missingWords({ kwh: 1 })", ctx), "");
+checkEq("nothing at all already says so", vm.runInContext("missingWords({ kwh: null, missing: 1 })", ctx), "");
+check("the totals cells use it", /esc\(kwh\(s && s\.kwh\) \+ missingWords\(s\)\)/.test(src));
+
 done();

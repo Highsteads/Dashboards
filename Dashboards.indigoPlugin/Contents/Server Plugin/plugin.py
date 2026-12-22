@@ -43,7 +43,7 @@ import shutil
 import sys as _sys
 import threading
 import time
-from datetime import datetime, timedelta
+from datetime import datetime
 
 # Capture cwd at module load time — Indigo sets cwd to Contents/Server Plugin/
 # at launch. Storing now is more robust than calling os.getcwd() later in case
@@ -3825,9 +3825,6 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
             return f"{name} has no {asked} (its only {one} is {items[0]})"
         return f"{name} has no {asked} (its {many} are {', '.join(items[:-1])} and {items[-1]})"
 
-    LEVOIT_ENERGY_TTL = 120          # the plug logs its energy about once a minute
-    LEVOIT_ENERGY_WAIT = 0.75
-
     def handleLevoitEnergy(self, action, dev=None, callerWaitingForResult=True):
         """POST /message/com.clives.indigoplugin.dashboards/levoitEnergy/
 
@@ -3835,10 +3832,13 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
 
         The Air page's power and running cost (3.63.0), from the plug the
         purifier is set to run from in its own settings ("Plug it is on").
-        Reply: {"ok", "plug": {id, name} | null, "today": {kwh, pence},
-        "week": {kwh, pence, since}, "rate": {pence, words} | null}.
-        Every kWh is priced at Flux's cheap rate: the house runs it from the
-        battery, which is filled at that rate (CliveS, 24-10-2026)."""
+        Reply: {"ok", "plug": {id, name} | null, "today": {kwh, pence} | null,
+        "week": {kwh, pence, since, unpriced} | null,
+        "rate": {pence, words} | null}.
+        The figures are that plug's row in the Plugs page's own report, so the
+        two pages cannot say different things. Every kWh is priced at Flux's
+        cheap rate: the house runs it from the battery, which is filled at that
+        rate (CliveS, 24-10-2026)."""
         payload, _reply = self._request_body(action)
         if _reply:
             return _reply
@@ -3858,72 +3858,34 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
             plug_id = 0
         if not plug_id or plug_id not in indigo.devices:
             return self._evo_reply({"ok": True, "plug": None})
-        state, result = self._offpath_get(f"levoitEnergy:{plug_id}", lambda: self._levoit_energy(plug_id),
-                                          self.LEVOIT_ENERGY_TTL, wait=self.LEVOIT_ENERGY_WAIT)
+        state, result = self._plug_report()
         if state == "fresh":
-            return self._evo_reply(result)
+            return self._evo_reply(self._levoit_energy(plug_id, result))
         if state == "failed":
             self.logger.warning(f"[Air] energy for plug {plug_id} failed: {result}")
             return self._evo_reply({"ok": False, "error": str(result)}, status=500)
         return self._evo_reply({"ok": False, "pending": True, "error": "still adding it up"}, status=503)
 
-    def _levoit_energy(self, plug_id):
-        """Off the dispatch path: today's and this week's kWh and cost for a plug."""
-        import device_cost as C
+    def _levoit_energy(self, plug_id, report):
+        """The Air page's reply: one plug's row of the Plugs page's report. A plug
+        the page does not list, and today for a plug that is not answering, have
+        no figure."""
         plug = indigo.devices[plug_id]
-        now = time.time()
-        today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-        today0 = int(time.mktime(today.timetuple()))
-        week0 = int(time.mktime((today - timedelta(days=6)).timetuple()))   # today and the six before
-        try:
-            cheap = C.cheap_rate(indigo.variables["elec_rates_today_json"].value)
-        except Exception:
-            cheap = None
-        rate = cheap[0] if cheap else None
-        try:
-            today_kwh = round(float(plug.states["energyKwhToday"]), 4)
-        except (KeyError, TypeError, ValueError):
-            today_kwh = None
-        week = None
-        try:
-            rows = self._energy_today_rows(plug_id, week0 - 3600)    # an hour early: the first slice needs a reading before it
-        except ValueError:
-            rows = []
-        if rows:
-            # Today from the history too, not the plug's own state: a Shelly
-            # starts its "today" counter again when it restarts, so after being
-            # unplugged and moved (24-10-2026, 09:30) it read 0.07 kWh against
-            # the 0.42 kWh its logged readings add up to. kwh_slices counts the
-            # energy on both sides of the restart.
-            slices = C.kwh_slices(rows)
-            # The first reading in the week has nothing before it to be
-            # measured from, and was dropped: a plug first logged today showed
-            # 0 kWh (3.73.13). It is a day's running total, so it is counted
-            # as the use since that midnight.
-            lead = C.first_reading_slice(rows, week0)
-            if lead:
-                slices = [lead] + slices
-            logged_today = C.kwh_between(slices, today0)
-            week_kwh = C.kwh_between(slices, week0)
-            # Each count can only fall short: the plug's own after a restart,
-            # the logged one after a gap in the logging. So the higher of the
-            # two is today's, where the logged one used to replace the plug's
-            # own even when it was the lower.
-            if today_kwh is None or logged_today >= today_kwh:
-                today_kwh = logged_today
-            else:
-                week_kwh += today_kwh - logged_today
-            week_kwh = round(week_kwh, 4)
-            first = rows[0][0]
-            since = None
-            if first > week0 + 3600:                                  # history starts part-way through the week
-                since = datetime.fromtimestamp(first).strftime("%A %-d %B")
-            week = {"kwh": week_kwh, "pence": C.cost_pence(week_kwh, rate), "since": since}
+        row = next((p for p in report["plugs"] if p["id"] == plug_id), None)
+        today = week = None
+        if row is not None:
+            if row["answering"]:
+                today = {"kwh": row["today"]["kwh"], "pence": row["today"]["pence"]}
+            if row["week"]["kwh"] is not None:
+                recorded = [i for i, d in enumerate(row["days"][-7:]) if d["kwh"] is not None]
+                since = None
+                if recorded and recorded[0] > 0:          # history starts part-way through the week
+                    first = report["days"][-7:][recorded[0]]
+                    since = datetime.strptime(first, "%Y-%m-%d").strftime("%A %-d %B")
+                week = {"kwh": row["week"]["kwh"], "pence": row["week"]["pence"],
+                        "unpriced": row["week"]["unpriced"], "since": since}
         return {"ok": True, "plug": {"id": plug.id, "name": plug.name},
-                "today": {"kwh": today_kwh, "pence": C.cost_pence(today_kwh, rate)},
-                "week": week,
-                "rate": {"pence": round(rate, 2), "words": C.rate_words(cheap)} if cheap else None,
-                "at": int(now)}
+                "today": today, "week": week, "rate": report["rate"], "at": report["at"]}
 
     def handleApplyColour(self, action, dev=None, callerWaitingForResult=True):
         """POST /message/com.clives.indigoplugin.dashboards/applyColour/

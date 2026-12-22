@@ -174,7 +174,7 @@ def test_the_report_adds_up(london):
     names = [p["name"] for p in out["plugs"]]
     assert names == ["Kettle Plug", "Lamp Plug", "Idle Plug"]          # dearest over 30 days first
     kettle, lamp, idle = out["plugs"]
-    assert kettle["today"] == {"kwh": 0.5, "pence": round(0.5 * 15.473, 2), "unpriced": False}
+    assert kettle["today"] == {"kwh": 0.5, "pence": round(0.5 * 15.473, 2), "unpriced": False, "missing": 0}
     assert kettle["yesterday"]["kwh"] == 2                              # the day before today, alone
     assert kettle["week"]["kwh"] == 7.5                                 # today and the six before
     # Day 0 and 1 at the old rate, day 2 has no rate (unpriced), the rest new.
@@ -183,7 +183,7 @@ def test_the_report_adds_up(london):
     assert kettle["today"]["unpriced"] is False and kettle["yesterday"]["unpriced"] is False
     assert lamp["since"] == datetime.fromtimestamp(starts[5]).strftime("%A %-d %B")
     assert lamp["answering"] is False
-    assert idle["month"] == {"kwh": 0, "pence": 0.0, "unpriced": False}
+    assert idle["month"] == {"kwh": 0, "pence": 0.0, "unpriced": False, "missing": 0}
     assert out["totals"]["today"]["kwh"] == 0.6
     assert out["daily"][-1]["kwh"] == 0.6 and out["unpricedDays"] == 1
     assert out["rate"]["words"] == "15.5p a unit, the 2am to 5am rate"
@@ -413,3 +413,316 @@ def test_a_plug_off_the_network_is_not_answering(monkeypatch, tmp_path, london):
 def test_an_old_ledger_is_worked_out_again():
     _, M = mods()
     assert M.PLUGS_LEDGER_VERSION >= 2          # 1 held days counted before the fixes above
+
+
+# ---- a meter that disagrees with its own watts -------------------------------
+
+def _eight_days(today=date(2026, 11, 8)):
+    _, M = mods()
+    return M.day_starts(today, days=8)
+
+
+def test_watts_are_added_up_a_value_holding_until_the_next(london):
+    C, _ = mods()
+    starts = _eight_days()
+    rows = [(starts[0], 50.0), (starts[2] + 43200, 100.0), (starts[2] + 43300, float("nan")),
+            (starts[3], -4.0)]
+    got = C.watts_kwh(rows, starts)
+    assert got[0] == pytest.approx(1.2) and got[1] == pytest.approx(1.2)
+    assert got[2] == pytest.approx(1.8), "half a day at 50 W, half at 100 W; bad rows skipped"
+    assert got[3] == pytest.approx(2.4), "the last good value holds"
+    assert got[-1] is None, "today has no end yet"
+    # A day that began before the first reading is not known.
+    late = C.watts_kwh([(starts[1] + 10, 50.0)], starts)
+    assert late[0] is None and late[1] is None and late[2] == pytest.approx(1.2)
+    # The day the clocks go back is 25 hours of watts.
+    _, M = mods()
+    back = M.day_starts(date(2026, 10, 26), days=3)
+    assert C.watts_kwh([(back[0], 1000.0)], back)[:2] == [pytest.approx(24.0), pytest.approx(25.0)]
+
+
+def test_a_meter_saying_twice_its_watts_is_marked(london):
+    C, _ = mods()
+    starts = _eight_days()
+    rows = [(starts[0] + h * 3600, round(0.1 * h, 4)) for h in range(0, 7 * 24 + 1)]
+    counter = C.daily_kwh(C.counter_slices(rows), starts)[:-1]
+    half = C.watts_kwh([(starts[0], 50.0)], starts)[:-1]
+    flag = C.meter_disagrees(counter, half)
+    assert flag["days"] == 7
+    assert flag["kwh"] == pytest.approx(16.8, abs=0.11) and flag["wattsKwh"] == pytest.approx(8.4)
+    assert C.meter_disagrees(counter, C.watts_kwh([(starts[0], 100.0)], starts)[:-1]) is None
+
+
+def test_a_meter_is_marked_only_on_seven_full_days_and_one_way(london):
+    C, _ = mods()
+    assert C.meter_disagrees([2.0] * 6, [1.0] * 6) is None, "six days are not enough"
+    assert C.meter_disagrees([2.0] * 6 + [None], [1.0] * 6 + [3.0]) is None
+    assert C.meter_disagrees([2.0] * 7, [1.0] * 6 + [None]) is None
+    # Only the last seven days with both figures are used.
+    assert C.meter_disagrees([2.0] * 7 + [1.0] * 7, [1.0] * 14) is None
+    # Watts far above the meter is a plug off the air holding an old figure.
+    assert C.meter_disagrees([1.0] * 7, [3.0] * 7) is None
+    # Too little to judge.
+    assert C.meter_disagrees([0.02] * 7, [0.0] * 7) is None
+    # Within 30 per cent and a little is not a disagreement.
+    assert C.meter_disagrees([1.3] * 7, [1.0] * 7) is None
+
+
+def test_a_counter_halved_by_a_setting_carries_on_counting():
+    C, _ = mods()
+    rows = [(0, 52.27), (600, 26.14), (1200, 26.15), (1800, 26.16)]
+    assert C.kwh_between(C.counter_slices(rows), 0) == pytest.approx(0.02)
+    # One low reading that goes straight back is still ignored.
+    assert C.kwh_between(C.counter_slices([(0, 52.27), (600, 26.14), (1200, 52.28)]), 0) == pytest.approx(0.01)
+    # Just under half, hours later, is the same new starting line, not 26 kWh used.
+    rows = [(0, 52.27), (7200, 26.13), (14400, 26.20)]
+    assert C.kwh_between(C.counter_slices(rows), 0) == pytest.approx(0.07)
+    # With nothing after it yet, nothing is counted and the old line is kept.
+    assert C.counter_slices([(0, 52.27), (7200, 26.13)]) == []
+    # A smaller step down (-10 per cent) too.
+    assert C.kwh_between(C.counter_slices([(0, 50.0), (600, 45.0), (1200, 45.1)]), 0) == pytest.approx(0.1)
+    # A real reset near nought is still counted.
+    assert C.kwh_between(C.counter_slices([(0, 6.95), (600, 0.02), (1200, 0.05)]), 0) == pytest.approx(0.05)
+
+
+def _with_watts(monkeypatch, tmp_path, watts, days=8):
+    """producer_rig, but a lifetime counter rising 2.4 kWh a day beside `watts`."""
+    p, M, starts = producer_rig(monkeypatch, tmp_path, date(2026, 11, 8))
+    conn = sqlite3.connect(str(tmp_path / "h.sqlite"))
+    conn.execute("CREATE TABLE device_history_8 (id INTEGER PRIMARY KEY, ts TIMESTAMP, energy REAL, power REAL)")
+    conn.execute("INSERT INTO device_history_8 (ts, energy, power) VALUES (?, 5.0, ?)",
+                 (_utc(starts[-1 - days] - 60), watts))
+    total = 5.0
+    for s in starts[-1 - days:-1]:
+        for h in range(24):
+            total += 0.1
+            conn.execute("INSERT INTO device_history_8 (ts, energy) VALUES (?, ?)",
+                         (_utc(s + h * 3600 + 1800), round(total, 4)))
+    conn.commit()
+    conn.close()
+    dev = types.SimpleNamespace(id=8, name="Boiler Plug", enabled=True, folderId=0, errorState="",
+                                deviceTypeId="plug", globalProps={},
+                                pluginId="com.clives.indigoplugin.z2mbridge",
+                                states={"energy": total, "power": watts})
+    M.indigo.devices[8] = dev
+    return p, M, starts
+
+
+def test_the_report_marks_the_plug_and_keeps_its_watts_days(monkeypatch, tmp_path, london):
+    p, M, starts = _with_watts(monkeypatch, tmp_path, 50.0)
+    out = {x["id"]: x for x in p._plug_costs()["plugs"]}
+    assert out[8]["meterDisagrees"] == {"days": 7, "kwh": pytest.approx(16.8, abs=0.01),
+                                        "wattsKwh": pytest.approx(8.4)}
+    assert out[7]["meterDisagrees"] is None          # no watts column: no check
+    assert out[8]["yesterday"]["kwh"] == pytest.approx(2.4, abs=0.001), "the figure is not altered"
+    kept = _kept(tmp_path, starts)
+    assert kept["watts"]["8"] == pytest.approx(1.2) and kept["watts"]["7"] is None
+    # From the kept days, without reading them again.
+    reads = []
+    real = p._plug_rows
+    p._plug_rows = lambda h, c, dev_id, col, start: reads.append((dev_id, col, start)) or real(h, c, dev_id, col, start)
+    again = {x["id"]: x for x in p._plug_costs()["plugs"]}
+    assert again[8]["meterDisagrees"] == out[8]["meterDisagrees"]
+    assert [col for _i, col, _s in reads if col == "power"] == [], "the watts are not read again"
+    assert all(start == starts[-1] for _i, _c, start in reads), "finished days are not read again"
+
+
+def test_a_watts_read_that_fails_is_asked_again(monkeypatch, tmp_path, london):
+    p, M, starts = _with_watts(monkeypatch, tmp_path, 50.0)
+    real = p._plug_rows
+
+    def locked(h, c, dev_id, col, start):
+        if col == "power":
+            raise sqlite3.OperationalError("database is locked")
+        return real(h, c, dev_id, col, start)
+    p._plug_rows = locked
+    out = {x["id"]: x for x in p._plug_costs()["plugs"]}
+    assert out[8]["meterDisagrees"] is None
+    assert "8" not in (_kept(tmp_path, starts).get("watts") or {})
+    assert _kept(tmp_path, starts)["kwh"]["8"] == pytest.approx(2.4, abs=0.001)
+    p._plug_rows = real
+    again = {x["id"]: x for x in p._plug_costs()["plugs"]}
+    assert again[8]["meterDisagrees"] is not None
+
+
+# ---- a plug that has never sent a figure --------------------------------------
+
+def _lifetime_plug(monkeypatch, tmp_path, state, readings, kind="z2m"):
+    """producer_rig plus one more plug, id 8, with `readings` two days ago."""
+    p, M, starts = producer_rig(monkeypatch, tmp_path, date(2026, 11, 8))
+    z2m = kind == "z2m"
+    col = "energy" if z2m else "energykwhtoday"
+    conn = sqlite3.connect(str(tmp_path / "h.sqlite"))
+    conn.execute(f"CREATE TABLE device_history_8 (id INTEGER PRIMARY KEY, ts TIMESTAMP, {col} REAL)")
+    for n, value in enumerate(readings):
+        conn.execute(f"INSERT INTO device_history_8 (ts, {col}) VALUES (?, ?)", (_utc(starts[-3] + 600 + n * 3600), value))
+    conn.commit()
+    conn.close()
+    M.indigo.devices[8] = types.SimpleNamespace(
+        id=8, name="Spare Plug", enabled=True, folderId=0, errorState="", globalProps={},
+        deviceTypeId="plug" if z2m else "shellyRelay",
+        pluginId="com.clives.indigoplugin." + ("z2mbridge" if z2m else "shellydirect"),
+        states={"energy" if z2m else "energyKwhToday": state})
+    return p
+
+
+def _spare(p):
+    return next(x for x in p._plug_costs()["plugs"] if x["id"] == 8)
+
+
+def test_a_counter_that_has_only_ever_read_nought_is_not_used_nothing(monkeypatch, tmp_path, london):
+    p = _lifetime_plug(monkeypatch, tmp_path, 0.0, [0.0, 0.0])
+    spare = _spare(p)
+    assert spare["month"]["kwh"] is None and spare["month"]["pence"] is None
+    assert all(d["kwh"] is None for d in spare["days"])
+    assert _spare(p)["month"]["kwh"] is None, "from the kept days too"
+    ledger = json.load(open(tmp_path / "plug_costs.json"))
+    assert any(d["kwh"].get("8") == 0 for d in ledger["days"].values()), "what was kept is left alone"
+
+
+def test_a_counter_with_a_figure_that_did_not_move_used_nothing(monkeypatch, tmp_path, london):
+    p = _lifetime_plug(monkeypatch, tmp_path, 6.93, [6.93, 6.93])
+    assert _spare(p)["month"]["kwh"] == 0
+
+
+def test_a_new_count_of_nought_with_use_earlier_keeps_its_days(monkeypatch, tmp_path, london):
+    p = _lifetime_plug(monkeypatch, tmp_path, 0.0, [1.0, 1.5])
+    assert _spare(p)["month"]["kwh"] == 0.5
+
+
+def test_a_count_from_midnight_reading_nought_is_a_reading(monkeypatch, tmp_path, london):
+    p = _lifetime_plug(monkeypatch, tmp_path, 0.0, [0.0, 0.0], kind="shelly")
+    assert _spare(p)["month"]["kwh"] == 0
+
+
+# ---- a day on which nothing at all was recorded --------------------------------
+
+def _gap(monkeypatch, tmp_path, other_writes_in_gap):
+    """Two plugs; no row for the Kettle on the day before yesterday's neighbour
+    (starts[-3]), and the second plug writes there or not."""
+    p, M, starts = producer_rig(monkeypatch, tmp_path, date(2026, 11, 8))
+    conn = sqlite3.connect(str(tmp_path / "h.sqlite"))
+    conn.execute("DELETE FROM device_history_7 WHERE ts >= ? AND ts < ?", (_utc(starts[-3]), _utc(starts[-2])))
+    conn.execute("CREATE TABLE device_history_8 (id INTEGER PRIMARY KEY, ts TIMESTAMP, energy REAL)")
+    when = [starts[-5] + 600, starts[-2] + 600]
+    if other_writes_in_gap:
+        when.insert(1, starts[-3] + 600)
+    for n, t in enumerate(when):
+        conn.execute("INSERT INTO device_history_8 (ts, energy) VALUES (?, ?)", (_utc(t), 5.0 + n * 0.001))
+    conn.commit()
+    conn.close()
+    M.indigo.devices[8] = types.SimpleNamespace(
+        id=8, name="Lamp Plug", enabled=True, folderId=0, errorState="", globalProps={}, deviceTypeId="plug",
+        pluginId="com.clives.indigoplugin.z2mbridge", states={"energy": 5.002})
+    return p, M, starts
+
+
+def test_a_day_with_nothing_written_by_any_meter_is_not_recorded(monkeypatch, tmp_path, london):
+    p, M, starts = _gap(monkeypatch, tmp_path, other_writes_in_gap=False)
+    for out in (p._plug_costs(), p._plug_costs()):              # worked out, then from the kept days
+        kettle, lamp = sorted(out["plugs"], key=lambda x: x["id"])
+        assert kettle["days"][-3] == {"kwh": None, "pence": None}
+        assert lamp["days"][-3] == {"kwh": None, "pence": None}
+        assert out["daily"][-3] == {"kwh": None, "pence": None}
+        assert out["totals"]["week"]["missing"] >= 1
+        assert kettle["week"]["missing"] >= 1 and kettle["today"]["missing"] == 0
+        assert kettle["yesterday"]["missing"] == 0
+    assert _kept(tmp_path, starts, back=3)["recorded"] is False
+
+
+def test_one_meter_writing_is_enough_for_the_others_to_read_nought(monkeypatch, tmp_path, london):
+    p, M, starts = _gap(monkeypatch, tmp_path, other_writes_in_gap=True)
+    out = p._plug_costs()
+    kettle = next(x for x in out["plugs"] if x["id"] == 7)
+    assert kettle["days"][-3]["kwh"] == 0
+    assert "recorded" not in _kept(tmp_path, starts, back=3)
+
+
+def test_a_probe_that_fails_keeps_nothing(monkeypatch, tmp_path, london):
+    p, M, starts = _gap(monkeypatch, tmp_path, other_writes_in_gap=False)
+    real = p._day_recorded
+
+    def locked(*_a, **_k):
+        raise sqlite3.OperationalError("database is locked")
+    p._day_recorded = locked
+    p._plug_costs()
+    assert not _kept(tmp_path, starts, back=3).get("kwh")
+    p._day_recorded = real
+    p._plug_costs()
+    assert _kept(tmp_path, starts, back=3)["recorded"] is False
+
+
+def test_the_removed_row_has_nothing_for_an_unrecorded_day(london):
+    _, M = mods()
+    days = {"a": {"kwh": {"5": 1.0}}, "b": {"kwh": {"5": 2.0}, "recorded": False}}
+    row = M.removed_plugs_row(days, ["a", "b", "c"], [], {})
+    assert row["kwh"] == [1.0, None, None]
+
+
+def test_the_probe_does_not_read_past_its_day(monkeypatch, tmp_path, london):
+    p, M, starts = _gap(monkeypatch, tmp_path, other_writes_in_gap=False)
+    hist = p._history()
+    conn = hist.connect()
+    meters = p._plug_meters()
+    assert p._day_recorded(hist, conn, meters, starts[-3], starts[-2]) is False
+    assert p._day_recorded(hist, conn, meters, starts[-2], starts[-1]) is True
+    conn.close()
+    # With no meter table at all there is nothing to go by.
+    bare = [(types.SimpleNamespace(id=99), ("energy", "energy", "lifetime"))]
+    conn = hist.connect()
+    assert p._day_recorded(hist, conn, bare, starts[-3], starts[-2]) is None
+    conn.close()
+
+
+# ---- one sum, used by the Plugs page and the Air page --------------------------
+
+def _daily(monkeypatch, tmp_path, rows, own, energy_date=None):
+    """The kettle plug with today's logged readings replaced by `rows` (minutes
+    past midnight, kWh) and its own counter at `own`."""
+    tmp_path = tmp_path / str(len(list(tmp_path.iterdir())))
+    tmp_path.mkdir()
+    p, M, starts = producer_rig(monkeypatch, tmp_path, date(2026, 11, 8))
+    conn = sqlite3.connect(str(tmp_path / "h.sqlite"))
+    conn.execute("DELETE FROM device_history_7 WHERE ts >= ?", (_utc(starts[-1]),))
+    for minute, kwh in rows:
+        conn.execute("INSERT INTO device_history_7 (ts, energykwhtoday) VALUES (?, ?)",
+                     (_utc(starts[-1] + minute * 60), kwh))
+    conn.commit()
+    conn.close()
+    states = {"energyKwhToday": own}
+    if energy_date is not None:
+        states["energyDate"] = energy_date
+    M.indigo.devices[7].states = states
+    return p, M, starts
+
+
+def test_a_first_reading_of_the_day_is_use_since_midnight(monkeypatch, tmp_path, london):
+    # Nothing logged before today: the first reading is today's use so far.
+    p, M, starts = _daily(monkeypatch, tmp_path, [(60, 0.3), (120, 0.5)], 0.5)
+    conn = sqlite3.connect(str(tmp_path / "0" / "h.sqlite"))
+    conn.execute("DELETE FROM device_history_7 WHERE ts < ?", (_utc(starts[-1]),))
+    conn.commit()
+    conn.close()
+    assert p._plug_costs()["plugs"][0]["today"]["kwh"] == 0.5
+
+
+def test_today_is_the_higher_of_the_log_and_the_plugs_own_count(monkeypatch, tmp_path, london):
+    p, *_ = _daily(monkeypatch, tmp_path, [(60, 0.02), (120, 0.03)], 0.0705, energy_date="2026-11-08")
+    assert p._plug_costs()["plugs"][0]["today"]["kwh"] == pytest.approx(0.0705, abs=0.001)
+    # A plug that restarted has the smaller count of the two.
+    p, *_ = _daily(monkeypatch, tmp_path, [(60, 0.3), (120, 0.01)], 0.01, energy_date="2026-11-08")
+    assert p._plug_costs()["plugs"][0]["today"]["kwh"] > 0.3
+
+
+def test_a_count_dated_another_day_is_not_todays(monkeypatch, tmp_path, london):
+    p, *_ = _daily(monkeypatch, tmp_path, [(60, 0.02), (120, 0.03)], 1.85, energy_date="2026-11-07")
+    assert p._plug_costs()["plugs"][0]["today"]["kwh"] < 0.1
+    # With no history either, there is no figure at all.
+    p, M, _ = _daily(monkeypatch, tmp_path, [], 1.85, energy_date="2026-11-07")
+
+    def no_history():
+        raise ValueError("no SQL Logger")
+    p._history = no_history
+    assert p._plug_costs()["plugs"][0]["today"]["kwh"] is None
+    M.indigo.devices[7].states["energyDate"] = ""
+    assert p._plug_costs()["plugs"][0]["today"]["kwh"] == 1.85

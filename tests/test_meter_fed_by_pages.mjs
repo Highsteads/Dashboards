@@ -38,7 +38,7 @@ console.log("the Plugs page says where a fed plug is counted");
     const ctx = vm.createContext({ console, esc, drawChart: () => {}, chosen: null, sortBy: "month",
         PERIODS: [["today", "Today", "Today"], ["month", "30 days", "30 days"]],
         document: { getElementById: () => content } });
-    for (const fn of ["money", "kwh", "listWords", "splitPlugs", "cellWords", "sumCell", "render"]) vm.runInContext(extractFn(src, fn), ctx);
+    for (const fn of ["money", "kwh", "listWords", "splitPlugs", "cellWords", "missingWords", "disagreeWords", "disagreeNote", "sumCell", "render"]) vm.runInContext(extractFn(src, fn), ctx);
     const span = k => ({ kwh: k, pence: k * 15, unpriced: false });
     const plug = (id, name, extra) => Object.assign({ id, name, room: "Study", answering: true, removed: false,
         today: span(1), month: span(30), since: null, countedIn: "" }, extra);
@@ -54,7 +54,7 @@ console.log("the Mains tile says it too");
 {
     const src = read("mains.html");
     const ctx = vm.createContext({ console, esc, I: () => "" });
-    for (const fn of ["has", "num", "signed", "meterTile"]) vm.runInContext(extractFn(src, fn), ctx);
+    for (const fn of ["has", "num", "signed", "todayWords", "meterTile"]) vm.runInContext(extractFn(src, fn), ctx);
     const row = extra => Object.assign({ id: 2, name: "Disk Station Plug", state: "live", watts: 35, volts: null,
         amps: null, pf: null, lastKnownWatts: null, todayKwh: null, countedIn: "" }, extra);
     const tile = r => { ctx.r = r; return vm.runInContext("meterTile(r, null)", ctx); };
@@ -158,5 +158,65 @@ console.log("Settings keeps the pairs through a save");
 
 console.log("the foot of the Plugs page says what is listed");
 check("switches and dimmers too", read("plugs.html").includes("Every plug, switch and dimmer that measures its own energy"));
+
+console.log("a figure that belongs to another day is not called today's");
+{
+    const mainsSrc = read("mains.html");
+    const ctx = vm.createContext({ console, esc, I: () => "" });
+    for (const fn of ["has", "num", "signed", "todayWords", "meterTile"]) vm.runInContext(extractFn(mainsSrc, fn), ctx);
+    const iso = back => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - back);
+        return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+    const long = (back, opts) => new Date(iso(back) + "T12:00:00").toLocaleDateString("en-GB", opts);
+    const tile = todayOf => { ctx.r = { id: 2, name: "Washer", state: "live", watts: 1, volts: null, amps: null, pf: null,
+        lastKnownWatts: null, todayKwh: 1.85, todayOf, countedIn: "" }; return vm.runInContext("meterTile(r, null)", ctx); };
+    const yesterday = tile(iso(1));
+    check("the card names the weekday", yesterday.includes("1.85 kWh on " + long(1, { weekday: "long" }))
+          && !yesterday.includes("kWh today"), yesterday);
+    check("a week or more back, the date", tile(iso(8)).includes("1.85 kWh on " + long(8, { day: "numeric", month: "long" })));
+    check("today's is still today's", tile(null).includes("1.85 kWh today"));
+    check("and so is the installed server's, which says nothing", tile(undefined).includes("1.85 kWh today"));
+
+    const meterSrc = read("meter.html");
+    const mctx = vm.createContext({ console, esc, plural: (n, w) => w });
+    for (const fn of ["usedLabel", "totalLabel", "renderEnergy"]) vm.runInContext(extractFn(meterSrc, fn), mctx);
+    const card = meter => { mctx.d = { meter: Object.assign({ sources: { today: "energyKwhToday", total: "energyKwhMonth" } }, meter),
+        states: [{ name: "energyKwhToday", value: 1.85, display: "1.850 kWh" },
+                 { name: "energyKwhMonth", value: 9, display: "9.000 kWh" }] };
+        return vm.runInContext("renderEnergy(d)", mctx); };
+    const old = card({ todayOf: "2026-12-21", totalMonthOf: "2026-11-30" });
+    check("the meter page names the day", old.includes("Used on Monday 21 December<b>1.850 kWh"), old);
+    check("with no 'today' on the card", !old.includes("today"), old);
+    check("and the month", old.includes("Used in November<b>9.000 kWh"), old);
+    const now = card({ todayOf: null, totalMonthOf: null });
+    check("unchanged for today and this month", now.includes("Used today<b>") && now.includes("Used this month<b>"), now);
+}
+
+console.log("volts that have not been sent for a week are said to be missing");
+{
+    const src = read("meter.html");
+    const ctx = vm.createContext({ console, esc });
+    for (const fn of ["has", "num", "renderStrip"]) vm.runInContext(extractFn(src, fn), ctx);
+    ctx.d = { meter: { state: "live", watts: 5.7, volts: null, amps: null, pf: null, lastKnownWatts: null,
+                       voltsImplausible: false, voltsNote: "none for over a week" } };
+    const html = vm.runInContext("renderStrip(d)", ctx);
+    check("a dash and why", /Voltage<\/div>\s*<div class="gauge-big">&#8212;<\/div>\s*<div class="gauge-sub">none for over a week</.test(html), html);
+}
+
+console.log("switched off is not the same as not answering");
+{
+    const src = read("mains.html");
+    const ctx = vm.createContext({ console, esc, sigenOn: () => true, refMissingWhy: () => "" });
+    for (const fn of ["has", "num", "plural", "answeringWords", "renderStrip", "renderStripMetersOnly"])
+        vm.runInContext(extractFn(src, fn), ctx);
+    const rows = [{ state: "live", enabled: true }, { state: "dead", enabled: true }, { state: "stale", enabled: true },
+                  { state: "dead", enabled: false }];
+    const sub = (fn, meters) => { ctx.d = { meters, meteredWatts: 5, reference: null }; return vm.runInContext(fn + "(d)", ctx); };
+    for (const fn of ["renderStrip", "renderStripMetersOnly"]) {
+        check(fn + ": both kinds are counted", sub(fn, rows).includes(">2 not answering, 1 switched off<"), sub(fn, rows));
+        check(fn + ": one alone", sub(fn, [rows[0], rows[3]]).includes(">1 switched off<"));
+        check(fn + ": or the other", sub(fn, [rows[0], rows[1]]).includes(">1 not answering<"));
+        check(fn + ": and all answering", sub(fn, [rows[0]]).includes(">all answering<"));
+    }
+}
 
 done();

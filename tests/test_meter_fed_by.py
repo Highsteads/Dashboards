@@ -529,5 +529,12 @@ def test_days_before_the_first_reading_of_the_counter_have_no_figure(monkeypatch
 def test_a_counter_that_has_not_moved_used_nothing(monkeypatch, tmp_path):
     p, _M, starts = rig(monkeypatch, tmp_path)
     counter_rows(tmp_path, [(_utc(starts[0] - 86400), 100.0)])         # one reading, before the page
+    # Another meter writes every day: with nothing at all written, a day is not recorded.
+    conn = sqlite3.connect(str(tmp_path / "h.sqlite"))
+    conn.execute("DELETE FROM device_history_7")
+    conn.executemany("INSERT INTO device_history_7 (ts, energykwhtoday) VALUES (?, ?)",
+                     [(_utc(t + 600), 0.001) for t in starts])
+    conn.commit()
+    conn.close()
     out = p._plug_costs()
     assert kwhs(by_id(out)[8]["days"]) == [0.0] * 30

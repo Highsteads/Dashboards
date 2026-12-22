@@ -113,4 +113,22 @@ check(/appliance-pill running">Running</.test(washer) && washer.includes("450 W"
       && washer.includes("Last cycle · 63 min") && !washer.includes("appliance-health"),
       "a washing machine's card is unchanged");
 
+// The last cycle's price: whole pence under a pound, from the text the server
+// makes from the unrounded cost (the number is already rounded to half a penny).
+const costOf = states => {
+    ctx.__devs = [{ id: 1, enabled: true, onState: true, states: { powerWatts: "1" } },
+                  { id: 2, enabled: true, states: Object.assign({ cycleState: "idle", lastCycleMinutes: 58 }, states) }];
+    return vm.runInContext("renderAppliance(__spec, __devs)", ctx);
+};
+const price = (number, ui) => costOf({ lastCycleCostGbp: number, "lastCycleCostGbp.ui": ui });
+check(price(0.115, "£0.11").includes("58 min · 11p") && !price(0.115, "£0.11").includes("£0.12"), "11p, not 12p");
+check(price(1.234, "£1.23").includes("£1.23"), "a pound or more reads in pounds");
+check(price(1.234, "1.234 GBP").includes("£1.23"), "other words from the server: the number is used");
+check(price(0.42, "£0.11").includes("42p"), "words that are not this number's: the number is used");
+check(costOf({ lastCycleCostGbp: 0.14 }).includes("14p"), "no words at all: the number");
+for (const [n, ui, why] of [[0.115, "—", "unknown"], [0, "£0.00", "nought"], [undefined, undefined, "no cost"]]) {
+    const html = price(n, ui);
+    check(!/[0-9]p(?![a-z])|£/.test(html.split("Last cycle")[1] || ""), "no price shown when it is " + why);
+}
+
 done();
