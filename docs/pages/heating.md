@@ -96,6 +96,11 @@ Tap anywhere on a room tile apart from its temperature buttons to open its histo
 with the last 24 hours. The room selector and arrows move between zones; each radiator keeps
 its own graph, including rooms with two radiators. The Heating link returns to the overview.
 
+The line under the room's name gives the temperature and how long ago it was measured, such as
+"16.4°C, measured 3m ago". A reading more than three hours old says "Old reading", and a room that
+is disabled, in error, not answering or behind an offline heating gateway says which first. A
+temperature is rounded the same way on every page.
+
 - Blue is the room temperature. The dashed amber line is its target.
 - The strip underneath is orange while the thermostat reports calling for heat, grey when it
   reports no demand, and striped when the readings are unknown. It does not measure radiator

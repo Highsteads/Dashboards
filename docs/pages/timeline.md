@@ -27,7 +27,8 @@ Drag along a day and the house tells you what it was doing at that moment.
 
 **Day picker.** Previous and next arrows around the date, with a "Today" button.
 
-**Moment card.** The time being examined, large, with the date and whether it is "now". Under it,
+**Moment card.** The time being examined, large, with the date and whether it is "now", or "as at" an earlier time if that is as far as the day was
+read. Under it,
 pills for that instant: how many presence sensors, lights and doors were active and which, the
 battery state of charge and the solar output. **Tap a device name to open it in the Chart view.**
 
@@ -36,12 +37,15 @@ each spanning midnight to midnight. The first four are activity bars with a coun
 devices were active. Battery and solar is a chart: state of charge as a line, solar as a filled
 area. A vertical marker shows where you are scrubbing, and an empty lane says so in words. The
 Battery & solar lane, and the battery and solar pills on the moment card, come from the Sigenergy
-inverter, so without SigenEnergyManager they are left out and the other four lanes carry on.
+inverter, and each pill shows the last reading recorded by that moment, so without SigenEnergyManager they are left out and the other four lanes carry on.
 
 Data: `timelineDay` with `{"date": "YYYY-MM-DD"}`. The plugin builds the day server-side from the
 SQL Logger history, by primary-key range rather than by timestamp: the history database has no index
 on its timestamp column, and a timestamp filter would scan the whole table and stall the logger's
-own writes. The day loads once. Changing the date fetches again.
+own writes. Changing the date fetches again. Nothing is drawn or counted past the moment the day was
+read. Today is read again every five minutes while the Day tab is showing: a marker at the end moves
+on with it, into the new day after midnight, and one you have put somewhere stays there. If a read
+fails, the day already shown stays and the line at the top says how old it is.
 
 ## Nights
 
@@ -55,7 +59,8 @@ room**: a bar per sensor, a combined bar (green when all agree, amber where one 
 another held), a movement strip, four tiles (first seen, last clear, occupied, disagreed), a line
 per sensor with its occupied time, changes and longest run. Sleep tiles where the script provides
 them (settled, up, in bed, wakeups). A banner per dropout naming which sensor dropped and which
-held, and the last seven nights as compact bars so a bad night stands out.
+held, and the last seven nights as compact bars so a bad night stands out. Each hour mark under the
+bars stands at its own time.
 
 **While a night runs**, the percentages are of the time so far and say "so far", as does the line
 saying the sensors agreed all night, and "Last clear" reads "still there" while the room is
@@ -98,6 +103,10 @@ Pick a device, one of its recorded states and a window (6 h, 24 h, 7 days, 30 da
 chart: the bucketed average as a line with a lighter band for the lowest and highest in each
 bucket, so a spike stays a spike. The strip underneath gives the latest reading with how long ago
 it was recorded, and the lowest and highest.
+
+**Settings.** A heating setpoint, a brightness or a fan speed stays as it is until somebody changes
+it, so it is drawn as a square step at each real change, with no lighter band. Temperatures and
+power are still drawn as bucketed averages.
 
 **On/off states.** An on/off state is drawn as a step: each slot at the share of it spent on, with
 any time on drawn high enough to see. The strip underneath says how often and for how long, such as
