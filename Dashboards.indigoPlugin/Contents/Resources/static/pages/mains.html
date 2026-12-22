@@ -545,10 +545,13 @@ function renderMeters(rows, off, staleAfter) {
     let html = `<section class="card">
       <h2>Every meter <span class="pill">${rows.length}, tap one for the detail</span></h2>
       <div class="mcards">${live.map(r => meterTile(r, off)).join("")}</div>`;
-    if (gone.length) {
-        html += `<div class="sec-label" style="margin:16px 0 8px">Not answering</div>
-          <div class="mcards">${gone.map(r => meterTile(r, off)).join("")}</div>`;
-    }
+    // A meter disabled in Indigo is off on purpose, so it is not listed as one
+    // that is not answering. The strip above counts the two apart as well.
+    const section = (heading, list) => !list.length ? "" :
+        `<div class="sec-label" style="margin:16px 0 8px">${heading}</div>
+          <div class="mcards">${list.map(r => meterTile(r, off)).join("")}</div>`;
+    html += section("Not answering", gone.filter(r => r.enabled !== false))
+          + section("Switched off in Indigo", gone.filter(r => r.enabled === false));
     html += `<div class="note">A reading older than ${Math.round(staleAfter / 60)} minutes from a
       meter that polls, or any reading from a plugin that is not running, is a last known value
       rather than a measurement. A meter that reports only when something changes is judged on

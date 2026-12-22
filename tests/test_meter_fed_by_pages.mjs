@@ -217,6 +217,17 @@ console.log("switched off is not the same as not answering");
         check(fn + ": or the other", sub(fn, [rows[0], rows[1]]).includes(">1 not answering<"));
         check(fn + ": and all answering", sub(fn, [rows[0]]).includes(">all answering<"));
     }
+
+    /* ... and the list below says the same as the strip above it. */
+    ctx.meterTile = r => `[${r.name}]`;
+    vm.runInContext(extractFn(src, "renderMeters"), ctx);
+    const list = meters => { ctx.d = meters; return vm.runInContext("renderMeters(d, null, 900)", ctx).replace(/\s+/g, " "); };
+    const named = rows.map((r, i) => ({ ...r, watts: 1, name: "ABCD"[i] }));
+    const under = (html, heading) => ((html.split(`>${heading}</div>`)[1] || "").match(/<div class="mcards">(.*?)<\/div>/) || [])[1];
+    checkEq("two are listed as not answering", under(list(named), "Not answering"), "[B][C]");
+    checkEq("the disabled one is listed as switched off", under(list(named), "Switched off in Indigo"), "[D]");
+    checkEq("no heading with nothing under it", [list([named[0], named[3]]).includes("Not answering"),
+             list([named[0], named[1]]).includes("Switched off in Indigo")], [false, false]);
 }
 
 done();
