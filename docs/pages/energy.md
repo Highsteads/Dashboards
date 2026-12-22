@@ -32,8 +32,8 @@ record accounts for less than four fifths of the day's totals, it falls back to 
 totals alone. The note under it says which, and neither is a metered figure. It sits under the solar
 card, full width.
 
-**Battery.** A ring for state of charge, what it is doing now in kW, and a 24 h sparkline with the
-day's low and high. Then a grid of tiles: state of health, pack
+**Battery.** A ring for state of charge, what it is doing now in kW, and a 24 h sparkline with its
+low and high, the level now included. Then a grid of tiles: state of health, pack
 temperature with the cell spread, pack balance, grid frequency and voltage banded against the
 statutory range (the limit comes from the plugin, never hardcoded), inverter temperature, PV
 insulation resistance shown with no verdict because the manufacturer's threshold is not public,

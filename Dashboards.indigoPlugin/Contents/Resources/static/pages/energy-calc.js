@@ -357,6 +357,18 @@
     };
   }
 
+  /* The low and high for the sparkline's caption take in the level now: the
+     series is finished half hours, so a falling battery read above its own
+     low. A level that is missing is left out, never taken as nought. */
+  function socRange(series, live) {
+    var min = series.min, max = series.max;
+    if (min !== null && typeof live === 'number' && isFinite(live)) {
+      min = Math.min(min, live);
+      max = Math.max(max, live);
+    }
+    return { min: min, max: max };
+  }
+
   /* ── backup runtime ──
      How long the battery would hold the house up at the current draw. An
      estimate: the draw is a snapshot and solar is ignored. */
@@ -1404,6 +1416,7 @@
     batteryPart: batteryPart,
     buildBalanceSeries: buildBalanceSeries,
     socSeries: socSeries,
+    socRange: socRange,
     backupRuntime: backupRuntime,
     isoOffset: isoOffset, winSum: winSum, winMoney: winMoney,
     latestStandingP: latestStandingP, latestUnitP: latestUnitP, latestExportP: latestExportP, pctDelta: pctDelta,

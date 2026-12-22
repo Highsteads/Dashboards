@@ -1218,10 +1218,22 @@ async function refreshStringHours() {
 }
 
 /* ── SOC sparkline ── */
+let _socSeries = null;      // the drawn series, for the caption
+
+function setSocCaption() {
+  const s = _socSeries;
+  if (!s) return;
+  const r = DashCalc.socRange(s, _lastStatus && _lastStatus.battery && _lastStatus.battery.soc_pct);
+  const gaps = s.points.length - s.count;
+  setText('spark-soc-cap', 'last 24h  low ' + r.min.toFixed(0) + '%   high ' + r.max.toFixed(0) + '%'
+    + (gaps ? '   (' + gaps + ' slot' + (gaps === 1 ? '' : 's') + ' missing)' : ''));
+}
+
 function renderSocSparkline(slots) {
   const svg = document.getElementById('spark-soc');
   if (!svg) return;
   const recent = slots.slice(-48);
+  _socSeries = null;
   if (!recent.length) { svg.innerHTML = ''; setText('spark-soc-cap', '—'); return; }
   const W = 200, H = 40, P = 1;
   /* A null slot used to be read as 0, which dropped the trace to the floor and
@@ -1249,9 +1261,8 @@ function renderSocSparkline(slots) {
     + '<stop offset="0%" stop-color="rgba(52,199,89,.45)"/>'
     + '<stop offset="100%" stop-color="rgba(52,199,89,0)"/></linearGradient></defs>'
     + fill + line;
-  const gaps = s.points.length - s.count;
-  setText('spark-soc-cap', 'last 24h  low ' + s.min.toFixed(0) + '%   high ' + s.max.toFixed(0) + '%'
-    + (gaps ? '   (' + gaps + ' slot' + (gaps === 1 ? '' : 's') + ' missing)' : ''));
+  _socSeries = s;
+  setSocCaption();
 }
 
 /* ════════ main update ════════ */
@@ -1437,6 +1448,7 @@ function drawStatus(d) {
   // Plain colour first: a browser without color-mix keeps it (review 16-12-2026).
   socPct.style.color = socCol;
   socPct.style.color = 'color-mix(in srgb, ' + socCol + ' 65%, var(--text))';
+  setSocCaption();
   setText('soc-kwh', socKnown ? (soc * BATTERY_KWH / 100).toFixed(1) + ' kWh' : '—');
   const bs = document.getElementById('bat-state');
   bs.textContent = batState + (batState !== 'Idle' ? ' · ' + fmtKw(Math.abs(batW)) : '');
