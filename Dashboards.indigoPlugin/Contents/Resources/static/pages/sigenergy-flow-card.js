@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * This copy was changed for the Dashboards plugin in December 2026. Each change is marked
+ * "Changed by Dashboards".
  */
 
 /* Sigenergy Flow Card v61 — standalone Home Assistant Lovelace custom card */
@@ -1399,6 +1402,7 @@ class SigenergyFlowCard extends HTMLElement {
                 this._statJson = JSON.stringify(data);
                 download.href = URL.createObjectURL(new Blob([this._statJson], { type: 'application/json' }));
             }
+            // Changed by Dashboards: the day's records here are half hours.
             this._text('statStatus', buckets.size ? `Estimated split · ${{ '5minute': 'half-hour', hour: 'hourly', day: 'daily' }[period]} data` : 'No recorded energy in this range');
             this._drawStat();
         } catch (error) {
