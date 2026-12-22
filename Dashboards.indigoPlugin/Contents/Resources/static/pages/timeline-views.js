@@ -498,6 +498,23 @@
         return "timeline-" + base + "-" + localStamp(sec).slice(0, 10) + ".csv";
     }
 
+    /* Pure: is this recorded state a temperature? The history names states in
+       lower case. A sensorValue is one only when the device shows it in
+       degrees. A colour temperature is a colour, in kelvin. */
+    const TEMP_STATE = /^(?!.*(colou?r|white)).*temp(eraturec?|_?c)$|^(temperatureinput|probetemperature)\d+$|^setpoint(heat|cool)$|^(dewpoint|feelslike|heatindex|windchill)$/;
+    function isTemperature(dev, state) {
+        if (state !== "sensorvalue") return TEMP_STATE.test(String(state || ""));
+        const d = dev || {};
+        const shown = (d.states && d.states["sensorValue.ui"]) || (d.displayStateId === "sensorValue" ? d.displayStateValUi : "");
+        return /(°|\bdeg ?)[CF]\b/.test(String(shown || ""));
+    }
+    /* Pure: a reading as the Chart writes it. A temperature is rounded as on
+       every other page (DashUI.deg), anything else to one place. */
+    function figure(v, temp) {
+        if (v == null || !isFinite(v)) return "&mdash;";
+        return temp ? root.DashUI.deg(v) : v.toFixed(1);
+    }
+
     function Chart_(el, setStatus) {
         el.innerHTML = `
             <section class="card">
@@ -565,6 +582,7 @@
             lastExport = x;
             $(".c-dl").disabled = !x;
         }
+        function isTemp(id, state) { return isTemperature(DEVICES.find(d => d.id === id), state); }
         function devName(id) { return (DEVICES.find(d => d.id === id) || {}).name || ""; }
         function readingLabel(id, state, types) {
             const dev = DEVICES.find(d => d.id === id);
@@ -652,6 +670,7 @@
             // step with no min/max band.
             const isBool = (res.type || current.types[current.state]) === "bool";
             const opening = isBool && isOpening(DEVICES.find(d => d.id === current.id), current.state);
+            const temp = isTemp(current.id, current.state);
             // A setting (res.held) holds until it is changed: a square step.
             const series = res.held
                 ? [{ label: prettyState(current.state), data: xy("avg"), borderColor: accent, borderWidth: 2, pointRadius: 0,
@@ -675,7 +694,9 @@
                                    const d = new Date(items[0].parsed.x);
                                    return (hours <= 48 ? "" : dayOf(d) + " ") + clock(d); } },
                                    isBool ? { label: ctx => (ctx.parsed.y == null ? "no record"
-                                       : ctx.dataset.label + ": " + slotWord(ctx.parsed.y, opening)) } : {}) } },
+                                       : ctx.dataset.label + ": " + slotWord(ctx.parsed.y, opening)) }
+                                       : temp ? { label: ctx => (ctx.parsed.y == null ? "no reading"
+                                           : ctx.dataset.label + ": " + root.DashUI.deg(ctx.parsed.y)) } : {}) } },
                     scales: {
                         // A real time axis: every hour the same width. It was
                         // one equal step per recorded point, so a quiet six
@@ -709,7 +730,7 @@
                 $(".stats").innerHTML = `<span>Last <b>${last == null ? "&mdash;" : stateWord(last, opening)}</b>${sinceTxt}</span>` +
                     `<span>${did}</span>`;
             } else {
-                const f = v => (v == null ? "&mdash;" : v.toFixed(1));
+                const f = v => figure(v, temp);
                 $(".stats").innerHTML = `<span>Latest <b>${f(last)}</b>${sinceTxt}</span><span>Lowest <b>${f(lo)}</b></span><span>Highest <b>${f(hi)}</b></span>`;
             }
             // Download (3.104.0): what is drawn, the carried-in start and the
@@ -825,15 +846,16 @@
                             title: items => { const d = new Date(items[0].parsed.x); return (hours <= 48 ? "" : dayOf(d) + " ") + clock(d); },
                             label: ctx => {
                                 const s = series[ctx.datasetIndex], v = ctx.parsed.y;
-                                return s.label + ": " + (v == null ? "no reading" : s.bool ? slotWord(v, s.opening) : v.toFixed(1));
+                                return s.label + ": " + (v == null ? "no reading" : s.bool ? slotWord(v, s.opening)
+                                    : figure(v, isTemp(s.id, s.state)));
                             } } },
                     },
                     scales,
                 },
             });
-            const f = v => (v == null || !isFinite(v) ? "&mdash;" : v.toFixed(1));
             const parts = series.map(s => {
                 const m = timeMean(s.grid);
+                const f = v => figure(v, isTemp(s.id, s.state));
                 const last = s.latest ? s.latest.v : null;
                 const what = !s.bool ? `averaged <b>${f(m)}</b>`
                     : s.total ? onWords(s.total, s.opening)
@@ -1007,7 +1029,7 @@
     }
 
     root.TimelineViews = { nights: Nights, chart: Chart_, diary: Diary,
-                           _t: { presenceAge, chartSeries, onShare, timeTicks, compareLabel, compareShift, gridTimes,
+                           _t: { presenceAge, isTemperature, chartSeries, onShare, timeTicks, compareLabel, compareShift, gridTimes,
                                  onGrid, timeMean, axisIds, csvCell, csvText, localStamp, utcStamp, fileName,
                                  spanWords, isOpening, onWords, scaleWords } };
 })(typeof window !== "undefined" ? window : globalThis);

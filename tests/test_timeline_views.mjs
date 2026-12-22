@@ -18,6 +18,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DIR = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
 const read = f => fs.readFileSync(path.join(DIR, f), "utf8");
 const tl = read("timeline.html");
+// The page's own rounding, taken from the shared script.
+const deg = vm.runInNewContext("(" + /function deg\(v, places\) \{[\s\S]*?\n  \}/.exec(read("dashboards-ui.js"))[0] + ")", { isFinite, Math });
 
 console.log("\ntabs");
 for (const v of ["day", "nights", "chart", "diary"]) {
@@ -98,7 +100,7 @@ console.log("\nChart opens a device from a deep link");
         console, Date, Promise, Object, JSON, Math, String, Number, isFinite, parseFloat,
         document: { documentElement: {} },
         getComputedStyle: () => ({ getPropertyValue: () => "#123456" }),
-        DashUI: { esc: s => String(s == null ? "" : s), reducedMotion: () => true, message: async () => ({}), poll: () => ({ stop() {} }),
+        DashUI: { esc: s => String(s == null ? "" : s), reducedMotion: () => true, message: async () => ({}), poll: () => ({ stop() {} }), deg,
                   chartRender: (cv, cfg) => new ctx.Chart(cv, cfg) },
         Chart: function () { this.destroy = () => {}; },
         calls,
@@ -119,6 +121,53 @@ console.log("\nChart opens a device from a deep link");
     check("it asks for the device's states and its history", calls.includes("states:7") && calls.includes("history:7:temperature:24"), JSON.stringify(calls));
     check("the stats line shows the latest value", /Latest <b>20\.3<\/b>/.test(stubs[".stats"].innerHTML), stubs[".stats"].innerHTML);
     check("the status names the device", statuses.includes("Hall Temp"), JSON.stringify(statuses));
+}
+
+console.log("\nChart: a temperature is rounded as on every other page");
+{
+    const T = (() => { const c = { console }; c.window = c; vm.createContext(c); vm.runInContext(read("timeline-views.js"), c); return c.TimelineViews._t; })();
+    const temp = (dev, st) => !!(T.isTemperature && T.isTemperature(dev, st));
+    for (const st of ["temperature", "temperatureinput1", "setpointheat", "devicetemperature", "device_temp_c", "addontempc", "probetemperature2", "dewpoint"])
+        check(st + " is a temperature", temp({}, st));
+    for (const st of ["colortemp", "whitetemperature", "colortemperature", "tempreportinginterval", "temperaturefeed", "packtempspreadc", "humidity", "sensorvalue"])
+        check(st + " is not", !temp({ states: {} }, st));
+    check("a sensor value shown in degrees is one", temp({ states: { "sensorValue.ui": "17.4 °C" } }, "sensorvalue"));
+    check("by the device's own line too", temp({ displayStateId: "sensorValue", displayStateValUi: "63 °F", states: {} }, "sensorvalue"));
+    check("a sensor value in lux is not", !temp({ states: { "sensorValue.ui": "17 lux" } }, "sensorvalue"));
+
+    async function drawn(state, compare) {
+        const stubs = {}, listeners = {}; let cfg = null;
+        const stub = sel => ({ innerHTML: "", textContent: "", value: "", hidden: false, disabled: false, dataset: {},
+                               addEventListener(t, f) { listeners[sel + " " + t] = f; }, setAttribute() {}, classList: { toggle() {} } });
+        const el = { innerHTML: "", querySelector: sel => (stubs[sel] = stubs[sel] || stub(sel)), querySelectorAll: () => [] };
+        const ctx = { console, Date, Promise, Object, JSON, Math, String, Number, isFinite, parseFloat, document: { documentElement: {} },
+            getComputedStyle: () => ({ getPropertyValue: () => "#123456" }),
+            DashUI: { esc: s => String(s == null ? "" : s), reducedMotion: () => true, message: async () => ({}), poll: () => ({ stop() {} }), deg,
+                      chartRender: (cv, c) => { cfg = c; return { destroy() {} }; } } };
+        ctx.window = ctx; vm.createContext(ctx);
+        vm.runInContext(`class IndigoAPI {
+            async getDevices() { return [{ id: 7, name: "Hall", states: {} }]; }
+            async getHistoryStates() { return { states: ["${state}"], types: {} }; }
+            async getHistory(id, st, h) { const now = Math.floor(Date.now() / 1000);
+                return { now, hours: h, points: [{ t: now - 7200, avg: 17.45, min: 17.45, max: 17.45 }] }; }
+        }`, ctx);
+        vm.runInContext(read("timeline-views.js"), ctx);
+        await ctx.TimelineViews.chart(el, () => {}).open(7, state);
+        await new Promise(r => setTimeout(r, 20));
+        if (compare) { listeners[".c-cmp click"](); await new Promise(r => setTimeout(r, 20)); }
+        const label = cfg.options.plugins.tooltip.callbacks.label;
+        return { stats: stubs[".stats"].innerHTML,
+                 tip: label ? label({ datasetIndex: 0, dataset: { label: "t" }, parsed: { y: 17.45 } }) : "" };
+    }
+    const one = await drawn("temperatureinput1");
+    check("latest, lowest and highest", (one.stats.match(/<b>17\.5<\/b>/g) || []).length === 3, one.stats);
+    check("the figure under the finger", /: 17\.5$/.test(one.tip), one.tip);
+    const two = await drawn("temperatureinput1", true);
+    check("with Compare: average and latest", /averaged <b>17\.5<\/b>, latest <b>17\.5<\/b>/.test(two.stats), two.stats);
+    check("and the figure under the finger", /: 17\.5$/.test(two.tip), two.tip);
+    const other = await drawn("humidity", true);
+    check("another reading keeps its own format", /averaged <b>17\.4<\/b>/.test(other.stats) && /: 17\.4$/.test(other.tip), other.stats);
+    check("on its own too", /Latest <b>17\.4<\/b>/.test((await drawn("humidity")).stats));
 }
 
 // ── Day: a page left open, and the battery figure (21-12 review) ────────────
