@@ -67,8 +67,10 @@
     opts = opts || {};
     if (v === null || v === undefined || isNaN(Number(v))) return '—';
     var n = Number(v);
-    var s = '£' + Math.abs(n).toFixed(2);
-    return (opts.signed && n > 0 ? '+' : (n < 0 ? '−' : '')) + s;
+    var a = Math.abs(n).toFixed(2);
+    /* The sign is chosen after rounding: nought never carries one (F-071). */
+    var sign = a === '0.00' ? '' : (n < 0 ? '−' : (opts.signed ? '+' : ''));
+    return sign + '£' + a;
   }
 
   function fmtPct(v, dp) {
@@ -438,7 +440,10 @@
       }
       exp  += (rec.grid_export_kwh || 0) * Number(exP) / 100;
     }
-    return { bill: bill, exp: exp, net: exp - bill,
+    /* Whole pennies first, so the net is the difference of what is shown. */
+    bill = Number(bill.toFixed(2));
+    exp = Number(exp.toFixed(2));
+    return { bill: bill, exp: exp, net: Number((exp - bill).toFixed(2)),
              found: found, standingKnown: standingKnown, rateKnown: rateKnown,
              exportKnown: exportKnown };
   }

@@ -652,8 +652,8 @@ function renderHero(econ) {
   const heroEl = document.getElementById('hero-benefit');
   if (t.solar_benefit_gbp != null) {
     const v = t.solar_benefit_gbp;
-    tweenNumber(heroEl, Math.abs(v), { decimals: 2, prefix: v < 0 ? '−£' : '£', duration: 700 });
-    heroEl.classList.toggle('neg', v < 0);
+    tweenNumber(heroEl, Math.abs(v), { decimals: 2, prefix: Number(v.toFixed(2)) < 0 ? '−£' : '£', duration: 700 });
+    heroEl.classList.toggle('neg', Number(v.toFixed(2)) < 0);
   } else {
     heroEl.textContent = '—';
     heroEl.classList.remove('neg');
@@ -676,7 +676,7 @@ function renderHero(econ) {
   netEl.textContent = gbp(t.net_today_gbp, { signed: true });
   /* An unknown figure stays neutral — it used to be painted green. */
   netEl.className = (t.net_today_gbp == null) ? 'muted'
-    : (t.net_today_gbp < 0 ? 'bad' : 'good');
+    : (Number(t.net_today_gbp.toFixed(2)) < 0 ? 'bad' : 'good');
 
   const rates = [];
   if (t.import_rate_p != null) rates.push('import ' + DashCalc.fmtPence(t.import_rate_p) + 'p');
@@ -879,10 +879,10 @@ function renderChartCum(series) {
      saved = grid-only − elec bill + export earned  */
 function moneyCell(total, avg, posNeg) {
   if (total == null) return '<td class="muted">—</td>';
-  const cls = posNeg ? (total < 0 ? 'period-neg' : 'period-pos') : '';
-  const totStr = (total < 0 ? '−£' : '£') + Math.abs(total).toFixed(2);
+  const cls = posNeg ? (Number(total.toFixed(2)) < 0 ? 'period-neg' : 'period-pos') : '';
+  const totStr = (Number(total.toFixed(2)) < 0 ? '−£' : '£') + Math.abs(total).toFixed(2);
   const avgStr = (avg == null) ? ''
-    : '<span class="avg">' + (avg < 0 ? '−£' : '£') + Math.abs(avg).toFixed(2) + '/day</span>';
+    : '<span class="avg">' + (Number(avg.toFixed(2)) < 0 ? '−£' : '£') + Math.abs(avg).toFixed(2) + '/day</span>';
   return '<td class="' + cls + '">' + totStr + avgStr + '</td>';
 }
 /* SigenEnergyManager 5.150.25: days whose import could not be priced are left out of the
@@ -1003,8 +1003,8 @@ function renderCalendarMonths(cal) {
   setText('cal-total-days', any ? sums.days : '0');
   const fmtG = (v, posNeg) => {
     if (!any) return '—';
-    const cls = posNeg ? (v < 0 ? 'period-neg' : 'period-pos') : '';
-    return '<span class="' + cls + '">' + (v < 0 ? '−£' : '£') + Math.abs(v).toFixed(2) + '</span>';
+    const cls = posNeg ? (Number(v.toFixed(2)) < 0 ? 'period-neg' : 'period-pos') : '';
+    return '<span class="' + cls + '">' + (Number(v.toFixed(2)) < 0 ? '−£' : '£') + Math.abs(v).toFixed(2) + '</span>';
   };
   const incompleteTag = incomplete ? '<small class="muted" title="one or more months have no figure for this"> (incomplete)</small>' : '';
   document.getElementById('cal-total-benefit').innerHTML = fmtG(sums.benefit, true) + incompleteTag;
@@ -1200,7 +1200,7 @@ async function refreshWeekCompare() {
     const yr   = DashCalc.winMoney(byDate, anchorMs, 364, fallbackStanding, fallbackUnit, fallbackExport);
     const haveYear = yr.found >= 5;
 
-    const g = v => (v < 0 ? '&#8722;&pound;' : '&pound;') + Math.abs(v).toFixed(2);
+    const g = v => (Number(v.toFixed(2)) < 0 ? '&#8722;&pound;' : '&pound;') + Math.abs(v).toFixed(2);
     const cell = (w, f) => w.found ? g(w[f]) : '&#8212;';
     const chip = (c, p, higherIsGood) => {
       const pct = DashCalc.pctDelta(c, p);
@@ -1263,7 +1263,7 @@ async function refreshWeekCompare() {
    event is normally unsettled, and a confident zero there would report a loss
    that never happened. */
 function _vppMoney(v) {
-  return v == null ? null : (v < 0 ? '&#8722;&pound;' : '&pound;') + Math.abs(v).toFixed(2);
+  return v == null ? null : (Number(v.toFixed(2)) < 0 ? '&#8722;&pound;' : '&pound;') + Math.abs(v).toFixed(2);
 }
 
 async function refreshVpp() {

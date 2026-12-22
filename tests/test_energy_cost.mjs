@@ -209,7 +209,7 @@ function week(startBack, standingPerDay) {
 
 test("money: a saved standing charge is used", () => {
     const w = C.winMoney(byDateOf(week(0, 61.5)), ANCHOR, 0, null);
-    near(w.bill, 7 * (5 * 0.20 + 0.615), 1e-9);
+    near(w.bill, 7 * (5 * 0.20 + 0.615), 0.006);   // whole pennies (F-071)
     assert.equal(w.standingKnown, 7);
 });
 
@@ -217,7 +217,7 @@ test("money: a missing standing charge falls back instead of billing zero", () =
     // THE BUG: 87 of the first 121 live rows have no elec_standing_p_day, so
     // those weeks were billed with no standing charge at all.
     const w = C.winMoney(byDateOf(week(0, null)), ANCHOR, 0, 61.5);
-    near(w.bill, 7 * (5 * 0.20 + 0.615), 1e-9);
+    near(w.bill, 7 * (5 * 0.20 + 0.615), 0.006);   // whole pennies (F-071)
     assert.equal(w.standingKnown, 0);
 });
 
