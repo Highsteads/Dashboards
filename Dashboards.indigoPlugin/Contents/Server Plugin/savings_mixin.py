@@ -110,10 +110,12 @@ def merge_prices(old, new):
 def build_reply(model, settings, today, rates_note=None):
     """Everything the page draws, from a built SavingsModel. Plain data in,
     plain data out, so the tests drive it directly."""
-    days = list(model.days)
-    if not days:
+    # A day with no price is still a day on record: the periods run to it.
+    days = sorted(list(model.days) + model.unpriced)
+    if not model.days:
         return {"ok": True, "empty": True,
-                "reason": "There are no usable daily records from the battery manager yet."}
+                "reason": ("No prices could be found for these days." if model.unpriced else
+                           "There are no usable daily records from the battery manager yet.")}
     last = days[-1]
     periods = {}
     for key, _n in PERIODS:
@@ -359,6 +361,21 @@ class SavingsMixin:
                     raise
                 self.logger.debug(f"[Savings] {flux_product} prices unreadable ({exc}); "
                                   f"using the ones held")
+        # With nothing saved, the earlier prices are asked for under the codes
+        # known here too, in case Octopus has replaced a product.
+        if not held:
+            for key, kind, today, known in (
+                    ("cap_unit", "standard-unit-rates", flex, FLEXIBLE_CODE),
+                    ("cap_standing", "standing-charges", flex, FLEXIBLE_CODE),
+                    ("std_export", "standard-unit-rates", outg, OUTGOING_CODE)):
+                if today == known:
+                    continue
+                try:
+                    old = self._octopus_results(tariff_url(known, kind))
+                except Exception as exc:
+                    self.logger.debug(f"[Savings] {known} prices unreadable ({exc})")
+                    continue
+                tables[key] = merge_prices(old, tables[key])
         for k in ("cap_unit", "cap_standing", "std_export"):
             if not tables[k]:
                 raise RuntimeError(f"Octopus published no {k.replace('_', ' ')} prices "

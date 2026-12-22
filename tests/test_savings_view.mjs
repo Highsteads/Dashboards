@@ -190,4 +190,7 @@ check(lim.includes("about £1,321 off"), "and its figure is about");
 const free = V.page(reply, "all", "solar", false);
 check(!free.includes("kW limit") && !free.includes("about £1,321"), "no limit, nothing said");
 
+const np = T.notesCard(reply, period({ unpricedDays: 2 }));
+check(np.includes("could not be priced, because no price was on record for them, and are left out of the figures above."), "unpriced days are left out, not counted as nothing");
+
 done();

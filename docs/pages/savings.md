@@ -48,7 +48,7 @@ On the **Settings** page, under **Savings**, enter what the system cost, the dat
 ## Where the numbers come from
 
 - **Energy** comes from SigenEnergyManager: its daily records, and its half-hourly records for the half-by-half-hour sums. Each day's half hours are scaled to that day's own totals, so a gap in them loses nothing.
-- **Standard prices** are Octopus's own published Flexible Octopus and Outgoing Octopus prices for your region, read from Octopus's public price list (no account needed, only the region letter) and kept for a day. If Octopus cannot be reached, the last copy is used and the page says how old it is.
+- **Standard prices** are Octopus's own published Flexible Octopus and Outgoing Octopus prices for your region, read from Octopus's public price list (no account needed, only the region letter) and kept for a day. If Octopus cannot be reached, the last copy is used and the page says how old it is. Prices already read are kept, so an earlier day stays priced when Octopus replaces a product.
 - **Your prices** are the ones SigenEnergyManager recorded for each half hour, and Octopus's published Flux export bands while you are on Flux.
 - **Octopus's bill** is used for every day Octopus has billed. The page says how close its own sums came to Octopus's on those days, which is a fair guide to the days not billed yet.
 - **Axle payments and free-hour credits** come from SigenEnergyManager's records of them.
@@ -59,5 +59,6 @@ On the **Settings** page, under **Savings**, enter what the system cost, the dat
 - Electricity only: gas is not counted, and nor is battery wear.
 - A day is priced half hour by half hour when its half hours cover at least 20 of its hours. A day with less, or recorded only as a daily total (before SigenEnergyManager kept half-hourly records), is estimated, and the page says how many there are.
 - A day with no record at all is not counted, and the page says how many there are.
+- A day for which no price can be found is left out of all the money figures, and the page says how many there are.
 - A day whose record does not add up, typically one rebuilt from the Sigenergy app with the solar missing, is left out and counted.
 - The figures are worked out at most every 15 minutes.

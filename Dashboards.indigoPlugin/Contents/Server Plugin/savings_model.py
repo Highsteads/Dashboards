@@ -375,6 +375,12 @@ class SavingsModel:
                 k = (ratio_num[m] / ratio_den[m]) if m in ratio_den and ratio_den[m] else 0.6
                 self.days[d] = self._day_from_totals(d, self.records[d], min(1.0, k))
 
+        # A day with no price is in none of the money: counting it as nought
+        # would still charge what was paid on it.
+        self.unpriced = [d for d, day in self.days.items() if day["unpriced"]]
+        for d in self.unpriced:
+            del self.days[d]
+
         # Where Octopus has settled the day, its own bill is the real figure
         # paid. The model's figure is kept beside it, so the page can say how
         # closely the two agree.
@@ -412,7 +418,8 @@ class SavingsModel:
                 continue
             if day is None:
                 x["counted"] = False
-                x["why"] = "no record that day"
+                x["why"] = ("no price for that day" if x["date"] in self.unpriced
+                            else "no record that day")
                 continue
             day["credits" if x["kind"] == "free_hour" else "events"] += x["gbp"]
 
@@ -573,7 +580,9 @@ class SavingsModel:
                 "events", "credits", "direct", "solar_stored", "solar_exported",
                 "home_solar", "home_grid_direct", "home_grid_battery", "batt_export", "lost")
         tot = {k: 0.0 for k in keys}
-        n = est = unpriced = billed = 0
+        n = est = billed = 0
+        unpriced = sum(1 for d in self.unpriced
+                       if not ((start and d < start) or (end and d > end)))
         bill_model = bill_octopus = 0.0
         first = last = None
         eras = []
@@ -582,7 +591,6 @@ class SavingsModel:
                 continue
             n += 1
             est += 1 if day["estimated"] else 0
-            unpriced += 1 if day["unpriced"] else 0
             if day["billed"]:
                 billed += 1
                 bill_model += day["model_actual"]

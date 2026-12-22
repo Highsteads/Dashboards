@@ -402,7 +402,7 @@
     if (p.unpricedDays) {
       lines.push(plural(p.unpricedDays, 'day') + ' could not be priced, because no price was on record for ' +
         (p.unpricedDays === 1 ? 'it' : 'them') + ', and ' + (p.unpricedDays === 1 ? 'is' : 'are') +
-        ' counted as nothing in the money above.');
+        ' left out of the figures above.');
     }
     if (p.billCheck) {
       var gap = Math.abs(p.billCheck.model - p.billCheck.octopus);

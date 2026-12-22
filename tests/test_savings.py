@@ -1033,3 +1033,98 @@ def test_the_build_uses_the_export_limit():
     reply = built([record("2026-06-01", s)], s, settings={"exportLimitKw": 4})
     assert reply["exportLimitKw"] == 4
     assert reply["periods"]["all"]["steps"]["solar"] == pytest.approx(48 * 0.10)
+
+
+# ---- 17: a replaced price list, and a day with no price (3.108.0) ------------
+
+def rows_from(first, value=20.0, to=None):
+    return [{"valid_from": first, "valid_to": to, "value_inc_vat": value,
+             "payment_method": "DIRECT_DEBIT"}]
+
+
+def price_at(rows, day):
+    M, _ = mods()
+    return M.RateTable(M.octopus_intervals(rows)).at(
+        datetime.fromisoformat(day + "T12:00:00+00:00").timestamp())
+
+
+def test_a_replaced_price_list_keeps_the_earlier_prices():
+    _, X = mods()
+    got = X.merge_prices(rows_from("2026-04-01T00:00:00Z", 20.0),
+                         rows_from("2026-10-01T00:00:00Z", 25.0))
+    assert price_at(got, "2026-06-01") == 20.0 and price_at(got, "2026-11-01") == 25.0
+    # The newer fetch wins from its own first price.
+    got = X.merge_prices(rows_from("2026-04-01T00:00:00Z", 20.0, "2026-07-01T00:00:00Z")
+                         + rows_from("2026-07-01T00:00:00Z", 21.0),
+                         rows_from("2026-07-01T00:00:00Z", 22.0))
+    assert price_at(got, "2026-08-01") == 22.0 and price_at(got, "2026-06-01") == 20.0
+    assert len(got) == 2
+    other = dict(rows_from("2026-01-01T00:00:00Z", 30.0)[0], payment_method="NON_DIRECT_DEBIT")
+    assert other in X.merge_prices([other], rows_from("2026-10-01T00:00:00Z"))
+
+
+def test_the_saved_prices_are_merged_with_a_new_fetch(tmp_path):
+    old = rows_from("2026-04-01T00:00:00Z", 20.0)
+    cached = {"want": {"region": "A", "from": "2026-03-01", "flux": ""}, "fetched": 1.0,
+              "products": {}, "tables": {"cap_unit": old, "cap_standing": old,
+                                         "std_export": old, "flux_export": []}}
+    p, _a = price_list(tmp_path, cached, rows=lambda u: rows_from("2026-10-01T00:00:00Z", 25.0))
+    tables, _n = p._savings_rates("A", "2026-03-27", None)
+    assert price_at(tables["cap_unit"], "2026-06-01") == 20.0
+    assert price_at(tables["std_export"], "2026-11-01") == 25.0
+
+
+def test_with_nothing_saved_the_known_product_is_asked_as_well(tmp_path):
+    def rows(url):
+        return (rows_from("2026-10-01T00:00:00Z", 25.0) if "NEW-" in url
+                else rows_from("2026-04-01T00:00:00Z", 20.0))
+    p, asked = price_list(tmp_path, rows=rows)
+    p._octopus_product_code = lambda name, direction, fallback: "NEW-" + direction
+    tables, _n = p._savings_rates("A", "2026-03-27", None)
+    for k in ("cap_unit", "cap_standing", "std_export"):
+        assert price_at(tables[k], "2026-06-01") == 20.0, k
+        assert price_at(tables[k], "2026-11-01") == 25.0, k
+    # The old product gone does not stop the new one being used.
+    def gone(url):
+        if "NEW-" not in url:
+            raise OSError("404")
+        return rows_from("2026-10-01T00:00:00Z", 25.0)
+    (tmp_path / "q").mkdir()
+    q, _a = price_list(tmp_path / "q", rows=gone)
+    q._octopus_product_code = lambda name, direction, fallback: "NEW-" + direction
+    assert price_at(q._savings_rates("A", "2026-03-27", None)[0]["cap_unit"], "2026-11-01") == 25.0
+
+
+def unpriced_model(**kw):
+    """Two days; prices start on the second."""
+    M, _ = mods()
+    daily, slots = [], []
+    for d in ("2026-06-01", "2026-06-02"):
+        s = day_slots(d, *NO_BATTERY)
+        slots += s
+        daily.append(record(d, s))
+    start = datetime(2026, 6, 2, tzinfo=UTC).timestamp()
+    return M.SavingsModel(daily, slots, M.RateTable([(start, None, 20.0)]), flat(50.0),
+                          flat(10.0), tz=UTC, capacity=10.0, **kw)
+
+
+def test_a_day_with_no_price_is_in_none_of_the_money():
+    m = unpriced_model(credits=[{"date": "2026-06-01", "pence": 300}])
+    out = m.summary()
+    assert out["days"] == 1 and out["unpricedDays"] == 1
+    assert out["steps"]["nokit"] == pytest.approx(5.30)
+    assert out["steps"]["paid"] == pytest.approx(0.86)        # not 1.72
+    assert out["credits"] == 0.0 and list(m.by_day()) == ["2026-06-02"]
+    assert m.extras[0]["counted"] is False and m.extras[0]["why"] == "no price for that day"
+
+
+def test_the_reply_counts_unpriced_days_at_either_end():
+    _, X = mods()
+    r = X.build_reply(unpriced_model(), {}, date(2026, 6, 3))
+    assert r["periods"]["all"]["unpricedDays"] == 1 and r["first"] == "2026-06-01"
+    M, _ = mods()
+    s = day_slots("2026-06-01", *NO_BATTERY)
+    none = M.SavingsModel([record("2026-06-01", s)], s, M.RateTable([]), flat(50.0), flat(10.0),
+                          tz=UTC)
+    r = X.build_reply(none, {}, date(2026, 6, 3))
+    assert r["empty"] and r["reason"] == "No prices could be found for these days."
