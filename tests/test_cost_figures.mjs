@@ -29,12 +29,17 @@ function el(id) {
            querySelectorAll: () => [], querySelector: () => null, addEventListener() {} };
 }
 
+/* The spans whose words depend on the energy manager's version. */
+const spans = (kind) => [...html.matchAll(new RegExp(`<span ${kind}( hidden)?>([\\s\\S]*?)</span>`, "g"))]
+  .map((m) => ({ hidden: !!m[1], words: m[2] }));
+
 function page() {
+  const sems = { "[data-newsem]": spans("data-newsem"), "[data-oldsem]": spans("data-oldsem") };
   const els = new Map();
   const get = (id) => { if (!els.has(id)) els.set(id, el(id)); return els.get(id); };
   const ctx = {
     console: { log() {}, warn() {}, error() {} }, setTimeout, clearTimeout, Date,
-    document: { getElementById: get, querySelectorAll: () => [], querySelector: () => null },
+    document: { getElementById: get, querySelectorAll: (q) => sems[q] || [], querySelector: () => null },
   };
   ctx.window = ctx;
   ctx.INDIGO_CONFIG = { apiKey: "test" };
@@ -53,7 +58,7 @@ function page() {
   const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1])
     .find((s) => s.includes("function billCol("));
   vm.runInContext(script, ctx);
-  return { ctx, get, run: (code) => vm.runInContext(code, ctx) };
+  return { ctx, get, sems, run: (code) => vm.runInContext(code, ctx) };
 }
 
 const text = (h) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
@@ -247,16 +252,51 @@ console.log("\n== calendar years ==");
   ok("render hands the calendar over", /showCalendar\(econ\.calendar_months\);/.test(html));
 }
 
-/* ── F-057: the page no longer calls its figures bill-exact ── */
+/* ── F-057: the words are true with the plugin version that is running ── */
 console.log("\n== words ==");
 {
+  const p = page();
+  const shown = () => [...p.sems["[data-newsem]"], ...p.sems["[data-oldsem]"]]
+    .filter((e) => !e.hidden).map((e) => e.words).join(" | ");
+  const newWords = /free hours|Octopus&rsquo;s own half-hour readings/;
+  /* What the page says before any reply, outside the version spans. */
+  const body = html.slice(html.indexOf("<body"), html.indexOf("<script"))
+    .replace(/<span data-newsem hidden>[\s\S]*?<\/span>/g, "")
+    .replace(/\sdata-help-free="[^"]*"/g, "");
+  ok("nothing fixed on the page claims the newer figures", !newWords.test(body));
+  const helps = [...html.matchAll(/data-help="([^"]*)"[^>]*?data-help-free="([^"]*)"/g)]
+    .map((m) => ({ help: m[1], helpFree: m[2] }));
+  ok("five help texts have a free-hour sentence", helps.length === 5);
+  const tip = (h) => (p.ctx.helpBody ? p.ctx.helpBody(h) : h.help);
+  const tips = () => helps.map(tip).join(" ");
+  const set = (econ) => p.ctx.showPluginWords && p.ctx.showPluginWords(econ);
+  const sums = (extra) => ({ days: 1, ...extra });
+  const periods = (extra) => ({ periods: { week: sums(extra), month: sums(extra), year: sums(extra) } });
+
+  const older = () => shown().includes("house&rsquo;s own half-hour record")
+    && !newWords.test(shown()) && !/free hours/i.test(tips());
+  const newer = () => shown().includes("Octopus&rsquo;s own half-hour readings")
+    && !shown().includes("record") && shown().includes("plus any free hours credit")
+    && helps.every((h) => tip(h) === h.help + " " + h.helpFree);
+  ok("before a reply: the older words", older());
+  set(periods({ free_total_gbp: null }));
+  ok("a reply with the key, null: the newer words", newer());
+  set(periods({}));
+  ok("a reply without the key: the older words", older());
+  set(periods({ free_total_gbp: 2.5 }));
+  ok("a reply with a credit: the newer words", newer());
+  set({});
+  ok("no periods: the older words", older());
+  ok("render sets the words", /showPluginWords\(econ\);/.test(html));
+  ok("the tip uses them", html.includes("helpBody(el.dataset)"));
+
   ok("no bill-exact claim", !/bill-exact/i.test(html));
-  ok("the note says what a settled day is priced from",
-     html.includes("A settled day&rsquo;s electricity is priced from Octopus&rsquo;s own half-hour readings. Gas and unsettled days are close estimates."));
   for (const doc of ["pages/cost.md", "pages/index.md", "index.md"]) {
     ok("no bill-exact claim in docs/" + doc,
        !/bill-exact/i.test(fs.readFileSync(path.join(HERE, "..", "docs", doc), "utf8")));
   }
+  ok("the guide names the version",
+     fs.readFileSync(path.join(HERE, "..", "docs", "pages", "cost.md"), "utf8").includes("5.155.0"));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
