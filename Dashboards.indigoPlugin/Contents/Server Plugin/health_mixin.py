@@ -440,22 +440,28 @@ class HealthMixin:
 
     def handleLowBatteries(self, action, dev=None, callerWaitingForResult=True):
         """POST /message/com.clives.indigoplugin.dashboards/lowBatteries/
-        Bearer-authed by IWS. Returns {ok, threshold, items}. Answers at once
-        from a 5-minute cache and says {building: true} until the first build."""
+        Bearer-authed by IWS. Returns {ok, threshold, items, built, ageSec}.
+        Answers at once from a 5-minute cache and says {building: true} until
+        the first build. A list past its five minutes is still sent while the
+        next is built, so it says how old it is."""
         _refused = self._refuse_reflector(action)
         if _refused:
             return _refused
 
         def build():
             threshold = self._low_battery_threshold()
-            return {"ok": True, "threshold": threshold,
+            return {"ok": True, "threshold": threshold, "built": time.time(),
                     "items": self._low_batteries(threshold)}
 
-        return self._evo_reply(self._offpath_swr(
+        reply = self._offpath_swr(
             "lowbatt", build, ttl=300, fail_ttl=60,
             placeholder={"ok": True, "building": True, "items": []},
             on_fail=lambda d: {"ok": False, "items": [],
-                               "error": f"batteries unavailable: {d}"}))
+                               "error": f"batteries unavailable: {d}"})
+        if "built" in reply:
+            # Counted here, so a device with a wrong clock cannot misread it.
+            reply = dict(reply, ageSec=int(time.time() - reply["built"]))
+        return self._evo_reply(reply)
 
     def _presence_gated_map(self):
         """presence_gated.json read fresh each call. Any failure is no gate at all."""

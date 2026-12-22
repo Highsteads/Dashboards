@@ -26,7 +26,8 @@ weather with today's high and low and the sun times. Below that, a row of pills.
 and the list opens in place — devices reporting an error, batteries running low (the same list as System
 health, taken over the last two days), errors in the
 Indigo log, cameras that have stopped answering, and anything Home Insights finds out of the
-ordinary — each line linking to the page with the detail. An all-clear says what it checked. After
+ordinary — each line linking to the page with the detail. An all-clear says what it checked. A
+battery list more than ten minutes old is not counted as checked, and a new one is asked for. After
 it come each person's presence, how many heating zones are calling for heat, a "Fire heater on"
 pill with the watts while a fire's heater runs (Broadlink RF 1.4.0 with a power meter), and, when
 the energy plugin has one coming, a VPP or Saving Session pill.
