@@ -1226,3 +1226,15 @@ def test_both_sums_hold_on_a_day_priced_from_totals_with_a_loss():
     assert got["solar_direct"] + got["solar_stored"] + got["solar_exported"] == pytest.approx(20.0)
     assert got["solar_direct"] == pytest.approx(0.6 * 15.0)        # no sunny half hours: 0.6 of the smaller
     assert got["home_solar"] + got["home_grid_direct"] == pytest.approx(got["home"])
+
+
+def test_a_ranked_day_says_how_much_of_it_is_its_free_hours_refund():
+    daily, slots = four_days()
+    m = model(daily, slots, credits=[{"date": "2026-11-04", "pence": 300, "for": "2026-11-01"},
+                                     {"date": "2026-11-04", "pence": 14, "for": "2026-11-01"}])
+    best, worst = m.best_and_worst()
+    assert best["date"] == "2026-11-01" and best["ownCredit"] == 3.14
+    assert "ownCredit" not in worst
+    # A day whose whole record is that one day is both, and both say it.
+    one = m.best_and_worst("2026-11-01", "2026-11-01")
+    assert one[0]["ownCredit"] == one[1]["ownCredit"] == 3.14

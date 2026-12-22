@@ -690,18 +690,27 @@ class SavingsModel:
         """The days are ranked on what their energy saved, with the credit for
         a free hour of their own and no other money on top: a grid payment, or
         a credit paid for another day, says nothing about the day. A day still
-        waiting for its credit is not ranked."""
+        waiting for its credit is not ranked. A ranked day that has such a
+        credit says how much (ownCredit), so the page can."""
         best = worst = None
         for d, day in self.days.items():
             if (start and d < start) or (end and d > end) or d in self.waiting:
                 continue
             s = day["nokit"] - day["actual"] + day["own_credit"]
             if best is None or s > best[1]:
-                best = (d, s, day["pv"])
+                best = (d, s, day["pv"], day["own_credit"])
             if worst is None or s < worst[1]:
-                worst = (d, s, day["pv"])
-        f = (lambda t: {"date": t[0], "saved": round(t[1], 2), "pv": round(t[2], 1)} if t else None)
-        return f(best), f(worst)
+                worst = (d, s, day["pv"], day["own_credit"])
+
+        def told(t):
+            if t is None:
+                return None
+            out = {"date": t[0], "saved": round(t[1], 2), "pv": round(t[2], 1)}
+            if t[3] > 0:
+                out["ownCredit"] = round(t[3], 2)
+            return out
+
+        return told(best), told(worst)
 
 
 def _month_index(m):

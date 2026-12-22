@@ -31,7 +31,7 @@ Each step changes one thing, so every pound lands in exactly one bar and the bar
 
 The note under the table says how much was filled this way. Days after 21 December filled from autumn ones make a cautious figure, because those weeks are usually sunnier than the ones that mirror them. Autumn days filled from spring ones may put it on the high side. If any day of the year has nothing to stand in for it, the page gives no yearly figure or payback date and says so. A new system waits most of its first year for one. Once a full year is on record, the figure is the last 365 days.
 
-**Week by week.** The saving each week as bars, with the solar made each week as a line, so a poor week shows whether the sky was to blame. A paler bar is a week with fewer than seven days in it. Under it, the best and the poorest day, ranked on what each day's energy saved, before any grid payments. A free-hour credit counts for the day of its free hour. A day still waiting for its credit is left out of this ranking.
+**Week by week.** The saving each week as bars, with the solar made each week as a line, so a poor week shows whether the sky was to blame. A paler bar is a week with fewer than seven days in it. Under it, the best and the poorest day, ranked on what each day's energy saved, before any grid payments. A free-hour credit counts for the day of its free hour, and when the best or poorest day had one the sentence says how much of the figure it is. A day still waiting for its credit is left out of this ranking.
 
 **Tariff by tariff.** Each tariff you have been on, its days, what it saved in all and a day, and the solar a day it had to work with.
 

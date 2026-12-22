@@ -310,14 +310,22 @@
     return html + '</section>';
   }
 
+  // What a ranked day's figure holds. A free hour's own refund is in it and is
+  // said, or a day made mostly of one would read as no payment at all.
+  function beforeWords(day, plain) {
+    return day.ownCredit > 0
+      ? ', including ' + gbp(day.ownCredit) + ' back for its free hour and before ' + plain.replace('grid', 'other grid')
+      : ' before ' + plain;
+  }
+
   function weeksCard(p) {
     var best = p.best, worst = p.worst;
     return '<section class="card" aria-label="Week by week"><div class="card-title">Week by week</div>' +
       '<div class="chart-box"><canvas id="weeks-chart" role="img" aria-label="Saved each week, with the solar made"></canvas></div>' +
       (best && worst ? '<div class="note">The best day was ' + dateWords(best.date) + ', ' +
         (best.saved < 0 ? 'cost ' + gbp(best.saved) + ' more' : gbp(best.saved) + ' saved') +
-        ' before any grid payments, with ' + kwh(best.pv) + ' of solar. The poorest was ' + dateWords(worst.date) + ', ' +
-        (worst.saved < 0 ? 'cost ' + gbp(worst.saved) + ' more' : gbp(worst.saved)) + ' before grid payments, with ' + kwh(worst.pv) + '. The line is the solar made each week, so a poor week shows whether the sky was to blame.</div>' : '') +
+        beforeWords(best, 'any grid payments') + ', with ' + kwh(best.pv) + ' of solar. The poorest was ' + dateWords(worst.date) + ', ' +
+        (worst.saved < 0 ? 'cost ' + gbp(worst.saved) + ' more' : gbp(worst.saved)) + beforeWords(worst, 'grid payments') + ', with ' + kwh(worst.pv) + '. The line is the solar made each week, so a poor week shows whether the sky was to blame.</div>' : '') +
       '</section>';
   }
 
