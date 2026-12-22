@@ -1487,6 +1487,19 @@
                  solarKey: notLive ? "Solar, last known" : "Solar today" };
     }
 
+    /* In weak light the plant figure reads low. The energy plugin's status
+       says when its solar figure came from the arrays instead, and then its
+       solar and house figures are shown in place of the device's: both or
+       neither. An older plugin, or a stale status, leaves the device's. */
+    function shownPair(pv, home, st) {
+        const solar = st && st.solar;
+        const load = st && st.home && st.home.load_w;
+        if (!solar || solar.from_arrays !== true || solar.power_w == null || load == null) {
+            return { pv, home };
+        }
+        return { pv: Math.round(solar.power_w), home: Math.round(load) };
+    }
+
     function renderEnergyCard(devices) {
         const el = document.getElementById("energy-detail");
         if (!el) return;
@@ -1504,14 +1517,15 @@
         // Sigen state keys are strings — coerce via parseFloat/parseInt.
         const s          = (window.DashCalc && DashCalc.dailyStates) ? DashCalc.dailyStates(sigen.states) : sigen.states;
         const soc        = parseFloat(s.batterySoc        || 0);
-        const pv         = parseInt(  s.pvPowerWatts      || 0);
+        let   pv         = parseInt(  s.pvPowerWatts      || 0);
         const grid       = parseInt(  s.gridPowerWatts    || 0);
-        const home       = parseInt(  s.homePowerWatts    || 0);
+        let   home       = parseInt(  s.homePowerWatts    || 0);
         const battW      = parseInt(  s.batteryPowerWatts || 0);
         const pvToday    = parseFloat(s.pvDailyKwh        || 0);
         const homeToday  = parseFloat(s.homeDailyKwh      || 0);
         const expToday   = parseFloat(s.gridDailyExportKwh|| 0);
         const impToday   = parseFloat(s.gridDailyImportKwh|| 0);
+        ({ pv, home } = shownPair(pv, home, _sigen()));
         // Sigen's gridPowerWatts is negative when exporting (kept consistent
         // with the strip above), batteryPowerWatts positive when charging.
         const gridLabel = grid >= 0 ? "Import" : "Export";
