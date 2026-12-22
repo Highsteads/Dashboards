@@ -141,6 +141,8 @@ def test_a_hand_edited_store_cannot_go_round():
     ({2: 1}, {1: 0.0, 2: 0.0}, {2: [1]}),
     ({2: 1}, {1: None, 2: 1.0}, {}),                       # no figure is not nought
     ({2: 1}, {1: 4.0, 2: None}, {}),
+    ({2: 1}, {1: None, 2: 0.0}, {}),                       # its nought is still a figure
+    ({2: 1}, {2: 0.0}, {}),
     ({2: 1, 3: 1}, {1: 3.0, 2: 2.0, 3: 2.0}, {1: [2, 3]}),  # the two together are more
     ({3: 2, 2: 1}, {1: 4.0, 3: 1.0}, {3: [1]}),            # through a middle with no figure
     ({3: 2, 2: 1}, {1: 2.0, 2: 1.0, 3: 5.0}, {1: [3], 2: [3]}),
