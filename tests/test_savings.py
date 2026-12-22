@@ -1182,7 +1182,6 @@ def lossy_day(k=0.05):
     measure = charging_slots(40)
     day = day_slots("2026-06-01", (1.0, 0.5, 0.0, 0.0), (0.0, 0.5, 1.0, 0.0))
     for i, x in enumerate(day):
-        sun = 12 <= i < 36
         if 12 <= i < 18:
             x["pv_kwh"], x["import_kwh"] = 0.3, 0.7      # still filling from the grid
         x["charge_kwh"], x["discharge_kwh"] = max(x["pv_kwh"] + x["import_kwh"] - 0.5, 0.0), 0.0
