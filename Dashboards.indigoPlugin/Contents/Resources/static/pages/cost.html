@@ -349,9 +349,9 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
   <!-- month -->
   <div class="sec-label">This month</div>
   <section class="card">
-    <h2 data-help-title="Month position" data-help="Settled days only. Net = export earnings minus the whole-house bill, plus any free hours credit. The projection is a simple run-rate: the settled-days average scaled to the full month — not a forecast.">Month to date <span class="h2sub" id="month-sub">&#8212;</span></h2>
+    <h2 data-help-title="Month position" data-help="Settled days only. Net = export earnings minus the whole-house bill. The projection is a simple run-rate: the settled-days average scaled to the full month — not a forecast." data-help-free="Any free hours credit is added to the net.">Month to date <span class="h2sub" id="month-sub">&#8212;</span></h2>
     <div class="mtiles">
-      <div class="mtile" data-help-title="Net position" data-help="Export earnings minus the whole-house bill across this month's settled days, plus any free hours credit.">
+      <div class="mtile" data-help-title="Net position" data-help="Export earnings minus the whole-house bill across this month's settled days." data-help-free="Any free hours credit is added too.">
         <div class="mt-lab">Net position</div><div class="mt-val" id="m-net">&#8212;</div><div class="mt-sub" id="m-net-sub"></div>
       </div>
       <div class="mtile" data-help-title="Bill so far" data-help="Whole-house bill total across the settled days this month.">
@@ -362,12 +362,12 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
         <div class="mt-sub" id="m-cover-sub"></div>
         <div class="bar"><div class="bar-fill" id="m-cover-bar" style="width:0%;background:var(--chart-export)"></div></div>
       </div>
-      <div class="mtile" data-help-title="Days self-funded" data-help="Settled days this month where export earnings, with any free hours credit, covered the whole-house bill.">
+      <div class="mtile" data-help-title="Days self-funded" data-help="Settled days this month where export earnings covered the whole-house bill." data-help-free="Any free hours credit counts towards it.">
         <div class="mt-lab">Days self-funded</div><div class="mt-val" id="m-sf">&#8212;</div>
-        <div class="mt-sub">the bill was covered</div>
+        <div class="mt-sub" id="m-sf-sub"></div>
         <div class="bar"><div class="bar-fill" id="m-sf-bar" style="width:0%;background:var(--on-color)"></div></div>
       </div>
-      <div class="mtile" data-help-title="Full-month projection" data-help="Settled-days average scaled to the number of days in this month. A run-rate, not a forecast — sunny or cloudy weeks will move it.">
+      <div class="mtile" data-help-title="Full-month projection" data-help="Settled-days average scaled to the number of days in this month. A run-rate, not a forecast — sunny or cloudy weeks will move it." data-help-free="Any free hours credit so far is added once, not scaled up.">
         <div class="mt-lab">Projected month net</div><div class="mt-val" id="m-proj">&#8212;</div>
         <div class="mt-sub" id="m-proj-sub">run-rate</div>
         <div class="bar"><div class="bar-fill" id="m-days-bar" style="width:0%;background:var(--accent)"></div></div>
@@ -379,11 +379,11 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
     <div class="chart-wrap"><canvas id="chart30" role="img" aria-label="Daily whole-house bill against export earnings, last 30 settled days"></canvas></div>
     <div class="chart-cap">Daily bill against export earnings &mdash; last 30 settled days</div>
     <div class="chart-wrap h150"><canvas id="chart30cum" role="img" aria-label="Running net across the last 30 settled days"></canvas></div>
-    <div class="chart-cap">Running net across the same window &mdash; above the line means export, with any free hours credit, has covered the bills</div>
+    <div class="chart-cap">Running net across the same window &mdash; above the line means export<span data-newsem hidden>, with any free hours credit,</span> has covered the bills</div>
   </section>
 
   <section class="card" id="wow-card" style="display:none">
-    <h2 data-help-title="Week on week" data-help="The last 7 recorded days against the 7 before, and against the same week last year (364-day offset so weekdays line up). Estimated from each day's saved rates and kWh — electric unit plus standing charge, export at the day's rate, plus any free hours credit in the net — so it is close to, but not identical to, the figures above. Days recorded before the plugin started saving the standing charge use the most recent known one, otherwise old and new weeks would not be comparable.">Week on week <span class="h2sub">&#8212; and the same week last year</span></h2>
+    <h2 data-help-title="Week on week" data-help="The last 7 recorded days against the 7 before, and against the same week last year (364-day offset so weekdays line up). Estimated from each day's saved rates and kWh — electric unit plus standing charge, export at the day's rate — so it is close to, but not identical to, the figures above. Days recorded before the plugin started saving the standing charge use the most recent known one, otherwise old and new weeks would not be comparable." data-help-free="Any free hours credit is added to the net.">Week on week <span class="h2sub">&#8212; and the same week last year</span></h2>
     <div class="table-scroll">
       <table class="period-table" id="wow-table"></table>
     </div>
@@ -458,7 +458,7 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
   <!-- totals -->
   <div class="sec-label">Totals</div>
   <section class="card">
-    <h2 data-help-title="Period totals" data-help="Roll-ups over rolling 7 days, this calendar month and rolling 365 days. Every historical day is valued at its own saved rate. Saved is about grid-only − elec bill + export earned, plus any free hours credit. It can differ by pence, because the bill is Octopus's figure and the saving comes from the house's own meter.">Period totals <span class="h2sub">and per-day average</span></h2>
+    <h2 data-help-title="Period totals" data-help="Roll-ups over rolling 7 days, this calendar month and rolling 365 days. Every historical day is valued at its own saved rate. Saved is about grid-only − elec bill + export earned. It can differ by pence, because the bill is Octopus's figure and the saving comes from the house's own meter." data-help-free="Any free hours credit is added to the saving.">Period totals <span class="h2sub">and per-day average</span></h2>
     <div class="table-scroll">
     <table class="period-table">
       <thead><tr>
@@ -469,11 +469,11 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
     </table>
     </div>
     <div class="note">
-      <strong>Saved is about Grid-only &minus; Elec bill + Export earned, plus any free hours credit.</strong> It can be a few pence out on a row, because the bill column is Octopus's own figure and the saving is worked from the house's own meter. These rows count money in and out, not what is in the battery.
+      <strong>Saved is about Grid-only &minus; Elec bill + Export earned<span data-newsem hidden>, plus any free hours credit</span>.</strong> It can be a few pence out on a row, because the bill column is Octopus's own figure and the saving is worked from the house's own meter. These rows count money in and out, not what is in the battery.
       &ldquo;Grid-only&rdquo; is what the same usage would have cost all bought from the grid, standing charge included.
       &ldquo;Elec bill&rdquo; is the actual whole-house electric cost, unit plus standing.
-      &ldquo;Net grid&rdquo; is export earnings minus import unit cost, plus any free hours credit.
-      A settled day&rsquo;s electricity is priced from Octopus&rsquo;s own half-hour readings. Gas and unsettled days are close estimates. Energy charts live on the <a href="energy.html">Energy page</a>.
+      &ldquo;Net grid&rdquo; is export earnings minus import unit cost<span data-newsem hidden>, plus any free hours credit</span>.
+      A settled day&rsquo;s electricity is priced from <span data-oldsem>the house&rsquo;s own half-hour record</span><span data-newsem hidden>Octopus&rsquo;s own half-hour readings</span>. Gas and unsettled days are close estimates. Energy charts live on the <a href="energy.html">Energy page</a>.
     </div>
   </section>
 
@@ -574,7 +574,7 @@ function _wireHelpTips() {
   const showTip = (e) => {
     const el = e.currentTarget;
     const title = el.dataset.helpTitle || '';
-    const body = el.dataset.help || '';
+    const body = helpBody(el.dataset);
     tip.innerHTML = (title ? '<div class="help-tip-title">' + esc(title) + '</div>' : '') + esc(body);
     tip.classList.add('help-tip-show');
     moveTip(e);
@@ -596,6 +596,22 @@ function _wireHelpTips() {
     el.addEventListener('mousemove', moveTip);
     el.addEventListener('mouseleave', hideTip);
   });
+}
+
+/* Some words are true only with the newer energy manager (5.155.0), which
+   prices a settled day from Octopus's readings and counts free-hour credits.
+   It always sends free_total_gbp in each period summary, null when there is
+   none. An older one does not send the key, and gets the older words. */
+let _newerSem = false;
+function showPluginWords(econ) {
+  _newerSem = Object.values((econ && econ.periods) || {})
+    .some(p => !!p && p.free_total_gbp !== undefined);
+  document.querySelectorAll('[data-newsem]').forEach(el => { el.hidden = !_newerSem; });
+  document.querySelectorAll('[data-oldsem]').forEach(el => { el.hidden = _newerSem; });
+}
+function helpBody(data) {
+  const extra = _newerSem && data.helpFree ? ' ' + data.helpFree : '';
+  return (data.help || '') + extra;
 }
 
 /* ── hero ── */
@@ -742,7 +758,7 @@ function billCol(label, c, dateIso) {
 
   /* F-068: with a gas meter in cubic metres the kWh come from a factor, so
      a settled day is close to the bill and not the same as it. */
-  const gasMark = c.gas_estimated ? ' (est)' : (c.gas_estimated_factor === true ? ' (about)' : '');
+  const gasMark = c.gas_estimated ? ' (est)' : (c.gas_estimated_factor === true && c.gas_unit_gbp > 0 ? ' (about)' : '');
 
   const net = Number(c.net_gbp);
   /* How much of the bill the export covered, capped at 100 so a good day does
@@ -1084,7 +1100,8 @@ function renderMonth(econ) {
       const projNet = (m.export_gbp - m.bill_gbp) / m.days * dim + free;
       setTile('m-proj', gbp(projNet, { signed: true }), Number(projNet.toFixed(2)) >= 0 ? 'good' : 'bad');
       setText('m-proj-sub', 'bill ' + gbp(m.bill_gbp / m.days * dim)
-        + ' / export ' + gbp(m.export_gbp / m.days * dim));
+        + ' / export ' + gbp(m.export_gbp / m.days * dim)
+        + (free ? ' + free hours ' + gbp(free) : ''));
     } else {
       setTile('m-proj', '—');
       setText('m-proj-sub', 'after ' + MIN_PROJECTION_DAYS + ' settled days');
@@ -1104,8 +1121,10 @@ function renderMonth(econ) {
     const cov = wh.self_funded.covered_days, tot = wh.self_funded.settled_days;
     setTile('m-sf', cov + ' / ' + tot, (tot > 0 && cov === tot) ? 'good' : '');
     setBar('m-sf-bar', tot > 0 ? cov / tot * 100 : 0);
+    setText('m-sf-sub', 'days the bill was covered');
   } else {
     setTile('m-sf', '—');
+    setText('m-sf-sub', '');
     setBar('m-sf-bar', 0);
   }
   if (wh.balance_gbp != null) {
@@ -1177,6 +1196,7 @@ function render(d) {
   const econ = d.economics || {};
   const wh = econ.whole_house || {};
 
+  showPluginWords(econ);
   renderHero(econ);
   renderHeroChips(d);
 

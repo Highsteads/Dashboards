@@ -29,12 +29,17 @@ function el(id) {
            querySelectorAll: () => [], querySelector: () => null, addEventListener() {} };
 }
 
+/* The spans whose words depend on the energy manager's version. */
+const spans = (kind) => [...html.matchAll(new RegExp(`<span ${kind}( hidden)?>([\\s\\S]*?)</span>`, "g"))]
+  .map((m) => ({ hidden: !!m[1], words: m[2] }));
+
 function page() {
+  const sems = { "[data-newsem]": spans("data-newsem"), "[data-oldsem]": spans("data-oldsem") };
   const els = new Map();
   const get = (id) => { if (!els.has(id)) els.set(id, el(id)); return els.get(id); };
   const ctx = {
     console: { log() {}, warn() {}, error() {} }, setTimeout, clearTimeout, Date,
-    document: { getElementById: get, querySelectorAll: () => [], querySelector: () => null },
+    document: { getElementById: get, querySelectorAll: (q) => sems[q] || [], querySelector: () => null },
   };
   ctx.window = ctx;
   ctx.INDIGO_CONFIG = { apiKey: "test" };
@@ -53,7 +58,7 @@ function page() {
   const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1])
     .find((s) => s.includes("function billCol("));
   vm.runInContext(script, ctx);
-  return { ctx, get, run: (code) => vm.runInContext(code, ctx) };
+  return { ctx, get, sems, run: (code) => vm.runInContext(code, ctx) };
 }
 
 const text = (h) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
@@ -135,6 +140,22 @@ console.log("\n== free hours credit ==");
   ok("week net adds the credit", w.net === -5 && w.bill === 10 && w.exp === 2 && w.free === 3);
 }
 
+/* ── F-071: week on week at minus nought, and the export tile's colour ── */
+console.log("\n== week on week ==");
+{
+  const p = page();
+  const records = Array.from({ length: 14 }, (_, i) => ({ date: `2030-05-${String(i + 1).padStart(2, "0")}` }));
+  p.ctx.DashUI.message = async () => ({ records });
+  p.ctx.DashCalc.winMoney = () => ({ bill: 1, exp: 1, net: -0.001, found: 7, standingKnown: 7, rateKnown: 7 });
+  await p.ctx.refreshWeekCompare();
+  const t = p.get("wow-table").innerHTML;
+  ok("week table is drawn", t.includes("Net position") && t.includes("&pound;0.00"));
+  ok("week table has no minus on nought", !t.includes("&#8722;"));
+  p.ctx.renderMonth({ whole_house: { month: { days: 2, bill_gbp: 5, export_gbp: 1, net_gbp: -4 } } });
+  p.ctx.renderMonth({ whole_house: { month: null } });
+  ok("an empty export tile keeps its green", p.get("m-export").className === "mt-val good");
+}
+
 /* ── F-065: a month with nothing settled clears the card, and no early projection ── */
 console.log("\n== month card ==");
 {
@@ -144,6 +165,7 @@ console.log("\n== month card ==");
   const full = { days: 20, bill_gbp: 100, export_gbp: 40, net_gbp: -60, in_credit: false };
   const shown = (id) => p.get(id).textContent;
   p.ctx.renderMonth(econ(full, { balance_gbp: 12 }));
+  ok("the count is of days the bill was covered", shown("m-sf-sub") === "days the bill was covered");
   ok("twenty days give a projection", shown("m-proj") === "−£93.00");
   ok("the month is named from the server", shown("month-sub") === "January 2030 · 20 of 31 days settled");
   for (const [name, m] of [["null", null], ["0 days", { ...full, days: 0 }]]) {
@@ -153,7 +175,7 @@ console.log("\n== month card ==");
     ok("month " + name + " dashes every figure",
        ["m-net", "m-bill", "m-export", "m-proj", "m-sf"].every((id) => shown(id) === "—"));
     ok("month " + name + " clears the subs",
-       ["m-net-sub", "m-days", "m-cover-sub", "m-proj-sub"].every((id) => shown(id) === ""));
+       ["m-net-sub", "m-days", "m-cover-sub", "m-proj-sub", "m-sf-sub"].every((id) => shown(id) === ""));
     ok("month " + name + " empties the bars",
        ["m-cover-bar", "m-days-bar", "m-sf-bar"].every((id) => p.get(id).style.width === "0%"));
     ok("month " + name + " takes off the colours",
@@ -166,22 +188,30 @@ console.log("\n== month card ==");
     ok(n + " days: no projection", shown("m-proj") === "—" && shown("m-proj-sub") === "after 7 settled days"
        && p.get("m-proj").className === "mt-val" && shown("m-net") === "−£60.00");
   }
+  ok("nothing fixed in the page claims the bill was covered",
+     !/<div class="mt-sub"[^>]*>[^<]*covered/.test(html));
   p.ctx.renderMonth(econ({ days: 7, bill_gbp: 35, export_gbp: 14, net_gbp: -21, in_credit: false }));
   ok("seven days: a projection", shown("m-proj") === "−£93.00" && shown("m-proj-sub") === "bill £155.00 / export £62.00");
   p.ctx.renderMonth(econ({ days: 7, bill_gbp: 35, export_gbp: 14, free_gbp: 7, net_gbp: -14, in_credit: false }));
   ok("free so far is added, not scaled up", shown("m-proj") === "−£86.00");
+  ok("the line under it accounts for the credit",
+     shown("m-proj-sub") === "bill £155.00 / export £62.00 + free hours £7.00");
 }
 
 /* ── F-068: a settled day's gas worked out with the factor says "about" ── */
 console.log("\n== gas label ==");
 {
   const p = page();
-  const card = { bill_gbp: 5, export_gbp: 1, net_gbp: -4, gas_gbp: 2 };
+  const card = { bill_gbp: 5, export_gbp: 1, net_gbp: -4, gas_gbp: 2, gas_unit_gbp: 1.5 };
   const label = (c) => text(p.ctx.billCol("x", { ...card, ...c }, null));
   ok("flagged settled day says about", label({ gas_estimated_factor: true }).includes("Gas (about) £2.00"));
   ok("an estimated day keeps (est)", label({ provisional: true, gas_estimated: true, gas_estimated_factor: true }).includes("Gas (est) £2.00"));
   for (const flag of [undefined, false, null, "true"]) {
     ok("no label for " + JSON.stringify(flag), label({ gas_estimated_factor: flag }).includes("Gas £2.00"));
+  }
+  for (const unit of [0, null, undefined]) {
+    const t = label({ gas_estimated_factor: true, gas_unit_gbp: unit });
+    ok("standing charge only is not about, unit " + unit, t.includes("Gas £2.00"));
   }
   ok("the help says why", html.includes("kWh worked out from a figure that changes a little each month"));
 }
@@ -244,19 +274,75 @@ console.log("\n== calendar years ==");
   await p.reply(2026);
   ok("and is asked again", p.tabs() === "2025 2026");
 
+  p = calendarPage();
+  await p.reply(2026);
+  await p.tap(2025);
+  p.get("cal-year").textContent = "";
+  await p.reply(2025);
+  ok("after a tap, a reply for that year still redraws it", p.shown() === "2025");
+
+  p = calendarPage();
+  const wait = new Map();
+  p.ctx.DashUI.message = (_cmd, o) => new Promise((done) => {
+    if (o.path === "years") done({ years: ["2025", "2026"] });
+    else wait.set(String(o.query.year), () => done(cal(Number(o.query.year))));
+  });
+  const first = p.ctx.switchCalYear("2024"), second = p.ctx.switchCalYear("2025");
+  await tick();
+  wait.get("2025")(); await second;
+  wait.get("2024")(); await first;
+  ok("a late reply to an earlier tap is dropped", p.shown() === "2025");
+
   ok("render hands the calendar over", /showCalendar\(econ\.calendar_months\);/.test(html));
 }
 
-/* ── F-057: the page no longer calls its figures bill-exact ── */
+/* ── F-057: the words are true with the plugin version that is running ── */
 console.log("\n== words ==");
 {
+  const p = page();
+  const shown = () => [...p.sems["[data-newsem]"], ...p.sems["[data-oldsem]"]]
+    .filter((e) => !e.hidden).map((e) => e.words).join(" | ");
+  const newWords = /free hours|Octopus&rsquo;s own half-hour readings/;
+  /* What the page says before any reply, outside the version spans. */
+  const body = html.slice(html.indexOf("<body"), html.indexOf("<script"))
+    .replace(/<span data-newsem hidden>[\s\S]*?<\/span>/g, "")
+    .replace(/\sdata-help-free="[^"]*"/g, "");
+  ok("nothing fixed on the page claims the newer figures", !newWords.test(body));
+  const helps = [...html.matchAll(/data-help="([^"]*)"[^>]*?data-help-free="([^"]*)"/g)]
+    .map((m) => ({ help: m[1], helpFree: m[2] }));
+  ok("six help texts have a free-hour sentence", helps.length === 6);
+  ok("the projection's help mentions the credit",
+     /data-help-title="Full-month projection"[^>]*data-help-free="[^"]*free hours credit/.test(html));
+  const tip = (h) => (p.ctx.helpBody ? p.ctx.helpBody(h) : h.help);
+  const tips = () => helps.map(tip).join(" ");
+  const set = (econ) => p.ctx.showPluginWords && p.ctx.showPluginWords(econ);
+  const sums = (extra) => ({ days: 1, ...extra });
+  const periods = (extra) => ({ periods: { week: sums(extra), month: sums(extra), year: sums(extra) } });
+
+  const older = () => shown().includes("house&rsquo;s own half-hour record")
+    && !newWords.test(shown()) && !/free hours/i.test(tips());
+  const newer = () => shown().includes("Octopus&rsquo;s own half-hour readings")
+    && !shown().includes("record") && shown().includes("plus any free hours credit")
+    && helps.every((h) => tip(h) === h.help + " " + h.helpFree);
+  ok("before a reply: the older words", older());
+  set(periods({ free_total_gbp: null }));
+  ok("a reply with the key, null: the newer words", newer());
+  set(periods({}));
+  ok("a reply without the key: the older words", older());
+  set(periods({ free_total_gbp: 2.5 }));
+  ok("a reply with a credit: the newer words", newer());
+  set({});
+  ok("no periods: the older words", older());
+  ok("render sets the words", /showPluginWords\(econ\);/.test(html));
+  ok("the tip uses them", html.includes("helpBody(el.dataset)"));
+
   ok("no bill-exact claim", !/bill-exact/i.test(html));
-  ok("the note says what a settled day is priced from",
-     html.includes("A settled day&rsquo;s electricity is priced from Octopus&rsquo;s own half-hour readings. Gas and unsettled days are close estimates."));
   for (const doc of ["pages/cost.md", "pages/index.md", "index.md"]) {
     ok("no bill-exact claim in docs/" + doc,
        !/bill-exact/i.test(fs.readFileSync(path.join(HERE, "..", "docs", doc), "utf8")));
   }
+  ok("the guide names the version",
+     fs.readFileSync(path.join(HERE, "..", "docs", "pages", "cost.md"), "utf8").includes("5.155.0"));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
