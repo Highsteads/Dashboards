@@ -225,6 +225,39 @@
     return '<div class="tiles">' + self + price + extra + '</div>';
   }
 
+  // What the yearly figure is made of, written from the fill that was used.
+  function yearNote(pr) {
+    var span = function (n) { return n < 14 ? plural(n, 'day') : 'about ' + plural(Math.round(n / 7), 'week'); };
+    var cap = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); };
+    var mirror = 'the same distance the other side of 21 December';
+    if (pr.uncoveredDays) {
+      return 'There is no yearly figure yet. A day with no record is filled from the day ' + mirror + ', and for ' +
+        span(pr.uncoveredDays) + ' of the year there is no record of either day.';
+    }
+    var n = pr.filledDays, old = pr.yearEarlierDays || 0;
+    if (!n && !old) return '"On course for" is the last 365 days, as recorded.';
+    var season = n >= 14 && (pr.from === 'autumn' || pr.from === 'spring') ? pr.from + ' ' : '';
+    var text = '"On course for" is a full year, day by day. ';
+    if (n) {
+      text += cap(span(n)) + ' with no record ' + (n === 1 ? 'is' : 'are') + ' taken from the matching ' +
+        season + (n < 14 ? (n === 1 ? 'day' : 'days') : 'weeks') + ', ' + mirror + '. ';
+    }
+    if (old) {
+      text += cap(span(old)) + ' with no record, and none for the matching day either, ' +
+        (old === 1 ? 'is' : 'are') + ' taken from the same date a year earlier. ';
+    }
+    text += (n + old === 1 ? 'It counts' : 'Each day counts') +
+      ' the solar and the saving of the day it comes from, at that day\'s prices, with any money paid on top.';
+    if (n < 14) return text;
+    if (pr.from === 'autumn') {
+      return text + ' The weeks after 21 December are usually sunnier than the ones that mirror them, so treat this as a cautious figure.';
+    }
+    if (pr.from === 'spring') {
+      return text + ' Spring is usually sunnier than autumn, so this figure may be on the high side.';
+    }
+    return text + ' Treat this as a rough figure.';
+  }
+
   function payback(d) {
     var pb = d.payback, q = d.quote, pr = d.projection;
     if (!pb && !q) {
@@ -260,13 +293,7 @@
           rows.join('') + '</tbody></table>';
       }
     }
-    if (pr) {
-      var filled = (pr.filled || []).map(function (m) { return MONTHS[m - 1]; });
-      html += '<div class="note">"On course for" takes each month at the pace recorded in it so far' +
-        (filled.length ? ', and ' + listWords(filled) + ', not yet on record, at the pace of ' +
-          MONTHS[Number(pr.basis.split('-')[1]) - 1] + ', the slowest month so far. December and January are darker still, so treat it as a best case.' : '.') +
-        '</div>';
-    }
+    if (pr) html += '<div class="note">' + yearNote(pr) + '</div>';
     return html + '</section>';
   }
 
@@ -447,5 +474,5 @@
   root.SavingsView = { page: page, drawWeeks: drawWeeks,
                        _t: { gbp: gbp, kwh: kwh, pence: pence, stepWords: stepWords, waterfall: waterfall,
                              tariffName: tariffName, dateWords: dateWords, plural: plural, listWords: listWords,
-                             payback: payback, notesCard: notesCard, savedWords: savedWords } };
+                             payback: payback, yearNote: yearNote, notesCard: notesCard, savedWords: savedWords } };
 })(typeof window !== 'undefined' ? window : globalThis);

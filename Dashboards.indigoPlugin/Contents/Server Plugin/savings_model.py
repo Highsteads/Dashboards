@@ -39,6 +39,7 @@ from datetime import date, datetime, timedelta, timezone
 FULL_DAY_SLOTS = 44          # a day with at least this many half hours is priced slot by slot
 BALANCE_LIMIT_KWH = 3.0      # a daily-only record that does not balance by more is unusable
 BATTERY_FALLBACK_KWH = 35.0  # only if the battery manager does not say
+NEAR_DAYS = 7                # how far from its mirror a stand-in day may sit (project_year)
 
 
 # ---------------------------------------------------------------- rates ----
@@ -521,15 +522,10 @@ class SavingsModel:
             w["estimated"] = w["estimated"] or day["estimated"]
         return [{**w, "saved": round(w["saved"], 2), "pv": round(w["pv"], 1)} for w in out.values()]
 
-    def months(self):
-        """{'YYYY-MM': {"days", "saved", "pv"}} for every month on record."""
-        out = OrderedDict()
-        for d, day in self.days.items():
-            m = out.setdefault(d[:7], {"days": 0, "saved": 0.0, "pv": 0.0})
-            m["days"] += 1
-            m["saved"] += day["nokit"] - (day["actual"] - day["events"] - day["credits"])
-            m["pv"] += day["pv"]
-        return out
+    def by_day(self):
+        """{'YYYY-MM-DD': (saved, solar kWh)} for every day on record."""
+        return OrderedDict((d, (day["nokit"] - (day["actual"] - day["events"] - day["credits"]), day["pv"]))
+                           for d, day in self.days.items())
 
     def best_and_worst(self, start=None, end=None):
         best = worst = None
@@ -648,43 +644,80 @@ def clean_savings_settings(raw):
 
 # ---------------------------------------------------------------- payback --
 
-def project_year(months, today):
-    """A year's saving and solar at the pace recorded so far.
+def _from_shortest_day(d):
+    """Days from the nearest 21 December: below nought before it, above after.
+    Two days the same number either side have the sun at the same height."""
+    return min(((d - date(y, 12, 21)).days for y in (d.year - 1, d.year)), key=abs)
 
-    Each calendar month counts at its own recorded daily average. A month not
-    yet on record (the dark months, for a system started in spring) counts at
-    the daily average of the slowest month on record with at least two weeks
-    in it, named in `basis` - deliberately cautious, since December and
-    January are darker still. Returns {"saved", "pv", "filled": [month
-    numbers filled in], "basis"} or None with nothing on record."""
-    per = {}
-    for m, v in months.items():
-        if v["days"]:
-            mo = int(m[5:7])
-            a = per.setdefault(mo, [0, 0.0, 0.0])
-            a[0] += v["days"]
-            a[1] += v["saved"]
-            a[2] += v["pv"]
-    if not per:
+
+def _a_year_before(d):
+    """The same date a year earlier. 29 February has none, so the 28th."""
+    try:
+        return d.replace(year=d.year - 1)
+    except ValueError:
+        return d.replace(year=d.year - 1, day=28)
+
+
+def project_year(days):
+    """A year's saving and solar: the 365 days ending on the last record.
+
+    `days` is SavingsModel.by_day(). A day on record counts its record. A day
+    with none (not yet recorded, or unusable) takes the record of the day the
+    same distance the other side of 21 December: the solar it made and what it
+    saved then, at that day's prices and with its paid-on-top money. When that
+    day has no record either, the nearest to it within NEAR_DAYS stands in,
+    and failing that the same date a year earlier (28 February for the 29th).
+
+    Returns {"saved", "pv", "filledDays", "yearEarlierDays", "uncoveredDays",
+    "from"}, or None with nothing on record. filledDays counts the days taken
+    from the other side of 21 December, yearEarlierDays those taken from a
+    year earlier. If any day has nothing to stand in for it, saved and pv are
+    None: no figure rather than a guess. "from" says where the filledDays came
+    from: "autumn" (spring days taken from autumn ones), "spring" (the other
+    way about), "mixed", or None when there are none."""
+    if not days:
         return None
-    enough = [m for m, v in months.items() if v["days"] >= 14]
-    pool = enough or [m for m, v in months.items() if v["days"]]
-    ref = min(pool, key=lambda m: months[m]["saved"] / months[m]["days"])
-    rv = months[ref]
-    ref_rate = (rv["saved"] / rv["days"], rv["pv"] / rv["days"]) if rv["days"] else (0.0, 0.0)
+    end = date.fromisoformat(max(days))
+    window = [end - timedelta(days=i) for i in range(365)]
+    by_distance = {}             # days from 21 December -> [(saved, pv, side)]
+    for d in window:
+        rec = days.get(d.isoformat())
+        if rec is not None:
+            side = _from_shortest_day(d)
+            by_distance.setdefault(abs(side), []).append((rec[0], rec[1], side))
     saved = pv = 0.0
-    filled = []
-    year = today.year
-    for mo in range(1, 13):
-        nd = (date(year + (mo == 12), mo % 12 + 1, 1) - date(year, mo, 1)).days
-        if mo in per and per[mo][0] >= 7:
-            saved += per[mo][1] / per[mo][0] * nd
-            pv += per[mo][2] / per[mo][0] * nd
-        else:
-            saved += ref_rate[0] * nd
-            pv += ref_rate[1] * nd
-            filled.append(mo)
-    return {"saved": round(saved, 2), "pv": round(pv, 1), "filled": filled, "basis": ref}
+    filled = earlier = uncovered = autumn = spring = 0
+    for d in window:
+        rec = days.get(d.isoformat())
+        if rec is None:
+            side = _from_shortest_day(d)
+            src = []
+            for off in range(NEAR_DAYS + 1):
+                src = [r for dist in {abs(side) - off, abs(side) + off}
+                       for r in by_distance.get(dist, [])]
+                if src:
+                    break
+            if src:
+                filled += 1
+                autumn += 1 if side > 0 and all(r[2] < 0 for r in src) else 0
+                spring += 1 if side < 0 and all(r[2] > 0 for r in src) else 0
+                rec = (sum(r[0] for r in src) / len(src), sum(r[1] for r in src) / len(src))
+            else:
+                rec = days.get(_a_year_before(d).isoformat())
+                if rec is None:
+                    uncovered += 1
+                    continue
+                earlier += 1
+        saved += rec[0]
+        pv += rec[1]
+    came_from = None
+    if filled:
+        came_from = ("autumn" if autumn >= 0.9 * filled
+                     else "spring" if spring >= 0.9 * filled else "mixed")
+    return {"saved": None if uncovered else round(saved, 2),
+            "pv": None if uncovered else round(pv, 1),
+            "filledDays": filled, "yearEarlierDays": earlier,
+            "uncoveredDays": uncovered, "from": came_from}
 
 
 def payback(cost, saved_so_far, annual, install, today):

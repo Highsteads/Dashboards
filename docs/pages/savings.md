@@ -25,7 +25,11 @@ Each step changes one thing, so every pound lands in exactly one bar and the bar
 
 **Your own solar, Price per kWh, Paid on top.** How much of the house ran on its own sun, with the figure it would have reached with no battery; what each kWh cost on average, against the standard price; and the money paid on top.
 
-**Paying for itself.** How much of what the system cost has come back, and when it should be paid off at this pace. If you have entered what the installer's quote promised, a table sets each promise beside what the system is on course for. Months not yet on record are taken at the pace of the slowest month so far, so for a system started in spring the figure is a best case: December and January are darker still.
+**Paying for itself.** How much of what the system cost has come back, and when it should be paid off at this pace. If you have entered what the installer's quote promised, a table sets each promise beside what the system is on course for.
+
+**How the yearly figure is worked out.** It is a full year, day by day. A day on record counts its record. A day with no record (not yet recorded, or left out because it does not add up) is filled from the day the same distance the other side of 21 December, when the sun is at the same height and the same trees shade the roof. It counts the solar that day made and what it saved, at that day's prices, with any money paid on top. If that day has no record either, the nearest to it within a week stands in. If none of those is on record in the last year, the same date a year earlier is used.
+
+The note under the table says how much was filled this way. Days after 21 December filled from autumn ones make a cautious figure, because those weeks are usually sunnier than the ones that mirror them. Autumn days filled from spring ones may put it on the high side. If any day of the year has nothing to stand in for it, the page gives no yearly figure or payback date and says so. A new system waits most of its first year for one. Once a full year is on record, the figure is the last 365 days.
 
 **Week by week.** The saving each week as bars, with the solar made each week as a line, so a poor week shows whether the sky was to blame. A paler bar is a week with fewer than seven days in it. Under it, the best and the poorest day.
 
