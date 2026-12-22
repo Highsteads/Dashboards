@@ -301,4 +301,21 @@ process.env.TZ = HOME_TZ || "Europe/London";
           JSON.stringify(path) === "[[20,17],[20,21]]");
 }
 
+// The boot line: the year goes after the date and before the time.
+{
+    process.env.TZ = "America/New_York";
+    const w = world(LONDON);
+    vm.runInContext(fn(read("system-health.html"), "bootWords"), w);
+    const epoch = Date.UTC(2026, 11, 30, 9, 12) / 1000;
+    const tail = w.DashUI.yearTail;
+    w.DashUI.yearTail = () => " 2026";
+    check("boot line: year before the time, on the house's clock",
+          /^Wed,? 30 Dec 2026, 09:12$/.test(String(w.bootWords(epoch))));
+    w.DashUI.yearTail = () => "";
+    check("boot line: no year for this year", /^Wed,? 30 Dec, 09:12$/.test(String(w.bootWords(epoch))));
+    w.DashUI.yearTail = tail;
+    check("boot line is what the page shows", read("system-health.html").includes("? bootWords(mac.boot_epoch) : null"));
+    process.env.TZ = HOME_TZ || "Europe/London";
+}
+
 done();
