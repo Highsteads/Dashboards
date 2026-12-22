@@ -280,7 +280,10 @@
   }
 
   /* ---- half-hourly slots -> per-slot figures ---------------------------
-     t is the END of the slot (SigenEnergyManager's slot_end, local time).
+     t is the END of the record (SigenEnergyManager's slot_end, local time)
+     and start its beginning. Records are not all half an hour long (a
+     restart or midnight cuts one short), so each is divided by its own
+     length. With no start, or a silly one, it is taken as half an hour.
      Battery energy is the balance: what came in (solar, import) less what
      went out (house, export). Positive = charging. */
   function slotFigures(slots) {
@@ -289,13 +292,17 @@
       if (end === null) return null;
       var pv = num(s.pv_kwh) || 0, imp = num(s.import_kwh) || 0, exp = num(s.export_kwh) || 0, home = num(s.home_kwh) || 0;
       var net = pv + imp - home - exp;
-      return { start: end - SLOT_MS, end: end, pv: pv, imp: imp, exp: exp, home: home,
+      var begin = localStamp(s.start);
+      var len = begin === null ? SLOT_MS : end - begin;
+      if (len < 60000 || len > 3 * 3600000) len = SLOT_MS;
+      return { start: end - len, end: end, pv: pv, imp: imp, exp: exp, home: home,
                charge: Math.max(0, net), discharge: Math.max(0, -net), soc: num(s.soc_end) };
     }).filter(Boolean).sort(function (a, b) { return a.start - b.start; });
   }
 
-  // kWh in a half hour -> mean watts over it
-  var W = function (kwh) { return kwh * 1000 * 3600000 / SLOT_MS; };
+  // kWh over a length of time -> mean watts over it
+  var W = function (kwh, ms) { return kwh * 1000 * 3600000 / ms; };
+  var midOf = function (f) { return (f.start + f.end) / 2; };
 
   /* hass.callApi('GET', 'history/period/<iso>?filter_entity_id=a,b...'):
      one list of {entity_id, state, last_changed} per entity asked for. */
@@ -308,14 +315,14 @@
       var p = kv.split('=');
       if (p[0] === 'filter_entity_id') ids = decodeURIComponent(p[1] || '').split(',');
     });
-    var mid = function (f) { return f.start + SLOT_MS / 2; };
+    var point = function (f, kwh) { return [midOf(f), W(kwh, f.end - f.start)]; };
     var today = figs.filter(function (f) { return f.end > from; });
     var series = {};
-    series[E.pv] = today.map(function (f) { return [mid(f), W(f.pv)]; });
-    series[E.home] = today.map(function (f) { return [mid(f), W(f.home)]; });
-    series[E.battery] = today.map(function (f) { return [mid(f), W(f.charge - f.discharge)]; });
-    series[E.gridImport] = today.map(function (f) { return [mid(f), W(f.imp)]; });
-    series[E.gridExport] = today.map(function (f) { return [mid(f), W(f.exp)]; });
+    series[E.pv] = today.map(function (f) { return point(f, f.pv); });
+    series[E.home] = today.map(function (f) { return point(f, f.home); });
+    series[E.battery] = today.map(function (f) { return point(f, f.charge - f.discharge); });
+    series[E.gridImport] = today.map(function (f) { return point(f, f.imp); });
+    series[E.gridExport] = today.map(function (f) { return point(f, f.exp); });
     series[E.soc] = today.filter(function (f) { return f.soc !== null; }).map(function (f) { return [f.end, f.soc]; });
     if (charger) series[E.acPower] = [];
     // Per-string power: each hour's kWh is its mean kW, placed mid-hour.
@@ -390,13 +397,14 @@
         if (!key) return;
         var buckets = {};
         figs.forEach(function (f) {
-          if (f.start < from || f.start >= to) return;
-          var h = f.start - (f.start % 3600000);
+          var mid = midOf(f);
+          if (mid < from || mid >= to) return;
+          var h = mid - (mid % 3600000);
           var b = buckets[h] || (buckets[h] = [0, 0]);
-          b[0] += W(f[key]); b[1]++;
+          b[0] += f[key]; b[1] += f.end - f.start;
         });
         out[id] = Object.keys(buckets).map(Number).sort(function (a, b) { return a - b; })
-          .map(function (h) { return { start: h, end: h + 3600000, mean: buckets[h][0] / buckets[h][1] }; });
+          .map(function (h) { return { start: h, end: h + 3600000, mean: W(buckets[h][0], buckets[h][1]) }; });
       });
       return out;
     }
@@ -405,7 +413,7 @@
       var key = CHANGE[id];
       if (!key) return;
       if (short) {
-        out[id] = figs.filter(function (f) { return f.start >= from && f.start < to; })
+        out[id] = figs.filter(function (f) { return midOf(f) >= from && midOf(f) < to; })
           .map(function (f) { return { start: f.start, end: f.end, change: f[key] }; });
       } else {
         out[id] = (daily || []).map(function (r) {

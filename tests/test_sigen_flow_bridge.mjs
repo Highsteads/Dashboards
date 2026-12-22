@@ -189,6 +189,32 @@ const SLOTS = [
     checkEq(mean[E.home][0].mean, 900, "the hour's mean of 1 kW and 0.8 kW");
 }
 
+// ── each record is divided by its own length ─────────────────────────────
+{
+    const rec = (from, to, extra) => Object.assign({ start: from && stamp(...from), t: stamp(...to), home_kwh: 0.2 }, extra);
+    const day = new Date(2026, 9, 29), next = new Date(2026, 9, 30);
+    const power = slots => {
+        const h = T.historyPeriod(`history/period/${encodeURIComponent(day.toISOString())}?filter_entity_id=${encodeURIComponent(E.home)}`,
+                                  T.slotFigures(slots), null, null);
+        return h[0].map(p => Number(p.state));
+    };
+    const [short] = power([rec([19, 35], [19, 45])]);
+    checkEq(short, 1200, "0.2 kWh in ten minutes is 1.2 kW");
+    const h = T.historyPeriod(`history/period/${encodeURIComponent(day.toISOString())}?filter_entity_id=${encodeURIComponent(E.home)}`,
+                              T.slotFigures([rec([19, 35], [19, 45])]), null, null);
+    checkEq(h[0][0].last_changed, new Date(2026, 9, 29, 19, 40, 12).toISOString(), "drawn at the middle of its own time");
+    checkEq(power([rec(null, [19, 45])])[0], 400, "no start: half an hour, as before");
+    checkEq(power([rec([19, 45], [19, 45])])[0], 400, "under a minute: half an hour");
+    checkEq(power([rec([9, 0], [19, 45])])[0], 400, "over three hours is a gap, not one long record");
+    const figs = T.slotFigures([rec([12, 0], [12, 10]), rec([12, 10], [12, 30])]);
+    const span = { start_time: day.toISOString(), end_time: next.toISOString(), statistic_ids: [E.home], period: "hour", types: ["mean"] };
+    checkEq(T.statistics(span, figs, null)[E.home][0].mean, 800, "the hour's mean is its energy over its time");
+    // A record that starts before midnight and mostly falls after it.
+    const over = T.slotFigures([{ start: "2026-10-28 23:59:00", t: stamp(0, 29), import_kwh: 1 }]);
+    checkEq(T.statistics({ ...span, types: ["change"], statistic_ids: [E.statImport] }, over, null)[E.statImport].length, 1,
+            "a record belongs to the day its middle is in");
+}
+
 // ── today is added to week, month, year and lifetime ─────────────────────
 {
     const RealDate = Date, at = new RealDate(2026, 9, 29, 9, 0, 0).getTime();
