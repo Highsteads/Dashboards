@@ -758,7 +758,7 @@ function billCol(label, c, dateIso) {
 
   /* F-068: with a gas meter in cubic metres the kWh come from a factor, so
      a settled day is close to the bill and not the same as it. */
-  const gasMark = c.gas_estimated ? ' (est)' : (c.gas_estimated_factor === true ? ' (about)' : '');
+  const gasMark = c.gas_estimated ? ' (est)' : (c.gas_estimated_factor === true && c.gas_unit_gbp > 0 ? ' (about)' : '');
 
   const net = Number(c.net_gbp);
   /* How much of the bill the export covered, capped at 100 so a good day does

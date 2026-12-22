@@ -34,7 +34,8 @@ is in plain words: behind by an amount, on track and covering by an amount, or s
 missed the bill. A free hour from Octopus is paid back as a credit. With SigenEnergyManager 5.155.0
 or later a card for such a day has a "Free hours credit" line, and its net, cover bar and verdict count
 it. A settled day's gas may read "Gas (about)": a meter in cubic metres is turned into kWh by a
-factor, and Octopus's own factor changes a little each month. The note under the row explains why provisional days move: gas has no live meter,
+factor, and Octopus's own factor changes a little each month. A line with a standing charge only is
+not marked. The note under the row explains why provisional days move: gas has no live meter,
 so a provisional day estimates it from the latest settled day, and the supplier settles about a day
 in arrears.
 
