@@ -468,6 +468,35 @@ def test_a_meter_is_marked_only_on_seven_full_days_and_one_way(london):
     assert C.meter_disagrees([1.3] * 7, [1.0] * 7) is None
 
 
+def test_the_day_after_a_silent_spell_is_not_judged(london):
+    """The SQL Logger off for three days: the counter's catch-up lands on the
+    next day and the watts for those days are gone, on a healthy plug."""
+    C, M = mods()
+    starts = M.day_starts(date(2026, 11, 14), days=12)
+    gap = [3, 4, 5]
+    rows = [(starts[0] + h * 3600, round(100 + 0.05 * h, 3))
+            for h in range(0, 11 * 24) if h // 24 not in gap]
+    counter = C.daily_kwh(C.counter_slices(rows), starts)[:-1]
+    watts = C.watts_kwh([(starts[0], 50.0)], starts)[:-1]
+    blank = [i in gap for i in range(len(counter))]
+    counter = [None if b else v for v, b in zip(counter, blank)]
+    watts = [None if b else v for v, b in zip(watts, blank)]
+    assert C.meter_disagrees(counter, watts, blank) is None
+    # A plug that really does read double is still marked round the same gap.
+    double = [None if v is None else 2 * v for v in watts]
+    assert C.meter_disagrees(double, watts, blank)["days"] == 7
+
+
+def test_the_page_tells_the_check_which_days_were_silent(monkeypatch, tmp_path, london):
+    p, M, starts = _gap(monkeypatch, tmp_path, other_writes_in_gap=False)
+    real, asked = M.C.meter_disagrees, []
+    monkeypatch.setattr(M.C, "meter_disagrees", lambda *a: asked.append(a) or real(*a))
+    for _ in range(2):                                          # worked out, then from the kept days
+        del asked[:]
+        p._plug_costs()
+        assert asked and all(len(a) == 3 and a[2][-2] is True and a[2][-1] is False for a in asked)
+
+
 def test_a_counter_halved_by_a_setting_carries_on_counting():
     C, _ = mods()
     rows = [(0, 52.27), (600, 26.14), (1200, 26.15), (1800, 26.16)]
