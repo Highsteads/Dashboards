@@ -153,3 +153,37 @@ def test_system_health_uses_the_same_list(monkeypatch):
     p.pluginPrefs = {}
     p._low_batteries = lambda t: [{"id": 9, "battery": 20, "now": 50, "threshold_seen": t}]
     assert p._device_health()["low_battery"][0]["threshold_seen"] == 20
+
+
+def _low_reply(p, built_ago):
+    """handleLowBatteries with a list in the cache built `built_ago` seconds ago."""
+    import json
+    st = p._offpath()
+    st["cache"]["lowbatt"] = (time.time() - built_ago,
+                              {"ok": True, "threshold": 20, "items": [], "built": time.time() - built_ago})
+    p._refuse_reflector = lambda action: None
+    return json.loads(p.handleLowBatteries(None)["content"]), st
+
+
+def test_the_low_battery_reply_says_how_old_its_list_is():
+    reply, _ = _low_reply(bare_plugin(), 8 * 3600)
+    assert 8 * 3600 <= reply["ageSec"] < 8 * 3600 + 5
+
+
+def test_a_low_battery_list_over_five_minutes_old_is_built_again():
+    _, st = _low_reply(bare_plugin(), 301)
+    assert st["queue"].qsize() == 1
+    _, st = _low_reply(bare_plugin(), 200)
+    assert st["queue"].qsize() == 0
+
+
+def test_a_new_low_battery_list_carries_the_time_it_was_built(monkeypatch):
+    load_plugin_module()
+    import health_mixin
+    monkeypatch.setattr(health_mixin.indigo, "devices", [])
+    p = bare_plugin()
+    p.pluginPrefs = {}
+    p._refuse_reflector = lambda action: None
+    p.handleLowBatteries(None)
+    _key, producer = p._offpath()["queue"].get_nowait()
+    assert abs(producer()["built"] - time.time()) < 5

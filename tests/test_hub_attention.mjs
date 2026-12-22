@@ -166,6 +166,30 @@ console.log("\nthe chip and its list");
           els["attention-panel"].innerHTML);
 }
 
+console.log("\nan old low-battery list is shown but not vouched for");
+{
+    const run = async (reply) => {
+        const c = { console, asked: [], renderAttention() {}, document: { hidden: false },
+            setTimeout: (f, ms) => { c.asked.push(ms); return 1; } };
+        vm.createContext(c);
+        vm.runInContext(`let LOWBATT = null, _battRecheck = null; const _attAt = { battery: 5 };
+            const LOWBATT_OLD_SEC = ${(src.match(/LOWBATT_OLD_SEC\s*=\s*(\d+)/) || [0, 0])[1]};
+            const _msg = async () => (${JSON.stringify(reply)});
+            async ${extractFn(src, "_refreshBatteries")}
+            globalThis.go = async () => { await _refreshBatteries(); await _refreshBatteries();
+                return { at: _attAt.battery, list: LOWBATT }; };`, c);
+        const out = await c.go();
+        return { ...out, asked: c.asked };
+    };
+    const old = await run({ ok: true, items: [], ageSec: 601 });
+    checkEq("over ten minutes old is not counted as checked", old.at, 0);
+    check("it is still shown", !!old.list);
+    checkEq("and asked for again in 20 seconds, once", old.asked.join(","), "20000");
+    const fresh = await run({ ok: true, items: [], ageSec: 599 });
+    check("a list under ten minutes old counts", fresh.at > 5);
+    checkEq("with no extra ask", fresh.asked.length, 0);
+}
+
 console.log("\nthe old cards and chips are gone");
 check("no insights card", !/id="insights-card"/.test(src));
 check("no log card", !/id="logwatch-card"/.test(src));

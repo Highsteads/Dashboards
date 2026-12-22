@@ -841,16 +841,25 @@
         return { cls: "good", icon: "check", text: "All well" };
     }
 
+    const LOWBATT_OLD_SEC = 600;   // a list older than this is not vouched for
+    let _battRecheck = null;
     async function _refreshBatteries() {
         if (document.hidden) return;
         try {
             const d = await _msg("lowBatteries");
             if (!d) return;
-            // Asked again shortly while the first list is being built.
-            if (d.building) { setTimeout(_refreshBatteries, 20000); return; }
+            // Asked again shortly while a list is being built.
+            const again = () => {
+                if (!_battRecheck) _battRecheck = setTimeout(() => { _battRecheck = null; _refreshBatteries(); }, 20000);
+            };
+            if (d.building) { again(); return; }
+            // The server answers from its last list while it builds the next,
+            // and after a night with no page open that one is hours old.
+            const old = d.ok && Number(d.ageSec) > LOWBATT_OLD_SEC;
+            if (old) again();
             // A list that could not be read is not a list of nothing.
             LOWBATT = d.ok ? d : null;
-            _attAt.battery = d.ok ? Date.now() : 0;
+            _attAt.battery = d.ok && !old ? Date.now() : 0;
             renderAttention();
         } catch (_) { /* never block the hub */ }
     }
