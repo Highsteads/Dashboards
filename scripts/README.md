@@ -157,10 +157,16 @@ queue a write for one, and an asleep sensor silently ignores the message, so
 the correction lands the next time somebody is in the room. It also watches
 `powerOutageCount`, which is the earliest sign a sensor has been reset.
 
-**Edit the `SENSOR_IDS` and `DESIRED` blocks before use.** `SENSOR_IDS` names
-your own Indigo device ids. `DESIRED` carries the intended settings —
-adaptive sensitivity off and a 120-second absence delay are what suit a
-bedroom, and a room you only ever walk through wants something shorter.
+**Edit the device id lists and the settings beside them before use.** They hold
+this author's own Indigo device ids. Each list goes with its own settings:
+`SENSOR_IDS` with `DESIRED` (the bedrooms, a 120-second absence delay),
+`ALL_SENSOR_IDS` with `STANDARD_DESIRED` (every sensor: adaptive sensitivity
+off, high motion sensitivity), `PIR_SENSOR_IDS` with `PIR_DESIRED` (a
+10-second motion check, so a room reads empty sooner after you leave it, at
+some cost in battery life), `TEMP_SENSOR_IDS` with `TEMP_DESIRED` (sensors also
+used as room thermometers, which report every ten minutes and whenever the room
+changes by 0.3 degrees), and `EXTRA_DESIRED` for a setting only one sensor has.
+A sensor can be in more than one list.
 
 The MQTT topic is read from each device's `friendly_name` plugin prop rather
 than pinned in the script, because an Indigo device name and its zigbee2mqtt

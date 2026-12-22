@@ -16,9 +16,24 @@
 #              presence — i.e. the next time somebody is in the room. It also
 #              watches powerOutageCount, the early sign a sensor has been reset.
 # Author:      CliveS & Claude Fable 5.1, Claude Opus 5.5, Claude Sonnet 5.5
-# Date:        20-12-2026 16:05
-# Version:     1.14
+# Date:        21-12-2026 16:00
+# Version:     1.18
 #
+# v1.18 (21-12-2026, CliveS): high motion sensitivity joins STANDARD_DESIRED, so all twelve
+#   hold it (the utility room, bathroom basin, bathroom cupboard and en suite were medium).
+# v1.17 (21-12-2026, CliveS): the bathroom basin, bathroom cupboard, en suite and both
+#   bedroom sensors join PIR_SENSOR_IDS, so all twelve hold the 10-second motion check.
+# v1.16 (21-12-2026, CliveS: "Turn AI adaptive off on all sensors and keep it standard across
+#   all of them"): every FP300 in the house holds AI adaptive sensitivity off (ALL_SENSOR_IDS,
+#   STANDARD_DESIRED). It learns a still person as background and drops them after an hour or
+#   two; off, the bedroom headboard sensor went from 76% to 91% of the night held. The bathroom
+#   and en suite sensors are watched from now on, for this only. A setting a sensor gets from
+#   two lists is checked once.
+# v1.15 (21-12-2026, CliveS): the motion (PIR) check of the dining, kitchen, utility room and
+#   living room FP300s is 10 seconds, not the factory 30, so a room reads empty sooner after
+#   it is left (PIR_SENSOR_IDS, PIR_DESIRED), and the dining sensor's radar stops at 4 m, its
+#   door (EXTRA_DESIRED). The kitchen sensors are watched from now on, for this setting only.
+#   Their other presence settings stay at the factory values.
 # v1.14 (20-12-2026): the Dining Room Presence Sensor (1570416666, an FP300 fitted 20-12-2026
 #   in place of the FP1) joins TEMP_SENSOR_IDS, so it reports temperature and humidity every
 #   10 minutes like the others.
@@ -145,6 +160,23 @@ TEMP_SENSOR_IDS = [
     1570416666,   # Dining Room Presence Sensor (20-12-2026)
 ]
 
+# v1.15 (21-12-2026): the sensors whose motion (PIR) check is 10 seconds (PIR_DESIRED).
+# Timed in the dining room: 16 to 25 seconds from leaving to empty, against 18 to 54 at 30.
+PIR_SENSOR_IDS = [
+    1570416666,   # Dining Room Presence Sensor
+    557577796,    # Kitchen Left Presence Sensor
+    1459746226,   # Kitchen Right Presence Sensor
+    1375665397,   # Utility Room Presence Sensor
+    1909477979,   # Living Room Left Presence Sensor
+    1899487413,   # Living Room Right Presence Sensor
+    1496890672,   # Living Room Twigs Presence Sensor
+    1070583195,   # Bathroom Basin Presence Sensor (v1.17)
+    1035480788,   # Bathroom Cupboard Presence Sensor (v1.17)
+    1213424326,   # En Suite Presence Sensor (v1.17)
+    1881897017,   # Bedroom 1 Wall Presence Sensor (v1.17)
+    623198824,    # Bedroom 1 Headboard Presence Sensor (v1.17)
+]
+
 # The z2m model this watch understands. Used ONLY to work out the denominator:
 # how many devices of this kind exist against how many are being watched.
 #
@@ -209,6 +241,48 @@ TEMP_DESIRED = [
     {"indigo_state": "humidityReportMode",            "z2m_key": "humidity_report_mode",
      "want": "threshold and interval", "z2m_value": "threshold and interval"},
 ]
+
+# v1.16 (21-12-2026): every FP300 in the house, each holding STANDARD_DESIRED. A new FP300
+# goes here first; the coverage report names one that is missing.
+ALL_SENSOR_IDS = [
+    1881897017,   # Bedroom 1 Wall Presence Sensor
+    623198824,    # Bedroom 1 Headboard Presence Sensor
+    1496890672,   # Living Room Twigs Presence Sensor
+    1909477979,   # Living Room Left Presence Sensor
+    1899487413,   # Living Room Right Presence Sensor
+    557577796,    # Kitchen Left Presence Sensor
+    1459746226,   # Kitchen Right Presence Sensor
+    1375665397,   # Utility Room Presence Sensor
+    1570416666,   # Dining Room Presence Sensor
+    1070583195,   # Bathroom Basin Presence Sensor
+    1035480788,   # Bathroom Cupboard Presence Sensor
+    1213424326,   # En Suite Presence Sensor
+]
+
+# v1.16: the settings every FP300 holds. Adaptive sensitivity learns a still body as
+# background; off on all of them (CliveS, 21-12-2026). v1.18: high sensitivity on all.
+STANDARD_DESIRED = [
+    {"indigo_state": "aiSensitivityAdaptive",   "z2m_key": "ai_sensitivity_adaptive",
+     "want": False,      "z2m_value": "OFF"},
+    {"indigo_state": "motionSensitivity",       "z2m_key": "motion_sensitivity",
+     "want": "high",     "z2m_value": "high"},
+]
+
+# v1.15: the motion (PIR) check, 2-300 s, factory 30. Aqara says a shorter one costs battery.
+PIR_DESIRED = [
+    {"indigo_state": "pirDetectionInterval",          "z2m_key": "pir_detection_interval",
+     "want": 10,         "z2m_value": 10},
+]
+
+# v1.15: settings for one sensor only, by device id. The dining room's door is about 4 m
+# from its sensor, so its radar uses the first 16 of the 24 quarter-metre zones (CliveS,
+# 21-12-2026), as Kitchen Left's already does.
+EXTRA_DESIRED = {
+    1570416666: [
+        {"indigo_state": "detectionRange",            "z2m_key": "detection_range",
+         "want": 65535,  "z2m_value": 65535},
+    ],
+}
 
 # Do not republish to the same sensor more often than this. A sleepy device can
 # take a while to apply a set, and hammering it every tick would drain the cell.
@@ -362,21 +436,34 @@ def matches(actual, want):
     return str(actual).strip().lower() == str(want).strip().lower()
 
 
-def desired_for(dev_id, presence_ids, temp_ids, desired, temp_desired):
+def desired_for(dev_id, presence_ids, temp_ids, desired, temp_desired,
+                pir_ids=(), pir_desired=(), extra=None, all_ids=(), standard=()):
     """The settings one sensor should hold: the presence list for the bedroom sensors,
-    the temperature list for the room thermometers, both for a sensor that is both."""
+    the temperature list for the room thermometers, the motion check for the room
+    sensors (v1.15), the standard list for every FP300 (v1.16) and any settings of its
+    own, each list it is in. A setting named by two lists is kept once, first wins."""
     out = []
     if dev_id in presence_ids:
         out.extend(desired)
     if dev_id in temp_ids:
         out.extend(temp_desired)
-    return out
+    if dev_id in pir_ids:
+        out.extend(pir_desired)
+    if dev_id in all_ids:
+        out.extend(standard)
+    out.extend((extra or {}).get(dev_id, []))
+    seen, unique = set(), []
+    for item in out:
+        if item["z2m_key"] not in seen:
+            seen.add(item["z2m_key"])
+            unique.append(item)
+    return unique
 
 
-def watched_ids(presence_ids, temp_ids):
+def watched_ids(presence_ids, temp_ids, *more):
     """Every sensor the watch covers, each once, in the order first listed."""
     seen, out = set(), []
-    for dev_id in list(presence_ids) + list(temp_ids):
+    for dev_id in list(presence_ids) + list(temp_ids) + [i for m in more for i in m]:
         if dev_id not in seen:
             seen.add(dev_id)
             out.append(dev_id)
@@ -804,7 +891,12 @@ def main(dry_run=False, quiet=False):
     presence_ids = list(_cfg("SENSOR_IDS", []))
     temp_ids     = list(_cfg("TEMP_SENSOR_IDS", []))
     temp_desired = _cfg("TEMP_DESIRED", [])
-    watched = watched_ids(presence_ids, temp_ids)
+    pir_ids      = list(_cfg("PIR_SENSOR_IDS", []))
+    pir_desired  = _cfg("PIR_DESIRED", [])
+    extra        = _cfg("EXTRA_DESIRED", {})
+    all_ids      = list(_cfg("ALL_SENSOR_IDS", []))
+    standard     = _cfg("STANDARD_DESIRED", [])
+    watched = watched_ids(presence_ids, temp_ids, pir_ids, list(extra), all_ids)
     try:
         coverage_report(state, watched, quiet=quiet)
     except Exception as exc:
@@ -830,7 +922,9 @@ def main(dry_run=False, quiet=False):
         record = sensors.get(key, {})
         states = dict(dev.states)
         drift  = find_drift(states, desired_for(dev_id, presence_ids, temp_ids,
-                                                desired, temp_desired))
+                                                desired, temp_desired,
+                                                pir_ids, pir_desired, extra,
+                                                all_ids, standard))
 
         # A rise in powerOutageCount is the early warning that the sensor was
         # reset — which is what silently undid the 24-Jun-2026 settings.
