@@ -9,6 +9,9 @@
 # Date:        08-11-2026 19:30
 # Version:     1.2
 #
+# Also here: which meter is fed by which (meterFedBy), so a total counts the
+# same electricity once.
+#
 # 1.1 (08-11-2026): a small step back in a reading is jitter, not a restart
 #     (is_restart) - the Air page's "today" was counting the day again at each
 #     one. Also meter_for (which state a device counts energy in),
@@ -224,19 +227,155 @@ def _shelly_has_no_meter(type_id, props):
     return str((props or {}).get("has_pm", True)).strip().lower() == "false"
 
 
-def meter_for(plugin_id, state_keys, type_id="", props=None):
+def meter_for(plugin_id, state_keys, type_id="", props=None, switch=False):
     """(state, column, kind) for a device that measures its own energy, or
     None. state_keys is the device's states, or just their names; type_id and
-    props (the owning plugin's) tell an unmetered Shelly relay apart."""
+    props (the owning plugin's) tell an unmetered Shelly relay apart. switch
+    says the device is a relay or a dimmer: one of those counts with Indigo's
+    own lifetime counter, whoever owns it (a Z-Wave plug, which was left off
+    the page). Any other kind of device with that counter is a whole-house or
+    circuit meter, not a plug."""
     keys = set(state_keys or ())
-    if (plugin_id == SHELLY_PLUGIN and "energyKwhToday" in keys
-            and not _shelly_has_no_meter(type_id, props)):
+    unmetered_shelly = plugin_id == SHELLY_PLUGIN and _shelly_has_no_meter(type_id, props)
+    if plugin_id == SHELLY_PLUGIN and "energyKwhToday" in keys and not unmetered_shelly:
         return ("energyKwhToday", "energykwhtoday", "daily")
     if plugin_id == Z2M_PLUGIN and "energy" in keys:
         return ("energy", "energy", "lifetime")
     if plugin_id == ESPHOME_PLUGIN and "totalEnergy" in keys:
         return ("totalEnergy", "totalenergy", "lifetime")
+    if switch and "accumEnergyTotal" in keys and not unmetered_shelly:
+        return ("accumEnergyTotal", "accumenergytotal", "lifetime")
     return None
+
+
+# ---- one meter fed by another --------------------------------------------
+# A plug plugged into another plug is measured twice: once by itself and once
+# inside the one that feeds it. Settings says which (meterFedBy), and every
+# total then counts that electricity once (counted_once).
+
+FED_BY_MAX = 100
+
+
+def _device_id(value):
+    """A whole device id above zero, or None."""
+    if isinstance(value, str):
+        text = value.strip()
+        if not (text.isascii() and text.isdigit() and len(text) <= 19):
+            return None
+        value = int(text)
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return value if 0 < value < 2 ** 63 else None
+
+
+def _on_a_circle(links):
+    """The ids in {child: parent} that end up feeding themselves."""
+    looped = set()
+    for start in links:
+        path, seen, cur = [], {}, start
+        while cur in links and cur not in seen:
+            seen[cur] = len(path)
+            path.append(cur)
+            cur = links[cur]
+        if cur in seen:
+            looped.update(path[seen[cur]:])
+    return looped
+
+
+def clean_fed_by(raw):
+    """({"<child id>": parent id} or None, error) for a Settings save. None
+    with no error means nothing is marked, which removes the setting."""
+    if raw is None:
+        return None, ""
+    if not isinstance(raw, dict):
+        return None, "meterFedBy must be an object"
+    if len(raw) > FED_BY_MAX:
+        return None, f"meterFedBy may hold at most {FED_BY_MAX} meters"
+    links = {}
+    for child, parent in raw.items():
+        c, p = _device_id(child), _device_id(parent)
+        if c is None or p is None:
+            return None, "meterFedBy must pair one device id with another"
+        if c in links:
+            return None, f"meterFedBy names device {c} twice"
+        if c == p:
+            return None, "a meter cannot be fed by itself"
+        links[c] = p
+    if _on_a_circle(links):
+        return None, "the meters are fed round in a circle. Change one of the pairs"
+    return ({str(c): p for c, p in links.items()} or None), ""
+
+
+def fed_by_links(raw):
+    """{child id: parent id} to act on, from whatever is stored. A store
+    edited by hand is not trusted: an entry that is not two different ids is
+    left out, and so is every link on a circle."""
+    links = {}
+    if isinstance(raw, dict):
+        for child, parent in raw.items():
+            c, p = _device_id(child), _device_id(parent)
+            if c is not None and p is not None and c != p:
+                links[c] = p
+    for c in _on_a_circle(links):
+        del links[c]
+    return links
+
+
+def feeders(dev_id, links):
+    """The meters above dev_id, nearest first."""
+    out, cur = [], links.get(dev_id)
+    while cur is not None and cur != dev_id and cur not in out:
+        out.append(cur)
+        cur = links.get(cur)
+    return out
+
+
+def counted_once(links, figures):
+    """Which figures to leave out of a total, so no electricity counts twice.
+
+    links: {fed id: feeder id}. figures: {id: figure for one day or moment},
+    None or missing when there is none. A group (a meter and everything fed
+    through it) counts as the larger of the meter's own figure and the sum of
+    the groups under it, worked from the bottom up. No figure is not nought,
+    and a tie goes to the feeding meter. So a total is never below one of its
+    parts, whichever way round a pair is entered and whichever meter is missing.
+
+    Returns {id: [ids]} for each meter whose own figure is not added up: the
+    meters whose figures are added up in its place."""
+    links = fed_by_links(links)
+    fed = {}
+    for child, parent in links.items():
+        fed.setdefault(parent, []).append(child)
+
+    def group(node):
+        """(the group's figure or None, the ids whose own figures make it)."""
+        below = [group(child) for child in sorted(fed.get(node, ()))]
+        values = [value for value, _ids in below if value is not None]
+        inside = sum(values) if values else None
+        own = figures.get(node)
+        if own is not None and (inside is None or own >= inside - 1e-6):
+            return own, [node]
+        return inside, [i for _value, ids in below for i in ids]
+
+    counted = set()
+    for node in set(figures) | set(fed):
+        if node not in links:                        # the top of its group
+            counted.update(group(node)[1])
+    out = {}
+    for node, own in figures.items():
+        if own is None or node in counted:
+            continue
+        above = [up for up in feeders(node, links) if up in counted]
+        out[node] = above[:1] or sorted(i for i in counted if node in feeders(i, links))
+    return out
+
+
+def list_words(names):
+    """A, B and C."""
+    names = list(names)
+    if len(names) < 2:
+        return "".join(names)
+    return ", ".join(names[:-1]) + " and " + names[-1]
 
 
 def counter_slices(rows):

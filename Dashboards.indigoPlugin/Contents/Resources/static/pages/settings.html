@@ -75,6 +75,9 @@
         .btn.danger  { color: var(--err); }
         .btn:active  { transform: scale(.97); }
         .row-del { width: 34px; text-align: center; }
+        .fedby-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; font-size: 13px; }
+        .fedby-row select { flex: 1 1 200px; width: auto; min-width: 0; }
+        .fedby-row + .fedby-row { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 6px; }
         details.room { border: 1px solid var(--border); border-radius: var(--r-md); margin-bottom: 8px; }
         details.room > summary {
             padding: 10px 12px; font-weight: 600; cursor: pointer; font-size: 14px;
@@ -191,6 +194,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             main.appendChild(renderRooms());
             main.appendChild(renderScenes());
             main.appendChild(renderHeatingSensors());
+            main.appendChild(renderFedBy());
             main.appendChild(renderDeviceNames());
             main.appendChild(renderSavings());
             main.appendChild(renderSecurity());
@@ -1040,6 +1044,70 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             return { notRoomTemp: ids, contactSilent: silent };
         }
 
+        // ── meters fed by other meters ──────────────────────────────────
+        // A plug fed through another is measured by both. Stored as
+        // {"<fed id>": feeder id}, so each total counts the energy once.
+        function fedByOptions(chosen) {
+            const list = (window._meterDevices || []).map(m => ({ id: Number(m.id), name: m.name }));
+            const n = Number(chosen);
+            // A stored id that is no longer listed is still offered, so a save
+            // cannot drop it without the reader seeing it go.
+            if (chosen && !list.some(m => m.id === n)) list.push({ id: n, name: (DEVNAMES[n] || ("Device " + n)) + " (not a meter now)" });
+            return `<option value="">Choose&#8230;</option>` + list.map(m =>
+                `<option value="${m.id}"${m.id === n ? " selected" : ""}>${esc(m.name)}</option>`).join("");
+        }
+        function fedByName(id) {
+            const m = (window._meterDevices || []).find(x => Number(x.id) === Number(id));
+            return (m && m.name) || DEVNAMES[id] || "A meter that has gone";
+        }
+        function fedByRow(child, parent) {
+            const row = el(`<div class="fedby-row">
+                <select class="fedby-child" aria-label="This meter">${fedByOptions(child)}</select>
+                <span>is fed by</span>
+                <select class="fedby-parent" aria-label="The meter that feeds it">${fedByOptions(parent)}</select>
+                <button type="button" class="btn danger fedby-del">Remove</button></div>`);
+            row.querySelector(".fedby-del").addEventListener("click", () => row.remove());
+            return row;
+        }
+        function renderFedBy() {
+            const card = el(`<section class="card"><h2>Meters fed by other meters</h2>
+                <div class="hint">A plug that gets its power through another plug is measured by both. Say which here,
+                    and the totals on the Plugs and Mains pages count that electricity once. Each still shows its own figures.</div>
+                <div id="fedby-list"></div>
+                <div style="margin-top:8px"><button type="button" class="btn" id="fedby-add">+ Add a fed meter</button></div>
+            </section>`);
+            const list = card.querySelector("#fedby-list");
+            const kept = (cfg.meterFedBy && typeof cfg.meterFedBy === "object") ? cfg.meterFedBy : {};
+            Object.keys(kept).forEach(child => list.appendChild(fedByRow(child, kept[child])));
+            card.querySelector("#fedby-add").addEventListener("click", () => list.appendChild(fedByRow("", "")));
+            return card;
+        }
+        // null when the card is not on the page, else the pairs as the rows have them.
+        function collectFedBy(root) {
+            const list = root.querySelector("#fedby-list");
+            if (!list) return null;
+            const out = {};
+            const where = "under Meters fed by other meters, ";
+            list.querySelectorAll(".fedby-row").forEach(r => {
+                const child = r.querySelector(".fedby-child").value;
+                const parent = r.querySelector(".fedby-parent").value;
+                if (!child && !parent) return;
+                if (!child || !parent) throw new Error(where + "choose both meters in each row, or remove the row");
+                if (child === parent) throw new Error(where + fedByName(child) + " cannot be fed by itself");
+                if (child in out && out[child] !== Number(parent)) throw new Error(where + "one meter cannot be fed by two others");
+                out[child] = Number(parent);
+            });
+            Object.keys(out).forEach(start => {
+                const seen = new Set();
+                for (let at = start; at in out && !seen.has(at);) {
+                    seen.add(at);
+                    at = String(out[at]);
+                    if (at === start) throw new Error(where + fedByName(start) + " is fed round in a circle, back to itself. Change one of those rows");
+                }
+            });
+            return out;
+        }
+
         // ── whose device is this? (3.100.0) ──────────────────────────────
         function renderDeviceNames() {
             const names = Array.isArray(cfg.deviceNames) ? cfg.deviceNames : [];
@@ -1178,6 +1246,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             const savings = collectSavings(main);
             const heatSens = collectHeatingSensors(main);
             const deviceNames = collectDeviceNames(main);
+            const fedBy = collectFedBy(main);
             return {
                 // controlPinSet is derived on load, never a stored key
                 ...Object.fromEntries(Object.entries(cfg || {}).filter(([k]) => k !== "controlPinSet")),
@@ -1186,6 +1255,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                 ...(savings ? { savings } : {}),
                 ...(heatSens || {}),
                 ...(deviceNames ? { deviceNames } : {}),
+                ...(fedBy ? { meterFedBy: fedBy } : {}),
                 cameras:      cams,
                 mainCameras:  mainCams,
                 swapOutHost:  swap,
@@ -1322,6 +1392,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                 // opened before a newer save is refused instead of overwriting it.
                 window._cfgRev = (typeof res.rev === "string") ? res.rev : "";
                 window._thermostats = Array.isArray(res.thermostats) ? res.thermostats : [];
+                window._meterDevices = Array.isArray(res.meterDevices) ? res.meterDevices : [];
                 window._camLoginHosts = Array.isArray(res.cameraLoginHosts) ? res.cameraLoginHosts : null;
                 window._camOwnLoginHosts = Array.isArray(res.cameraOwnLoginHosts) ? res.cameraOwnLoginHosts : [];
                 window._camMakes = Array.isArray(res.cameraMakes) ? res.cameraMakes : null;

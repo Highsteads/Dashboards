@@ -488,6 +488,9 @@ function meterTile(r, off) {
         // still shown, or 75.9 W would simply disappear off the page.
         if (has(r.lastKnownWatts))
             bits.unshift(`<span>off since it drew ${num(r.lastKnownWatts, 1)} W</span>`);
+        // Fed by another meter (Settings): these watts are in that one's
+        // figure, so Measured does not add them a second time.
+        if (r.countedIn) bits.unshift(`<span>counted in ${esc(r.countedIn)}</span>`);
     }
     const dot = r.state === "live" ? "on" : (r.state === "stale" ? "stale" : "off");
     return `<a class="mcard${cls}" href="meter.html?id=${r.id}"

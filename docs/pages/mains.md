@@ -28,7 +28,9 @@ these meters has.
 
 **House now.** What the house is drawing according to the reference, what the meters below account
 for between them, what nothing measures, and how many meters exist against how many are not
-answering.
+answering. A meter marked in Settings as fed by another is counted once: whichever is larger is
+added, the feeding meter's reading or the fed meters' readings together. The card of one that is not
+added says "counted in" and the other's name. A meter with no live reading is left out of that.
 
 **The meters.** Every meter as its own card, green-bordered while live and red-bordered while not
 answering, each showing its watts, voltage, current and power factor (marked "calc" when worked out

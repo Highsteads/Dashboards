@@ -15,6 +15,8 @@ import math
 import time
 from datetime import datetime, timedelta, timezone
 
+import device_cost as C
+
 try:
     import indigo
 except ImportError:
@@ -580,9 +582,17 @@ class MainsMixin:
             row = self._mains_row(dev, running, now)
             if row is None:
                 continue
-            if row["state"] == "live":
-                metered_w += max(row["watts"], 0.0)
             rows.append(row)
+        # A meter and what is fed through it (meterFedBy) count once, as the
+        # larger of the two live figures (device_cost.counted_once).
+        links = C.fed_by_links((getattr(self, "cfg_store", None) or {}).get("meterFedBy"))
+        live = {r["id"]: r for r in rows if r["state"] == "live"}
+
+        once = C.counted_once(links, {i: max(r["watts"], 0.0) for i, r in live.items()})
+        for row in rows:
+            row["countedIn"] = C.list_words(live[i]["name"] for i in once.get(row["id"], []))
+            if row["state"] == "live" and row["id"] not in once:
+                metered_w += max(row["watts"], 0.0)
         rows.sort(key=lambda r: (-r["watts"], r["name"]))
         return rows, round(metered_w, 1)
 

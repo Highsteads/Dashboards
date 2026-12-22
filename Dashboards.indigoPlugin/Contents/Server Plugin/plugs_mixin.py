@@ -86,7 +86,9 @@ def build_report(plugs, starts, rates, now):
     """The page's reply from plain data, so the tests need no database.
 
     plugs:  [{"id", "name", "room", "answering", "kwh": [kWh or None per day]}]
-            None means nothing was recorded for the plug that day.
+            None means nothing was recorded for the plug that day. A plug fed
+            paired with another may carry "above": [True per day its own figure
+            is not added up] and "countedIn": whose figure is added instead.
     starts: the day_starts the kwh lists line up with.
     rates:  [(pence, start_minute, end_minute) or None per day].
     """
@@ -120,7 +122,10 @@ def build_report(plugs, starts, rates, now):
     for p in plugs:
         kwhs = list(p["kwh"])
         pences = priced(kwhs)
+        above = p.get("above") or [False] * n
         for i in range(n):
+            if above[i]:
+                continue                  # in the totals once, in its feeder's figure
             if kwhs[i] is not None:
                 tot_k[i] = round((tot_k[i] or 0) + kwhs[i], 4)
             if pences[i] is not None:
@@ -136,6 +141,7 @@ def build_report(plugs, starts, rates, now):
             # deleted, so the totals for past days do not change when it goes.
             "removed": bool(p.get("removed")),
             "names": list(p.get("names") or []),
+            "countedIn": p.get("countedIn") or "",
             **spans(kwhs, pences),
             "since": since,
             "days": [{"kwh": k, "pence": c} for k, c in zip(kwhs, pences)],
@@ -155,7 +161,7 @@ def build_report(plugs, starts, rates, now):
     }
 
 
-def removed_plugs_row(days, keys, live_ids, names):
+def removed_plugs_row(days, keys, live_ids, names, counted=None):
     """One plug row for the energy of plugs that are no longer listed, or None.
 
     A plug that is disabled or deleted stops being asked about, and its past
@@ -166,7 +172,9 @@ def removed_plugs_row(days, keys, live_ids, names):
     days: the ledger's {day key: {"kwh": {"<id>": kWh or None}}}.
     keys: the page's day keys, oldest first, today last.
     live_ids: the ids of the plugs listed now.
-    names: {"<id>": name} as last seen."""
+    names: {"<id>": name} as last seen.
+    counted(id, day index, kWh): True when this energy is in the total by way
+    of another meter's figure for that day, so it is not added here."""
     live = {str(i) for i in live_ids}
     values = [None] * len(keys)
     seen = set()
@@ -178,6 +186,8 @@ def removed_plugs_row(days, keys, live_ids, names):
             try:
                 kwh = float(kwh)
             except (TypeError, ValueError):
+                continue
+            if counted is not None and counted(dev_id, i, kwh):
                 continue
             values[i] = round((values[i] or 0) + kwh, 4)
             seen.add(dev_id)
@@ -200,7 +210,10 @@ class PlugsMixin:
         _payload, _reply = self._request_body(action)
         if _reply:
             return _reply
-        state, result = self._offpath_get("plugCosts", self._plug_costs, PLUGS_TTL,
+        # The marks are part of the key, so a save shows on the next request.
+        links = self._fed_by()
+        key = f"plugCosts {sorted(links.items())}" if links else "plugCosts"
+        state, result = self._offpath_get(key, self._plug_costs, PLUGS_TTL,
                                           wait=PLUGS_WAIT, lane="plugs")
         if state == "fresh":
             return self._evo_reply(result)
@@ -221,12 +234,34 @@ class PlugsMixin:
                     continue
                 # globalProps: another plugin's pluginProps read empty here.
                 meter = C.meter_for(dev.pluginId, dev.states.keys(), dev.deviceTypeId,
-                                    dev.globalProps.get(dev.pluginId))
+                                    dev.globalProps.get(dev.pluginId),
+                                    switch=dev.__class__.__name__ in ("RelayDevice", "DimmerDevice"))
             except Exception:
                 continue
             if meter:
                 out.append((dev, meter))
         return out
+
+    def _fed_by(self):
+        """{child id: parent id} as Settings has it."""
+        return C.fed_by_links((getattr(self, "cfg_store", None) or {}).get("meterFedBy"))
+
+    def _meter_choices(self):
+        """[{id, name}] Settings offers for "is fed by": every plug the Plugs
+        page lists and every meter the Mains page adds up."""
+        found = {}
+        try:
+            for dev, _meter in self._plug_meters():
+                found[dev.id] = dev.name
+            running, now = {}, datetime.now()
+            for dev in indigo.devices:
+                if dev.id not in found and not self._not_used(dev) \
+                        and self._mains_row(dev, running, now) is not None:
+                    found[dev.id] = dev.name
+        except Exception as exc:
+            self.logger.warning(f"[Settings] could not list the meters ({exc})")
+        return sorted(({"id": i, "name": n} for i, n in found.items()),
+                      key=lambda x: x["name"].lower())
 
     @staticmethod
     def _plug_room(dev):
@@ -294,15 +329,6 @@ class PlugsMixin:
                 f'SELECT {hist.epoch()}, CAST("{col}" AS REAL) FROM "{table}" '
                 f'WHERE id < ? AND "{col}" IS NOT NULL ORDER BY id DESC LIMIT 1', (lo,)).fetchall()
         return [(int(e), float(v)) for e, v in list(lead) + list(rows) if e is not None and v is not None]
-
-    @staticmethod
-    def _plug_first_epoch(hist, conn, dev_id):
-        """When the plug's history begins, or None."""
-        table = f"device_history_{int(dev_id)}"
-        # Raises when the read fails: the caller tells that apart from "no
-        # history", which this used to answer for both.
-        row = conn.execute(f'SELECT {hist.epoch()} FROM "{table}" ORDER BY id LIMIT 1').fetchone()
-        return int(row[0]) if row and row[0] is not None else None
 
     @staticmethod
     def _rate_history(hist, conn, var_id, start_epoch):
@@ -378,21 +404,22 @@ class PlugsMixin:
                 need_days = [i for i, need in missing.items() if dev.id in need]
                 first_i = min(need_days) if need_days else len(starts) - 1
                 values = [None] * len(starts)
-                rows = first = None
+                rows = None
                 if conn is not None:
                     try:
                         rows = self._plug_rows(hist, conn, dev.id, col, starts[first_i])
-                        if rows is not None:
-                            first = self._plug_first_epoch(hist, conn, dev.id)
                     except Exception as exc:
                         failed[dev.id] = f"{dev.name}: {exc}"
                         rows = None
-                if rows is not None:
+                # No reading of the counter on record is no figure, not nought,
+                # and so is any day that ended before the first one (rows[0] is
+                # it, when there is none before the window).
+                if rows:
                     got = C.daily_kwh(C.slices_for(rows, kind), starts[first_i:])
                     for j, kwh in enumerate(got):
                         i = first_i + j
                         end = starts[i + 1] if i + 1 < len(starts) else now
-                        values[i] = None if (first is None or first >= end) else kwh
+                        values[i] = None if rows[0][0] >= end else kwh
                 if values[-1] is None and kind == "daily":
                     try:                                  # no history: the plug's own count
                         values[-1] = round(float(dev.states[state]), 4)
@@ -436,8 +463,6 @@ class PlugsMixin:
             if key < keys[0]:
                 del days[key]
                 changed = True
-        if changed:
-            self._plug_ledger_save(ledger)
 
         rates = []
         for i, key in enumerate(keys):
@@ -471,15 +496,42 @@ class PlugsMixin:
             if names.get(str(dev.id)) != dev.name:
                 names[str(dev.id)] = dev.name
                 renamed = True
-        gone = removed_plugs_row(days, keys, {dev.id for dev, _m in meters}, names)
+        # A plug and what is fed through it count once each day, as the larger
+        # of the two figures. The saved days keep every plug's own figure, so
+        # a change of mark adds them up afresh.
+        links = self._fed_by()
+        listed = {p["id"]: p for p in plugs}
+
+        once = []                              # per day: what is not added up
+        for i, key in enumerate(keys):
+            figures = {}
+            if i < len(keys) - 1:              # meters no longer listed, from the saved days
+                for dev_id, kwh in ((days.get(key) or {}).get("kwh") or {}).items():
+                    try:
+                        figures[int(dev_id)] = float(kwh)
+                    except (TypeError, ValueError):
+                        pass
+            figures.update({dev_id: p["kwh"][i] for dev_id, p in listed.items()})
+            once.append(C.counted_once(links, figures))
+
+        for p in plugs:
+            p["above"] = [p["id"] in day for day in once]
+            stood = dict.fromkeys(up for day in once for up in day.get(p["id"], []))
+            p["countedIn"] = C.list_words(
+                listed[up]["name"] if up in listed else f"{names.get(str(up)) or 'another meter'} (removed)"
+                for up in stood)
+
+        gone = removed_plugs_row(
+            days, keys, {dev.id for dev, _m in meters}, names,
+            counted=lambda dev_id, i, kwh: dev_id.isdigit() and int(dev_id) in once[i])
         if gone:
             plugs.append(gone)
         for dev_id in [k for k in names if k not in {str(d.id) for d, _m in meters}
                        and not any(k in ((days.get(key) or {}).get("kwh") or {}) for key in keys)]:
             del names[dev_id]                      # gone, and off the page: forget it
             renamed = True
-        # Only beside kept days: with no day kept there is nothing a name
-        # could be needed for, and without the history nothing is kept at all.
-        if renamed and not changed and days:
+        # Saved once, with the names in it. A name alone is saved only beside
+        # kept days: with no day kept there is nothing it could be needed for.
+        if changed or (renamed and days):
             self._plug_ledger_save(ledger)
         return build_report(plugs, starts, rates, now)

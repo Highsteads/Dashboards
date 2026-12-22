@@ -35,6 +35,7 @@ from dash_common import (
     clean_night_check,
     log,
 )
+from device_cost import clean_fed_by
 from savings_model import clean_savings_settings
 
 _PA_ROOT = "/Library/Application Support/Perceptive Automation"
@@ -557,6 +558,7 @@ class ConfigMixin:
                 # 3.74.0: sent back with a save (see handleSaveDashboardsConfig).
                 "rev":          self._config_rev(),
                 "thermostats":  self._thermostats_for_settings(all_devs),
+                "meterDevices": self._meter_choices(),
                 "devices":      sorted(devices, key=lambda x: x["name"].lower()),
                 "actionGroups": sorted(action_groups,
                                        key=lambda x: (x["folder"].lower(), x["name"].lower())),
@@ -808,6 +810,15 @@ class ConfigMixin:
                 clean["deviceNames"] = dn
             else:
                 clean.pop("deviceNames", None)
+        # Which meter is fed by which, so a total counts the energy once.
+        if "meterFedBy" in cfg:
+            fb, fb_err = clean_fed_by(cfg.get("meterFedBy"))
+            if fb_err:
+                return self._evo_reply({"ok": False, "error": fb_err}, status=400)
+            if fb is None:
+                clean.pop("meterFedBy", None)
+            else:
+                clean["meterFedBy"] = fb
         if cfg.get("contactSilent") is not None:
             silent, silent_err = clean_contact_silent(cfg.get("contactSilent"))
             if silent_err:
