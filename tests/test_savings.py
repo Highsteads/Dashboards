@@ -406,6 +406,17 @@ def test_where_the_filled_days_came_from():
     assert y["from"] == "mixed" and y["filledDays"] == 20
 
 
+def test_nine_tenths_of_the_fill_from_autumn_is_still_called_autumn():
+    M, _ = mods()
+    # 95 days not yet recorded come from autumn. One lost August day comes from April.
+    y = M.project_year(_days("2026-03-27", "2026-12-21", skip=("2026-08-15",)))
+    assert y["filledDays"] == 96 and y["from"] == "autumn"
+    # 20 lost August days: under nine tenths, so it is a mix.
+    lost = [(date(2026, 8, 1) + timedelta(days=i)).isoformat() for i in range(20)]
+    y = M.project_year(_days("2026-03-27", "2026-12-21", skip=lost))
+    assert y["filledDays"] == 115 and y["from"] == "mixed"
+
+
 def test_each_day_counts_its_saving_with_the_money_paid_on_top():
     s = day_slots("2026-06-01", *NO_BATTERY)
     m = model([record("2026-06-01", s)], s, credits=[{"date": "2026-06-01", "pence": 200}])

@@ -231,8 +231,8 @@
     var cap = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); };
     var mirror = 'the same distance the other side of 21 December';
     if (pr.uncoveredDays) {
-      return 'There is no yearly figure yet. A day with no record is filled from the day ' + mirror + ', and ' +
-        span(pr.uncoveredDays) + ' of the year ' + (pr.uncoveredDays === 1 ? 'has' : 'have') + ' neither.';
+      return 'There is no yearly figure yet. A day with no record is filled from the day ' + mirror + ', and for ' +
+        span(pr.uncoveredDays) + ' of the year there is no record of either day.';
     }
     var n = pr.filledDays, old = pr.yearEarlierDays || 0;
     if (!n && !old) return '"On course for" is the last 365 days, as recorded.';
@@ -250,7 +250,7 @@
       ' the solar and the saving of the day it comes from, at that day\'s prices, with any money paid on top.';
     if (n < 14) return text;
     if (pr.from === 'autumn') {
-      return text + ' Spring is usually sunnier than the autumn weeks that mirror it, so treat this as a cautious figure.';
+      return text + ' The weeks after 21 December are usually sunnier than the ones that mirror them, so treat this as a cautious figure.';
     }
     if (pr.from === 'spring') {
       return text + ' Spring is usually sunnier than autumn, so this figure may be on the high side.';

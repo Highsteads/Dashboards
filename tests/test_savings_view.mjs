@@ -102,7 +102,7 @@ const autumn = note({ filledDays: 94, from: "autumn" });
 check(autumn.includes("About 13 weeks with no record are taken from the matching autumn weeks"), "how much was filled, and from where");
 check(autumn.includes("the same distance the other side of 21 December"), "and by what rule");
 check(autumn.includes("at that day's prices, with any money paid on top"), "and how those days are priced");
-check(autumn.includes("cautious figure"), "spring taken from autumn is cautious");
+check(autumn.includes("The weeks after 21 December are usually sunnier than the ones that mirror them, so treat this as a cautious figure."), "after 21 December taken from before it is cautious");
 const spring = note({ filledDays: 90, from: "spring" });
 check(spring.includes("matching spring weeks") && spring.includes("may be on the high side"), "autumn taken from spring is not called cautious");
 check(!spring.includes("cautious"), "nothing cautious about it");
@@ -118,9 +118,17 @@ check(older.includes("About four weeks with no record are taken from the matchin
 const onlyOld = note({ yearEarlierDays: 1 });
 check(onlyOld.includes("One day with no record, and none for the matching day either, is taken from the same date a year earlier. It counts"), "one day from a year earlier alone");
 check(!onlyOld.includes("last 365 days") && !onlyOld.includes("21 December"), "not called all recorded, and no mirrored fill claimed");
+// 13 days are counted in days, 14 in weeks and only then given a season.
+const thirteen = note({ filledDays: 13, from: "autumn" });
+check(thirteen.includes("13 days with no record are taken from the matching days, ") && !/week|autumn|cautious/.test(thirteen), "13 days stay days, with no season");
+const fourteen = note({ filledDays: 14, from: "autumn" });
+check(fourteen.includes("About two weeks with no record are taken from the matching autumn weeks, ") && fourteen.includes("cautious figure"), "14 days are two weeks");
+const alone = note({ filledDays: 1, from: "autumn" });
+check(alone.includes(" It counts the solar and the saving") && !alone.includes("Each day"), "one day alone counts as it");
+check(note({ filledDays: 2, from: "autumn" }).includes(" Each day counts the solar"), "two days count each");
 const none = note({ saved: null, pv: null, uncoveredDays: 85 });
-check(none.includes("There is no yearly figure yet") && none.includes("about 12 weeks of the year have neither"), "why there is no figure");
-check(note({ saved: null, pv: null, uncoveredDays: 1 }).includes("one day of the year has neither"), "one day has");
+check(none.includes("There is no yearly figure yet") && none.includes("and for about 12 weeks of the year there is no record of either day."), "why there is no figure");
+check(note({ saved: null, pv: null, uncoveredDays: 1 }).includes("for one day of the year there is no record of either day."), "one day without");
 const card = T.payback(reply);
 check(card.includes("matching autumn weeks") && !/best case/.test(card), "the card carries the note, never a best case");
 const noYear = T.payback(Object.assign({}, reply, {
