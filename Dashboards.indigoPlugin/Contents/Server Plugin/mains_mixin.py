@@ -591,6 +591,13 @@ class MainsMixin:
         if volts_old:
             volts = reported_pf = None
         pf, pf_source = self._mains_power_factor(watts, volts, amps, reported_pf)
+        # "Today" and "this month" belong to the date the plug puts on them.
+        dated = str(states.get("energyDate") or "")
+        today = now.date().isoformat()
+        today_of = (dated if dated and dated != today
+                    and self._mains_source(states, self.MAINS_STATE_NAMES["today"]) == "energyKwhToday" else None)
+        month_of = (dated if dated and dated[:7] != today[:7]
+                    and self._mains_source(states, self.MAINS_STATE_NAMES["total"]) == "energyKwhMonth" else None)
         return {
             "id": dev.id, "name": dev.name, "plugin": pid,
             "type": getattr(dev, "deviceTypeId", ""),
@@ -601,6 +608,7 @@ class MainsMixin:
             "pf": pf, "pfSource": pf_source,
             "todayKwh": self._mains_pick(states, self.MAINS_STATE_NAMES["today"]),
             "totalKwh": self._mains_pick(states, self.MAINS_STATE_NAMES["total"]),
+            "todayOf": today_of, "totalMonthOf": month_of,
             "state": state, "why": why,
             "ageSeconds": None if age is None else int(age),
             "ago": self._mains_ago(age) if age is not None else None,

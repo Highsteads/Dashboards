@@ -588,3 +588,26 @@ def test_a_cold_or_failed_look_shows_the_volts_as_now():
     assert P._mains_volts_old_ids() == set()
     P._offpath_swr = lambda key, producer, ttl, fail_ttl, placeholder, on_fail: on_fail("no history")
     assert P._mains_volts_old_ids() == set()
+
+
+# ── "used today" that is another day's ───────────────────────────────────────
+
+def test_a_figure_dated_another_day_is_said_to_be():
+    today = datetime.now().date()
+    old = (today - timedelta(days=1)).isoformat()
+    states = {"powerWatts": 1.0, "energyKwhToday": 1.85, "energyDate": old}
+    row = _row(bare_plugin(), states)
+    assert row["todayOf"] == old and row["todayKwh"] == 1.85
+    assert _row(bare_plugin(), dict(states, energyDate=today.isoformat()))["todayOf"] is None
+    assert _row(bare_plugin(), dict(states, energyDate=""))["todayOf"] is None
+    assert _row(bare_plugin(), {"powerWatts": 1.0, "energyKwhToday": 1.85})["todayOf"] is None
+
+
+def test_a_month_total_dated_another_month_is_said_to_be():
+    today = datetime.now().date()
+    old = (today.replace(day=1) - timedelta(days=1)).isoformat()      # last month, last year in January
+    states = {"powerWatts": 1.0, "energyKwhMonth": 3.0, "energyDate": old}
+    assert _row(bare_plugin(), states)["totalMonthOf"] == old
+    assert _row(bare_plugin(), dict(states, energyDate=today.isoformat()))["totalMonthOf"] is None
+    # A lifetime total has no month.
+    assert _row(bare_plugin(), {"powerWatts": 1.0, "totalEnergy": 3.0, "energyDate": old})["totalMonthOf"] is None

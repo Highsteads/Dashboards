@@ -510,6 +510,20 @@ function renderTrust(d) {
     </section>`;
 }
 
+// The day and month a plug puts on its own counts, when they are not now's.
+function usedLabel(m) {
+    if (!m.todayOf) return "Used today";
+    const d = new Date(m.todayOf + "T12:00:00");
+    return "Used on " + (isNaN(d) ? esc(m.todayOf)
+        : d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", ""));
+}
+function totalLabel(m, source) {
+    if (!/month/i.test(source)) return "Lifetime total";
+    if (!m.totalMonthOf) return "Used this month";
+    const d = new Date(m.totalMonthOf + "T12:00:00");
+    return "Used in " + (isNaN(d) ? esc(m.totalMonthOf) : d.toLocaleDateString("en-GB", { month: "long" }));
+}
+
 function renderEnergy(d) {
     const m = d.meter;
     if (!m) return "";
@@ -548,12 +562,11 @@ function renderEnergy(d) {
         return bits.length ? bits.join(", ") : "under a minute";
     };
 
-    if (src.today) kv("Used today", show(src.today));
+    if (src.today) kv(usedLabel(m), show(src.today));
     // Labelled from WHICH state answered: the fallback list ends at
     // energyKwhMonth, which is a month, and a fixed "Lifetime total" caption
     // called a Shelly's 0.10 kWh month a lifetime.
-    if (src.total) kv(/month/i.test(src.total) ? "Used this month" : "Lifetime total",
-                      show(src.total));
+    if (src.total) kv(totalLabel(m, src.total), show(src.total));
     kv("Since it last restarted", show("totalEnergySinceBoot"));
     if (!used.has("energy")) kv("The meter's own energy counter", show("energy"));
 

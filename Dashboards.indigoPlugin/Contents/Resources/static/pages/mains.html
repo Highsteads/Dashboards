@@ -505,9 +505,23 @@ function meterTile(r, off) {
         <span class="mc-state" title="${gone ? esc(r.why || r.state) : "live"}"><span
           class="dot ${dot}"></span>${gone ? esc(r.why || r.state) : "live"}</span>
         ${gone ? "" : `<span class="mc-today">${
-            has(r.todayKwh) ? num(r.todayKwh, 2) + " kWh today" : ""}</span>`}
+            todayWords(r)}</span>`}
       </div>
     </a>`;
+}
+
+// The plug's own count for a day, named when that day is not today: a plug
+// that has sent nothing since keeps the last day's figure.
+function todayWords(r) {
+    if (!has(r.todayKwh)) return "";
+    const kwh = num(r.todayKwh, 2) + " kWh";
+    if (!r.todayOf) return kwh + " today";
+    const then = new Date(r.todayOf + "T12:00:00"), now = new Date();
+    now.setHours(12, 0, 0, 0);
+    if (isNaN(then)) return kwh + " on " + esc(r.todayOf);
+    const back = Math.round((now - then) / 86400000);
+    return kwh + " on " + then.toLocaleDateString("en-GB",
+        back >= 0 && back <= 6 ? { weekday: "long" } : { day: "numeric", month: "long" });
 }
 
 function renderMeters(rows, off, staleAfter) {

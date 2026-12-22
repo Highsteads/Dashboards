@@ -44,7 +44,7 @@ meter in the house. Neither instrument is calibrated, so this is a distance betw
 not an error. The reference is the Sigenergy inverter, so without SigenEnergyManager this card is
 left out.
 
-**Energy and condition.** Used today, used this month, how long it has been powered, its own
+**Energy and condition.** Used today, used this month (when the plug says its figure is for an earlier day or month, the line names it, as in "Used on Monday 21 December"), how long it has been powered, its own
 temperature, and its Wi-Fi signal — whichever of those the device reports.
 
 **Everything else.** Every raw reading the device publishes, as a table. The whole of what the

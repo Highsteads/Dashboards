@@ -34,7 +34,7 @@ added says "counted in" and the other's name. A meter with no live reading is le
 
 **The meters.** Every meter as its own card, green-bordered while live and red-bordered while not
 answering, each showing its watts, voltage, current and power factor (marked "calc" when worked out
-from watts against volts times amps rather than reported), and its measured offset in the corner. A
+from watts against volts times amps rather than reported), and its measured offset in the corner. A plug's own figure for a day is shown at the foot, naming the day when it is not today's. A
 meter reading exactly 0.0 W still shows volts and amps — it is switched off, not absent. A card leaves out a voltage the meter has not sent for over a week, and a current of nought beside a load that is plainly drawing. The "not
 answering" group at the bottom gives the last value sent and why it stopped: no acknowledgement, or
 its owning plugin is not running.
