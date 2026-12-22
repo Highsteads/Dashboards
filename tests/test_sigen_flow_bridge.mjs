@@ -213,6 +213,13 @@ const SLOTS = [
     const over = T.slotFigures([{ start: "2026-10-28 23:59:00", t: stamp(0, 29), import_kwh: 1 }]);
     checkEq(T.statistics({ ...span, types: ["change"], statistic_ids: [E.statImport] }, over, null)[E.statImport].length, 1,
             "a record belongs to the day its middle is in");
+    // ── and the battery's own figures are used when both are sent ──
+    const both = T.slotFigures([{ t: stamp(1, 0), pv_kwh: 0, import_kwh: 4, home_kwh: 0.5, export_kwh: 0,
+                                  charge_kwh: 4.0, discharge_kwh: 0.5 }])[0];
+    checkEq([both.charge, both.discharge].join(), "4,0.5", "charge and discharge as recorded");
+    const half = T.slotFigures([{ t: stamp(1, 0), import_kwh: 4, home_kwh: 0.5, charge_kwh: null, discharge_kwh: 0.5 }])[0];
+    checkEq([half.charge, half.discharge].join(), "3.5,0", "one missing: the balance, as before");
+    check(/'5minute': 'half-hour'/.test(CARD) && !/'5-minute'/.test(CARD), "the line under the chart says half-hour data");
 }
 
 // ── today is added to week, month, year and lifetime ─────────────────────

@@ -284,19 +284,22 @@
      and start its beginning. Records are not all half an hour long (a
      restart or midnight cuts one short), so each is divided by its own
      length. With no start, or a silly one, it is taken as half an hour.
-     Battery energy is the balance: what came in (solar, import) less what
-     went out (house, export). Positive = charging. */
+     Battery energy is the record's own charge and discharge when both are
+     sent. Otherwise it is the balance: what came in (solar, import) less
+     what went out (house, export). Positive = charging. */
   function slotFigures(slots) {
     return (slots || []).map(function (s) {
       var end = localStamp(s.t);
       if (end === null) return null;
       var pv = num(s.pv_kwh) || 0, imp = num(s.import_kwh) || 0, exp = num(s.export_kwh) || 0, home = num(s.home_kwh) || 0;
       var net = pv + imp - home - exp;
+      var ch = num(s.charge_kwh), dis = num(s.discharge_kwh);
+      if (ch === null || dis === null) { ch = Math.max(0, net); dis = Math.max(0, -net); }
       var begin = localStamp(s.start);
       var len = begin === null ? SLOT_MS : end - begin;
       if (len < 60000 || len > 3 * 3600000) len = SLOT_MS;
       return { start: end - len, end: end, pv: pv, imp: imp, exp: exp, home: home,
-               charge: Math.max(0, net), discharge: Math.max(0, -net), soc: num(s.soc_end) };
+               charge: ch, discharge: dis, soc: num(s.soc_end) };
     }).filter(Boolean).sort(function (a, b) { return a.start - b.start; });
   }
 

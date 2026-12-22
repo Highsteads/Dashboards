@@ -1389,7 +1389,7 @@ class SigenergyFlowCard extends HTMLElement {
                 this._statJson = JSON.stringify(data);
                 download.href = URL.createObjectURL(new Blob([this._statJson], { type: 'application/json' }));
             }
-            this._text('statStatus', buckets.size ? `Estimated split · ${{ '5minute': '5-minute', hour: 'hourly', day: 'daily' }[period]} data` : 'No recorded energy in this range');
+            this._text('statStatus', buckets.size ? `Estimated split · ${{ '5minute': 'half-hour', hour: 'hourly', day: 'daily' }[period]} data` : 'No recorded energy in this range');
             this._drawStat();
         } catch (error) {
             if (request !== this._statRequest) return;
