@@ -82,7 +82,8 @@ test("no readings stays no readings, whatever the level", () => {
 });
 
 test("each status reading rewrites the caption", () => {
-    const at = HTML.indexOf("function update(d) {");
+    const at = HTML.indexOf("function drawStatus(d) {");
+    assert.ok(at > 0);
     assert.match(HTML.slice(at, HTML.indexOf("\n}\n", at)), /\bsetSocCaption\(\);/);
 });
 
