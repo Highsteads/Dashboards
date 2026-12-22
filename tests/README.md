@@ -176,7 +176,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_mcp_tools.py` | Behaviour of the plugin-provided MCP tools (v3.12.0): the |
 | `test_meter_fed_by.py` | Contract test for two things the Plugs and Mains totals got |
 | `test_meter_fed_by_pages.mjs` | The page half of "one plug fed by another" (meterFedBy): the |
-| `test_meter_last_logged.mjs` | The Meter page's 24-hour chart. "Last logged" is the last |
+| `test_meter_last_logged.mjs` | The Meter page's 24-hour charts, run whole: what the page asks |
 | `test_night_check.py` | The Night check page's server side (3.99.0): the nightCheck |
 | `test_nightcheck_view.mjs` | Node contract test for NightCheckView (nightcheck-view.js), |
 | `test_no_orphan_pages.py` | Every page can be reached from another page (v3.33.0). The |

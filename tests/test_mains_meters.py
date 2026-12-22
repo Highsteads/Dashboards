@@ -142,6 +142,9 @@ def test_a_quiet_meter_with_no_fault_is_never_called_stale(P):
     (0, "a moment"), (1, "1 second"), (5, "5 seconds"), (60, "60 seconds"), (120, "2 minutes"),
     (60 * 60, "1 hour"), (2 * 3600, "2 hours"), (86400 * 3, "3 days"),
     (86400, "24 hours"),
+    # Rounded down, like every other age on these pages.
+    (119, "1 minute"), (3599, "59 minutes"), (5460, "1 hour"), (7199, "1 hour"), (172799, "47 hours"),
+    (86400 * 3 - 1, "2 days"),
 ])
 def test_durations_read_the_way_a_person_says_them(P, secs, want):
     assert P._mains_ago(secs) == want

@@ -257,6 +257,27 @@ function hhmm(epoch, withDay) {
 /* ── the sparkline ───────────────────────────────────────────────────────────
    A flat line, a square wave and a slow sag say completely different things
    about what a plug is feeding, which is the whole reason this chart is here. */
+/* What the day's two histories say of the meter itself. Mains voltage is never
+   still for long, so a meter that logged one was there for as long as either
+   figure went on being logged, and was not reporting in any stretch of over an
+   hour when neither was. opens is false when the 24 hours began in such a
+   stretch. One that logged no voltage can be quiet for days and quite well:
+   nothing is said of it. */
+function heardFrom(volts, watts) {
+    const read = r => ((r && r.points) || []).filter(p => has(p.avg));
+    if (!read(volts).length) return {};
+    const earlier = r => (r && r.before && has(r.before.t) ? Number(r.before.t) : 0);
+    const step = Number(volts.bucketSeconds) || 0, silent = [];
+    let to = Math.max(earlier(volts), earlier(watts)), opens = true;
+    read(volts).concat(read(watts)).sort((p, q) => p.t - q.t).forEach((p, i) => {
+        if (to && p.t - to > 3600) {
+            if (i) silent.push([to + 1, p.t + 1]); else opens = false;
+        }
+        to = p.t + step;
+    });
+    return { heard: true, silent, opens };
+}
+
 /* The points come from the Timeline's own rule (chartSeries in
    timeline-views.js): each reading is held until the next one, because the
    logger writes only what changes. The line used to slope from one average to
@@ -265,22 +286,23 @@ function hhmm(epoch, withDay) {
    how says what the page knows of the meter. now: its last reading is one of
    now, so the line runs on to the right-hand edge. A meter that has stopped
    answering, a lamp switched off that never sends a nought, or a voltage last
-   sent weeks ago is not one, and its line stops at its last reading. regular:
-   it reports as a matter of course, so a short silence means no change. One that
-   does not may have been switched off without a word, and a day without a single
-   reading is no reading from any meter, so then only a nought is held. */
+   sent weeks ago is not one, and its line stops at its last reading. The rest
+   comes from heardFrom, for a meter that logged a voltage. One that did not may
+   have been switched off without a word, so of a day it logged nothing in, or
+   the start of one, only a nought is taken as read. */
 function sparkline(res, colourVar, dp, how) {
     const logged = (res.points || []).some(p => has(p.avg));
-    const stands = v => v === 0 || (how.regular && logged);
+    const stands = v => v === 0 || !!how.heard;
     const before = res.before && has(res.before.v) ? Number(res.before.v) : null;
-    const opens = before !== null && stands(before);
-    const S = TimelineViews.chartSeries(Object.assign({}, res, { before: opens ? res.before : null }), Date.now() / 1000);
-    const toNow = !!S.latest && how.now && stands(S.latest.v);
-    let pts = S.pts.filter(p => has(p.avg));
+    const opens = before !== null && how.opens !== false && stands(before);
+    const S = TimelineViews.chartSeries(Object.assign({}, res, { before: opens ? res.before : null, gaps: how.silent || [] }), Date.now() / 1000);
+    const toNow = !!S.latest && how.now && (logged || stands(S.latest.v));
+    let all = S.pts;
     if (!toNow && S.latest) {
         const last = { t: S.lastAt, avg: S.latest.v, min: S.latest.v, max: S.latest.v };
-        pts = last.t < S.start ? [] : pts.filter(p => p.t < last.t).concat([last]);
+        all = last.t < S.start ? [] : all.filter(p => p.t < last.t).concat([last]);
     }
+    const pts = all.filter(p => has(p.avg));
     const since = before === null ? 0 : S.end - res.before.t;
     if (pts.length < 2)
         return `<div class="empty">${pts.length || before === null ? "Not enough history yet to draw a line."
@@ -299,8 +321,16 @@ function sparkline(res, colourVar, dp, how) {
     const x = t => PAD + ((t - t0) / span) * (W - PAD * 2);
     const y = v => PAD + (1 - (v - lo) / (hi - lo)) * (H - PAD * 2);
     const spot = (t, v) => x(t).toFixed(1) + " " + y(v).toFixed(1);
-    const d = "M" + pts.map((p, i) => (i && pts[i - 1].holds ? spot(p.t, pts[i - 1].avg) + " L" : "") + spot(p.t, p.avg)).join(" L");
-    const area = d + ` L${x(pts[pts.length - 1].t).toFixed(1)} ${H - PAD} L${x(pts[0].t).toFixed(1)} ${H - PAD} Z`;
+    // One line for each stretch it was heard from.
+    const runs = [];
+    all.forEach((p, i) => {
+        if (!has(p.avg)) return;
+        if (!i || !has(all[i - 1].avg)) runs.push([]);
+        runs[runs.length - 1].push(p);
+    });
+    const line = r => "M" + r.map((p, i) => (i && r[i - 1].holds ? spot(p.t, r[i - 1].avg) + " L" : "") + spot(p.t, p.avg)).join(" L");
+    const d = runs.map(line).join(" ");
+    const area = runs.map(r => line(r) + ` L${x(r[r.length - 1].t).toFixed(1)} ${H - PAD} L${x(r[0].t).toFixed(1)} ${H - PAD} Z`).join(" ");
     const crossesMidnight =
         DashUI.houseDate(t0 * 1000).toDateString() !== DashUI.houseDate(t1 * 1000).toDateString();
     const mid = (lo + hi) / 2;
@@ -633,7 +663,7 @@ function renderEnergy(d) {
    HTML differed (the hero's "last heard" changes almost every time) replaced
    #content with empty placeholders — the chart lasted one poll, and the pill
    said "loading" for good. renderHistory now emits what was drawn. */
-const _hist = { "hist-watts": "", "hist-volts": "", note: "" };
+const _hist = { "hist-watts": "", "hist-volts": "", note: "", more: "" };
 function renderHistory(id, sources) {
     return `<section class="card">
       <h2>The last 24 hours <span class="pill" id="hist-note">${_hist.note ? esc(_hist.note) : "loading&#8230;"}</span></h2>
@@ -641,8 +671,7 @@ function renderHistory(id, sources) {
       <div id="hist-volts" class="spark-wrap">${_hist["hist-volts"]}</div>
       <div class="note">Averaged into buckets from the logger's own history, which records
       a value only when it changes. A flat line means nothing changed, not that nothing was
-      recorded. The line stops at the last reading when that is not one of now: the meter has
-      stopped answering, or is switched off and never says so.</div></section>`;
+      recorded.<span id="hist-more">${_hist.more}</span></div></section>`;
 }
 
 function renderStates(d) {
@@ -685,10 +714,10 @@ function renderProps(d) {
 
 async function drawHistory(d) {
     const m = d.meter || {}, src = m.sources || {};
-    const live = m.state === "live", regular = !!src.volts;      // the hero's own test for a meter that polls
+    const live = m.state === "live";
     const jobs = [
-        ["hist-watts", src.watts, "Power (W)", "--home-load", 1, { now: live && !has(m.lastKnownWatts), regular }],
-        ["hist-volts", src.volts, "Voltage (V)", "--solar", 1, { now: live && has(m.volts), regular }],
+        ["hist-watts", src.watts, "Power (W)", "--home-load", 1, live && !has(m.lastKnownWatts)],
+        ["hist-volts", src.volts, "Voltage (V)", "--solar", 1, live],
     ];
     let drawn = 0;
     // Looked up AFTER each await, never before: a poll may have repainted
@@ -698,22 +727,31 @@ async function drawHistory(d) {
         const el = document.getElementById(elId);
         if (el) el.innerHTML = html;
     };
-    for (const [elId, state, label, colour, dp, how] of jobs) {
+    // Both histories first: what one says of the meter bears on the other.
+    const got = {};
+    for (const [elId, state] of jobs) {
         if (!state) { put(elId, ""); continue; }
         try {
-            const r = await post("historyQuery",
+            got[elId] = await post("historyQuery",
                 { action: "series", deviceId: DEV_ID, state: state, hours: 24, maxPoints: 180 });
-            put(elId, `<div class="gauge-lab" style="margin-top:10px">${label}</div>`
-                + sparkline(r, colour, dp, how));
-            drawn++;
-        } catch (e) {
-            put(elId, `<div class="gauge-lab" style="margin-top:10px">${label}</div>
-                <div class="empty">${esc(e.message)}</div>`);
-        }
+        } catch (e) { got[elId] = e; }
+    }
+    const meter = heardFrom(got["hist-volts"], got["hist-watts"]);
+    for (const [elId, , label, colour, dp, now] of jobs) {
+        const r = got[elId];
+        if (!r) continue;
+        put(elId, `<div class="gauge-lab" style="margin-top:10px">${label}</div>`
+            + (r instanceof Error ? `<div class="empty">${esc(r.message)}</div>`
+                                  : sparkline(r, colour, dp, Object.assign({ now }, meter))));
+        if (!(r instanceof Error)) drawn++;
     }
     _hist.note = drawn ? "from the logger" : "no history";
     const note = document.getElementById("hist-note");
     if (note) note.textContent = _hist.note;
+    _hist.more = meter.heard && (meter.silent.length || !meter.opens)
+        ? " A gap means the meter was not reporting: its voltage is never still for long, and nothing was logged for over an hour." : "";
+    const more = document.getElementById("hist-more");
+    if (more) more.textContent = _hist.more;
 }
 
 function render(d) {

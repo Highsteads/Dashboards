@@ -176,14 +176,16 @@ class MainsMixin:
             # which is what a parametrised test with no n=1 case looks like.
             return f"{s} second" + ("" if s == 1 else "s")
         # Switch to hours AT the hour: "60 minutes ago" is not how anyone
-        # says it, and the tests caught exactly that.
+        # says it, and the tests caught exactly that. Always rounded down, as
+        # DashUI.ago does for every other age on these pages: an hour and a
+        # half read "2 hours ago" here and "1 hour ago" everywhere else.
         if s < 3600:
-            m = round(s / 60.0)
+            m = s // 60
             return f"{m} minute" + ("" if m == 1 else "s")
         if s < 172800:
-            h = round(s / 3600.0)
+            h = s // 3600
             return f"{h} hour" + ("" if h == 1 else "s")
-        d = round(s / 86400.0)
+        d = s // 86400
         return f"{d} day" + ("" if d == 1 else "s")
 
     @staticmethod
