@@ -52,13 +52,14 @@ FLUX_EXPORT_CODE = "FLUX-EXPORT-23-02-14"
 PERIODS = (("1m", 30), ("3m", 91), ("ytd", None), ("all", None))
 
 
-def period_bounds(key, last):
-    """(start, end) dates for a period ending on `last` ('YYYY-MM-DD')."""
+def period_bounds(key, last, today=None):
+    """(start, end) dates for a period ending on `last` ('YYYY-MM-DD'). "This
+    year" is `today`'s year, so it can start after the last record."""
     end = date.fromisoformat(last)
     if key == "all":
         return None, last
     if key == "ytd":
-        return date(end.year, 1, 1).isoformat(), last
+        return date((today or end).year, 1, 1).isoformat(), last
     days = dict(PERIODS)[key]
     return (end - timedelta(days=days - 1)).isoformat(), last
 
@@ -119,7 +120,9 @@ def build_reply(model, settings, today, rates_note=None):
     last = days[-1]
     periods = {}
     for key, _n in PERIODS:
-        start, end = period_bounds(key, last)
+        start, end = period_bounds(key, last, today)
+        if key == "ytd" and start <= days[0]:
+            continue                  # the same days as "since records began"
         s = model.summary(start, end)
         if not s["days"]:
             continue

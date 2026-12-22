@@ -10,7 +10,7 @@ What the solar panels and battery have saved, worked out step by step from your 
 
 ## Down the page
 
-**What was saved.** The total for the period you pick (the last month, three months, this year, or since records began), and how much of the electricity the house used came from its own panels, straight away or through the battery. The page remembers the period you last picked.
+**What was saved.** The total for the period you pick (the last month, three months, this year, or since records began. "This year" is offered once it has a day on record and the records go back further than 1 January), and how much of the electricity the house used came from its own panels, straight away or through the battery. The page remembers the period you last picked.
 
 **Step by step.** Six bars, each starting where the last one ended. Tap a bar to have it explained in words.
 

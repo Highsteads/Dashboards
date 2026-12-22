@@ -505,7 +505,7 @@ def test_build_reply_carries_every_period_and_the_quote():
     m = model([record("2026-06-01", s)], s)
     r = X.build_reply(m, {"systemCost": 1000, "installDate": "2026-05-30", "quoteAnnualSaving": 500},
                       date(2026, 6, 2))
-    assert set(r["periods"]) == {"1m", "3m", "ytd", "all"}
+    assert set(r["periods"]) == {"1m", "3m", "all"}        # all of it is this year
     assert r["daysBeforeRecords"] == 2
     assert r["quote"]["annualSaving"] == 500
     assert r["payback"]["cost"] == 1000
@@ -1128,3 +1128,24 @@ def test_the_reply_counts_unpriced_days_at_either_end():
                           tz=UTC)
     r = X.build_reply(none, {}, date(2026, 6, 3))
     assert r["empty"] and r["reason"] == "No prices could be found for these days."
+
+
+# ---- 18: "This year" is today's year (3.108.0) --------------------------------
+
+def test_this_year_is_todays_year_and_only_when_it_differs():
+    _, X = mods()
+    assert X.period_bounds("ytd", "2026-12-31", date(2027, 1, 1)) == ("2027-01-01", "2026-12-31")
+    daily, slots = [], []
+    for d in ("2026-12-30", "2026-12-31"):
+        s = day_slots(d, *NO_BATTERY)
+        slots += s
+        daily.append(record(d, s))
+    m = model(daily, slots)
+    # New Year's Day: nothing of 2027 is recorded yet.
+    assert "ytd" not in X.build_reply(m, {}, date(2027, 1, 1))["periods"]
+    # In 2026 the year is every day on record, so it is not offered twice.
+    assert "ytd" not in X.build_reply(m, {}, date(2026, 12, 31))["periods"]
+    s = day_slots("2027-01-01", *NO_BATTERY)
+    m = model(daily + [record("2027-01-01", s)], slots + s)
+    ytd = X.build_reply(m, {}, date(2027, 1, 2))["periods"]["ytd"]
+    assert ytd["days"] == 1 and ytd["first"] == "2027-01-01"
