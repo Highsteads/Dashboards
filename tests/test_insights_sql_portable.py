@@ -35,7 +35,7 @@ def test_no_sql_compares_with_an_empty_identifier():
 
 def test_the_insight_queries_use_the_portable_filter():
     src = "".join(open(p, encoding="utf-8").read() for p in plugin_source_files()
-                  if p.endswith("insights_mixin.py"))
+                  if p.endswith(("insights_mixin.py", "health_mixin.py")))
     assert src.count('CAST("{col}" AS TEXT) != \\\'\\\'') == 2
 
 
