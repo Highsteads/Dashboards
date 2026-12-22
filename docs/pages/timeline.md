@@ -139,7 +139,8 @@ that many hours ago, bounded by row id at both ends. Timestamps are stored in UT
 ## Diary
 
 The notable lines from the Indigo event log: locks and door codes, doors, leaks and safety events,
-plugin restarts. When there is nothing, it says so, and its empty line is the whole editorial
+plugin restarts. Lines are joined, with a count, only when their words are exactly the same, so
+each line shows the time it was said. When there is nothing, it says so, and its empty line is the whole editorial
 policy: *"A script talking to itself does not."* Refreshes every 30 seconds while open.
 
 Data: `activityFeed`. The automation list that used to sit beside the diary is now on the

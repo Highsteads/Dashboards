@@ -2970,10 +2970,11 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
                 # and nothing scrubbed the Diary (review 26-11-2026).
                 shown = self._scrub_codes(msg) if cat == "lock" else msg
                 disp = (shown[:self._ACTIVITY_MAX_MSG - 1] + "…") if len(shown) > self._ACTIVITY_MAX_MSG else shown
-                # Collapse repeats the same way alerts do: digits normalised in
-                # the KEY only, so "Door locked manually [Node: 44]" three times
-                # is one row with a count rather than three identical rows.
-                dkey = base_src + "|" + cat + "|" + re.sub(r"\d+", "#", msg)[:80]
+                # Join only lines whose words are exactly the same, so the
+                # words on a row always belong to the time on it. Masking the
+                # digits, as the alerts do, gave "Started plugin ... 5.153.0"
+                # the time 5.153.1 started. The key is never sent.
+                dkey = base_src + "|" + cat + "|" + msg
                 d = diary_seen.get(dkey)
                 if d is None:
                     diary_seen[dkey] = {"time": hhmm, "epoch": epoch, "src": base_src,

@@ -113,3 +113,30 @@ def test_a_day_still_running_says_how_far_it_was_read(tmp_path, monkeypatch):
 def test_a_finished_day_is_known_to_its_end(tmp_path, monkeypatch):
     out, _ = _day_built_at(tmp_path, monkeypatch, "2026-07-10", "2026-07-11 09:00:00")
     assert out["builtMin"] == 1440
+
+
+# -- the diary joins only identical lines (21-12 review) ----------------------
+
+def test_the_diary_keeps_each_line_with_its_own_time(monkeypatch):
+    from datetime import datetime, timedelta
+    import indigo
+    from conftest import load_plugin_module
+    load_plugin_module()
+    base = datetime.now().replace(second=0, microsecond=0) - timedelta(hours=1)
+
+    def row(minute, source, message, type_val=0):
+        return {"TimeStamp": base + timedelta(minutes=minute), "TypeStr": source,
+                "Message": message, "TypeVal": type_val}
+
+    rows = [row(0, "Application", 'Started plugin "Example 1.2.0"'),
+            row(1, "Hall Lock", "Door locked manually [Node: 44]"),
+            row(2, "Hall Lock", "Door locked manually [Node: 44]"),
+            row(3, "Application", 'Started plugin "Example 1.2.1"'),
+            row(4, "Hall Lock", "Door locked manually [Node: 44]")]
+    monkeypatch.setattr(indigo.server, "getEventLogList", lambda **kw: rows, raising=False)
+    diary = bare_plugin()._activity_events()[1]
+    at = lambda minute: (base + timedelta(minutes=minute))
+    got = {(d["msg"], d["count"], d["epoch"]) for d in diary}
+    assert got == {('Started plugin "Example 1.2.0"', 1, time.mktime(at(0).timetuple())),
+                   ('Started plugin "Example 1.2.1"', 1, time.mktime(at(3).timetuple())),
+                   ("Door locked manually [Node: 44]", 3, time.mktime(at(4).timetuple()))}
