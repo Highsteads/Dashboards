@@ -374,8 +374,10 @@ def test_a_29_february_with_nothing_to_stand_in_takes_the_28th_a_year_earlier():
     days["2027-02-28"] = (700.0, 26.0)
     y = M.project_year(days)
     assert y["uncoveredDays"] == 0
-    # 28 and 29 February 2028 both fall back on 28 February 2027.
-    assert y["saved"] == pytest.approx(365 * 7.0 + 2 * 693.0)
+    # 29 February 2028 and 12 October 2027 (70 days either side) both go back a
+    # year. There is no 29 February 2027, so the 28th stands for it.
+    assert y["yearEarlierDays"] == 2
+    assert y["saved"] == pytest.approx(365 * 7.0 + 693.0)
 
 
 def test_no_figure_while_any_day_has_nothing_to_stand_in_for_it():
