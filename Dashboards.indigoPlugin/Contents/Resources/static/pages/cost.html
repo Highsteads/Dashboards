@@ -1276,9 +1276,14 @@ async function refreshWeekCompare() {
       return '<span class="wow-delta ' + (good ? 'good' : 'bad') + '">'
         + (up ? '&#9650;' : '&#9660;') + ' ' + Math.abs(pct).toFixed(0) + '%</span>';
     };
+    /* A free hour's credit is in the net, so a table that holds one shows it:
+       without its own row the columns do not add up. No percentage on it, as
+       a credit now and then has no trend. */
+    const credit = [cur, prev].concat(haveYear ? [yr] : []).some(w => w.free > 0);
     const ROWS = [
       { label: 'Electric bill &asymp;', field: 'bill', good: false },
       { label: 'Export earned',         field: 'exp',  good: true  },
+      ...(credit ? [{ label: 'Free hours credit', field: 'free', once: true }] : []),
       { label: 'Net position',          field: 'net',  good: true  },
     ];
     // Say how many days a window actually holds when it is short: a 7-day
@@ -1288,7 +1293,7 @@ async function refreshWeekCompare() {
     for (const m of ROWS) {
       html += '<tr><td>' + m.label + '</td>'
         + '<td><strong>' + cell(cur, m.field) + '</strong> '
-        + chip((cur.found && cur.found === prev.found) ? cur[m.field] : null, prev.found ? prev[m.field] : null, m.good) + '</td>'
+        + (m.once ? '' : chip((cur.found && cur.found === prev.found) ? cur[m.field] : null, prev.found ? prev[m.field] : null, m.good)) + '</td>'
         + '<td>' + cell(prev, m.field) + '</td>'
         + '<td>' + (haveYear ? cell(yr, m.field) : '&#8212;') + '</td></tr>';
     }

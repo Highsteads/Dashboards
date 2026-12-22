@@ -973,7 +973,7 @@
             out.push({ level: "warn", href: "system-health.html",
                 title: nm && lowBatt === 1 ? `The battery in ${nm[0]} is running low` : `${n(lowBatt, "battery is", "batteries are")} running low`,
                 detail: (nm && lowBatt > 1 ? andJoin(nm) + ". " : "")
-                    + `${dev.lowPct || 20}% or under in the last two days, or the device says so itself.` });
+                    + `${dev.lowPct || 20}% or under${dev.lowPast === false ? "" : " in the last two days"}, or the device says so itself.` });
         }
         const ins = src.insights;
         if (ins && ins.ok && !ins.building) {
@@ -991,6 +991,7 @@
         const cc = window.CAMERA_CONFIG || {};
         const low = (LOWBATT && LOWBATT.items) || [];
         const devices = DEVCOUNTS && { ...DEVCOUNTS, lowBatt: low.length, lowPct: LOWBATT && LOWBATT.threshold,
+                                       lowPast: !(LOWBATT && LOWBATT.history === false),
                                        lowNames: low.map(x => String(x.name || "")) };
         const items = attentionItems({ devices, log: LOGFEED, cams: CAMHEALTH,
                                        camService: CAMSERVICE,

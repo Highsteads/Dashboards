@@ -50,7 +50,8 @@ charts over the last 30 settled days: daily bill against export earnings as pair
 running net as a line, where above the axis means export has covered the bills.
 
 **Week on week.** Electric bill, export earned and net for the last seven days against the previous
-seven and the same week last year, with the percentage change.
+seven and the same week last year, with the percentage change. A week with a free hours credit in it
+adds a line for the credit, which is in the net.
 
 **Grid events.** Where the energy plugin takes part in demand-response events: available to
 withdraw, lifetime earnings, this month, and earnings from events alone, then every window announced

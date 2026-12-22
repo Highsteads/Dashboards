@@ -141,8 +141,28 @@ def test_without_history_the_current_reading_decides(monkeypatch):
                          _batt(4, native=5, enabled=False), _batt(5, native=5, name="Old NOT USED")])
     p = bare_plugin()
     p.pluginPrefs = {}
-    out = p._low_batteries(20)
+    told = {}
+    out = p._low_batteries(20, told)
     assert [(d["id"], d["battery"], d["alarm"]) for d in out] == [(3, None, True), (1, 20, False)]
+    assert told == {"history": False}        # so no page speaks for the last two days
+    assert p._device_health()["low_batt_history"] is False
+
+
+def test_two_days_are_vouched_for_only_when_every_battery_was_read(run, monkeypatch):
+    load_plugin_module()
+    import health_mixin
+    told = {}
+    cls = health_mixin.HealthMixin
+    real = cls._low_batteries
+    monkeypatch.setattr(cls, "_low_batteries", lambda self, t, _told=None: real(self, t, told))
+    run([_batt(1, native=50)], {1: [(70, 50)]})
+    assert told == {"history": True}
+
+    def broken(self, hist, conn, dev_id, native, since):
+        raise ValueError("no table")
+    monkeypatch.setattr(cls, "_battery_history", broken)
+    assert run([_batt(1, native=50)], {1: [(70, 50)]}) == {}
+    assert told == {"history": False}
 
 
 def test_system_health_uses_the_same_list(monkeypatch):
@@ -151,7 +171,7 @@ def test_system_health_uses_the_same_list(monkeypatch):
     monkeypatch.setattr(health_mixin.indigo, "devices", [])
     p = bare_plugin()
     p.pluginPrefs = {}
-    p._low_batteries = lambda t: [{"id": 9, "battery": 20, "now": 50, "threshold_seen": t}]
+    p._low_batteries = lambda t, told=None: [{"id": 9, "battery": 20, "now": 50, "threshold_seen": t}]
     assert p._device_health()["low_battery"][0]["threshold_seen"] == 20
 
 

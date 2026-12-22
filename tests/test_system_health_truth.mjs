@@ -64,6 +64,16 @@ checkEq("a real fault still outranks a missed check", [real.worst, real.verdict]
 check("the page draws its chips from this", /healthIssues\(d\)/.test(page) && !/Memory OK<\/span><span class="chip good">\$\{I\("gear"\)\} Load OK/.test(page));
 check("swap is no longer called the real pressure signal", !/the real pressure signal/.test(page));
 
+console.log("\nsystem health: what the low-battery list may claim");
+vm.runInContext(extractFn(page, "lowBattWords"), ctx);
+const words = d => { ctx.__d = d; return JSON.parse(JSON.stringify(vm.runInContext("lowBattWords(__d)", ctx))); };
+const seen = { span: "≤ 25% in the last two days", none: "Every battery device has stayed above 25% for the last two days." };
+checkEq("two days read, two days spoken for", words({ low_batt_pct: 25, low_batt_history: true }), seen);
+checkEq("an older server that does not say reads as before", words({ low_batt_pct: 25 }), seen);
+checkEq("no history, only now", words({ low_batt_history: false }),
+        { span: "≤ 20% now", none: "Every battery device is above 20% now. The last two days could not be looked up." });
+check("the page draws both from it", /\$\{lowBattWords\(dev\)\.span\}/.test(page) && /\$\{lowBattWords\(dev\)\.none\}/.test(page));
+
 console.log("\ncost page: the two halves of the saving add up");
 const cost = read("cost.html");
 const cctx = vm.createContext({ console });

@@ -151,6 +151,24 @@ console.log("\n== week on week ==");
   const t = p.get("wow-table").innerHTML;
   ok("week table is drawn", t.includes("Net position") && t.includes("&pound;0.00"));
   ok("week table has no minus on nought", !t.includes("&#8722;"));
+  ok("no credit, no line for one", !t.includes("Free hours credit"));
+
+  /* A credit in the net has a line of its own, so each column adds up. */
+  const week = { found: 7, standingKnown: 7, rateKnown: 7 };
+  const table = async (cur, prev, yr) => {
+    p.ctx.DashCalc.winMoney = (map, at, back) => ({ ...week, ...(back === 0 ? cur : back === 7 ? prev : yr) });
+    await p.ctx.refreshWeekCompare();
+    return p.get("wow-table").innerHTML;
+  };
+  const plain = { bill: 30, exp: 10, free: 0, net: -20 }, paid = { bill: 42.44, exp: 19.73, free: 6.14, net: -16.57 };
+  const none = { found: 0, bill: 0, exp: 0, free: 0, net: 0 };
+  const row = (h) => (h.match(/<tr><td>Free hours credit<\/td>.*?<\/tr>/) || [""])[0];
+  const before = row(await table(plain, paid, none));
+  ok("a credit in the week before is shown", before.includes("<strong>&pound;0.00</strong>") && before.includes("<td>&pound;6.14</td>"));
+  ok("with no percentage beside it", !before.includes("wow-delta"));
+  ok("and a credit this week", row(await table(paid, plain, none)).includes("<strong>&pound;6.14</strong>"));
+  ok("a year ago counts only when its column is drawn",
+     row(await table(plain, plain, { ...paid, found: 4 })) === "" && row(await table(plain, plain, paid)).includes("&pound;6.14"));
   p.ctx.renderMonth({ whole_house: { month: { days: 2, bill_gbp: 5, export_gbp: 1, net_gbp: -4 } } });
   p.ctx.renderMonth({ whole_house: { month: null } });
   ok("an empty export tile keeps its green", p.get("m-export").className === "mt-val good");

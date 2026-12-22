@@ -65,6 +65,9 @@ console.log("\neach source speaks in words");
     const named = items({ devices: { errors: 1, lowBatt: 2, errNames: ["Hall Lamp"], lowNames: ["Porch PIR", "Loft PIR"] } });
     checkEq("one device in error is named", named[0].title, "Hall Lamp is reporting an error");
     checkEq("two low batteries are listed by name", named[1].detail, "Porch PIR and Loft PIR. 20% or under in the last two days, or the device says so itself.");
+    checkEq("two days are not claimed when they could not be read",
+            items({ devices: { lowBatt: 2, lowNames: ["Porch PIR", "Loft PIR"], lowPast: false } })[0].detail,
+            "Porch PIR and Loft PIR. 20% or under, or the device says so itself.");
     const one = items({ devices: { lowBatt: 1, lowNames: ["Porch PIR"] } });
     checkEq("one low battery is named", one[0].title, "The battery in Porch PIR is running low");
     const many = items({ devices: { errors: 4, errNames: ["a", "b", "c", "d"] } });
@@ -163,6 +166,11 @@ console.log("\nthe chip and its list");
     c.renderAttention();
     check("the server's list is shown by name, with its threshold",
           /Porch PIR and Loft PIR\. 25% or under in the last two days/.test(els["attention-panel"].innerHTML),
+          els["attention-panel"].innerHTML);
+    c.set("batt", { ok: true, threshold: 25, history: false, items: [{ name: "Porch PIR" }, { name: "Loft PIR" }] });
+    c.renderAttention();
+    check("and without its two days when the server could not read them",
+          /Porch PIR and Loft PIR\. 25% or under, or the device/.test(els["attention-panel"].innerHTML),
           els["attention-panel"].innerHTML);
 }
 

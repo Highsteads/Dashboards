@@ -392,16 +392,21 @@ class HealthMixin:
                 held = None
         return held
 
-    def _low_batteries(self, threshold):
+    def _low_batteries(self, threshold, told=None):
         """[{id, name, plugin, battery, now, alarm}] for every enabled device
         whose battery is low. `battery` is the lowest reading still standing
-        and `now` the current one. Without history the current one decides."""
+        and `now` the current one. Without history the current one decides,
+        and `told` (a dict) is given {"history": False}: a page must not then
+        speak for the last two days."""
         since = time.time() - self._BATT_HOLD_HOURS * 3600
+        told = {} if told is None else told
+        told["history"] = True
         hist = conn = None
         try:
             hist = self._history()
             conn = hist.connect()
         except Exception as exc:
+            told["history"] = False
             self.logger.debug(f"[Battery] no history: {exc}")
         out = []
         try:
@@ -417,6 +422,7 @@ class HealthMixin:
                         try:
                             readings = self._battery_history(hist, conn, d.id, native, since)
                         except Exception as exc:
+                            told["history"] = False
                             self.logger.debug(f"[Battery] history of {d.id}: {exc}")
                     held = self._held_low(readings, now_pct, threshold)
                 if held is None and not alarm:
@@ -440,7 +446,8 @@ class HealthMixin:
 
     def handleLowBatteries(self, action, dev=None, callerWaitingForResult=True):
         """POST /message/com.clives.indigoplugin.dashboards/lowBatteries/
-        Bearer-authed by IWS. Returns {ok, threshold, items, built, ageSec}.
+        Bearer-authed by IWS. Returns {ok, threshold, items, history, built,
+        ageSec}. history is false when the last two days could not be read.
         Answers at once from a 5-minute cache and says {building: true} until
         the first build. A list past its five minutes is still sent while the
         next is built, so it says how old it is."""
@@ -450,8 +457,10 @@ class HealthMixin:
 
         def build():
             threshold = self._low_battery_threshold()
+            told = {}
+            items = self._low_batteries(threshold, told)
             return {"ok": True, "threshold": threshold, "built": time.time(),
-                    "items": self._low_batteries(threshold)}
+                    "items": items, "history": told.get("history", True)}
 
         reply = self._offpath_swr(
             "lowbatt", build, ttl=300, fail_ttl=60,
@@ -576,7 +585,8 @@ class HealthMixin:
                             "pluginEnabled": plugin_enabled})
 
         in_error.sort(key=lambda x: x["name"].lower())
-        low_batt = self._low_batteries(low_batt_pct)
+        told = {}
+        low_batt = self._low_batteries(low_batt_pct, told)
         stale.sort(key=lambda x: -x["age_hours"])
         plugins.sort(key=lambda x: (-x["count"], x["name"].lower()))
 
@@ -587,6 +597,7 @@ class HealthMixin:
             "disabled":     total - enabled,
             "stale_hours":  stale_hours,
             "low_batt_pct": low_batt_pct,
+            "low_batt_history": told.get("history", True),
             "in_error":     in_error[:50],
             "low_battery":  low_batt[:50],
             "stale":        stale[:30],
