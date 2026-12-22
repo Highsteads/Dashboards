@@ -196,6 +196,7 @@ console.log("\na radiator's own flag or heat demand is believed (F-126)");
     // the smallest demands in the recorded week, and a setting held only in the states
     checkEq("a demand of 9 counts", words(warm({ heatDemand: 9 })), "Calling for heat, 9%");
     checkEq("and of 10", words(warm({ heatDemand: 10 })), "Calling for heat, 10%");
+    checkEq("anything above nought counts", words(warm({ heatDemand: 1 })), "Calling for heat, 1%");
     checkEq("the figure is a whole number", words(warm({ heatDemand: 66.6 })), "Calling for heat, 67%");
     const statesOnly = { id: 32, name: "Porch", states: { temperatureInput1: 19, setpointHeat: 18, heatDemand: 25 } };
     check("a setting held only in the states is a radiator's setting", Z.heating(statesOnly) === true && Z.knowsDemand(statesOnly) === true);
