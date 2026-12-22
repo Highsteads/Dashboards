@@ -1356,12 +1356,18 @@
         const lastM    = parseFloat(cst.lastCycleMinutes);
         const lastKwh  = parseFloat(cst.lastCycleEnergyKwh);
         const lastPk   = parseFloat(cst.lastCyclePeakWatts);
-        const lastCost = parseFloat(cst.lastCycleCostGbp);
+        // The cost in pence. The ".ui" text is made from the unrounded cost, so
+        // it wins over the number where the two agree; a dash there is unknown.
+        const costUi   = String(cst["lastCycleCostGbp.ui"] || "").trim();
+        const uiPounds = /^£\d+(\.\d+)?$/.test(costUi) ? Number(costUi.slice(1)) : NaN;
+        let lastCost   = costUi === "—" ? NaN : parseFloat(cst.lastCycleCostGbp);
+        if (Math.abs(uiPounds - lastCost) <= 0.0051) lastCost = uiPounds;
+        const lastPence = Math.round(lastCost * 100);
         const lastParts = [];
         if (isFinite(lastM)   && lastM   > 0) lastParts.push(`${lastM.toFixed(0)} min`);
         if (isFinite(lastPk)  && lastPk  > 0) lastParts.push(`peak ${lastPk.toFixed(0)} W`);
         if (isFinite(lastKwh) && lastKwh > 0) lastParts.push(`${lastKwh.toFixed(2)} kWh`);
-        if (isFinite(lastCost) && lastCost > 0) lastParts.push(`£${lastCost.toFixed(2)}`);
+        if (lastPence > 0) lastParts.push(lastPence < 100 ? `${lastPence}p` : `£${(lastPence / 100).toFixed(2)}`);
         const lastLine = lastParts.length ? `Last cycle · ${lastParts.join(" · ")}` : "";
 
         // A fridge says whether its compressor is running beside the watts.
