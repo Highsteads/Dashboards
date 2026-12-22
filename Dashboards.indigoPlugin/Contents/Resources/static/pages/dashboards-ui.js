@@ -130,6 +130,12 @@
     return new Date(y[0], y[1] - 1, y[2], Math.floor(p.min / 60), p.min % 60, real.getSeconds());
   }
 
+  /* ' 2026' when that year is not the house's current one, else ''. For a
+     date read out without its year (F-199). */
+  function yearTail(year, nowMs) {
+    return Number(year) === houseDate(nowMs == null ? Date.now() : nowMs).getFullYear() ? '' : ' ' + year;
+  }
+
   /* What the Flux controller is doing, while it holds the inverter (3.74.0,
      with SigenEnergyManager 5.148.0, which sends status.flux). The manager's
      own decision reads "self consumption" all through a Flux charge or
@@ -2760,6 +2766,7 @@
     serverTime: serverTime,
     serverNow: serverNow,
     houseDate: houseDate,
+    yearTail: yearTail,
     fluxDoing: fluxDoing,
     noteOpenSince: noteOpenSince,
     openFor: openFor,

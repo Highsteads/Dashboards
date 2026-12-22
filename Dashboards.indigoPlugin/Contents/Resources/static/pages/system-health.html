@@ -411,6 +411,7 @@ function render(d) {
         ram.used_pct, ramCls, ramNote);
     const bootTxt = mac.boot_epoch
         ? DashUI.houseDate(mac.boot_epoch * 1000).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+          + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(DashUI.houseDate(mac.boot_epoch * 1000).getFullYear()) : "")
         : null;
     html += `<div style="margin-top:6px">`;
     html += `<div class="kv"><span>Load average</span><b>${load.length ? load.map(x => num(x,2)).join("  /  ") : "—"}</b></div>`;

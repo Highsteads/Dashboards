@@ -60,16 +60,28 @@
     return Math.abs(x).toFixed(1) + 'p';
   }
 
-  function dateWords(iso, withYear) {
+  /* ' 2026' when that year is not the house's current one (F-199). */
+  function yearTail(year, nowMs) {
+    var ui = root.DashUI;
+    if (ui && ui.yearTail) return ui.yearTail(year, nowMs);
+    return Number(year) === new Date(nowMs == null ? Date.now() : nowMs).getFullYear() ? '' : ' ' + year;
+  }
+
+  function dateWords(iso, withYear, nowMs) {
     if (!iso) return '';
     var p = String(iso).split('-');
     var s = Number(p[2]) + ' ' + MONTHS[Number(p[1]) - 1];
-    return withYear ? s + ' ' + p[0] : s;
+    return withYear ? s + ' ' + p[0] : s + yearTail(p[0], nowMs);
   }
 
-  function shortDate(iso) {
+  // Day and month alone, for a chart's axis.
+  function axisDate(iso) {
     var p = String(iso).split('-');
     return Number(p[2]) + ' ' + SHORT[Number(p[1]) - 1];
+  }
+
+  function shortDate(iso, nowMs) {
+    return axisDate(iso) + yearTail(String(iso).split('-')[0], nowMs);
   }
 
   function monthYear(iso) {
@@ -423,7 +435,7 @@
       var ui = root.DashUI, ms = d.rates.fetched * 1000;
       var when = ui && ui.houseDate ? ui.houseDate(ms) : new Date(ms);
       lines.push('Standard prices are Octopus\'s own published Flexible Octopus and Outgoing Octopus prices' +
-        ((d.rates.products || {}).region ? ' for region ' + esc(d.rates.products.region) : '') + ', read ' + when.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) +
+        ((d.rates.products || {}).region ? ' for region ' + esc(d.rates.products.region) : '') + ', read ' + when.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) + yearTail(when.getFullYear()) +
         (d.rates.stale ? ', the last copy, because Octopus could not be reached since' : '') + '.');
     }
     return '<section class="card" aria-label="How this is worked out"><div class="card-title">How this is worked out</div>' +
@@ -491,7 +503,7 @@
         },
         scales: {
           x: { grid: { display: false }, ticks: { color: muted, maxTicksLimit: 8, autoSkip: true,
-               callback: function (_v, i) { return shortDate(weeks[i].week); } } },
+               callback: function (_v, i) { return axisDate(weeks[i].week); } } },
           y: { min: 0, grid: { color: grid }, ticks: { color: muted, maxTicksLimit: 5, callback: function (v) { return gbp(v); } } },
           y2: { min: 0, position: 'right', grid: { display: false },
                 ticks: { color: muted, maxTicksLimit: 5, callback: function (v) { return v + ' kWh'; } } },

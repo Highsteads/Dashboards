@@ -515,13 +515,15 @@ function usedLabel(m) {
     if (!m.todayOf) return "Used today";
     const d = new Date(m.todayOf + "T12:00:00");
     return "Used on " + (isNaN(d) ? esc(m.todayOf)
-        : d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", ""));
+        : d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", "")
+        + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(d.getFullYear()) : ""));
 }
 function totalLabel(m, source) {
     if (!/month/i.test(source)) return "Lifetime total";
     if (!m.totalMonthOf) return "Used this month";
     const d = new Date(m.totalMonthOf + "T12:00:00");
-    return "Used in " + (isNaN(d) ? esc(m.totalMonthOf) : d.toLocaleDateString("en-GB", { month: "long" }));
+    return "Used in " + (isNaN(d) ? esc(m.totalMonthOf) : d.toLocaleDateString("en-GB", { month: "long" })
+        + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(d.getFullYear()) : ""));
 }
 
 function renderEnergy(d) {

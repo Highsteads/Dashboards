@@ -187,4 +187,70 @@ process.env.TZ = HOME_TZ || "Europe/London";
           read("timeline.html").includes('DashUI.serverTime(ymd(selDate) + " 00:00")'));
 }
 
+// ── F-199: a date from another year says which ─────────────────────────
+{
+    process.env.TZ = "Europe/London";
+    const jan = Date.UTC(2027, 0, 2, 12, 0), dec = Date.UTC(2026, 11, 22, 12, 0);
+    const w = world(LONDON, ["dashboards-ui.js", "energy-calc.js", "savings-view.js", "recordings-view.js", "flow-popups.js"]);
+    const tail = w.DashUI.yearTail || (() => undefined);
+    check("F-199 no year for this year", tail(2027, jan) === "" && tail("2026", dec) === "");
+    check("F-199 a year for another", tail("2026", jan) === " 2026");
+    check("F-199 the year turns at the house's midnight",
+          world(LONDON).DashUI.yearTail && world({ serverTz: "Australia/Perth" }).DashUI.yearTail(2026, Date.UTC(2026, 11, 31, 20, 0)) === " 2026");
+    const words = w.SavingsView._t.dateWords;
+    check("F-199 Savings carries last year", words("2026-03-27", false, jan) === "27 March 2026");
+    check("F-199 and not this one", words("2026-03-27", false, dec) === "27 March" && words("2027-01-01", false, jan) === "1 January");
+    check("F-199 a year asked for is not said twice", words("2026-03-27", true, jan) === "27 March 2026");
+    const C = w.DashCalc;
+    const row = C.sessionHistoryRows([{ start: "2026-12-21T17:00:00+00:00", end: "2026-12-21T18:00:00+00:00",
+        direction: "TURN_UP", results: "SUCCESS", results_set_at: "2026-12-22T10:00:00+00:00" }], jan)[0];
+    check("F-199 a session from last year says so", /2026/.test(row.when) && /2026/.test(row.scored));
+    const credit = [{ date: "2026-12-20", state: "paid", paid_p: 100, start: "2026-12-20T11:00:00+00:00",
+        end: "2026-12-20T12:00:00+00:00", credits: [{ posted: "2026-12-21T12:00:00+00:00" }] }];
+    const late = C.freeHourCreditLines(credit, jan)[0], same = C.freeHourCreditLines(credit, dec)[0];
+    check("F-199 a free hour from last year says so", /2026/.test(late.head) && /2026/.test(late.text));
+    check("F-199 and not in its own year", !/2026/.test(same.head + same.text));
+    const other = C.freeHourCreditLines([Object.assign({}, credit[0], { state: "awaiting",
+        other_credits: [{ posted: "2026-12-21T12:00:00+00:00", amount_p: 5 }] })], jan)[0];
+    check("F-199 another credit too", /2026/.test(other.others));
+    const rec = w.RecordingsView.dayWords;
+    check("F-199 a recording from last year", rec("2026-12-20", "2027-01-02") === "Sunday 20 December 2026");
+    check("F-199 a recording from this year", rec("2026-12-12", "2026-12-14") === "Saturday 12 December");
+    const flow = w.FlowPopups._t.dayWords;
+    check("F-199 a power cut from last year", flow(Date.UTC(2026, 11, 20, 12), jan) === "20 December 2026");
+    check("F-199 a power cut from this year", flow(Date.UTC(2026, 11, 12, 12), dec) === "12 December");
+
+    const al = world(LONDON);
+    vm.runInContext(fn(read("alerts.html"), "alertWhen"), al);
+    const when = (d, n) => String(al.alertWhen(d, n));
+    const today = new Date(2026, 11, 22, 9, 0);
+    check("F-199 an alert five days old: the weekday", when(new Date(2026, 11, 17, 16, 27), today) === "Thu 16:27");
+    check("F-199 six days old: the date as well", when(new Date(2026, 11, 16, 16, 27), today) === "Wed 16 Dec 16:27");
+    check("F-199 a week old", when(new Date(2026, 11, 15, 16, 27), today) === "Tue 15 Dec 16:27");
+    check("F-199 last year's", when(new Date(2026, 11, 31, 8, 5), new Date(2027, 0, 1, 9, 0)) === "Thu 31 Dec 2026 08:05");
+    check("F-199 both alert lists use it", (read("alerts.html").match(/alertWhen\(/g) || []).length === 3);
+
+    // The one-line makers of a date, run against a house clock a year on.
+    const later = world(LONDON);
+    later.DashUI.yearTail = y => (Number(y) === 2027 ? "" : " " + y);
+    vm.runInContext("var pad=n=>String(n).padStart(2,'0'); var esc=DashUI.esc; var CARRY_OLD_DAYS=7;"
+        + "function has(v){return v!=null&&v!==''} function num(v,p){return Number(v).toFixed(p)}"
+        + fn(read("cost.html"), "fmtDate") + fn(read("plugs.html"), "dayWords") + fn(read("meter.html"), "usedLabel")
+        + fn(read("meter.html"), "totalLabel") + fn(read("mains.html"), "todayWords")
+        + "function houseToday(){return new Date(2027,0,2,12)}" + fn(read("timeline.html"), "dayLabel")
+        + fn(read("timeline.html"), "carriedSince") + fn(read("timeline-views.js"), "presenceAge").replace("PRESENCE_OLD_S", "0"), later);
+    check("F-199 Cost", /2026/.test(later.fmtDate("2026-12-20")) && !/2027/.test(later.fmtDate("2027-01-01")));
+    check("F-199 Plugs", /2026/.test(later.dayWords("2026-12-20")));
+    check("F-199 a meter's day", /20 December 2026$/.test(later.usedLabel({ todayOf: "2026-12-20" })));
+    check("F-199 a meter's month", later.totalLabel({ totalMonthOf: "2026-11-30" }, "month") === "Used in November 2026");
+    check("F-199 Mains", / 2026$/.test(later.todayWords({ todayKwh: 1, todayOf: "2026-03-03" })));
+    check("F-199 the Timeline's day", /2026/.test(later.dayLabel(new Date(2026, 11, 20, 12))));
+    check("F-199 the Timeline's on since",
+          /2026/.test(later.carriedSince({ onSince: Date.UTC(2026, 11, 1) / 1000 }, [0, 10], Date.UTC(2027, 0, 2) / 1000).words));
+    check("F-199 presence last built", /2026/.test(later.presenceAge({ ageSeconds: 99999, generatedLocal: "2026-12-20 10:00" }).words));
+    check("F-199 the rest of the pages ask",
+          ["system-health.html", "timeline-views.js", "savings-view.js"].every(f => /yearTail\(/.test(read(f))));
+    process.env.TZ = HOME_TZ || "Europe/London";
+}
+
 done();

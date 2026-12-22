@@ -8,7 +8,7 @@ nav_order: 1
 
 ![The hub](../screenshots/index.png)
 
-*Times and dates read by the house's clock on every page, on a phone set to another time zone too. The "Updated" time at the top is your own device's.*
+*Times and dates read by the house's clock on every page, on a phone set to another time zone too. The "Updated" time at the top is your own device's. A date from another year carries its year, and an alert six days old or more carries its date.*
 
 *Earlier layout shown above. Camera names, picture ages and the new view controls were added in 3.65.0.*
 

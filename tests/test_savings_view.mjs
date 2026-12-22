@@ -19,7 +19,13 @@ import { checkOk as check, checkEq as eqLabelFirst, done } from "./lib/check.mjs
 const checkEq = (got, want, label) => eqLabelFirst(label, got, want);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
-const ctx = {};
+// Today is pinned: a date from another year reads with its year (F-199).
+const PINNED = Date.UTC(2026, 10, 21, 12);
+class PinnedDate extends Date {
+  constructor(...a) { super(...(a.length ? a : [PINNED])); }
+  static now() { return PINNED; }
+}
+const ctx = { Date: PinnedDate };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(PAGES, "savings-view.js"), "utf8"), ctx);

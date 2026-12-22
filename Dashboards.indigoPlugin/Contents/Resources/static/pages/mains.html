@@ -530,7 +530,8 @@ function todayWords(r) {
     if (isNaN(then)) return kwh + " on " + esc(r.todayOf);
     const back = Math.round((now - then) / 86400000);
     return kwh + " on " + then.toLocaleDateString("en-GB",
-        back >= 0 && back <= 6 ? { weekday: "long" } : { day: "numeric", month: "long" });
+        back >= 0 && back <= 6 ? { weekday: "long" } : { day: "numeric", month: "long" })
+        + (back >= 0 && back <= 6 ? "" : (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(then.getFullYear()) : ""));
 }
 
 function renderMeters(rows, off, staleAfter) {

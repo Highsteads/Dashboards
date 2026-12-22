@@ -887,6 +887,13 @@
     var ui = root.DashUI;
     return ui && typeof ui.houseDate === 'function' ? ui.houseDate(ms) : new Date(ms);
   }
+  /* ' 2026' on a date from another year than the house's now (F-199). */
+  function yearTail(ms, nowMs) {
+    var y = houseDate(ms).getFullYear();
+    var ui = root.DashUI;
+    if (ui && typeof ui.yearTail === 'function') return ui.yearTail(y, nowMs);
+    return y === new Date(nowMs == null ? Date.now() : nowMs).getFullYear() ? '' : ' ' + y;
+  }
   function sessionRange(startMs, endMs, nowMs) {
     var hs = houseClock(startMs), he = houseClock(endMs), hn = houseClock(nowMs);
     if (hs && he && hn) {
@@ -1128,8 +1135,8 @@
     return kwhWords(Math.abs(n)) + (n < 0 ? ' out' : ' in');
   }
 
-  function dayWords(ms) {
-    return houseDate(ms).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+  function dayWords(ms, nowMs) {
+    return houseDate(ms).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }) + yearTail(ms, nowMs);
   }
 
   function clock(ms) {
@@ -1158,11 +1165,11 @@
       else { result = 'Being scored'; }
       var scored = Date.parse(r.results_set_at);
       out.push({
-        when: houseDate(start).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
+        when: houseDate(start).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }) + yearTail(start, nowMs)
               + ' ' + clock(start) + '-' + clock(end),
         kind: sessionKind(r.direction),
         result: result, cls: cls,
-        scored: isFinite(scored) ? 'scored ' + houseDate(scored).toLocaleDateString([], { day: 'numeric', month: 'short' }) : '',
+        scored: isFinite(scored) ? 'scored ' + houseDate(scored).toLocaleDateString([], { day: 'numeric', month: 'short' }) + yearTail(scored, nowMs) : '',
         usual: free ? '' : netKwhWords(r.baseline_kwh),
         actual: free ? '' : netKwhWords(r.consumption_kwh),
         counted: free ? '' : (num(r.energy_delta_kwh) == null ? '\u2014' : kwhWords(r.energy_delta_kwh)),
@@ -1215,7 +1222,7 @@
       var ui = root.DashUI;
       var dayMs = p.length !== 3 ? NaN : ui && typeof ui.serverTime === 'function'
         ? ui.serverTime(c.date + ' 12:00') : new Date(p[0], p[1] - 1, p[2], 12).getTime();
-      var head = isFinite(dayMs) ? dayWords(dayMs) : c.date;
+      var head = isFinite(dayMs) ? dayWords(dayMs, nowMs) : c.date;
       var spans = (c.windows && c.windows.length) ? c.windows : [{ start: c.start, end: c.end }];
       var times = spans.map(function (w) {
         var s = Date.parse(w.start), e = Date.parse(w.end);
@@ -1239,7 +1246,7 @@
         var last = (c.credits || []).slice(-1)[0];
         var when = last ? Date.parse(last.posted) : NaN;
         text = 'Octopus has paid ' + penceWords(c.paid_p)
-             + (isFinite(when) ? ' (on ' + dayWords(when) + ')' : '')
+             + (isFinite(when) ? ' (on ' + dayWords(when, nowMs) + ')' : '')
              + ', which is what the free hours were worth.';
         cls = 'good';
       } else if (c.state === 'short') {
@@ -1254,7 +1261,7 @@
       }
       var others = (c.other_credits || []).map(function (o) {
         var t = Date.parse(o.posted);
-        return penceWords(o.amount_p) + (isFinite(t) ? ' on ' + houseDate(t).toLocaleDateString([], { day: 'numeric', month: 'long' }) : '')
+        return penceWords(o.amount_p) + (isFinite(t) ? ' on ' + houseDate(t).toLocaleDateString([], { day: 'numeric', month: 'long' }) + yearTail(t, nowMs) : '')
              + (o.title ? ' (' + o.title + ')' : '');
       });
       out.push({ head: head, text: text, cls: cls, state: c.state,

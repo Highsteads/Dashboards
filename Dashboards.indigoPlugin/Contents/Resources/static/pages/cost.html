@@ -552,7 +552,8 @@ const cssVar = DashUI.cssVar;
 function fmtDate(iso) {
   if (!iso) return '';
   const d = new Date(iso + 'T12:00:00');
-  return isNaN(d) ? iso : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  return isNaN(d) ? iso : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+    + (typeof DashUI !== 'undefined' && DashUI.yearTail ? DashUI.yearTail(d.getFullYear()) : '');
 }
 const tweenNumber = DashUI.tweenNumber;
 function setBar(id, pct, colour) {

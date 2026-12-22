@@ -281,7 +281,7 @@ function dayLabel(d){
   const dd = new Date(d); dd.setHours(0,0,0,0);
   const diff = Math.round((today - dd)/86400000);
   const base = d.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
-  return base + (diff===0?" · Today":diff===1?" · Yesterday":"");
+  return base + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(d.getFullYear()) : "") + (diff===0?" · Today":diff===1?" · Yesterday":"");
 }
 
 /* Pure: what to say about a span that was already running at midnight.
@@ -291,7 +291,9 @@ const CARRY_OLD_DAYS = 7;
 function carriedSince(dev, span, dayStartS){
   const since = Number(dev && dev.onSince);
   if (!(since > 0) || !span || span[0] !== 0 || !(dayStartS > since)) return { words: "", old: false };
-  const when = ((typeof DashUI !== "undefined" && DashUI.houseDate) ? DashUI.houseDate(since * 1000) : new Date(since * 1000)).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const then = (typeof DashUI !== "undefined" && DashUI.houseDate) ? DashUI.houseDate(since * 1000) : new Date(since * 1000);
+  const when = then.toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+    + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(then.getFullYear()) : "");
   const old = (dayStartS - since) / 86400 > CARRY_OLD_DAYS;
   return { words: ` · on since ${when}` + (old ? ", nothing recorded since" : ""), old };
 }

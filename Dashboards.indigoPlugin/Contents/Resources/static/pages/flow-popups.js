@@ -75,7 +75,7 @@
     if (diff === 0) return 'today';
     if (diff === -1) return 'yesterday';
     if (diff === 1) return 'tomorrow';
-    return d.d + ' ' + MONTHS[d.m];
+    return d.d + ' ' + MONTHS[d.m] + (d.y !== n.y ? ' ' + d.y : '');
   }
   function timeOf(ms) { return clock(houseAt(ms).min); }
   function hoursWords(h) {
