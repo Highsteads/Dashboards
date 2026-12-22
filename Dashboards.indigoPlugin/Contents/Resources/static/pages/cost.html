@@ -941,18 +941,28 @@ function renderPeriods(periods) {
     .map(([key, label]) => moneyRow(label, periods[key] || {})).join('');
 }
 
-let _calCurrentYear = null;
-let _calYearsLoaded = false;
+/* F-076: the calendar follows the SERVER's year, so a page left open over New
+   Year moves on. A tapped year stays until the current one is tapped again. */
+let _calPicked = null;       // a year other than the server's, once tapped
+let _calServerYear = null;   // the year of the last status reply
+let _calTabsFor = null;      // the server year the tabs were built for
+let _calTabsBusy = false;
+let _calTap = 0;
+function showCalendar(cal) {
+  if (cal && cal.year != null) _calServerYear = String(cal.year);
+  if (cal && (_calPicked === null || String(cal.year) === _calPicked)) renderCalendarMonths(cal);
+  loadYearTabs();
+}
 async function loadYearTabs() {
-  if (_calYearsLoaded) return;
-  _calYearsLoaded = true;
+  const serverYear = _calServerYear;
+  if (serverYear === null || _calTabsFor === serverYear || _calTabsBusy) return;
+  _calTabsBusy = true;
   try {
     const r = await sigenFetch('years');
     if (!r.ok) return;
     const d = await r.json();
-    const years = (d.years || []).slice();
-    const cy = new Date().getFullYear().toString();
-    if (years.indexOf(cy) === -1) years.push(cy);
+    const years = (d.years || []).map(String);
+    if (years.indexOf(serverYear) === -1) years.push(serverYear);
     years.sort();
     const wrap = document.getElementById('cal-year-tabs');
     if (!wrap) return;
@@ -960,8 +970,10 @@ async function loadYearTabs() {
     wrap.querySelectorAll('.chart-tab').forEach(btn => {
       btn.addEventListener('click', () => switchCalYear(btn.dataset.year));
     });
-    setActiveCalTab(_calCurrentYear || cy);
-  } catch (e) { /* silent */ }
+    _calTabsFor = serverYear;
+    setActiveCalTab(_calPicked || _calServerYear);
+  } catch (e) { /* asked again on the next reply */ }
+  finally { _calTabsBusy = false; }
 }
 function setActiveCalTab(year) {
   document.querySelectorAll('#cal-year-tabs .chart-tab').forEach(b => {
@@ -969,20 +981,19 @@ function setActiveCalTab(year) {
   });
 }
 async function switchCalYear(year) {
-  _calCurrentYear = year;
+  _calPicked = (year === _calServerYear) ? null : year;
+  const tap = ++_calTap;
   setActiveCalTab(year);
   try {
     const r = await sigenFetch('calendar', { year: year });
-    if (year !== _calCurrentYear || !r.ok) return;      // a later tap has moved on
+    if (tap !== _calTap || !r.ok) return;      // a later tap has moved on
     const cal = await r.json();
-    if (year !== _calCurrentYear) return;
+    if (tap !== _calTap) return;
     renderCalendarMonths(cal);
   } catch (e) { /* silent */ }
 }
 function renderCalendarMonths(cal) {
   if (!cal || !cal.months) return;
-  if (_calCurrentYear === null) _calCurrentYear = String(cal.year);
-  loadYearTabs();
   setText('cal-year', cal.year);
   const tbody = document.getElementById('cal-tbody');
   if (!tbody) return;
@@ -1197,12 +1208,7 @@ function render(d) {
   }
 
   renderPeriods(econ.periods);
-  const incomingYear = econ.calendar_months && econ.calendar_months.year;
-  if (_calCurrentYear === null || String(incomingYear) === _calCurrentYear) {
-    renderCalendarMonths(econ.calendar_months);
-  } else {
-    loadYearTabs();
-  }
+  showCalendar(econ.calendar_months);
 
   _wireHelpTips();
 }

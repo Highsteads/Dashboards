@@ -250,7 +250,7 @@ await section(async () => {
         sigenFetch: (_, b) => new Promise(res => { waits[b.year] = res; }),
     };
     vm.createContext(ctx);
-    vm.runInContext("let _calCurrentYear = null;\n" + extractFn(src, "switchCalYear") + "\nglobalThis.__s = switchCalYear;", ctx);
+    vm.runInContext("let _calPicked = null, _calServerYear = null, _calTap = 0;\n" + extractFn(src, "switchCalYear") + "\nglobalThis.__s = switchCalYear;", ctx);
     const a = ctx.__s("2024"), b = ctx.__s("2025");
     waits["2025"]({ ok: true, json: async () => ({ year: 2025 }) });
     await b;

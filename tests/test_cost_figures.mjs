@@ -186,5 +186,66 @@ console.log("\n== gas label ==");
   ok("the help says why", html.includes("kWh worked out from a figure that changes a little each month"));
 }
 
+/* ── F-076: a page left open over New Year ── */
+console.log("\n== calendar years ==");
+{
+  const tick = () => new Promise((r) => setTimeout(r, 5));
+  function calendarPage() {
+    const p = page();
+    const state = { years: ["2025", "2026"], failYears: false, asked: 0 };
+    p.ctx.DashUI.message = async (_cmd, o) => {
+      if (o.path === "years") {
+        state.asked++;
+        if (state.failYears) { const e = new Error("no"); e.status = 500; throw e; }
+        return { years: state.years };
+      }
+      return cal(Number(o.query.year));
+    };
+    const wrap = p.get("cal-year-tabs");
+    wrap.querySelectorAll = () => [];
+    p.tabs = () => (wrap.innerHTML.match(/data-year="\d+"/g) || []).map((t) => t.slice(11, -1)).join(" ");
+    p.shown = () => p.get("cal-year").textContent;
+    p.reply = async (y) => { p.ctx.showCalendar(cal(y)); await tick(); };
+    p.tap = async (y) => { await p.ctx.switchCalYear(String(y)); await tick(); };
+    p.state = state;
+    return p;
+  }
+  const cal = (y) => ({ year: y, months: [{ month_name: "Jan", days: 0 }] });
+
+  let p = calendarPage();
+  p.state.years = ["2026"];
+  await p.reply(2026);
+  ok("first reply: table and tab", p.shown() === "2026" && p.tabs() === "2026");
+  await p.reply(2026);
+  ok("same year: the tabs are asked for once", p.state.asked === 1);
+  p.state.years = ["2026", "2027"];
+  await p.reply(2027);
+  ok("New Year: the table follows", p.shown() === "2027");
+  ok("New Year: both tabs", p.tabs() === "2026 2027");
+
+  p = calendarPage();
+  await p.reply(2026);
+  await p.tap(2025);
+  await p.reply(2026);
+  ok("a tapped year stays on screen", p.shown() === "2025");
+  p.state.years = ["2025", "2026"];
+  await p.reply(2027);
+  ok("New Year keeps the tapped table", p.shown() === "2025");
+  ok("and adds the server's new year", p.tabs() === "2025 2026 2027");
+  await p.tap(2027);
+  await p.reply(2028);
+  ok("tapping the current year follows the server again", p.shown() === "2028");
+
+  p = calendarPage();
+  p.state.failYears = true;
+  await p.reply(2026);
+  ok("a failed years reply draws no tabs", p.tabs() === "");
+  p.state.failYears = false;
+  await p.reply(2026);
+  ok("and is asked again", p.tabs() === "2025 2026");
+
+  ok("render hands the calendar over", /showCalendar\(econ\.calendar_months\);/.test(html));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
