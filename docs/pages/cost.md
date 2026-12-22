@@ -9,8 +9,8 @@ nav_order: 4
 ![The Cost page](../screenshots/cost.png)
 
 The Energy page counts kWh. This one counts pounds, and it counts them the way the bill does:
-electricity and gas together, standing charges included, from the supplier's own ledger rather than
-a meter reading multiplied by a rate. **Needs the SigenEnergyManager plugin**, whose economics it
+electricity and gas together, standing charges included. A settled day's electricity is priced from
+Octopus's own half-hour readings. Gas and unsettled days are close estimates. **Needs the SigenEnergyManager plugin**, whose economics it
 reads. Without it the menu drops the tile and a bookmark to this page opens the hub instead.
 
 ## Down the page
@@ -30,12 +30,18 @@ have cost, net grid for energy only, and the rates in force.
 Every card gives the whole-house total, a bar showing what share of it export covered, electricity
 split into unit and standing, gas split the same way, export earned, and the net. The verdict line
 is in plain words: behind by an amount, on track and covering by an amount, or short because export
-missed the bill. The note under the row explains why provisional days move: gas has no live meter,
+missed the bill. A free hour from Octopus is paid back as a credit. With SigenEnergyManager's newer
+reply a card for such a day has a "Free hours credit" line, and its net, cover bar and verdict count
+it. A settled day's gas may read "Gas (about)": a meter in cubic metres is turned into kWh by a
+factor, and Octopus's own factor changes a little each month. The note under the row explains why provisional days move: gas has no live meter,
 so a provisional day estimates it from the latest settled day, and the supplier settles about a day
 in arrears.
 
 **This month.** Net position, bill so far with the number of settled days, export so far with the
-share of the bill it covers, days self-funded, the projected month net, and the balance. Then two
+share of the bill it covers, days self-funded, the projected month net, and the balance. Any free
+hours credit is in the net and the cover bar, and the tile says how much. Until a day of the month has
+settled the figures show a dash and the line under the heading says so. There is no projection before
+seven settled days. Then two
 charts over the last 30 settled days: daily bill against export earnings as paired bars, and the
 running net as a line, where above the axis means export has covered the bills.
 
@@ -58,16 +64,18 @@ export earned, import paid and net grid, with a per-day average under every figu
 period could not be priced, the row says so under its label, and its bill and net figures leave that day's
 import out. The note
 underneath defines each column — worth reading once, because "Saved" is a derived number:
-grid-only minus electric bill plus export earned. These rows count money in and out, not what is in
+grid-only minus electric bill plus export earned, plus any free hours credit. These rows count money in and out, not what is in
 the battery.
 
 **Calendar months.** Every month of the current year with the same columns, the partial month marked
-as such, and a year total. A year selector sits top right.
+as such, and a year total. A year selector sits top right. The table follows the current year, so a
+page left open over New Year moves on, unless you have picked an earlier one.
 
 ## Where the numbers come from
 
 `sigenApi`, the same proxy as the Energy page, reading SigenEnergyManager's economics — which are
-themselves built from the supplier's ledger, so the figures are bill-exact.
+themselves built from Octopus's readings and prices for settled days and the house's own meter for
+the rest.
 
 ## Refresh
 

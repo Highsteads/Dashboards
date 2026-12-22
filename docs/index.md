@@ -90,7 +90,7 @@ generation against a dashed forecast line, and the day's totals.
 
 <img src="screenshots/cost.png" width="860" alt="The Cost page">
 
-**What it costs.** Bill-exact daily electricity and gas, standing
+**What it costs.** Daily electricity and gas, standing
 charges, export earnings and week-on-week comparisons.
 
 <img src="screenshots/timeline.png" width="860" alt="The Timeline page">
