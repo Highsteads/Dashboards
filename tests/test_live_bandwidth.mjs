@@ -566,7 +566,7 @@ await section("hub strip", async () => {
     const ctx = {
         window: win, document: doc, DashRTC: fakeRTC, DashUI: ui, console: { info() {}, warn() {} },
         setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: () => {},
-        loadSummary() {}, _heavyStarted: false, _refreshInsights() {}, _refreshLogWatch() {}, _refreshCamHealth() {},
+        loadSummary() {}, _heavyStarted: false, _refreshInsights() {}, _refreshLogWatch() {}, _refreshCamHealth() {}, _refreshBatteries() {},
     };
     vm.createContext(ctx);
     vm.runInContext(block + `

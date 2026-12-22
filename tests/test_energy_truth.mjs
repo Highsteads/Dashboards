@@ -478,11 +478,11 @@ attempt("the Flow page's pop-up", () => {
     const line = (dec) => P.batteryView({ battery: { soc_pct: 61, power_w: 0, capacity_kwh: 35.04 }, decision: dec },
                                         Date.parse("2026-12-21T18:00:00Z")).lines.find((l) => l.key === "dawn");
     checkEq("from the plan", line(PLAN).text,
-            "It should last until the sun comes up at 8:29am, with about 32 kWh (91%) left at dawn, after the 2am charge.");
+            "It should last until the sun comes up at 8:29am, with about 31.8 kWh (91%) left at dawn, after the 2am charge.");
     checkEq("running low with a charge to come", line({ ...PLAN, dawn_viable: false }).text,
-            "It is expected to run low before the sun comes up at 8:29am. After the 2am charge it should have about 32 kWh (91%) at dawn.");
+            "It is expected to run low before the sun comes up at 8:29am. After the 2am charge it should have about 31.8 kWh (91%) at dawn.");
     checkEq("running low with none", line({ ...PLAN, dawn_viable: false, soc_at_dawn_after_charge: false }).text,
-            "It is expected to run low before the sun comes up at 8:29am, with about 32 kWh (91%) left at dawn.");
+            "It is expected to run low before the sun comes up at 8:29am, with about 31.8 kWh (91%) left at dawn.");
     checkEq("no plan, and it lasts even with nothing bought", line(LASTS).text,
             "It should last until the sun comes up at 8:29am even without tonight's charge, with about 12.4 kWh (35%) left at dawn.");
     const unsure = "How much will be left when the sun comes up at 8:29am is not known yet. Without tonight's charge it would be about 2.8 kWh (8%).";
@@ -496,7 +496,7 @@ attempt("the Flow page's pop-up", () => {
     checkEq("an older plugin with no figure: no line", line({ ...BARE, soc_at_dawn_kwh: null }), undefined);
     checkEq("nothing to say: no line", [line(NONE), line({ ...NONE, soc_at_dawn_kwh: 2.8 })], [undefined, undefined]);
     checkEq("no verdict", line({ ...PLAN, dawn_viable: null }).text,
-            "About 32 kWh (91%) is expected to be left at dawn, 8:29am, after the 2am charge.");
+            "About 31.8 kWh (91%) is expected to be left at dawn, 8:29am, after the 2am charge.");
     /* In summer the house is an hour ahead of the time the reply is sent in. */
     const summer = vm.createContext({ window: { INDIGO_CONFIG: { serverTz: "Europe/London" } }, console, Date, Math, JSON, Intl });
     vm.runInContext(read("dashboards-ui.js"), summer);
