@@ -18,7 +18,7 @@ What every plug that measures its own energy costs a day, one by one and all of 
 
 ## A meter that disagrees with its watts
 
-A plug reports two things, what it is drawing now and a running count of energy used. If over the last seven full days the count says much more than the watts add up to (30% more, and at least 0.2 kWh in all), the row says so in red with both figures, and the top card names the plug. No figure is changed, so the totals still carry the plug's count. A plug needs seven full days of both before it is judged. A count that a setting on the plug scales down is taken as a new starting line, not as a restart.
+A plug reports two things, what it is drawing now and a running count of energy used. If over the last seven full days the count says much more than the watts add up to (30% more, and at least 0.2 kWh in all), the row says so in red with both figures, and the top card names the plug if its count is in the totals (not if it is counted in another meter). No figure is changed, so the totals still carry the plug's count. A plug needs seven full days of both before it is judged. The day after one on which nothing was recorded is left out, because the count catches up on that day and the watts do not. A count that a setting on the plug scales down is taken as a new starting line, not as a restart.
 
 ## One plug fed by another
 

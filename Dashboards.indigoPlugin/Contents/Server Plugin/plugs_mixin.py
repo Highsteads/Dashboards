@@ -589,7 +589,7 @@ class PlugsMixin:
                         values = [None] * len(keys)
                 except (KeyError, TypeError, ValueError):
                     pass
-            plugs.append({"meterDisagrees": C.meter_disagrees(values[:-1], drawn[:-1]),
+            plugs.append({"meterDisagrees": C.meter_disagrees(values[:-1], drawn[:-1], blank[:-1]),
                           "id": dev.id, "name": dev.name, "room": self._plug_room(dev),
                           "answering": plug_answering(dev),
                           "kwh": values})

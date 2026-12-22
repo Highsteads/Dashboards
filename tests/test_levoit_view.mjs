@@ -195,6 +195,11 @@ check("an unpriced week shows its energy", part.includes(">2.5 kWh<") && !part.i
 vm.runInContext("_energy[1] = " + JSON.stringify(reply(false)), ctx);
 const whole = vm.runInContext("energyBlock({ id: 1 })", ctx);
 check("a priced week shows the money and the energy", whole.includes(">30p<") && whole.includes("2.5 kWh"), whole);
+check("a whole week says nothing about missing days", !whole.includes("not recorded"), whole);
+const gapped = n => { const r = reply(false); r.week.missing = n;
+    vm.runInContext("_energy[1] = " + JSON.stringify(r), ctx); return vm.runInContext("energyBlock({ id: 1 })", ctx); };
+check("one unrecorded day is said", gapped(1).includes("2.5 kWh, 1 day not recorded<"), gapped(1));
+check("and two", gapped(2).includes("2.5 kWh, 2 days not recorded<"), gapped(2));
 
 // Each PM2.5 point stands at the middle of its own slot on a time axis; the
 // points used to be spread evenly, so a gap moved every later one.

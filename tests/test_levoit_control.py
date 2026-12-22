@@ -405,7 +405,7 @@ def test_cost_pence():
     assert C.cost_pence(0.0705, None) is None and C.cost_pence(None, 15.0) is None
 
 
-PLUG_ID = 566451865
+PLUG_ID = 4200
 CHEAP = (15.473, 120, 300)
 
 
@@ -468,6 +468,24 @@ def test_energy_says_when_history_starts_part_way_through_the_week(monkeypatch):
     assert body["week"]["since"] == "Wednesday 9 December"
 
 
+def test_energy_says_how_many_days_of_the_week_were_not_recorded(monkeypatch):
+    p = energy_rig(monkeypatch, kwhs=[0.1, 0.1, None, 0.1, None, 0.1, 0.2])
+    _, body = energy(p, {"deviceId": 4100})
+    assert body["week"]["missing"] == 2 and body["week"]["since"] is None
+    # Days before the history starts are said by "since", not counted again.
+    p = energy_rig(monkeypatch, kwhs=[None, None, 0.1, None, 0.1, 0.1, 0.2])
+    _, body = energy(p, {"deviceId": 4100})
+    assert body["week"]["missing"] == 1 and body["week"]["since"]
+    _, body = energy(energy_rig(monkeypatch), {"deviceId": 4100})
+    assert body["week"]["missing"] == 0
+
+
+def test_history_that_starts_on_the_second_day_of_the_week_is_said(monkeypatch):
+    p = energy_rig(monkeypatch, kwhs=[None, 0.1, 0.1, 0.1, 0.1, 0.1, 0.2])
+    _, body = energy(p, {"deviceId": 4100})
+    assert body["week"]["since"] == "Saturday 5 December" and body["week"]["missing"] == 0
+
+
 def test_a_day_with_no_price_is_said(monkeypatch):
     p = energy_rig(monkeypatch, kwhs=[1.0, 1.0], rates=[None, CHEAP])
     _, body = energy(p, {"deviceId": 4100})
@@ -508,7 +526,7 @@ def test_energy_without_prices_gives_kwh_only(monkeypatch):
 
 def test_energy_refuses_other_devices(monkeypatch):
     p = energy_rig(monkeypatch)
-    assert energy(p, {"deviceId": 566451865})[0] == 400
+    assert energy(p, {"deviceId": PLUG_ID})[0] == 400
     assert energy(p, {"deviceId": "x"})[0] == 400
     assert energy(p, {"deviceId": 1})[0] == 404
 

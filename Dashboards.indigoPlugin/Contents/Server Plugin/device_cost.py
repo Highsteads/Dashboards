@@ -494,11 +494,17 @@ DISAGREE_RATIO = 1.3
 DISAGREE_SPARE_KWH = 0.05
 
 
-def meter_disagrees(counter, watts):
+def meter_disagrees(counter, watts, unrecorded=()):
     """{"days", "kwh", "wattsKwh"} over the last 7 days that have both figures,
     when the counter says much more than the watts; else None. Fewer than 7 such
-    days is too little to judge by."""
-    both = [(c, w) for c, w in zip(counter, watts) if c is not None and w is not None]
+    days is too little to judge by.
+
+    unrecorded: [True for a day on which no meter wrote anything], in step with
+    the other two. The day after one is left out: the counter's catch-up for the
+    silent days lands on it, and the watts have nothing to match."""
+    after = [False] + list(unrecorded)
+    both = [(c, w) for i, (c, w) in enumerate(zip(counter, watts))
+            if c is not None and w is not None and not (i < len(after) and after[i])]
     both = both[-DISAGREE_DAYS:]
     if len(both) < DISAGREE_DAYS:
         return None

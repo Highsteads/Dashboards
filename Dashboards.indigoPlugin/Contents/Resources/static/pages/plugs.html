@@ -305,7 +305,7 @@
              + n(m.wattsKwh) + " kWh by its watts, over " + m.days + " days";
     }
     function disagreeNote(plugs) {
-        const names = plugs.filter(p => p.meterDisagrees).map(p => p.name);
+        const names = plugs.filter(p => p.meterDisagrees && !p.countedIn).map(p => p.name);
         if (!names.length) return "";
         return "The totals include " + listWords(names) + ", whose "
              + (names.length === 1 ? "meter" : "meters") + " and watts disagree.";

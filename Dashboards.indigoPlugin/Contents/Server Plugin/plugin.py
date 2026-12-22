@@ -3883,7 +3883,10 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
                     first = report["days"][-7:][recorded[0]]
                     since = datetime.strptime(first, "%Y-%m-%d").strftime("%A %-d %B")
                 week = {"kwh": row["week"]["kwh"], "pence": row["week"]["pence"],
-                        "unpriced": row["week"]["unpriced"], "since": since}
+                        "unpriced": row["week"]["unpriced"], "since": since,
+                        # Days inside the sum's own span that are not in it.
+                        "missing": sum(1 for d in row["days"][-7:][recorded[0] if recorded else 0:]
+                                       if d["kwh"] is None)}
         return {"ok": True, "plug": {"id": plug.id, "name": plug.name},
                 "today": today, "week": week, "rate": report["rate"], "at": report["at"]}
 
