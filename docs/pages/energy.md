@@ -63,7 +63,7 @@ was used; before that it was priced at the average rate of what was bought, whic
 cheap window made the saving look about half what it was), with
 import paid, export earned and net grid, and a link across to the [Cost](cost.md) page for the full
 breakdown. With SigenEnergyManager's newer reply a line under the figure gives the battery's part
-("Includes £1.20 for the 7.3 kWh more in the battery than at midnight.", or "After taking off" when it
+("Counts £1.20 for the 7.3 kWh more in the battery than at midnight.", or "After taking off" when it
 holds less), and the figure is a dash when that is not known. Energy only: standing charges and gas
 live on the Cost page.
 

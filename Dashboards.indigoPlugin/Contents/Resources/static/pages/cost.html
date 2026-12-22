@@ -638,7 +638,7 @@ function savingSplit(t) {
   const label = neg && paidMore ? "More import than a grid-only day"
     : neg && change < 0 ? "Import and battery" : "Import avoided";
   const part = DashCalc.batteryPart(t, label === "More import than a grid-only day" ? 'The import figure' : label);
-  /* "includes" is only true of a first part that is on the page. */
+  /* It speaks of the first part, so only when that is on the page. */
   const battery = (avoided == null && (part.state === 'more' || part.state === 'less' || part.state === 'same')) ? '' : part.words;
   return { avoided, earned, label, bars, battery };
 }

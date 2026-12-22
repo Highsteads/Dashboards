@@ -96,10 +96,12 @@
   function batteryPart(econ, firstHalf) {
     var v = econ ? econ.battery_change_gbp : undefined;
     if (v === undefined) return { state: 'none', words: '' };
+    var kwh = typeof econ.battery_change_kwh === 'number' ? econ.battery_change_kwh : null;
     if (v === null) {
+      // The kWh without the pounds: it is the price that is missing.
+      if (kwh !== null) return { state: 'unpriced', words: 'The price is not known, so there is no figure for the saving.' };
       return { state: 'unknown', words: 'The change in the battery since midnight is not known, so there is no figure for the saving.' };
     }
-    var kwh = typeof econ.battery_change_kwh === 'number' ? econ.battery_change_kwh : null;
     var down = v < 0;
     var money = '\u00a3' + Math.abs(v).toFixed(2);
     if (econ.solar_benefit_gbp === null) {
@@ -113,9 +115,10 @@
       return { state: late ? 'partial' : 'unpriced',
                words: held && only ? held + '. ' + only : held || only };
     }
-    if (Math.abs(v) < 0.005) return { state: 'same', words: 'The battery holds about what it did at midnight.' };
+    // Under 0.05 kWh would print as "0.0 kWh more".
+    if (Math.abs(v) < 0.005 || (kwh !== null && Math.abs(kwh) < 0.05)) return { state: 'same', words: 'The battery holds about what it did at midnight.' };
     var lead = down ? (firstHalf ? firstHalf + ' is after taking off ' : 'After taking off ')
-      : (firstHalf ? firstHalf + ' includes ' : 'Includes ');
+      : (firstHalf ? firstHalf + ' counts ' : 'Counts ');
     var rest = kwh === null
       ? (down ? ' for what the battery is short of midnight\u2019s level.' : ' for what is in the battery beyond midnight\u2019s level.')
       : ' for the ' + Math.abs(kwh).toFixed(1) + ' kWh ' + (down ? 'less' : 'more') + ' in the battery than at midnight.';

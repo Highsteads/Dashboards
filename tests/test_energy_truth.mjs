@@ -298,18 +298,27 @@ const LATE = "Only part of today was recorded, so there is no figure for the sav
 
 attempt("the one sentence for the battery's part", () => {
     const say = (e, subject) => C.batteryPart(e, subject).words;
-    checkEq("Energy, holding more", say(UP), "Includes £3.57 for the 21.8 kWh more in the battery than at midnight.");
+    checkEq("Energy, holding more", say(UP), "Counts £3.57 for the 21.8 kWh more in the battery than at midnight.");
     checkEq("Cost, holding more", say(UP, "Import avoided"),
-            "Import avoided includes £3.57 for the 21.8 kWh more in the battery than at midnight.");
+            "Import avoided counts £3.57 for the 21.8 kWh more in the battery than at midnight.");
     checkEq("Energy, holding less", say(DOWN), "After taking off £1.10 for the 6.7 kWh less in the battery than at midnight.");
     checkEq("Cost, holding less", say(DOWN, "Import avoided"),
             "Import avoided is after taking off £1.10 for the 6.7 kWh less in the battery than at midnight.");
     checkEq("under half a penny either way", [say(FLAT), say(FLAT, "Import avoided")],
             ["The battery holds about what it did at midnight.", "The battery holds about what it did at midnight."]);
     checkEq("a penny is not under half a penny", say({ ...FLAT, battery_change_gbp: 0.01, battery_change_kwh: 0.1 }),
-            "Includes £0.01 for the 0.1 kWh more in the battery than at midnight.");
+            "Counts £0.01 for the 0.1 kWh more in the battery than at midnight.");
+    checkEq("under 0.05 kWh is no change either, whatever the pennies",
+            [say({ ...FLAT, battery_change_gbp: 0.01, battery_change_kwh: 0.04 }), say({ ...FLAT, battery_change_gbp: -0.01, battery_change_kwh: -0.04 })],
+            ["The battery holds about what it did at midnight.", "The battery holds about what it did at midnight."]);
+    checkEq("the battery known but not the price: it says it is the price",
+            [say({ ...UNKNOWN, battery_change_kwh: 8.2 }), say({ ...UNKNOWN, battery_change_kwh: 8.2 }, "Import avoided")],
+            ["The price is not known, so there is no figure for the saving.", "The price is not known, so there is no figure for the saving."]);
+    checkEq("a change worth nought to the penny that is still a fall reads as a fall",
+            say({ ...PART, battery_change_gbp: 0, battery_change_kwh: -0.2 }),
+            "From the battery since midnight −£0.00, about 0.2 kWh. " + LATE);
     checkEq("no kWh", say({ ...UP, battery_change_kwh: null }),
-            "Includes £3.57 for what is in the battery beyond midnight’s level.");
+            "Counts £3.57 for what is in the battery beyond midnight’s level.");
     checkEq("no kWh, holding less", say({ ...DOWN, battery_change_kwh: null }),
             "After taking off £1.10 for what the battery is short of midnight’s level.");
     checkEq("unknown is said, not shown as nought", [say(UNKNOWN), say(UNKNOWN, "Import avoided")], [NOT_KNOWN, NOT_KNOWN]);
@@ -331,7 +340,7 @@ attempt("Energy's money block", () => {
     vm.runInContext(extractFn(energy, "renderEconomics"), r);
     r.renderEconomics("eco-", UP);
     checkEq("the line is shown", [el("eco-batt").hidden, el("eco-batt").textContent],
-            [false, "Includes £3.57 for the 21.8 kWh more in the battery than at midnight."]);
+            [false, "Counts £3.57 for the 21.8 kWh more in the battery than at midnight."]);
     r.renderEconomics("eco-", OLD);
     checkEq("and hidden again for an older plugin", [el("eco-batt").hidden, el("eco-batt").textContent], [true, ""]);
     ok(/id="eco-batt"[^>]*hidden><\/div>/.test(energy), "it starts hidden");
@@ -344,7 +353,7 @@ attempt("Cost's two halves", () => {
     checkEq("the import half carries the battery, so the halves add to the headline",
             [s.avoided, s.earned, s.avoided + s.earned], [1.5, 0.5, ECON.solar_benefit_gbp]);
     checkEq("and says how much of it is the battery", s.battery,
-            "Import avoided includes £2.50 for the 17.1 kWh more in the battery than at midnight.");
+            "Import avoided counts £2.50 for the 17.1 kWh more in the battery than at midnight.");
     checkEq("a negative half has its other name, and the sentence says the import figure",
             [c.s({ ...DOWN, solar_benefit_gbp: -1.6 }).label, c.s({ ...DOWN, solar_benefit_gbp: -1.6 }).battery],
             ["More import than a grid-only day",
@@ -379,7 +388,7 @@ attempt("Cost's two halves", () => {
         tweenNumber: (e, v, o2) => { e.textContent = (o2.prefix || "") + v.toFixed(2); } });
     vm.runInContext(extractFn(cost, "savingSplit") + extractFn(cost, "renderHero"), r);
     r.renderHero({ today: ECON });
-    checkEq("the hero shows the line", [el("key-batt").hidden, /^Import avoided includes £2\.50 /.test(el("key-batt").textContent)], [false, true]);
+    checkEq("the hero shows the line", [el("key-batt").hidden, /^Import avoided counts £2\.50 /.test(el("key-batt").textContent)], [false, true]);
     r.renderHero({ today: OLD });
     checkEq("and hides it for an older plugin", el("key-batt").hidden, true);
     ok(/id="key-batt" hidden/.test(cost), "it starts hidden");

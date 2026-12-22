@@ -18,8 +18,8 @@ reads. Without it the menu drops the tile and a bookmark to this page opens the 
 **Hero.** Saved today, in green: what the day would have cost with everything bought from the grid,
 less what it did cost. Solar, the battery and buying at the cheap rate all count. A two-colour bar splits
 it into import avoided and export earned, and the two add up to the figure to the penny. With
-SigenEnergyManager's newer reply the first part includes what the battery holds against what it held
-at midnight, and a line under the bar says how much that is ("Import avoided includes £1.20 for the
+SigenEnergyManager's newer reply the first part counts what the battery holds against what it held
+at midnight, and a line under the bar says how much that is ("Import avoided counts £1.20 for the
 7.3 kWh more in the battery than at midnight.", or "Import avoided is after taking off" when the
 battery holds less). If the change is not known, or only part of today was recorded, the saving is a
 dash and the line says why. Three pills: whether today's bill is covered yet, the month's net
