@@ -1850,8 +1850,11 @@ function batteryPartWords(econ) {
   if (v === null) return 'The change in the battery since midnight is not known, so there is no figure for the saving.';
   const kwh = econ.battery_change_kwh;
   const down = v < 0 || (v === 0 && kwh < 0);
-  return (down ? 'From' : 'In') + ' the battery since midnight ' + (down ? '\u2212\u00a3' : '+\u00a3') + Math.abs(v).toFixed(2)
+  const words = (down ? 'From' : 'In') + ' the battery since midnight ' + (down ? '\u2212\u00a3' : '+\u00a3') + Math.abs(v).toFixed(2)
     + (typeof kwh === 'number' ? ', about ' + Math.abs(kwh).toFixed(1) + ' kWh' : '');
+  // A known battery and a known price with no saving: the meters were read late.
+  return econ.solar_benefit_gbp === null && econ.no_solar_cost_gbp != null
+    ? words + '. Only part of today was recorded, so there is no figure for the saving.' : words;
 }
 function renderEconomics(prefix, econ) {
   if (!econ) return;

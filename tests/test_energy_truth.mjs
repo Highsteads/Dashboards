@@ -286,6 +286,8 @@ const ECON = { no_solar_cost_gbp: 3, import_cost_gbp: 4, export_revenue_gbp: 0.5
                net_today_gbp: -3.5, solar_benefit_gbp: 2, battery_change_gbp: 2.5, battery_change_kwh: 17.1 };
 const OLD = { ...ECON, solar_benefit_gbp: -0.5 };
 delete OLD.battery_change_gbp; delete OLD.battery_change_kwh;
+/* The new plugin, on a day whose meters were first read late. */
+const PART = { ...ECON, solar_benefit_gbp: null };
 
 attempt("Energy's money block", () => {
     const w = vm.createContext({});
@@ -297,6 +299,9 @@ attempt("Energy's money block", () => {
     checkEq("nought is a figure", w.w({ battery_change_gbp: 0, battery_change_kwh: 0 }),
             "In the battery since midnight +£0.00, about 0.0 kWh");
     ok(/not known/.test(w.w({ battery_change_gbp: null, battery_change_kwh: null })), "unknown is said, not shown as nought");
+    checkEq("a part-recorded day says why there is no saving", w.w({ ...PART, no_solar_cost_gbp: 3 }),
+            "In the battery since midnight +£2.50, about 17.1 kWh. Only part of today was recorded, so there is no figure for the saving.");
+    ok(!/Only part/.test(w.w({ ...PART, no_solar_cost_gbp: null })), "with no price either, it does not blame the record");
 
     const r = vm.createContext({ document: { getElementById: el }, DashCalc: C,
         setText: (i, v) => { el(i).textContent = v; }, fmtGbp: (v) => String(v),
@@ -324,6 +329,9 @@ attempt("Cost's two halves", () => {
     const u = c.s({ ...ECON, battery_change_gbp: null, battery_change_kwh: null, solar_benefit_gbp: null });
     checkEq("unknown battery: no import half and no bar", [u.avoided, u.bars, u.label], [null, [0, 0], "Import avoided"]);
     ok(/not known/.test(u.battery), "and it says why");
+    const p = c.s(PART);
+    checkEq("a part-recorded day: no import half and no bar", [p.avoided, p.bars], [null, [0, 0]]);
+    checkEq("and it says why", p.battery, "Only part of today was recorded, so there is no figure for the saving.");
 
     const r = vm.createContext({ document: { getElementById: el }, DashCalc: C,
         setText: (i, v) => { el(i).textContent = v; }, setBar() {}, gbp: C.gbp,

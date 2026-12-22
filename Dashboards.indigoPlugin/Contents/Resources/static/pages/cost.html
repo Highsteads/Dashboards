@@ -616,16 +616,21 @@ function _wireHelpTips() {
 function savingSplit(t) {
   t = t || {};
   const change = t.battery_change_gbp;
-  const avoided = (t.no_solar_cost_gbp != null && t.import_cost_gbp != null && change !== null)
+  /* No saving although the battery and the prices are known: the meters were
+     read late, so the import is only part of the day's and cannot be taken off. */
+  const partial = change != null && t.solar_benefit_gbp === null && t.no_solar_cost_gbp != null;
+  const avoided = (t.no_solar_cost_gbp != null && t.import_cost_gbp != null && change !== null && !partial)
     ? t.no_solar_cost_gbp - t.import_cost_gbp + (change || 0) : null;
   const earned = t.export_revenue_gbp != null ? t.export_revenue_gbp : null;
   const neg = avoided != null && avoided < 0;
   const tot = (avoided || 0) + (earned || 0);
-  const bars = (!neg && change !== null && !(earned < 0) && tot > 0) ? [(avoided || 0) / tot * 100, (earned || 0) / tot * 100] : [0, 0];
+  const bars = (!neg && change !== null && !partial && !(earned < 0) && tot > 0) ? [(avoided || 0) / tot * 100, (earned || 0) / tot * 100] : [0, 0];
   const label = neg ? "More import than a grid-only day" : "Import avoided";
   let battery = '';
   if (change === null) {
     battery = 'The change in the battery since midnight is not known, so there is no figure for the saving.';
+  } else if (partial) {
+    battery = 'Only part of today was recorded, so there is no figure for the saving.';
   } else if (change !== undefined && avoided != null) {
     const down = change < 0 || (change === 0 && t.battery_change_kwh < 0);
     battery = 'Counted in ' + label + ': ' + (down ? 'from' : 'in') + ' the battery since midnight '
