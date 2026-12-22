@@ -18,7 +18,7 @@ What every plug that measures its own energy costs a day, one by one and all of 
 
 ## One plug fed by another
 
-A plug that gets its power through another plug is measured twice. Say which in **Settings**, under **Meters fed by other meters**. The fed plug keeps its own row and figures, with "counted in" and the other plug's name under it, and every total and the chart count that electricity once, in the plug that feeds it. On a day when the feeding plug has no figure (not recorded, disabled, or a nought beside a plug that did use something) the fed plug counts itself. Changing the setting adds up the past 30 days again. Nothing is marked until you say so.
+A plug that gets its power through another plug is measured twice. Say which in **Settings**, under **Meters fed by other meters**. Each plug keeps its own row and figures. For each day the totals and the chart take whichever is larger, what the feeding plug measured or what the plugs fed through it measured between them, so the electricity is counted once and a total is never less than one of its parts. A plug whose figure was not added up on one of the days says "counted in" and the name of the one that was. A feeding plug that has since been disabled or deleted still counts for the days saved for it, and is named with "(removed)". On a day with no figure for it, the fed plug counts itself. Changing the setting adds up the past 30 days again, so days from before a plug was moved there can be counted short. Nothing is marked until you say so.
 
 ## Where the numbers come from
 

@@ -316,7 +316,17 @@ def test_a_disabled_feeder_keeps_its_past_days_and_is_still_counted_once(monkeyp
     assert kwhs(removed["days"])[-4:] == last([None, 3.0, 4.0, None])
     # Past days: in the feeder's kept figure, so once. Today: it counts itself.
     assert kwhs(out["daily"])[-4:] == last([1.0, 3.0, 4.0, 0.4])
-    assert child["countedIn"] == ""
+    assert child["countedIn"] == "Power Station Plug (removed)"
+
+
+@pytest.mark.usefixtures("london")
+def test_a_deleted_feeder_is_still_named_from_the_saved_days(monkeypatch, tmp_path):
+    p, M, _ = rig(monkeypatch, tmp_path, {"7": 8})
+    p._plug_costs()
+    del M.indigo.devices[8]
+    out = p._plug_costs()
+    assert by_id(out)[7]["countedIn"] == "Power Station Plug (removed)"
+    assert kwhs(out["daily"])[-4:] == last([1.0, 3.0, 4.0, 0.4])
 
 
 @pytest.mark.usefixtures("london")

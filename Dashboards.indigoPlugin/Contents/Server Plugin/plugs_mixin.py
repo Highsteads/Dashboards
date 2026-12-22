@@ -527,7 +527,9 @@ class PlugsMixin:
         for p in plugs:
             p["above"] = [p["id"] in day for day in once]
             stood = dict.fromkeys(up for day in once for up in day.get(p["id"], []))
-            p["countedIn"] = C.list_words(listed[up]["name"] for up in stood if up in listed)
+            p["countedIn"] = C.list_words(
+                listed[up]["name"] if up in listed else f"{names.get(str(up)) or 'another meter'} (removed)"
+                for up in stood)
 
         gone = removed_plugs_row(
             days, keys, {dev.id for dev, _m in meters}, names,
