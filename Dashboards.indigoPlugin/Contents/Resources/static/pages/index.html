@@ -772,7 +772,7 @@
             if (owm) {
                 const cond = owm.now_conditions || owm.today_summary || "";
                 const hiLo = (Number.isFinite(owm.today_max) && Number.isFinite(owm.today_min))
-                    ? `<b>${owm.today_max.toFixed(0)}°</b> / ${owm.today_min.toFixed(0)}°` : "";
+                    ? `<b>${DashUI.deg(owm.today_max, 0)}°</b> / ${DashUI.deg(owm.today_min, 0)}°` : "";
                 if (cond || hiLo) parts.push([escapeAttr(cond), hiLo].filter(Boolean).join(" · "));
                 const sr = _fmtSunTime(owm.sunrise, owm.tz_offset);
                 const ss = _fmtSunTime(owm.sunset, owm.tz_offset);
@@ -2137,7 +2137,7 @@
             document.getElementById('weather-rows').innerHTML = `
                 <h3>Weather station</h3>
                 <div class="row"><span class="key">Not live</span><span class="val muted">${escapeAttr(wxLive.words)}</span></div>
-                ${isFinite(temp) ? `<div class="row"><span class="key">Last reading</span><span class="val muted">${temp.toFixed(1) + tUnit}</span></div>` : ""}`;
+                ${isFinite(temp) ? `<div class="row"><span class="key">Last reading</span><span class="val muted">${DashUI.deg(temp) + tUnit}</span></div>` : ""}`;
             return;
         }
         const windUnit = w.windSpeedUnit || "";
@@ -2174,7 +2174,7 @@
             _ensureWeatherShell(el);
             document.getElementById('weather-rows').innerHTML = `
                 <h3>Weather station</h3>
-                <div class="row"><span class="key">Outdoor</span><span class="val big">${isFinite(temp) ? temp.toFixed(1) + "°" : "—"}</span></div>
+                <div class="row"><span class="key">Outdoor</span><span class="val big">${isFinite(temp) ? DashUI.deg(temp) + "°" : "—"}</span></div>
                 ${isFinite(hum) ? `<div class="row"><span class="key">Humidity</span><span class="val">${hum.toFixed(0)}%</span></div>` : ""}
                 ${speedMph != null ? `<div class="row"><span class="key">Wind</span><span class="val">${speedMph.toFixed(0)} mph${dir ? " " + dir : ""}</span></div>` : ""}
                 ${rainDailyMm != null && rainDailyMm > 0 ? `<div class="row"><span class="key">Rain</span><span class="val warn">${rainDailyMm.toFixed(1)} mm</span></div>` : ""}`;
@@ -2183,15 +2183,15 @@
         _ensureWeatherShell(el);
             document.getElementById('weather-rows').innerHTML = `
             <h3>Weather station</h3>
-            <div class="row"><span class="key">Outdoor</span><span class="val big">${isFinite(temp) ? temp.toFixed(1) + tUnit : "—"}</span></div>
-            ${feelsLike != null ? `<div class="row"><span class="key">Feels like</span><span class="val">${(tUnit === "°F" ? feelsLike * 1.8 + 32 : feelsLike).toFixed(1)}${tUnit}</span></div>` : ""}
+            <div class="row"><span class="key">Outdoor</span><span class="val big">${isFinite(temp) ? DashUI.deg(temp) + tUnit : "—"}</span></div>
+            ${feelsLike != null ? `<div class="row"><span class="key">Feels like</span><span class="val">${DashUI.deg(tUnit === "°F" ? feelsLike * 1.8 + 32 : feelsLike)}${tUnit}</span></div>` : ""}
             ${isFinite(hum) ? `<div class="row"><span class="key">Humidity</span><span class="val">${hum.toFixed(0)}%</span></div>` : ""}
             ${speedMph != null ? `<div class="row"><span class="key">Wind</span><span class="val">${speedMph.toFixed(0)} mph${dir ? " " + dir : ""}${gustMph ? ` · gust ${gustMph.toFixed(0)}` : ""}${maxGustMph && (!gustMph || maxGustMph > gustMph + 1) ? ` · max ${maxGustMph.toFixed(0)}` : ""}</span></div>` : ""}
             ${rateMm > 0 ? `<div class="row"><span class="key">Rain rate</span><span class="val warn">${rateMm.toFixed(1)} mm/h</span></div>` : ""}
             ${rainDailyMm != null ? `<div class="row"><span class="key">Rain today</span><span class="val ${rainDailyMm > 0 ? "" : "muted"}">${rainDailyMm > 0 ? rainDailyMm.toFixed(1) + " mm" : "dry"}</span></div>` : ""}
             ${isFinite(pressure) ? `<div class="row"><span class="key">Pressure</span><span class="val">${pressure.toFixed(pDigits)} ${escapeAttr(pUnit)}${pTrend ? " " + pTrend.arrow + " " + pTrend.word : ""}</span></div>` : ""}
             ${uvi != null ? `<div class="row"><span class="key">UV index</span><span class="val">${uvi.toFixed(1)}</span></div>` : ""}
-            ${isFinite(inT) ? `<div class="row"><span class="key">Indoor</span><span class="val">${inT.toFixed(1)}${inUnit}${isFinite(inHum) ? " · " + inHum.toFixed(0) + "%" : ""}</span></div>` : ""}`;
+            ${isFinite(inT) ? `<div class="row"><span class="key">Indoor</span><span class="val">${DashUI.deg(inT)}${inUnit}${isFinite(inHum) ? " · " + inHum.toFixed(0) + "%" : ""}</span></div>` : ""}`;
     }
 
     /* Car charger strip (v3.56.0). Headline = the Zappi plugin's own status

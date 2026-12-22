@@ -487,13 +487,13 @@
           '<div class="zone-flame' + (hot ? ' on' : '') + '">' + icon('flame') + '</div>' +
         '</div>' +
         '<div class="temps"><div class="cur-temp ' + tempClass(cur) + '">' +
-          (cur == null ? '—' : cur.toFixed(1)) + '<span class="cur-unit">°C</span></div></div>' +
+          (cur == null ? '—' : root.DashUI.deg(cur)) + '<span class="cur-unit">°C</span></div></div>' +
         '<div class="setpoint">' +
           '<button class="setpoint-btn" onclick="DashTile.zone.bump(' + d.id + ', -1)" aria-label="Lower ' + name + ' setpoint"' + dis + '>−</button>' +
           '<div><div class="setpoint-label">Setpoint</div>' +
             '<div class="setpoint-val" id="sp-' + d.id + '" aria-live="polite" aria-atomic="true" data-sp="' + (actualSp == null ? '' : actualSp) +
               '" data-gw="' + esc(String(s.gatewayStatus == null ? '' : s.gatewayStatus).toLowerCase()) + '">' +
-            (sp == null ? '—' : sp.toFixed(1)) + '°</div></div>' +
+            (sp == null ? '—' : root.DashUI.deg(sp)) + '°</div></div>' +
           '<button class="setpoint-btn" onclick="DashTile.zone.bump(' + d.id + ', 1)" aria-label="Raise ' + name + ' setpoint"' + dis + '>+</button>' +
         '</div>' +
         '<div class="zone-meta">' + meta.map(function (m) { return '<span>' + m + '</span>'; }).join('') + '</div>' +
@@ -541,7 +541,7 @@
     }
     if (el.dataset.gw === 'offline') {
       delete pending[id];
-      el.textContent = actual.toFixed(1) + '°';
+      el.textContent = root.DashUI.deg(actual) + '°';
       note('Not sent. The heating gateway is offline or cannot hear the heating controller, ' +
            'so the radiator would not get it.');
       return Promise.resolve(false);
@@ -576,8 +576,8 @@
           if (got != null && isFinite(got) && Math.abs(got - next) < 0.5) {
             delete pending[id];
             live.dataset.sp = String(got);
-            live.textContent = got.toFixed(1) + '°';
-            note('Confirmed at ' + got.toFixed(0) + ' degrees.');
+            live.textContent = root.DashUI.deg(got) + '°';
+            note('Confirmed at ' + root.DashUI.deg(got, 0) + ' degrees.');
             return;
           }
           if (attempts < 60) {
@@ -585,9 +585,9 @@
             return;
           }
           delete pending[id];
-          live.textContent = got == null || !isFinite(got) ? '—' : got.toFixed(1) + '°';
+          live.textContent = got == null || !isFinite(got) ? '—' : root.DashUI.deg(got) + '°';
           note('Not confirmed after five minutes.' + (got == null || !isFinite(got) ?
-            ' The current target is unavailable.' : ' The controller still reports ' + got.toFixed(1) + ' degrees.') +
+            ' The current target is unavailable.' : ' The controller still reports ' + root.DashUI.deg(got) + ' degrees.') +
             ' The controller may not have received it, or a heating rule changed it.');
         }).catch(function () {
           if (presses[id] !== mine) return;
@@ -602,7 +602,7 @@
       if (presses[id] !== mine) return false;
       delete pending[id];
       var live = root.document.getElementById('sp-' + id) || el;
-      live.textContent = actual.toFixed(1) + '°';
+      live.textContent = root.DashUI.deg(actual) + '°';
       note('Not sent: ' + String(error && error.message || 'connection failed'));
       return false;
     });

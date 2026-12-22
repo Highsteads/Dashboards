@@ -365,11 +365,11 @@
             `<div class="h-metric"><div class="h-mval${warn ? ' warn' : ''}">${val}</div><div class="h-mlab">${escapeHtml(lab)}${sub ? `<span class="h-msub">${escapeHtml(sub)}</span>` : ""}</div></div>`;
         let html = `<div class="h-summary${calling ? ' heating' : ''}"><div class="h-grid">`;
         html += metric("Calling for heat", calling, calling > 0);
-        html += metric("House avg", avg == null ? "—" : avg.toFixed(1) + "°", false,
+        html += metric("House avg", avg == null ? "—" : DashUI.deg(avg) + "°", false,
                        excluded ? `${excluded} zone${excluded > 1 ? "s" : ""} not counted` : "");
-        if (coldest) html += metric("Coldest", `${coldest.t.toFixed(1)}°`, false, coldest.n);
-        if (warmest) html += metric("Warmest", `${warmest.t.toFixed(1)}°`, false, warmest.n);
-        if (!isNaN(outT)) html += metric("Outside", outT.toFixed(1) + "°");
+        if (coldest) html += metric("Coldest", `${DashUI.deg(coldest.t)}°`, false, coldest.n);
+        if (warmest) html += metric("Warmest", `${DashUI.deg(warmest.t)}°`, false, warmest.n);
+        if (!isNaN(outT)) html += metric("Outside", DashUI.deg(outT) + "°");
         html += `</div>`;
         if (stale.length) html += `<div class="h-stale">${I("warn")} ${stale.length} TRV${stale.length > 1 ? 's' : ''} not heard on the radio for 3h+: ${stale.map(d => escapeHtml(cleanZoneName(d.name))).join(", ")}</div>`;
         html += `</div>`;

@@ -1227,7 +1227,7 @@
                     <div class="name-row"><div class="env-name">${escapeHtml(p.name)} radiator</div></div>
                     <div class="env-readouts">
                         ${p.temp == null ? `<span class="env-meta">— · not reading</span>`
-                          : `<span class="env-temp ${FloorPlanView.tempBand(p.temp)}">${p.temp.toFixed(1)}°C</span>${p.heating ? `<span class="env-sep">·</span><span class="env-meta">heating</span>` : ""}`}
+                          : `<span class="env-temp ${FloorPlanView.tempBand(p.temp)}">${DashUI.deg(p.temp)}°C</span>${p.heating ? `<span class="env-sep">·</span><span class="env-meta">heating</span>` : ""}`}
                     </div>
                     <div class="env-meta room-temp-from">from its valve, which often reads a degree or so low</div>
                 </div>
@@ -1241,7 +1241,7 @@
                 <div class="env-info">
                     <div class="name-row"><div class="env-name">Room</div></div>
                     <div class="env-readouts">
-                        <span class="env-temp ${FloorPlanView.tempBand(rt.temp)}">${rt.temp.toFixed(1)}°C</span>${hum}${heat}
+                        <span class="env-temp ${FloorPlanView.tempBand(rt.temp)}">${DashUI.deg(rt.temp)}°C</span>${hum}${heat}
                     </div>
                     <div class="env-meta room-temp-from">${escapeHtml(FloorPlanView.roomTempSource(rt))}</div>
                     ${rt.staleSensors ? `<div class="env-meta room-temp-stale">${rt.staleSensors === 1 ? "A temperature sensor here has" : "Temperature sensors here have"} not been heard from for over 3 hours, so ${rt.staleSensors === 1 ? "it is" : "they are"} left out.</div>` : ""}
@@ -1267,7 +1267,7 @@
             // weeks-old temperature as though it were today's.
             primaryStr = `— · ${why}`;
         } else if (isFinite(temp)) {
-            primaryStr = `${temp.toFixed(1)}°C`;
+            primaryStr = `${DashUI.deg(temp)}°C`;
         } else if (isFinite(volt)) {
             primaryStr = s["voltage.ui"] || `${volt.toFixed(2)} V`;
         }
@@ -1897,7 +1897,7 @@
                 }
                 return null;
             })();
-            if (cur != null) out += _detailRow("Current temp", cur.toFixed(1) + " °C");
+            if (cur != null) out += _detailRow("Current temp", DashUI.deg(cur) + " °C");
             if (d.setpointHeat != null) out += _detailRow("Setpoint (heat)", d.setpointHeat + " °C");
             if (s["valve-position"] != null) out += _detailRow("Valve position", s["valve-position"] + "%");
             if (d.hvacMode) out += _detailRow("HVAC mode", d.hvacMode.replace(/^indigo\.kHvacMode\./, ""));

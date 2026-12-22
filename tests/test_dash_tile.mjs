@@ -19,6 +19,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
 const read = f => fs.readFileSync(path.join(PAGES, f), "utf8");
 
+// the page's own rounding, taken from dashboards-ui.js
+const deg = vm.runInNewContext("(" + read("dashboards-ui.js").match(/  function deg\(v, places\) \{[\s\S]*?\n  \}/)[0] + ")");
 const timers = [];
 const els = {};
 const box = {
@@ -27,7 +29,7 @@ const box = {
     clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
     document: { getElementById: id => els[id] || null, createElement: () => ({ style: {} }),
                 head: { appendChild() {} }, querySelectorAll: () => [] },
-    DashUI: { esc: s => String(s == null ? "" : s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), ago: () => "5m" },
+    DashUI: { esc: s => String(s == null ? "" : s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), ago: () => "5m", deg },
     DashIcons: { svg: n => `<svg data-n="${n}"></svg>` },
 };
 box.window = box; box.globalThis = box;

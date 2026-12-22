@@ -198,6 +198,16 @@
     return Math.floor(hr / 24) + 'd ago';
   }
 
+  /* A temperature as text, one way everywhere: halves go away from nought,
+     and there is no "-0". null for no reading, so each caller keeps its own
+     dash. toFixed(1) on its own said 17.4 where the floor plan said 17.5. */
+  function deg(v, places) {
+    if (v == null || v === '' || !isFinite(v)) return null;
+    var p = places == null ? 1 : places, k = Math.pow(10, p);
+    var r = Math.round(Math.abs(+v) * k + 1e-6) / k;
+    return (v < 0 && r !== 0 ? '-' : '') + r.toFixed(p);
+  }
+
   function setText(id, v) {
     var e = typeof id === 'string' ? doc.getElementById(id) : id;
     if (e && e.textContent !== v) e.textContent = v;
@@ -2726,6 +2736,7 @@
     cssVar: cssVar,
     esc: esc,
     ago: ago,
+    deg: deg,
     serverTime: serverTime,
     serverNow: serverNow,
     fluxDoing: fluxDoing,

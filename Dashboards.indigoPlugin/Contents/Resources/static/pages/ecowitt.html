@@ -513,12 +513,12 @@
         const cls = tempClass(tempC(t, s));
         const head = t == null
             ? "—"
-            : `<span class="wx-temp ${cls}">${t.toFixed(1)}<span class="wx-unit">${tu}</span></span>`;
+            : `<span class="wx-temp ${cls}">${DashUI.deg(t)}<span class="wx-unit">${tu}</span></span>`;
         return weatherCard(d.id, "Outdoor", head, [
             // Show "feels like" only when it differs meaningfully from the actual temp.
-            (fl != null && t != null && Math.abs(fl - t) >= 0.5) ? ["Feels like", fl.toFixed(1) + " " + tu] : null,
+            (fl != null && t != null && Math.abs(fl - t) >= 0.5) ? ["Feels like", DashUI.deg(fl) + " " + tu] : null,
             h   != null ? ["Humidity",  h.toFixed(0) + " %"]   : null,
-            dp  != null ? ["Dew point", dp.toFixed(1) + " " + tu] : null,
+            dp  != null ? ["Dew point", DashUI.deg(dp) + " " + tu] : null,
             vpd != null ? ["VPD",       vpd.toFixed(2) + " kPa"] : null,
         ].filter(Boolean));
     }
@@ -532,7 +532,7 @@
         const cls = tempClass(tempC(t, s));
         const head = t == null
             ? "—"
-            : `<span class="wx-temp ${cls}">${t.toFixed(1)}<span class="wx-unit">${tu}</span></span>`;
+            : `<span class="wx-temp ${cls}">${DashUI.deg(t)}<span class="wx-unit">${tu}</span></span>`;
         const pu = pressUnit(s);
         return weatherCard(d.id, "Indoor", head, [
             h  != null ? ["Humidity", h.toFixed(0) + " %"]    : null,
@@ -750,7 +750,7 @@
                 }
                 return null;
             })();
-            if (cur != null) out += _detailRow("Current temp", cur.toFixed(1) + " °C");
+            if (cur != null) out += _detailRow("Current temp", DashUI.deg(cur) + " °C");
             if (d.setpointHeat != null) out += _detailRow("Setpoint (heat)", d.setpointHeat + " °C");
             if (s["valve-position"] != null) out += _detailRow("Valve position", s["valve-position"] + "%");
             if (d.hvacMode) out += _detailRow("HVAC mode", d.hvacMode.replace(/^indigo\.kHvacMode\./, ""));

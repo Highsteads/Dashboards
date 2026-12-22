@@ -123,7 +123,7 @@
     return ((now == null ? Date.now() : now) - seen) > limit;
   }
   function mean(list) { return list.reduce(function (a, b) { return a + b; }, 0) / list.length; }
-  function round1(v) { return Math.round(v * 10) / 10; }
+  function round1(v) { return Number(root.DashUI.deg(v)); }
   /* The room's air temperature, from the best thing that measures it:
      1. a temperature sensor in the room's Sensors list;
      2. else presence sensors with their temperature sampling switched on;
@@ -374,14 +374,14 @@
     if (s.moving) bits.push('movement');
     if (s.unread) bits.push(s.unread === 1 ? 'a device not reading' : s.unread + ' devices not reading');
     var temp = [];
-    if (s.temp != null) temp.push(s.temp.toFixed(1) + '\u00b0');
+    if (s.temp != null) temp.push(root.DashUI.deg(s.temp) + '\u00b0');
     if (s.temp != null && s.humidity != null) temp.push(s.humidity + '% humidity');
     if (s.temp != null && s.heating) temp.push('heating');
     // Two or more radiators, each by itself: "bedroom radiator 16.3\u00b0
     // and kitchen radiator 17.7\u00b0 heating".
     if (s.temp == null && s.parts) {
       temp.push(joinAnd(s.parts.map(function (p) {
-        return p.name.toLowerCase() + ' radiator ' + (p.temp == null ? 'not reading' : p.temp.toFixed(1) + '\u00b0' + (p.heating ? ' heating' : ''));
+        return p.name.toLowerCase() + ' radiator ' + (p.temp == null ? 'not reading' : root.DashUI.deg(p.temp) + '\u00b0' + (p.heating ? ' heating' : ''));
       })));
     }
     if (!bits.length) return 'all quiet' + (temp.length ? ', ' + joinAnd(temp) : '');
@@ -591,7 +591,7 @@
           // The temperature in its band's colour, then the humidity where the
           // room's source measures it (3.87.0). A room too narrow for both
           // keeps the temperature alone (alt).
-          var tt = s.temp.toFixed(1) + '\u00b0', heatT = s.heating ? ' heating' : '', band = tempBand(s.temp);
+          var tt = root.DashUI.deg(s.temp) + '\u00b0', heatT = s.heating ? ' heating' : '', band = tempBand(s.temp);
           var tl = { t: tt + heatT, k: 'fp-temp' + (s.heating ? ' heat' : '') + (band ? ' ' + band : ''), at: 1, pri: 0 };
           if (s.humidity != null) {
             tl.alt = { t: tl.t, k: tl.k };
@@ -611,7 +611,7 @@
           var segs = [];
           loose.forEach(function (p, i) {
             if (i) segs.push({ t: ' \u00b7 ', k: '' });
-            segs.push(p.temp == null ? { t: 'not reading', k: '' } : { t: p.temp.toFixed(1) + '\u00b0', k: tempBand(p.temp) });
+            segs.push(p.temp == null ? { t: 'not reading', k: '' } : { t: root.DashUI.deg(p.temp) + '\u00b0', k: tempBand(p.temp) });
           });
           var anyHeat = loose.some(function (p) { return p.heating; });
           if (anyHeat) segs.push({ t: ' heating', k: '' });
@@ -687,7 +687,7 @@
           var part = s.parts.filter(function (x) { return x.id === p.id; })[0];
           if (!part) return;
           out.push('<text class="fp-temp fp-spot' + (part.heating ? ' heat' : '') + (tempBand(part.temp) ? ' ' + tempBand(part.temp) : '') + '" x="' + f(p.at[0]) + '" y="' + f(p.at[1] + pf / 3) +
-                   '" font-size="' + f(pf) + '">' + esc(part.temp == null ? 'not reading' : part.temp.toFixed(1) + '\u00b0') + '</text>');
+                   '" font-size="' + f(pf) + '">' + esc(part.temp == null ? 'not reading' : root.DashUI.deg(part.temp) + '\u00b0') + '</text>');
         });
       }
       out.push('</a>');

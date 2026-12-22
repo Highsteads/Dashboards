@@ -39,6 +39,9 @@ function extractFn(src, name) {
 
 const page = fs.readFileSync(PAGE, "utf8");
 const ctx = vm.createContext({ console });
+// the page's own rounding, taken from dashboards-ui.js
+vm.runInContext("var DashUI = {};\n" + fs.readFileSync(new URL("../Dashboards.indigoPlugin/Contents/Resources/static/pages/dashboards-ui.js", import.meta.url), "utf8")
+    .match(/  function deg\(v, places\) \{[\s\S]*?\n  \}/)[0] + "\nDashUI.deg = deg;", ctx);
 vm.runInContext("var escapeHtml = s => String(s == null ? '' : s);" +
                 "var prettyMotionName = s => s;" +
                 "var I = n => '[' + n + ']';" +

@@ -20,6 +20,8 @@ import { check, checkEq, done } from "./lib/check.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
 const read = f => fs.readFileSync(path.join(PAGES, f), "utf8");
+// the page's own rounding, taken from dashboards-ui.js
+const deg = vm.runInNewContext("(" + read("dashboards-ui.js").match(/  function deg\(v, places\) \{[\s\S]*?\n  \}/)[0] + ")");
 const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 const code = f => strip(read(f));
 const esc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
@@ -186,7 +188,7 @@ await section(async () => {
         console, Math, JSON, String, Number, parseFloat, parseInt, isFinite, isNaN, Object,
         setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
         document: { getElementById: () => null, createElement: () => ({ style: {} }), head: { appendChild() {} }, querySelectorAll: () => [] },
-        DashUI: { esc, ago: () => "5m" }, DashIcons: { svg: () => "" },
+        DashUI: { esc, ago: () => "5m", deg }, DashIcons: { svg: () => "" },
         escapeHtml: esc, prettyLightName: s => s, prettyMotionName: s => s,
         fireSubtitle: () => null, lightSupportsColour: () => false, colorSwatchCss: () => "",
         COLOUR_PRESETS: {}, I: () => "", formatWhen: () => "5m ago", _motionWording: () => ({ on: "Motion", off: "Clear" }),
@@ -387,7 +389,7 @@ await section(async () => {
     const ctx = { console, Date, Math, String, parseFloat, isFinite, isNaN, JSON, Object, window: {} };
     ctx.window = ctx;
     ctx.document = { getElementById: () => null, createElement: () => ({ style: {} }), head: { appendChild() {} } };
-    ctx.DashUI = ctx.DashUI || { serverTime: v => Date.parse(String(v || "").replace(" ", "T")) };
+    ctx.DashUI = ctx.DashUI || { serverTime: v => Date.parse(String(v || "").replace(" ", "T")), deg };
     vm.createContext(ctx);
     vm.runInContext(read("dashboards-action.js"), ctx);
     vm.runInContext(read("dashboards-controls.js"), ctx);

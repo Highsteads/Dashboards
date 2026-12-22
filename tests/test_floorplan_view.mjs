@@ -500,4 +500,16 @@ check(/<h2>The plan could not be shown<\/h2>/.test(page), "a plan that could not
 check(/for \(;;\) \{\s*try \{ await loadRooms\(\); break; \}/.test(page) && /setTimeout\(res, FIRST_RETRY_MS\)/.test(page),
       "a first load that fails is tried again, not left on the error card");
 
+// one rounding for a temperature, on the tile and on the plan (21-12 review)
+const UI = ctx.window.DashUI;
+const deg = (v, p) => UI.deg ? UI.deg(v, p) : "no DashUI.deg";
+check(deg(17.45) === "17.5" && deg(18.45) === "18.5" && deg(-0.45) === "-0.5" && deg(2.675, 2) === "2.68",
+      "halves go away from nought: " + deg(17.45));
+check(deg(-0.4, 0) === "0" && deg(-0.04) === "0.0" && deg(-1.2, 0) === "-1", "never -0: " + deg(-0.4, 0));
+check(deg(null) === null && deg("") === null && deg(undefined) === null && deg("n/a") === null, "no reading is no text, never 0");
+const tileHtml = ctx.window.DashTile.zone.render(rad(5, 17.45), {});
+check(/class="cur-temp[^"]*">17\.5<span/.test(tileHtml), "the Heating tile says 17.5");
+k = V.words(S("Kitchen", { 5: { states: { temperatureInput1: 17.45 } } }));
+check(k === "1 light on and 17.5°", "and so does the floor plan: " + k);
+
 done();
