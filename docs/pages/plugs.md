@@ -6,7 +6,7 @@ nav_order: 28
 
 # Plugs — `plugs.html`
 
-What every plug that measures its own energy costs a day, one by one and all of them together. It finds the plugs itself: Shelly plugs added with ShellyDirect, Zigbee plugs added with the Zigbee2MQTT Bridge, and ESPHome power monitors, wherever they report their energy. It also lists any other switch or dimmer that keeps Indigo's own energy total, such as a Z-Wave plug, so a metered wall switch or light is here too. A meter for the whole house or a circuit, and a Shelly relay with no power monitoring, are left off. Reach it from the **Plugs** tile on the menu, or from the foot of the Cost page.
+What every plug that measures its own energy costs a day, one by one and all of them together. It finds the plugs itself: Shelly plugs added with ShellyDirect, Zigbee plugs added with the Zigbee2MQTT Bridge, and ESPHome power monitors, wherever they report their energy. It also lists any other switch or dimmer that keeps Indigo's own energy total, such as a Z-Wave plug. So it is not only plugs: a metered wall switch, a dimmer and the switch on a light or heating circuit are listed too, and count in the totals. A meter that cannot switch anything, such as one for the whole house, is left off, and so is a Shelly relay with no power monitoring. Reach it from the **Plugs** tile on the menu, or from the foot of the Cost page.
 
 ## Down the page
 
