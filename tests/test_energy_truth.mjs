@@ -11,6 +11,16 @@
 //                - a failing Axle feed read "Standby";
 //                - readings held over from before the inverter link dropped
 //                  were stamped as live.
+//              And four figures that told the wrong story (22-12-2026):
+//                - money that is mostly the battery and the cheap rate was
+//                  called "from solar";
+//                - the battery's change since midnight was not listed among
+//                  the parts of the day's saving;
+//                - the battery at sunrise left out the charge still to come;
+//                - the energy flow split a whole day's totals at once, so a
+//                  day that charged at noon and sold at 5pm showed energy
+//                  "lost" and nothing from the battery to the house.
+//              Fixtures are made-up round numbers.
 // Author:      CliveS & Claude Fable 5.2
 // Date:        26-11-2026
 // Version:     1.0
@@ -21,7 +31,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
-import { check, checkEq, done } from "./lib/check.mjs";
+import { check, checkEq, checkOk, done } from "./lib/check.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -75,5 +85,305 @@ check("a failing Axle feed is not 'Standby'", /api_status && d\.vpp\.api_status 
 check("readings from before the inverter link dropped are not stamped as live",
       /const linkDown = !!\(d\.flags && d\.flags\.modbus_connected === false\);/.test(page) && /if \(!linkDown\) _liveness\.mark\(\);/.test(page));
 check("the Octopus card uses the shared words", /DashCalc\.owedWords\(sum\)/.test(page));
+
+/* ── the four figures of 22-12-2026 ─────────────────────────────────── */
+{
+const ok = checkOk;
+const energy = read("energy.html"), cost = read("cost.html"), hub = read("index.html");
+function extractFn(src, name) {
+    const start = src.indexOf(`function ${name}(`);
+    if (start < 0) return `function ${name}() { throw new Error("${name} is not in the page"); }`;
+    let depth = 0;
+    for (let j = src.indexOf("{", start); j < src.length; j++) {
+        if (src[j] === "{") depth++;
+        else if (src[j] === "}" && --depth === 0) {
+            const lead = src.slice(Math.max(0, start - 6), start) === "async " ? "async " : "";
+            return lead + src.slice(start, j + 1);
+        }
+    }
+    throw new Error("unbalanced: " + name);
+}
+/* A check that throws is a failure of that check, not the end of the run. */
+function attempt(label, fn) {
+    try { fn(); } catch (e) { ok(false, label + " (threw: " + e.message + ")"); }
+}
+
+const near = (got, want) => typeof got === "number" && Math.abs(got - want) < 0.005;
+const KEYS = ["s2l", "s2b", "s2g", "b2l", "b2g", "g2l", "g2b"];
+const ribbons = (f) => Object.fromEntries(KEYS.map((k) => [k, Math.round(f[k] * 100) / 100]));
+const want = (o) => ({ s2l: 0, s2b: 0, s2g: 0, b2l: 0, b2g: 0, g2l: 0, g2b: 0, ...o });
+
+// ═══ The energy flow, half hour by half hour ══════════════════════════════
+const DAY = "2026-10-10";
+const slot = (hhmm, pv, imp, exp, home, chg, dis, more) => ({
+    t: DAY + "T" + hhmm, pv_kwh: pv, import_kwh: imp, export_kwh: exp, home_kwh: home,
+    charge_kwh: chg, discharge_kwh: dis, ...more });
+/* Charge from the sun at noon, sell at 5pm, run the house on it at night. */
+const SLOTS = [
+    slot("12:30:00", 10, 0, 0, 1, 9, 0),
+    slot("17:00:00", 0, 0, 8, 0, 0, 8),
+    slot("21:00:00", 0, 0, 0, 1, 0, 1),
+];
+const SUM = { pv_kwh: 10, import_kwh: 0, export_kwh: 8, home_kwh: 2 };
+
+attempt("a charge-then-sell day", () => {
+    const old = C.computeFlows(SUM, 9, 9);
+    ok(near(old.loss, 1) && near(old.unmet, 1), "the day-level split does lose a kWh on this day (the fixture bites)");
+    const f = C.computeDayFlows(SUM, 9, 9, SLOTS, DAY, 35);
+    checkEq("worked out by half hour", f.bySlot, true);
+    checkEq("the battery ran the house at night", ribbons(f), want({ s2l: 1, s2b: 9, b2l: 1, b2g: 8 }));
+    ok(near(f.loss, 0) && near(f.unmet, 0), "nothing lost and nothing untraced");
+    ok(near(f.totalIn, f.totalOut), "both sides still add up");
+});
+
+attempt("rounding between half hours", () => {
+    const f = C.computeDayFlows({ ...SUM, pv_kwh: 10.2, home_kwh: 2.2 }, 9, 9, SLOTS, DAY, 35);
+    ok(near(f.s2l + f.s2b + f.s2g, 10.2), "the sun node shows the counter, not the half hours' sum");
+    ok(near(f.s2l + f.b2l + f.g2l, 2.2), "so does the house");
+    ok(near(f.loss, 0) && near(f.unmet, 0), "and the difference is not called a loss");
+});
+
+attempt("half hours that add to more than the counters", () => {
+    const f = C.computeDayFlows({ ...SUM, pv_kwh: 9.5 }, 8.5, 9, SLOTS, DAY, 35);
+    ok(f.s2l + f.s2b + f.s2g <= 9.5 + 1e-9, "no more sun drawn than was made");
+    ok(f.s2b + f.g2b <= 8.5 + 1e-9, "no more charge drawn than went in");
+    ok(f.s2l + f.b2l + f.g2l <= 2 + 1e-9, "no more to the house than it used");
+    ok(KEYS.every((k) => f[k] >= 0), "and nothing negative");
+});
+
+attempt("the half hour that ends just after midnight", () => {
+    const yesterdays = slot("00:01:09", 0, 6, 0, 6, 0, 0);
+    const otherDay = { ...slot("18:00:00", 0, 6, 0, 6, 0, 0), t: "2026-10-09T18:00:00" };
+    const f = C.computeDayFlows(SUM, 9, 9, [yesterdays, otherDay, ...SLOTS], DAY, 35);
+    checkEq("belongs to yesterday, and so does yesterday's evening", ribbons(f),
+            want({ s2l: 1, s2b: 9, b2l: 1, b2g: 8 }));
+    const early = C.computeDayFlows({ pv_kwh: 0, import_kwh: 2, export_kwh: 0, home_kwh: 2 }, 0, 0,
+                                    [slot("00:02:00", 0, 2, 0, 2, 0, 0)], DAY, 35);
+    checkEq("one ending at two minutes past is today's", early.bySlot, true);
+});
+
+attempt("how much of the day the half hours must cover", () => {
+    const day = { pv_kwh: 0, import_kwh: 10, export_kwh: 0, home_kwh: 10 };
+    const part = (kwh) => [slot("06:00:00", 0, kwh, 0, kwh, 0, 0)];
+    checkEq("four fifths is enough", C.computeDayFlows(day, 0, 0, part(8), DAY, 35).bySlot, true);
+    checkEq("less is not", C.computeDayFlows(day, 0, 0, part(7.9), DAY, 35).bySlot, false);
+    checkEq("nor is far more than the day's totals", C.computeDayFlows(day, 0, 0, part(12.1), DAY, 35).bySlot, false);
+    const none = C.computeDayFlows(SUM, 9, 9, [], DAY, 35), old = C.computeFlows(SUM, 9, 9);
+    checkEq("no half hours: the day-level split, marked as such",
+            [none.bySlot, ribbons(none), none.loss], [false, ribbons(old), old.loss]);
+});
+
+attempt("when the day cannot be shared out", () => {
+    checkEq("a count that started part-way", C.computeDayFlows({ ...SUM, partial: true }, 9, 9, SLOTS, DAY, 35).bySlot, false);
+    checkEq("no charge counter", C.computeDayFlows(SUM, null, 9, SLOTS, DAY, 35).bySlot, false);
+    checkEq("no house counter", C.computeDayFlows({ pv_kwh: 10, import_kwh: 0, export_kwh: 8 }, 9, 9, SLOTS, DAY, 35).bySlot, false);
+    checkEq("no date", C.computeDayFlows(SUM, 9, 9, SLOTS, "", 35).bySlot, false);
+    checkEq("history not fetched yet", C.computeDayFlows(SUM, 9, 9, null, DAY, 35).bySlot, false);
+});
+
+attempt("an older SigenEnergyManager", () => {
+    // no charge_kwh / discharge_kwh: a 10 kWh battery going 0% to 90% to 10% to 0%
+    const bare = (s, a, b) => { const o = { ...s, soc_start: a, soc_end: b }; delete o.charge_kwh; delete o.discharge_kwh; return o; };
+    const slots = [bare(SLOTS[0], 0, 90), bare(SLOTS[1], 90, 10), bare(SLOTS[2], 10, 0)];
+    const f = C.computeDayFlows(SUM, 9, 9, slots, DAY, 10);
+    checkEq("the change of level stands in", [f.bySlot, ribbons(f)], [true, want({ s2l: 1, s2b: 9, b2l: 1, b2g: 8 })]);
+    const nulls = slots.map((s) => ({ ...s, charge_kwh: null, discharge_kwh: null }));
+    checkEq("and does when they are null", ribbons(C.computeDayFlows(SUM, 9, 9, nulls, DAY, 10)), ribbons(f));
+    const blind = slots.map((s) => ({ ...s, soc_end: null }));
+    checkEq("with neither, the half hours are not used", C.computeDayFlows(SUM, 9, 9, blind, DAY, 10).bySlot, false);
+    // a night grid charge, a sunny top-up and an evening sale: which way the level moved matters here
+    const lvl = (hhmm, pv, imp, exp, home, a, b) => ({ ...slot(hhmm, pv, imp, exp, home), soc_start: a, soc_end: b });
+    const day = [lvl("03:00:00", 0, 6, 0, 1, 0, 50), lvl("11:00:00", 5, 0, 0, 0, 50, 100),
+                 lvl("12:00:00", 1, 0, 0, 1, 100, 100), lvl("17:00:00", 0, 0, 9, 1, 100, 0)];
+    checkEq("a rise is charge and a fall is discharge",
+            ribbons(C.computeDayFlows({ pv_kwh: 6, import_kwh: 6, export_kwh: 9, home_kwh: 3 }, 10, 10, day, DAY, 10)),
+            want({ s2l: 1, s2b: 5, b2l: 1, b2g: 9, g2l: 1, g2b: 5 }));
+});
+
+attempt("a half hour with a reading missing", () => {
+    const holed = slot("13:00:00", null, 5, 0, 5, 0, 0);
+    const f = C.computeDayFlows(SUM, 9, 9, [...SLOTS, holed], DAY, 35);
+    checkEq("is left out, not read as nought", ribbons(f), want({ s2l: 1, s2b: 9, b2l: 1, b2g: 8 }));
+});
+
+attempt("a battery that ran both ways within one half hour", () => {
+    const one = (pv, imp, exp, home) => C.computeDayFlows(
+        { pv_kwh: pv, import_kwh: imp, export_kwh: exp, home_kwh: home }, 0.4, 0.4,
+        [slot("10:00:00", pv, imp, exp, home, 0.4, 0.4)], DAY, 35);
+    const sun = one(1, 0, 0, 1);
+    checkEq("by day the sun went in and the battery fed the house", ribbons(sun), want({ s2l: 0.6, b2l: 0.4, s2b: 0.4 }));
+    ok(near(sun.loss, 0) && near(sun.unmet, 0), "so nothing is lost");
+    const night = one(0, 1, 0, 1);
+    checkEq("by night the grid went in", ribbons(night), want({ g2l: 0.6, b2l: 0.4, g2b: 0.4 }));
+    const sold = one(1, 0, 1, 0);
+    checkEq("selling the sun, the battery sold and the sun went in", ribbons(sold), want({ s2g: 0.6, b2g: 0.4, s2b: 0.4 }));
+});
+
+// ── the page: which split it draws, what it says, and redrawing ───────────
+const els = {};
+const el = (id) => (els[id] = els[id] || {
+    id, textContent: "", innerHTML: "", hidden: false, className: "", dataset: {}, style: {},
+    classList: { toggle() {}, add() {}, remove() {} }, closest: () => null });
+const page = vm.createContext({
+    document: { getElementById: el }, DashCalc: C, console,
+    cssVar: (n, d) => d, esc: String, BATTERY_KWH: 35,
+    num: C.num, _findInverter: () => ({ states: { batteryDailyChargeKwh: "9", batteryDailyDischargeKwh: "9" } }),
+    _serverClock: () => ({ todayStr: DAY, nowMin: 1300 }),
+});
+attempt("the page draws from the half hours", () => {
+    vm.runInContext(`var _skSig = null, _solSlots = null, _lastStatus = { today_summary: ${JSON.stringify(SUM)} };\n`
+        + extractFn(energy, "redrawSankey") + extractFn(energy, "renderSankey"), page);
+    page.redrawSankey();
+    ok(/best fit from the daily totals/.test(el("sk-note").textContent), "before the history arrives the note says best fit from the daily totals");
+    ok(/could not be traced/.test(el("sk-note").textContent), "and the day-level split is what is drawn");
+    page._solSlots = SLOTS;
+    page.redrawSankey();
+    ok(/half hour by half hour/.test(el("sk-note").textContent), "once it has arrived the note says half hour by half hour");
+    ok(!/could not be traced|Losses/.test(el("sk-note").textContent), "and nothing is lost or untraced");
+    // 0.03 kWh over is rounding: no LOSSES node reading "0.0 kWh". 0.4 kWh over is shown.
+    const draw = (home) => {
+        vm.runInContext(`_skSig = null; _solSlots = null; _lastStatus = { today_summary: ${JSON.stringify({ pv_kwh: 0, import_kwh: 10, export_kwh: 0 })} };`, page);
+        page._lastStatus.today_summary.home_kwh = home;
+        page._lastStatus.today_summary.battery_charge_kwh = 0;
+        page._lastStatus.today_summary.battery_discharge_kwh = 0;
+        page.redrawSankey();
+        return el("sankey-svg").innerHTML;
+    };
+    ok(!/LOSSES/.test(draw(9.97)), "a loss too small for the note draws no node");
+    ok(/LOSSES/.test(draw(9.6)), "a real one still does");
+});
+
+{
+    let redraws = 0, asked = [];
+    const charts = vm.createContext({
+        document: { hidden: false, getElementById: el }, console, currentRange: 24, _solSlots: null,
+        sigenFetch: async (p) => { asked.push(p); return { ok: true, json: async () => ({ slots: SLOTS }) }; },
+        renderSolarProgress() {}, renderSolarHours() {}, renderSocSparkline() {},
+        redrawSankey() { redraws++; },
+    });
+    vm.runInContext(extractFn(energy, "refreshCharts"), charts);
+    await charts.refreshCharts();
+    checkEq("the history reply redraws the flow, with no second request", [redraws, asked], [1, ["history"]]);
+}
+
+// ═══ Whose saving it is ═══════════════════════════════════════════════════
+ok(/<div class="hs-lab">Saved today<\/div>/.test(energy), "Energy's tile says Saved today");
+ok(/id="hs-benefit-sub">solar and battery</.test(energy), "with solar and battery under it");
+ok(!/from solar<|Benefit today|without solar|no solar<\/div>/.test(energy), "no words on Energy give it to the sun alone");
+ok(/<div class="hero-lab">saved today<\/div>/.test(cost), "Cost's hero says saved today");
+checkEq("Cost's two column heads", (cost.match(/<th>Saved<\/th>/g) || []).length, 2);
+ok(!/Solar benefit|by solar|solar savings|no solar behind/.test(cost), "no words on Cost give it to the sun alone");
+attempt("Home's row", () => {
+    const h = vm.createContext({});
+    vm.runInContext(extractFn(hub, "benefitRow") + "\nglobalThis.b = benefitRow;", h);
+    ok(/<span class="key">Saved today<\/span>/.test(h.b({ benefit: 2 })), "Home says Saved today");
+    ok(/Behind a grid-only day/.test(h.b({ benefit: -2 })), "and keeps Behind a grid-only day for a loss");
+});
+
+// ═══ The battery's part of the saving ═════════════════════════════════════
+/* Grid-only 3.00, import paid 4.00, export 0.50, battery +2.50: saved 2.00. */
+const ECON = { no_solar_cost_gbp: 3, import_cost_gbp: 4, export_revenue_gbp: 0.5,
+               net_today_gbp: -3.5, solar_benefit_gbp: 2, battery_change_gbp: 2.5, battery_change_kwh: 17.1 };
+const OLD = { ...ECON, solar_benefit_gbp: -0.5 };
+delete OLD.battery_change_gbp; delete OLD.battery_change_kwh;
+
+attempt("Energy's money block", () => {
+    const w = vm.createContext({});
+    vm.runInContext(extractFn(energy, "batteryPartWords") + "\nglobalThis.w = batteryPartWords;", w);
+    checkEq("holding more", w.w(ECON), "In the battery since midnight +£2.50, about 17.1 kWh");
+    checkEq("holding less", w.w({ battery_change_gbp: -0.8, battery_change_kwh: -5.4 }),
+            "From the battery since midnight −£0.80, about 5.4 kWh");
+    checkEq("an older plugin gets no line", [w.w(OLD), w.w(null)], ["", ""]);
+    checkEq("nought is a figure", w.w({ battery_change_gbp: 0, battery_change_kwh: 0 }),
+            "In the battery since midnight +£0.00, about 0.0 kWh");
+    ok(/not known/.test(w.w({ battery_change_gbp: null, battery_change_kwh: null })), "unknown is said, not shown as nought");
+
+    const r = vm.createContext({ document: { getElementById: el }, DashCalc: C,
+        setText: (i, v) => { el(i).textContent = v; }, fmtGbp: (v) => String(v),
+        tweenNumber: (e, v, o) => { e.textContent = (o.prefix || "") + v.toFixed(2); } });
+    vm.runInContext(extractFn(energy, "batteryPartWords") + extractFn(energy, "renderEconomics"), r);
+    r.renderEconomics("eco-", ECON);
+    checkEq("the line is shown", [el("eco-batt").hidden, el("eco-batt").textContent.startsWith("In the battery")], [false, true]);
+    r.renderEconomics("eco-", OLD);
+    checkEq("and hidden again for an older plugin", [el("eco-batt").hidden, el("eco-batt").textContent], [true, ""]);
+    ok(/id="eco-batt"[^>]*hidden><\/div>/.test(energy), "it starts hidden");
+});
+
+attempt("Cost's two halves", () => {
+    const c = vm.createContext({});
+    vm.runInContext(extractFn(cost, "savingSplit") + "\nglobalThis.s = savingSplit;", c);
+    const s = c.s(ECON);
+    checkEq("the import half carries the battery, so the halves add to the headline",
+            [s.avoided, s.earned, s.avoided + s.earned], [1.5, 0.5, ECON.solar_benefit_gbp]);
+    checkEq("and says how much of it is the battery", s.battery,
+            "Counted in Import avoided: in the battery since midnight +£2.50");
+    checkEq("a falling battery", c.s({ ...ECON, battery_change_gbp: -0.5, battery_change_kwh: -3 }).battery,
+            "Counted in More import than a grid-only day: from the battery since midnight −£0.50");
+    const o = c.s(OLD);
+    checkEq("an older plugin: as before, no line", [o.avoided, o.label, o.battery], [-1, "More import than a grid-only day", ""]);
+    const u = c.s({ ...ECON, battery_change_gbp: null, battery_change_kwh: null, solar_benefit_gbp: null });
+    checkEq("unknown battery: no import half and no bar", [u.avoided, u.bars, u.label], [null, [0, 0], "Import avoided"]);
+    ok(/not known/.test(u.battery), "and it says why");
+
+    const r = vm.createContext({ document: { getElementById: el }, DashCalc: C,
+        setText: (i, v) => { el(i).textContent = v; }, setBar() {}, gbp: C.gbp,
+        tweenNumber: (e, v, o2) => { e.textContent = (o2.prefix || "") + v.toFixed(2); } });
+    vm.runInContext(extractFn(cost, "savingSplit") + extractFn(cost, "renderHero"), r);
+    r.renderHero({ today: ECON });
+    checkEq("the hero shows the line", [el("key-batt").hidden, /\+£2\.50$/.test(el("key-batt").textContent)], [false, true]);
+    r.renderHero({ today: OLD });
+    checkEq("and hides it for an older plugin", el("key-batt").hidden, true);
+    ok(/id="key-batt" hidden/.test(cost), "it starts hidden");
+});
+
+// ═══ The battery at sunrise ═══════════════════════════════════════════════
+const RISE = "2026-12-22T08:29:00Z";          // the house is on UTC in December
+const UI = { serverNow: (ms) => { const d = new Date(ms); return { ymd: d.toISOString().slice(0, 10), min: d.getUTCHours() * 60 + d.getUTCMinutes(), known: true }; } };
+const PLAN = { action: "self_consumption", dawn_viable: true, soc_at_dawn_kwh: 31.8, soc_at_dawn_pct: 90.7,
+               dawn_at: RISE, soc_at_dawn_basis: "plan", soc_at_dawn_after_charge: true };
+const BARE = { action: "self_consumption", dawn_viable: true, soc_at_dawn_kwh: 0.3 };   // an older plugin
+const NOCH = { ...BARE, soc_at_dawn_pct: 0.9, dawn_at: RISE, soc_at_dawn_basis: "no-charge", soc_at_dawn_after_charge: false };
+
+attempt("Energy's sunrise row", () => {
+    const d = vm.createContext({ DashUI: UI });
+    vm.runInContext(extractFn(energy, "dawnRow") + "\nglobalThis.d = dawnRow;", d);
+    const row = (x) => { const r = d.d(x, 35.04); return [r.value, r.when]; };
+    checkEq("from the plan", row(PLAN), ["31.8 kWh, 91%", "at 8:29am, after the 2am charge"]);
+    checkEq("from the plan, nothing to buy", row({ ...PLAN, soc_at_dawn_after_charge: false }), ["31.8 kWh, 91%", "at 8:29am"]);
+    checkEq("no plan", row(NOCH), ["0.3 kWh, 1%", "at 8:29am, without tonight’s charge"]);
+    checkEq("an older plugin does not pass its sum off as the whole night", row(BARE),
+            ["0.3 kWh, 1%", "not counting any charge still to come"]);
+    checkEq("on the hour", row({ ...PLAN, dawn_at: "2026-12-22T08:00:00Z" })[1], "at 8am, after the 2am charge");
+    checkEq("unknown is a dash", row({ dawn_viable: null, soc_at_dawn_kwh: null, soc_at_dawn_basis: null }), ["—", ""]);
+    ok(!/>SOC at dawn</.test(energy) && />Battery at sunrise</.test(energy), "the row is named in plain words");
+});
+
+attempt("Energy's page puts it on the row", () => {
+    const d = vm.createContext({ DashUI: UI });
+    ok(/const rise = dawnRow\(d\.decision, BATTERY_KWH\);\s*setText\('dec-soc-dawn', rise\.value\);/.test(energy),
+          "the value goes to the row");
+    ok(/whenEl\.hidden = !rise\.when; whenEl\.textContent = rise\.when;/.test(energy), "and the time to the line under it");
+});
+
+attempt("the Flow page's pop-up", () => {
+    const ctx = vm.createContext({ window: { DashUI: UI }, console, Date, Math, JSON });
+    vm.runInContext(read("flow-popups.js"), ctx);
+    const P = ctx.window.FlowPopups;
+    const line = (dec) => P.batteryView({ battery: { soc_pct: 61, power_w: 0, capacity_kwh: 35.04 }, decision: dec },
+                                        Date.parse("2026-12-21T18:00:00Z")).lines.find((l) => l.key === "dawn");
+    checkEq("from the plan", line(PLAN).text,
+            "It should last until the sun comes up at 8:29am, with about 32 kWh (91%) left at dawn, after the 2am charge.");
+    checkEq("running low with a charge to come", line({ ...PLAN, dawn_viable: false }).text,
+            "It is expected to run low before the sun comes up at 8:29am. After the 2am charge it should have about 32 kWh (91%) at dawn.");
+    checkEq("running low with none", line({ ...PLAN, dawn_viable: false, soc_at_dawn_after_charge: false }).text,
+            "It is expected to run low before the sun comes up at 8:29am, with about 32 kWh (91%) left at dawn.");
+    checkEq("no plan", line(NOCH).text,
+            "It should last until the sun comes up at 8:29am, with about 0.3 kWh (1%) left at dawn, without tonight's charge.");
+    checkEq("no verdict", line({ ...PLAN, dawn_viable: null }).text,
+            "About 32 kWh (91%) is expected to be left at dawn, 8:29am, after the 2am charge.");
+    checkEq("an older plugin", line(BARE).text,
+            "It should last until the sun comes up, with about 0.3 kWh (1%) left at dawn, not counting any charge still to come.");
+});
+}
 
 done();

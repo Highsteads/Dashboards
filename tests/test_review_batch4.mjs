@@ -6,7 +6,7 @@
 //                - one camera with no still on disk made the speed test fail,
 //                  which switched live video off for every camera on the page;
 //                - the Cameras page could start live streams in a hidden tab;
-//                - the hub printed a negative "Solar saved" in green.
+//                - the hub printed a negative saving in green.
 // Author:      CliveS & Claude Fable 5.2
 // Date:        26-11-2026
 // Version:     1.0
@@ -81,9 +81,9 @@ console.log("\nthe hub's saving row keeps its sign");
     const ctx = vm.createContext({});
     vm.runInContext(extractFn(hub, "benefitRow") + "\nglobalThis.b = benefitRow;", ctx);
     const pos = ctx.b({ benefit: 1.85 }), neg = ctx.b({ benefit: -1.37 });
-    check("a saving is green", /<span class="key">Solar saved<\/span><span class="val ok">£1\.85<\/span>/.test(pos), pos);
+    check("a saving is green", /<span class="key">Saved today<\/span><span class="val ok">£1\.85<\/span>/.test(pos), pos);
     check("a day behind is not called a saving, and is not green",
-          /Behind a grid-only day/.test(neg) && /£1\.37/.test(neg) && !/val ok/.test(neg) && !/Solar saved/.test(neg), neg);
+          /Behind a grid-only day/.test(neg) && /£1\.37/.test(neg) && !/val ok/.test(neg) && !/Saved today/.test(neg), neg);
     checkEq("no figure, no row", [ctx.b(null), ctx.b({})], ["", ""]);
     check("both layouts use it", (hub.match(/\$\{benefitRow\(m\)\}/g) || []).length === 2 && !/<span class="val ok">\$\{benefitStr\}/.test(hub));
 }

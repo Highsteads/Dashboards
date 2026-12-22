@@ -15,8 +15,12 @@ reads. Without it the menu drops the tile and a bookmark to this page opens the 
 
 ## Down the page
 
-**Hero.** Saved today by solar and battery, in green, with a two-colour bar splitting it into import
-avoided and export earned. Three pills: whether today's bill is covered yet, the month's net
+**Hero.** Saved today, in green: what the day would have cost with everything bought from the grid,
+less what it did cost. Solar, the battery and buying at the cheap rate all count. A two-colour bar splits
+it into import avoided and export earned. With SigenEnergyManager's newer reply the first part includes
+what the battery holds against what it held at midnight, and a line under the bar says how much that
+is ("Counted in Import avoided: in the battery since midnight +£1.20"). If the change is not known,
+the saving is a dash and the line says why. Three pills: whether today's bill is covered yet, the month's net
 position, and the account balance. The line underneath gives import paid, what a grid-only day would
 have cost, net grid for energy only, and the rates in force.
 
@@ -47,12 +51,13 @@ now. On a daily tariff such as Tracker the import tile shows today's rate with t
 direction, and a flat export rate shows as one figure. The export tile also gives tomorrow's
 forecast surplus and what it is worth at the midday export price.
 
-**Totals.** Week, month and year, each with days, solar benefit, grid-only cost, electric bill,
+**Totals.** Week, month and year, each with days, the amount saved, grid-only cost, electric bill,
 export earned, import paid and net grid, with a per-day average under every figure. If a day in the
 period could not be priced, the row says so under its label, and its bill and net figures leave that day's
 import out. The note
-underneath defines each column — worth reading once, because "solar benefit" is a derived number:
-grid-only minus electric bill plus export earned.
+underneath defines each column — worth reading once, because "Saved" is a derived number:
+grid-only minus electric bill plus export earned. These rows count money in and out, not what is in
+the battery.
 
 **Calendar months.** Every month of the current year with the same columns, the partial month marked
 as such, and a year total. A year selector sits top right.
@@ -79,9 +84,11 @@ Read it, switch the calendar year, and follow the link back to the Energy page. 
 - "Grid-only" is the house's own use priced half hour by half hour at the rate in force when it was
   used (SigenEnergyManager 5.148.0 and later; earlier days keep the figure they were recorded with
   unless the half-hour record and the published prices still cover them).
-- Solar benefit compares against a grid-only counterfactual with the standing charge included, so
+- The Saved column compares against a grid-only counterfactual with the standing charge included, so
   it is not the same figure as "money saved" on any other page. The definitions note is there
   because the four money numbers on this page are all subtly different.
-- The two parts under the day's saving add up to it. On a day the battery was filled from the grid the
+- The two parts under the day's saving add up to it, give or take a penny or two of rounding. When more
+  was paid for import than a grid-only day would have cost, even counting what the battery holds, the
   first part is negative and is named "More import than a grid-only day" (from 3.73.5; it used to be
-  shown as nought).
+  shown as nought). With an older SigenEnergyManager, which does not count the battery, that is most
+  mornings after a night charge.

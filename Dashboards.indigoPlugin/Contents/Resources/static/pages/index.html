@@ -1455,13 +1455,14 @@
 
     /* Today's saving, with its sign (3.73.7). On a day the battery was filled
        from the grid the figure is negative, and it was printed in green under
-       "Solar saved" as though it were a saving. */
+       "Solar saved" as though it were a saving. The row says "Saved today",
+       not "Solar saved": most of it is the battery and the cheap rate. */
     function benefitRow(m) {
         if (!m || m.benefit == null || !isFinite(Number(m.benefit))) return "";
         const v = Number(m.benefit);
         return v < 0
             ? `<div class="row"><span class="key">Behind a grid-only day</span><span class="val warn">£${Math.abs(v).toFixed(2)}</span></div>`
-            : `<div class="row"><span class="key">Solar saved</span><span class="val ok">£${v.toFixed(2)}</span></div>`;
+            : `<div class="row"><span class="key">Saved today</span><span class="val ok">£${v.toFixed(2)}</span></div>`;
     }
 
     /* What the hub prints for a day's totals and for the battery (3.73.12).

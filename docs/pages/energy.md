@@ -22,12 +22,15 @@ full-width strip under the header says so, and the status pills carry a matching
 days of backup at the current draw, and the inverter's working mode. Solar, grid, home and battery
 each show instantaneous watts and today's running total. The battery also shows percentage and kWh
 stored. Dots travel along each line in the direction the power is going, faster and thicker
-the more there is, easing when it changes and slowing to a stop before a flow turns round. Four tiles under it: self-sufficiency today (which says "grid charged the battery" when a night's cheap-rate charge is why it reads low), solar today against forecast, benefit today,
+the more there is, easing when it changes and slowing to a stop before a flow turns round. Four tiles under it: self-sufficiency today (which says "grid charged the battery" when a night's cheap-rate charge is why it reads low), solar today against forecast, what was saved today,
 and battery state of charge with what it is doing.
 
-**Today.** A Sankey of where every kWh since midnight came from and went, with a note stating the
-round-trip loss and warning that the two sides disagree by that amount, because the split is a best
-fit to the daily totals and not a metered figure. It sits under the solar card, full width.
+**Today.** A Sankey of where every kWh since midnight came from and went. The totals are the day's
+own counters. The split between them is worked out half hour by half hour from the plugin's record,
+so a battery that filled at noon and sold at 5pm is shown doing both. Just after midnight, or when the
+record accounts for less than four fifths of the day's totals, it falls back to a best fit from the
+totals alone. The note under it says which, and neither is a metered figure. It sits under the solar
+card, full width.
 
 **Battery.** A ring for state of charge, what it is doing now in kW, and a 24 h sparkline with the
 day's low and high. Then a grid of tiles: state of health, pack
@@ -53,12 +56,15 @@ is set. It is confirmed the same way, by the charger reporting the boost, and a 
 shows its size. A boost only runs in Eco or Eco+, so in Fast or Stopped the amounts are off and
 the card says why.
 
-**Money.** Saved today from solar and battery against what a grid-only day would have cost (from
+**Money.** Saved today against what a grid-only day would have cost, with solar, the battery and the
+cheap rate all counting (from
 SigenEnergyManager 5.148.0, the house's use priced half hour by half hour at the rate in force when it
 was used; before that it was priced at the average rate of what was bought, which on a tariff with a
 cheap window made the saving look about half what it was), with
 import paid, export earned and net grid, and a link across to the [Cost](cost.md) page for the full
-breakdown. Energy only: standing charges and gas live on the Cost page.
+breakdown. With SigenEnergyManager's newer reply a line under the figure gives the battery's part
+("In the battery since midnight +£1.20", or "From the battery" when it holds less), and the figure
+is a dash when that is not known. Energy only: standing charges and gas live on the Cost page.
 
 **Solar.** Today's kWh against forecast with a progress bar, remaining, expected total, tomorrow
 and the forecast bias. Then the stacked hourly chart: elapsed hours as per-array actuals, each with
@@ -71,7 +77,8 @@ Then tiles for now, tomorrow's surplus, yield per kWp, forecast accuracy and lif
 Then a per-array strip with each array's share of its own rating, live watts and kWh today.
 
 **Manager.** What the energy plugin is deciding and why: the current mode, whether dawn is viable,
-the projected dawn state of charge and the reasoning in the plugin's own words, the tariff, with
+how much should be in the battery at sunrise (with the time, and whether that is after the 2am charge,
+without it, or from an older plugin that cannot count a charge still to come) and the reasoning in the plugin's own words, the tariff, with
 tomorrow's rate and direction, and the system card — connection, VPP state, storm watch, export
 lockout, and a short log of recent grid events.
 
@@ -131,12 +138,11 @@ mode and boost buttons.
 
 ## Worth knowing
 
-- The Sankey's note about the two sides disagreeing is not a bug being apologised for. The split is
-  fitted to the daily totals, so it is a picture of the day rather than a meter reading.
+- The Sankey is a picture of the day rather than a meter reading. The meters say how much went in and
+  out of each thing, not which source fed which.
 - Forecast accuracy compares the day's forecast against what arrived, so a low number after an
   unusual sky is the forecast being wrong rather than the array underperforming.
 - The manager's reasoning line is worth reading before wondering why the battery is doing what it
   is doing. It says which of the plugin's rules is currently in charge.
-- Today's energy flow is a best fit from the day's totals. On a day the battery sold at the peak and the
-  grid fed the house, the diagram shows both (from 3.73.5): it used to put that energy down as losses
-  and say the counters disagreed. With the inverter link down the page says so and is not marked live.
+- On a day the battery sold at the peak and the grid fed the house, the energy flow shows both (from
+  3.73.5): it used to put that energy down as losses and say the counters disagreed. With the inverter link down the page says so and is not marked live.

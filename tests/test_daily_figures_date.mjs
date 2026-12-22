@@ -85,7 +85,9 @@ check("hub reads the six through DashCalc.dailyStates", /DashCalc\.dailyStates\(
 check("hub takes s from dailyStates before any daily read",
       hub.indexOf("DashCalc.dailyStates(sigen.states)") > 0 && hub.indexOf("DashCalc.dailyStates(sigen.states)") < hub.indexOf("parseFloat(s.pvDailyKwh"));
 check("energy page reads battery daily figures through dailyStates",
-      (energy.match(/DashCalc\.dailyStates\(/g) || []).length >= 3);
+      (energy.match(/DashCalc\.dailyStates\(/g) || []).length >= 2
+      && extractFn(energy, "redrawSankey").includes("DashCalc.dailyStates(inv.states)")
+      && !/inv\.states\.batteryDaily/.test(energy));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

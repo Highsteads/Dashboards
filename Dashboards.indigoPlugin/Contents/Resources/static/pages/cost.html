@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <meta name="indigo-page-name" content="Cost">
     <meta name="indigo-page-icon" content="sterlingsign.circle.medium">
-    <meta name="indigo-page-description" content="Whole-house energy cost — bills, export earnings, solar savings, month position and trends">
+    <meta name="indigo-page-description" content="Whole-house energy cost — bills, export earnings, what was saved, month position and trends">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
@@ -300,12 +300,12 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
 
 <main class="main">
 
-  <!-- hero: today's solar benefit, split into its two parts -->
-  <section class="card hero" data-help-title="Saved by solar today" data-help="What today would have cost on grid alone, minus what it actually netted. Two parts: the import you avoided by using your own generation, and what the export earned. The grid-only day is priced half hour by half hour at the price in force when the house used the energy; what was bought and sold, at the prices it was bought and sold at — the standing charge is the same either way, so it cancels out and is not in this figure.">
+  <!-- hero: today's saving, split into its two parts -->
+  <section class="card hero" data-help-title="Saved today" data-help="What today would have cost with everything bought from the grid, less what it did cost. Solar, the battery and buying at the cheap rate all count. Two parts: the import you avoided, which includes any change in what the battery holds since midnight, and what the export earned. The grid-only day is priced half hour by half hour at the price in force when the house used the energy; what was bought and sold, at the prices it was bought and sold at — the standing charge is the same either way, so it cancels out and is not in this figure.">
     <div class="hero-top">
       <div>
         <div class="hero-big" id="hero-benefit">&#8212;</div>
-        <div class="hero-lab">saved today by solar &amp; battery</div>
+        <div class="hero-lab">saved today</div>
       </div>
       <div class="hero-chips" id="hero-chips"></div>
     </div>
@@ -316,13 +316,14 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
         <div class="bar-fill" id="split-export"  style="width:0%;background:var(--chart-export)"></div>
       </div>
       <div class="split-key">
-        <span data-help-title="Import avoided" data-help="Units the house used that came from solar or the battery instead of the grid, valued at today's unit rate.">
+        <span data-help-title="Import avoided" data-help="The grid-only cost less the import paid. When the battery holds more than it did at midnight that is added here, and when it holds less it is taken off.">
           <i style="background:var(--solar)"></i><span id="key-avoided-label">Import avoided</span><b id="key-avoided">&#8212;</b>
         </span>
         <span data-help-title="Export earned" data-help="Units sent to the grid today, valued at the export rate.">
           <i style="background:var(--chart-export)"></i>Export earned<b id="key-export">&#8212;</b>
         </span>
       </div>
+      <div class="split-key" id="key-batt" hidden></div>
     </div>
 
     <div class="hero-foot">
@@ -457,19 +458,19 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
   <!-- totals -->
   <div class="sec-label">Totals</div>
   <section class="card">
-    <h2 data-help-title="Period totals" data-help="Roll-ups over rolling 7 days, this calendar month and rolling 365 days. Every historical day is valued at its own saved rate. Solar benefit is about grid-only − elec bill + export earned; it can differ by pence, because the bill is Octopus's figure and the benefit comes from the house's own meter.">Period totals <span class="h2sub">and per-day average</span></h2>
+    <h2 data-help-title="Period totals" data-help="Roll-ups over rolling 7 days, this calendar month and rolling 365 days. Every historical day is valued at its own saved rate. Saved is about grid-only − elec bill + export earned; it can differ by pence, because the bill is Octopus's figure and the saving comes from the house's own meter.">Period totals <span class="h2sub">and per-day average</span></h2>
     <div class="table-scroll">
     <table class="period-table">
       <thead><tr>
-        <th>Period</th><th>Days</th><th>Solar benefit</th><th>Grid-only</th>
+        <th>Period</th><th>Days</th><th>Saved</th><th>Grid-only</th>
         <th>Elec bill</th><th>Export earned</th><th>Import paid</th><th>Net grid</th>
       </tr></thead>
       <tbody id="period-tbody"><tr><td colspan="8" class="muted">&#8212;</td></tr></tbody>
     </table>
     </div>
     <div class="note">
-      <strong>Solar benefit is about Grid-only &minus; Elec bill + Export earned.</strong> It can be a few pence out on a row, because the bill column is Octopus's own figure and the benefit is worked from the house's own meter.
-      &ldquo;Grid-only&rdquo; is what the same usage would have cost with no solar behind it, standing charge included.
+      <strong>Saved is about Grid-only &minus; Elec bill + Export earned.</strong> It can be a few pence out on a row, because the bill column is Octopus's own figure and the saving is worked from the house's own meter. These rows count money in and out, not what is in the battery.
+      &ldquo;Grid-only&rdquo; is what the same usage would have cost all bought from the grid, standing charge included.
       &ldquo;Elec bill&rdquo; is the actual whole-house electric cost, unit plus standing.
       &ldquo;Net grid&rdquo; is export earnings minus import unit cost.
       Bill-exact from the Octopus ledger. Energy charts live on the <a href="energy.html">Energy page</a>.
@@ -484,7 +485,7 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
     <div class="table-scroll">
     <table class="period-table">
       <thead><tr>
-        <th>Month</th><th>Days</th><th>Solar benefit</th><th>Grid-only</th>
+        <th>Month</th><th>Days</th><th>Saved</th><th>Grid-only</th>
         <th>Elec bill</th><th>Export earned</th><th>Import paid</th><th>Net grid</th>
       </tr></thead>
       <tbody id="cal-tbody"><tr><td colspan="8" class="muted">&#8212;</td></tr></tbody>
@@ -605,16 +606,32 @@ function _wireHelpTips() {
    be clamped at nought, so the page showed "Import avoided £0.00" and
    "Export earned £3.11" under a headline of £1.85. Now it carries its sign
    and a name that fits, and the bar is drawn only when both halves are
-   positive. Returns {avoided, earned, label, bars: [pct, pct]}. */
+   positive. Returns {avoided, earned, label, bars: [pct, pct], battery}.
+
+   F-024: SigenEnergyManager now counts what the battery holds against what it
+   held at midnight, so that goes in the first half and the two still add up
+   to the headline. `battery` is the sentence that says how much of the first
+   half it is. An older plugin sends no such field and nothing changes. Null
+   means it could not be worked out, and then nor can the first half. */
 function savingSplit(t) {
   t = t || {};
-  const avoided = (t.no_solar_cost_gbp != null && t.import_cost_gbp != null)
-    ? t.no_solar_cost_gbp - t.import_cost_gbp : null;
+  const change = t.battery_change_gbp;
+  const avoided = (t.no_solar_cost_gbp != null && t.import_cost_gbp != null && change !== null)
+    ? t.no_solar_cost_gbp - t.import_cost_gbp + (change || 0) : null;
   const earned = t.export_revenue_gbp != null ? t.export_revenue_gbp : null;
   const neg = avoided != null && avoided < 0;
   const tot = (avoided || 0) + (earned || 0);
-  const bars = (!neg && !(earned < 0) && tot > 0) ? [(avoided || 0) / tot * 100, (earned || 0) / tot * 100] : [0, 0];
-  return { avoided, earned, label: neg ? "More import than a grid-only day" : "Import avoided", bars };
+  const bars = (!neg && change !== null && !(earned < 0) && tot > 0) ? [(avoided || 0) / tot * 100, (earned || 0) / tot * 100] : [0, 0];
+  const label = neg ? "More import than a grid-only day" : "Import avoided";
+  let battery = '';
+  if (change === null) {
+    battery = 'The change in the battery since midnight is not known, so there is no figure for the saving.';
+  } else if (change !== undefined && avoided != null) {
+    const down = change < 0 || (change === 0 && t.battery_change_kwh < 0);
+    battery = 'Counted in ' + label + ': ' + (down ? 'from' : 'in') + ' the battery since midnight '
+      + (down ? '\u2212\u00a3' : '+\u00a3') + Math.abs(change).toFixed(2);
+  }
+  return { avoided, earned, label, bars, battery };
 }
 
 function renderHero(econ) {
@@ -635,6 +652,8 @@ function renderHero(econ) {
   setText('key-avoided-label', s.label);
   setText('key-avoided', s.avoided != null && s.avoided < 0 ? gbp(s.avoided, { signed: true }) : gbp(s.avoided));
   setText('key-export', gbp(s.earned));
+  const battEl = document.getElementById('key-batt');
+  if (battEl) { battEl.hidden = !s.battery; battEl.textContent = s.battery; }
   setBar('split-avoided', s.bars[0]);
   setBar('split-export', s.bars[1]);
 
@@ -844,7 +863,7 @@ function renderChartCum(series) {
 
 /* ── period + calendar tables ──
    Column order matches the identity the note states:
-     solar benefit = grid-only − elec bill + export earned  */
+     saved = grid-only − elec bill + export earned  */
 function moneyCell(total, avg, posNeg) {
   if (total == null) return '<td class="muted">—</td>';
   const cls = posNeg ? (total < 0 ? 'period-neg' : 'period-pos') : '';
