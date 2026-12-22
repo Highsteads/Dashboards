@@ -43,4 +43,25 @@ assert(floorOff.temperature.some(q=>q.x>=20000 && q.y===null),'its gateway going
 assert.equal(v.heartbeat,true,'a valve that says when it last reported keeps the three-hour rule');
 assert(/over three hours old/.test(box.HeatingHistory.gapsHelp(true)));
 assert(/only when it changes/.test(box.HeatingHistory.gapsHelp(false)));
+// The radiator's own line (21-12 review): never "now", the age of the
+// temperature itself, and the tile's reason when it is not live.
+const page=name=>fs.readFileSync(new URL('../Dashboards.indigoPlugin/Contents/Resources/static/pages/'+name,import.meta.url),'utf8');
+const ui={Date,Number,Set,Math,JSON,String,Intl,console,setTimeout,clearTimeout,parseFloat,parseInt,isNaN,isFinite};vm.createContext(ui);
+for(const f of ['dashboards-ui.js','dashboards-action.js','dashboards-controls.js','heating-history.js']) vm.runInContext(page(f),ui);
+const summary=ui.HeatingHistory.summary, secs=ago=>Math.floor(Date.now()/1000)-ago;
+const local=ago=>new Date(Date.now()-ago*1000).toISOString();
+const zone=(states,o)=>Object.assign({id:1,name:'Hall Radiator',enabled:true,errorState:'',setpointHeat:12,
+  states:Object.assign({temperatureInput1:16.4,temperatureSeenEpoch:secs(200),lastSeen:local(60)},states)},o);
+assert.equal(summary(zone({})),'16.4°C, measured 3m ago · target 12.0°C');
+assert.equal(summary(zone({temperatureSeenEpoch:secs(36100)})),'Old reading: 16.4°C, measured 10h ago · target 12.0°C',
+  'a ten hour old temperature is not now, however fresh the last report');
+assert.equal(summary(zone({gatewayStatus:'offline'})),'Heating gateway offline. Last reading 16.4°C, measured 3m ago · target 12.0°C');
+assert(summary(zone({},{enabled:false})).startsWith('Disabled in Indigo. Last reading 16.4°C'));
+assert(summary(zone({},{errorState:'timeout'})).startsWith('The device reports an error. Last reading 16.4°C'));
+assert(summary(zone({online:false})).startsWith('Heating gateway offline.'));
+assert.equal(summary(zone({temperatureInput1:0,temperatureSeenEpoch:0},{enabled:false,setpointHeat:0})),
+  'Disabled in Indigo. Temperature unavailable','never measured is not 0 degrees');
+assert.equal(summary(zone({temperatureInput1:17.45},{setpointHeat:null})),'17.5°C, measured 3m ago');
+assert.equal(summary({id:2,name:'Floor',enabled:true,errorState:'',states:{temperature:14}}),'14.0°C','no time given: no age, not called old');
+
 console.log('Heating history: sparse transitions, missing values, outages and both clock changes passed.');

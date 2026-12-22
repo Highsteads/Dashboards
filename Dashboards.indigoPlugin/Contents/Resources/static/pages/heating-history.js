@@ -81,14 +81,17 @@
   const el = id => root.document.getElementById(id);
   const esc = text => root.DashUI.esc(text);
   function selectedZone() { return deviceList.find(d => Number(d.id) === deviceId); }
+  /* The line under the title. Never "now": the temperature with when it was
+     measured, led by the Heating tile's own reason when it is not live. */
+  const REASONS = {'disabled':'Disabled in Indigo', 'error':'The device reports an error', 'gateway offline':'Heating gateway offline'};
   function summary(d) {
-    const temp = root.DashTile.zone.currentTemp(d), sp = root.DashTile.zone.setpoint(d);
-    const bad = root.DashTile.unknownReason(d);
-    const seen = root.DashTile.zone.lastSeen(d);
-    const stale = seen != null && Date.now() - seen > root.DashTile.zone.TRV_STALE_MS;
-    return bad || stale ? 'Current readings are unavailable or stale.' :
-      (temp == null ? 'Temperature unavailable' : temp.toFixed(1) + '°C now') +
-      (sp == null ? '' : ' · target ' + sp.toFixed(1) + '°C');
+    const z = root.DashTile.zone, deg = root.DashUI.deg;
+    const temp = z.currentTemp(d), sp = z.setpoint(d), why = z.notLive(d), seen = z.tempSeen(d);
+    const age = seen > 0 ? ', ' + ('temperatureSeenEpoch' in (d.states || {}) ? 'measured ' : 'heard ') + root.DashUI.ago(Date.now() - seen) : '';
+    const body = temp == null ? 'Temperature unavailable' : deg(temp) + '°C' + age;
+    const text = why ? (REASONS[why] || 'Not answering') + '. ' + (temp == null ? body : 'Last reading ' + body)
+      : (z.stale(d) ? 'Old reading: ' : '') + body;
+    return text + (sp == null ? '' : ' · target ' + deg(sp) + '°C');
   }
   function mount(instance, id, devices) {
     api = instance; deviceId = Number(id); deviceList = devices;
@@ -165,7 +168,7 @@
     const colour = root.getComputedStyle(root.document.body).getPropertyValue('--text-secondary').trim() || '#888';
     chart = new root.Chart(el('heat-chart'), {type:'line',data:{datasets},options:{responsive:true,maintainAspectRatio:false,animation:false,parsing:false,onResize:() => { root.setTimeout(() => { if(chart && chart.chartArea && el('heat-call')) { el('heat-call').style.marginLeft=chart.chartArea.left+'px'; el('heat-call').style.marginRight=(chart.width-chart.chartArea.right)+'px'; } }, 100); },
       interaction:{mode:'nearest',intersect:false},plugins:{legend:{labels:{color:colour}},tooltip:{callbacks:{title:items => items.length?stamp(items[0].parsed.x):'',
-        label:item => item.raw.reason ? 'Requested '+item.parsed.y+'°C: '+item.raw.reason : item.dataset.label+': '+item.parsed.y.toFixed(1)+'°C'}}},
+        label:item => item.raw.reason ? 'Requested '+item.parsed.y+'°C: '+item.raw.reason : item.dataset.label+': '+root.DashUI.deg(item.parsed.y)+'°C'}}},
       scales:{x:{type:'linear',min:data.start,max:data.end,ticks:{color:colour,maxTicksLimit:rangeTicks(),callback:t => hours>24?new Date(t*1000).toLocaleDateString('en-GB',{weekday:'short',hour:'2-digit'}):clock(t)}},
         y:{title:{display:true,text:'Temperature °C',color:colour},ticks:{color:colour}}}}});
     const span = data.end-data.start;
@@ -173,7 +176,7 @@
     el('heat-call').style.marginRight = (chart.width - chart.chartArea.right) + 'px';
     el('heat-call').innerHTML = view.call.slice(0,-1).map((p,i) => '<span class="'+(p.y==null?'unknown':p.y===1?'calling':'resting')+'" style="left:'+((p.x-data.start)/span*100)+'%;width:'+((view.call[i+1].x-p.x)/span*100)+'%" title="'+esc(stamp(p.x)+' to '+stamp(view.call[i+1].x)+': '+(p.y==null?'Unknown':p.y===1?'Calling for heat':'Not calling for heat'))+'"></span>').join('');
     const minutes = Math.round(view.calling/60), knownHours = (view.known/3600).toFixed(1);
-    el('heat-summary').textContent = (points.length ? 'Recorded temperature: '+Math.min(...points.map(p=>p.y)).toFixed(1)+' to '+Math.max(...points.map(p=>p.y)).toFixed(1)+'°C. ' : 'No usable temperature readings in this period. ') +
+    el('heat-summary').textContent = (points.length ? 'Recorded temperature: '+root.DashUI.deg(Math.min(...points.map(p=>p.y)))+' to '+root.DashUI.deg(Math.max(...points.map(p=>p.y)))+'°C. ' : 'No usable temperature readings in this period. ') +
       'Calling for heat for '+Math.floor(minutes/60)+'h '+(minutes%60)+'m, from '+knownHours+' hours of known demand.';
     el('heat-status').textContent = stamp(data.start)+' to '+stamp(data.end) + (data.truncated?' · History limit reached; part of this period is missing.':'') +
       (wantsOutside && !outside?' · Outside history is unavailable.':'');
@@ -181,8 +184,8 @@
       (decisions.ambiguous?'Some reasons have ambiguous clock-change times and cannot be placed on the graph. ': '') +
       (decisions.truncated?'The decision log is incomplete.':'');
     const events = [...(decisions.items || []),...view.events].sort((a,b)=>b.t-a.t);
-    el('heat-events').innerHTML = events.length ? events.map(e=>'<li><time>'+esc(stamp(e.t))+'</time> '+esc((e.reported?'Reported ':'Requested ')+e.target.toFixed(1)+'°C — '+e.reason)+'</li>').join('') : '<li>No target changes recorded in this period.</li>';
+    el('heat-events').innerHTML = events.length ? events.map(e=>'<li><time>'+esc(stamp(e.t))+'</time> '+esc((e.reported?'Reported ':'Requested ')+root.DashUI.deg(e.target)+'°C — '+e.reason)+'</li>').join('') : '<li>No target changes recorded in this period.</li>';
   }
   function rangeTicks() { return root.innerWidth < 500 ? 4 : 8; }
-  root.HeatingHistory = {plot,mount,gapsHelp,setOutside:id=>{outsideId=id;}};
+  root.HeatingHistory = {plot,mount,summary,gapsHelp,setOutside:id=>{outsideId=id;}};
 })(typeof window !== 'undefined' ? window : globalThis);
