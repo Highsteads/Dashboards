@@ -36,7 +36,7 @@ import savings_model as SM
 
 SAVINGS_TTL = 15 * 60
 SAVINGS_WAIT = 0.75
-SAVINGS_DAYS = 800                     # what /api/daily and /api/halfhourly allow
+SAVINGS_DAYS = 36600                   # every day on record (an older SEM allows 800)
 RATES_FILE = "savings_rates.json"
 RATES_MAX_AGE = 24 * 3600
 # Octopus moved its API to api.oegb-kraken.energy; the old api.octopus.energy host answers HTTP 410 "This API address has changed" (first seen 02-Dec-2026).

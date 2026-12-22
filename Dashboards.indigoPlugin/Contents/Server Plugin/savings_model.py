@@ -627,8 +627,9 @@ class SavingsModel:
             "energy": {k: round(tot[k], 1) for k in
                        ("home", "pv", "imp", "exp", "direct", "solar_stored", "solar_exported",
                         "home_solar", "home_grid_direct", "home_grid_battery", "batt_export")},
-            "selfSufficiencyPct": round(100.0 * tot["home_solar"] / home, 1) if home else None,
-            "solarOnlySelfUsePct": round(100.0 * tot["direct"] / home, 1) if home else None,
+            # Sent unrounded: the page rounds them, and only once.
+            "selfSufficiencyPct": 100.0 * tot["home_solar"] / home if home else None,
+            "solarOnlySelfUsePct": 100.0 * tot["direct"] / home if home else None,
             "pricePaidP": round(100.0 * paid / home, 1) if home else None,
             "priceNoKitP": round(100.0 * tot["nokit"] / home, 1) if home else None,
             "eras": [{k: (round(v, 2) if isinstance(v, float) else v) for k, v in e.items()}
@@ -868,7 +869,7 @@ def payback(cost, saved_so_far, annual, install, today):
     if not cost or cost <= 0:
         return None
     out = {"cost": round(cost, 2), "savedSoFar": round(saved_so_far, 2),
-           "pct": round(100.0 * saved_so_far / cost, 1)}
+           "pct": 100.0 * saved_so_far / cost}       # the page rounds it, once
     if annual and annual > 0:
         left = max(cost - saved_so_far, 0.0)
         years_left = left / annual

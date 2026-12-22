@@ -963,3 +963,25 @@ def test_a_retired_flux_product_keeps_the_rows_already_held(tmp_path):
     assert p._savings_rates("A", "2026-06-02", None)[0]["flux_export"] == kept
     saved = json.loads((tmp_path / "savings_rates.json").read_text(encoding="utf-8"))
     assert saved["tables"]["flux_export"] == kept
+
+
+# ---- 15: more than 800 days, and one rounding (3.108.0) ----------------------
+
+def test_the_build_asks_for_every_day_on_record():
+    daily, slots = four_days()
+    asked = []
+    built(daily, slots, asked=asked)
+    assert "daily?days=36600" in asked and "halfhourly?days=36600" in asked
+
+
+def test_paid_back_and_your_own_solar_are_rounded_once_by_the_page():
+    M, _ = mods()
+    pb = M.payback(26470, 1975, 2000, None, date(2026, 12, 22))
+    assert pb["pct"] == pytest.approx(100.0 * 1975 / 26470)        # "7%", not 7.5 then "8%"
+    s = day_slots("2026-06-01", (1.0, 0.7, 0.0, 0.3), (0.0, 0.31, 0.31, 0.0))
+    m = model([record("2026-06-01", s)], s)
+    out = m.summary()
+    home = 24 * 0.7 + 24 * 0.31
+    assert out["solarOnlySelfUsePct"] == pytest.approx(100.0 * 24 * 0.7 / home, abs=1e-9)
+    day = m.days["2026-06-01"]
+    assert out["selfSufficiencyPct"] == pytest.approx(100.0 * day["home_solar"] / day["home"], abs=1e-9)
