@@ -224,18 +224,24 @@ def _shelly_has_no_meter(type_id, props):
     return str((props or {}).get("has_pm", True)).strip().lower() == "false"
 
 
-def meter_for(plugin_id, state_keys, type_id="", props=None):
+def meter_for(plugin_id, state_keys, type_id="", props=None, switch=False):
     """(state, column, kind) for a device that measures its own energy, or
     None. state_keys is the device's states, or just their names; type_id and
-    props (the owning plugin's) tell an unmetered Shelly relay apart."""
+    props (the owning plugin's) tell an unmetered Shelly relay apart. switch
+    says the device is a relay or a dimmer: one of those counts with Indigo's
+    own lifetime counter, whoever owns it (a Z-Wave plug, which was left off
+    the page). Any other kind of device with that counter is a whole-house or
+    circuit meter, not a plug."""
     keys = set(state_keys or ())
-    if (plugin_id == SHELLY_PLUGIN and "energyKwhToday" in keys
-            and not _shelly_has_no_meter(type_id, props)):
+    unmetered_shelly = plugin_id == SHELLY_PLUGIN and _shelly_has_no_meter(type_id, props)
+    if plugin_id == SHELLY_PLUGIN and "energyKwhToday" in keys and not unmetered_shelly:
         return ("energyKwhToday", "energykwhtoday", "daily")
     if plugin_id == Z2M_PLUGIN and "energy" in keys:
         return ("energy", "energy", "lifetime")
     if plugin_id == ESPHOME_PLUGIN and "totalEnergy" in keys:
         return ("totalEnergy", "totalenergy", "lifetime")
+    if switch and "accumEnergyTotal" in keys and not unmetered_shelly:
+        return ("accumEnergyTotal", "accumenergytotal", "lifetime")
     return None
 
 

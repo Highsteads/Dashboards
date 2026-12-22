@@ -6,7 +6,7 @@ nav_order: 28
 
 # Plugs — `plugs.html`
 
-What every plug that measures its own energy costs a day, one by one and all of them together. It finds the plugs itself: Shelly plugs added with ShellyDirect, Zigbee plugs added with the Zigbee2MQTT Bridge, and ESPHome power monitors, wherever they report their energy. A Shelly relay with no power monitoring is left off. Reach it from the **Plugs** tile on the menu, or from the foot of the Cost page.
+What every plug that measures its own energy costs a day, one by one and all of them together. It finds the plugs itself: Shelly plugs added with ShellyDirect, Zigbee plugs added with the Zigbee2MQTT Bridge, and ESPHome power monitors, wherever they report their energy. It also lists any other switch or dimmer that keeps Indigo's own energy total, such as a Z-Wave plug, so a metered wall switch or light is here too. A meter for the whole house or a circuit, and a Shelly relay with no power monitoring, are left off. Reach it from the **Plugs** tile on the menu, or from the foot of the Cost page.
 
 ## Down the page
 
@@ -18,7 +18,7 @@ What every plug that measures its own energy costs a day, one by one and all of 
 
 ## Where the numbers come from
 
-- **Energy.** A Shelly counts its energy from midnight each day. A Zigbee plug or an ESPHome monitor keeps a running total. The plugin works out each day's use from the readings the SQL Logger records, so a plug that restarted part way through a day is still counted in full. A small step back in a reading, which Shelly plugs make many times a day, is ignored rather than taken for a restart. A count that changes unit (a newly paired Zigbee plug reports watt-hours, then kilowatt-hours) and a jump no supply could carry are taken as a new starting line, not as energy used.
+- **Energy.** A Shelly counts its energy from midnight each day. A Zigbee plug, an ESPHome monitor or a Z-Wave plug keeps a running total. The plugin works out each day's use from the readings the SQL Logger records, so a plug that restarted part way through a day is still counted in full. A small step back in a reading, which Shelly plugs make many times a day, is ignored rather than taken for a restart. A count that changes unit (a newly paired Zigbee plug reports watt-hours, then kilowatt-hours) and a jump no supply could carry are taken as a new starting line, not as energy used.
 - **Price.** Every kWh is priced at Flux's cheap rate, because the house runs from a battery that is filled in the cheap window. The rate is the cheapest of the prices SigenEnergyManager publishes for the day, and each day is priced at the rate published for that day, so a price change moves only the days after it. Electricity drawn from the grid at another time costs more than the page shows. Without published prices the page shows the kWh alone; a day with no published prices on record shows its kWh and is left out of the money.
 - **Past days** need the SQL Logger. Without it the page shows today alone, from each Shelly's own count. A finished day is worked out once and kept, so the page stays quick after its first load.
 

@@ -210,7 +210,7 @@
         if (!plugs.length) {
             content.innerHTML = `<div class="card empty"><strong>No plug that measures its energy was found.</strong><br>
                 This page lists Shelly plugs (ShellyDirect), Zigbee plugs (Zigbee2MQTT Bridge) and
-                ESPHome power monitors that report their own energy.</div>`;
+                ESPHome power monitors and any other switch or dimmer that reports its own energy.</div>`;
             return;
         }
         const { used, idle, blank } = splitPlugs(plugs);
@@ -345,7 +345,7 @@
 
     <footer class="bottombar">
         <div class="bottombar-inner">
-            Every plug that measures its own energy, priced at the Flux cheap rate.
+            Every plug, switch and dimmer that measures its own energy, priced at the Flux cheap rate.
         </div>
     </footer>
 

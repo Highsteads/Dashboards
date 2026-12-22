@@ -221,7 +221,8 @@ class PlugsMixin:
                     continue
                 # globalProps: another plugin's pluginProps read empty here.
                 meter = C.meter_for(dev.pluginId, dev.states.keys(), dev.deviceTypeId,
-                                    dev.globalProps.get(dev.pluginId))
+                                    dev.globalProps.get(dev.pluginId),
+                                    switch=dev.__class__.__name__ in ("RelayDevice", "DimmerDevice"))
             except Exception:
                 continue
             if meter:
