@@ -650,6 +650,14 @@ def _from_shortest_day(d):
     return min(((d - date(y, 12, 21)).days for y in (d.year - 1, d.year)), key=abs)
 
 
+def _a_year_before(d):
+    """The same date a year earlier. 29 February has none, so the 28th."""
+    try:
+        return d.replace(year=d.year - 1)
+    except ValueError:
+        return d.replace(year=d.year - 1, day=28)
+
+
 def project_year(days):
     """A year's saving and solar: the 365 days ending on the last record.
 
@@ -657,13 +665,16 @@ def project_year(days):
     with none (not yet recorded, or unusable) takes the record of the day the
     same distance the other side of 21 December: the solar it made and what it
     saved then, at that day's prices and with its paid-on-top money. When that
-    day has no record either, the nearest to it within NEAR_DAYS stands in.
+    day has no record either, the nearest to it within NEAR_DAYS stands in,
+    and failing that the same date a year earlier (28 February for the 29th).
 
-    Returns {"saved", "pv", "filledDays", "uncoveredDays", "from"}, or None
-    with nothing on record. If any day has nothing to stand in for it, saved
-    and pv are None: no figure rather than a guess. "from" says where the
-    filled days came from: "autumn" (spring days taken from autumn ones),
-    "spring" (the other way about), "mixed", or None when none were filled."""
+    Returns {"saved", "pv", "filledDays", "yearEarlierDays", "uncoveredDays",
+    "from"}, or None with nothing on record. filledDays counts the days taken
+    from the other side of 21 December, yearEarlierDays those taken from a
+    year earlier. If any day has nothing to stand in for it, saved and pv are
+    None: no figure rather than a guess. "from" says where the filledDays came
+    from: "autumn" (spring days taken from autumn ones), "spring" (the other
+    way about), "mixed", or None when there are none."""
     if not days:
         return None
     end = date.fromisoformat(max(days))
@@ -675,7 +686,7 @@ def project_year(days):
             side = _from_shortest_day(d)
             by_distance.setdefault(abs(side), []).append((rec[0], rec[1], side))
     saved = pv = 0.0
-    filled = uncovered = autumn = spring = 0
+    filled = earlier = uncovered = autumn = spring = 0
     for d in window:
         rec = days.get(d.isoformat())
         if rec is None:
@@ -686,13 +697,17 @@ def project_year(days):
                        for r in by_distance.get(dist, [])]
                 if src:
                     break
-            if not src:
-                uncovered += 1
-                continue
-            filled += 1
-            autumn += 1 if side > 0 and all(r[2] < 0 for r in src) else 0
-            spring += 1 if side < 0 and all(r[2] > 0 for r in src) else 0
-            rec = (sum(r[0] for r in src) / len(src), sum(r[1] for r in src) / len(src))
+            if src:
+                filled += 1
+                autumn += 1 if side > 0 and all(r[2] < 0 for r in src) else 0
+                spring += 1 if side < 0 and all(r[2] > 0 for r in src) else 0
+                rec = (sum(r[0] for r in src) / len(src), sum(r[1] for r in src) / len(src))
+            else:
+                rec = days.get(_a_year_before(d).isoformat())
+                if rec is None:
+                    uncovered += 1
+                    continue
+                earlier += 1
         saved += rec[0]
         pv += rec[1]
     came_from = None
@@ -701,7 +716,8 @@ def project_year(days):
                      else "spring" if spring >= 0.9 * filled else "mixed")
     return {"saved": None if uncovered else round(saved, 2),
             "pv": None if uncovered else round(pv, 1),
-            "filledDays": filled, "uncoveredDays": uncovered, "from": came_from}
+            "filledDays": filled, "yearEarlierDays": earlier,
+            "uncoveredDays": uncovered, "from": came_from}
 
 
 def payback(cost, saved_so_far, annual, install, today):

@@ -234,12 +234,19 @@
       return 'There is no yearly figure yet. A day with no record is filled from the day ' + mirror + ', and ' +
         span(pr.uncoveredDays) + ' of the year ' + (pr.uncoveredDays === 1 ? 'has' : 'have') + ' neither.';
     }
-    var n = pr.filledDays;
-    if (!n) return '"On course for" is the last 365 days, as recorded.';
+    var n = pr.filledDays, old = pr.yearEarlierDays || 0;
+    if (!n && !old) return '"On course for" is the last 365 days, as recorded.';
     var season = n >= 14 && (pr.from === 'autumn' || pr.from === 'spring') ? pr.from + ' ' : '';
-    var text = '"On course for" is a full year, day by day. ' + cap(span(n)) + ' with no record ' +
-      (n === 1 ? 'is' : 'are') + ' taken from the matching ' + season + (n < 14 ? (n === 1 ? 'day' : 'days') : 'weeks') +
-      ', ' + mirror + '. ' + (n === 1 ? 'It counts' : 'Each day counts') +
+    var text = '"On course for" is a full year, day by day. ';
+    if (n) {
+      text += cap(span(n)) + ' with no record ' + (n === 1 ? 'is' : 'are') + ' taken from the matching ' +
+        season + (n < 14 ? (n === 1 ? 'day' : 'days') : 'weeks') + ', ' + mirror + '. ';
+    }
+    if (old) {
+      text += cap(span(old)) + ' with no record, and none for the matching day either, ' +
+        (old === 1 ? 'is' : 'are') + ' taken from the same date a year earlier. ';
+    }
+    text += (n + old === 1 ? 'It counts' : 'Each day counts') +
       ' the solar and the saving of the day it comes from, at that day\'s prices, with any money paid on top.';
     if (n < 14) return text;
     if (pr.from === 'autumn') {

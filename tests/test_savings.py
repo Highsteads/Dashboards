@@ -341,6 +341,43 @@ def test_a_gap_takes_the_nearest_days_within_a_week():
     assert y["uncoveredDays"] == 0
 
 
+def test_a_midsummer_gap_takes_the_same_date_a_year_earlier():
+    # Three years of records. Midsummer 2028 is missing, so neither the day nor
+    # its mirror is on record in the last year. The year before has it.
+    M, _ = mods()
+    gap = [(date(2028, 5, 1) + timedelta(days=i)).isoformat() for i in range(107)]
+    value = lambda d: (9.0, 40.0) if date(2027, 5, 1) <= d <= date(2027, 8, 15) else (7.0, 26.0)
+    days = _days("2026-03-27", "2028-12-01", value, skip=gap)
+    y = M.project_year(days)
+    assert y["uncoveredDays"] == 0
+    assert y["filledDays"] + y["yearEarlierDays"] == 107 and y["yearEarlierDays"] > 80
+    assert y["saved"] == pytest.approx((365 - y["yearEarlierDays"]) * 7.0 + y["yearEarlierDays"] * 9.0)
+    assert y["pv"] == pytest.approx((365 - y["yearEarlierDays"]) * 26.0 + y["yearEarlierDays"] * 40.0)
+    # A short midsummer loss: the nearest days still go first, and only the
+    # middle day has to go back a year.
+    short = [(date(2028, 6, 14) + timedelta(days=i)).isoformat() for i in range(15)]
+    days = _days("2026-03-27", "2028-12-01", value, skip=short)
+    y = M.project_year(days)
+    assert (y["filledDays"], y["yearEarlierDays"], y["uncoveredDays"]) == (14, 1, 0)
+    assert y["saved"] == pytest.approx(364 * 7.0 + 9.0)
+    # Nothing a year earlier either: still no figure.
+    del days["2027-06-21"]
+    y = M.project_year(days)
+    assert y["saved"] is None and y["uncoveredDays"] == 1 and y["yearEarlierDays"] == 0
+
+
+def test_a_29_february_with_nothing_to_stand_in_takes_the_28th_a_year_earlier():
+    M, _ = mods()
+    lost = [(date(2028, 2, 21) + timedelta(days=i)).isoformat() for i in range(16)]
+    lost += [(date(2027, 10, 5) + timedelta(days=i)).isoformat() for i in range(15)]
+    days = _days("2027-01-01", "2028-03-20", lambda d: (7.0, 26.0), skip=lost)
+    days["2027-02-28"] = (700.0, 26.0)
+    y = M.project_year(days)
+    assert y["uncoveredDays"] == 0
+    # 28 and 29 February 2028 both fall back on 28 February 2027.
+    assert y["saved"] == pytest.approx(365 * 7.0 + 2 * 693.0)
+
+
 def test_no_figure_while_any_day_has_nothing_to_stand_in_for_it():
     M, _ = mods()
     value = lambda d: (5.0, 20.0)

@@ -112,6 +112,12 @@ checkEq(note({}), "\"On course for\" is the last 365 days, as recorded.", "a ful
 const few = note({ filledDays: 3, from: "mixed" });
 check(few.includes("Three days with no record are taken from the matching days") && !/cautious|rough/.test(few), "a few gaps are named in days");
 check(note({ filledDays: 1, from: "autumn" }).includes("One day with no record is taken from the matching day, "), "one day reads as one");
+const older = note({ filledDays: 30, yearEarlierDays: 80, from: "mixed" });
+check(older.includes("About 11 weeks with no record, and none for the matching day either, are taken from the same date a year earlier."), "days taken from a year earlier are said");
+check(older.includes("About four weeks with no record are taken from the matching weeks"), "beside the mirrored ones");
+const onlyOld = note({ yearEarlierDays: 1 });
+check(onlyOld.includes("One day with no record, and none for the matching day either, is taken from the same date a year earlier. It counts"), "one day from a year earlier alone");
+check(!onlyOld.includes("last 365 days") && !onlyOld.includes("21 December"), "not called all recorded, and no mirrored fill claimed");
 const none = note({ saved: null, pv: null, uncoveredDays: 85 });
 check(none.includes("There is no yearly figure yet") && none.includes("about 12 weeks of the year have neither"), "why there is no figure");
 check(note({ saved: null, pv: null, uncoveredDays: 1 }).includes("one day of the year has neither"), "one day has");
