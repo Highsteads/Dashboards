@@ -202,6 +202,33 @@ console.log("volts that have not been sent for a week are said to be missing");
     check("a dash and why", /Voltage<\/div>\s*<div class="gauge-big">&#8212;<\/div>\s*<div class="gauge-sub">none for over a week</.test(html), html);
 }
 
+console.log("a meter switched off in Indigo is not drawn as a fault");
+{
+    const src = read("mains.html");
+    const ctx = vm.createContext({ console, esc, I: () => "", sigenOn: () => true });
+    for (const fn of ["has", "num", "signed", "todayWords", "meterTile"]) vm.runInContext(extractFn(src, fn), ctx);
+    const tile = extra => { ctx.r = Object.assign({ id: 2, name: "Loft Plug", watts: 5, volts: 240, amps: null, pf: null,
+        lastKnownWatts: null, todayKwh: null, countedIn: "" }, extra); return vm.runInContext("meterTile(r, null)", ctx); };
+    const drawn = h => [h.match(/class="mcard ?(\w*)"/)[1], h.match(/class="dot (\w+)"/)[1]];
+    checkEq("disabled: grey", drawn(tile({ state: "dead", enabled: false, why: "the device is disabled in Indigo" })), ["idle", "idle"]);
+    checkEq("not answering: red", drawn(tile({ state: "dead", enabled: true, why: "not answering" })), ["dead", "off"]);
+    checkEq("old reading: amber", drawn(tile({ state: "stale", enabled: true, why: "old" })), ["stale", "stale"]);
+    checkEq("live: green", drawn(tile({ state: "live", enabled: true })), ["", "on"]);
+    checkEq("an older server that does not say: as before", drawn(tile({ state: "dead", why: "not answering" })), ["dead", "off"]);
+    check("the grey tile has its own rule", /\.mcard\.idle\{border-left-color:var\(--off-color\)\}/.test(src));
+
+    const own = read("meter.html");
+    const mctx = vm.createContext({ console, esc, I: () => "", sigenOn: () => true });
+    for (const fn of ["has", "num", "renderHero"]) vm.runInContext(extractFn(own, fn), mctx);
+    const hero = enabled => { mctx.d = { identity: { name: "Loft Plug", enabled }, meter: { state: "dead", watts: 5,
+        onState: null, why: enabled ? "the device is not answering" : "the device is disabled in Indigo" } };
+        return vm.runInContext("renderHero(d)", mctx).replace(/\s+/g, " "); };
+    check("its own page says it was switched off", hero(false).includes("sent before it was switched off in Indigo, not a reading of now"), hero(false));
+    check("with no red chip", !hero(false).includes("chip bad") && hero(false).includes("Communication disabled"));
+    check("one that stopped answering still says so, in red", hero(true).includes("sent before it stopped answering, not a reading of now")
+          && hero(true).includes('chip bad">the device is not answering<'));
+}
+
 console.log("switched off is not the same as not answering");
 {
     const src = read("mains.html");

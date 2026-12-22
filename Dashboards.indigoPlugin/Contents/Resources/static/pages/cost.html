@@ -491,7 +491,7 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
       <tbody id="cal-tbody"><tr><td colspan="8" class="muted">&#8212;</td></tr></tbody>
       <tfoot>
         <tr>
-          <td>Year total</td>
+          <td id="cal-total-label">Year total</td>
           <td class="tdays" id="cal-total-days">&#8212;</td>
           <td id="cal-total-benefit">&#8212;</td>
           <td id="cal-total-nosolar">&#8212;</td>
@@ -929,6 +929,12 @@ function incompleteNote(p) {
     ? ' title="' + esc('about ' + kwh.toFixed(1) + ' kWh of import has no price yet') + '"' : '';
   return '<br><small class="muted"' + title + '>' + esc(text) + '</small>';
 }
+/* F-058: a free hours credit is in Saved and in Net grid, and in none of the
+   columns between them, so a row that holds one says how much it is. */
+function creditNote(gbpFree) {
+  const free = Number(gbpFree);
+  return free > 0 ? '<br><small class="muted">includes £' + free.toFixed(2) + ' free hours credit</small>' : '';
+}
 function moneyRow(label, p) {
   const days = (p && p.days != null) ? p.days : 0;
   const note = incompleteNote(p);
@@ -942,7 +948,7 @@ function moneyRow(label, p) {
   const elec = p.elec_whole_house_total_gbp;
   const elecAvg = (p.elec_whole_house_avg_gbp != null) ? p.elec_whole_house_avg_gbp
     : ((elec != null && days) ? elec / days : null);
-  return '<tr><td>' + label + note + '</td><td class="tdays">' + days + '</td>'
+  return '<tr><td>' + label + note + creditNote(p.free_total_gbp) + '</td><td class="tdays">' + days + '</td>'
     + moneyCell(p.benefit_total_gbp,  p.benefit_avg_gbp,  true)
     + moneyCell(p.no_solar_total_gbp, p.no_solar_avg_gbp, false)
     + moneyCell(elec, elecAvg, false)
@@ -1022,7 +1028,7 @@ function renderCalendarMonths(cal) {
 
   /* Sum first, round once — totalling twelve already-rounded months drifted by
      up to six pence across a year. */
-  const sums = { days: 0, benefit: 0, net: 0, nosol: 0, imp: 0, exp: 0, elec: 0 };
+  const sums = { days: 0, benefit: 0, net: 0, nosol: 0, imp: 0, exp: 0, elec: 0, free: 0 };
   let any = false, incomplete = false;
   cal.months.forEach(m => {
     // A month with unpriced days leaves their import out of its bill and net,
@@ -1041,8 +1047,10 @@ function renderCalendarMonths(cal) {
     sums.imp     += m.import_total_gbp   || 0;
     sums.exp     += m.export_total_gbp   || 0;
     sums.elec    += m.elec_whole_house_total_gbp || 0;
+    sums.free    += Number(m.free_total_gbp) || 0;
   });
   setText('cal-total-days', any ? sums.days : '0');
+  document.getElementById('cal-total-label').innerHTML = 'Year total' + creditNote(sums.free);
   const fmtG = (v, posNeg) => {
     if (!any) return '—';
     const cls = posNeg ? (Number(v.toFixed(2)) < 0 ? 'period-neg' : 'period-pos') : '';

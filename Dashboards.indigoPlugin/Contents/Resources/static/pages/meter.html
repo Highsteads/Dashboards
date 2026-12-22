@@ -381,7 +381,9 @@ function renderHero(d) {
         id.pluginVersion ? " " + esc(id.pluginVersion) : ""}</div>`);
     if (m && m.onState !== null && m.onState !== undefined)
         chips.push(`<div class="chip ${m.onState ? "good" : ""}">${m.onState ? "Switched on" : "Switched off"}</div>`);
-    if (m && m.state !== "live") chips.push(`<div class="chip bad">${esc(m.why || m.state)}</div>`);
+    // A meter disabled in Indigo is off on purpose: one plain chip, and no red one.
+    const offOnPurpose = id.enabled === false;
+    if (m && m.state !== "live" && !offOnPurpose) chips.push(`<div class="chip bad">${esc(m.why || m.state)}</div>`);
     if (!id.enabled) chips.push(`<div class="chip warn">Communication disabled</div>`);
     // One line covering the whole page rather than a caveat on each card: on a
     // meter that is not answering, EVERY figure below — voltage, current,
@@ -389,7 +391,7 @@ function renderHero(d) {
     // look perfectly ordinary. A plug with no mains still reads 250 V here.
     const frozen = (m && m.state !== "live")
         ? `<div class="note">Every figure below is the last value this meter sent before it
-           stopped answering, not a reading of now. ${sigenOn()
+           ${offOnPurpose ? "was switched off in Indigo" : "stopped answering"}, not a reading of now. ${sigenOn()
            ? "Its lifetime energy and its measured offset still stand — those are history by nature."
            : "Its lifetime energy still stands — that is history by nature."}</div>` : "";
     return `<section class="card hero">

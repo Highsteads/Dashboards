@@ -165,6 +165,22 @@ def test_two_days_are_vouched_for_only_when_every_battery_was_read(run, monkeypa
     assert told == {"history": False}
 
 
+def test_a_history_nobody_writes_to_does_not_vouch_for_two_days(run, monkeypatch):
+    load_plugin_module()
+    import health_mixin
+    import history_db
+    told = {}
+    cls = health_mixin.HealthMixin
+    real = cls._low_batteries
+    monkeypatch.setattr(cls, "_low_batteries", lambda self, t, _told=None: real(self, t, told))
+    monkeypatch.setattr(history_db.HistoryDB, "source_age_seconds", lambda self, now=None: 10 * 86400)
+    assert set(run([_batt(1, native=20)], {1: [(300, 20)]})) == {1}     # the list itself is still made
+    assert told == {"history": False}
+    monkeypatch.setattr(history_db.HistoryDB, "source_age_seconds", lambda self, now=None: 3600)
+    run([_batt(1, native=20)], {1: [(300, 20)]})
+    assert told == {"history": True}
+
+
 def test_system_health_uses_the_same_list(monkeypatch):
     load_plugin_module()
     import health_mixin
@@ -206,7 +222,11 @@ def test_a_new_low_battery_list_carries_the_time_it_was_built(monkeypatch):
     p._refuse_reflector = lambda action: None
     p.handleLowBatteries(None)
     _key, producer = p._offpath()["queue"].get_nowait()
-    assert abs(producer()["built"] - time.time()) < 5
+    built = producer()
+    assert abs(built["built"] - time.time()) < 5
+    assert built["history"] is False         # no history in this rig, and Home is told so
+    p._low_batteries = lambda t, told: told.update(history=True) or []
+    assert producer()["history"] is True
 
 
 def test_a_low_reading_thirty_hours_ago_still_holds(run):

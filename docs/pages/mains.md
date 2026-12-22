@@ -68,7 +68,7 @@ Tap any meter tile to open [its own page](meter.md). Nothing here is a control.
   has been quiet. The page tells "not answering" from "nothing has changed to report", judging the
   first by the owning plugin's own reachability flag, and only that turns a card red.
 - A meter disabled in Indigo is off on purpose. It is counted and listed as switched off, apart from
-  the ones that are not answering.
+  the ones that are not answering, and its tile is grey, not red.
 - A dead meter is greyed out as a whole row, values and all. An Indigo device state is a last known
   value, so a dead meter's voltage and power are last week's readings, and showing one beside a dash
   would make the survivor look authoritative.

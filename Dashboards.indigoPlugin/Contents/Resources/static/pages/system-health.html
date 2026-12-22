@@ -286,7 +286,10 @@ function ditem(name, plugin, value) {
    days could be read. */
 function lowBattWords(dev) {
     const pct = dev.low_batt_pct || 20, past = dev.low_batt_history !== false;
-    return { span: `≤ ${pct}% ${past ? "in the last two days" : "now"}`,
+    // One battery's history may have been read and another's not: a reading
+    // that is listed from earlier is not one of "now".
+    const earlier = (dev.low_battery || []).some(b => typeof b.now === "number" && b.now > pct);
+    return { span: `≤ ${pct}%${past ? " in the last two days" : earlier ? "" : " now"}`,
              none: past ? `Every battery device has stayed above ${pct}% for the last two days.`
                         : `Every battery device is above ${pct}% now. The last two days could not be looked up.` };
 }

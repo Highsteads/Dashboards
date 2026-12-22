@@ -42,12 +42,12 @@ function load(src, names) {
   return ctx;
 }
 
-const now = load(html, ["function moneyCell", "function incompleteNote", "function moneyRow"]);
+const now = load(html, ["function moneyCell", "function incompleteNote", "function creditNote", "function moneyRow"]);
 /* The row as it was before the note: the shipped moneyRow with the one call taken out.
    (Built from the page itself, not from git, so the test does not depend on what HEAD is.) */
 const CALL = "const note = incompleteNote(p);";
 if (html.split(CALL).length !== 2) throw new Error("moneyRow no longer calls incompleteNote exactly once");
-const old = load(html.replace(CALL, "const note = '';"), ["function moneyCell", "function moneyRow"]);
+const old = load(html.replace(CALL, "const note = '';"), ["function moneyCell", "function creditNote", "function moneyRow"]);
 
 const BASE = {
   days: 7, benefit_total_gbp: 3.5, benefit_avg_gbp: 0.5, no_solar_total_gbp: 10,
@@ -111,6 +111,16 @@ ok("pinned exact row for a period with no such fields",
   + '<td class="">£2.00<span class="avg">£0.29/day</span></td>'
   + '<td class="">£1.20<span class="avg">£0.17/day</span></td>'
   + '<td class="period-neg">−£0.80<span class="avg">−£0.11/day</span></td></tr>');
+
+console.log("\n== F-058: a free hours credit in the net is named on its row ==");
+const paid = now.moneyRow("Week", P({ free_total_gbp: 6.14 }));
+ok("the row says how much", paid.startsWith('<tr><td>Week<br><small class="muted">includes £6.14 free hours credit</small></td>'));
+ok("and nothing else on it changes",
+  paid.replace('<br><small class="muted">includes £6.14 free hours credit</small>', "") === now.moneyRow("Week", P({})));
+ok("beside the note on unpriced days",
+  now.moneyRow("Week", P({ free_total_gbp: 6.14, incomplete: true, import_unknown_days: 1 })).includes("leave it out</small><br><small"));
+for (const none of [null, undefined, 0, "", "x"])
+  ok("no credit (" + String(none) + "), no words", now.moneyRow("Week", P({ free_total_gbp: none })) === now.moneyRow("Week", P({})));
 
 console.log("\n== review 16-12-2026: a period with no priced days ==");
 const unpriced = { days: 0, incomplete: true, import_unknown_days: 3, export_total_gbp: 1.25 };

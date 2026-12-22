@@ -405,6 +405,8 @@ class HealthMixin:
         try:
             hist = self._history()
             conn = hist.connect()
+            if hist.stale_note():           # nothing written to it for a day or more
+                told["history"] = False
         except Exception as exc:
             told["history"] = False
             self.logger.debug(f"[Battery] no history: {exc}")

@@ -194,7 +194,8 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
 .mcard:active{transform:scale(.975)}
 .mcard.stale{border-left-color:var(--warn)}
 .mcard.dead{border-left-color:var(--bad)}
-.mcard.dead .mc-watts,.mcard.dead .mc-line{color:var(--text-muted)}
+.mcard.idle{border-left-color:var(--off-color)}
+.mcard.dead .mc-watts,.mcard.dead .mc-line,.mcard.idle .mc-watts,.mcard.idle .mc-line{color:var(--text-muted)}
 .mc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:6px}
 .mc-name{font-size:13px;font-weight:600;line-height:1.25;min-width:0;overflow-wrap:anywhere;
   overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -469,7 +470,9 @@ function renderUnmetered(d) {
    readings, today's units and its state — and opens meter.html for the rest. */
 function meterTile(r, off) {
     const gone = r.state !== "live";
-    const cls = r.state === "live" ? "" : (r.state === "stale" ? " stale" : " dead");
+    // Disabled in Indigo is off on purpose, so its tile is grey and not red.
+    const idle = gone && r.enabled === false;
+    const cls = !gone ? "" : idle ? " idle" : (r.state === "stale" ? " stale" : " dead");
     const o = (off && off.meters) ? off.meters[String(r.id)] : null;
     const bits = [];
     if (gone) {
@@ -501,7 +504,7 @@ function meterTile(r, off) {
         // figure, so Measured does not add them a second time.
         if (r.countedIn) bits.unshift(`<span>counted in ${esc(r.countedIn)}</span>`);
     }
-    const dot = r.state === "live" ? "on" : (r.state === "stale" ? "stale" : "off");
+    const dot = !gone ? "on" : idle ? "idle" : (r.state === "stale" ? "stale" : "off");
     return `<a class="mcard${cls}" href="meter.html?id=${r.id}"
         aria-label="${esc(r.name)}, ${gone ? esc(r.why || r.state) : num(r.watts, 1) + " watts"}">
       <div class="mc-head">

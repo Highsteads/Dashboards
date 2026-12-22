@@ -82,6 +82,14 @@ console.log("\n== pennies and minus nought ==");
     import_total_gbp: 1, export_total_gbp: 1, elec_whole_house_total_gbp: 1 }] });
   const tot = p.get("cal-total-benefit").innerHTML;
   ok("year total has no minus on nought", text(tot) === "£0.00" && tot.includes("period-pos"));
+  ok("a year with no free hours credit says nothing of one", p.get("cal-total-label").innerHTML === "Year total");
+  const month = (name, free) => ({ month_name: name, days: 2, benefit_total_gbp: 1, net_total_gbp: 1,
+    no_solar_total_gbp: 1, import_total_gbp: 1, export_total_gbp: 1, elec_whole_house_total_gbp: 1, free_total_gbp: free });
+  p.ctx.renderCalendarMonths({ year: 2030, months: [month("May", 6.14), month("June", null), month("July", 1.1)] });
+  ok("the year's total names the credits in it", text(p.get("cal-total-label").innerHTML) === "Year total includes £7.24 free hours credit");
+  const rows = p.get("cal-tbody").innerHTML.split("</tr>").map(text);
+  ok("and only the months that hold one do", rows[0].startsWith("May includes £6.14 free hours credit")
+     && rows[1].startsWith("June 2") && rows[2].startsWith("July includes £1.10 free hours credit"));
   ok("grid-event money has no minus on nought", p.ctx._vppMoney(-0.001) === "&pound;0.00");
   ok("grid-event money keeps a real minus", p.ctx._vppMoney(-2) === "&#8722;&pound;2.00");
   p.ctx.renderHero({ today: { solar_benefit_gbp: -0.001, net_today_gbp: -0.001 } });

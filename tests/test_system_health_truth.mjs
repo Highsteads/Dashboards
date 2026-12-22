@@ -72,6 +72,10 @@ checkEq("two days read, two days spoken for", words({ low_batt_pct: 25, low_batt
 checkEq("an older server that does not say reads as before", words({ low_batt_pct: 25 }), seen);
 checkEq("no history, only now", words({ low_batt_history: false }),
         { span: "≤ 20% now", none: "Every battery device is above 20% now. The last two days could not be looked up." });
+checkEq("a battery listed from earlier is not one of now",
+        words({ low_batt_history: false, low_battery: [{ battery: 20, now: 50 }] }).span, "≤ 20%");
+checkEq("one that is low now is", words({ low_batt_history: false, low_battery: [{ battery: 15, now: 15 }, { battery: null, now: null, alarm: true }] }).span,
+        "≤ 20% now");
 check("the page draws both from it", /\$\{lowBattWords\(dev\)\.span\}/.test(page) && /\$\{lowBattWords\(dev\)\.none\}/.test(page));
 
 console.log("\ncost page: the two halves of the saving add up");
