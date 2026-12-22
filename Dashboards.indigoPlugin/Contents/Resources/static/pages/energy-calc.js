@@ -597,6 +597,15 @@
     };
   }
 
+  /* A forecast in kWh: one decimal under 10, where a whole number is a
+     quarter out on a winter day, else a whole number. null when unknown. */
+  function fcKwh(v) {
+    var n = num(v);
+    if (n === null) return null;
+    var r = Math.round(n * 10) / 10;
+    return r < 10 ? r.toFixed(1) : String(Math.round(n));
+  }
+
   /* ── solar hours (v1.3): the stacked hourly chart's row model ──
 
      Marries the available sources into one 24-row model, shared by the
@@ -1403,6 +1412,7 @@
     buildSolarProgress: buildSolarProgress,
     solarTypicalRange: solarTypicalRange,
     buildSolarHours: buildSolarHours,
+    fcKwh: fcKwh,
     packBalanceText: packBalanceText,
     gridFrequencyState: gridFrequencyState,
     gridVoltageState: gridVoltageState,

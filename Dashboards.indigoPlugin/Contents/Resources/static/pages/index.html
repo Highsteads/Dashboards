@@ -2044,11 +2044,13 @@
         wrap.style.display = "";
         const setT = (id, v) => { const e = document.getElementById(id); if (e && e.textContent !== v) e.textContent = v; };
         setT("wx-sol-actual", actual != null ? actual.toFixed(1) : "—");
-        setT("wx-sol-fc", fc != null ? String(Math.round(fc)) : "—");
+        const fcWords = v => (window.DashCalc ? DashCalc.fcKwh(v) : null);
+        setT("wx-sol-fc", fcWords(fc) || "—");
         const bar = document.getElementById("wx-sol-bar");
         if (bar) bar.style.width = (fc ? Math.max(0, Math.min(100, Math.round((actual / fc) * 100))) : 0) + "%";
         setT("wx-sol-rem", sol.remaining_kwh != null ? sol.remaining_kwh.toFixed(1) + " kWh" : "—");
-        setT("wx-sol-tmrw", sol.tomorrow_kwh != null ? Math.round(sol.tomorrow_kwh) + " kWh" : "—");
+        const tmrw = fcWords(sol.tomorrow_kwh);
+        setT("wx-sol-tmrw", tmrw ? tmrw + " kWh" : "—");
         if (!window.DashUI || !window.DashCalc) return;
 
         // The SERVER's day and clock (v2.95.3), not the viewer's: from Perth

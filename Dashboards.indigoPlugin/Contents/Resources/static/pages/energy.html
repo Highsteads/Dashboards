@@ -1399,7 +1399,7 @@ function drawStatus(d) {
   if (s.pv_kwh != null) {
     tweenNumber(document.getElementById('hs-pv'), s.pv_kwh, { decimals: 1, duration: 700 });
     const fc = d.solar ? d.solar.today_kwh : null;
-    setText('hs-pv-sub', (s.partial ? 'kWh, part day' : 'kWh') + (fc ? ' · forecast ' + Math.round(fc) : ''));
+    setText('hs-pv-sub', (s.partial ? 'kWh, part day' : 'kWh') + (fc != null ? ' · forecast ' + DashCalc.fcKwh(fc) : ''));
     const bar = document.getElementById('hs-pv-bar');
     if (bar && fc) bar.style.width = Math.max(0, Math.min(100, (s.pv_kwh / fc) * 100)) + '%';
   }
@@ -1654,7 +1654,7 @@ function renderSolarProgress() {
     }
     out += `<polyline points="${line(p.expected)}" fill="none" stroke="var(--text-muted,#98989d)" stroke-width="1.6" stroke-dasharray="5,4"/>`;
     const end = p.expected[p.expected.length - 1];
-    out += `<text x="${Math.min(x(end.m), W - 4).toFixed(1)}" y="${Math.max(y(end.kwh) - 6, 10).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--text-secondary,#86868b)">${Math.round(end.kwh)} kWh expected</text>`;
+    out += `<text x="${Math.min(x(end.m), W - 4).toFixed(1)}" y="${Math.max(y(end.kwh) - 6, 10).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--text-secondary,#86868b)">${DashCalc.fcKwh(end.kwh)} kWh expected</text>`;
   }
   const rangeNote = document.getElementById('sol-range-note');
   if (rangeNote) {
@@ -1688,7 +1688,7 @@ function renderSolarCard(d) {
   const s = d.solar || {}, ts = d.today_summary || {}, fa = d.forecast_accuracy || {};
   const actual = s.actual_today_kwh, fc = s.today_kwh;
   setText('sol-actual', actual != null ? actual.toFixed(1) : '—');
-  setText('sol-forecast', fc != null ? Math.round(fc) : '—');
+  setText('sol-forecast', DashCalc.fcKwh(fc) || '—');
   const bar = document.getElementById('sol-bar');
   if (bar) bar.style.width = (fc ? Math.max(0, Math.min(100, Math.round((actual / fc) * 100))) : 0) + '%';
   setText('fc-rem', s.remaining_kwh != null ? s.remaining_kwh.toFixed(1) : '—');
@@ -1696,7 +1696,7 @@ function renderSolarCard(d) {
      the bias-corrected scale, so this is directly comparable to the forecast. */
   setText('fc-exp', (actual != null && s.remaining_kwh != null)
     ? (actual + s.remaining_kwh).toFixed(1) : '—');
-  setText('fc-tmrw', s.tomorrow_kwh != null ? Math.round(s.tomorrow_kwh) : '—');
+  setText('fc-tmrw', DashCalc.fcKwh(s.tomorrow_kwh) || '—');
   setText('fc-bias', s.bias_factor != null ? s.bias_factor : '—');
   setText('sol-now', fmtKw(s.power_w));
   setText('sol-peak', s.peak_w ? fmtKw(s.peak_w) + (s.peak_time ? ' @ ' + s.peak_time : '') : '—');
