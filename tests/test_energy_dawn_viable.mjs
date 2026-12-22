@@ -64,11 +64,11 @@ const dawnLine = dec => (P.batteryView({ ...base, decision: dec }, NOW).lines.fi
 checkEq(dawnLine({ action: "vpp_export", dawn_viable: null, soc_at_dawn_kwh: null }), null,
         "no forecast and no verdict: no dawn line at all");
 checkEq(dawnLine({ action: "self_consumption", dawn_viable: true, soc_at_dawn_kwh: 15.9 }).text,
-        "It should last until the sun comes up, with about 16 kWh (45%) left at dawn.", "yes is still said");
+        "It should last until the sun comes up, with about 16 kWh (45%) left at dawn, not counting any charge still to come.", "yes is still said");
 checkEq(dawnLine({ action: "start_import", dawn_viable: false, soc_at_dawn_kwh: 2 }).tone, "warn", "no is still a warning");
 // A figure with no verdict beside it: give the figure, promise nothing.
 const bare = dawnLine({ action: "self_consumption", dawn_viable: null, soc_at_dawn_kwh: 15.9 });
-checkEq(bare.text, "About 16 kWh (45%) is expected to be left at dawn.", "a figure without a verdict makes no promise");
+checkEq(bare.text, "About 16 kWh (45%) is expected to be left at dawn, not counting any charge still to come.", "a figure without a verdict makes no promise");
 checkEq(bare.tone, "", "and is not a warning");
 
 done();

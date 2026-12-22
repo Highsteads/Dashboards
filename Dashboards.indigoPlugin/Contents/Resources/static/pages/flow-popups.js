@@ -10,8 +10,9 @@
  *              translated, an unknown one shown in quotes rather than dropped;
  *              times as a person says them ("4pm", "6:58pm").
  * Author:      CliveS & Claude Opus 5.5
- * Date:        29-10-2026; 13-12-2026 (1.1, house time)
- * Version:     1.1
+ * Date:        29-10-2026; 13-12-2026 (1.1, house time); 22-12-2026 (1.2,
+ *              the battery at sunrise from the plan)
+ * Version:     1.2
  */
 (function (root) {
   'use strict';
@@ -103,6 +104,38 @@
   /* Minimum energy kept back in a power cut (DashCalc.BACKUP_RESERVE_PCT). */
   var RESERVE_PCT = 5;
 
+  /* The battery at sunrise (F-027). SigenEnergyManager takes it from the plan
+     ahead and says which it is. An older one sends no basis, and its figure
+     is the manager's own sum, which leaves out any charge still to come.
+     dawn_viable is null when the manager has no verdict (SigenEnergyManager
+     5.145.2). Only a real true may promise it will last (3.70.2). */
+  function dawnLine(dec, dawn, cap) {
+    var p = num(dec.soc_at_dawn_pct);
+    if (p === null && cap) p = dawn / cap * 100;
+    var amount = kwh(dawn) + (p === null ? '' : ' (' + Math.round(p) + '%)');
+    var ms = Date.parse(dec.dawn_at || '');
+    var at = isFinite(ms) ? timeOf(ms) : '';
+    var comesUp = 'the sun comes up' + (at ? ' at ' + at : '');
+    var basis = dec.soc_at_dawn_basis;
+    var charged = basis === 'plan' && dec.soc_at_dawn_after_charge === true;
+    var tail = basis === 'plan' ? (charged ? ', after the 2am charge' : '')
+      : basis === 'no-charge' ? ', without tonight\'s charge'
+      : ', not counting any charge still to come';
+    var text;
+    if (dec.dawn_viable === false) {
+      // With the charge counted it can run low and still be full by sunrise,
+      // so the two are two sentences.
+      text = charged
+        ? 'It is expected to run low before ' + comesUp + '. After the 2am charge it should have about ' + amount + ' at dawn.'
+        : 'It is expected to run low before ' + comesUp + ', with about ' + amount + ' left at dawn' + tail + '.';
+    } else if (dec.dawn_viable === true) {
+      text = 'It should last until ' + comesUp + ', with about ' + amount + ' left at dawn' + tail + '.';
+    } else {
+      text = 'About ' + amount + ' is expected to be left at dawn' + (at ? ', ' + at : '') + tail + '.';
+    }
+    return { key: 'dawn', tone: dec.dawn_viable === false ? 'warn' : '', text: text };
+  }
+
   /* ---- SigenStor ------------------------------------------------------ */
   function batteryView(status, nowMs) {
     var s = status || {};
@@ -128,17 +161,7 @@
 
     // Will it last the night
     var dawn = num(dec.soc_at_dawn_kwh);
-    if (dawn !== null) {
-      var pct = cap ? ' (' + Math.round(dawn / cap * 100) + '%)' : '';
-      // dawn_viable is null when the manager has no verdict (SigenEnergyManager
-      // 5.145.2). Only a real true may promise it will last (3.70.2).
-      lines.push({ key: 'dawn', tone: dec.dawn_viable === false ? 'warn' : '',
-                   text: dec.dawn_viable === false
-                     ? 'It is expected to run low before the sun comes up, with about ' + kwh(dawn) + pct + ' left at dawn.'
-                     : dec.dawn_viable === true
-                     ? 'It should last until the sun comes up, with about ' + kwh(dawn) + pct + ' left at dawn.'
-                     : 'About ' + kwh(dawn) + pct + ' is expected to be left at dawn.' });
-    }
+    if (dawn !== null) lines.push(dawnLine(dec, dawn, cap));
 
     // Backup time at the house's draw now
     var load = num(home.load_w);
