@@ -335,4 +335,15 @@ process.env.TZ = HOME_TZ || "Europe/London";
     process.env.TZ = HOME_TZ || "Europe/London";
 }
 
+// The line under the Timeline's replay time.
+{
+    const w = world(LONDON);
+    w.DashUI.yearTail = y => (Number(y) === 2027 ? "" : " " + y);
+    vm.runInContext(fn(read("timeline.html"), "replayDay"), w);
+    check("replay line carries an old year", /^Thu,? 31 Dec 2026$/.test(String(w.replayDay(new Date(2026, 11, 31, 12)))));
+    check("replay line: none for this year", !/2027/.test(String(w.replayDay(new Date(2027, 0, 1, 12)))));
+    check("replay line is what the page shows",
+          read("timeline.html").includes("replayDay(selDate) + asAtWords("));
+}
+
 done();

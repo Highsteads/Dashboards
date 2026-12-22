@@ -431,8 +431,7 @@ function setPlayhead(min){
   const hn = houseNow();
   const isToday = ymd(selDate)===hn.ymd;
   document.getElementById("now-sub").textContent =
-    selDate.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})
-    + asAtWords(isToday, hn.min, limit);
+    replayDay(selDate) + asAtWords(isToday, hn.min, limit);
   const chips = [];
   for (const lane of (DAY.lanes||[])){
     const active = lane.devices.filter(d => d.spans.some(s => playMin>=s[0] && playMin<s[1]));
@@ -453,6 +452,11 @@ function setPlayhead(min){
 }
 // " · now" only at the end of a day read in the last few minutes. At the end
 // of an older reading, say when that was.
+/* The day under the replay time, with its year when it is not this one. */
+function replayDay(d){
+  return d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})
+    + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(d.getFullYear()) : "");
+}
 function asAtWords(isToday, houseMin, limit){
   if (playMin < limit - 1) return "";
   const built = DAY && typeof DAY.builtMin === "number";
