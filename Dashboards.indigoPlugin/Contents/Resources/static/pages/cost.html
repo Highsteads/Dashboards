@@ -383,7 +383,7 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
   </section>
 
   <section class="card" id="wow-card" style="display:none">
-    <h2 data-help-title="Week on week" data-help="The last 7 recorded days against the 7 before, and against the same week last year (364-day offset so weekdays line up). Estimated from each day's saved rates and kWh — electric unit plus standing charge, export at the day's rate, plus any free hours credit in the net — so it is close to, but not identical to, the bill-exact figures above. Days recorded before the plugin started saving the standing charge use the most recent known one, otherwise old and new weeks would not be comparable.">Week on week <span class="h2sub">&#8212; and the same week last year</span></h2>
+    <h2 data-help-title="Week on week" data-help="The last 7 recorded days against the 7 before, and against the same week last year (364-day offset so weekdays line up). Estimated from each day's saved rates and kWh — electric unit plus standing charge, export at the day's rate, plus any free hours credit in the net — so it is close to, but not identical to, the figures above. Days recorded before the plugin started saving the standing charge use the most recent known one, otherwise old and new weeks would not be comparable.">Week on week <span class="h2sub">&#8212; and the same week last year</span></h2>
     <div class="table-scroll">
       <table class="period-table" id="wow-table"></table>
     </div>
@@ -473,7 +473,7 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
       &ldquo;Grid-only&rdquo; is what the same usage would have cost all bought from the grid, standing charge included.
       &ldquo;Elec bill&rdquo; is the actual whole-house electric cost, unit plus standing.
       &ldquo;Net grid&rdquo; is export earnings minus import unit cost, plus any free hours credit.
-      Bill-exact from the Octopus ledger. Energy charts live on the <a href="energy.html">Energy page</a>.
+      A settled day&rsquo;s electricity is priced from Octopus&rsquo;s own half-hour readings. Gas and unsettled days are close estimates. Energy charts live on the <a href="energy.html">Energy page</a>.
     </div>
   </section>
 
@@ -521,7 +521,7 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
 <script src="dashboards-ui.js"></script>
 
 <script>
-/* Cost page data layer — the same bill-exact source as the Energy page:
+/* Cost page data layer — the same source as the Energy page:
    SigenEnergyManager economics via the sigenApi proxy.
    Shared arithmetic and formatters live in energy-calc.js, where they are
    tested by tests/test_energy_cost.mjs. */
@@ -1217,7 +1217,7 @@ function render(d) {
    Money view of the last 7 recorded days against the 7 before, and the same
    week last year (a 364-day offset keeps weekdays aligned). Estimated
    page-side from each day's saved rates and kWh — close to, but not the same
-   engine as, the bill-exact figures above; the card's help text says so. */
+   engine as, the figures above; the card's help text says so. */
 async function refreshWeekCompare() {
   try {
     /* 400 days so the year window can reach. The plugin capped this at 365

@@ -247,5 +247,17 @@ console.log("\n== calendar years ==");
   ok("render hands the calendar over", /showCalendar\(econ\.calendar_months\);/.test(html));
 }
 
+/* ── F-057: the page no longer calls its figures bill-exact ── */
+console.log("\n== words ==");
+{
+  ok("no bill-exact claim", !/bill-exact/i.test(html));
+  ok("the note says what a settled day is priced from",
+     html.includes("A settled day&rsquo;s electricity is priced from Octopus&rsquo;s own half-hour readings. Gas and unsettled days are close estimates."));
+  for (const doc of ["pages/cost.md", "pages/index.md", "index.md"]) {
+    ok("no bill-exact claim in docs/" + doc,
+       !/bill-exact/i.test(fs.readFileSync(path.join(HERE, "..", "docs", doc), "utf8")));
+  }
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

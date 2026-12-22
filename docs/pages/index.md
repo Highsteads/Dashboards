@@ -23,7 +23,7 @@ and the things worth knowing before you trust it.
 | Page | File | What it is for |
 |---|---|---|
 | [Energy](energy.md) | `energy.html` | The whole solar and battery picture. Needs SigenEnergyManager |
-| [Cost](cost.md) | `cost.html` | What the house costs to run, from bill-exact economics. Needs SigenEnergyManager |
+| [Cost](cost.md) | `cost.html` | What the house costs to run, electricity and gas. Needs SigenEnergyManager |
 | [Flow](flow.md) | `flow.html` | The house, live, drawn the way the Sigenergy app draws it. Needs SigenEnergyManager |
 | [Battery plan](plan.md) | `plan.html` | What the battery is planned to do over the next day, and why. Needs SigenEnergyManager |
 | [Savings](savings.md) | `savings.html` | What the solar and battery have saved, step by step, and how far they have paid for themselves. Needs SigenEnergyManager |
