@@ -31,6 +31,10 @@ const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Reso
 const read = f => fs.readFileSync(path.join(PAGES, f), "utf8");
 const code = f => read(f).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
+// The page's own rounding, taken from the shared script.
+const deg = vm.runInNewContext("(" + /function deg\(v, places\) \{[\s\S]*?\n  \}/.exec(fs.readFileSync(
+    new URL("../Dashboards.indigoPlugin/Contents/Resources/static/pages/dashboards-ui.js", import.meta.url), "utf8"))[0] + ")", { isFinite, Math });
+
 function extractFn(s, name) {
     const start = s.search(new RegExp("(async\\s+)?function\\s+" + name + "\\s*\\("));
     if (start < 0) throw new Error("not found: " + name);
@@ -53,7 +57,7 @@ console.log("\nTimeline chart: the newest request paints, whatever order replies
         console, Date, Promise, Object, JSON, Math, String, Number, isFinite, parseFloat,
         document: { documentElement: {} },
         getComputedStyle: () => ({ getPropertyValue: () => "#123456" }),
-        DashUI: { esc: s => String(s == null ? "" : s), reducedMotion: () => true, message: async () => ({}),
+        DashUI: { esc: s => String(s == null ? "" : s), reducedMotion: () => true, message: async () => ({}), deg,
                   poll: () => ({ stop() {} }), chartRender: () => ({ destroy() {} }) },
         pending,
     };
