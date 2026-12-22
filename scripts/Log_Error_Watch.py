@@ -11,8 +11,11 @@
 #              doubles as the feed for the Dashboards alerts page.
 #              Errors alert; warnings are recorded and shown but never pushed.
 # Author:      CliveS & Claude Opus 5.5
-# Date:        20-12-2026 11:55
-# Version:     2.6
+# Date:        22-12-2026
+# Version:     2.7
+# v2.7 - 22-12-2026: lines that count as one fault (the same words with other
+#   numbers in them) still make one row, but it now says what the NEWEST of them
+#   said. It kept the first one's words beside the newest one's time.
 # v2.6 - 20-12-2026: a credential in a URL query (token=, user=, key=, apikey=,
 #   password=...) is redacted by its shape as well as by its IndigoSecrets value.
 #   The Pushover plugin logged its app token in a sounds.json URL when DNS was
@@ -967,6 +970,9 @@ def collapse(records, muted=None, self_prefix=SELF_PREFIX):
             }
         else:
             entry["count"] += 1
+            if rec["ts"] >= entry["last"]:
+                # The time shown is the newest, so the words are too (v2.7).
+                entry["message"] = rec["msg"][:_cfg("FEED_MESSAGE_CHARS", 300)]
             entry["last"] = max(entry["last"], rec["ts"])
             entry["first"] = min(entry["first"], rec["ts"])
             entry["recovered"] += 1 if rec.get("recovered") else 0
