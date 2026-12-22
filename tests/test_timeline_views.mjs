@@ -290,6 +290,25 @@ console.log("\nDay: after a refresh that fails the card stops saying now");
           p.el("dlab").textContent);
 }
 {
+    const house = { ymd: today, min: 1000 };
+    let next = null;
+    const p = await dayPage(date => { const f = next; next = null; return f ? f() : made(date, date === today ? 1000 : 1440, [[960, 1440]]); }, house);
+    const before = p.el("tl-body").innerHTML;
+    house.min = 1240; p.el("tl-body").innerHTML = "under a finger";
+    next = () => { p.run("scrubbing = true"); throw new Error("down"); };
+    await p.refresh();
+    check("a failed refresh redraws nothing under a finger", p.el("tl-body").innerHTML === "under a finger" && before !== "");
+    p.run("scrubbing = false");
+    let drop = null;
+    next = () => new Promise((res, rej) => { drop = () => rej(new Error("down")); });
+    const slow = p.refresh();
+    await new Promise(r => setTimeout(r, 0));
+    await p.run("selDate.setDate(selDate.getDate() - 1); load()");
+    drop(); await slow;
+    check("a failure that arrives after another day was picked says nothing", p.el("status").textContent === "Scrub to replay",
+          p.el("status").textContent);
+}
+{
     const house = { ymd: today, min: 1435 };
     const p = await dayPage(date => date === today ? made(today, 1435, [[960, 1440]]) : made(date, 4, []), house);
     house.ymd = "2026-12-22"; house.min = 4; await p.refresh();
