@@ -2237,7 +2237,7 @@
             ${speedMph != null ? `<div class="row"><span class="key">Wind</span><span class="val">${speedMph.toFixed(0)} mph${dir ? " " + dir : ""}${gustMph ? ` · gust ${gustMph.toFixed(0)}` : ""}${maxGustMph && (!gustMph || maxGustMph > gustMph + 1) ? ` · max ${maxGustMph.toFixed(0)}` : ""}</span></div>` : ""}
             ${rateMm > 0 ? `<div class="row"><span class="key">Rain rate</span><span class="val warn">${rateMm.toFixed(1)} mm/h</span></div>` : ""}
             ${rainDailyMm != null ? `<div class="row"><span class="key">Rain today</span><span class="val ${rainDailyMm > 0 ? "" : "muted"}">${rainDailyMm > 0 ? rainDailyMm.toFixed(1) + " mm" : "dry"}</span></div>` : ""}
-            ${isFinite(pressure) ? `<div class="row"><span class="key">Pressure</span><span class="val">${pressure.toFixed(pDigits)} ${escapeAttr(pUnit)}${pTrend ? " " + pTrend.arrow + " " + pTrend.word : ""}</span></div>` : ""}
+            ${isFinite(pressure) ? `<div class="row"><span class="key">${escapeAttr(WX.pressLabel(i))}</span><span class="val">${pressure.toFixed(pDigits)} ${escapeAttr(pUnit)}${pTrend ? " " + pTrend.arrow + " " + pTrend.word : ""}</span></div>` : ""}
             ${uvi != null ? `<div class="row"><span class="key">UV index</span><span class="val">${uvi.toFixed(1)}</span></div>` : ""}
             ${isFinite(inT) ? `<div class="row"><span class="key">Indoor</span><span class="val">${DashUI.deg(inT)}${inUnit}${isFinite(inHum) ? " · " + inHum.toFixed(0) + "%" : ""}</span></div>` : ""}`;
     }

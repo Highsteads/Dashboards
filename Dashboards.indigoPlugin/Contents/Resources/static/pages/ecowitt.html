@@ -527,7 +527,7 @@
         const s = d.states || {};
         const t  = num(s, "temperature");
         const h  = num(s, "humidity");
-        const pr = num(s, "pressureRelative");
+        const pr = num(s, "pressureRelative") ?? num(s, "pressureAbsolute");
         const tu  = tempUnit(s);
         const cls = tempClass(tempC(t, s));
         const head = t == null
@@ -536,7 +536,7 @@
         const pu = pressUnit(s);
         return weatherCard(d.id, "Indoor", head, [
             h  != null ? ["Humidity", h.toFixed(0) + " %"]    : null,
-            pr != null ? ["Pressure", (pu === "hPa" ? pr.toFixed(0) : pr.toFixed(2)) + " " + escapeHtml(pu)] : null,
+            pr != null ? [DashUI.wx.pressLabel(s), (pu === "hPa" ? pr.toFixed(0) : pr.toFixed(2)) + " " + escapeHtml(pu)] : null,
         ].filter(Boolean));
     }
 

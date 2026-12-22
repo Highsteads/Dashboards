@@ -26,7 +26,7 @@ an Ecowitt station through the Ecowitt plugin is what it was built on.
   roof-vs-sky row need SigenEnergyManager and are left out without it, so the card then shows the
   station's own readings only.
 
-**Inside.** Indoor temperature, humidity and pressure.
+**Inside.** Indoor temperature, humidity and pressure. If your station gives the same figure for its local and its sea-level pressure, it has not been told how high it is, and the page calls the figure "Pressure at the house".
 
 **Station.** Gateway firmware, model, RF band, uptime and reporting interval.
 

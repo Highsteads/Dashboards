@@ -1770,6 +1770,14 @@
       var u = String(s.pressureRelativeUnit || s.pressureAbsoluteUnit || 'hPa').trim();
       return u || 'hPa';
     },
+    /* A station whose two pressures agree, or which gives only the absolute
+       one, has no sea-level figure: it reads the air at the house (F-147). */
+    pressLabel: function (s) {
+      s = s || {};
+      var read = function (v) { return v == null || v === '' || !isFinite(v) ? null : Number(v); };
+      var abs = read(s.pressureAbsolute), rel = read(s.pressureRelative);
+      return abs !== null && (rel === null || Math.abs(rel - abs) < 1e-6) ? 'Pressure at the house' : 'Pressure';
+    },
     /* A pressure in hPa, whatever it was published in — for trends and
        thresholds, which are set in hPa. null for a unit it does not know. */
     pressHpa: function (v, s) {

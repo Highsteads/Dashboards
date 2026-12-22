@@ -62,7 +62,7 @@ forecast or above it. Like Energy · now, it needs SigenEnergyManager and is lef
 and the page then never asks the server for the hourly chart either.
 
 **Weather station.** What the local station reads: outdoor temperature, humidity, wind with gust
-and maximum, rain today, pressure, UV index and the indoor reading. Conditions, today's range and
+and maximum, rain today, pressure (named "at the house" when the station has no sea-level figure), UV index and the indoor reading. Conditions, today's range and
 the sun times are in the greeting card, so this card does not repeat them, and without a station
 of its own it steps aside.
 
