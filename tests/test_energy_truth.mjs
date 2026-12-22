@@ -292,6 +292,11 @@ attempt("the hourly chart and its score line", () => {
     checkEq("no reply yet: the same", drawn(null, slots, 660).ten, 0.8);
     const site = Array(24).fill(null);
     checkEq("a list from the server: its gap stays a gap", drawn({ date: DAY, hours: [], site }, slots, 660).ten, null);
+    checkEq("one hour is an hour", drawn(null, slots, 660).score,
+            "Level with or above the forecast in 0 of 1 daylight hour so far");
+    checkEq("two are hours",
+            drawn(null, slots.concat(slot("11:30:00", 0.3, 0, 0, 0, 0, 0)), 720).score,
+            "Level with or above the forecast in 1 of 2 daylight hours so far");
 });
 
 {

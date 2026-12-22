@@ -1161,7 +1161,7 @@ function renderSolarHours() {
   const score = document.getElementById('sol-score');
   if (score) {
     if (model.played > 0) {
-      score.textContent = `Level with or above the forecast in ${model.won} of ${model.played} daylight hours so far`;
+      score.textContent = `Level with or above the forecast in ${model.won} of ${model.played} daylight ${model.played === 1 ? 'hour' : 'hours'} so far`;
       score.style.display = '';
     } else {
       score.style.display = 'none';
