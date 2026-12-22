@@ -204,6 +204,16 @@ check(/Not enough history yet/.test(await chart([])), "nothing recorded and noth
     checkEq([corners(h.watts)[0][0], corners(h.volts)[0][0]].join(), LEFT + "," + LEFT, "either figure shows it was there as the day began");
 }
 {
+    // Back after six hours, drawing nothing as before, and not used until six hours later.
+    const volts = reply(every(86400, 64800, 250).concat(every(43200, 0, 250)), { before: { t: START - 60, v: 250 } });
+    const r = runs((await show(PLUG, reply([at(82800, 0, 0), at(21600, 1800, 1800), at(20880, 0, 0)]), volts)).watts);
+    checkEq(r.length, 2, "a plug that comes back drawing what it drew before: still two stretches");
+    const level = r[1].filter(([x]) => x < X(NOW - 21600) - .2);
+    check(level.length && level.every(([, y]) => y === FOOT), "level at what it read, not a slope up to the next reading", r[1]);
+    const step = r[1].findIndex(([, y]) => y === TOP);
+    checkEq([r[1][step - 1][0] === r[1][step][0], r[1][step - 1][1]].join(), "true," + FOOT, "until the moment that reading came");
+}
+{
     // Silent as the 24 hours began.
     const late = { before: { t: START - 3 * HOUR, v: 230 } }, html = (await show(PLUG, reply([]), reply(every(80000, 0, 250), late))).volts;
     check(Math.abs(corners(html)[0][0] - X(NOW - 80000)) < .2, "silent as the day began: the line starts with its first reading", corners(html)[0]);

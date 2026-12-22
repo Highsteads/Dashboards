@@ -313,7 +313,7 @@
         if (b >= end) return out;
         const inside = pts.filter(p => p.t >= a && p.t < b);
         if (inside.length) inside.forEach(p => out.push({ t: b, avg: p.avg, min: p.min, max: p.max }));
-        else if (held != null) out.push({ t: b, avg: held, min: held, max: held });
+        else if (held != null) out.push({ t: b, avg: held, min: held, max: held, holds: true });
         return out.concat(pts.filter(p => p.t >= b));
     }
     /* Pure: a length of time as a person says it. */
