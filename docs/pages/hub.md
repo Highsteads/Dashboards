@@ -8,6 +8,8 @@ nav_order: 1
 
 ![The hub](../screenshots/index.png)
 
+*Times and dates read by the house's clock on every page, on a phone set to another time zone too. The "Updated" time at the top is your own device's.*
+
 *Earlier layout shown above. Camera names, picture ages and the new view controls were added in 3.65.0.*
 
 The page every other page hangs off, and the one to keep open on a phone, laptop or tablet. It answers "is the

@@ -102,6 +102,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_energy_truth.mjs` | The Energy page says what was measured (3.73.5, review |
 | `test_escape_helpers.mjs` | DashUI.esc escapes all five characters that matter, DashUI.ago |
 | `test_event_log_quiet.py` | The Indigo event log is shared by every plugin on the server and |
+| `test_everywhere_2026_12_22.mjs` | Figures put right on 22-12-2026: pressure at the house, the |
 | `test_fav_device_label.mjs` | Contract test for the label on a plain on/off device favourite |
 | `test_fav_group_tile.mjs` | Contract test for the group favourite (v2.93.0) — ONE hub tile |
 | `test_fav_page_links.mjs` | Contract test for page-link favourites on the hub (3.68.0). |

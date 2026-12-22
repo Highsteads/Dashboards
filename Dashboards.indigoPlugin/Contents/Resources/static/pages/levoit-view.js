@@ -195,7 +195,9 @@
   function updatedWords(lastUpdate, nowMs) {
     var m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)$/.exec(String(lastUpdate || ''));
     if (!m) return '';
-    var t = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime();
+    // The server's clock, so an age is right on a device in another zone.
+    var t = root.DashUI && root.DashUI.serverTime ? root.DashUI.serverTime(m[0])
+      : new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime();
     var secs = Math.max(0, Math.floor((nowMs - t) / 1000));
     if (secs < 60) return 'just now';
     var mins = Math.floor(secs / 60);

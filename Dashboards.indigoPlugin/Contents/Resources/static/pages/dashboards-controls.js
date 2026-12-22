@@ -288,7 +288,8 @@
   }
   /* "2:05pm", "noon", "midnight": a time as a person says it. */
   function clockWords(ms) {
-    var d = new Date(ms), h = d.getHours(), m = d.getMinutes();
+    var d = root.DashUI && root.DashUI.houseDate ? root.DashUI.houseDate(ms) : new Date(ms);
+    var h = d.getHours(), m = d.getMinutes();
     if (h === 0 && m === 0) return 'midnight';
     if (h === 12 && m === 0) return 'noon';
     return (h % 12 || 12) + (m ? ':' + (m < 10 ? '0' : '') + m : '') + (h < 12 ? 'am' : 'pm');

@@ -1057,11 +1057,13 @@ function renderMonth(econ) {
      browser in another timezone would label and scale a different month. */
   const key = serverMonthKey(econ);
   const [yy, mm] = key ? key.split('-').map(Number) : [null, null];
+  // The house's month, not this device's (F-198).
+  const today = DashUI.houseDate ? DashUI.houseDate(Date.now()) : new Date();
   const dim = (yy && mm) ? new Date(yy, mm, 0).getDate()
-    : new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate();
+    : new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
   const monthName = (yy && mm)
     ? new Date(yy, mm - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
-    : new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+    : today.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
   if (m) {
     const free = Number(m.free_gbp) > 0 ? Number(m.free_gbp) : 0;

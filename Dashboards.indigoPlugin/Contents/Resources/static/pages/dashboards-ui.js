@@ -118,6 +118,18 @@
              min: d.getUTCHours() * 60 + d.getUTCMinutes(), known: true };
   }
 
+  /* A Date whose getHours, getDate and toLocale... read the HOUSE's wall
+     clock, for a time that is to be read out (F-198). Only for words: never
+     take it from Date.now(). With no zone from the plugin it is the instant
+     itself, read on the device's clock as before. */
+  function houseDate(ms) {
+    if (!isFinite(ms)) return new Date(NaN);
+    var p = serverNow(ms), real = new Date(ms);
+    if (!p.known) return real;
+    var y = p.ymd.split('-').map(Number);
+    return new Date(y[0], y[1] - 1, y[2], Math.floor(p.min / 60), p.min % 60, real.getSeconds());
+  }
+
   /* What the Flux controller is doing, while it holds the inverter (3.74.0,
      with SigenEnergyManager 5.148.0, which sends status.flux). The manager's
      own decision reads "self consumption" all through a Flux charge or
@@ -883,7 +895,7 @@
     var pastCol = cssVar('--solar', '#d98e04');
     var nowCol  = cssVar('--accent', '#5856d6');
     var maxK = Math.max.apply(null, entries.map(function (e) { return Number(e[1]) || 0; }).concat([0.1]));
-    var curHr = opts.hour == null ? new Date().getHours() : opts.hour;
+    var curHr = opts.hour == null ? Math.floor(serverNow().min / 60) : opts.hour;
     var lblH = opts.labels === false ? 0 : (opts.labelSize || 9) + 5;
     var chartH = H - lblH - 2;
     var pad = 6, n = entries.length;
@@ -2747,6 +2759,7 @@
     deg: deg,
     serverTime: serverTime,
     serverNow: serverNow,
+    houseDate: houseDate,
     fluxDoing: fluxDoing,
     noteOpenSince: noteOpenSince,
     openFor: openFor,

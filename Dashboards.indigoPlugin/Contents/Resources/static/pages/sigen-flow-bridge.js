@@ -67,13 +67,26 @@
   function localStamp(text) {
     var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(String(text || '').trim());
     if (!m) return null;
-    return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)).getTime();
+    return houseStamp(m[1] + '-' + m[2] + '-' + m[3] + ' ' + m[4] + ':' + m[5] + ':' + (m[6] || '00'));
+  }
+  /* The server's local time -> ms, or null. In the house's zone where the
+     page knows it, else the device's (F-198). */
+  function houseStamp(text) {
+    var ui = root.DashUI;
+    var t = ui && typeof ui.serverTime === 'function' ? ui.serverTime(text)
+      : new Date(text.replace(' ', 'T')).getTime();
+    return isFinite(t) ? t : null;
   }
   function localDate(text) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(text || '').trim());
-    return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : null;
+    return m ? houseStamp(m[0] + ' 00:00:00') : null;
   }
-  function midnight(ms) { var d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  /* The house's midnight at or before a time. */
+  function midnight(ms) {
+    var ui = root.DashUI;
+    if (ui && typeof ui.serverNow === 'function') return houseStamp(ui.serverNow(ms).ymd + ' 00:00:00');
+    var d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime();
+  }
 
   function entity(id, value, unit, name, extra) {
     var known = value !== null && value !== undefined && value !== '';
@@ -486,7 +499,7 @@
     var charger = chargerReading(this.devices, nowMs);
     var wx = this.weather;
     if (wx && !this.location) this.location = locate(num(wx.sunrise) * 1000, num(wx.sunset) * 1000);
-    var config = { time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    var config = { time_zone: (root.INDIGO_CONFIG || {}).serverTz || Intl.DateTimeFormat().resolvedOptions().timeZone,
                    unit_system: { temperature: '°C' } };
     if (this.location) { config.latitude = this.location.latitude; config.longitude = this.location.longitude; }
     // The weather file's own two times, so Flow and Home say the same.

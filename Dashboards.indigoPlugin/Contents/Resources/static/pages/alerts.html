@@ -718,7 +718,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         rows.forEach(f => {
             const li = document.createElement("li");
             const t = document.createElement("time");
-            t.textContent = new Date(f.t * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
+            t.textContent = (DashUI.houseDate ? DashUI.houseDate(f.t * 1000) : new Date(f.t * 1000)).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
             li.appendChild(t);
             li.appendChild(document.createTextNode(f.text));
             // 3.96.0: an alert on a camera opens its recording at that moment
@@ -765,7 +765,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         const m = String(s).match(/^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)/);
         if (!m) return String(s);
         const d = new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}`);
-        const today = new Date();
+        const today = DashUI.houseDate ? DashUI.houseDate(Date.now()) : new Date();
         const sameDay = d.getFullYear() === today.getFullYear()
             && d.getMonth() === today.getMonth() && d.getDate() === today.getDate();
         return sameDay ? m[4] : d.toLocaleDateString(undefined, { weekday: "short" }) + " " + m[4];

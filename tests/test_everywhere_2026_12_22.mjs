@@ -114,4 +114,77 @@ function wifi() {
     check("F-177 the 2.4 GHz card counts its own bars", html.includes(">92 networks nearby<"));
 }
 
+// ── F-198: the house's clock, wherever the reader is ───────────────────
+const LONDON = { serverTz: "Europe/London" };
+const at17 = Date.UTC(2026, 11, 21, 17, 0), now22 = Date.UTC(2026, 11, 22, 12, 0);
+const HOME_TZ = process.env.TZ;
+for (const zone of ["America/New_York", "Australia/Perth", "Europe/London"]) {
+    process.env.TZ = zone;
+    const t = s => "F-198 " + zone + ": " + s;
+    const w = world(LONDON, ["energy-calc.js", "dashboards-ui.js", "sigen-flow-bridge.js",
+                             "when-to-run.js", "levoit-view.js", "dashboards-controls.js", "savings-view.js"]);
+    const ui = w.DashUI, hd = ui.houseDate || (() => new Date(NaN));
+    check(t("houseDate reads the house's hour and day"),
+          hd(at17).getHours() === 17 && hd(at17).getDate() === 21 && hd(Date.UTC(2026, 11, 21, 23, 59)).getDate() === 21);
+    check(t("houseDate in summer is British Summer Time"), hd(Date.UTC(2026, 6, 1, 11, 0)).getHours() === 12);
+    check(t("houseDate of nothing is no date"), isNaN(hd(NaN)));
+    const row = w.DashCalc.sessionHistoryRows([{ start: "2026-12-21T17:00:00+00:00", end: "2026-12-21T18:00:00+00:00",
+        direction: "TURN_UP", results: "SUCCESS", results_set_at: "2026-12-22T23:30:00+00:00" }], now22)[0];
+    check(t("session history gives the house's hours"), /21/.test(row.when) && /17:00.*18:00|05:00.*06:00 pm/i.test(row.when));
+    check(t("and the house's day of scoring"), /22/.test(row.scored));
+    const line = w.DashCalc.freeHourCreditLines([{ date: "2026-12-20", state: "paid", paid_p: 100,
+        start: "2026-12-20T11:00:00+00:00", end: "2026-12-20T12:00:00+00:00",
+        credits: [{ posted: "2026-12-21T23:30:00+00:00" }] }], now22)[0];
+    check(t("a free hour keeps its own Sunday"), /20/.test(line.head) && /Sunday/.test(line.head) && /11:00/.test(line.head));
+    check(t("and the day it was paid"), /21/.test(line.text));
+    const sig = w.SigenFlowBridge._t;
+    check(t("Flow reads a half hour in the house's time"),
+          sig.localStamp("2026-12-22 14:00:00") === Date.UTC(2026, 11, 22, 14, 0));
+    check(t("and says nothing for a bad stamp"), sig.localStamp("never") === null);
+    check(t("Flow's solar forecast starts at the house's midnight"),
+          Object.keys(sig.solarForecast({ "13:00": 1 }, now22).sigenergy_manager.wh_hours)[0] === "2026-12-22T13:00:00.000Z");
+    const B = new w.SigenFlowBridge.Bridge({ wx: {}, message: null, ymdOf: null });
+    check(t("the card is told the house's zone"), B.hass({}).config.time_zone === "Europe/London");
+    const wtr = w.WhenToRun._t;
+    check(t("a run time is the house's"), wtr.clock("2026-12-22T13:30:00+00:00") === "1:30pm");
+    check(t("a run time written without a zone is the house's too"), wtr.clock("2026-12-22T13:30:00") === "1:30pm");
+    check(t("the lit finish-by chip is the house's"),
+          wtr.chipsFor({ key: "w", deadline: "2026-12-22T16:00:00+00:00" })
+             .includes('data-v="16:00" aria-pressed="true"'));
+    check(t("an age is counted from the server's clock"),
+          w.LevoitView.updatedWords("2026-12-22 11:50:00", now22) === "10 minutes ago");
+    w.DashTile.zone.setHolds([{ id: 5, until: Date.UTC(2099, 0, 2, 14, 5) / 1000 }]);
+    check(t("a hand hold ends at the house's time"), /2:05pm/.test(w.DashTile.zone.holdText(5)));
+    const heat = world(LONDON);
+    vm.runInContext("function _pad(n){return String(n).padStart(2,'0')}" + fn(read("heating.html"), "_clockWords"), heat);
+    check(t("a heating boost ends at the house's time"), heat._clockWords(at17) === "5pm");
+    const met = world(LONDON);
+    vm.runInContext(fn(read("meter.html"), "hhmm"), met);
+    check(t("a meter chart's end is the house's time"), met.hhmm(at17 / 1000, false) === "17:00");
+    const hub = world(LONDON);
+    vm.runInContext(fn(read("index.html"), "spokenWhen"), hub);
+    check(t("Home says today by the house's day"),
+          vm.runInContext("DashUI.houseDate = (f => ms => f(" + Date.UTC(2026, 11, 22, 23, 30) + "))(DashUI.houseDate);"
+              + "spokenWhen('2026-12-22 20:00:00')", hub) === "8pm today");
+    const sv = world(LONDON, ["dashboards-ui.js"]);
+    sv.DashCalc = { sessionRange: () => "x", sessionEndTime: () => "x",
+                    savingSessions: () => [{ startMs: at17, endMs: at17 + 3600e3, isTurnDown: false,
+                                             isHappyHour: false, direction: "TURN_UP" }] };
+    vm.runInContext("function escapeAttr(s){return s}" + fn(read("index.html"), "savingSessionChip"), sv);
+    check(t("the hub chip says tonight by the house's clock"),
+          / tonight/.test(JSON.stringify(sv.savingSessionChip({}, Date.UTC(2026, 11, 21, 9, 0)))));
+    check(t("the highlighted solar hour is the house's"),
+          read("dashboards-ui.js").includes("Math.floor(serverNow().min / 60)"));
+}
+process.env.TZ = HOME_TZ || "Europe/London";
+// Every place that reads a moment out as words, in one list.
+{
+    const want = { "alerts.html": 2, "energy.html": 1, "system-health.html": 1, "meter.html": 3, "timeline.html": 1,
+                   "cost.html": 1, "index.html": 3, "savings-view.js": 1, "heating.html": 1 };
+    const short = Object.keys(want).filter(f => (read(f).match(/houseDate\(/g) || []).length < want[f]);
+    check("F-198 every listed page reads moments on the house's clock " + short.join(" "), !short.length);
+    check("F-198 the Timeline measures from the house's midnight",
+          read("timeline.html").includes('DashUI.serverTime(ymd(selDate) + " 00:00")'));
+}
+
 done();

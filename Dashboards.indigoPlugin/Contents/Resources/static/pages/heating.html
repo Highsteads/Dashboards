@@ -464,7 +464,9 @@
         return Number.isInteger(n) ? String(n) : n.toFixed(1);
     }
     function _clockWords(ms) {
-        const d = new Date(ms), h = d.getHours(), m = d.getMinutes();
+        // The house's clock, not this device's (F-198).
+        const d = (typeof DashUI !== "undefined" && DashUI.houseDate) ? DashUI.houseDate(ms) : new Date(ms);
+        const h = d.getHours(), m = d.getMinutes();
         if (h === 0 && m === 0) return "midnight";
         if (h === 12 && m === 0) return "noon";
         return (h % 12 || 12) + (m ? ":" + _pad(m) : "") + (h < 12 ? "am" : "pm");

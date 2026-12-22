@@ -410,7 +410,7 @@ function render(d) {
     html += meter("Memory", `${num(ram.used_gb)} / ${num(ram.total_gb)} GB · ${num(ram.used_pct,0)}%`,
         ram.used_pct, ramCls, ramNote);
     const bootTxt = mac.boot_epoch
-        ? new Date(mac.boot_epoch * 1000).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+        ? DashUI.houseDate(mac.boot_epoch * 1000).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
         : null;
     html += `<div style="margin-top:6px">`;
     html += `<div class="kv"><span>Load average</span><b>${load.length ? load.map(x => num(x,2)).join("  /  ") : "—"}</b></div>`;

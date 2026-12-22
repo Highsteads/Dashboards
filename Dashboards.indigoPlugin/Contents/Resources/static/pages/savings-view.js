@@ -420,7 +420,8 @@
     }
     lines.push('Electricity only: gas is not counted. Battery wear is not counted either.');
     if (d.rates && d.rates.fetched) {
-      var when = new Date(d.rates.fetched * 1000);
+      var ui = root.DashUI, ms = d.rates.fetched * 1000;
+      var when = ui && ui.houseDate ? ui.houseDate(ms) : new Date(ms);
       lines.push('Standard prices are Octopus\'s own published Flexible Octopus and Outgoing Octopus prices' +
         ((d.rates.products || {}).region ? ' for region ' + esc(d.rates.products.region) : '') + ', read ' + when.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) +
         (d.rates.stale ? ', the last copy, because Octopus could not be reached since' : '') + '.');
