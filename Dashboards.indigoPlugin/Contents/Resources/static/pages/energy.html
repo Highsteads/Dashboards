@@ -1136,8 +1136,10 @@ function renderSolarHours() {
     _solStringHours = null;
     if (Date.now() - _solStringAskedAt > 60000) { _solStringAskedAt = Date.now(); refreshStringHours(); }
   }
+  // The half hours stand in when the server read nothing (empty lists).
+  const served = !!(fresh && fresh.site && fresh.site.length);
   const model = DashCalc.buildSolarHours(fresh && fresh.hours, fresh && fresh.site,
-                                         fresh ? null : _solSlots, _solStatus.hourly_forecast,
+                                         served ? null : _solSlots, _solStatus.hourly_forecast,
                                          nowMin, todayStr);
   _solHoursModel = model;
   const labels = _stringLabels();
@@ -1159,7 +1161,7 @@ function renderSolarHours() {
   const score = document.getElementById('sol-score');
   if (score) {
     if (model.played > 0) {
-      score.textContent = `Level with or above the forecast in ${model.won} of ${model.played} daylight hours so far`;
+      score.textContent = `Level with or above the forecast in ${model.won} of ${model.played} daylight ${model.played === 1 ? 'hour' : 'hours'} so far`;
       score.style.display = '';
     } else {
       score.style.display = 'none';

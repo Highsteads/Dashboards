@@ -50,8 +50,9 @@ so repeatedly receiving an unchanged picture never makes it look new.
 
 **Energy · now.** The power-flow diagram — solar, grid, home and battery around a central node, the
 flowing edges showing which way the power is going and how much. Underneath, today's totals and
-today's money. In weak light, when SigenEnergyManager says so, the solar and house watts are
-worked out from the four arrays, as the inverter's own solar figure reads low then. Only shown when SigenEnergyManager is installed and enabled. Without it this card,
+today's money. In weak light, when SigenEnergyManager says so, the solar watts are worked out
+from the four arrays, as the inverter's own solar figure reads low then. The house watts are then
+that solar figure with the grid and battery added or taken off, so the four add up. Only shown when SigenEnergyManager is installed and enabled. Without it this card,
 the Solar card and the power-cut banner are left out altogether, the Weather card takes the full
 width, and the Menu tile no longer mentions Energy.
 

@@ -1513,16 +1513,19 @@
     }
 
     /* In weak light the plant figure reads low. The energy plugin's status
-       says when its solar figure came from the arrays instead, and then its
-       solar and house figures are shown in place of the device's: both or
-       neither. An older plugin, or a stale status, leaves the device's. */
-    function shownPair(pv, home, st) {
+       says when its solar figure came from the arrays instead, and then that
+       is shown. The house is worked out from it with the grid and battery on
+       this card, not taken from the status, which can be two minutes older:
+       the four add up. Grid + is buying, battery + is charging. An older
+       plugin, a stale status or a missing reading leaves the device's. */
+    function shownPair(pv, home, st, states) {
         const solar = st && st.solar;
-        const load = st && st.home && st.home.load_w;
-        if (!solar || solar.from_arrays !== true || solar.power_w == null || load == null) {
+        const grid = parseInt(states.gridPowerWatts), batt = parseInt(states.batteryPowerWatts);
+        if (!solar || solar.from_arrays !== true || solar.power_w == null || isNaN(grid) || isNaN(batt)) {
             return { pv, home };
         }
-        return { pv: Math.round(solar.power_w), home: Math.round(load) };
+        const shown = Math.round(solar.power_w);
+        return { pv: shown, home: Math.max(0, shown + grid - batt) };
     }
 
     function renderEnergyCard(devices) {
@@ -1550,7 +1553,7 @@
         const homeToday  = parseFloat(s.homeDailyKwh      || 0);
         const expToday   = parseFloat(s.gridDailyExportKwh|| 0);
         const impToday   = parseFloat(s.gridDailyImportKwh|| 0);
-        ({ pv, home } = shownPair(pv, home, _sigen()));
+        ({ pv, home } = shownPair(pv, home, _sigen(), s));
         // Sigen's gridPowerWatts is negative when exporting (kept consistent
         // with the strip above), batteryPowerWatts positive when charging.
         const gridLabel = grid >= 0 ? "Import" : "Export";
