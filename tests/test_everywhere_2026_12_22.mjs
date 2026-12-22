@@ -176,6 +176,14 @@ for (const zone of ["America/New_York", "Australia/Perth", "Europe/London"]) {
     check(t("the highlighted solar hour is the house's"),
           read("dashboards-ui.js").includes("Math.floor(serverNow().min / 60)"));
 }
+// Fourteen hours ahead, noon on the reader's clock is still the day before in
+// the house.
+{
+    process.env.TZ = "Pacific/Kiritimati";
+    const w = world(LONDON, ["energy-calc.js", "dashboards-ui.js"]);
+    const line = w.DashCalc.freeHourCreditLines([{ date: "2026-12-20", state: "measuring" }], now22)[0];
+    check("F-198 a free hour's day is not the reader's noon", /Sunday/.test(line.head) && /20/.test(line.head));
+}
 process.env.TZ = HOME_TZ || "Europe/London";
 // Every place that reads a moment out as words, in one list.
 {
