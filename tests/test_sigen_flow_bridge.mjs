@@ -307,10 +307,11 @@ const SLOTS = [
     for (let t = at - 168 * 3600e3; t <= at; t += 1800e3) slots.push({ start: local(t - 1800e3), t: local(t), import_kwh: 0.5, home_kwh: 0.5 });
     const records = [20, 21, 22, 23].map(d => ({ date: `2026-10-${d}`, grid_import_kwh: 30 + d }));
     // As the card asks: half hours first, and the day's record if there are none.
-    const day = async d => {
+    const day = async (d, had = slots, status = STATUS, recs = records) => {
         ctx.Date = Clock;
-        const b = new B.Bridge({ message: (name, body) => Promise.resolve(/history/.test(JSON.stringify([name, body])) ? { slots } : { records }), wx: null });
-        b.status = STATUS;
+        const b = new B.Bridge({ message: (name, body) => /history/.test(JSON.stringify([name, body])) ? Promise.resolve({ slots: had })
+                                 : recs ? Promise.resolve({ records: recs }) : Promise.reject(new Error("no such path")), wx: null });
+        b.status = status;
         const ask = period => b.hass().callWS({ type: "recorder/statistics_during_period", period, types: ["change"],
             start_time: new RealDate(2026, 9, d).toISOString(), end_time: new RealDate(2026, 9, d + 1).toISOString(), statistic_ids: [E.statImport] });
         let from = "half hours", st = await ask("5minute");
@@ -322,6 +323,20 @@ const SLOTS = [
     checkEq(await day(22), "record 52", "the oldest day, only part there, is its daily record");
     checkEq(await day(20), "record 50", "and so is a day before them all, which used to say nothing was recorded");
     checkEq(await day(29), "half hours 16", "today so far is half hours");
+    // A battery plugin put in this morning: half hours from nine, no day behind them.
+    const morning = slots.filter(s => s.t > "2026-10-29T09:00:00");
+    checkEq(await day(29, morning), "record " + STATUS.today_summary.import_kwh, "with today's running totals to hand, today is those");
+    checkEq(await day(29, morning, { today_summary: { ...STATUS.today_summary, battery_charge_kwh: null } }), "half hours 7.5",
+            "without them, the half hours there are, never nothing");
+    checkEq(await day(29, morning, null, null), "half hours 7.5", "and the same when the plugin has no daily records to ask for");
+    checkEq(await day(19, [], STATUS, []), "record 0", "a day before everything has nothing to show");
+    let asked = 0;
+    ctx.Date = Clock;
+    const b = new B.Bridge({ message: (name, body) => { if (/daily/.test(JSON.stringify(body))) asked++; return Promise.resolve({ slots, records }); }, wx: null });
+    const mean = await b.hass().callWS({ type: "recorder/statistics_during_period", period: "hour", types: ["mean"],
+        start_time: new RealDate(2026, 9, 22).toISOString(), end_time: new RealDate(2026, 9, 29).toISOString(), statistic_ids: [E.home] });
+    ctx.Date = RealDate;
+    checkEq([mean[E.home].length > 100, asked].join(), "true,0", "the forecast's seven-day average still has the week there is, and asks for no daily records");
     check(/if \(period === '5minute' && !ids\.some\(id => result\[id\]\?\.length\)\) result = await fetchStatistics\(period = 'day'\);/.test(CARD)
           && /day: 'daily' \}\[period\]/.test(CARD), "the card asks for the record, and says it is daily data");
 }

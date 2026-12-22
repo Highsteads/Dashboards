@@ -393,8 +393,8 @@
      forecast's seven-day profile. Spans up to two days are answered from the
      half-hourly slots, longer ones from the daily records. The slots go back
      a week, to this time of day, so the oldest day they reach is only part
-     there: a day they do not cover from its start gets no answer from them,
-     and the card asks again for its daily record. */
+     there: a day they do not cover from its start is answered by its daily
+     record (callWS below). */
   function reachesBack(figs, from) {
     return !!figs.length && figs[0].start <= from + SLOT_MS;
   }
@@ -432,7 +432,6 @@
       return out;
     }
     var short = msg.period !== 'day' && to - from <= 2 * 86400000;
-    if (short && !reachesBack(figs, from)) return out;
     ids.forEach(function (id) {
       var key = CHANGE[id];
       if (!key) return;
@@ -527,6 +526,16 @@
         });
       },
       callWS: function (msg) {
+        var byDay = function (from, ask) {
+          var days = Math.ceil((Date.now() - from) / 86400000) + 1;
+          return self._sigen('daily', { days: Math.min(4000, days) }, 10 * 60 * 1000)
+            .then(function (d) {
+              var rows = (d && d.records) || [];
+              var today = todayRow(self.status, self.devices, Date.now(), self.ymdOf);
+              if (today && !rows.some(function (r) { return r.date === today.date; })) rows = rows.concat([today]);
+              return statistics(ask, [], rows);
+            });
+        };
         if (msg && msg.type === 'energy/solar_forecast') {
           return Promise.resolve(solarForecast(self.status && self.status.hourly_forecast, Date.now()));
         }
@@ -534,16 +543,17 @@
           var from = Date.parse(msg.start_time), to = Date.parse(msg.end_time);
           if (!isFinite(from) || !isFinite(to)) return Promise.resolve({});
           if ((msg.period !== 'day' && to - from <= 2 * 86400000) || (msg.types || []).indexOf('mean') >= 0) {
-            return self._slots((Date.now() - from) / 3600000 + 1).then(function (figs) { return statistics(msg, figs, null); });
-          }
-          var days = Math.ceil((Date.now() - from) / 86400000) + 1;
-          return self._sigen('daily', { days: Math.min(4000, days) }, 10 * 60 * 1000)
-            .then(function (d) {
-              var rows = (d && d.records) || [];
-              var today = todayRow(self.status, self.devices, Date.now(), self.ymdOf);
-              if (today && !rows.some(function (r) { return r.date === today.date; })) rows = rows.concat([today]);
-              return statistics(msg, [], rows);
+            return self._slots((Date.now() - from) / 3600000 + 1).then(function (figs) {
+              var had = statistics(msg, figs, null);
+              if ((msg.types || []).indexOf('mean') >= 0 || reachesBack(figs, from)) return had;
+              // Only part of this day is there. No answer, if it has a daily
+              // record, so that the card asks for that; else what there is.
+              return byDay(from, Object.assign({}, msg, { period: 'day' })).then(function (whole) {
+                return Object.keys(whole).some(function (id) { return whole[id].length; }) ? {} : had;
+              }, function () { return had; });
             });
+          }
+          return byDay(from, msg);
         }
         return Promise.reject(new Error('Not available in Indigo: ' + (msg && msg.type)));
       },
