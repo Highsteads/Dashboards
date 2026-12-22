@@ -65,4 +65,13 @@ checkEq("and one of them", vm.runInContext("disagreeNote(plugs.slice(0, 2))", ct
 checkEq("or says nothing", vm.runInContext("disagreeNote([{name:'Kettle'}])", ctx), "");
 check("the row and the card use them", /plug-sub bad">\$\{esc\(disagreeWords\(p\)\)/.test(src) && /esc\(disagreeNote\(plugs\)\)/.test(src));
 
+console.log("plugs page: a day with nothing recorded is said");
+vm.runInContext(extractFn(src, "missingWords"), ctx);
+checkEq("one day", vm.runInContext("missingWords({ kwh: 1, missing: 1 })", ctx), ", 1 day not recorded");
+checkEq("two days", vm.runInContext("missingWords({ kwh: 1, missing: 2 })", ctx), ", 2 days not recorded");
+checkEq("none", vm.runInContext("missingWords({ kwh: 1, missing: 0 })", ctx), "");
+checkEq("the installed server sends no count", vm.runInContext("missingWords({ kwh: 1 })", ctx), "");
+checkEq("nothing at all already says so", vm.runInContext("missingWords({ kwh: null, missing: 1 })", ctx), "");
+check("the totals cells use it", /esc\(kwh\(s && s\.kwh\) \+ missingWords\(s\)\)/.test(src));
+
 done();

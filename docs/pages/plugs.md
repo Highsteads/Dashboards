@@ -34,4 +34,5 @@ A plug that gets its power through another plug is measured twice. Say which in 
 
 - The figures are worked out every five minutes, and the page asks for them every five minutes.
 - A Zigbee plug's running total reaches Indigo only when the plug is set to report it. If a Zigbee plug that is clearly in use shows nothing, add reporting for its energy in Zigbee2MQTT: the device's Reporting tab, cluster `seMetering`, attribute `currentSummDelivered`.
+- A finished day on which no listed meter recorded anything at all, because the SQL Logger was off for example, shows as not recorded rather than nought, and the totals say how many such days they hold.
 - A plug that is switched off at the wall shows nothing for the days it was off, which is right: it used nothing.

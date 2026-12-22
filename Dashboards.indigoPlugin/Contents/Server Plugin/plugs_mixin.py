@@ -84,7 +84,7 @@ def plug_answering(dev):
     return True
 
 
-def build_report(plugs, starts, rates, now):
+def build_report(plugs, starts, rates, now, unrecorded=None):
     """The page's reply from plain data, so the tests need no database.
 
     plugs:  [{"id", "name", "room", "answering", "kwh": [kWh or None per day]}]
@@ -93,6 +93,7 @@ def build_report(plugs, starts, rates, now):
             is not added up] and "countedIn": whose figure is added instead.
     starts: the day_starts the kwh lists line up with.
     rates:  [(pence, start_minute, end_minute) or None per day].
+    unrecorded: [True for a day on which no meter wrote anything at all].
     """
     n = len(starts)
 
@@ -108,7 +109,8 @@ def build_report(plugs, starts, rates, now):
         known = [p for p in ps if p is not None]
         unpriced = any(p is None and k for p, k in zip(ps, ks))
         pence = round(sum(known), 2) if known else (0.0 if kwh == 0 else None)
-        return {"kwh": kwh, "pence": pence, "unpriced": unpriced}
+        return {"kwh": kwh, "pence": pence, "unpriced": unpriced,
+                "missing": sum(1 for x in (unrecorded or [])[a:b] if x)}
 
     def spans(kwhs, pences):
         return {
@@ -182,8 +184,10 @@ def removed_plugs_row(days, keys, live_ids, names, counted=None):
     values = [None] * len(keys)
     seen = set()
     for i, key in enumerate(keys[:-1]):
-        kept = ((days.get(key) or {}).get("kwh") or {})
-        for dev_id, kwh in kept.items():
+        rec = days.get(key) or {}
+        if rec.get("recorded") is False:
+            continue                  # nothing was recorded that day, for anyone
+        for dev_id, kwh in (rec.get("kwh") or {}).items():
             if dev_id in live or kwh is None:
                 continue
             try:
@@ -345,6 +349,26 @@ class PlugsMixin:
             (start_utc,)).fetchall()
         return [(int(e), v) for e, v in rows if e is not None and v]
 
+    def _day_recorded(self, hist, conn, meters, start, end):
+        """True when any listed meter wrote anything between start and end,
+        False when none did, None when no meter has a history at all. The
+        SQL Logger writes only on a change, so one quiet plug proves nothing.
+        Raises when a read fails."""
+        start_utc, end_utc = (datetime.fromtimestamp(s, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+                              for s in (start, end))
+        any_table = None
+        for dev, _meter in meters:
+            if not hist.column_names(conn, dev.id):
+                continue
+            any_table = False
+            table = f"device_history_{int(dev.id)}"
+            lo, hi = self._pk_window(hist, conn, table, start_utc, end_utc)
+            pk_sql, pk_args = self._pk_clause(lo, hi)
+            if conn.execute(f'SELECT 1 FROM "{table}" WHERE ts >= ? AND ts < ?{pk_sql} LIMIT 1',
+                            (start_utc, end_utc, *pk_args)).fetchone():
+                return True
+        return any_table
+
     # ---- the producer -----------------------------------------------------
 
     def _plug_costs(self):
@@ -406,6 +430,20 @@ class PlugsMixin:
                         end = starts[i + 1]
                         rates_by_day[i] = C.rate_for_day(published, starts[i], end)
 
+            # A finished day on which no meter wrote anything was not recorded.
+            unrecorded, unprobed = set(), set()
+            for i, need in missing.items():
+                rec = days.get(keys[i]) or {}
+                if conn is None or not need or rec.get("recorded") is False \
+                        or any((rec.get("kwh") or {}).values()):
+                    continue
+                try:
+                    if self._day_recorded(hist, conn, meters, starts[i], starts[i + 1]) is False:
+                        unrecorded.add(i)
+                except Exception as exc:
+                    unprobed.add(i)
+                    failed[f"day {keys[i]}"] = str(exc)
+
             per_dev = {}
             per_watts, watts_failed = {}, set()     # what each day's watts add up to
             for dev, (state, col, kind) in meters:
@@ -434,6 +472,8 @@ class PlugsMixin:
                         values[-1] = round(float(dev.states[state]), 4)
                     except (KeyError, TypeError, ValueError):
                         pass
+                for i in unrecorded:
+                    values[i] = None
                 per_dev[dev.id] = values
 
                 # And the same days by the plug's own watts, to check the meter.
@@ -453,7 +493,7 @@ class PlugsMixin:
             # Keep the finished days that have settled. Never without the
             # history: a day kept as "nothing recorded" would stay so for good.
             for i, need in missing.items():
-                if conn is None or now < starts[i + 1] + PLUGS_SETTLE_S:
+                if conn is None or i in unprobed or now < starts[i + 1] + PLUGS_SETTLE_S:
                     continue
                 rec = days.setdefault(keys[i], {})
                 rec.setdefault("kwh", {})
@@ -464,6 +504,8 @@ class PlugsMixin:
                 for dev_id in missing_watts.get(i, ()):
                     if dev_id not in watts_failed:
                         rec.setdefault("watts", {})[str(dev_id)] = per_watts[dev_id][i]
+                if i in unrecorded:
+                    rec["recorded"] = False
                 if "rate" not in rec and i in rates_by_day:
                     r = rates_by_day[i]
                     rec["rate"] = list(r) if r else None
@@ -502,12 +544,17 @@ class PlugsMixin:
             else:
                 rates.append(rates_by_day.get(i))
 
+        blank = [i in unrecorded or (days.get(key) or {}).get("recorded") is False
+                 for i, key in enumerate(keys)]
+
         def day_figures(dev_id, part, fresh):
             """One plug's days: the kept figure for a finished day, else today's work."""
             out = []
             for i, key in enumerate(keys):
                 kept = ((days.get(key) or {}).get(part) or {})
-                if i < len(keys) - 1 and str(dev_id) in kept:
+                if blank[i]:
+                    out.append(None)
+                elif i < len(keys) - 1 and str(dev_id) in kept:
                     out.append(kept[str(dev_id)])
                 else:
                     out.append(fresh[dev_id][i])
@@ -546,7 +593,7 @@ class PlugsMixin:
         once = []                              # per day: what is not added up
         for i, key in enumerate(keys):
             figures = {}
-            if i < len(keys) - 1:              # meters no longer listed, from the saved days
+            if i < len(keys) - 1 and not blank[i]:              # meters no longer listed, from the saved days
                 for dev_id, kwh in ((days.get(key) or {}).get("kwh") or {}).items():
                     try:
                         figures[int(dev_id)] = float(kwh)
@@ -575,4 +622,4 @@ class PlugsMixin:
         # kept days: with no day kept there is nothing it could be needed for.
         if changed or (renamed and days):
             self._plug_ledger_save(ledger)
-        return build_report(plugs, starts, rates, now)
+        return build_report(plugs, starts, rates, now, unrecorded=blank)

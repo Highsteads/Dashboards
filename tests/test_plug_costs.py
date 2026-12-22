@@ -174,7 +174,7 @@ def test_the_report_adds_up(london):
     names = [p["name"] for p in out["plugs"]]
     assert names == ["Kettle Plug", "Lamp Plug", "Idle Plug"]          # dearest over 30 days first
     kettle, lamp, idle = out["plugs"]
-    assert kettle["today"] == {"kwh": 0.5, "pence": round(0.5 * 15.473, 2), "unpriced": False}
+    assert kettle["today"] == {"kwh": 0.5, "pence": round(0.5 * 15.473, 2), "unpriced": False, "missing": 0}
     assert kettle["yesterday"]["kwh"] == 2                              # the day before today, alone
     assert kettle["week"]["kwh"] == 7.5                                 # today and the six before
     # Day 0 and 1 at the old rate, day 2 has no rate (unpriced), the rest new.
@@ -183,7 +183,7 @@ def test_the_report_adds_up(london):
     assert kettle["today"]["unpriced"] is False and kettle["yesterday"]["unpriced"] is False
     assert lamp["since"] == datetime.fromtimestamp(starts[5]).strftime("%A %-d %B")
     assert lamp["answering"] is False
-    assert idle["month"] == {"kwh": 0, "pence": 0.0, "unpriced": False}
+    assert idle["month"] == {"kwh": 0, "pence": 0.0, "unpriced": False, "missing": 0}
     assert out["totals"]["today"]["kwh"] == 0.6
     assert out["daily"][-1]["kwh"] == 0.6 and out["unpricedDays"] == 1
     assert out["rate"]["words"] == "15.5p a unit, the 2am to 5am rate"
@@ -573,7 +573,7 @@ def _spare(p):
 def test_a_counter_that_has_only_ever_read_nought_is_not_used_nothing(monkeypatch, tmp_path, london):
     p = _lifetime_plug(monkeypatch, tmp_path, 0.0, [0.0, 0.0])
     spare = _spare(p)
-    assert spare["month"] == {"kwh": None, "pence": None, "unpriced": False}
+    assert spare["month"]["kwh"] is None and spare["month"]["pence"] is None
     assert all(d["kwh"] is None for d in spare["days"])
     assert _spare(p)["month"]["kwh"] is None, "from the kept days too"
     ledger = json.load(open(tmp_path / "plug_costs.json"))
@@ -593,3 +593,82 @@ def test_a_new_count_of_nought_with_use_earlier_keeps_its_days(monkeypatch, tmp_
 def test_a_count_from_midnight_reading_nought_is_a_reading(monkeypatch, tmp_path, london):
     p = _lifetime_plug(monkeypatch, tmp_path, 0.0, [0.0, 0.0], kind="shelly")
     assert _spare(p)["month"]["kwh"] == 0
+
+
+# ---- a day on which nothing at all was recorded --------------------------------
+
+def _gap(monkeypatch, tmp_path, other_writes_in_gap):
+    """Two plugs; no row for the Kettle on the day before yesterday's neighbour
+    (starts[-3]), and the second plug writes there or not."""
+    p, M, starts = producer_rig(monkeypatch, tmp_path, date(2026, 11, 8))
+    conn = sqlite3.connect(str(tmp_path / "h.sqlite"))
+    conn.execute("DELETE FROM device_history_7 WHERE ts >= ? AND ts < ?", (_utc(starts[-3]), _utc(starts[-2])))
+    conn.execute("CREATE TABLE device_history_8 (id INTEGER PRIMARY KEY, ts TIMESTAMP, energy REAL)")
+    when = [starts[-5] + 600, starts[-2] + 600]
+    if other_writes_in_gap:
+        when.insert(1, starts[-3] + 600)
+    for n, t in enumerate(when):
+        conn.execute("INSERT INTO device_history_8 (ts, energy) VALUES (?, ?)", (_utc(t), 5.0 + n * 0.001))
+    conn.commit()
+    conn.close()
+    M.indigo.devices[8] = types.SimpleNamespace(
+        id=8, name="Lamp Plug", enabled=True, folderId=0, errorState="", globalProps={}, deviceTypeId="plug",
+        pluginId="com.clives.indigoplugin.z2mbridge", states={"energy": 5.002})
+    return p, M, starts
+
+
+def test_a_day_with_nothing_written_by_any_meter_is_not_recorded(monkeypatch, tmp_path, london):
+    p, M, starts = _gap(monkeypatch, tmp_path, other_writes_in_gap=False)
+    for out in (p._plug_costs(), p._plug_costs()):              # worked out, then from the kept days
+        kettle, lamp = sorted(out["plugs"], key=lambda x: x["id"])
+        assert kettle["days"][-3] == {"kwh": None, "pence": None}
+        assert lamp["days"][-3] == {"kwh": None, "pence": None}
+        assert out["daily"][-3] == {"kwh": None, "pence": None}
+        assert out["totals"]["week"]["missing"] >= 1
+        assert kettle["week"]["missing"] >= 1 and kettle["today"]["missing"] == 0
+        assert kettle["yesterday"]["missing"] == 0
+    assert _kept(tmp_path, starts, back=3)["recorded"] is False
+
+
+def test_one_meter_writing_is_enough_for_the_others_to_read_nought(monkeypatch, tmp_path, london):
+    p, M, starts = _gap(monkeypatch, tmp_path, other_writes_in_gap=True)
+    out = p._plug_costs()
+    kettle = next(x for x in out["plugs"] if x["id"] == 7)
+    assert kettle["days"][-3]["kwh"] == 0
+    assert "recorded" not in _kept(tmp_path, starts, back=3)
+
+
+def test_a_probe_that_fails_keeps_nothing(monkeypatch, tmp_path, london):
+    p, M, starts = _gap(monkeypatch, tmp_path, other_writes_in_gap=False)
+    real = p._day_recorded
+
+    def locked(*_a, **_k):
+        raise sqlite3.OperationalError("database is locked")
+    p._day_recorded = locked
+    p._plug_costs()
+    assert not _kept(tmp_path, starts, back=3).get("kwh")
+    p._day_recorded = real
+    p._plug_costs()
+    assert _kept(tmp_path, starts, back=3)["recorded"] is False
+
+
+def test_the_removed_row_has_nothing_for_an_unrecorded_day(london):
+    _, M = mods()
+    days = {"a": {"kwh": {"5": 1.0}}, "b": {"kwh": {"5": 2.0}, "recorded": False}}
+    row = M.removed_plugs_row(days, ["a", "b", "c"], [], {})
+    assert row["kwh"] == [1.0, None, None]
+
+
+def test_the_probe_does_not_read_past_its_day(monkeypatch, tmp_path, london):
+    p, M, starts = _gap(monkeypatch, tmp_path, other_writes_in_gap=False)
+    hist = p._history()
+    conn = hist.connect()
+    meters = p._plug_meters()
+    assert p._day_recorded(hist, conn, meters, starts[-3], starts[-2]) is False
+    assert p._day_recorded(hist, conn, meters, starts[-2], starts[-1]) is True
+    conn.close()
+    # With no meter table at all there is nothing to go by.
+    bare = [(types.SimpleNamespace(id=99), ("energy", "energy", "lifetime"))]
+    conn = hist.connect()
+    assert p._day_recorded(hist, conn, bare, starts[-3], starts[-2]) is None
+    conn.close()

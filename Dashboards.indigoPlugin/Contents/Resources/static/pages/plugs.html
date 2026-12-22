@@ -201,7 +201,13 @@
 
     function sumCell(label, s) {
         return `<div class="sum"><div class="sum-val">${s && s.pence !== null ? money(s.pence) : "—"}</div>
-            <div class="sum-sub">${label}, ${esc(kwh(s && s.kwh))}</div></div>`;
+            <div class="sum-sub">${label}, ${esc(kwh(s && s.kwh) + missingWords(s))}</div></div>`;
+    }
+    // Days in the total on which no meter wrote anything at all.
+    function missingWords(s) {
+        const n = (s && s.missing) || 0;
+        if (!n || s.kwh === null || s.kwh === undefined) return "";
+        return ", " + n + (n === 1 ? " day" : " days") + " not recorded";
     }
 
     function render() {
