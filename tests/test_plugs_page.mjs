@@ -63,6 +63,11 @@ checkEq("the totals card names them", vm.runInContext("disagreeNote(plugs)", ctx
 checkEq("and one of them", vm.runInContext("disagreeNote(plugs.slice(0, 2))", ctx),
     "The totals include Boiler, whose meter and watts disagree.");
 checkEq("or says nothing", vm.runInContext("disagreeNote([{name:'Kettle'}])", ctx), "");
+checkEq("a plug counted in another is not in the totals to be named",
+    vm.runInContext("disagreeNote([{name:'Boiler', meterDisagrees:{}}, {name:'Lamp', meterDisagrees:{}, countedIn:'Strip'}])", ctx),
+    "The totals include Boiler, whose meter and watts disagree.");
+checkEq("and no note when that is the only one",
+    vm.runInContext("disagreeNote([{name:'Lamp', meterDisagrees:{}, countedIn:'Strip'}])", ctx), "");
 check("the row and the card use them", /plug-sub bad">\$\{esc\(disagreeWords\(p\)\)/.test(src) && /esc\(disagreeNote\(plugs\)\)/.test(src));
 
 console.log("plugs page: a day with nothing recorded is said");
