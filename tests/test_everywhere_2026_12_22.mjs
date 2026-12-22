@@ -278,4 +278,19 @@ process.env.TZ = HOME_TZ || "Europe/London";
     check("no temperature, no row", !rows({ temperature: "" }, {}).includes("Temperature="));
 }
 
+// ── the target line steps when the target was changed ──────────────────
+{
+    // Chart.js's own stepped-line drawing, run on the page's own setting.
+    const lib = read("chart.umd.min.js");
+    const m = /function (\w+)\(t,e,i,s,n\)\{if\(!e\)return t\.lineTo\(i\.x,i\.y\);if\("middle"===n\)/.exec(lib);
+    const box = {};
+    vm.createContext(box);
+    if (m) vm.runInContext(fn(lib, m[1]) + ";var draw=" + m[1], box);
+    const mode = (/label:'Target temperature'[^}]*stepped:'(\w+)'/.exec(read("heating-history.js")) || [])[1];
+    const path = [];
+    if (box.draw) box.draw({ lineTo: (x, y) => path.push([x, y]) }, { x: 10, y: 17 }, { x: 20, y: 21 }, false, mode);
+    check("the target keeps its old value until the time it was changed",
+          JSON.stringify(path) === "[[20,17],[20,21]]");
+}
+
 done();

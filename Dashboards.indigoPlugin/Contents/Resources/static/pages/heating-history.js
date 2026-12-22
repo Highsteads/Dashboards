@@ -160,7 +160,7 @@
     const markers = (decisions.items || []).map(e => ({x:e.t,y:e.target,reason:e.reason}));
     const datasets = [
       {label:'Room temperature',data:view.temperature,borderColor:'#27a9ff',backgroundColor:'#27a9ff',borderWidth:3,pointRadius:0,spanGaps:false,tension:0},
-      {label:'Target temperature',data:view.target,borderColor:'#e7a03b',borderWidth:2,borderDash:[6,4],pointRadius:0,stepped:'after',spanGaps:false},
+      {label:'Target temperature',data:view.target,borderColor:'#e7a03b',borderWidth:2,borderDash:[6,4],pointRadius:0,stepped:'before',spanGaps:false},
       {label:'Controller request',data:markers,borderColor:'#bb80ed',backgroundColor:'#bb80ed',pointRadius:4,pointHoverRadius:7,showLine:false}
     ];
     if (wantsOutside && outside) datasets.push({label:'Outside',data:plot(outside).temperature,borderColor:'#81a492',borderWidth:2,pointRadius:0,spanGaps:false});
