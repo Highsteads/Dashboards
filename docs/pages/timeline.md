@@ -57,6 +57,18 @@ per sensor with its occupied time, changes and longest run. Sleep tiles where th
 them (settled, up, in bed, wakeups). A banner per dropout naming which sensor dropped and which
 held, and the last seven nights as compact bars so a bad night stands out.
 
+**While a night runs**, the percentages are of the time so far and say "so far", and "Last clear"
+reads "still there" while the room is occupied. When the watch ended with someone still in the room
+it reads "after 08:00" (or whatever time the watch ends).
+
+**Settled and Up.** Settled is when someone first stays half an hour or more. Up is when the room is
+left for the day: before the watch ends, going back within an hour for half an hour or more carries
+the night on, and after it only a break of under ten minutes does. A break under three minutes is
+not counted at all. The room is followed until noon, and "after noon" means someone was still there
+then. Until Up is certain the tile says "still there" or "too soon to say", and In bed says "so
+far". The four numbers are at the top of `Presence_Watch.py`. On the two nights the clocks change,
+the lengths are the real time that passed.
+
 Data: `presenceData`, which serves what `Presence_Watch.py` writes — a fortnight of occupancy. It
 is deliberately not a public file: a record of when the house is empty is not something to publish.
 Refreshes every two minutes while the view is open.
@@ -71,8 +83,18 @@ Refreshes every two minutes while the view is open.
 
 Pick a device, one of its recorded states and a window (6 h, 24 h, 7 days, 30 days), and get a
 chart: the bucketed average as a line with a lighter band for the lowest and highest in each
-bucket, so a spike stays a spike. An on/off state is drawn as a step, with the share of time it was
-on. The strip underneath gives the latest, lowest and highest values.
+bucket, so a spike stays a spike. The strip underneath gives the latest reading with how long ago
+it was recorded, and the lowest and highest.
+
+**On/off states.** An on/off state is drawn as a step: each slot at the share of it spent on, with
+any time on drawn high enough to see. The strip underneath says how often and for how long, such as
+"on 12 times, 5 hours 25 minutes in all (23% of the time)", and for a door or window "open 5 times,
+5 minutes in all". The figures are worked out from the time between changes, not from how many
+records there were. Time with no record is left out of the total, and said when it is more than a
+quarter of an hour: before the device was first recorded, or while the SQL Logger wrote nothing at
+all. The plugin takes the logger to have stopped when the busiest history tables, from different
+plugins, all go quiet together for 15 minutes or more. It cannot tell that on PostgreSQL, where the
+last value is carried across.
 
 **Compare, more readings and Download (3.104.0).** Under the range buttons:
 
@@ -87,15 +109,16 @@ on. The strip underneath gives the latest, lowest and highest values.
   for each reading. With one reading it is the recorded buckets: the average, lowest and highest.
 
 With more than one reading the tooltip shows them all at the moment under your finger, and the
-strip under the chart gives each reading's average over the range, each value weighed by how long
-it held, or for a switch the share of the time it was on. A reading that cannot be read says so
-there, and the others are still drawn.
+strip under the chart gives each reading's average over the range and its latest, or for a switch
+the same times on and time on as it shows on its own. A reading that cannot be read says so there,
+and the others are still drawn.
 
 Data: `historyQuery`. The plugin buckets server-side and turns the window into a row-id range
 before reading anything, so even a 30-day chart of a busy device stays bounded. The state list
 comes from the history table's real columns: a state that has never been logged does not appear,
-which is the correct answer rather than a gap. Rows are written only on change, so the server fills
-forward before bucketing. For the compare, `offsetHours` asks for the same length of window ending
+which is the correct answer rather than a gap. Rows are written only on change, so a value holds
+until the next one: each bucket carries its last value and when it was recorded, and for an on/off
+state the share of it spent on. For the compare, `offsetHours` asks for the same length of window ending
 that many hours ago, bounded by row id at both ends. Timestamps are stored in UTC and drawn in local time.
 
 ## Diary

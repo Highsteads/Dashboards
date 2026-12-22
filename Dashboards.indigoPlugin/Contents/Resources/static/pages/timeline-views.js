@@ -10,7 +10,10 @@
                tabs, the Day view and the status line.
   Author:      CliveS & Claude Opus 5.5
   Date:        23-09-2026
-  Version:     1.1 (3.104.0: Chart compares with the period before, takes up to
+  Version:     1.2 (22-12-2026: Chart gives an on/off state by time on and how
+               often, and the last reading as Latest; Nights says when the room
+               is still occupied, what is so far, and clock-change nights right)
+               1.1 (3.104.0: Chart compares with the period before, takes up to
                two more readings, and downloads what is drawn as a spreadsheet)
 */
 (function (root) {
@@ -65,7 +68,36 @@
         const $ = (sel) => el.querySelector(sel);
 
         const clock = (m) => { m = ((Math.round(m) % 1440) + 1440) % 1440; return pad(Math.floor(m / 60)) + ":" + pad(m % 60); };
-        const minToClock = (room, m) => clock(room.window.startMinOfDay + m);
+        // The file counts real minutes from the start of the window. On the
+        // two nights the clocks change it says where, and by how much.
+        const minToClock = (room, m, night) => {
+            const c = night && night.clock;
+            return clock(room.window.startMinOfDay + m + (c && m >= c.changeMin ? c.shiftMin : 0));
+        };
+        const nightSpan = (room, night) => (night && night.spanMin) || room.window.spanMin;
+        // Up and In bed for the bedroom. A file from before 1.7 of the script
+        // has no upState, and is shown as it always was.
+        function upWords(room, night, sl) {
+            if (!sl.upState || sl.upState === "up") return minToClock(room, sl.upMin, night);
+            if (sl.upState === "noon") return "after noon";
+            if (STALE) return "&mdash;";
+            return sl.upState === "there" ? "still there" : "too soon to say";
+        }
+        function inBedWords(sl) {
+            if (!sl.upState || sl.upState === "up") return dur(sl.inBedMin);
+            if (sl.upState === "noon" || STALE) return "at least " + dur(sl.inBedMin);
+            return dur(sl.inBedMin) + " so far";
+        }
+        // "Last clear" has no time while the room is still occupied at the
+        // end of what was watched.
+        function lastClearWords(room, night) {
+            const s = night.summary;
+            if (s.openAtEnd) {
+                if (!night.live) return "after " + esc(room.window.end);
+                return STALE ? "&mdash;" : "still there";
+            }
+            return s.lastClearMin != null ? minToClock(room, s.lastClearMin, night) : "&mdash;";
+        }
         const dur = (m) => { m = Math.round(m); const h = Math.floor(m / 60), mm = m % 60; return h ? (mm ? h + "h " + mm + "m" : h + "h") : mm + "m"; };
         const pct = (v, span) => 100 * v / span;
         const seg = (l, w, colour, z) => `<span class="seg" style="left:${l.toFixed(2)}%;width:${Math.max(w, 0.3).toFixed(2)}%;background:${colour}${z ? ";z-index:2" : ""}"></span>`;
@@ -77,11 +109,11 @@
             const bw = pct(act.bucketMin, span);
             return act.points.map(p => `<span class="abar" style="left:${pct(p.t, span).toFixed(2)}%;width:${Math.max(bw - 0.3, 0.6).toFixed(2)}%;height:${Math.max(12, Math.round(100 * p.c / act.max))}%"></span>`).join("");
         }
-        function axisHtml(room) {
-            const span = room.window.spanMin, step = span <= 320 ? 60 : 120, ticks = [];
+        function axisHtml(room, night) {
+            const span = nightSpan(room, night), step = span <= 320 ? 60 : 120, ticks = [];
             for (let o = 0; o <= span - 1; o += step) ticks.push(o);
             if (ticks[ticks.length - 1] !== span) ticks.push(span);
-            return `<div class="axis">` + ticks.map(o => `<span>${minToClock(room, o)}</span>`).join("") + `</div>`;
+            return `<div class="axis">` + ticks.map(o => `<span>${minToClock(room, o, night)}</span>`).join("") + `</div>`;
         }
         function nowFutureHtml(night, span) {
             if (STALE) return "";                 // an old file's "now" is not now
@@ -99,16 +131,15 @@
             return lab.replace(/^(\w\w)\w*\s/, "$1 ");
         }
         function stripHtml(room) {
-            const span = room.window.spanMin;
             const dates = DATA.dates.filter(d => room.byDate[d]).slice(0, 7);
             if (dates.length < 2) return "";
             return `<div class="striplab">Last ${dates.length} nights</div>` + dates.map(d =>
                 `<div class="srow ${d === selDate ? "sel" : ""}" data-date="${esc(d)}"><span class="d">${esc(shortLabel(d))}</span>` +
-                `<div class="mini">${bothHtml(room.byDate[d].both, span)}</div></div>`).join("");
+                `<div class="mini">${bothHtml(room.byDate[d].both, nightSpan(room, room.byDate[d]))}</div></div>`).join("");
         }
         function renderRoom(room) {
-            const span = room.window.spanMin;
             const night = room.byDate[selDate];
+            const span = nightSpan(room, night);
             let html = `<section class="card"><div class="roomhead"><h2>${esc(room.title)}</h2>` +
                        `<span class="win">${esc(room.window.start)}&ndash;${esc(room.window.end)}</span></div>`;
             if (!night) {
@@ -123,30 +154,36 @@
             });
             html += trackRow(order.length > 2 ? `All ${order.length}` : "Both", bothHtml(night.both, span), night, span, true, true);
             if (night.activity) html += `<div class="trow"><span class="rlab">moves</span><div class="actstrip">${activityHtml(night.activity, span)}</div></div>`;
-            html += axisHtml(room);
+            html += axisHtml(room, night);
             const s = night.summary;
+            const soFar = s.pctSoFar ? " so far" : "";
             html += `<div class="mgrid">` +
-                mc("First seen", s.firstSeenMin != null ? minToClock(room, s.firstSeenMin) : "&mdash;") +
-                mc("Last clear", s.lastClearMin != null ? minToClock(room, s.lastClearMin) : "&mdash;") +
-                mc("Occupied", s.occMin ? dur(s.occMin) + " &middot; " + s.occPct + "%" : "&mdash;") +
+                mc("First seen", s.firstSeenMin != null ? minToClock(room, s.firstSeenMin, night) : "&mdash;") +
+                mc("Last clear", lastClearWords(room, night)) +
+                mc("Occupied", s.occMin ? dur(s.occMin) + " &middot; " + s.occPct + "%" + soFar : "&mdash;") +
                 mc(s.bothPresent ? "Disagreed" : "Sensors",
                    s.bothPresent ? (s.disagreeMin ? dur(s.disagreeMin) : "0m") : `${s.reportingCount ?? 1} of ${s.sensorCount ?? order.length}`) +
                 `</div><div class="sens">`;
             order.forEach(sid => {
                 const st = night.stats[sid] || {};
                 html += st.hasData
-                    ? `<div><b>${esc(labels[sid])}</b> &middot; ${dur(st.occMin)} (${st.occPct}%) &middot; ${st.transitions} changes &middot; longest ${dur(st.longestHold)}</div>`
+                    ? `<div><b>${esc(labels[sid])}</b> &middot; ${dur(st.occMin)} (${st.occPct}%${soFar}) &middot; ${st.transitions} changes &middot; longest ${dur(st.longestHold)}</div>`
                     : `<div><b>${esc(labels[sid])}</b> &middot; no data yet</div>`;
             });
             html += `</div>`;
             if (night.sleep) {
                 const sl = night.sleep;
-                html += `<div class="mgrid">` + mc("Settled", minToClock(room, sl.settledMin)) + mc("Up", minToClock(room, sl.upMin)) +
-                        mc("In bed", dur(sl.inBedMin)) + mc("Wakeups", "" + sl.wakeups) + `</div>`;
+                html += `<div class="mgrid">` + mc("Settled", minToClock(room, sl.settledMin, night)) + mc("Up", upWords(room, night, sl)) +
+                        mc("In bed", inBedWords(sl)) + mc("Wakeups", "" + sl.wakeups) + `</div>`;
+                if (sl.upState) {
+                    html += `<div class="hint">Settled is when someone first stays half an hour or more. Up is when the room is left ` +
+                            `for the day: before ${esc(room.window.end)}, going back within an hour for half an hour or more carries ` +
+                            `the night on, and after ${esc(room.window.end)} only a break of under ten minutes does.</div>`;
+                }
             }
             (night.dropouts || []).forEach(d => {
                 html += `<div class="callout warn"><span>${I("warn")}</span><span><b>${esc(d.dropped)}</b> dropped ` +
-                        `${minToClock(room, d.startMin)}&ndash;${minToClock(room, d.endMin)} (${d.mins}m) while <b>${esc(d.held)}</b> held.</span></div>`;
+                        `${minToClock(room, d.startMin, night)}&ndash;${minToClock(room, d.endMin, night)} (${d.mins}m) while <b>${esc(d.held)}</b> held.</span></div>`;
             });
             const missing = order.filter(sid => !(night.stats[sid] || {}).hasData);
             if (s.bothPresent && !(night.dropouts || []).length) {
@@ -210,31 +247,106 @@
     /* Pure: the points to draw, on a real time axis from the start of the
        range to now (3.73.13). The SQL Logger records a value only when it
        changes, so the server also sends the last value from BEFORE the
-       range: it opens the line at the left edge, and the last value is
-       carried to the right edge, because a value that has not changed is
-       still that value. Without those a state that did not change in the
-       range read "Nothing recorded". lastAt is when the newest real value
-       was recorded. */
+       range: it opens the line at the left edge. Each slot's LAST value is
+       what holds after it, to the next record or the right edge, because a
+       value that has not changed is still that value. An on/off slot is drawn
+       at the share of it spent on, not at the average of its records. A
+       stretch with no record at all (res.gaps) is a break in the line.
+       latest is the newest reading {v, t}, and lastAt its time. A reply from
+       an older plugin has no last values and is drawn from its averages. */
     function chartSeries(res, nowS) {
         const end = Number(res && res.now) > 0 ? Number(res.now) : nowS;
         const start = end - (Number(res && res.hours) || 24) * 3600;
         // A point is put at the START of its bucket, which can fall just before
         // the range, and the server's clock may run a little ahead of this
         // one: both are kept and drawn at the edge.
-        const slack = (Number(res && res.bucketSeconds) || 0) + 300;
-        const pts = ((res && res.points) || []).filter(p => p && p.t > start - slack && p.t <= end + 300)
-            .map(p => ({ t: Math.min(end, Math.max(start, p.t)), avg: p.avg, min: p.min, max: p.max }));
+        const step = Number(res && res.bucketSeconds) || 0;
+        const slack = step + 300;
+        const share = !!res && res.type === "bool";
+        const slots = ((res && res.points) || []).filter(p => p && p.t > start - slack && p.t <= end + 300);
+        let pts = [];
+        slots.forEach((p, i) => {
+            const t = Math.min(end, Math.max(start, p.t));
+            pts.push({ t, avg: share && p.on != null ? p.on : p.avg, min: p.min, max: p.max });
+            const after = p.t + step, next = slots[i + 1];
+            if (p.last != null && step && after > start && after < end && (!next || next.t > after)) {
+                pts.push({ t: after, avg: p.last, min: p.last, max: p.last });
+            }
+        });
         const b = res && res.before;
-        let lastAt = pts.length ? pts[pts.length - 1].t : null;
-        if (b && b.v != null && isFinite(b.v) && (!pts.length || pts[0].t > start)) {
+        const carried = b && b.v != null && isFinite(b.v);
+        const z = slots[slots.length - 1];
+        let latest = null;
+        if (z && z.last != null) latest = { v: z.last, t: Number(z.lastT) || null };
+        else if (z) latest = { v: z.avg, t: pts[pts.length - 1].t };
+        else if (carried) latest = { v: b.v, t: Number(b.t) || null };
+        if (carried && (!pts.length || pts[0].t > start)) {
             pts.unshift({ t: start, avg: b.v, min: b.v, max: b.v });
-            if (lastAt == null) lastAt = Number(b.t) || null;
         }
-        if (pts.length) {
-            const z = pts[pts.length - 1];
-            if (z.t < end && z.avg != null) pts.push({ t: end, avg: z.avg, min: z.avg, max: z.avg });
+        if (pts.length && latest && latest.v != null && pts[pts.length - 1].t < end) {
+            pts.push({ t: end, avg: latest.v, min: latest.v, max: latest.v });
         }
-        return { pts, start, end, lastAt };
+        ((res && res.gaps) || []).forEach(g => { pts = breakLine(pts, Math.max(start, g[0]), Math.min(end, g[1]), end); });
+        return { pts, start, end, latest, lastAt: latest ? latest.t : null };
+    }
+    /* Pure: no line from a to b. The value held before stops at a; anything
+       drawn inside (a slot that began there) starts at b. */
+    function breakLine(pts, a, b, end) {
+        if (!(b > a)) return pts;
+        const out = pts.filter(p => p.t < a);
+        const held = out.length ? out[out.length - 1].avg : null;
+        if (held != null) out.push({ t: a, avg: held, min: held, max: held });
+        out.push({ t: a, avg: null, min: null, max: null });
+        if (b >= end) return out;
+        const inside = pts.filter(p => p.t >= a && p.t < b);
+        if (inside.length) inside.forEach(p => out.push({ t: b, avg: p.avg, min: p.min, max: p.max }));
+        else if (held != null) out.push({ t: b, avg: held, min: held, max: held });
+        return out.concat(pts.filter(p => p.t >= b));
+    }
+    /* Pure: a length of time as a person says it. */
+    function spanWords(sec) {
+        const some = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+        if (sec < 60) return "under a minute";
+        const m = Math.round(sec / 60);
+        if (m < 60) return some(m, "minute");
+        if (m < 2880) return some(Math.floor(m / 60), "hour") + (m % 60 ? " " + some(m % 60, "minute") : "");
+        const h = Math.round(m / 60);
+        return some(Math.floor(h / 24), "day") + (h % 24 ? " " + some(h % 24, "hour") : "");
+    }
+    /* Pure: is this state a door or window being open? A contact sensor's
+       onOffState is on while it is open. */
+    function isOpening(dev, state) {
+        if (!dev || state !== "onoffstate" || /relay|dimmer/i.test(dev.class || "")) return false;
+        const type = String(dev.deviceTypeId || ""), name = String(dev.name || "");
+        if (/contact/i.test(type)) return true;
+        if (/motion|presence|occupancy|pir|leak|water|bell|button/i.test(type + " " + name)) return false;
+        return /(^|[^a-z])(contact|window|door)([^a-z]|$)/i.test(name);
+    }
+    /* Pure: how high to draw an on/off slot's share. A door open for a minute
+       in a three-hour slot would be a line too low to see, so any time on is
+       drawn at least this high. The figures and the download are not. */
+    const drawnShare = (v) => (v > 0 && v < 0.08 ? 0.08 : v);
+    /* Pure: what the tooltip says of an on/off slot. */
+    const slotWord = (v, opening) => (v > 0 && v < 1 ? (opening ? "open" : "on") + " for part of this time" : stateWord(v, opening));
+    const stateWord = (v, opening) => (v > 0.5 ? (opening ? "open" : "on") : (opening ? "closed" : "off"));
+    /* Pure: what an on/off state did over the range, from the server's
+       totals ({times, onSeconds, knownSeconds, spanSeconds}), as HTML. Time
+       with no record is left out of the total, and said when it is more than
+       a quarter of an hour. */
+    function onWords(total, opening) {
+        const word = opening ? "open" : "on";
+        const known = Number(total.knownSeconds) || 0, on = Number(total.onSeconds) || 0;
+        const missing = (Number(total.spanSeconds) || 0) - known;
+        if (!(known > 0)) return "no record for this time";
+        let text;
+        if (!total.times) text = `not ${word} at all`;
+        else if (total.times === 1 && on >= known - 1) text = `${word} <b>the whole time</b>`;
+        else {
+            const share = 100 * on / known;
+            text = `${word} <b>${total.times === 1 ? "once" : total.times + " times"}</b>, <b>${spanWords(on)}</b> in all` +
+                   (share < 1 ? "" : share > 99 ? " (over 99% of the time)" : ` (${Math.round(share)}% of the time)`);
+        }
+        return missing >= 900 ? `${text}. No record for ${spanWords(missing)} of this time` : text;
     }
     /* Pure: the share of the known time a switch spent on, 0 to 1, or null.
        Each value holds until the next, so it is weighed by how long it held;
@@ -298,10 +410,11 @@
     /* Pure (3.104.0): a series' value at each of those moments: the last
        value known by then, as a value holds until it changes (the SQL Logger
        writes a row only on a change). shift moves an earlier period onto
-       this one's axis. null before the first value. */
+       this one's axis. null before the first value, and where there is no
+       record. */
     function onGrid(pts, times, shift) {
         const src = (pts || []).map(p => ({ t: p.t + (shift || 0), v: p.avg }))
-            .filter(p => p.v != null && isFinite(p.v)).sort((a, b) => a.t - b.t);
+            .filter(p => p.v === null || isFinite(p.v)).sort((a, b) => a.t - b.t);
         let i = 0, cur = null;
         return (times || []).map(t => {
             while (i < src.length && src[i].t <= t + 1e-6) cur = src[i++].v;
@@ -520,8 +633,10 @@
             // An on/off state has nothing between its two levels, so it is a
             // step with no min/max band.
             const isBool = (res.type || current.types[current.state]) === "bool";
+            const opening = isBool && isOpening(DEVICES.find(d => d.id === current.id), current.state);
             const series = isBool
-                ? [{ label: prettyState(current.state), data: xy("avg"), borderColor: accent, borderWidth: 2, pointRadius: 0,
+                ? [{ label: prettyState(current.state), data: xy("avg").map(q => ({ x: q.x, y: drawnShare(q.y) })),
+                     borderColor: accent, borderWidth: 2, pointRadius: 0,
                      stepped: "before", fill: true, backgroundColor: accent + "22" }]
                 : [{ label: "max", data: xy("max"), borderWidth: 0, pointRadius: 0, fill: "+1", backgroundColor: accent + "22" },
                    { label: "min", data: xy("min"), borderWidth: 0, pointRadius: 0, fill: false },
@@ -534,9 +649,11 @@
                     responsive: true, maintainAspectRatio: false,
                     interaction: { mode: "index", intersect: false },
                     plugins: { legend: { display: false },
-                               tooltip: { callbacks: { title: items => {
+                               tooltip: { callbacks: Object.assign({ title: items => {
                                    const d = new Date(items[0].parsed.x);
-                                   return (hours <= 48 ? "" : dayOf(d) + " ") + clock(d); } } } },
+                                   return (hours <= 48 ? "" : dayOf(d) + " ") + clock(d); } },
+                                   isBool ? { label: ctx => (ctx.parsed.y == null ? "no record"
+                                       : ctx.dataset.label + ": " + slotWord(ctx.parsed.y, opening)) } : {}) } },
                     scales: {
                         // A real time axis: every hour the same width. It was
                         // one equal step per recorded point, so a quiet six
@@ -554,13 +671,20 @@
             const known = (a) => a.filter(v => v != null && isFinite(v));
             const lo = known(mins).length ? Math.min(...known(mins)) : null;
             const hi = known(maxs).length ? Math.max(...known(maxs)) : null;
-            const last = avg[avg.length - 1];
+            const last = S.latest ? S.latest.v : null;
             // The last figure is the last one RECORDED; say how long ago.
             const sinceTxt = (S.lastAt && root.DashUI.ago) ? `, recorded ${esc(root.DashUI.ago(Math.max(0, (S.end - S.lastAt) * 1000)))}` : "";
             if (isBool) {
-                const share = onShare(pts);
-                $(".stats").innerHTML = `<span>Last <b>${last == null ? "&mdash;" : (last > 0.5 ? "on" : "off")}</b>${sinceTxt}</span>` +
-                    `<span>On for <b>${share == null ? "&mdash;" : Math.round(share * 100) + "%"}</b> of the range</span>`;
+                let did;
+                if (res.onoff) {
+                    did = onWords(res.onoff, opening);
+                    did = did.charAt(0).toUpperCase() + did.slice(1);
+                } else {                                  // an older plugin sends no totals
+                    const share = onShare(pts);
+                    did = `On for <b>${share == null ? "&mdash;" : Math.round(share * 100) + "%"}</b> of the range`;
+                }
+                $(".stats").innerHTML = `<span>Last <b>${last == null ? "&mdash;" : stateWord(last, opening)}</b>${sinceTxt}</span>` +
+                    `<span>${did}</span>`;
             } else {
                 const f = v => (v == null ? "&mdash;" : v.toFixed(1));
                 $(".stats").innerHTML = `<span>Latest <b>${f(last)}</b>${sinceTxt}</span><span>Lowest <b>${f(lo)}</b></span><span>Highest <b>${f(hi)}</b></span>`;
@@ -602,8 +726,10 @@
             // Each series carries its own device id (review 16-12-2026): a
             // failed reading drops out of series but not of want, so the
             // axis titles were looked up by the wrong index.
+            const opens = (id, state) => isOpening(DEVICES.find(d => d.id === id), state);
             const series = [{ id: current.id, label: mainLabel, state: current.state, bool: mainBool,
-                              grid: onGrid(S.pts, times, 0), colour: palette[0], cmp: false }];
+                              grid: onGrid(S.pts, times, 0), colour: palette[0], cmp: false,
+                              total: res.onoff, latest: S.latest, opening: opens(current.id, current.state) }];
             const failed = [];
             let xi = 0;
             want.forEach((w, i) => {
@@ -616,16 +742,18 @@
                 const S2 = chartSeries(r, Date.now() / 1000);
                 if (w.kind === "cmp") {
                     series.push({ id: current.id, label, state: current.state, bool: mainBool,
-                                  grid: onGrid(S2.pts, times, compareShift(r, hours)), colour: palette[0], cmp: true });
+                                  grid: onGrid(S2.pts, times, compareShift(r, hours)), colour: palette[0], cmp: true,
+                                  total: r.onoff, opening: opens(current.id, current.state) });
                 } else {
                     xi += 1;
                     series.push({ id: w.x.id, label, state: w.x.state, bool: (r.type || w.x.types[w.x.state]) === "bool",
-                                  grid: onGrid(S2.pts, times, 0), colour: palette[xi] || palette[0], cmp: false });
+                                  grid: onGrid(S2.pts, times, 0), colour: palette[xi] || palette[0], cmp: false,
+                                  total: r.onoff, latest: S2.latest, opening: opens(w.x.id, w.x.state) });
                 }
             });
             const axes = axisIds(series);
             const datasets = series.map((s, i) => ({
-                label: s.label, data: s.grid.map(g => ({ x: g.t * 1000, y: g.v })),
+                label: s.label, data: s.grid.map(g => ({ x: g.t * 1000, y: s.bool && g.v != null ? drawnShare(g.v) : g.v })),
                 borderColor: s.cmp ? s.colour + "99" : s.colour, backgroundColor: s.colour,
                 borderWidth: 2, borderDash: s.cmp ? [6, 4] : [], pointRadius: 0, fill: false,
                 stepped: s.bool ? "before" : false, tension: s.bool ? 0 : 0.25, spanGaps: false,
@@ -664,7 +792,7 @@
                             title: items => { const d = new Date(items[0].parsed.x); return (hours <= 48 ? "" : dayOf(d) + " ") + clock(d); },
                             label: ctx => {
                                 const s = series[ctx.datasetIndex], v = ctx.parsed.y;
-                                return s.label + ": " + (v == null ? "no reading" : s.bool ? (v > 0.5 ? "on" : "off") : v.toFixed(1));
+                                return s.label + ": " + (v == null ? "no reading" : s.bool ? slotWord(v, s.opening) : v.toFixed(1));
                             } } },
                     },
                     scales,
@@ -673,11 +801,12 @@
             const f = v => (v == null || !isFinite(v) ? "&mdash;" : v.toFixed(1));
             const parts = series.map(s => {
                 const m = timeMean(s.grid);
-                const last = s.grid.slice().reverse().find(g => g.v != null);
-                const what = s.bool ? `on for <b>${m == null ? "&mdash;" : Math.round(m * 100) + "%"}</b> of the time`
-                                    : `averaged <b>${f(m)}</b>`;
-                const now = s.cmp ? "" : s.bool ? `, now <b>${last ? (last.v > 0.5 ? "on" : "off") : "&mdash;"}</b>`
-                                               : `, latest <b>${f(last && last.v)}</b>`;
+                const last = s.latest ? s.latest.v : null;
+                const what = !s.bool ? `averaged <b>${f(m)}</b>`
+                    : s.total ? onWords(s.total, s.opening)
+                    : `on for <b>${m == null ? "&mdash;" : Math.round(m * 100) + "%"}</b> of the time`;
+                const now = s.cmp ? "" : s.bool ? `, now <b>${last == null ? "&mdash;" : stateWord(last, s.opening)}</b>`
+                                               : `, latest <b>${f(last)}</b>`;
                 return `<span>${esc(s.label)}: ${what}${now}</span>`;
             });
             if (failed.length) parts.push(`<span class="bad">Could not read ${esc(joinLabels(failed))}</span>`);
@@ -846,5 +975,6 @@
 
     root.TimelineViews = { nights: Nights, chart: Chart_, diary: Diary,
                            _t: { presenceAge, chartSeries, onShare, timeTicks, compareLabel, compareShift, gridTimes,
-                                 onGrid, timeMean, axisIds, csvCell, csvText, localStamp, utcStamp, fileName } };
+                                 onGrid, timeMean, axisIds, csvCell, csvText, localStamp, utcStamp, fileName,
+                                 spanWords, isOpening, onWords } };
 })(typeof window !== "undefined" ? window : globalThis);
