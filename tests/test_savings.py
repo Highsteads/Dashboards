@@ -888,3 +888,78 @@ def test_the_build_passes_the_days_of_the_credits_and_the_waiting_ones():
     assert allp["best"]["date"] == "2026-11-01"
     assert allp["worst"]["date"] != "2026-11-02"
     assert allp["extrasList"][0]["paid"] == "2026-11-04"
+
+
+# ---- 14: the Flux export prices are kept after leaving Flux (3.108.0) --------
+
+PRICE = [{"valid_from": "2020-01-01T00:00:00Z", "value_inc_vat": 20.0}]
+
+
+def price_list(tmp_path, cached=None, fail_flux=False, rows=None):
+    """A plugin whose price list is Octopus stood in for. Returns it and the
+    addresses asked for."""
+    mods()
+    p = bare_plugin()
+    p.logger = types.SimpleNamespace(warning=lambda *a: None, debug=lambda *a: None)
+    path = tmp_path / "savings_rates.json"
+    if cached:
+        path.write_text(json.dumps(cached), encoding="utf-8")
+    p._savings_rates_path = lambda: str(path)
+    p._octopus_product_code = lambda name, direction, fallback: fallback
+    asked = []
+
+    def results(url):
+        asked.append(url)
+        if "FLUX" in url and fail_flux:
+            raise OSError("gone")
+        return (rows or (lambda u: PRICE))(url)
+    p._octopus_results = results
+    return p, asked
+
+
+def flux_record(d="2026-06-01"):
+    s = day_slots(d, *NO_BATTERY)
+    return record(d, s, tariff="flux"), s
+
+
+def test_the_flux_export_prices_are_still_fetched_after_leaving_flux(tmp_path):
+    _, X = mods()
+    rec, _s = flux_record()
+    off = "E-1R-OUTGOING-VAR-24-10-26-A"
+    p, _a = price_list(tmp_path)
+    assert p._savings_flux_product(off, [rec]) == "FLUX-EXPORT-23-02-14"
+    assert p._savings_flux_product(off, [{"date": "2026-06-01", "tariff": "tracker"}]) is None
+    assert p._savings_flux_product("E-1R-FLUX-EXPORT-26-01-01-A", []) == "FLUX-EXPORT-26-01-01"
+    for cached in ({"products": {"flux": "FLUX-EXPORT-25-01-01"}},
+                   {"want": {"flux": "FLUX-EXPORT-25-01-01"}, "products": {"flux": None}}):
+        p, _a = price_list(tmp_path, cached)
+        assert p._savings_flux_product(off, [rec]) == "FLUX-EXPORT-25-01-01", cached
+
+
+def test_the_build_asks_for_flux_export_prices_on_another_tariff(tmp_path):
+    rec, s = flux_record()
+    p, asked = price_list(tmp_path)
+    fields = ["start", "pv_kwh", "home_kwh", "import_kwh", "export_kwh"]
+    p._sem_json = lambda path: (
+        {"records": [rec]} if path.startswith("daily") else
+        {"tariff": {"import_side": {"tariff_code": "E-1R-AGILE-24-10-01-A"}}} if path == "status"
+        else {"fields": fields, "rows": [[x[f] for f in fields] for x in s]})
+    p.cfg_store = {}
+    p._savings_build()
+    assert any("FLUX-EXPORT-23-02-14" in u for u in asked)
+
+
+def test_a_retired_flux_product_keeps_the_rows_already_held(tmp_path):
+    kept = [{"valid_from": "2026-01-01T00:00:00Z", "value_inc_vat": 9.0}]
+    cached = {"want": {"region": "A", "from": "2026-06-01", "flux": "FLUX-EXPORT-23-02-14"},
+              "fetched": 1.0, "products": {},
+              "tables": {"cap_unit": PRICE, "cap_standing": PRICE, "std_export": PRICE,
+                         "flux_export": kept}}
+    p, _a = price_list(tmp_path, cached, fail_flux=True)
+    tables, note = p._savings_rates("A", "2026-06-01", "FLUX-EXPORT-23-02-14")
+    assert tables["flux_export"] == kept and not note["stale"]
+    # An empty answer, or none asked for, never writes over the full table.
+    p, _a = price_list(tmp_path, cached, rows=lambda u: [] if "FLUX" in u else PRICE)
+    assert p._savings_rates("A", "2026-06-02", None)[0]["flux_export"] == kept
+    saved = json.loads((tmp_path / "savings_rates.json").read_text(encoding="utf-8"))
+    assert saved["tables"]["flux_export"] == kept

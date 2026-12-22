@@ -45,6 +45,9 @@ OCTOPUS_API = "https://api.oegb-kraken.energy/v1/products"
 # Octopus relaunches a product); these are the codes in use in November 2026.
 FLEXIBLE_NAME, FLEXIBLE_CODE = "Flexible Octopus", "VAR-22-11-01"
 OUTGOING_NAME, OUTGOING_CODE = "Outgoing Octopus", "OUTGOING-VAR-24-10-26"
+# The Flux export bands, for days on record as Flux once the house has left it
+# and no code was ever kept.
+FLUX_EXPORT_CODE = "FLUX-EXPORT-23-02-14"
 
 PERIODS = (("1m", 30), ("3m", 91), ("ytd", None), ("all", None))
 
@@ -75,6 +78,33 @@ def product_of(tariff_code):
     if code.startswith("E-1R-") and region_of(code):
         return code[5:-2]
     return None
+
+
+def merge_prices(old, new):
+    """Two lists of Octopus price rows for one thing, the newer fetch winning
+    from the earliest price it holds (for each payment method). Older prices
+    starting before that are kept and end where the newer ones begin, so a day
+    priced once stays priced after Octopus replaces a product."""
+    first = {}
+    for r in new or []:
+        t = SM.iso_to_epoch(r.get("valid_from"))
+        pm = r.get("payment_method")
+        if t is not None and (pm not in first or t < first[pm][0]):
+            first[pm] = (t, r.get("valid_from"))
+    kept = []
+    for r in old or []:
+        t = SM.iso_to_epoch(r.get("valid_from"))
+        if t is None:
+            continue
+        cut = first.get(r.get("payment_method"))
+        if cut:
+            if t >= cut[0]:
+                continue
+            end = SM.iso_to_epoch(r.get("valid_to"))
+            if end is None or end > cut[0]:
+                r = dict(r, valid_to=cut[1])
+        kept.append(r)
+    return kept + list(new or [])
 
 
 def build_reply(model, settings, today, rates_note=None):
@@ -185,7 +215,7 @@ class SavingsMixin:
         if not first:
             return build_reply(SM.SavingsModel([], [], SM.RateTable([]), SM.RateTable([]),
                                                SM.RateTable([])), {}, date.today())
-        flux_product = product_of(exp_code) if "FLUX" in str(exp_code or "").upper() else None
+        flux_product = self._savings_flux_product(exp_code, daily)
         rates, note = self._savings_rates(region, first, flux_product)
         model = SM.SavingsModel(
             daily, SM.rows_to_slots(hh.get("fields") or [], hh.get("rows") or []),
@@ -207,37 +237,60 @@ class SavingsMixin:
         os.makedirs(d, exist_ok=True)
         return os.path.join(d, RATES_FILE)
 
+    def _savings_rates_cached(self):
+        """The price list as last saved, or None."""
+        try:
+            with open(self._savings_rates_path(), encoding="utf-8") as f:
+                cached = json.load(f)
+        except FileNotFoundError:
+            return None
+        except Exception as exc:
+            self.logger.warning(f"[Savings] {RATES_FILE} could not be read ({exc}); fetching again")
+            return None
+        return cached if isinstance(cached, dict) else None
+
+    def _savings_flux_product(self, exp_code, daily):
+        """The Flux export product whose band prices are wanted: today's while
+        the house sells on Flux, and afterwards, for the days on record as
+        Flux, the one remembered."""
+        if "FLUX" in str(exp_code or "").upper() and product_of(exp_code):
+            return product_of(exp_code)
+        if not any(str(r.get("tariff") or "").lower() == "flux" for r in daily):
+            return None
+        cached = self._savings_rates_cached() or {}
+        return ((cached.get("products") or {}).get("flux")
+                or (cached.get("want") or {}).get("flux") or FLUX_EXPORT_CODE)
+
     def _savings_rates(self, region, first_date, flux_product):
         """({table: Octopus results}, note). Fetched at most once a day; when
         Octopus cannot be reached the last copy is used and the note says how
         old it is."""
         path = self._savings_rates_path()
         want = {"region": region, "from": first_date, "flux": flux_product or ""}
-        cached = None
-        try:
-            with open(path, encoding="utf-8") as f:
-                cached = json.load(f)
-        except FileNotFoundError:
-            pass
-        except Exception as exc:
-            self.logger.warning(f"[Savings] {RATES_FILE} could not be read ({exc}); fetching again")
-        fresh = (isinstance(cached, dict) and cached.get("want") == want
+        cached = self._savings_rates_cached()
+        # The same region's saved prices, whatever else has changed.
+        held = {}
+        if cached and (cached.get("want") or {}).get("region") == region \
+                and isinstance(cached.get("tables"), dict):
+            held = cached["tables"]
+        fresh = (cached is not None and cached.get("want") == want
                  and time.time() - float(cached.get("fetched", 0)) < RATES_MAX_AGE)
         if fresh:
             return cached["tables"], {"fetched": cached["fetched"], "stale": False,
                                       "products": cached.get("products")}
         with self._savings_rates_lock:
             try:
-                tables, products = self._savings_fetch_rates(region, first_date, flux_product)
+                tables, products = self._savings_fetch_rates(region, first_date, flux_product, held)
             except Exception as exc:
-                if isinstance(cached, dict) and cached.get("want", {}).get("region") == region \
-                        and isinstance(cached.get("tables"), dict):
+                if held:
                     self.logger.warning(f"[Savings] Octopus's price list could not be read "
                                         f"({exc}); using the copy from "
                                         f"{time.strftime('%d %b %H:%M', time.localtime(cached['fetched']))}")
                     return cached["tables"], {"fetched": cached["fetched"], "stale": True,
                                               "products": cached.get("products")}
                 raise RuntimeError(f"Octopus's price list could not be read: {exc}") from exc
+            for k, rows in held.items():
+                tables[k] = merge_prices(rows, tables.get(k))
             now = time.time()
             data = {"want": want, "fetched": now, "tables": tables, "products": products}
             tmp = f"{path}.tmp.{threading.get_ident()}"
@@ -279,7 +332,7 @@ class SavingsMixin:
             self.logger.debug(f"[Savings] product list unreadable ({exc}); using {fallback}")
         return fallback
 
-    def _savings_fetch_rates(self, region, first_date, flux_product):
+    def _savings_fetch_rates(self, region, first_date, flux_product, held=None):
         since = (date.fromisoformat(first_date) - timedelta(days=1)).isoformat() + "T00:00Z"
         flex = self._octopus_product_code(FLEXIBLE_NAME, "IMPORT", FLEXIBLE_CODE)
         outg = self._octopus_product_code(OUTGOING_NAME, "EXPORT", OUTGOING_CODE)
@@ -292,9 +345,17 @@ class SavingsMixin:
             "cap_unit": self._octopus_results(tariff_url(flex, "standard-unit-rates")),
             "cap_standing": self._octopus_results(tariff_url(flex, "standing-charges")),
             "std_export": self._octopus_results(tariff_url(outg, "standard-unit-rates")),
-            "flux_export": (self._octopus_results(tariff_url(flux_product, "standard-unit-rates"))
-                            if flux_product else []),
+            "flux_export": [],
         }
+        if flux_product:
+            try:
+                tables["flux_export"] = self._octopus_results(
+                    tariff_url(flux_product, "standard-unit-rates"))
+            except Exception as exc:
+                if not (held or {}).get("flux_export"):
+                    raise
+                self.logger.debug(f"[Savings] {flux_product} prices unreadable ({exc}); "
+                                  f"using the ones held")
         for k in ("cap_unit", "cap_standing", "std_export"):
             if not tables[k]:
                 raise RuntimeError(f"Octopus published no {k.replace('_', ' ')} prices "
