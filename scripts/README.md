@@ -212,8 +212,13 @@ The overnight backstop. Every couple of minutes it checks that no light is
 burning in an empty room and that the living-room fire is out, and turns off
 what it finds. Everything else in a house turns lights off in response to a
 human event; this is what notices a bulb that came back on by itself at four
-in the morning. The plugin ticks it every two minutes.
+in the morning. A lamp that does not obey is sent a second off and is then said
+to be still on. A fire that ignores two offs brings one Pushover. A room whose
+sensors cannot be read counts as occupied, except that a fire whose own plug has
+read on for an hour in such a room is put out. The plugin ticks it every two
+minutes.
 
 **Edit the room table before use** — it names this author's rooms, lights and
-presence sensors, and the living-room override device.
+presence sensors, the living-room override device, the fire and the variables it
+reads.
 

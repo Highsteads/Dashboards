@@ -13,9 +13,21 @@
 #              written to catch exactly that at dawn, but it was attached to no
 #              trigger until 14-09-2026 and had never once run, so on 27-08 there
 #              was nothing downstream to stop it. This closes that gap.
-# Author:      CliveS & Claude Opus 5; Claude Opus 5.5 (2.0, 2.1, 2.2)
-# Date:        20-12-2026 16:05
-# Version:     2.2
+# Author:      CliveS & Claude Opus 5; Claude Opus 5.5 (2.0, 2.1, 2.2); Claude Opus 5.6 (2.3)
+# Date:        22-12-2026 22:08
+# Version:     2.3
+# v2.3 (22-12-2026) - an OFF the fire's radio could not send is tried again after ten minutes
+#   and one the fire ignored after five, not after an hour, and after two of them CliveS gets
+#   one Pushover. A fire that somebody has lit again since is a new one. The fire is also put
+#   out when its plug has read on for an hour with no living room sensor readable, and no spare
+#   OFF follows the room script's own. A sensor that is offline or silent, or whose hub is away,
+#   cannot be read. Lux_Level is believed about daylight only while the sun is up. The
+#   living room lamps are left alone on an evening when their own schedule has them. A slip in
+#   living_room_override.py no longer ends the sweep.
+#   The second off to a lamp goes only to a room that still reads empty, soon after the first,
+#   and a check settled by day is remembered. A lamp that cannot be read is said to be
+#   unchecked, not off. One still on after two tries is an ERROR, said once an hour while the
+#   tries go on.
 # v2.2 (20-12-2026) - the dining room zone reads the new Aqara FP300 (1570416666) in place
 #   of the FP1 (631401728), which is being taken out.
 # v2.1 (19-12-2026) - the Utility Room Presence Sensor (1375665397) joins the kitchen
@@ -140,6 +152,8 @@
 #   it held when it was disabled, a stopped plugin freezes all of them, and a
 #   sensor that has never reported reads None — which equals False in Python and
 #   would otherwise pass as "clear". Silence is not evidence of an empty room.
+#   The fire has one exception (v2.3): when its own plug has read on for an hour
+#   with no living room sensor readable, it is put out.
 #
 # * THE FIRE IS OPEN LOOP AND IS HANDLED DIFFERENTLY. Fire On/Off is a Broadlink
 #   RF relay driving a New Forest 1600 over 433.92 MHz. There is no return path,
@@ -147,16 +161,19 @@
 #   reading. Waiting for it to read "on" before acting would miss the exact case
 #   that matters: the belief having drifted while a 1.5 kW heater runs all night.
 #   So the fire is ASSERTED off whenever the living room has been quiet, whatever
-#   Indigo thinks. That is safe only because the OFF code is DISCRETE
+#   Indigo thinks. Its power plug has been a reading of it since v1.6, and "off"
+#   is trusted. What became of the last code is the plugin's own word (v2.3).
+#   A repeat send is safe only because the OFF code is DISCRETE
 #   (fire_off_short), not a toggle — a repeat send cannot light it. If anyone
 #   ever repoints offCodeName at a toggle code, this must change with it.
 #   The assert is rate-limited so it does not transmit on every tick.
 #
 # * A turn-off is CHECKED, never assumed. indigo.device.turnOff() does not raise
 #   when the owning plugin cannot reach the hardware — the plugin logs its own
-#   error and the call returns normally. So: command, settle, re-read fresh,
-#   retry once, then WARN. The fire is the exception and is reported honestly as
-#   sent-but-unverifiable, because it genuinely cannot be checked.
+#   error and the call returns normally. So: command, read it again on the next
+#   run, send one more if the room still reads empty, and on the run after that
+#   say it is STILL ON. The fire is checked by its plug, and where that cannot
+#   be read it is reported honestly as sent-but-unverifiable.
 #
 # * Bedrooms and the bathroom are deliberately OUT of scope. A bedroom lamp
 #   going off by itself at 3am is a worse outcome than the fault this prevents,
@@ -171,26 +188,31 @@ from datetime import datetime, timedelta
 
 import sys as _sys
 _INCLUDES = "/Library/Application Support/Perceptive Automation/Python3-includes"
-if _INCLUDES not in _sys.path:    # exec()ed every 2 min from the Dashboards host — never grow its path
+if _INCLUDES not in _sys.path:    # exec()ed every 2 min in one plugin host: never grow its path
     _sys.path.insert(0, _INCLUDES)
+_override       = None     # fail towards sweeping, never towards a room left lit
+_override_fault = ""       # said by main(). A module that is simply not there is no fault.
 try:
     import living_room_override as _override
-except ImportError:
-    _override = None       # fail towards sweeping, never towards a room left lit
+except Exception as e:     # v2.3: a slip in that file ended the sweep, lamps, fire and all
+    if getattr(e, "name", None) != "living_room_override":
+        _override_fault = (f"living_room_override.py could not be used ({type(e).__name__}: "
+                           f"{e}), so the living room override is not looked at.")
 
-# Ticked from the Dashboards plugin host, the shared rule module is cached in
-# that process for its whole life, so an edit to it would not be live here
-# until the plugin restarted. Reload it each tick — one small pure-Python
-# file every two minutes.
+# Script Ticker runs this (since 23-09-2026), and Dashboards does while Script
+# Ticker is stopped. Either plugin host keeps the shared rule module for its
+# whole life, so an edit to it would not be live here until that plugin
+# restarted. Reload it each tick: one small pure-Python file every two minutes.
 if _override is not None and "TICK_MEMORY" in globals():
     try:
         import importlib as _importlib
         _override = _importlib.reload(_override)
-    except Exception:
-        pass
+    except Exception as e:
+        _override_fault = (f"living_room_override.py has a fault ({type(e).__name__}: {e}), so "
+                           f"the sweep goes on with the copy it read before.")
 
-# Memory that survives between ticks when the Dashboards plugin runs this
-# (it passes TICK_MEMORY in); an empty dict when run by hand, which means
+# Memory that survives between ticks when either plugin runs this (each
+# passes TICK_MEMORY in); an empty dict when run by hand, which means
 # every warning fires — the right behaviour for a one-off run.
 _MEM = globals().get("TICK_MEMORY")
 if not isinstance(_MEM, dict):
@@ -221,6 +243,17 @@ MAX_GAP_MINUTES = 10
 # gone quiet. One assertion an hour is plenty for a belief that rarely drifts.
 FIRE_REASSERT_MINUTES = 60
 
+# v2.3: sooner when there is a sign that the last code did nothing. On 30-09-2026
+# the radio sender was off the network and ten codes were lost, an hour apart.
+FIRE_STILL_ON_MINUTES = 5      # the fire ignored it, or the room has been in use since
+FIRE_RETRY_MINUTES    = 10     # the code never left the radio sender
+FIRE_JUDGE_MINUTES    = 1.5    # Broadlink RF gives a code 90 seconds to show at the plug
+
+# v2.3: a fire whose plug has read on for this long, with no living room sensor
+# readable in all that time, is put out. Nothing else would do it, because a room
+# that cannot be read counts as occupied.
+FIRE_UNREADABLE_MINUTES = 60
+
 # Nightime alone is not enough to rely on: it is set by a Wallmote press, so a
 # night nobody pressed it would silently disable the safety net. The clock
 # window is the floor, the flag widens it.
@@ -241,12 +274,28 @@ EVENING_START = 19       # 19:00, wrapping through midnight to DEEP_NIGHT_END
 
 VERIFY_MIN_SECONDS = 30       # never judge a turn-off on the tick that sent it
 
+# v2.3: a lamp still on after two tries is said this often while the tries go on.
+# In October 2026 one without power was warned about 140 times in three nights.
+STILL_ON_REPEAT_MINUTES = 60
+
 VARIABLE_IDS = {
     "nighttime": 743437830,   # "Nightime"  — true once the household has gone to bed
     "lux_level": 241032502,   # "Lux_Level" — true means DAYLIGHT (see Lux_Update.py)
+    "lamp_schedule": 437369347,   # true while the living room lamps run to their own schedule
 }
 
+# v2.3: Lux_Level is believed when it says daylight only this far either side of
+# sunrise and sunset. It stood at "true" for 287 hours in April 2026.
+SUN_MARGIN_MINUTES = 15
+
 FIRE_DEVICE_ID = 614164061    # "Fire On/Off" — Broadlink RF relay, New Forest 1600
+
+# v2.3: Zigbee2MQTT Bridge leaves a sensor's last answer standing when it loses
+# the sensor or the whole hub, so read_presence() asks after both. A zone on
+# another hub names it. The longest any of these sensors was quiet while healthy
+# was 3.2 hours (July to December 2026).
+ZIGBEE_HUB_ID      = 913618886    # "Z2M Bridge (zigbee2mqtt)", the hub's own device
+SENSOR_QUIET_HOURS = 4
 
 # Zones. `sensors` are read at tick time; the mmWave presence sensors HOLD while
 # someone is in the room, so a point read is meaningful for them. A zone with an
@@ -276,6 +325,7 @@ ZONES = {
     },
     "garage": {
         "sensors": [584359376],   # Garage Presence Sensor
+        "hub":     1809909780,    # "Z2M Bridge (zigbee2mqtt_garage)"
         # Garage Light (1641214619) is NOT here: Drive_Lights_Sun.py holds it
         # on from sunset to sunrise on purpose, and the sweep would have turned
         # it off 15 minutes after the garage last read empty — every night.
@@ -303,7 +353,7 @@ ZONES = {
 
 def _scripts_dir():
     """Where this script and its state live. __file__ when run as a file;
-    otherwise (exec()ed by the Dashboards plugin) derived from Indigo — the
+    otherwise (exec()ed by Script Ticker or Dashboards) derived from Indigo, as the
     two script folders sit at the Perceptive Automation ROOT, one level
     above the versioned folder getInstallFolderPath() returns."""
     if "__file__" in globals():
@@ -420,7 +470,7 @@ def load_state():
     except Exception as e:
         # A corrupt state file must not make the sweep act on a streak it cannot
         # vouch for. Start again from nothing — that costs one quiet period.
-        log(f"Could not read state ({e}) — starting the streaks again", level="WARNING")
+        log(f"Could not read state ({e}), so the streaks start again.", level="WARNING")
         return {"last_run": None, "streaks": {}, "fire_asserted_at": None}
 
 
@@ -478,8 +528,8 @@ def owner_plugin_running(device):
             running = plugin.isRunning()
             if not running:
                 warn_once(f"plugin:{plugin_id}",
-                          f"{plugin_id} is not running — its devices' states are stale "
-                          f"and any command to them would be swallowed")
+                          f"{plugin_id} is not running, so its devices' states are stale "
+                          f"and any command to them would be swallowed.")
             else:
                 clear_once(f"plugin:{plugin_id}")
     except Exception as e:
@@ -489,29 +539,53 @@ def owner_plugin_running(device):
 
 
 def read_light_on(device_id):
-    """True on, False off, None UNREADABLE — and unreadable is not off."""
+    """(reading, device, why). True on, False off, None UNREADABLE and why: unreadable is
+    not off. Both the sweep and its later check ask this, always of a fresh device: one
+    held from earlier is a snapshot and never updates."""
     try:
         dev = indigo.devices[device_id]
     except Exception:
-        return None, None
+        return None, None, "it is no longer in Indigo"
     if not getattr(dev, "enabled", True):
-        return None, dev
+        return None, dev, "it is disabled"
     if not owner_plugin_running(dev):
-        return None, dev
+        return None, dev, "its plugin is not running"
     # Its own plugin says it cannot reach it: the state is the last thing seen,
     # not a reading, and a command would fail. Unreadable, not on (v1.2).
     st = dev.states
-    if (st.get("deviceOnline") is False
+    if (str(st.get("deviceOnline", "")).strip().lower() == "false"
             or str(st.get("availability", "")).strip().lower() == "offline"
             or (getattr(dev, "errorState", "") or "").strip()):
-        return None, dev
+        return None, dev, "it reads offline"
     raw = st.get("onOffState")
     if raw is None:
-        return None, dev
-    return bool(raw), dev
+        return None, dev, "it gives no reading"
+    return bool(raw), dev, ""
 
 
-def read_presence(device_id):
+def sensor_signal_lost(sensor, hub_id):
+    """True when a Zigbee sensor's last answer may be old news (v2.3).
+
+    The hub's own device says at once that the hub is offline; its sensors are
+    only marked three minutes later. A sensor can also fall silent and never be
+    marked, so when it was last heard counts too.
+    """
+    try:
+        hub = indigo.devices[hub_id]
+        if hub.enabled and hub.states.get("status") in ("offline", "not answering"):
+            return True
+    except Exception:
+        pass                         # no hub device to ask, so go by the sensor
+    if getattr(sensor, "errorState", "") or sensor.states.get("availability") == "offline":
+        return True
+    try:
+        seen = datetime.strptime(str(sensor.states.get("lastSeen")), TS_FMT)
+    except ValueError:
+        return False                 # it does not say when it was last heard from
+    return (datetime.now() - seen).total_seconds() > SENSOR_QUIET_HOURS * 3600
+
+
+def read_presence(device_id, hub_id=ZIGBEE_HUB_ID):
     """One sensor: True present, False clear, None unreadable."""
     try:
         dev = indigo.devices[device_id]
@@ -521,10 +595,15 @@ def read_presence(device_id):
         return None
     if not owner_plugin_running(dev):
         return None
+    if sensor_signal_lost(dev, hub_id):
+        return None
     raw = dev.states.get("onOffState")
     if raw is None:
         return None
     return bool(raw)
+
+
+_UNREADABLE_ZONES = set()     # the zones none of whose sensors could be read this run (v2.3)
 
 
 def zone_unoccupied(zone_name, zone):
@@ -537,9 +616,11 @@ def zone_unoccupied(zone_name, zone):
     sensor_ids = zone.get("sensors") or []
     if not sensor_ids:
         return None
-    readings = [read_presence(i) for i in sensor_ids]
+    readings = [read_presence(i, zone.get("hub", ZIGBEE_HUB_ID)) for i in sensor_ids]
     key = f"zone-unreadable:{zone_name}"
+    _UNREADABLE_ZONES.discard(zone_name)
     if all(r is None for r in readings):
+        _UNREADABLE_ZONES.add(zone_name)
         # v2.0: once per outage, not every tick (F94).
         warn_once(key, f"No presence sensor in {zone_name} can be read, so the "
                        f"sweep treats it as occupied.")
@@ -552,37 +633,75 @@ def zone_unoccupied(zone_name, zone):
     return True
 
 
+def room_reads_empty(zone_name):
+    """True only when a lamp's room is known to be empty at this moment (v2.3). One with no
+    sensors of its own asks every room that has some, as the deep night sweep does."""
+    zone  = ZONES.get(zone_name)
+    asked = {zone_name: zone} if zone and zone.get("sensors") else ZONES if zone else {}
+    verdicts = [v for v in (zone_unoccupied(n, z) for n, z in asked.items()) if v is not None]
+    return bool(verdicts) and all(verdicts)
+
+
+def lamps_have_schedule():
+    """True only when the variable reads true. A missing or unreadable one does not count."""
+    try:
+        return str(indigo.variables[VARIABLE_IDS["lamp_schedule"]].value).strip().lower() == "true"
+    except Exception:
+        return False
+
+
+def override_holds(presence):
+    """True while the living room override is held. A check that fails is no hold (v2.3)."""
+    if _override is None:
+        return False
+    faults = []
+
+    def say(message, level="INFO"):
+        """The shared file's own lines: a change every time, a standing fault once."""
+        if _lvl(level) < logging.WARNING:
+            log(message, level=level)
+            return
+        faults.append(message)
+        warn_once("override:said", message, level=level)
+
+    try:
+        held = _override.holds(indigo, presence, log=say)
+    except Exception as e:
+        warn_once("override:check", f"living_room_override.py could not be used "
+                                    f"({type(e).__name__}: {e}), so the living room override "
+                                    f"is not looked at.", level="ERROR")
+        return False
+    clear_once("override:check")
+    if not faults:
+        clear_once("override:said")
+    return held
+
+
 # ======================================
 # ACTING
 # ======================================
 
-def _still_on(device_id):
-    """Re-read FRESH. A device object held from earlier is a snapshot and never
-    updates, so checking one would always report the state we started with."""
-    try:
-        dev = indigo.devices[device_id]
-    except Exception as e:
-        return False, f"could not re-read ({e})"
-    if not dev.states.get("deviceOnline", True):
-        return bool(dev.onState), "the plug is offline"
-    if getattr(dev, "errorState", ""):
-        return bool(dev.onState), f"errorState={dev.errorState}"
-    return bool(dev.onState), ""
+def said_still_on(state, device_id, now):
+    """True while a lamp has been called STILL ON within the hour. The tries go on without a
+    line each, because it may be lit once its radio is back (v2.3)."""
+    said = state.get("still_on_said")
+    age  = _age_min(said.get(str(device_id)), now) if isinstance(said, dict) else None
+    return age is not None and age < STILL_ON_REPEAT_MINUTES
 
 
 def send_off(device, zone_name, state, now):
     """Command it off and remember to CHECK on the next tick (v1.2).
 
     The check used to be a time.sleep(6) followed by a re-read, twice — but
-    this runs inside the Dashboards plugin's background loop, where a sleep
-    holds every other task and cannot see the plugin's stop signal. The next
+    this runs inside a plugin's background loop, where a sleep holds every
+    other task and cannot see the plugin's stop signal. The next
     tick is two minutes away, which is longer than any settle time, so the
     verification simply waits for it. Returns True if the command was SENT.
     """
     try:
         indigo.device.turnOff(device)
     except Exception as e:
-        log(f"{device.name} ({zone_name}) — turn-off raised: {e}", level="ERROR")
+        log(f"{device.name} ({zone_name}) could not be sent an off: {e}", level="ERROR")
         return False
     pending = state.setdefault("pending_verify", {})
     pending[str(device.id)] = {"at": now.timestamp(), "attempts": 1,
@@ -591,66 +710,256 @@ def send_off(device, zone_name, state, now):
 
 
 def verify_pending(state, now):
-    """Prove last tick's turn-offs went off; retry once; then say so."""
+    """Prove the last turn-offs went off; retry once; then say so. True when a check was
+    settled or moved on, and the caller then saves it: by day a settled one used to come
+    back from disk, and the lamp was sent an off every two minutes (v2.3).
+
+    The retry goes only to a room that still reads empty, and only while the first off is
+    fresh. Otherwise somebody may have lit the lamp since.
+    """
     pending = state.get("pending_verify") or {}
     if not isinstance(pending, dict):
         pending = {}
+    changed = False
     for did, rec in list(pending.items()):
         try:
-            if now.timestamp() - float(rec.get("at", 0)) < VERIFY_MIN_SECONDS:
+            age = now.timestamp() - float(rec.get("at", 0))
+            if age < VERIFY_MIN_SECONDS:
                 continue
-            still_on, detail = _still_on(int(did))
+            still_on, dev, why = read_light_on(int(did))
         except Exception as e:
             log(f"Could not verify {rec.get('name', did)}: {e}", level="WARNING")
             pending.pop(did, None)
+            changed = True
             continue
-        name, zone = rec.get("name", did), rec.get("zone", "")
-        if not still_on:
+        changed = True
+        name    = f"{rec.get('name', did)} in the {str(rec.get('zone', '')).replace('_', ' ')}"
+        quiet   = said_still_on(state, did, now)
+        if age > MAX_GAP_MINUTES * 60:
             pending.pop(did, None)
-            continue
-        if int(rec.get("attempts", 1)) < 2:
-            log(f"{name} ({zone}) did not go off — retrying"
-                f"{' (' + detail + ')' if detail else ''}", level="WARNING")
+        elif still_on is None:
+            log(f"{name} was sent an off but could not be checked, because {why}.",
+                level="DEBUG" if quiet else "WARNING")
+            pending.pop(did, None)
+        elif not still_on or not room_reads_empty(rec.get("zone")):
+            pending.pop(did, None)
+        elif int(rec.get("attempts", 1)) < 2:
+            log(f"{name} did not go off, retrying.", level="DEBUG" if quiet else "WARNING")
             try:
-                indigo.device.turnOff(indigo.devices[int(did)])
+                indigo.device.turnOff(dev)
             except Exception as e:
-                log(f"Retry of {name} raised: {e}", level="ERROR")
+                log(f"{name} could not be sent a second off: {e}", level="ERROR")
             rec["attempts"] = 2
             rec["at"] = now.timestamp()
         else:
-            log(f"{name} ({zone}) is STILL ON after two attempts"
-                f"{' — ' + detail if detail else ''}", level="WARNING")
+            if not quiet:
+                # An ERROR, because only those reach CliveS, by way of the log watch.
+                log(f"{name} is STILL ON after two tries. The sweep goes on trying.",
+                    level="ERROR")
+                if not isinstance(state.get("still_on_said"), dict):
+                    state["still_on_said"] = {}
+                state["still_on_said"][did] = now.timestamp()
             pending.pop(did, None)
     state["pending_verify"] = pending
+    return changed
 
 
-def assert_fire_off(now, state, living_room_quiet_since, quiet_needed=QUIET_MINUTES):
+# A FIRE THAT WILL NOT GO OFF (v2.3). From PUSHOVER_PLUGIN_ID to the end of
+# forget_fire_told() this is word for word the same in Living_Room_Lights_Off.py:
+# tests/test_living_room_together.py checks that. The two share the note on disk, so
+# one fire gives one message, whichever of them finds it first.
+
+PUSHOVER_PLUGIN_ID = "io.thechad.indigoplugin.pushover"
+_PA_ROOT           = "/Library/Application Support/Perceptive Automation"
+FIRE_LATCH_PATH    = os.path.join(_scripts_dir(), "living_room_fire_latch.json")
+
+
+def fire_is_out(fire):
+    """True when the fire's power meter says so or, with no reading, Indigo does."""
+    measured = str(fire.states.get("measuredState", "") or "").strip().lower()
+    if measured in ("on", "off"):
+        return measured == "off"
+    return not fire.onState
+
+
+def fire_told():
+    """True when CliveS has been told of this fire. No note, or a damaged one, is no."""
+    try:
+        with open(FIRE_LATCH_PATH, encoding="utf-8") as fh:
+            return json.load(fh).get("told") is True
+    except Exception:
+        return False
+
+
+def note_fire_told(told):
+    """Keep for the next run whether CliveS has been told. False when it cannot be kept."""
+    try:
+        with open(FIRE_LATCH_PATH, "w", encoding="utf-8") as fh:
+            json.dump({"told": told, "at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}, fh)
+        return True
+    except Exception:
+        return False
+
+
+def pushover_user(say):
+    """CliveS's Pushover key, read only when there is a message to send.
+
+    Without it the message goes to the plugin's default user, so a slip in the settings
+    file costs one line in the log and never the message. The line gives the kind of slip
+    and where it is, and never quotes the file, which holds passwords.
+    """
+    if _PA_ROOT not in _sys.path:
+        _sys.path.insert(0, _PA_ROOT)
+    try:
+        from IndigoSecrets import PUSHOVER_USER_TOKEN
+        return PUSHOVER_USER_TOKEN or ""
+    except ImportError:
+        return ""
+    except Exception as e:
+        line  = getattr(e, "lineno", None)
+        where = f" at line {line}" if line else ""
+        say(f"IndigoSecrets.py could not be read ({type(e).__name__}{where}), so the message "
+            f"about the fire goes to the Pushover plugin's default user.", level="ERROR")
+        return ""
+
+
+def send_pushover(title, body, say):
+    """True only when a running Pushover plugin took the message."""
+    props = {"msgTitle": title, "msgBody": body[:1024], "msgPriority": "1",
+             "msgSound": "vibrate"}
+    user = pushover_user(say)
+    if user:
+        props["msgUser"] = user
+    try:
+        pushover = indigo.server.getPlugin(PUSHOVER_PLUGIN_ID)
+        if not pushover.isInstalled():
+            why = "the Pushover plugin is not installed"
+        elif not pushover.isEnabled():
+            why = "the Pushover plugin is switched off"
+        elif not pushover.isRunning():
+            why = "the Pushover plugin is not running"
+        else:
+            pushover.executeAction("send", props=props)
+            return True
+    except Exception as e:
+        why = f"the Pushover plugin would not take the message ({type(e).__name__})"
+    say(f"{title}, and nobody has been told, because {why}. (Pushover NOT sent)",
+        level="ERROR")
+    return False
+
+
+def tell_fire_still_on(fire, say):
+    """Tell CliveS that two offs have not put the fire out: once, until it next reads off."""
+    measured = str(fire.states.get("measuredState", "") or "").strip().lower()
+    if measured == "off" or fire_told():
+        return
+    # The plugin's own word on the last code: "Failed" means it never left the radio sender.
+    not_sent = str(fire.states.get("lastResult", "") or "").strip().lower() == "failed"
+    if measured == "on":
+        title = "The living room fire is still on"
+        body  = ("Its radio sender could not send the signal to turn it off, so please turn it "
+                 "off at the fire." if not_sent else
+                 "It has been told to turn off twice and has not gone off, so please turn it "
+                 "off at the fire.")
+    else:
+        title = "The living room fire may still be on"
+        body  = ("Its radio sender could not send the signal to turn it off, and there is no "
+                 "reading from its power meter. Please check the fire and turn it off there."
+                 if not_sent else
+                 "It has been told to turn off twice, and there is no reading from its power "
+                 "meter to show whether it went off. Please check the fire.")
+    # Written before the message goes, so that a note that cannot be kept means no message
+    # rather than one on every run.
+    if not note_fire_told(False):
+        say(f"{title}, and nobody has been told, because {FIRE_LATCH_PATH} cannot be "
+            f"written. (Pushover NOT sent)", level="ERROR")
+        return
+    if send_pushover(title, f"{title}. {body}", say):
+        note_fire_told(True)
+        say(f"{title} after two offs, so a Pushover has been sent.", level="INFO")
+
+
+def forget_fire_told(say):
+    """The fire CliveS was told of is out, so the next one is told of too."""
+    if not note_fire_told(False):
+        say(f"{FIRE_LATCH_PATH} cannot be written, so nobody would be told if the living room "
+            f"fire failed to go off again.", level="ERROR")
+
+
+def say_once_a_spell(message, level="INFO"):
+    """Say each thing once about a fire that will not go off, not on every tick."""
+    warn_once(f"fire:spell:{message}", message, level=level)
+
+
+def end_fire_spell(state):
+    """The fire is out: count its offs from nothing, and CliveS is told of the next one."""
+    state["fire_tries"] = 0
+    if fire_told():
+        forget_fire_told(say_once_a_spell)
+    else:
+        for key in [k for k in _MEM if str(k).startswith("once:fire:spell:")]:
+            _MEM.pop(key, None)
+
+
+def assert_fire_off(now, state, living_room_quiet_since, quiet_needed=QUIET_MINUTES,
+                    unreadable=False):
     """Send the fire's discrete OFF code, whatever Indigo believes.
 
     The relay is open loop: onOffState is the last thing transmitted, not a
     reading, so acting only when it reads 'on' would miss a drifted belief with
     a 1.5 kW heater behind it. Re-asserting is safe because fire_off_short is a
     discrete OFF, not a toggle — this is checked below rather than assumed.
+
+    `living_room_quiet_since` is the state file's marker for when the room was first seen
+    empty, or None. `unreadable` is True when no living room sensor can be read (v2.3).
     """
-    if living_room_quiet_since is None:
-        return
-    if (now - living_room_quiet_since) < timedelta(minutes=quiet_needed):
-        return
-
-    since = _age_min(state.get("fire_asserted_at"), now)
-    if since is not None and since < FIRE_REASSERT_MINUTES:
-        return
-
     try:
         fire = indigo.devices[FIRE_DEVICE_ID]
     except Exception as e:
         warn_once("fire:missing",
-                  f"Fire device {FIRE_DEVICE_ID} is missing ({e}) — cannot assert it off")
+                  f"Fire device {FIRE_DEVICE_ID} is missing ({e}), so it cannot be sent its "
+                  f"OFF code.",
+                  level="ERROR")
         return
     clear_once("fire:missing")
-    if not fire.enabled or not owner_plugin_running(fire):
+    usable   = fire.enabled and owner_plugin_running(fire)
+    measured = str(fire.states.get("measuredState", "") or "").strip().lower()
+    # v2.3: turnOff() returns before the plugin has sent anything, so what became of the last
+    # code is read here, on a later tick. "Failed" means it never left the radio sender.
+    verdict  = str(fire.states.get("feedbackStatus", "") or "").strip().lower()
+    not_sent = str(fire.states.get("lastResult", "") or "").strip().lower() == "failed"
+    tries    = state.get("fire_tries")
+    tries    = tries if isinstance(tries, int) else 0
+    # "On (measured)" after an off that was sent: the plug saw the fire go out, and somebody has
+    # lit it again since. That is a new fire. One that ignored its code reads "Did not turn off",
+    # and so does one lit again within seconds, before its plug had shown the off.
+    lit_again = bool(usable and tries and measured == "on" and not not_sent
+                     and verdict.startswith("on"))
+    if usable and (fire_is_out(fire) or lit_again):
+        end_fire_spell(state)
+        tries = 0
+
+    # v2.3: lost sensors must not keep a heater burning all night. The clock runs
+    # only while the plug reads on, so a fire lit again has its hour again.
+    if not (unreadable and measured == "on"):
+        state["fire_blind_since"] = None
+    elif lit_again or _epoch(state.get("fire_blind_since")) is None:
+        state["fire_blind_since"] = now.timestamp()
+
+    if living_room_quiet_since is None and not unreadable:
+        state["fire_tries"] = 0          # somebody is in there with it
+        return
+    quiet = (_age_min(living_room_quiet_since, now) or 0) >= quiet_needed
+    blind = (_age_min(state["fire_blind_since"], now) or 0) >= FIRE_UNREADABLE_MINUTES
+    if not quiet and not blind:
+        return
+
+    if not usable:
+        lit = not fire_is_out(fire)
         warn_once("fire:unavailable",
-                  "Fire is disabled or its plugin is not running — OFF not sent")
+                  f"Fire is disabled or its plugin is not running, so its OFF code was not "
+                  f"sent{' and it was last known to be on' if lit else ''}.",
+                  level="ERROR" if lit else "WARNING")
         return
     clear_once("fire:unavailable")
 
@@ -658,24 +967,50 @@ def assert_fire_off(now, state, living_room_quiet_since, quiet_needed=QUIET_MINU
     off_code = str(props.get("offCodeName", ""))
     if "toggle" in off_code.lower():
         # Re-asserting a toggle would LIGHT it. Refuse rather than risk that.
-        log(f"Fire offCodeName is {off_code!r}, which looks like a toggle — "
-            f"refusing to re-assert, as a repeat send could light it",
-            level="WARNING")
+        warn_once("fire:toggle",
+                  f"Fire offCodeName is {off_code!r}, which looks like a toggle, so it was "
+                  f"not sent: a repeat could light the fire.", level="ERROR")
         return
+    clear_once("fire:toggle")
 
     # Broadlink RF 1.4.0 and later: a power meter on the fire turns the belief
     # into a reading. Only a reading of "off" is trusted to skip the send —
     # "unknown", or no such state at all, keeps the open-loop assert, so losing
     # the plug can never stop the fire being turned off. The rate-limit clock is
-    # NOT reset here, so the moment the plug reads on the next tick acts.
-    measured = str(fire.states.get("measuredState", "") or "").strip().lower()
+    # NOT started here, so a fire lit later waits only for its own quiet run.
+    since = _age_min(state.get("fire_asserted_at"), now)
+    if measured == "off" or not not_sent:
+        clear_once("fire:not-sent")
     if measured == "off":
+        return
+
+    if tries >= 2 and since is not None and since >= FIRE_JUDGE_MINUTES:
+        tell_fire_still_on(fire, say_once_a_spell)
+    if not_sent and tries and since is not None:         # it may be somebody else's code
+        warn_once("fire:not-sent", f"The living room fire's last OFF code could not be sent, so "
+                                   f"it is tried again every {FIRE_RETRY_MINUTES} minutes.")
+    # v2.3: the hour is for a belief, and for a fire lit again in a room where nobody has been
+    # seen. It does not cover a code that did nothing, nor a room that has been in use since.
+    used = (_epoch(living_room_quiet_since) or 0) > (_epoch(state.get("fire_asserted_at")) or 0)
+    wait = (FIRE_RETRY_MINUTES if not_sent else FIRE_STILL_ON_MINUTES
+            if measured == "on" and (used or verdict.startswith("did not turn off"))
+            else FIRE_REASSERT_MINUTES)
+    if since is not None and since < wait:
+        return
+
+    # v2.3: the plug trails a code by some seconds, so a fire the room script has just put out
+    # still reads on. That code counts as this hour's, and a spare one is not sent after it.
+    sent = _age_min(fire.states.get("lastSentAt"), now)
+    if (measured == "on" and verdict.startswith("waiting for off")
+            and sent is not None and sent < FIRE_JUDGE_MINUTES):
+        state["fire_asserted_at"] = now.timestamp()
         return
 
     believed_on = fire.onState
     try:
         indigo.device.turnOff(fire)
         state["fire_asserted_at"] = now.timestamp()
+        state["fire_tries"]       = tries + 1
         # INFO says what CHANGED, DEBUG says what RAN, and which of those this
         # is depends entirely on what Indigo believed a moment ago.
         #
@@ -689,18 +1024,25 @@ def assert_fire_off(now, state, living_room_quiet_since, quiet_needed=QUIET_MINU
         # a line nobody can read any more.
         #
         # Honest wording on BOTH paths: RF has no return path, so this is what
-        # was SENT, never what the fire received.
+        # was asked for, never what the fire received. "Sending", not "sent"
+        # (v2.3): the plugin does that after the call returns, and it can fail.
+        #
+        # The first code of a spell is INFO. The tries after it, minutes apart
+        # since v2.3, change nothing more, so they are DEBUG.
+        level = "DEBUG" if tries else "INFO"
         if measured == "on":
             watts = fire.states.get("measuredWatts")
-            log(f"Living room quiet but the fire's plug reads {watts} W, so it is "
-                f"on — sent its OFF code ({off_code}). The plugin will say if "
-                f"the fire does not respond.", level="INFO")
+            room  = ("Living room quiet" if quiet else f"No living room sensor readable for "
+                                                       f"{FIRE_UNREADABLE_MINUTES} minutes")
+            log(f"{room} but the fire's plug reads {watts} W, so it is on. Sending its OFF "
+                f"code ({off_code}). The plugin will say if the fire does not respond.",
+                level=level)
         elif believed_on:
-            log(f"Living room quiet but Indigo believed the fire was ON — "
-                f"sent its OFF code ({off_code}). No RF return path, so this "
-                f"is not confirmation the fire received it.", level="INFO")
+            log(f"Living room quiet but Indigo believed the fire was ON. Sending its OFF code "
+                f"({off_code}). No RF return path, so this is not confirmation the fire "
+                f"received it.", level=level)
         else:
-            log(f"Living room quiet — re-sent the fire's OFF code ({off_code}); "
+            log(f"Living room quiet, so re-sending the fire's OFF code ({off_code}). "
                 f"Indigo already believed it was off. No RF return path, so "
                 f"this is not confirmation the fire received it.", level="DEBUG")
     except Exception as e:
@@ -725,6 +1067,18 @@ def _in_hour_window(hour, start, end):
     return hour >= start or hour < end
 
 
+def sun_is_down(now):
+    """True when the sun sums say it cannot be light: more than SUN_MARGIN_MINUTES before
+    today's sunrise or after today's sunset, as Drive_Lights_Sun.py works it out. False
+    when there are no sums to be had, so that Lux_Level is believed as before."""
+    try:
+        margin = timedelta(minutes=SUN_MARGIN_MINUTES)
+        return (now < indigo.server.calculateSunrise(now.date()) - margin
+                or now >= indigo.server.calculateSunset(now.date()) + margin)
+    except Exception:
+        return False
+
+
 def night_now(now):
     """(should_run, why, deep) — deep is True when the house can be assumed asleep.
 
@@ -743,6 +1097,13 @@ def night_now(now):
     if _MEM.get("once:lux-unreadable"):
         clear_once("lux-unreadable")
         log("Lux_Level can be read again.")
+    if lux_is_day and sun_is_down(now):
+        # v2.3: a reading that had stopped at "true" switched the sweep off all night.
+        warn_once("lux-wrong", "Lux_Level says it is daylight but the sun is down, so the "
+                               "light reading is wrong and the sweep goes by the sun.")
+        lux_is_day = False
+    else:
+        clear_once("lux-wrong")
     if lux_is_day:
         return False, "it is daylight", False
 
@@ -773,6 +1134,10 @@ def main():
         log(f"Skipped this run, because another one started less than "
             f"{DEBOUNCE_SECONDS} seconds ago.")
         return
+    if _override_fault:
+        warn_once("override:file", _override_fault, level="ERROR")
+    else:
+        clear_once("override:file")
 
     now = datetime.now()
     ok, why, deep = night_now(now)
@@ -784,12 +1149,15 @@ def main():
         # first night tick read a 15-hour "gap" and warned about a schedule
         # problem that did not exist, every single evening. Written at most
         # every five minutes, so a quiet day costs a few hundred tiny writes.
-        verify_pending(state, now)
-        stale = bool(state.get("streaks")) or state.get("living_room_quiet_since")
+        settled = verify_pending(state, now)
+        stale = (bool(state.get("streaks")) or state.get("living_room_quiet_since")
+                 or state.get("fire_blind_since") or state.get("fire_tries"))
         lr_age = _age_min(state.get("last_run"), now)
-        if stale or lr_age is None or lr_age > 5:
+        if settled or stale or lr_age is None or lr_age > 5:
             state["streaks"] = {}
             state["living_room_quiet_since"] = None
+            state["fire_blind_since"] = None
+            state["fire_tries"] = 0
             state["last_run"] = now.timestamp()
             state["last_run_text"] = now.strftime(TS_FMT)
             save_state(state)
@@ -801,7 +1169,7 @@ def main():
     # A gap we did not watch tells us nothing about what happened inside it.
     gap_min = _age_min(state.get("last_run"), now)
     if gap_min is not None and gap_min > MAX_GAP_MINUTES:
-        log(f"{int(gap_min)} minutes since the last sweep (limit {MAX_GAP_MINUTES}) — "
+        log(f"{int(gap_min)} minutes since the last sweep (limit {MAX_GAP_MINUTES}), so "
             f"discarding every streak, because nothing observed that gap. "
             f"Script Ticker (or Dashboards, when Script Ticker is not running) runs this "
             f"every 2 minutes; was it stopped?",
@@ -809,6 +1177,8 @@ def main():
         streaks = {}
         state["fire_asserted_at"] = None
         state["living_room_quiet_since"] = None
+        state["fire_blind_since"] = None
+        state["fire_tries"] = 0
 
     # 1. Judge every zone that has sensors of its own.
     verdicts = {name: zone_unoccupied(name, z) for name, z in ZONES.items()}
@@ -829,11 +1199,17 @@ def main():
     # lines in the log every evening, and Log_Error_Watch.py counts each one.
     if rode_the_house and not deep:
         warn_once("phase:sensorless-held",
-                  f"Evening sweep — {', '.join(sorted(rode_the_house))} left alone "
+                  f"Evening sweep: {', '.join(sorted(rode_the_house))} left alone "
                   f"until deep night, having no sensors of their own",
                   level="DEBUG")
     else:
         clear_once("phase:sensorless-held")
+
+    # v2.3: some evenings the living room lamps have a schedule of their own. Any still on
+    # at midnight are the sweep's again.
+    lamps_scheduled = now.hour >= 12 and lamps_have_schedule()
+    if not lamps_scheduled:
+        clear_once("scheduled:lamps")
 
     turned_off, living_room_quiet_since = [], None
 
@@ -842,8 +1218,7 @@ def main():
 
         # The living room override. Held only while the room reads occupied, so
         # it lapses by itself — and holds() does the clearing when it does.
-        if (zone_name == "living_room" and _override
-                and _override.holds(indigo, not unoccupied, log=log)):
+        if zone_name == "living_room" and override_holds(not unoccupied):
             for k in [k for k in streaks if k.startswith("living_room:")]:
                 streaks.pop(k, None)
             state["living_room_quiet_since"] = None
@@ -851,13 +1226,22 @@ def main():
             continue
         for device_id in zone["lights"]:
             key = f"{zone_name}:{device_id}"
-            is_on, dev = read_light_on(device_id)
+            is_on, dev, _why = read_light_on(device_id)
+
+            if zone_name == "living_room" and lamps_scheduled:
+                streaks.pop(key, None)
+                if is_on:
+                    warn_once("scheduled:lamps", "The living room lamps are left to their own "
+                                                 "schedule this evening.", level="INFO")
+                continue
 
             # Anything other than a confirmed lit light in a confirmed empty
             # room breaks the run. Unreadable breaks it too — we cannot vouch
             # for a middle we could not see.
             if is_on is not True or not unoccupied:
                 streaks.pop(key, None)
+                if is_on is not None and isinstance(state.get("still_on_said"), dict):
+                    state["still_on_said"].pop(str(device_id), None)    # off, or in use again
                 continue
 
             since_min = _age_min(streaks.get(key), now)
@@ -868,10 +1252,11 @@ def main():
             if since_min < quiet_needed:
                 continue
 
+            quiet = said_still_on(state, device_id, now)
             log(f"{dev.name} has been on in an empty {zone_name.replace('_', ' ')} "
-                f"for {int(since_min)} minutes — turning it off "
-                f"({why}, threshold {quiet_needed} min)", level="INFO")
-            if send_off(dev, zone_name, state, now):
+                f"for {int(since_min)} minutes, so it is being turned off "
+                f"({why}, threshold {quiet_needed} min).", level="DEBUG" if quiet else "INFO")
+            if send_off(dev, zone_name, state, now) and not quiet:
                 turned_off.append(dev.name)
             streaks.pop(key, None)
 
@@ -879,12 +1264,14 @@ def main():
             marker = state.get("living_room_quiet_since")
             if _epoch(marker) is None:
                 marker = now.timestamp()
-            living_room_quiet_since = datetime.fromtimestamp(_epoch(marker))
-            state["living_room_quiet_since"] = marker
+            living_room_quiet_since = state["living_room_quiet_since"] = marker
         elif zone_name == "living_room":
             state["living_room_quiet_since"] = None
 
-    assert_fire_off(now, state, living_room_quiet_since, quiet_needed)
+    # Not held back by the override: it lapses when the room empties, and a room that
+    # cannot be read never does (v2.3).
+    assert_fire_off(now, state, living_room_quiet_since, quiet_needed,
+                    unreadable="living_room" in _UNREADABLE_ZONES)
 
     state["streaks"]  = streaks
     state["last_run"] = now.timestamp()
@@ -892,8 +1279,11 @@ def main():
     save_state(state)
 
     if turned_off:
-        log(f"Swept {len(turned_off)} light(s) left on overnight (off sent, checked "
-            f"next tick): {', '.join(turned_off)}", level="INFO")
+        more  = turned_off[1:]
+        what  = (f"{len(turned_off)} lights left on in empty rooms" if more else
+                 "one light left on in an empty room")
+        names = f"{', '.join(turned_off[:-1])} and {turned_off[-1]}" if more else turned_off[0]
+        log(f"Sent an off to {what}: {names}. The next run checks.", level="INFO")
 
 
 main()
