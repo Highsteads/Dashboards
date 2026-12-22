@@ -95,8 +95,11 @@ class InsightsMixin:
             if mids[after] - mids[before] >= InsightsMixin._INS_BATT_STEP:
                 days = [d for d in days if d >= after]      # a new battery
         # A battery that drops in big steps has no rate to project from.
-        kept = [p for at, p in seq if date.fromtimestamp(at) >= days[0]]
-        if any(a - b >= InsightsMixin._INS_BATT_STEP for a, b in zip(kept, kept[1:])):
+        # The reading before the first day used counts however old it is:
+        # a step from it is still a step.
+        if any(a - b >= InsightsMixin._INS_BATT_STEP
+               for (_, a), (at, b) in zip(seq, seq[1:])
+               if date.fromtimestamp(at) >= days[0]):
             return None
         now_pct  = mids[today]
         week_ago = today - timedelta(days=7)

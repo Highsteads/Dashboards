@@ -50,6 +50,17 @@ def test_one_big_step_gets_no_days(P):
     assert P._battery_trend(r, NOW) is None
 
 
+def test_a_step_from_a_reading_older_than_the_window_gets_no_days(P):
+    at = lambda *a: datetime(*a).timestamp()
+    r = [(at(2026, 11, 1, 12), 100), (at(2026, 12, 8, 21), 50)]
+    for day in range(10, 15):
+        assert P._battery_trend(r, at(2026, 12, day, 12)) is None
+    # Three months at full, then one drop, as a valve really did it.
+    r = [(at(2026, 9, 12, 16, 31), 100), (at(2026, 12, 8, 21, 32), 50)]
+    for day in range(10, 15):
+        assert P._battery_trend(r, at(2026, 12, day, 12)) is None
+
+
 def test_a_new_battery_this_week_is_not_compared_with_the_old_one(P):
     r = _readings((12, 40), (3, 100), (2, 96), (1, 92), (0, 88))
     assert P._battery_trend(r, NOW)["days_left"] == 22
