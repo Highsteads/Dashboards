@@ -182,7 +182,7 @@
                         mc("In bed", inBedWords(sl), outWords(sl)) + mc("Wakeups", "" + sl.wakeups) + `</div>`;
                 if (sl.upState) {
                     html += `<div class="hint">Settled is the start of the first stay of half an hour or more. Up is when the room ` +
-                            `was left for the day: going out and coming back to bed does not end the night.</div>`;
+                            `was left for the day. A short trip out and back does not end the night.</div>`;
                 }
             }
             (night.dropouts || []).forEach(d => {

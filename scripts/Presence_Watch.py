@@ -25,7 +25,8 @@
 #   the moment of the run. The night is now followed past 8am, to noon at the
 #   latest, and ends when the room is left; no Up time is given until it cannot
 #   be taken back. (2) "Settled" was the longest unbroken stretch, so one trip
-#   out of bed lost half the night. It is now the first long stretch. (3) A
+#   out of bed lost half the night. It is now the first long stretch, and
+#   before 8am coming back to bed carries the night on however long the break. (3) A
 #   running night's percentages are of the time so far. (4) All sums are in
 #   UTC, so the two clock-change nights have their true length. (5) While a
 #   night runs, "In bed" and the wakings never go backwards: they count to the
@@ -74,7 +75,7 @@ BUCKETS      = 60      # PIR-activity resolution (buckets across the window)
 # The bedroom night (v1.7). Four numbers, in minutes, and where it stops.
 WAKE_GAP_MIN       = 3.0    # a clear spell shorter than this is not one; this long, it is a waking
 SETTLE_STRETCH_MIN = 30.0   # "Settled" is the start of the first stretch this long that begins in the watch
-RETURN_WITHIN_MIN  = 60.0   # before the watch ends, a long stretch starting this soon after leaving is the same night
+RETURN_WITHIN_MIN  = 60.0   # a long stretch starting after the watch still counts if it is this soon after leaving
 MORNING_CLEAR_MIN  = 10.0   # after the watch ends, a clear spell this long ends the night
 FOLLOW_TO          = (12, 0)  # the night is followed past the end of the watch, to noon at the latest
 
@@ -440,55 +441,62 @@ def _sleep_proxy(union_ivs, night_end, data_end, noon):
     noon       where following stops
 
     Settled is the start of the first long stretch that begins in the watch.
-    The night then carries on past a clear spell if someone is soon back, and
-    Up is the start of the clear spell that ends it. upState says which of
-    these it is: "up" (upMin is the Up time), "there" (still occupied), "wait"
-    (just cleared, too soon to say) or "noon" (still occupied at noon). upMin
-    is the last moment seen occupied when there is no Up time, which is what a
-    page from before 1.7 expects to find.
+    Until 8am the night goes on past any clear spell, however long, if someone
+    comes back for a long stretch that begins before 8am or within an hour of
+    leaving. Short visits in between do not matter. From 8am it goes on only
+    past a short clear spell. Up is the end of the last stretch those rules
+    keep. upState says which of these it is: "up" (upMin is the Up time),
+    "there" (occupied on a stay that could still count), "wait" (clear, too soon
+    to say: before 8am there is never an Up time) or "noon" (still occupied at
+    noon). upMin is the last moment seen occupied when there is no Up time,
+    which is what a page from before 1.7 expects to find.
 
     inBedMin, wakeups and outMin (the minutes of the clear spells inside the
     night) must never fall from one run to the next. So while there is no Up
     time they stop at the end of the last stay of half an hour or more: a
     short visit may yet come to nothing."""
     st = _stretches(union_ivs)
-    first = next((i for i, (a, b) in enumerate(st)
-                  if a < night_end and b - a >= SETTLE_STRETCH_MIN), None)
+    long_stays = [k for k, (a, b) in enumerate(st) if b - a >= SETTLE_STRETCH_MIN]
+    first = next((k for k in long_stays if st[k][0] < night_end), None)
     if first is None:
         return None
     over = data_end >= noon                      # nothing more will be looked at
     i = first
     while True:
         b = st[i][1]
-        occupied = data_end - st[-1][1] < WAKE_GAP_MIN
-        if data_end - b < WAKE_GAP_MIN:
-            state = "noon" if over else "there"
-            break
         if b < night_end:
-            back = next((k for k in range(i + 1, len(st))
-                         if st[k][0] - b <= RETURN_WITHIN_MIN
-                         and st[k][1] - st[k][0] >= SETTLE_STRETCH_MIN), None)
-            if back is not None:
-                i = back
-                continue
-            if not over and occupied and st[-1][0] - b <= RETURN_WITHIN_MIN:
-                state, i = "there", len(st) - 1  # back, and may yet stay
-            elif not over and data_end - b <= RETURN_WITHIN_MIN:  # back at the hour still counts
-                state = "wait"
-            else:
-                state = "up"
+            later = next((k for k in long_stays if k > i
+                          and (st[k][0] < night_end or st[k][0] - b <= RETURN_WITHIN_MIN)), None)
+        elif i + 1 < len(st) and st[i + 1][0] - b < MORNING_CLEAR_MIN:
+            later = i + 1
         else:
-            if i + 1 < len(st) and st[i + 1][0] - b < MORNING_CLEAR_MIN:
-                i += 1
-                continue
-            state = "wait" if not over and data_end - b < MORNING_CLEAR_MIN else "up"
-        break
+            later = None
+        if later is None:
+            break
+        i = later
+    b = st[i][1]
+    occupied = data_end - st[-1][1] < WAKE_GAP_MIN
+    if data_end - b < WAKE_GAP_MIN:
+        state = "noon" if over else "there"
+    elif over:
+        state = "up"
+    elif b >= night_end:
+        state = "wait" if data_end - b < MORNING_CLEAR_MIN else "up"
+    elif occupied and (st[-1][0] < night_end or st[-1][0] - b <= RETURN_WITHIN_MIN):
+        state = "there"                          # back, and may yet stay
+    elif data_end < night_end or data_end - b <= RETURN_WITHIN_MIN:  # back at the hour still counts
+        state = "wait"
+    else:
+        state = "up"
     last = i                                     # the last stay counted
     if state in ("there", "wait"):
-        last = max(k for k in range(first, i + 1) if st[k][1] - st[k][0] >= SETTLE_STRETCH_MIN)
+        last = max(k for k in long_stays if first <= k <= i)
     settled = st[first][0]
-    end = noon if state == "noon" else st[i][1]
-    counted_to = noon if state == "noon" else st[last][1]
+    if state == "noon":
+        end = counted_to = noon
+    else:
+        end = st[i][1] if state == "up" else st[-1][1]
+        counted_to = st[last][1]
     wake = sum(1 for k in range(first, last) if st[k][1] < night_end)
     out = sum(st[k + 1][0] - st[k][1] for k in range(first, last))
     longest = max(min(b, counted_to) - a for a, b in union_ivs if a >= settled and a < counted_to)

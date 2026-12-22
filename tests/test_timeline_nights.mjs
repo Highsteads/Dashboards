@@ -68,8 +68,8 @@ console.log("\na finished night");
     checkEq("a whole night's share is not 'so far'", tiles.Occupied, "11h · 96%");
     checkEq("the rule is said on the page, shortly",
             (html.match(/<div class="hint">([^<]*)<\/div>/) || [])[1],
-            "Settled is the start of the first stay of half an hour or more. Up is when the room was left for the day: " +
-            "going out and coming back to bed does not end the night.");
+            "Settled is the start of the first stay of half an hour or more. Up is when the room was left for the day. " +
+            "A short trip out and back does not end the night.");
     const clear = await draw(night({}, {}, { openAtEnd: false, lastClearMin: 660 }));
     checkEq("a room left before the end keeps its time", clear.tiles["Last clear"], "07:30");
 }

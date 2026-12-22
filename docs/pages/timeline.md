@@ -62,20 +62,25 @@ saying the sensors agreed all night, and "Last clear" reads "still there" while 
 occupied. When the watch ended with someone still in the room it reads "after 08:00" (or whatever
 time the watch ends).
 
-**Settled and Up.** Settled is the start of the first stay of half an hour or more. Up is when the
-room was left for the day: before the watch ends, going back within an hour for half an hour or
-more carries the night on, and after it only a break of under ten minutes does. A break under three
-minutes is not counted at all. The room is followed until noon, and "after noon" means someone was
-still there then. Until Up is certain the tile says "still there" or "too soon to say". The four
-numbers are at the top of `Presence_Watch.py`. On the two nights the clocks change, the lengths are
-the real time that passed.
+**Settled and Up.** Settled is the start of the first stay of half an hour or more that begins in
+the watch. Until the watch ends the night carries on past any break, however long, if somebody comes
+back for a stay of half an hour or more that begins before the watch ends, or within an hour of
+leaving. Short visits in between make no difference. After the watch ends it carries on only past a
+break of under ten minutes. A break under three minutes is not counted at all. Up is the end of the
+last stay kept.
+
+The room is followed until noon, and "after noon" means someone was still there then. While someone
+is in the room on a stay that could still count the tile says "still there", and while the room is
+clear but they could yet come back it says "too soon to say". So there is never an Up time before
+the watch ends. The four numbers are at the top of `Presence_Watch.py`. On the two nights the clocks
+change, the lengths are the real time that passed.
 
 **In bed** is Up less Settled. When ten minutes or more of that were spent out of the room, the tile
 says so underneath, such as "40m of it out of the room". **Wakeups** are the breaks of three minutes
-or more between Settled and the end of the watch. Until Up is known, In bed says "so far" and counts
-to the end of the last stay of half an hour or more, and to now only once the present stay has
-lasted that long, so it never goes down when a short visit comes to nothing. The wakeups and the
-time out of the room are counted the same way.
+or more that begin before the watch ends, between Settled and Up. Until Up is known, In bed says "so
+far" and counts to the end of the last stay of half an hour or more, and to now only once the present
+stay has lasted that long, so it never goes down when a short visit comes to nothing. The wakeups and
+the time out of the room are counted the same way.
 
 Data: `presenceData`, which serves what `Presence_Watch.py` writes — a fortnight of occupancy. It
 is deliberately not a public file: a record of when the house is empty is not something to publish.
