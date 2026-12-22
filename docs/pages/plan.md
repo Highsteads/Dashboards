@@ -12,7 +12,7 @@ The plan is SigenEnergyManager's own. It works it out every five minutes from th
 
 ## Down the page
 
-**The headline**, in SigenEnergyManager's own words, such as "Running the house on its own until 4pm, then selling to the grid at the peak price". Under it: the battery level now, when it will be full (or that it does not fill), its lowest point, and how much it will sell to the grid or buy from it. When the plan ends lower than its lowest turning point, a second chip says so (for example "Then 26% and still falling at the end"), as SigenEnergyManager's own headline does. Whichever figure comes within three points of the reserve turns amber.
+**The headline**, in SigenEnergyManager's own words, such as "Running the house on its own until 4pm, then selling to the grid at the peak price". Under it: the battery level now, about when it will be full (or that it does not fill), its lowest point, and how much it will sell to the grid or buy from it. When the plan ends lower than its lowest turning point, a second chip says so (for example "Then 26% and still falling at the end"), as SigenEnergyManager's own headline does. Whichever figure comes within three points of the reserve turns amber.
 
 **Battery level**: a line of the battery level from now to the end of the plan, with a coloured band behind it for each step, the reserve as a dashed line and the lowest point marked. Hours are the house's clock, so the plan reads the same on a phone set to another time zone.
 

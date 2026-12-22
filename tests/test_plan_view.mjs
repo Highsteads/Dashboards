@@ -189,7 +189,7 @@ const MADE_PLANS = JSON.parse(fs.readFileSync(path.join(HERE, "fixtures", "forwa
 {
     const p = MADE_PLANS.summer, now = Date.parse(p.madeAt) + 60000;
     const c = P.chips(p, now).map(x => x.text + (x.cls ? "[" + x.cls + "]" : ""));
-    check(c.includes("Full by 11:30am[good]"), "full by 11:30am: " + c.join(" | "));
+    check(c.includes("About full by 11:30am[good]"), "about full by 11:30am: " + c.join(" | "));
     check(c.includes("Lowest 81% at 8:30am") && c.includes("Then 26% and still falling at the end"),
           "the low point where it turns, then the lower end, as the manager's headline says: " + c.join(" | "));
     const tight = clone(p); tight.reservePct = 25;

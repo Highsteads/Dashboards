@@ -175,7 +175,7 @@
     var s = plan.summary || {}, out = [];
     out.push({ text: 'Battery ' + pct(s.socNowPct) + ' now', cls: '' });
     if (s.fullNow) out.push({ text: 'Full now', cls: 'good' });
-    else if (s.fullAt) out.push({ text: 'Full by ' + when(ms(s.fullAt), nowMs), cls: 'good' });
+    else if (s.fullAt) out.push({ text: 'About full by ' + when(ms(s.fullAt), nowMs), cls: 'good' });
     else out.push({ text: 'Does not fill', cls: '' });
     /* The low point, read as forward_plan.summary means it: lowestPct is where
        the level stops falling and turns, with a final fall left out, so the
