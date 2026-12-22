@@ -2,8 +2,9 @@
 // Description: What the Nights view says about a night: no Up time while the
 //              room is occupied or could still be, "so far" on a running
 //              night, no "Last clear" time when the watch ended first, clock
-//              times on a clock-change night, and a file written by an older
-//              Presence_Watch.py still drawn as before.
+//              times on a clock-change night, the time spent out of the room,
+//              "so far" on the sensors' agreement while the night runs, and a
+//              file written by an older Presence_Watch.py still drawn as before.
 // Author:      CliveS & Claude Sonnet 5.6
 // Date:        22-12-2026
 // Version:     1.0
@@ -65,10 +66,37 @@ console.log("\na finished night");
     checkEq("In bed has no qualifier once Up is known", tiles["In bed"], "12h 29m");
     checkEq("Last clear has no time when the watch ended first", tiles["Last clear"], "after 08:00");
     checkEq("a whole night's share is not 'so far'", tiles.Occupied, "11h · 96%");
-    check("the rule is said on the page", html.includes("Settled is when someone first stays half an hour or more.") &&
-          html.includes("before 08:00"), html.slice(-900));
+    checkEq("the rule is said on the page, shortly",
+            (html.match(/<div class="hint">([^<]*)<\/div>/) || [])[1],
+            "Settled is the start of the first stay of half an hour or more. Up is when the room was left for the day: " +
+            "going out and coming back to bed does not end the night.");
     const clear = await draw(night({}, {}, { openAtEnd: false, lastClearMin: 660 }));
     checkEq("a room left before the end keeps its time", clear.tiles["Last clear"], "07:30");
+}
+
+console.log("\ntime out of the room, under In bed");
+{
+    const under = async (outMin, sl = {}) => {
+        const { html } = await draw(night({}, Object.assign({ outMin }, sl)));
+        const m = html.match(/<div class="l">In bed<\/div><div class="v">[^<]*<\/div>(?:<div class="s">([^<]*)<\/div>)?<\/div>/);
+        return m ? m[1] || "" : "(no In bed tile)";
+    };
+    checkEq("said from ten minutes", await under(10), "10m of it out of the room");
+    checkEq("forty", await under(40), "40m of it out of the room");
+    checkEq("hours too", await under(75), "1h 15m of it out of the room");
+    checkEq("nine is not worth saying", await under(9), "");
+    checkEq("said while the night runs as well", await under(25, { upState: "there" }), "25m of it out of the room");
+    const { tiles } = await draw(night({}, { outMin: 40 }));
+    checkEq("In bed itself is still Up less Settled", tiles["In bed"], "12h 29m");
+}
+
+console.log("\nboth sensors agreed");
+{
+    const two = { bothPresent: true, reportingCount: 2, sensorCount: 2, disagreeMin: 0 };
+    const words = async n => ((await draw(n)).html.match(/Both sensors agreed[^<]*/) || [""])[0];
+    checkEq("a finished night", await words(night({}, {}, two)), "Both sensors agreed all night, with no dropouts.");
+    checkEq("a running night", await words(night({ live: true, nowMin: 147 }, {}, two)),
+            "Both sensors agreed all night so far, with no dropouts.");
 }
 
 console.log("\na running night");
@@ -118,13 +146,14 @@ console.log("\na file from an older Presence_Watch.py");
 {
     const n = night();
     delete n.spanMin; delete n.summary.pctSoFar; delete n.summary.openAtEnd; delete n.sleep.upState;
+    delete n.sleep.outMin;
     n.sleep.upMin = 690; n.sleep.inBedMin = 650;
     const { tiles, html } = await draw(n);
     checkEq("Up as before", tiles.Up, "08:00");
     checkEq("In bed as before", tiles["In bed"], "10h 50m");
     checkEq("Last clear as before", tiles["Last clear"], "08:00");
     checkEq("Occupied as before", tiles.Occupied, "11h · 96%");
-    check("no rule it does not follow", !html.includes("Settled is when"));
+    check("no rule it does not follow", !html.includes("Settled is the start") && !html.includes("out of the room"));
     check("the track still draws", html.includes('left:4.35%'), html.slice(0, 600));
 }
 

@@ -11,8 +11,10 @@
   Author:      CliveS & Claude Opus 5.5
   Date:        23-09-2026
   Version:     1.2 (22-12-2026: Chart gives an on/off state by time on and how
-               often, and the last reading as Latest; Nights says when the room
-               is still occupied, what is so far, and clock-change nights right)
+               often, and the last reading as Latest, with a door's scale in
+               open and closed; Nights says when the room is still occupied,
+               what is so far, the time spent out of the room, and clock-change
+               nights right)
                1.1 (3.104.0: Chart compares with the period before, takes up to
                two more readings, and downloads what is drawn as a spreadsheet)
 */
@@ -88,6 +90,8 @@
             if (sl.upState === "noon" || STALE) return "at least " + dur(sl.inBedMin);
             return dur(sl.inBedMin) + " so far";
         }
+        // The time out of the room is inside In bed: worth saying from ten minutes.
+        const outWords = (sl) => (sl.outMin >= 10 ? dur(sl.outMin) + " of it out of the room" : "");
         // "Last clear" has no time while the room is still occupied at the
         // end of what was watched.
         function lastClearWords(room, night) {
@@ -123,7 +127,8 @@
         }
         const trackRow = (label, segs, night, span, bold, big) =>
             `<div class="trow"><span class="rlab ${bold ? "bold" : ""}">${label}</span><div class="trk ${big ? "big" : ""}">${segs}${nowFutureHtml(night, span)}</div></div>`;
-        const mc = (label, val) => `<div class="mc"><div class="l">${label}</div><div class="v">${val}</div></div>`;
+        const mc = (label, val, sub) => `<div class="mc"><div class="l">${label}</div><div class="v">${val}</div>` +
+            (sub ? `<div class="s">${sub}</div>` : "") + `</div>`;
         function shortLabel(d) {
             const lab = DATA.labels[d] || d;
             if (lab === "Tonight") return "Tonight";
@@ -174,11 +179,10 @@
             if (night.sleep) {
                 const sl = night.sleep;
                 html += `<div class="mgrid">` + mc("Settled", minToClock(room, sl.settledMin, night)) + mc("Up", upWords(room, night, sl)) +
-                        mc("In bed", inBedWords(sl)) + mc("Wakeups", "" + sl.wakeups) + `</div>`;
+                        mc("In bed", inBedWords(sl), outWords(sl)) + mc("Wakeups", "" + sl.wakeups) + `</div>`;
                 if (sl.upState) {
-                    html += `<div class="hint">Settled is when someone first stays half an hour or more. Up is when the room is left ` +
-                            `for the day: before ${esc(room.window.end)}, going back within an hour for half an hour or more carries ` +
-                            `the night on, and after ${esc(room.window.end)} only a break of under ten minutes does.</div>`;
+                    html += `<div class="hint">Settled is the start of the first stay of half an hour or more. Up is when the room ` +
+                            `was left for the day: going out and coming back to bed does not end the night.</div>`;
                 }
             }
             (night.dropouts || []).forEach(d => {
@@ -187,7 +191,7 @@
             });
             const missing = order.filter(sid => !(night.stats[sid] || {}).hasData);
             if (s.bothPresent && !(night.dropouts || []).length) {
-                html += `<div class="callout ok"><span>${I("check")}</span><span>${order.length > 2 ? `All ${order.length} sensors` : "Both sensors"} agreed all night, with no dropouts.</span></div>`;
+                html += `<div class="callout ok"><span>${I("check")}</span><span>${order.length > 2 ? `All ${order.length} sensors` : "Both sensors"} agreed all night${night.live ? " so far" : ""}, with no dropouts.</span></div>`;
             }
             if (missing.length) {
                 html += `<div class="callout info"><span>&#9432;</span><span>${order.length - missing.length} of ${order.length} sensors reporting: ` +
@@ -326,15 +330,27 @@
        in a three-hour slot would be a line too low to see, so any time on is
        drawn at least this high. The figures and the download are not. */
     const drawnShare = (v) => (v > 0 && v < 0.08 ? 0.08 : v);
+    /* Pure: what an on/off state's two levels are called, [low, high]: closed
+       and open for a door or window, off and on for the rest. Every word for a
+       level on the Chart, its scale included, comes from here. */
+    const levelWords = (opening) => (opening ? ["closed", "open"] : ["off", "on"]);
+    const stateWord = (v, opening) => levelWords(opening)[v > 0.5 ? 1 : 0];
     /* Pure: what the tooltip says of an on/off slot. */
-    const slotWord = (v, opening) => (v > 0 && v < 1 ? (opening ? "open" : "on") + " for part of this time" : stateWord(v, opening));
-    const stateWord = (v, opening) => (v > 0.5 ? (opening ? "open" : "on") : (opening ? "closed" : "off"));
+    const slotWord = (v, opening) => (v > 0 && v < 1 ? levelWords(opening)[1] + " for part of this time" : stateWord(v, opening));
+    /* Pure: what one on/off scale calls its ends and itself. openings holds,
+       for each series on it, whether that is a door or window: a door and a
+       lamp on one scale need both pairs of words. */
+    function scaleWords(openings) {
+        const kinds = [false, true].filter(k => openings.some(o => !!o === k)).map(levelWords);
+        return { off: kinds.map(w => w[0]).join(" or "), on: kinds.map(w => w[1]).join(" or "),
+                 title: kinds.map(w => w[1] + "/" + w[0]).join(", ") };
+    }
     /* Pure: what an on/off state did over the range, from the server's
        totals ({times, onSeconds, knownSeconds, spanSeconds}), as HTML. Time
        with no record is left out of the total, and said when it is more than
        a quarter of an hour. */
     function onWords(total, opening) {
-        const word = opening ? "open" : "on";
+        const word = levelWords(opening)[1];
         const known = Number(total.knownSeconds) || 0, on = Number(total.onSeconds) || 0;
         const missing = (Number(total.spanSeconds) || 0) - known;
         if (!(known > 0)) return "no record for this time";
@@ -663,7 +679,7 @@
                              afterBuildTicks: axis => { axis.ticks = tickAt.map(v => ({ value: v })); },
                              ticks: { color: muted, autoSkip: true, maxRotation: 0,
                                       callback: v => { const d = new Date(v); return hours <= 48 ? clock(d) : dayOf(d); } } },
-                        y: isBool ? { min: 0, max: 1, ticks: { stepSize: 1, color: muted, callback: v => (v ? "on" : "off") }, grid: { color: grid } }
+                        y: isBool ? { min: 0, max: 1, ticks: { stepSize: 1, color: muted, callback: v => scaleWords([opening])[v ? "on" : "off"] }, grid: { color: grid } }
                                   : { ticks: { color: muted }, grid: { color: grid } },
                     },
                 },
@@ -681,7 +697,8 @@
                     did = did.charAt(0).toUpperCase() + did.slice(1);
                 } else {                                  // an older plugin sends no totals
                     const share = onShare(pts);
-                    did = `On for <b>${share == null ? "&mdash;" : Math.round(share * 100) + "%"}</b> of the range`;
+                    const word = levelWords(opening)[1];
+                    did = `${word.charAt(0).toUpperCase() + word.slice(1)} for <b>${share == null ? "&mdash;" : Math.round(share * 100) + "%"}</b> of the range`;
                 }
                 $(".stats").innerHTML = `<span>Last <b>${last == null ? "&mdash;" : stateWord(last, opening)}</b>${sinceTxt}</span>` +
                     `<span>${did}</span>`;
@@ -770,10 +787,11 @@
                 const first = id === "y";
                 // Each scale says whose it is, in that reading's colour (review).
                 const tc = first ? muted : series[i].colour;
-                const title = { display: true, text: series[i].bool ? "on/off" : prettyFor(series[i].id, series[i].state), color: tc };
+                const words = series[i].bool ? scaleWords(series.filter((s, j) => axes[j] === id).map(s => s.opening)) : null;
+                const title = { display: true, text: words ? words.title : prettyFor(series[i].id, series[i].state), color: tc };
                 scales[id] = series[i].bool
                     ? { position: first ? "left" : "right", min: 0, max: 1, title,
-                        ticks: { stepSize: 1, color: tc, callback: v => (v ? "on" : "off") },
+                        ticks: { stepSize: 1, color: tc, callback: v => words[v ? "on" : "off"] },
                         grid: first ? { color: gridC } : { drawOnChartArea: false } }
                     : { position: first ? "left" : "right", title, ticks: { color: tc },
                         grid: first ? { color: gridC } : { drawOnChartArea: false } };
@@ -804,7 +822,7 @@
                 const last = s.latest ? s.latest.v : null;
                 const what = !s.bool ? `averaged <b>${f(m)}</b>`
                     : s.total ? onWords(s.total, s.opening)
-                    : `on for <b>${m == null ? "&mdash;" : Math.round(m * 100) + "%"}</b> of the time`;
+                    : `${levelWords(s.opening)[1]} for <b>${m == null ? "&mdash;" : Math.round(m * 100) + "%"}</b> of the time`;
                 const now = s.cmp ? "" : s.bool ? `, now <b>${last == null ? "&mdash;" : stateWord(last, s.opening)}</b>`
                                                : `, latest <b>${f(last)}</b>`;
                 return `<span>${esc(s.label)}: ${what}${now}</span>`;
@@ -976,5 +994,5 @@
     root.TimelineViews = { nights: Nights, chart: Chart_, diary: Diary,
                            _t: { presenceAge, chartSeries, onShare, timeTicks, compareLabel, compareShift, gridTimes,
                                  onGrid, timeMean, axisIds, csvCell, csvText, localStamp, utcStamp, fileName,
-                                 spanWords, isOpening, onWords } };
+                                 spanWords, isOpening, onWords, scaleWords } };
 })(typeof window !== "undefined" ? window : globalThis);

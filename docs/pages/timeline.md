@@ -57,17 +57,25 @@ per sensor with its occupied time, changes and longest run. Sleep tiles where th
 them (settled, up, in bed, wakeups). A banner per dropout naming which sensor dropped and which
 held, and the last seven nights as compact bars so a bad night stands out.
 
-**While a night runs**, the percentages are of the time so far and say "so far", and "Last clear"
-reads "still there" while the room is occupied. When the watch ended with someone still in the room
-it reads "after 08:00" (or whatever time the watch ends).
+**While a night runs**, the percentages are of the time so far and say "so far", as does the line
+saying the sensors agreed all night, and "Last clear" reads "still there" while the room is
+occupied. When the watch ended with someone still in the room it reads "after 08:00" (or whatever
+time the watch ends).
 
-**Settled and Up.** Settled is when someone first stays half an hour or more. Up is when the room is
-left for the day: before the watch ends, going back within an hour for half an hour or more carries
-the night on, and after it only a break of under ten minutes does. A break under three minutes is
-not counted at all. The room is followed until noon, and "after noon" means someone was still there
-then. Until Up is certain the tile says "still there" or "too soon to say", and In bed says "so
-far". The four numbers are at the top of `Presence_Watch.py`. On the two nights the clocks change,
-the lengths are the real time that passed.
+**Settled and Up.** Settled is the start of the first stay of half an hour or more. Up is when the
+room was left for the day: before the watch ends, going back within an hour for half an hour or
+more carries the night on, and after it only a break of under ten minutes does. A break under three
+minutes is not counted at all. The room is followed until noon, and "after noon" means someone was
+still there then. Until Up is certain the tile says "still there" or "too soon to say". The four
+numbers are at the top of `Presence_Watch.py`. On the two nights the clocks change, the lengths are
+the real time that passed.
+
+**In bed** is Up less Settled. When ten minutes or more of that were spent out of the room, the tile
+says so underneath, such as "40m of it out of the room". **Wakeups** are the breaks of three minutes
+or more between Settled and the end of the watch. Until Up is known, In bed says "so far" and counts
+to the end of the last stay of half an hour or more, and to now only once the present stay has
+lasted that long, so it never goes down when a short visit comes to nothing. The wakeups and the
+time out of the room are counted the same way.
 
 Data: `presenceData`, which serves what `Presence_Watch.py` writes — a fortnight of occupancy. It
 is deliberately not a public file: a record of when the house is empty is not something to publish.
@@ -88,8 +96,9 @@ it was recorded, and the lowest and highest.
 
 **On/off states.** An on/off state is drawn as a step: each slot at the share of it spent on, with
 any time on drawn high enough to see. The strip underneath says how often and for how long, such as
-"on 12 times, 5 hours 25 minutes in all (23% of the time)", and for a door or window "open 5 times,
-5 minutes in all". The figures are worked out from the time between changes, not from how many
+"on 12 times, 5 hours 25 minutes in all (23% of the time)", and for a door, window or contact "open
+5 times, 5 minutes in all". The scale at the side uses the same words: open and closed for those,
+on and off for everything else. The figures are worked out from the time between changes, not from how many
 records there were. Time with no record is left out of the total, and said when it is more than a
 quarter of an hour: before the device was first recorded, or while the SQL Logger wrote nothing at
 all. The plugin takes the logger to have stopped when the busiest history tables, from different
@@ -104,7 +113,7 @@ last value is carried across.
 - **Add a reading** puts up to two more readings on the same chart, from any device, such as a
   bedroom's temperature against the outside temperature. A reading of the same state shares the
   left-hand scale; a different kind gets its own scale on the right, and every on/off reading
-  shares one on/off scale. Remove takes one off again.
+  shares one scale, which shows both pairs of words when a door and a lamp are on it together. Remove takes one off again.
 - **Download** saves what is drawn as a spreadsheet (a CSV file), one row per moment with a column
   for each reading. With one reading it is the recorded buckets: the average, lowest and highest,
   or for an on/off state the share of each bucket spent on, with a row where a value carried on.

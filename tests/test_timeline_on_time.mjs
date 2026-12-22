@@ -3,8 +3,8 @@
 //              reading: the times on and time on from the server's totals (the
 //              same alone and with Compare), "open" for a door, the last
 //              reading and its time as Latest, each slot's last value carried
-//              on, a break where there is no record, and an older plugin's
-//              reply still drawn.
+//              on, a break where there is no record, a scale that says open
+//              and closed for a door, and an older plugin's reply still drawn.
 // Author:      CliveS & Claude Sonnet 5.6
 // Date:        22-12-2026
 // Version:     1.0
@@ -99,11 +99,22 @@ console.log("\nwhich states are a door or window opening");
     check("not an ordinary sensor", !is(s("Loft Sensor")));
 }
 
+console.log("\nwhat a scale calls its two levels");
+{
+    const w = (...o) => plain(T.scaleWords && T.scaleWords(o));
+    checkEq("a door", w(true), { off: "closed", on: "open", title: "open/closed" });
+    checkEq("anything else", w(false), { off: "off", on: "on", title: "on/off" });
+    checkEq("two doors", w(true, true), { off: "closed", on: "open", title: "open/closed" });
+    checkEq("a door and a lamp on one scale", w(true, false),
+            { off: "off or closed", on: "on or open", title: "on/off, open/closed" });
+}
+
 // The Chart view itself, with a stub page, for one device and then compared.
-async function chartView(reply, dev, state, compare) {
+// with: another device to put on the same chart.
+async function chartView(reply, dev, state, compare, other) {
     const stubs = {}, handlers = {};
     const stub = sel => ({ innerHTML: "", textContent: "", value: "", hidden: false, disabled: false, dataset: {},
-                           classList: { toggle() {} }, setAttribute() {},
+                           classList: { toggle() {} }, setAttribute() {}, focus() {},
                            addEventListener(ev, fn) { handlers[sel + ":" + ev] = fn; } });
     const el = { innerHTML: "", querySelector: s => (stubs[s] = stubs[s] || stub(s)), querySelectorAll: () => [] };
     const drawn = [];
@@ -113,11 +124,11 @@ async function chartView(reply, dev, state, compare) {
         getComputedStyle: () => ({ getPropertyValue: () => "#123456" }),
         DashUI: { esc: s => String(s == null ? "" : s), ago: () => "5 min ago", message: async () => ({}), poll: () => ({ stop() {} }),
                   chartRender: (cv, cfg) => { drawn.push(cfg); return { destroy() {} }; } },
-        reply, dev,
+        reply, devs: other ? [dev, other] : [dev],
     };
     ctx.window = ctx; vm.createContext(ctx);
     vm.runInContext(`class IndigoAPI {
-        async getDevices() { return [dev]; }
+        async getDevices() { return devs.slice(); }
         async getHistoryStates() { return { states: ["${state}"], types: {} }; }
         async getHistory(id, st, h, m, offset) { return reply(offset || 0); }
     }`, ctx);
@@ -126,6 +137,12 @@ async function chartView(reply, dev, state, compare) {
     await view.open(dev.id, state);
     await new Promise(r => setTimeout(r, 20));
     if (compare) { handlers[".c-cmp:click"](); await new Promise(r => setTimeout(r, 20)); }
+    if (other) {
+        handlers[".c-add:click"]();
+        handlers[".c-extras:change"]({ target: { value: other.name, classList: { contains: c => c === "c-xdev" },
+                                                 closest: () => ({ dataset: { i: "0" } }) } });
+        await new Promise(r => setTimeout(r, 30));
+    }
     return { text: stubs[".stats"].innerHTML.replace(/<[^>]+>/g, ""), cfg: drawn[drawn.length - 1] };
 }
 
@@ -155,6 +172,18 @@ console.log("\nthe Chart view");
     const label = both.cfg.options.plugins.tooltip.callbacks.label;
     checkEq("the compared tooltip too", label({ datasetIndex: 0, parsed: { y: 0.3 } }),
             "Front Door Contact Sensor onOffState: open for part of this time");
+    const ends = axis => [axis.ticks.callback(0), axis.ticks.callback(1)];
+    checkEq("the door's scale says closed and open", ends(alone.cfg.options.scales.y), ["closed", "open"]);
+    checkEq("and so when compared", ends(both.cfg.options.scales.y), ["closed", "open"]);
+    checkEq("with the same words as its title", both.cfg.options.scales.y.title.text, "open/closed");
+    const lamp = { id: 8, name: "Hall Lamp", class: "indigo.DimmerDevice", states: { onOffState: false } };
+    const plainLamp = await chartView(doorReply, lamp, "onoffstate", false);
+    checkEq("a lamp's scale says off and on", ends(plainLamp.cfg.options.scales.y), ["off", "on"]);
+    const mixed = await chartView(doorReply, door, "onoffstate", false, lamp);
+    checkEq("a door and a lamp sharing a scale: both pairs", ends(mixed.cfg.options.scales.y), ["off or closed", "on or open"]);
+    checkEq("and a title saying both", mixed.cfg.options.scales.y.title.text, "on/off, open/closed");
+    const old = await chartView(offset => Object.assign(doorReply(offset), { onoff: undefined }), door, "onoffstate", false);
+    check("an older plugin's figure for a door says open", old.text.includes("Open for "), old.text);
     const meter = { id: 9, name: "House", class: "indigo.SensorDevice", states: { watts: 1 } };
     const power = () => ({ ok: true, type: "int", hours: 24, offsetHours: 0, now, bucketSeconds: 360, before: null,
                            points: [{ t: now - 7200, avg: 795, min: 400, max: 1500, last: 1102, lastT: now - 7000 }] });
