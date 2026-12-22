@@ -12,7 +12,38 @@
 #              Errors alert; warnings are recorded and shown but never pushed.
 # Author:      CliveS & Claude Opus 5.5
 # Date:        22-12-2026
-# Version:     2.7
+# Version:     2.8
+# v2.8 - 22-12-2026: errors that could go unsaid.
+#   - A run looks back to the last one when that was longer ago than usual (the
+#     runner stopped, the clocks gone forward), a day at most. The email names
+#     both days when its window crosses midnight.
+#   - An error on record that nobody was told of (answered, excused or muted when
+#     it first came, or only a warning then) is told when it next comes with
+#     nothing to excuse it. Only what the very first run found stays background,
+#     and a state file that is damaged or gone is no longer taken for a first run.
+#   - Two errors making one complaint about two things, milliseconds apart, are
+#     two. A name made afresh at every run is no part of a fault's name
+#     (VARYING_NAMES, in the local rules file). 'Bedroom 1 Radiator' and 'Bedroom 2
+#     Radiator' are two faults, and a wrapped line is one, from memory or the file.
+#   - A command lost because its plugin was not running is told, unless that
+#     plugin had just stopped or started. It was muted, whatever the reason.
+#   - A slip in IndigoSecrets.py no longer stops the watch. It says so once, with
+#     the kind of error and its line, and quotes no words it cannot check for a
+#     password until the file loads again; then it tells them.
+#   - An alert that neither Pushover nor email would take is told when one of them
+#     is back, however long that is. When no email goes, the push no longer says the
+#     rest is in one: what it has no room for follows at the next check.
+#   - A run that can read no line of the log at all is an ERROR and not a run, so
+#     what watches the watch speaks up.
+#   - The email quotes the whole line, not its first 300 characters. Both messages,
+#     and the watch's own lines in the log, are plain ASCII and keep the pound sign.
+#   - More of what can hold a password is blanked: settings that are dictionaries,
+#     lists or JSON text, and in any line the login in an address, an Authorization
+#     or Cookie header, and what is written beside a name such as password or token.
+#     The watch's own lines are blanked too, for they can quote an error whole.
+#   - A bad entry in the local rules file is left out by itself, with a WARNING that
+#     says which, and so is a bad record in the state file, without one. Either
+#     stopped every run. The rules file can set WEDGE_SECONDS as well.
 # v2.7 - 22-12-2026: lines that count as one fault (the same words with other
 #   numbers in them) still make one row, but it now says what the NEWEST of them
 #   said. It kept the first one's words beside the newest one's time.
@@ -87,7 +118,8 @@
 #     to stop a page, and every other one of them pages as before. It is still
 #     recorded and counted. An unreadable ledger accepts nothing.
 #   - A line that says its own Pushover was NOT sent has a signature of its
-#     own and always pages: never accepted, explained or muted.
+#     own, which nothing can quieten: never accepted, explained or muted. It is
+#     told like any other error, so again after a day if it goes on.
 #   - The web server rule names the last part of the request path whether or
 #     not it ends in "/", so no plugin id or address is quoted in the push; a
 #     Z-Wave status request reads "got no reply"; a long line with no usable
@@ -146,8 +178,8 @@
 #   crashed plugin swallows executeAction without raising, and "delivered"
 #   would have been stamped over nothing. (3) fresh_count compares against a
 #   full-precision last_seen, so a burst in the same second is not re-counted
-#   next run. (4) The October fold hour: a negative gap of about an hour
-#   between rows the log itself ordered is treated as ordered. (5) A dated
+#   next run. (4) The hour that comes twice in October: this never worked,
+#   because both readers sort by time first, and v2.8 took it out. (5) A dated
 #   log's continuation line is recognised by failing to parse as a timestamp,
 #   not by counting tabs — a traceback line with tabs in it was dropped.
 #   (6) The buffer-shortfall note is INFO unless the file fallback also came
@@ -187,18 +219,28 @@ from datetime import datetime, timedelta
 _PA_ROOT = "/Library/Application Support/Perceptive Automation"
 if _PA_ROOT not in sys.path:      # exec()ed hourly from the Dashboards host — never grow its path
     sys.path.insert(0, _PA_ROOT)
+_settings_slip = None                       # (kind of error, line) when the settings file will not load
 try:
     from IndigoSecrets import PUSHOVER_USER_TOKEN
 except ImportError:
     PUSHOVER_USER_TOKEN = ""
+except Exception as e:                      # a slip in the file: never quote it, it may hold a password
+    PUSHOVER_USER_TOKEN = ""
+    _settings_slip = (type(e).__name__, getattr(e, "lineno", None))
 try:
     from IndigoSecrets import LOG_WATCH_EMAIL
 except ImportError:
     LOG_WATCH_EMAIL = ""
+except Exception as e:
+    LOG_WATCH_EMAIL = ""
+    _settings_slip = (type(e).__name__, getattr(e, "lineno", None))
 try:
     from IndigoSecrets import DIGEST_EMAIL
 except ImportError:
     DIGEST_EMAIL = ""
+except Exception as e:
+    DIGEST_EMAIL = ""
+    _settings_slip = (type(e).__name__, getattr(e, "lineno", None))
 
 PUSHOVER_PLUGIN_ID = "io.thechad.indigoplugin.pushover"
 
@@ -210,6 +252,12 @@ PUSHOVER_PLUGIN_ID = "io.thechad.indigoplugin.pushover"
 # Re-reporting is prevented by the state file, not by a tight window.
 LOOKBACK_HOURS = 1.5
 
+# When the last run was longer ago than that (whatever runs this had stopped, or
+# the clocks went forward), the window reaches back to it, less the same half
+# hour of overlap, and never more than a day (v2.8).
+CATCH_UP_OVERLAP_MINUTES = 30
+CATCH_UP_MAX_HOURS       = 24
+
 # A signature not seen for this long is news again when it comes back.
 QUIET_HOURS = 24
 
@@ -218,8 +266,10 @@ QUIET_HOURS = 24
 RE_ALERT_HOURS = 24
 
 # How long after a plugin start/stop an IWS failure can still be blamed on
-# the restart. The wedge measures 4m58s; this is that plus slack.
+# the restart. The wedge measures 4m58s; this is that plus slack. A house whose
+# web server is back sooner sets its own WEDGE_SECONDS in the local rules file (v2.8).
 WEDGE_SECONDS = 310
+WEDGE_LABEL   = "IWS wedge after a plugin restart"
 
 # The lines that can be causes are read from this far before the alert window:
 # the longest EXPLAINED_BY window, but never more than this. The longest real
@@ -238,7 +288,7 @@ ALERT_LEVELS = ("error",)
 # in the feed but never alerted. Left empty on first release on purpose, so the
 # seed run could show what the real background was before anything was hidden.
 # Populated 04-08-2026 from ten days of that evidence — 81% of everything the
-# watch had ever mailed was one of the four entries below.
+# watch had ever mailed was one of four entries, three of them since taken out.
 MUTED = [
     # The IWS wedge cascade USED to be muted here, both its 500s and its
     # "message handler failed" twin. It is now EXPLAINED_BY instead: a mute
@@ -247,9 +297,10 @@ MUTED = [
     # See the v1.6 note at the top. Do not put a path-blind Web Server rule
     # back here -- the thing it hides is the thing you need.
     #
-    # The same restart seen from the other side: an action fired at a plugin
-    # that was still coming back up.
-    ("Indigo Server", r"unable to execute action -- device plugin .* not running"),
+    # A command sent to a plugin that is not running was muted here until v2.8.
+    # It is EXPLAINED_BY now too: a restart loses one or two, but a plugin that
+    # stays down loses every one, and the mute hid both.
+    #
     # Failures inside a Claude Code session's own scripting shell. Those are a
     # dev session talking to itself, not the house misbehaving.
     ("Claude Bridge", r"\[scripting_shell\]"),
@@ -306,7 +357,19 @@ EXPLAINED_BY = [
      "Application",
      r"^(?:Starting|Stopping|Reloading) plugin ",
      WEDGE_SECONDS,
-     "IWS wedge after a plugin restart"),
+     WEDGE_LABEL),
+    # A command sent to a plugin while it restarts goes nowhere. {plugin} in the
+    # cause is whatever (?P<plugin>...) found in the error, so only that plugin's
+    # own stop or start excuses it. No ^: at a server start the line is often
+    # joined to 'Loading plugin ...', written just before it. In one house's logs
+    # from August to December 2026 all 78 of these errors came within 7 seconds of
+    # that plugin's start (v2.8).
+    ("Indigo Server",
+     r"^unable to execute action -- device plugin (?P<plugin>.+?) not running\b",
+     "Application",
+     r'\b(?:Starting|Stopping|Reloading) plugin "{plugin} \d',
+     120,
+     "that plugin restarting"),
 ]
 
 # This script's own lines (its summary logged at WARNING until v2.5, and its
@@ -320,9 +383,20 @@ SELF_PREFIX = "Log Error Watch"
 # the local rules file.
 TEST_MARKERS = ()
 
+# Names made afresh every time something runs, such as the temporary file an
+# embedded script is written to: regexes, each folded to <name> in a signature,
+# so that one fault keeps one name however often it happens (v2.8). The words
+# shown keep the name. Empty here; a house lists its own in the local rules file.
+VARYING_NAMES = []
+
 # Optional house-only rules, read from beside this script on every run.
 LOCAL_RULES_FILE = "log_error_watch_local.py"
-LOCAL_RULE_NAMES = ("SERVER_NAMES", "EXPLAINED_BY", "RECOVERS", "MUTED", "TEST_MARKERS")
+LOCAL_RULE_NAMES = ("SERVER_NAMES", "EXPLAINED_BY", "RECOVERS", "MUTED", "TEST_MARKERS",
+                    "VARYING_NAMES")
+# What an entry of each is made of, part by part (v2.8): (s)ource, which may be empty
+# for any, (p)attern, (t)ext, and a (n)umber of seconds. One letter: no parts, just that.
+LOCAL_RULE_PARTS = {"SERVER_NAMES": "t", "EXPLAINED_BY": "spspnt", "RECOVERS": "sppn",
+                    "MUTED": "sp", "TEST_MARKERS": "t", "VARYING_NAMES": "p", "WEDGE_SECONDS": "n"}
 
 FETCH_LINES          = 3000    # the in-memory buffer is the real limit (~1300)
 CONTINUATION_SECONDS = 0.05    # a wrapped message arrives as rows ~1ms apart
@@ -330,7 +404,9 @@ MAX_PUSHOVER_LINES   = 4       # headline only; the email carries the rest
 PUSH_EXCERPT_CHARS   = 220     # of the logged text, cut at a word (was 90, mid-word)
 PUSHOVER_BODY_MAX    = 1024    # Pushover cuts silently above this
 PUSH_TRIMMED_NOTE    = "The rest is in your email."
+PUSH_WAITING_NOTE    = "The rest will follow at the next check."    # when no email went (v2.8)
 FEED_MESSAGE_CHARS   = 300
+EMAIL_MESSAGE_CHARS  = 4000    # of one error, in the email (v2.8; it had the feed's 300)
 
 # Errors a script has ALREADY pushed itself: (source substring, message regex,
 # label). The line must say so in its own words, which only the script that
@@ -372,6 +448,15 @@ ACCEPTED_MAY_QUIET = [
 # accepted, explained or muted into silence.
 PUSH_FAILED_MARKER   = "(Pushover NOT sent)"
 PUSH_FAILED_KEY      = "|<own push failed>|"
+
+# A slip in IndigoSecrets.py is one fault, though every script that reads the file
+# logs a line about it in words of its own (v2.8).
+SETTINGS_KEY         = "Settings file|<cannot be read>"
+# Until the file loads again there are no values to blank, so a password in a log
+# line would go out in the alert and into the state file. This stands in for what
+# an error says, under one key for each source (v2.8).
+WORDS_LEFT_OUT       = "Its words are left out while IndigoSecrets.py cannot be read."
+WORDS_LEFT_OUT_KEY   = "|<words left out>"
 
 # Indigo's own names for where a line came from, as a person would say them:
 # source -> (at the start of a sentence, inside one). Others are used as logged.
@@ -430,7 +515,10 @@ def _lvl(level):
 
 
 def log(message, level="INFO"):
-    indigo.server.log(f"[{datetime.now().strftime('%H:%M:%S.%f')[:-3]}] {message}", level=_lvl(level))
+    """Every line is blanked and in plain characters: one that quotes an exception holds
+    whatever that was handed (v2.8)."""
+    indigo.server.log(f"[{datetime.now().strftime('%H:%M:%S.%f')[:-3]}] {ascii_text(redact(message))}",
+                      level=_lvl(level))
 
 
 def _cfg(name, default):
@@ -462,13 +550,47 @@ def _parse(text):
 # message. Addresses and user names are left alone: they carry diagnosis, and a
 # short user name such as "indigo" would mangle every plugin id.
 _SECRET_NAME_RE = re.compile(r"PASS|TOKEN|KEY|SECRET|ACCOUNT|MPAN|MPRN|SERIAL|PIN|AUTH|"
-                             r"BEARER|PSK|CREDENTIAL", re.IGNORECASE)
+                             r"BEARER|PSK|CREDENTIAL|_WORD$", re.IGNORECASE)
+# A name inside a dictionary can be any word at all ("Shopping"), so there one of them
+# has to END it, and in the name of a dictionary or list ("ROOM_MAPPING") to end one of
+# its parts (v2.8). Those that only say who or where are never one.
+_SECRET_KEY_RE   = re.compile(r"(?:PASS(?:WORD|WD|PHRASE|CODE)?|PWD|TOKEN|KEY|SECRET|ACCOUNT|MPAN|"
+                              r"MPRN|SERIAL|PIN|AUTH|BEARER|PSK|CREDENTIAL)S?$", re.IGNORECASE)
+_WHO_OR_WHERE_RE = re.compile(r"(?:user|host)(?:_?name)?|name|login|email|ip|address|url|port",
+                              re.IGNORECASE)
+_URL_LOGIN_RE    = re.compile(r"(://[^\s/:@]*:)([^\s/]+)(?=@)")
 REDACTED = "<redacted>"
+
+
+def _credentials_in(value, named):
+    """The credentials in a setting's value: all of it under a name that says so (`named`),
+    less who and where; what any dictionary in it holds under such a name; and the password
+    of a login in an address (v2.8; it had to be plain text). JSON text is read as well. Which
+    of a ("user", "password") pair is the password it cannot tell, and bytes it does not read."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield from _credentials_in(item, bool(_SECRET_KEY_RE.search(str(key))) or (
+                named and not _WHO_OR_WHERE_RE.fullmatch(str(key))))
+    elif isinstance(value, (list, tuple, set)):
+        for item in value:
+            yield from _credentials_in(item, named)
+    elif isinstance(value, str):
+        if named:
+            yield value
+        for login in _URL_LOGIN_RE.finditer(value):
+            yield login.group(2)
+        if value.lstrip()[:1] in ("[", "{"):
+            try:
+                inside = json.loads(value)
+            except ValueError:
+                return
+            yield from _credentials_in(inside, named)
 
 
 def secret_values(module=None):
     """The credential values in IndigoSecrets (or `module`), longest first, so a
-    value that contains another is replaced whole."""
+    value that contains another is replaced whole. One of fewer than six characters is
+    left out: a four-figure PIN would blank half the numbers in the log."""
     if module is None:
         try:
             import IndigoSecrets as module
@@ -476,21 +598,40 @@ def secret_values(module=None):
             return ()
     out = set()
     for name in dir(module):
+        if name.startswith("_"):
+            continue
         value = getattr(module, name, None)
-        if not name.startswith("_") and _SECRET_NAME_RE.search(name) \
-                and isinstance(value, str) and len(value) >= 6:
+        if isinstance(value, str) and _SECRET_NAME_RE.search(name):
             out.add(value)
-    return tuple(sorted(out, key=len, reverse=True))
+        out.update(_credentials_in(value, any(map(_SECRET_KEY_RE.search, name.split("_")))))
+    return tuple(sorted((value for value in out if len(value) >= 6), key=len, reverse=True))
 
 
 SECRET_VALUES = secret_values()
 
 
-# A credential carried as a URL query parameter (v2.6). Only the value goes; the
-# parameter name and the rest of the URL stay, since they carry the diagnosis.
-_QUERY_SECRET_RE = re.compile(
-    r"([?&](?:token|access_token|user|key|apikey|api_key|password|passwd|pass|"
-    r"secret|auth|sig|signature)=)[^&\s\"'()<>]+", re.IGNORECASE)
+# A credential known by the way it is written, whether or not it is in IndigoSecrets:
+# in a URL query (v2.6), as the login in an address, in an Authorization or Cookie
+# header, and beside a name that says what it is (v2.8). Only the value goes; the rest
+# carries the diagnosis. Not known by its look: one whose name is only "key", one with
+# no digit in it after a plain "password: ", which may be ordinary words, and one with
+# a "/" in it in an address.
+_SECRET_WORDS = r"password|passwd|passphrase|passkey|pwd|psk|token|secret|api[_-]?key"
+_WRITTEN_SECRET_RES = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
+    r"([?&](?:token|access_token|user|key|api[_-]?key|appid|password|passwd|pass|secret|auth|sig|"
+    r"signature)=)[^&\s\"'()<>]+",
+    _URL_LOGIN_RE.pattern,
+    r"(\bauthorization\W{1,6}(?:bearer|basic|token)\s+|\bbearer\s+(?=\S*\d))[^\s\"',;]+",
+    r"(\bauthorization\W{1,6}digest\s+|\bcookie\W{1,6}(?=[^\s;=<]+=))[^\r\n]+",
+    # "password": "..." and password='...', as far as the quote that closes it
+    r"((?:" + _SECRET_WORDS + r"|(?<![a-z])pass)(?:[\"']\s*:\s*|\s*=\s*)([\"']))(?:\\.|(?!\2)[^\\])+",
+    # ... and in a text that is itself in quotes: \"password\": \"...\"
+    r"((?:" + _SECRET_WORDS + r"|(?<![a-z])pass)\\+[\"']\s*:\s*\\+[\"'])[^\"'\\]+",
+    # password=..., up to a blank or a form's next name: rather too much than too little
+    r"((?:" + _SECRET_WORDS + r")(?:=|\s*=\s*(?=[^\s\"'&<>]*\d)))[^\s\"'&<>]+",
+    # password: ... and Authorization: ..., where there is a digit in it
+    r"((?:" + _SECRET_WORDS + r"|authorization)[\"']?\s*:\s*[\"']?)(?=[^\s\"'<>]*\d)[^\s\"'<>]+",
+))
 
 
 def redact(text, values=None):
@@ -499,7 +640,9 @@ def redact(text, values=None):
     for value in (SECRET_VALUES if values is None else values):
         if value in text:
             text = text.replace(value, REDACTED)
-    return _QUERY_SECRET_RE.sub(lambda m: m.group(1) + REDACTED, text)
+    for pattern in _WRITTEN_SECRET_RES:
+        text = pattern.sub(lambda m: m.group(1) + REDACTED, text)
+    return text
 
 
 def scrub_state(state, values=None):
@@ -521,16 +664,6 @@ def scrub_state(state, values=None):
             changed += 1
         clean.setdefault(new_key, entry)
     state["signatures"] = clean
-    feed = state.get("feed")
-    if isinstance(feed, list):
-        for item in feed:
-            if isinstance(item, dict):
-                for field in ("message", "reason", "key"):
-                    if isinstance(item.get(field), str):
-                        scrubbed = redact(item[field], values)
-                        if scrubbed != item[field]:
-                            item[field] = scrubbed
-                            changed += 1
     return changed
 
 
@@ -565,17 +698,21 @@ def classify(src, type_val):
 
 _PATH_RE         = re.compile(r"(?<=\s)/\S+")
 _PLUGIN_ID_RE    = re.compile(r"\b[a-z][a-z0-9]*(?:\.[a-z0-9_\-]+){2,}\b")
-_NAMED_PLUGIN_RE = re.compile(r"(device plugin )(.+?)( not running)", re.I)
 _REFLECTOR_RE    = re.compile(r"reflector|indigodomo\.com", re.I)
+_SETTINGS_RE     = re.compile(r"IndigoSecrets\.py (?:could not|cannot) be read", re.I)
 # IWS logs "... for request <path> from <client>" -- but when the connection
 # has already gone there is no peer to name, so the line ends at "from " with
 # nothing after it. That is the ABANDONED-REQUEST case, i.e. the very fault
 # the address-bearing form was accepted as. Without this the same fault sits
 # in two buckets and a verdict on one says nothing about the other.
 _EMPTY_ADDR_RE   = re.compile(r"\bfrom\s*$")
+# In a quoted name a small number standing as a word is part of the name: 'Bedroom 1
+# Radiator' and 'Bedroom 2 Radiator' are two rooms (v2.8). Any other number varies.
+_QUOTED_NAME_RE  = re.compile(r"""(?<![A-Za-z0-9])(["'])([A-Za-z][A-Za-z0-9 ()&-]*)\1(?![A-Za-z0-9])""")
+_NAME_NUMBER_RE  = re.compile(r"(?<=[A-Za-z] )\d{1,2}(?![^ ])")
 
 
-def normalise(message):
+def normalise(message, keep_name_numbers=False):
     """Reduce a message to its FAULT, dropping the detail that merely varies.
 
     Normalising digits alone was not enough. One IWS wedge 500s a dozen
@@ -586,12 +723,23 @@ def normalise(message):
     placeholder as a present one.
 
     Applied to the KEY only. The displayed message keeps its real filename and
-    plugin name, so the email still says which one it was.
+    plugin name, so the email still says which one it was. keep_name_numbers is
+    for signature() alone: the merge asks whether two rows say the SAME thing,
+    and two rooms failing together do.
     """
-    text = _NAMED_PLUGIN_RE.sub(r"\1<plugin>\3", message)
+    text = message
+    for pattern in combined("VARYING_NAMES", _cfg("VARYING_NAMES", []),
+                            _cfg("_LOCAL_RULES", {})):
+        try:
+            text = re.sub(pattern, "<name>", text)
+        except (re.error, TypeError):
+            continue               # a malformed pattern folds nothing
     text = _PLUGIN_ID_RE.sub("<pluginid>", text)
     text = _PATH_RE.sub("<path>", text)
-    text = re.sub(r"\d+", "#", text)
+    kept = {name.start(2) + number.start()
+            for name in _QUOTED_NAME_RE.finditer(text)
+            for number in _NAME_NUMBER_RE.finditer(name.group(2))} if keep_name_numbers else ()
+    text = re.sub(r"\d+", lambda n: n.group() if n.start() in kept else "#", text)
     return _EMPTY_ADDR_RE.sub("from #.#.#.#", text)
 
 
@@ -599,7 +747,9 @@ def signature(base_src, message):
     """Collapse key: source + normalised first 80 chars.
 
     Digits are normalised in the KEY only, never in the displayed message, so
-    'regs 30220-30223' and 'regs 30216-30219' count as one problem.
+    'regs 30220-30223' and 'regs 30216-30219' count as one problem. Runs of blanks
+    count as one: a wrapped line has its line breaks and indents in memory, and
+    single blanks in the dated file (v2.8).
     """
     if _REFLECTOR_RE.search(message):
         # One outage speaks in four phrasings — "Unable to connect to
@@ -610,8 +760,14 @@ def signature(base_src, message):
     if PUSH_FAILED_MARKER in message:
         # Its own bucket, so a verdict or a record of the line that DID reach
         # Pushover says nothing about the one that did not.
-        return base_src + PUSH_FAILED_KEY + normalise(message)[:60]
-    return base_src + "|" + normalise(message)[:80]
+        return base_src + PUSH_FAILED_KEY + _key_words(message)[:60]
+    if _SETTINGS_RE.search(message):
+        return SETTINGS_KEY
+    return base_src + "|" + _key_words(message)[:80]
+
+
+def _key_words(message):
+    return re.sub(r"\s+", " ", normalise(message, keep_name_numbers=True))
 
 
 def may_quiet(base_src, message, rules=None):
@@ -636,6 +792,15 @@ def may_quiet(base_src, message, rules=None):
 def same_error(first, second, chars=60):
     """True when two rows are the SAME error recurring, not a wrapped tail."""
     return normalise(first)[:chars] == normalise(second)[:chars]
+
+
+def same_complaint(first, second):
+    """True when two rows say one thing about two things: 'Left Camera: no answer
+    on port 80' and 'Right Camera: no answer on port 80'. Judged by the text after
+    each one's first ': '. A wrapped tail carries on from the row before it, so
+    it never says the same again (v2.8)."""
+    one, other = (normalise(text).partition(": ")[2].strip() for text in (first, second))
+    return bool(one) and one == other
 
 
 def is_muted(base_src, message, muted):
@@ -694,8 +859,6 @@ def mark_recovered(records, rules=None):
             wanted = subjects(rec["msg"])
             for later in records[index + 1:]:
                 gap = (later["ts"] - rec["ts"]).total_seconds()
-                if gap < 0 and -3660 <= gap and rec["ts"].month == 10:
-                    gap = 0.0          # the October fold hour; rows are in log order
                 if gap < 0:
                     continue
                 if gap > window:
@@ -747,14 +910,15 @@ def mark_explained(records, rules=None):
             if src_match and src_match not in base:
                 continue
             try:
-                if not re.search(fail_pattern, rec["msg"], re.I):
-                    continue
+                failed = re.search(fail_pattern, rec["msg"], re.I)
             except re.error:
                 continue
+            if not failed:
+                continue
+            for name, found in failed.groupdict().items():
+                cause_pattern = cause_pattern.replace("{" + name + "}", re.escape(found or ""))
             for earlier in reversed(records[:index]):
                 gap = (rec["ts"] - earlier["ts"]).total_seconds()
-                if gap < 0 and -3660 <= gap and rec["ts"].month == 10:
-                    gap = 0.0      # the October fold hour; rows are in log order
                 if gap < 0:
                     continue
                 if gap > window:
@@ -774,6 +938,18 @@ def mark_explained(records, rules=None):
             if rec.get("explained"):
                 break
     return records
+
+
+def window_from(now, last_run, lookback_hours, overlap_minutes, max_hours):
+    """Where the alert window starts: lookback_hours ago, or further back when the
+    last run was longer ago than usual, to that run less the overlap and never more
+    than max_hours. last_run is None when there is no earlier run to go by. One
+    still to come (a clock put back) leaves the usual window."""
+    start = now - timedelta(hours=lookback_hours)
+    if last_run is None:
+        return start
+    return min(start, max(last_run - timedelta(minutes=overlap_minutes),
+                          now - timedelta(hours=max_hours)))
 
 
 def cause_read_seconds(rules, max_hours=None):
@@ -843,37 +1019,77 @@ def _is_fail_line(message):
     return False
 
 
+def well_formed(name, entry):
+    """True when an entry of the local file's list `name` is what the code that reads it
+    expects (v2.8). A slip in one of them used to stop every run."""
+    kinds = LOCAL_RULE_PARTS[name]
+    parts = [entry] if len(kinds) == 1 else entry
+    if not isinstance(parts, (list, tuple)) or len(parts) != len(kinds):
+        return False
+    for part, kind in zip(parts, kinds):
+        if kind == "n":
+            if isinstance(part, bool) or not isinstance(part, (int, float)) \
+                    or not 0 <= part < float("inf"):       # also refuses NaN
+                return False
+        elif kind == "s" and not part:
+            continue                                       # any source
+        elif not isinstance(part, str) or not part.strip():
+            return False
+        elif kind == "p":
+            try:
+                re.compile(part)
+            except Exception:                              # re.error, or a number too large for one
+                return False
+    return True
+
+
 def load_local_rules(path):
     """Read the optional house-only rules file. Returns (rules, problem).
 
-    rules maps each name in LOCAL_RULE_NAMES the file defines to a list; problem
-    is None, or a sentence saying why the file could not be used. The source is
-    compiled straight from disk, so no .pyc is written and an edit is seen on
-    the very next run.
+    rules maps each name in LOCAL_RULE_NAMES the file defines to a list, and
+    WEDGE_SECONDS to a number; problem is None, or a sentence saying what of the
+    file is not in use. The source is compiled straight from disk, so no .pyc is
+    written and an edit is seen on the very next run.
     """
     if not path or not os.path.exists(path):
         return {}, None
-    namespace = {}
+    file, namespace = os.path.basename(path), {}
+    unused = "so its extra rules are not in use this run"
     try:
         with open(path, encoding="utf-8") as fh:
             source = fh.read()
         exec(compile(source, path, "exec"), namespace)
     except Exception as exc:
-        return {}, f"{os.path.basename(path)} could not be read ({exc.__class__.__name__}: {exc})"
-    rules = {}
+        return {}, f"{file} could not be read ({exc.__class__.__name__}: {exc}), {unused}"
+    rules, slips = {}, []
     for name in LOCAL_RULE_NAMES:
         if name not in namespace:
             continue
         value = namespace[name]
         if not isinstance(value, (list, tuple)):
-            return {}, f"{os.path.basename(path)} sets {name} to something that is not a list"
-        rules[name] = list(value)
+            return {}, f"{file} sets {name} to something that is not a list, {unused}"
+        rules[name] = [entry for entry in value if well_formed(name, entry)]
+        slips += [f"{name} entry {n}" for n, entry in enumerate(value, 1)
+                  if not well_formed(name, entry)]
+    if "WEDGE_SECONDS" in namespace:
+        if well_formed("WEDGE_SECONDS", namespace["WEDGE_SECONDS"]):
+            rules["WEDGE_SECONDS"] = namespace["WEDGE_SECONDS"]
+        else:
+            slips.append("WEDGE_SECONDS")
+    if slips:
+        return rules, (f"{file} has a slip in {join_and(slips)}, so "
+                       f"{'that is' if len(slips) == 1 else 'those are'} left out and the rest is in use")
     return rules, None
 
 
 def combined(name, base, local_rules):
-    """This file's own list for name, followed by the local file's additions."""
-    return list(base or []) + list((local_rules or {}).get(name, []))
+    """This file's own list for name, followed by the local file's additions. The
+    restart rule takes the local file's WEDGE_SECONDS where it gives one (v2.8)."""
+    local_rules, base = local_rules or {}, list(base or [])
+    if name == "EXPLAINED_BY" and "WEDGE_SECONDS" in local_rules:
+        base = [(*rule[:4], local_rules["WEDGE_SECONDS"], *rule[5:])
+                if rule[5:] == (WEDGE_LABEL,) else rule for rule in base]
+    return base + list(local_rules.get(name, []))
 
 
 def drop_test_rows(rows, markers=TEST_MARKERS):
@@ -907,11 +1123,14 @@ def merge_continuations(rows, gap_seconds=CONTINUATION_SECONDS):
     message — was being welded into a composite that could never recur. Every
     burst therefore read as brand new and mailed. Comparing the normalised
     opening settles it: matching openings mean a repeat, so leave them apart.
+    Two ERRORS making one complaint about different things are left apart too
+    (v2.8): the second was filed under the first one's name, and could go unsaid.
 
     rows: dicts with TimeStamp / TypeStr / TypeVal / Message, oldest first.
     Returns records: {"ts", "src", "tv", "msg"}.
     """
     records = []
+    opened = ""                    # the row the last record began with, without its tails
     for row in rows:
         ts = row.get("TimeStamp")
         if not isinstance(ts, datetime):
@@ -924,18 +1143,19 @@ def merge_continuations(rows, gap_seconds=CONTINUATION_SECONDS):
         if records:
             prev = records[-1]
             delta = (ts - prev["ts"]).total_seconds()
-            if delta < 0 and -3660 <= delta and ts.month == 10:
-                delta = 0.0            # the October fold hour; the log is in order
             prev_subj, cur_subj = subjects(prev["msg"]), subjects(msg)
             if (prev["src"] == src
                     and 0 <= delta <= gap_seconds
                     and not same_error(msg, prev["msg"])
                     # A wrapped tail never names a different quoted device...
                     and not (prev_subj and cur_subj and not (prev_subj & cur_subj))
-                    # ...and never itself reads as a failure line of its own.
-                    and not _is_fail_line(msg)):
+                    # ...never itself reads as a failure line of its own...
+                    and not _is_fail_line(msg)
+                    # ...and never says the same again of something else.
+                    and not (classify(src, tv)[1] == "error" and same_complaint(opened, msg))):
                 prev["msg"] = f"{prev['msg']} {msg}"
                 continue
+        opened = msg
         records.append({"ts": ts, "src": src, "tv": tv, "msg": msg})
     return records
 
@@ -959,6 +1179,7 @@ def collapse(records, muted=None, self_prefix=SELF_PREFIX):
                 "key":     key,
                 "source":  base,
                 "message": rec["msg"][:_cfg("FEED_MESSAGE_CHARS", 300)],
+                "in_full": rec["msg"],         # this run's email only: never stored (v2.8)
                 "level":   level,
                 "count":   1,
                 "first":   rec["ts"],
@@ -973,6 +1194,7 @@ def collapse(records, muted=None, self_prefix=SELF_PREFIX):
             if rec["ts"] >= entry["last"]:
                 # The time shown is the newest, so the words are too (v2.7).
                 entry["message"] = rec["msg"][:_cfg("FEED_MESSAGE_CHARS", 300)]
+                entry["in_full"] = rec["msg"]
             entry["last"] = max(entry["last"], rec["ts"])
             entry["first"] = min(entry["first"], rec["ts"])
             entry["recovered"] += 1 if rec.get("recovered") else 0
@@ -996,11 +1218,53 @@ def collapse(records, muted=None, self_prefix=SELF_PREFIX):
     return out
 
 
-def fresh_count(entry, prev):
-    """How many of this window's occurrences are NEWER than the last run saw.
+def slip_line(slip):
+    """This watch's own line about a settings file that will not load: the kind of
+    error and the line it is on, never its text, which may hold a password."""
+    kind, line = slip
+    where = f"{kind} at line {line}" if line else kind
+    return (f"Log Error Watch: IndigoSecrets.py could not be read ({where}). Until it is put "
+            "right, alerts go by Pushover only and leave out the words of anything new")
 
-    The window deliberately overlaps the run cadence (1.5 h vs hourly), so a
-    naive `prev + current` double-counts every event the overlap sees twice.
+
+def leave_out_words(current, known, own_line):
+    """This window's signatures without the words of any that nobody has checked,
+    for a run that has no values to blank (v2.8).
+
+    A fault already on record keeps the words stored for it, which were blanked
+    when they were stored. Any other error is told as one fault for its source,
+    WORDS_LEFT_OUT in place of what it says. What would not be told (a warning, or
+    a line a rule accounts for) is left out altogether. The first run that has the
+    file again looks back over all of it (last_full_run, in main)."""
+    out = {}
+    levels = _cfg("ALERT_LEVELS", ("error",))
+    for key, entry in current.items():
+        entry.pop("in_full", None)             # nobody has checked it for a password
+        held = known.get(key)
+        if key == SETTINGS_KEY:
+            entry["message"] = own_line        # never another script's words for it
+            out[key] = entry
+        elif isinstance(held, dict):
+            entry["message"] = str(held.get("message") or WORDS_LEFT_OUT)
+            out[key] = entry
+        elif entry["level"] in levels and (PUSH_FAILED_KEY in key
+                                           or not (entry["muted"] or entry["quiet"])):
+            key = entry["source"] + WORDS_LEFT_OUT_KEY
+            one = out.get(key)
+            if one is None:
+                out[key] = dict(entry, key=key, message=WORDS_LEFT_OUT, reason="", muted=False,
+                                recovered_all=False, explained_all=False, quiet=False)
+                continue
+            one["count"] += entry["count"]
+            one["last"]  = max(one["last"], entry["last"])
+            one["times"] = one["times"] + entry["times"]
+    return out
+
+
+def fresh_times(entry, prev):
+    """When this window's occurrences NEWER than the last run saw came, or all of
+    them when no run has seen this signature.
+
     Compared at full precision, so a burst inside one second is not counted
     again next run -- last_seen is truncated to the second."""
     prev_last = None
@@ -1011,9 +1275,14 @@ def fresh_count(entry, prev):
             prev_last = datetime.strptime(prev["last_seen"], ISO)
     except (ValueError, TypeError):
         prev_last = None
-    if prev_last is None:
-        return entry["count"]
-    return sum(1 for t in entry.get("times", []) if t > prev_last)
+    return [t for t in entry.get("times", []) if prev_last is None or t > prev_last]
+
+
+def fresh_count(entry, prev):
+    """How many of them there are. The window deliberately overlaps the run cadence
+    (1.5 h vs hourly), so a naive `prev + current` double-counts every event the
+    overlap sees twice."""
+    return len(fresh_times(entry, prev))
 
 
 def explained_since_alert(prev):
@@ -1067,12 +1336,11 @@ def decide(current, known, now, quiet_hours=QUIET_HOURS,
     """Split this window's signatures into (new, unresolved).
 
     new        — never seen, or last seen longer ago than quiet_hours, or a
-                 previous alert whose delivery failed (pending), or (v2.2)
-                 never alerted, excused by a rule in some run since it was
-                 first seen, and back now with fresh occurrences no rule
-                 explains.
+                 previous alert whose delivery failed (pending), or (v2.8) on
+                 record but never alerted, with fresh occurrences now that
+                 nothing excuses.
     unresolved — alerted before, still occurring, and last alerted longer ago
-                 than re_alert_hours.
+                 than re_alert_hours, or that alert could not be sent.
 
     Each entry returned also carries "kind", which is what the message says:
       new        never seen before (or never delivered);
@@ -1082,16 +1350,17 @@ def decide(current, known, now, quiet_hours=QUIET_HOURS,
       unresolved recurred MORE THAN ONCE since the last alert ("since_alert");
       again      recurred once since the last alert.
 
-    Anything seen during the seed run carries no alerted_at and is therefore
-    neither: it is the estate's existing background, by definition not news.
-    The exception is a signature a rule has excused (explained_since_alert):
-    it has no alerted_at because a rule excused it, not because it is
-    background, so when it comes back unexplained with fresh occurrences it is
-    new (v2.2). Fresh only: a run that sees again what an earlier run saw,
-    without its cause, sends nothing, and the fact that a rule excused it is
-    kept for the next run. A signature already alerted keeps the re-alert rule
-    below: excused or not, it pages again only once re_alert_hours have passed
-    since that alert.
+    A record can be there with nobody told: a rule excused the signature, its
+    own source answered it, a mute held it, or it was only a warning. None of
+    that says anything about an error nothing excuses, so its first fresh
+    occurrence is new (v2.8; v2.2 did this for a rule's excuse alone). Fresh
+    only: a run that sees again what an earlier run saw, without its cause,
+    sends nothing. The exception is what the very first run found, marked
+    "baseline": it is the estate's existing background, by definition not news,
+    until a rule excuses it and it comes back without one
+    (explained_since_alert). A signature already alerted keeps the re-alert
+    rule below: excused or not, it pages again only once re_alert_hours have
+    passed since that alert.
 
     A signature every occurrence of which was answered by its own source is
     neither either — see mark_recovered. Nor is one the triage ledger holds as
@@ -1123,7 +1392,8 @@ def decide(current, known, now, quiet_hours=QUIET_HOURS,
             cur["kind"] = "new"
             new.append(cur)
             continue
-        if prev.get("pending"):
+        alerted = _parse(prev.get("alerted_at"))
+        if prev.get("pending") and alerted is None:
             cur["kind"] = "new"
             new.append(cur)
             continue
@@ -1137,12 +1407,13 @@ def decide(current, known, now, quiet_hours=QUIET_HOURS,
             cur["quiet_days"] = max(1, int(round((now - last_seen).total_seconds() / 86400.0)))
             new.append(cur)
             continue
-        alerted = _parse(prev.get("alerted_at"))
-        if alerted is None and explained_since_alert(prev) and fresh_count(cur, prev) > 0:
+        if (alerted is None and (explained_since_alert(prev) or not prev.get("baseline"))
+                and fresh_count(cur, prev) > 0):
             cur["kind"] = "new"
             new.append(cur)
             continue
-        if alerted is not None and (now - alerted) > timedelta(hours=re_alert_hours):
+        if alerted is not None and (prev.get("pending")
+                                    or (now - alerted) > timedelta(hours=re_alert_hours)):
             try:
                 since = (int(prev.get("count", 0)) + fresh_count(cur, prev)
                          - int(prev["count_at_alert"]))
@@ -1153,6 +1424,38 @@ def decide(current, known, now, quiet_hours=QUIET_HOURS,
             unresolved.append(cur)
     new.sort(key=lambda e: (-e["count"], e["source"]))
     unresolved.sort(key=lambda e: (-e["count"], e["source"]))
+    return new, unresolved
+
+
+def undelivered(known, current, muted, accepted, may_quiet_rules=None):
+    """Alerts that could not be sent and whose lines are older than this window, as
+    (new, unresolved) entries for compose().
+
+    decide() tries a pending alert again only while the window still holds a line of
+    it, one run or two: an outage longer than that lost it (v2.8). What is said comes
+    from the record. A mute, or an acceptance that may quieten it, made since then is
+    an answer, so it is dropped."""
+    new, unresolved = [], []
+    for key, prev in known.items():
+        if key in current or not prev.get("pending"):
+            continue
+        source, message = str(prev.get("source") or ""), str(prev.get("message") or "")
+        total, owed = int(prev.get("count") or 0), prev.get("owed") or {}
+        if PUSH_FAILED_KEY not in key and (
+                is_muted(source, message, muted)
+                or (key in accepted and may_quiet(source, message, may_quiet_rules))):
+            prev["pending"] = False
+            continue
+        since = max(1, total - int(prev.get("count_at_alert") or 0))
+        entry = {"key": key, "source": source, "message": message,
+                 "count": max(1, total - int(owed.get("after") or 0)),
+                 "first": _parse(owed.get("from") or prev.get("first_seen")),
+                 "last": _parse(prev.get("last_seen"))}
+        if _parse(prev.get("alerted_at")) is None:
+            new.append(dict(entry, kind="new"))
+        else:
+            unresolved.append(dict(entry, kind="unresolved" if since > 1 else "again",
+                                   since_alert=since))
     return new, unresolved
 
 
@@ -1277,31 +1580,33 @@ def _fetch_from_files(window_start, now):
 def _fetch_rows(window_start, read_start, now, fetch_lines):
     """(rows from read_start on, oldest first; whether the window came from the files).
 
-    The buffer is read first, from read_start. Where it does not reach the alert
-    window, everything comes from the dated files, from read_start, as the window
-    alone did before v2.2. Where it reaches the window but not read_start, the
-    window still comes from the buffer and only the older rows, which can only
-    ever be causes, come from the files. A file that cannot be read gives no
-    rows, so a cause it held excuses nothing: the error pages."""
+    The buffer is read first, from read_start. Where it does not reach back that
+    far, the rows older than its first one come from the dated files and the rest
+    stay as the buffer has them. Until v2.8 a buffer that started inside the alert
+    window was dropped for the files alone; a window that reaches back over a
+    stoppage makes that common. A file that cannot be read gives no rows, so a
+    cause it held excuses nothing: the error pages."""
     rows, truncated = _fetch_from_buffer(read_start, fetch_lines)
     if not truncated:
         return rows, False
-    if not rows or rows[0]["TimeStamp"] > window_start:
+    if not rows:
         return _fetch_from_files(read_start, now), True
     earliest = rows[0]["TimeStamp"]
-    older = [r for r in _fetch_from_files(read_start, earliest) if r["TimeStamp"] < earliest]
-    return older + rows, False
+    # The files keep milliseconds, so the row the buffer starts with must not
+    # look older there than it does here and be read twice.
+    before = earliest.replace(microsecond=earliest.microsecond // 1000 * 1000)
+    older = [r for r in _fetch_from_files(read_start, earliest) if r["TimeStamp"] < before]
+    return older + rows, earliest > window_start
 
 
 # ======================================
 # STATE
 # ======================================
 def load_state(path):
-    """A MISSING file is the normal first run. A CORRUPT file is not — a
-    silent re-seed there converts every currently-firing fault into permanent
-    baseline and nothing ever alerts on it again. So corruption is loud
-    (ERROR, which itself lands in the next run's window), and the bad file is
-    kept beside the script for inspection rather than overwritten."""
+    """A CORRUPT file is loud (ERROR, which itself lands in this run's window or
+    the next one's), and is kept beside the script for inspection rather than
+    overwritten. Whether an empty state means a first run is first_run()'s to
+    say, never this function's (v2.8)."""
     try:
         with open(path, encoding="utf-8") as fh:
             data = json.load(fh)
@@ -1321,12 +1626,30 @@ def _quarantine_state(path, why):
     try:
         aside = path + ".corrupt-" + datetime.now().strftime("%Y%m%d-%H%M%S")
         os.replace(path, aside)
-        kept = f" — bad file kept at {os.path.basename(aside)}"
+        kept = f". The bad file is kept as {os.path.basename(aside)}"
     except OSError:
         pass
-    log(f"Log Error Watch: state file {why}. RE-SEEDING: every fault firing "
-        f"right now becomes baseline and will NOT alert until it goes quiet "
-        f"and returns{kept}", level="ERROR")
+    log(f"Log Error Watch: state file {why}, so a new one is started and errors "
+        f"already told may be told again{kept}", level="ERROR")
+
+
+def first_run(state_path, ledger_path):
+    """True only when nothing shows this watch has run here before, for then what
+    it finds is the background and nobody is told of it.
+
+    A state file that was damaged, removed or has lost its date is not that: what
+    is failing at the moment it went would be held as background and never told
+    (v2.8). The signs of an earlier run are the file itself, a copy put aside as
+    damaged, and the triage ledger, which is written from this watch's own
+    findings. A folder that will not say counts as a sign: better told twice than
+    not at all."""
+    if os.path.exists(state_path) or os.path.exists(ledger_path):
+        return False
+    folder, name = os.path.split(os.path.abspath(state_path))
+    try:
+        return not any(n.startswith(name + ".corrupt-") for n in os.listdir(folder))
+    except OSError:
+        return False
 
 
 def save_state(path, state):
@@ -1411,19 +1734,20 @@ def send_email(recipient, subject, body):
 
 _ASCII_SWAPS = {
     "\u2014": "-", "\u2013": "-", "\u2026": "...", "\u2018": "'", "\u2019": "'",
-    "\u201c": '"', "\u201d": '"', "\xb0": " degrees", "\xa0": " ",
+    "\u201c": '"', "\u201d": '"', "\xb0C": " degrees C", "\xb0F": " degrees F",
+    "\xb0": " degrees", "\xa0": " ",
 }
 _NUMBER_WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven",
                  "eight", "nine", "ten", "eleven", "twelve")
 
 
 def ascii_text(text):
-    """Plain ASCII for Pushover: typographic characters become their keyboard
-    equivalents and anything else that is not ASCII becomes '?'."""
+    """Plain ASCII, and the pound sign, for a push, an email or the log: typographic
+    characters become their keyboard equivalents and anything else becomes '?'."""
     text = str(text or "")
     for odd, plain in _ASCII_SWAPS.items():
         text = text.replace(odd, plain)
-    return text.encode("ascii", "replace").decode("ascii")
+    return "".join(c if c < "\x80" or c == "\u00a3" else "?" for c in text)
 
 
 def number_word(n):
@@ -1456,6 +1780,18 @@ def clock(dt):
     hour = dt.hour % 12 or 12
     suffix = "am" if dt.hour < 12 else "pm"
     return f"{hour}{suffix}" if dt.minute == 0 else f"{hour}:{dt.minute:02d}{suffix}"
+
+
+def on_day(dt):
+    """'on 15 December'."""
+    return f"on {dt.day} {dt.strftime('%B')}"
+
+
+def between(first, last):
+    """'10am and 11:30am on 15 December', or both days when they are two."""
+    if first.date() == last.date():
+        return f"{clock(first)} and {clock(last)} {on_day(last)}"
+    return f"{clock(first)} {on_day(first)} and {clock(last)} {on_day(last)}"
 
 
 def excerpt(message, limit=None):
@@ -1520,6 +1856,8 @@ def item_sentence(entry, default_kind="new"):
         lead = f"An error from {source} has happened again once since the last alert"
     else:
         lead = f"{Source} has logged a new error {often}"
+    if entry["message"] == WORDS_LEFT_OUT:
+        return f"{lead}. {WORDS_LEFT_OUT}"
     plain = plain_words(entry["source"], entry["message"])
     if plain:
         return f"{lead}: {plain}."
@@ -1551,11 +1889,12 @@ def headline(new, unresolved):
     return join_and(bits)
 
 
-def push_body(paragraphs, left_out=False, limit=None):
-    """Whole paragraphs up to Pushover's limit, and a line saying so whenever
-    anything was left out. Never a sentence cut in half."""
+def push_body(paragraphs, left_out=False, limit=None, note=None):
+    """(the text, how many of the paragraphs are in it): whole paragraphs up to
+    Pushover's limit, and a line saying so whenever anything was left out. Never a
+    sentence cut in half."""
     limit = limit or _cfg("PUSHOVER_BODY_MAX", 1024)
-    note  = _cfg("PUSH_TRIMMED_NOTE", "The rest is in your email.")
+    note  = note or _cfg("PUSH_TRIMMED_NOTE", "The rest is in your email.")
     kept = []
     for para in paragraphs:
         trial = "\n".join(kept + [para])
@@ -1566,50 +1905,79 @@ def push_body(paragraphs, left_out=False, limit=None):
     if not kept and paragraphs:
         kept = [excerpt(paragraphs[0], limit - len(note) - 8)]
         left_out = True
+    named = len(kept)
     if left_out:
         kept.append(note)
-    return "\n".join(kept)
+    return "\n".join(kept), named
+
+
+def push_alone(new, unresolved):
+    """(the push's text when no email went with it, the keys of the errors it names).
+    There is no email to send the reader to, so the rest are not told yet (v2.8)."""
+    sentences = ([item_sentence(e, "new") for e in new]
+                 + [item_sentence(e, "unresolved") for e in unresolved])
+    limit = _cfg("MAX_PUSHOVER_LINES", 4)
+    text, named = push_body(sentences[:limit], left_out=len(sentences) > limit,
+                            note=_cfg("PUSH_WAITING_NOTE",
+                                      "The rest will follow at the next check."))
+    return text, {e["key"] for e in (new + unresolved)[:named]}
+
+
+def in_full(entry):
+    """An error's own words for the email, whole; of a very long one its start and its
+    end, where a traceback gives the reason (v2.8). An entry made from the state file
+    has only the FEED_MESSAGE_CHARS kept there. What is cut says so."""
+    said = entry.get("in_full")
+    if said is None:
+        said = str(entry["message"])
+        return said + (" ..." if len(said) >= _cfg("FEED_MESSAGE_CHARS", 300) else "")
+    limit = _cfg("EMAIL_MESSAGE_CHARS", 4000)
+    if len(said) <= limit:
+        return said
+    return (f"{said[:limit // 2]}\n... ({len(said) - limit // 2 * 2} characters left out) ...\n"
+            f"{said[-(limit // 2):]}")
 
 
 def compose(new, unresolved, window_start, now):
     """Return (pushover_title, pushover_body, email_subject, email_body).
 
     Pushover: a title that carries the answer and one sentence per error, ASCII
-    only. Email: the same sentences, then the log lines as they were written."""
+    only. Email: the same sentences, then the log lines themselves, in ASCII too."""
     items = [(e, "new") for e in new] + [(e, "unresolved") for e in unresolved]
     what  = headline(new, unresolved)
     limit = _cfg("MAX_PUSHOVER_LINES", 4)
 
     sentences = [item_sentence(e, kind) for e, kind in items]
-    p_body = push_body(sentences[:limit], left_out=len(sentences) > limit)
+    p_body = push_body(sentences[:limit], left_out=len(sentences) > limit)[0]
     if len(items) == 1:
         p_title = f"{server_name()} log: {what} from {source_words(items[0][0]['source'])[1]}"
     else:
         p_title = f"{server_name()} log: {what}"
 
     plural = len(items) != 1
-    detail = [f"The {server_name()} log shows {what} between {clock(window_start)} and "
-              f"{clock(now)} on {now.day} {now.strftime('%B')}.", ""]
+    detail = [f"The {server_name()} log shows {what} between {between(window_start, now)}.", ""]
     detail += sentences
     detail += ["", "The log line" + ("s themselves:" if plural else " itself:"), ""]
     for entry, _kind in items:
         count = int(entry.get("count", 1))
         first, last = entry.get("first"), entry.get("last")
-        if not (isinstance(first, datetime) and isinstance(last, datetime)):
-            when = f"logged {times_word(count)}"
-        elif count > 1 and clock(first) != clock(last):
-            when = f"logged {times_word(count)} between {clock(first)} and {clock(last)}"
-        else:
-            when = f"logged {times_word(count)} at {clock(last)}"
+        when = f"logged {times_word(count)}"
+        if isinstance(first, datetime) and isinstance(last, datetime):
+            today = first.date() == last.date() == now.date()
+            if count > 1 and (first.date(), clock(first)) != (last.date(), clock(last)):
+                when += " between " + (f"{clock(first)} and {clock(last)}" if today
+                                       else between(first, last))
+            else:
+                when += f" at {clock(last)}" + ("" if today else f" {on_day(last)}")
         detail.append(f"{entry['source']}, {when}:")
-        for raw_line in str(entry["message"]).splitlines() or [""]:
+        for raw_line in in_full(entry).splitlines() or [""]:
             detail.append(f"    {raw_line}")
         detail.append("")
 
     return (ascii_text(p_title)[:250],
             p_body,
             ascii_text(f"{server_name()} log: {what}"),
-            "\n".join(detail).rstrip() + "\n")
+            ascii_text("\n".join(detail).rstrip() + "\n"))
 
 
 # ======================================
@@ -1617,30 +1985,61 @@ def compose(new, unresolved, window_start, now):
 # ======================================
 def main(dry_run=False, quiet=False):
     now = datetime.now()
+    slip = _cfg("_settings_slip", None)
+    if slip:
+        # Said before the log is read, so that this run can tell it.
+        log(slip_line(slip), level="ERROR")
     lookback   = _cfg("LOOKBACK_HOURS", 1.5)
     state_path = _cfg("STATE_PATH", None) or os.path.join(
         os.path.dirname(indigo.server.getInstallFolderPath()),
         "Python Scripts", "log_error_watch_state.json")
+    ledger_path = _cfg("TRIAGE_LEDGER_PATH", None) or os.path.join(
+        os.path.dirname(state_path), _cfg("TRIAGE_LEDGER_FILE", "error_triage_state.json"))
+    # Read before the log: it says how far back this run has to look (v2.8).
+    had_file = os.path.exists(state_path)
+    state = load_state(state_path)
+    # A record that is not one would stop every run before it could tell anything.
+    known = {k: v for k, v in state.get("signatures", {}).items() if isinstance(v, dict)}
+    seeding = first_run(state_path, ledger_path)
+    if not (seeding or had_file):
+        log("Log Error Watch: its state file is gone, so a new one is started and errors "
+            "already told may be told again", level="WARNING")
+    if "last_full_run" not in state:
+        # Written before v2.8, which marks what the first run found. An error first
+        # seen no later than that run is that background still, if nobody was told.
+        seeded = str(state.get("seeded_at") or "")
+        for prev in known.values():
+            if prev.get("level") == "error" and str(prev.get("first_seen")) <= seeded:
+                prev["baseline"] = True
     local_path = _cfg("LOCAL_RULES_PATH", None) or os.path.join(
         os.path.dirname(state_path), _cfg("LOCAL_RULES_FILE", LOCAL_RULES_FILE))
     local, problem = load_local_rules(local_path)
     globals()["_LOCAL_RULES"] = local   # _is_fail_line reads it during the merge
     if problem:
-        log(f"Log Error Watch: {problem}, so its extra rules are not in use this run",
-            level="WARNING")
+        log(f"Log Error Watch: {problem}", level="WARNING")
     muted      = combined("MUTED", _cfg("MUTED", []), local)
     explained_by = combined("EXPLAINED_BY", _cfg("EXPLAINED_BY", []), local)
-    window_start = now - timedelta(hours=lookback)
+    full_run = _parse(state.get("last_full_run") or state.get("last_run"))
+    window_start = window_from(now, full_run, lookback,
+                               _cfg("CATCH_UP_OVERLAP_MINUTES", 30),
+                               _cfg("CATCH_UP_MAX_HOURS", 24))
     # Causes are read back further than alerts (v2.2): as far as the longest
     # rule window reaches before the window's start.
     read_start = window_start - timedelta(seconds=cause_read_seconds(explained_by))
 
     rows, from_files = _fetch_rows(window_start, read_start, now, _cfg("FETCH_LINES", 3000))
+    if from_files and not rows:
+        # Not one line from either place is no quiet hour: nothing was looked at. With
+        # last_run left as it was, whatever watches that date speaks up, and the next
+        # run that can read the log looks back over this one (v2.8).
+        log("Log Error Watch: no line of the event log could be read, from memory or from "
+            "the dated files, so this run has checked nothing", level="ERROR")
+        return
     if from_files:
         # Normal for 1.5 h after every server start (the buffer only reaches
         # back to boot), so INFO — unless the files came back empty too.
         log("Log Error Watch: event-log buffer did not reach back far enough "
-            "for the window — read the dated log files instead",
+            "for the window, so the rest was read from the dated log files",
             level="INFO" if any(r["TimeStamp"] >= window_start for r in rows) else "WARNING")
 
     # Recovery is decided BEFORE collapse, because it needs the info rows that
@@ -1660,43 +2059,53 @@ def main(dry_run=False, quiet=False):
     # A line whose own text says its script has already pushed it (v2.1).
     records = mark_self_reported(records, _cfg("SELF_REPORTED", []))
     current = collapse(records[len(cause_records):], muted)
-    state = load_state(state_path)
-    known = state.get("signatures", {})
-    seeding = not state.get("seeded_at")
-
-    if seeding:
-        new, unresolved = [], []
+    if slip:
+        current = leave_out_words(current, known, slip_line(slip))
     else:
-        ledger_path = _cfg("TRIAGE_LEDGER_PATH", None) or os.path.join(
-            os.path.dirname(state_path),
-            _cfg("TRIAGE_LEDGER_FILE", "error_triage_state.json"))
-        accepted = load_accepted(ledger_path, now, _cfg("ACCEPT_EXPIRY_DAYS", 30))
-        new, unresolved = decide(current, known, now,
-                                 _cfg("QUIET_HOURS", 24),
-                                 _cfg("RE_ALERT_HOURS", 24),
-                                 _cfg("ALERT_LEVELS", ("error",)),
-                                 accepted,
-                                 _cfg("ACCEPTED_MAY_QUIET", []))
+        # What earlier runs could name only by its source is read again here.
+        for key in [k for k in known if k.endswith(WORDS_LEFT_OUT_KEY)]:
+            known.pop(key)
+
+    accepted = load_accepted(ledger_path, now, _cfg("ACCEPT_EXPIRY_DAYS", 30))
+    new, unresolved = decide(current, known, now,
+                             _cfg("QUIET_HOURS", 24),
+                             _cfg("RE_ALERT_HOURS", 24),
+                             _cfg("ALERT_LEVELS", ("error",)),
+                             accepted,
+                             _cfg("ACCEPTED_MAY_QUIET", []))
+    background = set()
+    if seeding:
+        # What the first run ever would have told is the background instead.
+        background = {e["key"] for e in new + unresolved}
+        new, unresolved = [], []
+    late_new, late_unresolved = undelivered(known, current, muted, accepted,
+                                            _cfg("ACCEPTED_MAY_QUIET", []))
+    new, unresolved = late_new + new, late_unresolved + unresolved
     accepted_now = sum(1 for e in current.values() if e.get("accepted"))
 
-    delivered = False
+    alerted_keys = {e["key"] for e in new + unresolved}
+    told = set()
     if new or unresolved:
-        p_title, p_body, e_subject, e_body = compose(new, unresolved, window_start, now)
+        since = min([window_start] + [e["first"] for e in late_new + late_unresolved if e["first"]])
+        p_title, p_body, e_subject, e_body = compose(new, unresolved, since, now)
         recipient = _cfg("LOG_WATCH_EMAIL", "") or _cfg("DIGEST_EMAIL", "")
         if dry_run:
-            log(f"Log Error Watch DRY RUN — would send:\n{p_title}\n{p_body}")
-            delivered = True
+            log(f"Log Error Watch DRY RUN, would send:\n{p_title}\n{p_body}")
         else:
+            # The email first: it holds every error, the push only what fits. Without it
+            # the push must not point to it, and only what the push names is told (v2.8).
+            mailed, named = send_email(recipient, e_subject, e_body), alerted_keys
+            if not mailed:
+                p_body, named = push_alone(new, unresolved)
             pushed = send_pushover(p_title, p_body)
-            mailed = send_email(recipient, e_subject, e_body)
-            delivered = pushed or mailed
-            if not delivered:
-                log("Log Error Watch: both Pushover and email failed — will "
-                    "retry these next run", level="ERROR")
+            if pushed or mailed:
+                told = named
+            else:
+                log("Log Error Watch: both Pushover and email failed, so these will "
+                    "be tried again at the next run", level="ERROR")
 
     # Merge this window into the state. alerted_at moves ONLY on a real
     # delivery, so an outage retries next hour instead of swallowing the alert.
-    alerted_keys = {e["key"] for e in new + unresolved}
     for key, entry in current.items():
         prev = known.get(key, {})
         # Only events NEWER than the last run's last_seen are new: see
@@ -1734,6 +2143,9 @@ def main(dry_run=False, quiet=False):
             "explained_since_alert": (bool(entry.get("explained_all"))
                                       or explained_since_alert(prev)),
             "reason":     entry.get("reason") or "",
+            # Written by the first run ever and carried on: this error was there
+            # before the watch was, so nobody was told and it is not news (v2.8).
+            "baseline":   bool(prev.get("baseline")) or key in background,
             "alerted_at": prev.get("alerted_at"),
             # The running count when the last alert went, so the next one can
             # say how often it has happened SINCE ("once" or "still unresolved").
@@ -1748,22 +2160,28 @@ def main(dry_run=False, quiet=False):
             # saying "stop telling me".
             "pending":    (bool(prev.get("pending")) and not entry.get("muted")
                            and not entry.get("accepted")),
+            # What the alert still to be sent is about, for a run that no longer sees
+            # its lines: when they began, and the running count before them (v2.8).
+            "owed":       prev.get("owed") if prev.get("pending") else None,
         }
-        if key in alerted_keys:
-            if delivered and not dry_run:
-                record["alerted_at"] = _fmt(now)
-                record["count_at_alert"] = record["count"]
-                record["pending"] = False      # delivered: nothing left to retry (v1.4)
-                record["explained_since_alert"] = False   # told now (v2.2)
-            elif not dry_run:
-                record["pending"] = True
-                record["alerted_at"] = prev.get("alerted_at")
+        if key in alerted_keys and key not in told:
+            record["pending"] = True
+            times = fresh_times(entry, prev) or entry["times"]
+            record["owed"] = record["owed"] or {"from": _fmt(min(times)),
+                                                "after": record["count"] - len(times)}
         known[key] = record
+    for key in told:                   # in this window, or owed from an earlier run
+        known[key].update(alerted_at=_fmt(now), count_at_alert=int(known[key].get("count") or 0),
+                          pending=False,                 # nothing left to retry (v1.4)
+                          explained_since_alert=False)   # told now (v2.2)
 
     prune(known, now, _cfg("FORGET_DAYS", 30))
     state["version"]    = 1
     state["signatures"] = known
     state["last_run"]   = _fmt(now)
+    # The last run that had the settings file. The first one to have it again looks
+    # back over those that had to leave words out.
+    state["last_full_run"] = _fmt(full_run if slip else now)
     state["seeded_at"]  = state.get("seeded_at") or _fmt(now)
     state["feed"]       = build_feed(current, now)
     if not dry_run:
@@ -1771,7 +2189,7 @@ def main(dry_run=False, quiet=False):
 
     if seeding:
         log(f"Log Error Watch: seeded {len(current)} signatures from the last "
-            f"{lookback:g}h — nothing alerted on a first run")
+            f"{lookback:g}h, nothing alerted on a first run")
     elif new or unresolved:
         log(f"Log Error Watch: {len(new)} new, {len(unresolved)} unresolved "
             f"(from {len(current)} signatures in window)")
@@ -1795,7 +2213,7 @@ def _run():
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except (OSError, IOError):
-            log("Log Error Watch: another run is in progress — skipping")
+            log("Log Error Watch: another run is in progress, so this one is skipped")
             handle.close()
             return
     try:

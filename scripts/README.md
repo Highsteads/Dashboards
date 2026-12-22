@@ -95,21 +95,28 @@ Credentials come from `IndigoSecrets.py` (`PUSHOVER_USER_TOKEN`,
 An error that a rule in `EXPLAINED_BY` accounts for (a web server error just
 after a plugin restart, say) is shown as explained and not sent, but only
 while the line that explains it is really in the log, inside the rule's own
-window. The watch sends what it finds in the last 90 minutes, and reads
-further back for the lines that explain them, as far as the longest rule
-reaches (never more than 12 hours). An error that a rule has explained, and
-that has never been sent, is sent as new when it comes back with nothing to
-explain it, even if that is inside a day; the state file remembers that a rule
-explained it until it is sent. An error already sent keeps the one-a-day rule,
-explained in between or not. Tests for these rules,
-`test_log_error_watch_cause_read.py`, sit beside the script.
+window. The watch sends what it finds in the last 90 minutes, or since its
+last run if that was longer ago (a day at most), and reads further back for
+the lines that explain them, as far as the longest rule reaches (never more
+than 12 hours). An error that nobody was told of when it first came, because a
+rule explained it, its own source put it right, it was muted or it was only a
+warning then, is sent as new when it comes back with nothing to excuse it. An
+error already sent keeps the one-a-day rule, explained in between or not. An
+alert that neither Pushover nor email would take is sent when one of them is
+back. Tests for these rules, `test_log_error_watch_cause_read.py` and
+`test_log_error_watch_untold.py`, sit beside the script.
 
 Rules that only make sense for your own house go in an optional
 `log_error_watch_local.py` beside the script. It may define `EXPLAINED_BY`,
-`RECOVERS`, `MUTED` and `TEST_MARKERS`, in the same shapes as the script's own
-lists, and each one is added to the script's list, never put in its place. The
-file is read fresh on every run, so you can edit it without a restart. If it
-will not load, the watch logs one warning and carries on without it.
+`RECOVERS`, `MUTED`, `TEST_MARKERS`, `SERVER_NAMES` and `VARYING_NAMES`, in the
+same shapes as the script's own lists, and each one is added to the script's
+list, never put in its place. `VARYING_NAMES` holds patterns for names made
+afresh every time something runs, so that one fault is not taken for a new one
+each time. `WEDGE_SECONDS` is a number: how long after a plugin restart your web
+server may still fail. The file is read fresh on every run, so you can edit it
+without a restart. If it will not load, the watch logs one warning and carries
+on without it, and an entry it cannot read is left out by itself with a warning
+that names it.
 
 ## Reflector_Bandwidth_Watch.py
 

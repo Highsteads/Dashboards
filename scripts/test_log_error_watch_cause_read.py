@@ -16,8 +16,10 @@
 # Author:      CliveS & Claude Opus 5.5
 # Date:        20-11-2026 00:39 GMT; 20-11-2026 01:12 GMT review round 1: the kept excuse,
 #              counts on the file fill, midnight, a rule over two hours, the join's stamp,
-#              the files line's level
-# Version:     1.0
+#              the files line's level; 22-12-2026 Log_Error_Watch 2.8: only a record marked
+#              "baseline" (what the first run ever found) is background, so the two tests
+#              that a never-told record stays quiet now carry the mark
+# Version:     1.1
 
 import builtins
 import io
@@ -34,6 +36,11 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _SCRIPT = os.path.join(_HERE, "Log_Error_Watch.py")
 if not os.path.exists(_SCRIPT):
     _SCRIPT = os.path.join(os.path.dirname(_HERE), "Log_Error_Watch.py")
+
+# Beside the script alone there is no conftest.py, and the script would read the real settings file.
+if "IndigoSecrets" not in sys.modules:
+    sys.modules["IndigoSecrets"] = types.ModuleType("IndigoSecrets")
+    sys.modules["IndigoSecrets"].DIGEST_EMAIL = "somebody@example.com"
 
 T0 = real_datetime(2026, 3, 3, 12, 0, 0)
 WINDOW = 600                              # the made-up rule's own window, in seconds
@@ -88,6 +95,7 @@ class Watch:
                 return cls.fixed
         self.clock = Clock
         self.w.datetime = Clock
+        self.senders = self.w.send_pushover, self.w.send_email    # for a test that wants the real ones
         self.w.send_pushover = lambda title, body, priority=0: (
             self.sends.append(title) or self.deliver)
         self.w.send_email = lambda *a, **k: self.deliver
@@ -312,9 +320,10 @@ def test_a_rule_window_typed_far_too_long_does_not_stop_the_run(tmp_path):
 
 # ---- (2) a once-explained signature that comes back unexplained -------------------------------
 
-def known(explained, alerted_ago_h=None, last_seen_ago_m=50, count=1, since_alert=None):
+def known(explained, alerted_ago_h=None, last_seen_ago_m=50, count=1, since_alert=None,
+          baseline=False):
     """A stored record. since_alert None leaves explained_since_alert out, as a record
-    written before 2.2 has it."""
+    written before 2.2 has it; baseline is the first run's mark (2.8)."""
     seen = T0 - timedelta(minutes=last_seen_ago_m)
     record = {"source": "Tester", "message": FAILED, "level": "error", "count": count,
               "first_seen": "2026-03-03 11:00:00",
@@ -325,6 +334,8 @@ def known(explained, alerted_ago_h=None, last_seen_ago_m=50, count=1, since_aler
               "count_at_alert": None if alerted_ago_h is None else count}
     if since_alert is not None:
         record["explained_since_alert"] = since_alert
+    if baseline:
+        record["baseline"] = True
     return record
 
 
@@ -357,15 +368,18 @@ def test_background_never_explained_and_never_alerted_stays_quiet(bare):
     """What the seed run stored is the house's background, and stays so."""
     cur = current(bare, [50, 10])
     key = next(iter(cur))
-    assert bare.decide(cur, {key: known(explained=False)}, T0) == ([], [])
+    assert bare.decide(cur, {key: known(explained=False, baseline=True)}, T0) == ([], [])
 
 
-def test_an_excuse_two_runs_back_still_counts_when_fresh_lines_come(bare):
+@pytest.mark.parametrize("baseline", [False, True])
+def test_an_excuse_two_runs_back_still_counts_when_fresh_lines_come(bare, baseline):
     """The last run read the old lines without their cause and stored explained False, but
-    a rule excused the signature before that and it has not been alerted since."""
+    a rule excused the signature before that and it has not been alerted since. So too
+    for the background (2.8): once excused, it is news when it comes without an excuse."""
     cur = current(bare, [50, 10])
     key = next(iter(cur))
-    new, _ = bare.decide(cur, {key: known(explained=False, since_alert=True)}, T0)
+    new, _ = bare.decide(cur, {key: known(explained=False, since_alert=True,
+                                          baseline=baseline)}, T0)
     assert [e["kind"] for e in new] == ["new"]
 
 
@@ -374,7 +388,8 @@ def test_the_kept_excuse_is_what_decide_reads(bare):
     window's verdict: False there (told since) is quiet even if the last run was explained."""
     cur = current(bare, [50, 10])
     key = next(iter(cur))
-    assert bare.decide(cur, {key: known(explained=True, since_alert=False)}, T0) == ([], [])
+    assert bare.decide(cur, {key: known(explained=True, since_alert=False,
+                                        baseline=True)}, T0) == ([], [])
 
 
 def test_an_alerted_signature_keeps_the_rules_it_had(bare):
