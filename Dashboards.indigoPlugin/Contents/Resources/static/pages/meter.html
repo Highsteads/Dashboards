@@ -256,13 +256,27 @@ function hhmm(epoch, withDay) {
 /* ── the sparkline ───────────────────────────────────────────────────────────
    A flat line, a square wave and a slow sag say completely different things
    about what a plug is feeding, which is the whole reason this chart is here. */
-function sparkline(points, colourVar, dp) {
+/* Each point is the average of its few minutes, and carries the last reading
+   in them. Where nothing was written after it, that reading stands until the
+   next point: the line used to slope from one average to the next across hours
+   when nothing had changed. */
+function heldLine(pts, step) {
+    const out = [];
+    pts.forEach((p, i) => {
+        out.push({ t: p.t, v: p.avg });
+        const next = pts[i + 1];
+        if (step > 0 && next && next.t > p.t + step && p.last !== null && p.last !== undefined) {
+            out.push({ t: p.t + step, v: p.last }, { t: next.t, v: p.last });
+        }
+    });
+    return out;
+}
+function sparkline(points, colourVar, dp, step) {
     const pts = (points || []).filter(p => p.avg !== null && p.avg !== undefined);
     if (pts.length < 2)
         return `<div class="empty">Not enough history yet to draw a line.</div>`;
     const W = 600, H = 110, PAD = 4;
     const xs = pts.map(p => p.t);
-    const ys = pts.map(p => p.avg);
     const t0 = Math.min(...xs), t1 = Math.max(...xs);
     let lo = Math.min(...pts.map(p => (p.min === null || p.min === undefined) ? p.avg : p.min));
     let hi = Math.max(...pts.map(p => (p.max === null || p.max === undefined) ? p.avg : p.max));
@@ -272,14 +286,17 @@ function sparkline(points, colourVar, dp) {
     const span = (t1 - t0) || 1;
     const x = t => PAD + ((t - t0) / span) * (W - PAD * 2);
     const y = v => PAD + (1 - (v - lo) / (hi - lo)) * (H - PAD * 2);
-    const d = pts.map((p, i) => (i ? "L" : "M") + x(p.t).toFixed(1) + " " + y(p.avg).toFixed(1)).join(" ");
+    const d = heldLine(pts, step).map((p, i) => (i ? "L" : "M") + x(p.t).toFixed(1) + " " + y(p.v).toFixed(1)).join(" ");
     const area = d + ` L${x(t1).toFixed(1)} ${H - PAD} L${x(t0).toFixed(1)} ${H - PAD} Z`;
     const crossesMidnight =
         DashUI.houseDate(t0 * 1000).toDateString() !== DashUI.houseDate(t1 * 1000).toDateString();
     const mid = (lo + hi) / 2;
     const grid = [lo, mid, hi].map(v =>
         `<line class="grid" x1="0" y1="${y(v).toFixed(1)}" x2="${W}" y2="${y(v).toFixed(1)}"/>`).join("");
-    const last = ys[ys.length - 1];
+    // The last reading, not the average of the minutes it fell in: a plug that
+    // had just gone from 1.8 kW to nothing was given the figure between.
+    const end = pts[pts.length - 1];
+    const last = end.last !== null && end.last !== undefined ? end.last : end.avg;
     return `<div class="spark-head">
         <span>low <b>${num(lo, dp)}</b> &middot; high <b>${num(hi, dp)}</b></span>
         <span>last logged <b>${num(last, dp)}</b></span>
@@ -674,7 +691,7 @@ async function drawHistory(d) {
             const r = await post("historyQuery",
                 { action: "series", deviceId: DEV_ID, state: state, hours: 24, maxPoints: 180 });
             put(elId, `<div class="gauge-lab" style="margin-top:10px">${label}</div>`
-                + sparkline(r.points, colour, dp));
+                + sparkline(r.points, colour, dp, r.bucketSeconds));
             drawn++;
         } catch (e) {
             put(elId, `<div class="gauge-lab" style="margin-top:10px">${label}</div>
