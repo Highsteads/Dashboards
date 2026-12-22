@@ -222,6 +222,39 @@ const SLOTS = [
     check(/'5minute': 'half-hour'/.test(CARD) && !/'5-minute'/.test(CARD), "the line under the chart says half-hour data");
 }
 
+// ── sunrise and sunset are the weather file's own ────────────────────────
+{
+    const sec = (d, h, m, s = 0) => new Date(2026, 9, d, h, m, s).getTime() / 1000;
+    const b = new B.Bridge({ message: () => Promise.resolve({}), wx: null });
+    b.weather = { sunrise: String(sec(29, 8, 30, 5)), sunset: String(sec(29, 15, 41, 5)) };
+    checkEq(JSON.stringify(b.hass().config.sun_times),
+            JSON.stringify({ rise: sec(29, 8, 30, 5) * 1000, set: sec(29, 15, 41, 5) * 1000 }), "the file's times go to the card");
+    b.weather = null;
+    checkEq(b.hass().config.sun_times, undefined, "no weather file: none");
+
+    const at = new Date(2026, 9, 29, 12, 0).getTime();
+    const show = config => {
+        const out = {};
+        const c = { Intl, Math, Number, Object, Map, console, out, at, config };
+        vm.createContext(c);
+        const cut = (from, to) => CARD.slice(CARD.indexOf(from), CARD.indexOf(to));
+        const method = cut("    _updateSunTimes() {", "    _wireStatistics() {");
+        vm.runInContext(`const RealDate = Date;
+            Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [at])); } static now() { return at; } };
+            ${cut("const zoneFormats", "// Instant of a wall-clock")}
+            ${cut("const zoneDate", "return new Date(t);\n};") + "return new Date(t);\n};"}
+            ({ _hass: { config }, _zone: undefined, _text(k, v) { out[k] = v; }, ${method} })._updateSunTimes();`, c);
+        return out;
+    };
+    const times = d => ({ rise: sec(d, 8, 30, 5) * 1000, set: sec(d, 15, 41, 5) * 1000 });
+    const today = show({ latitude: 54, longitude: -2, sun_times: times(29) });
+    check(/^Sunrise 0?8:30( AM)?\|Sunset (15:41|0?3:41 PM)$/.test([today.sunrise, today.sunset].join("|")), "today's times are written as given");
+    const calc = show({ latitude: 54, longitude: -2 });
+    checkEq(show({ latitude: 54, longitude: -2, sun_times: times(28) }).sunrise, calc.sunrise, "yesterday's times are not used");
+    check(/^Sunrise \d\d:\d\d( [AP]M)?$/.test(calc.sunrise) && calc.sunrise !== today.sunrise, "with none, the old calculation");
+    checkEq(show({}).sunrise, "Sunrise —", "no location and no times: a dash");
+}
+
 // ── today is added to week, month, year and lifetime ─────────────────────
 {
     const RealDate = Date, at = new RealDate(2026, 9, 29, 9, 0, 0).getTime();

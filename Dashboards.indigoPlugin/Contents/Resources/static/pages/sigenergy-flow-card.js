@@ -1248,6 +1248,19 @@ class SigenergyFlowCard extends HTMLElement {
             this._text('sunset', 'Sunset —');
             this._sunTimes = null;
         };
+        const fmt = t => t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: this._zone });
+        const show = (rise, set) => {
+            this._text('sunrise', `Sunrise ${fmt(rise)}`);
+            this._text('sunset', `Sunset ${fmt(set)}`);
+            this._sunTimes = { rise: rise.getTime(), set: set.getTime() };
+        };
+        // Changed by Dashboards: the weather file's own times, when they are
+        // today's, so this page and Home agree.
+        const given = this._hass?.config?.sun_times;
+        if (given) {
+            const a = zoneParts(given.rise, this._zone), b = zoneParts(Date.now(), this._zone);
+            if (a.y === b.y && a.m === b.m && a.d === b.d) return show(new Date(given.rise), new Date(given.set));
+        }
         const lat = Number(this._hass?.config?.latitude);
         const lon = Number(this._hass?.config?.longitude);
         if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
@@ -1275,10 +1288,7 @@ class SigenergyFlowCard extends HTMLElement {
         const h = Math.acos(cosH);
         const Jset = J2000 + (.0009 + (h + lw) / (2 * Math.PI) + n) + .0053 * Math.sin(M) - .0069 * Math.sin(2 * L);
         const Jrise = Jnoon - (Jset - Jnoon);
-        const fmt = t => t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: this._zone });
-        this._text('sunrise', `Sunrise ${fmt(fromJulian(Jrise))}`);
-        this._text('sunset', `Sunset ${fmt(fromJulian(Jset))}`);
-        this._sunTimes = { rise: fromJulian(Jrise).getTime(), set: fromJulian(Jset).getTime() };
+        show(fromJulian(Jrise), fromJulian(Jset));
     }
     _wireStatistics() {
         const stat = this._stat ??= { range: 'Day', date: new Date(), selection: null, flows: null };

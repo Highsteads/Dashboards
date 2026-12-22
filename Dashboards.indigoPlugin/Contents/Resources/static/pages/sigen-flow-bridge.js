@@ -2,7 +2,8 @@
  * Filename:    sigen-flow-bridge.js
  * Description: A stand-in for Home Assistant's `hass` object, so Jean-Yves
  *              Avenard's Sigenergy Flow Card (sigenergy-flow-card.js, Apache-2.0,
- *              vendored unchanged) runs on the Flow page from Indigo data.
+ *              vendored with a few changes marked in it) runs on the Flow page
+ *              from Indigo data.
  *
  *              His card reads sensor values from hass.states under the entity
  *              names of the Sigenergy Local Modbus integration, asks
@@ -161,7 +162,7 @@
   }
 
   /* ---- a location from today's sunrise and sunset ----------------------
-     The card works out sunrise and sunset from hass.config's latitude and
+     Used when the times below are not today's. The card works out sunrise and sunset from hass.config's latitude and
      longitude. Dashboards publishes only the times (weather.json), and a
      house's coordinates do not belong in a public file, so this finds a
      latitude and longitude that give the same two times (NOAA's equations).
@@ -488,6 +489,8 @@
     var config = { time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
                    unit_system: { temperature: '°C' } };
     if (this.location) { config.latitude = this.location.latitude; config.longitude = this.location.longitude; }
+    // The weather file's own two times, so Flow and Home say the same.
+    if (wx && num(wx.sunrise) && num(wx.sunset)) config.sun_times = { rise: num(wx.sunrise) * 1000, set: num(wx.sunset) * 1000 };
     return {
       states: buildStates({ status: this.status, charger: charger, weather: wx, nowMs: nowMs,
                             outdoorC: outdoorC(this.devices, this.wx), stringDayKwh: strings,

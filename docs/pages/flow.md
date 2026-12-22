@@ -8,11 +8,11 @@ nav_order: 27
 
 The house, live, drawn the way the Sigenergy app draws it: a picture of a house with solar panels, a SigenStor battery, a gateway and a car charger, with power moving between them. Needs SigenEnergyManager; the **Flow** tile sits beside Energy and Cost on the menu and only appears where that plugin is installed.
 
-The picture and the card are the [Sigenergy Flow Card](https://github.com/jyavenard/sigenergy-flow-card) by Jean-Yves Avenard, written for Home Assistant and used here, unchanged, under the Apache License 2.0. Dashboards gives it the readings it would have had from Home Assistant, taken from SigenEnergyManager, the Zappi plugin and the weather station. The house in the picture is a generic one, not yours.
+The picture and the card are the [Sigenergy Flow Card](https://github.com/jyavenard/sigenergy-flow-card) by Jean-Yves Avenard, written for Home Assistant and used here with a few small changes under the Apache License 2.0. Dashboards gives it the readings it would have had from Home Assistant, taken from SigenEnergyManager, the Zappi plugin and the weather station. The house in the picture is a generic one, not yours.
 
 ## Down the page
 
-**The picture.** Solar and Home above the house, SigenStor (with the battery level) and Grid below it, each with its power now. Lines of light run along the cables in the direction power is moving, faster at higher power, and stop when nothing moves. A light look between sunrise and sunset, a night look the rest of the time.
+**The picture.** Solar and Home above the house, SigenStor (with the battery level) and Grid below it, each with its power now. Lines of light run along the cables in the direction power is moving, faster at higher power, and stop when nothing moves. A light look between sunrise and sunset, a night look the rest of the time. Energy figures are to one decimal place.
 
 **The weather**, top left: an icon for the conditions now from OpenWeatherMap, with a moon after dark, and the outdoor temperature from the Ecowitt station. Tap it to open the Weather page. Without an OpenWeatherMap key there is no icon and the picture cannot tell day from night by the sun.
 
@@ -30,15 +30,16 @@ The picture and the card are the [Sigenergy Flow Card](https://github.com/jyaven
 
 **Battery level**, with the energy stored out of the battery's capacity.
 
-**Power metrics**: the day from midnight, with what supplies the house (solar, battery discharging, grid import) above the line and what uses it (house, battery charging, export, car) below. The rest of the day is a dashed forecast: solar from SigenEnergyManager's forecast, the house from its average at each hour over the last seven days. The lines are steps, because the history is one average per half hour: each average holds as a flat bar rather than sloping to the next, so a stop shows as a stop. Hover or tap for the values at any time. Sunrise and sunset are underneath.
+**Power metrics**: the day from midnight, with what supplies the house (solar, battery discharging, grid import) above the line and what uses it (house, battery charging, export, car) below. The rest of the day is a dashed forecast: solar from SigenEnergyManager's forecast, the house from its average at each hour over the last seven days. The lines are steps, because the history is one average per half hour: each average holds as a flat bar rather than sloping to the next, so a stop shows as a stop. Hover or tap for the values at any time. Sunrise and sunset are underneath, the same two times Home shows, from the weather file.
 
-**Energy statistics**: where the energy went over a day, week, month, year or all time, as a diagram from sources on the left to uses on the right. Tap a block to see its split.
+**Energy statistics**: where the energy went over a day, week, month, year or all time, as a diagram from sources on the left to uses on the right. Tap a block to see its split. Week, month, year and all time include today so far.
 
 ## Where the numbers come from
 
 - **Now:** SigenEnergyManager's status, every five seconds.
-- **The chart and the day's statistics:** SigenEnergyManager's half-hourly records, so the history is in half-hour steps, drawn as steps. The line then follows the live readings for as long as the page is open.
-- **Longer statistics:** SigenEnergyManager's daily records. Battery charge and discharge in a half hour are worked out from what came in and went out, so they ignore battery losses.
+- **The chart and the day's statistics:** SigenEnergyManager's half-hourly records, so the history is in half-hour steps, drawn as steps. A record cut short by a restart or midnight is worked out over its own length. The line then follows the live readings for as long as the page is open.
+- **Longer statistics:** SigenEnergyManager's daily records, with today's running totals added.
+- **Battery in a half hour:** its own charge and discharge figures. Older records without them are worked out from what came in and went out, which ignores battery losses.
 - **Strings:** the SQL Logger's per-string history, by the hour.
 
 ## Worth knowing
