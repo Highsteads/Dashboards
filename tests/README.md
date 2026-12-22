@@ -77,6 +77,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_command_guards.py` | applyColour must refuse a command Indigo would swallow |
 | `test_config_js_no_secrets.py` | Pins the plugin's single most important security invariant: |
 | `test_config_store_unreadable.py` | A dashboards_config.json that is PRESENT but will not parse is |
+| `test_cost_figures.mjs` | Contract tests for the figures on the Cost page: pennies, free-hour credits, |
 | `test_cost_incomplete_period.mjs` | Contract tests for the Cost page's "import not priced" note on period rows. |
 | `test_cost_rate_tiers.mjs` | Contract tests for the Cost page's Rates tiles. |
 | `test_csrf_json_only.py` | The endpoints that change something insist on |
@@ -124,6 +125,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_go2rtc_log_datestamp.py` | go2rtc stamps its log lines with the TIME only and cannot be |
 | `test_go2rtc_orphan_guard.py` | The go2rtc orphan guard finds an orphan whatever binary ran it |
 | `test_go2rtc_supervise.py` | The go2rtc supervisor must keep trying after a FAILED restart. |
+| `test_grid_events.mjs` | Grid events were listed as the plugin logs them: two lines a cut, in UTC. |
 | `test_guest_scrub.py` | A guest-token holder must never receive plugin props. The |
 | `test_guest_variables.py` | A guest reads only the Indigo variables it is allowed (3.46.0). |
 | `test_harness_patch_restore.py` | Shared mock methods survive test cleanup. |
@@ -146,6 +148,8 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_hub_lean_away.mjs` | Contract test for the hub's REGION POLICY (v2.97.0). The light |
 | `test_hub_saving_session_chip.mjs` | Contract test for the Octopus Saving Session chip in the hub's |
 | `test_hub_saving_session_row.mjs` | Contract test for the Octopus Saving Session row on the hub's |
+| `test_hub_server_day.mjs` | The hub's solar card takes "today" from the house's clock, never from the |
+| `test_hub_shown_solar.mjs` | The hub's power diagram reads the device's states. In weak light the plant |
 | `test_hub_vpp_and_version.mjs` | Node contract test for the v2.66.0 hub changes — the VPP chip |
 | `test_hub_vpp_rows.mjs` | Contract tests for the hub's VPP status and earnings rows. |
 | `test_idle_guard.mjs` | Contract test for DashUI.idleGuard, DashUI.lanUrl and the |
@@ -258,8 +262,10 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_sigen_flow_bridge.mjs` | Node contract test for SigenFlowBridge (sigen-flow-bridge.js), |
 | `test_sigen_paths.py` | Every SigenEnergyManager path a page asks the sigenApi proxy for |
 | `test_sigen_visibility.mjs` | The browser half of "the Sigenergy pages hide themselves when |
+| `test_small_forecast.mjs` | A forecast under 10 kWh shows one decimal: "forecast 2" for 1.59 kWh was |
 | `test_snapshot_conditional.mjs` | Contract test for the camera still-refresh mechanism — the |
 | `test_snapshot_failure_wording.py` | A snapshot warning must say what went wrong in words a person |
+| `test_soc_caption.mjs` | "Last 24h low 29%" stood beside a battery at 28%: the line under the Battery |
 | `test_solar_card_split.mjs` | Solar is its own hub card (v2.98.0). It used to be drawn inside |
 | `test_solar_hours_chart.mjs` | Contract test for DashUI.solarHoursChart — the stacked hourly |
 | `test_solar_string_hours.py` | Contract tests for Plugin._string_hours_payload — the pure half |
