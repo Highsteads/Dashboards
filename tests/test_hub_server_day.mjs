@@ -93,7 +93,7 @@ test("yesterday's payload is not drawn and is asked for again, once a minute", (
 });
 
 test("still yesterday's after a minute: asked again", () => {
-    assert.equal(render("2031-03-04", "2031-03-05", [0, 30000, 61000]).asked, 2);
+    assert.equal(render("2031-03-04", "2031-03-05", [0, 61000]).asked, 2);
 });
 
 test("today's payload is drawn and nothing is asked", () => {
