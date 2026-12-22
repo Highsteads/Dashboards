@@ -272,6 +272,28 @@ attempt("the page draws from the half hours", () => {
     ok(/LOSSES/.test(draw(9.6)), "a real one still does");
 });
 
+// ═══ Solar by hour: the server read nothing ═══════════════════════════════
+attempt("the hourly chart and its score line", () => {
+    const drawn = (stringHours, slots, nowMin) => {
+        let model = null;
+        const h = vm.createContext({
+            document: { getElementById: el, documentElement: { dataset: {} } }, DashCalc: C, console, esc: String, Date, JSON,
+            DashUI: { solarHoursChart: (svg, m) => { model = m; }, STRING_STACK_ORDER: [], STRING_COLOURS: [] },
+            _serverClock: () => ({ todayStr: DAY, nowMin }), _stringLabels: () => [], refreshStringHours() {},
+            _solStatus: { hourly_forecast: { "10:00": 1 } }, _solStringHours: stringHours, _solSlots: slots,
+        });
+        vm.runInContext("var _solStringAskedAt = 0, _solHoursModel = null, _solHoursSig = '';\n"
+            + extractFn(energy, "renderSolarHours") + "renderSolarHours();", h);
+        return { ten: model.rows[10].total, score: el("sol-score").textContent };
+    };
+    const slots = [slot("10:30:00", 0.4, 0, 0, 0, 0, 0), slot("11:00:00", 0.4, 0, 0, 0, 0, 0)];
+    checkEq("empty lists: the half hours still draw the hour",
+            drawn({ date: DAY, hours: [], site: [] }, slots, 660).ten, 0.8);
+    checkEq("no reply yet: the same", drawn(null, slots, 660).ten, 0.8);
+    const site = Array(24).fill(null);
+    checkEq("a list from the server: its gap stays a gap", drawn({ date: DAY, hours: [], site }, slots, 660).ten, null);
+});
+
 {
     let redraws = 0, asked = [];
     const charts = vm.createContext({
