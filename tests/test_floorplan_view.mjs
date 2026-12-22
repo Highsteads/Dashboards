@@ -503,7 +503,7 @@ check(/for \(;;\) \{\s*try \{ await loadRooms\(\); break; \}/.test(page) && /set
 // one rounding for a temperature, on the tile and on the plan (21-12 review)
 const UI = ctx.window.DashUI;
 const deg = (v, p) => UI.deg ? UI.deg(v, p) : "no DashUI.deg";
-check(deg(17.45) === "17.5" && deg(18.45) === "18.5" && deg(-0.45) === "-0.5" && deg(2.675, 2) === "2.68",
+check(deg(17.45) === "17.5" && deg(18.45) === "18.5" && deg(-0.45) === "-0.5" && deg(1.005, 2) === "1.01",
       "halves go away from nought: " + deg(17.45));
 check(deg(-0.4, 0) === "0" && deg(-0.04) === "0.0" && deg(-1.2, 0) === "-1", "never -0: " + deg(-0.4, 0));
 check(deg(null) === null && deg("") === null && deg(undefined) === null && deg("n/a") === null, "no reading is no text, never 0");

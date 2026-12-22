@@ -161,8 +161,8 @@ const made = (date, builtMin, spans, points) => ({ ok: true, date, builtMin, bui
 console.log("\nDay: nothing is claimed past what was read");
 {
     const house = { ymd: today, min: 1000 };
-    let reply = made(today, 1000, [[960, 1440]]), fail = false;
-    const p = await dayPage(date => { if (fail) throw new Error("down"); return date === today ? reply : made(date, 30, []); }, house);
+    let reply = made(today, 1000, [[960, 1440]]), fail = false, down = null;
+    const p = await dayPage(date => { if (fail) throw new Error("down"); if (down) down(); return date === today ? reply : made(date, 30, []); }, house);
     check("at the end of a fresh day it says now", /· now$/.test(p.el("now-sub").textContent), p.el("now-sub").textContent);
     house.min = 1377;                                  // left open until 22:57
     p.run("setPlayhead(1377)");
@@ -187,6 +187,9 @@ console.log("\nDay: nothing is claimed past what was read");
     p.run("scrubbing = true"); reply = made(today, 1387, []); const before = p.el("tl-body").innerHTML; await p.refresh();
     check("nothing is redrawn under a finger", p.el("tl-body").innerHTML === before);
     p.run("scrubbing = false");
+    down = () => p.run("scrubbing = true"); await p.refresh();
+    check("nor under one put down while the day was being read", p.el("tl-body").innerHTML === before);
+    down = null; p.run("scrubbing = false");
 
     // past midnight, not following: the same date, read to its end, then left
     house.ymd = "2026-12-22"; house.min = 5; reply = made(today, 1440, [[960, 1100]]); await p.refresh();

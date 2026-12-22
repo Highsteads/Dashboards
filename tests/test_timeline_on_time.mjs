@@ -148,7 +148,7 @@ async function chartView(reply, dev, state, compare, other) {
     vm.runInContext(`class IndigoAPI {
         async getDevices() { return devs.slice(); }
         async getHistoryStates() { return { states: ["${state}"], types: {} }; }
-        async getHistory(id, st, h, m, offset) { return reply(offset || 0); }
+        async getHistory(id, st, h, m, offset) { return reply(offset || 0, id); }
     }`, ctx);
     for (const f of SHARED) vm.runInContext(fs.readFileSync(path.join(DIR, f), "utf8"), ctx);
     vm.runInContext(SRC, ctx);
@@ -225,8 +225,11 @@ console.log("\na setting is a step at each change (21-12 review)");
     const held = (set, t) => set.data.filter(p => p.x <= t * 1000).at(-1).y;
     checkEq("half way between two changes it is still the old setting", held(one[0], at(5000)), 12);
     const temp = { id: 10, name: "Hall Temp", states: { temperature: 1 } };
-    const two = (await chartView(reply, rad, "setpointheat", false, { id: 10, name: temp.name })).cfg.data.datasets;
+    // the second reading is an ordinary one, so only the first's changes are kept
+    const mixed = (off, id) => (id === 10 ? Object.assign(reply(), { held: false, points: [pt(at(9000), 17)] }) : reply());
+    const two = (await chartView(mixed, rad, "setpointheat", false, { id: 10, name: temp.name })).cfg.data.datasets;
     checkEq("with another reading it is still a step", [two[0].stepped, two[0].tension], ["before", 0]);
+    checkEq("and the ordinary one beside it is as before", [two[1].stepped, two[1].tension], [false, 0.25]);
     check("and a change 30 seconds long is not sampled away", two[0].data.some(p => p.x === at(100) * 1000 && p.y === 18),
           JSON.stringify(two[0].data.filter(p => p.y === 18).length));
 }
