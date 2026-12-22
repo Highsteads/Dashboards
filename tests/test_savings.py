@@ -74,6 +74,7 @@ def record(d, slots, **extra):
          "grid_import_kwh": tot("import_kwh"), "grid_export_kwh": tot("export_kwh"),
          "tariff": "tracker", "rate_today_p": 15.0, "export_rate_p": 12.0}
     r["battery_charge_kwh"] = max(0.0, r["pv_kwh"] + r["grid_import_kwh"] - r["grid_export_kwh"] - r["home_kwh"])
+    r["battery_discharge_kwh"] = 0.0
     r.update(extra)
     return r
 
@@ -504,7 +505,7 @@ def test_build_reply_carries_every_period_and_the_quote():
     m = model([record("2026-06-01", s)], s)
     r = X.build_reply(m, {"systemCost": 1000, "installDate": "2026-05-30", "quoteAnnualSaving": 500},
                       date(2026, 6, 2))
-    assert set(r["periods"]) == {"1m", "3m", "ytd", "all"}
+    assert set(r["periods"]) == {"1m", "3m", "all"}        # all of it is this year
     assert r["daysBeforeRecords"] == 2
     assert r["quote"]["annualSaving"] == 500
     assert r["payback"]["cost"] == 1000
@@ -564,3 +565,609 @@ def test_page_action_menu_and_settings_agree():
     M, _ = mods()
     for key in list(M.SAVINGS_NUMBERS) + ["installDate"]:
         assert f"{key}:" in settings, key
+
+
+# ---- 9: a gap in the half hours loses nothing (3.108.0) ----------------------
+
+def test_half_hours_are_scaled_to_the_days_own_totals():
+    s = day_slots("2026-06-01", *NO_BATTERY)
+    out = model([record("2026-06-01", s)], s[4:]).summary()
+    assert out["energy"]["home"] == 24.0 and out["energy"]["pv"] == 24.0
+    assert out["energy"]["imp"] == 12.0 and out["energy"]["exp"] == 12.0
+
+
+def test_a_quantity_the_day_did_not_read_is_left_as_the_half_hours_have_it():
+    s = day_slots("2026-06-01", *NO_BATTERY)
+    for extra in ({"energy_partial": True}, {"energy_unknown": ["home"]}, {"home_kwh": None}):
+        out = model([record("2026-06-01", s, **extra)], s[4:]).summary()
+        assert out["energy"]["home"] == 22.0, extra
+    # Only the one that was not read: the rest of the day is still scaled.
+    out = model([record("2026-06-01", s, energy_unknown=["home"])], s[4:]).summary()
+    assert out["energy"]["pv"] == 24.0
+
+
+def test_a_day_total_with_empty_half_hours_is_shared_between_them():
+    s = day_slots("2026-06-01", (0.0, 0.5, 0.5, 0.0), (0.0, 0.5, 0.5, 0.0))
+    for x in s:
+        x["import_kwh"] = 0.0
+    out = model([record("2026-06-01", s, grid_import_kwh=24.0)], s).summary()
+    assert out["energy"]["imp"] == 24.0
+    assert out["steps"]["paid"] == pytest.approx(24 * 0.15 + 0.50)
+
+
+def test_the_battery_is_scaled_only_when_every_half_hour_has_a_reading():
+    M, _ = mods()
+    s = day_slots("2026-06-01", *NO_BATTERY)
+    for x in s:
+        x["charge_kwh"], x["discharge_kwh"] = 0.25, 0.0
+    rec = record("2026-06-01", s, battery_charge_kwh=24.0)
+    assert sum(x["charge_kwh"] for x in M.fit_to_day(s, rec)) == pytest.approx(24.0)
+    s[0]["charge_kwh"] = None
+    assert [x["charge_kwh"] for x in M.fit_to_day(s, rec)] == [x["charge_kwh"] for x in s]
+
+
+# ---- 10: what the battery system loses in the house's figure (3.108.0) -------
+
+def charging_slots(pairs, step=4.0, rise=0.2):
+    """Dark half hours in pairs: charging from the grid starts in the second of
+    each, and the house's figure rises by `rise` with it."""
+    out = []
+    t0 = datetime.fromisoformat("2026-01-05T00:00:00")
+    for i in range(pairs * 2):
+        a = t0 + timedelta(minutes=30 * (i + i // 2))     # a break between pairs
+        ch = step if i % 2 else 0.0
+        out.append({"start": a.isoformat(), "end": (a + timedelta(minutes=30)).isoformat(),
+                    "pv_kwh": 0.0, "home_kwh": 0.5 + (rise if i % 2 else 0.0),
+                    "import_kwh": 0.5 + ch + (rise if i % 2 else 0.0), "export_kwh": 0.0,
+                    "soc_start": None, "soc_end": None, "import_rate_p": 15.0,
+                    "charge_kwh": ch, "discharge_kwh": 0.0})
+    return out
+
+
+def test_the_loss_share_is_measured_from_forty_starts_of_charging():
+    M, _ = mods()
+    assert M.loss_share(charging_slots(40), UTC) == pytest.approx(0.05)
+    assert M.loss_share(charging_slots(29), UTC) is None
+    assert M.loss_share(charging_slots(30), UTC) == pytest.approx(0.05)
+    assert M.loss_share(charging_slots(40, rise=1.0), UTC) == 0.08
+    assert M.loss_share(charging_slots(40, rise=-0.2), UTC) == 0.0
+
+
+def test_only_recorded_dark_neighbouring_half_hours_measure_the_loss():
+    M, _ = mods()
+    for change in (lambda s: s.update(charge_kwh=None), lambda s: s.update(pv_kwh=0.3),
+                   lambda s: s.update(end=(datetime.fromisoformat(s["start"])
+                                           + timedelta(minutes=10)).isoformat()),
+                   lambda s: s.update(charge_kwh=min(s["charge_kwh"], 2.0))):
+        rows = charging_slots(40)
+        for x in rows:
+            change(x)
+        assert M.loss_share(rows, UTC) is None
+    rows = charging_slots(40)
+    for x in rows[1::2]:                       # the second starts 5 minutes late
+        x["start"] = (datetime.fromisoformat(x["start"]) + timedelta(minutes=5)).isoformat()
+        x["end"] = (datetime.fromisoformat(x["end"]) + timedelta(minutes=5)).isoformat()
+    assert M.loss_share(rows, UTC) is None
+
+
+def test_the_loss_is_taken_off_the_house_and_not_off_the_meters():
+    rows = charging_slots(40)
+    charged = 40 * 4.0
+    more = [record(d, [x for x in rows if x["start"][:10] == d])
+            for d in sorted({x["start"][:10] for x in rows})]
+    m = model(more, rows)
+    out = m.summary()
+    recorded = sum(x["home_kwh"] for x in rows)
+    lost = 0.05 * charged
+    assert m.loss_k == pytest.approx(0.05)
+    assert out["lossKwh"] == pytest.approx(lost, abs=0.05)
+    assert out["energy"]["home"] == pytest.approx(recorded - lost, abs=0.05)
+    assert out["steps"]["nokit"] == pytest.approx((recorded - lost) * 0.20 + len(more) * 0.50, abs=0.01)
+    # The meters are what was paid: nothing comes off them.
+    assert out["steps"]["paid"] == pytest.approx(sum(x["import_kwh"] for x in rows) * 0.15
+                                                 + len(more) * 0.50, abs=0.01)
+
+
+def test_without_enough_to_measure_nothing_is_taken_off_and_no_figure_is_given():
+    rows = charging_slots(29)
+    daily = [record(d, [x for x in rows if x["start"][:10] == d])
+             for d in sorted({x["start"][:10] for x in rows})]
+    _, X = mods()
+    m = model(daily, rows)
+    out = m.summary()
+    assert out["lossKwh"] is None
+    assert out["energy"]["home"] == pytest.approx(sum(x["home_kwh"] for x in rows), abs=0.05)
+    assert X.build_reply(m, {}, date(2026, 2, 1))["lossPct"] is None
+
+
+def test_the_battery_mix_keeps_its_shares_when_the_loss_comes_off():
+    # The mix is worked out on the recorded house and then shrunk with it, so
+    # the sources still add up to the house.
+    rows = charging_slots(40)
+    for x in rows[::2]:
+        x.update(home_kwh=1.0, import_kwh=0.0, discharge_kwh=1.0)
+    daily = [record(d, [x for x in rows if x["start"][:10] == d])
+             for d in sorted({x["start"][:10] for x in rows})]
+    e = model(daily, rows).summary()["energy"]
+    assert e["home_solar"] + e["home_grid_battery"] + e["home_grid_direct"] == pytest.approx(e["home"], abs=0.1)
+
+
+def test_a_totals_day_loses_the_same_share():
+    rows = charging_slots(40)
+    daily = [record(d, [x for x in rows if x["start"][:10] == d])
+             for d in sorted({x["start"][:10] for x in rows})]
+    est = {"date": "2026-02-01", "pv_kwh": 0.0, "home_kwh": 30.0, "grid_import_kwh": 40.0,
+           "grid_export_kwh": 0.0, "battery_charge_kwh": 20.0, "battery_discharge_kwh": 10.0,
+           "tariff": "tracker", "rate_today_p": 15.0}
+    m = model(daily + [est], rows)
+    day = m.days["2026-02-01"]
+    assert day["estimated"] and day["home"] == pytest.approx(30.0 - 0.05 * 30.0)
+    assert day["home_grid_direct"] == pytest.approx(min(40.0, day["home"]))
+    assert day["nokit"] == pytest.approx(day["home"] * 0.20 + 0.50)
+
+
+def test_a_half_hourly_day_loses_on_grid_charging_and_discharge_but_not_on_solar():
+    measure = charging_slots(40)
+    day = day_slots("2026-06-01", (1.0, 0.5, 0.0, 0.0), (0.0, 0.5, 1.0, 0.0))
+    for i, x in enumerate(day):
+        sun = 12 <= i < 36
+        x["charge_kwh"], x["discharge_kwh"] = (0.5, 0.0) if sun else (0.5, 0.0)
+        if i < 4:
+            x["charge_kwh"], x["discharge_kwh"], x["import_kwh"] = 0.0, 0.5, 0.0
+    daily = [record(d, [x for x in measure if x["start"][:10] == d])
+             for d in sorted({x["start"][:10] for x in measure})]
+    daily.append(record("2026-06-01", day, battery_charge_kwh=sum(x["charge_kwh"] for x in day),
+                        battery_discharge_kwh=2.0))
+    got = model(daily, measure + day).days["2026-06-01"]
+    # Lost: 5% of the 20 night half hours' 0.5 from the grid and of the 2 kWh
+    # given back. The 12 kWh stored from the panels is left alone.
+    lost = 0.05 * (20 * 0.5 + 2.0)
+    assert got["lost"] == pytest.approx(lost)
+    assert got["home"] == pytest.approx(24.0 - lost)
+    assert got["direct"] == pytest.approx(12.0)
+
+
+# ---- 11: half hours price a day that covers twenty hours (3.108.0) -----------
+
+def timed(s, minutes):
+    """The same half hours, each said to last `minutes`."""
+    for x in s:
+        x["end"] = (datetime.fromisoformat(x["start"]) + timedelta(minutes=minutes)).isoformat()
+    return s
+
+
+def test_twenty_hours_of_half_hours_price_the_day():
+    s = timed(day_slots("2026-06-01", *NO_BATTERY), 30)
+    rec = record("2026-06-01", s)
+    assert not model([rec], s[:42]).days["2026-06-01"]["estimated"]      # 21 hours
+    assert not model([rec], s[:40]).days["2026-06-01"]["estimated"]      # 20 hours
+    assert model([rec], s[:39]).days["2026-06-01"]["estimated"]
+
+
+def test_time_is_counted_and_not_rows():
+    s = timed(day_slots("2026-06-01", *NO_BATTERY), 10)
+    rec = record("2026-06-01", s)
+    assert model([rec], s[:45]).days["2026-06-01"]["estimated"]          # 45 rows, 7 1/2 hours
+    long = timed(day_slots("2026-06-01", *NO_BATTERY), 90)               # over a clock change
+    assert model([rec], long[:30]).days["2026-06-01"]["estimated"]       # counted as half hours
+
+
+def test_the_batterys_mix_is_kept_over_a_day_priced_from_totals():
+    # Day one fills the battery from the grid. Day two has only totals. Day
+    # three runs the house from the battery: it is still grid energy.
+    one = day_slots("2026-06-01", (0.0, 0.5, 1.0, 0.0), (0.0, 0.5, 1.0, 0.0), soc=50.0)
+    three = day_slots("2026-06-03", (0.0, 0.5, 0.0, 0.0), (0.0, 0.5, 0.0, 0.0), soc=50.0)
+    two = record("2026-06-02", day_slots("2026-06-02", *NO_BATTERY))
+    m = model([record("2026-06-01", one), two, record("2026-06-03", three)], one + three)
+    day = m.days["2026-06-03"]
+    assert day["home_grid_battery"] > 0.9 * day["home"]
+
+
+# ---- 12: days with no record, and a day with only its battery counters wrong -
+
+def test_a_day_priced_from_its_half_hours_needs_no_balance_from_its_totals():
+    s = day_slots("2026-08-15", *NO_BATTERY)
+    rec = record("2026-08-15", s, battery_charge_kwh=0.0, battery_discharge_kwh=0.01,
+                 grid_export_kwh=1.0)
+    m = model([rec], s[:43])
+    assert m.missing == [] and m.summary()["days"] == 1
+
+
+def test_days_with_no_record_at_all_are_counted():
+    s = day_slots("2026-06-01", *NO_BATTERY)
+    t = day_slots("2026-06-12", *NO_BATTERY)
+    m = model([record("2026-06-01", s), record("2026-06-12", t)], s + t)
+    assert m.summary()["noRecordDays"] == 10
+    assert m.summary("2026-06-10", "2026-06-12")["noRecordDays"] == 2
+    assert m.summary("2026-05-01", "2026-06-12")["noRecordDays"] == 10   # nothing before the first
+    assert m.summary("2026-06-12", "2026-06-12")["noRecordDays"] == 0
+
+
+# ---- 13: a free-hour credit belongs to the day of its free hour (3.108.0) ----
+
+def four_days():
+    """Sunday 1 to Wednesday 4 November: the same sums every day."""
+    daily, slots = [], []
+    for d in ("2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04"):
+        day = day_slots(d, *NO_BATTERY)
+        slots += day
+        daily.append(record(d, day))
+    return daily, slots
+
+
+PLAIN = 5.30 - 0.86                      # what each of those days saves
+
+
+def test_a_credit_goes_to_the_day_of_its_free_hour():
+    daily, slots = four_days()
+    m = model(daily, slots, credits=[{"date": "2026-11-04", "pence": 300, "for": "2026-11-01"}])
+    saved = {d: v[0] for d, v in m.by_day().items()}
+    assert saved["2026-11-01"] == pytest.approx(PLAIN + 3.0)
+    assert saved["2026-11-04"] == pytest.approx(PLAIN)
+    best, _ = m.best_and_worst()
+    assert best["date"] == "2026-11-01" and best["saved"] == pytest.approx(PLAIN + 3.0, abs=0.01)
+    assert m.extras == [{"date": "2026-11-01", "paid": "2026-11-04", "kind": "free_hour",
+                         "gbp": 3.0, "kwh": None, "counted": True}]
+
+
+def test_a_credit_with_no_day_known_is_counted_and_never_ranked():
+    daily, slots = four_days()
+    for credit in ({"date": "2026-11-04", "pence": 300},
+                   {"date": "2026-11-04", "pence": 300, "for": None},
+                   {"date": "2026-11-04", "pence": 300, "for": "2026-10-25"}):   # no record
+        m = model(daily, slots, credits=[credit])
+        assert m.by_day()["2026-11-04"][0] == pytest.approx(PLAIN + 3.0), credit
+        assert m.summary()["credits"] == 3.0
+        best, _ = m.best_and_worst()
+        assert best["saved"] == pytest.approx(PLAIN, abs=0.01), credit
+
+
+def test_grid_payments_do_not_make_a_best_day():
+    daily, slots = four_days()
+    m = model(daily, slots, events=[{"type": "flex event", "start": "2026-11-03T18:00:00+00:00",
+                                     "pence": 2000, "kwh": -3.0}])
+    best, worst = m.best_and_worst()
+    assert best["saved"] == worst["saved"] == pytest.approx(PLAIN, abs=0.01)
+    assert m.summary()["events"] == 20.0 and m.by_day()["2026-11-03"][0] == pytest.approx(PLAIN + 20)
+
+
+def test_a_day_still_waiting_for_its_credit_is_not_ranked():
+    daily, slots = four_days()
+    # 2 November bought dearer, so it is the poorest on the figures so far.
+    for x in slots:
+        if x["start"].startswith("2026-11-02"):
+            x["import_rate_p"] = 40.0
+    assert model(daily, slots).best_and_worst()[1]["date"] == "2026-11-02"
+    m = model(daily, slots, waiting=["2026-11-02"])
+    best, worst = m.best_and_worst()
+    assert worst["date"] != "2026-11-02" and best["date"] != "2026-11-02"
+    assert m.summary()["days"] == 4                        # still in the totals
+    assert model(daily, slots, waiting=list(m.days)).best_and_worst() == (None, None)
+
+
+def built(daily, slots, extra=None, status=None, asked=None, settings=None):
+    """The reply from _savings_build itself, with the battery manager and
+    Octopus stood in for."""
+    M, X = mods()
+    p = bare_plugin()
+    p.logger = types.SimpleNamespace(warning=lambda *a: None, debug=lambda *a: None)
+    p.cfg_store = {"savings": settings or {}}
+    fields = ["start", "pv_kwh", "home_kwh", "import_kwh", "export_kwh", "soc_start",
+              "soc_end", "import_rate_p"]
+    status = status or {"tariff": {"import_side": {"tariff_code": "E-1R-AGILE-24-10-01-A"}},
+                        "battery": {"capacity_kwh": 10.0}}
+
+    def sem(path):
+        if asked is not None:
+            asked.append(path)
+        if path.startswith("daily"):
+            return {"records": daily}
+        if path == "status":
+            return status
+        return dict({"fields": fields, "rows": [[x[f] for f in fields] for x in slots]},
+                    **(extra or {}))
+
+    def rates(region, first, flux):
+        price = lambda v: [{"valid_from": "2020-01-01T00:00:00Z", "value_inc_vat": v}]
+        return {"cap_unit": price(20.0), "cap_standing": price(50.0),
+                "std_export": price(10.0), "flux_export": []}, {}
+    p._sem_json = sem
+    p._savings_rates = rates
+    return p._savings_build()
+
+
+def test_the_build_passes_the_days_of_the_credits_and_the_waiting_ones():
+    daily, slots = four_days()
+    for x in slots:
+        if x["start"].startswith("2026-11-02"):
+            x["import_rate_p"] = 40.0
+    reply = built(daily, slots, extra={
+        "free_hour_credits": [{"date": "2026-11-04", "pence": 300, "for": "2026-11-01"}],
+        "free_hour_waiting": ["2026-11-02"]})
+    allp = reply["periods"]["all"]
+    assert allp["best"]["date"] == "2026-11-01"
+    assert allp["worst"]["date"] != "2026-11-02"
+    assert allp["extrasList"][0]["paid"] == "2026-11-04"
+
+
+# ---- 14: the Flux export prices are kept after leaving Flux (3.108.0) --------
+
+PRICE = [{"valid_from": "2020-01-01T00:00:00Z", "value_inc_vat": 20.0}]
+
+
+def price_list(tmp_path, cached=None, fail_flux=False, rows=None):
+    """A plugin whose price list is Octopus stood in for. Returns it and the
+    addresses asked for."""
+    mods()
+    p = bare_plugin()
+    p.logger = types.SimpleNamespace(warning=lambda *a: None, debug=lambda *a: None)
+    path = tmp_path / "savings_rates.json"
+    if cached:
+        path.write_text(json.dumps(cached), encoding="utf-8")
+    p._savings_rates_path = lambda: str(path)
+    p._octopus_product_code = lambda name, direction, fallback: fallback
+    asked = []
+
+    def results(url):
+        asked.append(url)
+        if "FLUX" in url and fail_flux:
+            raise OSError("gone")
+        return (rows or (lambda u: PRICE))(url)
+    p._octopus_results = results
+    return p, asked
+
+
+def flux_record(d="2026-06-01"):
+    s = day_slots(d, *NO_BATTERY)
+    return record(d, s, tariff="flux"), s
+
+
+def test_the_flux_export_prices_are_still_fetched_after_leaving_flux(tmp_path):
+    _, X = mods()
+    rec, _s = flux_record()
+    off = "E-1R-OUTGOING-VAR-24-10-26-A"
+    p, _a = price_list(tmp_path)
+    assert p._savings_flux_product(off, [rec]) == "FLUX-EXPORT-23-02-14"
+    assert p._savings_flux_product(off, [{"date": "2026-06-01", "tariff": "tracker"}]) is None
+    assert p._savings_flux_product("E-1R-FLUX-EXPORT-26-01-01-A", []) == "FLUX-EXPORT-26-01-01"
+    for cached in ({"products": {"flux": "FLUX-EXPORT-25-01-01"}},
+                   {"want": {"flux": "FLUX-EXPORT-25-01-01"}, "products": {"flux": None}}):
+        p, _a = price_list(tmp_path, cached)
+        assert p._savings_flux_product(off, [rec]) == "FLUX-EXPORT-25-01-01", cached
+
+
+def test_the_build_asks_for_flux_export_prices_on_another_tariff(tmp_path):
+    rec, s = flux_record()
+    p, asked = price_list(tmp_path)
+    fields = ["start", "pv_kwh", "home_kwh", "import_kwh", "export_kwh"]
+    p._sem_json = lambda path: (
+        {"records": [rec]} if path.startswith("daily") else
+        {"tariff": {"import_side": {"tariff_code": "E-1R-AGILE-24-10-01-A"}}} if path == "status"
+        else {"fields": fields, "rows": [[x[f] for f in fields] for x in s]})
+    p.cfg_store = {}
+    p._savings_build()
+    assert any("FLUX-EXPORT-23-02-14" in u for u in asked)
+
+
+def test_a_retired_flux_product_keeps_the_rows_already_held(tmp_path):
+    kept = [{"valid_from": "2026-01-01T00:00:00Z", "value_inc_vat": 9.0}]
+    cached = {"want": {"region": "A", "from": "2026-06-01", "flux": "FLUX-EXPORT-23-02-14"},
+              "fetched": 1.0, "products": {},
+              "tables": {"cap_unit": PRICE, "cap_standing": PRICE, "std_export": PRICE,
+                         "flux_export": kept}}
+    p, _a = price_list(tmp_path, cached, fail_flux=True)
+    tables, note = p._savings_rates("A", "2026-06-01", "FLUX-EXPORT-23-02-14")
+    assert tables["flux_export"] == kept and not note["stale"]
+    # An empty answer, or none asked for, never writes over the full table.
+    p, _a = price_list(tmp_path, cached, rows=lambda u: [] if "FLUX" in u else PRICE)
+    assert p._savings_rates("A", "2026-06-02", None)[0]["flux_export"] == kept
+    saved = json.loads((tmp_path / "savings_rates.json").read_text(encoding="utf-8"))
+    assert saved["tables"]["flux_export"] == kept
+
+
+# ---- 15: more than 800 days, and one rounding (3.108.0) ----------------------
+
+def test_the_build_asks_for_every_day_on_record():
+    daily, slots = four_days()
+    asked = []
+    built(daily, slots, asked=asked)
+    assert "daily?days=36600" in asked and "halfhourly?days=36600" in asked
+
+
+def test_paid_back_and_your_own_solar_are_rounded_once_by_the_page():
+    M, _ = mods()
+    pb = M.payback(26470, 1975, 2000, None, date(2026, 12, 22))
+    assert pb["pct"] == pytest.approx(100.0 * 1975 / 26470)        # "7%", not 7.5 then "8%"
+    s = day_slots("2026-06-01", (1.0, 0.7, 0.0, 0.3), (0.0, 0.31, 0.31, 0.0))
+    m = model([record("2026-06-01", s)], s)
+    out = m.summary()
+    home = 24 * 0.7 + 24 * 0.31
+    assert out["solarOnlySelfUsePct"] == pytest.approx(100.0 * 24 * 0.7 / home, abs=1e-9)
+    day = m.days["2026-06-01"]
+    assert out["selfSufficiencyPct"] == pytest.approx(100.0 * day["home_solar"] / day["home"], abs=1e-9)
+
+
+# ---- 16: an export limit on the panels-only house (3.108.0) ------------------
+
+# Four kWh of sun every daytime half hour and no use: 8 kW to sell.
+FLAT_OUT = ((4.0, 0.0, 0.0, 4.0), (0.0, 0.0, 0.0, 0.0))
+
+
+def test_an_export_limit_caps_what_the_panels_could_sell():
+    s = day_slots("2026-06-01", *FLAT_OUT)
+    rec = record("2026-06-01", s)
+    free = model([rec], s).summary()
+    capped = model([rec], s, export_limit=4).summary()
+    assert free["steps"]["solar"] == pytest.approx(96 * 0.10)
+    assert capped["steps"]["solar"] == pytest.approx(48 * 0.10)          # 2 kWh a half hour
+    assert capped["steps"]["tariff"] == pytest.approx(48 * (0.12 - 0.10))
+    assert capped["saved"] == pytest.approx(free["saved"])               # the meters are the meters
+    assert model([rec], s, export_limit=0).summary()["steps"]["solar"] == 0.0
+
+
+def test_the_limit_counts_no_more_than_a_half_hour_of_each_row():
+    s = timed(day_slots("2026-06-01", *FLAT_OUT), 15)
+    t0 = datetime.fromisoformat("2026-06-01T00:00:00")
+    quarters = [dict(x, start=(t0 + timedelta(minutes=15 * i)).isoformat(),
+                     end=(t0 + timedelta(minutes=15 * i + 15)).isoformat(),
+                     pv_kwh=4.0, export_kwh=4.0)
+                for i, x in enumerate([s[20]] * 96)]
+    out = model([record("2026-06-01", quarters)], quarters, export_limit=4).summary()
+    assert out["steps"]["solar"] == pytest.approx(96 * 1.0 * 0.10)
+
+
+def test_the_export_limit_is_a_setting_and_blank_means_none():
+    M, _ = mods()
+    assert M.clean_savings_settings({"exportLimitKw": "4"}) == ({"exportLimitKw": 4}, None)
+    assert M.clean_savings_settings({"exportLimitKw": "0"}) == ({"exportLimitKw": 0}, None)
+    assert M.clean_savings_settings({"exportLimitKw": ""}) == ({}, None)
+    assert M.clean_savings_settings({"exportLimitKw": "1001"})[1] == "the export limit is out of range"
+
+
+def test_the_build_uses_the_export_limit():
+    s = day_slots("2026-06-01", *FLAT_OUT)
+    for x in s:
+        x["soc_start"] = x["soc_end"] = None
+    reply = built([record("2026-06-01", s)], s)
+    assert reply["exportLimitKw"] is None
+    reply = built([record("2026-06-01", s)], s, settings={"exportLimitKw": 4})
+    assert reply["exportLimitKw"] == 4
+    assert reply["periods"]["all"]["steps"]["solar"] == pytest.approx(48 * 0.10)
+
+
+# ---- 17: a replaced price list, and a day with no price (3.108.0) ------------
+
+def rows_from(first, value=20.0, to=None):
+    return [{"valid_from": first, "valid_to": to, "value_inc_vat": value,
+             "payment_method": "DIRECT_DEBIT"}]
+
+
+def price_at(rows, day):
+    M, _ = mods()
+    return M.RateTable(M.octopus_intervals(rows)).at(
+        datetime.fromisoformat(day + "T12:00:00+00:00").timestamp())
+
+
+def test_a_replaced_price_list_keeps_the_earlier_prices():
+    _, X = mods()
+    got = X.merge_prices(rows_from("2026-04-01T00:00:00Z", 20.0),
+                         rows_from("2026-10-01T00:00:00Z", 25.0))
+    assert price_at(got, "2026-06-01") == 20.0 and price_at(got, "2026-11-01") == 25.0
+    # The old price ends where the new one begins: it does not come back after.
+    got = X.merge_prices(rows_from("2026-04-01T00:00:00Z", 20.0),
+                         rows_from("2026-10-01T00:00:00Z", 25.0, "2026-11-01T00:00:00Z"))
+    assert price_at(got, "2026-12-01") is None
+    # The newer fetch wins from its own first price.
+    got = X.merge_prices(rows_from("2026-04-01T00:00:00Z", 20.0, "2026-07-01T00:00:00Z")
+                         + rows_from("2026-07-01T00:00:00Z", 21.0),
+                         rows_from("2026-07-01T00:00:00Z", 22.0))
+    assert price_at(got, "2026-08-01") == 22.0 and price_at(got, "2026-06-01") == 20.0
+    assert len(got) == 2
+    other = dict(rows_from("2026-01-01T00:00:00Z", 30.0)[0], payment_method="NON_DIRECT_DEBIT")
+    assert other in X.merge_prices([other], rows_from("2026-10-01T00:00:00Z"))
+
+
+def test_the_saved_prices_are_merged_with_a_new_fetch(tmp_path):
+    old = rows_from("2026-04-01T00:00:00Z", 20.0)
+    cached = {"want": {"region": "A", "from": "2026-03-01", "flux": ""}, "fetched": 1.0,
+              "products": {}, "tables": {"cap_unit": old, "cap_standing": old,
+                                         "std_export": old, "flux_export": []}}
+    p, _a = price_list(tmp_path, cached, rows=lambda u: rows_from("2026-10-01T00:00:00Z", 25.0))
+    tables, _n = p._savings_rates("A", "2026-03-27", None)
+    assert price_at(tables["cap_unit"], "2026-06-01") == 20.0
+    assert price_at(tables["std_export"], "2026-11-01") == 25.0
+
+
+def test_with_nothing_saved_the_known_product_is_asked_as_well(tmp_path):
+    def rows(url):
+        return (rows_from("2026-10-01T00:00:00Z", 25.0) if "NEW-" in url
+                else rows_from("2026-04-01T00:00:00Z", 20.0))
+    p, asked = price_list(tmp_path, rows=rows)
+    p._octopus_product_code = lambda name, direction, fallback: "NEW-" + direction
+    tables, _n = p._savings_rates("A", "2026-03-27", None)
+    for k in ("cap_unit", "cap_standing", "std_export"):
+        assert price_at(tables[k], "2026-06-01") == 20.0, k
+        assert price_at(tables[k], "2026-11-01") == 25.0, k
+    # The old product gone does not stop the new one being used.
+    def gone(url):
+        if "NEW-" not in url:
+            raise OSError("404")
+        return rows_from("2026-10-01T00:00:00Z", 25.0)
+    (tmp_path / "q").mkdir()
+    q, _a = price_list(tmp_path / "q", rows=gone)
+    q._octopus_product_code = lambda name, direction, fallback: "NEW-" + direction
+    assert price_at(q._savings_rates("A", "2026-03-27", None)[0]["cap_unit"], "2026-11-01") == 25.0
+
+
+def unpriced_model(**kw):
+    """Two days; prices start on the second."""
+    M, _ = mods()
+    daily, slots = [], []
+    for d in ("2026-06-01", "2026-06-02"):
+        s = day_slots(d, *NO_BATTERY)
+        slots += s
+        daily.append(record(d, s))
+    start = datetime(2026, 6, 2, tzinfo=UTC).timestamp()
+    return M.SavingsModel(daily, slots, M.RateTable([(start, None, 20.0)]), flat(50.0),
+                          flat(10.0), tz=UTC, capacity=10.0, **kw)
+
+
+def test_a_day_with_no_price_is_in_none_of_the_money():
+    m = unpriced_model(credits=[{"date": "2026-06-01", "pence": 300}])
+    out = m.summary()
+    assert out["days"] == 1 and out["unpricedDays"] == 1
+    assert out["steps"]["nokit"] == pytest.approx(5.30)
+    assert out["steps"]["paid"] == pytest.approx(0.86)        # not 1.72
+    assert out["credits"] == 0.0 and list(m.by_day()) == ["2026-06-02"]
+    assert m.extras[0]["counted"] is False and m.extras[0]["why"] == "no price for that day"
+
+
+def test_the_reply_counts_unpriced_days_at_either_end():
+    _, X = mods()
+    r = X.build_reply(unpriced_model(), {}, date(2026, 6, 3))
+    assert r["periods"]["all"]["unpricedDays"] == 1 and r["first"] == "2026-06-01"
+    M, _ = mods()
+    s = day_slots("2026-06-01", *NO_BATTERY)
+    none = M.SavingsModel([record("2026-06-01", s)], s, M.RateTable([]), flat(50.0), flat(10.0),
+                          tz=UTC)
+    r = X.build_reply(none, {}, date(2026, 6, 3))
+    assert r["empty"] and r["reason"] == "No prices could be found for these days."
+
+
+# ---- 18: "This year" is today's year (3.108.0) --------------------------------
+
+def test_this_year_is_todays_year_and_only_when_it_differs():
+    _, X = mods()
+    assert X.period_bounds("ytd", "2026-12-31", date(2027, 1, 1)) == ("2027-01-01", "2026-12-31")
+    daily, slots = [], []
+    for d in ("2026-12-30", "2026-12-31"):
+        s = day_slots(d, *NO_BATTERY)
+        slots += s
+        daily.append(record(d, s))
+    m = model(daily, slots)
+    # New Year's Day: nothing of 2027 is recorded yet.
+    assert "ytd" not in X.build_reply(m, {}, date(2027, 1, 1))["periods"]
+    # In 2026 the year is every day on record, so it is not offered twice.
+    assert "ytd" not in X.build_reply(m, {}, date(2026, 12, 31))["periods"]
+    s = day_slots("2027-01-01", *NO_BATTERY)
+    m = model(daily + [record("2027-01-01", s)], slots + s)
+    ytd = X.build_reply(m, {}, date(2027, 1, 2))["periods"]["ytd"]
+    assert ytd["days"] == 1 and ytd["first"] == "2027-01-01"
+
+
+# ---- 19: the battery manager's own names for the half hours ------------------
+
+# /api/halfhourly's fields as SigenEnergyManager sends them.
+SEM_FIELDS = ["start", "end", "pv_kwh", "home_kwh", "import_kwh", "export_kwh", "soc_start",
+              "soc_end", "import_rate_p", "battery_charge_kwh", "battery_discharge_kwh"]
+
+
+def test_the_battery_readings_are_found_under_the_battery_managers_names():
+    M, _ = mods()
+    rows = charging_slots(40)
+    sent = [[x["charge_kwh" if f == "battery_charge_kwh" else
+               "discharge_kwh" if f == "battery_discharge_kwh" else f] for f in SEM_FIELDS]
+            for x in rows]
+    got = M.rows_to_slots(SEM_FIELDS, sent)
+    assert got[1]["charge_kwh"] == 4.0 and got[1]["discharge_kwh"] == 0.0
+    assert M.loss_share(got, UTC) == pytest.approx(0.05)

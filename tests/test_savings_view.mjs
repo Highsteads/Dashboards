@@ -153,4 +153,44 @@ const notes = T.notesCard(Object.assign({}, reply, { rates: { fetched: 176375000
 check(!/VAR-22-11-01|OUTGOING-VAR/.test(notes), "the notes name Octopus's products, not their codes");
 check(/>Three days had records/.test(notes), "a note that starts with a number word starts with a capital");
 
+// ── the battery system's losses are said, and never guessed ──────────────
+const lossy = (lossKwh) => Object.assign({ _key: "all" }, period({ lossKwh }));
+const nk = T.stepWords("nokit", lossy(306)).text;
+check(nk.includes("the electricity the house used, about 5,221 kWh. That leaves out about 306 kWh lost in turning power round for the battery, which you would not have without it."), "the loss is said with its size");
+check(nk.includes("measured from your own half-hourly records"), "and that it is measured");
+const unk = T.stepWords("nokit", lossy(null)).text;
+check(unk.includes("The house's figure includes what the battery system loses, so the saving may be a little high.") && !unk.includes("leaves out"), "a loss not measured is said to be in the figure");
+const zero = T.stepWords("nokit", lossy(0)).text;
+check(!zero.includes("leaves out") && !zero.includes("may be a little high"), "nothing lost, nothing said");
+const n2 = T.notesCard(reply, lossy(306));
+check(n2.includes("so it is a little less than the Energy page's figure"), "the notes say why the two differ");
+check(V.page(Object.assign({}, reply, { periods: { all: period({ lossKwh: 306 }) } }), "all", "nokit", false).includes("about 306 kWh lost in turning power round"), "the card under the sources says it too");
+
+const gap = (n) => T.notesCard(reply, Object.assign({}, period(), { noRecordDays: n }));
+check(gap(10).includes("Ten days in this period have no record at all, so they are not counted."), "days with no record are said");
+check(gap(1).includes("One day in this period has no record at all, so it is not counted."), "and one reads as one");
+check(!gap(0).includes("no record at all"), "none, nothing said");
+
+// ── best and poorest are before grid payments ────────────────────────────
+const wk = V.page(reply, "all", "nokit", false);
+check(wk.includes("The best day was 30 April, £18.85 saved before any grid payments, with 64 kWh of solar."), "the best day says what it leaves out");
+check(wk.includes("The poorest was 15 November, 50p before grid payments, with 5 kWh."), "and so does the poorest");
+const lostDay = V.page(Object.assign({}, reply, { periods: { all: period({ worst: { date: "2026-11-15", saved: -1.2, pv: 4.7 } }) } }), "all", "nokit", false);
+check(lostDay.includes("cost £1.20 more before grid payments"), "a day that cost more says so");
+const paidLater = V.page(Object.assign({}, reply, { periods: { all: period({ extrasList: [
+  { date: "2026-12-13", paid: "2026-12-16", kind: "free_hour", gbp: 2.93, kwh: null, counted: true },
+  { date: "2026-12-02", paid: "2026-12-02", kind: "free_hour", gbp: 2.23, kwh: null, counted: true }] }) } }), "all", "extras", false);
+check(paidLater.includes("Octopus free hour, paid 16 December"), "a credit paid later says when");
+check(!paidLater.includes("paid 2 December"), "one paid on the day does not");
+
+// ── an export limit is said, and the figure is then about ────────────────
+const lim = V.page(Object.assign({}, reply, { exportLimitKw: 4 }), "all", "solar", false);
+check(lim.includes("(Outgoing Octopus), no faster than your 4 kW limit."), "the solar step names the limit");
+check(lim.includes("about £1,321 off"), "and its figure is about");
+const free = V.page(reply, "all", "solar", false);
+check(!free.includes("kW limit") && !free.includes("about £1,321"), "no limit, nothing said");
+
+const np = T.notesCard(reply, period({ unpricedDays: 2 }));
+check(np.includes("could not be priced, because no price was on record for them, and are left out of the figures above."), "unpriced days are left out, not counted as nothing");
+
 done();

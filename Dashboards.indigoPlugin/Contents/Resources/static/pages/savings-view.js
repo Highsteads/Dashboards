@@ -100,6 +100,15 @@
     return 'since ' + dateWords(p.first);
   }
 
+  // The house's figure as the sums use it. It is what is left over from the
+  // other meters, so it holds what the battery system loses: the server takes
+  // that off where the records can measure it (lossKwh), and says null where
+  // they cannot.
+  function lossWords(p) {
+    return p.lossKwh > 0.5 ? 'That leaves out about ' + kwh(p.lossKwh) + ' lost in turning power round for the battery, ' +
+      'which you would not have without it.' : '';
+  }
+
   // What each step means, in a sentence or two, with its figure.
   function stepWords(step, p) {
     var s = p.steps;
@@ -108,14 +117,18 @@
     switch (step) {
       case 'nokit':
         return { head: 'With no solar and no battery', fig: gbp(s.nokit),
-          text: 'Start with the electricity the house really used, ' + kwh(p.energy.home) +
-                ', every kWh bought at the standard capped price (Flexible Octopus) with its daily standing charge. ' +
+          text: 'Start with the electricity the house ' + (lossWords(p) ? 'used, about ' : 'really used, ') + kwh(p.energy.home) +
+                (lossWords(p) ? '. ' + lossWords(p) + ' The loss is measured from your own half-hourly records. Buy every kWh'
+                              : ', every kWh bought') +
+                ' at the standard capped price (Flexible Octopus) with its daily standing charge. ' +
+                (p.lossKwh === null ? 'The house\'s figure includes what the battery system loses, so the saving may be a little high. ' : '') +
                 'That would have been the bill.' };
       case 'solar':
-        return { head: 'Add the panels', fig: gbp(s.solar) + ' off',
+        var limit = p._limit === null || p._limit === undefined ? '' : ', no faster than your ' + p._limit + ' kW limit';
+        return { head: 'Add the panels', fig: (limit ? 'about ' : '') + gbp(s.solar) + ' off',
           text: 'Now the panels, with no battery. Each half hour the house uses what the panels are making, ' +
                 'buys any shortfall at the standard price and sells what is left at the standard export price ' +
-                '(Outgoing Octopus). On its own that would have covered ' + pct(p.solarOnlySelfUsePct) +
+                '(Outgoing Octopus)' + limit + '. On its own that would have covered ' + pct(p.solarOnlySelfUsePct) +
                 ' of what the house used.' };
       case 'tariff':
         return { head: 'Your tariff' + (unique.length > 1 ? 's' : ''),
@@ -301,9 +314,10 @@
     var best = p.best, worst = p.worst;
     return '<section class="card" aria-label="Week by week"><div class="card-title">Week by week</div>' +
       '<div class="chart-box"><canvas id="weeks-chart" role="img" aria-label="Saved each week, with the solar made"></canvas></div>' +
-      (best && worst ? '<div class="note">The best day was ' + dateWords(best.date) + ', ' + gbp(best.saved) +
-        ' saved with ' + kwh(best.pv) + ' of solar. The poorest was ' + dateWords(worst.date) + ', ' +
-        (worst.saved < 0 ? 'cost ' + gbp(worst.saved) + ' more' : gbp(worst.saved)) + ' with ' + kwh(worst.pv) + '. The line is the solar made each week, so a poor week shows whether the sky was to blame.</div>' : '') +
+      (best && worst ? '<div class="note">The best day was ' + dateWords(best.date) + ', ' +
+        (best.saved < 0 ? 'cost ' + gbp(best.saved) + ' more' : gbp(best.saved) + ' saved') +
+        ' before any grid payments, with ' + kwh(best.pv) + ' of solar. The poorest was ' + dateWords(worst.date) + ', ' +
+        (worst.saved < 0 ? 'cost ' + gbp(worst.saved) + ' more' : gbp(worst.saved)) + ' before grid payments, with ' + kwh(worst.pv) + '. The line is the solar made each week, so a poor week shows whether the sky was to blame.</div>' : '') +
       '</section>';
   }
 
@@ -342,6 +356,7 @@
       stack([['Used straight away', e.direct, 'var(--solar)'], ['Stored in the battery', e.solar_stored, 'var(--bat)'],
              ['Sold', e.solar_exported, 'var(--grid-exp)']]) +
       (e.batt_export > 1 ? '<div class="note">The battery also sold ' + kwh(e.batt_export) + ' it had stored.</div>' : '') +
+      (lossWords(p) ? '<div class="note">' + lossWords(p) + '</div>' : '') +
       '</section>';
   }
 
@@ -352,7 +367,8 @@
     var shown = showAll ? list : list.slice(0, 8);
     var rows = shown.map(function (x) {
       var what = x.kind === 'top_up' ? 'Axle top-up for ' + MONTHS[Number(x.date.split('-')[1]) - 1]
-               : (KIND[x.kind] || x.kind) + (x.label ? ' (' + esc(x.label) + ')' : '');
+               : (KIND[x.kind] || x.kind) + (x.label ? ' (' + esc(x.label) + ')' : '') +
+                 (x.paid && x.paid !== x.date ? ', paid ' + dateWords(x.paid) : '');
       return '<tr><td>' + shortDate(x.date) + '</td><td style="text-align:left">' + what + '</td><td class="hide-narrow">' +
         (x.kwh ? x.kwh.toFixed(1) + ' kWh' : '') + '</td><td' + (x.counted ? '' : ' class="muted"') + '>' +
         gbp(x.gbp) + (x.counted ? '' : '<div class="note" style="margin-top:0">not counted, ' + esc(x.why || '') + '</div>') + '</td></tr>';
@@ -379,10 +395,14 @@
       lines.push(plural(p.missingDays, 'day') + ' had records that do not add up (the solar is missing), so ' +
         (p.missingDays === 1 ? 'it is' : 'they are') + ' left out.');
     }
+    if (p.noRecordDays > 0) {
+      lines.push(plural(p.noRecordDays, 'day') + ' in this period ' + (p.noRecordDays === 1 ? 'has' : 'have') +
+        ' no record at all, so ' + (p.noRecordDays === 1 ? 'it is' : 'they are') + ' not counted.');
+    }
     if (p.unpricedDays) {
       lines.push(plural(p.unpricedDays, 'day') + ' could not be priced, because no price was on record for ' +
         (p.unpricedDays === 1 ? 'it' : 'them') + ', and ' + (p.unpricedDays === 1 ? 'is' : 'are') +
-        ' counted as nothing in the money above.');
+        ' left out of the figures above.');
     }
     if (p.billCheck) {
       var gap = Math.abs(p.billCheck.model - p.billCheck.octopus);
@@ -390,6 +410,13 @@
         'from the meters instead, those days come to ' + gbp(p.billCheck.model) + (p.billCheck.model < 0 ? ' in credit' : '') +
         ' against Octopus\'s ' + gbp(p.billCheck.octopus) + (p.billCheck.octopus < 0 ? ' in credit' : '') +
         ', ' + gbp(gap) + ' apart, which is how far to trust the days Octopus has not billed yet.');
+    }
+    lines.push('Each day\'s half hours are scaled to that day\'s own totals, so a gap in them loses nothing.');
+    if (p.lossKwh === null) {
+      lines.push('The house\'s figure includes what the battery system loses, so the saving may be a little high.');
+    } else if (lossWords(p)) {
+      lines.push(lossWords(p) + ' The loss is measured from your own half-hourly records, so it is a little less ' +
+        'than the Energy page\'s figure.');
     }
     lines.push('Electricity only: gas is not counted. Battery wear is not counted either.');
     if (d.rates && d.rates.fetched) {
@@ -405,6 +432,7 @@
   function page(d, key, step, showAll, narrow) {
     var p = d.periods[key];
     p._key = key;
+    p._limit = d.exportLimitKw;
     if (STEPS.indexOf(step) < 0) step = 'nokit';
     var w = stepWords(step, p);
     var chips = PERIODS.filter(function (x) { return d.periods[x[0]]; }).map(function (x) {

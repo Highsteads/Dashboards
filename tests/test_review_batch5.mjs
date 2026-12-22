@@ -60,7 +60,7 @@ console.log("\nSavings: a day with no price, and a loss");
     const T = ctx.SavingsView._t;
     const d = { first: "2026-03-27", last: "2026-11-24" };
     const some = T.notesCard(d, { unpricedDays: 3 });
-    check("unpriced days are said", /Three days could not be priced/.test(some) && /counted as nothing/.test(some), some.replace(/<[^>]+>/g, " ").slice(0, 300));
+    check("unpriced days are said", /Three days could not be priced/.test(some) && /are left out of the figures above/.test(some), some.replace(/<[^>]+>/g, " ").slice(0, 300));
     check("one day reads as one", /One day could not be priced/.test(T.notesCard(d, { unpricedDays: 1 })));
     check("none says nothing", !/could not be priced/.test(T.notesCard(d, { unpricedDays: 0 })));
     checkEq("a saving reads as before", T.savedWords(12.34), ["£12.34", "saved"]);
