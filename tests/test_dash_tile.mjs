@@ -79,7 +79,8 @@ console.log("\nthe heating zone");
           Z.heating(trv({ hvacHeaterIsOn: "True" })) === true);
     check("the flag on the device still counts", Z.heating(trv({}, { hvacHeaterIsOn: true })) === true);
     check("an open valve is heating whatever the flag says", Z.heating(trv({ valvePosition: "40" })) === true);
-    check("calling but already warm enough is not heating", Z.heating(trv({ hvacHeaterIsOn: "True", temperature: "20" })) === false);
+    check("a radiator that says it is calling is believed, though the room is up to temperature",
+          Z.heating(trv({ hvacHeaterIsOn: "True", temperature: "20" })) === true);
     const html = Z.render(trv({ hvacHeaterIsOn: "True", humidityInput1: "55", valvePosition: "30",
                                  lastSeen: "2026-09-23 10:00:00" }), { name: "Hall", info: true });
     check("heating class and flame", /class="zone heating"/.test(html) && /zone-flame on/.test(html));

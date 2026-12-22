@@ -15,7 +15,7 @@
  *                zone.render(d, opts) / zone.bump(id, dir) and the helpers
  * Author:      CliveS & Claude Opus 5.5
  * Date:        23-09-2026
- * Version:     1.9 (3.106.1: the words that rule a contact sensor out are whole words in a name); 1.8 (a contact state on a device named window, door or contact makes it a contact sensor, so it is checked for silence; isContact exported); 1.7 (an 'unreachable' error reads 'not answering', not 'error'); 1.6 (a zone's temperature is as old as its last temperature report; seed zeros are
+ * Version:     2.0 (a radiator's own flag or heat demand is believed, whatever the room reads; the tile shows the demand); 1.9 (3.106.1: the words that rule a contact sensor out are whole words in a name); 1.8 (a contact state on a device named window, door or contact makes it a contact sensor, so it is checked for silence; isContact exported); 1.7 (an 'unreachable' error reads 'not answering', not 'error'); 1.6 (a zone's temperature is as old as its last temperature report; seed zeros are
  *              no reading; no demand state, no "Not calling"; notes expire); 1.5 (one "cannot be believed" rule, not answering included; the zone tile uses it;
  *              server times read in the server's zone); 1.4 (a room held by hand says until when); 1.3 (a run of setpoint taps
  *              sends one command; a gateway that is offline is said at once); 1.2 (only the last setpoint press checks); 1.1 (pressDevice)
@@ -328,25 +328,38 @@
   function neverMeasured(s) {
     return ('temperatureSeenEpoch' in s) && !(Number(s.temperatureSeenEpoch) > 0);
   }
-  /* Heating = the valve is open, or the zone says it is calling for heat
-     and really is below its setpoint. The call-for-heat flag is read from
-     the states first and the device second: the room page's old copy read
-     only the second and missed it on every RAMSES zone. */
+  /* Calling for heat = the valve is open, or the radiator's own call-for-heat
+     flag is on, or its own heat demand is above nought. They are believed as
+     they are: the tile used to want the room 0.2 degrees under its setting
+     too, and hid a radiator that was asking. The flag is read from the states
+     first and the device second: the room page's old copy read only the second
+     and missed it on every RAMSES zone. */
   /* Can this zone say whether it is calling for heat? A Z-Wave floor
      thermostat reports neither a valve nor a call-for-heat state, and was told
      "Not calling for heat" while it heated (3.73.5). */
   function knowsDemand(d) {
     var s = d.states || {};
     return s.hvacHeaterIsOn !== undefined || d.hvacHeaterIsOn !== undefined
+        || demand(d) != null
         || ('valve-position' in s) || ('valvePosition' in s);
   }
+  /* The radiator's own heat demand, 0 to 100, or null when it has none.
+     RAMSES ESP writes -1 while it has no fresh figure. Only a device with a
+     setting counts: the boiler relay has a heat demand too, and is not a
+     radiator. */
+  function demand(d) {
+    var s = d.states || {};
+    if (d.setpointHeat == null && s.setpointHeat === undefined) return null;
+    var n = parseFloat(s.heatDemand);
+    return n >= 0 ? n : null;
+  }
   function heating(d) {
+    // Behind a gateway that has gone, the last demand stays on the device.
+    if (gatewayOff(d)) return false;
     var s = d.states || {};
     var valve = parseFloat(s['valve-position'] || s.valvePosition || 0);
     var hv = s.hvacHeaterIsOn !== undefined ? s.hvacHeaterIsOn : d.hvacHeaterIsOn;
-    var cur = currentTemp(d), sp = setpoint(d);
-    if (!isNaN(valve) && valve > 0) return true;
-    return isOn(hv) && cur != null && sp != null && cur < sp - 0.2;
+    return valve > 0 || isOn(hv) || demand(d) > 0;
   }
   function tempClass(t) {
     if (t == null) return '';
@@ -434,7 +447,9 @@
                : gwOff ? 'Heating gateway offline'
                : /off/i.test(d.hvacMode || '') ? 'Off'
                : !knowsDemand(d) ? ''
-               : (hot ? 'Calling for heat' : 'Not calling for heat');
+               : !hot ? 'Not calling for heat'
+               : demand(d) > 0 ? 'Calling for heat, ' + Math.round(demand(d)) + '%'
+               : 'Calling for heat';
     var meta = status ? [esc(status)] : [];
     var held = holdText(d.id);
     if (held) meta.push('<span class="zone-hold">' + esc(held) + '</span>');

@@ -11,6 +11,9 @@
 //                - a tile's note ("Confirmed at 21 degrees") goes after a
 //                  couple of minutes instead of contradicting the tile;
 //                - "Calling for heat" counts live zones by the tile's rule;
+//                - a radiator's own flag or heat demand is believed, however
+//                  warm the room reads, on the tile, the floor plan, the room
+//                  pages and the hub's chip, and the tile shows the demand;
 //                - a boost line with a reason and no figure does not stop
 //                  the page drawing.
 // Author:      CliveS & Claude Fable 5.2
@@ -117,9 +120,9 @@ const heat = read("heating.html");
                    z(2, "Kitchen", { temperatureInput1: 21.0 }),
                    z(3, "Garage", { temperatureInput1: 5.0, setpointHeat: 20, hvacHeaterIsOn: true }, { setpointHeat: 20, enabled: false }),
                    z(4, "Loft", { temperatureInput1: 9.0, temperatureSeenEpoch: secs(NOW) - 5 * 3600 }),
-                   z(5, "Study", { temperatureInput1: 22.0, setpointHeat: 18, hvacHeaterIsOn: true })];   // flag kept, already warm
+                   z(5, "Study", { temperatureInput1: 22.0, setpointHeat: 18, hvacHeaterIsOn: true })];   // calling, though already warm
     const h = ctx.__h(zones, zones);
-    check("only a live zone that is really heating is counted", /<div class="h-mval warn">1<\/div><div class="h-mlab">Calling for heat/.test(h), (/h-mval[^>]*>[^<]*<\/div><div class="h-mlab">Calling/.exec(h) || [])[0]);
+    check("every live zone that is calling is counted, the warm one too", /<div class="h-mval warn">2<\/div><div class="h-mlab">Calling for heat/.test(h), (/h-mval[^>]*>[^<]*<\/div><div class="h-mlab">Calling/.exec(h) || [])[0]);
     check("the average leaves out the disabled and the stale", /20\.0°<\/div><div class="h-mlab">House avg<span class="h-msub">2 zones not counted/.test(h));
     check("a zone stale by its temperature is named in the warning", /Loft/.test(h) && /h-stale/.test(h));
     let line;
@@ -157,6 +160,74 @@ const heat = read("heating.html");
     checkEq("an older heating plugin gives no time, and nothing is claimed", ctx.__age([{ at: null }, {}], nowS), "");
     check("the summary line is not drawn over old lines", /if \(!aged && rooms\.length > 1 && lines\.every/.test(heat));
     checkEq("_deg never throws on a missing number", [vm.runInContext("_deg(null)", ctx), vm.runInContext("_deg('x')", ctx), vm.runInContext("_deg(21.5)", ctx)], ["—", "—", "21.5"]);
+}
+
+console.log("\na radiator's own flag or heat demand is believed (F-126)");
+{
+    const words = d => (/zone-meta"><span>(.*?)<\/span>/.exec(Z.render(d)) || [])[1];
+    const lit = d => /class="zone heating"/.test(Z.render(d)) && /zone-flame on/.test(Z.render(d));
+    // every room here is at or above its setting: 19.0 wanting 18
+    const warm = (st = {}, extra = {}) => ramses(Object.assign({ temperatureInput1: 19.0 }, st), extra);
+    check("flag on in a warm room is calling", Z.heating(warm({ hvacHeaterIsOn: true, heatDemand: 67 })) === true && lit(warm({ hvacHeaterIsOn: true, heatDemand: 67 })));
+    checkEq("the tile says how hard", words(warm({ hvacHeaterIsOn: true, heatDemand: 67 })), "Calling for heat, 67%");
+    checkEq("the v2 API's strings read the same", words(warm({ hvacHeaterIsOn: "True", heatDemand: "100" })), "Calling for heat, 100%");
+    checkEq("demand above nought counts with the flag off", words(warm({ hvacHeaterIsOn: false, heatDemand: 40 })), "Calling for heat, 40%");
+    checkEq("flag on, no demand figure: no figure is shown", words(warm({ hvacHeaterIsOn: true, heatDemand: -1 })), "Calling for heat");
+    checkEq("flag on, demand nought: no '0%'", words(warm({ hvacHeaterIsOn: true, heatDemand: 0 })), "Calling for heat");
+    checkEq("flag on, an empty demand: no figure", words(warm({ hvacHeaterIsOn: true, heatDemand: "" })), "Calling for heat");
+    checkEq("flag off, demand nought, cold room: not calling",
+            words(ramses({ temperatureInput1: 12.0, hvacHeaterIsOn: false, heatDemand: 0 })), "Not calling for heat");
+    checkEq("flag off, demand unknown: not calling", words(warm({ heatDemand: -1 })), "Not calling for heat");
+
+    const only = (demand) => ({ id: 30, name: "Study", setpointHeat: 18, states: { temperatureInput1: 19, heatDemand: demand } });
+    check("a radiator that sends a demand and no flag is believed", Z.heating(only(25)) === true);
+    checkEq("its tile says so", words(only(25)), "Calling for heat, 25%");
+    checkEq("and at nought says it is not", words(only(0)), "Not calling for heat");
+    check("with no figure and no flag it is not told either way", !/calling for heat/i.test(Z.render(only(-1))) && Z.knowsDemand(only(-1)) === false);
+    check("a thermostat that sends neither is never said to be calling, however cold",
+          Z.heating({ id: 31, setpointHeat: 25, states: { temperatureInput1: 10, setpointHeat: 25 } }) === false);
+
+    const gone = warm({ gatewayStatus: "offline", hvacHeaterIsOn: false, heatDemand: 80 });
+    check("a demand left behind by a gateway that has gone is not believed", Z.heating(gone) === false && !lit(gone));
+    checkEq("its tile keeps its words", words(gone), "Heating gateway offline");
+    check("nor one marked offline", Z.heating(warm({ online: "false", heatDemand: 80 })) === false);
+    checkEq("a radiator that is not answering keeps its words",
+            words(warm({ heatDemand: 80, hvacHeaterIsOn: true }, { errorState: "unreachable" })), "Not answering");
+    const oldOne = warm({ heatDemand: -1, hvacHeaterIsOn: true, temperatureSeenEpoch: secs(NOW) - 4 * 3600 });
+    check("an old reading still says it is old", /trv-age stale/.test(Z.render(oldOne)));
+
+    // the boiler relay carries a heat demand too, and is not a radiator
+    const relay = { id: 40, name: "Boiler Relay", enabled: true, states: { heatDemand: 100, relayStatus: "on", onOffState: true } };
+    check("the boiler relay is not a calling radiator", Z.heating(relay) === false && Z.knowsDemand(relay) === false);
+
+    // the floor plan and the room page's temperature card
+    vm.runInContext(read("floorplan-view.js"), box);
+    const rt = box.FloorPlanView.roomTemp({ radiators: [50] }, { 50: warm({ hvacHeaterIsOn: true, heatDemand: 30 }, { id: 50 }) }, { now: NOW });
+    checkEq("the floor plan and the room page call a warm calling radiator 'heating'", rt && rt.heating, true);
+
+    // the hub's chip, counted by the same rule
+    const hub = read("index.html");
+    const pulse = { innerHTML: "" };
+    const ctx = vm.createContext({ console, Date, Math, JSON, String, Number, Object, Set, Map, DashTile: T,
+        DashIcons: box.DashIcons, document: { getElementById: id => id === "pulse-row" ? pulse : null },
+        escapeAttr: s => String(s), DashAction: box.DashAction, ROOMS: null,
+        fireHeaterChip: () => null, savingSessionChip: () => null, _sigen: () => null, renderAttention() {} });
+    vm.runInContext("Date.now = function () { return " + NOW + "; };", ctx);
+    vm.runInContext((hub.match(/const asBool = [^\n]+\n/) || [""])[0] + "let DEVCOUNTS = null;\n"
+        + extractFn(hub, "favNotLive") + "\n" + extractFn(hub, "renderHousePulse") + "\nglobalThis.__p = renderHousePulse;", ctx);
+    const id = (n, d) => Object.assign(d, { id: n });
+    ctx.__p([
+        id(1, warm({ hvacHeaterIsOn: true, heatDemand: 67 })),                       // counts
+        id(2, warm({ hvacHeaterIsOn: false, heatDemand: 40 })),                      // counts
+        id(3, only(25)),                                                             // counts
+        id(4, warm({ hvacHeaterIsOn: false, heatDemand: 0 })),
+        id(5, warm({ hvacHeaterIsOn: true, heatDemand: 90 }, { enabled: false })),
+        id(6, warm({ hvacHeaterIsOn: true, heatDemand: -1, temperatureSeenEpoch: secs(NOW) - 4 * 3600 })),
+        id(7, gone),
+        relay,
+    ]);
+    check("the hub counts the three that are calling and can be believed, and not the boiler relay",
+          /pc-num">3<\/span> zones heating/.test(pulse.innerHTML), (/pc-num">\d+<\/span> \w+ heating/.exec(pulse.innerHTML) || [pulse.innerHTML])[0]);
 }
 
 done();
