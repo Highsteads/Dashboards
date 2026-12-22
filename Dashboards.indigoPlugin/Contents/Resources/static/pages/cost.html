@@ -337,7 +337,7 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
   <!-- bills -->
   <div class="sec-label">Bills</div>
   <section class="card">
-    <h2 data-help-title="Whole-house bill" data-help="Total Octopus cost per day — electric AND gas, unit plus standing charges (the standing charges are inside each fuel's figure, not a separate addend). Settled days are frozen at the rates that applied on the day; provisional days firm up when Octopus settles, about a day in arrears.">Whole-house bill <span class="h2sub">electric + gas, incl. standing charges</span></h2>
+    <h2 data-help-title="Whole-house bill" data-help="Total Octopus cost per day — electric AND gas, unit plus standing charges (the standing charges are inside each fuel's figure, not a separate addend). Settled days are frozen at the rates that applied on the day; provisional days firm up when Octopus settles, about a day in arrears. Octopus bills gas in kWh worked out from a figure that changes a little each month, so a gas line marked (about) can be a little out.">Whole-house bill <span class="h2sub">electric + gas, incl. standing charges</span></h2>
     <div class="wh-grid" id="bill-cols">
       <div class="wh-col"><div class="skel" style="height:150px"></div></div>
       <div class="wh-col"><div class="skel" style="height:150px"></div></div>
@@ -740,6 +740,10 @@ function billCol(label, c, dateIso) {
       + '</div>';
   }
 
+  /* F-068: with a gas meter in cubic metres the kWh come from a factor, so
+     a settled day is close to the bill and not the same as it. */
+  const gasMark = c.gas_estimated ? ' (est)' : (c.gas_estimated_factor === true ? ' (about)' : '');
+
   const net = Number(c.net_gbp);
   /* How much of the bill the export covered, capped at 100 so a good day does
      not run off the end of the bar. */
@@ -763,7 +767,7 @@ function billCol(label, c, dateIso) {
     + cover
     + '<div class="kv"><span>Electric</span><b>' + gbp(c.electric_gbp) + '</b></div>'
     + '<div class="kv-sub">unit ' + gbp(c.electric_unit_gbp) + '  +  standing ' + gbp(c.electric_standing_gbp) + '</div>'
-    + '<div class="kv"><span>Gas' + (c.gas_estimated ? ' (est)' : '') + '</span><b>' + gbp(c.gas_gbp) + '</b></div>'
+    + '<div class="kv"><span>Gas' + gasMark + '</span><b>' + gbp(c.gas_gbp) + '</b></div>'
     + '<div class="kv-sub">unit ' + gbp(c.gas_unit_gbp) + '  +  standing ' + gbp(c.gas_standing_gbp) + '</div>'
     + '<div class="kv"><span>Export earned</span><b class="good">' + gbp(c.export_gbp) + '</b></div>'
     + freeRow

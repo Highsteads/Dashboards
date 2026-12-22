@@ -172,5 +172,19 @@ console.log("\n== month card ==");
   ok("free so far is added, not scaled up", shown("m-proj") === "−£86.00");
 }
 
+/* ── F-068: a settled day's gas worked out with the factor says "about" ── */
+console.log("\n== gas label ==");
+{
+  const p = page();
+  const card = { bill_gbp: 5, export_gbp: 1, net_gbp: -4, gas_gbp: 2 };
+  const label = (c) => text(p.ctx.billCol("x", { ...card, ...c }, null));
+  ok("flagged settled day says about", label({ gas_estimated_factor: true }).includes("Gas (about) £2.00"));
+  ok("an estimated day keeps (est)", label({ provisional: true, gas_estimated: true, gas_estimated_factor: true }).includes("Gas (est) £2.00"));
+  for (const flag of [undefined, false, null, "true"]) {
+    ok("no label for " + JSON.stringify(flag), label({ gas_estimated_factor: flag }).includes("Gas £2.00"));
+  }
+  ok("the help says why", html.includes("kWh worked out from a figure that changes a little each month"));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
