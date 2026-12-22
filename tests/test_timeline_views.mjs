@@ -170,14 +170,41 @@ console.log("\nChart: a temperature is rounded as on every other page");
     check("on its own too", /Latest <b>17\.4<\/b>/.test((await drawn("humidity")).stats));
 }
 
+console.log("\nChart: a compared setting keeps its own moments, moved on a day");
+{
+    const listeners = {}, stubs = {}; let cfg = null;
+    const stub = sel => ({ innerHTML: "", textContent: "", value: "", hidden: false, disabled: false, dataset: {},
+                           addEventListener(t, f) { listeners[sel + " " + t] = f; }, setAttribute() {}, classList: { toggle() {} } });
+    const el = { innerHTML: "", querySelector: sel => (stubs[sel] = stubs[sel] || stub(sel)), querySelectorAll: () => [] };
+    const now = Math.floor(Date.now() / 1000), changed = now - 86400 - 7213;
+    const ctx = { console, Date, Promise, Object, JSON, Math, String, Number, isFinite, parseFloat, document: { documentElement: {} },
+        getComputedStyle: () => ({ getPropertyValue: () => "#123456" }), now, changed,
+        DashUI: { esc: s => String(s == null ? "" : s), reducedMotion: () => true, message: async () => ({}), poll: () => ({ stop() {} }), deg,
+                  chartRender: (cv, c) => { cfg = c; return { destroy() {} }; } } };
+    ctx.window = ctx; vm.createContext(ctx);
+    vm.runInContext(`class IndigoAPI {
+        async getDevices() { return [{ id: 7, name: "Hall", states: {} }]; }
+        async getHistoryStates() { return { states: ["setpointheat"], types: {} }; }
+        async getHistory(id, st, h, x, offset) { const t = offset ? changed : now - 3000;
+            return { now: offset ? now - offset * 3600 : now, hours: h, held: true, offsetHours: offset, points: [{ t, avg: 18, min: 18, max: 18, last: 18, lastT: t }] }; }
+    }`, ctx);
+    vm.runInContext(read("timeline-views.js"), ctx);
+    await ctx.TimelineViews.chart(el, () => {}).open(7, "setpointheat");
+    await new Promise(r => setTimeout(r, 20));
+    listeners[".c-cmp click"]();
+    await new Promise(r => setTimeout(r, 20));
+    check("the change from the day before stands at its own time today",
+          cfg.data.datasets[0].data.some(q => q.x === (changed + 86400) * 1000));
+}
+
 // ── Day: a page left open, and the battery figure (21-12 review) ────────────
 // The page's own script, whole, over a made-up day and a clock we set.
 async function dayPage(payload, house) {
-    const els = {}, seen = { polls: [], status: [], asked: [] };
+    const els = {}, seen = { polls: [], status: [], asked: [], on: {} };
     const track = { getBoundingClientRect: () => ({ left: 0, width: 1440 }) };
     const el = id => els[id] || (els[id] = {
         id, innerHTML: "", textContent: "", style: {}, dataset: {}, hidden: false, disabled: false,
-        setAttribute() {}, addEventListener() {}, setPointerCapture() {}, getBoundingClientRect: () => ({ left: 0, width: 1440 }),
+        setAttribute() {}, addEventListener(t, f) { seen.on[id + " " + t] = f; }, setPointerCapture() {}, getBoundingClientRect: () => ({ left: 0, width: 1440 }),
         querySelector: s => (id === "tllanes" ? (s === ".lane" ? {} : track) : null),
     });
     const ctx = {
@@ -190,7 +217,7 @@ async function dayPage(payload, house) {
         DashUI: {
             esc: s => String(s == null ? "" : s), serverNow: () => house,
             poll: (fn, ms, o) => { seen.polls.push({ fn, ms, o }); },
-            message: async (name, body) => { seen.asked.push(body.date); return payload(body.date); },
+            message: async (name, body) => { seen.asked.push(body.date); return await payload(body.date); },
         },
     };
     ctx.window = ctx; vm.createContext(ctx);
@@ -268,6 +295,38 @@ console.log("\nDay: after a refresh that fails the card stops saying now");
     house.ymd = "2026-12-22"; house.min = 4; await p.refresh();
     check("after midnight a following page moves to the new day",
           p.seen.asked.at(-1) === "2026-12-22" && p.el("now-time").textContent === "00:04", p.seen.asked.at(-1) + " " + p.el("now-time").textContent);
+    check("and it is headed with the new date, as today", /22 December · Today/.test(p.el("dlab").textContent)
+          && /22 Dec · now$/.test(p.el("now-sub").textContent), p.el("dlab").textContent + " | " + p.el("now-sub").textContent);
+}
+
+console.log("\nDay: a slow refresh, a playhead just short of the end, coming back, a lost finger");
+{
+    const house = { ymd: today, min: 1000 };
+    let hold = null, release = null, builtMin = 1000, builtAgo = 0;
+    const p = await dayPage(date => {
+        const reply = Object.assign(made(date, date === today ? builtMin : 1440, [[960, 1440]]), { builtAt: Math.floor(Date.now() / 1000) - builtAgo });
+        return date === hold ? new Promise(r => { hold = null; release = () => r(reply); }) : reply;
+    }, house);
+
+    p.run("setPlayhead(999)"); builtMin = 1005; house.min = 1005; await p.refresh();
+    check("a minute short of the end still follows", p.el("now-time").textContent === "16:45", p.el("now-time").textContent);
+
+    hold = today;
+    const slow = p.refresh();
+    await new Promise(r => setTimeout(r, 0));
+    await p.run("selDate.setDate(selDate.getDate() - 1); load()");
+    release(); await slow;
+    check("a slow refresh does not draw over a day picked meanwhile",
+          /Yesterday/.test(p.el("dlab").textContent) && p.run("DAY.date") === "2026-12-20", p.el("dlab").textContent + " " + p.run("DAY.date"));
+
+    builtAgo = 400; await p.run("selDate = houseToday(); load()");
+    let n = p.seen.asked.length;
+    await p.run("mounted.day.show()"); await new Promise(r => setTimeout(r, 10));
+    check("coming back to an old Day reads it again", p.seen.asked.length === n + 1, String(p.seen.asked.length - n));
+
+    p.run("scrubbing = true; render()");                // the lane under the finger is replaced
+    n = p.seen.asked.length; await p.refresh();
+    check("a redraw forgets a finger whose lift can never arrive", p.seen.asked.length === n + 1);
 }
 
 console.log("\nDay: each energy reading holds until it changes");
