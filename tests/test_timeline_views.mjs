@@ -197,6 +197,22 @@ console.log("\nDay: nothing is claimed past what was read");
     const n = p.seen.asked.length; await p.refresh();
     check("and a finished day is not asked for again", p.seen.asked.length === n);
 }
+
+console.log("\nDay: after a refresh that fails the card stops saying now");
+{
+    const house = { ymd: today, min: 1000 };
+    let fail = false;
+    const p = await dayPage(date => { if (fail) throw new Error("down"); return made(date, 1000, [[960, 1440]]); }, house);
+    fail = true; house.min = 1240;                      // 20:40, read at 16:40
+    await p.refresh();
+    check("the card says when the day was read", p.el("now-time").textContent === "16:40" && /· as at 16:40$/.test(p.el("now-sub").textContent),
+          p.el("now-sub").textContent);
+    house.ymd = "2026-12-22"; house.min = 5;
+    await p.refresh();
+    check("after midnight too", /21 Dec · as at 16:40$/.test(p.el("now-sub").textContent), p.el("now-sub").textContent);
+    check("and the day is no longer called Today", !/Today/.test(p.el("dlab").textContent) && /Yesterday/.test(p.el("dlab").textContent),
+          p.el("dlab").textContent);
+}
 {
     const house = { ymd: today, min: 1435 };
     const p = await dayPage(date => date === today ? made(today, 1435, [[960, 1440]]) : made(date, 4, []), house);

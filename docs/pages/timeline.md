@@ -45,7 +45,8 @@ on its timestamp column, and a timestamp filter would scan the whole table and s
 own writes. Changing the date fetches again. Nothing is drawn or counted past the moment the day was
 read. Today is read again every five minutes while the Day tab is showing: a marker at the end moves
 on with it, into the new day after midnight, and one you have put somewhere stays there. If a read
-fails, the day already shown stays and the line at the top says how old it is.
+fails, the day already shown stays, the line at the top says how old it is, and the card says "as
+at" that time instead of "now".
 
 ## Nights
 

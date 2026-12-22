@@ -531,7 +531,11 @@ async function refreshDay(){
     render();
     if (currentView === "day") setStatus("Scrub to replay");
   } catch(e){
-    if (token === _loadSeq && currentView === "day") setStatus("Could not update. Showing " + hm(DAY.builtMin));
+    if (token !== _loadSeq) return;
+    // What is drawn has only grown older: the card must stop saying "now",
+    // and after midnight the date is no longer "Today".
+    if (!scrubbing) render();
+    if (currentView === "day") setStatus("Could not update. Showing " + hm(DAY.builtMin));
   } finally { _refreshing = false; }
 }
 
