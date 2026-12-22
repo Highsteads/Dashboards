@@ -235,7 +235,7 @@
                     <div class="cell-sub">${esc(w.sub)}</div></div>`;
             }).join("");
             return `<button class="plug${chosen === p.id ? " on" : ""}" data-id="${p.id}" aria-pressed="${chosen === p.id}">
-                <div><div class="plug-name">${esc(p.name)}</div>${sub ? `<div class="plug-sub${!p.answering ? " bad" : ""}">${esc(sub)}</div>` : ""}</div>
+                <div><div class="plug-name">${esc(p.name)}</div>${sub ? `<div class="plug-sub${!p.answering ? " bad" : ""}">${esc(sub)}</div>` : ""}${p.meterDisagrees ? `<div class="plug-sub bad">${esc(disagreeWords(p))}</div>` : ""}</div>
                 ${cells}</button>`;
         };
         const chosenPlug = chosen !== null ? plugs.find(p => p.id === chosen) : null;
@@ -248,6 +248,7 @@
                     ${sumCell("last 7 days", t.week)}${sumCell("last 30 days", t.month)}
                 </div>
                 <div class="note">${rateNote}${unpriced}</div>
+                ${disagreeNote(plugs) ? `<div class="note">${esc(disagreeNote(plugs))}</div>` : ""}
             </section>
             <section class="card" aria-label="Cost each day">
                 <div class="chart-head">
@@ -286,6 +287,22 @@
         if (key === "today" && p.removed) return { val: "—", sub: "" };
         if (key === "today" && p.answering === false) return { val: "—", sub: "not answering" };
         return { val: (s.pence !== null && s.pence !== undefined) ? money(s.pence) : "—", sub: kwh(s.kwh) };
+    }
+
+    // A meter whose count says much more than its own watts add up to. The
+    // server marks it; no figure is changed.
+    function disagreeWords(p) {
+        const m = p.meterDisagrees;
+        if (!m) return "";
+        const n = x => x < 1 ? x.toFixed(2) : x.toFixed(1);
+        return "its meter and its watts disagree: " + n(m.kwh) + " kWh on the meter, about "
+             + n(m.wattsKwh) + " kWh by its watts, over " + m.days + " days";
+    }
+    function disagreeNote(plugs) {
+        const names = plugs.filter(p => p.meterDisagrees).map(p => p.name);
+        if (!names.length) return "";
+        return "The totals include " + listWords(names) + ", whose "
+             + (names.length === 1 ? "meter" : "meters") + " and watts disagree.";
     }
 
     function listWords(names) {

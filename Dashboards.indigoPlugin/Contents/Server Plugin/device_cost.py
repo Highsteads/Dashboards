@@ -378,6 +378,14 @@ def list_words(names):
     return ", ".join(names[:-1]) + " and " + names[-1]
 
 
+# A lifetime counter that steps down to between these two shares of the
+# reading before, and stays there, has been re-scaled by a setting (a percentage
+# correction on a Zigbee plug), not restarted and not jittering.
+RELINE_LOW = 0.45
+RELINE_HIGH = 0.98
+RELINE_MIN_KWH = 0.05
+
+
 def counter_slices(rows):
     """[(epoch, kwh)] used between readings of a counter that only goes up.
     A reading well below the one before (is_restart) is a reset, so it counts
@@ -387,6 +395,7 @@ def counter_slices(rows):
     prev = None
     first_epoch = None
     prev_epoch = None
+    good = []
     for epoch, kwh in rows:
         try:
             kwh = float(kwh)
@@ -395,6 +404,8 @@ def counter_slices(rows):
             continue
         if kwh != kwh or kwh < 0:                 # NaN, or nonsense
             continue
+        good.append((epoch, kwh))
+    for n, (epoch, kwh) in enumerate(good):
         if prev is None:
             prev = kwh
             first_epoch = prev_epoch = epoch
@@ -412,6 +423,12 @@ def counter_slices(rows):
                 continue
         if rescaled(prev, kwh):
             prev = kwh                            # the same count in another unit
+            continue
+        if prev * RELINE_LOW <= kwh < prev * RELINE_HIGH and prev - kwh >= RELINE_MIN_KWH:
+            # A new starting line, once the next reading shows it has stayed
+            # down. Until then nothing is counted and the old line is kept.
+            if n + 1 < len(good) and good[n + 1][1] < prev * RELINE_HIGH:
+                prev = kwh
             continue
         if is_restart(prev, kwh):
             used, prev = kwh, kwh
@@ -437,6 +454,59 @@ def daily_kwh(slices, day_starts):
         end = day_starts[i + 1] if i + 1 < len(day_starts) else None
         out.append(kwh_between(slices, start, end))
     return out
+
+
+def watts_kwh(rows, day_starts):
+    """What a plug's own watts add up to on each day, from [(epoch, W)] in time
+    order: a value holds until the next one, led by the last one before the
+    window. None for a day that began before the first reading, and for the
+    last day, which has not ended."""
+    good = []
+    for epoch, watts in rows:
+        try:
+            watts, epoch = float(watts), int(epoch)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if 0 <= watts < float("inf"):
+            good.append((epoch, watts))
+    out = []
+    for i, start in enumerate(day_starts):
+        if i + 1 >= len(day_starts) or not good or good[0][0] > start:
+            out.append(None)
+            continue
+        end = day_starts[i + 1]
+        total = 0.0
+        for n, (epoch, watts) in enumerate(good):
+            until = good[n + 1][0] if n + 1 < len(good) else end
+            seconds = min(until, end) - max(epoch, start)
+            if seconds > 0:
+                total += watts * seconds
+        out.append(round(total / 3600000.0, 4))
+    return out
+
+
+# A meter is marked when its energy count says much more than its own watts add
+# up to. One way only: a plug that has gone off the air holds an old watts
+# figure for hours, which would read the other way round.
+DISAGREE_DAYS = 7
+DISAGREE_MIN_KWH = 0.2
+DISAGREE_RATIO = 1.3
+DISAGREE_SPARE_KWH = 0.05
+
+
+def meter_disagrees(counter, watts):
+    """{"days", "kwh", "wattsKwh"} over the last 7 days that have both figures,
+    when the counter says much more than the watts; else None. Fewer than 7 such
+    days is too little to judge by."""
+    both = [(c, w) for c, w in zip(counter, watts) if c is not None and w is not None]
+    both = both[-DISAGREE_DAYS:]
+    if len(both) < DISAGREE_DAYS:
+        return None
+    c = sum(c for c, _w in both)
+    w = sum(w for _c, w in both)
+    if c < DISAGREE_MIN_KWH or c <= DISAGREE_RATIO * w + DISAGREE_SPARE_KWH:
+        return None
+    return {"days": len(both), "kwh": round(c, 2), "wattsKwh": round(w, 2)}
 
 
 def rate_for_day(published, day_start, day_end):

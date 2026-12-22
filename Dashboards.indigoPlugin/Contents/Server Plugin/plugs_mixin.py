@@ -49,6 +49,8 @@ PLUGS_LEDGER = "plug_costs.json"
 PLUGS_LEDGER_VERSION = 2
 PLUGS_SETTLE_S = 15 * 60        # a day is kept only once it is this long over
 RATES_VARIABLE = "elec_rates_today_json"
+# The state a plug's watts are logged under, the first one its history has.
+WATTS_COLUMNS = ("curenergylevel", "powerwatts", "power")
 
 
 def day_starts(today, days=PLUGS_DAYS):
@@ -142,6 +144,7 @@ def build_report(plugs, starts, rates, now):
             "removed": bool(p.get("removed")),
             "names": list(p.get("names") or []),
             "countedIn": p.get("countedIn") or "",
+            "meterDisagrees": p.get("meterDisagrees"),
             **spans(kwhs, pences),
             "since": since,
             "days": [{"kwh": k, "pence": c} for k, c in zip(kwhs, pences)],
@@ -376,13 +379,17 @@ class PlugsMixin:
         changed = False
         try:
             # Which finished days still need working out, and for whom.
-            missing = {}
+            missing, missing_watts = {}, {}
             for i, key in enumerate(keys[:-1]):
                 rec = days.get(key) or {}
                 kwh = rec.get("kwh") or {}
+                watts = rec.get("watts") or {}
                 need = [dev.id for dev, _m in meters if str(dev.id) not in kwh]
-                if need or "rate" not in rec:
+                need_w = [dev.id for dev, _m in meters if str(dev.id) not in watts]
+                if need or need_w or "rate" not in rec:
                     missing[i] = need
+                    if need_w:
+                        missing_watts[i] = need_w
 
             # A read that FAILS is not an answer (3.73.4). Kept, it stayed
             # "nothing recorded" or "no price" until the day left the page:
@@ -400,8 +407,10 @@ class PlugsMixin:
                         rates_by_day[i] = C.rate_for_day(published, starts[i], end)
 
             per_dev = {}
+            per_watts, watts_failed = {}, set()     # what each day's watts add up to
             for dev, (state, col, kind) in meters:
                 need_days = [i for i, need in missing.items() if dev.id in need]
+                need_days += [i for i, need in missing_watts.items() if dev.id in need]
                 first_i = min(need_days) if need_days else len(starts) - 1
                 values = [None] * len(starts)
                 rows = None
@@ -427,6 +436,20 @@ class PlugsMixin:
                         pass
                 per_dev[dev.id] = values
 
+                # And the same days by the plug's own watts, to check the meter.
+                sums = [None] * len(starts)
+                if conn is not None:
+                    try:
+                        have = hist.column_names(conn, dev.id)
+                        watts_col = next((c for c in WATTS_COLUMNS if c in have), None)
+                        if watts_col and need_days:
+                            drawn = self._plug_rows(hist, conn, dev.id, watts_col, starts[first_i])
+                            sums[first_i:] = C.watts_kwh(drawn or [], starts[first_i:])
+                    except Exception as exc:
+                        watts_failed.add(dev.id)
+                        failed[f"watts {dev.id}"] = f"{dev.name}: {exc}"
+                per_watts[dev.id] = sums
+
             # Keep the finished days that have settled. Never without the
             # history: a day kept as "nothing recorded" would stay so for good.
             for i, need in missing.items():
@@ -438,6 +461,9 @@ class PlugsMixin:
                     if dev_id in failed:
                         continue                  # asked again next time
                     rec["kwh"][str(dev_id)] = per_dev[dev_id][i]
+                for dev_id in missing_watts.get(i, ()):
+                    if dev_id not in watts_failed:
+                        rec.setdefault("watts", {})[str(dev_id)] = per_watts[dev_id][i]
                 if "rate" not in rec and i in rates_by_day:
                     r = rates_by_day[i]
                     rec["rate"] = list(r) if r else None
@@ -476,16 +502,23 @@ class PlugsMixin:
             else:
                 rates.append(rates_by_day.get(i))
 
+        def day_figures(dev_id, part, fresh):
+            """One plug's days: the kept figure for a finished day, else today's work."""
+            out = []
+            for i, key in enumerate(keys):
+                kept = ((days.get(key) or {}).get(part) or {})
+                if i < len(keys) - 1 and str(dev_id) in kept:
+                    out.append(kept[str(dev_id)])
+                else:
+                    out.append(fresh[dev_id][i])
+            return out
+
         plugs = []
         for dev, _meter in meters:
-            values = []
-            for i, key in enumerate(keys):
-                kept = ((days.get(key) or {}).get("kwh") or {})
-                if i < len(keys) - 1 and str(dev.id) in kept:
-                    values.append(kept[str(dev.id)])
-                else:
-                    values.append(per_dev[dev.id][i])
-            plugs.append({"id": dev.id, "name": dev.name, "room": self._plug_room(dev),
+            values = day_figures(dev.id, "kwh", per_dev)
+            drawn = day_figures(dev.id, "watts", per_watts)
+            plugs.append({"meterDisagrees": C.meter_disagrees(values[:-1], drawn[:-1]),
+                          "id": dev.id, "name": dev.name, "room": self._plug_room(dev),
                           "answering": plug_answering(dev),
                           "kwh": values})
         # The names are kept beside the days, so a plug can still be named

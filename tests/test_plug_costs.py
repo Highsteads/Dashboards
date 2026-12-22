@@ -413,3 +413,133 @@ def test_a_plug_off_the_network_is_not_answering(monkeypatch, tmp_path, london):
 def test_an_old_ledger_is_worked_out_again():
     _, M = mods()
     assert M.PLUGS_LEDGER_VERSION >= 2          # 1 held days counted before the fixes above
+
+
+# ---- a meter that disagrees with its own watts -------------------------------
+
+def _eight_days(today=date(2026, 11, 8)):
+    _, M = mods()
+    return M.day_starts(today, days=8)
+
+
+def test_watts_are_added_up_a_value_holding_until_the_next(london):
+    C, _ = mods()
+    starts = _eight_days()
+    rows = [(starts[0], 50.0), (starts[2] + 43200, 100.0), (starts[2] + 43300, float("nan")),
+            (starts[3], -4.0)]
+    got = C.watts_kwh(rows, starts)
+    assert got[0] == pytest.approx(1.2) and got[1] == pytest.approx(1.2)
+    assert got[2] == pytest.approx(1.8), "half a day at 50 W, half at 100 W; bad rows skipped"
+    assert got[3] == pytest.approx(2.4), "the last good value holds"
+    assert got[-1] is None, "today has no end yet"
+    # A day that began before the first reading is not known.
+    late = C.watts_kwh([(starts[1] + 10, 50.0)], starts)
+    assert late[0] is None and late[1] is None and late[2] == pytest.approx(1.2)
+    # The day the clocks go back is 25 hours of watts.
+    _, M = mods()
+    back = M.day_starts(date(2026, 10, 26), days=3)
+    assert C.watts_kwh([(back[0], 1000.0)], back)[:2] == [pytest.approx(24.0), pytest.approx(25.0)]
+
+
+def test_a_meter_saying_twice_its_watts_is_marked(london):
+    C, _ = mods()
+    starts = _eight_days()
+    rows = [(starts[0] + h * 3600, round(0.1 * h, 4)) for h in range(0, 7 * 24 + 1)]
+    counter = C.daily_kwh(C.counter_slices(rows), starts)[:-1]
+    half = C.watts_kwh([(starts[0], 50.0)], starts)[:-1]
+    flag = C.meter_disagrees(counter, half)
+    assert flag["days"] == 7
+    assert flag["kwh"] == pytest.approx(16.8, abs=0.11) and flag["wattsKwh"] == pytest.approx(8.4)
+    assert C.meter_disagrees(counter, C.watts_kwh([(starts[0], 100.0)], starts)[:-1]) is None
+
+
+def test_a_meter_is_marked_only_on_seven_full_days_and_one_way(london):
+    C, _ = mods()
+    assert C.meter_disagrees([2.0] * 6, [1.0] * 6) is None, "six days are not enough"
+    assert C.meter_disagrees([2.0] * 6 + [None], [1.0] * 6 + [3.0]) is None
+    assert C.meter_disagrees([2.0] * 7, [1.0] * 6 + [None]) is None
+    # Only the last seven days with both figures are used.
+    assert C.meter_disagrees([2.0] * 7 + [1.0] * 7, [1.0] * 14) is None
+    # Watts far above the meter is a plug off the air holding an old figure.
+    assert C.meter_disagrees([1.0] * 7, [3.0] * 7) is None
+    # Too little to judge.
+    assert C.meter_disagrees([0.02] * 7, [0.0] * 7) is None
+    # Within 30 per cent and a little is not a disagreement.
+    assert C.meter_disagrees([1.3] * 7, [1.0] * 7) is None
+
+
+def test_a_counter_halved_by_a_setting_carries_on_counting():
+    C, _ = mods()
+    rows = [(0, 52.27), (600, 26.14), (1200, 26.15), (1800, 26.16)]
+    assert C.kwh_between(C.counter_slices(rows), 0) == pytest.approx(0.02)
+    # One low reading that goes straight back is still ignored.
+    assert C.kwh_between(C.counter_slices([(0, 52.27), (600, 26.14), (1200, 52.28)]), 0) == pytest.approx(0.01)
+    # Just under half, hours later, is the same new starting line, not 26 kWh used.
+    rows = [(0, 52.27), (7200, 26.13), (14400, 26.20)]
+    assert C.kwh_between(C.counter_slices(rows), 0) == pytest.approx(0.07)
+    # With nothing after it yet, nothing is counted and the old line is kept.
+    assert C.counter_slices([(0, 52.27), (7200, 26.13)]) == []
+    # A smaller step down (-10 per cent) too.
+    assert C.kwh_between(C.counter_slices([(0, 50.0), (600, 45.0), (1200, 45.1)]), 0) == pytest.approx(0.1)
+    # A real reset near nought is still counted.
+    assert C.kwh_between(C.counter_slices([(0, 6.95), (600, 0.02), (1200, 0.05)]), 0) == pytest.approx(0.05)
+
+
+def _with_watts(monkeypatch, tmp_path, watts, days=8):
+    """producer_rig, but a lifetime counter rising 2.4 kWh a day beside `watts`."""
+    p, M, starts = producer_rig(monkeypatch, tmp_path, date(2026, 11, 8))
+    conn = sqlite3.connect(str(tmp_path / "h.sqlite"))
+    conn.execute("CREATE TABLE device_history_8 (id INTEGER PRIMARY KEY, ts TIMESTAMP, energy REAL, power REAL)")
+    conn.execute("INSERT INTO device_history_8 (ts, energy, power) VALUES (?, 5.0, ?)",
+                 (_utc(starts[-1 - days] - 60), watts))
+    total = 5.0
+    for s in starts[-1 - days:-1]:
+        for h in range(24):
+            total += 0.1
+            conn.execute("INSERT INTO device_history_8 (ts, energy) VALUES (?, ?)",
+                         (_utc(s + h * 3600 + 1800), round(total, 4)))
+    conn.commit()
+    conn.close()
+    dev = types.SimpleNamespace(id=8, name="Boiler Plug", enabled=True, folderId=0, errorState="",
+                                deviceTypeId="plug", globalProps={},
+                                pluginId="com.clives.indigoplugin.z2mbridge",
+                                states={"energy": total, "power": watts})
+    M.indigo.devices[8] = dev
+    return p, M, starts
+
+
+def test_the_report_marks_the_plug_and_keeps_its_watts_days(monkeypatch, tmp_path, london):
+    p, M, starts = _with_watts(monkeypatch, tmp_path, 50.0)
+    out = {x["id"]: x for x in p._plug_costs()["plugs"]}
+    assert out[8]["meterDisagrees"] == {"days": 7, "kwh": pytest.approx(16.8, abs=0.01),
+                                        "wattsKwh": pytest.approx(8.4)}
+    assert out[7]["meterDisagrees"] is None          # no watts column: no check
+    assert out[8]["yesterday"]["kwh"] == pytest.approx(2.4, abs=0.001), "the figure is not altered"
+    kept = _kept(tmp_path, starts)
+    assert kept["watts"]["8"] == pytest.approx(1.2) and kept["watts"]["7"] is None
+    # From the kept days, without reading them again.
+    reads = []
+    real = p._plug_rows
+    p._plug_rows = lambda h, c, dev_id, col, start: reads.append((dev_id, col, start)) or real(h, c, dev_id, col, start)
+    again = {x["id"]: x for x in p._plug_costs()["plugs"]}
+    assert again[8]["meterDisagrees"] == out[8]["meterDisagrees"]
+    assert [col for _i, col, _s in reads if col == "power"] == [], "the watts are not read again"
+    assert all(start == starts[-1] for _i, _c, start in reads), "finished days are not read again"
+
+
+def test_a_watts_read_that_fails_is_asked_again(monkeypatch, tmp_path, london):
+    p, M, starts = _with_watts(monkeypatch, tmp_path, 50.0)
+    real = p._plug_rows
+
+    def locked(h, c, dev_id, col, start):
+        if col == "power":
+            raise sqlite3.OperationalError("database is locked")
+        return real(h, c, dev_id, col, start)
+    p._plug_rows = locked
+    out = {x["id"]: x for x in p._plug_costs()["plugs"]}
+    assert out[8]["meterDisagrees"] is None
+    assert "8" not in (_kept(tmp_path, starts).get("watts") or {})
+    assert _kept(tmp_path, starts)["kwh"]["8"] == pytest.approx(2.4, abs=0.001)
+    p._plug_rows = real
+    again = {x["id"]: x for x in p._plug_costs()["plugs"]}
+    assert again[8]["meterDisagrees"] is not None
