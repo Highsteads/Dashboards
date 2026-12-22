@@ -115,9 +115,14 @@
         }
         function axisHtml(room, night) {
             const span = nightSpan(room, night), step = span <= 320 ? 60 : 120, ticks = [];
-            for (let o = 0; o <= span - 1; o += step) ticks.push(o);
-            if (ticks[ticks.length - 1] !== span) ticks.push(span);
-            return `<div class="axis">` + ticks.map(o => `<span>${minToClock(room, o, night)}</span>`).join("") + `</div>`;
+            // Each mark stands at its own time. One too near the end would
+            // run into the end label on a phone, so it is left out.
+            for (let o = 0; o <= span - step; o += step) ticks.push(o);
+            ticks.push(span);
+            return `<div class="axis">` + ticks.map((o, i) => {
+                const shift = i === 0 ? "0" : i === ticks.length - 1 ? "-100%" : "-50%";
+                return `<span style="left:${pct(o, span).toFixed(2)}%;transform:translateX(${shift})">${minToClock(room, o, night)}</span>`;
+            }).join("") + `</div>`;
         }
         function nowFutureHtml(night, span) {
             if (STALE) return "";                 // an old file's "now" is not now

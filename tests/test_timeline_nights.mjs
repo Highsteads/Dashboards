@@ -125,6 +125,21 @@ console.log("\nstill there at noon");
     checkEq("In bed is a floor", tiles["In bed"], "at least 14h 50m");
 }
 
+console.log("\neach hour mark stands at its own time");
+{
+    const marks = html => [...html.match(/<div class="axis">(.*?)<\/div>/)[1].matchAll(/<span style="left:([\d.]+)%;transform:translateX\((-?\d+%?)\)">([^<]*)<\/span>/g)]
+        .map(m => `${m[3]} ${m[1]} ${m[2]}`);
+    const long = await draw(night());
+    checkEq("690 minutes: 06:30 is too near the end to show", marks(long.html),
+        ["20:30 0.00 0", "22:30 17.39 -50%", "00:30 34.78 -50%", "02:30 52.17 -50%", "04:30 69.57 -50%", "08:00 100.00 -100%"]);
+    const short = await draw(night({ spanMin: 300 }, { upMin: 300, inBedMin: 200 }, { lastClearMin: 300 }));
+    checkEq("300 minutes: hourly, 20% apart", marks(short.html).map(m => m.split(" ")[1]),
+        ["0.00", "20.00", "40.00", "60.00", "80.00", "100.00"]);
+    const page = fs.readFileSync(new URL("../Dashboards.indigoPlugin/Contents/Resources/static/pages/timeline.html", import.meta.url), "utf8");
+    check("and the style sheet lets them stand there", /#view-nights \.axis span\{position:absolute/.test(page)
+        && !/#view-nights \.axis\{[^}]*space-between/.test(page));
+}
+
 console.log("\nthe clock-change nights (real minutes in, clock times out)");
 {
     // 24 October 2026: an hour is repeated at minute 330.
@@ -134,7 +149,7 @@ console.log("\nthe clock-change nights (real minutes in, clock times out)");
     checkEq("after it, an hour earlier", back.tiles.Up, "08:00");
     checkEq("Last clear too", back.tiles["Last clear"], "08:00");
     check("the track is drawn over the night's own length", back.html.includes('left:4.00%;width:88.00%'), back.html.slice(0, 600));
-    check("the axis ends at 08:00", /<span>08:00<\/span><\/div>/.test(back.html));
+    check("the axis ends at 08:00", /<span style="left:100\.00%;transform:translateX\(-100%\)">08:00<\/span><\/div>/.test(back.html));
     // 27 March 2027: an hour is skipped at minute 270.
     const fwd = await draw(night({ spanMin: 630, clock: { changeMin: 270, shiftMin: 60 } },
         { settledMin: 30, upMin: 630, inBedMin: 600 }, { openAtEnd: false, lastClearMin: 630 }));
