@@ -106,7 +106,8 @@ last value is carried across.
   left-hand scale; a different kind gets its own scale on the right, and every on/off reading
   shares one on/off scale. Remove takes one off again.
 - **Download** saves what is drawn as a spreadsheet (a CSV file), one row per moment with a column
-  for each reading. With one reading it is the recorded buckets: the average, lowest and highest.
+  for each reading. With one reading it is the recorded buckets: the average, lowest and highest,
+  or for an on/off state the share of each bucket spent on, with a row where a value carried on.
 
 With more than one reading the tooltip shows them all at the moment under your finger, and the
 strip under the chart gives each reading's average over the range and its latest, or for a switch
