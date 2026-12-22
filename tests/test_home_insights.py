@@ -10,7 +10,7 @@
 # Date:        15-07-2026
 # Version:     1.0
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 from conftest import bare_plugin
@@ -269,3 +269,82 @@ def test_rowid_empty_table(P, tmp_path):
     conn.execute("CREATE TABLE device_history_2 (id INTEGER PRIMARY KEY, ts TEXT)")
     assert P._rowid_for_ts(conn, "device_history_2", "2026-07-10 00:00:00") is None
     conn.close()
+
+
+# ── days before the device existed ───────────────────────────────────────────
+
+def test_whole_days_since_the_first_record(P):
+    today = datetime(2026, 3, 30).date()
+    at = lambda *a: datetime(*a).timestamp()
+    assert P._whole_days_since(at(2026, 3, 27, 12), today, 7) is None      # 2 days
+    assert P._whole_days_since(at(2026, 3, 24, 9), today, 14) == 5
+    assert P._whole_days_since(at(2026, 3, 24, 0), today, 14) == 6
+    assert P._whole_days_since(at(2026, 3, 25, 9), today, 14) is None      # 4 days
+    assert P._whole_days_since(at(2026, 1, 1), today, 7) == 7
+    assert P._whole_days_since(None, today, 7) is None
+
+
+def test_no_norm_means_no_line(P):
+    assert P._insight_on_too_long("X", 9, 1080.0, None) is None
+    assert P._insight_quiet_sensor("X", 3, 0, None, 24.0) is None
+
+
+def _history_with(tmp_path, monkeypatch, rows_by_dev, rooms):
+    """A Home Insights run over a tiny SQL Logger. rows_by_dev: {id: [(datetime, on)]}."""
+    import json
+    import sqlite3
+    from datetime import timezone
+    from types import SimpleNamespace
+    import history_db
+    import insights_mixin
+    path = str(tmp_path / "h.sqlite")
+    db = sqlite3.connect(path)
+    devs = []
+    for dev_id, rows in rows_by_dev.items():
+        db.execute(f'CREATE TABLE device_history_{dev_id} (id INTEGER PRIMARY KEY, ts TIMESTAMP, "onoffstate" INTEGER)')
+        for when, on in sorted(rows):
+            ts = datetime.fromtimestamp(when.timestamp(), timezone.utc)
+            db.execute(f'INSERT INTO device_history_{dev_id} (ts, "onoffstate") VALUES (?, ?)',
+                       (ts.strftime("%Y-%m-%d %H:%M:%S"), on))
+        devs.append(SimpleNamespace(id=dev_id, name=f"Dev {dev_id}", enabled=True, errorState="",
+                                    batteryLevel=None, states={}, pluginId="x", onState=True))
+    db.commit()
+    db.close()
+
+    class _Devices(list):
+        def __getitem__(self, i):
+            return next(d for d in self if d.id == i)
+    monkeypatch.setattr(insights_mixin.indigo, "devices", _Devices(devs))
+    (tmp_path / "rooms.json").write_text(json.dumps({"rooms": rooms}))
+    plug = bare_plugin()
+    plug._history = lambda: history_db.HistoryDB(sqlite_path=path)
+    plug._public_dashboards_dir = lambda: str(tmp_path)
+    plug._device_name = lambda i: f"Dev {i}"
+    return plug._home_insights()["insights"]
+
+
+def _days_back(n, hour=0, minute=0):
+    now = datetime.now()
+    return datetime(now.year, now.month, now.day, hour, minute) - timedelta(days=n)
+
+
+def test_a_plug_three_days_old_is_not_on_longer_than_usual(P, monkeypatch, tmp_path):
+    # On since it was first recorded: against seven days that looked unusual.
+    monkeypatch.setattr(_mixin(), "_INS_ON_MIN_EXTRA", -1e9)
+    monkeypatch.setattr(_mixin(), "_INS_ON_RATIO", 0.0)
+    rooms = {"r": {"lights": [5]}}
+    assert _history_with(tmp_path, monkeypatch, {5: [(_days_back(3, 12), 1)]}, rooms) == []
+
+
+def test_a_new_sensors_average_starts_at_its_first_record(P, monkeypatch, tmp_path):
+    rooms = {"r": {"motion": [6]}}
+    rows = [(_days_back(d, 0, m), m % 2) for d in range(1, 8) for m in range(60)]
+    monkeypatch.setattr(_mixin(), "_INS_QUIET_EXPECTED", 0.0)
+    out = _history_with(tmp_path, monkeypatch, {6: rows}, rooms)
+    assert [i["kind"] for i in out] == ["quiet"]
+    assert "about 60 a day" in out[0]["detail"]
+
+
+def _mixin():
+    import insights_mixin
+    return insights_mixin.InsightsMixin

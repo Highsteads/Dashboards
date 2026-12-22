@@ -60,6 +60,8 @@ class InsightsMixin:
 
     _INS_ON_RATIO         = 2.0    # and at least this multiple of the norm
 
+    _INS_MIN_DAYS         = 5      # whole days of record before there is a norm
+
     @staticmethod
     def _battery_trend(readings, now):
         """How fast a battery is running down, from (epoch, pct) readings, oldest
@@ -130,7 +132,7 @@ class InsightsMixin:
         """A motion/presence sensor that normally logs plenty but has logged
         NOTHING today. Expected-so-far scales the norm by the elapsed part of
         the day, so an early-morning check doesn't cry wolf."""
-        if today_events > 0 or daily_avg <= 0 or hours_elapsed <= 0:
+        if daily_avg is None or today_events > 0 or daily_avg <= 0 or hours_elapsed <= 0:
             return None
         expected_so_far = daily_avg * (min(hours_elapsed, 24.0) / 24.0)
         if expected_so_far < InsightsMixin._INS_QUIET_EXPECTED:
@@ -162,7 +164,9 @@ class InsightsMixin:
     def _insight_on_too_long(name, dev_id, on_min_today, daily_avg_min):
         """A device that is ON and has already clocked far more ON-time today
         than its daily norm. Absolute + ratio guard so a usually-off device
-        needs a real stretch, not 10 minutes vs 2."""
+        needs a real stretch, not 10 minutes vs 2. No norm, no line."""
+        if daily_avg_min is None:
+            return None
         extra = on_min_today - daily_avg_min
         if extra < InsightsMixin._INS_ON_MIN_EXTRA:
             return None
@@ -177,6 +181,20 @@ class InsightsMixin:
                 "detail": f"On for {hrs:.1f}h so far today; "
                           f"its daily norm is {avg_h:.1f}h.",
                 "deviceId": dev_id}
+
+    @staticmethod
+    def _whole_days_since(first_epoch, today, span):
+        """How many of the `span` days before `today` (a date) a device has a
+        whole day of record for: those whose midnight is at or after its first
+        record. None below _INS_MIN_DAYS, so nothing is said."""
+        if first_epoch is None:
+            return None
+        first = datetime.fromtimestamp(first_epoch)
+        day = first.date()
+        if first != datetime(day.year, day.month, day.day):
+            day += timedelta(days=1)
+        n = min(span, (today - day).days)
+        return n if n >= InsightsMixin._INS_MIN_DAYS else None
 
     @staticmethod
     def _active_minutes_per_day(initial_on, rows, days, now_min=None):
@@ -269,6 +287,12 @@ class InsightsMixin:
                     return None
                 return d
 
+            def first_record(table, col):
+                row = conn.execute(
+                    f'SELECT {hist.epoch()} FROM "{table}" '
+                    f'WHERE "{col}" IS NOT NULL ORDER BY id LIMIT 1').fetchone()
+                return float(row[0]) if row else None
+
             # ── batteries falling fast ──────────────────────────────────
             try:
                 for d in indigo.devices:
@@ -310,13 +334,21 @@ class InsightsMixin:
                         f'SELECT count(*) FROM "{table}" '
                         f'WHERE id >= ? AND "{col}" IS NOT NULL',
                         (b_today,)).fetchone()[0]
-                    prior_n = conn.execute(
-                        f'SELECT count(*) FROM "{table}" '
-                        f'WHERE id >= ? AND id < ? AND "{col}" IS NOT NULL',
-                        (b_fort, b_today)).fetchone()[0]
+                    n = self._whole_days_since(
+                        first_record(table, col), midnight.date(), 14)
+                    daily_avg = None
+                    if n:
+                        since = midnight - timedelta(days=n)
+                        b_since = self._rowid_for_ts(
+                            conn, table, utc(_t.mktime(since.timetuple())))
+                        prior_n = conn.execute(
+                            f'SELECT count(*) FROM "{table}" '
+                            f'WHERE id >= ? AND id < ? AND "{col}" IS NOT NULL',
+                            (b_since, b_today)).fetchone()[0]
+                        daily_avg = prior_n / n
                     ins = self._insight_quiet_sensor(
                         self._device_name(dev_id), dev_id,
-                        today_n, prior_n / 14.0, hours_elapsed)
+                        today_n, daily_avg, hours_elapsed)
                     if ins:
                         insights.append(ins)
             except Exception as exc:
@@ -390,10 +422,13 @@ class InsightsMixin:
                     per_day = self._active_minutes_per_day(
                         self._as_bool01(carry[0]) if carry else 0, rows, 8,
                         now_min=(now - week_epoch) / 60.0)
-                    # Day 8 is today (partial); days 1-7 are the norm.
+                    # Day 8 is today (partial); days 1-7 are the norm, less
+                    # any from before the device was first recorded.
+                    n = self._whole_days_since(
+                        first_record(table, col), midnight.date(), 7)
                     ins = self._insight_on_too_long(
                         self._device_name(dev_id), dev_id,
-                        per_day[7], sum(per_day[:7]) / 7.0)
+                        per_day[7], sum(per_day[7 - n:7]) / n if n else None)
                     if ins:
                         insights.append(ins)
             except Exception as exc:
