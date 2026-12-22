@@ -78,4 +78,33 @@ function world(cfg, files, extra) {
           read("index.html").includes("${escapeAttr(WX.pressLabel(i))}"));
 }
 
+// ── the Wi-Fi page ─────────────────────────────────────────────────────
+function wifi() {
+    const w = world({});
+    const src = read("wifi.html");
+    vm.runInContext("function controllerStaleNote(){return ''}"
+        + ["num", "utilClass", "satClass", "fmtSat", "parseJson", "staleSub", "escapeHtml", "renderController", "renderRF"]
+            .map(n => fn(src, n)).join("\n"), w);
+    return w;
+}
+// F-176
+{
+    const card = states => wifi().renderController({ states });
+    const metric = html => {
+        const m = /<div class="m-val ([a-z]*)">([^<]*)<\/div><div class="m-lab">(Weak[^<]*|Worst sat)<\/div>/.exec(html);
+        return m ? [m[2], m[3], m[1]].join("|") : "";
+    };
+    check("F-176 the headline is the first Wi-Fi device, not the state",
+          metric(card({ worstClientSatisfaction: "75", worstClientsJson: JSON.stringify([{ n: "Plug A", sat: 88 }, { n: "Plug B", sat: 99 }]) }))
+          === "88|Weakest: Plug A|warn");
+    check("F-176 a device with no score is passed over",
+          metric(card({ worstClientsJson: JSON.stringify([{ n: "Plug A", sat: -1 }, { n: "Plug B" }, { n: "Plug C", sat: 94 }]) }))
+          === "94|Weakest: Plug C|good");
+    check("F-176 nothing scored is a dash",
+          metric(card({ worstClientSatisfaction: "75", worstClientsJson: "[]" })) === "\u2014|Weakest connection|");
+    check("F-176 no list at all is a dash", metric(card({ worstClientSatisfaction: "75" })) === "\u2014|Weakest connection|");
+    check("F-176 the name is escaped",
+          card({ worstClientsJson: JSON.stringify([{ n: "<b>x", sat: 90 }]) }).includes("Weakest: &lt;b&gt;x"));
+}
+
 done();

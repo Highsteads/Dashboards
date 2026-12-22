@@ -14,7 +14,7 @@ later). Nothing here talks to the controller directly.
 
 ## Down the page
 
-**Summary strip.** Controller state, AP count, client count, worst utilisation, worst satisfaction,
+**Summary strip.** Controller state, AP count, client count, worst utilisation, the weakest Wi-Fi device by name with its satisfaction score (a dash when none has a score),
 open audit issues, and firmware updates pending. Each figure is coloured by severity, so a red
 utilisation is visible before you read the label.
 
