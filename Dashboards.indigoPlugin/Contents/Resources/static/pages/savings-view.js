@@ -124,10 +124,11 @@
                 (p.lossKwh === null ? 'The house\'s figure includes what the battery system loses, so the saving may be a little high. ' : '') +
                 'That would have been the bill.' };
       case 'solar':
-        return { head: 'Add the panels', fig: gbp(s.solar) + ' off',
+        var limit = p._limit === null || p._limit === undefined ? '' : ', no faster than your ' + p._limit + ' kW limit';
+        return { head: 'Add the panels', fig: (limit ? 'about ' : '') + gbp(s.solar) + ' off',
           text: 'Now the panels, with no battery. Each half hour the house uses what the panels are making, ' +
                 'buys any shortfall at the standard price and sells what is left at the standard export price ' +
-                '(Outgoing Octopus). On its own that would have covered ' + pct(p.solarOnlySelfUsePct) +
+                '(Outgoing Octopus)' + limit + '. On its own that would have covered ' + pct(p.solarOnlySelfUsePct) +
                 ' of what the house used.' };
       case 'tariff':
         return { head: 'Your tariff' + (unique.length > 1 ? 's' : ''),
@@ -431,6 +432,7 @@
   function page(d, key, step, showAll, narrow) {
     var p = d.periods[key];
     p._key = key;
+    p._limit = d.exportLimitKw;
     if (STEPS.indexOf(step) < 0) step = 'nokit';
     var w = stepWords(step, p);
     var chips = PERIODS.filter(function (x) { return d.periods[x[0]]; }).map(function (x) {

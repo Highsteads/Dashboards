@@ -845,13 +845,13 @@ def test_a_day_still_waiting_for_its_credit_is_not_ranked():
     assert model(daily, slots, waiting=list(m.days)).best_and_worst() == (None, None)
 
 
-def built(daily, slots, extra=None, status=None, tmp=None, asked=None):
+def built(daily, slots, extra=None, status=None, asked=None, settings=None):
     """The reply from _savings_build itself, with the battery manager and
     Octopus stood in for."""
     M, X = mods()
     p = bare_plugin()
     p.logger = types.SimpleNamespace(warning=lambda *a: None, debug=lambda *a: None)
-    p.cfg_store = {}
+    p.cfg_store = {"savings": settings or {}}
     fields = ["start", "pv_kwh", "home_kwh", "import_kwh", "export_kwh", "soc_start",
               "soc_end", "import_rate_p"]
     status = status or {"tariff": {"import_side": {"tariff_code": "E-1R-AGILE-24-10-01-A"}},
@@ -985,3 +985,51 @@ def test_paid_back_and_your_own_solar_are_rounded_once_by_the_page():
     assert out["solarOnlySelfUsePct"] == pytest.approx(100.0 * 24 * 0.7 / home, abs=1e-9)
     day = m.days["2026-06-01"]
     assert out["selfSufficiencyPct"] == pytest.approx(100.0 * day["home_solar"] / day["home"], abs=1e-9)
+
+
+# ---- 16: an export limit on the panels-only house (3.108.0) ------------------
+
+# Four kWh of sun every daytime half hour and no use: 8 kW to sell.
+FLAT_OUT = ((4.0, 0.0, 0.0, 4.0), (0.0, 0.0, 0.0, 0.0))
+
+
+def test_an_export_limit_caps_what_the_panels_could_sell():
+    s = day_slots("2026-06-01", *FLAT_OUT)
+    rec = record("2026-06-01", s)
+    free = model([rec], s).summary()
+    capped = model([rec], s, export_limit=4).summary()
+    assert free["steps"]["solar"] == pytest.approx(96 * 0.10)
+    assert capped["steps"]["solar"] == pytest.approx(48 * 0.10)          # 2 kWh a half hour
+    assert capped["steps"]["tariff"] == pytest.approx(48 * (0.12 - 0.10))
+    assert capped["saved"] == pytest.approx(free["saved"])               # the meters are the meters
+    assert model([rec], s, export_limit=0).summary()["steps"]["solar"] == 0.0
+
+
+def test_the_limit_counts_no_more_than_a_half_hour_of_each_row():
+    s = timed(day_slots("2026-06-01", *FLAT_OUT), 15)
+    t0 = datetime.fromisoformat("2026-06-01T00:00:00")
+    quarters = [dict(x, start=(t0 + timedelta(minutes=15 * i)).isoformat(),
+                     end=(t0 + timedelta(minutes=15 * i + 15)).isoformat(),
+                     pv_kwh=4.0, export_kwh=4.0)
+                for i, x in enumerate([s[20]] * 96)]
+    out = model([record("2026-06-01", quarters)], quarters, export_limit=4).summary()
+    assert out["steps"]["solar"] == pytest.approx(96 * 1.0 * 0.10)
+
+
+def test_the_export_limit_is_a_setting_and_blank_means_none():
+    M, _ = mods()
+    assert M.clean_savings_settings({"exportLimitKw": "4"}) == ({"exportLimitKw": 4}, None)
+    assert M.clean_savings_settings({"exportLimitKw": "0"}) == ({"exportLimitKw": 0}, None)
+    assert M.clean_savings_settings({"exportLimitKw": ""}) == ({}, None)
+    assert M.clean_savings_settings({"exportLimitKw": "1001"})[1] == "the export limit is out of range"
+
+
+def test_the_build_uses_the_export_limit():
+    s = day_slots("2026-06-01", *FLAT_OUT)
+    for x in s:
+        x["soc_start"] = x["soc_end"] = None
+    reply = built([record("2026-06-01", s)], s)
+    assert reply["exportLimitKw"] is None
+    reply = built([record("2026-06-01", s)], s, settings={"exportLimitKw": 4})
+    assert reply["exportLimitKw"] == 4
+    assert reply["periods"]["all"]["steps"]["solar"] == pytest.approx(48 * 0.10)

@@ -274,8 +274,9 @@ class SavingsModel:
 
     def __init__(self, daily, slots, cap_unit, cap_standing, std_export,
                  flux_export=None, events=None, credits=None, capacity=None, tz=None,
-                 waiting=None):
+                 waiting=None, export_limit=None):
         self.tz = tz
+        self.export_limit = _num(export_limit)     # kW the house may send out
         self.waiting = {str(d)[:10] for d in waiting or []}
         self.cap_unit = cap_unit
         self.cap_standing = cap_standing
@@ -463,6 +464,9 @@ class SavingsModel:
             direct = min(pv, used)
             so_imp = used - direct
             so_exp = pv - direct
+            if self.export_limit is not None:
+                # With no battery, sun over the limit has nowhere to go.
+                so_exp = min(so_exp, self.export_limit * covered_seconds([s], self.tz) / 3600.0)
             day["lost"] += lost
             day["home"] += used
             day["pv"] += pv
@@ -751,6 +755,7 @@ SAVINGS_NUMBERS = {
     "quoteAnnualSaving": ("the yearly saving the quote promised", 1_000_000),
     "quoteAnnualKwh": ("the yearly solar the quote promised", 10_000_000),
     "quotePaybackYears": ("the payback the quote promised", 100),
+    "exportLimitKw": ("the export limit", 1000),
 }
 
 

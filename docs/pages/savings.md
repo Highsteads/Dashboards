@@ -15,7 +15,7 @@ What the solar panels and battery have saved, worked out step by step from your 
 **Step by step.** Six bars, each starting where the last one ended. Tap a bar to have it explained in words.
 
 1. **No kit.** The electricity the house used, less what was lost in turning power round for the battery (you would not have that without it), every kWh bought at the standard capped price (Flexible Octopus), with its daily standing charge.
-2. **Solar.** The same use with the panels and no battery. Each half hour the house uses what the panels are making, buys any shortfall at the standard price and sells what is left at the standard export price (Outgoing Octopus).
+2. **Solar.** The same use with the panels and no battery. Each half hour the house uses what the panels are making, buys any shortfall at the standard price and sells what is left at the standard export price (Outgoing Octopus). If you have set an export limit in Settings, it sells no faster than that, and sun over the limit earns nothing. Half hours smooth out short peaks, so the figure is about right and not exact.
 3. **Tariff.** That same energy, priced at the tariffs you were really on, half hour by half hour, with their standing charges.
 4. **Battery.** What the meters really recorded, at those prices. On any day Octopus has billed, Octopus's own bill is used instead.
 5. **Extras.** Money paid for helping the grid: Axle's grid events and monthly top-ups, and Octopus's free-hour credits.
@@ -43,7 +43,7 @@ The note under the table says how much was filled this way. Days after 21 Decemb
 
 ## Settings
 
-On the **Settings** page, under **Savings**, enter what the system cost, the date it started working, and, if you have them, the yearly saving, yearly solar and payback the installer's quote promised. All of them are optional: without a cost the page leaves out how far it has paid back.
+On the **Settings** page, under **Savings**, enter what the system cost, the date it started working, and, if you have them, the yearly saving, yearly solar and payback the installer's quote promised. You can also give the most you are allowed to send to the grid, in kW. Leave it blank if there is no limit. All of them are optional: without a cost the page leaves out how far it has paid back.
 
 ## Where the numbers come from
 

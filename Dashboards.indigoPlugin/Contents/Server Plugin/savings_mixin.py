@@ -147,6 +147,7 @@ def build_reply(model, settings, today, rates_note=None):
         "last": last,
         "periods": periods,
         "projection": proj,
+        "exportLimitKw": settings.get("exportLimitKw"),
         "lossPct": None if model.loss_k is None else round(100.0 * model.loss_k, 2),
         "payback": pb,
         "quote": quote,
@@ -217,6 +218,7 @@ class SavingsMixin:
                                                SM.RateTable([])), {}, date.today())
         flux_product = self._savings_flux_product(exp_code, daily)
         rates, note = self._savings_rates(region, first, flux_product)
+        settings = self._savings_settings()
         model = SM.SavingsModel(
             daily, SM.rows_to_slots(hh.get("fields") or [], hh.get("rows") or []),
             SM.RateTable(SM.octopus_intervals(rates.get("cap_unit"))),
@@ -226,8 +228,9 @@ class SavingsMixin:
             events=hh.get("axle_payments") or [],
             credits=hh.get("free_hour_credits") or [],
             capacity=battery.get("capacity_kwh"),
-            waiting=hh.get("free_hour_waiting"))
-        return build_reply(model, self._savings_settings(), date.today(), note)
+            waiting=hh.get("free_hour_waiting"),
+            export_limit=settings.get("exportLimitKw"))
+        return build_reply(model, settings, date.today(), note)
 
     # ---- Octopus's published prices -----------------------------------------
 

@@ -183,4 +183,11 @@ const paidLater = V.page(Object.assign({}, reply, { periods: { all: period({ ext
 check(paidLater.includes("Octopus free hour, paid 16 December"), "a credit paid later says when");
 check(!paidLater.includes("paid 2 December"), "one paid on the day does not");
 
+// ── an export limit is said, and the figure is then about ────────────────
+const lim = V.page(Object.assign({}, reply, { exportLimitKw: 4 }), "all", "solar", false);
+check(lim.includes("(Outgoing Octopus), no faster than your 4 kW limit."), "the solar step names the limit");
+check(lim.includes("about £1,321 off"), "and its figure is about");
+const free = V.page(reply, "all", "solar", false);
+check(!free.includes("kW limit") && !free.includes("about £1,321"), "no limit, nothing said");
+
 done();
