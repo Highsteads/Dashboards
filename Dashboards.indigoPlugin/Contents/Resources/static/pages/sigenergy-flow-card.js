@@ -1039,8 +1039,9 @@ class SigenergyFlowCard extends HTMLElement {
     _lifetime(charged, discharged) {
         return [charged === null ? '' : `Lifetime ↓\u00A0${this._kwh(charged)}`, discharged === null || discharged === 0 ? '' : `↑\u00A0${this._kwh(discharged)}`];
     }
+    // Changed by Dashboards: one place, like every other kWh on its pages.
     _energy(v) {
-        return v === null ? '—' : `${v.toFixed(2)} kWh`
+        return v === null ? '—' : `${v.toFixed(1)} kWh`
     }
     // Positive power runs from the start of the flow's path to its end.
     _flow(id, power) {

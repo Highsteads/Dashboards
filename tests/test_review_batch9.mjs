@@ -125,6 +125,7 @@ console.log("\nhub: the energy card's words");
     checkEq("live: today's totals", [live.subs.pv, live.subs.home, live.heading, live.solarKey],
             ["today 3.3 kWh", "today 11.0 kWh", "Today", "Solar today"]);
     checkEq("live: the battery line", live.subs.bat, "62.4% · 21.9 kWh");
+    checkEq("imported to one place, like the figure beside it", live.imp, "7.1 kWh");
     const frozen = c.W(s, 35.04, true);
     checkEq("not live: the totals are the last known, not today's",
             [frozen.subs.pv, frozen.heading, frozen.solarKey, frozen.subs.bat],

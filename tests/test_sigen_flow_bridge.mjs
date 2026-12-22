@@ -196,6 +196,14 @@ const SLOTS = [
     checkEq(Object.keys(T.solarForecast({}, NOW)).length, 0, "no forecast: none offered");
 }
 
+// ── the card writes the day's kWh to one place ───────────────────────────
+{
+    const body = /_energy\(v\) \{([\s\S]*?)\n    \}/.exec(CARD)[1];
+    const energy = new Function("v", body);
+    checkEq(energy(32.414), "32.4 kWh", "one place on the picture");
+    checkEq(energy(null), "—", "unknown is a dash");
+}
+
 // ── the page carries the licence and the credit ──────────────────────────
 {
     const page = fs.readFileSync(path.join(PAGES, "flow.html"), "utf8");

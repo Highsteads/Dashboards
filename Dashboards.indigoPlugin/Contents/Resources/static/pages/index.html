@@ -1498,7 +1498,7 @@
     function energyWords(s, capKwh, notLive) {
         s = s || {};
         const f = v => { const n = parseFloat(v); return isFinite(n) ? n : null; };
-        const kwh = (v, dp) => { const n = f(v); return n == null ? "—" : n.toFixed(dp == null ? 1 : dp) + " kWh"; };
+        const kwh = v => { const n = f(v); return n == null ? "—" : n.toFixed(1) + " kWh"; };
         const lead = notLive ? "last known " : "today ";
         const sub = v => f(v) == null ? "no reading" : lead + kwh(v);
         const soc = f(s.batterySoc);
@@ -1507,7 +1507,7 @@
               + (capKwh ? ` · ${(soc * capKwh / 100).toFixed(1)} kWh` : "");
         return { subs: { pv: sub(s.pvDailyKwh), home: sub(s.homeDailyKwh), bat },
                  pv: kwh(s.pvDailyKwh), home: kwh(s.homeDailyKwh),
-                 exp: kwh(s.gridDailyExportKwh), imp: kwh(s.gridDailyImportKwh, 2),
+                 exp: kwh(s.gridDailyExportKwh), imp: kwh(s.gridDailyImportKwh),
                  heading: notLive ? "Last known totals" : "Today",
                  solarKey: notLive ? "Solar, last known" : "Solar today" };
     }
