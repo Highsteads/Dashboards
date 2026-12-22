@@ -190,6 +190,15 @@ check(lim.includes("about £1,321 off"), "and its figure is about");
 const free = V.page(reply, "all", "solar", false);
 check(!free.includes("kW limit") && !free.includes("about £1,321"), "no limit, nothing said");
 
+// ── where the solar went adds up to what was made ───────────────────────
+const parts = V.page(Object.assign({}, reply, { periods: { all: period({ lossKwh: 306,
+  energy: Object.assign({}, energy, { solar_direct: 2579.7 }) }) } }), "all", "nokit", false);
+check(parts.includes("Used straight away <b class=\"num\">2,580 kWh"), "the solar used straight away is as the meters had it");
+check(parts.includes("Solar, as it was made <b class=\"num\">2,557 kWh"), "the house's own copy keeps the loss off");
+check(parts.includes("so the solar used straight away is a little more there than in the house's figures."), "and the page says why they differ");
+const older2 = V.page(reply, "all", "nokit", false);
+check(older2.includes("Used straight away <b class=\"num\">2,557 kWh") && !older2.includes("a little more there"), "an older server's reply still draws");
+
 const np = T.notesCard(reply, period({ unpricedDays: 2 }));
 check(np.includes("could not be priced, because no price was on record for them, and are left out of the figures above."), "unpriced days are left out, not counted as nothing");
 

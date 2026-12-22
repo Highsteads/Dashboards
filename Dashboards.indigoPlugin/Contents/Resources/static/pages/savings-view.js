@@ -348,15 +348,20 @@
   function energyCard(p) {
     var e = p.energy;
     var viaBattery = Math.max(0, e.home_solar - e.direct);
+    // Where the solar went is as the meters had it, so that it adds up to what
+    // was made. An older server sends only the house's figure.
+    var went = e.solar_direct === undefined ? e.direct : e.solar_direct;
     return '<section class="card" aria-label="Every kWh"><div class="card-title">Every kWh</div>' +
       '<div class="sub-head"><span>Where the house\'s electricity came from</span><span>' + kwh(e.home) + ' used</span></div>' +
       stack([['Solar, as it was made', e.direct, 'var(--solar)'], ['Solar, through the battery', viaBattery, 'var(--bat)'],
              ['Grid, through the battery', e.home_grid_battery, 'var(--accent)'], ['Grid, as it was used', e.home_grid_direct, 'var(--grid-imp)']]) +
       '<div class="sub-head"><span>Where the solar went</span><span>' + kwh(e.pv) + ' made</span></div>' +
-      stack([['Used straight away', e.direct, 'var(--solar)'], ['Stored in the battery', e.solar_stored, 'var(--bat)'],
+      stack([['Used straight away', went, 'var(--solar)'], ['Stored in the battery', e.solar_stored, 'var(--bat)'],
              ['Sold', e.solar_exported, 'var(--grid-exp)']]) +
       (e.batt_export > 1 ? '<div class="note">The battery also sold ' + kwh(e.batt_export) + ' it had stored.</div>' : '') +
-      (lossWords(p) ? '<div class="note">' + lossWords(p) + '</div>' : '') +
+      (lossWords(p) ? '<div class="note">' + lossWords(p) +
+        (went - e.direct >= 0.5 ? ' Where the solar went is shown as the meters had it, so the solar used straight away ' +
+          'is a little more there than in the house\'s figures.' : '') + '</div>' : '') +
       '</section>';
   }
 

@@ -35,7 +35,7 @@ The note under the table says how much was filled this way. Days after 21 Decemb
 
 **Tariff by tariff.** Each tariff you have been on, its days, what it saved in all and a day, and the solar a day it had to work with.
 
-**Every kWh.** Where the house's electricity came from (solar as it was made, solar through the battery, grid through the battery, grid as it was used) and where the solar went (used straight away, stored, sold). The battery is treated as a mixed store: energy bought from the grid at night and put in the battery comes out as grid energy, not solar.
+**Every kWh.** Where the house's electricity came from (solar as it was made, solar through the battery, grid through the battery, grid as it was used) and where the solar went (used straight away, stored, sold). Where the solar went is shown as the meters had it, so that it adds up to what the panels made. The battery system's losses come off the house's figures only, so the solar used straight away is a little more in the second bar than in the first. The battery is treated as a mixed store: energy bought from the grid at night and put in the battery comes out as grid energy, not solar.
 
 **Paid on top, line by line.** Each Axle payment and Octopus free-hour credit, newest first. A free-hour credit is shown on the day of its free hour, with the day it was paid when that is different. That needs a SigenEnergyManager that records the day, and otherwise the day paid is shown. A referral credit from Axle is listed but not counted, because the kit did not earn it, and a payment dated on a day with no usable record is listed but not counted either.
 

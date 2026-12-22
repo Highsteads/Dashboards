@@ -255,7 +255,7 @@ def _empty_day(d):
     return {"date": d, "home": 0.0, "pv": 0.0, "imp": 0.0, "exp": 0.0,
             "nokit": 0.0, "solar": 0.0, "tariff": 0.0, "actual": 0.0, "lost": 0.0,
             "events": 0.0, "credits": 0.0, "own_credit": 0.0,
-            "direct": 0.0, "solar_stored": 0.0, "solar_exported": 0.0,
+            "direct": 0.0, "solar_direct": 0.0, "solar_stored": 0.0, "solar_exported": 0.0,
             "home_solar": 0.0, "home_grid_direct": 0.0, "home_grid_battery": 0.0,
             "batt_export": 0.0, "estimated": False, "tariff_name": "unknown",
             "unpriced": False, "billed": False, "model_actual": 0.0}
@@ -505,7 +505,10 @@ class SavingsModel:
             # An empty pool (no state of charge to reconcile against) keeps the
             # last mix it had, rather than calling whatever comes out solar.
             fs = pool[0] / held if held > 1e-9 else pool[2]
+            # The house's copy loses its share with the house. The solar's own
+            # does not: with stored and sold it must still add up to what was made.
             day["direct"] += direct * share
+            day["solar_direct"] += direct
             day["solar_stored"] += solar_ch
             day["solar_exported"] += max(surplus - solar_ch, 0.0)
             day["home_solar"] += (direct + dis_home * fs) * share
@@ -556,6 +559,7 @@ class SavingsModel:
         if ch is not None and dis is not None:
             day["lost"] = _lost(self.loss_k, ch, dis, pv, home)
         ch = ch or 0.0
+        metered = k * min(pv, home)     # for "where the solar went"
         home -= day["lost"]
         direct = k * min(pv, home)
         so_imp, so_exp = home - direct, pv - direct
@@ -569,10 +573,11 @@ class SavingsModel:
         # grid's share of the house is what was imported.
         home_grid = min(imp, home)
         day["direct"] = direct
+        day["solar_direct"] = metered
         day["home_solar"] = home - home_grid
         day["home_grid_direct"] = home_grid
-        day["solar_stored"] = min(ch, max(pv - direct, 0.0))
-        day["solar_exported"] = max(pv - direct - day["solar_stored"], 0.0)
+        day["solar_stored"] = min(ch, max(pv - metered, 0.0))
+        day["solar_exported"] = max(pv - metered - day["solar_stored"], 0.0)
         return day
 
     # -- adding up ------------------------------------------------------------
@@ -581,7 +586,7 @@ class SavingsModel:
         """Totals for the days start..end inclusive ('YYYY-MM-DD'), all days by
         default."""
         keys = ("home", "pv", "imp", "exp", "nokit", "solar", "tariff", "actual",
-                "events", "credits", "direct", "solar_stored", "solar_exported",
+                "events", "credits", "direct", "solar_direct", "solar_stored", "solar_exported",
                 "home_solar", "home_grid_direct", "home_grid_battery", "batt_export", "lost")
         tot = {k: 0.0 for k in keys}
         n = est = billed = 0
@@ -641,7 +646,7 @@ class SavingsModel:
             "steps": {k: round(v, 2) for k, v in steps.items()},
             "events": round(tot["events"], 2), "credits": round(tot["credits"], 2),
             "energy": {k: round(tot[k], 1) for k in
-                       ("home", "pv", "imp", "exp", "direct", "solar_stored", "solar_exported",
+                       ("home", "pv", "imp", "exp", "direct", "solar_direct", "solar_stored", "solar_exported",
                         "home_solar", "home_grid_direct", "home_grid_battery", "batt_export")},
             # Sent unrounded: the page rounds them, and only once.
             "selfSufficiencyPct": 100.0 * tot["home_solar"] / home if home else None,
