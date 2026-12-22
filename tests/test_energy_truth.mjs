@@ -349,6 +349,14 @@ attempt("Cost's two halves", () => {
             [c.s({ ...DOWN, solar_benefit_gbp: -1.6 }).label, c.s({ ...DOWN, solar_benefit_gbp: -1.6 }).battery],
             ["More import than a grid-only day",
              "The import figure is after taking off £1.10 for the 6.7 kWh less in the battery than at midnight."]);
+    /* Less was paid for import than grid-only, and the battery alone makes the
+       first half negative: it must not claim more import. */
+    const fell = c.s({ no_solar_cost_gbp: 6, import_cost_gbp: 5.8, export_revenue_gbp: 3,
+                       solar_benefit_gbp: 2.7, battery_change_gbp: -0.5, battery_change_kwh: -3 });
+    checkEq("negative because of the battery alone: its own name, and the sentence starts the same way",
+            [fell.avoided, fell.label, fell.battery],
+            [-0.3, "Import and battery",
+             "Import and battery is after taking off £0.50 for the 3.0 kWh less in the battery than at midnight."]);
     /* The plugin rounds each figure from its own unrounded sum, so grid-only
        less import can be a penny out from the headline: £0.41 = £0.40 + £0.00. */
     const penny = c.s({ no_solar_cost_gbp: 5, import_cost_gbp: 4.6, export_revenue_gbp: 0,

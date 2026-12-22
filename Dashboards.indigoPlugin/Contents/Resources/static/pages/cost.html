@@ -632,8 +632,12 @@ function savingSplit(t) {
   const neg = avoided != null && avoided < 0;
   const tot = (avoided || 0) + (earned || 0);
   const bars = (!neg && change !== null && !partial && !(earned < 0) && tot > 0) ? [(avoided || 0) / tot * 100, (earned || 0) / tot * 100] : [0, 0];
-  const label = neg ? "More import than a grid-only day" : "Import avoided";
-  const part = DashCalc.batteryPart(t, neg ? 'The import figure' : 'Import avoided');
+  /* "More import" is about the money alone: the battery can take the first
+     half below nought on a day when less was paid for import. */
+  const paidMore = t.import_cost_gbp != null && t.no_solar_cost_gbp != null && t.import_cost_gbp > t.no_solar_cost_gbp;
+  const label = neg && paidMore ? "More import than a grid-only day"
+    : neg && change < 0 ? "Import and battery" : "Import avoided";
+  const part = DashCalc.batteryPart(t, label === "More import than a grid-only day" ? 'The import figure' : label);
   /* "includes" is only true of a first part that is on the page. */
   const battery = (avoided == null && (part.state === 'more' || part.state === 'less' || part.state === 'same')) ? '' : part.words;
   return { avoided, earned, label, bars, battery };
