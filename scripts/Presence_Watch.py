@@ -27,7 +27,9 @@
 #   be taken back. (2) "Settled" was the longest unbroken stretch, so one trip
 #   out of bed lost half the night. It is now the first long stretch. (3) A
 #   running night's percentages are of the time so far. (4) All sums are in
-#   UTC, so the two clock-change nights have their true length.
+#   UTC, so the two clock-change nights have their true length. (5) While a
+#   night runs, "In bed" and the wakings never go backwards: they count to the
+#   end of the last long stay. The time spent out of the room is written too.
 # v1.6 - Rename the living room sensor label to Twigs; device ID unchanged.
 #
 # v1.5 (02-09-2026): the agreement track is N-way now, not hardcoded to the
@@ -443,7 +445,12 @@ def _sleep_proxy(union_ivs, night_end, data_end, noon):
     these it is: "up" (upMin is the Up time), "there" (still occupied), "wait"
     (just cleared, too soon to say) or "noon" (still occupied at noon). upMin
     is the last moment seen occupied when there is no Up time, which is what a
-    page from before 1.7 expects to find."""
+    page from before 1.7 expects to find.
+
+    inBedMin, wakeups and outMin (the minutes of the clear spells inside the
+    night) must never fall from one run to the next. So while there is no Up
+    time they stop at the end of the last stay of half an hour or more: a
+    short visit may yet come to nothing."""
     st = _stretches(union_ivs)
     first = next((i for i, (a, b) in enumerate(st)
                   if a < night_end and b - a >= SETTLE_STRETCH_MIN), None)
@@ -466,7 +473,7 @@ def _sleep_proxy(union_ivs, night_end, data_end, noon):
                 continue
             if not over and occupied and st[-1][0] - b <= RETURN_WITHIN_MIN:
                 state, i = "there", len(st) - 1  # back, and may yet stay
-            elif not over and data_end - b < RETURN_WITHIN_MIN:
+            elif not over and data_end - b <= RETURN_WITHIN_MIN:  # back at the hour still counts
                 state = "wait"
             else:
                 state = "up"
@@ -476,13 +483,18 @@ def _sleep_proxy(union_ivs, night_end, data_end, noon):
                 continue
             state = "wait" if not over and data_end - b < MORNING_CLEAR_MIN else "up"
         break
+    last = i                                     # the last stay counted
+    if state in ("there", "wait"):
+        last = max(k for k in range(first, i + 1) if st[k][1] - st[k][0] >= SETTLE_STRETCH_MIN)
     settled = st[first][0]
     end = noon if state == "noon" else st[i][1]
-    wake = sum(1 for k in range(first, i) if st[k][1] < night_end)
-    longest = max(min(b, end) - a for a, b in union_ivs if a >= settled and a < end)
+    counted_to = noon if state == "noon" else st[last][1]
+    wake = sum(1 for k in range(first, last) if st[k][1] < night_end)
+    out = sum(st[k + 1][0] - st[k][1] for k in range(first, last))
+    longest = max(min(b, counted_to) - a for a, b in union_ivs if a >= settled and a < counted_to)
     return {"settledMin": round(settled, 1), "upMin": round(end, 1), "upState": state,
-            "inBedMin": round(end - settled), "longestPresenceMin": round(longest),
-            "wakeups": wake}
+            "inBedMin": round(counted_to - settled), "outMin": round(out),
+            "longestPresenceMin": round(longest), "wakeups": wake}
 
 
 def _r2(pairs):
