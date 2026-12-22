@@ -611,3 +611,21 @@ def test_a_month_total_dated_another_month_is_said_to_be():
     assert _row(bare_plugin(), dict(states, energyDate=today.isoformat()))["totalMonthOf"] is None
     # A lifetime total has no month.
     assert _row(bare_plugin(), {"powerWatts": 1.0, "totalEnergy": 3.0, "energyDate": old})["totalMonthOf"] is None
+
+
+# ── a relay with no power meter is not a meter ───────────────────────────────
+
+SHELLY_ID = "com.clives.indigoplugin.shellydirect"
+
+
+def test_a_shelly_relay_with_no_power_monitoring_is_not_listed():
+    def row(type_id, has_pm):
+        return _row(bare_plugin(), {"powerWatts": 0.0, "onOffState": True}, pluginId=SHELLY_ID,
+                    deviceTypeId=type_id, globalProps={SHELLY_ID: {"has_pm": has_pm}})
+    assert row("shellyRelay", "false") is None
+    assert row("shellyRelay", False) is None
+    assert row("shellyRelay", True) is not None
+    assert row("shellyEM", False) is not None          # an energy meter writes whatever has_pm says
+    # Only ShellyDirect's own: another plugin's relay is judged by its states.
+    assert _row(bare_plugin(), {"powerWatts": 3.0}, pluginId="com.example.other", deviceTypeId="shellyRelay",
+                globalProps={"com.example.other": {"has_pm": False}}) is not None

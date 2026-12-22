@@ -28,7 +28,8 @@ these meters has.
 
 **House now.** What the house is drawing according to the reference, what the meters below account
 for between them, what nothing measures, and how many meters exist against how many are not
-answering. A meter marked in Settings as fed by another is counted once: whichever is larger is
+answering. A meter disabled in Indigo is counted as switched off, not as one that has stopped
+answering, and a Shelly relay with no power monitoring is not a meter at all. A meter marked in Settings as fed by another is counted once: whichever is larger is
 added, the feeding meter's reading or the fed meters' readings together. The card of one that is not
 added says "counted in" and the other's name. A meter with no live reading is left out of that.
 

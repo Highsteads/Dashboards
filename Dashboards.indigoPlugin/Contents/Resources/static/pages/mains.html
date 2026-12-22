@@ -378,13 +378,22 @@ function refMissingWhy(ref) {
 }
 
 /* ── the four numbers worth seeing at a glance ────────────────────────────── */
+// A meter disabled in Indigo was switched off on purpose. It is not one that
+// has stopped answering.
+function answeringWords(rows) {
+    const off = rows.filter(r => r.enabled === false).length;
+    const gone = rows.filter(r => r.state !== "live" && r.enabled !== false).length;
+    const words = [gone ? gone + " not answering" : "", off ? off + " switched off" : ""].filter(Boolean);
+    return words.join(", ") || "all answering";
+}
+
 function renderStrip(d) {
     if (!sigenOn()) return renderStripMetersOnly(d);
     const ref = d.reference || {};
     const refWhy = refMissingWhy(d.reference);
     const rows = d.meters || [];
     const live = rows.filter(r => r.state === "live").length;
-    const gone = rows.length - live;
+    const gone = rows.filter(r => r.state !== "live" && r.enabled !== false).length;
     const share = (has(d.unmeteredWatts) && ref.houseWatts)
         ? Math.max(0, Math.min(100, 100 * d.unmeteredWatts / ref.houseWatts)) : null;
     const houseSub = refWhy ? esc(refWhy) : "measured by " + esc(ref.name || "the inverter");
@@ -411,7 +420,7 @@ function renderStrip(d) {
       <div class="gauge${gone ? " warn" : ""}">
         <div class="gauge-lab">Meters</div>
         <div class="gauge-big">${rows.length}</div>
-        <div class="gauge-sub">${gone ? gone + " not answering" : "all answering"}</div>
+        <div class="gauge-sub">${answeringWords(d.meters || [])}</div>
       </div>
     </div>`;
 }
@@ -420,7 +429,7 @@ function renderStrip(d) {
 function renderStripMetersOnly(d) {
     const rows = d.meters || [];
     const live = rows.filter(r => r.state === "live").length;
-    const gone = rows.length - live;
+    const gone = rows.filter(r => r.state !== "live" && r.enabled !== false).length;
     return `<div class="strip strip-two">
       <div class="gauge">
         <div class="gauge-lab">Measured</div>
@@ -430,7 +439,7 @@ function renderStripMetersOnly(d) {
       <div class="gauge${gone ? " warn" : ""}">
         <div class="gauge-lab">Meters</div>
         <div class="gauge-big">${rows.length}</div>
-        <div class="gauge-sub">${gone ? gone + " not answering" : "all answering"}</div>
+        <div class="gauge-sub">${answeringWords(d.meters || [])}</div>
       </div>
     </div>`;
 }

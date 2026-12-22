@@ -550,6 +550,14 @@ class MainsMixin:
             states = dev.states
         except Exception:
             return None
+        # A ShellyDirect relay with no power monitoring still carries the power
+        # states, never written. The Plugs page leaves it out by the same rule.
+        if getattr(dev, "pluginId", "") == C.SHELLY_PLUGIN:
+            try:
+                if C._shelly_has_no_meter(dev.deviceTypeId, dev.globalProps.get(C.SHELLY_PLUGIN)):
+                    return None
+            except Exception:
+                pass
         volts = self._mains_pick(states, self.MAINS_STATE_NAMES["volts"])
         if volts is not None and not (self.MAINS_VOLTS_SANE[0] <= volts
                                       <= self.MAINS_VOLTS_SANE[1]):
@@ -889,7 +897,7 @@ class MainsMixin:
                     "states": self._mains_states(dev.states),
                     "props": self._mains_redact(dict(dev.globalProps.get(dev.pluginId, {}))),
                     "offset": None, "reference": None,
-                    "why": "this device reports no power, so it is not a mains meter"}
+                    "why": "this device has no power meter, so it is not a mains meter"}
 
         offsets = self._mains_offsets_if_sigen() or {}
         offset = (offsets.get("meters") or {}).get(str(dev_id))

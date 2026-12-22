@@ -202,4 +202,21 @@ console.log("volts that have not been sent for a week are said to be missing");
     check("a dash and why", /Voltage<\/div>\s*<div class="gauge-big">&#8212;<\/div>\s*<div class="gauge-sub">none for over a week</.test(html), html);
 }
 
+console.log("switched off is not the same as not answering");
+{
+    const src = read("mains.html");
+    const ctx = vm.createContext({ console, esc, sigenOn: () => true, refMissingWhy: () => "" });
+    for (const fn of ["has", "num", "plural", "answeringWords", "renderStrip", "renderStripMetersOnly"])
+        vm.runInContext(extractFn(src, fn), ctx);
+    const rows = [{ state: "live", enabled: true }, { state: "dead", enabled: true }, { state: "stale", enabled: true },
+                  { state: "dead", enabled: false }];
+    const sub = (fn, meters) => { ctx.d = { meters, meteredWatts: 5, reference: null }; return vm.runInContext(fn + "(d)", ctx); };
+    for (const fn of ["renderStrip", "renderStripMetersOnly"]) {
+        check(fn + ": both kinds are counted", sub(fn, rows).includes(">2 not answering, 1 switched off<"), sub(fn, rows));
+        check(fn + ": one alone", sub(fn, [rows[0], rows[3]]).includes(">1 switched off<"));
+        check(fn + ": or the other", sub(fn, [rows[0], rows[1]]).includes(">1 not answering<"));
+        check(fn + ": and all answering", sub(fn, [rows[0]]).includes(">all answering<"));
+    }
+}
+
 done();
