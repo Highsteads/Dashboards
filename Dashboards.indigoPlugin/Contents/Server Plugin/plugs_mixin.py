@@ -86,7 +86,9 @@ def build_report(plugs, starts, rates, now):
     """The page's reply from plain data, so the tests need no database.
 
     plugs:  [{"id", "name", "room", "answering", "kwh": [kWh or None per day]}]
-            None means nothing was recorded for the plug that day.
+            None means nothing was recorded for the plug that day. A plug fed
+            by another may carry "above": [True per day its energy is already
+            in the other's figure] and "countedIn": the other's name.
     starts: the day_starts the kwh lists line up with.
     rates:  [(pence, start_minute, end_minute) or None per day].
     """
@@ -120,7 +122,10 @@ def build_report(plugs, starts, rates, now):
     for p in plugs:
         kwhs = list(p["kwh"])
         pences = priced(kwhs)
+        above = p.get("above") or [False] * n
         for i in range(n):
+            if above[i]:
+                continue                  # in the totals once, in its feeder's figure
             if kwhs[i] is not None:
                 tot_k[i] = round((tot_k[i] or 0) + kwhs[i], 4)
             if pences[i] is not None:
@@ -136,6 +141,7 @@ def build_report(plugs, starts, rates, now):
             # deleted, so the totals for past days do not change when it goes.
             "removed": bool(p.get("removed")),
             "names": list(p.get("names") or []),
+            "countedIn": p.get("countedIn") or "",
             **spans(kwhs, pences),
             "since": since,
             "days": [{"kwh": k, "pence": c} for k, c in zip(kwhs, pences)],
@@ -155,7 +161,7 @@ def build_report(plugs, starts, rates, now):
     }
 
 
-def removed_plugs_row(days, keys, live_ids, names):
+def removed_plugs_row(days, keys, live_ids, names, counted=None):
     """One plug row for the energy of plugs that are no longer listed, or None.
 
     A plug that is disabled or deleted stops being asked about, and its past
@@ -166,7 +172,9 @@ def removed_plugs_row(days, keys, live_ids, names):
     days: the ledger's {day key: {"kwh": {"<id>": kWh or None}}}.
     keys: the page's day keys, oldest first, today last.
     live_ids: the ids of the plugs listed now.
-    names: {"<id>": name} as last seen."""
+    names: {"<id>": name} as last seen.
+    counted(id, day index, kWh): True when another meter's figure for that day
+    already holds this energy, so it is not added here."""
     live = {str(i) for i in live_ids}
     values = [None] * len(keys)
     seen = set()
@@ -178,6 +186,8 @@ def removed_plugs_row(days, keys, live_ids, names):
             try:
                 kwh = float(kwh)
             except (TypeError, ValueError):
+                continue
+            if counted is not None and counted(dev_id, i, kwh):
                 continue
             values[i] = round((values[i] or 0) + kwh, 4)
             seen.add(dev_id)
@@ -200,7 +210,10 @@ class PlugsMixin:
         _payload, _reply = self._request_body(action)
         if _reply:
             return _reply
-        state, result = self._offpath_get("plugCosts", self._plug_costs, PLUGS_TTL,
+        # The marks are part of the key, so a save shows on the next request.
+        links = self._fed_by()
+        key = f"plugCosts {sorted(links.items())}" if links else "plugCosts"
+        state, result = self._offpath_get(key, self._plug_costs, PLUGS_TTL,
                                           wait=PLUGS_WAIT, lane="plugs")
         if state == "fresh":
             return self._evo_reply(result)
@@ -228,6 +241,27 @@ class PlugsMixin:
             if meter:
                 out.append((dev, meter))
         return out
+
+    def _fed_by(self):
+        """{child id: parent id} as Settings has it."""
+        return C.fed_by_links((getattr(self, "cfg_store", None) or {}).get("meterFedBy"))
+
+    def _meter_choices(self):
+        """[{id, name}] Settings offers for "is fed by": every plug the Plugs
+        page lists and every meter the Mains page adds up."""
+        found = {}
+        try:
+            for dev, _meter in self._plug_meters():
+                found[dev.id] = dev.name
+            running, now = {}, datetime.now()
+            for dev in indigo.devices:
+                if dev.id not in found and not self._not_used(dev) \
+                        and self._mains_row(dev, running, now) is not None:
+                    found[dev.id] = dev.name
+        except Exception as exc:
+            self.logger.warning(f"[Settings] could not list the meters ({exc})")
+        return sorted(({"id": i, "name": n} for i, n in found.items()),
+                      key=lambda x: x["name"].lower())
 
     @staticmethod
     def _plug_room(dev):
@@ -472,7 +506,30 @@ class PlugsMixin:
             if names.get(str(dev.id)) != dev.name:
                 names[str(dev.id)] = dev.name
                 renamed = True
-        gone = removed_plugs_row(days, keys, {dev.id for dev, _m in meters}, names)
+        # A plug fed by another is left out of the totals for each day the
+        # other has a figure. The saved days keep every plug's own figure, so
+        # a change of mark adds them up afresh.
+        links = self._fed_by()
+        listed = {p["id"]: p for p in plugs}
+
+        def reading(i):
+            def of(dev_id):
+                if dev_id in listed:
+                    return listed[dev_id]["kwh"][i]
+                return ((days.get(keys[i]) or {}).get("kwh") or {}).get(str(dev_id))
+            return of
+
+        for p in plugs:
+            above = [C.counted_above(p["id"], links, reading(i), p["kwh"][i])
+                     for i in range(len(keys))]
+            p["above"] = [a is not None for a in above]
+            p["countedIn"] = next((listed[up]["name"] for up in C.feeders(p["id"], links)
+                                   if up in listed and up in above), "")
+
+        gone = removed_plugs_row(
+            days, keys, {dev.id for dev, _m in meters}, names,
+            counted=lambda dev_id, i, kwh: dev_id.isdigit() and C.counted_above(
+                int(dev_id), links, reading(i), kwh) is not None)
         if gone:
             plugs.append(gone)
         for dev_id in [k for k in names if k not in {str(d.id) for d, _m in meters}

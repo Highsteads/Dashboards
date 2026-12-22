@@ -1,8 +1,13 @@
 #! /usr/bin/env python
 # -*- coding: utf-8 -*-
 # Filename:    test_meter_fed_by.py
-# Description: Contract test: a plug with Indigo's own lifetime counter (a
-#              Z-Wave plug) is on the Plugs page and in its totals.
+# Description: Contract test for two things the Plugs and Mains totals got
+#              wrong or could not say.
+#              1. A plug with Indigo's own lifetime counter (a Z-Wave plug) was
+#                 left off the Plugs page, so the totals missed it.
+#              2. A plug fed through another plug was added up twice. Settings
+#                 says which is fed by which (meterFedBy) and every total then
+#                 counts that electricity once, in the meter that feeds it.
 # Author:      CliveS & Claude Sonnet 5.6
 # Date:        22-12-2026
 # Version:     1.0
@@ -10,7 +15,8 @@
 import json
 import sqlite3
 import types
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
+from unittest.mock import MagicMock
 
 import pytest
 from conftest import bare_plugin, load_plugin_module
@@ -44,6 +50,8 @@ def meter(cls, i, name, plugin=ZWAVE, states=None, **kw):
     base.update(kw)
     return cls(**base)
 
+
+# ---- which devices are plugs -------------------------------------------------
 
 def test_a_switch_with_indigos_own_counter_is_a_plug():
     C, _ = mods()
@@ -80,6 +88,64 @@ def test_the_list_takes_relays_and_dimmers_and_nothing_else(monkeypatch):
     assert [d.id for d, _m in got] == [1, 2]
     assert got[0][1] == ("accumEnergyTotal", "accumenergytotal", "lifetime")
 
+
+# ---- the settings value --------------------------------------------------------
+
+@pytest.mark.parametrize("raw, want", [
+    (None, None),
+    ({}, None),
+    ({"2": 1}, {"2": 1}),
+    ({"2": "1", "3": 2}, {"2": 1, "3": 2}),
+])
+def test_marks_that_are_accepted(raw, want):
+    C, _ = mods()
+    assert C.clean_fed_by(raw) == (want, "")
+
+
+@pytest.mark.parametrize("raw, words", [
+    ([1, 2], "object"),
+    ({"2": 2}, "itself"),
+    ({"2": 1, "1": 2}, "circle"),
+    ({"2": 1, "1": 3, "3": 2}, "circle"),
+    ({"2": None}, "pair"),
+    ({"2": ""}, "pair"),
+    ({"": 1}, "pair"),
+    ({"2": True}, "pair"),
+    ({"2": 1.5}, "pair"),
+    ({"2": float("inf")}, "pair"),
+    ({"2": -1}, "pair"),
+    ({"two": 1}, "pair"),
+    ({"2": 1, "02": 3}, "twice"),
+    ({str(i): 9999 for i in range(1, 102)}, "at most"),
+])
+def test_marks_that_are_refused(raw, words):
+    C, _ = mods()
+    value, error = C.clean_fed_by(raw)
+    assert value is None and words in error
+
+
+def test_a_hand_edited_store_cannot_go_round():
+    C, _ = mods()
+    links = C.fed_by_links({"1": 2, "2": 1, "3": 1, "4": 4, "x": 1, "5": "y", "6": 3})
+    assert links == {3: 1, 6: 3}                    # the circle and the rubbish are left out
+    assert C.feeders(6, links) == [3, 1]
+    assert C.feeders(1, {1: 2, 2: 1}) == [2]        # even handed a circle, it stops
+    assert C.fed_by_links(["not", "a", "dict"]) == {}
+
+
+def test_who_holds_a_figure():
+    C, _ = mods()
+    links = {3: 2, 2: 1}
+    figures = {1: 4.0}
+    assert C.counted_above(3, links, figures.get, 1.0) == 1      # through a middle with no figure
+    assert C.counted_above(3, links, {}.get, 1.0) is None        # nobody has one: count itself
+    assert C.counted_above(3, links, {2: 0.0}.get, 1.0) is None  # nought beside a used plug
+    assert C.counted_above(3, links, {2: 0.0}.get, 0.0) == 2     # nought beside nought
+    assert C.counted_above(3, links, figures.get, None) is None
+    assert C.counted_above(1, links, figures.get, 4.0) is None   # nothing feeds it
+
+
+# ---- the Plugs page against a real history --------------------------------------
 
 def rig(monkeypatch, tmp_path, marks=None, parent_days=((2, 3.0), (1, 4.0), (0, 1.5))):
     """producer_rig's Shelly plug 7 (1, 1, 1 and 0.4 kWh over the last four
@@ -125,6 +191,7 @@ def test_the_counter_plug_is_added_from_its_history(monkeypatch, tmp_path):
     assert kwhs(by_id(out)[8]["days"])[-4:] == last([None, 3.0, 4.0, 1.5])
     assert kwhs(out["daily"])[-4:] == last([1.0, 4.0, 5.0, 1.9])
     assert out["totals"]["today"]["kwh"] == pytest.approx(1.9, abs=0.003)
+    assert by_id(out)[8]["countedIn"] == "" and by_id(out)[7]["countedIn"] == ""
 
 
 @pytest.mark.usefixtures("london")
@@ -146,3 +213,201 @@ def test_saved_days_are_filled_in_for_a_new_plug_and_nothing_else_moves(monkeypa
     after = json.load(open(path))["days"]
     assert after[day(1)]["kwh"] == {"7": 9.0, "8": pytest.approx(4.0, abs=0.003)}
     assert after[day(1)]["rate"] == rate
+
+
+@pytest.mark.usefixtures("london")
+def test_a_fed_plug_is_counted_once_in_its_feeder(monkeypatch, tmp_path):
+    p, _M, _ = rig(monkeypatch, tmp_path)
+    plain = p._plug_costs()
+    p.cfg_store = {"meterFedBy": {"7": 8}}             # marked after the days were saved
+    out = p._plug_costs()
+    child, parent = by_id(out)[7], by_id(out)[8]
+    # Its own row is untouched, and says where it is counted.
+    assert child["days"] == by_id(plain)[7]["days"]
+    assert child["month"] == by_id(plain)[7]["month"]
+    assert child["countedIn"] == "Power Station Plug" and parent["countedIn"] == ""
+    # Day three: the feeder has no figure, so the fed plug counts itself.
+    assert kwhs(out["daily"])[-4:] == last([1.0, 3.0, 4.0, 1.5])
+    assert out["totals"]["today"] == parent["today"]
+    assert out["totals"]["yesterday"] == parent["yesterday"]
+    for span in ("today", "yesterday", "week", "month"):
+        gone = plain["totals"][span]["kwh"] - out["totals"][span]["kwh"]
+        twice = {"today": 0.4, "yesterday": 1.0, "week": 2.4, "month": 2.4}[span]
+        assert gone == pytest.approx(twice, abs=0.01), span
+        assert out["totals"][span]["pence"] < plain["totals"][span]["pence"]
+
+
+@pytest.mark.usefixtures("london")
+def test_a_feeder_reading_nought_is_no_figure(monkeypatch, tmp_path):
+    p, _M, _ = rig(monkeypatch, tmp_path, {"7": 8}, parent_days=((2, 3.0), (1, 0.0), (0, 1.5)))
+    out = p._plug_costs()
+    assert kwhs(out["daily"])[-4:] == last([1.0, 3.0, 1.0, 1.5])
+    assert out["totals"]["yesterday"]["kwh"] == pytest.approx(1.0, abs=0.003)
+
+
+@pytest.mark.usefixtures("london")
+def test_a_missing_feeder_leaves_the_plug_counting_itself(monkeypatch, tmp_path):
+    p, _M, _ = rig(monkeypatch, tmp_path, {"7": 12345})
+    out = p._plug_costs()
+    assert kwhs(out["daily"])[-4:] == last([1.0, 4.0, 5.0, 1.9])
+    assert by_id(out)[7]["countedIn"] == ""
+
+
+@pytest.mark.usefixtures("london")
+def test_a_disabled_feeder_keeps_its_past_days_and_is_still_counted_once(monkeypatch, tmp_path):
+    p, M, _ = rig(monkeypatch, tmp_path, {"7": 8})
+    p._plug_costs()                                    # both days are now kept
+    M.indigo.devices[8].enabled = False
+    out = p._plug_costs()
+    removed, child = by_id(out)[0], by_id(out)[7]
+    assert kwhs(removed["days"])[-4:] == last([None, 3.0, 4.0, None])
+    # Past days: in the feeder's kept figure, so once. Today: it counts itself.
+    assert kwhs(out["daily"])[-4:] == last([1.0, 3.0, 4.0, 0.4])
+    assert child["countedIn"] == ""
+
+
+@pytest.mark.usefixtures("london")
+def test_a_removed_fed_plug_is_not_added_back(monkeypatch, tmp_path):
+    p, M, _ = rig(monkeypatch, tmp_path, {"7": 8})
+    p._plug_costs()
+    M.indigo.devices[7].enabled = False
+    out = p._plug_costs()
+    # Day three is the only one the feeder cannot speak for.
+    assert kwhs(by_id(out)[0]["days"])[-4:] == last([1.0, None, None, None])
+    assert kwhs(out["daily"])[-4:] == last([1.0, 3.0, 4.0, 1.5])
+
+
+def test_a_mark_made_or_removed_shows_on_the_next_request(monkeypatch):
+    load_plugin_module()
+    asked = []
+    p = bare_plugin()
+    p._request_body = lambda action: ({}, None)
+    p._evo_reply = lambda obj, status=200: obj
+    p._offpath_get = lambda key, *a, **k: (asked.append(key), ("fresh", {"ok": True}))[1]
+    p.cfg_store = {}
+    p.handlePlugCosts(None)
+    p.cfg_store = {"meterFedBy": {"7": 8}}
+    p.handlePlugCosts(None)
+    p.cfg_store = {"meterFedBy": {"7": 9}}
+    p.handlePlugCosts(None)
+    assert asked[0] == "plugCosts" and len(set(asked)) == 3
+
+
+# ---- the Mains page's measured sum ----------------------------------------------
+
+def mains(monkeypatch, marks, parent_watts=170.0, parent_on=True):
+    plugin = load_plugin_module()
+    p = bare_plugin()
+    p._mains_owner_running = lambda pid, cache: True
+    p.cfg_store = {"meterFedBy": marks}
+
+    def dev(i, name, watts, enabled=True):
+        return meter(RelayDevice, i, name, states={"curEnergyLevel": watts, "onOffState": True},
+                     enabled=enabled, lastSuccessfulComm=datetime.now() - timedelta(seconds=5))
+
+    monkeypatch.setattr(plugin.indigo, "devices", [
+        dev(1, "Power Station Plug", parent_watts, parent_on),
+        dev(2, "Disk Station Plug", 35.0),
+        dev(3, "Kettle Plug", 10.0),
+    ], raising=False)
+    rows, metered = p._mains_live()
+    return {r["id"]: r for r in rows}, metered
+
+
+def test_measured_adds_a_fed_meter_once(monkeypatch):
+    rows, metered = mains(monkeypatch, {"2": 1})
+    assert metered == 180.0                             # 170 and 10, not 215
+    assert rows[2]["countedIn"] == "Power Station Plug" and rows[2]["watts"] == 35.0
+    assert rows[1]["countedIn"] == "" and rows[3]["countedIn"] == ""
+
+
+def test_measured_without_a_mark_is_the_plain_sum(monkeypatch):
+    rows, metered = mains(monkeypatch, {})
+    assert metered == 215.0 and rows[2]["countedIn"] == ""
+
+
+@pytest.mark.parametrize("parent_watts, parent_on, want", [
+    (170.0, False, 45.0),       # the feeder is disabled: the fed meter counts itself
+    (0.0, True, 45.0),          # the feeder reads nought beside 35 W: no reading
+])
+def test_measured_when_the_feeder_cannot_speak(monkeypatch, parent_watts, parent_on, want):
+    rows, metered = mains(monkeypatch, {"2": 1}, parent_watts, parent_on)
+    assert metered == want and rows[2]["countedIn"] == ""
+
+
+# ---- Settings: the save and the list it offers ---------------------------------------
+
+class _Action:
+    def __init__(self, body):
+        self.props = {"request_body": json.dumps(body)}
+
+
+def saver(stored=None):
+    p = bare_plugin()
+    kept = {}
+
+    def _save(clean):
+        kept["clean"] = clean
+        return {"config": clean}
+    p._save_config_store = _save
+    p._write_config_js = MagicMock()
+    p._build_rooms_json = MagicMock()
+    p._build_scenes_json = MagicMock()
+    p.cfg_store = dict(stored or {})
+    return p, kept
+
+
+def save(p, cfg):
+    reply = p.handleSaveDashboardsConfig(_Action({"config": cfg, "rev": p._config_rev()}))
+    return json.loads(reply["content"]), reply["status"]
+
+
+def test_a_mark_is_saved_and_an_empty_one_removed():
+    p, kept = saver()
+    body, status = save(p, {"meterFedBy": {"2": "1"}})
+    assert status == 200 and kept["clean"]["meterFedBy"] == {"2": 1}
+    p, kept = saver({"meterFedBy": {"2": 1}})
+    body, status = save(p, {"meterFedBy": {}})
+    assert status == 200 and "meterFedBy" not in kept["clean"]
+
+
+def test_a_circle_is_refused_and_nothing_is_saved():
+    p, kept = saver()
+    body, status = save(p, {"meterFedBy": {"2": 1, "1": 2}})
+    assert status == 400 and "circle" in body["error"] and not kept
+
+
+def test_an_old_settings_page_cannot_write_over_the_marks():
+    p, kept = saver({"meterFedBy": {"2": 1}, "_savedAt": 50.0})
+    reply = p.handleSaveDashboardsConfig(_Action({"config": {"meterFedBy": {}}, "rev": "1.0"}))
+    assert reply["status"] == 409 and not kept
+
+
+def test_settings_is_offered_the_plugs_and_the_meters(monkeypatch):
+    load_plugin_module()
+    import plugs_mixin
+    p = bare_plugin()
+    devs = [meter(RelayDevice, 1, "Zulu Plug"),
+            meter(SensorDevice, 2, "alpha Monitor", states={"curEnergyLevel": 3.0}),
+            meter(SensorDevice, 3, "Door Contact", states={"onOffState": True})]
+    monkeypatch.setattr(plugs_mixin.indigo, "devices", devs)
+    p._mains_row = lambda dev, running, now: {"id": dev.id} if "curEnergyLevel" in dev.states else None
+    assert p._meter_choices() == [{"id": 2, "name": "alpha Monitor"}, {"id": 1, "name": "Zulu Plug"}]
+
+
+def test_the_settings_reply_carries_the_list(monkeypatch):
+    load_plugin_module()
+    import config_mixin
+    p, _ = saver()
+    p._refuse_reflector = lambda action: None
+    p._meter_choices = lambda: [{"id": 2, "name": "Disk Station Plug"}]
+    p._effective_config = lambda: {}                     # the rest of the reply is not on test
+    p._thermostats_for_settings = lambda devs: []
+    p._room_folders = lambda: []
+    p.guest_token, p.cam_login_hosts, p.cam_logins = "", set(), {}
+    monkeypatch.setattr(config_mixin, "indigo",
+                        types.SimpleNamespace(devices=_Coll(), actionGroups=_Coll()), raising=False)
+    p.logger = MagicMock()
+    reply = p.handleGetDashboardsConfig(_Action({}))
+    assert reply["status"] == 200, reply["content"]
+    assert json.loads(reply["content"])["meterDevices"] == [{"id": 2, "name": "Disk Station Plug"}]

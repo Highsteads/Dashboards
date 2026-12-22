@@ -209,7 +209,7 @@
         const plugs = (data && data.plugs) || [];
         if (!plugs.length) {
             content.innerHTML = `<div class="card empty"><strong>No plug that measures its energy was found.</strong><br>
-                This page lists Shelly plugs (ShellyDirect), Zigbee plugs (Zigbee2MQTT Bridge) and
+                This page lists Shelly plugs (ShellyDirect), Zigbee plugs (Zigbee2MQTT Bridge),
                 ESPHome power monitors and any other switch or dimmer that reports its own energy.</div>`;
             return;
         }
@@ -227,7 +227,8 @@
             // past days are still counted, under one row that says whose they were.
             const sub = p.removed
                 ? ((p.names && p.names.length) ? "disabled or deleted since: " + listWords(p.names) : "disabled or deleted since, so nothing new is recorded")
-                : [p.room, !p.answering ? "not answering" : "", p.since ? "records from " + p.since : ""].filter(Boolean).join(" · ");
+                : [p.room, !p.answering ? "not answering" : "", p.countedIn ? "counted in " + p.countedIn : "",
+                   p.since ? "records from " + p.since : ""].filter(Boolean).join(" · ");
             const cells = PERIODS.map(([key]) => {
                 const w = cellWords(p, key);
                 return `<div class="cell${key === sortBy ? " sorted" : ""}"><div class="cell-val">${w.val}</div>

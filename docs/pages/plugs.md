@@ -16,6 +16,10 @@ What every plug that measures its own energy costs a day, one by one and all of 
 
 **Each plug.** One row per plug, dearest first, with its cost and kWh for today, yesterday, the last 7 days and the last 30 days. The chips above the list choose which of the four the order follows. Under the name is the room it is filed in, "not answering" in red when the plug is in error or has dropped off the network (it then shows no figure for today, because its counter has stopped), and "records from" a date when its history starts part way through the 30 days. A plug that has since been disabled or deleted keeps its past days in the totals, under one row called "Plugs since removed" that names them (3.74.0); the row goes once its last day is more than 30 days old. Plugs that used nothing in 30 days are listed by name at the bottom instead of taking a row each, and plugs with no energy on record at all are listed apart from them.
 
+## One plug fed by another
+
+A plug that gets its power through another plug is measured twice. Say which in **Settings**, under **Meters fed by other meters**. The fed plug keeps its own row and figures, with "counted in" and the other plug's name under it, and every total and the chart count that electricity once, in the plug that feeds it. On a day when the feeding plug has no figure (not recorded, disabled, or a nought beside a plug that did use something) the fed plug counts itself. Changing the setting adds up the past 30 days again. Nothing is marked until you say so.
+
 ## Where the numbers come from
 
 - **Energy.** A Shelly counts its energy from midnight each day. A Zigbee plug, an ESPHome monitor or a Z-Wave plug keeps a running total. The plugin works out each day's use from the readings the SQL Logger records, so a plug that restarted part way through a day is still counted in full. A small step back in a reading, which Shelly plugs make many times a day, is ignored rather than taken for a restart. A count that changes unit (a newly paired Zigbee plug reports watt-hours, then kilowatt-hours) and a jump no supply could carry are taken as a new starting line, not as energy used.

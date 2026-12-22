@@ -42,6 +42,8 @@ underfloor probe: it keeps its tile and is left out of the Heating page's house 
 warmest. And the number of hours a window or door sensor may go unheard before the pages stop
 counting its last state (25 unless you change it; 0 switches the check off). Added in 3.74.0.
 
+**Meters fed by other meters.** For a plug that gets its power through another plug, so both measure the same electricity. Choose the fed one and the one that feeds it; the [Plugs](plugs.md) and [Mains](mains.md) pages then count it once. Nothing is marked until you add a row. A loop is refused.
+
 **Whose device is this?** The phones, tablets and computers that use the pages, one name to a line.
 Each browser then asks once which it is and sends that name with every command, and with what it asks the plugin, for a server that keeps
 a record of who sent what. It is a label, not a login. Blank, and nothing is asked or sent. Added in 3.100.0.

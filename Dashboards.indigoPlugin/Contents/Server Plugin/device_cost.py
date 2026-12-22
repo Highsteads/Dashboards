@@ -9,6 +9,9 @@
 # Date:        08-11-2026 19:30
 # Version:     1.2
 #
+# Also here: which meter is fed by which (meterFedBy), so a total counts the
+# same electricity once.
+#
 # 1.1 (08-11-2026): a small step back in a reading is jitter, not a restart
 #     (is_restart) - the Air page's "today" was counting the day again at each
 #     one. Also meter_for (which state a device counts energy in),
@@ -242,6 +245,104 @@ def meter_for(plugin_id, state_keys, type_id="", props=None, switch=False):
         return ("totalEnergy", "totalenergy", "lifetime")
     if switch and "accumEnergyTotal" in keys and not unmetered_shelly:
         return ("accumEnergyTotal", "accumenergytotal", "lifetime")
+    return None
+
+
+# ---- one meter fed by another --------------------------------------------
+# A plug plugged into another plug is measured twice: once by itself and once
+# inside the one that feeds it. Settings says which (meterFedBy), and every
+# total then counts that electricity once, in the meter that feeds it.
+
+FED_BY_MAX = 100
+
+
+def _device_id(value):
+    """A whole device id above zero, or None."""
+    if isinstance(value, str):
+        text = value.strip()
+        if not (text.isascii() and text.isdigit() and len(text) <= 19):
+            return None
+        value = int(text)
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return value if 0 < value < 2 ** 63 else None
+
+
+def _on_a_circle(links):
+    """The ids in {child: parent} that end up feeding themselves."""
+    looped = set()
+    for start in links:
+        path, seen, cur = [], {}, start
+        while cur in links and cur not in seen:
+            seen[cur] = len(path)
+            path.append(cur)
+            cur = links[cur]
+        if cur in seen:
+            looped.update(path[seen[cur]:])
+    return looped
+
+
+def clean_fed_by(raw):
+    """({"<child id>": parent id} or None, error) for a Settings save. None
+    with no error means nothing is marked, which removes the setting."""
+    if raw is None:
+        return None, ""
+    if not isinstance(raw, dict):
+        return None, "meterFedBy must be an object"
+    if len(raw) > FED_BY_MAX:
+        return None, f"meterFedBy may hold at most {FED_BY_MAX} meters"
+    links = {}
+    for child, parent in raw.items():
+        c, p = _device_id(child), _device_id(parent)
+        if c is None or p is None:
+            return None, "meterFedBy must pair one device id with another"
+        if c in links:
+            return None, f"meterFedBy names device {c} twice"
+        if c == p:
+            return None, f"meterFedBy: device {c} cannot be fed by itself"
+        links[c] = p
+    looped = _on_a_circle(links)
+    if looped:
+        return None, f"meterFedBy goes round in a circle at device {min(looped)}"
+    return ({str(c): p for c, p in links.items()} or None), ""
+
+
+def fed_by_links(raw):
+    """{child id: parent id} to act on, from whatever is stored. A store
+    edited by hand is not trusted: an entry that is not two different ids is
+    left out, and so is every link on a circle."""
+    links = {}
+    if isinstance(raw, dict):
+        for child, parent in raw.items():
+            c, p = _device_id(child), _device_id(parent)
+            if c is not None and p is not None and c != p:
+                links[c] = p
+    for c in _on_a_circle(links):
+        del links[c]
+    return links
+
+
+def feeders(dev_id, links):
+    """The meters above dev_id, nearest first."""
+    out, cur = [], links.get(dev_id)
+    while cur is not None and cur != dev_id and cur not in out:
+        out.append(cur)
+        cur = links.get(cur)
+    return out
+
+
+def counted_above(dev_id, links, reading, own):
+    """The nearest meter above dev_id whose figure already holds `own`, or
+    None when dev_id has to count itself. reading(id) is that meter's figure
+    for the same day or moment, None when it has none (missing, disabled, not
+    recorded). A figure of nothing beside one that used something is no figure
+    either: a meter cannot hold what it never saw."""
+    if own is None:
+        return None
+    for up in feeders(dev_id, links):
+        value = reading(up)
+        if value is not None and (value > 0 or not own > 0):
+            return up
     return None
 
 
