@@ -37,7 +37,8 @@ each spanning midnight to midnight. The first four are activity bars with a coun
 devices were active. Battery and solar is a chart: state of charge as a line, solar as a filled
 area. A vertical marker shows where you are scrubbing, and an empty lane says so in words. The
 Battery & solar lane, and the battery and solar pills on the moment card, come from the Sigenergy
-inverter, and each pill shows the last reading recorded by that moment, so without SigenEnergyManager they are left out and the other four lanes carry on.
+inverter, so without SigenEnergyManager they are left out and the other four lanes carry on. Each
+pill shows the last reading recorded by that moment.
 
 Data: `timelineDay` with `{"date": "YYYY-MM-DD"}`. The plugin builds the day server-side from the
 SQL Logger history, by primary-key range rather than by timestamp: the history database has no index
