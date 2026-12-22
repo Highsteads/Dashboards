@@ -318,4 +318,21 @@ process.env.TZ = HOME_TZ || "Europe/London";
     process.env.TZ = HOME_TZ || "Europe/London";
 }
 
+// The clocks go back on 31 October 2027: 01:30 happens twice.
+{
+    process.env.TZ = "Europe/London";
+    const w = world(LONDON, ["dashboards-ui.js", "levoit-view.js"]);
+    const first = Date.UTC(2027, 9, 31, 0, 30), second = Date.UTC(2027, 9, 31, 1, 30);
+    const stamp = "2027-10-31 01:30:00", age = now => w.LevoitView.updatedWords(stamp, now);
+    check("clocks back: five minutes after the first 01:30", age(first + 5 * 60000) === "5 minutes ago");
+    check("clocks back: half an hour after it", age(first + 30 * 60000) === "30 minutes ago");
+    check("clocks back: five minutes after the second 01:30", age(second + 5 * 60000) === "5 minutes ago");
+    check("clocks back: the shared age says the same", w.DashUI.ago(stamp, { now: first + 5 * 60000 }) === "5m ago");
+    check("clocks back: before either, the time is left as it was",
+          w.DashUI.serverTime(stamp, first - 3600000) === second);
+    check("an ordinary time still to come is left alone",
+          w.DashUI.serverTime("2027-10-31 05:00:00", first) === Date.UTC(2027, 9, 31, 5, 0));
+    process.env.TZ = HOME_TZ || "Europe/London";
+}
+
 done();

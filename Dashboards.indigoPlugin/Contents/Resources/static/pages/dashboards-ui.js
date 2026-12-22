@@ -73,7 +73,7 @@
       return Math.round((wall - Math.floor(utcMs / 1000) * 1000) / 60000);
     } catch (e) { return null; }
   }
-  function serverTime(v) {
+  function serverTime(v, nowMs) {
     if (v == null || v === '') return NaN;
     if (typeof v === 'number') return v;
     var s = String(v).trim();
@@ -90,7 +90,17 @@
       off = cfg.serverUtcOffsetMin;
     }
     if (off == null) return Date.parse(s.replace(' ', 'T'));
-    return wall - off * 60000;
+    var at = wall - off * 60000;
+    /* The hour the clocks go back happens twice. A time in it that would be
+       still to come, but has already been once, is the first one. Without
+       this an age read "just now" for about an hour. */
+    var now = typeof nowMs === 'number' && nowMs > 1e11 ? nowMs : Date.now();
+    if (at > now + 60000 && cfg.serverTz && typeof Intl !== 'undefined') {
+      var was = zoneOffsetMin(cfg.serverTz, at - 3 * 3600000);
+      var first = was == null ? at : wall - was * 60000;
+      if (first < at && first <= now + 60000 && zoneOffsetMin(cfg.serverTz, first) === was) return first;
+    }
+    return at;
   }
 
   /* The house's wall clock: its date and the minute of its day (3.73.13).
@@ -198,7 +208,7 @@
     if (typeof when === 'number') {
       ms = when;
     } else {
-      var t = serverTime(when);
+      var t = serverTime(when, now);
       if (isNaN(t)) return (o.bad != null) ? o.bad : (when ? String(when) : '');
       ms = now - t;
     }
