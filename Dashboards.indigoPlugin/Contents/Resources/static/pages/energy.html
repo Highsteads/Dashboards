@@ -1137,7 +1137,7 @@ function renderSolarHours() {
     if (Date.now() - _solStringAskedAt > 60000) { _solStringAskedAt = Date.now(); refreshStringHours(); }
   }
   const model = DashCalc.buildSolarHours(fresh && fresh.hours, fresh && fresh.site,
-                                         _solSlots, _solStatus.hourly_forecast,
+                                         fresh ? null : _solSlots, _solStatus.hourly_forecast,
                                          nowMin, todayStr);
   _solHoursModel = model;
   const labels = _stringLabels();
@@ -1159,7 +1159,7 @@ function renderSolarHours() {
   const score = document.getElementById('sol-score');
   if (score) {
     if (model.played > 0) {
-      score.textContent = `Beat the forecast ${model.won} of ${model.played} daylight hours so far`;
+      score.textContent = `Level with or above the forecast in ${model.won} of ${model.played} daylight hours so far`;
       score.style.display = '';
     } else {
       score.style.display = 'none';
@@ -1193,7 +1193,7 @@ function _wireSolarHoursTap() {
       txt = `${hh} — ${bits} = ${r.total.toFixed(2)} kWh · forecast ${r.forecast.toFixed(2)} (${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)})`;
     } else if (r.total != null) {
       const d = r.total - r.forecast;
-      txt = `${hh} — ${r.total.toFixed(2)} kWh (whole system, before per-string logging) · forecast ${r.forecast.toFixed(2)} (${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)})`;
+      txt = `${hh} — ${r.total.toFixed(2)} kWh (whole system, no figure for each array) · forecast ${r.forecast.toFixed(2)} (${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)})`;
     } else {
       txt = `${hh} — no data recorded · forecast ${r.forecast.toFixed(2)} kWh`;
     }
@@ -1218,10 +1218,22 @@ async function refreshStringHours() {
 }
 
 /* ── SOC sparkline ── */
+let _socSeries = null;      // the drawn series, for the caption
+
+function setSocCaption() {
+  const s = _socSeries;
+  if (!s) return;
+  const r = DashCalc.socRange(s, _lastStatus && _lastStatus.battery && _lastStatus.battery.soc_pct);
+  const gaps = s.points.length - s.count;
+  setText('spark-soc-cap', 'last 24h  low ' + r.min.toFixed(0) + '%   high ' + r.max.toFixed(0) + '%'
+    + (gaps ? '   (' + gaps + ' slot' + (gaps === 1 ? '' : 's') + ' missing)' : ''));
+}
+
 function renderSocSparkline(slots) {
   const svg = document.getElementById('spark-soc');
   if (!svg) return;
   const recent = slots.slice(-48);
+  _socSeries = null;
   if (!recent.length) { svg.innerHTML = ''; setText('spark-soc-cap', '—'); return; }
   const W = 200, H = 40, P = 1;
   /* A null slot used to be read as 0, which dropped the trace to the floor and
@@ -1249,9 +1261,8 @@ function renderSocSparkline(slots) {
     + '<stop offset="0%" stop-color="rgba(52,199,89,.45)"/>'
     + '<stop offset="100%" stop-color="rgba(52,199,89,0)"/></linearGradient></defs>'
     + fill + line;
-  const gaps = s.points.length - s.count;
-  setText('spark-soc-cap', 'last 24h  low ' + s.min.toFixed(0) + '%   high ' + s.max.toFixed(0) + '%'
-    + (gaps ? '   (' + gaps + ' slot' + (gaps === 1 ? '' : 's') + ' missing)' : ''));
+  _socSeries = s;
+  setSocCaption();
 }
 
 /* ════════ main update ════════ */
@@ -1399,7 +1410,7 @@ function drawStatus(d) {
   if (s.pv_kwh != null) {
     tweenNumber(document.getElementById('hs-pv'), s.pv_kwh, { decimals: 1, duration: 700 });
     const fc = d.solar ? d.solar.today_kwh : null;
-    setText('hs-pv-sub', (s.partial ? 'kWh, part day' : 'kWh') + (fc ? ' · forecast ' + Math.round(fc) : ''));
+    setText('hs-pv-sub', (s.partial ? 'kWh, part day' : 'kWh') + (fc != null ? ' · forecast ' + DashCalc.fcKwh(fc) : ''));
     const bar = document.getElementById('hs-pv-bar');
     if (bar && fc) bar.style.width = Math.max(0, Math.min(100, (s.pv_kwh / fc) * 100)) + '%';
   }
@@ -1437,6 +1448,7 @@ function drawStatus(d) {
   // Plain colour first: a browser without color-mix keeps it (review 16-12-2026).
   socPct.style.color = socCol;
   socPct.style.color = 'color-mix(in srgb, ' + socCol + ' 65%, var(--text))';
+  setSocCaption();
   setText('soc-kwh', socKnown ? (soc * BATTERY_KWH / 100).toFixed(1) + ' kWh' : '—');
   const bs = document.getElementById('bat-state');
   bs.textContent = batState + (batState !== 'Idle' ? ' · ' + fmtKw(Math.abs(batW)) : '');
@@ -1519,7 +1531,8 @@ function drawStatus(d) {
   }
   const evEl = document.getElementById('sys-events');
   if (evEl && d.power_cut && Array.isArray(d.power_cut.events)) {
-    const evts = d.power_cut.events.slice(-4).reverse();
+    const evts = DashCalc.gridEventLines(d.power_cut.events, d.power_cut.ongoing,
+      (window.INDIGO_CONFIG || {}).serverTz, Date.now()).slice(0, 4);
     evEl.innerHTML = evts.length ? evts.map(e => esc(e)).join('<br>') : 'None recorded';
   }
 
@@ -1654,7 +1667,7 @@ function renderSolarProgress() {
     }
     out += `<polyline points="${line(p.expected)}" fill="none" stroke="var(--text-muted,#98989d)" stroke-width="1.6" stroke-dasharray="5,4"/>`;
     const end = p.expected[p.expected.length - 1];
-    out += `<text x="${Math.min(x(end.m), W - 4).toFixed(1)}" y="${Math.max(y(end.kwh) - 6, 10).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--text-secondary,#86868b)">${Math.round(end.kwh)} kWh expected</text>`;
+    out += `<text x="${Math.min(x(end.m), W - 4).toFixed(1)}" y="${Math.max(y(end.kwh) - 6, 10).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--text-secondary,#86868b)">${DashCalc.fcKwh(end.kwh)} kWh expected</text>`;
   }
   const rangeNote = document.getElementById('sol-range-note');
   if (rangeNote) {
@@ -1688,7 +1701,7 @@ function renderSolarCard(d) {
   const s = d.solar || {}, ts = d.today_summary || {}, fa = d.forecast_accuracy || {};
   const actual = s.actual_today_kwh, fc = s.today_kwh;
   setText('sol-actual', actual != null ? actual.toFixed(1) : '—');
-  setText('sol-forecast', fc != null ? Math.round(fc) : '—');
+  setText('sol-forecast', DashCalc.fcKwh(fc) || '—');
   const bar = document.getElementById('sol-bar');
   if (bar) bar.style.width = (fc ? Math.max(0, Math.min(100, Math.round((actual / fc) * 100))) : 0) + '%';
   setText('fc-rem', s.remaining_kwh != null ? s.remaining_kwh.toFixed(1) : '—');
@@ -1696,7 +1709,7 @@ function renderSolarCard(d) {
      the bias-corrected scale, so this is directly comparable to the forecast. */
   setText('fc-exp', (actual != null && s.remaining_kwh != null)
     ? (actual + s.remaining_kwh).toFixed(1) : '—');
-  setText('fc-tmrw', s.tomorrow_kwh != null ? Math.round(s.tomorrow_kwh) : '—');
+  setText('fc-tmrw', DashCalc.fcKwh(s.tomorrow_kwh) || '—');
   setText('fc-bias', s.bias_factor != null ? s.bias_factor : '—');
   setText('sol-now', fmtKw(s.power_w));
   setText('sol-peak', s.peak_w ? fmtKw(s.peak_w) + (s.peak_time ? ' @ ' + s.peak_time : '') : '—');
@@ -1969,9 +1982,9 @@ async function refreshCharts() {
        house. On a live day — 34.4 kWh generated, 12.5 exported — the positive
        stack read nearly 47 kWh.
 
-       Sources go up, sinks go down, and the two now cancel to roughly zero per
-       slot. Battery flow comes from the SOC delta, which the slots already
-       carry. */
+       Sources go up, sinks go down, and the two cancel to roughly zero per
+       slot, less the battery's losses. Battery flow is each slot's own charge
+       and discharge, or its change of level from an older plugin. */
     const bal = DashCalc.buildBalanceSeries(slots, BATTERY_KWH);
     energyChart = DashUI.chartRender(document.getElementById('chart-energy'), {
       type: 'bar',

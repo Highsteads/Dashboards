@@ -318,23 +318,30 @@
      inflated — on a live day, 34.4 kWh generated and 12.5 exported drew a
      positive stack reading nearly 47 kWh.
 
-     Sources up, sinks down. Battery flow comes from the SOC delta, which the
-     history slots already carry. */
+     Sources up, sinks down. Battery flow is the half hour's own charge and
+     discharge, both of which can be more than nought. An older energy plugin
+     or an old row has neither, and then it is the change of level, which
+     nets one against the other and leaves out the losses. */
   function buildBalanceSeries(slots, capacityKwh) {
     var cap = capacityKwh || DEFAULT_CAPACITY_KWH;
     var out = { solar: [], batteryOut: [], gridIn: [],
                 home: [], batteryIn: [], gridOut: [] };
     (slots || []).forEach(function (s) {
       s = s || {};                                 // a missing slot contributes zeros
-      var bat = 0;
-      if (s.soc_start != null && s.soc_end != null) {
-        bat = (s.soc_end - s.soc_start) / 100 * cap;   // + charging, − discharging
+      var chg = num(s.charge_kwh), dis = num(s.discharge_kwh);
+      if (chg === null || dis === null) {
+        var bat = 0;
+        if (s.soc_start != null && s.soc_end != null) {
+          bat = (s.soc_end - s.soc_start) / 100 * cap;   // + charging, − discharging
+        }
+        chg = bat > 0 ? bat : 0;
+        dis = bat < 0 ? -bat : 0;
       }
       out.solar.push(s.pv_kwh || 0);
-      out.batteryOut.push(bat < 0 ? -bat : 0);
+      out.batteryOut.push(dis);
       out.gridIn.push(s.import_kwh || 0);
       out.home.push(-(s.home_kwh || 0));
-      out.batteryIn.push(bat > 0 ? -bat : 0);
+      out.batteryIn.push(chg ? -chg : 0);
       out.gridOut.push(-(s.export_kwh || 0));
     });
     return out;
@@ -355,6 +362,18 @@
       max: real.length ? Math.max.apply(null, real) : null,
       count: real.length,
     };
+  }
+
+  /* The low and high for the sparkline's caption take in the level now: the
+     series is finished half hours, so a falling battery read above its own
+     low. A level that is missing is left out, never taken as nought. */
+  function socRange(series, live) {
+    var min = series.min, max = series.max;
+    if (min !== null && typeof live === 'number' && isFinite(live)) {
+      min = Math.min(min, live);
+      max = Math.max(max, live);
+    }
+    return { min: min, max: max };
   }
 
   /* ── backup runtime ──
@@ -597,15 +616,88 @@
     };
   }
 
+  /* A forecast in kWh: one decimal under 10, where a whole number is a
+     quarter out on a winter day, else a whole number. null when unknown. */
+  function fcKwh(v) {
+    var n = num(v);
+    if (n === null) return null;
+    var r = Math.round(n * 10) / 10;
+    return r < 10 ? r.toFixed(1) : String(Math.round(n));
+  }
+
+  /* ── grid events ──
+     The plugin logs two lines a power cut, in UTC. This gives one line a cut,
+     newest first, in the house's time (`zone`, else the device's). A line it
+     cannot read is shown as it is. */
+  var GRID_LINE = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d) UTC \S+ grid (LOST|RESTORED)(?: \(duration ([\d.]+) ?(s|min|h)\))?/;
+
+  function zoneParts(ms, zone) {
+    var d = new Date(ms);
+    if (zone) {
+      try {
+        var p = {};
+        new Intl.DateTimeFormat('en-GB', { timeZone: zone, hourCycle: 'h23',
+          year: 'numeric', month: 'numeric', day: 'numeric',
+          hour: 'numeric', minute: 'numeric' }).formatToParts(d)
+          .forEach(function (x) { p[x.type] = Number(x.value); });
+        return { y: p.year, m: p.month - 1, d: p.day, h: p.hour, min: p.minute };
+      } catch (e) { /* a zone this browser does not know */ }
+    }
+    return { y: d.getFullYear(), m: d.getMonth(), d: d.getDate(),
+             h: d.getHours(), min: d.getMinutes() };
+  }
+
+  function outageWords(seconds) {
+    if (seconds < 90) return 'about a minute';
+    var mins = Math.round(seconds / 60);
+    if (mins < 60) return 'about ' + mins + ' minutes';
+    mins = Math.round(seconds / 600) * 10;
+    var h = Math.floor(mins / 60), m = mins % 60;
+    return 'about ' + h + (h === 1 ? ' hour' : ' hours') + (m ? ' ' + m + ' minutes' : '');
+  }
+
+  function gridEventLines(events, ongoing, zone, nowMs) {
+    var thisYear = zoneParts(nowMs, zone).y;
+    function when(ms) {
+      var p = zoneParts(ms, zone);
+      return WEEKDAYS[new Date(Date.UTC(p.y, p.m, p.d)).getUTCDay()] + ' ' + p.d + ' '
+        + MONTHS_SHORT[p.m] + (p.y === thisYear ? '' : ' ' + p.y) + ', '
+        + (p.h % 12 || 12) + ':' + (p.min < 10 ? '0' : '') + p.min + (p.h < 12 ? 'am' : 'pm');
+    }
+    var out = [], lostAt = null;
+    function unfinished(tail) {
+      if (lostAt !== null) out.push(when(lostAt) + ': power cut, ' + tail);
+      lostAt = null;
+    }
+    (Array.isArray(events) ? events : []).forEach(function (line) {
+      var g = GRID_LINE.exec(String(line));
+      if (!g) { out.push(String(line)); return; }
+      var ms = Date.UTC(+g[1], +g[2] - 1, +g[3], +g[4], +g[5]);
+      if (g[6] === 'LOST') {
+        unfinished('length not recorded');
+        lostAt = ms;
+        return;
+      }
+      var long = g[7] ? outageWords(Number(g[7]) * { s: 1, min: 60, h: 3600 }[g[8]]) : null;
+      if (lostAt !== null) {
+        unfinished(long ? 'back after ' + long : 'length not recorded');
+      } else {
+        out.push(when(ms) + ': power back' + (long ? ' after ' + long : ', length not recorded'));
+      }
+    });
+    unfinished(ongoing ? 'still off' : 'length not recorded');
+    return out.reverse();
+  }
+
   /* ── solar hours (v1.3): the stacked hourly chart's row model ──
 
      Marries the available sources into one 24-row model, shared by the
      Energy page's full chart and the hub's compact one:
        stringHours  solarStringHours `hours` — null for an hour with no
-                    per-string samples, else [kWh x4]
-       siteHours    solarStringHours `site` — the same hours' site total,
-                    logged for years, so it covers the hours the strings
-                    cannot. Exact hour buckets, no attribution guesswork
+                    per-string samples, else [kWh x4], each array's share
+       siteHours    solarStringHours `site` — the hour's height: what the
+                    meter went up by. It beats the arrays' sum, and covers
+                    the hours the strings cannot
        slots        /api/history half-hour slots — LAST resort, for an
                     install with no SQL Logger (where the endpoint has
                     nothing to read). A slot's stamp is its END, so its
@@ -646,15 +738,17 @@
         if (Array.isArray(sh) && sh.length === 4) {
           parts = sh.map(function (v) { var n = num(v); return n === null ? 0 : n; });
           total = r2(parts.reduce(function (a, b) { return a + b; }, 0));
-        } else if (site !== null) {
+        }
+        if (site !== null) {
           total = r2(site);
-        } else if (siteHour[h] != null) {
+        } else if (total === null && siteHour[h] != null) {
           total = r2(siteHour[h]);
         }
       }
       if (mode === 'past' && total !== null && (forecast > 0.05 || total > 0.05)) {
         played++;
-        if (total >= forecast - 0.05) won++;
+        // Level means within a tenth, and never more than 0.05 kWh.
+        if (total >= forecast - Math.min(0.05, 0.1 * forecast) - 1e-9) won++;
       }
       rows.push({ h: h, mode: mode, parts: parts, total: total, forecast: forecast });
     }
@@ -1393,6 +1487,7 @@
     batteryPart: batteryPart,
     buildBalanceSeries: buildBalanceSeries,
     socSeries: socSeries,
+    socRange: socRange,
     backupRuntime: backupRuntime,
     isoOffset: isoOffset, winSum: winSum, winMoney: winMoney,
     latestStandingP: latestStandingP, latestUnitP: latestUnitP, latestExportP: latestExportP, pctDelta: pctDelta,
@@ -1401,6 +1496,8 @@
     buildSolarProgress: buildSolarProgress,
     solarTypicalRange: solarTypicalRange,
     buildSolarHours: buildSolarHours,
+    gridEventLines: gridEventLines,
+    fcKwh: fcKwh,
     packBalanceText: packBalanceText,
     gridFrequencyState: gridFrequencyState,
     gridVoltageState: gridVoltageState,

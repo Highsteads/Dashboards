@@ -162,6 +162,30 @@ test("balance: capacity comes from the caller, not a constant", () => {
     near(small.batteryIn[0], -1);          // 10% of 10 kWh
 });
 
+/* F-038: a half hour's own counters, where the plugin sends them. */
+const counted = (chg, dis) => Object.assign(SLOT(0, 0, 0, 0, 50, 60),
+                                            { charge_kwh: chg, discharge_kwh: dis });
+
+test("balance: the half hour's own charge and discharge, both at once", () => {
+    const b = C.buildBalanceSeries([counted(4.0, 0.5)], 35);
+    near(b.batteryIn[0], -4.0);
+    near(b.batteryOut[0], 0.5);
+});
+
+test("balance: counted noughts are noughts, not the change of level", () => {
+    const b = C.buildBalanceSeries([counted(0, 0)], 35);
+    near(b.batteryIn[0], 0);
+    near(b.batteryOut[0], 0);
+});
+
+test("balance: with either counter missing, the change of level", () => {
+    for (const slot of [counted(null, 0.5), counted(4.0, null), counted(undefined, undefined)]) {
+        const b = C.buildBalanceSeries([slot], 35);
+        near(b.batteryIn[0], -3.5);
+        near(b.batteryOut[0], 0);
+    }
+});
+
 /* ───────── socSeries: nulls break the line ───────── */
 
 test("soc: a null slot does not become 0%", () => {
@@ -533,6 +557,29 @@ test("solar hours: the current hour never counts as lost while running", () => {
     const m = C.buildSolarHours(a, null, [], FC, 11 * 60 + 10, TODAY);
     assert.equal(m.rows[11].mode, "current");
     assert.equal(m.played, 0);
+});
+
+/* F-028: the meter's figure for the hour (`site`) sets the height, the arrays
+   only share it out, and a small forecast is not "level" by a flat 0.05. */
+const one = (parts, meter, forecast) => {
+    const sh = new Array(24).fill(null), site = new Array(24).fill(null);
+    sh[10] = parts; site[10] = meter;
+    return C.buildSolarHours(sh, site, [], { "10:00": forecast }, 12 * 60, TODAY);
+};
+
+test("solar hours: the metered figure is the height, not the arrays' sum", () => {
+    const m = one([0.2, 0.2, 0.1, 0.1], 0.48, 0.43);
+    near(m.rows[10].total, 0.48);
+    assert.deepEqual(m.rows[10].parts, [0.2, 0.2, 0.1, 0.1]);
+    assert.equal(m.won, 1);
+});
+
+test("solar hours: level means within a tenth of a small forecast", () => {
+    assert.equal(one(null, 0.07, 0.09).won, 0);
+    assert.equal(one(null, 0.085, 0.09).won, 1);
+    assert.equal(one(null, 0.41, 0.34).won, 1);
+    assert.equal(one(null, 2.95, 3.0).won, 1);
+    assert.equal(one(null, 2.94, 3.0).won, 0);
 });
 
 /* ───────── pack balance + grid frequency (v1.4) ───────── */

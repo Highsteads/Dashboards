@@ -32,8 +32,8 @@ record accounts for less than four fifths of the day's totals, it falls back to 
 totals alone. The note under it says which, and neither is a metered figure. It sits under the solar
 card, full width.
 
-**Battery.** A ring for state of charge, what it is doing now in kW, and a 24 h sparkline with the
-day's low and high. Then a grid of tiles: state of health, pack
+**Battery.** A ring for state of charge, what it is doing now in kW, and a 24 h sparkline with its
+low and high, the level now included. Then a grid of tiles: state of health, pack
 temperature with the cell spread, pack balance, grid frequency and voltage banded against the
 statutory range (the limit comes from the plugin, never hardcoded), inverter temperature, PV
 insulation resistance shown with no verdict because the manufacturer's threshold is not public,
@@ -68,12 +68,13 @@ holds less), and the figure is a dash when that is not known. Energy only: stand
 live on the Cost page.
 
 **Solar.** Today's kWh against forecast with a progress bar, remaining, expected total, tomorrow
-and the forecast bias. Then the stacked hourly chart: elapsed hours as per-array actuals, each with
-a dashed forecast tick at the height it was promised — a stack topping or missing its tick is the
-beat-or-miss verdict, drawn as geometry rather than colour so it survives colour-blindness — and a
-scoreboard line counting it. Future hours are pale forecast bars. Where a past hour has no history
-it stays a gap rather than becoming a fabricated zero. Below that a cumulative chart, solid for
-banked so far and dashed for the corrected forecast, with an ahead / behind / on-forecast chip.
+and the forecast bias. Then the stacked hourly chart: elapsed hours at what the meter counted in
+them, shared between the arrays, each with a dashed forecast tick at the height it was promised. A
+stack topping or missing its tick is the verdict, drawn as geometry rather than colour so it
+survives colour-blindness, and a line counts the daylight hours that were level with their forecast
+or above it. Future hours are pale forecast bars. Where a past hour has no history it stays a gap
+rather than becoming a fabricated zero. Below that a cumulative chart, solid for banked so far and
+dashed for the corrected forecast, with an ahead / behind / on-forecast chip.
 Then tiles for now, tomorrow's surplus, yield per kWp, forecast accuracy and lifetime generation.
 Then a per-array strip with each array's share of its own rating, live watts and kWh today.
 
@@ -81,7 +82,7 @@ Then a per-array strip with each array's share of its own rating, live watts and
 until sunrise, how much should be in it then (with the time, and whether that is after the 2am charge)
 and the reasoning in the plugin's own words, the tariff, with
 tomorrow's rate and direction, and the system card — connection, VPP state, storm watch, export
-lockout, and a short log of recent grid events.
+lockout, and the last few power cuts, one line each with how long it lasted.
 
 The former Laundry and Grid Carbon card was removed in 3.69.2. Old Laundry and Carbon bookmarks open this page.
 
@@ -118,9 +119,10 @@ poll as the battery tiles. Its mode buttons call `chargerMode`, which checks the
 charger and the mode is one of the four, then hands it to the Zappi plugin's own Set Mode action.
 The boost buttons call `chargerBoost` the same way, which also refuses a start outside Eco or Eco+.
 
-The stacked hourly chart reads `solarStringHours`, which integrates per-hour
-per-array kWh out of the SQL Logger history, PK-ranged and cached, and returns null for an hour with
-no samples so the page falls back rather than inventing zeros.
+The stacked hourly chart reads `solarStringHours`, built from the SQL Logger history. An hour's
+height is what the inverter's solar meter went up by in that hour, and the four arrays' own readings
+only decide how it is shared between them. An hour with no readings, and the next one if the meter
+rose over the gap, is left empty.
 
 ## Refresh
 
