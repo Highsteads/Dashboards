@@ -46,7 +46,7 @@ console.log("\nDay view: today is the house's today");
 check("the page starts on the house's date", /let selDate = houseToday\(\);/.test(tl));
 check("nothing on the page takes today from a bare new Date() any more",
       !/ymd\(new Date\(\)\)/.test(tl) && !/selDate = new Date\(\)/.test(tl));
-check("now is the house's minute", /const hn = houseNow\(\);\s*const isToday = ymd\(selDate\) === hn\.ymd;\s*const nowMin = isToday \? hn\.min : 1440;/.test(tl));
+check("now is the house's minute", /const n = houseNow\(\);\s*return ymd\(selDate\) === n\.ymd \? n\.min : 1440;/.test(tl));
 {
     const c = vm.createContext({ console, window: { DashUI: { serverNow: () => ({ ymd: "2026-12-03", min: 810 }) } } });
     c.DashUI = c.window.DashUI;

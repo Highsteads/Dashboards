@@ -78,14 +78,14 @@ console.log("\nTimeline: today's view stops at now");
         for (let j = tl.indexOf("{", i); j < tl.length; j++) { if (tl[j] === "{") d++; else if (tl[j] === "}" && --d === 0) return tl.slice(i, j + 1); } };
     const ctx = vm.createContext({ console, window: {} });    // no DashUI: houseNow falls back to this clock
     vm.runInContext("var selDate = new Date(); var DAY = { energy: { points: [{ m: 0, soc: 40 }, { m: 60, soc: 50 }] } };" +
-        "function ymd(d) { return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }\n" + grab("houseNow") + grab("nowMinIfToday") + grab("energyAt"), ctx);
+        "function ymd(d) { return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }\n" + grab("houseNow") + grab("limitMin") + grab("energyAt"), ctx);
     const nowM = new Date().getHours() * 60 + new Date().getMinutes();
     checkEq("a minute that has happened has its reading", vm.runInContext("energyAt(0).soc", ctx), 40);
     if (nowM < 1430) checkEq("a minute that has not happened has none", vm.runInContext("energyAt(" + (nowM + 5) + ")", ctx), null);
     vm.runInContext("selDate = new Date(2026, 0, 5);", ctx);
     checkEq("a past day is read to its end", vm.runInContext("energyAt(1439).soc", ctx), 50);
-    check("a span is drawn no further than now", /const end = Math\.min\(s\[1\], nowMin\);\s*if \(end <= s\[0\]\) continue;/.test(tl));
-    check("the playhead cannot be put past now", /const cap = nowMinIfToday\(\);/.test(tl));
+    check("a span is drawn no further than now", /const end = Math\.min\(s\[1\], limit\);\s*if \(end <= s\[0\]\) continue;/.test(tl));
+    check("the playhead cannot be put past now", /playMin = Math\.max\(0, Math\.min\(limit, min\)\);/.test(tl));
 }
 
 console.log("\nAir: a plug that is not answering has no 'now'");

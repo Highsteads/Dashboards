@@ -79,3 +79,37 @@ def test_carry_in_and_still_active_at_day_end(conn):
     # Carry-in ON from previous day -> open at minute 0, closes at 00:15 (15).
     # Turns on again at 23:50 (1430) and never closes -> runs to 1440.
     assert spans == [[0, 15.0], [1430.0, 1440]]
+
+
+# ---- how far a day is known (21-12 review) ----------------------------------
+
+class _NoRows:
+    def connect(self):
+        return sqlite3.connect(":memory:")
+
+    def column_names(self, conn, dev_id):
+        return []
+
+    def source_age_seconds(self):
+        return None
+
+
+def _day_built_at(tmp_path, monkeypatch, date, when):
+    (tmp_path / "rooms.json").write_text('{"rooms": {}}', encoding="utf-8")
+    p = bare_plugin()
+    monkeypatch.setattr(p, "_history", lambda: _NoRows(), raising=False)
+    monkeypatch.setattr(p, "_public_dashboards_dir", lambda: str(tmp_path), raising=False)
+    monkeypatch.setattr(p, "_timeline_energy", lambda *a: None, raising=False)
+    built = time.mktime(time.strptime(when, "%Y-%m-%d %H:%M:%S"))
+    monkeypatch.setattr(time, "time", lambda: built)
+    return p._timeline_day(date), built
+
+
+def test_a_day_still_running_says_how_far_it_was_read(tmp_path, monkeypatch):
+    out, built = _day_built_at(tmp_path, monkeypatch, "2026-07-10", "2026-07-10 16:40:30")
+    assert out["builtMin"] == 1000 and out["builtAt"] == int(built)
+
+
+def test_a_finished_day_is_known_to_its_end(tmp_path, monkeypatch):
+    out, _ = _day_built_at(tmp_path, monkeypatch, "2026-07-10", "2026-07-11 09:00:00")
+    assert out["builtMin"] == 1440

@@ -683,6 +683,9 @@ class HistoryMixin:
         start_utc = datetime.fromtimestamp(start_epoch, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
         end_utc = datetime.fromtimestamp(end_epoch, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
         bounds = (start_epoch, start_utc, end_utc)
+        # Taken before anything is read: the day is known up to here and no
+        # further, so the page must not carry an "on" past it.
+        built = _t.time()
 
         # Device sets from the rooms map (already classified). Fall back to a
         # live rebuild if the file isn't there yet.
@@ -742,7 +745,10 @@ class HistoryMixin:
             energy = self._timeline_energy(hist, conn, bounds)
         finally:
             conn.close()
-        out = {"ok": True, "date": date_str, "lanes": lanes, "energy": energy}
+        out = {"ok": True, "date": date_str, "lanes": lanes, "energy": energy,
+               "builtAt": int(built),
+               "builtMin": 1440 if built >= end_epoch else
+                           int(self._clock_of(start_epoch, (built - start_epoch) / 60))}
         # How long since the history file was written to (SQLite only). More
         # than a day means the SQL Logger is writing somewhere else, and
         # every lane here stopped at that moment.

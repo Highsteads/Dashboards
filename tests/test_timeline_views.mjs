@@ -121,4 +121,98 @@ console.log("\nChart opens a device from a deep link");
     check("the status names the device", statuses.includes("Hall Temp"), JSON.stringify(statuses));
 }
 
+// ── Day: a page left open, and the battery figure (21-12 review) ────────────
+// The page's own script, whole, over a made-up day and a clock we set.
+async function dayPage(payload, house) {
+    const els = {}, seen = { polls: [], status: [], asked: [] };
+    const track = { getBoundingClientRect: () => ({ left: 0, width: 1440 }) };
+    const el = id => els[id] || (els[id] = {
+        id, innerHTML: "", textContent: "", style: {}, dataset: {}, hidden: false, disabled: false,
+        setAttribute() {}, addEventListener() {}, setPointerCapture() {}, getBoundingClientRect: () => ({ left: 0, width: 1440 }),
+        querySelector: s => (id === "tllanes" ? (s === ".lane" ? {} : track) : null),
+    });
+    const ctx = {
+        console, Date, Promise, Math, JSON, String, Number, Object, parseInt, URL, URLSearchParams,
+        document: { getElementById: el, querySelector: s => s === ".tl-tab-ink" || /aria-selected/.test(s) ? null : el(s), querySelectorAll: () => [], documentElement: {} },
+        getComputedStyle: () => ({ getPropertyValue: () => "" }),
+        location: { search: "", href: "https://example.invalid/timeline.html" }, history: { replaceState() {} },
+        requestAnimationFrame: fn => fn(), addEventListener() {},
+        INDIGO_CONFIG: { apiKey: "made-up" },
+        DashUI: {
+            esc: s => String(s == null ? "" : s), serverNow: () => house,
+            poll: (fn, ms, o) => { seen.polls.push({ fn, ms, o }); },
+            message: async (name, body) => { seen.asked.push(body.date); return payload(body.date); },
+        },
+    };
+    ctx.window = ctx; vm.createContext(ctx);
+    const script = tl.slice(tl.indexOf("<script>\nconst I = ") + 9);
+    vm.runInContext(script.slice(0, script.indexOf("</script>")), ctx);
+    await new Promise(r => setTimeout(r, 10));
+    const run = code => vm.runInContext(code, ctx);
+    return { els, seen, run, el,
+             chips: () => el("now-chips").innerHTML.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
+             async refresh() { for (const p of seen.polls) await p.fn(); await new Promise(r => setTimeout(r, 10)); } };
+}
+const today = "2026-12-21";
+const lamp = spans => ({ key: "lights", label: "Lights", colour: "#000", devices: [{ id: 1, name: "Hall Lamp", spans }] });
+const made = (date, builtMin, spans, points) => ({ ok: true, date, builtMin, builtAt: Math.floor(Date.now() / 1000),
+    lanes: [lamp(spans)], energy: points ? { points } : null });
+
+console.log("\nDay: nothing is claimed past what was read");
+{
+    const house = { ymd: today, min: 1000 };
+    let reply = made(today, 1000, [[960, 1440]]), fail = false;
+    const p = await dayPage(date => { if (fail) throw new Error("down"); return date === today ? reply : made(date, 30, []); }, house);
+    check("at the end of a fresh day it says now", /· now$/.test(p.el("now-sub").textContent), p.el("now-sub").textContent);
+    house.min = 1377;                                  // left open until 22:57
+    p.run("setPlayhead(1377)");
+    check("the slider stops where the day was read to", p.el("now-time").textContent === "16:40", p.el("now-time").textContent);
+    check("and says when that was, not now", /· as at 16:40$/.test(p.el("now-sub").textContent), p.el("now-sub").textContent);
+    p.run("render()");
+    const bar = /left:([\d.]+)%;width:([\d.]+)%/.exec(p.el("tl-body").innerHTML);
+    check("a bar ends where the day was read to", bar && Math.abs(+bar[1] + +bar[2] - 1000 / 1440 * 100) < 0.001, String(bar && bar[0]));
+    check("it is read again every five minutes, not at once", p.seen.polls.length === 1 && p.seen.polls[0].ms === 300000
+        && p.seen.polls[0].o && p.seen.polls[0].o.immediate === false);
+
+    fail = true; await p.refresh();
+    check("a failed refresh keeps the day and says so",
+          p.el("status").textContent === "Could not update. Showing 16:40" && /seg/.test(p.el("tl-body").innerHTML), p.el("status").textContent);
+    fail = false; reply = made(today, 1377, [[960, 1100]]); await p.refresh();
+    check("a playhead at the end follows the new reading", p.el("now-time").textContent === "22:57" && /· now$/.test(p.el("now-sub").textContent),
+          p.el("now-time").textContent);
+    check("and the lamp that went off is no longer counted", !/Hall Lamp/.test(p.chips()), p.chips());
+
+    p.run("setPlayhead(1000)"); reply = made(today, 1382, [[960, 1100]]); house.min = 1382; await p.refresh();
+    check("a playhead put somewhere is left there", p.el("now-time").textContent === "16:40", p.el("now-time").textContent);
+    p.run("scrubbing = true"); reply = made(today, 1387, []); const before = p.el("tl-body").innerHTML; await p.refresh();
+    check("nothing is redrawn under a finger", p.el("tl-body").innerHTML === before);
+    p.run("scrubbing = false");
+
+    // past midnight, not following: the same date, read to its end, then left
+    house.ymd = "2026-12-22"; house.min = 5; reply = made(today, 1440, [[960, 1100]]); await p.refresh();
+    check("after midnight a scrubbed page keeps its date", p.seen.asked.at(-1) === today, p.seen.asked.at(-1));
+    const n = p.seen.asked.length; await p.refresh();
+    check("and a finished day is not asked for again", p.seen.asked.length === n);
+}
+{
+    const house = { ymd: today, min: 1435 };
+    const p = await dayPage(date => date === today ? made(today, 1435, [[960, 1440]]) : made(date, 4, []), house);
+    house.ymd = "2026-12-22"; house.min = 4; await p.refresh();
+    check("after midnight a following page moves to the new day",
+          p.seen.asked.at(-1) === "2026-12-22" && p.el("now-time").textContent === "00:04", p.seen.asked.at(-1) + " " + p.el("now-time").textContent);
+}
+
+console.log("\nDay: each energy reading holds until it changes");
+{
+    const house = { ymd: today, min: 1000 };
+    const p = await dayPage(() => made(today, 1000, [], [{ m: 30, soc: 80, pv: 0 }, { m: 35, soc: null, pv: 10 }]), house);
+    const at = m => JSON.parse(p.run(`JSON.stringify(energyAt(${m}))`));
+    check("a point with solar and no battery keeps the battery", at(37) && at(37).soc === 80 && at(37).pv === 10, JSON.stringify(at(37)));
+    p.run("setPlayhead(37)");
+    check("and its pill stays", /80%/.test(p.chips()) && /10 W/.test(p.chips()), p.chips());
+    p.run("setPlayhead(10)");
+    check("before the first reading there is no pill, not a later one", !/%| W/.test(p.chips()), p.chips());
+    check("nothing past what was read", at(1002) === null);
+}
+
 done();
