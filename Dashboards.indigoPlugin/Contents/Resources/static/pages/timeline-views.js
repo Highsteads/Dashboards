@@ -652,7 +652,11 @@
             // step with no min/max band.
             const isBool = (res.type || current.types[current.state]) === "bool";
             const opening = isBool && isOpening(DEVICES.find(d => d.id === current.id), current.state);
-            const series = isBool
+            // A setting (res.held) holds until it is changed: a square step.
+            const series = res.held
+                ? [{ label: prettyState(current.state), data: xy("avg"), borderColor: accent, borderWidth: 2, pointRadius: 0,
+                     stepped: "before", tension: 0, fill: false }]
+                : isBool
                 ? [{ label: prettyState(current.state), data: xy("avg").map(q => ({ x: q.x, y: drawnShare(q.y) })),
                      borderColor: accent, borderWidth: 2, pointRadius: 0,
                      stepped: "before", fill: true, backgroundColor: accent + "22" }]
@@ -739,7 +743,16 @@
             const clock = d => pad(d.getHours()) + ":" + pad(d.getMinutes());
             const dayOf = d => d.getDate() + "/" + (d.getMonth() + 1);
             const step = Number(res.bucketSeconds) || Math.max(60, Math.round(hours * 3600 / 240));
-            const times = gridTimes(S.start, S.end, step);
+            // A setting's changes are drawn where they happened, so each is a
+            // moment of its own: a short boost must not fall between two.
+            const read = more.map(r => (!r || r.__err || r.ok === false ? null : chartSeries(r, Date.now() / 1000)));
+            const moments = new Set(gridTimes(S.start, S.end, step));
+            const addHeld = (reply, pts, shift) => {
+                if (reply && reply.held) pts.forEach(p => { const t = p.t + shift; if (t > S.start && t < S.end) moments.add(t); });
+            };
+            addHeld(res, S.pts, 0);
+            want.forEach((w, i) => { if (read[i]) addHeld(more[i], read[i].pts, w.kind === "cmp" ? compareShift(more[i], hours) : 0); });
+            const times = [...moments].sort((a, b) => a - b);
             const mainBool = (res.type || current.types[current.state]) === "bool";
             const mainLabel = readingLabel(current.id, current.state);
             // Each series carries its own device id (review 16-12-2026): a
@@ -748,7 +761,7 @@
             const opens = (id, state) => isOpening(DEVICES.find(d => d.id === id), state);
             const series = [{ id: current.id, label: mainLabel, state: current.state, bool: mainBool,
                               grid: onGrid(S.pts, times, 0), colour: palette[0], cmp: false,
-                              total: res.onoff, latest: S.latest, opening: opens(current.id, current.state) }];
+                              held: !!res.held, total: res.onoff, latest: S.latest, opening: opens(current.id, current.state) }];
             const failed = [];
             let xi = 0;
             want.forEach((w, i) => {
@@ -758,16 +771,16 @@
                     failed.push(label + (r && r.__err ? " (" + r.__err + ")" : ""));
                     return;
                 }
-                const S2 = chartSeries(r, Date.now() / 1000);
+                const S2 = read[i];
                 if (w.kind === "cmp") {
                     series.push({ id: current.id, label, state: current.state, bool: mainBool,
                                   grid: onGrid(S2.pts, times, compareShift(r, hours)), colour: palette[0], cmp: true,
-                                  total: r.onoff, opening: opens(current.id, current.state) });
+                                  held: !!r.held, total: r.onoff, opening: opens(current.id, current.state) });
                 } else {
                     xi += 1;
                     series.push({ id: w.x.id, label, state: w.x.state, bool: (r.type || w.x.types[w.x.state]) === "bool",
                                   grid: onGrid(S2.pts, times, 0), colour: palette[xi] || palette[0], cmp: false,
-                                  total: r.onoff, latest: S2.latest, opening: opens(w.x.id, w.x.state) });
+                                  held: !!r.held, total: r.onoff, latest: S2.latest, opening: opens(w.x.id, w.x.state) });
                 }
             });
             const axes = axisIds(series);
@@ -775,7 +788,7 @@
                 label: s.label, data: s.grid.map(g => ({ x: g.t * 1000, y: s.bool && g.v != null ? drawnShare(g.v) : g.v })),
                 borderColor: s.cmp ? s.colour + "99" : s.colour, backgroundColor: s.colour,
                 borderWidth: 2, borderDash: s.cmp ? [6, 4] : [], pointRadius: 0, fill: false,
-                stepped: s.bool ? "before" : false, tension: s.bool ? 0 : 0.25, spanGaps: false,
+                stepped: s.bool || s.held ? "before" : false, tension: s.bool || s.held ? 0 : 0.25, spanGaps: false,
                 yAxisID: axes[i],
             }));
             const scales = {

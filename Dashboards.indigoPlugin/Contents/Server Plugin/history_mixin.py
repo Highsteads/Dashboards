@@ -67,6 +67,14 @@ LOGGER_GAP_SECONDS = 900
 ONOFF_LOOKBACK_ROWS = 500000
 
 
+# Settings, not measurements: each holds until it is changed, so the Chart
+# draws a step at every real change. Averaged into slots they became slopes,
+# and settings that never were.
+HELD_STATES    = frozenset(("setpointheat", "setpointcool", "brightnesslevel",
+                            "speedlevel", "speedindex"))
+HELD_ROWS_MAX  = 5000          # past this a window is slotted, on each slot's last
+
+
 def on_off_slots(rows, carried, start, end, bucket, gaps=()):
     """An on/off series worked out from time, not from a count of records.
 
@@ -419,6 +427,18 @@ class HistoryMixin:
                 if gaps:
                     extra["gaps"] = [list(g) for g in gaps]
             else:
+                held = requested in HELD_STATES
+                changes = None
+                if held:
+                    extra["held"] = True
+                    changes = conn.execute(
+                        f'SELECT {hist.epoch()}, {num} FROM {table} {where} '
+                        f'ORDER BY id LIMIT {HELD_ROWS_MAX + 1}', tuple(pk_args)).fetchall()
+            if kind != "bool" and changes is not None and len(changes) <= HELD_ROWS_MAX:
+                points = [{"t": int(t), "avg": _f(v), "min": _f(v), "max": _f(v),
+                           "n": 1, "last": _f(v), "lastT": int(t)}
+                          for t, v in changes if _f(v) is not None]
+            elif kind != "bool":
                 # max(id) finds each slot's last row, fetched by its key.
                 rows = conn.execute(
                     f'SELECT g.slot, g.mean, g.low, g.high, g.n, {hist.epoch("t.ts")}, '
@@ -430,6 +450,9 @@ class HistoryMixin:
                     f'JOIN {table} AS t ON t.id = g.last_id ORDER BY g.slot', tuple(pk_args))
                 points = [{"t": int(r[0]), "avg": _f(r[1]), "min": _f(r[2]), "max": _f(r[3]),
                            "n": int(r[4]), "last": _f(r[6]), "lastT": int(r[5])} for r in rows]
+                if held:
+                    for point in points:
+                        point["avg"] = point["last"]
             return {"ok": True, "deviceId": dev_id, "state": requested,
                     "type": kind, "backend": hist.backend,
                     "hours": hours, "bucketSeconds": bucket, "offsetHours": offset,

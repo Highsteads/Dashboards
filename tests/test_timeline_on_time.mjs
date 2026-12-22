@@ -212,4 +212,23 @@ console.log("\nthe Chart view");
     check("and the same with Compare", two.text.includes("latest 1102.0"), two.text);
 }
 
+console.log("\na setting is a step at each change (21-12 review)");
+{
+    const at = s => now - 20000 + s;
+    const pt = (t, v) => ({ t, avg: v, min: v, max: v, n: 1, last: v, lastT: t });
+    const reply = () => ({ ok: true, held: true, type: "float", hours: 24, offsetHours: 0, now, bucketSeconds: 360,
+                           before: { t: now - 100000, v: 12 }, points: [pt(at(100), 18), pt(at(130), 12), pt(at(9000), 18)] });
+    const rad = { id: 9, name: "Hall Radiator", states: { setpointHeat: 18 } };
+    const one = (await chartView(reply, rad, "setpointheat", false)).cfg.data.datasets;
+    checkEq("one line, no min and max band", one.length, 1);
+    checkEq("square steps, no smoothing", [one[0].stepped, one[0].tension], ["before", 0]);
+    const held = (set, t) => set.data.filter(p => p.x <= t * 1000).at(-1).y;
+    checkEq("half way between two changes it is still the old setting", held(one[0], at(5000)), 12);
+    const temp = { id: 10, name: "Hall Temp", states: { temperature: 1 } };
+    const two = (await chartView(reply, rad, "setpointheat", false, { id: 10, name: temp.name })).cfg.data.datasets;
+    checkEq("with another reading it is still a step", [two[0].stepped, two[0].tension], ["before", 0]);
+    check("and a change 30 seconds long is not sampled away", two[0].data.some(p => p.x === at(100) * 1000 && p.y === 18),
+          JSON.stringify(two[0].data.filter(p => p.y === 18).length));
+}
+
 done();

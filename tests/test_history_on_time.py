@@ -217,3 +217,34 @@ def test_a_row_outside_the_window_counts_only_inside_it():
     # Rows come by id, so one stamped a little outside the window can arrive.
     points, total = on_off_slots([(950, 1.0), (2050, 0.0)], None, 1000, 2000, 100)
     assert (total["onSeconds"], total["knownSeconds"], total["spanSeconds"]) == (1000, 1000, 1000)
+
+
+# -- a setting is a step at each real change (21-12 review) ------------------
+
+def test_a_setting_is_sent_as_its_changes_not_as_slot_averages(tmp_path):
+    rows = [(90000, 12), (20000, 18), (19970, 12), (9000, 18)]
+    p, now = database(tmp_path, {7: ("setpointheat", "REAL", rows)})
+    reply = ask(p, 7, "setpointheat")
+    assert reply["held"] is True
+    assert [(q["avg"], q["last"]) for q in reply["points"]] == [(18, 18), (12, 12), (18, 18)], \
+        "two changes 30 s apart are both there, and no average of them"
+    assert [q["lastT"] - q["t"] for q in reply["points"]] == [0, 0, 0]
+    assert abs(reply["points"][0]["t"] - (now - 20000)) <= 1
+    assert reply["before"]["v"] == 12
+
+
+def test_a_temperature_is_still_averaged_in_slots(tmp_path):
+    p, _ = database(tmp_path, {7: ("temperatureinput1", "REAL", [(20000, 12), (19970, 18)])})
+    reply = ask(p, 7, "temperatureinput1")
+    assert "held" not in reply and reply["points"][0]["t"] % reply["bucketSeconds"] == 0
+
+
+def test_too_many_changes_fall_back_to_slots_on_the_last_value(tmp_path, monkeypatch):
+    monkeypatch.setattr(history_mixin, "HELD_ROWS_MAX", 3, raising=False)
+    base = int(time.time()) % 360                       # keep the four in one slot
+    rows = [(base + 3600 - i, v) for i, v in ((0, 10), (1, 11), (2, 12), (3, 20))]
+    p, _ = database(tmp_path, {7: ("brightnesslevel", "INTEGER", rows)})
+    reply = ask(p, 7, "brightnesslevel")
+    assert reply["held"] is True
+    assert reply["points"][-1]["avg"] == reply["points"][-1]["last"] == 20
+    assert sum(q["n"] for q in reply["points"]) == 4 and len(reply["points"]) <= 2
