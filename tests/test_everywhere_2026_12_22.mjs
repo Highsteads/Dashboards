@@ -107,4 +107,11 @@ function wifi() {
           card({ worstClientsJson: JSON.stringify([{ n: "<b>x", sat: 90 }]) }).includes("Weakest: &lt;b&gt;x"));
 }
 
+// F-177
+{
+    const html = wifi().renderRF({ states: { neighbourApCount: "123",
+        rfJson: JSON.stringify({ total: 123, ch24: { 6: 37, 11: 33, 1: 21, 8: 1 }, n5: 31 }) } });
+    check("F-177 the 2.4 GHz card counts its own bars", html.includes(">92 networks nearby<"));
+}
+
 done();
