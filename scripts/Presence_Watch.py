@@ -6,8 +6,10 @@
 #              Bedroom 1 (20:30-08:00, wraps midnight) presence-sensor pairs,
 #              with a derived agreement/disagreement track, per-sensor stats,
 #              dropout callouts, a PIR movement-activity strip and a bedroom
-#              sleep proxy. Emits minutes-from-window-start; the card formats
-#              clock times. Run on a ~10-min schedule (and once to seed).
+#              sleep proxy. Emits minutes-from-window-start (real minutes
+#              passed, so a clock-change night keeps its true length); the
+#              card formats clock times. Run on a ~10-min schedule (and once
+#              to seed).
 #              v1.2: output moved OUT of the anonymous /public namespace —
 #              it now lands beside this script and Dashboards serves it over
 #              the Bearer-authed presenceData endpoint. All history reads are
@@ -16,9 +18,16 @@
 #              full-scans the table AND holds a read lock against the SQL
 #              Logger's writes. The old localtime-converted ts filters were
 #              ~168 such scans every 300 s.
-# Author:      CliveS & Claude Sonnet 5
-# Date:        02-09-2026 + UK Time Now
-# Version:     1.6
+# Author:      CliveS & Claude Sonnet 5.6
+# Date:        22-12-2026 08:00 GMT
+# Version:     1.7
+# v1.7 (22-12-2026, Dashboards review): (1) "Up" was the end of the watch or
+#   the moment of the run. The night is now followed past 8am, to noon at the
+#   latest, and ends when the room is left; no Up time is given until it cannot
+#   be taken back. (2) "Settled" was the longest unbroken stretch, so one trip
+#   out of bed lost half the night. It is now the first long stretch. (3) A
+#   running night's percentages are of the time so far. (4) All sums are in
+#   UTC, so the two clock-change nights have their true length.
 # v1.6 - Rename the living room sensor label to Twigs; device ID unchanged.
 #
 # v1.5 (02-09-2026): the agreement track is N-way now, not hardcoded to the
@@ -58,8 +67,14 @@ NIGHTS_BACK  = 14      # nights to compute (scrollback + 7-night pattern strip)
 MIN_DROP_MIN = 2.0     # ignore disagreement spans shorter than this (a callout)
 CARRY_MAX_HOURS = 6.0  # a carried "present" older than this is not evidence (v1.3)
 VIS_MIN      = 0.25    # fold disagreement slivers shorter than this into "both"
-WAKE_GAP_MIN = 3.0     # a clear gap >= this within the in-bed span = a wakeup
 BUCKETS      = 60      # PIR-activity resolution (buckets across the window)
+
+# The bedroom night (v1.7). Four numbers, in minutes, and where it stops.
+WAKE_GAP_MIN       = 3.0    # a clear spell shorter than this is not one; this long, it is a waking
+SETTLE_STRETCH_MIN = 30.0   # "Settled" is the start of the first stretch this long that begins in the watch
+RETURN_WITHIN_MIN  = 60.0   # before the watch ends, a long stretch starting this soon after leaving is the same night
+MORNING_CLEAR_MIN  = 10.0   # after the watch ends, a clear spell this long ends the night
+FOLLOW_TO          = (12, 0)  # the night is followed past the end of the watch, to noon at the latest
 
 # Install-specific: your rooms, windows and presence-sensor device ids.
 ROOMS = [
@@ -115,18 +130,40 @@ def log(message, level="INFO"):
 
 
 # ---- time helpers -----------------------------------------------------------
-def _utc_str(dt_local):
-    """Local naive datetime -> UTC 'YYYY-MM-DD HH:MM:SS' string (DST-aware).
-    The SQL Logger's ts column IS UTC on SQLite (measured across all 245
-    tables). astimezone() on a naive value applies the system zone, so no
-    zone name is pinned and no deprecated utcfromtimestamp is needed."""
-    return dt_local.astimezone(timezone.utc).strftime(FMT)
+# Every time held and subtracted here is UTC (v1.7). Local wall-clock times
+# lose an hour on one night a year and repeat one on another.
+def _to_utc(dt_local):
+    """Local naive datetime -> UTC naive datetime (DST-aware). astimezone() on
+    a naive value applies the system zone, so no zone name is pinned."""
+    return dt_local.astimezone(timezone.utc).replace(tzinfo=None)
 
 
-def _local_dt(ts_utc):
-    """UTC ts string from the DB -> local naive datetime."""
-    dt_utc = datetime.strptime(ts_utc.split(".")[0], FMT).replace(tzinfo=timezone.utc)
-    return dt_utc.astimezone().replace(tzinfo=None)
+def _utc_str(dt_utc):
+    """UTC naive datetime -> the SQL Logger's ts string. The ts column IS UTC
+    on SQLite (measured across all 245 tables)."""
+    return dt_utc.strftime(FMT)
+
+
+def _utc_dt(ts_utc):
+    """UTC ts string from the DB -> UTC naive datetime."""
+    return datetime.strptime(ts_utc.split(".")[0], FMT)
+
+
+def _offset_min(dt_utc):
+    """Minutes the local clock is ahead of UTC at that moment."""
+    return dt_utc.replace(tzinfo=timezone.utc).astimezone().utcoffset().total_seconds() / 60.0
+
+
+def _clock_change(start_utc, span):
+    """{changeMin, shiftMin} when the clocks change inside the window, so the
+    page can turn minutes passed back into clock times. Otherwise None."""
+    first = _offset_min(start_utc)
+    shift = _offset_min(start_utc + timedelta(minutes=span)) - first
+    if not shift:
+        return None
+    at = next(m for m in range(int(span) + 1)
+              if _offset_min(start_utc + timedelta(minutes=m)) != first)
+    return {"changeMin": at, "shiftMin": int(shift)}
 
 
 # ---- sql helpers (PK-ranged — never ts-filter this DB) ----------------------
@@ -185,13 +222,13 @@ class SensorHistory:
     queries per sensor per night (~168 per tick) with one range read plus a
     handful of point probes per sensor per tick."""
 
-    def __init__(self, cur, tid, span_start_local, cols):
+    def __init__(self, cur, tid, span_start_utc, cols):
         tid = int(tid)          # ids reach SQL as f-string table names — int only
         self.tid = tid
-        self.on_rows = []      # [(local_dt, int onoffstate)] sorted by id
-        self.pir_rows = []     # [(local_dt, int pirdetection)]
+        self.on_rows = []      # [(utc_dt, int onoffstate)] sorted by id
+        self.pir_rows = []     # [(utc_dt, int pirdetection)]
         self.carry_state = 0   # onoffstate just before span_start (0 unknown)
-        self.carry_at = None   # local time of the row that carry_state came from
+        self.carry_at = None   # UTC time of the row that carry_state came from
         self.has_table = _table_exists(cur, tid)
         if not self.has_table:
             return
@@ -199,7 +236,7 @@ class SensorHistory:
         have = {c for c in cols if _has_column(cur, tid, c)}
         if not have:
             return
-        s_utc = _utc_str(span_start_local)
+        s_utc = _utc_str(span_start_utc)
         lo = _rowid_for_ts(cur, table, s_utc)
         if lo is None:
             return
@@ -207,7 +244,7 @@ class SensorHistory:
         for _id, ts, on_v, pir_v in cur.execute(
                 f'SELECT id, ts, {sel} FROM "{table}" WHERE id >= ? ORDER BY id',
                 (lo,)):
-            lt = _local_dt(ts)
+            lt = _utc_dt(ts)
             if on_v is not None:
                 try:
                     self.on_rows.append((lt, int(on_v)))
@@ -227,7 +264,7 @@ class SensorHistory:
                 f'IS NOT NULL ORDER BY id DESC LIMIT 1', (lo,)).fetchone()
             try:
                 self.carry_state = int(r[0]) if r and r[0] is not None else 0
-                self.carry_at = _local_dt(r[1]) if r and r[1] else None
+                self.carry_at = _utc_dt(r[1]) if r and r[1] else None
             except (ValueError, TypeError):
                 self.carry_state = 0
 
@@ -381,15 +418,70 @@ def _activity_series(histories, start_dt, eff_end, span):
     return {"points": pts, "max": max(counts.values()), "bucketMin": round(bucket, 1)}
 
 
-def _sleep_proxy(union_ivs, span):
-    if not union_ivs:
+def _stretches(ivs):
+    """Occupied intervals with every clear spell too short to count closed up."""
+    out = []
+    for a, b in ivs:
+        if out and a - out[-1][1] < WAKE_GAP_MIN:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return out
+
+
+def _sleep_proxy(union_ivs, night_end, data_end, noon):
+    """The bedroom night, in minutes from the window start.
+
+    union_ivs  when any sensor held, followed as far as data_end
+    night_end  the end of the watch (8am)
+    data_end   now, or noon once noon has passed
+    noon       where following stops
+
+    Settled is the start of the first long stretch that begins in the watch.
+    The night then carries on past a clear spell if someone is soon back, and
+    Up is the start of the clear spell that ends it. upState says which of
+    these it is: "up" (upMin is the Up time), "there" (still occupied), "wait"
+    (just cleared, too soon to say) or "noon" (still occupied at noon). upMin
+    is the last moment seen occupied when there is no Up time, which is what a
+    page from before 1.7 expects to find."""
+    st = _stretches(union_ivs)
+    first = next((i for i, (a, b) in enumerate(st)
+                  if a < night_end and b - a >= SETTLE_STRETCH_MIN), None)
+    if first is None:
         return None
-    longest = max(union_ivs, key=lambda iv: iv[1] - iv[0])
-    settled, up = longest[0], union_ivs[-1][1]
-    wake = sum(1 for (a1, b1), (a2, b2) in zip(union_ivs, union_ivs[1:])
-               if a1 >= settled and (a2 - b1) >= WAKE_GAP_MIN)
-    return {"settledMin": round(settled, 1), "upMin": round(up, 1),
-            "inBedMin": round(up - settled), "longestPresenceMin": round(longest[1] - longest[0]),
+    over = data_end >= noon                      # nothing more will be looked at
+    i = first
+    while True:
+        b = st[i][1]
+        occupied = data_end - st[-1][1] < WAKE_GAP_MIN
+        if data_end - b < WAKE_GAP_MIN:
+            state = "noon" if over else "there"
+            break
+        if b < night_end:
+            back = next((k for k in range(i + 1, len(st))
+                         if st[k][0] - b <= RETURN_WITHIN_MIN
+                         and st[k][1] - st[k][0] >= SETTLE_STRETCH_MIN), None)
+            if back is not None:
+                i = back
+                continue
+            if not over and occupied and st[-1][0] - b <= RETURN_WITHIN_MIN:
+                state, i = "there", len(st) - 1  # back, and may yet stay
+            elif not over and data_end - b < RETURN_WITHIN_MIN:
+                state = "wait"
+            else:
+                state = "up"
+        else:
+            if i + 1 < len(st) and st[i + 1][0] - b < MORNING_CLEAR_MIN:
+                i += 1
+                continue
+            state = "wait" if not over and data_end - b < MORNING_CLEAR_MIN else "up"
+        break
+    settled = st[first][0]
+    end = noon if state == "noon" else st[i][1]
+    wake = sum(1 for k in range(first, i) if st[k][1] < night_end)
+    longest = max(min(b, end) - a for a, b in union_ivs if a >= settled and a < end)
+    return {"settledMin": round(settled, 1), "upMin": round(end, 1), "upState": state,
+            "inBedMin": round(end - settled), "longestPresenceMin": round(longest),
             "wakeups": wake}
 
 
@@ -421,6 +513,7 @@ def _cfg(name, default):
 def _build_with(con, base):
     cur = con.cursor()
     now = datetime.now()
+    now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
     today = now.date()
     dates_seen = set()
     rooms_out = {}
@@ -453,38 +546,46 @@ def _build_with(con, base):
         # slice per night in Python — replaces the old per-night queries.
         oldest = today - timedelta(days=nights_back - 1)
         span_start = datetime(oldest.year, oldest.month, oldest.day, sh, sm)
-        histories = {s["id"]: SensorHistory(cur, s["id"], span_start,
+        histories = {s["id"]: SensorHistory(cur, s["id"], _to_utc(span_start),
                                             ("onoffstate", "pirdetection"))
                      for s in room["sensors"]}
         by_date = {}
         for back in range(nights_back):
             d = today - timedelta(days=back)
-            start_dt = datetime(d.year, d.month, d.day, sh, sm)
-            end_dt = datetime(d.year, d.month, d.day, eh, em) + (timedelta(days=1) if room["wrap"] else timedelta())
-            if now <= start_dt:
+            start_local = datetime(d.year, d.month, d.day, sh, sm)
+            end_local = datetime(d.year, d.month, d.day, eh, em) + (timedelta(days=1) if room["wrap"] else timedelta())
+            start_dt, end_dt = _to_utc(start_local), _to_utc(end_local)
+            if now_utc <= start_dt:
                 continue
-            eff_end = min(end_dt, now)
-            live = now < end_dt
+            eff_end = min(end_dt, now_utc)
+            live = now_utc < end_dt
+            # This night's own length in real minutes: an hour out from the
+            # clock-face span on the two nights the clocks change.
+            night_min = (end_dt - start_dt).total_seconds() / 60.0
+            night_min = int(night_min) if night_min == int(night_min) else night_min
+            # Percentages are of the time there has been (v1.7).
+            so_far = (eff_end - start_dt).total_seconds() / 60.0
             tracks, stats, ivs_list = {}, {}, []
             for s in room["sensors"]:
                 sid = str(s["id"])
                 h = histories[s["id"]]
                 if not h.has_on_data():
-                    tracks[sid] = []; stats[sid] = _stats([], span, 0); ivs_list.append(([], False)); continue
+                    tracks[sid] = []; stats[sid] = _stats([], so_far, 0); ivs_list.append(([], False)); continue
                 ivs, nt = h.intervals(start_dt, eff_end)
                 tracks[sid] = _r2(ivs)
-                stats[sid] = _stats(ivs, span, nt)
+                stats[sid] = _stats(ivs, so_far, nt)
                 ivs_list.append((ivs, bool(ivs) or nt > 0))
             active = [(i, labels[i], ivs) for i, (ivs, has) in enumerate(ivs_list) if has]
             if len(active) >= 2:
-                green, amber = _agreement([ivs for _, _, ivs in active], span)
+                green, amber = _agreement([ivs for _, _, ivs in active], night_min)
             elif len(active) == 1:
                 green = [list(iv) for iv in sorted(active[0][2])]; amber = []
             else:
                 green, amber = [], []
             all_present = len(active) == len(room["sensors"])
             union = _union(green, amber)
-            occ = round(sum(b - a for a, b in union))
+            occupied = sum(b - a for a, b in union)
+            occ = round(occupied)
             dropouts = sorted(
                 [{"startMin": round(a, 1), "endMin": round(b, 1), "mins": round(b - a),
                   "held": _join([active[i][1] for i in on]),
@@ -499,17 +600,35 @@ def _build_with(con, base):
                 "stats": stats,
                 "summary": {"firstSeenMin": min(first_on) if first_on else None,
                             "lastClearMin": max(last_off) if last_off else None,
-                            "occMin": occ, "occPct": round(occ / span * 100) if span else 0,
+                            "occMin": occ,
+                            "occPct": round(occupied / so_far * 100) if so_far else 0,
+                            "pctSoFar": live,
+                            # Still occupied at the end of the watch (or now),
+                            # so "last clear" has no time to give.
+                            "openAtEnd": bool(union) and union[-1][1] >= so_far - 0.05,
                             "disagreeMin": round(sum(b - a for a, b, on in amber)),
                             "bothPresent": all_present,
                             "reportingCount": len(active), "sensorCount": len(room["sensors"])},
                 "dropouts": dropouts[:3],
-                "activity": _activity_series(list(histories.values()), start_dt, eff_end, span),
+                "activity": _activity_series(list(histories.values()), start_dt, eff_end, night_min),
                 "live": live,
-                "nowMin": round((now - start_dt).total_seconds() / 60.0, 1) if live else None,
+                "nowMin": round((now_utc - start_dt).total_seconds() / 60.0, 1) if live else None,
+                "spanMin": night_min,
             }
+            change = _clock_change(start_dt, night_min)
+            if change:
+                night["clock"] = change
             if room["key"] == "bedroom_1":
-                night["sleep"] = _sleep_proxy(union, span)
+                # The night is followed past the end of the watch (v1.7).
+                noon_dt = _to_utc(datetime(d.year, d.month, d.day, *FOLLOW_TO)
+                                  + (timedelta(days=1) if room["wrap"] else timedelta()))
+                follow = min(noon_dt, now_utc)
+                seen = [iv for s in room["sensors"] if histories[s["id"]].has_on_data()
+                        for iv in histories[s["id"]].intervals(start_dt, follow)[0]]
+                night["sleep"] = _sleep_proxy(
+                    _union(seen, []), night_min,
+                    (follow - start_dt).total_seconds() / 60.0,
+                    (noon_dt - start_dt).total_seconds() / 60.0)
             ds = d.strftime("%Y-%m-%d")
             by_date[ds] = night
             dates_seen.add(ds)
