@@ -20,6 +20,9 @@ import { check, checkEq, done } from "./lib/check.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DIR = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
 const SRC = fs.readFileSync(path.join(DIR, "timeline-views.js"), "utf8");
+// The page's own rounding, taken from the shared script.
+const deg = vm.runInNewContext("(" + /function deg\(v, places\) \{[\s\S]*?\n  \}/.exec(
+    fs.readFileSync(path.join(DIR, "dashboards-ui.js"), "utf8"))[0] + ")", { isFinite, Math });
 
 const lib = { console, Date, Math, String, Number, Object, JSON, isFinite };
 lib.window = lib; lib.globalThis = lib; vm.createContext(lib);
@@ -140,7 +143,7 @@ async function chartView(reply, dev, state, compare, other) {
         console, Date, Promise, Object, JSON, Math, String, Number, isFinite, parseFloat,
         document: { documentElement: {} },
         getComputedStyle: () => ({ getPropertyValue: () => "#123456" }),
-        DashUI: { esc: s => String(s == null ? "" : s), ago: () => "5 min ago", message: async () => ({}), poll: () => ({ stop() {} }),
+        DashUI: { esc: s => String(s == null ? "" : s), ago: () => "5 min ago", deg, message: async () => ({}), poll: () => ({ stop() {} }),
                   chartRender: (cv, cfg) => { drawn.push(cfg); return { destroy() {} }; } },
         reply, devs: other ? [dev, other] : [dev],
     };
