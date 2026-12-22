@@ -148,6 +148,7 @@ console.log("\nmeter: the 24-hour chart survives the next poll");
         document: { getElementById: id => els[id] || null },
         esc: s => String(s),
         sparkline: res => `<svg data-n="${res.points.length}"></svg>`,
+        heardFrom: () => ({ heard: true, silent: [[1, 2]], opens: true }),
         post: async () => ({ points: [1, 2, 3] }),
     };
     vm.createContext(box);
@@ -160,6 +161,7 @@ console.log("\nmeter: the 24-hour chart survives the next poll");
     const again = box.__M.renderHistory(5, {});
     check("a later paint still carries the chart", /<svg data-n="3"><\/svg>/.test(again));
     check("and the pill no longer says loading", !/loading/.test(again) && /from the logger/.test(again));
+    check("and the note still says what a gap in it means", /recorded\.<span id="hist-more"> A gap means/.test(again));
 }
 
 console.log("\nSystem Health: a crashed plugin reaches the headline");
