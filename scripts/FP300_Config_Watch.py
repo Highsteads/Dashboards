@@ -13,12 +13,30 @@
 #              warns when they drift, and re-asserts them over MQTT. An FP300 is
 #              a sleepy battery device: z2m does not reliably queue a write for
 #              one, so the re-assert only fires while the sensor reports
-#              presence — i.e. the next time somebody is in the room. It also
-#              watches powerOutageCount, the early sign a sensor has been reset.
-# Author:      CliveS & Claude Fable 5.1, Claude Opus 5.5, Claude Sonnet 5.5
-# Date:        21-12-2026 16:00
-# Version:     1.18
+#              presence. Each run looks once and nothing waits for the next
+#              visit, so a setting goes back at the first hourly check that
+#              finds somebody in the room. For a room used only briefly that
+#              can be days. It also watches powerOutageCount, which goes up when
+#              a sensor restarts and may have lost its settings.
+# Author:      CliveS & Claude Fable 5.1, Claude Opus 5.5, Claude Opus 5.6, Claude Sonnet 5.5
+# Date:        22-12-2026 18:37
+# Version:     1.19
 #
+# v1.19 (22-12-2026, scripts review): it now holds two more settings. All twelve use radar and
+#   motion together (CliveS; the en suite had been on radar only since 22-10-2026), and both kitchen
+#   and both bathroom sensors keep the shortened radar range they had that day.
+#   (1) A slip in IndigoSecrets.py (a missing quote) no longer stops it: the sensors are still
+#   checked, nothing can be written, and one ERROR a run gives the kind of error and its line, never
+#   the file's own words. (2) A pin that cannot be used no longer costs the sensors after it their
+#   settings (one name was used for two things). A sensor's own settings (EXTRA_DESIRED) beat the
+#   general lists. (3) A sensor's fault that goes on is said once a day, not at every run; a broker
+#   that cannot be reached or does not take a write is still said at every try. A write, a restart
+#   and a sensor that is right again are said in a quiet run too. (4) The 36-hour line gives the real
+#   reason nothing has gone, and a setting that goes wrong later has its own date and count. (5) A
+#   rise in the outage count is called a restart, not a reset, and settings found wrong within three
+#   days of it are said beside it. (6) With Zigbee2MQTT Bridge stopped it says so once and waits; old
+#   readings passed as right. (7) Under Script Ticker a failure is raised, so the ticker can report
+#   it. (8) The header, the "asleep" line and the "not watched" warning say what is true.
 # v1.18 (21-12-2026, CliveS): high motion sensitivity joins STANDARD_DESIRED, so all twelve
 #   hold it (the utility room, bathroom basin, bathroom cupboard and en suite were medium).
 # v1.17 (21-12-2026, CliveS): the bathroom basin, bathroom cupboard, en suite and both
@@ -112,43 +130,57 @@ from datetime import datetime, timedelta
 _PA_ROOT = "/Library/Application Support/Perceptive Automation"
 if _PA_ROOT not in sys.path:      # exec()ed hourly from the Dashboards host — never grow its path
     sys.path.insert(0, _PA_ROOT)
+_settings_slip = None                       # (kind of error, line) when the file cannot be read
 try:
     from IndigoSecrets import MQTT_BROKER
 except ImportError:
     # No default. The old fallback hardcoded this house's broker address, which
     # both leaked the real LAN into a public repo and silently pointed anyone
     # else's install at an address that is not theirs. Absent means absent —
-    # _mqtt_publish says so and skips.
+    # publish() says so and skips.
     MQTT_BROKER = ""
+except Exception as e:                      # a slip in the file: never quote it, it may hold a password
+    MQTT_BROKER = ""
+    _settings_slip = (type(e).__name__, getattr(e, "lineno", None))
 try:
     from IndigoSecrets import MQTT_PORT
 except ImportError:
     MQTT_PORT = 1883
+except Exception as e:
+    MQTT_PORT = 1883
+    _settings_slip = (type(e).__name__, getattr(e, "lineno", None))
 try:
     from IndigoSecrets import MQTT_USERNAME
 except ImportError:
     MQTT_USERNAME = ""
+except Exception as e:
+    MQTT_USERNAME = ""
+    _settings_slip = (type(e).__name__, getattr(e, "lineno", None))
 try:
     from IndigoSecrets import MQTT_PASSWORD
 except ImportError:
     MQTT_PASSWORD = ""
+except Exception as e:
+    MQTT_PASSWORD = ""
+    _settings_slip = (type(e).__name__, getattr(e, "lineno", None))
 
 # ======================================
 # CONFIG
 # ======================================
-# The sensors to watch, by Indigo device id. The z2m friendly_name (the MQTT
+# The two bedroom sensors, by Indigo device id, which hold DESIRED: a 120-second
+# absence delay and full radar range. A new sensor does not go here, but in
+# ALL_SENSOR_IDS and PIR_SENSOR_IDS below. The z2m friendly_name (the MQTT
 # topic) is read from the device's plugin props at run time rather than pinned
 # here — on 01-08-2026 the Indigo names were found bound to the OPPOSITE z2m
 # devices (since corrected), so a hardcoded topic would have hit the wrong one.
 SENSOR_IDS = [
-    1881897017,   # Bedroom 1 Wall Presence Sensor      (ieee ...69492d)
-    623198824,    # Bedroom 1 Headboard Presence Sensor (ieee ...6944ec)
+    1881897017,   # Bedroom 1 Wall Presence Sensor
+    623198824,    # Bedroom 1 Headboard Presence Sensor
 ]
 
 # The sensors used as ROOM THERMOMETERS for the heating (29-09-2026). They get the
-# temperature and humidity settings in TEMP_DESIRED; only SENSOR_IDS above get the
-# presence settings in DESIRED, so the lounge and bathroom sensors keep detecting
-# people exactly as before.
+# temperature and humidity settings in TEMP_DESIRED, on top of the presence settings
+# every sensor holds (STANDARD_DESIRED and PIR_DESIRED below).
 TEMP_SENSOR_IDS = [
     1496890672,   # Living Room Twigs Presence Sensor
     1909477979,   # Living Room Left Presence Sensor
@@ -189,7 +221,7 @@ PIR_SENSOR_IDS = [
 #
 # So the count is REPORTED every run and the unwatched set is remembered. New
 # ones raise a WARNING once, because a sensor added and never wired in here is
-# real drift; the standing seven do not, because leaving a sensor out can be a
+# real drift; one already left out does not, because leaving a sensor out can be a
 # deliberate choice and a permanent warning is one nobody reads.
 WATCHED_MODEL = "PS-S04D"
 Z2M_PLUGIN_ID = "com.clives.indigoplugin.z2mbridge"
@@ -261,11 +293,14 @@ ALL_SENSOR_IDS = [
 
 # v1.16: the settings every FP300 holds. Adaptive sensitivity learns a still body as
 # background; off on all of them (CliveS, 21-12-2026). v1.18: high sensitivity on all.
+# v1.19: radar and motion together on all. On radar only the motion check does nothing.
 STANDARD_DESIRED = [
     {"indigo_state": "aiSensitivityAdaptive",   "z2m_key": "ai_sensitivity_adaptive",
      "want": False,      "z2m_value": "OFF"},
     {"indigo_state": "motionSensitivity",       "z2m_key": "motion_sensitivity",
      "want": "high",     "z2m_value": "high"},
+    {"indigo_state": "presenceDetectionOptions", "z2m_key": "presence_detection_options",
+     "want": "both",     "z2m_value": "both"},
 ]
 
 # v1.15: the motion (PIR) check, 2-300 s, factory 30. Aqara says a shorter one costs battery.
@@ -274,13 +309,31 @@ PIR_DESIRED = [
      "want": 10,         "z2m_value": 10},
 ]
 
-# v1.15: settings for one sensor only, by device id. The dining room's door is about 4 m
-# from its sensor, so its radar uses the first 16 of the 24 quarter-metre zones (CliveS,
-# 21-12-2026), as Kitchen Left's already does.
+# v1.15: settings for one sensor only, by device id. A radar's range is its first so many of
+# 24 quarter-metre zones, one bit each: 65535 is 16 zones (4 m), 4194303 is 22 (5.5 m). The
+# dining room's door is about 4 m from its sensor (CliveS, 21-12-2026). v1.19: the four others
+# that had been shortened are held as well, at what they read on 22-12-2026. To change a range
+# for good, change it here.
 EXTRA_DESIRED = {
-    1570416666: [
+    1570416666: [   # Dining Room Presence Sensor
         {"indigo_state": "detectionRange",            "z2m_key": "detection_range",
-         "want": 65535,  "z2m_value": 65535},
+         "want": 65535,     "z2m_value": 65535},
+    ],
+    557577796: [   # Kitchen Left Presence Sensor
+        {"indigo_state": "detectionRange",            "z2m_key": "detection_range",
+         "want": 65535,     "z2m_value": 65535},
+    ],
+    1459746226: [   # Kitchen Right Presence Sensor
+        {"indigo_state": "detectionRange",            "z2m_key": "detection_range",
+         "want": 4194303,   "z2m_value": 4194303},
+    ],
+    1070583195: [   # Bathroom Basin Presence Sensor
+        {"indigo_state": "detectionRange",            "z2m_key": "detection_range",
+         "want": 65535,     "z2m_value": 65535},
+    ],
+    1035480788: [   # Bathroom Cupboard Presence Sensor
+        {"indigo_state": "detectionRange",            "z2m_key": "detection_range",
+         "want": 65535,     "z2m_value": 65535},
     ],
 }
 
@@ -288,10 +341,15 @@ EXTRA_DESIRED = {
 # take a while to apply a set, and hammering it every tick would drain the cell.
 REPUBLISH_COOLDOWN_MINUTES = 30
 
-# How long a sensor may sit drifted-but-asleep before the quiet INFO becomes a
-# WARNING. The bedroom is occupied ~10h a night, so anything beyond this means
-# the writes are not landing and it needs looking at by hand.
+# How long a setting may stay wrong before a second WARNING says why it has not gone
+# back. A bedroom is occupied ~10h a night, so there it means the writes are not
+# landing; a room used only briefly can take longer, because each run looks once.
 STALE_DRIFT_HOURS = 36
+
+# A warning that goes on being true is said again after this long (v1.19), and a setting
+# found wrong within this long of a restart is said beside it.
+SAY_AGAIN_HOURS   = 24
+RESTART_TIE_HOURS = 72
 
 MQTT_TOPIC_PREFIX = "zigbee2mqtt"
 MQTT_CONNECT_TIMEOUT = 20
@@ -438,11 +496,11 @@ def matches(actual, want):
 
 def desired_for(dev_id, presence_ids, temp_ids, desired, temp_desired,
                 pir_ids=(), pir_desired=(), extra=None, all_ids=(), standard=()):
-    """The settings one sensor should hold: the presence list for the bedroom sensors,
-    the temperature list for the room thermometers, the motion check for the room
-    sensors (v1.15), the standard list for every FP300 (v1.16) and any settings of its
-    own, each list it is in. A setting named by two lists is kept once, first wins."""
-    out = []
+    """The settings one sensor should hold: any of its own, the presence list for the
+    bedroom sensors, the temperature list for the room thermometers, the motion check for
+    the room sensors (v1.15) and the standard list for every FP300 (v1.16), each list it is
+    in. A setting named by two lists is kept once, first wins, so its own comes first."""
+    out = list((extra or {}).get(dev_id, []))
     if dev_id in presence_ids:
         out.extend(desired)
     if dev_id in temp_ids:
@@ -451,7 +509,6 @@ def desired_for(dev_id, presence_ids, temp_ids, desired, temp_desired,
         out.extend(pir_desired)
     if dev_id in all_ids:
         out.extend(standard)
-    out.extend((extra or {}).get(dev_id, []))
     seen, unique = set(), []
     for item in out:
         if item["z2m_key"] not in seen:
@@ -480,7 +537,7 @@ def find_drift(states, desired):
     right. Neither can be folded into the value comparison: both read back as
     None, and None against an intended False compares EQUAL, so a sensor that
     had never reported would have looked perfectly healthy. None is not a
-    legitimate reading for any of these five settings.
+    legitimate reading for any of these settings.
     """
     out = []
     for item in desired:
@@ -510,9 +567,39 @@ def should_publish(now, last_publish, cooldown_minutes):
     return (now - last_publish) >= timedelta(minutes=cooldown_minutes)
 
 
+def is_news(record, what, now):
+    """True when `what` has not been said of this sensor in the last day, and notes it as said
+    (v1.19: one wrong setting left the same warning at every run).
+
+    `what` names the settings that are wrong, never the sentence, whose dates and counts move.
+    Everything said is kept until the sensor is right again, so two sets of wrong settings that
+    take turns are not said at each run. It is in the state file, so a restart is not a reason to
+    say it all again."""
+    said = record.get("said")
+    if not isinstance(said, dict):
+        said = record["said"] = {}
+    last = _parse(said.get(what))
+    if last is not None and timedelta(0) <= now - last < timedelta(hours=_cfg("SAY_AGAIN_HOURS", 24)):
+        return False
+    said[what] = _fmt(now)
+    return True
+
+
 # ======================================
 # INDIGO / MQTT
 # ======================================
+def bridge_running():
+    """False only when Zigbee2MQTT Bridge is installed and not running: its sensors then keep
+    the last readings it left, and all of them would pass as right (v1.19). A plugin Indigo does
+    not know reads as not running too, and a question that fails says nothing, so both let the
+    run go on."""
+    try:
+        plugin = indigo.server.getPlugin(_cfg("Z2M_PLUGIN_ID", ""))
+        return plugin.isRunning() or not plugin.isInstalled()
+    except Exception:
+        return True
+
+
 def _plugin_props(dev):
     """The z2m plugin's props for a device.
 
@@ -563,11 +650,6 @@ def pinned_values(dev):
             continue
         out[str(key)[len("z2mset_"):]] = str(value).strip()
     return out
-
-
-def pinned_keys(dev):
-    """The z2m keys the plugin pins on this device (see pinned_values)."""
-    return set(pinned_values(dev))
 
 
 def split_pinned(drift, pinned):
@@ -715,20 +797,21 @@ def unusable_words(unusable, pins):
             f"agree.")
 
 
-def publish(sets, quiet=False):
-    """Publish {(mqtt_prefix, friendly_name): payload} to z2m. Returns the keys accepted.
+def publish(sets):
+    """Publish {(mqtt_prefix, friendly_name): payload} to z2m. Returns {key: why it did not
+    go}, with "" for a write the broker took (v1.19).
 
     Acceptance by the BROKER is all we can see here. Whether the sensor applied
     it is confirmed by the next run seeing the state flip, never by this return.
     """
     if not sets:
-        return []
+        return {}
     import time
     mqtt = _paho()
     if mqtt is None:
         log("FP300 Config Watch: paho-mqtt is not installed (and Zigbee2MQTTBridge's "
-            "bundle does not carry it) — cannot re-assert over MQTT", level="ERROR")
-        return []
+            "bundle does not carry it) - cannot re-assert over MQTT", level="ERROR")
+        return dict.fromkeys(sets, "paho-mqtt was not installed")
 
     try:
         client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
@@ -739,10 +822,12 @@ def publish(sets, quiet=False):
         client.username_pw_set(user, _cfg("MQTT_PASSWORD", ""))
     broker = str(_cfg("MQTT_BROKER", "") or "").strip()
     if not broker:
-        log("MQTT_BROKER is not set — add it to IndigoSecrets.py "
+        if _cfg("_settings_slip", None):        # main() has already said why
+            return dict.fromkeys(sets, "IndigoSecrets.py could not be read")
+        log("MQTT_BROKER is not set - add it to IndigoSecrets.py "
             "(e.g. MQTT_BROKER = \"192.168.1.10\"). Skipping the re-assert.",
             level="ERROR")
-        return []
+        return dict.fromkeys(sets, "MQTT_BROKER was not set")
     try:
         port = int(_cfg("MQTT_PORT", 1883) or 1883)
     except (TypeError, ValueError):
@@ -760,9 +845,9 @@ def publish(sets, quiet=False):
         # An unreachable broker must not end the run before main() saves its state (v1.5).
         log(f"FP300 Config Watch: could not reach the MQTT broker ({exc}), "
             f"skipping the re-assert this run", level="WARNING")
-        return []
+        return dict.fromkeys(sets, "the MQTT broker could not be reached")
     client.loop_start()
-    done = []
+    results = dict.fromkeys(sets, "the MQTT broker did not take it")
     try:
         for key, payload in sets.items():
             prefix, name = key
@@ -775,10 +860,9 @@ def publish(sets, quiet=False):
                 accepted = False
                 log(f"FP300 Config Watch: publish to {name} failed: {exc}", level="WARNING")
             if accepted:
-                done.append(key)
-                if not quiet:
-                    log(f"FP300 Config Watch: re-asserted {json.dumps(payload)} "
-                        f"-> {topic}")
+                results[key] = ""
+                # In a quiet run too. "Sent", because only a later reading shows it was taken.
+                log(f"FP300 Config Watch: sent {json.dumps(payload)} to {topic}")
             else:
                 log(f"FP300 Config Watch: broker did not accept the write for "
                     f"{name}", level="WARNING")
@@ -789,7 +873,7 @@ def publish(sets, quiet=False):
             client.disconnect()
         except Exception:
             pass
-    return done
+    return results
 
 
 # ======================================
@@ -843,12 +927,13 @@ def coverage_report(state, watched_ids, quiet=False):
         # `known` empty means this is the first run since the check shipped —
         # report the standing set as INFO, not as seven new faults.
         log(f"FP300 Config Watch: {len(fresh)} sensor(s) of this model are NOT "
-            f"watched and were not here last run — "
-            f"{', '.join(sorted(fresh.values()))}. Add the id(s) to SENSOR_IDS, "
-            f"or leave them out deliberately and this will not ask again.",
+            f"watched and were not here last run - "
+            f"{', '.join(sorted(fresh.values()))}. Add the id(s) to ALL_SENSOR_IDS "
+            f"and PIR_SENSOR_IDS (TEMP_SENSOR_IDS too for a room thermometer), or "
+            f"leave them out deliberately and this will not ask again.",
             level="WARNING")
     elif unwatched and not quiet:
-        log(f"FP300 Config Watch: {len(unwatched)} not watched (unchanged) — "
+        log(f"FP300 Config Watch: {len(unwatched)} not watched (unchanged) - "
             f"{', '.join(sorted(unwatched.values()))}")
     state["known_population"] = sorted(population)
     return unwatched
@@ -863,7 +948,7 @@ def load_state(path):
     except FileNotFoundError:
         pass
     except Exception as exc:
-        log(f"FP300 Config Watch: state file unreadable ({exc}) — starting fresh",
+        log(f"FP300 Config Watch: state file unreadable ({exc}) - starting fresh",
             level="WARNING")
     return {"version": 1, "sensors": {}}
 
@@ -880,13 +965,32 @@ def save_state(path, state):
 # ======================================
 def main(dry_run=False, quiet=False):
     now = datetime.now()
+    slip = _cfg("_settings_slip", None)
+    if slip:
+        log(f"FP300 Config Watch: IndigoSecrets.py could not be read ({slip[0]}"
+            f"{f' at line {slip[1]}' if slip[1] else ''}), so this script can put no "
+            f"setting back until it is mended", level="ERROR")
     desired  = _cfg("DESIRED", [])
     cooldown = _cfg("REPUBLISH_COOLDOWN_MINUTES", 30)
     stale_h  = _cfg("STALE_DRIFT_HOURS", 36)
-    state    = load_state(_cfg("STATE_PATH", os.path.join(_scripts_dir(), "fp300_config_watch_state.json")))
+    path     = _cfg("STATE_PATH", os.path.join(_scripts_dir(), "fp300_config_watch_state.json"))
+    state    = load_state(path)
     sensors  = state.get("sensors", {})
 
+    if not bridge_running():
+        if not state.get("bridge_stopped") or not quiet:
+            log("FP300 Config Watch: Zigbee2MQTT Bridge is not running, so its readings are "
+                "old and the sensors' settings cannot be checked until it is", level="WARNING")
+        state["bridge_stopped"] = state.get("bridge_stopped") or _fmt(now)
+        if not dry_run:
+            save_state(path, state)
+        return
+    if state.pop("bridge_stopped", None):
+        log("FP300 Config Watch: Zigbee2MQTT Bridge is running again, so the sensors' "
+            "settings are being checked again")
+
     pending, drifted, healthy = {}, [], []
+    news = not quiet                        # a run by hand says everything, every time
 
     presence_ids = list(_cfg("SENSOR_IDS", []))
     temp_ids     = list(_cfg("TEMP_SENSOR_IDS", []))
@@ -901,50 +1005,59 @@ def main(dry_run=False, quiet=False):
         coverage_report(state, watched, quiet=quiet)
     except Exception as exc:
         # Coverage is diagnostics. It must never stop the watch doing its job.
-        log(f"FP300 Config Watch: coverage check failed ({exc}) — continuing",
+        log(f"FP300 Config Watch: coverage check failed ({exc}) - continuing",
             level="WARNING")
 
     for dev_id in watched:
+        key    = str(dev_id)
+        record = sensors.get(key)
+        record = record if isinstance(record, dict) else {}
         try:
             dev = indigo.devices[dev_id]
         except Exception:
-            log(f"FP300 Config Watch: device {dev_id} not found — has it been "
-                f"deleted or renumbered?", level="WARNING")
+            if is_news(record, "not found", now) or not quiet:
+                log(f"FP300 Config Watch: device {dev_id} not found - has it been "
+                    f"deleted or renumbered?", level="WARNING")
+            sensors[key] = record
             continue
         if not getattr(dev, "enabled", True):
             # Disabled in Indigo: its states are frozen and z2m may not even be
             # tracking it. Skip without touching its record (v1.2).
             if not quiet:
-                log(f"FP300 Config Watch: {dev.name} is disabled in Indigo — skipping")
+                log(f"FP300 Config Watch: {dev.name} is disabled in Indigo - skipping")
             continue
 
-        key    = str(dev_id)
-        record = sensors.get(key, {})
         states = dict(dev.states)
         drift  = find_drift(states, desired_for(dev_id, presence_ids, temp_ids,
                                                 desired, temp_desired,
                                                 pir_ids, pir_desired, extra,
                                                 all_ids, standard))
 
-        # A rise in powerOutageCount is the early warning that the sensor was
-        # reset — which is what silently undid the 24-Jun-2026 settings.
-        outages = states.get("powerOutageCount")
-        previous_outages = record.get("power_outage_count")
-        if previous_outages is not None and outages is not None:
+        # A rise in powerOutageCount means the sensor has restarted, which is what silently
+        # undid the 24-Jun-2026 settings. Mostly it keeps them (seven times of seven since
+        # October 2026), so it is said plainly and remembered for the drift line (v1.19).
+        try:
+            count = int(states.get("powerOutageCount"))
+        except (TypeError, ValueError, OverflowError):    # none, or not a number: keep the last
+            count = None                                  # count, or the next rise is missed
+        if count is not None:
             try:
-                if int(outages) > int(previous_outages):
-                    log(f"FP300 Config Watch: {dev.name} powerOutageCount rose "
-                        f"{previous_outages} -> {outages} — the sensor has been "
-                        f"reset, its settings are likely back to defaults",
-                        level="WARNING")
-            except (TypeError, ValueError):
-                pass
-        record["power_outage_count"] = outages
+                was = int(record.get("power_outage_count"))
+            except (TypeError, ValueError):                       # the first look
+                was = count
+            if count > was:
+                record["restarted"] = _fmt(now)
+                log(f"FP300 Config Watch: {dev.name} has restarted (power outage count {was} "
+                    f"to {count}){'' if drift else ', and its settings are unchanged so far'}")
+            record["power_outage_count"] = count
 
         if not drift:
             healthy.append(dev.name)
-            record.pop("drift_since", None)
-            record.pop("publish_count", None)
+            if record.get("drift_since"):
+                log(f"FP300 Config Watch: {dev.name} now holds all its settings (wrong since "
+                    f"{record['drift_since']})")
+            for old in ("drift_since", "publish_count", "wrong", "said", "not_sent"):
+                record.pop(old, None)
             sensors[key] = record
             continue
 
@@ -952,7 +1065,14 @@ def main(dry_run=False, quiet=False):
         to_write, left_to_plugin = split_pinned(drift, set(pins))
         to_write, unusable = with_pin_values(to_write, pins)
         warn_unusable_pins(unusable, pins, record, dev.name, now)
-        drifted.append(f"{dev.name}: {describe(drift)}")
+        # The date and the count of writes belong to the settings that are wrong, so one that
+        # was right at the last look starts both again (v1.19). One that keeps coming and going
+        # puts off the 36-hour line that way; the daily line still names every wrong setting.
+        wrong = sorted(d["z2m_key"] for d in drift)
+        if not set(wrong) <= set(record.get("wrong") or wrong):
+            record.pop("drift_since", None)
+            record.pop("publish_count", None)
+        record["wrong"] = wrong
         record["drift_since"] = record.get("drift_since") or _fmt(now)
 
         # Escalation is judged ONCE, before the awake/asleep branch (v1.2): a
@@ -964,7 +1084,15 @@ def main(dry_run=False, quiet=False):
             publishes = int(record.get("publish_count", 0) or 0)
         except (TypeError, ValueError):
             publishes = 0
-        if drift_since and (now - drift_since) > timedelta(hours=stale_h):
+        restarted = _parse(record.get("restarted"))
+        tied = (restarted is not None and drift_since is not None and timedelta(0)
+                <= drift_since - restarted <= timedelta(hours=_cfg("RESTART_TIE_HOURS", 72)))
+        drifted.append(f"{dev.name}: {describe(drift)}"
+                       + (f" (seen to have restarted at {record['restarted']})" if tied else ""))
+        what = ", ".join(wrong)
+        news = is_news(record, f"wrong: {what}", now) or news
+        overdue = drift_since is not None and (now - drift_since) > timedelta(hours=stale_h)
+        if overdue and (is_news(record, f"still wrong: {what}", now) or not quiet):
             # v1.11: an unusable pin (pinned, no reading, a value this script cannot send) is
             # sent by neither writer, so it has its own words, not the disagreement's.
             clash = pin_disagreements(left_to_plugin, pins)
@@ -976,17 +1104,17 @@ def main(dry_run=False, quiet=False):
                 # Other drifted settings the plugin pins keep the sensor drifted too: say so,
                 # without naming the unusable pin twice.
                 if clash:
-                    extra = f" The plugin and this script also {disagreement_words(clash)}"
+                    others = f" The plugin and this script also {disagreement_words(clash)}"
                 elif left_to_plugin:
                     one = len(left_to_plugin) == 1
-                    extra = (f" The other drifted {'setting is' if one else 'settings are'} "
-                             f"pinned in the plugin, which writes {'it' if one else 'them'}: its "
-                             f"write is not landing, check its z2mset_ props and the z2m log.")
+                    others = (f" The other drifted {'setting is' if one else 'settings are'} "
+                              f"pinned in the plugin, which writes {'it' if one else 'them'}: its "
+                              f"write is not landing, check its z2mset_ props and the z2m log.")
                 else:
-                    extra = ""
+                    others = ""
                 log(f"FP300 Config Watch: {dev.name} has been drifted since "
-                    f"{record['drift_since']} and {cannot}{extra}", level="WARNING")
-            elif publishes:
+                    f"{record['drift_since']} and {cannot}{others}", level="WARNING")
+            elif publishes and to_write:
                 log(f"FP300 Config Watch: {dev.name} is still drifted after {publishes} "
                     f"re-assert(s) since {record['drift_since']} - the broker accepts the "
                     f"writes but the sensor is not applying them: check its z2m "
@@ -1001,9 +1129,11 @@ def main(dry_run=False, quiet=False):
                     f"plugin, which writes it: the plugin's write is not landing, check its "
                     f"z2mset_ props and the z2m log", level="WARNING")
             else:
+                # This run's own attempt comes later, so the reason is the last run's (v1.19).
+                why = record.get("not_sent")
                 log(f"FP300 Config Watch: {dev.name} has been drifted since "
-                    f"{record['drift_since']} and has never been awake when checked - "
-                    f"no re-assert has been sent yet.{note}", level="WARNING")
+                    f"{record['drift_since']} and nothing has been sent to it since"
+                    f"{f': at the last check {why}' if why else ''}.{note}", level="WARNING")
 
         # An FP300 is a sleepy battery device. z2m does not reliably queue a
         # write for one, and an asleep sensor silently no-ops the set — so only
@@ -1019,19 +1149,23 @@ def main(dry_run=False, quiet=False):
                 log(f"FP300 Config Watch: {dev.name}: every drifted setting is pinned in the "
                     f"plugin, which writes it, so not writing from here")
         elif not name:
-            log(f"FP300 Config Watch: {dev.name} has no z2m friendly_name in its "
-                f"plugin props — cannot address it over MQTT", level="WARNING")
+            record["not_sent"] = "it had no z2m friendly_name"
+            if is_news(record, "no name", now) or not quiet:
+                log(f"FP300 Config Watch: {dev.name} has no z2m friendly_name in its "
+                    f"plugin props - cannot address it over MQTT", level="WARNING")
         elif stale:
+            record["not_sent"] = "it had not been heard from for over two hours"
             if not quiet:
-                log(f"FP300 Config Watch: {dev.name} last talked {comm_age:.1f} h ago — "
+                log(f"FP300 Config Watch: {dev.name} last talked {comm_age:.1f} h ago - "
                     f"treating it as asleep whatever its presence flag says")
         elif not awake:
+            record["not_sent"] = "nobody was in the room"
             if not quiet:
-                log(f"FP300 Config Watch: {dev.name} is asleep — will re-assert "
-                    f"when the room is next occupied")
+                log(f"FP300 Config Watch: {dev.name} is asleep - will re-assert at the "
+                    f"first hourly check that finds somebody in the room")
         elif not should_publish(now, _parse(record.get("last_publish")), cooldown):
             if not quiet:
-                log(f"FP300 Config Watch: {dev.name} written to recently — "
+                log(f"FP300 Config Watch: {dev.name} written to recently - "
                     f"waiting for it to apply")
         else:
             pkey = (mqtt_prefix(dev), name)
@@ -1040,32 +1174,37 @@ def main(dry_run=False, quiet=False):
 
         sensors[key] = record
 
-    if drifted:
+    if drifted and news:
         log(f"FP300 Config Watch: configuration drift on {len(drifted)} sensor(s) "
-            f"— {' | '.join(drifted)}", level="WARNING")
+            f"- {' | '.join(drifted)}", level="WARNING")
 
     if pending and not dry_run:
-        published = publish(pending, quiet=quiet)
-        for key, record in sensors.items():
-            if record.get("_publish_key") in published:
-                record["last_publish"] = _fmt(now)
-                try:
-                    record["publish_count"] = int(record.get("publish_count", 0) or 0) + 1
-                except (TypeError, ValueError):
-                    record["publish_count"] = 1
-            record.pop("_publish_key", None)
+        results = publish(pending)
+        for record in sensors.values():
+            pkey = record.pop("_publish_key", None)
+            if pkey not in results:
+                continue
+            if results[pkey]:
+                record["not_sent"] = results[pkey]
+                continue
+            record.pop("not_sent", None)
+            record["last_publish"] = _fmt(now)
+            try:
+                record["publish_count"] = int(record.get("publish_count", 0) or 0) + 1
+            except (TypeError, ValueError):
+                record["publish_count"] = 1
     else:
         for record in sensors.values():
             record.pop("_publish_key", None)
         if pending and dry_run:
-            log(f"FP300 Config Watch DRY RUN — would publish: "
+            log(f"FP300 Config Watch DRY RUN - would publish: "
                 f"{json.dumps({f'{k[0]}/{k[1]}': v for k, v in pending.items()})}")
 
     state["version"]  = 1
     state["sensors"]  = sensors
     state["last_run"] = _fmt(now)
     if not dry_run:
-        save_state(_cfg("STATE_PATH", os.path.join(_scripts_dir(), "fp300_config_watch_state.json")), state)
+        save_state(path, state)
 
     if not drifted and not quiet:
         log(f"FP300 Config Watch: all {len(healthy)} sensor(s) hold the intended "
@@ -1084,7 +1223,7 @@ def _run():
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except (OSError, IOError):
-            log("FP300 Config Watch: another run is in progress — skipping")
+            log("FP300 Config Watch: another run is in progress - skipping")
             handle.close()
             return
     try:
@@ -1105,4 +1244,8 @@ if not getattr(_builtins, "_fp300_config_watch_core_only", False):
     try:
         _run()
     except Exception:
+        # Script Ticker and Dashboards hand a script TICK_MEMORY. They say a failure once, and
+        # Script Ticker raises one plain ERROR if it goes on, but only if it reaches them (v1.19).
+        if "TICK_MEMORY" in globals():
+            raise
         log("FP300 Config Watch FAILED:\n" + traceback.format_exc(), level="ERROR")
