@@ -11,7 +11,9 @@
 #              rest) stay on Plugin beside the off-path pool they belong to.
 # Author:      CliveS & Claude Opus 5.5
 # Date:        23-09-2026
-# Version:     1.2 (review 16-12-2026: a compare of whole days lines up the same clock
+# Version:     1.3 (22-12-2026: each slot of a series carries its last value and when; an
+#              on/off state is measured by time on, not by a count of records)
+#              1.2 (review 16-12-2026: a compare of whole days lines up the same clock
 #              time across a clock change; a number too long for a float is refused cleanly)
 #              1.1 (3.104.0: offsetHours, a series window that ends in the past)
 
@@ -56,6 +58,95 @@ try:
     from IndigoSecrets import HISTORY_PG_DATABASE
 except ImportError:
     HISTORY_PG_DATABASE = ""
+
+# Nothing written by any of the busy tables looked at, for this long, is the
+# logger not running. That time is neither on nor off.
+LOGGER_GAP_SECONDS = 900
+# How many rows back an on/off state's last value before a window is looked
+# for. A switch can go days unchanged on a table that writes every few seconds.
+ONOFF_LOOKBACK_ROWS = 500000
+
+
+def on_off_slots(rows, carried, start, end, bucket, gaps=()):
+    """An on/off series worked out from time, not from a count of records.
+
+    rows     [(epoch, value)] recorded between start and end, oldest first
+    carried  the value in force at start, or None when it is not known
+    gaps     [(from, to)] with no record at all: neither on nor off
+
+    Returns (points, summary). Each point is one slot that has records: the
+    old avg/min/max/n of those records, the last value and its time, and `on`,
+    the share of the slot's known time it was on. The summary counts the times
+    it was on and the seconds on, known and asked for."""
+    spans, at, value = [], start, carried        # known time, and the value in it
+    for when, v in rows:
+        when = min(end, max(start, when))
+        if value is not None and when > at:
+            spans.append((at, when, value))
+        at, value = when, v
+    if value is not None and end > at:
+        spans.append((at, end, value))
+    for a, b in gaps:
+        spans = [(c, d, v) for x, y, v in spans
+                 for c, d in ((x, min(y, a)), (max(x, b), y)) if d > c]
+
+    times, was_on = 0, False
+    for v in ([] if carried is None else [carried]) + [v for _, v in rows]:
+        times += v > 0.5 and not was_on
+        was_on = v > 0.5
+
+    slots = {}
+    for when, v in rows:
+        slots.setdefault((when // bucket) * bucket, []).append((when, v))
+    points, first = [], 0
+    for slot in sorted(slots):
+        lo, hi = max(slot, start), min(slot + bucket, end)
+        while first < len(spans) and spans[first][1] <= lo:
+            first += 1
+        on = known = 0
+        k = first
+        while k < len(spans) and spans[k][0] < hi:
+            seconds = min(spans[k][1], hi) - max(spans[k][0], lo)
+            known += seconds
+            on += seconds if spans[k][2] > 0.5 else 0
+            k += 1
+        values = [v for _, v in slots[slot]]
+        when, last = slots[slot][-1]
+        points.append({"t": slot, "avg": sum(values) / len(values), "min": min(values),
+                       "max": max(values), "n": len(values), "last": last, "lastT": when,
+                       "on": on / known if known else None})
+    return points, {"times": int(times),
+                    "onSeconds": sum(b - a for a, b, v in spans if v > 0.5),
+                    "knownSeconds": sum(b - a for a, b, _ in spans),
+                    "spanSeconds": end - start}
+
+
+def table_gaps(conn, table, i, j, start, end):
+    """[(from, to)] inside start..end (epoch seconds) in which `table` has no
+    row for LOGGER_GAP_SECONDS or more. i and j are the first row ids at or
+    after start and end. Found by halving the id range, so a busy span costs a
+    few primary-key seeks and not a read of every row."""
+    def row(where, args, order="ASC"):
+        return conn.execute(
+            f"SELECT id, CAST(strftime('%s', ts) AS INTEGER) FROM \"{table}\" "
+            f"WHERE {where} ORDER BY id {order} LIMIT 1", args).fetchone()
+    before = row("id < ?", (i,), "DESC") or (i - 1, start)
+    after = row("id >= ?", (j,)) or (j, end)
+    found, todo = [], [(before, after)]
+    while todo:
+        a, b = todo.pop()
+        lo, hi = max(a[1], start), min(b[1], end)
+        if hi - lo < LOGGER_GAP_SECONDS:
+            continue
+        mid = max(a[0] + 1, (a[0] + b[0]) // 2)
+        m = (row("id >= ? AND id < ?", (mid, b[0])) or
+             row("id > ? AND id < ?", (a[0], mid), "DESC"))
+        if m is None:
+            found.append((lo, hi))
+        else:
+            todo += [(a, m), (m, b)]
+    return sorted(found)
+
 
 # Upper bound on one plausible PV string's instantaneous watts. Not a display
 # clamp — a filter on what the SQL Logger already holds. SigenEnergyManager
@@ -275,18 +366,17 @@ class HistoryMixin:
             # `requested` is guaranteed to be an existing column name (checked
             # against the live column list above), so interpolating it is
             # injection-safe. Same for the bucket size, which is an int.
-            num = hist.as_real(col, by_name[requested]["type"])
-            rows = conn.execute(
-                f'SELECT ({hist.epoch()} / {bucket}) * {bucket} AS bucket, '
-                f'       avg({num}), '
-                f'       min({num}), '
-                f'       max({num}), count(*) '
-                f'FROM {table} '
-                f'WHERE ts >= {hist.utc_now_minus(hours + offset)} '
-                f'{ts_end}'
-                f"  AND {col} IS NOT NULL AND CAST({col} AS TEXT) != '' "
-                f'{pk_sql} '
-                f'GROUP BY bucket ORDER BY bucket', tuple(pk_args))
+            kind = by_name[requested]["type"]
+            num = hist.as_real(col, kind)
+            where = (f'WHERE ts >= {hist.utc_now_minus(hours + offset)} '
+                     f'{ts_end}'
+                     f"  AND {col} IS NOT NULL AND CAST({col} AS TEXT) != '' "
+                     f'{pk_sql} ')
+            # "end" is where the window ENDS: now itself, or one offset ago
+            # for a compare (chartSeries draws to it).
+            end = int(datetime.now(timezone.utc).timestamp() - offset * 3600)
+            start = end - int(hours * 3600)
+
             def _f(v):
                 try:
                     return float(v)
@@ -297,7 +387,8 @@ class HistoryMixin:
             # on for a week has no row in "the last 24 hours" and the chart
             # said "Nothing recorded". Rowid-bounded both ends, so the seek
             # can never walk a whole table looking for a value that is not
-            # there: 50,000 rows back and no further.
+            # there.
+            reach = ONOFF_LOOKBACK_ROWS if kind == "bool" else 50000
             before = None
             if lo is not None:
                 try:
@@ -305,21 +396,90 @@ class HistoryMixin:
                         f'SELECT {hist.epoch()}, {num} FROM {table} '
                         f"WHERE id < ? AND id >= ? AND {col} IS NOT NULL AND CAST({col} AS TEXT) != '' "
                         f'ORDER BY id DESC LIMIT 1',
-                        (int(lo), max(0, int(lo) - 50000))).fetchone()
+                        (int(lo), max(0, int(lo) - reach))).fetchone()
                     if prev and _f(prev[1]) is not None:
                         before = {"t": int(prev[0]), "v": _f(prev[1])}
                 except Exception:
                     before = None       # the chart is still drawn from what is in range
+
+            extra = {}
+            if kind == "bool":
+                # An on/off state is measured by how long it was on (v1.3), so
+                # its changes are read one by one. A switch changes rarely.
+                rows = conn.execute(
+                    f'SELECT {hist.epoch()}, {num} FROM {table} {where} ORDER BY id',
+                    tuple(pk_args))
+                changes = [(int(r[0]), _f(r[1])) for r in rows if _f(r[1]) is not None]
+                try:
+                    gaps = self._logger_gaps(hist, conn, start, end)
+                except Exception:
+                    gaps = []           # the figures then count a stopped logger as carried on
+                points, extra["onoff"] = on_off_slots(
+                    changes, before["v"] if before else None, start, end, bucket, gaps)
+                if gaps:
+                    extra["gaps"] = [list(g) for g in gaps]
+            else:
+                # max(id) finds each slot's last row, fetched by its key.
+                rows = conn.execute(
+                    f'SELECT g.slot, g.mean, g.low, g.high, g.n, {hist.epoch("t.ts")}, '
+                    f'       {hist.as_real("t." + col, kind)} '
+                    f'FROM (SELECT ({hist.epoch()} / {bucket}) * {bucket} AS slot, '
+                    f'             avg({num}) AS mean, min({num}) AS low, '
+                    f'             max({num}) AS high, count(*) AS n, max(id) AS last_id '
+                    f'      FROM {table} {where} GROUP BY 1) AS g '
+                    f'JOIN {table} AS t ON t.id = g.last_id ORDER BY g.slot', tuple(pk_args))
+                points = [{"t": int(r[0]), "avg": _f(r[1]), "min": _f(r[2]), "max": _f(r[3]),
+                           "n": int(r[4]), "last": _f(r[6]), "lastT": int(r[5])} for r in rows]
             return {"ok": True, "deviceId": dev_id, "state": requested,
-                    "type": by_name[requested]["type"], "backend": hist.backend,
+                    "type": kind, "backend": hist.backend,
                     "hours": hours, "bucketSeconds": bucket, "offsetHours": offset,
-                    # "now" is where the window ENDS: now itself, or one
-                    # offset ago for a compare (chartSeries draws to it).
-                    "now": int(datetime.now(timezone.utc).timestamp() - offset * 3600), "before": before,
-                    "points": [{"t": int(r[0]), "avg": _f(r[1]), "min": _f(r[2]),
-                                "max": _f(r[3]), "n": int(r[4])} for r in rows]}
+                    "now": end, "before": before, "points": points, **extra}
         finally:
             conn.close()
+
+    def _logger_gaps(self, hist, conn, start, end):
+        """[(from, to)] inside start..end with no record at all: the logger was
+        not running. Told by the busiest tables, each from a different plugin,
+        all going quiet at once. A quiet device on its own says nothing. With
+        fewer than two tables busy enough to tell, no gap is claimed. SQLite
+        only: on Postgres every probe is its own psql run."""
+        if hist.backend != "sqlite":
+            return []
+        sizes = []
+        for dev_id in hist.device_tables(conn):
+            row = conn.execute(f'SELECT max(id) FROM "device_history_{dev_id}"').fetchone()
+            if row and row[0]:
+                sizes.append((int(row[0]), dev_id))
+        utc = lambda e: datetime.fromtimestamp(e, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        need = 4 * (end - start) / LOGGER_GAP_SECONDS      # a row every few minutes
+        picked, sources = [], set()
+        for _size, dev_id in sorted(sizes, reverse=True)[:20]:
+            try:
+                source = indigo.devices[dev_id].pluginId
+            except Exception:
+                source = None
+            source = source if isinstance(source, str) and source else dev_id
+            if source in sources:
+                continue
+            table = f"device_history_{dev_id}"
+            i = self._rowid_for_ts(conn, table, utc(start))
+            j = self._rowid_for_ts(conn, table, utc(end))
+            if j - i < need or not conn.execute(
+                    f'SELECT id FROM "{table}" WHERE id < ? LIMIT 1', (i,)).fetchone():
+                continue
+            picked.append((table, i, j))
+            sources.add(source)
+            if len(picked) == 3:
+                break
+        if len(picked) < 2:
+            return []
+        table, i, j = picked[0]
+        gaps = table_gaps(conn, table, i, j, start, end)
+        for table, _i, _j in picked[1:]:
+            gaps = [g for a, b in gaps for g in table_gaps(
+                conn, table, self._rowid_for_ts(conn, table, utc(a)),
+                self._rowid_for_ts(conn, table, utc(b)), a, b)]
+        return gaps
 
     def handleHistoryQuery(self, action, dev=None, callerWaitingForResult=True):
         """POST /message/com.clives.indigoplugin.dashboards/historyQuery/
