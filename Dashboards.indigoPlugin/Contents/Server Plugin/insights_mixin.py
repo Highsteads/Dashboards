@@ -126,11 +126,12 @@ class InsightsMixin:
             return None
         left  = t["days_left"]
         level = "warn" if (left <= InsightsMixin._INS_BATT_WARN_DAYS or t["now_pct"] <= 20) else "note"
+        days  = ("Less than a day" if left < 1 else
+                 f"About {left} {'day' if left == 1 else 'days'}")
         return {"kind": "battery", "level": level, "icon": "battery",
                 "title": f"{name} battery falling fast",
                 "detail": f"{t['began_pct']:.0f}% on {t['began'].day} {t['began']:%B}, "
-                          f"{latest:.0f}% now. About {left} "
-                          f"{'day' if left == 1 else 'days'} left at this rate.",
+                          f"{latest:.0f}% now. {days} left at this rate.",
                 "deviceId": dev_id}
 
     @staticmethod

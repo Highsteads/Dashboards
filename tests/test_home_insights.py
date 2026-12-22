@@ -98,6 +98,12 @@ def test_battery_far_from_empty_is_a_note_and_one_day_is_singular(P):
     assert "About 1 day left" in P._insight_battery_trend("X", 1, r, NOW, r[-1][1])["detail"]
 
 
+def test_under_a_days_fall_left_is_not_about_nought_days(P):
+    r = _readings((6, 49), (5, 41), (4, 33), (3, 25), (2, 17), (1, 9), (0, 1))
+    ins = P._insight_battery_trend("Valve", 7, r, NOW, 1)
+    assert ins["detail"].endswith("1% now. Less than a day left at this rate.")
+
+
 def test_a_quiet_day_holds_the_value_before_it(P):
     r = _readings((30, 100), (6, 92), (5, 87), (1, 80))
     t = P._battery_trend(r, NOW)
