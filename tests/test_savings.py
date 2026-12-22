@@ -370,7 +370,7 @@ def test_a_29_february_with_nothing_to_stand_in_takes_the_28th_a_year_earlier():
     M, _ = mods()
     lost = [(date(2028, 2, 21) + timedelta(days=i)).isoformat() for i in range(16)]
     lost += [(date(2027, 10, 5) + timedelta(days=i)).isoformat() for i in range(15)]
-    days = _days("2027-01-01", "2028-03-20", lambda d: (7.0, 26.0), skip=lost)
+    days = _days("2026-03-27", "2028-03-20", lambda d: (7.0, 26.0), skip=lost)
     days["2027-02-28"] = (700.0, 26.0)
     y = M.project_year(days)
     assert y["uncoveredDays"] == 0
