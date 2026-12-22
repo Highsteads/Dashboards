@@ -1137,7 +1137,7 @@ function renderSolarHours() {
     if (Date.now() - _solStringAskedAt > 60000) { _solStringAskedAt = Date.now(); refreshStringHours(); }
   }
   const model = DashCalc.buildSolarHours(fresh && fresh.hours, fresh && fresh.site,
-                                         _solSlots, _solStatus.hourly_forecast,
+                                         fresh ? null : _solSlots, _solStatus.hourly_forecast,
                                          nowMin, todayStr);
   _solHoursModel = model;
   const labels = _stringLabels();
@@ -1159,7 +1159,7 @@ function renderSolarHours() {
   const score = document.getElementById('sol-score');
   if (score) {
     if (model.played > 0) {
-      score.textContent = `Beat the forecast ${model.won} of ${model.played} daylight hours so far`;
+      score.textContent = `Level with or above the forecast in ${model.won} of ${model.played} daylight hours so far`;
       score.style.display = '';
     } else {
       score.style.display = 'none';
@@ -1193,7 +1193,7 @@ function _wireSolarHoursTap() {
       txt = `${hh} — ${bits} = ${r.total.toFixed(2)} kWh · forecast ${r.forecast.toFixed(2)} (${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)})`;
     } else if (r.total != null) {
       const d = r.total - r.forecast;
-      txt = `${hh} — ${r.total.toFixed(2)} kWh (whole system, before per-string logging) · forecast ${r.forecast.toFixed(2)} (${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)})`;
+      txt = `${hh} — ${r.total.toFixed(2)} kWh (whole system, no figure for each array) · forecast ${r.forecast.toFixed(2)} (${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)})`;
     } else {
       txt = `${hh} — no data recorded · forecast ${r.forecast.toFixed(2)} kWh`;
     }

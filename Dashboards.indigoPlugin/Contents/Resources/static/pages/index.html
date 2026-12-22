@@ -1959,7 +1959,7 @@
                  <!-- v2.80.0: the same chart the Energy page draws (shared
                       DashUI.solarHoursChart), compact. Elapsed hours stack
                       the four strings; each carries a dashed tick at the
-                      forecast height, so beating the hour is visible here
+                      forecast height, so a short hour is visible here
                       too. Falls back to whole-system bars for hours with no
                       per-string history, and to forecast-only if the
                       endpoint is unavailable. -->
@@ -2074,7 +2074,7 @@
                 }
             }
         }
-        setT("wx-sol-score", model.played ? `Beat forecast ${model.won}/${model.played} h` : "");
+        setT("wx-sol-score", model.played ? `Level with or above forecast ${model.won} of ${model.played} h` : "");
     }
 
     // Ecowitt sensors found by STATE SIGNATURE, not hardcoded device ids —

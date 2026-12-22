@@ -535,6 +535,29 @@ test("solar hours: the current hour never counts as lost while running", () => {
     assert.equal(m.played, 0);
 });
 
+/* F-028: the meter's figure for the hour (`site`) sets the height, the arrays
+   only share it out, and a small forecast is not "level" by a flat 0.05. */
+const one = (parts, meter, forecast) => {
+    const sh = new Array(24).fill(null), site = new Array(24).fill(null);
+    sh[10] = parts; site[10] = meter;
+    return C.buildSolarHours(sh, site, [], { "10:00": forecast }, 12 * 60, TODAY);
+};
+
+test("solar hours: the metered figure is the height, not the arrays' sum", () => {
+    const m = one([0.2, 0.2, 0.1, 0.1], 0.48, 0.43);
+    near(m.rows[10].total, 0.48);
+    assert.deepEqual(m.rows[10].parts, [0.2, 0.2, 0.1, 0.1]);
+    assert.equal(m.won, 1);
+});
+
+test("solar hours: level means within a tenth of a small forecast", () => {
+    assert.equal(one(null, 0.07, 0.09).won, 0);
+    assert.equal(one(null, 0.085, 0.09).won, 1);
+    assert.equal(one(null, 0.41, 0.34).won, 1);
+    assert.equal(one(null, 2.95, 3.0).won, 1);
+    assert.equal(one(null, 2.94, 3.0).won, 0);
+});
+
 /* ───────── pack balance + grid frequency (v1.4) ───────── */
 
 test("pack balance: a hot outlier is named with its gap", () => {

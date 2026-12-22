@@ -876,10 +876,59 @@ class HistoryMixin:
                     site[hb] = s
         return strings, site
 
+    @staticmethod
+    def _metered_hours(means, counter, hours_run, clock_hour):
+        """Pure: -> (strings, site) 24-entry lists, an hour's height being what
+        the day counter went up by in it.
+
+        means: {elapsed hour: (w1..w4 mean watts)} - present when the hour has
+        any inverter row. counter: {elapsed hour: last day-counter reading}.
+        hours_run: elapsed hours to walk. clock_hour: elapsed -> clock hour.
+
+        The arrays only share the height out: their watts are measured before
+        the inverter's losses. An hour with no row is None, and so is the next
+        one if the counter rose, as that step covers more than an hour.
+        """
+        found = {}                               # clock hour -> (kWh, parts)
+        prev, gap = 0.0, False
+        for h in range(hours_run):
+            value = parts = None
+            if h not in means:
+                gap = True
+            else:
+                end = counter.get(h, prev)
+                if not (gap and end - prev > 0):
+                    value = round(end - prev, 3)
+                    if value < 0:
+                        value = None
+                prev, gap = end, False
+            if value is not None:
+                try:
+                    watts = [max(0.0, float(w)) for w in means[h]]
+                except (TypeError, ValueError):
+                    watts = []
+                if len(watts) == 4 and (sum(watts) > 0 or value == 0):
+                    total = sum(watts) or 1.0
+                    parts = [round(value * w / total, 3) for w in watts]
+            ch = clock_hour(h)
+            if ch in found:                      # the October hour, run twice
+                was, was_parts = found[ch]
+                value = None if value is None or was is None else round(was + value, 3)
+                parts = ([round(a + b, 3) for a, b in zip(was_parts, parts)]
+                         if value is not None and parts and was_parts else None)
+            found[ch] = (value, parts)
+        strings = [found.get(h, (None, None))[1] for h in range(24)]
+        site = [found.get(h, (None, None))[0] for h in range(24)]
+        return strings, site
+
     def _solar_string_hours(self, date_str):
         """Per-string AND site-total kWh per LOCAL hour of one day, from the
-        inverter's pv1watts..pv4watts + pvpowerwatts history columns.
-        PK-ranged like every other read of this DB.
+        inverter's pv1watts..pv4watts, pvpowerwatts and pvdailykwh history
+        columns. PK-ranged like every other read of this DB.
+
+        With a pvdailykwh column an hour's height is the meter's step (see
+        _metered_hours). Without one (an older energy plugin) it is the mean
+        watts.
 
         The site series matters as much as the strings: it has been logged
         for years, so it covers every hour of every day including those
@@ -926,16 +975,38 @@ class HistoryMixin:
             sel = ", ".join(_sane_avg(c) if have_strings else "NULL"
                             for c in pv_cols)
             table = f"device_history_{inv}"
+            metered = "pvdailykwh" in cols
+            # With the meter every row counts in the arrays' means: they
+            # change while the plant figure does not.
+            plant_only = "" if metered else ' AND "pvpowerwatts" IS NOT NULL'
             lo, hi = self._pk_window(hist, conn, table, start_utc, end_utc)
             pk_sql, pk_args = self._pk_clause(lo, hi)
             rows = conn.execute(
                 f'SELECT (({hist.epoch()} - {start_epoch}) / 3600) AS hb, {sel}, '
                 f'       {_sane_avg("pvpowerwatts")} '
-                f'FROM "{table}" WHERE ts >= ? AND ts < ? AND "pvpowerwatts" IS NOT NULL'
+                f'FROM "{table}" WHERE ts >= ? AND ts < ?{plant_only}'
                 f'{pk_sql} '
                 f'GROUP BY hb ORDER BY hb', (start_utc, end_utc, *pk_args)).fetchall()
+            readings = conn.execute(
+                f'SELECT (({hist.epoch()} - {start_epoch}) / 3600) AS hb, '
+                f'       CAST("pvdailykwh" AS REAL) '
+                f'FROM "{table}" WHERE ts >= ? AND ts < ? AND "pvdailykwh" IS NOT NULL'
+                f'{pk_sql} '
+                f'ORDER BY ts', (start_utc, end_utc, *pk_args)).fetchall() if metered else []
         finally:
             conn.close()
+
+        if metered:
+            means = {int(r[0]): tuple(r[1:5]) for r in rows}
+            # Ordered by time, so the last reading of each hour wins.
+            counter = {int(h): float(v) for h, v in readings}
+            hours_run = int(round((end_epoch - start_epoch) / 3600))
+            # The current hour is the counter so far; later ones have not run.
+            hours_run = max(0, min(hours_run, int((_t.time() - start_epoch) // 3600) + 1))
+            strings, site = self._metered_hours(
+                means, counter, hours_run,
+                lambda h: int(self._clock_of(start_epoch, h * 60) // 60))
+            return {"ok": True, "date": date_str, "hours": strings, "site": site}
 
         # The SQL buckets hours ELAPSED since local midnight; the chart's bars
         # are CLOCK hours (review 24-09-2026), which differ after the change

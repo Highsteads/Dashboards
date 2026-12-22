@@ -54,10 +54,10 @@ the Solar card and the power-cut banner are left out altogether, the Weather car
 width, and the Menu tile no longer mentions Energy.
 
 **Solar · today.** Today's kWh against the forecast with a progress bar, then a stacked hourly
-chart of per-array actuals with a dashed forecast tick on each, and a line giving remaining,
-tomorrow, and how many daylight hours beat their forecast. Like Energy · now, it needs
-SigenEnergyManager and is left out without it, and the page then never asks the server for the
-hourly chart either.
+chart of what the meter counted, shared between the arrays, with a dashed forecast tick on each
+hour, and a line giving remaining, tomorrow, and how many daylight hours were level with their
+forecast or above it. Like Energy · now, it needs SigenEnergyManager and is left out without it,
+and the page then never asks the server for the hourly chart either.
 
 **Weather station.** What the local station reads: outdoor temperature, humidity, wind with gust
 and maximum, rain today, pressure, UV index and the indoor reading. Conditions, today's range and

@@ -68,12 +68,13 @@ holds less), and the figure is a dash when that is not known. Energy only: stand
 live on the Cost page.
 
 **Solar.** Today's kWh against forecast with a progress bar, remaining, expected total, tomorrow
-and the forecast bias. Then the stacked hourly chart: elapsed hours as per-array actuals, each with
-a dashed forecast tick at the height it was promised — a stack topping or missing its tick is the
-beat-or-miss verdict, drawn as geometry rather than colour so it survives colour-blindness — and a
-scoreboard line counting it. Future hours are pale forecast bars. Where a past hour has no history
-it stays a gap rather than becoming a fabricated zero. Below that a cumulative chart, solid for
-banked so far and dashed for the corrected forecast, with an ahead / behind / on-forecast chip.
+and the forecast bias. Then the stacked hourly chart: elapsed hours at what the meter counted in
+them, shared between the arrays, each with a dashed forecast tick at the height it was promised. A
+stack topping or missing its tick is the verdict, drawn as geometry rather than colour so it
+survives colour-blindness, and a line counts the daylight hours that were level with their forecast
+or above it. Future hours are pale forecast bars. Where a past hour has no history it stays a gap
+rather than becoming a fabricated zero. Below that a cumulative chart, solid for banked so far and
+dashed for the corrected forecast, with an ahead / behind / on-forecast chip.
 Then tiles for now, tomorrow's surplus, yield per kWp, forecast accuracy and lifetime generation.
 Then a per-array strip with each array's share of its own rating, live watts and kWh today.
 
@@ -118,9 +119,10 @@ poll as the battery tiles. Its mode buttons call `chargerMode`, which checks the
 charger and the mode is one of the four, then hands it to the Zappi plugin's own Set Mode action.
 The boost buttons call `chargerBoost` the same way, which also refuses a start outside Eco or Eco+.
 
-The stacked hourly chart reads `solarStringHours`, which integrates per-hour
-per-array kWh out of the SQL Logger history, PK-ranged and cached, and returns null for an hour with
-no samples so the page falls back rather than inventing zeros.
+The stacked hourly chart reads `solarStringHours`, built from the SQL Logger history. An hour's
+height is what the inverter's solar meter went up by in that hour, and the four arrays' own readings
+only decide how it is shared between them. An hour with no readings, and the next one if the meter
+rose over the gap, is left empty.
 
 ## Refresh
 

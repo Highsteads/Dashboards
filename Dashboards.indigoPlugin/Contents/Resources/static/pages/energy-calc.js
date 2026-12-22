@@ -602,10 +602,10 @@
      Marries the available sources into one 24-row model, shared by the
      Energy page's full chart and the hub's compact one:
        stringHours  solarStringHours `hours` — null for an hour with no
-                    per-string samples, else [kWh x4]
-       siteHours    solarStringHours `site` — the same hours' site total,
-                    logged for years, so it covers the hours the strings
-                    cannot. Exact hour buckets, no attribution guesswork
+                    per-string samples, else [kWh x4], each array's share
+       siteHours    solarStringHours `site` — the hour's height: what the
+                    meter went up by. It beats the arrays' sum, and covers
+                    the hours the strings cannot
        slots        /api/history half-hour slots — LAST resort, for an
                     install with no SQL Logger (where the endpoint has
                     nothing to read). A slot's stamp is its END, so its
@@ -646,15 +646,17 @@
         if (Array.isArray(sh) && sh.length === 4) {
           parts = sh.map(function (v) { var n = num(v); return n === null ? 0 : n; });
           total = r2(parts.reduce(function (a, b) { return a + b; }, 0));
-        } else if (site !== null) {
+        }
+        if (site !== null) {
           total = r2(site);
-        } else if (siteHour[h] != null) {
+        } else if (total === null && siteHour[h] != null) {
           total = r2(siteHour[h]);
         }
       }
       if (mode === 'past' && total !== null && (forecast > 0.05 || total > 0.05)) {
         played++;
-        if (total >= forecast - 0.05) won++;
+        // Level means within a tenth, and never more than 0.05 kWh.
+        if (total >= forecast - Math.min(0.05, 0.1 * forecast) - 1e-9) won++;
       }
       rows.push({ h: h, mode: mode, parts: parts, total: total, forecast: forecast });
     }
