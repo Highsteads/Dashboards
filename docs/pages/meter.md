@@ -37,7 +37,11 @@ drawn for a meter that is answering — a frozen reading cannot be placed on a s
 **The last 24 hours.** Two charts from the SQL Logger history — power and voltage — each with its
 lowest, highest and last logged value. They run from 24 hours ago to now. The logger writes a value
 only when it changes, so each reading is held until the next one, and the note says plainly that a
-flat line means nothing changed, not that nothing was recorded.
+flat line means nothing changed, not that nothing was recorded. A reading is held up to now only when
+it is one of now. When the meter has stopped answering, or is a lamp switched off that never sends a
+nought, the line stops at the last reading and gives its time. When nothing was logged all day there
+is no line, unless the meter stands at nought: the card says what the last reading was and how long
+ago.
 
 **How far this meter is out.** Its average difference from the reference, the range over the week,
 that difference as a percentage, how many paired readings back it, and the spread across every

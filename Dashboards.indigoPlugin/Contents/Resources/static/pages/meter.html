@@ -258,39 +258,49 @@ function hhmm(epoch, withDay) {
    A flat line, a square wave and a slow sag say completely different things
    about what a plug is feeding, which is the whole reason this chart is here. */
 /* The points come from the Timeline's own rule (chartSeries in
-   timeline-views.js), so the two pages say the same: the chart runs from 24
-   hours ago to now, opens at the value held from before it, and holds each last
-   reading until the next one, because a value that has not changed is still that
-   value. The line used to slope from one average to the next across hours when
-   nothing had been written, and stopped at the last thing that was. */
-function sparkline(res, colourVar, dp) {
-    const S = TimelineViews.chartSeries(res, Date.now() / 1000);
-    const known = S.pts.filter(p => p.avg !== null && p.avg !== undefined);
-    if (known.length < 2)
-        return `<div class="empty">Not enough history yet to draw a line.</div>`;
+   timeline-views.js): each reading is held until the next one, because the
+   logger writes only what changes. The line used to slope from one average to
+   the next across hours when nothing had been written.
+
+   how says what the page knows of the meter. now: its last reading is one of
+   now, so the line runs on to the right-hand edge. A meter that has stopped
+   answering, a lamp switched off that never sends a nought, or a voltage last
+   sent weeks ago is not one, and its line stops at its last reading. regular:
+   it reports as a matter of course, so a short silence means no change. One that
+   does not may have been switched off without a word, and a day without a single
+   reading is no reading from any meter, so then only a nought is held. */
+function sparkline(res, colourVar, dp, how) {
+    const logged = (res.points || []).some(p => has(p.avg));
+    const stands = v => v === 0 || (how.regular && logged);
+    const before = res.before && has(res.before.v) ? Number(res.before.v) : null;
+    const opens = before !== null && stands(before);
+    const S = TimelineViews.chartSeries(Object.assign({}, res, { before: opens ? res.before : null }), Date.now() / 1000);
+    const toNow = !!S.latest && how.now && stands(S.latest.v);
+    let pts = S.pts.filter(p => has(p.avg));
+    if (!toNow && S.latest) {
+        const last = { t: S.lastAt, avg: S.latest.v, min: S.latest.v, max: S.latest.v };
+        pts = last.t < S.start ? [] : pts.filter(p => p.t < last.t).concat([last]);
+    }
+    const since = before === null ? 0 : S.end - res.before.t;
+    if (pts.length < 2)
+        return `<div class="empty">${pts.length || before === null ? "Not enough history yet to draw a line."
+            : `Nothing was logged in the last 24 hours. The last reading was ${num(before, dp)}, ${
+                since >= 172800 ? Math.floor(since / 86400) + " days" : agoWords(since * 1000)} ago.`}</div>`;
     const W = 600, H = 110, PAD = 4;
     const t0 = S.start, t1 = S.end;
-    let lo = Math.min(...known.map(p => (p.min === null || p.min === undefined) ? p.avg : p.min));
-    let hi = Math.max(...known.map(p => (p.max === null || p.max === undefined) ? p.avg : p.max));
-    const low = lo, high = hi;
+    // The value held from before the 24 hours was the reading when they began.
+    const low = Math.min(...pts.map(p => has(p.min) ? p.min : p.avg), ...(opens ? [before] : []));
+    const high = Math.max(...pts.map(p => has(p.max) ? p.max : p.avg), ...(opens ? [before] : []));
     // A dead-flat series has no range to scale against and every point would
     // land on one edge. Open a small window round it so the line sits centred.
-    if (hi - lo < 1e-9) { const room = Math.abs(hi) * 0.05 + 0.5; lo -= room; hi += room; }
+    const room = high - low < 1e-9 ? Math.abs(high) * 0.05 + 0.5 : 0;
+    const lo = low - room, hi = high + room;
     const span = (t1 - t0) || 1;
     const x = t => PAD + ((t - t0) / span) * (W - PAD * 2);
     const y = v => PAD + (1 - (v - lo) / (hi - lo)) * (H - PAD * 2);
-    // A stretch the logger was not running for is a break in the line.
-    const runs = [];
-    let run = null;
-    for (const p of S.pts) {
-        if (p.avg === null || p.avg === undefined) { run = null; continue; }
-        if (!run) runs.push(run = []);
-        run.push(p);
-    }
     const spot = (t, v) => x(t).toFixed(1) + " " + y(v).toFixed(1);
-    const lineOf = r => "M" + r.map((p, i) => (i && r[i - 1].holds ? spot(p.t, r[i - 1].avg) + " L" : "") + spot(p.t, p.avg)).join(" L");
-    const d = runs.map(lineOf).join(" ");
-    const area = runs.map(r => lineOf(r) + ` L${x(r[r.length - 1].t).toFixed(1)} ${H - PAD} L${x(r[0].t).toFixed(1)} ${H - PAD} Z`).join(" ");
+    const d = "M" + pts.map((p, i) => (i && pts[i - 1].holds ? spot(p.t, pts[i - 1].avg) + " L" : "") + spot(p.t, p.avg)).join(" L");
+    const area = d + ` L${x(pts[pts.length - 1].t).toFixed(1)} ${H - PAD} L${x(pts[0].t).toFixed(1)} ${H - PAD} Z`;
     const crossesMidnight =
         DashUI.houseDate(t0 * 1000).toDateString() !== DashUI.houseDate(t1 * 1000).toDateString();
     const mid = (lo + hi) / 2;
@@ -300,7 +310,7 @@ function sparkline(res, colourVar, dp) {
     // had just gone from 1.8 kW to nothing was given the figure between.
     return `<div class="spark-head">
         <span>low <b>${num(low, dp)}</b> &middot; high <b>${num(high, dp)}</b></span>
-        <span>last logged <b>${num(S.latest.v, dp)}</b></span>
+        <span>last logged <b>${num(S.latest.v, dp)}</b>${toNow ? "" : ", " + hhmm(S.lastAt, crossesMidnight)}</span>
       </div>
       <svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
         ${grid}
@@ -631,7 +641,8 @@ function renderHistory(id, sources) {
       <div id="hist-volts" class="spark-wrap">${_hist["hist-volts"]}</div>
       <div class="note">Averaged into buckets from the logger's own history, which records
       a value only when it changes. A flat line means nothing changed, not that nothing was
-      recorded.</div></section>`;
+      recorded. The line stops at the last reading when that is not one of now: the meter has
+      stopped answering, or is switched off and never says so.</div></section>`;
 }
 
 function renderStates(d) {
@@ -673,10 +684,11 @@ function renderProps(d) {
 }
 
 async function drawHistory(d) {
-    const src = (d.meter && d.meter.sources) || {};
+    const m = d.meter || {}, src = m.sources || {};
+    const live = m.state === "live", regular = !!src.volts;      // the hero's own test for a meter that polls
     const jobs = [
-        ["hist-watts", src.watts, "Power (W)", "--home-load", 1],
-        ["hist-volts", src.volts, "Voltage (V)", "--solar", 1],
+        ["hist-watts", src.watts, "Power (W)", "--home-load", 1, { now: live && !has(m.lastKnownWatts), regular }],
+        ["hist-volts", src.volts, "Voltage (V)", "--solar", 1, { now: live && has(m.volts), regular }],
     ];
     let drawn = 0;
     // Looked up AFTER each await, never before: a poll may have repainted
@@ -686,13 +698,13 @@ async function drawHistory(d) {
         const el = document.getElementById(elId);
         if (el) el.innerHTML = html;
     };
-    for (const [elId, state, label, colour, dp] of jobs) {
+    for (const [elId, state, label, colour, dp, how] of jobs) {
         if (!state) { put(elId, ""); continue; }
         try {
             const r = await post("historyQuery",
                 { action: "series", deviceId: DEV_ID, state: state, hours: 24, maxPoints: 180 });
             put(elId, `<div class="gauge-lab" style="margin-top:10px">${label}</div>`
-                + sparkline(r, colour, dp));
+                + sparkline(r, colour, dp, how));
             drawn++;
         } catch (e) {
             put(elId, `<div class="gauge-lab" style="margin-top:10px">${label}</div>
