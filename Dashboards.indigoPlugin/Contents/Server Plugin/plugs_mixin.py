@@ -514,9 +514,17 @@ class PlugsMixin:
             return out
 
         plugs = []
-        for dev, _meter in meters:
+        for dev, (state, _col, kind) in meters:
             values = day_figures(dev.id, "kwh", per_dev)
             drawn = day_figures(dev.id, "watts", per_watts)
+            # A running total that still reads nought, with no day above it, has
+            # never sent a figure. That is no energy on record, not "used nothing".
+            if kind == "lifetime" and not any(values):
+                try:
+                    if float(dev.states[state]) == 0:
+                        values = [None] * len(keys)
+                except (KeyError, TypeError, ValueError):
+                    pass
             plugs.append({"meterDisagrees": C.meter_disagrees(values[:-1], drawn[:-1]),
                           "id": dev.id, "name": dev.name, "room": self._plug_room(dev),
                           "answering": plug_answering(dev),

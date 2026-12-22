@@ -543,3 +543,53 @@ def test_a_watts_read_that_fails_is_asked_again(monkeypatch, tmp_path, london):
     p._plug_rows = real
     again = {x["id"]: x for x in p._plug_costs()["plugs"]}
     assert again[8]["meterDisagrees"] is not None
+
+
+# ---- a plug that has never sent a figure --------------------------------------
+
+def _lifetime_plug(monkeypatch, tmp_path, state, readings, kind="z2m"):
+    """producer_rig plus one more plug, id 8, with `readings` two days ago."""
+    p, M, starts = producer_rig(monkeypatch, tmp_path, date(2026, 11, 8))
+    z2m = kind == "z2m"
+    col = "energy" if z2m else "energykwhtoday"
+    conn = sqlite3.connect(str(tmp_path / "h.sqlite"))
+    conn.execute(f"CREATE TABLE device_history_8 (id INTEGER PRIMARY KEY, ts TIMESTAMP, {col} REAL)")
+    for n, value in enumerate(readings):
+        conn.execute(f"INSERT INTO device_history_8 (ts, {col}) VALUES (?, ?)", (_utc(starts[-3] + 600 + n * 3600), value))
+    conn.commit()
+    conn.close()
+    M.indigo.devices[8] = types.SimpleNamespace(
+        id=8, name="Spare Plug", enabled=True, folderId=0, errorState="", globalProps={},
+        deviceTypeId="plug" if z2m else "shellyRelay",
+        pluginId="com.clives.indigoplugin." + ("z2mbridge" if z2m else "shellydirect"),
+        states={"energy" if z2m else "energyKwhToday": state})
+    return p
+
+
+def _spare(p):
+    return next(x for x in p._plug_costs()["plugs"] if x["id"] == 8)
+
+
+def test_a_counter_that_has_only_ever_read_nought_is_not_used_nothing(monkeypatch, tmp_path, london):
+    p = _lifetime_plug(monkeypatch, tmp_path, 0.0, [0.0, 0.0])
+    spare = _spare(p)
+    assert spare["month"] == {"kwh": None, "pence": None, "unpriced": False}
+    assert all(d["kwh"] is None for d in spare["days"])
+    assert _spare(p)["month"]["kwh"] is None, "from the kept days too"
+    ledger = json.load(open(tmp_path / "plug_costs.json"))
+    assert any(d["kwh"].get("8") == 0 for d in ledger["days"].values()), "what was kept is left alone"
+
+
+def test_a_counter_with_a_figure_that_did_not_move_used_nothing(monkeypatch, tmp_path, london):
+    p = _lifetime_plug(monkeypatch, tmp_path, 6.93, [6.93, 6.93])
+    assert _spare(p)["month"]["kwh"] == 0
+
+
+def test_a_new_count_of_nought_with_use_earlier_keeps_its_days(monkeypatch, tmp_path, london):
+    p = _lifetime_plug(monkeypatch, tmp_path, 0.0, [1.0, 1.5])
+    assert _spare(p)["month"]["kwh"] == 0.5
+
+
+def test_a_count_from_midnight_reading_nought_is_a_reading(monkeypatch, tmp_path, london):
+    p = _lifetime_plug(monkeypatch, tmp_path, 0.0, [0.0, 0.0], kind="shelly")
+    assert _spare(p)["month"]["kwh"] == 0
