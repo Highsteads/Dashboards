@@ -7,7 +7,11 @@
  *              can drive it directly.
  * Author:      CliveS & Claude Opus 5 (v1.0); Claude Fable 5 (v1.1-1.2)
  * Date:        13-08-2026
- * Version:     1.10 (sessionRange and sessionEndTime in house time, with the
+ * Version:     1.12 (batteryPart: the one sentence for the battery's part of
+ *              the day's saving, for the Energy and Cost pages, F-024);
+ *              1.11 (computeDayFlows: the energy flow split half hour by
+ *              half hour, F-026);
+ *              1.10 (sessionRange and sessionEndTime in house time, with the
  *              date for a booking six or more days away, review 16-12-2026);
  *              1.9 (chargerBoostView + boost in chargerView — the car
  *              charger card's boost buttons, Dashboards 3.58.0)
@@ -81,6 +85,46 @@
       ? n.toFixed(0) : n.toFixed(2).replace(/0$/, '');
   }
 
+  /* ── the battery's part of the day's saving (F-024) ──
+     SigenEnergyManager counts what the battery holds now against what it held
+     at midnight, and its saving includes that. An older one sends no such
+     field and gets no words. Null means it could not be worked out, and then
+     neither can the saving. The Cost page passes the name of its first part,
+     which carries the battery. The Energy page passes nothing.
+     Returns {state: 'none'|'unknown'|'partial'|'unpriced'|'more'|'less'|'same',
+     words}. */
+  function batteryPart(econ, firstHalf) {
+    var v = econ ? econ.battery_change_gbp : undefined;
+    if (v === undefined) return { state: 'none', words: '' };
+    var kwh = typeof econ.battery_change_kwh === 'number' ? econ.battery_change_kwh : null;
+    if (v === null) {
+      // The kWh without the pounds: it is the price that is missing.
+      if (kwh !== null) return { state: 'unpriced', words: 'The price is not known, so there is no figure for the saving.' };
+      return { state: 'unknown', words: 'The change in the battery since midnight is not known, so there is no figure for the saving.' };
+    }
+    var down = v < 0;
+    var money = '\u00a3' + Math.abs(v).toFixed(2);
+    if (econ.solar_benefit_gbp === null) {
+      // A known price with no saving: the meters were read late. Either way
+      // there is no saving for the battery's part to be counted in.
+      var late = econ.no_solar_cost_gbp != null;
+      var only = late ? 'Only part of today was recorded, so there is no figure for the saving.' : '';
+      var out = down || (v === 0 && kwh < 0);
+      var held = firstHalf ? '' : (out ? 'From' : 'In') + ' the battery since midnight '
+        + (out ? '\u2212' : '+') + money + (kwh === null ? '' : ', about ' + Math.abs(kwh).toFixed(1) + ' kWh');
+      return { state: late ? 'partial' : 'unpriced',
+               words: held && only ? held + '. ' + only : held || only };
+    }
+    // Under 0.05 kWh would print as "0.0 kWh more".
+    if (Math.abs(v) < 0.005 || (kwh !== null && Math.abs(kwh) < 0.05)) return { state: 'same', words: 'The battery holds about what it did at midnight.' };
+    var lead = down ? (firstHalf ? firstHalf + ' is after taking off ' : 'After taking off ')
+      : (firstHalf ? firstHalf + ' counts ' : 'Counts ');
+    var rest = kwh === null
+      ? (down ? ' for what the battery is short of midnight\u2019s level.' : ' for what is in the battery beyond midnight\u2019s level.')
+      : ' for the ' + Math.abs(kwh).toFixed(1) + ' kWh ' + (down ? 'less' : 'more') + ' in the battery than at midnight.';
+    return { state: down ? 'less' : 'more', words: lead + money + rest };
+  }
+
   /* ── today's energy allocation (the Sankey) ──
      Merit order for a self-consumption system: solar covers the house first,
      then charges the battery, then exports; the battery covers whatever the
@@ -91,57 +135,180 @@
      figure while its ribbons summed to less — about 1.9 kWh, 5.6%, invisible.
      It could also allocate more solar than was generated, because the battery
      charge was taken off `chg` without ever being capped at `pv`. */
-  function computeFlows(s, chg, dis) {
+
+  /* The seven ribbons: s = solar, b = battery out, g = grid in, to l = the
+     house, b = battery in, g = grid out. */
+  var RIBBONS = ['s2l', 's2b', 's2g', 'b2l', 'b2g', 'g2l', 'g2b'];
+
+  /* `left` is what is still to be matched ({pv, imp, dis, home, chg, exp}).
+     It is spent as the ribbons are drawn. */
+  function meritOrder(left) {
+    var r = {};
+    function draw(name, from, to) {
+      r[name] = Math.min(left[from], left[to]);
+      left[from] -= r[name];
+      left[to] -= r[name];
+    }
+    draw('s2l', 'pv', 'home'); draw('s2b', 'pv', 'chg'); draw('s2g', 'pv', 'exp');
+    draw('b2l', 'dis', 'home'); draw('b2g', 'dis', 'exp');
+    draw('g2l', 'imp', 'home'); draw('g2b', 'imp', 'chg');
+    soldPower(r, left);
+    return r;
+  }
+
+  /* The order above lets the battery (and the solar) cover the house before
+     the grid is asked. On a tariff that sells at the peak the truth is the
+     other way round for part of the day: the battery went to the grid and
+     the grid fed the house. Left alone, that showed as import with nowhere
+     to go ("losses") and export with no source ("the counters disagree"),
+     on every such day (review 26-11-2026). Where import and export are both
+     left over, move the matching amount across: it changes which ribbon
+     carries the energy, never a total. */
+  function soldPower(r, left) {
+    ['b', 's'].forEach(function (from) {
+      var x = Math.min(left.imp, left.exp, r[from + '2l']);
+      if (x > 0) { r[from + '2l'] -= x; r[from + '2g'] += x; r.g2l += x; left.imp -= x; left.exp -= x; }
+    });
+  }
+
+  /* The battery can run both ways within one half hour, which leaves some out
+     and some in with nothing to join them: no ribbon runs from the battery to
+     itself. So move it through one that does. First choice is solar: what was
+     drawn as solar to the house went into the battery, and the battery fed the
+     house. It is the choice nearest the inverter's own power readings, which
+     for 10-Oct-2026 give about 11.5 kWh from the battery to the house. */
+  var CYCLE_PATHS = [['s2l', 'b2l', 's2b'], ['g2l', 'b2l', 'g2b'], ['s2g', 'b2g', 's2b']];
+  function cycledPower(r, left) {
+    CYCLE_PATHS.forEach(function (p) {
+      var x = Math.min(left.dis, left.chg, r[p[0]]);
+      if (x > 0) { r[p[0]] -= x; r[p[1]] += x; r[p[2]] += x; left.dis -= x; left.chg -= x; }
+    });
+  }
+
+  function dayTotals(s, chg, dis) {
     s = s || {};
-    var pv   = Math.max(0, s.pv_kwh     || 0);
-    var imp  = Math.max(0, s.import_kwh || 0);
-    var exp  = Math.max(0, s.export_kwh || 0);
-    var home = Math.max(0, s.home_kwh   || 0);
-    chg = Math.max(0, chg || 0);
-    dis = Math.max(0, dis || 0);
+    return {
+      pv:   Math.max(0, s.pv_kwh     || 0),
+      imp:  Math.max(0, s.import_kwh || 0),
+      exp:  Math.max(0, s.export_kwh || 0),
+      home: Math.max(0, s.home_kwh   || 0),
+      chg:  Math.max(0, chg || 0),
+      dis:  Math.max(0, dis || 0),
+    };
+  }
 
-    var pvLeft = pv, impLeft = imp, disLeft = dis;
-    var homeLeft = home, chgLeft = chg, expLeft = exp;
-
-    var s2l = Math.min(pvLeft, homeLeft); pvLeft -= s2l; homeLeft -= s2l;
-    var s2b = Math.min(pvLeft, chgLeft);  pvLeft -= s2b; chgLeft  -= s2b;
-    var s2g = Math.min(pvLeft, expLeft);  pvLeft -= s2g; expLeft  -= s2g;
-
-    var b2l = Math.min(disLeft, homeLeft); disLeft -= b2l; homeLeft -= b2l;
-    var b2g = Math.min(disLeft, expLeft);  disLeft -= b2g; expLeft  -= b2g;
-
-    var g2l = Math.min(impLeft, homeLeft); impLeft -= g2l; homeLeft -= g2l;
-    var g2b = Math.min(impLeft, chgLeft);  impLeft -= g2b; chgLeft  -= g2b;
-
-    /* The order above lets the battery (and the solar) cover the house before
-       the grid is asked. On a tariff that sells at the peak the truth is the
-       other way round for part of the day: the battery went to the grid and
-       the grid fed the house. Left alone, that showed as import with nowhere
-       to go ("losses") and export with no source ("the counters disagree"),
-       on every such day (review 26-11-2026). Where import and export are both
-       left over, move the matching amount across: it changes which ribbon
-       carries the energy, never a total. */
-    var x = Math.min(impLeft, expLeft, b2l);
-    if (x > 0) { b2l -= x; b2g += x; g2l += x; impLeft -= x; expLeft -= x; }
-    x = Math.min(impLeft, expLeft, s2l);
-    if (x > 0) { s2l -= x; s2g += x; g2l += x; impLeft -= x; expLeft -= x; }
-
+  function flowResult(t, r, left) {
     /* Supplied but not matched to a sink — conversion and round-trip losses. */
-    var loss = pvLeft + disLeft + impLeft;
+    var loss = left.pv + left.dis + left.imp;
     /* Consumed but not matched to a source. Should be ~0; a real figure here
        means the meters disagree, which is worth seeing rather than hiding. */
-    var unmet = homeLeft + chgLeft + expLeft;
-
-    return {
-      pv: pv, imp: imp, exp: exp, home: home, chg: chg, dis: dis,
-      s2l: s2l, s2b: s2b, s2g: s2g,
-      b2l: b2l, b2g: b2g,
-      g2l: g2l, g2b: g2b,
+    var unmet = left.home + left.chg + left.exp;
+    var out = {
+      pv: t.pv, imp: t.imp, exp: t.exp, home: t.home, chg: t.chg, dis: t.dis,
       loss: loss, unmet: unmet,
       /* Both sides of the diagram now add up to the same number. */
-      totalIn:  pv + dis + imp,
-      totalOut: home + chg + exp + loss,
+      totalIn:  t.pv + t.dis + t.imp,
+      totalOut: t.home + t.chg + t.exp + loss,
     };
+    RIBBONS.forEach(function (k) { out[k] = r[k]; });
+    return out;
+  }
+
+  function computeFlows(s, chg, dis) {
+    var t = dayTotals(s, chg, dis);
+    var left = { pv: t.pv, imp: t.imp, exp: t.exp, home: t.home, chg: t.chg, dis: t.dis };
+    var r = meritOrder(left);
+    return flowResult(t, r, left);
+  }
+
+  /* ── the same, half hour by half hour ──
+     Splitting a whole day's totals at once gets a day wrong when the battery
+     filled at noon and emptied at 5pm: 10-Oct-2026 showed 9.6 kWh lost and
+     nothing from the battery to the house. So split each half hour, add the
+     halves up, then settle what is left against the day's own counters, so
+     every node still shows the counter's figure.
+
+     The half hours must account for at least four fifths of the day's six
+     counters (too few, or too many, both count against them). Below that the
+     split would mostly be the day-level one under another name: just after
+     midnight, after a long gap in the record, or with slots of another day.
+
+     A half hour is filed under the day it ended. The one that ends a minute
+     after midnight belongs to the day before. */
+  var SLOT_MIN_AGREEMENT = 0.8;
+  var SLOT_FIRST_END = '00:02';
+  var SLOT_NODES = ['pv', 'imp', 'exp', 'home', 'chg', 'dis'];
+
+  /* One history slot as totals, or null when it cannot be split. The battery's
+     two figures come from the slot's own counters (SigenEnergyManager sends
+     them from the version after 5.153.2), else from its change of level. */
+  function slotTotals(slot, capacityKwh) {
+    var pv = num(slot.pv_kwh), imp = num(slot.import_kwh),
+        exp = num(slot.export_kwh), home = num(slot.home_kwh);
+    if (pv === null || imp === null || exp === null || home === null) return null;
+    var chg = num(slot.charge_kwh), dis = num(slot.discharge_kwh);
+    if (chg === null || dis === null) {
+      var a = num(slot.soc_start), b = num(slot.soc_end);
+      if (a === null || b === null) return null;
+      var moved = (b - a) / 100 * (capacityKwh || DEFAULT_CAPACITY_KWH);
+      chg = Math.max(0, moved);
+      dis = Math.max(0, -moved);
+    }
+    return dayTotals({ pv_kwh: pv, import_kwh: imp, export_kwh: exp, home_kwh: home }, chg, dis);
+  }
+
+  /* computeFlows' shape plus bySlot: true when the ribbons came from the half
+     hours, false when they are the day-level best fit. `day` is the house's
+     date, YYYY-MM-DD; only its half hours count. */
+  function computeDayFlows(s, chg, dis, slots, day, capacityKwh) {
+    var whole = computeFlows(s, chg, dis);
+    whole.bySlot = false;
+    s = s || {};
+    /* A count that started part-way through the day cannot be shared out by
+       half hours that cover all of it, and a counter that is missing is not
+       a nought to settle against. */
+    var known = [s.pv_kwh, s.import_kwh, s.export_kwh, s.home_kwh, chg, dis]
+      .every(function (v) { return num(v) !== null; });
+    if (!known || s.partial || !day) return whole;
+
+    var t = dayTotals(s, chg, dis);
+    var seen = { pv: 0, imp: 0, exp: 0, home: 0, chg: 0, dis: 0 };
+    var r = {};
+    RIBBONS.forEach(function (k) { r[k] = 0; });
+    (Array.isArray(slots) ? slots : []).forEach(function (slot) {
+      var end = String((slot && slot.t) || '');
+      if (end.slice(0, 10) !== day || end.slice(11, 16) < SLOT_FIRST_END) return;
+      var one = slotTotals(slot, capacityKwh);
+      if (!one) return;
+      SLOT_NODES.forEach(function (k) { seen[k] += one[k]; });
+      var part = meritOrder(one);
+      RIBBONS.forEach(function (k) { r[k] += part[k]; });
+    });
+
+    var total = 0, apart = 0;
+    SLOT_NODES.forEach(function (k) { total += t[k]; apart += Math.abs(seen[k] - t[k]); });
+    if (!(total > 0) || apart > total * (1 - SLOT_MIN_AGREEMENT) + 1e-9) return whole;
+
+    /* Where the half hours add to more than a counter, shrink that node's
+       ribbons to it. Then whatever each counter has left is shared out by the
+       day-level order, so rounding between half hours is not called a loss. */
+    var NODES = { pv: ['s2l', 's2b', 's2g'], dis: ['b2l', 'b2g'], imp: ['g2l', 'g2b'],
+                  home: ['s2l', 'b2l', 'g2l'], chg: ['s2b', 'g2b'], exp: ['s2g', 'b2g'] };
+    function used(node) { return NODES[node].reduce(function (sum, k) { return sum + r[k]; }, 0); }
+    Object.keys(NODES).forEach(function (node) {
+      var u = used(node);
+      if (u > t[node]) NODES[node].forEach(function (k) { r[k] *= t[node] / u; });
+    });
+    var left = {};
+    Object.keys(NODES).forEach(function (node) { left[node] = Math.max(0, t[node] - used(node)); });
+    var rest = meritOrder(left);
+    RIBBONS.forEach(function (k) { r[k] += rest[k]; });
+    soldPower(r, left);
+    cycledPower(r, left);
+
+    var out = flowResult(t, r, left);
+    out.bySlot = true;
+    return out;
   }
 
   /* ── half-hourly supply/sink balance ──
@@ -1222,7 +1389,8 @@
     num: num, fmtKw: fmtKw, fmtKwh: fmtKwh, gbp: gbp,
     fmtPct: fmtPct, fmtPence: fmtPence,
     tomorrowPrice: tomorrowPrice,
-    computeFlows: computeFlows,
+    computeFlows: computeFlows, computeDayFlows: computeDayFlows,
+    batteryPart: batteryPart,
     buildBalanceSeries: buildBalanceSeries,
     socSeries: socSeries,
     backupRuntime: backupRuntime,

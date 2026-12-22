@@ -414,10 +414,10 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
         <div class="hs-sub" id="hs-pv-sub">forecast &#8212;</div>
         <div class="hs-bar"><div class="hs-fill" id="hs-pv-bar" style="width:0%;background:var(--solar)"></div></div>
       </div>
-      <div class="hs-tile" data-help-title="Solar benefit today" data-help="What today would have cost without solar, minus what it actually netted — avoided import plus export revenue.">
-        <div class="hs-lab">Benefit today</div>
+      <div class="hs-tile" data-help-title="Saved today" data-help="What today would have cost with everything bought from the grid, less what it did cost. Solar, the battery and buying at the cheap rate all count. A minus figure means today has cost more than that so far.">
+        <div class="hs-lab">Saved today</div>
         <div class="hs-val" id="hs-benefit" style="color:var(--on-color)">&#8212;</div>
-        <div class="hs-sub" id="hs-benefit-sub">from solar</div>
+        <div class="hs-sub" id="hs-benefit-sub">solar and battery</div>
       </div>
       <div class="hs-tile" data-help-title="Battery" data-help="State of charge of the battery pack, and what it is doing right now.">
         <div class="hs-lab">Battery</div>
@@ -483,7 +483,7 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
     <div id="sol-strings" style="display:none" data-help-title="Per-string output" data-help="Live power from each string of panels, read from the inverter. Each bar is scaled to that string's own capacity when known (percentage shown), so a small string pulling its weight reads as full even though a big string makes more watts. The daily yield fingerprint is descriptive, not a fault verdict: roof direction and shading legitimately differ."></div>
   </section>
     <section class="card">
-      <h2 data-help-title="Today's energy flow" data-help="Where every kWh went since midnight, Sankey style: solar, battery discharge and grid import on the left; home load, battery charge and grid export on the right. Ribbon width is proportional to energy. Battery split uses the pack's daily charge/discharge counters; the ribbon allocation is a best-fit estimate.">Today&#8217;s energy flow <span class="h2sub" id="flow-sub">&#8212; since midnight</span></h2>
+      <h2 data-help-title="Today's energy flow" data-help="Where every kWh went since midnight, Sankey style: solar, battery discharge and grid import on the left; home load, battery charge and grid export on the right. Ribbon width is proportional to energy. The totals are the day's own counters. The split between ribbons is worked out half hour by half hour when the record covers enough of the day, else from the totals alone. Either way it is an estimate.">Today&#8217;s energy flow <span class="h2sub" id="flow-sub">&#8212; since midnight</span></h2>
       <svg id="sankey-svg" viewBox="0 0 700 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sankey diagram of today's energy flows"></svg>
       <div class="sk-note" id="sk-note"></div>
     </section>
@@ -528,11 +528,12 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
   <!-- ═══ MONEY ═══ -->
   <div class="sec-label">Money</div>
   <section class="card money-card">
-    <h2 data-help-title="Today's saving" data-help="What today would have cost on grid alone, minus what it actually netted: avoided import plus export revenue, at today's rates. The Cost page carries the full bill — electric and gas, unit and standing charges — plus the month position and the roll-ups.">Saved today <span class="h2sub" id="saved-sub">solar &amp; battery</span></h2>
+    <h2 data-help-title="Today's saving" data-help="What today would have cost with everything bought from the grid, less what it did cost. Solar, the battery and buying at the cheap rate all count. The Cost page carries the full bill — electric and gas, unit and standing charges — plus the month position and the roll-ups.">Saved today <span class="h2sub" id="saved-sub">solar &amp; battery</span></h2>
     <div class="money-hero">
       <div>
         <div class="eco-rate" id="eco-benefit">&#8212;</div>
         <div class="eco-sub">saved against a grid-only day</div>
+        <div class="eco-sub" id="eco-batt" data-help-title="The battery since midnight" data-help="What the battery holds now against what it held at midnight, valued at about the cheapest buying price today. It is part of the saving: the grid-only cost, less import paid, plus export earned, plus this, comes to the figure above, give or take a penny or two of rounding." hidden></div>
       </div>
       <a class="money-link" href="cost.html">Full breakdown on the Cost page &rarr;</a>
     </div>
@@ -547,7 +548,7 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
         <div class="mt-lab">Net grid</div><div class="mt-val" id="eco-net">&#8212;</div><div class="mt-sub">energy only</div>
       </div>
       <div class="mtile" data-help-title="Grid-only" data-help="What today's usage would have cost drawn entirely from the grid, each half hour at the price in force when the house used it. On a flat tariff that is the one unit rate.">
-        <div class="mt-lab">Grid-only would&#8217;ve cost</div><div class="mt-val" id="eco-nosolar">&#8212;</div><div class="mt-sub">same usage, no solar</div>
+        <div class="mt-lab">Grid-only would&#8217;ve cost</div><div class="mt-val" id="eco-nosolar">&#8212;</div><div class="mt-sub">same usage, all bought</div>
       </div>
     </div>
     <div class="eco-sub muted" id="eco-rates" style="margin-top:12px">&#8212;</div>
@@ -579,8 +580,9 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
       <h2 data-help-title="Manager decision" data-help="What the battery manager is doing right now and why. Re-evaluated every 60 seconds from SOC, time of day, tariff and tomorrow's forecast.">Manager decision</h2>
       <div id="action-badge" class="action-badge action-unknown">&#8212;</div>
       <div class="dl">
-        <div class="dl-item"><span class="dk" data-help-title="Dawn viable" data-help="Will the battery still be above the resilience floor at sunrise without grid help?">Dawn viable</span><span class="dv" id="dec-dawn">&#8212;</span></div>
-        <div class="dl-item"><span class="dk" data-help-title="SOC at dawn" data-help="Projected battery energy at next sunrise, stepped through tonight's hourly consumption profile.">SOC at dawn</span><span class="dv" id="dec-soc-dawn">&#8212;</span></div>
+        <div class="dl-item"><span class="dk" data-help-title="Lasts until sunrise" data-help="Will the battery stay above its reserve until the sun comes up? When the plan ahead reaches sunrise this counts any charge planned before then. When it stops short of sunrise, tonight's charge is left out, so it says yes if the battery lasts even without it, and otherwise that it is not known yet. For an hour or two each morning, until Octopus has sent tomorrow’s prices, it often says not known yet.">Lasts until sunrise</span><span class="dv" id="dec-dawn">&#8212;</span></div>
+        <div class="dl-item"><span class="dk" data-help-title="Battery at sunrise" data-help="How much should be in the battery when the sun next comes up, from the plan ahead. When the plan stops short of sunrise the figure is a simpler sum, which leaves out any charge still to come, and the line under it says so. For an hour or two each morning, until Octopus has sent tomorrow’s prices, it often says not known yet.">Battery at sunrise</span><span class="dv" id="dec-soc-dawn">&#8212;</span></div>
+        <div class="eco-sub" id="dec-dawn-when" style="text-align:right;margin-top:-4px" hidden></div>
       </div>
       <div class="reason" id="dec-reason">&#8212;</div>
       <div class="decision-trace" id="decision-trace">Waiting for live energy flow&#8230;</div>
@@ -752,13 +754,46 @@ const num    = DashCalc.num;
 /* DOM helpers moved to dashboards-ui.js so the hub page shares them. Aliased
    here rather than renaming several hundred call sites. */
 const setText = DashUI.setText;
-/* 3.70.2: the Dawn viable row. SigenEnergyManager sends null while it has no
-   dawn forecast to judge (5.145.2), and a bare truth test drew that as a red
-   "No". Only a real true or false gets a word and a colour. */
-function dawnVerdict(v) {
-  if (v === true)  return { text: 'Yes', cls: 'dv dawn-ok' };
-  if (v === false) return { text: 'No',  cls: 'dv dawn-warn' };
-  return { text: '\u2014', cls: 'dv' };
+/* 3.70.2: the "Lasts until sunrise" row. SigenEnergyManager sends null while
+   it has no dawn forecast to judge (5.145.2), and a bare truth test drew that
+   as a red "No". Only a real true or false gets a word and a colour. With a
+   basis sent, no verdict is "not known yet". "no-charge" leaves tonight's
+   charge out, so only its yes is a verdict. */
+function dawnVerdict(v, basis) {
+  if (v === true) return { text: 'Yes', cls: 'dv dawn-ok' };
+  if (v === false && basis !== 'no-charge') return { text: 'No', cls: 'dv dawn-warn' };
+  return { text: basis ? 'not known yet' : '\u2014', cls: 'dv' };
+}
+/* The battery at sunrise (F-027). SigenEnergyManager takes it from the plan
+   ahead and says which it is. Where the plan stops short of sunrise the basis
+   is "no-charge": tonight's charge is left out, so the figure is the answer
+   only when the battery lasts even with nothing bought. A null basis means
+   there is nothing to say. An older one sends no basis at all, and its figure
+   is the manager's own sum, which leaves out any charge still to come: on a
+   winter evening that read 0.3 kWh with the battery due to be full. */
+function dawnRow(dec, capacityKwh) {
+  const kwh = dec ? dec.soc_at_dawn_kwh : null;
+  if (typeof kwh !== 'number' || !isFinite(kwh)) {
+    // A basis with no figure: there is no sum yet for the next sunrise.
+    return { value: dec && dec.soc_at_dawn_basis ? 'not known yet' : '\u2014', when: '' };
+  }
+  if (dec.soc_at_dawn_basis === null) return { value: '\u2014', when: '' };
+  let pct = dec.soc_at_dawn_pct;
+  if (typeof pct !== 'number') pct = capacityKwh > 0 ? kwh / capacityKwh * 100 : null;
+  const amount = kwh.toFixed(1) + ' kWh' + (pct === null ? '' : ', ' + Math.round(pct) + '%');
+  if (dec.soc_at_dawn_basis === 'no-charge' && dec.dawn_viable !== true) {
+    return { value: 'not known yet', when: 'without tonight\u2019s charge it would be ' + amount };
+  }
+  const words = [];
+  const ms = Date.parse(dec.dawn_at || '');
+  if (isFinite(ms)) {
+    const min = DashUI.serverNow(ms).min, h = Math.floor(min / 60), m = min % 60;
+    words.push('at ' + ((h % 12) || 12) + (m ? ':' + (m < 10 ? '0' : '') + m : '') + (h < 12 ? 'am' : 'pm'));
+  }
+  if (dec.soc_at_dawn_basis === 'no-charge') words.push('even without tonight\u2019s charge');
+  else if (dec.soc_at_dawn_basis !== 'plan') words.push('not counting any charge still to come');
+  else if (dec.soc_at_dawn_after_charge === true) words.push('after the 2am charge');
+  return { value: amount, when: words.join(', ') };
 }
 function esc(t) { return DashUI.esc(t); }   // v3.25.0: escapes quotes too
 
@@ -776,10 +811,22 @@ const heroFlow = DashUI.flowDiagram(document.getElementById('flow-mount'), { idP
    the residual (`loss`) instead of dropping it, so the SOLAR node is never
    drawn taller than the ribbons leaving it. */
 let _skSig = null;
+/* Draws from the last status and the inverter's daily counters. Also called
+   when the half hours arrive, which may be after the first status. */
+function redrawSankey() {
+  if (!_lastStatus) return;
+  const inv = _findInverter();
+  const invDay = inv ? DashCalc.dailyStates(inv.states) : null;
+  renderSankey(_lastStatus.today_summary,
+               invDay ? num(invDay.batteryDailyChargeKwh) : null,
+               invDay ? num(invDay.batteryDailyDischargeKwh) : null);
+}
 function renderSankey(summary, chg, dis) {
   const svg = document.getElementById('sankey-svg');
   if (!svg || !summary) return;
-  const f = DashCalc.computeFlows(summary, chg, dis);
+  /* Split half hour by half hour from the history the charts already hold,
+     when it covers enough of today (F-026). */
+  const f = DashCalc.computeDayFlows(summary, chg, dis, _solSlots, _serverClock().todayStr, BATTERY_KWH);
   const sig = JSON.stringify(f);
   if (sig === _skSig) return;
   _skSig = sig;
@@ -797,7 +844,8 @@ function renderSankey(summary, chg, dis) {
      battery's round-trip loss plus inverter conversion — about 1.9 kWh on
      35 kWh generated. Without it the SOLAR node stood taller than everything
      leaving it and nothing on the page explained why. */
-  const lossVal = haveBat ? f.loss : 0;
+  // Under the 0.05 the note ignores, a LOSSES node read "0.0 kWh".
+  const lossVal = haveBat && f.loss > 0.05 ? f.loss : 0;
   const sinks = [
     { key: 'batc',  name: 'BATTERY', val: haveBat ? f.chg : 0, col: cssVar('--bat', '#1f8a5c') },
     { key: 'load',  name: 'LOAD',    val: f.home, col: cssVar('--home-load', '#b8409e') },
@@ -896,7 +944,9 @@ function renderSankey(summary, chg, dis) {
       if (f.unmet > 0.05) {
         t += ' ' + f.unmet.toFixed(1) + ' kWh of use could not be traced to a source, which means the counters disagree.';
       }
-      t += ' The split between ribbons is a best fit from the daily totals, not a metered figure.';
+      t += f.bySlot
+        ? ' The split between ribbons is worked out half hour by half hour and matched to the day\u2019s totals, not a metered figure.'
+        : ' The split between ribbons is a best fit from the daily totals, not a metered figure.';
       note.textContent = t;
     }
   }
@@ -1353,11 +1403,15 @@ function drawStatus(d) {
     const bar = document.getElementById('hs-pv-bar');
     if (bar && fc) bar.style.width = Math.max(0, Math.min(100, (s.pv_kwh / fc) * 100)) + '%';
   }
-  if (d.economics && d.economics.today && d.economics.today.solar_benefit_gbp != null) {
-    const v = d.economics.today.solar_benefit_gbp;
-    const el = document.getElementById('hs-benefit');
-    tweenNumber(el, Math.abs(v), { decimals: 2, prefix: v < 0 ? '−£' : '£', duration: 700 });
-    el.style.color = v < 0 ? 'var(--bad)' : 'var(--on-color)';
+  const saved = d.economics && d.economics.today ? d.economics.today.solar_benefit_gbp : null;
+  const savedEl = document.getElementById('hs-benefit');
+  if (saved === null || saved === undefined) {
+    savedEl.textContent = '—';
+    delete savedEl.dataset._val;
+    savedEl.style.color = '';
+  } else {
+    tweenNumber(savedEl, Math.abs(saved), { decimals: 2, prefix: saved < 0 ? '−£' : '£', duration: 700 });
+    savedEl.style.color = saved < 0 ? 'var(--bad)' : 'var(--on-color)';
   }
   /* An unknown SOC reads as "—" everywhere, and the ring and bar empty to a
      neutral grey rather than a red near-flat. tweenNumber coerces null to 0,
@@ -1390,11 +1444,7 @@ function drawStatus(d) {
 
 
   /* sankey — uses charge/discharge from the device poll when available */
-  const inv = _findInverter();
-  const invDay = inv ? DashCalc.dailyStates(inv.states) : null;
-  const chg = invDay ? num(invDay.batteryDailyChargeKwh) : null;
-  const dis = invDay ? num(invDay.batteryDailyDischargeKwh) : null;
-  renderSankey(s, chg, dis);
+  redrawSankey();
 
   /* decision */
   const action = (d.decision && d.decision.action) || 'unknown';
@@ -1405,10 +1455,13 @@ function drawStatus(d) {
   badge.className = 'action-badge ' + (ACTION_CLASS[action] || 'action-unknown');
   if (d.decision) {
     const dawnEl = document.getElementById('dec-dawn');
-    const dawn = dawnVerdict(d.decision.dawn_viable);
+    const dawn = dawnVerdict(d.decision.dawn_viable, d.decision.soc_at_dawn_basis);
     dawnEl.textContent = dawn.text;
     dawnEl.className = dawn.cls;
-    setText('dec-soc-dawn', d.decision.soc_at_dawn_kwh != null ? d.decision.soc_at_dawn_kwh.toFixed(1) + ' kWh' : '—');
+    const rise = dawnRow(d.decision, BATTERY_KWH);
+    setText('dec-soc-dawn', rise.value);
+    const whenEl = document.getElementById('dec-dawn-when');
+    if (whenEl) { whenEl.hidden = !rise.when; whenEl.textContent = rise.when; }
     setText('dec-reason', (fxNow && fxNow.status) ? 'Flux: ' + fxNow.status : (d.decision.reason || '—'));
   }
   renderDecisionTrace(d);
@@ -1810,6 +1863,12 @@ function renderEconomics(prefix, econ) {
     tweenNumber(benefitEl, Math.abs(v), { decimals: 2, prefix: v < 0 ? '−£' : '£', duration: 700 });
     benefitEl.classList.toggle('eco-neg', v < 0);
   }
+  const battEl = document.getElementById(prefix + 'batt');
+  if (battEl) {
+    const words = DashCalc.batteryPart(econ).words;
+    battEl.hidden = !words;
+    battEl.textContent = words;
+  }
   setText(prefix + 'import', fmtGbp(econ.import_cost_gbp));
   setText(prefix + 'export', fmtGbp(econ.export_revenue_gbp));
   const netEl = document.getElementById(prefix + 'net');
@@ -1886,6 +1945,7 @@ async function refreshCharts() {
     const d = await r.json();
     const slots = d.slots || [];
     _solSlots = slots;
+    redrawSankey();
     renderSolarProgress();
     renderSolarHours();
     renderSocSparkline(slots);
@@ -2192,15 +2252,7 @@ async function refreshDevices() {
     renderBattHealth();
     // Its own try: a fault drawing one card must not blank the other.
     try { renderCharger(); } catch (e) { console.warn('car charger card:', e); }
-    if (_lastStatus) {
-      const inv = _findInverter();
-      if (inv) {
-        const invDay = DashCalc.dailyStates(inv.states);
-        renderSankey(_lastStatus.today_summary,
-                     num(invDay.batteryDailyChargeKwh),
-                     num(invDay.batteryDailyDischargeKwh));
-      }
-    }
+    redrawSankey();
   } catch (_) { /* optional */ }
 }
 function _bhTile(lab, val, sub, cls) {

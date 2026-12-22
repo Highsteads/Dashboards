@@ -90,7 +90,7 @@ checkEq(T.hoursWords(0.3), "about 20 minutes", "minutes of backup");
     checkEq(v.title, "Battery 61%", "battery title");
     checkEq(v.sub, "21 of 35 kWh stored", "stored energy");
     checkEq(text(v)[0], "Running the house on its own, and the solar is charging it at 1.6 kW.", "what it is doing");
-    check(text(v).includes("It should last until the sun comes up, with about 16 kWh (45%) left at dawn."), "dawn");
+    check(text(v).includes("It should last until the sun comes up, with about 16 kWh (45%) left at dawn, not counting any charge still to come."), "dawn");
     check(text(v).some(t => /^In a power cut it would run the house for about 26 hours at the 763 W it is using now\.$/.test(t)), "backup time");
     check(text(v).includes("Health 100%, as good as new; cells between 14 and 19 degrees, all four packs evenly matched."), "health");
     check(text(v).includes("Today it has taken in 16 kWh and given out 4.4 kWh."), "today");

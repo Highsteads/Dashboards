@@ -50,7 +50,30 @@ if (fn !== null) {
     }
 }
 check(!src.includes("d.decision.dawn_viable ?"), "update() has no bare truth test on dawn_viable");
-check(src.includes("dawnVerdict(d.decision.dawn_viable)"), "update() reads the verdict through dawnVerdict");
+check(src.includes("dawnVerdict(d.decision.dawn_viable, d.decision.soc_at_dawn_basis)"),
+      "update() reads the verdict through dawnVerdict, with the basis");
+
+// The row is "Lasts until sunrise" (22-12-2026). With a basis sent, a null is
+// "not known yet". With none sent, or a null one, it stays a dash.
+check(/>Lasts until sunrise</.test(src) && !/Dawn viable/.test(src), "the row and its help are named in plain words");
+if (fn !== null) {
+    const v = vm.runInNewContext(`(${fn})`);
+    const said = (value, basis) => [v(value, basis).text, v(value, basis).cls];
+    const rows = [
+        [true,  "plan",      "Yes",           "dv dawn-ok"],
+        [false, "plan",      "No",            "dv dawn-warn"],
+        [true,  "no-charge", "Yes",           "dv dawn-ok"],
+        [null,  "no-charge", "not known yet", "dv"],
+        [false, "no-charge", "not known yet", "dv"],
+        [null,  "plan",      "not known yet", "dv"],
+        [null,  null,        "\u2014",        "dv"],
+        [null,  undefined,   "\u2014",        "dv"],
+        [false, undefined,   "No",            "dv dawn-warn"],
+    ];
+    for (const [value, basis, text, cls] of rows) {
+        eqLabelFirst(`${value} with basis ${basis}`, said(value, basis), [text, cls]);
+    }
+}
 
 // ── the Flow page's battery pop-up ─────────────────────────────────────────
 const ctx = { window: {}, console, Date, Math, JSON };
@@ -64,11 +87,11 @@ const dawnLine = dec => (P.batteryView({ ...base, decision: dec }, NOW).lines.fi
 checkEq(dawnLine({ action: "vpp_export", dawn_viable: null, soc_at_dawn_kwh: null }), null,
         "no forecast and no verdict: no dawn line at all");
 checkEq(dawnLine({ action: "self_consumption", dawn_viable: true, soc_at_dawn_kwh: 15.9 }).text,
-        "It should last until the sun comes up, with about 16 kWh (45%) left at dawn.", "yes is still said");
+        "It should last until the sun comes up, with about 16 kWh (45%) left at dawn, not counting any charge still to come.", "yes is still said");
 checkEq(dawnLine({ action: "start_import", dawn_viable: false, soc_at_dawn_kwh: 2 }).tone, "warn", "no is still a warning");
 // A figure with no verdict beside it: give the figure, promise nothing.
 const bare = dawnLine({ action: "self_consumption", dawn_viable: null, soc_at_dawn_kwh: 15.9 });
-checkEq(bare.text, "About 16 kWh (45%) is expected to be left at dawn.", "a figure without a verdict makes no promise");
+checkEq(bare.text, "About 16 kWh (45%) is expected to be left at dawn, not counting any charge still to come.", "a figure without a verdict makes no promise");
 checkEq(bare.tone, "", "and is not a warning");
 
 done();
