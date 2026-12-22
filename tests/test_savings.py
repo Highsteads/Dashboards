@@ -564,3 +564,42 @@ def test_page_action_menu_and_settings_agree():
     M, _ = mods()
     for key in list(M.SAVINGS_NUMBERS) + ["installDate"]:
         assert f"{key}:" in settings, key
+
+
+# ---- 9: a gap in the half hours loses nothing (3.108.0) ----------------------
+
+def test_half_hours_are_scaled_to_the_days_own_totals():
+    s = day_slots("2026-06-01", *NO_BATTERY)
+    out = model([record("2026-06-01", s)], s[4:]).summary()
+    assert out["energy"]["home"] == 24.0 and out["energy"]["pv"] == 24.0
+    assert out["energy"]["imp"] == 12.0 and out["energy"]["exp"] == 12.0
+
+
+def test_a_quantity_the_day_did_not_read_is_left_as_the_half_hours_have_it():
+    s = day_slots("2026-06-01", *NO_BATTERY)
+    for extra in ({"energy_partial": True}, {"energy_unknown": ["home"]}, {"home_kwh": None}):
+        out = model([record("2026-06-01", s, **extra)], s[4:]).summary()
+        assert out["energy"]["home"] == 22.0, extra
+    # Only the one that was not read: the rest of the day is still scaled.
+    out = model([record("2026-06-01", s, energy_unknown=["home"])], s[4:]).summary()
+    assert out["energy"]["pv"] == 24.0
+
+
+def test_a_day_total_with_empty_half_hours_is_shared_between_them():
+    s = day_slots("2026-06-01", (0.0, 0.5, 0.5, 0.0), (0.0, 0.5, 0.5, 0.0))
+    for x in s:
+        x["import_kwh"] = 0.0
+    out = model([record("2026-06-01", s, grid_import_kwh=24.0)], s).summary()
+    assert out["energy"]["imp"] == 24.0
+    assert out["steps"]["paid"] == pytest.approx(24 * 0.15 + 0.50)
+
+
+def test_the_battery_is_scaled_only_when_every_half_hour_has_a_reading():
+    M, _ = mods()
+    s = day_slots("2026-06-01", *NO_BATTERY)
+    for x in s:
+        x["charge_kwh"], x["discharge_kwh"] = 0.25, 0.0
+    rec = record("2026-06-01", s, battery_charge_kwh=24.0)
+    assert sum(x["charge_kwh"] for x in M.fit_to_day(s, rec)) == pytest.approx(24.0)
+    s[0]["charge_kwh"] = None
+    assert [x["charge_kwh"] for x in M.fit_to_day(s, rec)] == [x["charge_kwh"] for x in s]

@@ -391,6 +391,7 @@
         ' against Octopus\'s ' + gbp(p.billCheck.octopus) + (p.billCheck.octopus < 0 ? ' in credit' : '') +
         ', ' + gbp(gap) + ' apart, which is how far to trust the days Octopus has not billed yet.');
     }
+    lines.push('Each day\'s half hours are scaled to that day\'s own totals, so a gap in them loses nothing.');
     lines.push('Electricity only: gas is not counted. Battery wear is not counted either.');
     if (d.rates && d.rates.fetched) {
       var when = new Date(d.rates.fetched * 1000);

@@ -47,7 +47,7 @@ On the **Settings** page, under **Savings**, enter what the system cost, the dat
 
 ## Where the numbers come from
 
-- **Energy** comes from SigenEnergyManager: its daily records, and its half-hourly records for the half-by-half-hour sums.
+- **Energy** comes from SigenEnergyManager: its daily records, and its half-hourly records for the half-by-half-hour sums. Each day's half hours are scaled to that day's own totals, so a gap in them loses nothing.
 - **Standard prices** are Octopus's own published Flexible Octopus and Outgoing Octopus prices for your region, read from Octopus's public price list (no account needed, only the region letter) and kept for a day. If Octopus cannot be reached, the last copy is used and the page says how old it is.
 - **Your prices** are the ones SigenEnergyManager recorded for each half hour, and Octopus's published Flux export bands while you are on Flux.
 - **Octopus's bill** is used for every day Octopus has billed. The page says how close its own sums came to Octopus's on those days, which is a fair guide to the days not billed yet.

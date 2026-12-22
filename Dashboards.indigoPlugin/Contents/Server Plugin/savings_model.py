@@ -147,6 +147,45 @@ def day_is_usable(rec):
     return abs(pv + imp - exp - home - (ch - dis)) <= BALANCE_LIMIT_KWH
 
 
+# Each half-hour field, the daily record's field for the same thing, and the
+# name the record uses in `energy_unknown` when it was not read.
+SLOT_FIELDS = (("pv_kwh", "pv_kwh", "pv"), ("home_kwh", "home_kwh", "home"),
+               ("import_kwh", "grid_import_kwh", "gridImport"),
+               ("export_kwh", "grid_export_kwh", "gridExport"),
+               ("charge_kwh", "battery_charge_kwh", "batteryCharge"),
+               ("discharge_kwh", "battery_discharge_kwh", "batteryDischarge"))
+
+
+def fit_to_day(slots, rec):
+    """Copies of a day's half hours, scaled so that they add up to the day's
+    own totals: the half hours give the shape of the day and the daily record
+    its size, so a gap in them loses nothing. A quantity the day did not read
+    in full is left as the half hours have it. The battery's two are scaled
+    only when every half hour has a reading."""
+    out = [dict(s) for s in slots]
+    if rec.get("energy_partial"):
+        return out
+    unknown = set(rec.get("energy_unknown") or ())
+    for key, day_key, name in SLOT_FIELDS:
+        want = _num(rec.get(day_key))
+        if want is None or want < 0 or name in unknown:
+            continue
+        got = [_num(s.get(key)) for s in out]
+        if name.startswith("battery") and None in got:
+            continue
+        have = [max(v or 0.0, 0.0) for v in got]
+        total = sum(have)
+        if total > 0:
+            have = [v * want / total for v in have]
+        elif want > 0 and out:
+            have = [want / len(out)] * len(out)
+        else:
+            continue
+        for s, v in zip(out, have):
+            s[key] = v
+    return out
+
+
 # ---------------------------------------------------------------- model ----
 
 def _empty_day(d):
@@ -316,7 +355,7 @@ class SavingsModel:
             seen = [v for v in seen if v is not None]
             day_rate = sum(seen) / len(seen) if seen else None
         cap = self.capacity
-        for s in slots:
+        for s in fit_to_day(slots, rec):
             pv = max(_num(s.get("pv_kwh")) or 0.0, 0.0)
             home = max(_num(s.get("home_kwh")) or 0.0, 0.0)
             imp = max(_num(s.get("import_kwh")) or 0.0, 0.0)
