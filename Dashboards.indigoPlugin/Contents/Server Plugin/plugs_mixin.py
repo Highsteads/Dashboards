@@ -217,17 +217,21 @@ class PlugsMixin:
         _payload, _reply = self._request_body(action)
         if _reply:
             return _reply
-        # The marks are part of the key, so a save shows on the next request.
-        links = self._fed_by()
-        key = f"plugCosts {sorted(links.items())}" if links else "plugCosts"
-        state, result = self._offpath_get(key, self._plug_costs, PLUGS_TTL,
-                                          wait=PLUGS_WAIT, lane="plugs")
+        state, result = self._plug_report()
         if state == "fresh":
             return self._evo_reply(result)
         if state == "failed":
             self.logger.warning(f"[Plugs] adding up the plugs failed: {result}")
             return self._evo_reply({"ok": False, "error": str(result)}, status=500)
         return self._evo_reply({"ok": False, "pending": True, "error": "still adding it up"}, status=503)
+
+    def _plug_report(self):
+        """(state, build_report's reply) from the off-path pool. The Plugs page
+        and the Air page ask through here, so there is one sum between them."""
+        # The marks are part of the key, so a save shows on the next request.
+        links = self._fed_by()
+        key = f"plugCosts {sorted(links.items())}" if links else "plugCosts"
+        return self._offpath_get(key, self._plug_costs, PLUGS_TTL, wait=PLUGS_WAIT, lane="plugs")
 
     # ---- the meters ------------------------------------------------------
 
@@ -462,14 +466,27 @@ class PlugsMixin:
                 # and so is any day that ended before the first one (rows[0] is
                 # it, when there is none before the window).
                 if rows:
-                    got = C.daily_kwh(C.slices_for(rows, kind), starts[first_i:])
+                    slices = C.slices_for(rows, kind)
+                    if kind == "daily":
+                        # The first reading of a day's running total has nothing
+                        # before it to be measured from, and is use since midnight.
+                        lead = C.first_reading_slice(rows, starts[first_i])
+                        if lead:
+                            slices = [lead] + slices
+                    got = C.daily_kwh(slices, starts[first_i:])
                     for j, kwh in enumerate(got):
                         i = first_i + j
                         end = starts[i + 1] if i + 1 < len(starts) else now
                         values[i] = None if rows[0][0] >= end else kwh
-                if values[-1] is None and kind == "daily":
-                    try:                                  # no history: the plug's own count
-                        values[-1] = round(float(dev.states[state]), 4)
+                # Today can only be counted short: the logged figure after a gap in
+                # the logging, the plug's own after a restart. So the larger of the
+                # two, unless the plug says its count belongs to another day.
+                if kind == "daily":
+                    try:
+                        if str(dev.states.get("energyDate") or "") in ("", today.isoformat()):
+                            own = round(float(dev.states[state]), 4)
+                            if values[-1] is None or own > values[-1]:
+                                values[-1] = own
                     except (KeyError, TypeError, ValueError):
                         pass
                 for i in unrecorded:

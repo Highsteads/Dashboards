@@ -26,8 +26,7 @@
 import json
 import os
 import re
-import types
-from datetime import datetime
+from datetime import date, datetime
 import xml.etree.ElementTree as ET
 from unittest.mock import MagicMock
 
@@ -406,41 +405,37 @@ def test_cost_pence():
     assert C.cost_pence(0.0705, None) is None and C.cost_pence(None, 15.0) is None
 
 
-class _Vars(dict):
-    def __getitem__(self, key):
-        return types.SimpleNamespace(value=dict.__getitem__(self, key))
+PLUG_ID = 566451865
+CHEAP = (15.473, 120, 300)
 
 
-def energy_rig(monkeypatch, plug_props=True, spans=REAL_SPANS):
+def energy_rig(monkeypatch, plug_props=True, kwhs=None, rates=None, answering=True, state="fresh"):
+    """A purifier on a plug, and the Plugs page's own report standing in for the
+    history: the Air page shows that plug's row and works nothing out itself."""
     plugin = load_plugin_module()
+    import plugs_mixin
     p = bare_plugin()
     pur = _dev(4100, "Bedroom Purifier")
-    pur.globalProps = {LEVOIT: {"powerPlug": "566451865"} if plug_props else {}}
-    plug = _dev(566451865, "Air Purifier Plug", plugin_id="com.clives.indigoplugin.shellydirect", type_id="shellyRelay")
+    pur.globalProps = {LEVOIT: {"powerPlug": str(PLUG_ID)} if plug_props else {}}
+    plug = _dev(PLUG_ID, "Air Purifier Plug", plugin_id="com.clives.indigoplugin.shellydirect", type_id="shellyRelay")
     plug.states = {"energyKwhToday": 0.0705, "powerWatts": 4.2}
     monkeypatch.setattr(plugin.indigo, "devices", _Devices({d.id: d for d in (pur, plug)}), raising=False)
-    monkeypatch.setattr(plugin.indigo, "variables", _Vars({"elec_rates_today_json": spans} if spans else {}),
-                        raising=False)
     p._evo_reply = lambda payload, status=200: {"status": status, "content": json.dumps(payload)}
     p.logger = MagicMock()
-    p._offpath_get = lambda key, producer, ttl, wait=None: ("fresh", producer())
-    # Every energy test places its readings between midnight and "now". Run
-    # just after midnight (00:02 on 14-Dec-2026) that gap was a minute, a
-    # reading of 0.8 kWh in it was rightly judged impossible and dropped, and
-    # the test failed. So the clock is pinned to midday on a fixed day, for the
-    # plugin and for the test's own arithmetic alike.
-    import time as _time
-    import sys as _sys
-    frozen = _time.mktime((2026, 12, 10, 12, 0, 0, 0, 0, -1))
+    p.cfg_store = {}
+    if kwhs is None:
+        kwhs = [0.1, 0.1, 0.1, 0.1, 0.1, 0.65, 0.37]
+    starts = plugs_mixin.day_starts(date(2026, 12, 10), days=len(kwhs))
+    rates = [CHEAP] * len(kwhs) if rates is None else rates
+    report = plugs_mixin.build_report(
+        [{"id": PLUG_ID, "name": "Air Purifier Plug", "kwh": kwhs, "answering": answering}],
+        starts, rates, starts[-1] + 43200)
+    p.asked = []
 
-    class _Noon(datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return datetime.fromtimestamp(frozen, tz)
-
-    monkeypatch.setattr(_time, "time", lambda: frozen)
-    monkeypatch.setattr(plugin, "datetime", _Noon)
-    monkeypatch.setattr(_sys.modules[__name__], "datetime", _Noon)
+    def offpath(key, producer, ttl, wait=None, lane=None):
+        p.asked.append((key, lane))
+        return state, (report if state == "fresh" else None)
+    p._offpath_get = offpath
     return p
 
 
@@ -449,45 +444,54 @@ def energy(p, body):
     return reply["status"], json.loads(reply["content"])
 
 
-def test_energy_today_and_week_at_the_cheap_rate(monkeypatch, london):
+def test_energy_is_the_plugs_pages_own_figure(monkeypatch):
     p = energy_rig(monkeypatch)
-    import time as _t
-    now = _t.time()
-    today0 = _t.mktime(datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timetuple())
-    rows = [(int(today0 - 3 * 86400), 0.10), (int(today0 - 3 * 86400 + 600), 0.20),   # 0.1 kWh three days ago
-            (int(today0 - 600), 0.65), (int(today0 - 60), 0.70),                        # yesterday: 0.70 in all
-            (int(today0 + 0.25 * (now - today0)), 0.30), (int(today0 + 0.5 * (now - today0)), 0.02),
-            (int(today0 + 0.75 * (now - today0)), 0.07)]                                 # today: 0.30, plug restarts, 0.07 more
-    # (today's rows sit between midnight and now, so the test also holds in the first two hours after midnight)
-    p._energy_today_rows = lambda plug_id, start: rows
     status, body = energy(p, {"deviceId": 4100})
-    assert status == 200 and body["plug"] == {"id": 566451865, "name": "Air Purifier Plug"}
-    # Today from the history, not the plug's 0.0705: the plug restarted, which
-    # starts its own counter again (seen live 24-10-2026), so the history's
-    # 0.30 before the restart and 0.07 after it is the real figure.
+    assert status == 200 and body["plug"] == {"id": PLUG_ID, "name": "Air Purifier Plug"}
     assert body["today"] == {"kwh": 0.37, "pence": round(0.37 * 15.473, 2)}
-    # Yesterday's first reading after a gap is energy since ITS midnight (0.65),
-    # then 0.05 more; three days ago adds 0.1.
-    # Since 3.73.13 the week's first reading (0.10, with nothing before it) is
-    # counted too, as the use since its own midnight; it used to be dropped.
-    assert body["week"]["kwh"] == round(0.1 + 0.1 + 0.65 + 0.05 + 0.37, 4)
-    assert body["week"]["pence"] == round(body["week"]["kwh"] * 15.473, 2)
+    assert body["week"]["kwh"] == round(0.5 + 0.65 + 0.37, 3) and body["week"]["since"] is None
+    assert body["week"]["unpriced"] is False
     assert body["rate"] == {"pence": 15.47, "words": "15.5p a unit, the 2am to 5am rate"}
+    # The same job, on the same lane, as the Plugs page asks for.
+    assert p.asked == [("plugCosts", "plugs")]
 
 
-def test_energy_says_when_history_starts_part_way_through_the_week(monkeypatch, london):
-    p = energy_rig(monkeypatch)
-    import time as _t
-    p._energy_today_rows = lambda plug_id, start: [(int(_t.time() - 7200), 0.05), (int(_t.time() - 60), 0.07)]
+def test_the_week_is_each_day_at_its_own_rate(monkeypatch):
+    p = energy_rig(monkeypatch, kwhs=[1.0, 1.0], rates=[(10.0, 120, 300), (20.0, 120, 300)])
     _, body = energy(p, {"deviceId": 4100})
-    assert body["week"]["since"]                     # a weekday and a date
+    assert body["week"]["pence"] == 30.0
 
 
-def test_energy_without_history_uses_the_plugs_own_today(monkeypatch):
-    p = energy_rig(monkeypatch)
-    p._energy_today_rows = lambda plug_id, start: []
+def test_energy_says_when_history_starts_part_way_through_the_week(monkeypatch):
+    p = energy_rig(monkeypatch, kwhs=[None] * 25 + [None, None, None, 0.1, 0.2])
     _, body = energy(p, {"deviceId": 4100})
-    assert body["today"]["kwh"] == 0.0705 and body["week"] is None
+    assert body["week"]["since"] == "Wednesday 9 December"
+
+
+def test_a_day_with_no_price_is_said(monkeypatch):
+    p = energy_rig(monkeypatch, kwhs=[1.0, 1.0], rates=[None, CHEAP])
+    _, body = energy(p, {"deviceId": 4100})
+    assert body["week"]["unpriced"] is True and body["week"]["kwh"] == 2.0
+
+
+def test_a_plug_that_is_not_answering_has_no_today(monkeypatch):
+    p = energy_rig(monkeypatch, answering=False)
+    _, body = energy(p, {"deviceId": 4100})
+    assert body["today"] is None and body["week"]["kwh"] == 1.52
+
+
+def test_a_plug_the_plugs_page_does_not_list_has_no_figures(monkeypatch):
+    p = energy_rig(monkeypatch)
+    import plugin
+    plugin.indigo.devices[4100].globalProps = {LEVOIT: {"powerPlug": "4100"}}
+    _, body = energy(p, {"deviceId": 4100})
+    assert body["today"] is None and body["week"] is None and body["plug"]["id"] == 4100
+
+
+def test_energy_still_being_added_up_says_so(monkeypatch):
+    p = energy_rig(monkeypatch, state="pending")
+    status, body = energy(p, {"deviceId": 4100})
+    assert status == 503 and body["pending"] is True
 
 
 def test_energy_without_a_plug_is_not_an_error(monkeypatch):
@@ -496,10 +500,10 @@ def test_energy_without_a_plug_is_not_an_error(monkeypatch):
 
 
 def test_energy_without_prices_gives_kwh_only(monkeypatch):
-    p = energy_rig(monkeypatch, spans=None)
-    p._energy_today_rows = lambda plug_id, start: []
+    p = energy_rig(monkeypatch, kwhs=[0.0705], rates=[None])
     _, body = energy(p, {"deviceId": 4100})
-    assert body["today"] == {"kwh": 0.0705, "pence": None} and body["rate"] is None and body["week"] is None
+    assert body["today"]["kwh"] == pytest.approx(0.0705, abs=0.001) and body["today"]["pence"] is None
+    assert body["rate"] is None
 
 
 def test_energy_refuses_other_devices(monkeypatch):
@@ -516,36 +520,6 @@ def test_energy_action_is_declared_and_the_page_uses_it():
     assert action.get("uiPath") == "hidden" and action.find("CallbackMethod").text == "handleLevoitEnergy"
     html = open(os.path.join(PAGES, "levoit.html"), encoding="utf-8").read()
     assert 'DashUI.message("levoitEnergy"' in html and "function energyBlock(v)" in html
-
-
-def test_a_plug_first_logged_today_does_not_read_nought(monkeypatch, london):
-    """3.73.13: the first reading has nothing before it and was dropped, so a new
-    plug, or one logged again after a gap, showed 0 kWh on its first day."""
-    p = energy_rig(monkeypatch)
-    import time as _t
-    now = _t.time()
-    today0 = _t.mktime(datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timetuple())
-    mid = int(today0 + 0.5 * (now - today0))
-    p._energy_today_rows = lambda plug_id, start: [(mid, 0.8)]            # the only row there is
-    _, body = energy(p, {"deviceId": 4100})
-    assert body["today"]["kwh"] == 0.8
-    assert body["week"]["kwh"] == 0.8 and body["week"]["since"]
-
-
-def test_the_higher_of_the_two_counts_is_todays(monkeypatch, london):
-    """The logged count can fall short after a gap in the logging, the plug's own
-    after a restart. The logged one used to win even when it was the lower."""
-    p = energy_rig(monkeypatch)
-    import time as _t
-    now = _t.time()
-    today0 = _t.mktime(datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timetuple())
-    # Logged: 0.02 then 0.03 today (0.03 in all). The plug itself says 0.0705.
-    p._energy_today_rows = lambda plug_id, start: [(int(today0 - 600), 0.5),
-        (int(today0 + 0.4 * (now - today0)), 0.02), (int(today0 + 0.6 * (now - today0)), 0.03)]
-    _, body = energy(p, {"deviceId": 4100})
-    assert body["today"]["kwh"] == 0.0705
-    # Yesterday's one reading (0.5 by ten to midnight) is in the week as well.
-    assert body["week"]["kwh"] == round(0.5 + 0.0705, 4), "and the week is not left short of today"
 
 
 def test_a_first_reading_that_cannot_be_a_days_use_is_left_out():

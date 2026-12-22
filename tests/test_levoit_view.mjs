@@ -184,4 +184,16 @@ const core400 = card(caseStates("Core 400S"));
 check("a Core 400S card has both rows and counts to 4",
       core400.includes(">Mode<") && core400.includes("Fan speed") && core400.includes("speed 2 of 4."));
 
+// A week with a day at no known price has only part of a price: show the energy.
+vm.runInContext("const _energy = {}; var window = {}; function esc(s) { return String(s); }\n" + pageFunction("money") + "\n" + pageFunction("kwh")
+    + "\n" + pageFunction("energyBlock"), ctx);
+const reply = unpriced => ({ plug: { id: 5, name: "Plug" }, today: null, rate: null,
+    week: { kwh: 2.5, pence: 30, since: null, unpriced } });
+vm.runInContext("_energy[1] = " + JSON.stringify(reply(true)), ctx);
+const part = vm.runInContext("energyBlock({ id: 1 })", ctx);
+check("an unpriced week shows its energy", part.includes(">2.5 kWh<") && !part.includes("30p"), part);
+vm.runInContext("_energy[1] = " + JSON.stringify(reply(false)), ctx);
+const whole = vm.runInContext("energyBlock({ id: 1 })", ctx);
+check("a priced week shows the money and the energy", whole.includes(">30p<") && whole.includes("2.5 kWh"), whole);
+
 done("levoit view");

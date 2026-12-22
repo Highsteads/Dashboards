@@ -448,6 +448,8 @@
         const w = plugLive && plug.states ? parseFloat(plug.states.powerWatts) : NaN;
         const watts = isNaN(w) ? "\u2014" : (w < 10 ? w.toFixed(1) : Math.round(w)) + " W";
         const t = e.today || {}, wk = e.week;
+        // A week with a day at no known rate has only part of a price: show the energy.
+        const wkMoney = wk && !wk.unpriced ? money(wk.pence) : "";
         const note = e.rate
             ? `Priced at ${esc(e.rate.words)}, as the battery it runs from is filled then.`
             : "No tariff prices are published, so only the energy is shown.";
@@ -457,8 +459,8 @@
                 <div class="energy-cell"><div class="energy-val">${watts}</div><div class="energy-sub">now</div></div>
                 <div class="energy-cell"><div class="energy-val">${money(t.pence) || kwh(t.kwh)}</div>
                     <div class="energy-sub">today${money(t.pence) ? ", " + kwh(t.kwh) : ""}</div></div>
-                <div class="energy-cell"><div class="energy-val">${wk ? (money(wk.pence) || kwh(wk.kwh)) : "\u2014"}</div>
-                    <div class="energy-sub">${wk && wk.since ? "since " + esc(wk.since) : "last 7 days"}${wk && money(wk.pence) ? ", " + kwh(wk.kwh) : ""}</div></div>
+                <div class="energy-cell"><div class="energy-val">${wk ? (wkMoney || kwh(wk.kwh)) : "\u2014"}</div>
+                    <div class="energy-sub">${wk && wk.since ? "since " + esc(wk.since) : "last 7 days"}${wkMoney ? ", " + kwh(wk.kwh) : ""}</div></div>
             </div>
             <div class="energy-note">${note} Measured by ${esc(e.plug.name)}.</div>
         </div>`;

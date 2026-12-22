@@ -672,3 +672,57 @@ def test_the_probe_does_not_read_past_its_day(monkeypatch, tmp_path, london):
     conn = hist.connect()
     assert p._day_recorded(hist, conn, bare, starts[-3], starts[-2]) is None
     conn.close()
+
+
+# ---- one sum, used by the Plugs page and the Air page --------------------------
+
+def _daily(monkeypatch, tmp_path, rows, own, energy_date=None):
+    """The kettle plug with today's logged readings replaced by `rows` (minutes
+    past midnight, kWh) and its own counter at `own`."""
+    tmp_path = tmp_path / str(len(list(tmp_path.iterdir())))
+    tmp_path.mkdir()
+    p, M, starts = producer_rig(monkeypatch, tmp_path, date(2026, 11, 8))
+    conn = sqlite3.connect(str(tmp_path / "h.sqlite"))
+    conn.execute("DELETE FROM device_history_7 WHERE ts >= ?", (_utc(starts[-1]),))
+    for minute, kwh in rows:
+        conn.execute("INSERT INTO device_history_7 (ts, energykwhtoday) VALUES (?, ?)",
+                     (_utc(starts[-1] + minute * 60), kwh))
+    conn.commit()
+    conn.close()
+    states = {"energyKwhToday": own}
+    if energy_date is not None:
+        states["energyDate"] = energy_date
+    M.indigo.devices[7].states = states
+    return p, M, starts
+
+
+def test_a_first_reading_of_the_day_is_use_since_midnight(monkeypatch, tmp_path, london):
+    # Nothing logged before today: the first reading is today's use so far.
+    p, M, starts = _daily(monkeypatch, tmp_path, [(60, 0.3), (120, 0.5)], 0.5)
+    conn = sqlite3.connect(str(tmp_path / "0" / "h.sqlite"))
+    conn.execute("DELETE FROM device_history_7 WHERE ts < ?", (_utc(starts[-1]),))
+    conn.commit()
+    conn.close()
+    assert p._plug_costs()["plugs"][0]["today"]["kwh"] == 0.5
+
+
+def test_today_is_the_higher_of_the_log_and_the_plugs_own_count(monkeypatch, tmp_path, london):
+    p, *_ = _daily(monkeypatch, tmp_path, [(60, 0.02), (120, 0.03)], 0.0705, energy_date="2026-11-08")
+    assert p._plug_costs()["plugs"][0]["today"]["kwh"] == pytest.approx(0.0705, abs=0.001)
+    # A plug that restarted has the smaller count of the two.
+    p, *_ = _daily(monkeypatch, tmp_path, [(60, 0.3), (120, 0.01)], 0.01, energy_date="2026-11-08")
+    assert p._plug_costs()["plugs"][0]["today"]["kwh"] > 0.3
+
+
+def test_a_count_dated_another_day_is_not_todays(monkeypatch, tmp_path, london):
+    p, *_ = _daily(monkeypatch, tmp_path, [(60, 0.02), (120, 0.03)], 1.85, energy_date="2026-11-07")
+    assert p._plug_costs()["plugs"][0]["today"]["kwh"] < 0.1
+    # With no history either, there is no figure at all.
+    p, M, _ = _daily(monkeypatch, tmp_path, [], 1.85, energy_date="2026-11-07")
+
+    def no_history():
+        raise ValueError("no SQL Logger")
+    p._history = no_history
+    assert p._plug_costs()["plugs"][0]["today"]["kwh"] is None
+    M.indigo.devices[7].states["energyDate"] = ""
+    assert p._plug_costs()["plugs"][0]["today"]["kwh"] == 1.85
