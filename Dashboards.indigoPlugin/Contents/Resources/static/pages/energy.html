@@ -1531,7 +1531,8 @@ function drawStatus(d) {
   }
   const evEl = document.getElementById('sys-events');
   if (evEl && d.power_cut && Array.isArray(d.power_cut.events)) {
-    const evts = d.power_cut.events.slice(-4).reverse();
+    const evts = DashCalc.gridEventLines(d.power_cut.events, d.power_cut.ongoing,
+      (window.INDIGO_CONFIG || {}).serverTz, Date.now()).slice(0, 4);
     evEl.innerHTML = evts.length ? evts.map(e => esc(e)).join('<br>') : 'None recorded';
   }
 

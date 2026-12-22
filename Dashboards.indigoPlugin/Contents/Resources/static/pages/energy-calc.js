@@ -618,6 +618,70 @@
     return r < 10 ? r.toFixed(1) : String(Math.round(n));
   }
 
+  /* ── grid events ──
+     The plugin logs two lines a power cut, in UTC. This gives one line a cut,
+     newest first, in the house's time (`zone`, else the device's). A line it
+     cannot read is shown as it is. */
+  var GRID_LINE = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d) UTC \S+ grid (LOST|RESTORED)(?: \(duration ([\d.]+) ?(s|min|h)\))?/;
+
+  function zoneParts(ms, zone) {
+    var d = new Date(ms);
+    if (zone) {
+      try {
+        var p = {};
+        new Intl.DateTimeFormat('en-GB', { timeZone: zone, hourCycle: 'h23',
+          year: 'numeric', month: 'numeric', day: 'numeric',
+          hour: 'numeric', minute: 'numeric' }).formatToParts(d)
+          .forEach(function (x) { p[x.type] = Number(x.value); });
+        return { y: p.year, m: p.month - 1, d: p.day, h: p.hour, min: p.minute };
+      } catch (e) { /* a zone this browser does not know */ }
+    }
+    return { y: d.getFullYear(), m: d.getMonth(), d: d.getDate(),
+             h: d.getHours(), min: d.getMinutes() };
+  }
+
+  function outageWords(seconds) {
+    if (seconds < 90) return 'about a minute';
+    var mins = Math.round(seconds / 60);
+    if (mins < 60) return 'about ' + mins + ' minutes';
+    mins = Math.round(seconds / 600) * 10;
+    var h = Math.floor(mins / 60), m = mins % 60;
+    return 'about ' + h + (h === 1 ? ' hour' : ' hours') + (m ? ' ' + m + ' minutes' : '');
+  }
+
+  function gridEventLines(events, ongoing, zone, nowMs) {
+    var thisYear = zoneParts(nowMs, zone).y;
+    function when(ms) {
+      var p = zoneParts(ms, zone);
+      return WEEKDAYS[new Date(Date.UTC(p.y, p.m, p.d)).getUTCDay()] + ' ' + p.d + ' '
+        + MONTHS_SHORT[p.m] + (p.y === thisYear ? '' : ' ' + p.y) + ', '
+        + (p.h % 12 || 12) + ':' + (p.min < 10 ? '0' : '') + p.min + (p.h < 12 ? 'am' : 'pm');
+    }
+    var out = [], lostAt = null;
+    function unfinished(tail) {
+      if (lostAt !== null) out.push(when(lostAt) + ': power cut, ' + tail);
+      lostAt = null;
+    }
+    (Array.isArray(events) ? events : []).forEach(function (line) {
+      var g = GRID_LINE.exec(String(line));
+      if (!g) { out.push(String(line)); return; }
+      var ms = Date.UTC(+g[1], +g[2] - 1, +g[3], +g[4], +g[5]);
+      if (g[6] === 'LOST') {
+        unfinished('length not recorded');
+        lostAt = ms;
+        return;
+      }
+      var long = g[7] ? outageWords(Number(g[7]) * { s: 1, min: 60, h: 3600 }[g[8]]) : null;
+      if (lostAt !== null) {
+        unfinished(long ? 'back after ' + long : 'length not recorded');
+      } else {
+        out.push(when(ms) + ': power back' + (long ? ' after ' + long : ', length not recorded'));
+      }
+    });
+    unfinished(ongoing ? 'still off' : 'length not recorded');
+    return out.reverse();
+  }
+
   /* ── solar hours (v1.3): the stacked hourly chart's row model ──
 
      Marries the available sources into one 24-row model, shared by the
@@ -1425,6 +1489,7 @@
     buildSolarProgress: buildSolarProgress,
     solarTypicalRange: solarTypicalRange,
     buildSolarHours: buildSolarHours,
+    gridEventLines: gridEventLines,
     fcKwh: fcKwh,
     packBalanceText: packBalanceText,
     gridFrequencyState: gridFrequencyState,

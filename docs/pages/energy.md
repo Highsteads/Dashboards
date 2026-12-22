@@ -82,7 +82,7 @@ Then a per-array strip with each array's share of its own rating, live watts and
 until sunrise, how much should be in it then (with the time, and whether that is after the 2am charge)
 and the reasoning in the plugin's own words, the tariff, with
 tomorrow's rate and direction, and the system card — connection, VPP state, storm watch, export
-lockout, and a short log of recent grid events.
+lockout, and the last few power cuts, one line each with how long it lasted.
 
 The former Laundry and Grid Carbon card was removed in 3.69.2. Old Laundry and Carbon bookmarks open this page.
 
