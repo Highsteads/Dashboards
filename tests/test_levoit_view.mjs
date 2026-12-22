@@ -224,6 +224,13 @@ check("on a time axis over the range asked for", axis.type === "linear" && !draw
       && axis.min === (now - 24 * 3600) * 1000 && axis.max === now * 1000);
 const at = new Date(2026, 11, 21, 14, 5).getTime();
 check("a day's ticks are times", axis.ticks.callback(at) === "14:05", axis.ticks.callback(at));
+const marks = span => { const scale = { min: at - span * 3600e3, max: at, ticks: [] };
+    return { scale, build: c => { c.options.scales.x.afterBuildTicks(scale); return scale.ticks.map(t => new Date(t.value)); } }; };
+const hourly = marks(24).build(drawn);
+check("ticks stand on whole fourth hours", hourly.length === 6 && hourly.every(d => d.getMinutes() === 0 && d.getHours() % 4 === 0),
+      hourly.join());
+const daily = marks(168).build(await chart(series, 168));
+check("and on midnights over a week", daily.length === 7 && daily.every(d => d.getHours() === 0 && d.getMinutes() === 0), daily.join());
 check("the tooltip says when", drawn.options.plugins.tooltip.callbacks.title([{ parsed: { x: at } }]).includes("14:05"));
 check("a week's ticks are dates", (await chart(series, 168)).options.scales.x.ticks.callback(at) === "21/12");
 

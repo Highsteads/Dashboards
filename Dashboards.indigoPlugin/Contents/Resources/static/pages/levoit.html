@@ -528,6 +528,17 @@
                 } } } },
                 scales: {
                     x: { type: "linear", min: (now - hours * 3600) * 1000, max: now * 1000, grid: { display: false },
+                         // Whole hours or midnights: round numbers of milliseconds are odd times.
+                         afterBuildTicks: axis => {
+                             const marks = [], d = new Date(axis.min);
+                             d.setHours(hours <= 48 ? d.getHours() : 0, 0, 0, 0);
+                             while (d.getTime() <= axis.max) {
+                                 if (d.getTime() >= axis.min && (hours > 48 || d.getHours() % 4 === 0))
+                                     marks.push({ value: d.getTime() });
+                                 if (hours > 48) d.setDate(d.getDate() + 1); else d.setHours(d.getHours() + 1);
+                             }
+                             axis.ticks = marks;
+                         },
                          ticks: { maxTicksLimit: 7, color: muted, callback: v => {
                              const d = new Date(v);
                              return hours <= 48 ? clock(d) : d.getDate() + "/" + (d.getMonth() + 1); } } },
