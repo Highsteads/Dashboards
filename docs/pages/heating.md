@@ -48,9 +48,11 @@ temperature is coloured — blue when cold, amber when warm — so the grid read
 **Calling for heat.** A radiator is calling when its own call-for-heat flag is on or its heat
 demand is above nought, and the tile gives the demand where there is one: "Calling for heat, 67%".
 The count at the top, the hub, the floor plan and the room pages use the same rule. The room can
-already read at or above its setting while the radiator still calls. This is what the valve says,
-and after a setting is turned down it may go on saying it until the valve next reports, usually
-within minutes. A thermostat that reports neither is not said to be calling or not calling.
+already read at or above its setting while the radiator still calls. This is what the heating plugin
+reports for the valve, and after a setting is turned down it may go on saying it until the valve next
+reports, usually within minutes. A radiator whose reading is old, or whose valve is not answering, is
+not counted, and its card says neither "Calling" nor "Not calling". A thermostat that reports neither
+a flag nor a demand is not said to be calling or not calling either.
 
 **Footer.** Last update and the refresh cadence.
 

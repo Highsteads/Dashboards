@@ -333,7 +333,9 @@
      they are: the tile used to want the room 0.2 degrees under its setting
      too, and hid a radiator that was asking. The flag is read from the states
      first and the device second: the room page's old copy read only the second
-     and missed it on every RAMSES zone. */
+     and missed it on every RAMSES zone. A radiator that cannot be believed now
+     is not calling: not answering, behind a gateway that has gone, or with an
+     old reading, whose flag and demand are as old. now is for stale(). */
   /* Can this zone say whether it is calling for heat? A Z-Wave floor
      thermostat reports neither a valve nor a call-for-heat state, and was told
      "Not calling for heat" while it heated (3.73.5). */
@@ -353,9 +355,8 @@
     var n = parseFloat(s.heatDemand);
     return n >= 0 ? n : null;
   }
-  function heating(d) {
-    // Behind a gateway that has gone, the last demand stays on the device.
-    if (gatewayOff(d)) return false;
+  function heating(d, now) {
+    if (notLiveReason(d) || stale(d, now)) return false;
     var s = d.states || {};
     var valve = parseFloat(s['valve-position'] || s.valvePosition || 0);
     var hv = s.hvacHeaterIsOn !== undefined ? s.hvacHeaterIsOn : d.hvacHeaterIsOn;
@@ -436,7 +437,7 @@
     var why = unknownReason(d);
     var gwOff = !why && gatewayOff(d);
     var notLive = !!why || gwOff;
-    var hot = !notLive && heating(d);
+    var hot = heating(d);
     var valve = parseFloat(s['valve-position'] || s.valvePosition || 0);
     var humidity = parseFloat(s.humidityInput1);
     // hvacMode is the system's heat/off setting, "Heat" on every RAMSES zone,
@@ -446,7 +447,7 @@
                : why ? 'Not answering'
                : gwOff ? 'Heating gateway offline'
                : /off/i.test(d.hvacMode || '') ? 'Off'
-               : !knowsDemand(d) ? ''
+               : stale(d) || !knowsDemand(d) ? ''
                : !hot ? 'Not calling for heat'
                : demand(d) > 0 ? 'Calling for heat, ' + Math.round(demand(d)) + '%'
                : 'Calling for heat';

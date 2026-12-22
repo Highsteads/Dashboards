@@ -81,8 +81,11 @@ console.log("\nthe heating zone");
     check("an open valve is heating whatever the flag says", Z.heating(trv({ valvePosition: "40" })) === true);
     check("a radiator that says it is calling is believed, though the room is up to temperature",
           Z.heating(trv({ hvacHeaterIsOn: "True", temperature: "20" })) === true);
+    // heard a moment ago: an old reading is not calling, so a fixed date would not do
+    const t = new Date(), p2 = n => String(n).padStart(2, "0");
+    const justNow = `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())} ${p2(t.getHours())}:${p2(t.getMinutes())}:00`;
     const html = Z.render(trv({ hvacHeaterIsOn: "True", humidityInput1: "55", valvePosition: "30",
-                                 lastSeen: "2026-09-23 10:00:00" }), { name: "Hall", info: true });
+                                 lastSeen: justNow }), { name: "Hall", info: true });
     check("heating class and flame", /class="zone heating"/.test(html) && /zone-flame on/.test(html));
     check("the name the page asked for", /zone-name">Hall</.test(html));
     check("the details button when asked", /openDeviceDetails\(5\)/.test(html));

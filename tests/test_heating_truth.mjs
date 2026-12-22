@@ -193,8 +193,23 @@ console.log("\na radiator's own flag or heat demand is believed (F-126)");
     check("nor one marked offline", Z.heating(warm({ online: "false", heatDemand: 80 })) === false);
     checkEq("a radiator that is not answering keeps its words",
             words(warm({ heatDemand: 80, hvacHeaterIsOn: true }, { errorState: "unreachable" })), "Not answering");
-    const oldOne = warm({ heatDemand: -1, hvacHeaterIsOn: true, temperatureSeenEpoch: secs(NOW) - 4 * 3600 });
-    check("an old reading still says it is old", /trv-age stale/.test(Z.render(oldOne)));
+    // the smallest demands in the recorded week, and a setting held only in the states
+    checkEq("a demand of 9 counts", words(warm({ heatDemand: 9 })), "Calling for heat, 9%");
+    checkEq("and of 10", words(warm({ heatDemand: 10 })), "Calling for heat, 10%");
+    checkEq("the figure is a whole number", words(warm({ heatDemand: 66.6 })), "Calling for heat, 67%");
+    const statesOnly = { id: 32, name: "Porch", states: { temperatureInput1: 19, setpointHeat: 18, heatDemand: 25 } };
+    check("a setting held only in the states is a radiator's setting", Z.heating(statesOnly) === true && Z.knowsDemand(statesOnly) === true);
+
+    // warm, flagged and old: not calling, and not said either way
+    const oldOne = warm({ heatDemand: 100, hvacHeaterIsOn: true, temperatureSeenEpoch: secs(NOW) - 30 * 3600 });
+    const silent = warm({ heatDemand: 100, hvacHeaterIsOn: true, trvStatus: "silent" });
+    for (const [what, d] of [["an old reading", oldOne], ["a silent valve", silent]]) {
+        check(what + " is not calling", Z.heating(d) === false && !lit(d));
+        check("and its tile says neither calling nor not calling", !/calling for heat/i.test(Z.render(d)), words(d));
+        check("and says why instead", /trv-age stale/.test(Z.render(d)));
+    }
+    check("age is judged at the time the floor plan asks about", Z.heating(warm({ heatDemand: 50 }), NOW + 4 * 3600 * 1000) === false);
+    check("a radiator that is not answering is not calling", Z.heating(warm({ heatDemand: 80 }, { errorState: "unreachable" })) === false);
 
     // the boiler relay carries a heat demand too, and is not a radiator
     const relay = { id: 40, name: "Boiler Relay", enabled: true, states: { heatDemand: 100, relayStatus: "on", onOffState: true } };
