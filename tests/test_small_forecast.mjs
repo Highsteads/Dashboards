@@ -10,7 +10,8 @@ import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
                         "Resources", "static", "pages");
-const C = createRequire(import.meta.url)(path.join(PAGES, "energy-calc.js"));
+createRequire(import.meta.url)(path.join(PAGES, "energy-calc.js"));
+const C = globalThis.DashCalc;
 const read = f => fs.readFileSync(path.join(PAGES, f), "utf8");
 
 function fn(html, name) {
