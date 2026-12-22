@@ -313,9 +313,10 @@
     var best = p.best, worst = p.worst;
     return '<section class="card" aria-label="Week by week"><div class="card-title">Week by week</div>' +
       '<div class="chart-box"><canvas id="weeks-chart" role="img" aria-label="Saved each week, with the solar made"></canvas></div>' +
-      (best && worst ? '<div class="note">The best day was ' + dateWords(best.date) + ', ' + gbp(best.saved) +
-        ' saved with ' + kwh(best.pv) + ' of solar. The poorest was ' + dateWords(worst.date) + ', ' +
-        (worst.saved < 0 ? 'cost ' + gbp(worst.saved) + ' more' : gbp(worst.saved)) + ' with ' + kwh(worst.pv) + '. The line is the solar made each week, so a poor week shows whether the sky was to blame.</div>' : '') +
+      (best && worst ? '<div class="note">The best day was ' + dateWords(best.date) + ', ' +
+        (best.saved < 0 ? 'cost ' + gbp(best.saved) + ' more' : gbp(best.saved) + ' saved') +
+        ' before any grid payments, with ' + kwh(best.pv) + ' of solar. The poorest was ' + dateWords(worst.date) + ', ' +
+        (worst.saved < 0 ? 'cost ' + gbp(worst.saved) + ' more' : gbp(worst.saved)) + ' before grid payments, with ' + kwh(worst.pv) + '. The line is the solar made each week, so a poor week shows whether the sky was to blame.</div>' : '') +
       '</section>';
   }
 
@@ -365,7 +366,8 @@
     var shown = showAll ? list : list.slice(0, 8);
     var rows = shown.map(function (x) {
       var what = x.kind === 'top_up' ? 'Axle top-up for ' + MONTHS[Number(x.date.split('-')[1]) - 1]
-               : (KIND[x.kind] || x.kind) + (x.label ? ' (' + esc(x.label) + ')' : '');
+               : (KIND[x.kind] || x.kind) + (x.label ? ' (' + esc(x.label) + ')' : '') +
+                 (x.paid && x.paid !== x.date ? ', paid ' + dateWords(x.paid) : '');
       return '<tr><td>' + shortDate(x.date) + '</td><td style="text-align:left">' + what + '</td><td class="hide-narrow">' +
         (x.kwh ? x.kwh.toFixed(1) + ' kWh' : '') + '</td><td' + (x.counted ? '' : ' class="muted"') + '>' +
         gbp(x.gbp) + (x.counted ? '' : '<div class="note" style="margin-top:0">not counted, ' + esc(x.why || '') + '</div>') + '</td></tr>';

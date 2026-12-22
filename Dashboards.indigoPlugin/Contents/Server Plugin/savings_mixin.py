@@ -195,7 +195,8 @@ class SavingsMixin:
             SM.RateTable(SM.octopus_intervals(rates.get("flux_export"))),
             events=hh.get("axle_payments") or [],
             credits=hh.get("free_hour_credits") or [],
-            capacity=battery.get("capacity_kwh"))
+            capacity=battery.get("capacity_kwh"),
+            waiting=hh.get("free_hour_waiting"))
         return build_reply(model, self._savings_settings(), date.today(), note)
 
     # ---- Octopus's published prices -----------------------------------------

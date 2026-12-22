@@ -171,4 +171,16 @@ check(gap(10).includes("Ten days in this period have no record at all, so they a
 check(gap(1).includes("One day in this period has no record at all, so it is not counted."), "and one reads as one");
 check(!gap(0).includes("no record at all"), "none, nothing said");
 
+// ── best and poorest are before grid payments ────────────────────────────
+const wk = V.page(reply, "all", "nokit", false);
+check(wk.includes("The best day was 30 April, £18.85 saved before any grid payments, with 64 kWh of solar."), "the best day says what it leaves out");
+check(wk.includes("The poorest was 15 November, 50p before grid payments, with 5 kWh."), "and so does the poorest");
+const lostDay = V.page(Object.assign({}, reply, { periods: { all: period({ worst: { date: "2026-11-15", saved: -1.2, pv: 4.7 } }) } }), "all", "nokit", false);
+check(lostDay.includes("cost £1.20 more before grid payments"), "a day that cost more says so");
+const paidLater = V.page(Object.assign({}, reply, { periods: { all: period({ extrasList: [
+  { date: "2026-12-13", paid: "2026-12-16", kind: "free_hour", gbp: 2.93, kwh: null, counted: true },
+  { date: "2026-12-02", paid: "2026-12-02", kind: "free_hour", gbp: 2.23, kwh: null, counted: true }] }) } }), "all", "extras", false);
+check(paidLater.includes("Octopus free hour, paid 16 December"), "a credit paid later says when");
+check(!paidLater.includes("paid 2 December"), "one paid on the day does not");
+
 done();

@@ -250,7 +250,7 @@ def _lost(k, charge, discharge, pv, home):
 def _empty_day(d):
     return {"date": d, "home": 0.0, "pv": 0.0, "imp": 0.0, "exp": 0.0,
             "nokit": 0.0, "solar": 0.0, "tariff": 0.0, "actual": 0.0, "lost": 0.0,
-            "events": 0.0, "credits": 0.0,
+            "events": 0.0, "credits": 0.0, "own_credit": 0.0,
             "direct": 0.0, "solar_stored": 0.0, "solar_exported": 0.0,
             "home_solar": 0.0, "home_grid_direct": 0.0, "home_grid_battery": 0.0,
             "batt_export": 0.0, "estimated": False, "tariff_name": "unknown",
@@ -265,13 +265,18 @@ class SavingsModel:
     cap_unit / cap_standing / std_export / flux_export: RateTables, pence.
     events:    Axle payments, [{"type", "start", "end", "pence", "kwh"}] as
                /api/halfhourly's axle_payments gives them.
-    credits:   [{"date": "YYYY-MM-DD", "pence": int}] free-hour credits.
+    credits:   [{"date": "YYYY-MM-DD", "pence": int, "for": "YYYY-MM-DD"}]
+               free-hour credits: the day paid, and the day of the free hour
+               when the battery manager knows it.
+    waiting:   dates whose free hour has not been paid yet.
     capacity:  usable battery kWh, to turn state of charge into energy.
     """
 
     def __init__(self, daily, slots, cap_unit, cap_standing, std_export,
-                 flux_export=None, events=None, credits=None, capacity=None, tz=None):
+                 flux_export=None, events=None, credits=None, capacity=None, tz=None,
+                 waiting=None):
         self.tz = tz
+        self.waiting = {str(d)[:10] for d in waiting or []}
         self.cap_unit = cap_unit
         self.cap_standing = cap_standing
         self.std_export = std_export
@@ -391,7 +396,13 @@ class SavingsModel:
             v = _num(c.get("pence"))
             d = str(c.get("date") or "")[:10]
             if v is not None and len(d) == 10:
-                self.extras.append({"date": d, "kind": "free_hour", "gbp": round(v / 100.0, 2),
+                # It belongs to the day of its free hour. Where that day is
+                # not known, or has no record, it stays on the day it was paid.
+                hour = str(c.get("for") or "")[:10]
+                if self.days.get(hour) is not None:
+                    self.days[hour]["own_credit"] += v / 100.0
+                self.extras.append({"date": hour if hour in self.days else d, "paid": d,
+                                    "kind": "free_hour", "gbp": round(v / 100.0, 2),
                                     "kwh": None, "counted": True})
         self.extras.sort(key=lambda x: x["date"])
         for x in self.extras:
@@ -654,11 +665,15 @@ class SavingsModel:
                            for d, day in self.days.items())
 
     def best_and_worst(self, start=None, end=None):
+        """The days are ranked on what their energy saved, with the credit for
+        a free hour of their own and no other money on top: a grid payment, or
+        a credit paid for another day, says nothing about the day. A day still
+        waiting for its credit is not ranked."""
         best = worst = None
         for d, day in self.days.items():
-            if (start and d < start) or (end and d > end):
+            if (start and d < start) or (end and d > end) or d in self.waiting:
                 continue
-            s = day["nokit"] - (day["actual"] - day["events"] - day["credits"])
+            s = day["nokit"] - day["actual"] + day["own_credit"]
             if best is None or s > best[1]:
                 best = (d, s, day["pv"])
             if worst is None or s < worst[1]:

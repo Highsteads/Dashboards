@@ -31,13 +31,13 @@ Each step changes one thing, so every pound lands in exactly one bar and the bar
 
 The note under the table says how much was filled this way. Days after 21 December filled from autumn ones make a cautious figure, because those weeks are usually sunnier than the ones that mirror them. Autumn days filled from spring ones may put it on the high side. If any day of the year has nothing to stand in for it, the page gives no yearly figure or payback date and says so. A new system waits most of its first year for one. Once a full year is on record, the figure is the last 365 days.
 
-**Week by week.** The saving each week as bars, with the solar made each week as a line, so a poor week shows whether the sky was to blame. A paler bar is a week with fewer than seven days in it. Under it, the best and the poorest day.
+**Week by week.** The saving each week as bars, with the solar made each week as a line, so a poor week shows whether the sky was to blame. A paler bar is a week with fewer than seven days in it. Under it, the best and the poorest day, ranked on what each day's energy saved, before any grid payments. A free-hour credit counts for the day of its free hour. A day still waiting for its credit is left out of this ranking.
 
 **Tariff by tariff.** Each tariff you have been on, its days, what it saved in all and a day, and the solar a day it had to work with.
 
 **Every kWh.** Where the house's electricity came from (solar as it was made, solar through the battery, grid through the battery, grid as it was used) and where the solar went (used straight away, stored, sold). The battery is treated as a mixed store: energy bought from the grid at night and put in the battery comes out as grid energy, not solar.
 
-**Paid on top, line by line.** Each Axle payment and Octopus free-hour credit, newest first. A referral credit from Axle is listed but not counted, because the kit did not earn it, and a payment dated on a day with no usable record is listed but not counted either.
+**Paid on top, line by line.** Each Axle payment and Octopus free-hour credit, newest first. A free-hour credit is shown on the day of its free hour, with the day it was paid when that is different. That needs a SigenEnergyManager that records the day, and otherwise the day paid is shown. A referral credit from Axle is listed but not counted, because the kit did not earn it, and a payment dated on a day with no usable record is listed but not counted either.
 
 **How this is worked out.** Which days the figures cover, and anything left out or estimated.
 

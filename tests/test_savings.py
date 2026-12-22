@@ -781,3 +781,110 @@ def test_days_with_no_record_at_all_are_counted():
     assert m.summary("2026-06-10", "2026-06-12")["noRecordDays"] == 2
     assert m.summary("2026-05-01", "2026-06-12")["noRecordDays"] == 10   # nothing before the first
     assert m.summary("2026-06-12", "2026-06-12")["noRecordDays"] == 0
+
+
+# ---- 13: a free-hour credit belongs to the day of its free hour (3.108.0) ----
+
+def four_days():
+    """Sunday 1 to Wednesday 4 November: the same sums every day."""
+    daily, slots = [], []
+    for d in ("2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04"):
+        day = day_slots(d, *NO_BATTERY)
+        slots += day
+        daily.append(record(d, day))
+    return daily, slots
+
+
+PLAIN = 5.30 - 0.86                      # what each of those days saves
+
+
+def test_a_credit_goes_to_the_day_of_its_free_hour():
+    daily, slots = four_days()
+    m = model(daily, slots, credits=[{"date": "2026-11-04", "pence": 300, "for": "2026-11-01"}])
+    saved = {d: v[0] for d, v in m.by_day().items()}
+    assert saved["2026-11-01"] == pytest.approx(PLAIN + 3.0)
+    assert saved["2026-11-04"] == pytest.approx(PLAIN)
+    best, _ = m.best_and_worst()
+    assert best["date"] == "2026-11-01" and best["saved"] == pytest.approx(PLAIN + 3.0, abs=0.01)
+    assert m.extras == [{"date": "2026-11-01", "paid": "2026-11-04", "kind": "free_hour",
+                         "gbp": 3.0, "kwh": None, "counted": True}]
+
+
+def test_a_credit_with_no_day_known_is_counted_and_never_ranked():
+    daily, slots = four_days()
+    for credit in ({"date": "2026-11-04", "pence": 300},
+                   {"date": "2026-11-04", "pence": 300, "for": None},
+                   {"date": "2026-11-04", "pence": 300, "for": "2026-10-25"}):   # no record
+        m = model(daily, slots, credits=[credit])
+        assert m.by_day()["2026-11-04"][0] == pytest.approx(PLAIN + 3.0), credit
+        assert m.summary()["credits"] == 3.0
+        best, _ = m.best_and_worst()
+        assert best["saved"] == pytest.approx(PLAIN, abs=0.01), credit
+
+
+def test_grid_payments_do_not_make_a_best_day():
+    daily, slots = four_days()
+    m = model(daily, slots, events=[{"type": "flex event", "start": "2026-11-03T18:00:00+00:00",
+                                     "pence": 2000, "kwh": -3.0}])
+    best, worst = m.best_and_worst()
+    assert best["saved"] == worst["saved"] == pytest.approx(PLAIN, abs=0.01)
+    assert m.summary()["events"] == 20.0 and m.by_day()["2026-11-03"][0] == pytest.approx(PLAIN + 20)
+
+
+def test_a_day_still_waiting_for_its_credit_is_not_ranked():
+    daily, slots = four_days()
+    # 2 November bought dearer, so it is the poorest on the figures so far.
+    for x in slots:
+        if x["start"].startswith("2026-11-02"):
+            x["import_rate_p"] = 40.0
+    assert model(daily, slots).best_and_worst()[1]["date"] == "2026-11-02"
+    m = model(daily, slots, waiting=["2026-11-02"])
+    best, worst = m.best_and_worst()
+    assert worst["date"] != "2026-11-02" and best["date"] != "2026-11-02"
+    assert m.summary()["days"] == 4                        # still in the totals
+    assert model(daily, slots, waiting=list(m.days)).best_and_worst() == (None, None)
+
+
+def built(daily, slots, extra=None, status=None, tmp=None, asked=None):
+    """The reply from _savings_build itself, with the battery manager and
+    Octopus stood in for."""
+    M, X = mods()
+    p = bare_plugin()
+    p.logger = types.SimpleNamespace(warning=lambda *a: None, debug=lambda *a: None)
+    p.cfg_store = {}
+    fields = ["start", "pv_kwh", "home_kwh", "import_kwh", "export_kwh", "soc_start",
+              "soc_end", "import_rate_p"]
+    status = status or {"tariff": {"import_side": {"tariff_code": "E-1R-AGILE-24-10-01-A"}},
+                        "battery": {"capacity_kwh": 10.0}}
+
+    def sem(path):
+        if asked is not None:
+            asked.append(path)
+        if path.startswith("daily"):
+            return {"records": daily}
+        if path == "status":
+            return status
+        return dict({"fields": fields, "rows": [[x[f] for f in fields] for x in slots]},
+                    **(extra or {}))
+
+    def rates(region, first, flux):
+        price = lambda v: [{"valid_from": "2020-01-01T00:00:00Z", "value_inc_vat": v}]
+        return {"cap_unit": price(20.0), "cap_standing": price(50.0),
+                "std_export": price(10.0), "flux_export": []}, {}
+    p._sem_json = sem
+    p._savings_rates = rates
+    return p._savings_build()
+
+
+def test_the_build_passes_the_days_of_the_credits_and_the_waiting_ones():
+    daily, slots = four_days()
+    for x in slots:
+        if x["start"].startswith("2026-11-02"):
+            x["import_rate_p"] = 40.0
+    reply = built(daily, slots, extra={
+        "free_hour_credits": [{"date": "2026-11-04", "pence": 300, "for": "2026-11-01"}],
+        "free_hour_waiting": ["2026-11-02"]})
+    allp = reply["periods"]["all"]
+    assert allp["best"]["date"] == "2026-11-01"
+    assert allp["worst"]["date"] != "2026-11-02"
+    assert allp["extrasList"][0]["paid"] == "2026-11-04"
