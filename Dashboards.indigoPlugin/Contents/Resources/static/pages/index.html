@@ -1115,7 +1115,7 @@
         // seconds before the chip says anything has gone unchecked.
         _attGraceUntil = Date.now() + 10000;
         loadSummary();
-        if (_heavyStarted) { _refreshInsights(); _refreshLogWatch(); _refreshCamHealth(); }
+        if (_heavyStarted) { _refreshInsights(); _refreshLogWatch(); _refreshCamHealth(); _refreshStringHours(); }
         _hubDecide();
     });
     window.addEventListener("pagehide", () => { _hubStopAllLive(); });
@@ -1989,14 +1989,16 @@
         } catch (_) { /* chart degrades to forecast-only — never blocks the hub */ }
     }
 
-    // Server-side "today" and minutes-of-day, from the payloads the server
-    // stamps, with the browser as the fallback for an older plugin.
+    // Server-side "today" and minutes-of-day, from the house's own clock, with
+    // the browser as the fallback for an older plugin. Never from the hourly
+    // payload: that is what the date is used to judge.
     function _serverClock() {
         const now = new Date();
         let todayStr = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0")
                      + "-" + String(now.getDate()).padStart(2, "0");
         let nowMin = now.getHours() * 60 + now.getMinutes();
-        if (_wxStringHours && /^\d{4}-\d{2}-\d{2}$/.test(_wxStringHours.date || "")) todayStr = _wxStringHours.date;
+        const house = (window.DashUI && DashUI.serverNow) ? DashUI.serverNow() : null;
+        if (house && house.known) { todayStr = house.ymd; nowMin = house.min; }
         const ts = (_sigen() || {}).timestamp;
         const m = /^(\d{2}):(\d{2})/.exec(String(ts || ""));
         if (m) nowMin = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
@@ -2006,6 +2008,7 @@
     // Redraw only when something the chart shows has actually changed — this
     // renderer fires on the 3s device poll and the chart is an SVG.
     let _wxFcSig = null;
+    let _wxStringAskedAt = 0;    // when a stale payload last made the page ask again
     function renderWeatherSolar() {
         const card = document.getElementById("solar-now");
         const d = _sigen();
@@ -2036,11 +2039,15 @@
 
         // The SERVER's day and clock (v2.95.3), not the viewer's: from Perth
         // (UTC+8) at 17:00 the browser said most of the day's forecast was
-        // due while London was at 09:00. The string-hours payload carries the
-        // server's date, and the status payload its local time of day.
+        // due while London was at 09:00.
         const clk = _serverClock();
         const todayStr = clk.todayStr, nowMin = clk.nowMin;
         const fresh = (_wxStringHours && _wxStringHours.date === todayStr) ? _wxStringHours : null;
+        // Yesterday's payload: drop it and ask again, at most once a minute.
+        if (_wxStringHours && !fresh) {
+            _wxStringHours = null;
+            if (Date.now() - _wxStringAskedAt > 60000) { _wxStringAskedAt = Date.now(); _refreshStringHours(); }
+        }
         // No slots on the hub — it never fetches history; the endpoint's own
         // site series already covers every hour, so there is nothing to lose.
         const model = DashCalc.buildSolarHours(fresh && fresh.hours, fresh && fresh.site,
