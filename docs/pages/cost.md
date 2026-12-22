@@ -92,6 +92,7 @@ Read it, switch the calendar year, and follow the link back to the Energy page. 
 - The two parts under the day's saving add up to it to the penny: the first is the saving less the
   export. When it is negative it keeps its sign (from 3.73.5; it used to be shown as nought) and takes a
   name that fits. It is "More import than a grid-only day" when more was paid for import than the
-  grid-only day would have cost, the battery left out. It is "Import and battery" when less was paid and
-  only the fall in the battery takes it below nought. With an older SigenEnergyManager, which does not
+  grid-only day would have cost, the battery left out. It is "Import and battery" when the battery is what
+  decides it: on a winter morning, when the night charge has cost more than a grid-only day so far but is
+  still in the battery, or when less was paid and only the fall in the battery takes it below nought. With an older SigenEnergyManager, which does not
   count the battery, the first of those is most mornings after a night charge.

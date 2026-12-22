@@ -371,8 +371,17 @@ attempt("Cost's two halves", () => {
     const s = c.s(ECON);
     checkEq("the import half carries the battery, so the halves add to the headline",
             [s.avoided, s.earned, s.avoided + s.earned], [1.5, 0.5, ECON.solar_benefit_gbp]);
-    checkEq("and says how much of it is the battery", s.battery,
-            "Import avoided counts £2.50 for the 17.1 kWh more in the battery than at midnight.");
+    checkEq("more paid for import than grid-only, and the battery makes the half positive: both names, nothing was avoided",
+            [s.label, s.battery], ["Import and battery",
+             "Import and battery counts £2.50 for the 17.1 kWh more in the battery than at midnight."]);
+    const spared = c.s({ no_solar_cost_gbp: 6, import_cost_gbp: 5, export_revenue_gbp: 0.5,
+                         solar_benefit_gbp: 2.5, battery_change_gbp: 1, battery_change_kwh: 6.1 });
+    checkEq("less paid than grid-only: import really was avoided",
+            [spared.avoided, spared.label, spared.battery], [2, "Import avoided",
+             "Import avoided counts £1.00 for the 6.1 kWh more in the battery than at midnight."]);
+    checkEq("not known: the plain name beside its dash",
+            [c.s({ ...ECON, battery_change_gbp: null, solar_benefit_gbp: null }).avoided,
+             c.s({ ...ECON, battery_change_gbp: null, solar_benefit_gbp: null }).label], [null, "Import avoided"]);
     checkEq("a negative half has its other name, and the sentence says the import figure",
             [c.s({ ...DOWN, solar_benefit_gbp: -1.6 }).label, c.s({ ...DOWN, solar_benefit_gbp: -1.6 }).battery],
             ["More import than a grid-only day",
@@ -407,7 +416,7 @@ attempt("Cost's two halves", () => {
         tweenNumber: (e, v, o2) => { e.textContent = (o2.prefix || "") + v.toFixed(2); } });
     vm.runInContext(extractFn(cost, "savingSplit") + extractFn(cost, "renderHero"), r);
     r.renderHero({ today: ECON });
-    checkEq("the hero shows the line", [el("key-batt").hidden, /^Import avoided counts £2\.50 /.test(el("key-batt").textContent)], [false, true]);
+    checkEq("the hero shows the line", [el("key-batt").hidden, /^Import and battery counts £2\.50 /.test(el("key-batt").textContent)], [false, true]);
     r.renderHero({ today: OLD });
     checkEq("and hides it for an older plugin", el("key-batt").hidden, true);
     ok(/id="key-batt" hidden/.test(cost), "it starts hidden");

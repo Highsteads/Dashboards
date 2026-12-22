@@ -635,8 +635,12 @@ function savingSplit(t) {
   /* "More import" is about the money alone: the battery can take the first
      half below nought on a day when less was paid for import. */
   const paidMore = t.import_cost_gbp != null && t.no_solar_cost_gbp != null && t.import_cost_gbp > t.no_solar_cost_gbp;
-  const label = neg && paidMore ? "More import than a grid-only day"
-    : neg && change < 0 ? "Import and battery" : "Import avoided";
+  /* And on a winter morning the night charge has cost more than a grid-only
+     day so far, while the battery makes the half positive: nothing has been
+     "avoided" by then, so that half carries both names too. */
+  const label = avoided == null ? "Import avoided"
+    : paidMore ? (neg ? "More import than a grid-only day" : "Import and battery")
+    : (neg && change < 0 ? "Import and battery" : "Import avoided");
   const part = DashCalc.batteryPart(t, label === "More import than a grid-only day" ? 'The import figure' : label);
   /* It speaks of the first part, so only when that is on the page. */
   const battery = (avoided == null && (part.state === 'more' || part.state === 'less' || part.state === 'same')) ? '' : part.words;
