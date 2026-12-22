@@ -172,7 +172,7 @@
         return;
       }
       rads.push(t);
-      var heat = !!(zone.heating && zone.heating(d));
+      var heat = !!(zone.heating && zone.heating(d, now));
       if (heat) heating = true;
       parts.push({ id: d.id, name: name, temp: round1(t), heating: heat });
     });

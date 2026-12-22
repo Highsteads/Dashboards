@@ -315,8 +315,8 @@
     const TRV_STALE_MS   = DashTile.zone.TRV_STALE_MS;
     function cleanZoneName(s) { return String(s || "").replace(/\s+(Radiator|Thermostat)$/i, ""); }
 
-    // Whole-house summary: zones actually calling for heat (hvacHeaterIsOn — the
-    // true demand signal), average house temp, coldest/warmest room, outside
+    // Whole-house summary: zones calling for heat (the tile's rule: the
+    // radiator's own flag or heat demand), average house temp, coldest/warmest room, outside
     // temp (Ecowitt), and a watchdog line for any TRV gone quiet on the radio.
     function houseSummaryCard(zones, devices) {
         // The headline figures come only from zones that are enabled, not in
@@ -447,7 +447,7 @@
         }
         const status = document.getElementById("evo-timer-status");
         if (status) status.textContent = known
-            ? "Red means the timer is active. Radiators still stop when their target is reached."
+            ? "Red means the timer is active. Each radiator still works to its own setting."
             : "Timer status unavailable. Active overrides may still be running.";
         renderBoostRooms();
     }
