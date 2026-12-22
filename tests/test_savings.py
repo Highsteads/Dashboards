@@ -837,6 +837,7 @@ def test_a_day_still_waiting_for_its_credit_is_not_ranked():
     for x in slots:
         if x["start"].startswith("2026-11-02"):
             x["import_rate_p"] = 40.0
+    next(r for r in daily if r["date"] == "2026-11-02")["rate_today_p"] = 40.0
     assert model(daily, slots).best_and_worst()[1]["date"] == "2026-11-02"
     m = model(daily, slots, waiting=["2026-11-02"])
     best, worst = m.best_and_worst()
@@ -1260,3 +1261,39 @@ def test_a_short_row_left_by_a_restart_does_not_measure_the_loss(short):
         else:
             b["end"] = (joint + timedelta(minutes=10)).isoformat()
     assert M.loss_share(rows, UTC) is None
+
+
+# ---- one price a day ---------------------------------------------------------
+
+def _half_hours_at(price):
+    s = day_slots("2026-06-01", *NO_BATTERY)
+    for x in s:
+        x["import_rate_p"] = price
+    return s
+
+
+def test_a_tracker_day_is_priced_at_its_own_price_not_its_half_hours():
+    # The half hours hold a price that was never charged. The day's own is 15p.
+    s = _half_hours_at(40.0)
+    out = model([record("2026-06-01", s)], s).summary()
+    assert out["steps"]["tariff"] == pytest.approx(0.84)
+    assert out["steps"]["battery"] == pytest.approx(0.0)
+    assert out["steps"]["paid"] == pytest.approx(0.86)
+
+
+@pytest.mark.parametrize("change", [{"tariff": "flux"}, {"tariff": "agile"},
+                                    {"import_rate_basis": "metered"}, {"import_rate_basis": "weighted"}])
+def test_only_a_one_price_tariff_is_priced_that_way(change):
+    # Bought: 12 kWh at the half hours' 40p, sold as before, and 50p standing.
+    s = _half_hours_at(40.0)
+    rec = record("2026-06-01", s, **change)
+    sold = 10.0 if change.get("tariff") == "flux" else 12.0
+    m = model([rec], s, flux_export=flat(10.0))
+    assert m.summary()["steps"]["paid"] == pytest.approx((12 * 40.0 - 12 * sold) / 100 + 0.50)
+
+
+def test_a_tracker_day_with_no_price_of_its_own_uses_its_half_hours():
+    s = _half_hours_at(40.0)
+    out = model([record("2026-06-01", s, rate_today_p=None)], s).summary()
+    assert out["steps"]["paid"] == pytest.approx((12 * 40.0 - 12 * 12.0) / 100 + 0.50)
+

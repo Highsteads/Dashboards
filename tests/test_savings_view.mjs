@@ -211,8 +211,8 @@ check(older2.includes("Used straight away <b class=\"num\">2,557 kWh") && !older
 const refunded = V.page(Object.assign({}, reply, { periods: { all: period({
   best: { date: "2026-12-13", saved: 7.39, pv: 3.8, ownCredit: 6.14 },
   worst: { date: "2026-12-20", saved: 1.13, pv: 2.0, ownCredit: 0.5 } }) } }), "all", "nokit", false);
-check(refunded.includes("The best day was 13 December, £7.39 saved, including £6.14 back for its free hour and before any other grid payments, with 4 kWh of solar."), "the best day says its refund");
-check(refunded.includes("The poorest was 20 December, £1.13, including 50p back for its free hour and before other grid payments, with 2 kWh."), "and so does the poorest");
+check(refunded.includes("The best day was 13 December, £7.39 saved, including £6.14 back for free electricity and before any other grid payments, with 4 kWh of solar."), "the best day says its refund");
+check(refunded.includes("The poorest was 20 December, £1.13, including 50p back for free electricity and before other grid payments, with 2 kWh."), "and so does the poorest");
 
 // ── why a day is estimated ──────────────────────────────────────────────
 const est = (n) => T.notesCard(reply, period({ estimatedDays: n }));
@@ -221,5 +221,19 @@ check(est(1).includes("One day in this period has less than 20 hours of half hou
 
 const np = T.notesCard(reply, period({ unpricedDays: 2 }));
 check(np.includes("could not be priced, because no price was on record for them, and are left out of the figures above."), "unpriced days are left out, not counted as nothing");
+
+// ── a step of nothing has no sign, and a note names only what is drawn ──
+const fiveSteps = (extra) => Object.assign({ nokit: 10, solar: 4, tariff: 1, battery: 2, extras: 0, paid: 3 }, extra);
+const barWords = (s, k, narrow) => new RegExp('data-step="' + k + '"[^>]*aria-label="([^"]*)"').exec(T.waterfall(period({ steps: s }), null, narrow))[1];
+for (const narrow of [false, true]) {
+  const nought = barWords(fiveSteps(), "extras", narrow);
+  check(!/[−+]/.test(nought) && /0p$/.test(nought), "nothing paid on top is 0p with no sign: " + nought);
+  check(barWords(fiveSteps({ extras: 0.004, paid: 2.996 }), "extras", narrow) === nought, "and so is less than half a penny");
+  check(/−/.test(barWords(fiveSteps({ extras: 0.5, paid: 2.5 }), "extras", narrow)), "a real step keeps its minus");
+  check(/\+/.test(barWords(fiveSteps({ tariff: -1, paid: 5 }), "tariff", narrow)), "and a step that costs keeps its plus");
+}
+const erasHtml = T.erasCard(period({ eras: [{ name: "flux", days: 4, first: "2026-11-01", last: "2026-11-04", saved: 8, pv: 12 }] }));
+check(erasHtml.includes('<th class="hide-narrow">Solar a day</th>') && erasHtml.includes('<span class="hide-narrow">: the solar a day says'),
+  "where a phone leaves out the solar a day, its note leaves it out too");
 
 done();

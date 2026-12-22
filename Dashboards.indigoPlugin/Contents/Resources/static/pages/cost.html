@@ -811,6 +811,8 @@ const CHART_BASE = {
 function axisTicks() {
   return { font: { size: 9 }, color: cssVar('--text-secondary', '#86868b') };
 }
+// The sign goes before the pound, as everywhere else on the page.
+function poundTick(v) { return v < 0 ? '−£' + Math.abs(v) : '£' + v; }
 
 let _chart30 = null, _chart30Sig = null;
 function renderChart30(series) {
@@ -856,7 +858,7 @@ function renderChart30(series) {
       scales: {
         x: { grid: { display: false }, ticks: { ...axisTicks(), maxRotation: 0, autoSkip: true } },
         y: { beginAtZero: true, grid: { color: 'rgba(128,128,128,.12)' },
-             ticks: { ...axisTicks(), callback: v => '£' + v } },
+             ticks: { ...axisTicks(), callback: poundTick } },
       } }
   });
 }
@@ -900,7 +902,7 @@ function renderChartCum(series) {
       scales: {
         x: { grid: { display: false }, ticks: { ...axisTicks(), maxRotation: 0, autoSkip: true } },
         y: { grid: { color: 'rgba(128,128,128,.12)' },
-             ticks: { ...axisTicks(), callback: v => '£' + v } },
+             ticks: { ...axisTicks(), callback: poundTick } },
       } }
   });
 }

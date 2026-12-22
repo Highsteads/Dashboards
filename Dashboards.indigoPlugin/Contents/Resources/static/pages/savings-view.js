@@ -200,7 +200,9 @@
       var x = i * slot + (slot - bw) / 2;
       var y1 = y(Math.max(b.a, b.b)), y2 = y(Math.min(b.a, b.b));
       var h = Math.max(y2 - y1, 2);
-      var val = (b.k === 'nokit' || b.k === 'paid') ? money(b.b) : (b.b <= b.a ? '−' : '+') + money(b.a - b.b);
+      // A step of nothing has no sign: "-0p" is no figure.
+      var sign = Math.abs(b.a - b.b) < 0.005 ? '' : b.b < b.a ? '−' : '+';
+      var val = (b.k === 'nokit' || b.k === 'paid') ? money(b.b) : sign + money(b.a - b.b);
       var label = STEP_LABEL[b.k];
       if (b.k === 'paid' && b.b < 0) { val = money(b.b); label = 'Credit'; }
       out.push('<g class="wf-bar' + (chosen && chosen !== b.k ? ' dim' : '') + '" data-step="' + b.k +
@@ -322,11 +324,12 @@
     return html + '</section>';
   }
 
-  // What a ranked day's figure holds. A free hour's own refund is in it and is
-  // said, or a day made mostly of one would read as no payment at all.
+  // What a ranked day's figure holds. The refund for the day's own free hours
+  // is in it and is said, or a day made mostly of one would read as no payment
+  // at all. A day can have two free hours, so the words count none.
   function beforeWords(day, plain) {
     return day.ownCredit > 0
-      ? ', including ' + gbp(day.ownCredit) + ' back for its free hour and before ' + plain.replace('grid', 'other grid')
+      ? ', including ' + gbp(day.ownCredit) + ' back for free electricity and before ' + plain.replace('grid', 'other grid')
       : ' before ' + plain;
   }
 
@@ -352,8 +355,8 @@
     }).join('');
     return '<section class="card" aria-label="Tariff by tariff"><div class="card-title">Tariff by tariff</div>' +
       '<table class="tbl"><thead><tr><th>Tariff</th><th>Days</th><th>Saved</th><th>A day</th><th class="hide-narrow">Solar a day</th></tr></thead><tbody>' +
-      rows + '</tbody></table><div class="note">A summer tariff and a winter one cannot be compared by the pound alone: ' +
-      'the solar a day says how much sun each one had to work with.</div></section>';
+      rows + '</tbody></table><div class="note">A summer tariff and a winter one cannot be compared by the pound alone' +
+      '<span class="hide-narrow">: the solar a day says how much sun each one had to work with</span>.</div></section>';
   }
 
   function stack(parts) {
@@ -528,5 +531,6 @@
   root.SavingsView = { page: page, drawWeeks: drawWeeks,
                        _t: { gbp: gbp, kwh: kwh, pence: pence, stepWords: stepWords, waterfall: waterfall,
                              tariffName: tariffName, dateWords: dateWords, plural: plural, listWords: listWords,
-                             payback: payback, yearNote: yearNote, notesCard: notesCard, savedWords: savedWords } };
+                             payback: payback, yearNote: yearNote, notesCard: notesCard, savedWords: savedWords,
+                             erasCard: erasCard } };
 })(typeof window !== 'undefined' ? window : globalThis);

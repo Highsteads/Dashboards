@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.108.1 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.108.2 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 29 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.108.1-5856d6" alt="Version 3.108.1">
+<img src="https://img.shields.io/badge/version-3.108.2-5856d6" alt="Version 3.108.2">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-29-0a84ff" alt="29 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -105,11 +105,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.108.2** (22-Dec-2026) - **The Tariff and Battery bars on Savings, and four small wordings.** Octopus Tracker has one price a day. For ten days in September the half-hour record held the prices of another tariff that was only being looked at, and Savings used them, so the Tariff bar was £3.89 too small and the Battery bar £3.89 too big. The total saved was right and has not moved. A Tracker day is now priced at its own price. The best day and the poorest now say how much came back "for free electricity", because a day can have two free hours. A step of nothing reads 0p with no minus. On a phone, the note under Tariff by tariff no longer mentions a column that only the wide screen shows. And on Cost, the scale of the running net chart puts the minus before the pound.
+
 **3.108.1** (22-Dec-2026) - **Seven small ones found while checking the last release against the records.** On the Timeline, the solar and battery pills hold the last reading until the next change. They held the average of its five minutes instead, so a day whose last change was to nothing could say 802 W of solar all evening. The Meter page made the same slip. Its "last logged" is now the last reading, and its charts run from 24 hours ago to now with each reading held until the next, so a lamp that has been off all day has a line at nought instead of "not enough history". A meter that has stopped answering, or a lamp that is off and never says so, has no line drawn up to now: the card says what it last read and when. A plug that sends its voltage and was off the network for more than an hour has a gap there. On Flow, the Grid pop-up lists only the free hours you have booked, and calls them free hours: it had called every one on offer booked, by Octopus's code word, and could leave out a later one that was. The blocks in Flow's energy picture show the totals the records hold. A day whose own records do not add up had put energy nobody bought into the month and the year, and now the part nobody can place is shown as not accounted for. A day older than the half-hourly history, or only partly covered by it, is drawn from its daily record: the oldest day used to be drawn from the hours that were left. Plugs no longer lists plugs since removed among those that used nothing. And the ages on Mains and Meter are rounded down like every other age, so an hour and a half is no longer 2 hours.
 
 **3.108.0** (22-Dec-2026) - **The rest of the wrong figures.** A review worked out 320 of the figures on these pages again from the house's own records, and this puts right the ones that were still wrong. **Savings** builds each day from half hours that add up to that day's own totals, takes off what is lost in turning power round for the battery, and counts a free-hour credit on the day of its free hour. **Cost** gives that credit its own line, starts a new month with dashes, and makes no projection until seven days have settled. **Solar by hour** is what the meter counted, the same on Home and Energy. **Home** and **System health** use one rule for a low battery. **Flow** counts today in its week, month and year. **Plugs** marks a meter that disagrees with its own watts, and **Air** shows the same cost as Plugs. **Timeline** no longer says that lamps are still on when the page has been left open. Temperatures are rounded the same way on every page, times are the house's wherever you read them, and a date from another year carries its year. New in Settings, under Savings: the most you may export. Some of these figures need Sigenergy Manager 5.155.0, and UniFi Health 0.15.2 for the WiFi page.
-
-**3.107.2** (22-Dec-2026) - **The battery at sunrise is there all morning.** Sigenergy Manager 5.154.2 carries its plan on with today's Flux prices until Octopus sends tomorrow's, so the figure no longer goes blank from sunrise until late in the morning. The Plan page's small print gives the time from which today's prices are being used, and the help and the guide say so too. An older Sigenergy Manager works as it did.
 
 ## Acknowledgements
 

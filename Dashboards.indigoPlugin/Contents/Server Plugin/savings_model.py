@@ -441,6 +441,11 @@ class SavingsModel:
             seen = [_num(s.get("import_rate_p")) for s in slots]
             seen = [v for v in seen if v is not None]
             day_rate = sum(seen) / len(seen) if seen else None
+        # Octopus Tracker has one price from midnight to midnight, so the day's
+        # own price is the price of every half hour in it. A half hour can hold
+        # another one: a neighbouring day's, or a tariff that was only looked at.
+        one_price = (day["tariff_name"] == "tracker" and _num(rec.get("rate_today_p")) is not None
+                     and str(rec.get("import_rate_basis") or "") not in ("weighted", "metered"))
         cap = self.capacity
         for s in fit_to_day(slots, rec):
             pv = max(_num(s.get("pv_kwh")) or 0.0, 0.0)
@@ -454,7 +459,7 @@ class SavingsModel:
             c_imp = self.cap_unit.at(ep)
             s_exp = self.std_export.at(ep)
             r_imp = _num(s.get("import_rate_p"))
-            if r_imp is None:
+            if r_imp is None or one_price:
                 r_imp = day_rate
             r_exp = self._export_rate(rec, ep)
             if c_imp is None or s_exp is None or r_imp is None:

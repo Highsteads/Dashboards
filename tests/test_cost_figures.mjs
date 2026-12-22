@@ -371,5 +371,13 @@ console.log("\n== words ==");
      fs.readFileSync(path.join(HERE, "..", "docs", "pages", "cost.md"), "utf8").includes("5.155.0"));
 }
 
+{
+  // The two charts' scales write a loss as the rest of the page does.
+  const tick = vm.runInNewContext("(" + /function poundTick\(v\) \{[^\n]*\}/.exec(html)[0] + ")");
+  ok("a loss on the scale has its sign before the pound", tick(-50) === "−£50" && tick(-250) === "−£250");
+  ok("nought and more have none", tick(0) === "£0" && tick(14) === "£14");
+  ok("both charts use it", html.split("callback: poundTick").length === 3 && !/callback: v => '£'/.test(html));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
