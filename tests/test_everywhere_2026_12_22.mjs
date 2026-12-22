@@ -253,4 +253,29 @@ process.env.TZ = HOME_TZ || "Europe/London";
     process.env.TZ = HOME_TZ || "Europe/London";
 }
 
+// ── one reading, one figure ────────────────────────────────────────────
+{
+    const heat = world(LONDON);
+    vm.runInContext(fn(read("heating.html"), "_deg"), heat);
+    check("boost wording rounds a half as the tiles do", heat._deg(17.45) === "17.5" && heat._deg("-0.04") === "0.0");
+    check("boost wording keeps a whole number whole, and no reading a dash",
+          heat._deg(21) === "21" && heat._deg(null) === "—" && heat._deg("") === "—");
+    const room = world(LONDON);
+    const src = read("room.html");
+    const branch = (from, to) => src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from)));
+    const rows = (s, d) => {
+        room.s = s; room.d = d;
+        return vm.runInContext("(function(){ var out=''; var _detailRow=(k,v)=>k+'='+v+';';"
+            + "var cur=null;" + branch('if (cur != null) out += _detailRow("Current temp"', 'if (s["valve-position"]')
+            + branch('if (DashUI.deg(s.temperature)', 'if (s.humidity != null)')
+            + branch('if (s.temperature != null) out += _detailRow("Temperature"', 'if (s.humidity != null)')
+            + "return out; })()", room);
+    };
+    const got = rows({ temperature: "17.45" }, { setpointHeat: 16.25 });
+    check("the details panel rounds a temperature as the tiles do", got.includes("Temperature=17.5 °C;"));
+    check("and a target", got.includes("Setpoint (heat)=16.3 °C;"));
+    check("a whole target stays whole", rows({}, { setpointHeat: 21 }).includes("Setpoint (heat)=21 °C;"));
+    check("no temperature, no row", !rows({ temperature: "" }, {}).includes("Temperature="));
+}
+
 done();
