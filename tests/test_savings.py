@@ -1238,3 +1238,11 @@ def test_a_ranked_day_says_how_much_of_it_is_its_free_hours_refund():
     # A day whose whole record is that one day is both, and both say it.
     one = m.best_and_worst("2026-11-01", "2026-11-01")
     assert one[0]["ownCredit"] == one[1]["ownCredit"] == 3.14
+
+
+@pytest.mark.parametrize("basis", ["weighted", "metered"])
+def test_a_days_average_export_price_is_not_used_for_a_half_hour(basis):
+    s = day_slots("2026-06-01", *NO_BATTERY)
+    out = model([record("2026-06-01", s, export_rate_p=30.0, export_rate_basis=basis)], s).summary()
+    # Sold at the standard 10p, not the day's 30p: 12 x 15p - 12 x 10p + 50p.
+    assert out["steps"]["paid"] == pytest.approx(1.10)

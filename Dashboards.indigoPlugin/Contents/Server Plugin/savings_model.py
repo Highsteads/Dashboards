@@ -319,7 +319,9 @@ class SavingsModel:
             if p is not None:
                 return p
         p = _num(rec.get("export_rate_p"))
-        if p is not None and str(rec.get("export_rate_basis") or "") != "weighted":
+        # "weighted" and "metered" are a day's average over several prices,
+        # which is no price for any one half hour.
+        if p is not None and str(rec.get("export_rate_basis") or "") not in ("weighted", "metered"):
             return p
         q = self.std_export.at(epoch)
         return q if q is not None else (p or 0.0)
