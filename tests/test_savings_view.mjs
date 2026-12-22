@@ -206,6 +206,11 @@ const refunded = V.page(Object.assign({}, reply, { periods: { all: period({
 check(refunded.includes("The best day was 13 December, £7.39 saved, including £6.14 back for its free hour and before any other grid payments, with 4 kWh of solar."), "the best day says its refund");
 check(refunded.includes("The poorest was 20 December, £1.13, including 50p back for its free hour and before other grid payments, with 2 kWh."), "and so does the poorest");
 
+// ── why a day is estimated ──────────────────────────────────────────────
+const est = (n) => T.notesCard(reply, period({ estimatedDays: n }));
+check(est(36).includes("36 days in this period have less than 20 hours of half hours, so") && !est(36).includes("daily totals, so how"), "estimated days are those with too few half hours");
+check(est(1).includes("One day in this period has less than 20 hours of half hours, so how much solar the house used as it was made is estimated for it"), "and one reads as one");
+
 const np = T.notesCard(reply, period({ unpricedDays: 2 }));
 check(np.includes("could not be priced, because no price was on record for them, and are left out of the figures above."), "unpriced days are left out, not counted as nothing");
 

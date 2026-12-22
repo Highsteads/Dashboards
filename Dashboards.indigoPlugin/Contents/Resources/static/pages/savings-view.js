@@ -400,9 +400,9 @@
       (d.daysBeforeRecords ? '. The system started ' + plural(d.daysBeforeRecords, 'day') +
         ' before that, which are not counted' : '') + '.');
     if (p.estimatedDays) {
-      lines.push(plural(p.estimatedDays, 'day') + ' in this period ' + (p.estimatedDays === 1 ? 'was' : 'were') +
-        ' recorded only as daily totals, so how much solar the house used as it was made is estimated for ' +
-        (p.estimatedDays === 1 ? 'it' : 'them') + ' from the nearest month recorded half-hourly.');
+      lines.push(plural(p.estimatedDays, 'day') + ' in this period ' + (p.estimatedDays === 1 ? 'has' : 'have') +
+        ' less than 20 hours of half hours, so how much solar the house used as it was made is estimated for ' +
+        (p.estimatedDays === 1 ? 'it' : 'them') + ' from the nearest month that has enough of them.');
     }
     if (p.missingDays) {
       lines.push(plural(p.missingDays, 'day') + ' had records that do not add up (the solar is missing), so ' +

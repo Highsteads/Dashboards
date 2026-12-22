@@ -26,7 +26,7 @@
 #              Saved = step 1 - step 5. Each step's difference is that step's
 #              share. Nothing here is invented: a day with no usable record is
 #              left out and counted, and a day priced from daily totals because
-#              its half hours were not recorded is marked as estimated.
+#              it has less than 20 hours of half hours is marked as estimated.
 # Author:      CliveS & Claude Opus 5.5
 # Date:        21-11-2026
 # Version:     1.0
