@@ -24,8 +24,7 @@ the plugin's own gate and by CI.
 
 ## Appliance_Scheduler.py (+ appliance_planner.py)
 
-Powers the laundry half of the Energy page's When to run it card. Works out when to run each metered appliance so it
-costs the least grid import, from the solar forecast, the house's own measured load
+Works out when to run each metered appliance so it costs the least grid import, from the solar forecast, the house's own measured load
 profile, the battery and the live half-hourly prices, and says it in a sentence.
 The plugin runs it every 15 minutes and serves the result over the Bearer-authed
 `laundryPlan` endpoint — deliberately not from `/public`, since when a household
@@ -36,8 +35,8 @@ loaded by a person anyway, so a person is standing in front of it at exactly the
 moment the advice is useful. It tells them when to press start, or what to set a
 delay timer to.
 
-**Nothing to edit.** It finds every enabled Appliance Monitor device by itself
-and measures each machine's cycle profile from that device's own logged history
+**Nothing to edit.** It finds every enabled Appliance Monitor device set up for
+an appliance by itself (its fridge and freezer monitors are left out) and measures each machine's cycle profile from that device's own logged history
 — the median duration, energy and peak of its finished cycles, ignoring the
 lifetime meter totals that occasionally land in those columns. Add a machine and
 it appears, and there is no device id anywhere in the file.
@@ -48,14 +47,12 @@ and a nameplate rating is not what a cycle actually draws.
 
 The deadline for each machine lives in an Indigo variable named from the
 appliance — `washing_machine_deadline`, `tumble_dryer_deadline` — holding a time
-like `16:00`, or nothing for the default. The page's chips write it for you.
+like `16:00`, or nothing for the default (22:00).
 Profiles are cached in `appliance_profiles.json` and re-derived daily. The
 history queries are primary-key ranged, so they do not lock the SQL Logger out
 the way a timestamp filter would. Each machine's advice also goes in a
 `<machine>_advice` variable; a new one is filed in a variable folder called
-`Server Room` if you have one, and at the top level if not. A push of the
-advice goes only to a Pushover plugin that is installed, enabled and running;
-otherwise the log says why it was not sent.
+`Server Room` if you have one, and at the top level if not.
 
 It also wants two files the SigenEnergyManager plugin writes,
 `openmeteo_forecast.json` and `sigen_site_config.json`, and the

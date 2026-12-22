@@ -3,9 +3,13 @@
 # Filename:    appliance_planner.py
 # Description: Works out when to run a deferrable appliance so it costs the least grid
 #              import, given the solar forecast, the house load profile and the battery.
-# Author:      CliveS & Claude Opus 5
-# Date:        09-09-2026
-# Version:     1.0
+# Author:      CliveS & Claude Opus 5; Claude Opus 5.6 (1.1)
+# Date:        22-12-2026 18:27
+# Version:     1.1
+# v1.1 (22-12-2026, review of all the scripts) - "right now" is not said when the price is
+#      about to fall, and its finish is counted from now. Minutes are counted through a clock
+#      change. Times and pounds read as a person says them. The notes say what this does not
+#      know about Flux, and parts nothing used are out.
 #
 # NB deliberately NOT called appliance_scheduler.py. This volume is case-insensitive, so
 # that name and the runner's Appliance_Scheduler.py are the SAME FILE, and installing the
@@ -24,8 +28,8 @@
 # Where it earns its keep is:
 #   - WINTER, when the useful window narrows to roughly 10:00-14:00 and a 2 kW load
 #     started at the wrong hour is straight grid import.
-#   - AGILE from October, where the half-hourly spread is wide enough that the same
-#     0.74 kWh can cost 4p or 26p depending on when it runs.
+#   - A TARIFF WITH CHEAP AND DEAR HOURS, such as Octopus Flux, which the house has been on
+#     since 17-Sep-2026 - within the limits below.
 #   - DULL DAYS. On 09-Sep the forecast was 29.7 kWh for today and 18.3 for tomorrow.
 # and because the same engine takes any deferrable load - a dishwasher, a dryer, the car.
 #
@@ -53,16 +57,18 @@
 # KNOWN LIMIT, stated rather than hidden: nothing after the run is modelled. Emptying the
 # battery at 11pm is scored as free even though it may mean buying at 6am. That is fair
 # while the pack is large against the load and the sun refills it daily - on 09-Sep it sat
-# at 88.6% with 25 kWh spare against a 0.74 kWh wash - and it will need revisiting for
-# winter, or for a load big enough to move the SOC. Carrying the trajectory on to the next
-# dawn is the obvious next step.
-#   3. GRID           - at that half-hour's actual rate.
+# at 88.6% with 25 kWh spare against a 0.74 kWh wash.
+# On FLUX it is not fair, and the advice is not to be relied on. This knows neither of the
+# two things that decide the cost there: the battery is filled from the grid at 2am, so what
+# an evening wash takes out is bought back that night, and it is sold from 4pm to 7pm, so
+# what a daytime wash takes out is not there to sell.
+#   3. GRID           - at the rate in force when that hour begins.
 # The battery is carried FORWARD hour by hour from now, not evaluated row by row: a plan
 # that ignores the stock will happily promise the same kilowatt-hour to two different
 # hours (see feedback_a_row_wise_model_ignores_the_stock).
 #
-# Candidates are ranked on GRID IMPORT first and pennies second, because minimising
-# import is the stated top KPI here and export is only worth 12p.
+# Candidates are ranked on GRID IMPORT first and pennies second, because buying as little
+# as possible is the stated aim here. What the energy would fetch if sold is not counted.
 
 from datetime import timedelta
 
@@ -70,8 +76,6 @@ try:
     from zoneinfo import ZoneInfo
 except ImportError:                       # pragma: no cover - stdlib since 3.9
     ZoneInfo = None
-
-VERSION = "1.0"
 
 SITE_TZ = "Europe/London"
 STEP_MINUTES = 30          # candidate start times land on the half hour, like the rates do
@@ -177,14 +181,11 @@ def appliance_label(device_name):
 
 
 class Battery(object):
-    def __init__(self, soc_pct, capacity_kwh, reserve_pct, efficiency,
-                 max_charge_kw=None, max_discharge_kw=None):
+    def __init__(self, soc_pct, capacity_kwh, reserve_pct, efficiency):
         self.soc_pct = float(soc_pct)
         self.capacity_kwh = float(capacity_kwh)
         self.reserve_pct = float(reserve_pct)
         self.efficiency = float(efficiency)
-        self.max_charge_kw = max_charge_kw
-        self.max_discharge_kw = max_discharge_kw
 
     @property
     def stored_kwh(self):
@@ -236,16 +237,18 @@ def site_tz():
     return ZoneInfo(SITE_TZ)
 
 
-def to_local(dt):
-    return dt.astimezone(site_tz())
+def later(when, minutes):
+    """The time `minutes` after `when`. Adding to a London time only moves the hands of the
+    clock, which is an hour out when the clocks change on the way, so this counts in UTC."""
+    return (when.astimezone(_utc()) + timedelta(minutes=minutes)).astimezone(when.tzinfo)
 
 
 def hour_shares(start, minutes):
     """How a run beginning at `start` divides across the clock hours it touches.
 
     Returns [(hour_start, fraction), ...] summing to 1.0. A run crossing midnight, or a
-    daylight-saving boundary, is handled by walking real datetimes rather than by
-    arithmetic on hour numbers - the wrapping-window trap.
+    daylight-saving boundary, is handled by walking the hours one after another (later())
+    rather than by arithmetic on hour numbers - the wrapping-window trap.
     """
     if minutes <= 0:
         raise ValueError("a run must last longer than zero minutes")
@@ -254,11 +257,10 @@ def hour_shares(start, minutes):
     cursor = start
     while remaining > 1e-9:
         hour_start = cursor.replace(minute=0, second=0, microsecond=0)
-        next_hour = hour_start + timedelta(hours=1)
-        in_this_hour = min(remaining, (next_hour - cursor).total_seconds() / 60.0)
+        in_this_hour = min(remaining, 60.0 - (cursor - hour_start).total_seconds() / 60.0)
         out.append((hour_start, in_this_hour / minutes))
         remaining -= in_this_hour
-        cursor = next_hour
+        cursor = later(hour_start, 60)
     return out
 
 
@@ -290,7 +292,8 @@ def solar_for_hour(solar_hourly, hour_local):
 
 
 def house_for_hour(house_hourly, hour_local):
-    """The house's own measured draw for that hour, excluding the appliance."""
+    """The whole house's measured draw for that hour. Nothing is taken out of it, so an
+    appliance that often runs at that hour is in it already."""
     profile = house_hourly.get("weekend" if hour_local.weekday() >= 5 else "weekday", {})
     value = profile.get(str(hour_local.hour), profile.get(hour_local.hour))
     return float(value) if isinstance(value, (int, float)) else None
@@ -350,13 +353,13 @@ def carry_battery_forward(battery, solar_hourly, house_hourly, from_hour, to_hou
             stored = min(cap, stored + margin * battery.efficiency)
         else:
             stored = max(floor, stored + margin)
-        hour += timedelta(hours=1)
+        hour = later(hour, 60)
     return max(0.0, stored - floor)
 
 
 def cost_candidate(appliance, start, battery, solar_hourly, house_hourly, rates, now):
     """Cost one candidate start time. Raises NoPlan when an hour cannot be assessed."""
-    finish = start + timedelta(minutes=appliance.duration_minutes)
+    finish = later(start, appliance.duration_minutes)
     available = carry_battery_forward(battery, solar_hourly, house_hourly, now, start)
 
     grid_kwh = solar_kwh = battery_kwh = 0.0
@@ -365,7 +368,7 @@ def cost_candidate(appliance, start, battery, solar_hourly, house_hourly, rates,
         need = appliance.energy_kwh * fraction
         margin = surplus_for_hour(solar_hourly, house_hourly, hour_start)
         if margin is None:
-            raise NoPlan(f"There is no forecast covering {hour_start:%H:%M on %d %B}, so I "
+            raise NoPlan(f"There is no forecast covering {_moment(hour_start)}, so I "
                          f"cannot say what it would cost to run then.")
         # Surplus is an HOUR's worth of energy, so a run present for part of that hour can
         # claim only that part of it. Scale by the share of the HOUR occupied, not by the
@@ -384,7 +387,7 @@ def cost_candidate(appliance, start, battery, solar_hourly, house_hourly, rates,
         if need > 0:
             rate = rate_for(rates, hour_start)
             if rate is None:
-                raise NoPlan(f"I have no electricity price for {hour_start:%H:%M on %d %B}, "
+                raise NoPlan(f"I have no electricity price for {_moment(hour_start)}, "
                              f"so I cannot compare that time with any other.")
             grid_kwh += need
             cost_p += need * rate
@@ -393,22 +396,22 @@ def cost_candidate(appliance, start, battery, solar_hourly, house_hourly, rates,
 
 def candidate_starts(now, deadline, appliance, step_minutes=STEP_MINUTES):
     """Every half hour at which the cycle could begin and still finish by the deadline."""
-    run = timedelta(minutes=appliance.duration_minutes)
-    latest = deadline - run
+    latest = later(deadline, -appliance.duration_minutes)
     if latest < now:
         raise NoPlan(
             f"{appliance.label.capitalize()} takes about {appliance.duration_minutes} minutes "
-            f"and it is already {now:%H:%M}, so it cannot be finished by "
-            f"{deadline:%H:%M}. Start it now and it will be done by {(now + run):%H:%M}.")
+            f"and it is already {_clock(now)}, so it cannot be finished by "
+            f"{_clock(deadline)}. Start it now and it will be done by "
+            f"{_clock(later(now, appliance.duration_minutes))}.")
     # First candidate is the next step boundary at or after now.
     first = now.replace(second=0, microsecond=0)
     over = first.minute % step_minutes
     if over or now.second or now.microsecond:
-        first += timedelta(minutes=step_minutes - over)
+        first = later(first, step_minutes - over)
     out, cursor, guard = [], first, 0
     while cursor <= latest and guard < 200:
         out.append(cursor)
-        cursor += timedelta(minutes=step_minutes)
+        cursor = later(cursor, step_minutes)
         guard += 1
     if not out:
         out = [now.replace(second=0, microsecond=0)]
@@ -418,7 +421,7 @@ def candidate_starts(now, deadline, appliance, step_minutes=STEP_MINUTES):
 def plan(appliance, now, deadline, battery, solar_hourly, house_hourly, rates):
     """Best start time, and the runners-up. Raises NoPlan with a reason it can say aloud."""
     if deadline <= now:
-        raise NoPlan(f"That deadline ({deadline:%H:%M}) has already passed.")
+        raise NoPlan(f"That deadline ({_clock(deadline)}) has already passed.")
     slots, problems = [], []
     for start in candidate_starts(now, deadline, appliance):
         try:
@@ -437,16 +440,25 @@ def plan(appliance, now, deadline, battery, solar_hourly, house_hourly, rates):
 # Saying it in English
 # ---------------------------------------------------------------------------
 
-def describe(appliance, best, everything, now, deadline):
-    """Plain sentences that explain their own numbers. No value dumps, ASCII only."""
+def describe(appliance, best, everything, now, deadline, rates=None):
+    """Plain sentences that explain their own numbers. No value dumps, and ASCII only but for
+    a pound sign.
+
+    Starts are costed on the half hour, so "right now" stands for the next one, with the
+    finish counted from now. When the price falls before then, or either price is not known,
+    the time is given instead. When it rises there is nothing to wait for, though the cost
+    given is still the later start's.
+    """
     worst = max(everything, key=lambda s: s.rank)
     saving_p = worst.cost_p - best.cost_p
     covered = best.solar_kwh / appliance.energy_kwh * 100.0 if appliance.energy_kwh else 0.0
 
-    when = ("right now" if best.start <= now + timedelta(minutes=STEP_MINUTES)
-            else f"at {_clock(best.start)}")
-    lines = [f"Put {appliance.label} on {when} and it should finish about "
-             f"{_clock(best.finish)}."]
+    when, finish = f"at {_clock(best.start)}", best.finish
+    this, then = (rate_for(rates or [], moment) for moment in (now, best.start))
+    waits = this != then and (None in (this, then) or then < this)
+    if best.start <= now + timedelta(minutes=STEP_MINUTES) and not waits:
+        when, finish = "right now", later(now, appliance.duration_minutes)
+    lines = [f"Put {appliance.label} on {when} and it should finish about {_clock(finish)}."]
 
     if best.grid_kwh <= 0.01:
         lines.append(f"The whole {appliance.energy_kwh:.1f} kWh should come from the sun and "
@@ -457,8 +469,14 @@ def describe(appliance, best, everything, now, deadline):
         lines.append(f"Nearly all of its {appliance.energy_kwh:.1f} kWh comes from the sun "
                      f"and the battery, with only about {_pence(best.cost_p)} bought in.")
     else:
-        lines.append(f"About {best.grid_kwh:.1f} of its {appliance.energy_kwh:.1f} kWh would "
-                     f"come off the grid, costing roughly {_pence(best.cost_p)}.")
+        bought, whole = f"{best.grid_kwh:.1f}", f"{appliance.energy_kwh:.1f}"
+        if bought != whole:
+            share = f"About {bought} of its {whole} kWh"
+        elif best.grid_kwh >= 0.95 * appliance.energy_kwh:
+            share = f"All {whole} kWh"
+        else:
+            share = f"Nearly all of its {whole} kWh"
+        lines.append(f"{share} would come off the grid, costing roughly {_pence(best.cost_p)}.")
 
     if covered >= 5.0:
         lines.append(f"Around {covered:.0f}% of it runs straight off the panels.")
@@ -501,7 +519,12 @@ def _clock(dt):
     return f"{hour}:{dt.minute:02d}{suffix}"
 
 
+def _moment(dt):
+    """2pm on 3 January."""
+    return f"{_clock(dt)} on {dt.day} {dt:%B}"
+
+
 def _pence(p):
     if p < 100:
         return f"{p:.0f}p"
-    return f"{p / 100.0:.2f} pounds"
+    return f"\u00a3{p / 100.0:.2f}"

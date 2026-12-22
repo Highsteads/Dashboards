@@ -421,7 +421,7 @@ class TestItSpeaksEnglish(unittest.TestCase):
 
     def test_pence_become_pounds_when_they_should(self):
         self.assertEqual(asch._pence(37.4), "37p")
-        self.assertEqual(asch._pence(250.0), "2.50 pounds")
+        self.assertEqual(asch._pence(250.0), "\u00a32.50")
 
 
 if __name__ == "__main__":
