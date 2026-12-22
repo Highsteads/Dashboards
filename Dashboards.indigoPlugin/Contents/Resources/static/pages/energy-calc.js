@@ -318,23 +318,30 @@
      inflated — on a live day, 34.4 kWh generated and 12.5 exported drew a
      positive stack reading nearly 47 kWh.
 
-     Sources up, sinks down. Battery flow comes from the SOC delta, which the
-     history slots already carry. */
+     Sources up, sinks down. Battery flow is the half hour's own charge and
+     discharge, both of which can be more than nought. An older energy plugin
+     or an old row has neither, and then it is the change of level, which
+     nets one against the other and leaves out the losses. */
   function buildBalanceSeries(slots, capacityKwh) {
     var cap = capacityKwh || DEFAULT_CAPACITY_KWH;
     var out = { solar: [], batteryOut: [], gridIn: [],
                 home: [], batteryIn: [], gridOut: [] };
     (slots || []).forEach(function (s) {
       s = s || {};                                 // a missing slot contributes zeros
-      var bat = 0;
-      if (s.soc_start != null && s.soc_end != null) {
-        bat = (s.soc_end - s.soc_start) / 100 * cap;   // + charging, − discharging
+      var chg = num(s.charge_kwh), dis = num(s.discharge_kwh);
+      if (chg === null || dis === null) {
+        var bat = 0;
+        if (s.soc_start != null && s.soc_end != null) {
+          bat = (s.soc_end - s.soc_start) / 100 * cap;   // + charging, − discharging
+        }
+        chg = bat > 0 ? bat : 0;
+        dis = bat < 0 ? -bat : 0;
       }
       out.solar.push(s.pv_kwh || 0);
-      out.batteryOut.push(bat < 0 ? -bat : 0);
+      out.batteryOut.push(dis);
       out.gridIn.push(s.import_kwh || 0);
       out.home.push(-(s.home_kwh || 0));
-      out.batteryIn.push(bat > 0 ? -bat : 0);
+      out.batteryIn.push(chg ? -chg : 0);
       out.gridOut.push(-(s.export_kwh || 0));
     });
     return out;

@@ -162,6 +162,30 @@ test("balance: capacity comes from the caller, not a constant", () => {
     near(small.batteryIn[0], -1);          // 10% of 10 kWh
 });
 
+/* F-038: a half hour's own counters, where the plugin sends them. */
+const counted = (chg, dis) => Object.assign(SLOT(0, 0, 0, 0, 50, 60),
+                                            { charge_kwh: chg, discharge_kwh: dis });
+
+test("balance: the half hour's own charge and discharge, both at once", () => {
+    const b = C.buildBalanceSeries([counted(4.0, 0.5)], 35);
+    near(b.batteryIn[0], -4.0);
+    near(b.batteryOut[0], 0.5);
+});
+
+test("balance: counted noughts are noughts, not the change of level", () => {
+    const b = C.buildBalanceSeries([counted(0, 0)], 35);
+    near(b.batteryIn[0], 0);
+    near(b.batteryOut[0], 0);
+});
+
+test("balance: with either counter missing, the change of level", () => {
+    for (const slot of [counted(null, 0.5), counted(4.0, null), counted(undefined, undefined)]) {
+        const b = C.buildBalanceSeries([slot], 35);
+        near(b.batteryIn[0], -3.5);
+        near(b.batteryOut[0], 0);
+    }
+});
+
 /* ───────── socSeries: nulls break the line ───────── */
 
 test("soc: a null slot does not become 0%", () => {

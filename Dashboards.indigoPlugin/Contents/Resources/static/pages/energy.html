@@ -1982,9 +1982,9 @@ async function refreshCharts() {
        house. On a live day — 34.4 kWh generated, 12.5 exported — the positive
        stack read nearly 47 kWh.
 
-       Sources go up, sinks go down, and the two now cancel to roughly zero per
-       slot. Battery flow comes from the SOC delta, which the slots already
-       carry. */
+       Sources go up, sinks go down, and the two cancel to roughly zero per
+       slot, less the battery's losses. Battery flow is each slot's own charge
+       and discharge, or its change of level from an older plugin. */
     const bal = DashCalc.buildBalanceSeries(slots, BATTERY_KWH);
     energyChart = DashUI.chartRender(document.getElementById('chart-energy'), {
       type: 'bar',
