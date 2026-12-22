@@ -468,6 +468,12 @@ def test_a_meter_is_marked_only_on_seven_full_days_and_one_way(london):
     assert C.meter_disagrees([1.3] * 7, [1.0] * 7) is None
 
 
+def test_a_halved_last_reading_waits_for_the_next_one():
+    """Nothing after it to show it stayed down, so nothing is counted yet."""
+    C, _ = mods()
+    assert C.counter_slices([(0, 52.27), (600, 26.14)]) == []
+
+
 def test_the_day_after_a_silent_spell_is_not_judged(london):
     """The SQL Logger off for three days: the counter's catch-up lands on the
     next day and the watts for those days are gone, on a healthy plug."""

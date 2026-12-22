@@ -405,7 +405,7 @@ def test_cost_pence():
     assert C.cost_pence(0.0705, None) is None and C.cost_pence(None, 15.0) is None
 
 
-PLUG_ID = 566451865
+PLUG_ID = 4200
 CHEAP = (15.473, 120, 300)
 
 
@@ -526,7 +526,7 @@ def test_energy_without_prices_gives_kwh_only(monkeypatch):
 
 def test_energy_refuses_other_devices(monkeypatch):
     p = energy_rig(monkeypatch)
-    assert energy(p, {"deviceId": 566451865})[0] == 400
+    assert energy(p, {"deviceId": PLUG_ID})[0] == 400
     assert energy(p, {"deviceId": "x"})[0] == 400
     assert energy(p, {"deviceId": 1})[0] == 404
 

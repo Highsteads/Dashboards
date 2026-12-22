@@ -613,6 +613,13 @@ def test_a_month_total_dated_another_month_is_said_to_be():
     assert _row(bare_plugin(), {"powerWatts": 1.0, "totalEnergy": 3.0, "energyDate": old})["totalMonthOf"] is None
 
 
+def test_a_month_total_dated_earlier_in_this_month_is_this_months():
+    today = datetime.now().date()
+    same = today.replace(day=1 if today.day != 1 else 2).isoformat()
+    states = {"powerWatts": 1.0, "energyKwhMonth": 3.0, "energyDate": same}
+    assert _row(bare_plugin(), states)["totalMonthOf"] is None
+
+
 # ── a relay with no power meter is not a meter ───────────────────────────────
 
 SHELLY_ID = "com.clives.indigoplugin.shellydirect"
