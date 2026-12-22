@@ -10,6 +10,7 @@
 # Version:     1.0
 
 import calendar
+import os
 import sqlite3
 import time
 import pytest
@@ -115,6 +116,21 @@ def test_a_finished_day_is_known_to_its_end(tmp_path, monkeypatch):
     assert out["builtMin"] == 1440
 
 
+def test_the_built_minute_is_clock_time_on_the_day_the_clocks_go_back(tmp_path, monkeypatch):
+    old = os.environ.get("TZ")
+    os.environ["TZ"] = "Europe/London"
+    time.tzset()
+    try:
+        out, _ = _day_built_at(tmp_path, monkeypatch, "2026-10-25", "2026-10-25 16:00:00")
+    finally:
+        if old is None:
+            os.environ.pop("TZ", None)
+        else:
+            os.environ["TZ"] = old
+        time.tzset()
+    assert out["builtMin"] == 960, "17 hours after midnight, and 16:00 on the clock"
+
+
 # -- the diary joins only identical lines (21-12 review) ----------------------
 
 def test_the_diary_keeps_each_line_with_its_own_time(monkeypatch):
@@ -132,11 +148,14 @@ def test_the_diary_keeps_each_line_with_its_own_time(monkeypatch):
             row(1, "Hall Lock", "Door locked manually [Node: 44]"),
             row(2, "Hall Lock", "Door locked manually [Node: 44]"),
             row(3, "Application", 'Started plugin "Example 1.2.1"'),
-            row(4, "Hall Lock", "Door locked manually [Node: 44]")]
+            row(4, "Hall Lock", "Door locked manually [Node: 44]"),
+            row(5, "Porch Lock", "Door locked manually [Node: 44]")]
     monkeypatch.setattr(indigo.server, "getEventLogList", lambda **kw: rows, raising=False)
     diary = bare_plugin()._activity_events()[1]
     at = lambda minute: (base + timedelta(minutes=minute))
     got = {(d["msg"], d["count"], d["epoch"]) for d in diary}
     assert got == {('Started plugin "Example 1.2.0"', 1, time.mktime(at(0).timetuple())),
                    ('Started plugin "Example 1.2.1"', 1, time.mktime(at(3).timetuple())),
-                   ("Door locked manually [Node: 44]", 3, time.mktime(at(4).timetuple()))}
+                   ("Door locked manually [Node: 44]", 3, time.mktime(at(4).timetuple())),
+                   # the same words from another device are its own line
+                   ("Door locked manually [Node: 44]", 1, time.mktime(at(5).timetuple()))}

@@ -248,3 +248,12 @@ def test_too_many_changes_fall_back_to_slots_on_the_last_value(tmp_path, monkeyp
     assert reply["held"] is True
     assert reply["points"][-1]["avg"] == reply["points"][-1]["last"] == 20
     assert sum(q["n"] for q in reply["points"]) == 4 and len(reply["points"]) <= 2
+
+
+def test_as_many_changes_as_the_limit_are_all_sent(tmp_path, monkeypatch):
+    monkeypatch.setattr(history_mixin, "HELD_ROWS_MAX", 3, raising=False)
+    base = int(time.time()) % 360                       # keep the three in one slot
+    rows = [(base + 3600 - i, v) for i, v in ((0, 10), (1, 11), (2, 12))]
+    p, _ = database(tmp_path, {7: ("brightnesslevel", "INTEGER", rows)})
+    reply = ask(p, 7, "brightnesslevel")
+    assert [q["avg"] for q in reply["points"]] == [10, 11, 12]
