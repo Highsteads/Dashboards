@@ -81,6 +81,15 @@
         <CallbackMethod>handleSystemHealth</CallbackMethod>
     </Action>
 
+    <!-- POST /message/com.clives.indigoplugin.dashboards/lowBatteries/
+         No body. Returns the devices whose battery is low, by the one rule
+         Home and System health share. Server-cached 5 min. Bearer-authed by
+         IWS. -->
+    <Action id="lowBatteries" uiPath="hidden">
+        <Name>Low Batteries</Name>
+        <CallbackMethod>handleLowBatteries</CallbackMethod>
+    </Action>
+
     <!-- POST /message/com.clives.indigoplugin.dashboards/carbonAdvisor/
          No body. Returns UK grid carbon intensity (current + 48h forecast +
          generation mix) for the configured region, the live solar surplus and

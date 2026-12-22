@@ -18,6 +18,7 @@ import os
 import re
 import shutil
 import time
+from datetime import datetime, timezone
 
 # Presence gate, shared with Device Health Monitor. A device that leaves with the
 # household (the car battery monitor drops off the network whenever the car is
@@ -332,6 +333,130 @@ class HealthMixin:
             return None, True
         return None, False
 
+    # One rule for a low battery, used by Home and System health. A valve that
+    # flips between 20% and 50% stays listed: the lowest reading of the last two
+    # days holds until the battery reads 80% or more (a new one).
+    _BATT_HOLD_HOURS = 48
+    _BATT_NEW_PCT    = 80
+    _BATT_SETTLE_SEC = 300     # a reading replaced sooner than this is noise
+
+    @staticmethod
+    def _battery_col(cols, native):
+        """The SQL Logger column that holds what _battery_pct reads, or None."""
+        names = ("batterylevel", "battery") if native else ("battery",)
+        return next((c for c in names if c in cols), None)
+
+    def _battery_history(self, hist, conn, dev_id, native, since):
+        """[(epoch, pct)] from SQL Logger, oldest first: the reading standing at
+        `since` and every one logged after it. Ranged by id, never a scan."""
+        col = self._battery_col(hist.column_names(conn, dev_id), native)
+        if not col:
+            return []
+        table = f"device_history_{dev_id}"
+        b = self._rowid_for_ts(conn, table, datetime.fromtimestamp(
+            since, timezone.utc).strftime("%Y-%m-%d %H:%M:%S"))
+        if b is None:
+            return []
+        sel = f'SELECT {hist.epoch()}, "{col}" FROM "{table}" '
+        known = f'"{col}" IS NOT NULL AND CAST("{col}" AS TEXT) != \'\''
+        carry = conn.execute(
+            sel + f'WHERE id >= ? AND id < ? AND {known} ORDER BY id DESC LIMIT 1',
+            (max(0, b - 60000), b)).fetchall()
+        rows = conn.execute(
+            sel + f'WHERE id >= ? AND {known} ORDER BY id', (b,)).fetchall()
+        out = []
+        for at, value in list(carry) + list(rows):
+            try:
+                out.append((float(at), float(value)))
+            except (TypeError, ValueError):
+                pass
+        return out
+
+    @staticmethod
+    def _stood(readings):
+        """Drop a reading replaced within a few minutes. A Zigbee device writes 0
+        for under a second when it is first made."""
+        last = len(readings) - 1
+        return [r for i, r in enumerate(readings)
+                if i == last or readings[i + 1][0] - r[0] >= HealthMixin._BATT_SETTLE_SEC]
+
+    @staticmethod
+    def _held_low(readings, now_pct, threshold):
+        """The low reading still standing against a battery, or None."""
+        held = None
+        values = [p for _at, p in HealthMixin._stood(readings)] + [now_pct]
+        for p in values:
+            if p <= threshold:
+                held = p if held is None else min(held, p)
+            elif p >= HealthMixin._BATT_NEW_PCT:
+                held = None
+        return held
+
+    def _low_batteries(self, threshold):
+        """[{id, name, plugin, battery, now, alarm}] for every enabled device
+        whose battery is low. `battery` is the lowest reading still standing
+        and `now` the current one. Without history the current one decides."""
+        since = time.time() - self._BATT_HOLD_HOURS * 3600
+        hist = conn = None
+        try:
+            hist = self._history()
+            conn = hist.connect()
+        except Exception as exc:
+            self.logger.debug(f"[Battery] no history: {exc}")
+        out = []
+        try:
+            for d in indigo.devices:
+                if self._not_used(d) or not d.enabled:
+                    continue
+                now_pct, alarm = self._battery_pct(d)
+                held = None
+                if now_pct is not None:
+                    readings = []
+                    if conn is not None:
+                        native = getattr(d, "batteryLevel", None) is not None
+                        try:
+                            readings = self._battery_history(hist, conn, d.id, native, since)
+                        except Exception as exc:
+                            self.logger.debug(f"[Battery] history of {d.id}: {exc}")
+                    held = self._held_low(readings, now_pct, threshold)
+                if held is None and not alarm:
+                    continue
+                out.append({"id": d.id, "name": d.name,
+                            "plugin": d.pluginId or "(native/built-in)",
+                            "battery": None if held is None else int(held),
+                            "now": now_pct, "alarm": alarm})
+        finally:
+            if conn is not None:
+                conn.close()
+        # None battery = a batteryLow alarm with no % — sort those first (-1).
+        out.sort(key=lambda x: x["battery"] if x["battery"] is not None else -1)
+        return out
+
+    def _low_battery_threshold(self):
+        try:
+            return int(self.pluginPrefs.get("healthLowBatteryPct", 20) or 20)
+        except (TypeError, ValueError):
+            return 20
+
+    def handleLowBatteries(self, action, dev=None, callerWaitingForResult=True):
+        """POST /message/com.clives.indigoplugin.dashboards/lowBatteries/
+        Bearer-authed by IWS. Returns {ok, threshold, items}. Answers at once
+        from a 5-minute cache and says {building: true} until the first build."""
+        _refused = self._refuse_reflector(action)
+        if _refused:
+            return _refused
+
+        def build():
+            threshold = self._low_battery_threshold()
+            return {"ok": True, "threshold": threshold,
+                    "items": self._low_batteries(threshold)}
+
+        return self._evo_reply(self._offpath_swr(
+            "lowbatt", build, ttl=300, fail_ttl=60,
+            placeholder={"ok": True, "building": True, "items": []},
+            on_fail=lambda d: {"ok": False, "items": [],
+                               "error": f"batteries unavailable: {d}"}))
+
     def _presence_gated_map(self):
         """presence_gated.json read fresh each call. Any failure is no gate at all."""
         try:
@@ -365,13 +490,10 @@ class HealthMixin:
             stale_hours = int(self.pluginPrefs.get("healthStaleHours", 48) or 48)
         except (TypeError, ValueError):
             stale_hours = 48
-        try:
-            low_batt_pct = int(self.pluginPrefs.get("healthLowBatteryPct", 20) or 20)
-        except (TypeError, ValueError):
-            low_batt_pct = 20
+        low_batt_pct = self._low_battery_threshold()
 
         now = indigo.server.getTime()
-        in_error, low_batt, stale = [], [], []
+        in_error, stale = [], []
         census = {}
         gated = self._presence_gated_map()
         total = enabled = 0
@@ -406,9 +528,6 @@ class HealthMixin:
                                  "error": label, "error_state": es})
 
             bl, alarm = self._battery_pct(d)
-            if is_on and (alarm or (bl is not None and bl <= low_batt_pct)):
-                low_batt.append({"id": d.id, "name": d.name, "plugin": pid,
-                                 "battery": bl, "alarm": alarm})
 
             # "Quiet" only means something for BATTERY devices — silence from a
             # battery sensor can be a flat battery or a dropped mesh link. Mains
@@ -451,8 +570,7 @@ class HealthMixin:
                             "pluginEnabled": plugin_enabled})
 
         in_error.sort(key=lambda x: x["name"].lower())
-        # None battery = a batteryLow alarm with no % — sort those first (-1).
-        low_batt.sort(key=lambda x: x["battery"] if x["battery"] is not None else -1)
+        low_batt = self._low_batteries(low_batt_pct)
         stale.sort(key=lambda x: -x["age_hours"])
         plugins.sort(key=lambda x: (-x["count"], x["name"].lower()))
 
