@@ -39,7 +39,8 @@ so a provisional day estimates it from the latest settled day, and the supplier 
 in arrears.
 
 **This month.** Net position, bill so far with the number of settled days, export so far with the
-share of the bill it covers, days self-funded, the projected month net, and the balance. With
+share of the bill it covers, days self-funded, the projected month net, and the balance. The line under the projection shows the bill, the export
+and any free hours credit that make it up. With
 SigenEnergyManager 5.155.0 or later any free hours credit is in the net and the cover bar, and the
 tile says how much. Until a day of the month has
 settled the figures show a dash and the line under the heading says so. There is no projection before

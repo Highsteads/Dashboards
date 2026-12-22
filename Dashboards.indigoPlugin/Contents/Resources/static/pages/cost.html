@@ -367,7 +367,7 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
         <div class="mt-sub">the bill was covered</div>
         <div class="bar"><div class="bar-fill" id="m-sf-bar" style="width:0%;background:var(--on-color)"></div></div>
       </div>
-      <div class="mtile" data-help-title="Full-month projection" data-help="Settled-days average scaled to the number of days in this month. A run-rate, not a forecast — sunny or cloudy weeks will move it.">
+      <div class="mtile" data-help-title="Full-month projection" data-help="Settled-days average scaled to the number of days in this month. A run-rate, not a forecast — sunny or cloudy weeks will move it." data-help-free="Any free hours credit so far is added once, not scaled up.">
         <div class="mt-lab">Projected month net</div><div class="mt-val" id="m-proj">&#8212;</div>
         <div class="mt-sub" id="m-proj-sub">run-rate</div>
         <div class="bar"><div class="bar-fill" id="m-days-bar" style="width:0%;background:var(--accent)"></div></div>
@@ -1100,7 +1100,8 @@ function renderMonth(econ) {
       const projNet = (m.export_gbp - m.bill_gbp) / m.days * dim + free;
       setTile('m-proj', gbp(projNet, { signed: true }), Number(projNet.toFixed(2)) >= 0 ? 'good' : 'bad');
       setText('m-proj-sub', 'bill ' + gbp(m.bill_gbp / m.days * dim)
-        + ' / export ' + gbp(m.export_gbp / m.days * dim));
+        + ' / export ' + gbp(m.export_gbp / m.days * dim)
+        + (free ? ' + free hours ' + gbp(free) : ''));
     } else {
       setTile('m-proj', '—');
       setText('m-proj-sub', 'after ' + MIN_PROJECTION_DAYS + ' settled days');

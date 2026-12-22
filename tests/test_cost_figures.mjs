@@ -175,6 +175,8 @@ console.log("\n== month card ==");
   ok("seven days: a projection", shown("m-proj") === "−£93.00" && shown("m-proj-sub") === "bill £155.00 / export £62.00");
   p.ctx.renderMonth(econ({ days: 7, bill_gbp: 35, export_gbp: 14, free_gbp: 7, net_gbp: -14, in_credit: false }));
   ok("free so far is added, not scaled up", shown("m-proj") === "−£86.00");
+  ok("the line under it accounts for the credit",
+     shown("m-proj-sub") === "bill £155.00 / export £62.00 + free hours £7.00");
 }
 
 /* ── F-068: a settled day's gas worked out with the factor says "about" ── */
@@ -266,7 +268,9 @@ console.log("\n== words ==");
   ok("nothing fixed on the page claims the newer figures", !newWords.test(body));
   const helps = [...html.matchAll(/data-help="([^"]*)"[^>]*?data-help-free="([^"]*)"/g)]
     .map((m) => ({ help: m[1], helpFree: m[2] }));
-  ok("five help texts have a free-hour sentence", helps.length === 5);
+  ok("six help texts have a free-hour sentence", helps.length === 6);
+  ok("the projection's help mentions the credit",
+     /data-help-title="Full-month projection"[^>]*data-help-free="[^"]*free hours credit/.test(html));
   const tip = (h) => (p.ctx.helpBody ? p.ctx.helpBody(h) : h.help);
   const tips = () => helps.map(tip).join(" ");
   const set = (econ) => p.ctx.showPluginWords && p.ctx.showPluginWords(econ);
