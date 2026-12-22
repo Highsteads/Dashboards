@@ -73,7 +73,8 @@ function render(payloadDate, todayStr, times) {
          const _sigen = () => env.d;
          const _serverClock = () => ({ todayStr: today, nowMin: 700 });
          const _ensureSolarShell = () => {};
-         const _refreshStringHours = () => asked.push(1);
+         // The server can still answer with yesterday's, so give it back.
+         const _refreshStringHours = () => { asked.push(1); _wxStringHours = payload; };
          const escapeAttr = s => s;
          ${fn("renderWeatherSolar")}
          return () => renderWeatherSolar();`);
@@ -89,6 +90,10 @@ test("yesterday's payload is not drawn and is asked for again, once a minute", (
     const r = render("2031-03-04", "2031-03-05", [0, 3000, 6000]);
     assert.deepEqual(r.built[0], [null, null]);
     assert.equal(r.asked, 1);
+});
+
+test("still yesterday's after a minute: asked again", () => {
+    assert.equal(render("2031-03-04", "2031-03-05", [0, 30000, 61000]).asked, 2);
 });
 
 test("today's payload is drawn and nothing is asked", () => {
