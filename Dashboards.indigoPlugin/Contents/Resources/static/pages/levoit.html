@@ -502,26 +502,35 @@
         const pts = (res && res.points) || [];
         if (!pts.length) { say("Nothing recorded in this range yet."); return; }
         note.hidden = true; canvas.hidden = false;
-        const labels = pts.map(p => new Date(p.t * 1000));
+        // A time axis, each point at the middle of its own slot: a slot with no
+        // row means no change, so the line runs on across it at the right slope.
+        const now = res.now || Date.now() / 1000, half = (res.bucketSeconds || 0) / 2;
+        const line = field => pts.map(p => ({ x: Math.min(p.t + half, now) * 1000, y: p[field] }));
+        const clock = d => _pad(d.getHours()) + ":" + _pad(d.getMinutes());
         const css = getComputedStyle(document.documentElement);
         const accent = css.getPropertyValue("--accent").trim();
         const muted = css.getPropertyValue("--text-secondary").trim();
         const grid = css.getPropertyValue("--border").trim();
         DashUI.chartRender(canvas, {
             type: "line",
-            data: { labels, datasets: [
-                { label: "highest", data: pts.map(p => p.max), borderWidth: 0, pointRadius: 0, fill: "+1", backgroundColor: accent + "22" },
-                { label: "lowest", data: pts.map(p => p.min), borderWidth: 0, pointRadius: 0, fill: false },
-                { label: "PM2.5", data: pts.map(p => p.avg), borderColor: accent, borderWidth: 2, pointRadius: 0, tension: 0.25, fill: false },
+            data: { datasets: [
+                { label: "highest", data: line("max"), borderWidth: 0, pointRadius: 0, fill: "+1", backgroundColor: accent + "22" },
+                { label: "lowest", data: line("min"), borderWidth: 0, pointRadius: 0, fill: false },
+                { label: "PM2.5", data: line("avg"), borderColor: accent, borderWidth: 2, pointRadius: 0, tension: 0.25, fill: false },
             ] },
             options: {
                 responsive: true, maintainAspectRatio: false,
                 interaction: { mode: "index", intersect: false },
-                plugins: { legend: { display: false } },
+                plugins: { legend: { display: false }, tooltip: { callbacks: { title: items => {
+                    if (!items.length) return "";
+                    const d = new Date(items[0].parsed.x);
+                    return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) + " " + clock(d);
+                } } } },
                 scales: {
-                    x: { grid: { display: false }, ticks: { maxTicksLimit: 7, color: muted, callback: (_v, i) => {
-                        const d = labels[i]; if (!d) return "";
-                        return hours <= 48 ? _pad(d.getHours()) + ":" + _pad(d.getMinutes()) : d.getDate() + "/" + (d.getMonth() + 1); } } },
+                    x: { type: "linear", min: (now - hours * 3600) * 1000, max: now * 1000, grid: { display: false },
+                         ticks: { maxTicksLimit: 7, color: muted, callback: v => {
+                             const d = new Date(v);
+                             return hours <= 48 ? clock(d) : d.getDate() + "/" + (d.getMonth() + 1); } } },
                     // PM2.5 cannot go below zero; the smoothed line must not suggest it does.
                     y: { min: 0, ticks: { color: muted, maxTicksLimit: 5 }, grid: { color: grid } },
                 },

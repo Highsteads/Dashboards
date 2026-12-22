@@ -196,4 +196,35 @@ vm.runInContext("_energy[1] = " + JSON.stringify(reply(false)), ctx);
 const whole = vm.runInContext("energyBlock({ id: 1 })", ctx);
 check("a priced week shows the money and the energy", whole.includes(">30p<") && whole.includes("2.5 kWh"), whole);
 
+// Each PM2.5 point stands at the middle of its own slot on a time axis; the
+// points used to be spread evenly, so a gap moved every later one.
+async function chart(res, hours) {
+    let config = null;
+    const el = { hidden: false, textContent: "" };
+    const chartCtx = vm.createContext({ console, Date, Math,
+        indigo: { getHistory: async () => res }, document: { getElementById: () => el, documentElement: {} },
+        getComputedStyle: () => ({ getPropertyValue: () => "#000" }), DashUI: { chartRender: (_c, cfg) => { config = cfg; } } });
+    vm.runInContext("const _histAt = {}, _histReq = {}, _hours = { 1: " + hours + " }; const _pad = n => String(n).padStart(2, '0');\n"
+        + html.slice(html.indexOf("    async function loadHistory("), html.indexOf("\n    </script>", html.indexOf("async function loadHistory("))), chartCtx);
+    await vm.runInContext("loadHistory(1)", chartCtx);
+    return config;
+}
+const now = 1000000;
+const series = { now, bucketSeconds: 360, points: [{ t: 0, avg: 3, min: 2, max: 4 }, { t: 3600, avg: 5, min: 4, max: 6 },
+                                                   { t: now - 100, avg: 1, min: 1, max: 1 }] };
+const drawn = await chart(series, 24);
+const xs = drawn.data.datasets[2].data.map(p => p.x);
+check("points stand at the middle of their slots", JSON.stringify(xs.slice(0, 2)) === "[180000,3780000]", JSON.stringify(xs));
+check("and never past now", xs[2] === now * 1000, xs[2]);
+check("all three lines share the times", drawn.data.datasets.every(d => d.data.map(p => p.x).join() === xs.join()));
+check("with their own values", drawn.data.datasets[0].data[1].y === 6 && drawn.data.datasets[1].data[1].y === 4
+      && drawn.data.datasets[2].data[1].y === 5);
+const axis = drawn.options.scales.x;
+check("on a time axis over the range asked for", axis.type === "linear" && !drawn.data.labels
+      && axis.min === (now - 24 * 3600) * 1000 && axis.max === now * 1000);
+const at = new Date(2026, 11, 21, 14, 5).getTime();
+check("a day's ticks are times", axis.ticks.callback(at) === "14:05", axis.ticks.callback(at));
+check("the tooltip says when", drawn.options.plugins.tooltip.callbacks.title([{ parsed: { x: at } }]).includes("14:05"));
+check("a week's ticks are dates", (await chart(series, 168)).options.scales.x.ticks.callback(at) === "21/12");
+
 done("levoit view");

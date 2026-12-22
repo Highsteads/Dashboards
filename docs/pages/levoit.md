@@ -26,7 +26,7 @@ For each purifier:
 
 **Child lock** and **Display light**, as switches.
 
-**PM2.5 chart** for the last day or week, with the range the readings covered in each slot shaded behind the line. It comes from the SQL Logger, so it needs that plugin (it ships with Indigo) and fills in as the purifier reports.
+**PM2.5 chart** for the last day or week, with the range the readings covered in each slot shaded behind the line. Each point stands at its own time, at the middle of its slot. It comes from the SQL Logger, so it needs that plugin (it ships with Indigo) and fills in as the purifier reports.
 
 ## What happens when you press something
 
