@@ -23,6 +23,9 @@ const SRC = fs.readFileSync(path.join(DIR, "timeline-views.js"), "utf8");
 
 const lib = { console, Date, Math, String, Number, Object, JSON, isFinite };
 lib.window = lib; lib.globalThis = lib; vm.createContext(lib);
+// The Chart takes "is this a door" from Night check, so load what the page does.
+const SHARED = ["dashboards-controls.js", "nightcheck-view.js"];
+for (const f of SHARED) vm.runInContext(fs.readFileSync(path.join(DIR, f), "utf8"), lib);
 vm.runInContext(SRC, lib);
 const T = lib.TimelineViews._t;
 const plain = v => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
@@ -87,7 +90,8 @@ console.log("\nthe words");
 console.log("\nwhich states are a door or window opening");
 {
     const is = (dev, state = "onoffstate") => !!(T.isOpening && T.isOpening(dev, state));
-    const s = (name, deviceTypeId = "z2mSensor", cls = "indigo.SensorDevice") => ({ name, deviceTypeId, class: cls });
+    const s = (name, deviceTypeId = "z2mSensor", cls = "indigo.SensorDevice", onState = false) =>
+        ({ name, deviceTypeId, class: cls, onState, states: {} });
     check("a door contact", is(s("Front Door Contact Sensor")));
     check("a window", is(s("Kitchen Window")));
     check("a contact by its type", is(s("Cupboard", "z2mContactSensor")));
@@ -97,6 +101,16 @@ console.log("\nwhich states are a door or window opening");
     check("not a plug by a window", !is(s("Window Plug", "x", "indigo.RelayDevice")));
     check("not another state of the door sensor", !is(s("Front Door Contact Sensor"), "contact"));
     check("not an ordinary sensor", !is(s("Loft Sensor")));
+    for (const n of ["Front Door Person", "Front Door Vehicle", "Back Door Person", "Back Door Vehicle"]) {
+        check("not a camera's detector: " + n, !is(s(n, "dahuaDetection")));
+    }
+    check("not a door's lock", !is(s("Front Door Lock", "zwaveLock", "indigo.Device")));
+    check("not a timer named after a door", !is(s("Back Door 2 Minute Timer", "timer", "indigo.Device", null)));
+    check("not a reading beside a door", !is(s("Front Door Temperature", "zwValueSensorType", "indigo.SensorDevice", null)));
+    const page = fs.readFileSync(path.join(DIR, "timeline.html"), "utf8");
+    const where = f => page.indexOf(`<script src="${f}"></script>`);
+    checkEq("the page loads the rule's files before the Chart",
+            SHARED.map(f => where(f) > 0 && where(f) < where("timeline-views.js")), [true, true]);
 }
 
 console.log("\nwhat a scale calls its two levels");
@@ -132,6 +146,7 @@ async function chartView(reply, dev, state, compare, other) {
         async getHistoryStates() { return { states: ["${state}"], types: {} }; }
         async getHistory(id, st, h, m, offset) { return reply(offset || 0); }
     }`, ctx);
+    for (const f of SHARED) vm.runInContext(fs.readFileSync(path.join(DIR, f), "utf8"), ctx);
     vm.runInContext(SRC, ctx);
     const view = ctx.TimelineViews.chart(el, () => {});
     await view.open(dev.id, state);
@@ -153,7 +168,7 @@ const doorReply = offset => ({
     points: [{ t: now - 40000 - offset * 3600, avg: 0.5, min: 0, max: 1, on: 0.01, last: 0, lastT: now - 39900 - offset * 3600 }],
     onoff: { times: offset ? 2 : 5, onSeconds: offset ? 120 : 301, knownSeconds: 86400, spanSeconds: 86400 },
 });
-const door = { id: 7, name: "Front Door Contact Sensor", class: "indigo.SensorDevice", deviceTypeId: "z2mSensor", states: { onOffState: false } };
+const door = { id: 7, name: "Front Door Contact Sensor", class: "indigo.SensorDevice", deviceTypeId: "z2mSensor", onState: false, states: { onOffState: false } };
 
 console.log("\nthe Chart view");
 {

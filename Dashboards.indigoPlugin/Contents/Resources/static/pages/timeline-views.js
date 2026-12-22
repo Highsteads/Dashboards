@@ -317,14 +317,11 @@
         const h = Math.round(m / 60);
         return some(Math.floor(h / 24), "day") + (h % 24 ? " " + some(h % 24, "hour") : "");
     }
-    /* Pure: is this state a door or window being open? A contact sensor's
-       onOffState is on while it is open. */
+    /* Is this state a door or window being open? Night check's rule, so the
+       Chart and that page agree on what counts (nightcheck-view.js, loaded by
+       timeline.html). A contact sensor's onOffState is on while it is open. */
     function isOpening(dev, state) {
-        if (!dev || state !== "onoffstate" || /relay|dimmer/i.test(dev.class || "")) return false;
-        const type = String(dev.deviceTypeId || ""), name = String(dev.name || "");
-        if (/contact/i.test(type)) return true;
-        if (/motion|presence|occupancy|pir|leak|water|bell|button/i.test(type + " " + name)) return false;
-        return /(^|[^a-z])(contact|window|door)([^a-z]|$)/i.test(name);
+        return state === "onoffstate" && !!(root.NightCheckView && root.NightCheckView.isOpening(dev));
     }
     /* Pure: how high to draw an on/off slot's share. A door open for a minute
        in a three-hour slot would be a line too low to see, so any time on is

@@ -237,6 +237,9 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
     <script src="dashboards-ui.js"></script>
 <script src="dashboards-gate.js"></script>
 <script src="dashboard.js"></script>
+<script src="dashboards-action.js"></script>   <!-- the tile module needs it first -->
+<script src="dashboards-controls.js"></script> <!-- DashTile.isContact -->
+<script src="nightcheck-view.js"></script>     <!-- which devices are a door or window -->
 <script src="timeline-views.js"></script>
 <script>
 const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
