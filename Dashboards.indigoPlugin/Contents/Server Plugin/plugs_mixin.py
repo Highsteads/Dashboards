@@ -471,8 +471,6 @@ class PlugsMixin:
             if key < keys[0]:
                 del days[key]
                 changed = True
-        if changed:
-            self._plug_ledger_save(ledger)
 
         rates = []
         for i, key in enumerate(keys):
@@ -540,8 +538,8 @@ class PlugsMixin:
                        and not any(k in ((days.get(key) or {}).get("kwh") or {}) for key in keys)]:
             del names[dev_id]                      # gone, and off the page: forget it
             renamed = True
-        # Only beside kept days: with no day kept there is nothing a name
-        # could be needed for, and without the history nothing is kept at all.
-        if renamed and not changed and days:
+        # Saved once, with the names in it. A name alone is saved only beside
+        # kept days: with no day kept there is nothing it could be needed for.
+        if changed or (renamed and days):
             self._plug_ledger_save(ledger)
         return build_report(plugs, starts, rates, now)
