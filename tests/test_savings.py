@@ -1246,3 +1246,18 @@ def test_a_days_average_export_price_is_not_used_for_a_half_hour(basis):
     out = model([record("2026-06-01", s, export_rate_p=30.0, export_rate_basis=basis)], s).summary()
     # Sold at the standard 10p, not the day's 30p: 12 x 15p - 12 x 10p + 50p.
     assert out["steps"]["paid"] == pytest.approx(1.10)
+
+
+@pytest.mark.parametrize("short", [0, 1])
+def test_a_short_row_left_by_a_restart_does_not_measure_the_loss(short):
+    # The two half hours touch, so only the length of the short one rules the
+    # pair out.
+    M, _ = mods()
+    rows = charging_slots(40)
+    for a, b in zip(rows[::2], rows[1::2]):
+        joint = datetime.fromisoformat(b["start"])
+        if short == 0:
+            a["start"] = (joint - timedelta(minutes=10)).isoformat()
+        else:
+            b["end"] = (joint + timedelta(minutes=10)).isoformat()
+    assert M.loss_share(rows, UTC) is None
