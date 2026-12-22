@@ -580,8 +580,8 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
       <h2 data-help-title="Manager decision" data-help="What the battery manager is doing right now and why. Re-evaluated every 60 seconds from SOC, time of day, tariff and tomorrow's forecast.">Manager decision</h2>
       <div id="action-badge" class="action-badge action-unknown">&#8212;</div>
       <div class="dl">
-        <div class="dl-item"><span class="dk" data-help-title="Dawn viable" data-help="Will the battery stay above its reserve until the sun comes up? When there is a plan ahead this counts any charge planned before then.">Dawn viable</span><span class="dv" id="dec-dawn">&#8212;</span></div>
-        <div class="dl-item"><span class="dk" data-help-title="Battery at sunrise" data-help="How much should be in the battery when the sun next comes up, from the plan ahead. With no plan it is a simpler sum, which leaves out any charge still to come.">Battery at sunrise</span><span class="dv" id="dec-soc-dawn">&#8212;</span></div>
+        <div class="dl-item"><span class="dk" data-help-title="Lasts until sunrise" data-help="Will the battery stay above its reserve until the sun comes up? When the plan ahead reaches sunrise this counts any charge planned before then. When it stops short of sunrise, tonight's charge is left out, so it says yes if the battery lasts even without it, and otherwise that it is not known yet.">Lasts until sunrise</span><span class="dv" id="dec-dawn">&#8212;</span></div>
+        <div class="dl-item"><span class="dk" data-help-title="Battery at sunrise" data-help="How much should be in the battery when the sun next comes up, from the plan ahead. When the plan stops short of sunrise the figure is a simpler sum, which leaves out any charge still to come, and the line under it says so.">Battery at sunrise</span><span class="dv" id="dec-soc-dawn">&#8212;</span></div>
         <div class="eco-sub" id="dec-dawn-when" style="text-align:right;margin-top:-4px" hidden></div>
       </div>
       <div class="reason" id="dec-reason">&#8212;</div>
@@ -754,34 +754,42 @@ const num    = DashCalc.num;
 /* DOM helpers moved to dashboards-ui.js so the hub page shares them. Aliased
    here rather than renaming several hundred call sites. */
 const setText = DashUI.setText;
-/* 3.70.2: the Dawn viable row. SigenEnergyManager sends null while it has no
-   dawn forecast to judge (5.145.2), and a bare truth test drew that as a red
-   "No". Only a real true or false gets a word and a colour. */
-function dawnVerdict(v) {
-  if (v === true)  return { text: 'Yes', cls: 'dv dawn-ok' };
-  if (v === false) return { text: 'No',  cls: 'dv dawn-warn' };
-  return { text: '\u2014', cls: 'dv' };
+/* 3.70.2: the "Lasts until sunrise" row. SigenEnergyManager sends null while
+   it has no dawn forecast to judge (5.145.2), and a bare truth test drew that
+   as a red "No". Only a real true or false gets a word and a colour. With a
+   basis sent, no verdict is "not known yet". "no-charge" leaves tonight's
+   charge out, so only its yes is a verdict. */
+function dawnVerdict(v, basis) {
+  if (v === true) return { text: 'Yes', cls: 'dv dawn-ok' };
+  if (v === false && basis !== 'no-charge') return { text: 'No', cls: 'dv dawn-warn' };
+  return { text: basis ? 'not known yet' : '\u2014', cls: 'dv' };
 }
 /* The battery at sunrise (F-027). SigenEnergyManager takes it from the plan
-   ahead and says which it is. An older one sends no basis, and its figure is
-   the manager's own sum, which leaves out any charge still to come: on a
+   ahead and says which it is. Where the plan stops short of sunrise the basis
+   is "no-charge": tonight's charge is left out, so the figure is the answer
+   only when the battery lasts even with nothing bought. A null basis means
+   there is nothing to say. An older one sends no basis at all, and its figure
+   is the manager's own sum, which leaves out any charge still to come: on a
    winter evening that read 0.3 kWh with the battery due to be full. */
 function dawnRow(dec, capacityKwh) {
   const kwh = dec ? dec.soc_at_dawn_kwh : null;
-  if (typeof kwh !== 'number' || !isFinite(kwh)) return { value: '\u2014', when: '' };
+  if (typeof kwh !== 'number' || !isFinite(kwh) || dec.soc_at_dawn_basis === null) return { value: '\u2014', when: '' };
   let pct = dec.soc_at_dawn_pct;
   if (typeof pct !== 'number') pct = capacityKwh > 0 ? kwh / capacityKwh * 100 : null;
+  const amount = kwh.toFixed(1) + ' kWh' + (pct === null ? '' : ', ' + Math.round(pct) + '%');
+  if (dec.soc_at_dawn_basis === 'no-charge' && dec.dawn_viable !== true) {
+    return { value: 'not known yet', when: 'without tonight\u2019s charge it would be ' + amount };
+  }
   const words = [];
   const ms = Date.parse(dec.dawn_at || '');
   if (isFinite(ms)) {
     const min = DashUI.serverNow(ms).min, h = Math.floor(min / 60), m = min % 60;
     words.push('at ' + ((h % 12) || 12) + (m ? ':' + (m < 10 ? '0' : '') + m : '') + (h < 12 ? 'am' : 'pm'));
   }
-  if (dec.soc_at_dawn_basis === 'no-charge') words.push('without tonight\u2019s charge');
+  if (dec.soc_at_dawn_basis === 'no-charge') words.push('even without tonight\u2019s charge');
   else if (dec.soc_at_dawn_basis !== 'plan') words.push('not counting any charge still to come');
   else if (dec.soc_at_dawn_after_charge === true) words.push('after the 2am charge');
-  return { value: kwh.toFixed(1) + ' kWh' + (pct === null ? '' : ', ' + Math.round(pct) + '%'),
-           when: words.join(', ') };
+  return { value: amount, when: words.join(', ') };
 }
 function esc(t) { return DashUI.esc(t); }   // v3.25.0: escapes quotes too
 
@@ -1443,7 +1451,7 @@ function drawStatus(d) {
   badge.className = 'action-badge ' + (ACTION_CLASS[action] || 'action-unknown');
   if (d.decision) {
     const dawnEl = document.getElementById('dec-dawn');
-    const dawn = dawnVerdict(d.decision.dawn_viable);
+    const dawn = dawnVerdict(d.decision.dawn_viable, d.decision.soc_at_dawn_basis);
     dawnEl.textContent = dawn.text;
     dawnEl.className = dawn.cls;
     const rise = dawnRow(d.decision, BATTERY_KWH);
@@ -1840,22 +1848,6 @@ function renderEnvironment(d) {
 }
 
 /* ── economics renderers ── */
-/* The battery's part of the day's saving (F-024). SigenEnergyManager counts
-   what the battery holds now against what it held at midnight. An older one
-   sends no such field and gets no line. Null means it could not be worked
-   out, and then neither can the saving. */
-function batteryPartWords(econ) {
-  if (!econ || econ.battery_change_gbp === undefined) return '';
-  const v = econ.battery_change_gbp;
-  if (v === null) return 'The change in the battery since midnight is not known, so there is no figure for the saving.';
-  const kwh = econ.battery_change_kwh;
-  const down = v < 0 || (v === 0 && kwh < 0);
-  const words = (down ? 'From' : 'In') + ' the battery since midnight ' + (down ? '\u2212\u00a3' : '+\u00a3') + Math.abs(v).toFixed(2)
-    + (typeof kwh === 'number' ? ', about ' + Math.abs(kwh).toFixed(1) + ' kWh' : '');
-  // A known battery and a known price with no saving: the meters were read late.
-  return econ.solar_benefit_gbp === null && econ.no_solar_cost_gbp != null
-    ? words + '. Only part of today was recorded, so there is no figure for the saving.' : words;
-}
 function renderEconomics(prefix, econ) {
   if (!econ) return;
   const benefitEl = document.getElementById(prefix + 'benefit');
@@ -1869,7 +1861,7 @@ function renderEconomics(prefix, econ) {
   }
   const battEl = document.getElementById(prefix + 'batt');
   if (battEl) {
-    const words = batteryPartWords(econ);
+    const words = DashCalc.batteryPart(econ).words;
     battEl.hidden = !words;
     battEl.textContent = words;
   }

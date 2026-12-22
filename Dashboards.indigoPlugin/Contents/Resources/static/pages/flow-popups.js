@@ -11,7 +11,8 @@
  *              times as a person says them ("4pm", "6:58pm").
  * Author:      CliveS & Claude Opus 5.5
  * Date:        29-10-2026; 13-12-2026 (1.1, house time); 22-12-2026 (1.2,
- *              the battery at sunrise from the plan)
+ *              the battery at sunrise from the plan, and "not known yet" when
+ *              only a sum without tonight's charge says it would run low)
  * Version:     1.2
  */
 (function (root) {
@@ -105,8 +106,10 @@
   var RESERVE_PCT = 5;
 
   /* The battery at sunrise (F-027). SigenEnergyManager takes it from the plan
-     ahead and says which it is. An older one sends no basis, and its figure
-     is the manager's own sum, which leaves out any charge still to come.
+     ahead and says which it is. "no-charge" is a sum with tonight's charge
+     left out, so only its yes is a verdict. An older one sends no basis, and
+     its figure is the manager's own sum, which leaves out any charge still to
+     come.
      dawn_viable is null when the manager has no verdict (SigenEnergyManager
      5.145.2). Only a real true may promise it will last (3.70.2). */
   function dawnLine(dec, dawn, cap) {
@@ -117,9 +120,14 @@
     var at = isFinite(ms) ? timeOf(ms) : '';
     var comesUp = 'the sun comes up' + (at ? ' at ' + at : '');
     var basis = dec.soc_at_dawn_basis;
+    if (basis === 'no-charge') {
+      var exact = dawn.toFixed(1) + ' kWh' + (p === null ? '' : ' (' + Math.round(p) + '%)');
+      return { key: 'dawn', tone: '', text: dec.dawn_viable === true
+        ? 'It should last until ' + comesUp + ' even without tonight\'s charge, with about ' + exact + ' left at dawn.'
+        : 'How much will be left when ' + comesUp + ' is not known yet. Without tonight\'s charge it would be about ' + exact + '.' };
+    }
     var charged = basis === 'plan' && dec.soc_at_dawn_after_charge === true;
     var tail = basis === 'plan' ? (charged ? ', after the 2am charge' : '')
-      : basis === 'no-charge' ? ', without tonight\'s charge'
       : ', not counting any charge still to come';
     var text;
     if (dec.dawn_viable === false) {
@@ -161,7 +169,7 @@
 
     // Will it last the night
     var dawn = num(dec.soc_at_dawn_kwh);
-    if (dawn !== null) lines.push(dawnLine(dec, dawn, cap));
+    if (dawn !== null && dec.soc_at_dawn_basis !== null) lines.push(dawnLine(dec, dawn, cap));
 
     // Backup time at the house's draw now
     var load = num(home.load_w);

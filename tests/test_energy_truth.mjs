@@ -280,6 +280,7 @@ attempt("Home's row", () => {
     ok(/Behind a grid-only day/.test(h.b({ benefit: -2 })), "and keeps Behind a grid-only day for a loss");
 });
 
+const gbpSum = (s) => (s.avoided + s.earned).toFixed(2);
 // ═══ The battery's part of the saving ═════════════════════════════════════
 /* Grid-only 3.00, import paid 4.00, export 0.50, battery +2.50: saved 2.00. */
 const ECON = { no_solar_cost_gbp: 3, import_cost_gbp: 4, export_revenue_gbp: 0.5,
@@ -288,57 +289,89 @@ const OLD = { ...ECON, solar_benefit_gbp: -0.5 };
 delete OLD.battery_change_gbp; delete OLD.battery_change_kwh;
 /* The new plugin, on a day whose meters were first read late. */
 const PART = { ...ECON, solar_benefit_gbp: null };
+const UP   = { ...ECON, battery_change_gbp: 3.57, battery_change_kwh: 21.8 };
+const DOWN = { ...ECON, battery_change_gbp: -1.1, battery_change_kwh: -6.7 };
+const FLAT = { ...ECON, battery_change_gbp: 0, battery_change_kwh: 0.01 };
+const UNKNOWN = { ...ECON, battery_change_gbp: null, battery_change_kwh: null, solar_benefit_gbp: null };
+const NOT_KNOWN = "The change in the battery since midnight is not known, so there is no figure for the saving.";
+const LATE = "Only part of today was recorded, so there is no figure for the saving.";
+
+attempt("the one sentence for the battery's part", () => {
+    const say = (e, subject) => C.batteryPart(e, subject).words;
+    checkEq("Energy, holding more", say(UP), "Includes £3.57 for the 21.8 kWh more in the battery than at midnight.");
+    checkEq("Cost, holding more", say(UP, "Import avoided"),
+            "Import avoided includes £3.57 for the 21.8 kWh more in the battery than at midnight.");
+    checkEq("Energy, holding less", say(DOWN), "After taking off £1.10 for the 6.7 kWh less in the battery than at midnight.");
+    checkEq("Cost, holding less", say(DOWN, "Import avoided"),
+            "Import avoided is after taking off £1.10 for the 6.7 kWh less in the battery than at midnight.");
+    checkEq("under half a penny either way", [say(FLAT), say(FLAT, "Import avoided")],
+            ["The battery holds about what it did at midnight.", "The battery holds about what it did at midnight."]);
+    checkEq("a penny is not under half a penny", say({ ...FLAT, battery_change_gbp: 0.01, battery_change_kwh: 0.1 }),
+            "Includes £0.01 for the 0.1 kWh more in the battery than at midnight.");
+    checkEq("no kWh", say({ ...UP, battery_change_kwh: null }),
+            "Includes £3.57 for what is in the battery beyond midnight’s level.");
+    checkEq("no kWh, holding less", say({ ...DOWN, battery_change_kwh: null }),
+            "After taking off £1.10 for what the battery is short of midnight’s level.");
+    checkEq("unknown is said, not shown as nought", [say(UNKNOWN), say(UNKNOWN, "Import avoided")], [NOT_KNOWN, NOT_KNOWN]);
+    checkEq("a part-recorded day says why there is no saving", say(PART),
+            "In the battery since midnight +£2.50, about 17.1 kWh. " + LATE);
+    checkEq("on Cost too", say(PART, "Import avoided"), LATE);
+    checkEq("with no price either, it claims no saving and does not blame the record",
+            say({ ...PART, no_solar_cost_gbp: null }), "In the battery since midnight +£2.50, about 17.1 kWh");
+    checkEq("an older plugin gets no line", [say(OLD), say(null), C.batteryPart(OLD).state], ["", "", "none"]);
+    checkEq("the states", [UP, DOWN, FLAT, UNKNOWN, PART].map((e) => C.batteryPart(e).state),
+            ["more", "less", "same", "unknown", "partial"]);
+    ok(!/in the battery than at midnight|The battery holds about/.test(energy + cost), "neither page writes its own copy");
+});
 
 attempt("Energy's money block", () => {
-    const w = vm.createContext({});
-    vm.runInContext(extractFn(energy, "batteryPartWords") + "\nglobalThis.w = batteryPartWords;", w);
-    checkEq("holding more", w.w(ECON), "In the battery since midnight +£2.50, about 17.1 kWh");
-    checkEq("holding less", w.w({ battery_change_gbp: -0.8, battery_change_kwh: -5.4 }),
-            "From the battery since midnight −£0.80, about 5.4 kWh");
-    checkEq("an older plugin gets no line", [w.w(OLD), w.w(null)], ["", ""]);
-    checkEq("nought is a figure", w.w({ battery_change_gbp: 0, battery_change_kwh: 0 }),
-            "In the battery since midnight +£0.00, about 0.0 kWh");
-    ok(/not known/.test(w.w({ battery_change_gbp: null, battery_change_kwh: null })), "unknown is said, not shown as nought");
-    checkEq("a part-recorded day says why there is no saving", w.w({ ...PART, no_solar_cost_gbp: 3 }),
-            "In the battery since midnight +£2.50, about 17.1 kWh. Only part of today was recorded, so there is no figure for the saving.");
-    ok(!/Only part/.test(w.w({ ...PART, no_solar_cost_gbp: null })), "with no price either, it does not blame the record");
-
     const r = vm.createContext({ document: { getElementById: el }, DashCalc: C,
         setText: (i, v) => { el(i).textContent = v; }, fmtGbp: (v) => String(v),
         tweenNumber: (e, v, o) => { e.textContent = (o.prefix || "") + v.toFixed(2); } });
-    vm.runInContext(extractFn(energy, "batteryPartWords") + extractFn(energy, "renderEconomics"), r);
-    r.renderEconomics("eco-", ECON);
-    checkEq("the line is shown", [el("eco-batt").hidden, el("eco-batt").textContent.startsWith("In the battery")], [false, true]);
+    vm.runInContext(extractFn(energy, "renderEconomics"), r);
+    r.renderEconomics("eco-", UP);
+    checkEq("the line is shown", [el("eco-batt").hidden, el("eco-batt").textContent],
+            [false, "Includes £3.57 for the 21.8 kWh more in the battery than at midnight."]);
     r.renderEconomics("eco-", OLD);
     checkEq("and hidden again for an older plugin", [el("eco-batt").hidden, el("eco-batt").textContent], [true, ""]);
     ok(/id="eco-batt"[^>]*hidden><\/div>/.test(energy), "it starts hidden");
 });
 
 attempt("Cost's two halves", () => {
-    const c = vm.createContext({});
+    const c = vm.createContext({ DashCalc: C });
     vm.runInContext(extractFn(cost, "savingSplit") + "\nglobalThis.s = savingSplit;", c);
     const s = c.s(ECON);
     checkEq("the import half carries the battery, so the halves add to the headline",
             [s.avoided, s.earned, s.avoided + s.earned], [1.5, 0.5, ECON.solar_benefit_gbp]);
     checkEq("and says how much of it is the battery", s.battery,
-            "Counted in Import avoided: in the battery since midnight +£2.50");
-    checkEq("a falling battery", c.s({ ...ECON, battery_change_gbp: -0.5, battery_change_kwh: -3 }).battery,
-            "Counted in More import than a grid-only day: from the battery since midnight −£0.50");
+            "Import avoided includes £2.50 for the 17.1 kWh more in the battery than at midnight.");
+    checkEq("a negative half has its other name, and the sentence says the import figure",
+            [c.s({ ...DOWN, solar_benefit_gbp: -1.6 }).label, c.s({ ...DOWN, solar_benefit_gbp: -1.6 }).battery],
+            ["More import than a grid-only day",
+             "The import figure is after taking off £1.10 for the 6.7 kWh less in the battery than at midnight."]);
+    /* The plugin rounds each figure from its own unrounded sum, so grid-only
+       less import can be a penny out from the headline: £0.41 = £0.40 + £0.00. */
+    const penny = c.s({ no_solar_cost_gbp: 5, import_cost_gbp: 4.6, export_revenue_gbp: 0,
+                        solar_benefit_gbp: 0.41, battery_change_gbp: 0, battery_change_kwh: 0 });
+    checkEq("the halves add to the headline to the penny", [penny.avoided, penny.earned], [0.41, 0]);
+    const sold = c.s({ no_solar_cost_gbp: 3, import_cost_gbp: 3.11, export_revenue_gbp: 2.07, solar_benefit_gbp: 1.95 });
+    checkEq("with export, and for an older plugin", [sold.avoided, gbpSum(sold)], [-0.12, "1.95"]);
     const o = c.s(OLD);
     checkEq("an older plugin: as before, no line", [o.avoided, o.label, o.battery], [-1, "More import than a grid-only day", ""]);
-    const u = c.s({ ...ECON, battery_change_gbp: null, battery_change_kwh: null, solar_benefit_gbp: null });
+    const u = c.s(UNKNOWN);
     checkEq("unknown battery: no import half and no bar", [u.avoided, u.bars, u.label], [null, [0, 0], "Import avoided"]);
-    ok(/not known/.test(u.battery), "and it says why");
+    checkEq("and it says why", u.battery, NOT_KNOWN);
     const p = c.s(PART);
     checkEq("a part-recorded day: no import half and no bar", [p.avoided, p.bars], [null, [0, 0]]);
-    checkEq("and it says why", p.battery, "Only part of today was recorded, so there is no figure for the saving.");
+    checkEq("and it says why", p.battery, LATE);
+    checkEq("no import half, no claim about what it includes", c.s({ ...UP, import_cost_gbp: null }).battery, "");
 
     const r = vm.createContext({ document: { getElementById: el }, DashCalc: C,
         setText: (i, v) => { el(i).textContent = v; }, setBar() {}, gbp: C.gbp,
         tweenNumber: (e, v, o2) => { e.textContent = (o2.prefix || "") + v.toFixed(2); } });
     vm.runInContext(extractFn(cost, "savingSplit") + extractFn(cost, "renderHero"), r);
     r.renderHero({ today: ECON });
-    checkEq("the hero shows the line", [el("key-batt").hidden, /\+£2\.50$/.test(el("key-batt").textContent)], [false, true]);
+    checkEq("the hero shows the line", [el("key-batt").hidden, /^Import avoided includes £2\.50 /.test(el("key-batt").textContent)], [false, true]);
     r.renderHero({ today: OLD });
     checkEq("and hides it for an older plugin", el("key-batt").hidden, true);
     ok(/id="key-batt" hidden/.test(cost), "it starts hidden");
@@ -349,8 +382,14 @@ const RISE = "2026-12-22T08:29:00Z";          // the house is on UTC in December
 const UI = { serverNow: (ms) => { const d = new Date(ms); return { ymd: d.toISOString().slice(0, 10), min: d.getUTCHours() * 60 + d.getUTCMinutes(), known: true }; } };
 const PLAN = { action: "self_consumption", dawn_viable: true, soc_at_dawn_kwh: 31.8, soc_at_dawn_pct: 90.7,
                dawn_at: RISE, soc_at_dawn_basis: "plan", soc_at_dawn_after_charge: true };
+/* The plan stops short of sunrise: with tonight's charge left out, "lasts" is
+   worth saying and "runs low" is no verdict at all. */
 const BARE = { action: "self_consumption", dawn_viable: true, soc_at_dawn_kwh: 0.3 };   // an older plugin
-const NOCH = { ...BARE, soc_at_dawn_pct: 0.9, dawn_at: RISE, soc_at_dawn_basis: "no-charge", soc_at_dawn_after_charge: false };
+const LASTS = { ...BARE, dawn_viable: true, soc_at_dawn_kwh: 12.4, soc_at_dawn_pct: 35.4, dawn_at: RISE,
+                soc_at_dawn_basis: "no-charge", soc_at_dawn_after_charge: false };
+const OPEN  = { ...LASTS, dawn_viable: null, soc_at_dawn_kwh: 2.8, soc_at_dawn_pct: 8 };
+const NONE  = { action: "self_consumption", dawn_viable: null, soc_at_dawn_kwh: null, soc_at_dawn_pct: null,
+                dawn_at: RISE, soc_at_dawn_basis: null, soc_at_dawn_after_charge: null };
 
 attempt("Energy's sunrise row", () => {
     const d = vm.createContext({ DashUI: UI });
@@ -358,7 +397,13 @@ attempt("Energy's sunrise row", () => {
     const row = (x) => { const r = d.d(x, 35.04); return [r.value, r.when]; };
     checkEq("from the plan", row(PLAN), ["31.8 kWh, 91%", "at 8:29am, after the 2am charge"]);
     checkEq("from the plan, nothing to buy", row({ ...PLAN, soc_at_dawn_after_charge: false }), ["31.8 kWh, 91%", "at 8:29am"]);
-    checkEq("no plan", row(NOCH), ["0.3 kWh, 1%", "at 8:29am, without tonight’s charge"]);
+    checkEq("no plan, and it lasts even with nothing bought", row(LASTS),
+            ["12.4 kWh, 35%", "at 8:29am, even without tonight’s charge"]);
+    checkEq("no plan, and no verdict: the figure is not the answer", row(OPEN),
+            ["not known yet", "without tonight’s charge it would be 2.8 kWh, 8%"]);
+    checkEq("a false with the charge left out is no verdict either", row({ ...OPEN, dawn_viable: false }),
+            ["not known yet", "without tonight’s charge it would be 2.8 kWh, 8%"]);
+    checkEq("nothing to say", [row(NONE), row({ ...NONE, soc_at_dawn_kwh: 2.8 })], [["—", ""], ["—", ""]]);
     checkEq("an older plugin does not pass its sum off as the whole night", row(BARE),
             ["0.3 kWh, 1%", "not counting any charge still to come"]);
     checkEq("on the hour", row({ ...PLAN, dawn_at: "2026-12-22T08:00:00Z" })[1], "at 8am, after the 2am charge");
@@ -385,8 +430,12 @@ attempt("the Flow page's pop-up", () => {
             "It is expected to run low before the sun comes up at 8:29am. After the 2am charge it should have about 32 kWh (91%) at dawn.");
     checkEq("running low with none", line({ ...PLAN, dawn_viable: false, soc_at_dawn_after_charge: false }).text,
             "It is expected to run low before the sun comes up at 8:29am, with about 32 kWh (91%) left at dawn.");
-    checkEq("no plan", line(NOCH).text,
-            "It should last until the sun comes up at 8:29am, with about 0.3 kWh (1%) left at dawn, without tonight's charge.");
+    checkEq("no plan, and it lasts even with nothing bought", line(LASTS).text,
+            "It should last until the sun comes up at 8:29am even without tonight's charge, with about 12.4 kWh (35%) left at dawn.");
+    const unsure = "How much will be left when the sun comes up at 8:29am is not known yet. Without tonight's charge it would be about 2.8 kWh (8%).";
+    checkEq("no plan, and no verdict", [line(OPEN).text, line(OPEN).tone], [unsure, ""]);
+    checkEq("a false with the charge left out is not a warning", [line({ ...OPEN, dawn_viable: false }).text, line({ ...OPEN, dawn_viable: false }).tone], [unsure, ""]);
+    checkEq("nothing to say: no line", [line(NONE), line({ ...NONE, soc_at_dawn_kwh: 2.8 })], [undefined, undefined]);
     checkEq("no verdict", line({ ...PLAN, dawn_viable: null }).text,
             "About 32 kWh (91%) is expected to be left at dawn, 8:29am, after the 2am charge.");
     checkEq("an older plugin", line(BARE).text,

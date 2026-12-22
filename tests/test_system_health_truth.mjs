@@ -67,6 +67,7 @@ check("swap is no longer called the real pressure signal", !/the real pressure s
 console.log("\ncost page: the two halves of the saving add up");
 const cost = read("cost.html");
 const cctx = vm.createContext({ console });
+vm.runInContext(read("energy-calc.js"), cctx);      // DashCalc, which the split's sentence comes from
 vm.runInContext(extractFn(cost, "savingSplit"), cctx);
 const split = t => { cctx.__t = t; return JSON.parse(JSON.stringify(vm.runInContext("savingSplit(__t)", cctx))); };
 const flux = split({ no_solar_cost_gbp: 3.75, import_cost_gbp: 5.01, export_revenue_gbp: 3.11 });

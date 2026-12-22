@@ -7,7 +7,9 @@
  *              can drive it directly.
  * Author:      CliveS & Claude Opus 5 (v1.0); Claude Fable 5 (v1.1-1.2)
  * Date:        13-08-2026
- * Version:     1.11 (computeDayFlows: the energy flow split half hour by
+ * Version:     1.12 (batteryPart: the one sentence for the battery's part of
+ *              the day's saving, for the Energy and Cost pages, F-024);
+ *              1.11 (computeDayFlows: the energy flow split half hour by
  *              half hour, F-026);
  *              1.10 (sessionRange and sessionEndTime in house time, with the
  *              date for a booking six or more days away, review 16-12-2026);
@@ -81,6 +83,43 @@
     var n = Number(v);
     return (Math.abs(n * 100 - Math.round(n * 100)) < 1e-9 && n * 10 % 10 === 0)
       ? n.toFixed(0) : n.toFixed(2).replace(/0$/, '');
+  }
+
+  /* ── the battery's part of the day's saving (F-024) ──
+     SigenEnergyManager counts what the battery holds now against what it held
+     at midnight, and its saving includes that. An older one sends no such
+     field and gets no words. Null means it could not be worked out, and then
+     neither can the saving. The Cost page passes the name of its first part,
+     which carries the battery. The Energy page passes nothing.
+     Returns {state: 'none'|'unknown'|'partial'|'unpriced'|'more'|'less'|'same',
+     words}. */
+  function batteryPart(econ, firstHalf) {
+    var v = econ ? econ.battery_change_gbp : undefined;
+    if (v === undefined) return { state: 'none', words: '' };
+    if (v === null) {
+      return { state: 'unknown', words: 'The change in the battery since midnight is not known, so there is no figure for the saving.' };
+    }
+    var kwh = typeof econ.battery_change_kwh === 'number' ? econ.battery_change_kwh : null;
+    var down = v < 0;
+    var money = '\u00a3' + Math.abs(v).toFixed(2);
+    if (econ.solar_benefit_gbp === null) {
+      // A known price with no saving: the meters were read late. Either way
+      // there is no saving for the battery's part to be counted in.
+      var late = econ.no_solar_cost_gbp != null;
+      var only = late ? 'Only part of today was recorded, so there is no figure for the saving.' : '';
+      var out = down || (v === 0 && kwh < 0);
+      var held = firstHalf ? '' : (out ? 'From' : 'In') + ' the battery since midnight '
+        + (out ? '\u2212' : '+') + money + (kwh === null ? '' : ', about ' + Math.abs(kwh).toFixed(1) + ' kWh');
+      return { state: late ? 'partial' : 'unpriced',
+               words: held && only ? held + '. ' + only : held || only };
+    }
+    if (Math.abs(v) < 0.005) return { state: 'same', words: 'The battery holds about what it did at midnight.' };
+    var lead = down ? (firstHalf ? firstHalf + ' is after taking off ' : 'After taking off ')
+      : (firstHalf ? firstHalf + ' includes ' : 'Includes ');
+    var rest = kwh === null
+      ? (down ? ' for what the battery is short of midnight\u2019s level.' : ' for what is in the battery beyond midnight\u2019s level.')
+      : ' for the ' + Math.abs(kwh).toFixed(1) + ' kWh ' + (down ? 'less' : 'more') + ' in the battery than at midnight.';
+    return { state: down ? 'less' : 'more', words: lead + money + rest };
   }
 
   /* ── today's energy allocation (the Sankey) ──
@@ -1348,6 +1387,7 @@
     fmtPct: fmtPct, fmtPence: fmtPence,
     tomorrowPrice: tomorrowPrice,
     computeFlows: computeFlows, computeDayFlows: computeDayFlows,
+    batteryPart: batteryPart,
     buildBalanceSeries: buildBalanceSeries,
     socSeries: socSeries,
     backupRuntime: backupRuntime,

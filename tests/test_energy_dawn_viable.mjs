@@ -50,7 +50,30 @@ if (fn !== null) {
     }
 }
 check(!src.includes("d.decision.dawn_viable ?"), "update() has no bare truth test on dawn_viable");
-check(src.includes("dawnVerdict(d.decision.dawn_viable)"), "update() reads the verdict through dawnVerdict");
+check(src.includes("dawnVerdict(d.decision.dawn_viable, d.decision.soc_at_dawn_basis)"),
+      "update() reads the verdict through dawnVerdict, with the basis");
+
+// The row is "Lasts until sunrise" (22-12-2026). With a basis sent, a null is
+// "not known yet". With none sent, or a null one, it stays a dash.
+check(/>Lasts until sunrise</.test(src) && !/Dawn viable/.test(src), "the row and its help are named in plain words");
+if (fn !== null) {
+    const v = vm.runInNewContext(`(${fn})`);
+    const said = (value, basis) => [v(value, basis).text, v(value, basis).cls];
+    const rows = [
+        [true,  "plan",      "Yes",           "dv dawn-ok"],
+        [false, "plan",      "No",            "dv dawn-warn"],
+        [true,  "no-charge", "Yes",           "dv dawn-ok"],
+        [null,  "no-charge", "not known yet", "dv"],
+        [false, "no-charge", "not known yet", "dv"],
+        [null,  "plan",      "not known yet", "dv"],
+        [null,  null,        "\u2014",        "dv"],
+        [null,  undefined,   "\u2014",        "dv"],
+        [false, undefined,   "No",            "dv dawn-warn"],
+    ];
+    for (const [value, basis, text, cls] of rows) {
+        eqLabelFirst(`${value} with basis ${basis}`, said(value, basis), [text, cls]);
+    }
+}
 
 // ── the Flow page's battery pop-up ─────────────────────────────────────────
 const ctx = { window: {}, console, Date, Math, JSON };

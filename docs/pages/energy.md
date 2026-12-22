@@ -63,8 +63,9 @@ was used; before that it was priced at the average rate of what was bought, whic
 cheap window made the saving look about half what it was), with
 import paid, export earned and net grid, and a link across to the [Cost](cost.md) page for the full
 breakdown. With SigenEnergyManager's newer reply a line under the figure gives the battery's part
-("In the battery since midnight +£1.20", or "From the battery" when it holds less), and the figure
-is a dash when that is not known. Energy only: standing charges and gas live on the Cost page.
+("Includes £1.20 for the 7.3 kWh more in the battery than at midnight.", or "After taking off" when it
+holds less), and the figure is a dash when that is not known. Energy only: standing charges and gas
+live on the Cost page.
 
 **Solar.** Today's kWh against forecast with a progress bar, remaining, expected total, tomorrow
 and the forecast bias. Then the stacked hourly chart: elapsed hours as per-array actuals, each with
@@ -76,9 +77,9 @@ banked so far and dashed for the corrected forecast, with an ahead / behind / on
 Then tiles for now, tomorrow's surplus, yield per kWp, forecast accuracy and lifetime generation.
 Then a per-array strip with each array's share of its own rating, live watts and kWh today.
 
-**Manager.** What the energy plugin is deciding and why: the current mode, whether dawn is viable,
-how much should be in the battery at sunrise (with the time, and whether that is after the 2am charge,
-without it, or from an older plugin that cannot count a charge still to come) and the reasoning in the plugin's own words, the tariff, with
+**Manager.** What the energy plugin is deciding and why: the current mode, whether the battery lasts
+until sunrise, how much should be in it then (with the time, and whether that is after the 2am charge)
+and the reasoning in the plugin's own words, the tariff, with
 tomorrow's rate and direction, and the system card — connection, VPP state, storm watch, export
 lockout, and a short log of recent grid events.
 
@@ -138,6 +139,12 @@ mode and boost buttons.
 
 ## Worth knowing
 
+- For about two hours each morning, until tomorrow's prices are published, and for a minute or two
+  after a restart, the plan ahead stops short of the next sunrise. The only figure then leaves out
+  tonight's charge. If the battery would last even so, the card says so and shows it ("even without
+  tonight's charge"). If not, "Lasts until sunrise" reads "not known yet", and the figure is given
+  only as what it would be without the charge. With an older SigenEnergyManager the figure carries
+  "not counting any charge still to come".
 - The Sankey is a picture of the day rather than a meter reading. The meters say how much went in and
   out of each thing, not which source fed which.
 - Forecast accuracy compares the day's forecast against what arrived, so a low number after an
