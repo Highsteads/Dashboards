@@ -87,8 +87,8 @@ def build_report(plugs, starts, rates, now):
 
     plugs:  [{"id", "name", "room", "answering", "kwh": [kWh or None per day]}]
             None means nothing was recorded for the plug that day. A plug fed
-            by another may carry "above": [True per day its energy is already
-            in the other's figure] and "countedIn": the other's name.
+            paired with another may carry "above": [True per day its own figure
+            is not added up] and "countedIn": whose figure is added instead.
     starts: the day_starts the kwh lists line up with.
     rates:  [(pence, start_minute, end_minute) or None per day].
     """
@@ -173,8 +173,8 @@ def removed_plugs_row(days, keys, live_ids, names, counted=None):
     keys: the page's day keys, oldest first, today last.
     live_ids: the ids of the plugs listed now.
     names: {"<id>": name} as last seen.
-    counted(id, day index, kWh): True when another meter's figure for that day
-    already holds this energy, so it is not added here."""
+    counted(id, day index, kWh): True when this energy is in the total by way
+    of another meter's figure for that day, so it is not added here."""
     live = {str(i) for i in live_ids}
     values = [None] * len(keys)
     seen = set()
@@ -506,30 +506,32 @@ class PlugsMixin:
             if names.get(str(dev.id)) != dev.name:
                 names[str(dev.id)] = dev.name
                 renamed = True
-        # A plug fed by another is left out of the totals for each day the
-        # other has a figure. The saved days keep every plug's own figure, so
+        # A plug and what is fed through it count once each day, as the larger
+        # of the two figures. The saved days keep every plug's own figure, so
         # a change of mark adds them up afresh.
         links = self._fed_by()
         listed = {p["id"]: p for p in plugs}
 
-        def reading(i):
-            def of(dev_id):
-                if dev_id in listed:
-                    return listed[dev_id]["kwh"][i]
-                return ((days.get(keys[i]) or {}).get("kwh") or {}).get(str(dev_id))
-            return of
+        once = []                              # per day: what is not added up
+        for i, key in enumerate(keys):
+            figures = {}
+            if i < len(keys) - 1:              # meters no longer listed, from the saved days
+                for dev_id, kwh in ((days.get(key) or {}).get("kwh") or {}).items():
+                    try:
+                        figures[int(dev_id)] = float(kwh)
+                    except (TypeError, ValueError):
+                        pass
+            figures.update({dev_id: p["kwh"][i] for dev_id, p in listed.items()})
+            once.append(C.counted_once(links, figures))
 
         for p in plugs:
-            above = [C.counted_above(p["id"], links, reading(i), p["kwh"][i])
-                     for i in range(len(keys))]
-            p["above"] = [a is not None for a in above]
-            p["countedIn"] = next((listed[up]["name"] for up in C.feeders(p["id"], links)
-                                   if up in listed and up in above), "")
+            p["above"] = [p["id"] in day for day in once]
+            stood = dict.fromkeys(up for day in once for up in day.get(p["id"], []))
+            p["countedIn"] = C.list_words(listed[up]["name"] for up in stood if up in listed)
 
         gone = removed_plugs_row(
             days, keys, {dev.id for dev, _m in meters}, names,
-            counted=lambda dev_id, i, kwh: dev_id.isdigit() and C.counted_above(
-                int(dev_id), links, reading(i), kwh) is not None)
+            counted=lambda dev_id, i, kwh: dev_id.isdigit() and int(dev_id) in once[i])
         if gone:
             plugs.append(gone)
         for dev_id in [k for k in names if k not in {str(d.id) for d, _m in meters}

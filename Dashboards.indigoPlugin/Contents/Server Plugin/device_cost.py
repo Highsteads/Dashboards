@@ -251,7 +251,7 @@ def meter_for(plugin_id, state_keys, type_id="", props=None, switch=False):
 # ---- one meter fed by another --------------------------------------------
 # A plug plugged into another plug is measured twice: once by itself and once
 # inside the one that feeds it. Settings says which (meterFedBy), and every
-# total then counts that electricity once, in the meter that feeds it.
+# total then counts that electricity once (counted_once).
 
 FED_BY_MAX = 100
 
@@ -331,19 +331,52 @@ def feeders(dev_id, links):
     return out
 
 
-def counted_above(dev_id, links, reading, own):
-    """The nearest meter above dev_id whose figure already holds `own`, or
-    None when dev_id has to count itself. reading(id) is that meter's figure
-    for the same day or moment, None when it has none (missing, disabled, not
-    recorded). A figure of nothing beside one that used something is no figure
-    either: a meter cannot hold what it never saw."""
-    if own is None:
-        return None
-    for up in feeders(dev_id, links):
-        value = reading(up)
-        if value is not None and (value > 0 or not own > 0):
-            return up
-    return None
+def counted_once(links, figures):
+    """Which figures to leave out of a total, so no electricity counts twice.
+
+    links: {fed id: feeder id}. figures: {id: figure for one day or moment},
+    None or missing when there is none. A group (a meter and everything fed
+    through it) counts as the larger of the meter's own figure and the sum of
+    the groups under it, worked from the bottom up. No figure is not nought,
+    and a tie goes to the feeding meter. So a total is never below one of its
+    parts, whichever way round a pair is entered and whichever meter is missing.
+
+    Returns {id: [ids]} for each meter whose own figure is not added up: the
+    meters whose figures are added up in its place."""
+    links = fed_by_links(links)
+    fed = {}
+    for child, parent in links.items():
+        fed.setdefault(parent, []).append(child)
+
+    def group(node):
+        """(the group's figure or None, the ids whose own figures make it)."""
+        below = [group(child) for child in sorted(fed.get(node, ()))]
+        values = [value for value, _ids in below if value is not None]
+        inside = sum(values) if values else None
+        own = figures.get(node)
+        if own is not None and (inside is None or own >= inside - 1e-6):
+            return own, [node]
+        return inside, [i for _value, ids in below for i in ids]
+
+    counted = set()
+    for node in set(figures) | set(fed):
+        if node not in links:                        # the top of its group
+            counted.update(group(node)[1])
+    out = {}
+    for node, own in figures.items():
+        if own is None or node in counted:
+            continue
+        above = [up for up in feeders(node, links) if up in counted]
+        out[node] = above[:1] or sorted(i for i in counted if node in feeders(i, links))
+    return out
+
+
+def list_words(names):
+    """A, B and C."""
+    names = list(names)
+    if len(names) < 2:
+        return "".join(names)
+    return ", ".join(names[:-1]) + " and " + names[-1]
 
 
 def counter_slices(rows):

@@ -133,16 +133,32 @@ def test_a_hand_edited_store_cannot_go_round():
     assert C.fed_by_links(["not", "a", "dict"]) == {}
 
 
-def test_who_holds_a_figure():
+@pytest.mark.parametrize("links, figures, want", [
+    ({2: 1}, {1: 4.0, 2: 1.0}, {2: [1]}),                  # the feeder holds it
+    ({2: 1}, {1: 0.05, 2: 1.0}, {1: [2]}),                 # smaller, but not nought
+    ({2: 1}, {1: 0.0, 2: 1.0}, {1: [2]}),
+    ({2: 1}, {1: 1.0, 2: 1.0}, {2: [1]}),                  # a tie goes to the feeder
+    ({2: 1}, {1: 0.0, 2: 0.0}, {2: [1]}),
+    ({2: 1}, {1: None, 2: 1.0}, {}),                       # no figure is not nought
+    ({2: 1}, {1: 4.0, 2: None}, {}),
+    ({2: 1, 3: 1}, {1: 3.0, 2: 2.0, 3: 2.0}, {1: [2, 3]}),  # the two together are more
+    ({3: 2, 2: 1}, {1: 4.0, 3: 1.0}, {3: [1]}),            # through a middle with no figure
+    ({3: 2, 2: 1}, {1: 2.0, 2: 1.0, 3: 5.0}, {1: [3], 2: [3]}),
+    ({3: 2, 2: 1}, {1: 9.0, 2: 1.0, 3: 5.0}, {2: [1], 3: [1]}),
+    ({3: 2, 2: 1}, {2: 1.0, 3: 5.0}, {2: [3]}),
+    ({}, {1: 4.0, 2: 1.0}, {}),
+])
+def test_what_stands_for_what(links, figures, want):
     C, _ = mods()
-    links = {3: 2, 2: 1}
-    figures = {1: 4.0}
-    assert C.counted_above(3, links, figures.get, 1.0) == 1      # through a middle with no figure
-    assert C.counted_above(3, links, {}.get, 1.0) is None        # nobody has one: count itself
-    assert C.counted_above(3, links, {2: 0.0}.get, 1.0) is None  # nought beside a used plug
-    assert C.counted_above(3, links, {2: 0.0}.get, 0.0) == 2     # nought beside nought
-    assert C.counted_above(3, links, figures.get, None) is None
-    assert C.counted_above(1, links, figures.get, 4.0) is None   # nothing feeds it
+    assert C.counted_once(links, figures) == want
+    # Whatever is left to add up is never less than any one meter in it.
+    total = sum(v for i, v in figures.items() if v is not None and i not in want)
+    assert all(total >= v for v in figures.values() if v is not None)
+
+
+def test_a_circle_handed_in_still_counts_every_meter():
+    C, _ = mods()
+    assert C.counted_once({1: 2, 2: 1}, {1: 3.0, 2: 4.0}) == {}
 
 
 # ---- the Plugs page against a real history --------------------------------------
@@ -246,6 +262,43 @@ def test_a_feeder_reading_nought_is_no_figure(monkeypatch, tmp_path):
 
 
 @pytest.mark.usefixtures("london")
+def test_a_total_is_never_below_one_of_its_parts(monkeypatch, tmp_path):
+    p, _M, _ = rig(monkeypatch, tmp_path, {"7": 8}, parent_days=((2, 3.0), (1, 0.05), (0, 1.5)))
+    out = p._plug_costs()
+    assert kwhs(out["daily"])[-4:] == last([1.0, 3.0, 1.0, 1.5])
+    child, parent = by_id(out)[7], by_id(out)[8]
+    # Each was the one added up on some day, so each says where it is counted on the others.
+    assert child["countedIn"] == "Power Station Plug"
+    assert parent["countedIn"] == "Kettle Plug"
+
+
+@pytest.mark.usefixtures("london")
+def test_a_pair_entered_the_wrong_way_round_gives_the_same_totals(monkeypatch, tmp_path):
+    p, _M, _ = rig(monkeypatch, tmp_path, {"7": 8})
+    right = p._plug_costs()
+    p.cfg_store = {"meterFedBy": {"8": 7}}
+    wrong = p._plug_costs()
+    assert wrong["daily"] == right["daily"] and wrong["totals"] == right["totals"]
+
+
+@pytest.mark.usefixtures("london")
+def test_a_feeder_that_stops_answering_does_not_hide_the_fed_plug(monkeypatch, tmp_path):
+    p, M, _ = rig(monkeypatch, tmp_path, {"7": 8}, parent_days=((2, 3.0), (1, 4.0), (0, 0.1)))
+    M.indigo.devices[8].errorState = "no ack"
+    out = p._plug_costs()
+    assert out["totals"]["today"]["kwh"] == pytest.approx(0.4, abs=0.003)
+    assert by_id(out)[8]["countedIn"] == "Kettle Plug"
+
+
+@pytest.mark.usefixtures("london")
+def test_only_a_meter_that_stood_in_is_named(monkeypatch, tmp_path):
+    # 5 sits between them and has never had a figure.
+    p, M, _ = rig(monkeypatch, tmp_path, {"7": 5, "5": 8})
+    p._plug_costs()
+    assert by_id(p._plug_costs())[7]["countedIn"] == "Power Station Plug"
+
+
+@pytest.mark.usefixtures("london")
 def test_a_missing_feeder_leaves_the_plug_counting_itself(monkeypatch, tmp_path):
     p, _M, _ = rig(monkeypatch, tmp_path, {"7": 12345})
     out = p._plug_costs()
@@ -319,6 +372,18 @@ def test_measured_adds_a_fed_meter_once(monkeypatch):
     assert metered == 180.0                             # 170 and 10, not 215
     assert rows[2]["countedIn"] == "Power Station Plug" and rows[2]["watts"] == 35.0
     assert rows[1]["countedIn"] == "" and rows[3]["countedIn"] == ""
+
+
+def test_measured_is_never_below_the_fed_meter(monkeypatch):
+    # The feeder reports only on change and still shows 2 W.
+    rows, metered = mains(monkeypatch, {"2": 1}, parent_watts=2.0)
+    assert metered == 45.0
+    assert rows[1]["countedIn"] == "Disk Station Plug" and rows[2]["countedIn"] == ""
+
+
+def test_measured_takes_no_power_off_for_a_meter_reading_below_nought(monkeypatch):
+    rows, metered = mains(monkeypatch, {}, parent_watts=-4.0)
+    assert metered == 45.0
 
 
 def test_measured_without_a_mark_is_the_plain_sum(monkeypatch):

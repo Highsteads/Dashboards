@@ -583,24 +583,16 @@ class MainsMixin:
             if row is None:
                 continue
             rows.append(row)
-        # A meter fed by another is in that one's figure already (meterFedBy),
-        # so it is added only while no meter above it has a live reading.
+        # A meter and what is fed through it (meterFedBy) count once, as the
+        # larger of the two live figures (device_cost.counted_once).
         links = C.fed_by_links((getattr(self, "cfg_store", None) or {}).get("meterFedBy"))
         live = {r["id"]: r for r in rows if r["state"] == "live"}
 
-        def reading(dev_id):
-            return live[dev_id]["watts"] if dev_id in live else None
-
+        once = C.counted_once(links, {i: max(r["watts"], 0.0) for i, r in live.items()})
         for row in rows:
-            row["countedIn"] = ""
-            if row["state"] != "live":
-                continue
-            watts = max(row["watts"], 0.0)
-            up = C.counted_above(row["id"], links, reading, watts)
-            if up is None:
-                metered_w += watts
-            else:
-                row["countedIn"] = live[up]["name"]
+            row["countedIn"] = C.list_words(live[i]["name"] for i in once.get(row["id"], []))
+            if row["state"] == "live" and row["id"] not in once:
+                metered_w += max(row["watts"], 0.0)
         rows.sort(key=lambda r: (-r["watts"], r["name"]))
         return rows, round(metered_w, 1)
 
