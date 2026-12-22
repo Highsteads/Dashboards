@@ -405,7 +405,7 @@
      the week-on-week comparison reported a bill rise that was nothing but the
      age of the data. */
   function winMoney(byDate, anchorMs, startBack, fallbackStandingP, fallbackUnitP, fallbackExportP) {
-    var bill = 0, exp = 0, found = 0, standingKnown = 0, rateKnown = 0, exportKnown = 0;
+    var bill = 0, exp = 0, free = 0, found = 0, standingKnown = 0, rateKnown = 0, exportKnown = 0;
     for (var i = 0; i < 7; i++) {
       var rec = byDate.get(isoOffset(anchorMs, startBack + i));
       if (!rec) continue;
@@ -439,11 +439,15 @@
         exportKnown++;
       }
       exp  += (rec.grid_export_kwh || 0) * Number(exP) / 100;
+      // A free hour's credit is on the day of the free hour (F-058). It is not
+      // export, so it goes in the net only.
+      free += Number(rec.free_credit_gbp) || 0;
     }
     /* Whole pennies first, so the net is the difference of what is shown. */
     bill = Number(bill.toFixed(2));
     exp = Number(exp.toFixed(2));
-    return { bill: bill, exp: exp, net: Number((exp - bill).toFixed(2)),
+    return { bill: bill, exp: exp, free: Number(free.toFixed(2)),
+             net: Number((exp - bill + Number(free.toFixed(2))).toFixed(2)),
              found: found, standingKnown: standingKnown, rateKnown: rateKnown,
              exportKnown: exportKnown };
   }

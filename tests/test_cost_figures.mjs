@@ -93,5 +93,47 @@ console.log("\n== pennies and minus nought ==");
   ok("week net is export less bill, as shown", Math.abs(w.net - 1.01) < 1e-9);
 }
 
+/* ── F-058: free-hour credits are a line of their own and are in the net ── */
+console.log("\n== free hours credit ==");
+{
+  const p = page(), C = p.ctx.DashCalc;
+  const card = { provisional: false, bill_gbp: 5, export_gbp: 1, free_gbp: 3, net_gbp: -1, covered: false,
+                 electric_gbp: 3, gas_gbp: 2 };
+  const h = p.ctx.billCol("Yesterday", card, "2030-05-13"), t = text(h);
+  ok("day card has a credit row", t.includes("Free hours credit £3.00"));
+  ok("cover counts export and credit", t.includes("export and free hours cover 80% of the bill £4.00 / £5.00"));
+  ok("verdict names both", t.includes("export and free hours missed the bill by £1.00"));
+  ok("export line is still export only", t.includes("Export earned £1.00"));
+  const good = text(p.ctx.billCol("x", { ...card, free_gbp: 5, net_gbp: 1, covered: true }, null));
+  ok("a covered day names both", good.includes("Covered — export and free hours beat the bill by £1.00"));
+  const nr = text(p.ctx.billCol("x", { rate_missing: true, export_gbp: 1, free_gbp: 3 }, null));
+  ok("a day with no rate still shows its credit", nr.includes("Free hours credit £3.00"));
+  for (const [name, c] of [["no field", {}], ["nought", { free_gbp: 0 }], ["null", { free_gbp: null }]]) {
+    const o = text(p.ctx.billCol("x", { ...card, free_gbp: undefined, ...c }, null));
+    ok("no credit line with " + name, !o.includes("Free hours") && !o.includes("NaN")
+       && o.includes("export covers 20% of the bill £1.00 / £5.00"));
+  }
+
+  const month = { days: 10, bill_gbp: 50, export_gbp: 20, free_gbp: 5, net_gbp: -25, in_credit: false };
+  p.ctx.renderMonth({ whole_house: { month } });
+  ok("month says what the net includes", p.get("m-net-sub").textContent === "owing, includes £5.00 free hours credit");
+  ok("month cover counts the credit", p.get("m-cover-sub").textContent === "with free hours, covers 50% of the bill");
+  p.ctx.renderMonth({ whole_house: { month: { ...month, free_gbp: undefined, net_gbp: -30 } } });
+  ok("month without credit says nothing of it", p.get("m-net-sub").textContent === "owing"
+     && p.get("m-cover-sub").textContent === "covers 40% of the bill");
+
+  let drawn = null;
+  p.ctx.Chart = function (_cv, cfg) { drawn = cfg; };
+  p.ctx.renderChartCum([{ date: "2030-05-01", export: 1, bill: 5 },
+                        { date: "2030-05-02", export: 1, bill: 5, free: 3 }]);
+  ok("running net adds the credit", JSON.stringify(drawn.data.datasets[0].data) === "[-4,-5]");
+
+  const day = { rate_today_p: 100, export_rate_p: 100, elec_standing_p_day: 0,
+                grid_import_kwh: 5, grid_export_kwh: 1 };
+  const rows = new Map([["2030-05-10", { ...day, free_credit_gbp: 3 }], ["2030-05-09", day]]);
+  const w = C.winMoney(rows, Date.parse("2030-05-10") + 43200000, 0);
+  ok("week net adds the credit", w.net === -5 && w.bill === 10 && w.exp === 2 && w.free === 3);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
