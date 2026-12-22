@@ -162,6 +162,8 @@ const unk = T.stepWords("nokit", lossy(null)).text;
 check(unk.includes("The house's figure includes what the battery system loses, so the saving may be a little high.") && !unk.includes("leaves out"), "a loss not measured is said to be in the figure");
 const zero = T.stepWords("nokit", lossy(0)).text;
 check(!zero.includes("leaves out") && !zero.includes("may be a little high"), "nothing lost, nothing said");
+check(T.stepWords("nokit", lossy(1)).text.includes("That leaves out about 1 kWh lost"), "a small loss is still said");
+check(!T.stepWords("nokit", lossy(0.4)).text.includes("leaves out"), "under half a kWh is not");
 const n2 = T.notesCard(reply, lossy(306));
 check(n2.includes("so it is a little less than the Energy page's figure"), "the notes say why the two differ");
 check(V.page(Object.assign({}, reply, { periods: { all: period({ lossKwh: 306 }) } }), "all", "nokit", false).includes("about 306 kWh lost in turning power round"), "the card under the sources says it too");
@@ -189,6 +191,27 @@ check(lim.includes("(Outgoing Octopus), no faster than your 4 kW limit."), "the 
 check(lim.includes("about £1,321 off"), "and its figure is about");
 const free = V.page(reply, "all", "solar", false);
 check(!free.includes("kW limit") && !free.includes("about £1,321"), "no limit, nothing said");
+
+// ── where the solar went adds up to what was made ───────────────────────
+const parts = V.page(Object.assign({}, reply, { periods: { all: period({ lossKwh: 306,
+  energy: Object.assign({}, energy, { solar_direct: 2579.7 }) }) } }), "all", "nokit", false);
+check(parts.includes("Used straight away <b class=\"num\">2,580 kWh"), "the solar used straight away is as the meters had it");
+check(parts.includes("Solar, as it was made <b class=\"num\">2,557 kWh"), "the house's own copy keeps the loss off");
+check(parts.includes("so the solar used straight away is a little more there than in the house's figures."), "and the page says why they differ");
+const older2 = V.page(reply, "all", "nokit", false);
+check(older2.includes("Used straight away <b class=\"num\">2,557 kWh") && !older2.includes("a little more there"), "an older server's reply still draws");
+
+// ── a free hour's refund inside the best or poorest day is said ─────────
+const refunded = V.page(Object.assign({}, reply, { periods: { all: period({
+  best: { date: "2026-12-13", saved: 7.39, pv: 3.8, ownCredit: 6.14 },
+  worst: { date: "2026-12-20", saved: 1.13, pv: 2.0, ownCredit: 0.5 } }) } }), "all", "nokit", false);
+check(refunded.includes("The best day was 13 December, £7.39 saved, including £6.14 back for its free hour and before any other grid payments, with 4 kWh of solar."), "the best day says its refund");
+check(refunded.includes("The poorest was 20 December, £1.13, including 50p back for its free hour and before other grid payments, with 2 kWh."), "and so does the poorest");
+
+// ── why a day is estimated ──────────────────────────────────────────────
+const est = (n) => T.notesCard(reply, period({ estimatedDays: n }));
+check(est(36).includes("36 days in this period have less than 20 hours of half hours, so") && !est(36).includes("daily totals, so how"), "estimated days are those with too few half hours");
+check(est(1).includes("One day in this period has less than 20 hours of half hours, so how much solar the house used as it was made is estimated for it"), "and one reads as one");
 
 const np = T.notesCard(reply, period({ unpricedDays: 2 }));
 check(np.includes("could not be priced, because no price was on record for them, and are left out of the figures above."), "unpriced days are left out, not counted as nothing");

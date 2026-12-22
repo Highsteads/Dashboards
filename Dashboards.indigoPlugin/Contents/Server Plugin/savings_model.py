@@ -26,7 +26,7 @@
 #              Saved = step 1 - step 5. Each step's difference is that step's
 #              share. Nothing here is invented: a day with no usable record is
 #              left out and counted, and a day priced from daily totals because
-#              its half hours were not recorded is marked as estimated.
+#              it has less than 20 hours of half hours is marked as estimated.
 # Author:      CliveS & Claude Opus 5.5
 # Date:        21-11-2026
 # Version:     1.0
@@ -255,7 +255,7 @@ def _empty_day(d):
     return {"date": d, "home": 0.0, "pv": 0.0, "imp": 0.0, "exp": 0.0,
             "nokit": 0.0, "solar": 0.0, "tariff": 0.0, "actual": 0.0, "lost": 0.0,
             "events": 0.0, "credits": 0.0, "own_credit": 0.0,
-            "direct": 0.0, "solar_stored": 0.0, "solar_exported": 0.0,
+            "direct": 0.0, "solar_direct": 0.0, "solar_stored": 0.0, "solar_exported": 0.0,
             "home_solar": 0.0, "home_grid_direct": 0.0, "home_grid_battery": 0.0,
             "batt_export": 0.0, "estimated": False, "tariff_name": "unknown",
             "unpriced": False, "billed": False, "model_actual": 0.0}
@@ -319,7 +319,9 @@ class SavingsModel:
             if p is not None:
                 return p
         p = _num(rec.get("export_rate_p"))
-        if p is not None and str(rec.get("export_rate_basis") or "") != "weighted":
+        # "weighted" and "metered" are a day's average over several prices,
+        # which is no price for any one half hour.
+        if p is not None and str(rec.get("export_rate_basis") or "") not in ("weighted", "metered"):
             return p
         q = self.std_export.at(epoch)
         return q if q is not None else (p or 0.0)
@@ -505,7 +507,10 @@ class SavingsModel:
             # An empty pool (no state of charge to reconcile against) keeps the
             # last mix it had, rather than calling whatever comes out solar.
             fs = pool[0] / held if held > 1e-9 else pool[2]
+            # The house's copy loses its share with the house. The solar's own
+            # does not: with stored and sold it must still add up to what was made.
             day["direct"] += direct * share
+            day["solar_direct"] += direct
             day["solar_stored"] += solar_ch
             day["solar_exported"] += max(surplus - solar_ch, 0.0)
             day["home_solar"] += (direct + dis_home * fs) * share
@@ -556,6 +561,7 @@ class SavingsModel:
         if ch is not None and dis is not None:
             day["lost"] = _lost(self.loss_k, ch, dis, pv, home)
         ch = ch or 0.0
+        metered = k * min(pv, home)     # for "where the solar went"
         home -= day["lost"]
         direct = k * min(pv, home)
         so_imp, so_exp = home - direct, pv - direct
@@ -569,10 +575,11 @@ class SavingsModel:
         # grid's share of the house is what was imported.
         home_grid = min(imp, home)
         day["direct"] = direct
+        day["solar_direct"] = metered
         day["home_solar"] = home - home_grid
         day["home_grid_direct"] = home_grid
-        day["solar_stored"] = min(ch, max(pv - direct, 0.0))
-        day["solar_exported"] = max(pv - direct - day["solar_stored"], 0.0)
+        day["solar_stored"] = min(ch, max(pv - metered, 0.0))
+        day["solar_exported"] = max(pv - metered - day["solar_stored"], 0.0)
         return day
 
     # -- adding up ------------------------------------------------------------
@@ -581,7 +588,7 @@ class SavingsModel:
         """Totals for the days start..end inclusive ('YYYY-MM-DD'), all days by
         default."""
         keys = ("home", "pv", "imp", "exp", "nokit", "solar", "tariff", "actual",
-                "events", "credits", "direct", "solar_stored", "solar_exported",
+                "events", "credits", "direct", "solar_direct", "solar_stored", "solar_exported",
                 "home_solar", "home_grid_direct", "home_grid_battery", "batt_export", "lost")
         tot = {k: 0.0 for k in keys}
         n = est = billed = 0
@@ -641,7 +648,7 @@ class SavingsModel:
             "steps": {k: round(v, 2) for k, v in steps.items()},
             "events": round(tot["events"], 2), "credits": round(tot["credits"], 2),
             "energy": {k: round(tot[k], 1) for k in
-                       ("home", "pv", "imp", "exp", "direct", "solar_stored", "solar_exported",
+                       ("home", "pv", "imp", "exp", "direct", "solar_direct", "solar_stored", "solar_exported",
                         "home_solar", "home_grid_direct", "home_grid_battery", "batt_export")},
             # Sent unrounded: the page rounds them, and only once.
             "selfSufficiencyPct": 100.0 * tot["home_solar"] / home if home else None,
@@ -685,18 +692,27 @@ class SavingsModel:
         """The days are ranked on what their energy saved, with the credit for
         a free hour of their own and no other money on top: a grid payment, or
         a credit paid for another day, says nothing about the day. A day still
-        waiting for its credit is not ranked."""
+        waiting for its credit is not ranked. A ranked day that has such a
+        credit says how much (ownCredit), so the page can."""
         best = worst = None
         for d, day in self.days.items():
             if (start and d < start) or (end and d > end) or d in self.waiting:
                 continue
             s = day["nokit"] - day["actual"] + day["own_credit"]
             if best is None or s > best[1]:
-                best = (d, s, day["pv"])
+                best = (d, s, day["pv"], day["own_credit"])
             if worst is None or s < worst[1]:
-                worst = (d, s, day["pv"])
-        f = (lambda t: {"date": t[0], "saved": round(t[1], 2), "pv": round(t[2], 1)} if t else None)
-        return f(best), f(worst)
+                worst = (d, s, day["pv"], day["own_credit"])
+
+        def told(t):
+            if t is None:
+                return None
+            out = {"date": t[0], "saved": round(t[1], 2), "pv": round(t[2], 1)}
+            if t[3] > 0:
+                out["ownCredit"] = round(t[3], 2)
+            return out
+
+        return told(best), told(worst)
 
 
 def _month_index(m):

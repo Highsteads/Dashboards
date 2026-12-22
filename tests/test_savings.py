@@ -1171,3 +1171,92 @@ def test_the_battery_readings_are_found_under_the_battery_managers_names():
     got = M.rows_to_slots(SEM_FIELDS, sent)
     assert got[1]["charge_kwh"] == 4.0 and got[1]["discharge_kwh"] == 0.0
     assert M.loss_share(got, UTC) == pytest.approx(0.05)
+
+
+# ---- 18: the energy bars still add up when a loss comes off (3.108.0) --------
+
+def lossy_day(k=0.05):
+    """A sunny day with a measured loss: the house takes 0.5 a half hour, the
+    panels give less than that in the morning and more at midday, and the
+    battery charges from the grid at night."""
+    measure = charging_slots(40)
+    day = day_slots("2026-06-01", (1.0, 0.5, 0.0, 0.0), (0.0, 0.5, 1.0, 0.0))
+    for i, x in enumerate(day):
+        if 12 <= i < 18:
+            x["pv_kwh"], x["import_kwh"] = 0.3, 0.7      # still filling from the grid
+        x["charge_kwh"], x["discharge_kwh"] = max(x["pv_kwh"] + x["import_kwh"] - 0.5, 0.0), 0.0
+    daily = [record(d, [x for x in measure if x["start"][:10] == d])
+             for d in sorted({x["start"][:10] for x in measure})]
+    daily.append(record("2026-06-01", day))
+    return model(daily, measure + day), day
+
+
+def test_the_solar_parts_add_up_to_the_solar_made_on_a_day_with_a_loss():
+    m, day = lossy_day()
+    got = m.days["2026-06-01"]
+    assert got["lost"] > 0.5 and m.loss_k == pytest.approx(0.05)
+    metered = sum(min(x["pv_kwh"], x["home_kwh"]) for x in day)
+    assert got["solar_direct"] == pytest.approx(metered)
+    assert got["solar_direct"] + got["solar_stored"] + got["solar_exported"] == pytest.approx(got["pv"])
+    e = m.summary("2026-06-01", "2026-06-01")["energy"]
+    assert e["solar_direct"] + e["solar_stored"] + e["solar_exported"] == pytest.approx(e["pv"], abs=0.1)
+
+
+def test_the_houses_parts_add_up_to_the_house_on_a_day_with_a_loss():
+    m, day = lossy_day()
+    got = m.days["2026-06-01"]
+    # The house's own copy of the solar used as it was made loses its share.
+    shares = [(x["home_kwh"] - 0.05 * max(x["charge_kwh"] - max(x["pv_kwh"] - min(x["pv_kwh"], x["home_kwh"]), 0), 0))
+              / x["home_kwh"] for x in day]
+    assert got["direct"] == pytest.approx(sum(min(x["pv_kwh"], x["home_kwh"]) * s for x, s in zip(day, shares)))
+    assert got["direct"] < got["solar_direct"] - 0.05
+    assert got["home_solar"] + got["home_grid_battery"] + got["home_grid_direct"] == pytest.approx(got["home"])
+
+
+def test_both_sums_hold_on_a_day_priced_from_totals_with_a_loss():
+    rows = charging_slots(40)
+    daily = [record(d, [x for x in rows if x["start"][:10] == d])
+             for d in sorted({x["start"][:10] for x in rows})]
+    est = {"date": "2026-02-01", "pv_kwh": 20.0, "home_kwh": 15.0, "grid_import_kwh": 30.0,
+           "grid_export_kwh": 5.0, "battery_charge_kwh": 40.0, "battery_discharge_kwh": 10.0,
+           "tariff": "tracker", "rate_today_p": 15.0}
+    got = model(daily + [est], rows).days["2026-02-01"]
+    assert got["estimated"] and got["lost"] > 0
+    assert got["solar_direct"] + got["solar_stored"] + got["solar_exported"] == pytest.approx(20.0)
+    assert got["solar_direct"] == pytest.approx(0.6 * 15.0)        # no sunny half hours: 0.6 of the smaller
+    assert got["home_solar"] + got["home_grid_direct"] == pytest.approx(got["home"])
+
+
+def test_a_ranked_day_says_how_much_of_it_is_its_free_hours_refund():
+    daily, slots = four_days()
+    m = model(daily, slots, credits=[{"date": "2026-11-04", "pence": 300, "for": "2026-11-01"},
+                                     {"date": "2026-11-04", "pence": 14, "for": "2026-11-01"}])
+    best, worst = m.best_and_worst()
+    assert best["date"] == "2026-11-01" and best["ownCredit"] == 3.14
+    assert "ownCredit" not in worst
+    # A day whose whole record is that one day is both, and both say it.
+    one = m.best_and_worst("2026-11-01", "2026-11-01")
+    assert one[0]["ownCredit"] == one[1]["ownCredit"] == 3.14
+
+
+@pytest.mark.parametrize("basis", ["weighted", "metered"])
+def test_a_days_average_export_price_is_not_used_for_a_half_hour(basis):
+    s = day_slots("2026-06-01", *NO_BATTERY)
+    out = model([record("2026-06-01", s, export_rate_p=30.0, export_rate_basis=basis)], s).summary()
+    # Sold at the standard 10p, not the day's 30p: 12 x 15p - 12 x 10p + 50p.
+    assert out["steps"]["paid"] == pytest.approx(1.10)
+
+
+@pytest.mark.parametrize("short", [0, 1])
+def test_a_short_row_left_by_a_restart_does_not_measure_the_loss(short):
+    # The two half hours touch, so only the length of the short one rules the
+    # pair out.
+    M, _ = mods()
+    rows = charging_slots(40)
+    for a, b in zip(rows[::2], rows[1::2]):
+        joint = datetime.fromisoformat(b["start"])
+        if short == 0:
+            a["start"] = (joint - timedelta(minutes=10)).isoformat()
+        else:
+            b["end"] = (joint + timedelta(minutes=10)).isoformat()
+    assert M.loss_share(rows, UTC) is None

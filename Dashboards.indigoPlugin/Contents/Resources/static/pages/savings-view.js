@@ -310,14 +310,22 @@
     return html + '</section>';
   }
 
+  // What a ranked day's figure holds. A free hour's own refund is in it and is
+  // said, or a day made mostly of one would read as no payment at all.
+  function beforeWords(day, plain) {
+    return day.ownCredit > 0
+      ? ', including ' + gbp(day.ownCredit) + ' back for its free hour and before ' + plain.replace('grid', 'other grid')
+      : ' before ' + plain;
+  }
+
   function weeksCard(p) {
     var best = p.best, worst = p.worst;
     return '<section class="card" aria-label="Week by week"><div class="card-title">Week by week</div>' +
       '<div class="chart-box"><canvas id="weeks-chart" role="img" aria-label="Saved each week, with the solar made"></canvas></div>' +
       (best && worst ? '<div class="note">The best day was ' + dateWords(best.date) + ', ' +
         (best.saved < 0 ? 'cost ' + gbp(best.saved) + ' more' : gbp(best.saved) + ' saved') +
-        ' before any grid payments, with ' + kwh(best.pv) + ' of solar. The poorest was ' + dateWords(worst.date) + ', ' +
-        (worst.saved < 0 ? 'cost ' + gbp(worst.saved) + ' more' : gbp(worst.saved)) + ' before grid payments, with ' + kwh(worst.pv) + '. The line is the solar made each week, so a poor week shows whether the sky was to blame.</div>' : '') +
+        beforeWords(best, 'any grid payments') + ', with ' + kwh(best.pv) + ' of solar. The poorest was ' + dateWords(worst.date) + ', ' +
+        (worst.saved < 0 ? 'cost ' + gbp(worst.saved) + ' more' : gbp(worst.saved)) + beforeWords(worst, 'grid payments') + ', with ' + kwh(worst.pv) + '. The line is the solar made each week, so a poor week shows whether the sky was to blame.</div>' : '') +
       '</section>';
   }
 
@@ -348,15 +356,20 @@
   function energyCard(p) {
     var e = p.energy;
     var viaBattery = Math.max(0, e.home_solar - e.direct);
+    // Where the solar went is as the meters had it, so that it adds up to what
+    // was made. An older server sends only the house's figure.
+    var went = e.solar_direct === undefined ? e.direct : e.solar_direct;
     return '<section class="card" aria-label="Every kWh"><div class="card-title">Every kWh</div>' +
       '<div class="sub-head"><span>Where the house\'s electricity came from</span><span>' + kwh(e.home) + ' used</span></div>' +
       stack([['Solar, as it was made', e.direct, 'var(--solar)'], ['Solar, through the battery', viaBattery, 'var(--bat)'],
              ['Grid, through the battery', e.home_grid_battery, 'var(--accent)'], ['Grid, as it was used', e.home_grid_direct, 'var(--grid-imp)']]) +
       '<div class="sub-head"><span>Where the solar went</span><span>' + kwh(e.pv) + ' made</span></div>' +
-      stack([['Used straight away', e.direct, 'var(--solar)'], ['Stored in the battery', e.solar_stored, 'var(--bat)'],
+      stack([['Used straight away', went, 'var(--solar)'], ['Stored in the battery', e.solar_stored, 'var(--bat)'],
              ['Sold', e.solar_exported, 'var(--grid-exp)']]) +
       (e.batt_export > 1 ? '<div class="note">The battery also sold ' + kwh(e.batt_export) + ' it had stored.</div>' : '') +
-      (lossWords(p) ? '<div class="note">' + lossWords(p) + '</div>' : '') +
+      (lossWords(p) ? '<div class="note">' + lossWords(p) +
+        (went - e.direct >= 0.5 ? ' Where the solar went is shown as the meters had it, so the solar used straight away ' +
+          'is a little more there than in the house\'s figures.' : '') + '</div>' : '') +
       '</section>';
   }
 
@@ -387,9 +400,9 @@
       (d.daysBeforeRecords ? '. The system started ' + plural(d.daysBeforeRecords, 'day') +
         ' before that, which are not counted' : '') + '.');
     if (p.estimatedDays) {
-      lines.push(plural(p.estimatedDays, 'day') + ' in this period ' + (p.estimatedDays === 1 ? 'was' : 'were') +
-        ' recorded only as daily totals, so how much solar the house used as it was made is estimated for ' +
-        (p.estimatedDays === 1 ? 'it' : 'them') + ' from the nearest month recorded half-hourly.');
+      lines.push(plural(p.estimatedDays, 'day') + ' in this period ' + (p.estimatedDays === 1 ? 'has' : 'have') +
+        ' less than 20 hours of half hours, so how much solar the house used as it was made is estimated for ' +
+        (p.estimatedDays === 1 ? 'it' : 'them') + ' from the nearest month that has enough of them.');
     }
     if (p.missingDays) {
       lines.push(plural(p.missingDays, 'day') + ' had records that do not add up (the solar is missing), so ' +
