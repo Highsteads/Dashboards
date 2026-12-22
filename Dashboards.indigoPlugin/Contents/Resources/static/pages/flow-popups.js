@@ -113,12 +113,14 @@
      dawn_viable is null when the manager has no verdict (SigenEnergyManager
      5.145.2). Only a real true may promise it will last (3.70.2). */
   function dawnLine(dec, dawn, cap) {
-    var p = num(dec.soc_at_dawn_pct);
-    if (p === null && cap) p = dawn / cap * 100;
-    var amount = kwh(dawn) + (p === null ? '' : ' (' + Math.round(p) + '%)');
     var ms = Date.parse(dec.dawn_at || '');
     var at = isFinite(ms) ? timeOf(ms) : '';
     var comesUp = 'the sun comes up' + (at ? ' at ' + at : '');
+    // A basis with no figure: there is no sum yet for the next sunrise.
+    if (dawn === null) return { key: 'dawn', tone: '', text: 'How much will be left when ' + comesUp + ' is not known yet.' };
+    var p = num(dec.soc_at_dawn_pct);
+    if (p === null && cap) p = dawn / cap * 100;
+    var amount = kwh(dawn) + (p === null ? '' : ' (' + Math.round(p) + '%)');
     var basis = dec.soc_at_dawn_basis;
     if (basis === 'no-charge') {
       var exact = dawn.toFixed(1) + ' kWh' + (p === null ? '' : ' (' + Math.round(p) + '%)');
@@ -169,7 +171,8 @@
 
     // Will it last the night
     var dawn = num(dec.soc_at_dawn_kwh);
-    if (dawn !== null && dec.soc_at_dawn_basis !== null) lines.push(dawnLine(dec, dawn, cap));
+    // With no basis sent at all (an older plugin) only a figure makes a line.
+    if (dec.soc_at_dawn_basis || (dawn !== null && dec.soc_at_dawn_basis === undefined)) lines.push(dawnLine(dec, dawn, cap));
 
     // Backup time at the house's draw now
     var load = num(home.load_w);

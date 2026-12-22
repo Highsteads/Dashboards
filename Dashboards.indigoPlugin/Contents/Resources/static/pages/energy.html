@@ -580,8 +580,8 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
       <h2 data-help-title="Manager decision" data-help="What the battery manager is doing right now and why. Re-evaluated every 60 seconds from SOC, time of day, tariff and tomorrow's forecast.">Manager decision</h2>
       <div id="action-badge" class="action-badge action-unknown">&#8212;</div>
       <div class="dl">
-        <div class="dl-item"><span class="dk" data-help-title="Lasts until sunrise" data-help="Will the battery stay above its reserve until the sun comes up? When the plan ahead reaches sunrise this counts any charge planned before then. When it stops short of sunrise, tonight's charge is left out, so it says yes if the battery lasts even without it, and otherwise that it is not known yet.">Lasts until sunrise</span><span class="dv" id="dec-dawn">&#8212;</span></div>
-        <div class="dl-item"><span class="dk" data-help-title="Battery at sunrise" data-help="How much should be in the battery when the sun next comes up, from the plan ahead. When the plan stops short of sunrise the figure is a simpler sum, which leaves out any charge still to come, and the line under it says so.">Battery at sunrise</span><span class="dv" id="dec-soc-dawn">&#8212;</span></div>
+        <div class="dl-item"><span class="dk" data-help-title="Lasts until sunrise" data-help="Will the battery stay above its reserve until the sun comes up? When the plan ahead reaches sunrise this counts any charge planned before then. When it stops short of sunrise, tonight's charge is left out, so it says yes if the battery lasts even without it, and otherwise that it is not known yet. For an hour or two each morning, until Octopus has sent tomorrow’s prices, it often says not known yet.">Lasts until sunrise</span><span class="dv" id="dec-dawn">&#8212;</span></div>
+        <div class="dl-item"><span class="dk" data-help-title="Battery at sunrise" data-help="How much should be in the battery when the sun next comes up, from the plan ahead. When the plan stops short of sunrise the figure is a simpler sum, which leaves out any charge still to come, and the line under it says so. For an hour or two each morning, until Octopus has sent tomorrow’s prices, it often says not known yet.">Battery at sunrise</span><span class="dv" id="dec-soc-dawn">&#8212;</span></div>
         <div class="eco-sub" id="dec-dawn-when" style="text-align:right;margin-top:-4px" hidden></div>
       </div>
       <div class="reason" id="dec-reason">&#8212;</div>
@@ -773,7 +773,11 @@ function dawnVerdict(v, basis) {
    winter evening that read 0.3 kWh with the battery due to be full. */
 function dawnRow(dec, capacityKwh) {
   const kwh = dec ? dec.soc_at_dawn_kwh : null;
-  if (typeof kwh !== 'number' || !isFinite(kwh) || dec.soc_at_dawn_basis === null) return { value: '\u2014', when: '' };
+  if (typeof kwh !== 'number' || !isFinite(kwh)) {
+    // A basis with no figure: there is no sum yet for the next sunrise.
+    return { value: dec && dec.soc_at_dawn_basis ? 'not known yet' : '\u2014', when: '' };
+  }
+  if (dec.soc_at_dawn_basis === null) return { value: '\u2014', when: '' };
   let pct = dec.soc_at_dawn_pct;
   if (typeof pct !== 'number') pct = capacityKwh > 0 ? kwh / capacityKwh * 100 : null;
   const amount = kwh.toFixed(1) + ' kWh' + (pct === null ? '' : ', ' + Math.round(pct) + '%');

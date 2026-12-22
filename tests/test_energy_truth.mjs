@@ -392,6 +392,9 @@ attempt("Cost's two halves", () => {
     r.renderHero({ today: OLD });
     checkEq("and hides it for an older plugin", el("key-batt").hidden, true);
     ok(/id="key-batt" hidden/.test(cost), "it starts hidden");
+    const helps = cost.match(/data-help-title="(Saved today|Import avoided)" data-help="[^"]*"/g) || [];
+    checkEq("both help texts say the battery counts only where the energy manager reports it",
+            helps.map((h) => /Where the energy manager reports/.test(h)), [true, true]);
 });
 
 // ═══ The battery at sunrise ═══════════════════════════════════════════════
@@ -421,6 +424,9 @@ attempt("Energy's sunrise row", () => {
     checkEq("a false with the charge left out is no verdict either", row({ ...OPEN, dawn_viable: false }),
             ["not known yet", "without tonight’s charge it would be 2.8 kWh, 8%"]);
     checkEq("nothing to say", [row(NONE), row({ ...NONE, soc_at_dawn_kwh: 2.8 })], [["—", ""], ["—", ""]]);
+    const EARLY = { ...OPEN, soc_at_dawn_kwh: null, soc_at_dawn_pct: null };
+    checkEq("no sum yet for the next sunrise", [row(EARLY), row({ ...EARLY, soc_at_dawn_basis: "plan" })],
+            [["not known yet", ""], ["not known yet", ""]]);
     checkEq("an older plugin does not pass its sum off as the whole night", row(BARE),
             ["0.3 kWh, 1%", "not counting any charge still to come"]);
     checkEq("on the hour", row({ ...PLAN, dawn_at: "2026-12-22T08:00:00Z" })[1], "at 8am, after the 2am charge");
@@ -452,6 +458,12 @@ attempt("the Flow page's pop-up", () => {
     const unsure = "How much will be left when the sun comes up at 8:29am is not known yet. Without tonight's charge it would be about 2.8 kWh (8%).";
     checkEq("no plan, and no verdict", [line(OPEN).text, line(OPEN).tone], [unsure, ""]);
     checkEq("a false with the charge left out is not a warning", [line({ ...OPEN, dawn_viable: false }).text, line({ ...OPEN, dawn_viable: false }).tone], [unsure, ""]);
+    const early = { ...OPEN, soc_at_dawn_kwh: null, soc_at_dawn_pct: null };
+    checkEq("no sum yet for the next sunrise", [line(early) && line(early).text, line(early) && line(early).tone],
+            ["How much will be left when the sun comes up at 8:29am is not known yet.", ""]);
+    checkEq("nor a time for it", line({ ...early, dawn_at: null }) && line({ ...early, dawn_at: null }).text,
+            "How much will be left when the sun comes up is not known yet.");
+    checkEq("an older plugin with no figure: no line", line({ ...BARE, soc_at_dawn_kwh: null }), undefined);
     checkEq("nothing to say: no line", [line(NONE), line({ ...NONE, soc_at_dawn_kwh: 2.8 })], [undefined, undefined]);
     checkEq("no verdict", line({ ...PLAN, dawn_viable: null }).text,
             "About 32 kWh (91%) is expected to be left at dawn, 8:29am, after the 2am charge.");
