@@ -45,6 +45,16 @@ def test_battery_that_moves_in_steps_gets_no_days(P):
     assert P._insight_battery_trend("Valve", 7, r, NOW) is None
 
 
+def test_one_big_step_gets_no_days(P):
+    r = _readings((12, 100), (9, 100), (2, 80), (0, 80))
+    assert P._battery_trend(r, NOW) is None
+
+
+def test_a_new_battery_this_week_is_not_compared_with_the_old_one(P):
+    r = _readings((12, 40), (3, 100), (2, 96), (1, 92), (0, 88))
+    assert P._battery_trend(r, NOW)["days_left"] == 22
+
+
 def test_battery_fall_of_under_three_days_gets_no_days(P):
     r = _readings((12, 100), (2, 100), (1, 92), (0, 84))
     assert P._battery_trend(r, NOW) is None

@@ -123,6 +123,8 @@ def test_a_momentary_zero_is_not_low(run):
     assert run([_batt(1, native=100)], {1: [(3, 0), (3 - 0.5 / 3600, 100)]}) == {}
     assert run([_batt(2, native=0)], {})[2]["battery"] == 0
     assert run([_batt(3, state=0)], {}) == {}
+    # not yet at 80 again, so only the dropping of the momentary 0 clears it
+    assert run([_batt(4, native=60)], {4: [(3, 0), (3 - 0.5 / 3600, 60)]}) == {}
 
 
 def test_a_battery_state_reads_its_own_column(run):
