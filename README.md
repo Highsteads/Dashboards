@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.107.2 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.108.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 29 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.107.2-5856d6" alt="Version 3.107.2">
+<img src="https://img.shields.io/badge/version-3.108.0-5856d6" alt="Version 3.108.0">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-29-0a84ff" alt="29 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -105,11 +105,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.108.0** (22-Dec-2026) - **The rest of the wrong figures.** A review worked out 320 of the figures on these pages again from the house's own records, and this puts right the ones that were still wrong. **Savings** builds each day from half hours that add up to that day's own totals, takes off what is lost in turning power round for the battery, and counts a free-hour credit on the day of its free hour. **Cost** gives that credit its own line, starts a new month with dashes, and makes no projection until seven days have settled. **Solar by hour** is what the meter counted, the same on Home and Energy. **Home** and **System health** use one rule for a low battery. **Flow** counts today in its week, month and year. **Plugs** marks a meter that disagrees with its own watts, and **Air** shows the same cost as Plugs. **Timeline** no longer says that lamps are still on when the page has been left open. Temperatures are rounded the same way on every page, times are the house's wherever you read them, and a date from another year carries its year. New in Settings, under Savings: the most you may export. Some of these figures need Sigenergy Manager 5.155.0, and UniFi Health 0.15.2 for the WiFi page.
+
 **3.107.2** (22-Dec-2026) - **The battery at sunrise is there all morning.** Sigenergy Manager 5.154.2 carries its plan on with today's Flux prices until Octopus sends tomorrow's, so the figure no longer goes blank from sunrise until late in the morning. The Plan page's small print gives the time from which today's prices are being used, and the help and the guide say so too. An older Sigenergy Manager works as it did.
 
 **3.107.1** (22-Dec-2026) - **When the battery at sunrise is not known yet, said properly.** The help on the Energy page and the guide said that figure is missing for an hour or two each morning. It is missing from sunrise until Octopus sends the next day's prices, usually late in the morning, so in summer that is most of the morning. Only the words have changed.
-
-**3.107.0** (22-Dec-2026) - **Nine figures that misled, put right.** What a day has saved now counts what the battery holds that it did not hold at midnight, so a morning after a cheap-rate charge no longer reads as a loss of several pounds. It is called Saved today, because the battery and the cheap rate earn most of it in winter and it used to be credited to the sun. The battery at sunrise comes from the plan ahead, in kWh and percent with the time, and often says "not known yet" for an hour or two each morning. The energy flow picture is worked out half hour by half hour, so a day that filled the battery at noon and sold it at five no longer shows energy as lost. On Heating, a radiator that is asking for heat says so even when its room already reads warm enough, and shows how hard it is asking, as in "Calling for heat, 67%". One with an old reading is not said to be calling or not calling. Plugs now lists Z-Wave plugs, switches and dimmers that keep their own energy total, with their last 30 days filled in, and Settings can say that one plug is fed by another, so that Plugs and Mains count that electricity once. On Savings, a day with no record is filled from the day the same distance the other side of 21 December, not from the slowest month so far, so the yearly figure is no longer too low. Timeline's chart works out how long something was on from the time between changes, as in "open 5 times, 5 minutes in all". On its Nights view the time you got up is when the bedroom was left for the day, not when the watch ended, and going out of the room and back to bed no longer ends the night. The battery's part of the saving and the battery at sunrise need SigenEnergyManager 5.154.0 or later, and Nights needs the new Presence_Watch.py from the scripts folder.
 
 ## Acknowledgements
 
