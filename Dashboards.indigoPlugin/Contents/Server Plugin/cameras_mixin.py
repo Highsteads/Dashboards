@@ -830,6 +830,11 @@ class CamerasMixin:
         class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
             daemon_threads      = True
             allow_reuse_address = True
+            # A page of cameras asks for up to six live pictures at once, each
+            # with a question first. Python's own queue of 5 turned one away
+            # now and then, and that camera said "Live video failed" for a
+            # minute (measured 22-12-2026).
+            request_queue_size  = 64
 
         try:
             srv = _Server(("0.0.0.0", PROXY_PORT), _Handler)

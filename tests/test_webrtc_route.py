@@ -11,8 +11,11 @@
 # Date:        30-07-2026
 # Version:     1.0
 
+import ast
 import http.server
+import inspect
 import re
+import textwrap
 import threading
 
 from conftest import load_plugin_module, bare_plugin
@@ -208,3 +211,15 @@ def test_the_mjpeg_route_and_transcode_are_gone():
     src = inspect.getsource(cameras_mixin)
     assert '"/mjpeg/"' not in src and "stream.mjpeg" not in src
     assert "#video=mjpeg" not in src
+
+
+def test_a_page_of_cameras_all_get_through():
+    """Six tiles open live video in the same moment, each with a preflight
+    first. The standard queue of 5 reset one connection now and then
+    (measured 22-12-2026), and that tile sat on stills for a minute."""
+    src = textwrap.dedent(inspect.getsource(cameras_mixin.CamerasMixin._start_proxy))
+    server = next(n for n in ast.walk(ast.parse(src))
+                  if isinstance(n, ast.ClassDef) and n.name == "_Server")
+    queue = [n.value.value for n in server.body
+             if isinstance(n, ast.Assign) and n.targets[0].id == "request_queue_size"]
+    assert queue and queue[0] >= 32, "the port holds too few callers for a page of cameras"
