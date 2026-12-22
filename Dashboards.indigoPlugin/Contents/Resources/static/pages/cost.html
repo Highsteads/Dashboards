@@ -1026,14 +1026,31 @@ function renderCalendarMonths(cal) {
 }
 
 /* ── month tiles ── */
+/* F-065: a projection from a day or two is a guess, so none before a week. */
+const MIN_PROJECTION_DAYS = 7;
+function setTile(id, value, cls) {
+  const el = document.getElementById(id);
+  el.textContent = value;
+  el.className = cls ? 'mt-val ' + cls : 'mt-val';
+}
 function renderMonth(econ) {
   const wh = (econ && econ.whole_house) || {};
-  const m = wh.month;
+  const m = (wh.month && wh.month.days > 0) ? wh.month : null;
+
+  /* Month length and label from the SERVER's month, not the browser's — the
+     plugin works in Europe/London, and on the 1st or last of a month a
+     browser in another timezone would label and scale a different month. */
+  const key = serverMonthKey(econ);
+  const [yy, mm] = key ? key.split('-').map(Number) : [null, null];
+  const dim = (yy && mm) ? new Date(yy, mm, 0).getDate()
+    : new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate();
+  const monthName = (yy && mm)
+    ? new Date(yy, mm - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+    : new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+
   if (m) {
-    const mn = document.getElementById('m-net');
-    mn.textContent = gbp(m.net_gbp, { signed: true });
-    mn.className = 'mt-val ' + (m.in_credit ? 'good' : 'bad');
     const free = Number(m.free_gbp) > 0 ? Number(m.free_gbp) : 0;
+    setTile('m-net', gbp(m.net_gbp, { signed: true }), m.in_credit ? 'good' : 'bad');
     setText('m-net-sub', (m.in_credit ? 'in credit' : 'owing')
       + (free ? ', includes ' + gbp(free) + ' free hours credit' : ''));
     setText('m-bill', gbp(m.bill_gbp));
@@ -1044,34 +1061,37 @@ function renderMonth(econ) {
     setText('m-cover-sub', (free ? 'with free hours, covers ' : 'covers ') + coverPct.toFixed(0) + '% of the bill');
     setBar('m-cover-bar', coverPct);
 
-    /* Month length and label from the SERVER's month, not the browser's — the
-       plugin works in Europe/London, and on the 1st or last of a month a
-       browser in another timezone would label and scale a different month. */
-    const key = serverMonthKey(econ);
-    const [yy, mm] = key ? key.split('-').map(Number) : [null, null];
-    const dim = (yy && mm) ? new Date(yy, mm, 0).getDate()
-      : new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate();
-    const monthName = (yy && mm)
-      ? new Date(yy, mm - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
-      : new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
     setText('month-sub', monthName + ' · ' + m.days + ' of ' + dim + ' days settled');
     setBar('m-days-bar', m.days / dim * 100);
 
-    if (m.days > 0) {
-      const projNet = m.net_gbp / m.days * dim;
-      const pe = document.getElementById('m-proj');
-      pe.textContent = gbp(projNet, { signed: true });
-      pe.className = 'mt-val ' + (projNet >= 0 ? 'good' : 'bad');
+    if (m.days >= MIN_PROJECTION_DAYS) {
+      // The run-rate is scaled to the month. Credit already paid is added once.
+      const projNet = (m.export_gbp - m.bill_gbp) / m.days * dim + free;
+      setTile('m-proj', gbp(projNet, { signed: true }), Number(projNet.toFixed(2)) >= 0 ? 'good' : 'bad');
       setText('m-proj-sub', 'bill ' + gbp(m.bill_gbp / m.days * dim)
         + ' / export ' + gbp(m.export_gbp / m.days * dim));
+    } else {
+      setTile('m-proj', '—');
+      setText('m-proj-sub', 'after ' + MIN_PROJECTION_DAYS + ' settled days');
     }
+  } else {
+    /* Nothing settled: clear it all, or last month's figures stay on a page
+       left open. */
+    setText('month-sub', monthName + ': no day settled yet');
+    setTile('m-net', '—');
+    setText('m-bill', '—');
+    setTile('m-export', '—', 'good');
+    setTile('m-proj', '—');
+    ['m-net-sub', 'm-days', 'm-cover-sub', 'm-proj-sub'].forEach(id => setText(id, ''));
+    ['m-cover-bar', 'm-days-bar'].forEach(id => setBar(id, 0));
   }
-  if (wh.self_funded) {
-    const sf = document.getElementById('m-sf');
+  if (m && wh.self_funded) {
     const cov = wh.self_funded.covered_days, tot = wh.self_funded.settled_days;
-    sf.textContent = cov + ' / ' + tot;
-    sf.className = 'mt-val ' + ((tot > 0 && cov === tot) ? 'good' : '');
+    setTile('m-sf', cov + ' / ' + tot, (tot > 0 && cov === tot) ? 'good' : '');
     setBar('m-sf-bar', tot > 0 ? cov / tot * 100 : 0);
+  } else {
+    setTile('m-sf', '—');
+    setBar('m-sf-bar', 0);
   }
   if (wh.balance_gbp != null) {
     const bal = document.getElementById('m-bal');

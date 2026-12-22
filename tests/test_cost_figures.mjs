@@ -135,5 +135,42 @@ console.log("\n== free hours credit ==");
   ok("week net adds the credit", w.net === -5 && w.bill === 10 && w.exp === 2 && w.free === 3);
 }
 
+/* ── F-065: a month with nothing settled clears the card, and no early projection ── */
+console.log("\n== month card ==");
+{
+  const p = page();
+  const econ = (month, extra) => ({ whole_house: { month, self_funded: month ? { covered_days: 3, settled_days: month.days } : null, ...extra },
+    calendar_months: { year: 2030, months: [{ month_key: "2030-01", partial: true }] } });
+  const full = { days: 20, bill_gbp: 100, export_gbp: 40, net_gbp: -60, in_credit: false };
+  const shown = (id) => p.get(id).textContent;
+  p.ctx.renderMonth(econ(full, { balance_gbp: 12 }));
+  ok("twenty days give a projection", shown("m-proj") === "−£93.00");
+  ok("the month is named from the server", shown("month-sub") === "January 2030 · 20 of 31 days settled");
+  for (const [name, m] of [["null", null], ["0 days", { ...full, days: 0 }]]) {
+    p.ctx.renderMonth(econ(full));
+    p.ctx.renderMonth(econ(m, { balance_gbp: 12 }));
+    ok("month " + name + " says so", shown("month-sub") === "January 2030: no day settled yet");
+    ok("month " + name + " dashes every figure",
+       ["m-net", "m-bill", "m-export", "m-proj", "m-sf"].every((id) => shown(id) === "—"));
+    ok("month " + name + " clears the subs",
+       ["m-net-sub", "m-days", "m-cover-sub", "m-proj-sub"].every((id) => shown(id) === ""));
+    ok("month " + name + " empties the bars",
+       ["m-cover-bar", "m-days-bar", "m-sf-bar"].every((id) => p.get(id).style.width === "0%"));
+    ok("month " + name + " takes off the colours",
+       ["m-net", "m-proj", "m-sf"].every((id) => p.get(id).className === "mt-val"));
+    ok("month " + name + " keeps the balance", shown("m-bal") === "£12.00");
+  }
+  for (const n of [1, 6]) {
+    p.ctx.renderMonth(econ(full));
+    p.ctx.renderMonth(econ({ ...full, days: n }));
+    ok(n + " days: no projection", shown("m-proj") === "—" && shown("m-proj-sub") === "after 7 settled days"
+       && p.get("m-proj").className === "mt-val" && shown("m-net") === "−£60.00");
+  }
+  p.ctx.renderMonth(econ({ days: 7, bill_gbp: 35, export_gbp: 14, net_gbp: -21, in_credit: false }));
+  ok("seven days: a projection", shown("m-proj") === "−£93.00" && shown("m-proj-sub") === "bill £155.00 / export £62.00");
+  p.ctx.renderMonth(econ({ days: 7, bill_gbp: 35, export_gbp: 14, free_gbp: 7, net_gbp: -14, in_credit: false }));
+  ok("free so far is added, not scaled up", shown("m-proj") === "−£86.00");
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
