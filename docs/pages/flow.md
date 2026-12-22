@@ -12,7 +12,7 @@ The picture and the card are the [Sigenergy Flow Card](https://github.com/jyaven
 
 ## Down the page
 
-**The picture.** Solar and Home above the house, SigenStor (with the battery level) and Grid below it, each with its power now. Lines of light run along the cables in the direction power is moving, faster at higher power, and stop when nothing moves. A light look between sunrise and sunset, a night look the rest of the time. Energy figures are to one decimal place.
+**The picture.** Solar and Home above the house, SigenStor (with the battery level) and Grid below it, each with its power now. Lines of light run along the cables in the direction power is moving, faster at higher power, and stop when nothing moves. A light look between sunrise and sunset, a night look the rest of the time.
 
 **The weather**, top left: an icon for the conditions now from OpenWeatherMap, with a moon after dark, and the outdoor temperature from the Ecowitt station. Tap it to open the Weather page. Without an OpenWeatherMap key there is no icon and the picture cannot tell day from night by the sun.
 
