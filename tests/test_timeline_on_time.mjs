@@ -81,6 +81,10 @@ console.log("\nthe words");
     checkEq("all of it", words(t(1, 86400), false), "on the whole time");
     checkEq("nearly all of it is not 100%", words(t(2, 86300), false), "on 2 times, 23 hours 58 minutes in all (over 99% of the time)");
     checkEq("days", words(t(9, 262800, 604800, 604800), false), "on 9 times, 3 days 1 hour in all (43% of the time)");
+    checkEq("between one and two days is said in hours", words(t(3, 129600, 604800, 604800), false),
+            "on 3 times, 36 hours in all (21% of the time)");
+    checkEq("from two days it is said in days", words(t(3, 172800, 604800, 604800), false),
+            "on 3 times, 2 days in all (29% of the time)");
     checkEq("a little time with no record goes unsaid", words(t(0, 0, 85600), false), "not on at all");
     checkEq("more than a little is said", words(t(1, 600, 81400), false),
             "on once, 10 minutes in all. No record for 1 hour 23 minutes of this time");

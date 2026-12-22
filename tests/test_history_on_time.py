@@ -211,3 +211,9 @@ def test_two_tables_from_one_plugin_are_one_witness(tmp_path, monkeypatch):
         assert "gaps" not in ask(p, 7, "onoffstate")
     finally:
         monkeypatch.setattr(history_mixin.indigo, "devices", devices)
+
+
+def test_a_row_outside_the_window_counts_only_inside_it():
+    # Rows come by id, so one stamped a little outside the window can arrive.
+    points, total = on_off_slots([(950, 1.0), (2050, 0.0)], None, 1000, 2000, 100)
+    assert (total["onSeconds"], total["knownSeconds"], total["spanSeconds"]) == (1000, 1000, 1000)

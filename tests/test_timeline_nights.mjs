@@ -140,6 +140,10 @@ console.log("\nthe clock-change nights (real minutes in, clock times out)");
         { settledMin: 30, upMin: 630, inBedMin: 600 }, { openAtEnd: false, lastClearMin: 630 }));
     checkEq("forward: Up is still 08:00", fwd.tiles.Up, "08:00");
     checkEq("forward: Settled is unshifted", fwd.tiles.Settled, "21:00");
+    // The minute the clocks change is already on the new time.
+    const at = await draw(night({ spanMin: 750, clock: { changeMin: 330, shiftMin: -60 } },
+        { settledMin: 330, upMin: 750, inBedMin: 420 }, { openAtEnd: false, lastClearMin: 750 }));
+    checkEq("the minute of the change is shifted", at.tiles.Settled, "01:00");
 }
 
 console.log("\na file from an older Presence_Watch.py");
