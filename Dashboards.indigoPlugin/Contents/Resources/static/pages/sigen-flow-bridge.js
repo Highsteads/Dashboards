@@ -336,6 +336,34 @@
     });
   }
 
+  /* Today as one more daily record: SigenEnergyManager's daily records end
+     at yesterday, so Week, Month, Year and Lifetime left today out. Null
+     unless all five totals are known and are really today's. */
+  function browserYmd(ms) {
+    var d = new Date(ms);
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  function todayRow(status, devices, nowMs, ymdOf) {
+    var t = status && status.today_summary;
+    if (!t) return null;
+    ymdOf = ymdOf || browserYmd;
+    var day = ymdOf(nowMs - (num(status.snapshot_age_s) || 0) * 1000);
+    var inverter = (devices || []).filter(function (d) {
+      return d && /sigenergy/i.test(d.pluginId || '') && (d.states || {}).dailyFiguresDate;
+    })[0];
+    // The inverter says which day its totals are for.
+    if (inverter && String(inverter.states.dailyFiguresDate) !== day) return null;
+    var row = { date: day, pv_kwh: num(t.pv_kwh), grid_import_kwh: num(t.import_kwh),
+                grid_export_kwh: num(t.export_kwh), battery_charge_kwh: num(t.battery_charge_kwh),
+                battery_discharge_kwh: num(t.battery_discharge_kwh) };
+    // The house on the chart is what is left over, so one missing source
+    // would make it wrong.
+    for (var k in row) if (row[k] === null) return null;
+    row.home_kwh = num(t.home_kwh);
+    return row;
+  }
+
   /* hass.callWS({type:'recorder/statistics_during_period', ...}).
      'change' rows feed the Energy statistics panel; 'mean' rows feed the
      forecast's seven-day profile. Spans up to two days are answered from the
@@ -408,6 +436,7 @@
   function Bridge(opts) {
     this.message = opts.message;            // DashUI.message
     this.wx = opts.wx;                      // DashUI.wx
+    this.ymdOf = opts.ymdOf;                // the house's date at a time
     this.status = null;
     this.devices = [];
     this.weather = null;
@@ -475,7 +504,12 @@
           }
           var days = Math.ceil((Date.now() - from) / 86400000) + 1;
           return self._sigen('daily', { days: Math.min(4000, days) }, 10 * 60 * 1000)
-            .then(function (d) { return statistics(msg, [], d && d.records); });
+            .then(function (d) {
+              var rows = (d && d.records) || [];
+              var today = todayRow(self.status, self.devices, Date.now(), self.ymdOf);
+              if (today && !rows.some(function (r) { return r.date === today.date; })) rows = rows.concat([today]);
+              return statistics(msg, [], rows);
+            });
         }
         return Promise.reject(new Error('Not available in Indigo: ' + (msg && msg.type)));
       },
@@ -486,7 +520,7 @@
   root.SigenFlowBridge = {
     Bridge: Bridge, E: E,
     _t: { buildStates: buildStates, slotFigures: slotFigures, historyPeriod: historyPeriod,
-          statistics: statistics, solarForecast: solarForecast, chargerReading: chargerReading,
+          statistics: statistics, todayRow: todayRow, solarForecast: solarForecast, chargerReading: chargerReading,
           homeLoads: homeLoads,
           outdoorC: outdoorC, condition: condition, locate: locate, localStamp: localStamp,
           halfDayDeg: halfDayDeg, solarDay: solarDay },

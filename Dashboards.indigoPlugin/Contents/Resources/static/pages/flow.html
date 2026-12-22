@@ -321,7 +321,8 @@
         /* No SigenEnergyManager: the notice is on screen and there is nothing to poll. */
         card.style.display = "none";
     } else {
-        bridge = new SigenFlowBridge.Bridge({ message: DashUI.message.bind(DashUI), wx: DashUI.wx });
+        bridge = new SigenFlowBridge.Bridge({ message: DashUI.message.bind(DashUI), wx: DashUI.wx,
+                                              ymdOf: ms => DashUI.serverNow(ms).ymd });
         const indigo = new IndigoAPI();
         const auth = DashUI.authStrikes();
         indigo.onAuthFailure(auth.fail);

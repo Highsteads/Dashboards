@@ -189,6 +189,43 @@ const SLOTS = [
     checkEq(mean[E.home][0].mean, 900, "the hour's mean of 1 kW and 0.8 kW");
 }
 
+// ── today is added to week, month, year and lifetime ─────────────────────
+{
+    const RealDate = Date, at = new RealDate(2026, 9, 29, 9, 0, 0).getTime();
+    class Clock extends RealDate {
+        constructor(...a) { super(...(a.length ? a : [at])); }
+        static now() { return at; }
+    }
+    const records = [{ date: "2026-10-27", grid_import_kwh: 10 }, { date: "2026-10-28", grid_import_kwh: 11 }];
+    const ask = async (recs, devices, status) => {
+        ctx.Date = Clock;
+        const b = new B.Bridge({ message: () => Promise.resolve({ records: recs }), wx: null });
+        b.status = status === undefined ? STATUS : status;
+        b.devices = devices || [];
+        const st = await b.hass().callWS({ type: "recorder/statistics_during_period", period: "day", types: ["change"],
+            start_time: new RealDate(2026, 9, 26).toISOString(), end_time: new RealDate(2026, 10, 2).toISOString(),
+            statistic_ids: [E.statImport] });
+        ctx.Date = RealDate;
+        return st[E.statImport].map(r => r.change).join(",");
+    };
+    const inverter = day => [{ pluginId: "com.example.sigenergy-energy-manager", states: { dailyFiguresDate: day } }];
+    checkEq(await ask(records), "10,11,16.91", "a week includes today so far");
+    checkEq(await ask(records, inverter("2026-10-29")), "10,11,16.91", "the inverter says the totals are today's");
+    checkEq(await ask(records, inverter("2026-10-28")), "10,11", "yesterday's totals are not counted as today");
+    checkEq(await ask([...records, { date: "2026-10-29", grid_import_kwh: 5 }]), "10,11,5", "a day already recorded is not added twice");
+    checkEq(await ask(records, [], { today_summary: { ...STATUS.today_summary, battery_charge_kwh: null } }), "10,11",
+            "one missing total: today is left out");
+    checkEq(await ask(records, [], null), "10,11", "no status: the records as they are");
+    const old = new RealDate(2026, 9, 29, 0, 0, 5).getTime();
+    checkEq(T.todayRow({ ...STATUS, snapshot_age_s: 30 }, [], old).date, "2026-10-28",
+            "a reading taken before midnight belongs to the day before");
+    checkEq(T.todayRow(STATUS, [], at, () => "2027-01-01").date, "2027-01-01", "the house's date is used when given");
+    check(/const STAT_PERIODS = \{ Day: '5minute', Week: 'day', Month: 'day', Year: 'day', Lifetime: 'day' \};/.test(CARD),
+          "week and month say daily data");
+    check(/ymdOf: ms => DashUI\.serverNow\(ms\)\.ymd/.test(fs.readFileSync(path.join(PAGES, "flow.html"), "utf8")),
+          "the page passes the house's date");
+}
+
 // ── solar forecast ───────────────────────────────────────────────────────
 {
     const f = T.solarForecast(STATUS.hourly_forecast, NOW).sigenergy_manager.wh_hours;

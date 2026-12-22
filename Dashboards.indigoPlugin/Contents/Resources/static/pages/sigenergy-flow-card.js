@@ -321,7 +321,8 @@ const stepValueAt = (points, t) => {
     return t < (points[lo].t + points[hi].t) / 2 ? points[lo].v : points[hi].v;
 };
 // END STEP CHART
-const STAT_PERIODS = { Day: '5minute', Week: 'hour', Month: 'hour', Year: 'day', Lifetime: 'day' };
+// Changed by Dashboards: Week and Month are answered from daily records.
+const STAT_PERIODS = { Day: '5minute', Week: 'day', Month: 'day', Year: 'day', Lifetime: 'day' };
 
 // Splits one interval's energy into a sources x consumers matrix with those totals (iterative proportional
 // fitting from STAT_AFFINITY), so that sums over many intervals keep when each flow happened.
