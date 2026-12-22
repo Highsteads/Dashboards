@@ -37,7 +37,7 @@ import statistics
 from collections import OrderedDict
 from datetime import date, datetime, timedelta, timezone
 
-FULL_DAY_SLOTS = 44          # a day with at least this many half hours is priced slot by slot
+FULL_DAY_SECONDS = 20 * 3600 # a day whose half hours cover this much is priced slot by slot
 BALANCE_LIMIT_KWH = 3.0      # a daily-only record that does not balance by more is unusable
 BATTERY_FALLBACK_KWH = 35.0  # only if the battery manager does not say
 NEAR_DAYS = 7                # how far from its mirror a stand-in day may sit (project_year)
@@ -125,6 +125,21 @@ def slot_epoch(text, tz=None):
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=tz) if tz is not None else dt.astimezone()
     return dt.timestamp()
+
+
+def covered_seconds(slots, tz=None):
+    """How much of a day its half hours cover. Time is counted, not rows,
+    because a restart makes short ones. No row counts for more than half an
+    hour (one over a spring clock change reads as longer)."""
+    total = 0.0
+    for s in slots:
+        try:
+            a = slot_epoch(s.get("start"), tz)
+            b = slot_epoch(s["end"], tz) if s.get("end") else a + 1800
+        except (TypeError, ValueError):
+            continue
+        total += min(max(b - a, 0.0), 1800)
+    return total
 
 
 def rows_to_slots(fields, rows):
@@ -327,11 +342,13 @@ class SavingsModel:
                 rec["_borrowed_rate"] = True
                 self.records[d] = rec
 
-        pool = None                # [solar kWh, grid kWh] in the battery
+        pool = None                # [solar kWh, grid kWh, solar share] in the battery
+        mix = 1.0                  # the solar share last known, for where the pool starts again
         for d, rec in self.records.items():
             day_slots = by_day.get(d, [])
-            if len(day_slots) >= FULL_DAY_SLOTS:
-                day, pool = self._day_from_slots(d, rec, day_slots, pool)
+            if covered_seconds(day_slots, self.tz) >= FULL_DAY_SECONDS:
+                day, pool = self._day_from_slots(d, rec, day_slots, pool, mix)
+                mix = pool[2] if pool else mix
                 m = d[:7]
                 ratio_num[m] = ratio_num.get(m, 0.0) + day["direct"]
                 ratio_den[m] = ratio_den.get(m, 0.0) + min(day["pv"], day["home"])
@@ -387,7 +404,7 @@ class SavingsModel:
                 continue
             day["credits" if x["kind"] == "free_hour" else "events"] += x["gbp"]
 
-    def _day_from_slots(self, d, rec, slots, pool):
+    def _day_from_slots(self, d, rec, slots, pool, mix=1.0):
         day = _empty_day(d)
         day["tariff_name"] = str(rec.get("tariff") or "unknown").lower()
         cap_std = self.cap_standing.at(self._noon_epoch(d))
@@ -455,7 +472,9 @@ class SavingsModel:
             if pool is None:
                 soc0 = _num(s.get("soc_start"))
                 e0 = cap * soc0 / 100.0 if soc0 is not None else 0.0
-                pool = [e0, 0.0, 1.0]     # what the battery held at the start: counted as solar
+                # What the battery holds where the count starts again is split
+                # as it was last known; the very first time, counted as solar.
+                pool = [e0 * mix, e0 * (1.0 - mix), mix]
             held = pool[0] + pool[1]
             # An empty pool (no state of charge to reconcile against) keeps the
             # last mix it had, rather than calling whatever comes out solar.
@@ -568,6 +587,13 @@ class SavingsModel:
             era["saved"] += day["nokit"] - (day["actual"] - day["events"] - day["credits"])
             era["tariffEffect"] += day["solar"] - day["tariff"]
             era["pv"] += day["pv"]
+        no_record = 0
+        if self.records:
+            lo = max(start or "", min(self.records))
+            hi = end or max(self.records)
+            if lo <= hi:
+                span = _day_index(hi) - _day_index(lo) + 1
+                no_record = span - sum(1 for d in self.records if lo <= d <= hi)
         missing = [d for d in self.missing if not ((start and d < start) or (end and d > end))]
         paid = tot["actual"] - tot["events"] - tot["credits"]
         steps = {
@@ -582,6 +608,7 @@ class SavingsModel:
         return {
             "days": n, "estimatedDays": est, "unpricedDays": unpriced,
             "missingDays": len(missing), "first": first, "last": last,
+            "noRecordDays": no_record,
             "lossKwh": None if self.loss_k is None else round(tot["lost"], 1),
             "saved": tot["nokit"] - paid,
             "steps": {k: round(v, 2) for k, v in steps.items()},

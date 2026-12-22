@@ -166,4 +166,9 @@ const n2 = T.notesCard(reply, lossy(306));
 check(n2.includes("so it is a little less than the Energy page's figure"), "the notes say why the two differ");
 check(V.page(Object.assign({}, reply, { periods: { all: period({ lossKwh: 306 }) } }), "all", "nokit", false).includes("about 306 kWh lost in turning power round"), "the card under the sources says it too");
 
+const gap = (n) => T.notesCard(reply, Object.assign({}, period(), { noRecordDays: n }));
+check(gap(10).includes("Ten days in this period have no record at all, so they are not counted."), "days with no record are said");
+check(gap(1).includes("One day in this period has no record at all, so it is not counted."), "and one reads as one");
+check(!gap(0).includes("no record at all"), "none, nothing said");
+
 done();

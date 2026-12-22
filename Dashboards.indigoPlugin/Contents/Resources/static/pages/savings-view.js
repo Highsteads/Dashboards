@@ -392,6 +392,10 @@
       lines.push(plural(p.missingDays, 'day') + ' had records that do not add up (the solar is missing), so ' +
         (p.missingDays === 1 ? 'it is' : 'they are') + ' left out.');
     }
+    if (p.noRecordDays > 0) {
+      lines.push(plural(p.noRecordDays, 'day') + ' in this period ' + (p.noRecordDays === 1 ? 'has' : 'have') +
+        ' no record at all, so ' + (p.noRecordDays === 1 ? 'it is' : 'they are') + ' not counted.');
+    }
     if (p.unpricedDays) {
       lines.push(plural(p.unpricedDays, 'day') + ' could not be priced, because no price was on record for ' +
         (p.unpricedDays === 1 ? 'it' : 'them') + ', and ' + (p.unpricedDays === 1 ? 'is' : 'are') +

@@ -725,3 +725,59 @@ def test_a_half_hourly_day_loses_on_grid_charging_and_discharge_but_not_on_solar
     assert got["lost"] == pytest.approx(lost)
     assert got["home"] == pytest.approx(24.0 - lost)
     assert got["direct"] == pytest.approx(12.0)
+
+
+# ---- 11: half hours price a day that covers twenty hours (3.108.0) -----------
+
+def timed(s, minutes):
+    """The same half hours, each said to last `minutes`."""
+    for x in s:
+        x["end"] = (datetime.fromisoformat(x["start"]) + timedelta(minutes=minutes)).isoformat()
+    return s
+
+
+def test_twenty_hours_of_half_hours_price_the_day():
+    s = timed(day_slots("2026-06-01", *NO_BATTERY), 30)
+    rec = record("2026-06-01", s)
+    assert not model([rec], s[:42]).days["2026-06-01"]["estimated"]      # 21 hours
+    assert not model([rec], s[:40]).days["2026-06-01"]["estimated"]      # 20 hours
+    assert model([rec], s[:39]).days["2026-06-01"]["estimated"]
+
+
+def test_time_is_counted_and_not_rows():
+    s = timed(day_slots("2026-06-01", *NO_BATTERY), 10)
+    rec = record("2026-06-01", s)
+    assert model([rec], s[:45]).days["2026-06-01"]["estimated"]          # 45 rows, 7 1/2 hours
+    long = timed(day_slots("2026-06-01", *NO_BATTERY), 90)               # over a clock change
+    assert model([rec], long[:30]).days["2026-06-01"]["estimated"]       # counted as half hours
+
+
+def test_the_batterys_mix_is_kept_over_a_day_priced_from_totals():
+    # Day one fills the battery from the grid. Day two has only totals. Day
+    # three runs the house from the battery: it is still grid energy.
+    one = day_slots("2026-06-01", (0.0, 0.5, 1.0, 0.0), (0.0, 0.5, 1.0, 0.0), soc=50.0)
+    three = day_slots("2026-06-03", (0.0, 0.5, 0.0, 0.0), (0.0, 0.5, 0.0, 0.0), soc=50.0)
+    two = record("2026-06-02", day_slots("2026-06-02", *NO_BATTERY))
+    m = model([record("2026-06-01", one), two, record("2026-06-03", three)], one + three)
+    day = m.days["2026-06-03"]
+    assert day["home_grid_battery"] > 0.9 * day["home"]
+
+
+# ---- 12: days with no record, and a day with only its battery counters wrong -
+
+def test_a_day_priced_from_its_half_hours_needs_no_balance_from_its_totals():
+    s = day_slots("2026-08-15", *NO_BATTERY)
+    rec = record("2026-08-15", s, battery_charge_kwh=0.0, battery_discharge_kwh=0.01,
+                 grid_export_kwh=1.0)
+    m = model([rec], s[:43])
+    assert m.missing == [] and m.summary()["days"] == 1
+
+
+def test_days_with_no_record_at_all_are_counted():
+    s = day_slots("2026-06-01", *NO_BATTERY)
+    t = day_slots("2026-06-12", *NO_BATTERY)
+    m = model([record("2026-06-01", s), record("2026-06-12", t)], s + t)
+    assert m.summary()["noRecordDays"] == 10
+    assert m.summary("2026-06-10", "2026-06-12")["noRecordDays"] == 2
+    assert m.summary("2026-05-01", "2026-06-12")["noRecordDays"] == 10   # nothing before the first
+    assert m.summary("2026-06-12", "2026-06-12")["noRecordDays"] == 0
