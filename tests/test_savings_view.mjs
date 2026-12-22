@@ -153,4 +153,17 @@ const notes = T.notesCard(Object.assign({}, reply, { rates: { fetched: 176375000
 check(!/VAR-22-11-01|OUTGOING-VAR/.test(notes), "the notes name Octopus's products, not their codes");
 check(/>Three days had records/.test(notes), "a note that starts with a number word starts with a capital");
 
+// ── the battery system's losses are said, and never guessed ──────────────
+const lossy = (lossKwh) => Object.assign({ _key: "all" }, period({ lossKwh }));
+const nk = T.stepWords("nokit", lossy(306)).text;
+check(nk.includes("the electricity the house used, about 5,221 kWh. That leaves out about 306 kWh lost in turning power round for the battery, which you would not have without it."), "the loss is said with its size");
+check(nk.includes("measured from your own half-hourly records"), "and that it is measured");
+const unk = T.stepWords("nokit", lossy(null)).text;
+check(unk.includes("The house's figure includes what the battery system loses, so the saving may be a little high.") && !unk.includes("leaves out"), "a loss not measured is said to be in the figure");
+const zero = T.stepWords("nokit", lossy(0)).text;
+check(!zero.includes("leaves out") && !zero.includes("may be a little high"), "nothing lost, nothing said");
+const n2 = T.notesCard(reply, lossy(306));
+check(n2.includes("so it is a little less than the Energy page's figure"), "the notes say why the two differ");
+check(V.page(Object.assign({}, reply, { periods: { all: period({ lossKwh: 306 }) } }), "all", "nokit", false).includes("about 306 kWh lost in turning power round"), "the card under the sources says it too");
+
 done();

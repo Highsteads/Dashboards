@@ -117,6 +117,7 @@ def build_reply(model, settings, today, rates_note=None):
         "last": last,
         "periods": periods,
         "projection": proj,
+        "lossPct": None if model.loss_k is None else round(100.0 * model.loss_k, 2),
         "payback": pb,
         "quote": quote,
         "installDate": install,

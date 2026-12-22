@@ -33,6 +33,7 @@
 
 import bisect
 import math
+import statistics
 from collections import OrderedDict
 from datetime import date, datetime, timedelta, timezone
 
@@ -40,6 +41,8 @@ FULL_DAY_SLOTS = 44          # a day with at least this many half hours is price
 BALANCE_LIMIT_KWH = 3.0      # a daily-only record that does not balance by more is unusable
 BATTERY_FALLBACK_KWH = 35.0  # only if the battery manager does not say
 NEAR_DAYS = 7                # how far from its mirror a stand-in day may sit (project_year)
+LOSS_MIN_PAIRS = 30          # fewer starts and stops than this measure nothing (loss_share)
+LOSS_MAX = 0.08              # no more than this share is believed
 
 
 # ---------------------------------------------------------------- rates ----
@@ -186,11 +189,52 @@ def fit_to_day(slots, rec):
     return out
 
 
+def loss_share(slots, tz=None):
+    """The share of what the battery takes from the grid and gives back that is
+    lost in turning the power round, measured from the half hours. None when
+    there is not enough to measure it, which is not the same as nought.
+
+    The house's figure is what is left over from the other meters, so the loss
+    sits in it. Between two dark half hours side by side where charging starts
+    or stops, the rise in the house's figure against the rise in charging is
+    the share. Only charge the battery recorded counts: a figure worked out
+    from the balance would already hold the house's."""
+    rows = []
+    for s in slots:
+        ch, home = _num(s.get("charge_kwh")), _num(s.get("home_kwh"))
+        try:
+            a, b = slot_epoch(s.get("start"), tz), slot_epoch(s.get("end"), tz)
+        except (TypeError, ValueError):
+            continue
+        rows.append((a, b, ch, home, _num(s.get("pv_kwh")) or 0.0))
+    rows.sort(key=lambda r: r[0])
+    ratios = []
+    for (a0, a1, ach, ahome, apv), (b0, b1, bch, bhome, bpv) in zip(rows, rows[1:]):
+        if None in (ach, bch, ahome, bhome) or abs(b0 - a1) > 60 or apv + bpv > 0.2:
+            continue
+        if not (1620 <= a1 - a0 <= 1980 and 1620 <= b1 - b0 <= 1980):
+            continue
+        if abs(bch - ach) > 2:
+            ratios.append((bhome - ahome) / (bch - ach))
+    if len(ratios) < LOSS_MIN_PAIRS:
+        return None
+    return min(max(statistics.median(ratios), 0.0), LOSS_MAX)
+
+
+def _lost(k, charge, discharge, pv, home):
+    """kWh of the house's figure that is the battery system's own loss: the
+    share `k` of what was charged from the grid and what was given back."""
+    if k is None:
+        return 0.0
+    grid_charge = max(charge - max(pv - min(pv, home), 0.0), 0.0)
+    return min(k * (grid_charge + discharge), home)
+
+
 # ---------------------------------------------------------------- model ----
 
 def _empty_day(d):
     return {"date": d, "home": 0.0, "pv": 0.0, "imp": 0.0, "exp": 0.0,
-            "nokit": 0.0, "solar": 0.0, "tariff": 0.0, "actual": 0.0,
+            "nokit": 0.0, "solar": 0.0, "tariff": 0.0, "actual": 0.0, "lost": 0.0,
             "events": 0.0, "credits": 0.0,
             "direct": 0.0, "solar_stored": 0.0, "solar_exported": 0.0,
             "home_solar": 0.0, "home_grid_direct": 0.0, "home_grid_battery": 0.0,
@@ -226,6 +270,7 @@ class SavingsModel:
         self.days = OrderedDict()
         self.missing = []        # dates with a record that could not be used
         self.notes = []
+        self.loss_k = loss_share(slots or [], tz)
         self._build(slots or [], events or [], credits or [])
 
     # -- helpers --------------------------------------------------------------
@@ -376,22 +421,31 @@ class SavingsModel:
                 s_exp = s_exp or 0.0
                 r_imp = r_imp or 0.0
 
-            direct = min(pv, home)
-            so_imp = home - direct
+            # Where the energy went, on the house as recorded. The battery is
+            # a mixed pool of solar and grid energy; what leaves it carries
+            # the mix it holds.
+            net = pv + imp - exp - home              # + into the battery
+            charge, dis = max(net, 0.0), max(-net, 0.0)
+            read_ch, read_dis = _num(s.get("charge_kwh")), _num(s.get("discharge_kwh"))
+            lost = _lost(self.loss_k, charge if read_ch is None else max(read_ch, 0.0),
+                         dis if read_dis is None else max(read_dis, 0.0), pv, home)
+            used = home - lost          # what the house would use with no battery
+            share = used / home if home > 0 else 1.0
+
+            direct = min(pv, used)
+            so_imp = used - direct
             so_exp = pv - direct
-            day["home"] += home
+            day["lost"] += lost
+            day["home"] += used
             day["pv"] += pv
             day["imp"] += imp
             day["exp"] += exp
-            day["nokit"] += home * c_imp / 100.0
+            day["nokit"] += used * c_imp / 100.0
             day["solar"] += (so_imp * c_imp - so_exp * s_exp) / 100.0
             day["tariff"] += (so_imp * r_imp - so_exp * r_exp) / 100.0
             day["actual"] += (imp * r_imp - exp * r_exp) / 100.0
 
-            # Where the energy went. The battery is a mixed pool of solar and
-            # grid energy; what leaves it carries the mix it holds.
-            net = pv + imp - exp - home              # + into the battery
-            charge, dis = max(net, 0.0), max(-net, 0.0)
+            direct = min(pv, home)
             surplus = pv - direct
             deficit = home - direct
             solar_ch = min(charge, surplus)
@@ -406,12 +460,12 @@ class SavingsModel:
             # An empty pool (no state of charge to reconcile against) keeps the
             # last mix it had, rather than calling whatever comes out solar.
             fs = pool[0] / held if held > 1e-9 else pool[2]
-            day["direct"] += direct
+            day["direct"] += direct * share
             day["solar_stored"] += solar_ch
             day["solar_exported"] += max(surplus - solar_ch, 0.0)
-            day["home_solar"] += direct + dis_home * fs
-            day["home_grid_battery"] += dis_home * (1.0 - fs)
-            day["home_grid_direct"] += max(deficit - dis_home, 0.0)
+            day["home_solar"] += (direct + dis_home * fs) * share
+            day["home_grid_battery"] += dis_home * (1.0 - fs) * share
+            day["home_grid_direct"] += max(deficit - dis_home, 0.0) * share
             day["batt_export"] += dis_exp
             out_s, out_g = dis * fs, dis * (1.0 - fs)
             pool = [max(pool[0] - out_s, 0.0) + solar_ch, max(pool[1] - out_g, 0.0) + grid_ch, fs]
@@ -452,6 +506,12 @@ class SavingsModel:
             day["unpriced"] = True
         c_imp, s_exp, cap_std = c_imp or 0.0, s_exp or 0.0, cap_std or 0.0
         r_imp, r_exp = r_imp or 0.0, r_exp or 0.0
+        ch = _num(rec.get("battery_charge_kwh"))
+        dis = _num(rec.get("battery_discharge_kwh"))
+        if ch is not None and dis is not None:
+            day["lost"] = _lost(self.loss_k, ch, dis, pv, home)
+        ch = ch or 0.0
+        home -= day["lost"]
         direct = k * min(pv, home)
         so_imp, so_exp = home - direct, pv - direct
         your_std = self._your_standing_gbp(rec, d)
@@ -466,7 +526,6 @@ class SavingsModel:
         day["direct"] = direct
         day["home_solar"] = home - home_grid
         day["home_grid_direct"] = home_grid
-        ch = _num(rec.get("battery_charge_kwh")) or 0.0
         day["solar_stored"] = min(ch, max(pv - direct, 0.0))
         day["solar_exported"] = max(pv - direct - day["solar_stored"], 0.0)
         return day
@@ -478,7 +537,7 @@ class SavingsModel:
         default."""
         keys = ("home", "pv", "imp", "exp", "nokit", "solar", "tariff", "actual",
                 "events", "credits", "direct", "solar_stored", "solar_exported",
-                "home_solar", "home_grid_direct", "home_grid_battery", "batt_export")
+                "home_solar", "home_grid_direct", "home_grid_battery", "batt_export", "lost")
         tot = {k: 0.0 for k in keys}
         n = est = unpriced = billed = 0
         bill_model = bill_octopus = 0.0
@@ -523,6 +582,7 @@ class SavingsModel:
         return {
             "days": n, "estimatedDays": est, "unpricedDays": unpriced,
             "missingDays": len(missing), "first": first, "last": last,
+            "lossKwh": None if self.loss_k is None else round(tot["lost"], 1),
             "saved": tot["nokit"] - paid,
             "steps": {k: round(v, 2) for k, v in steps.items()},
             "events": round(tot["events"], 2), "credits": round(tot["credits"], 2),

@@ -100,6 +100,15 @@
     return 'since ' + dateWords(p.first);
   }
 
+  // The house's figure as the sums use it. It is what is left over from the
+  // other meters, so it holds what the battery system loses: the server takes
+  // that off where the records can measure it (lossKwh), and says null where
+  // they cannot.
+  function lossWords(p) {
+    return p.lossKwh > 0.5 ? 'That leaves out about ' + kwh(p.lossKwh) + ' lost in turning power round for the battery, ' +
+      'which you would not have without it.' : '';
+  }
+
   // What each step means, in a sentence or two, with its figure.
   function stepWords(step, p) {
     var s = p.steps;
@@ -108,8 +117,11 @@
     switch (step) {
       case 'nokit':
         return { head: 'With no solar and no battery', fig: gbp(s.nokit),
-          text: 'Start with the electricity the house really used, ' + kwh(p.energy.home) +
-                ', every kWh bought at the standard capped price (Flexible Octopus) with its daily standing charge. ' +
+          text: 'Start with the electricity the house ' + (lossWords(p) ? 'used, about ' : 'really used, ') + kwh(p.energy.home) +
+                (lossWords(p) ? '. ' + lossWords(p) + ' The loss is measured from your own half-hourly records. Buy every kWh'
+                              : ', every kWh bought') +
+                ' at the standard capped price (Flexible Octopus) with its daily standing charge. ' +
+                (p.lossKwh === null ? 'The house\'s figure includes what the battery system loses, so the saving may be a little high. ' : '') +
                 'That would have been the bill.' };
       case 'solar':
         return { head: 'Add the panels', fig: gbp(s.solar) + ' off',
@@ -342,6 +354,7 @@
       stack([['Used straight away', e.direct, 'var(--solar)'], ['Stored in the battery', e.solar_stored, 'var(--bat)'],
              ['Sold', e.solar_exported, 'var(--grid-exp)']]) +
       (e.batt_export > 1 ? '<div class="note">The battery also sold ' + kwh(e.batt_export) + ' it had stored.</div>' : '') +
+      (lossWords(p) ? '<div class="note">' + lossWords(p) + '</div>' : '') +
       '</section>';
   }
 
@@ -392,6 +405,12 @@
         ', ' + gbp(gap) + ' apart, which is how far to trust the days Octopus has not billed yet.');
     }
     lines.push('Each day\'s half hours are scaled to that day\'s own totals, so a gap in them loses nothing.');
+    if (p.lossKwh === null) {
+      lines.push('The house\'s figure includes what the battery system loses, so the saving may be a little high.');
+    } else if (lossWords(p)) {
+      lines.push(lossWords(p) + ' The loss is measured from your own half-hourly records, so it is a little less ' +
+        'than the Energy page\'s figure.');
+    }
     lines.push('Electricity only: gas is not counted. Battery wear is not counted either.');
     if (d.rates && d.rates.fetched) {
       var when = new Date(d.rates.fetched * 1000);

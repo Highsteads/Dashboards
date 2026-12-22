@@ -74,6 +74,7 @@ def record(d, slots, **extra):
          "grid_import_kwh": tot("import_kwh"), "grid_export_kwh": tot("export_kwh"),
          "tariff": "tracker", "rate_today_p": 15.0, "export_rate_p": 12.0}
     r["battery_charge_kwh"] = max(0.0, r["pv_kwh"] + r["grid_import_kwh"] - r["grid_export_kwh"] - r["home_kwh"])
+    r["battery_discharge_kwh"] = 0.0
     r.update(extra)
     return r
 
@@ -603,3 +604,124 @@ def test_the_battery_is_scaled_only_when_every_half_hour_has_a_reading():
     assert sum(x["charge_kwh"] for x in M.fit_to_day(s, rec)) == pytest.approx(24.0)
     s[0]["charge_kwh"] = None
     assert [x["charge_kwh"] for x in M.fit_to_day(s, rec)] == [x["charge_kwh"] for x in s]
+
+
+# ---- 10: what the battery system loses in the house's figure (3.108.0) -------
+
+def charging_slots(pairs, step=4.0, rise=0.2):
+    """Dark half hours in pairs: charging from the grid starts in the second of
+    each, and the house's figure rises by `rise` with it."""
+    out = []
+    t0 = datetime.fromisoformat("2026-01-05T00:00:00")
+    for i in range(pairs * 2):
+        a = t0 + timedelta(minutes=30 * (i + i // 2))     # a break between pairs
+        ch = step if i % 2 else 0.0
+        out.append({"start": a.isoformat(), "end": (a + timedelta(minutes=30)).isoformat(),
+                    "pv_kwh": 0.0, "home_kwh": 0.5 + (rise if i % 2 else 0.0),
+                    "import_kwh": 0.5 + ch + (rise if i % 2 else 0.0), "export_kwh": 0.0,
+                    "soc_start": None, "soc_end": None, "import_rate_p": 15.0,
+                    "charge_kwh": ch, "discharge_kwh": 0.0})
+    return out
+
+
+def test_the_loss_share_is_measured_from_forty_starts_of_charging():
+    M, _ = mods()
+    assert M.loss_share(charging_slots(40), UTC) == pytest.approx(0.05)
+    assert M.loss_share(charging_slots(29), UTC) is None
+    assert M.loss_share(charging_slots(30), UTC) == pytest.approx(0.05)
+    assert M.loss_share(charging_slots(40, rise=1.0), UTC) == 0.08
+    assert M.loss_share(charging_slots(40, rise=-0.2), UTC) == 0.0
+
+
+def test_only_recorded_dark_neighbouring_half_hours_measure_the_loss():
+    M, _ = mods()
+    for change in (lambda s: s.update(charge_kwh=None), lambda s: s.update(pv_kwh=0.3),
+                   lambda s: s.update(end=(datetime.fromisoformat(s["start"])
+                                           + timedelta(minutes=10)).isoformat()),
+                   lambda s: s.update(charge_kwh=min(s["charge_kwh"], 2.0))):
+        rows = charging_slots(40)
+        for x in rows:
+            change(x)
+        assert M.loss_share(rows, UTC) is None
+    rows = charging_slots(40)
+    for x in rows[1::2]:                       # the second starts 5 minutes late
+        x["start"] = (datetime.fromisoformat(x["start"]) + timedelta(minutes=5)).isoformat()
+        x["end"] = (datetime.fromisoformat(x["end"]) + timedelta(minutes=5)).isoformat()
+    assert M.loss_share(rows, UTC) is None
+
+
+def test_the_loss_is_taken_off_the_house_and_not_off_the_meters():
+    rows = charging_slots(40)
+    charged = 40 * 4.0
+    more = [record(d, [x for x in rows if x["start"][:10] == d])
+            for d in sorted({x["start"][:10] for x in rows})]
+    m = model(more, rows)
+    out = m.summary()
+    recorded = sum(x["home_kwh"] for x in rows)
+    lost = 0.05 * charged
+    assert m.loss_k == pytest.approx(0.05)
+    assert out["lossKwh"] == pytest.approx(lost, abs=0.05)
+    assert out["energy"]["home"] == pytest.approx(recorded - lost, abs=0.05)
+    assert out["steps"]["nokit"] == pytest.approx((recorded - lost) * 0.20 + len(more) * 0.50, abs=0.01)
+    # The meters are what was paid: nothing comes off them.
+    assert out["steps"]["paid"] == pytest.approx(sum(x["import_kwh"] for x in rows) * 0.15
+                                                 + len(more) * 0.50, abs=0.01)
+
+
+def test_without_enough_to_measure_nothing_is_taken_off_and_no_figure_is_given():
+    rows = charging_slots(29)
+    daily = [record(d, [x for x in rows if x["start"][:10] == d])
+             for d in sorted({x["start"][:10] for x in rows})]
+    _, X = mods()
+    m = model(daily, rows)
+    out = m.summary()
+    assert out["lossKwh"] is None
+    assert out["energy"]["home"] == pytest.approx(sum(x["home_kwh"] for x in rows), abs=0.05)
+    assert X.build_reply(m, {}, date(2026, 2, 1))["lossPct"] is None
+
+
+def test_the_battery_mix_keeps_its_shares_when_the_loss_comes_off():
+    # The mix is worked out on the recorded house and then shrunk with it, so
+    # the sources still add up to the house.
+    rows = charging_slots(40)
+    for x in rows[::2]:
+        x.update(home_kwh=1.0, import_kwh=0.0, discharge_kwh=1.0)
+    daily = [record(d, [x for x in rows if x["start"][:10] == d])
+             for d in sorted({x["start"][:10] for x in rows})]
+    e = model(daily, rows).summary()["energy"]
+    assert e["home_solar"] + e["home_grid_battery"] + e["home_grid_direct"] == pytest.approx(e["home"], abs=0.1)
+
+
+def test_a_totals_day_loses_the_same_share():
+    rows = charging_slots(40)
+    daily = [record(d, [x for x in rows if x["start"][:10] == d])
+             for d in sorted({x["start"][:10] for x in rows})]
+    est = {"date": "2026-02-01", "pv_kwh": 0.0, "home_kwh": 30.0, "grid_import_kwh": 40.0,
+           "grid_export_kwh": 0.0, "battery_charge_kwh": 20.0, "battery_discharge_kwh": 10.0,
+           "tariff": "tracker", "rate_today_p": 15.0}
+    m = model(daily + [est], rows)
+    day = m.days["2026-02-01"]
+    assert day["estimated"] and day["home"] == pytest.approx(30.0 - 0.05 * 30.0)
+    assert day["home_grid_direct"] == pytest.approx(min(40.0, day["home"]))
+    assert day["nokit"] == pytest.approx(day["home"] * 0.20 + 0.50)
+
+
+def test_a_half_hourly_day_loses_on_grid_charging_and_discharge_but_not_on_solar():
+    measure = charging_slots(40)
+    day = day_slots("2026-06-01", (1.0, 0.5, 0.0, 0.0), (0.0, 0.5, 1.0, 0.0))
+    for i, x in enumerate(day):
+        sun = 12 <= i < 36
+        x["charge_kwh"], x["discharge_kwh"] = (0.5, 0.0) if sun else (0.5, 0.0)
+        if i < 4:
+            x["charge_kwh"], x["discharge_kwh"], x["import_kwh"] = 0.0, 0.5, 0.0
+    daily = [record(d, [x for x in measure if x["start"][:10] == d])
+             for d in sorted({x["start"][:10] for x in measure})]
+    daily.append(record("2026-06-01", day, battery_charge_kwh=sum(x["charge_kwh"] for x in day),
+                        battery_discharge_kwh=2.0))
+    got = model(daily, measure + day).days["2026-06-01"]
+    # Lost: 5% of the 20 night half hours' 0.5 from the grid and of the 2 kWh
+    # given back. The 12 kWh stored from the panels is left alone.
+    lost = 0.05 * (20 * 0.5 + 2.0)
+    assert got["lost"] == pytest.approx(lost)
+    assert got["home"] == pytest.approx(24.0 - lost)
+    assert got["direct"] == pytest.approx(12.0)

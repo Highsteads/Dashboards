@@ -14,7 +14,7 @@ What the solar panels and battery have saved, worked out step by step from your 
 
 **Step by step.** Six bars, each starting where the last one ended. Tap a bar to have it explained in words.
 
-1. **No kit.** The electricity the house really used, every kWh bought at the standard capped price (Flexible Octopus), with its daily standing charge.
+1. **No kit.** The electricity the house used, less what was lost in turning power round for the battery (you would not have that without it), every kWh bought at the standard capped price (Flexible Octopus), with its daily standing charge.
 2. **Solar.** The same use with the panels and no battery. Each half hour the house uses what the panels are making, buys any shortfall at the standard price and sells what is left at the standard export price (Outgoing Octopus).
 3. **Tariff.** That same energy, priced at the tariffs you were really on, half hour by half hour, with their standing charges.
 4. **Battery.** What the meters really recorded, at those prices. On any day Octopus has billed, Octopus's own bill is used instead.
@@ -55,6 +55,7 @@ On the **Settings** page, under **Savings**, enter what the system cost, the dat
 
 ## Worth knowing
 
+- The house's figure from your meters includes what the battery system loses. The page measures that share from your own half-hourly records (the rise in the house's figure when charging starts or stops in the dark), takes it off, and says how much. It is measured, so say "about", and it is a little less than the Energy page's figure. With too little to measure it, nothing is taken off and the page says the saving may be a little high.
 - Electricity only: gas is not counted, and nor is battery wear.
 - A day recorded only as a daily total (before SigenEnergyManager kept half-hourly records) is estimated, and the page says how many there are.
 - A day whose record does not add up, typically one rebuilt from the Sigenergy app with the solar missing, is left out and counted.
