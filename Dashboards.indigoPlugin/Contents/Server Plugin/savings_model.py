@@ -143,7 +143,11 @@ def covered_seconds(slots, tz=None):
 
 
 def rows_to_slots(fields, rows):
-    """/api/halfhourly's list rows to dicts."""
+    """/api/halfhourly's list rows to dicts. The battery's two readings are
+    sent as battery_charge_kwh and battery_discharge_kwh and called charge_kwh
+    and discharge_kwh here."""
+    fields = [f[len("battery_"):] if f in ("battery_charge_kwh", "battery_discharge_kwh") else f
+              for f in fields or []]
     out = []
     for r in rows or []:
         if isinstance(r, (list, tuple)) and len(r) == len(fields):

@@ -1149,3 +1149,21 @@ def test_this_year_is_todays_year_and_only_when_it_differs():
     m = model(daily + [record("2027-01-01", s)], slots + s)
     ytd = X.build_reply(m, {}, date(2027, 1, 2))["periods"]["ytd"]
     assert ytd["days"] == 1 and ytd["first"] == "2027-01-01"
+
+
+# ---- 19: the battery manager's own names for the half hours ------------------
+
+# /api/halfhourly's fields as SigenEnergyManager sends them.
+SEM_FIELDS = ["start", "end", "pv_kwh", "home_kwh", "import_kwh", "export_kwh", "soc_start",
+              "soc_end", "import_rate_p", "battery_charge_kwh", "battery_discharge_kwh"]
+
+
+def test_the_battery_readings_are_found_under_the_battery_managers_names():
+    M, _ = mods()
+    rows = charging_slots(40)
+    sent = [[x["charge_kwh" if f == "battery_charge_kwh" else
+               "discharge_kwh" if f == "battery_discharge_kwh" else f] for f in SEM_FIELDS]
+            for x in rows]
+    got = M.rows_to_slots(SEM_FIELDS, sent)
+    assert got[1]["charge_kwh"] == 4.0 and got[1]["discharge_kwh"] == 0.0
+    assert M.loss_share(got, UTC) == pytest.approx(0.05)
