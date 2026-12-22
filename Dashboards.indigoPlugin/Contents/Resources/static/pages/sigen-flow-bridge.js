@@ -2,7 +2,8 @@
  * Filename:    sigen-flow-bridge.js
  * Description: A stand-in for Home Assistant's `hass` object, so Jean-Yves
  *              Avenard's Sigenergy Flow Card (sigenergy-flow-card.js, Apache-2.0,
- *              vendored unchanged) runs on the Flow page from Indigo data.
+ *              vendored with a few changes marked in it) runs on the Flow page
+ *              from Indigo data.
  *
  *              His card reads sensor values from hass.states under the entity
  *              names of the Sigenergy Local Modbus integration, asks
@@ -161,7 +162,7 @@
   }
 
   /* ---- a location from today's sunrise and sunset ----------------------
-     The card works out sunrise and sunset from hass.config's latitude and
+     Used when the times below are not today's. The card works out sunrise and sunset from hass.config's latitude and
      longitude. Dashboards publishes only the times (weather.json), and a
      house's coordinates do not belong in a public file, so this finds a
      latitude and longitude that give the same two times (NOAA's equations).
@@ -280,22 +281,32 @@
   }
 
   /* ---- half-hourly slots -> per-slot figures ---------------------------
-     t is the END of the slot (SigenEnergyManager's slot_end, local time).
-     Battery energy is the balance: what came in (solar, import) less what
-     went out (house, export). Positive = charging. */
+     t is the END of the record (SigenEnergyManager's slot_end, local time)
+     and start its beginning. Records are not all half an hour long (a
+     restart or midnight cuts one short), so each is divided by its own
+     length. With no start, or a silly one, it is taken as half an hour.
+     Battery energy is the record's own charge and discharge when both are
+     sent. Otherwise it is the balance: what came in (solar, import) less
+     what went out (house, export). Positive = charging. */
   function slotFigures(slots) {
     return (slots || []).map(function (s) {
       var end = localStamp(s.t);
       if (end === null) return null;
       var pv = num(s.pv_kwh) || 0, imp = num(s.import_kwh) || 0, exp = num(s.export_kwh) || 0, home = num(s.home_kwh) || 0;
       var net = pv + imp - home - exp;
-      return { start: end - SLOT_MS, end: end, pv: pv, imp: imp, exp: exp, home: home,
-               charge: Math.max(0, net), discharge: Math.max(0, -net), soc: num(s.soc_end) };
+      var ch = num(s.charge_kwh), dis = num(s.discharge_kwh);
+      if (ch === null || dis === null) { ch = Math.max(0, net); dis = Math.max(0, -net); }
+      var begin = localStamp(s.start);
+      var len = begin === null ? SLOT_MS : end - begin;
+      if (len < 60000 || len > 3 * 3600000) len = SLOT_MS;
+      return { start: end - len, end: end, pv: pv, imp: imp, exp: exp, home: home,
+               charge: ch, discharge: dis, soc: num(s.soc_end) };
     }).filter(Boolean).sort(function (a, b) { return a.start - b.start; });
   }
 
-  // kWh in a half hour -> mean watts over it
-  var W = function (kwh) { return kwh * 1000 * 3600000 / SLOT_MS; };
+  // kWh over a length of time -> mean watts over it
+  var W = function (kwh, ms) { return kwh * 1000 * 3600000 / ms; };
+  var midOf = function (f) { return (f.start + f.end) / 2; };
 
   /* hass.callApi('GET', 'history/period/<iso>?filter_entity_id=a,b...'):
      one list of {entity_id, state, last_changed} per entity asked for. */
@@ -308,14 +319,14 @@
       var p = kv.split('=');
       if (p[0] === 'filter_entity_id') ids = decodeURIComponent(p[1] || '').split(',');
     });
-    var mid = function (f) { return f.start + SLOT_MS / 2; };
+    var point = function (f, kwh) { return [midOf(f), W(kwh, f.end - f.start)]; };
     var today = figs.filter(function (f) { return f.end > from; });
     var series = {};
-    series[E.pv] = today.map(function (f) { return [mid(f), W(f.pv)]; });
-    series[E.home] = today.map(function (f) { return [mid(f), W(f.home)]; });
-    series[E.battery] = today.map(function (f) { return [mid(f), W(f.charge - f.discharge)]; });
-    series[E.gridImport] = today.map(function (f) { return [mid(f), W(f.imp)]; });
-    series[E.gridExport] = today.map(function (f) { return [mid(f), W(f.exp)]; });
+    series[E.pv] = today.map(function (f) { return point(f, f.pv); });
+    series[E.home] = today.map(function (f) { return point(f, f.home); });
+    series[E.battery] = today.map(function (f) { return point(f, f.charge - f.discharge); });
+    series[E.gridImport] = today.map(function (f) { return point(f, f.imp); });
+    series[E.gridExport] = today.map(function (f) { return point(f, f.exp); });
     series[E.soc] = today.filter(function (f) { return f.soc !== null; }).map(function (f) { return [f.end, f.soc]; });
     if (charger) series[E.acPower] = [];
     // Per-string power: each hour's kWh is its mean kW, placed mid-hour.
@@ -334,6 +345,34 @@
         return { entity_id: id, state: String(Math.round(p[1] * 10) / 10), last_changed: new Date(p[0]).toISOString() };
       });
     });
+  }
+
+  /* Today as one more daily record: SigenEnergyManager's daily records end
+     at yesterday, so Week, Month, Year and Lifetime left today out. Null
+     unless all five totals are known and are really today's. */
+  function browserYmd(ms) {
+    var d = new Date(ms);
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  function todayRow(status, devices, nowMs, ymdOf) {
+    var t = status && status.today_summary;
+    if (!t) return null;
+    ymdOf = ymdOf || browserYmd;
+    var day = ymdOf(nowMs - (num(status.snapshot_age_s) || 0) * 1000);
+    var inverter = (devices || []).filter(function (d) {
+      return d && /sigenergy/i.test(d.pluginId || '') && (d.states || {}).dailyFiguresDate;
+    })[0];
+    // The inverter says which day its totals are for.
+    if (inverter && String(inverter.states.dailyFiguresDate) !== day) return null;
+    var row = { date: day, pv_kwh: num(t.pv_kwh), grid_import_kwh: num(t.import_kwh),
+                grid_export_kwh: num(t.export_kwh), battery_charge_kwh: num(t.battery_charge_kwh),
+                battery_discharge_kwh: num(t.battery_discharge_kwh) };
+    // The house on the chart is what is left over, so one missing source
+    // would make it wrong.
+    for (var k in row) if (row[k] === null) return null;
+    row.home_kwh = num(t.home_kwh);
+    return row;
   }
 
   /* hass.callWS({type:'recorder/statistics_during_period', ...}).
@@ -362,13 +401,14 @@
         if (!key) return;
         var buckets = {};
         figs.forEach(function (f) {
-          if (f.start < from || f.start >= to) return;
-          var h = f.start - (f.start % 3600000);
+          var mid = midOf(f);
+          if (mid < from || mid >= to) return;
+          var h = mid - (mid % 3600000);
           var b = buckets[h] || (buckets[h] = [0, 0]);
-          b[0] += W(f[key]); b[1]++;
+          b[0] += f[key]; b[1] += f.end - f.start;
         });
         out[id] = Object.keys(buckets).map(Number).sort(function (a, b) { return a - b; })
-          .map(function (h) { return { start: h, end: h + 3600000, mean: buckets[h][0] / buckets[h][1] }; });
+          .map(function (h) { return { start: h, end: h + 3600000, mean: W(buckets[h][0], buckets[h][1]) }; });
       });
       return out;
     }
@@ -377,7 +417,7 @@
       var key = CHANGE[id];
       if (!key) return;
       if (short) {
-        out[id] = figs.filter(function (f) { return f.start >= from && f.start < to; })
+        out[id] = figs.filter(function (f) { return midOf(f) >= from && midOf(f) < to; })
           .map(function (f) { return { start: f.start, end: f.end, change: f[key] }; });
       } else {
         out[id] = (daily || []).map(function (r) {
@@ -408,6 +448,7 @@
   function Bridge(opts) {
     this.message = opts.message;            // DashUI.message
     this.wx = opts.wx;                      // DashUI.wx
+    this.ymdOf = opts.ymdOf;                // the house's date at a time
     this.status = null;
     this.devices = [];
     this.weather = null;
@@ -448,6 +489,8 @@
     var config = { time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
                    unit_system: { temperature: '°C' } };
     if (this.location) { config.latitude = this.location.latitude; config.longitude = this.location.longitude; }
+    // The weather file's own two times, so Flow and Home say the same.
+    if (wx && num(wx.sunrise) && num(wx.sunset)) config.sun_times = { rise: num(wx.sunrise) * 1000, set: num(wx.sunset) * 1000 };
     return {
       states: buildStates({ status: this.status, charger: charger, weather: wx, nowMs: nowMs,
                             outdoorC: outdoorC(this.devices, this.wx), stringDayKwh: strings,
@@ -475,7 +518,12 @@
           }
           var days = Math.ceil((Date.now() - from) / 86400000) + 1;
           return self._sigen('daily', { days: Math.min(4000, days) }, 10 * 60 * 1000)
-            .then(function (d) { return statistics(msg, [], d && d.records); });
+            .then(function (d) {
+              var rows = (d && d.records) || [];
+              var today = todayRow(self.status, self.devices, Date.now(), self.ymdOf);
+              if (today && !rows.some(function (r) { return r.date === today.date; })) rows = rows.concat([today]);
+              return statistics(msg, [], rows);
+            });
         }
         return Promise.reject(new Error('Not available in Indigo: ' + (msg && msg.type)));
       },
@@ -486,7 +534,7 @@
   root.SigenFlowBridge = {
     Bridge: Bridge, E: E,
     _t: { buildStates: buildStates, slotFigures: slotFigures, historyPeriod: historyPeriod,
-          statistics: statistics, solarForecast: solarForecast, chargerReading: chargerReading,
+          statistics: statistics, todayRow: todayRow, solarForecast: solarForecast, chargerReading: chargerReading,
           homeLoads: homeLoads,
           outdoorC: outdoorC, condition: condition, locate: locate, localStamp: localStamp,
           halfDayDeg: halfDayDeg, solarDay: solarDay },

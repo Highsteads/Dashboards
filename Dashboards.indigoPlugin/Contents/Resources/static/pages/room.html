@@ -1203,7 +1203,6 @@
     // A battery reading worth showing, or null (3.73.1). 0 is not a reading:
     // Zigbee2MQTT Bridge seeds the state to 0 until the sensor first reports
     // (and labels a mains device's 0 "Mains"), so a new sensor read "0%".
-    // The hub's low-battery count leaves 0 out for the same reason.
     function batteryPercent(s) {
         const n = parseFloat((s || {}).battery);
         return isFinite(n) && n > 0 ? Math.round(n) : null;

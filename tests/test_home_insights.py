@@ -10,6 +10,8 @@
 # Date:        15-07-2026
 # Version:     1.0
 
+from datetime import datetime, timedelta
+
 import pytest
 from conftest import bare_plugin
 
@@ -21,32 +23,103 @@ def P():
 
 # ── battery trend ────────────────────────────────────────────────────────────
 
-def test_battery_fast_fall_warns_with_projection(P):
-    ins = P._insight_battery_trend("Hall Sensor", 7, now_pct=30.0, week_ago_pct=58.0)
+NOW = datetime(2026, 3, 30, 14, 0).timestamp()
+
+
+def _readings(*pairs):
+    """(days_ago, pct) -> (epoch, pct), at noon on that day."""
+    return [(datetime(2026, 3, 30, 12, 0).timestamp() - d * 86400, p) for d, p in pairs]
+
+
+def test_battery_days_left_is_counted_from_the_day_the_fall_began(P):
+    r = _readings((13, 100), (5, 99), (4, 95), (3, 88), (2, 79), (1, 74), (0, 69))
+    t = P._battery_trend(r, NOW)
+    assert str(t["began"]) == "2026-03-25" and t["days_left"] == 11
+    ins = P._insight_battery_trend("Hall Sensor", 7, r, NOW)
     assert ins["kind"] == "battery" and ins["level"] == "warn"
-    # 28 pts / 7 days = 4/day -> 30/4 = 7 days left
-    assert "7 days" in ins["detail"]
+    assert ins["detail"] == "99% on 25 March, about 69% now. About 11 days left at this rate."
+
+
+def test_battery_that_moves_in_steps_gets_no_days(P):
+    r = _readings((10, 50), (9, 20), (8, 50), (7, 50), (4, 20), (2, 50), (0, 20))
+    assert P._insight_battery_trend("Valve", 7, r, NOW) is None
+
+
+def test_one_big_step_gets_no_days(P):
+    r = _readings((12, 100), (9, 100), (2, 80), (0, 80))
+    assert P._battery_trend(r, NOW) is None
+
+
+def test_a_new_battery_this_week_is_not_compared_with_the_old_one(P):
+    r = _readings((12, 40), (3, 100), (2, 96), (1, 92), (0, 88))
+    assert P._battery_trend(r, NOW)["days_left"] == 22
+
+
+def test_battery_fall_of_under_three_days_gets_no_days(P):
+    r = _readings((12, 100), (2, 100), (1, 92), (0, 84))
+    assert P._battery_trend(r, NOW) is None
+
+
+def test_a_new_battery_starts_the_count_again(P):
+    r = _readings((20, 40), (12, 40), (11, 100), (6, 96), (4, 92), (2, 88), (0, 84))
+    t = P._battery_trend(r, NOW)
+    assert t["began_pct"] == 100 and str(t["began"]) == "2026-03-23"
+    assert t["days_left"] == 36
 
 
 def test_battery_slow_fall_is_ignored(P):
-    assert P._insight_battery_trend("X", 1, now_pct=80.0, week_ago_pct=88.0) is None
+    r = _readings((10, 90), (7, 88), (4, 85), (0, 80))
+    assert P._insight_battery_trend("X", 1, r, NOW) is None
 
 
-def test_battery_healthy_fall_far_from_empty_is_note(P):
-    # 15-pt weekly fall from a high level: real trend, but ~40 days left -> note.
-    ins = P._insight_battery_trend("X", 1, now_pct=85.0, week_ago_pct=100.0)
-    assert ins["level"] == "note"
+def test_battery_far_from_empty_is_a_note_and_one_day_is_singular(P):
+    r = _readings((8, 100), (6, 96), (4, 92), (2, 89), (0, 85))
+    assert P._insight_battery_trend("X", 1, r, NOW)["level"] == "note"
+    r = _readings((4, 41), (3, 31), (2, 24), (1, 17), (0, 9))
+    assert "About 1 day left" in P._insight_battery_trend("X", 1, r, NOW)["detail"]
 
 
-def test_battery_low_now_is_warn_even_if_days_left_moderate(P):
-    ins = P._insight_battery_trend("X", 1, now_pct=18.0, week_ago_pct=31.0)
-    assert ins["level"] == "warn"
+def test_a_quiet_day_holds_the_value_before_it(P):
+    r = _readings((30, 100), (6, 92), (5, 87), (1, 80))
+    t = P._battery_trend(r, NOW)
+    assert str(t["began"]) == "2026-03-23" and t["now_pct"] == 80
 
 
-def test_battery_rising_or_missing_is_none(P):
-    assert P._insight_battery_trend("X", 1, now_pct=90.0, week_ago_pct=70.0) is None
-    assert P._insight_battery_trend("X", 1, now_pct=None, week_ago_pct=50.0) is None
-    assert P._insight_battery_trend("X", 1, now_pct=50.0, week_ago_pct=None) is None
+def test_no_history_says_nothing(P):
+    assert P._insight_battery_trend("X", 1, [], NOW) is None
+
+
+def test_the_home_list_reads_the_battery_history(P, monkeypatch, tmp_path):
+    import json
+    import sqlite3
+    import time
+    from datetime import timezone
+    from types import SimpleNamespace
+    import history_db
+    import insights_mixin
+    path = str(tmp_path / "h.sqlite")
+    db = sqlite3.connect(path)
+    db.execute('CREATE TABLE device_history_5 (id INTEGER PRIMARY KEY, ts TIMESTAMP, "batterylevel" INTEGER)')
+    for days, pct in ((12, 100), (5, 99), (4, 95), (3, 88), (2, 79), (1, 74), (0, 69)):
+        ts = datetime.fromtimestamp(time.time() - days * 86400 - 60, timezone.utc)
+        db.execute('INSERT INTO device_history_5 (ts, "batterylevel") VALUES (?, ?)',
+                   (ts.strftime("%Y-%m-%d %H:%M:%S"), pct))
+    db.commit()
+    db.close()
+    dev = SimpleNamespace(id=5, name="Window", enabled=True, errorState="",
+                          batteryLevel=69, states={}, pluginId="x")
+
+    class _Devices(list):
+        def __getitem__(self, i):
+            return next(d for d in self if d.id == i)
+    monkeypatch.setattr(insights_mixin.indigo, "devices", _Devices([dev]))
+    (tmp_path / "rooms.json").write_text(json.dumps({"rooms": {}}))
+    plug = bare_plugin()
+    plug._history = lambda: history_db.HistoryDB(sqlite_path=path)
+    plug._public_dashboards_dir = lambda: str(tmp_path)
+    out = plug._home_insights()
+    assert out["checked"]["batteries"] == 1
+    assert [i["kind"] for i in out["insights"]] == ["battery"]
 
 
 # ── quiet sensor ─────────────────────────────────────────────────────────────
@@ -206,3 +279,82 @@ def test_rowid_empty_table(P, tmp_path):
     conn.execute("CREATE TABLE device_history_2 (id INTEGER PRIMARY KEY, ts TEXT)")
     assert P._rowid_for_ts(conn, "device_history_2", "2026-07-10 00:00:00") is None
     conn.close()
+
+
+# ── days before the device existed ───────────────────────────────────────────
+
+def test_whole_days_since_the_first_record(P):
+    today = datetime(2026, 3, 30).date()
+    at = lambda *a: datetime(*a).timestamp()
+    assert P._whole_days_since(at(2026, 3, 27, 12), today, 7) is None      # 2 days
+    assert P._whole_days_since(at(2026, 3, 24, 9), today, 14) == 5
+    assert P._whole_days_since(at(2026, 3, 24, 0), today, 14) == 6
+    assert P._whole_days_since(at(2026, 3, 25, 9), today, 14) is None      # 4 days
+    assert P._whole_days_since(at(2026, 1, 1), today, 7) == 7
+    assert P._whole_days_since(None, today, 7) is None
+
+
+def test_no_norm_means_no_line(P):
+    assert P._insight_on_too_long("X", 9, 1080.0, None) is None
+    assert P._insight_quiet_sensor("X", 3, 0, None, 24.0) is None
+
+
+def _history_with(tmp_path, monkeypatch, rows_by_dev, rooms):
+    """A Home Insights run over a tiny SQL Logger. rows_by_dev: {id: [(datetime, on)]}."""
+    import json
+    import sqlite3
+    from datetime import timezone
+    from types import SimpleNamespace
+    import history_db
+    import insights_mixin
+    path = str(tmp_path / "h.sqlite")
+    db = sqlite3.connect(path)
+    devs = []
+    for dev_id, rows in rows_by_dev.items():
+        db.execute(f'CREATE TABLE device_history_{dev_id} (id INTEGER PRIMARY KEY, ts TIMESTAMP, "onoffstate" INTEGER)')
+        for when, on in sorted(rows):
+            ts = datetime.fromtimestamp(when.timestamp(), timezone.utc)
+            db.execute(f'INSERT INTO device_history_{dev_id} (ts, "onoffstate") VALUES (?, ?)',
+                       (ts.strftime("%Y-%m-%d %H:%M:%S"), on))
+        devs.append(SimpleNamespace(id=dev_id, name=f"Dev {dev_id}", enabled=True, errorState="",
+                                    batteryLevel=None, states={}, pluginId="x", onState=True))
+    db.commit()
+    db.close()
+
+    class _Devices(list):
+        def __getitem__(self, i):
+            return next(d for d in self if d.id == i)
+    monkeypatch.setattr(insights_mixin.indigo, "devices", _Devices(devs))
+    (tmp_path / "rooms.json").write_text(json.dumps({"rooms": rooms}))
+    plug = bare_plugin()
+    plug._history = lambda: history_db.HistoryDB(sqlite_path=path)
+    plug._public_dashboards_dir = lambda: str(tmp_path)
+    plug._device_name = lambda i: f"Dev {i}"
+    return plug._home_insights()["insights"]
+
+
+def _days_back(n, hour=0, minute=0):
+    now = datetime.now()
+    return datetime(now.year, now.month, now.day, hour, minute) - timedelta(days=n)
+
+
+def test_a_plug_three_days_old_is_not_on_longer_than_usual(P, monkeypatch, tmp_path):
+    # On since it was first recorded: against seven days that looked unusual.
+    monkeypatch.setattr(_mixin(), "_INS_ON_MIN_EXTRA", -1e9)
+    monkeypatch.setattr(_mixin(), "_INS_ON_RATIO", 0.0)
+    rooms = {"r": {"lights": [5]}}
+    assert _history_with(tmp_path, monkeypatch, {5: [(_days_back(3, 12), 1)]}, rooms) == []
+
+
+def test_a_new_sensors_average_starts_at_its_first_record(P, monkeypatch, tmp_path):
+    rooms = {"r": {"motion": [6]}}
+    rows = [(_days_back(d, 0, m), m % 2) for d in range(1, 8) for m in range(60)]
+    monkeypatch.setattr(_mixin(), "_INS_QUIET_EXPECTED", 0.0)
+    out = _history_with(tmp_path, monkeypatch, {6: rows}, rooms)
+    assert [i["kind"] for i in out] == ["quiet"]
+    assert "about 60 a day" in out[0]["detail"]
+
+
+def _mixin():
+    import insights_mixin
+    return insights_mixin.InsightsMixin

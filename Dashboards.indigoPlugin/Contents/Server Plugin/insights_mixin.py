@@ -12,9 +12,11 @@
 
 import json
 import os
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+from statistics import median
 
 from dash_util import as_bool01
+from health_mixin import HealthMixin
 
 try:
     import indigo
@@ -42,6 +44,10 @@ class InsightsMixin:
 
     _INS_BATT_WARN_DAYS   = 21     # projected days-to-empty for a warn
 
+    _INS_BATT_DAYS        = 28     # days of readings looked at
+
+    _INS_BATT_STEP        = 15     # pts in one move: a step, or a new battery
+
     _INS_QUIET_EXPECTED   = 6.0    # events expected so far today before silence is odd
 
     _INS_TEMP_NOTE_DELTA  = 2.5    # degC off the same-hour norm
@@ -54,22 +60,71 @@ class InsightsMixin:
 
     _INS_ON_RATIO         = 2.0    # and at least this multiple of the norm
 
+    _INS_MIN_DAYS         = 5      # whole days of record before there is a norm
+
     @staticmethod
-    def _insight_battery_trend(name, dev_id, now_pct, week_ago_pct):
+    def _battery_trend(readings, now):
+        """How fast a battery is running down, from (epoch, pct) readings, oldest
+        first. Returns None unless it has fallen smoothly for three days or
+        more. Each day counts at its middle reading, and a day with none holds
+        the value before it (SQL Logger writes changes only)."""
+        seq = HealthMixin._stood(readings)
+        if not seq:
+            return None
+        today = date.fromtimestamp(now)
+        day = max(date.fromtimestamp(seq[0][0]),
+                  today - timedelta(days=InsightsMixin._INS_BATT_DAYS))
+        mids, held, i = {}, None, 0
+        while day <= today:
+            values = []
+            while i < len(seq) and date.fromtimestamp(seq[i][0]) <= day:
+                if date.fromtimestamp(seq[i][0]) == day:
+                    values.append(seq[i][1])
+                else:
+                    held = seq[i][1]
+                i += 1
+            if values:
+                mids[day], held = median(values), values[-1]
+            elif held is not None:
+                mids[day] = held
+            day += timedelta(days=1)
+        if today not in mids:
+            return None
+        days = sorted(mids)
+        for before, after in zip(days, days[1:]):
+            if mids[after] - mids[before] >= InsightsMixin._INS_BATT_STEP:
+                days = [d for d in days if d >= after]      # a new battery
+        # A battery that drops in big steps has no rate to project from.
+        kept = [p for at, p in seq if date.fromtimestamp(at) >= days[0]]
+        if any(a - b >= InsightsMixin._INS_BATT_STEP for a, b in zip(kept, kept[1:])):
+            return None
+        now_pct  = mids[today]
+        week_ago = today - timedelta(days=7)
+        ref      = mids[week_ago if week_ago in days else days[0]]
+        if ref - now_pct < InsightsMixin._INS_BATT_WEEK_DROP:
+            return None
+        peak  = max(mids[d] for d in days)
+        began = max(d for d in days if mids[d] >= peak - 2)
+        span  = (today - began).days
+        if span < 3:
+            return None
+        return {"began": began, "began_pct": mids[began], "now_pct": now_pct,
+                "days_left": int(now_pct / ((mids[began] - now_pct) / span))}
+
+    @staticmethod
+    def _insight_battery_trend(name, dev_id, readings, now):
         """A battery that has fallen fast over the last week, with a
         days-to-empty projection. Returns an insight dict or None."""
-        if now_pct is None or week_ago_pct is None:
+        t = InsightsMixin._battery_trend(readings, now)
+        if t is None:
             return None
-        drop = week_ago_pct - now_pct
-        if drop < InsightsMixin._INS_BATT_WEEK_DROP:
-            return None
-        per_day = drop / 7.0
-        days_left = int(now_pct / per_day) if per_day > 0 else 999
-        level = "warn" if (days_left <= InsightsMixin._INS_BATT_WARN_DAYS or now_pct <= 20) else "note"
+        left  = t["days_left"]
+        level = "warn" if (left <= InsightsMixin._INS_BATT_WARN_DAYS or t["now_pct"] <= 20) else "note"
         return {"kind": "battery", "level": level, "icon": "battery",
                 "title": f"{name} battery falling fast",
-                "detail": f"{week_ago_pct:.0f}% a week ago, {now_pct:.0f}% now — "
-                          f"about {days_left} days left at this rate.",
+                "detail": f"{t['began_pct']:.0f}% on {t['began'].day} {t['began']:%B}, "
+                          f"about {t['now_pct']:.0f}% now. About {left} "
+                          f"{'day' if left == 1 else 'days'} left at this rate.",
                 "deviceId": dev_id}
 
     @staticmethod
@@ -77,7 +132,7 @@ class InsightsMixin:
         """A motion/presence sensor that normally logs plenty but has logged
         NOTHING today. Expected-so-far scales the norm by the elapsed part of
         the day, so an early-morning check doesn't cry wolf."""
-        if today_events > 0 or daily_avg <= 0 or hours_elapsed <= 0:
+        if daily_avg is None or today_events > 0 or daily_avg <= 0 or hours_elapsed <= 0:
             return None
         expected_so_far = daily_avg * (min(hours_elapsed, 24.0) / 24.0)
         if expected_so_far < InsightsMixin._INS_QUIET_EXPECTED:
@@ -109,7 +164,9 @@ class InsightsMixin:
     def _insight_on_too_long(name, dev_id, on_min_today, daily_avg_min):
         """A device that is ON and has already clocked far more ON-time today
         than its daily norm. Absolute + ratio guard so a usually-off device
-        needs a real stretch, not 10 minutes vs 2."""
+        needs a real stretch, not 10 minutes vs 2. No norm, no line."""
+        if daily_avg_min is None:
+            return None
         extra = on_min_today - daily_avg_min
         if extra < InsightsMixin._INS_ON_MIN_EXTRA:
             return None
@@ -124,6 +181,20 @@ class InsightsMixin:
                 "detail": f"On for {hrs:.1f}h so far today; "
                           f"its daily norm is {avg_h:.1f}h.",
                 "deviceId": dev_id}
+
+    @staticmethod
+    def _whole_days_since(first_epoch, today, span):
+        """How many of the `span` days before `today` (a date) a device has a
+        whole day of record for: those whose midnight is at or after its first
+        record. None below _INS_MIN_DAYS, so nothing is said."""
+        if first_epoch is None:
+            return None
+        first = datetime.fromtimestamp(first_epoch)
+        day = first.date()
+        if first != datetime(day.year, day.month, day.day):
+            day += timedelta(days=1)
+        n = min(span, (today - day).days)
+        return n if n >= InsightsMixin._INS_MIN_DAYS else None
 
     @staticmethod
     def _active_minutes_per_day(initial_on, rows, days, now_min=None):
@@ -205,14 +276,6 @@ class InsightsMixin:
                     return want
                 return next((c for c in cols if c.startswith(want)), None)
 
-            def battery_col(dev_id):
-                # Exact names first, prefix last — 'battery' prefix-matched
-                # 'batterylow' before 'batterylevel' was ever tried.
-                cols = hist.column_names(conn, dev_id)
-                return (next((c for c in ("battery", "batterylevel") if c in cols), None)
-                        or next((c for c in cols if c.startswith("battery")
-                                 and c not in ("batterylow",) and not c.endswith("_ui")), None))
-
             def readable(dev_id):
                 # A disabled device's states are frozen; an errored one's are
                 # stale. Neither is evidence about the house.
@@ -223,6 +286,12 @@ class InsightsMixin:
                 if not getattr(d, "enabled", True) or (getattr(d, "errorState", "") or "").strip():
                     return None
                 return d
+
+            def first_record(table, col):
+                row = conn.execute(
+                    f'SELECT {hist.epoch()} FROM "{table}" '
+                    f'WHERE "{col}" IS NOT NULL ORDER BY id LIMIT 1').fetchone()
+                return float(row[0]) if row else None
 
             # ── batteries falling fast ──────────────────────────────────
             try:
@@ -235,24 +304,10 @@ class InsightsMixin:
                     if readable(d.id) is None:
                         continue
                     checked["batteries"] += 1
-                    col = battery_col(d.id)
-                    if not col:
-                        continue
-                    table = f"device_history_{d.id}"
-                    b_week = self._rowid_for_ts(conn, table, week_utc)
-                    if b_week is None:
-                        continue
-                    row = conn.execute(
-                        f'SELECT "{col}" FROM "{table}" '
-                        f'WHERE id < ? AND "{col}" IS NOT NULL AND CAST("{col}" AS TEXT) != \'\' '
-                        f'ORDER BY id DESC LIMIT 1', (b_week,)).fetchone()
-                    if not row:
-                        continue          # < a week of history — no trend yet
-                    try:
-                        week_pct = float(row[0])
-                    except (TypeError, ValueError):
-                        continue
-                    ins = self._insight_battery_trend(d.name, d.id, float(pct), week_pct)
+                    native = getattr(d, "batteryLevel", None) is not None
+                    readings = self._battery_history(
+                        hist, conn, d.id, native, now - self._INS_BATT_DAYS * 86400)
+                    ins = self._insight_battery_trend(d.name, d.id, readings, now)
                     if ins:
                         insights.append(ins)
             except Exception as exc:
@@ -279,13 +334,21 @@ class InsightsMixin:
                         f'SELECT count(*) FROM "{table}" '
                         f'WHERE id >= ? AND "{col}" IS NOT NULL',
                         (b_today,)).fetchone()[0]
-                    prior_n = conn.execute(
-                        f'SELECT count(*) FROM "{table}" '
-                        f'WHERE id >= ? AND id < ? AND "{col}" IS NOT NULL',
-                        (b_fort, b_today)).fetchone()[0]
+                    n = self._whole_days_since(
+                        first_record(table, col), midnight.date(), 14)
+                    daily_avg = None
+                    if n:
+                        since = midnight - timedelta(days=n)
+                        b_since = self._rowid_for_ts(
+                            conn, table, utc(_t.mktime(since.timetuple())))
+                        prior_n = conn.execute(
+                            f'SELECT count(*) FROM "{table}" '
+                            f'WHERE id >= ? AND id < ? AND "{col}" IS NOT NULL',
+                            (b_since, b_today)).fetchone()[0]
+                        daily_avg = prior_n / n
                     ins = self._insight_quiet_sensor(
                         self._device_name(dev_id), dev_id,
-                        today_n, prior_n / 14.0, hours_elapsed)
+                        today_n, daily_avg, hours_elapsed)
                     if ins:
                         insights.append(ins)
             except Exception as exc:
@@ -359,10 +422,13 @@ class InsightsMixin:
                     per_day = self._active_minutes_per_day(
                         self._as_bool01(carry[0]) if carry else 0, rows, 8,
                         now_min=(now - week_epoch) / 60.0)
-                    # Day 8 is today (partial); days 1-7 are the norm.
+                    # Day 8 is today (partial); days 1-7 are the norm, less
+                    # any from before the device was first recorded.
+                    n = self._whole_days_since(
+                        first_record(table, col), midnight.date(), 7)
                     ins = self._insight_on_too_long(
                         self._device_name(dev_id), dev_id,
-                        per_day[7], sum(per_day[:7]) / 7.0)
+                        per_day[7], sum(per_day[7 - n:7]) / n if n else None)
                     if ins:
                         insights.append(ins)
             except Exception as exc:

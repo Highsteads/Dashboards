@@ -134,7 +134,7 @@
 		<Label>System Health: low-battery threshold (%):</Label>
 	</Field>
 	<Field id="hlpHealth" type="label" fontSize="mini" alignWithControl="true">
-		<Label>Stale hours: a battery device that has not changed state for this long is listed as quiet on the System Health page. Low battery %: devices at or below this level are listed as low.</Label>
+		<Label>Stale hours: a battery device that has not changed state for this long is listed as quiet on the System Health page. Low battery %: devices at or below this level in the last two days are listed as low.</Label>
 	</Field>
 
 	<Field id="sep_cameras" type="separator"/>

@@ -86,7 +86,7 @@ READ_MESSAGES = {
     "changedSince", "historyQuery", "sigenApi", "laundryPlan", "activityFeed",
     "watchCameras", "solarStringHours", "cameraStills", "timelineDay",
     "systemHealth", "presenceData", "mainsMeters", "logErrors", "carbonAdvisor",
-    "alertRules", "getDashboardsConfig", "homeInsights",
+    "alertRules", "getDashboardsConfig", "homeInsights", "lowBatteries",
 }
 MESSAGE_RE = re.compile(r"^/message/[^/]+/([A-Za-z0-9_]+)/?$")
 

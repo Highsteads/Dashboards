@@ -64,7 +64,7 @@ console.log("\neach source speaks in words");
     checkEq("they open System health", got[0].href, "system-health.html");
     const named = items({ devices: { errors: 1, lowBatt: 2, errNames: ["Hall Lamp"], lowNames: ["Porch PIR", "Loft PIR"] } });
     checkEq("one device in error is named", named[0].title, "Hall Lamp is reporting an error");
-    checkEq("two low batteries are listed by name", named[1].detail, "Porch PIR and Loft PIR. Under 20%, or the device says so itself.");
+    checkEq("two low batteries are listed by name", named[1].detail, "Porch PIR and Loft PIR. 20% or under in the last two days, or the device says so itself.");
     const one = items({ devices: { lowBatt: 1, lowNames: ["Porch PIR"] } });
     checkEq("one low battery is named", one[0].title, "The battery in Porch PIR is running low");
     const many = items({ devices: { errors: 4, errNames: ["a", "b", "c", "d"] } });
@@ -125,19 +125,24 @@ console.log("\nthe chip and its list");
     // 3.73.12: the chip also asks whether its sources have answered lately.
     // Here the device poll has just answered and the slower refreshers are
     // not running, as on a hub that has only just opened.
-    vm.runInContext(`let INSIGHTS = null, LOGFEED = null, CAMHEALTH = null, CAMSERVICE = null, DEVCOUNTS = null, _attOpen = false, _attBtn = null;
+    vm.runInContext(`let INSIGHTS = null, LOGFEED = null, CAMHEALTH = null, CAMSERVICE = null, DEVCOUNTS = null, LOWBATT = null, _attOpen = false, _attBtn = null;
         let _lastUpdate = Date.now(), _heavyStarted = false, _attGraceUntil = 0;
-        const _attAt = { log: 0, insights: 0, cams: 0 };
-        const ATT_MAX_AGE_MS = { devices: 30000, log: 660000, insights: 660000, cams: 180000 };
-        const ATT_NAMES = { devices: "devices and batteries", log: "the Indigo log",
+        const _attAt = { battery: 0, log: 0, insights: 0, cams: 0 };
+        const ATT_MAX_AGE_MS = { devices: 30000, battery: 660000, log: 660000, insights: 660000, cams: 180000 };
+        const ATT_NAMES = { devices: "devices", battery: "batteries", log: "the Indigo log",
                             cams: "the cameras", insights: "each device against its usual behaviour" };
         ${extractFn(src, "attentionUnchecked")}
         ${extractFn(src, "attentionChip")}
         ${extractFn(src, "attentionItems")}
         ${extractFn(src, "renderAttention")}
-        globalThis.set = (k, v) => { if (k === "dev") DEVCOUNTS = v; if (k === "log") LOGFEED = v; };
+        globalThis.set = (k, v) => { if (k === "dev") DEVCOUNTS = v; if (k === "log") LOGFEED = v;
+            if (k === "batt") { LOWBATT = v; _attAt.battery = v ? Date.now() : 0; } };
         globalThis.renderAttention = renderAttention;`, c);
-    c.set("dev", { errors: 0, lowBatt: 0 });
+    c.set("dev", { errors: 0 });
+    c.renderAttention();
+    check("with no battery reply it does not say All well", !/All well/.test(els["pulse-row"].firstChild.innerHTML),
+          els["pulse-row"].firstChild.innerHTML);
+    c.set("batt", { ok: true, threshold: 20, items: [] });
     c.renderAttention();
     const btn = els["pulse-row"].firstChild;
     check("the chip leads the row", !!btn);
@@ -147,13 +152,18 @@ console.log("\nthe chip and its list");
     check("a tap opens it", els["attention-panel"].hidden === false && btn.attrs["aria-expanded"] === "true");
     check("an all-clear says what was checked", /Nothing out of the ordinary in devices and batteries\./.test(els["attention-panel"].innerHTML),
           els["attention-panel"].innerHTML);
-    c.set("dev", { errors: 2, lowBatt: 0 });
+    c.set("dev", { errors: 2 });
     c.set("log", { errors: 0 });
     c.renderAttention();
     check("the same button is reused, so focus survives the redraw", els["pulse-row"].firstChild === btn);
     check("it turns red and counts", /\bbad\b/.test(btn.className) && /1 thing needs a look/.test(btn.innerHTML), btn.innerHTML);
     check("the list stays open across a redraw", els["attention-panel"].hidden === false);
     check("rows link to where the detail is", /<a class="att-row bad" href="system-health.html">/.test(els["attention-panel"].innerHTML));
+    c.set("batt", { ok: true, threshold: 25, items: [{ name: "Porch PIR" }, { name: "Loft PIR" }] });
+    c.renderAttention();
+    check("the server's list is shown by name, with its threshold",
+          /Porch PIR and Loft PIR\. 25% or under in the last two days/.test(els["attention-panel"].innerHTML),
+          els["attention-panel"].innerHTML);
 }
 
 console.log("\nthe old cards and chips are gone");

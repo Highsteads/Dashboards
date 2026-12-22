@@ -73,9 +73,9 @@ checkEq(T.clock(12 * 60), "noon", "noon");
 checkEq(T.clock(12 * 60 + 30), "12:30pm", "half past noon");
 checkEq(T.power(763), "763 W", "watts");
 checkEq(T.power(1600), "1.6 kW", "kilowatts");
-checkEq(T.kwh(16.02), "16 kWh", "whole kWh above ten");
+checkEq(T.kwh(16.02), "16.0 kWh", "one place above ten");
 checkEq(T.kwh(4.4), "4.4 kWh", "one place below ten");
-checkEq(T.kwh(6), "6 kWh", "no .0");
+checkEq(T.kwh(6), "6.0 kWh", "one place even when it is a nought");
 checkEq(T.durationWords("80s"), "about a minute", "80 seconds");
 checkEq(T.durationWords("2.3 h"), "about 2.3 hours", "hours");
 checkEq(T.durationWords("12m"), "about 12 minutes", "minutes");
@@ -88,12 +88,12 @@ checkEq(T.hoursWords(0.3), "about 20 minutes", "minutes of backup");
     const v = P.batteryView(STATUS, NOW);
     prose(v, "battery");
     checkEq(v.title, "Battery 61%", "battery title");
-    checkEq(v.sub, "21 of 35 kWh stored", "stored energy");
+    checkEq(v.sub, "21.4 of 35.0 kWh stored", "stored energy");
     checkEq(text(v)[0], "Running the house on its own, and the solar is charging it at 1.6 kW.", "what it is doing");
-    check(text(v).includes("It should last until the sun comes up, with about 16 kWh (45%) left at dawn, not counting any charge still to come."), "dawn");
+    check(text(v).includes("It should last until the sun comes up, with about 15.9 kWh (45%) left at dawn, not counting any charge still to come."), "dawn");
     check(text(v).some(t => /^In a power cut it would run the house for about 26 hours at the 763 W it is using now\.$/.test(t)), "backup time");
     check(text(v).includes("Health 100%, as good as new; cells between 14 and 19 degrees, all four packs evenly matched."), "health");
-    check(text(v).includes("Today it has taken in 16 kWh and given out 4.4 kWh."), "today");
+    check(text(v).includes("Today it has taken in 16.0 kWh and given out 4.4 kWh."), "today");
     check(!text(v).some(t => /power cut:|VPP|Storm/.test(t)), "nothing unusual: no alert lines");
 
     const short = P.batteryView({ ...STATUS, decision: { action: "start_import", dawn_viable: false, soc_at_dawn_kwh: 2 },
@@ -130,7 +130,7 @@ checkEq(T.hoursWords(0.3), "about 20 minutes", "minutes of backup");
     checkEq(v.title, "Barely using the grid", "a few watts reads as barely");
     checkEq(text(v)[0], "Day rate now: 25.6p a unit to buy and 10.6p to sell, until 4pm.", "price now and when it ends");
     checkEq(text(v)[1], "Then peak: 35.8p to buy and 29p to sell.", "the next band");
-    check(text(v).includes("Today the house has bought 17 kWh for £2.64 and sold nothing."), "today, money and energy");
+    check(text(v).includes("Today the house has bought 16.9 kWh for £2.64 and sold nothing."), "today, money and energy");
     check(text(v).includes("The supply is at 251 volts, inside the legal 216 to 253, at 50.12 hertz."), "supply");
     // No DashUI in this context, so the device's own clock stands (the fallback);
     // the exact house-time wording is pinned in the "House time" block below.
@@ -152,7 +152,7 @@ checkEq(T.hoursWords(0.3), "about 20 minutes", "minutes of backup");
     const sell = P.gridView({ ...STATUS, grid: { power_w: -3200 }, today_summary: { ...STATUS.today_summary, export_kwh: 6 },
                               economics: { today: { import_cost_gbp: 1, export_revenue_gbp: 1.74 } } }, NOW);
     checkEq(sell.title, "Selling 3.2 kW", "exporting title");
-    check(text(sell).some(t => /and sold 6 kWh for £1\.74\./.test(t)), "export money");
+    check(text(sell).some(t => /and sold 6.0 kWh for £1\.74\./.test(t)), "export money");
 
     const tomorrow = new Date(2026, 9, 30, 18, 0).toISOString(), end = new Date(2026, 9, 30, 19, 0).toISOString();
     const sess = P.gridView({ ...STATUS, octopus_sessions: { upcoming: [{ start: tomorrow, end, direction: "TURN_DOWN" }] } }, NOW);

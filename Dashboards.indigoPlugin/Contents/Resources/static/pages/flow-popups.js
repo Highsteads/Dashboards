@@ -31,10 +31,9 @@
     if (a >= 1000) return round(a / 1000, a >= 10000 ? 0 : 1) + ' kW';
     return Math.round(a) + ' W';
   }
-  /* 6 kWh, 14.9 kWh: whole numbers lose the .0 */
+  /* 6.0 kWh, 14.9 kWh: one place always, as Home and Energy write it */
   function kwh(v) {
-    var r = round(v, v >= 10 ? 0 : 1);
-    return r + ' kWh';
+    return v.toFixed(1) + ' kWh';
   }
   function pence(p) { return round(p, 1) + 'p'; }
   function pounds(v) { return '£' + Math.abs(v).toFixed(2); }
@@ -153,7 +152,7 @@
     var soc = num(bat.soc_pct), cap = num(bat.capacity_kwh), w = num(bat.power_w);
     var lines = [];
     var headline = soc === null ? 'Battery' : 'Battery ' + Math.round(soc) + '%';
-    var sub = (soc !== null && cap) ? round(soc / 100 * cap, 0) + ' of ' + kwh(cap) + ' stored' : '';
+    var sub = (soc !== null && cap) ? (soc / 100 * cap).toFixed(1) + ' of ' + kwh(cap) + ' stored' : '';
 
     // What it is doing, and how hard. Charging while it runs the house on
     // its own can only be the solar.

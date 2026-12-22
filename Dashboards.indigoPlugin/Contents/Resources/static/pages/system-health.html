@@ -460,15 +460,17 @@ function render(d) {
     } else { html += `<div class="empty">No devices reporting an error.</div>`; }
 
     html += `<div style="margin:12px 0 4px"><b style="font-size:12.5px">Low battery ${lb.length ? `<span class="badge warn">${lb.length}</span>` : `<span class="badge good">0</span>`}</b>
-        <span style="font-size:11px;color:var(--text-secondary)"> ≤ ${dev.low_batt_pct || 20}%</span></div>`;
+        <span style="font-size:11px;color:var(--text-secondary)"> ≤ ${dev.low_batt_pct || 20}% in the last two days</span></div>`;
     if (lb.length) {
         for (const b of lb) {
             const v = (b.battery == null)
                 ? `<span class="bad">LOW</span>`
-                : `<span class="${b.battery <= 10 ? "bad" : "warn"}">${b.battery}%</span>`;
+                : `<span class="${b.battery <= 10 ? "bad" : "warn"}">${b.battery}%</span>`
+                  // The list holds the lowest reading of the last two days.
+                  + (typeof b.now === "number" && b.now !== b.battery ? ` (reads ${b.now}% now)` : "");
             html += ditem(b.name, b.plugin, v);
         }
-    } else { html += `<div class="empty">Every battery device is above ${dev.low_batt_pct || 20}%.</div>`; }
+    } else { html += `<div class="empty">Every battery device has stayed above ${dev.low_batt_pct || 20}% for the last two days.</div>`; }
 
     const stale = dev.stale || [];
     if ((dev.stale_count || 0) > 0) {

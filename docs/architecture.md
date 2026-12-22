@@ -50,6 +50,7 @@ The shared scripts, in the order a page loads them:
   `/message/<plugin id>/<action>/` and gated by the same API key: `changedSince`, `sigenApi` (the
   proxy to SigenEnergyManager, so the Energy page works away from home), `systemHealth`,
   `carbonAdvisor`, `timelineDay`, `historyQuery`, `mainsMeters` and `mainsMeter`, `homeInsights`,
+  `lowBatteries`,
   `activityFeed`, `logErrors`, `presenceData`, `solarStringHours`, `laundryPlan` and
   `laundryDeadline`, `evoHomeAction`, `applyColour`, `verifyPin`, `cameraStills` (where this
   install's camera pictures are),

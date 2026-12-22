@@ -23,7 +23,8 @@ appears once you scroll.
 **Greeting card.** A time-of-day greeting, the date, the running build number, and the current
 weather with today's high and low and the sun times. Below that, a row of pills. The first answers
 "does anything need me?": **All well** in green, or "2 things need a look" in amber or red. Tap it
-and the list opens in place — devices reporting an error, batteries running low, errors in the
+and the list opens in place — devices reporting an error, batteries running low (the same list as System
+health, taken over the last two days), errors in the
 Indigo log, cameras that have stopped answering, and anything Home Insights finds out of the
 ordinary — each line linking to the page with the detail. An all-clear says what it checked. After
 it come each person's presence, how many heating zones are calling for heat, a "Fire heater on"

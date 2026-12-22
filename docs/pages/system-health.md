@@ -32,7 +32,8 @@ video service), the plugin's camera proxy, and the number of cameras configured.
 
 **Devices.** A device-health census: total, enabled and off counts, then sections — *In error*
 (with an explicit "none" rather than an empty space), *Low battery* (at or below the threshold set
-under Configure, named, with the owning plugin and the percentage), *Quiet battery devices*
+under Configure at any time in the last two days, unless it has since read 80% or more, named, with
+the owning plugin and the percentage. Home uses the same list), *Quiet battery devices*
 (collapsible, devices that have not reported in longer than the threshold), and a *Per-plugin
 census* (collapsible, every plugin with its device count and whether it is disabled). A plugin that
 is enabled and has crashed shows red as **STOPPED**. One switched off on purpose shows amber as

@@ -710,6 +710,10 @@
         // and still linked from the tile wall — it fetches its own data.
         renderHero();
         setInterval(renderHero, 60 * 1000);   // greeting/date roll over on their own
+        // Low batteries. Not one of the heavy refreshers: the lean hub away
+        // from home needs it too.
+        _refreshBatteries();
+        setInterval(_refreshBatteries, 5 * 60 * 1000);
         // The chip is redrawn when a source answers. When they all stop,
         // nothing redraws it, so it is looked at on a timer as well (3.73.12).
         setInterval(() => { if (!document.hidden) { try { renderAttention(); } catch (_) { /* optional */ } } }, 15 * 1000);
@@ -793,18 +797,19 @@
     let CAMHEALTH = null;          // streams.json _cameraHealth, only while it is being written
     let CAMSERVICE = null;         // null, or 'down' / 'stale' / 'unknown' — see DashUI.cameraHealthTracker
     const _camTracker = DashUI.cameraHealthTracker();
-    let DEVCOUNTS = null;          // {lowBatt, errors} from the device poll
+    let DEVCOUNTS = null;          // {errors, errNames} from the device poll
+    let LOWBATT = null;            // lowBatteries reply, only when it is a real answer
     let _attOpen = false;          // the list stays open across the 3 s re-render
     let _attBtn = null;
     // When each source last answered (3.73.12). "All well" used to be green
     // before anything had been asked, and stayed green for as long as the
     // page was open after a source stopped answering, because each source
     // kept its last reply for ever.
-    const _attAt = { log: 0, insights: 0, cams: 0 };
+    const _attAt = { battery: 0, log: 0, insights: 0, cams: 0 };
     let _attGraceUntil = 0;        // just back from a hidden tab: the sources are being asked again
-    const ATT_MAX_AGE_MS = { devices: 30 * 1000, log: 11 * 60 * 1000,
+    const ATT_MAX_AGE_MS = { devices: 30 * 1000, battery: 11 * 60 * 1000, log: 11 * 60 * 1000,
                              insights: 11 * 60 * 1000, cams: 3 * 60 * 1000 };
-    const ATT_NAMES = { devices: "devices and batteries", log: "the Indigo log",
+    const ATT_NAMES = { devices: "devices", battery: "batteries", log: "the Indigo log",
                         cams: "the cameras", insights: "each device against its usual behaviour" };
 
     /* Pure: which of the expected sources cannot vouch for the house just
@@ -834,6 +839,20 @@
                      text: unchecked.every(u => u.never) ? "Checking" : "Not all checked" };
         }
         return { cls: "good", icon: "check", text: "All well" };
+    }
+
+    async function _refreshBatteries() {
+        if (document.hidden) return;
+        try {
+            const d = await _msg("lowBatteries");
+            if (!d) return;
+            // Asked again shortly while the first list is being built.
+            if (d.building) { setTimeout(_refreshBatteries, 20000); return; }
+            // A list that could not be read is not a list of nothing.
+            LOWBATT = d.ok ? d : null;
+            _attAt.battery = d.ok ? Date.now() : 0;
+            renderAttention();
+        } catch (_) { /* never block the hub */ }
     }
 
     async function _refreshInsights() {
@@ -943,7 +962,8 @@
             const nm = named(dev.lowNames, lowBatt);
             out.push({ level: "warn", href: "system-health.html",
                 title: nm && lowBatt === 1 ? `The battery in ${nm[0]} is running low` : `${n(lowBatt, "battery is", "batteries are")} running low`,
-                detail: (nm && lowBatt > 1 ? andJoin(nm) + ". " : "") + "Under 20%, or the device says so itself." });
+                detail: (nm && lowBatt > 1 ? andJoin(nm) + ". " : "")
+                    + `${dev.lowPct || 20}% or under in the last two days, or the device says so itself.` });
         }
         const ins = src.insights;
         if (ins && ins.ok && !ins.building) {
@@ -959,14 +979,17 @@
         const panel = document.getElementById("attention-panel");
         if (!row || !panel) return;
         const cc = window.CAMERA_CONFIG || {};
-        const items = attentionItems({ devices: DEVCOUNTS, log: LOGFEED, cams: CAMHEALTH,
+        const low = (LOWBATT && LOWBATT.items) || [];
+        const devices = DEVCOUNTS && { ...DEVCOUNTS, lowBatt: low.length, lowPct: LOWBATT && LOWBATT.threshold,
+                                       lowNames: low.map(x => String(x.name || "")) };
+        const items = attentionItems({ devices, log: LOGFEED, cams: CAMHEALTH,
                                        camService: CAMSERVICE,
                                        camNames: cc.names || {}, insights: INSIGHTS });
         // Which sources should have answered. The device poll always; the
         // rest once their refreshers run. Insights cannot be built without
         // SQL Logger, and says so with ok:false: that install is not waiting
         // for it. The cameras only where some are set up.
-        const expect = ["devices"];
+        const expect = ["devices", "battery"];
         if (_heavyStarted) {
             expect.push("log");
             if (!(INSIGHTS && INSIGHTS.ok === false)) expect.push("insights");
@@ -975,7 +998,7 @@
         }
         const nowMs = Date.now();
         const unchecked = attentionUnchecked(
-            { devices: _lastUpdate, log: _attAt.log, insights: _attAt.insights, cams: _attAt.cams },
+            { devices: _lastUpdate, battery: _attAt.battery, log: _attAt.log, insights: _attAt.insights, cams: _attAt.cams },
             nowMs, expect, nowMs < _attGraceUntil);
         const chipIs = attentionChip(items, unchecked);
         const cls = chipIs.cls, text = chipIs.text;
@@ -1006,6 +1029,7 @@
         const andList = list => list.length > 1 ? list.slice(0, -1).join(", ") + " and " + list[list.length - 1] : (list[0] || "");
         const checked = [];
         if (DEVCOUNTS && !stale.devices) checked.push(ATT_NAMES.devices);
+        if (LOWBATT && !stale.battery) checked.push(ATT_NAMES.battery);
         if (LOGFEED && !stale.log) checked.push(ATT_NAMES.log);
         // Only when every camera has an answer: one never asked for a
         // picture is not "nothing out of the ordinary".
@@ -1115,6 +1139,7 @@
         // seconds before the chip says anything has gone unchecked.
         _attGraceUntil = Date.now() + 10000;
         loadSummary();
+        _refreshBatteries();
         if (_heavyStarted) { _refreshInsights(); _refreshLogWatch(); _refreshCamHealth(); _refreshStringHours(); }
         _hubDecide();
     });
@@ -1473,7 +1498,7 @@
     function energyWords(s, capKwh, notLive) {
         s = s || {};
         const f = v => { const n = parseFloat(v); return isFinite(n) ? n : null; };
-        const kwh = (v, dp) => { const n = f(v); return n == null ? "—" : n.toFixed(dp == null ? 1 : dp) + " kWh"; };
+        const kwh = v => { const n = f(v); return n == null ? "—" : n.toFixed(1) + " kWh"; };
         const lead = notLive ? "last known " : "today ";
         const sub = v => f(v) == null ? "no reading" : lead + kwh(v);
         const soc = f(s.batterySoc);
@@ -1482,7 +1507,7 @@
               + (capKwh ? ` · ${(soc * capKwh / 100).toFixed(1)} kWh` : "");
         return { subs: { pv: sub(s.pvDailyKwh), home: sub(s.homeDailyKwh), bat },
                  pv: kwh(s.pvDailyKwh), home: kwh(s.homeDailyKwh),
-                 exp: kwh(s.gridDailyExportKwh), imp: kwh(s.gridDailyImportKwh, 2),
+                 exp: kwh(s.gridDailyExportKwh), imp: kwh(s.gridDailyImportKwh),
                  heading: notLive ? "Last known totals" : "Today",
                  solarKey: notLive ? "Solar, last known" : "Solar today" };
     }
@@ -2831,17 +2856,12 @@
         const zoneRule = (typeof DashTile !== "undefined" && DashTile.zone && DashTile.zone.stale) ? DashTile.zone : null;
         const heating = devices.filter(d => !favNotLive(d) && (zoneRule ? zoneRule.heating(d) && !zoneRule.stale(d)
                                                               : asBool((d.states || {}).hvacHeaterIsOn))).length;
-        let lowBatt = 0, errors = 0;
-        const lowNames = [], errNames = [];
+        // Low batteries come from the server (lowBatteries), one rule with
+        // System health, so only errors are counted here.
+        let errors = 0;
+        const errNames = [];
         for (const d of devices) {
             if (d.enabled === false) continue;
-            const s = d.states || {};
-            let pct = null;
-            if (typeof d.batteryLevel === "number") pct = d.batteryLevel;
-            else if (s.battery != null && !isNaN(parseFloat(s.battery))) pct = parseFloat(s.battery);
-            if ((pct != null && pct > 0 && pct < 20) || asBool(s.batteryLow)) {
-                lowBatt++; lowNames.push(String(d.name || ""));
-            }
             if (d.errorState && d.errorState !== "") { errors++; errNames.push(String(d.name || "")); }
         }
         const chip = (href, cls, inner) =>
@@ -2875,7 +2895,7 @@
         // Saving Session chip (v3.16.0) — beside the Axle chip, on the same terms.
         const ss = savingSessionChip((_sigen() && _sigen().octopus_sessions) || null, Date.now());
         if (ss) chips.push(chip("energy.html", ss.cls, `${DashIcons.svg("money")} ${ss.text}`));
-        DEVCOUNTS = { lowBatt, errors, lowNames, errNames };
+        DEVCOUNTS = { errors, errNames };
         el.innerHTML = chips.join("");
         renderAttention();
     }

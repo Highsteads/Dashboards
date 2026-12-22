@@ -189,11 +189,122 @@ const SLOTS = [
     checkEq(mean[E.home][0].mean, 900, "the hour's mean of 1 kW and 0.8 kW");
 }
 
+// ── each record is divided by its own length ─────────────────────────────
+{
+    const rec = (from, to, extra) => Object.assign({ start: from && stamp(...from), t: stamp(...to), home_kwh: 0.2 }, extra);
+    const day = new Date(2026, 9, 29), next = new Date(2026, 9, 30);
+    const power = slots => {
+        const h = T.historyPeriod(`history/period/${encodeURIComponent(day.toISOString())}?filter_entity_id=${encodeURIComponent(E.home)}`,
+                                  T.slotFigures(slots), null, null);
+        return h[0].map(p => Number(p.state));
+    };
+    const [short] = power([rec([19, 35], [19, 45])]);
+    checkEq(short, 1200, "0.2 kWh in ten minutes is 1.2 kW");
+    const h = T.historyPeriod(`history/period/${encodeURIComponent(day.toISOString())}?filter_entity_id=${encodeURIComponent(E.home)}`,
+                              T.slotFigures([rec([19, 35], [19, 45])]), null, null);
+    checkEq(h[0][0].last_changed, new Date(2026, 9, 29, 19, 40, 12).toISOString(), "drawn at the middle of its own time");
+    checkEq(power([rec(null, [19, 45])])[0], 400, "no start: half an hour, as before");
+    checkEq(power([rec([19, 45], [19, 45])])[0], 400, "under a minute: half an hour");
+    checkEq(power([rec([9, 0], [19, 45])])[0], 400, "over three hours is a gap, not one long record");
+    const figs = T.slotFigures([rec([12, 0], [12, 10]), rec([12, 10], [12, 30])]);
+    const span = { start_time: day.toISOString(), end_time: next.toISOString(), statistic_ids: [E.home], period: "hour", types: ["mean"] };
+    checkEq(T.statistics(span, figs, null)[E.home][0].mean, 800, "the hour's mean is its energy over its time");
+    // A record that starts before midnight and mostly falls after it.
+    const over = T.slotFigures([{ start: "2026-10-28 23:59:00", t: stamp(0, 29), import_kwh: 1 }]);
+    checkEq(T.statistics({ ...span, types: ["change"], statistic_ids: [E.statImport] }, over, null)[E.statImport].length, 1,
+            "a record belongs to the day its middle is in");
+    // ── and the battery's own figures are used when both are sent ──
+    const both = T.slotFigures([{ t: stamp(1, 0), pv_kwh: 0, import_kwh: 4, home_kwh: 0.5, export_kwh: 0,
+                                  charge_kwh: 4.0, discharge_kwh: 0.5 }])[0];
+    checkEq([both.charge, both.discharge].join(), "4,0.5", "charge and discharge as recorded");
+    const half = T.slotFigures([{ t: stamp(1, 0), import_kwh: 4, home_kwh: 0.5, charge_kwh: null, discharge_kwh: 0.5 }])[0];
+    checkEq([half.charge, half.discharge].join(), "3.5,0", "one missing: the balance, as before");
+    check(/'5minute': 'half-hour'/.test(CARD) && !/'5-minute'/.test(CARD), "the line under the chart says half-hour data");
+}
+
+// ── sunrise and sunset are the weather file's own ────────────────────────
+{
+    const sec = (d, h, m, s = 0) => new Date(2026, 9, d, h, m, s).getTime() / 1000;
+    const b = new B.Bridge({ message: () => Promise.resolve({}), wx: null });
+    b.weather = { sunrise: String(sec(29, 8, 30, 5)), sunset: String(sec(29, 15, 41, 5)) };
+    checkEq(JSON.stringify(b.hass().config.sun_times),
+            JSON.stringify({ rise: sec(29, 8, 30, 5) * 1000, set: sec(29, 15, 41, 5) * 1000 }), "the file's times go to the card");
+    b.weather = null;
+    checkEq(b.hass().config.sun_times, undefined, "no weather file: none");
+
+    const at = new Date(2026, 9, 29, 12, 0).getTime();
+    const show = config => {
+        const out = {};
+        const c = { Intl, Math, Number, Object, Map, console, out, at, config };
+        vm.createContext(c);
+        const cut = (from, to) => CARD.slice(CARD.indexOf(from), CARD.indexOf(to));
+        const method = cut("    _updateSunTimes() {", "    _wireStatistics() {");
+        vm.runInContext(`const RealDate = Date;
+            Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [at])); } static now() { return at; } };
+            ${cut("const zoneFormats", "// Instant of a wall-clock")}
+            ${cut("const zoneDate", "return new Date(t);\n};") + "return new Date(t);\n};"}
+            ({ _hass: { config }, _zone: undefined, _text(k, v) { out[k] = v; }, ${method} })._updateSunTimes();`, c);
+        return out;
+    };
+    const times = d => ({ rise: sec(d, 8, 30, 5) * 1000, set: sec(d, 15, 41, 5) * 1000 });
+    const today = show({ latitude: 54, longitude: -2, sun_times: times(29) });
+    check(/^Sunrise 0?8:30( AM)?\|Sunset (15:41|0?3:41 PM)$/.test([today.sunrise, today.sunset].join("|")), "today's times are written as given");
+    const calc = show({ latitude: 54, longitude: -2 });
+    checkEq(show({ latitude: 54, longitude: -2, sun_times: times(28) }).sunrise, calc.sunrise, "yesterday's times are not used");
+    check(/^Sunrise \d\d:\d\d( [AP]M)?$/.test(calc.sunrise) && calc.sunrise !== today.sunrise, "with none, the old calculation");
+    checkEq(show({}).sunrise, "Sunrise —", "no location and no times: a dash");
+}
+
+// ── today is added to week, month, year and lifetime ─────────────────────
+{
+    const RealDate = Date, at = new RealDate(2026, 9, 29, 9, 0, 0).getTime();
+    class Clock extends RealDate {
+        constructor(...a) { super(...(a.length ? a : [at])); }
+        static now() { return at; }
+    }
+    const records = [{ date: "2026-10-27", grid_import_kwh: 10 }, { date: "2026-10-28", grid_import_kwh: 11 }];
+    const ask = async (recs, devices, status) => {
+        ctx.Date = Clock;
+        const b = new B.Bridge({ message: () => Promise.resolve({ records: recs }), wx: null });
+        b.status = status === undefined ? STATUS : status;
+        b.devices = devices || [];
+        const st = await b.hass().callWS({ type: "recorder/statistics_during_period", period: "day", types: ["change"],
+            start_time: new RealDate(2026, 9, 26).toISOString(), end_time: new RealDate(2026, 10, 2).toISOString(),
+            statistic_ids: [E.statImport] });
+        ctx.Date = RealDate;
+        return st[E.statImport].map(r => r.change).join(",");
+    };
+    const inverter = day => [{ pluginId: "com.example.sigenergy-energy-manager", states: { dailyFiguresDate: day } }];
+    checkEq(await ask(records), "10,11,16.91", "a week includes today so far");
+    checkEq(await ask(records, inverter("2026-10-29")), "10,11,16.91", "the inverter says the totals are today's");
+    checkEq(await ask(records, inverter("2026-10-28")), "10,11", "yesterday's totals are not counted as today");
+    checkEq(await ask([...records, { date: "2026-10-29", grid_import_kwh: 5 }]), "10,11,5", "a day already recorded is not added twice");
+    checkEq(await ask(records, [], { today_summary: { ...STATUS.today_summary, battery_charge_kwh: null } }), "10,11",
+            "one missing total: today is left out");
+    checkEq(await ask(records, [], null), "10,11", "no status: the records as they are");
+    const old = new RealDate(2026, 9, 29, 0, 0, 5).getTime();
+    checkEq(T.todayRow({ ...STATUS, snapshot_age_s: 30 }, [], old).date, "2026-10-28",
+            "a reading taken before midnight belongs to the day before");
+    checkEq(T.todayRow(STATUS, [], at, () => "2027-01-01").date, "2027-01-01", "the house's date is used when given");
+    check(/const STAT_PERIODS = \{ Day: '5minute', Week: 'day', Month: 'day', Year: 'day', Lifetime: 'day' \};/.test(CARD),
+          "week and month say daily data");
+    check(/ymdOf: ms => DashUI\.serverNow\(ms\)\.ymd/.test(fs.readFileSync(path.join(PAGES, "flow.html"), "utf8")),
+          "the page passes the house's date");
+}
+
 // ── solar forecast ───────────────────────────────────────────────────────
 {
     const f = T.solarForecast(STATUS.hourly_forecast, NOW).sigenergy_manager.wh_hours;
     checkEq(f[new Date(2026, 9, 29, 9).toISOString()], 2110, "kWh per hour -> Wh at that hour");
     checkEq(Object.keys(T.solarForecast({}, NOW)).length, 0, "no forecast: none offered");
+}
+
+// ── the card writes the day's kWh to one place ───────────────────────────
+{
+    const body = /_energy\(v\) \{([\s\S]*?)\n    \}/.exec(CARD)[1];
+    const energy = new Function("v", body);
+    checkEq(energy(32.414), "32.4 kWh", "one place on the picture");
+    checkEq(energy(null), "—", "unknown is a dash");
 }
 
 // ── the page carries the licence and the credit ──────────────────────────

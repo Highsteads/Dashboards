@@ -321,7 +321,8 @@ const stepValueAt = (points, t) => {
     return t < (points[lo].t + points[hi].t) / 2 ? points[lo].v : points[hi].v;
 };
 // END STEP CHART
-const STAT_PERIODS = { Day: '5minute', Week: 'hour', Month: 'hour', Year: 'day', Lifetime: 'day' };
+// Changed by Dashboards: Week and Month are answered from daily records.
+const STAT_PERIODS = { Day: '5minute', Week: 'day', Month: 'day', Year: 'day', Lifetime: 'day' };
 
 // Splits one interval's energy into a sources x consumers matrix with those totals (iterative proportional
 // fitting from STAT_AFFINITY), so that sums over many intervals keep when each flow happened.
@@ -1039,8 +1040,9 @@ class SigenergyFlowCard extends HTMLElement {
     _lifetime(charged, discharged) {
         return [charged === null ? '' : `Lifetime ↓\u00A0${this._kwh(charged)}`, discharged === null || discharged === 0 ? '' : `↑\u00A0${this._kwh(discharged)}`];
     }
+    // Changed by Dashboards: one place, like every other kWh on its pages.
     _energy(v) {
-        return v === null ? '—' : `${v.toFixed(2)} kWh`
+        return v === null ? '—' : `${v.toFixed(1)} kWh`
     }
     // Positive power runs from the start of the flow's path to its end.
     _flow(id, power) {
@@ -1246,6 +1248,19 @@ class SigenergyFlowCard extends HTMLElement {
             this._text('sunset', 'Sunset —');
             this._sunTimes = null;
         };
+        const fmt = t => t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: this._zone });
+        const show = (rise, set) => {
+            this._text('sunrise', `Sunrise ${fmt(rise)}`);
+            this._text('sunset', `Sunset ${fmt(set)}`);
+            this._sunTimes = { rise: rise.getTime(), set: set.getTime() };
+        };
+        // Changed by Dashboards: the weather file's own times, when they are
+        // today's, so this page and Home agree.
+        const given = this._hass?.config?.sun_times;
+        if (given) {
+            const a = zoneParts(given.rise, this._zone), b = zoneParts(Date.now(), this._zone);
+            if (a.y === b.y && a.m === b.m && a.d === b.d) return show(new Date(given.rise), new Date(given.set));
+        }
         const lat = Number(this._hass?.config?.latitude);
         const lon = Number(this._hass?.config?.longitude);
         if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
@@ -1273,10 +1288,7 @@ class SigenergyFlowCard extends HTMLElement {
         const h = Math.acos(cosH);
         const Jset = J2000 + (.0009 + (h + lw) / (2 * Math.PI) + n) + .0053 * Math.sin(M) - .0069 * Math.sin(2 * L);
         const Jrise = Jnoon - (Jset - Jnoon);
-        const fmt = t => t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: this._zone });
-        this._text('sunrise', `Sunrise ${fmt(fromJulian(Jrise))}`);
-        this._text('sunset', `Sunset ${fmt(fromJulian(Jset))}`);
-        this._sunTimes = { rise: fromJulian(Jrise).getTime(), set: fromJulian(Jset).getTime() };
+        show(fromJulian(Jrise), fromJulian(Jset));
     }
     _wireStatistics() {
         const stat = this._stat ??= { range: 'Day', date: new Date(), selection: null, flows: null };
@@ -1387,7 +1399,7 @@ class SigenergyFlowCard extends HTMLElement {
                 this._statJson = JSON.stringify(data);
                 download.href = URL.createObjectURL(new Blob([this._statJson], { type: 'application/json' }));
             }
-            this._text('statStatus', buckets.size ? `Estimated split · ${{ '5minute': '5-minute', hour: 'hourly', day: 'daily' }[period]} data` : 'No recorded energy in this range');
+            this._text('statStatus', buckets.size ? `Estimated split · ${{ '5minute': 'half-hour', hour: 'hourly', day: 'daily' }[period]} data` : 'No recorded energy in this range');
             this._drawStat();
         } catch (error) {
             if (request !== this._statRequest) return;
