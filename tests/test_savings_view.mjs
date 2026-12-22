@@ -61,7 +61,7 @@ const period = (over) => Object.assign({
 const reply = {
   ok: true, at: 1763750000, first: "2026-03-27", last: "2026-11-20",
   periods: { "1m": period({ saved: 166.99, steps: Object.assign({}, steps, { tariff: -3.1, paid: 35.02 }) }), all: period() },
-  projection: { saved: 2495.82, pv: 9130.2, filled: [1, 2, 3, 12], basis: "2026-11" },
+  projection: { saved: 2495.82, pv: 9130.2, filledDays: 97, uncoveredDays: 0, from: "autumn" },
   payback: { cost: 26470, savedSoFar: 1834.36, pct: 6.9, yearsTotal: 10.6, paidOffDate: "2036-10-04" },
   quote: { annualSaving: 2352, annualKwh: 9112, paybackYears: 12 },
   installDate: "2026-03-12", daysBeforeRecords: 15, missing: [], rates: {},
@@ -95,6 +95,33 @@ check(html.includes("not counted, not earned by the kit"), "a referral is listed
 check(html.includes("Gas is not counted") || html.includes("gas is not counted"), "the notes say gas is left out");
 check(html.includes("Battery wear is not counted"), "the notes say battery wear is left out");
 check(/15 days before that/.test(html), "days before the records are disclosed");
+
+// ── the yearly figure says how it was filled ──────────────────────────────
+const note = (over) => T.yearNote(Object.assign({ saved: 1, pv: 1, filledDays: 0, uncoveredDays: 0, from: null }, over));
+const autumn = note({ filledDays: 94, from: "autumn" });
+check(autumn.includes("About 13 weeks with no record are taken from the matching autumn weeks"), "how much was filled, and from where");
+check(autumn.includes("the same distance the other side of 21 December"), "and by what rule");
+check(autumn.includes("at that day's prices, with any money paid on top"), "and how those days are priced");
+check(autumn.includes("cautious figure"), "spring taken from autumn is cautious");
+const spring = note({ filledDays: 90, from: "spring" });
+check(spring.includes("matching spring weeks") && spring.includes("may be on the high side"), "autumn taken from spring is not called cautious");
+check(!spring.includes("cautious"), "nothing cautious about it");
+const mixed = note({ filledDays: 30, from: "mixed" });
+check(mixed.includes("matching weeks") && mixed.includes("rough figure") && !mixed.includes("cautious"), "a mix is called rough");
+checkEq(note({}), "\"On course for\" is the last 365 days, as recorded.", "a full year needs no more words");
+const few = note({ filledDays: 3, from: "mixed" });
+check(few.includes("Three days with no record are taken from the matching days") && !/cautious|rough/.test(few), "a few gaps are named in days");
+check(note({ filledDays: 1, from: "autumn" }).includes("One day with no record is taken from the matching day, "), "one day reads as one");
+const none = note({ saved: null, pv: null, uncoveredDays: 85 });
+check(none.includes("There is no yearly figure yet") && none.includes("about 12 weeks of the year have neither"), "why there is no figure");
+check(note({ saved: null, pv: null, uncoveredDays: 1 }).includes("one day of the year has neither"), "one day has");
+const card = T.payback(reply);
+check(card.includes("matching autumn weeks") && !/best case/.test(card), "the card carries the note, never a best case");
+const noYear = T.payback(Object.assign({}, reply, {
+  projection: { saved: null, pv: null, filledDays: 40, uncoveredDays: 85, from: "autumn" },
+  payback: { cost: 26470, savedSoFar: 800, pct: 3 } }));
+check(noYear.includes("There is no yearly figure yet"), "the card says there is none");
+check(!noYear.includes("<table") && !noYear.includes("At this pace") && !/null|undefined|NaN/.test(noYear), "and shows no table, date or blank");
 
 // ── no cost set: the payback card points at Settings ──────────────────────
 const bare = Object.assign({}, reply, { payback: null, quote: null });

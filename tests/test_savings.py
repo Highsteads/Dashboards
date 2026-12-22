@@ -18,7 +18,8 @@
 #                 day of their (UTC) month, a referral listed but not counted,
 #                 a payment on a day with no record not counted.
 #              6. The settings: blanks dropped, junk refused by name.
-#              7. Payback and the year's projection, cautious by design.
+#              7. Payback, and the year: a day with no record takes the day the
+#                 same distance the other side of 21 December.
 #              8. The handler, the action, the menu tile and the page agree,
 #                 and a price list Octopus cannot serve falls back to the last
 #                 copy kept.
@@ -244,16 +245,169 @@ def test_a_settings_save_stores_them_and_refuses_junk(tmp_path):
 
 # ---- 7: payback and the year ------------------------------------------------
 
-def test_the_year_takes_the_slowest_month_for_months_not_on_record():
+def _days(first, last, value=lambda d: (0.0, 0.0), skip=()):
+    """by_day()'s shape: {"YYYY-MM-DD": (saved, pv)} for first..last."""
+    d, out = date.fromisoformat(first), {}
+    while d <= date.fromisoformat(last):
+        if d.isoformat() not in skip:
+            out[d.isoformat()] = value(d)
+        d += timedelta(days=1)
+    return out
+
+
+def test_a_day_with_no_record_takes_the_day_the_other_side_of_21_december():
     M, _ = mods()
-    months = {"2026-06": {"days": 30, "saved": 300.0, "pv": 1500.0},
-              "2026-10": {"days": 31, "saved": 155.0, "pv": 500.0},
-              "2026-11": {"days": 5, "saved": 5.0, "pv": 20.0}}       # too few days to be the yardstick
-    y = M.project_year(months, date(2026, 11, 6))
-    assert y["basis"] == "2026-10"
-    assert 6 not in y["filled"] and 10 not in y["filled"] and 11 in y["filled"]
-    # June at 10 a day, everything else at October's 5 a day.
-    assert y["saved"] == pytest.approx(30 * 10 + (365 - 30) * 5)
+    days = _days("2026-03-27", "2026-12-21")
+    days["2026-12-10"] = (1.0, 100.0)     # 11 days before 21 December: stands in for 1 January
+    days["2026-09-17"] = (2.0, 1000.0)    # 95 days before: stands in for 26 March
+    days["2026-06-01"] = (4.0, 7.0)       # summer: its mirror is on record, so counted once
+    y = M.project_year(days)
+    assert y["pv"] == pytest.approx(2 * 100 + 2 * 1000 + 7)
+    assert y["saved"] == pytest.approx(2 * 1 + 2 * 2 + 4)
+    assert y["filledDays"] == 95 and y["uncoveredDays"] == 0      # 22 December to 26 March
+    assert y["from"] == "autumn"
+
+
+def test_a_day_on_record_keeps_its_record_and_a_full_year_is_the_last_365_days():
+    M, _ = mods()
+    value = lambda d: (float(d.toordinal() % 97), float(d.toordinal() % 89))
+    days = _days("2026-03-27", "2027-06-30", value)
+    y = M.project_year(days)
+    last = [date(2027, 6, 30) - timedelta(days=i) for i in range(365)]
+    assert y["saved"] == pytest.approx(sum(value(d)[0] for d in last))
+    assert y["pv"] == pytest.approx(sum(value(d)[1] for d in last))
+    assert y["filledDays"] == 0 and y["from"] is None
+
+
+def test_29_february_2028_the_year_is_the_365_days_to_it():
+    M, _ = mods()
+    value = lambda d: (float(d.toordinal() % 97), float(d.toordinal() % 89))
+    for last in ("2028-02-28", "2028-02-29", "2028-03-01"):
+        y = M.project_year(_days("2026-03-27", last, value))
+        year = [date.fromisoformat(last) - timedelta(days=i) for i in range(365)]
+        assert y["pv"] == pytest.approx(sum(value(d)[1] for d in year)), last
+        assert y["filledDays"] == 0, last
+    # 29 February with no record: 70 days after 21 December 2027, so 12 October 2027.
+    days = _days("2027-03-01", "2028-03-01", skip=("2028-02-29",))
+    days["2027-10-12"] = (3.0, 30.0)
+    y = M.project_year(days)
+    assert (y["saved"], y["pv"], y["filledDays"]) == (6.0, 60.0, 1)
+
+
+def _sunny(d):
+    """A year's solar by the sun's height, spring 8% above the autumn that mirrors it."""
+    nearest = min((date(y, 12, 21) for y in (d.year - 1, d.year)), key=lambda s: abs((d - s).days))
+    k = (d - nearest).days
+    v = 3.0 + 37.0 * abs(k) / 183
+    return (v / 4, v * 1.08 if k > 0 else v)
+
+
+def test_the_change_over_to_a_recorded_year_does_not_jump():
+    M, _ = mods()
+    at = lambda last: M.project_year(_days("2026-03-27", last.isoformat(), _sunny))
+    # 11, 12 and 13 March 2027, worked out here: the records, and for the days
+    # from a year back that were never recorded, their reflections of autumn 2026.
+    for last in (date(2027, 3, 11), date(2027, 3, 12), date(2027, 3, 13)):
+        total = 0.0
+        for i in range(365):
+            d = last - timedelta(days=i)
+            if d < date(2026, 3, 27):
+                m = date(2025, 12, 21) - (d - date(2025, 12, 21))
+                d = date(2026, m.month, m.day)
+            total += _sunny(d)[1]
+        assert at(last)["pv"] == pytest.approx(total, abs=0.05), last
+    # Day by day from before then until well after the last filled day has gone:
+    # each new record moves the year by no more than the one day it replaces.
+    prev = at(date(2027, 2, 28))["pv"]
+    day = date(2027, 3, 1)
+    while day <= date(2027, 4, 10):
+        now = at(day)["pv"]
+        assert abs(now - prev) < 3.0, (day, now - prev)
+        prev, day = now, day + timedelta(days=1)
+    assert at(date(2027, 3, 25))["filledDays"] == 1
+    assert at(date(2027, 3, 27))["filledDays"] == 0
+
+
+def test_a_gap_takes_the_nearest_days_within_a_week():
+    M, _ = mods()
+    days = _days("2026-03-27", "2026-12-21", skip=("2026-12-10",))
+    days["2026-12-09"] = (1.0, 30.0)
+    days["2026-12-11"] = (3.0, 50.0)
+    y = M.project_year(days)
+    # 9 and 11 December count, and stand in for 31 December and 2 January; their
+    # average stands in for 10 December and 1 January.
+    assert y["pv"] == pytest.approx(2 * 30 + 2 * 50 + 2 * 40)
+    assert y["saved"] == pytest.approx(2 * 1 + 2 * 3 + 2 * 2)
+    assert y["uncoveredDays"] == 0
+
+
+def test_no_figure_while_any_day_has_nothing_to_stand_in_for_it():
+    M, _ = mods()
+    value = lambda d: (5.0, 20.0)
+    y = M.project_year(_days("2026-03-27", "2026-06-01", value))
+    assert y["saved"] is None and y["pv"] is None
+    assert y["uncoveredDays"] > 100
+    # 13 December leaves one day of the year more than a week from any record.
+    y = M.project_year(_days("2026-03-27", "2026-12-13", value))
+    assert y["saved"] is None and y["pv"] is None and y["uncoveredDays"] == 1
+    y = M.project_year(_days("2026-03-27", "2026-12-14", value))
+    assert y["saved"] == pytest.approx(365 * 5.0) and y["pv"] == pytest.approx(365 * 20.0)
+    assert M.project_year({}) is None
+
+
+def test_where_the_filled_days_came_from():
+    M, _ = mods()
+    # Recorded from 21 December to the end of September: autumn comes from spring.
+    y = M.project_year(_days("2026-12-21", "2027-09-30"))
+    assert y["from"] == "spring" and y["uncoveredDays"] == 0
+    # Holes on both sides of the year.
+    holes = [(date(2027, 1, 10) + timedelta(days=i)).isoformat() for i in range(10)]
+    holes += [(date(2027, 10, 10) + timedelta(days=i)).isoformat() for i in range(10)]
+    y = M.project_year(_days("2027-01-01", "2027-12-31", skip=holes))
+    assert y["from"] == "mixed" and y["filledDays"] == 20
+
+
+def test_each_day_counts_its_saving_with_the_money_paid_on_top():
+    s = day_slots("2026-06-01", *NO_BATTERY)
+    m = model([record("2026-06-01", s)], s, credits=[{"date": "2026-06-01", "pence": 200}])
+    assert m.by_day() == {"2026-06-01": (pytest.approx(5.30 - 0.86 + 2.00), pytest.approx(24.0))}
+
+
+def test_the_reply_fills_winter_from_the_autumn_that_mirrors_it():
+    # Through build_reply, so it reads the figure the page is sent. Every day
+    # makes 24 kWh, but December is dull: 2.4 kWh a day to the 21st.
+    _, X = mods()
+    daily, slots = [], []
+    for d in _days("2026-03-27", "2026-12-21"):
+        kw = ((0.1, 0.5, 0.4, 0.0), (0.0, 0.5, 0.5, 0.0)) if d >= "2026-12-01" else WITH_BATTERY
+        day = day_slots(d, *kw)
+        slots += day
+        daily.append(record(d, day))
+    y = X.build_reply(model(daily, slots), {}, date(2026, 12, 22))["projection"]
+    # Recorded: 249 bright days and 21 dull ones. Filled: 22 to 31 December and
+    # 1 to 10 January from the 20 dull days, the other 75 from bright autumn ones.
+    assert y["pv"] == pytest.approx((249 + 75) * 24.0 + (21 + 20) * 2.4)
+    assert y["filledDays"] == 95 and y["from"] == "autumn"
+
+
+def test_the_payback_uses_the_year_and_gives_none_without_one():
+    M, X = mods()
+    s = day_slots("2026-12-21", *WITH_BATTERY)
+    m = model([record("2026-12-21", s)], s)
+    r = X.build_reply(m, {"systemCost": 1000}, date(2026, 12, 22))
+    assert r["projection"]["saved"] is None and r["projection"]["uncoveredDays"] > 300
+    assert "yearsTotal" not in r["payback"] and "paidOffDate" not in r["payback"]
+    json.dumps(r)
+    daily, slots = [], []
+    for d in _days("2026-03-27", "2026-12-21"):
+        day = day_slots(d, *WITH_BATTERY)
+        slots += day
+        daily.append(record(d, day))
+    r = X.build_reply(model(daily, slots), {"systemCost": 10000}, date(2026, 12, 22))
+    # Every day saves 5.30 - 0.50 = 4.80, so the year is 365 of them.
+    assert r["projection"]["saved"] == pytest.approx(365 * 4.80)
+    assert r["projection"]["pv"] == pytest.approx(365 * 24.0)
+    assert r["payback"]["yearsTotal"] == round(10000 / (365 * 4.80), 1)
 
 
 def test_payback():

@@ -97,7 +97,7 @@ def build_reply(model, settings, today, rates_note=None):
         s["saved"] = round(s["saved"], 2)
         periods[key] = s
     allp = periods.get("all") or {}
-    proj = SM.project_year(model.months(), today)
+    proj = SM.project_year(model.by_day())
     pb = SM.payback(settings.get("systemCost"), allp.get("saved", 0.0),
                     proj["saved"] if proj else None, settings.get("installDate"), today)
     quote = None
