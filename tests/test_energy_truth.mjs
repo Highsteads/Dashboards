@@ -219,6 +219,19 @@ attempt("a battery that ran both ways within one half hour", () => {
     checkEq("selling the sun, the battery sold and the sun went in", ribbons(sold), want({ s2g: 0.6, b2g: 0.4, s2b: 0.4 }));
 });
 
+attempt("settling against the counters can itself need the two moves", () => {
+    /* The counters saw 1 kWh bought and 1 sold that no half hour did. */
+    const sold = C.computeDayFlows({ pv_kwh: 0, import_kwh: 1, export_kwh: 1, home_kwh: 10 }, 0, 10,
+                                   [slot("10:00:00", 0, 0, 0, 10, 0, 10)], DAY, 35);
+    checkEq("bought and sold: the battery sold and the grid fed the house", ribbons(sold), want({ b2l: 9, b2g: 1, g2l: 1 }));
+    ok(near(sold.loss, 0) && near(sold.unmet, 0), "so nothing is lost or untraced");
+    /* The battery counters moved 0.4 both ways that no half hour did, at night. */
+    const both = C.computeDayFlows({ pv_kwh: 0, import_kwh: 10, export_kwh: 0, home_kwh: 10 }, 0.4, 0.4,
+                                   [slot("02:30:00", 0, 10, 0, 10, 0, 0)], DAY, 35);
+    checkEq("both ways: the grid went in and the battery fed the house", ribbons(both), want({ g2l: 9.6, b2l: 0.4, g2b: 0.4 }));
+    ok(near(both.loss, 0) && near(both.unmet, 0), "so nothing is lost or untraced");
+});
+
 // ── the page: which split it draws, what it says, and redrawing ───────────
 const els = {};
 const el = (id) => (els[id] = els[id] || {
@@ -240,6 +253,12 @@ attempt("the page draws from the half hours", () => {
     page.redrawSankey();
     ok(/half hour by half hour/.test(el("sk-note").textContent), "once it has arrived the note says half hour by half hour");
     ok(!/could not be traced|Losses/.test(el("sk-note").textContent), "and nothing is lost or untraced");
+    // With no charge_kwh the change of level needs this battery's size, not the default.
+    page.BATTERY_KWH = 10;
+    page._solSlots = [[0, 90], [90, 10], [10, 0]].map(([a, b], i) => ({ ...SLOTS[i], charge_kwh: null, discharge_kwh: null, soc_start: a, soc_end: b }));
+    vm.runInContext("_skSig = null;", page);
+    page.redrawSankey();
+    ok(/half hour by half hour/.test(el("sk-note").textContent), "the page tells the split how big the battery is");
     // 0.03 kWh over is rounding: no LOSSES node reading "0.0 kWh". 0.4 kWh over is shown.
     const draw = (home) => {
         vm.runInContext(`_skSig = null; _solSlots = null; _lastStatus = { today_summary: ${JSON.stringify({ pv_kwh: 0, import_kwh: 10, export_kwh: 0 })} };`, page);
@@ -430,6 +449,8 @@ attempt("Energy's sunrise row", () => {
     checkEq("an older plugin does not pass its sum off as the whole night", row(BARE),
             ["0.3 kWh, 1%", "not counting any charge still to come"]);
     checkEq("on the hour", row({ ...PLAN, dawn_at: "2026-12-22T08:00:00Z" })[1], "at 8am, after the 2am charge");
+    checkEq("the minutes keep their nought", row({ ...PLAN, dawn_at: "2026-12-22T08:05:00Z" })[1], "at 8:05am, after the 2am charge");
+    checkEq("half past noon is twelve, not nought", row({ ...PLAN, dawn_at: "2026-12-22T12:30:00Z" })[1], "at 12:30pm, after the 2am charge");
     checkEq("unknown is a dash", row({ dawn_viable: null, soc_at_dawn_kwh: null, soc_at_dawn_basis: null }), ["—", ""]);
     ok(!/>SOC at dawn</.test(energy) && />Battery at sunrise</.test(energy), "the row is named in plain words");
 });
@@ -467,6 +488,13 @@ attempt("the Flow page's pop-up", () => {
     checkEq("nothing to say: no line", [line(NONE), line({ ...NONE, soc_at_dawn_kwh: 2.8 })], [undefined, undefined]);
     checkEq("no verdict", line({ ...PLAN, dawn_viable: null }).text,
             "About 32 kWh (91%) is expected to be left at dawn, 8:29am, after the 2am charge.");
+    /* In summer the house is an hour ahead of the time the reply is sent in. */
+    const summer = vm.createContext({ window: { INDIGO_CONFIG: { serverTz: "Europe/London" } }, console, Date, Math, JSON, Intl });
+    vm.runInContext(read("dashboards-ui.js"), summer);
+    vm.runInContext(read("flow-popups.js"), summer);
+    const july = summer.window.FlowPopups.batteryView({ battery: { soc_pct: 61, capacity_kwh: 35.04 },
+        decision: { ...PLAN, dawn_at: "2026-07-01T04:05:00Z" } }, Date.parse("2026-06-30T18:00:00Z")).lines.find((l) => l.key === "dawn");
+    ok(/comes up at 5:05am,/.test(july.text), "the pop-up says the house's time in summer");
     checkEq("an older plugin", line(BARE).text,
             "It should last until the sun comes up, with about 0.3 kWh (1%) left at dawn, not counting any charge still to come.");
 });
