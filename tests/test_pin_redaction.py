@@ -25,7 +25,7 @@ def test_plain_label_preserved(parse):
 
 
 def test_wholly_numeric_label_scrubbed(parse):
-    got = parse("Lock Bob Front Door Unlock Code (14) 1981")
+    got = parse("Lock Bob Front Door Unlock Code (14) 1234")
     assert got["label"] == ""
     assert got["person"] == "Bob" and got["slot"] == 14
 
@@ -35,8 +35,8 @@ def test_embedded_pin_scrubbed(parse):
     # Contract flipped in v2.95.2: the WHOLE label goes, not just the digit
     # run. The roster only needs person + slot, and a reminder written as
     # '4-4-7-1' or '44 71' slipped through the old 3-digits-in-a-row rule.
-    got = parse("Lock Carol Front Door Unlock Code (2) code 4471 spare")
-    assert "4471" not in got["label"]
+    got = parse("Lock Carol Front Door Unlock Code (2) code 5555 spare")
+    assert "5555" not in got["label"]
     assert got["label"] == ""
 
 
@@ -61,8 +61,8 @@ def test_non_matching_name_returns_none(parse):
 def test_no_purely_numeric_label_ever_escapes(parse):
     """Property: for any label built from 3+ digit runs, the result is scrubbed
     so no long digit-run survives."""
-    for name in ("Lock X Front Door Unlock Code (1) 999",
-                 "Lock Y Front Door Unlock Code (1) 0000 guest",
-                 "Lock Z Front Door Unlock Code (1) pin=123456"):
+    for name in ("Lock X Front Door Unlock Code (1) 000",
+                 "Lock Y Front Door Unlock Code (1) 4321 guest",
+                 "Lock Z Front Door Unlock Code (1) pin=123123"):
         got = parse(name)
         assert not re.search(r"\d{3,}", got["label"])
