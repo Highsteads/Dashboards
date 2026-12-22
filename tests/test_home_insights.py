@@ -372,6 +372,19 @@ def test_a_plug_three_days_old_is_not_on_longer_than_usual(P, monkeypatch, tmp_p
     assert _history_with(tmp_path, monkeypatch, {5: [(_days_back(3, 12), 1)]}, rooms) == []
 
 
+def test_an_older_plugs_norm_uses_only_its_newest_whole_days(P, monkeypatch, tmp_path):
+    # First recorded six days back at noon: five whole days, two hours on each.
+    monkeypatch.setattr(_mixin(), "_INS_ON_MIN_EXTRA", -1e9)
+    monkeypatch.setattr(_mixin(), "_INS_ON_RATIO", 0.0)
+    rows = [(_days_back(6, 12), 0)]
+    for d in range(1, 6):
+        rows += [(_days_back(d, 1), 1), (_days_back(d, 3), 0)]
+    rows.append((_days_back(0, 0), 1))
+    out = _history_with(tmp_path, monkeypatch, {5: rows}, {"r": {"lights": [5]}})
+    assert [i["kind"] for i in out] == ["onlong"]
+    assert out[0]["detail"].endswith("its daily norm is 2.0h.")
+
+
 def test_a_new_sensors_average_starts_at_its_first_record(P, monkeypatch, tmp_path):
     rooms = {"r": {"motion": [6]}}
     rows = [(_days_back(d, 0, m), m % 2) for d in range(1, 8) for m in range(60)]

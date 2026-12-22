@@ -187,3 +187,17 @@ def test_a_new_low_battery_list_carries_the_time_it_was_built(monkeypatch):
     p.handleLowBatteries(None)
     _key, producer = p._offpath()["queue"].get_nowait()
     assert abs(producer()["built"] - time.time()) < 5
+
+
+def test_a_low_reading_thirty_hours_ago_still_holds(run):
+    out = run([_batt(1, native=50)], {1: [(60, 100), (30, 15), (29, 50)]})
+    assert out[1]["battery"] == 15
+
+
+def test_a_reading_of_exactly_80_is_a_new_battery(run):
+    assert run([_batt(1, native=80)], {1: [(10, 15), (5, 80)]}) == {}
+
+
+def test_the_lowest_reading_is_the_one_shown(run):
+    out = run([_batt(1, native=50)], {1: [(10, 15), (5, 20), (1, 50)]})
+    assert out[1]["battery"] == 15
