@@ -139,9 +139,9 @@ mode and boost buttons.
 
 ## Worth knowing
 
-- The plan ahead only reaches as far as the prices Octopus has sent. So for an hour or two each
-  morning, until tomorrow's prices arrive, and for a minute or two after a restart, it stops short of
-  the next sunrise. The card then says "not known yet", because all that is left is a simpler sum
+- The plan ahead only reaches as far as the prices Octopus has sent. So from sunrise until
+  tomorrow's prices arrive, usually late in the morning, and for a minute or two after a restart, it
+  stops short of the next sunrise. The card then says "not known yet", because all that is left is a simpler sum
   that leaves out the evening sale and tonight's charge. From 7pm, with the sale over, that sum is used
   when there is no plan. If the battery would last even so, the card says yes and gives the figure
   ("even without tonight's charge"). If not, "Lasts until sunrise" stays "not known yet", and the
