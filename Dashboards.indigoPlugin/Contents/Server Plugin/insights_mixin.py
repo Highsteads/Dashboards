@@ -115,18 +115,21 @@ class InsightsMixin:
                 "days_left": int(now_pct / ((mids[began] - now_pct) / span))}
 
     @staticmethod
-    def _insight_battery_trend(name, dev_id, readings, now):
+    def _insight_battery_trend(name, dev_id, readings, now, latest):
         """A battery that has fallen fast over the last week, with a
-        days-to-empty projection. Returns an insight dict or None."""
+        days-to-empty projection. Returns an insight dict or None. The days are
+        counted from the daily middles. "Now" is `latest`, what the device
+        reads, so it matches System health. A battery reading what it did
+        when the fall began, or more, is not shown as falling."""
         t = InsightsMixin._battery_trend(readings, now)
-        if t is None:
+        if t is None or latest >= t["began_pct"]:
             return None
         left  = t["days_left"]
         level = "warn" if (left <= InsightsMixin._INS_BATT_WARN_DAYS or t["now_pct"] <= 20) else "note"
         return {"kind": "battery", "level": level, "icon": "battery",
                 "title": f"{name} battery falling fast",
                 "detail": f"{t['began_pct']:.0f}% on {t['began'].day} {t['began']:%B}, "
-                          f"about {t['now_pct']:.0f}% now. About {left} "
+                          f"{latest:.0f}% now. About {left} "
                           f"{'day' if left == 1 else 'days'} left at this rate.",
                 "deviceId": dev_id}
 
@@ -310,7 +313,7 @@ class InsightsMixin:
                     native = getattr(d, "batteryLevel", None) is not None
                     readings = self._battery_history(
                         hist, conn, d.id, native, now - self._INS_BATT_DAYS * 86400)
-                    ins = self._insight_battery_trend(d.name, d.id, readings, now)
+                    ins = self._insight_battery_trend(d.name, d.id, readings, now, pct)
                     if ins:
                         insights.append(ins)
             except Exception as exc:
