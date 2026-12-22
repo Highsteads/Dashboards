@@ -364,7 +364,7 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
       </div>
       <div class="mtile" data-help-title="Days self-funded" data-help="Settled days this month where export earnings covered the whole-house bill." data-help-free="Any free hours credit counts towards it.">
         <div class="mt-lab">Days self-funded</div><div class="mt-val" id="m-sf">&#8212;</div>
-        <div class="mt-sub">the bill was covered</div>
+        <div class="mt-sub" id="m-sf-sub"></div>
         <div class="bar"><div class="bar-fill" id="m-sf-bar" style="width:0%;background:var(--on-color)"></div></div>
       </div>
       <div class="mtile" data-help-title="Full-month projection" data-help="Settled-days average scaled to the number of days in this month. A run-rate, not a forecast — sunny or cloudy weeks will move it." data-help-free="Any free hours credit so far is added once, not scaled up.">
@@ -1121,8 +1121,10 @@ function renderMonth(econ) {
     const cov = wh.self_funded.covered_days, tot = wh.self_funded.settled_days;
     setTile('m-sf', cov + ' / ' + tot, (tot > 0 && cov === tot) ? 'good' : '');
     setBar('m-sf-bar', tot > 0 ? cov / tot * 100 : 0);
+    setText('m-sf-sub', 'days the bill was covered');
   } else {
     setTile('m-sf', '—');
+    setText('m-sf-sub', '');
     setBar('m-sf-bar', 0);
   }
   if (wh.balance_gbp != null) {

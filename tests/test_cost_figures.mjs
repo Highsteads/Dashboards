@@ -149,6 +149,7 @@ console.log("\n== month card ==");
   const full = { days: 20, bill_gbp: 100, export_gbp: 40, net_gbp: -60, in_credit: false };
   const shown = (id) => p.get(id).textContent;
   p.ctx.renderMonth(econ(full, { balance_gbp: 12 }));
+  ok("the count is of days the bill was covered", shown("m-sf-sub") === "days the bill was covered");
   ok("twenty days give a projection", shown("m-proj") === "−£93.00");
   ok("the month is named from the server", shown("month-sub") === "January 2030 · 20 of 31 days settled");
   for (const [name, m] of [["null", null], ["0 days", { ...full, days: 0 }]]) {
@@ -158,7 +159,7 @@ console.log("\n== month card ==");
     ok("month " + name + " dashes every figure",
        ["m-net", "m-bill", "m-export", "m-proj", "m-sf"].every((id) => shown(id) === "—"));
     ok("month " + name + " clears the subs",
-       ["m-net-sub", "m-days", "m-cover-sub", "m-proj-sub"].every((id) => shown(id) === ""));
+       ["m-net-sub", "m-days", "m-cover-sub", "m-proj-sub", "m-sf-sub"].every((id) => shown(id) === ""));
     ok("month " + name + " empties the bars",
        ["m-cover-bar", "m-days-bar", "m-sf-bar"].every((id) => p.get(id).style.width === "0%"));
     ok("month " + name + " takes off the colours",
@@ -171,6 +172,8 @@ console.log("\n== month card ==");
     ok(n + " days: no projection", shown("m-proj") === "—" && shown("m-proj-sub") === "after 7 settled days"
        && p.get("m-proj").className === "mt-val" && shown("m-net") === "−£60.00");
   }
+  ok("nothing fixed in the page claims the bill was covered",
+     !/<div class="mt-sub"[^>]*>[^<]*covered/.test(html));
   p.ctx.renderMonth(econ({ days: 7, bill_gbp: 35, export_gbp: 14, net_gbp: -21, in_credit: false }));
   ok("seven days: a projection", shown("m-proj") === "−£93.00" && shown("m-proj-sub") === "bill £155.00 / export £62.00");
   p.ctx.renderMonth(econ({ days: 7, bill_gbp: 35, export_gbp: 14, free_gbp: 7, net_gbp: -14, in_credit: false }));
