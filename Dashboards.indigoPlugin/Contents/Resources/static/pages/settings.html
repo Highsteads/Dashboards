@@ -77,6 +77,7 @@
         .row-del { width: 34px; text-align: center; }
         .fedby-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; font-size: 13px; }
         .fedby-row select { flex: 1 1 200px; width: auto; min-width: 0; }
+        .fedby-row + .fedby-row { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 6px; }
         details.room { border: 1px solid var(--border); border-radius: var(--r-md); margin-bottom: 8px; }
         details.room > summary {
             padding: 10px 12px; font-weight: 600; cursor: pointer; font-size: 14px;
@@ -1055,6 +1056,10 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             return `<option value="">Choose&#8230;</option>` + list.map(m =>
                 `<option value="${m.id}"${m.id === n ? " selected" : ""}>${esc(m.name)}</option>`).join("");
         }
+        function fedByName(id) {
+            const m = (window._meterDevices || []).find(x => Number(x.id) === Number(id));
+            return (m && m.name) || DEVNAMES[id] || "A meter that has gone";
+        }
         function fedByRow(child, parent) {
             const row = el(`<div class="fedby-row">
                 <select class="fedby-child" aria-label="This meter">${fedByOptions(child)}</select>
@@ -1088,8 +1093,17 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                 const parent = r.querySelector(".fedby-parent").value;
                 if (!child && !parent) return;
                 if (!child || !parent) throw new Error(where + "choose both meters in each row, or remove the row");
+                if (child === parent) throw new Error(where + fedByName(child) + " cannot be fed by itself");
                 if (child in out && out[child] !== Number(parent)) throw new Error(where + "one meter cannot be fed by two others");
                 out[child] = Number(parent);
+            });
+            Object.keys(out).forEach(start => {
+                const seen = new Set();
+                for (let at = start; at in out && !seen.has(at);) {
+                    seen.add(at);
+                    at = String(out[at]);
+                    if (at === start) throw new Error(where + fedByName(start) + " is fed round in a circle, back to itself. Change one of those rows");
+                }
             });
             return out;
         }

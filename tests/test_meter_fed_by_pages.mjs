@@ -63,35 +63,100 @@ console.log("the Mains tile says it too");
     check("one that is not answering says nothing", !tile(row({ state: "dead", countedIn: "Power Plug" })).includes("counted in"));
 }
 
+// Just enough of a page for the Settings card: el() builds real nodes from the
+// card's own markup, so rows are drawn, pressed and read as the browser would.
+function node(tag, attrs) {
+    const n = { tag, attrs, kids: [], parent: null, on: {} };
+    const walk = x => x.kids.flatMap(k => [k, ...walk(k)]);
+    const hit = sel => x => sel[0] === "#" ? x.attrs.id === sel.slice(1) : (x.attrs.class || "").split(" ").includes(sel.slice(1));
+    n.querySelector = sel => walk(n).find(hit(sel)) || null;
+    n.querySelectorAll = sel => walk(n).filter(hit(sel));
+    n.appendChild = k => { k.parent = n; n.kids.push(k); return k; };
+    n.remove = () => { n.parent.kids.splice(n.parent.kids.indexOf(n), 1); };
+    n.addEventListener = (ev, fn) => { n.on[ev] = fn; };
+    let chosen = null;
+    Object.defineProperty(n, "value", {
+        set: v => { chosen = String(v); },
+        get: () => {
+            if (chosen !== null) return chosen;
+            const options = n.kids.filter(k => k.tag === "option");
+            const o = options.find(k => "selected" in k.attrs) || options[0];
+            return o ? o.attrs.value : "";
+        },
+    });
+    return n;
+}
+function el(html) {
+    const root = node("root", {});
+    let at = root;
+    for (const [, close, tag, rest] of html.matchAll(/<(\/?)([a-z0-9]+)([^<>]*)>/gi)) {
+        if (close) { at = at.parent; continue; }
+        const attrs = {};
+        for (const [, k, v] of rest.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) attrs[k] = v === undefined ? "" : v;
+        const n = at.appendChild(node(tag, attrs));
+        if (tag !== "input" && tag !== "br") at = n;
+    }
+    return root.kids[0];
+}
+
 console.log("Settings keeps the pairs through a save");
 {
     const src = read("settings.html");
-    const ctx = vm.createContext({ console, esc, window: { _meterDevices: [{ id: 1, name: "Power Station Plug" }, { id: 2, name: "Disk Station Plug" }] },
-        DEVNAMES: { 9: "Old Plug" } });
-    for (const fn of ["fedByOptions", "collectFedBy"]) vm.runInContext(extractFn(src, fn), ctx);
-    const run = (expr, vars) => { Object.assign(ctx, vars); return JSON.parse(JSON.stringify(vm.runInContext(expr, ctx) ?? null)); };
-    const form = rows => ({ querySelector: sel => sel !== "#fedby-list" ? null : { querySelectorAll: () => rows.map(([c, p]) => ({
-        querySelector: s => ({ value: s === ".fedby-child" ? c : p }) })) } });
-    checkEq("no card, so the stored pairs ride through", run("collectFedBy(root)", { root: { querySelector: () => null } }), null);
-    checkEq("the rows as a map", run("collectFedBy(root)", { root: form([["2", "1"]]) }), { 2: 1 });
-    checkEq("an untouched blank row is left out", run("collectFedBy(root)", { root: form([["", ""]]) }), {});
-    for (const [rows, words, label] of [
-        [[["2", ""]], "choose both", "half a row is refused, not dropped"],
-        [[["", "1"]], "choose both", "so is the other half"],
-        [[["2", "1"], ["2", "9"]], "two others", "one meter, two feeders, is refused"],
-    ]) {
-        let said = "";
-        try { run("collectFedBy(root)", { root: form(rows) }); } catch (e) { said = e.message; }
-        check(label, said.includes(words), said);
-    }
-    const opts = run("fedByOptions(c)", { c: "9" });
+    const meters = [{ id: 1, name: "Power Station Plug" }, { id: 2, name: "Disk Station Plug" }, { id: 3, name: "Router Plug" }];
+    const ctx = vm.createContext({ console, esc, el, cfg: {}, window: { _meterDevices: meters }, DEVNAMES: { 9: "Old Plug" } });
+    for (const fn of ["fedByName", "fedByOptions", "fedByRow", "renderFedBy", "collectFedBy"]) vm.runInContext(extractFn(src, fn), ctx);
+    const plain = v => JSON.parse(JSON.stringify(v ?? null));
+    const draw = stored => { ctx.cfg = { meterFedBy: stored }; return vm.runInContext("renderFedBy()", ctx); };
+    const collect = root => { ctx.root = root; return plain(vm.runInContext("collectFedBy(root)", ctx)); };
+    const rows = card => card.querySelectorAll(".fedby-row");
+    const press = n => n.on.click();
+    const set = (row, child, parent) => { row.querySelector(".fedby-child").value = child; row.querySelector(".fedby-parent").value = parent; };
+
+    checkEq("no card, so the stored pairs ride through", collect({ querySelector: () => null }), null);
+    checkEq("nothing stored collects as nothing", collect(draw(undefined)), {});
+    const stored = { 2: 1, 3: 2, 9: 1 };
+    const card = draw(stored);
+    checkEq("the stored marks are drawn and collected back unchanged", collect(card), stored);
+    press(card.querySelector("#fedby-add"));
+    check("Add puts a blank row on the card", rows(card).length === 4);
+    checkEq("and a blank row is left out", collect(card), stored);
+    set(rows(card)[3], "1", "3");
+    let said = "";
+    try { collect(card); } catch (e) { said = e.message; }
+    check("a circle is named in plain words", /(Power Station|Disk Station|Router) Plug is fed round in a circle/.test(said), said);
+    check("with no key name or id", !/meterFedBy|device \d|\b\d+\b/.test(said), said);
+    press(rows(card)[3].querySelector(".fedby-del"));
+    checkEq("Remove takes the row off", collect(card), stored);
+    press(rows(card)[0].querySelector(".fedby-del"));
+    checkEq("and its mark", collect(card), { 3: 2, 9: 1 });
+
+    const bad = (label, child, parent, words) => {
+        const c = draw({});
+        press(c.querySelector("#fedby-add"));
+        set(rows(c)[0], child, parent);
+        let got = "";
+        try { collect(c); } catch (e) { got = e.message; }
+        check(label, got.includes(words), got);
+    };
+    bad("half a row is refused, not dropped", "2", "", "choose both");
+    bad("so is the other half", "", "1", "choose both");
+    bad("a meter fed by itself is named", "2", "2", "Disk Station Plug cannot be fed by itself");
+    const two = draw({ 2: 1 });
+    press(two.querySelector("#fedby-add"));
+    set(rows(two)[1], "2", "3");
+    said = "";
+    try { collect(two); } catch (e) { said = e.message; }
+    check("one meter, two feeders, is refused", said.includes("two others"), said);
+    ctx.c = "9";
     check("a stored device that has gone is still offered, and chosen",
-          opts.includes('<option value="9" selected>Old Plug (not a meter now)</option>'), opts);
-    check("a listed one is chosen by id", run("fedByOptions(c)", { c: 2 }).includes('<option value="2" selected>Disk Station Plug</option>'));
+          vm.runInContext("fedByOptions(c)", ctx).includes('<option value="9" selected>Old Plug (not a meter now)</option>'));
 
     check("the card is on the page", /main\.appendChild\(renderFedBy\(\)\)/.test(src));
     check("and the save sends it", /const fedBy = collectFedBy\(main\);/.test(src) && /\{ meterFedBy: fedBy \}/.test(src));
     check("with the list from the server", /window\._meterDevices = Array\.isArray\(res\.meterDevices\)/.test(src));
 }
+
+console.log("the foot of the Plugs page says what is listed");
+check("switches and dimmers too", read("plugs.html").includes("Every plug, switch and dimmer that measures its own energy"));
 
 done();

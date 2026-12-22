@@ -299,11 +299,10 @@ def clean_fed_by(raw):
         if c in links:
             return None, f"meterFedBy names device {c} twice"
         if c == p:
-            return None, f"meterFedBy: device {c} cannot be fed by itself"
+            return None, "a meter cannot be fed by itself"
         links[c] = p
-    looped = _on_a_circle(links)
-    if looped:
-        return None, f"meterFedBy goes round in a circle at device {min(looped)}"
+    if _on_a_circle(links):
+        return None, "the meters are fed round in a circle. Change one of the pairs"
     return ({str(c): p for c, p in links.items()} or None), ""
 
 

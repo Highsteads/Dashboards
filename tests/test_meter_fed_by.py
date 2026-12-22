@@ -464,7 +464,8 @@ def test_settings_is_offered_the_plugs_and_the_meters(monkeypatch):
     p = bare_plugin()
     devs = [meter(RelayDevice, 1, "Zulu Plug"),
             meter(SensorDevice, 2, "alpha Monitor", states={"curEnergyLevel": 3.0}),
-            meter(SensorDevice, 3, "Door Contact", states={"onOffState": True})]
+            meter(SensorDevice, 3, "Door Contact", states={"onOffState": True}),
+            meter(SensorDevice, 4, "Spare NOT USED", states={"curEnergyLevel": 1.0})]
     monkeypatch.setattr(plugs_mixin.indigo, "devices", devs)
     p._mains_row = lambda dev, running, now: {"id": dev.id} if "curEnergyLevel" in dev.states else None
     assert p._meter_choices() == [{"id": 2, "name": "alpha Monitor"}, {"id": 1, "name": "Zulu Plug"}]
