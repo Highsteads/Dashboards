@@ -1053,6 +1053,10 @@ def test_a_replaced_price_list_keeps_the_earlier_prices():
     got = X.merge_prices(rows_from("2026-04-01T00:00:00Z", 20.0),
                          rows_from("2026-10-01T00:00:00Z", 25.0))
     assert price_at(got, "2026-06-01") == 20.0 and price_at(got, "2026-11-01") == 25.0
+    # The old price ends where the new one begins: it does not come back after.
+    got = X.merge_prices(rows_from("2026-04-01T00:00:00Z", 20.0),
+                         rows_from("2026-10-01T00:00:00Z", 25.0, "2026-11-01T00:00:00Z"))
+    assert price_at(got, "2026-12-01") is None
     # The newer fetch wins from its own first price.
     got = X.merge_prices(rows_from("2026-04-01T00:00:00Z", 20.0, "2026-07-01T00:00:00Z")
                          + rows_from("2026-07-01T00:00:00Z", 21.0),
