@@ -7,7 +7,7 @@
 //              equals signs, times as a person says them.
 // Author:      CliveS & Claude Opus 5.5
 // Date:        29-10-2026
-// Version:     1.1 (13-12-2026, house time)
+// Version:     1.2 (22-12-2026, Octopus bookings by the shared rule)
 //
 // Run: node tests/test_flow_popups.mjs   (exit 0 = pass)
 
@@ -25,6 +25,7 @@ vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(PAGES, "flow-popups.js"), "utf8"), ctx);
 const P = ctx.window.FlowPopups;
 const T = P._t;
+const PAGE = fs.readFileSync(path.join(PAGES, "flow.html"), "utf8");
 
 const NOW = new Date(2026, 9, 29, 9, 30).getTime();
 const tier = (label, p, wins) => ({ label, p, current: wins.some(w => w.current), windows: wins });
@@ -155,9 +156,31 @@ checkEq(T.hoursWords(0.3), "about 20 minutes", "minutes of backup");
     check(text(sell).some(t => /and sold 6.0 kWh for £1\.74\./.test(t)), "export money");
 
     const tomorrow = new Date(2026, 9, 30, 18, 0).toISOString(), end = new Date(2026, 9, 30, 19, 0).toISOString();
-    const sess = P.gridView({ ...STATUS, octopus_sessions: { upcoming: [{ start: tomorrow, end, direction: "TURN_DOWN" }] } }, NOW);
-    prose(sess, "grid session");
-    check(text(sess).includes("Saving Session (use less) booked tomorrow, 6pm to 7pm."), "booked session");
+    /* Octopus events: the rule Home and Energy use (DashCalc.savingSessions). The
+       pop-up had its own, and said every free hour on offer was booked, by its
+       code word, while leaving out the later one that was. */
+    const one = (h, over) => ({ start: new Date(2026, 9, 31, h, 0).toISOString(), end: new Date(2026, 9, 31, h + 1, 0).toISOString(),
+                                direction: "WEEKEND_HAPPY_HOUR", joined: false, points: 0, ...over });
+    const events = (upcoming, now) => {
+        const v = P.gridView({ ...STATUS, octopus_sessions: { upcoming } }, now || NOW);
+        prose(v, "grid session");
+        return v.lines.filter(l => l.key === "session").map(l => l.text);
+    };
+    const turn = { start: tomorrow, end, direction: "TURN_DOWN" };
+    checkEq(events([{ ...turn, joined: true }]), [], "without the shared rule: nothing, not a guess");
+    vm.runInContext(fs.readFileSync(path.join(PAGES, "energy-calc.js"), "utf8"), ctx);
+    checkEq(events([{ ...turn, joined: true }]), ["Saving Session (use less) booked tomorrow, 6pm to 7pm."], "booked session");
+    checkEq(events([turn]), ["Saving Session (use less) offered tomorrow, 6pm to 7pm, and not booked."], "a session nobody booked says so");
+    checkEq(events([one(8, { joined: true }), one(9), one(10), one(11), one(15, { joined: true })]),
+            ["Free hour booked 31 October, 8am to 9am.", "Free hour booked 31 October, 3pm to 4pm."],
+            "only the booked free hours, both of them, by a name a person knows");
+    checkEq(events([one(13, { joined: true }), one(14, { joined: true }), one(15)]), ["Free hours booked 31 October, 1pm to 3pm."], "two in a row are one line");
+    checkEq(events([one(9), one(10)]), [], "free hours on offer and none booked: no line");
+    checkEq(events([one(8, { joined: true })], new Date(2026, 9, 31, 8, 20).getTime()), ["Free hour running until 9am."], "one under way");
+    checkEq(events([one(8, { joined: true, direction: "BRAND_NEW" })]).map(t => t.replace(/BRAND_NEW/, "x")), ['"x" booked 31 October, 8am to 9am.'],
+            "a kind nobody has met is shown in quotes, not dropped");
+    check(PAGE.indexOf('src="energy-calc.js"') > 0 && PAGE.indexOf('src="energy-calc.js"') < PAGE.indexOf('src="flow-popups.js"'),
+          "the page loads the shared rule before the pop-ups");
 
     const down = P.gridView({ ...STATUS, power_cut: { ongoing: true } }, NOW);
     checkEq(down.title, "Power cut", "power cut title");

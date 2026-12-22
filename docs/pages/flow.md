@@ -20,7 +20,7 @@ The picture and the card are the [Sigenergy Flow Card](https://github.com/jyaven
 
 **Tap SigenStor** for the battery in plain words: what the battery manager is doing and why, how much charge should be left at dawn, how long the battery would run the house in a power cut at what the house is using now, its health and pack temperatures, and what it has taken in and given out today. It also says when something unusual is going on: a VPP export, a storm warning, or the hold on exports after a power cut. The percentage beside SigenStor opens the card's own battery history instead.
 
-**Tap GRID** for the money side: the price band you are in, what a unit costs to buy and to sell, when that changes and to what, what the house has bought and sold today, whether the supply voltage and frequency are inside their limits, any Saving Session booked, and the last power cut. Both pop-ups stay live while open, and leave out anything SigenEnergyManager has not sent rather than guessing. They only show information: nothing on them changes what the battery does.
+**Tap GRID** for the money side: the price band you are in, what a unit costs to buy and to sell, when that changes and to what, what the house has bought and sold today, whether the supply voltage and frequency are inside their limits, the free hours and Saving Sessions booked with Octopus in the next eight days, and the last power cut. Both pop-ups stay live while open, and leave out anything SigenEnergyManager has not sent rather than guessing. They only show information: nothing on them changes what the battery does.
 
 **Tap SOLAR** for each string: voltage, current, power, what it has made today, and a chart of each string through the day. String names come from SigenEnergyManager.
 
@@ -32,7 +32,7 @@ The picture and the card are the [Sigenergy Flow Card](https://github.com/jyaven
 
 **Power metrics**: the day from midnight, with what supplies the house (solar, battery discharging, grid import) above the line and what uses it (house, battery charging, export, car) below. The rest of the day is a dashed forecast: solar from SigenEnergyManager's forecast, the house from its average at each hour over the last seven days. The lines are steps, because the history is one average per half hour: each average holds as a flat bar rather than sloping to the next, so a stop shows as a stop. Hover or tap for the values at any time. Sunrise and sunset are underneath, the same two times Home shows, from the weather file.
 
-**Energy statistics**: where the energy went over a day, week, month, year or all time, as a diagram from sources on the left to uses on the right. Tap a block to see its split. Week, month, year and all time include today so far.
+**Energy statistics**: where the energy went over a day, week, month, year or all time, as a diagram from sources on the left to uses on the right. Each block's figure is what the records hold; how much went from which to which is an estimate. Tap a block to see its split. Week, month, year and all time include today so far.
 
 ## Where the numbers come from
 

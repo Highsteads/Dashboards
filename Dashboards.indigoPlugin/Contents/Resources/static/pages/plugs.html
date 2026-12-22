@@ -284,7 +284,8 @@
     function splitPlugs(plugs) {
         const has = p => !!p.month && p.month.kwh !== null && p.month.kwh !== undefined;
         return { used:  plugs.filter(p => has(p) && p.month.kwh > 0),
-                 idle:  plugs.filter(p => has(p) && !(p.month.kwh > 0)),
+                 // The line for plugs since removed is not a plug that used nothing.
+                 idle:  plugs.filter(p => has(p) && !(p.month.kwh > 0) && !p.removed),
                  blank: plugs.filter(p => !has(p)) };
     }
     // What one cell says. A plug that is not answering has no "today": its

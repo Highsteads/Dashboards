@@ -404,11 +404,14 @@ function energyAt(min){
   if (min > limitMin() + 1) return null;
   // The log holds only changes, so each reading is looked for on its own:
   // many a point has solar and no battery.
+  // A point is the average of its own five minutes. After them the last reading
+  // stands, not the average, which had solar at 802 W all evening.
+  const held = (p, key) => min >= p.m + 5 && p[key + "End"] != null ? p[key + "End"] : p[key];
   let soc = null, pv = null;
   for (const p of DAY.energy.points){
     if (p.m > min) break;
-    if (p.soc != null) soc = p.soc;
-    if (p.pv != null) pv = p.pv;
+    if (p.soc != null) soc = held(p, "soc");
+    if (p.pv != null) pv = held(p, "pv");
   }
   return { soc, pv };
 }

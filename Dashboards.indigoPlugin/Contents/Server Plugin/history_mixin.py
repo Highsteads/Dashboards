@@ -784,6 +784,12 @@ class HistoryMixin:
         """Battery SOC + solar-power trace for the day, 5-min samples. Uses the
         same raw-ts / epoch approach as the lanes (index-friendly).
 
+        Each point is the average of its five minutes. Where the last reading
+        in them was something else, it is there too, as socEnd or pvEnd: that
+        is the figure which stands until the next change. Solar's last change
+        of the day is to nothing, and holding the average instead had the page
+        saying 802 W all evening.
+
         None without SigenEnergyManager (3.48.6): the lane is left out, and an
         inverter device that outlived its plugin is not read for it."""
         if not self._sigen_available():
@@ -803,35 +809,43 @@ class HistoryMixin:
             next((c for c in cols if c.startswith("pvpowerwatts") and not c.endswith("_ui")), None)
         if not soc:
             return None
-        pv_sel = f', avg(CAST("{pv}" AS REAL))' if pv else ", NULL"
+        pv_sel = f', CAST("{pv}" AS REAL)' if pv else ", NULL"
         # A row counts when it carries EITHER reading. The SQL Logger writes
         # only the states that changed, so most solar rows have no battery
         # figure; filtering on the battery alone threw them away and the solar
         # trace was drawn from the few rows where both happened to change
-        # (review 28-10 and 26-11-2026). avg() skips the NULLs of each.
+        # (review 28-10 and 26-11-2026).
         has_reading = f'("{soc}" IS NOT NULL OR "{pv}" IS NOT NULL)' if pv else f'"{soc}" IS NOT NULL'
         # The inverter is the largest table in the DB — this is the single
         # worst offender for the lock-the-logger-out scan. PK-range it.
         lo, hi = self._pk_window(hist, conn, table, start_utc, end_utc)
         pk_sql, pk_args = self._pk_clause(lo, hi)
         rows = conn.execute(
-            f'SELECT (({hist.epoch()} - {start_epoch}) / 300) AS b5, '
-            f'       avg(CAST("{soc}" AS REAL)){pv_sel} '
+            f'SELECT {hist.epoch()} - {start_epoch}, CAST("{soc}" AS REAL){pv_sel} '
             f'FROM "{table}" WHERE ts >= ? AND ts < ? AND {has_reading}'
             f'{pk_sql} '
-            f'GROUP BY b5 ORDER BY b5', (start_utc, end_utc, *pk_args)).fetchall()
+            f'ORDER BY id', (start_utc, end_utc, *pk_args)).fetchall()
+        blocks = {}
+        for since, *values in rows:
+            block = blocks.setdefault(int(since) // 300, ([], []))
+            for kept, value in zip(block, values):
+                if value is not None:
+                    kept.append(value)
         # On the clock (see _clock_of). Time must only run forwards along a
         # trace, so the second pass through October's repeated hour is left
         # out rather than drawn back over the first.
         pts, last = [], -1.0
-        for b5, soc_v, pv_v in rows:
-            m = int(round(self._clock_of(start_epoch, int(b5) * 5)))
+        for b5 in sorted(blocks):
+            m = int(round(self._clock_of(start_epoch, b5 * 5)))
             if m <= last:
                 continue
             last = m
-            pts.append({"m": m,
-                        "soc": round(soc_v, 1) if soc_v is not None else None,
-                        "pv": round(pv_v) if pv_v is not None else None})
+            point = {"m": m}
+            for key, values, dp in zip(("soc", "pv"), blocks[b5], (1, None)):
+                point[key] = round(sum(values) / len(values), dp) if values else None
+                if values and round(values[-1], dp) != point[key]:
+                    point[key + "End"] = round(values[-1], dp)
+            pts.append(point)
         return {"points": pts}
 
     @staticmethod

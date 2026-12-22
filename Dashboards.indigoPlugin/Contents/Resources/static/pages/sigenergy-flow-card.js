@@ -347,6 +347,27 @@ const allocateFlows = (sources, sinks) => {
     }
     return flows;
 };
+// Changed by Dashboards: a box shows the records' own total, not what the split gave it. The split makes every interval
+// add up, so a day whose records do not (a battery charged from nowhere) put energy nobody bought into the year.
+// [total] is the records' figure, on the box; [split] is what its ribbons and percentages are shares of, so they
+// still fill the box and add up to 100. [statPart] is a share of a box in kWh, so a box's parts add up to the box.
+const splitIntervals = intervals => {
+    const flows = STAT_SOURCES.map(() => STAT_SINKS.map(() => 0));
+    const totals = { src: STAT_SOURCES.map(() => 0), snk: STAT_SINKS.map(() => 0) };
+    for (const [sources, sinks] of intervals) {
+        allocateFlows(sources, sinks).forEach((row, i) => row.forEach((v, j) => { flows[i][j] += v; }));
+        sources.forEach((v, i) => { totals.src[i] += v; });
+        sinks.forEach((v, j) => { totals.snk[j] += v; });
+    }
+    return { flows, totals };
+};
+const statNodes = (list, ids, { flows, totals }) => list.map((def, i) => ({
+    ...def, i,
+    total: totals[list === STAT_SOURCES ? 'src' : 'snk'][i],
+    split: list === STAT_SOURCES ? flows[i].reduce((a, b) => a + b, 0) : flows.reduce((a, row) => a + row[i], 0),
+    shown: !!ids[i],
+})).filter(node => node.shown);
+const statPart = (node, flow) => flow / node.split * node.total;
 
 // Dates and times follow Home Assistant's time zone ([zone]), not the browser's; undefined is the browser's.
 const zoneFormats = new Map();
@@ -1382,15 +1403,16 @@ class SigenergyFlowCard extends HTMLElement {
                     buckets.get(time)[id] = Math.max(0, Number(row.change) * factor || 0);
                 }
             }
-            const flows = STAT_SOURCES.map(() => STAT_SINKS.map(() => 0)), raw = {};
+            const intervals = [], raw = {};
             for (const values of buckets.values()) {
                 const read = found => Array.isArray(found) ? found.reduce((sum, id) => sum + (values[id] ?? 0), 0) : 0;
                 for (const [id, value] of Object.entries(values)) raw[id] = (raw[id] ?? 0) + value;
                 const sources = sourceIds.map(read), sinks = sinkIds.map(read), load = STAT_SINKS.findIndex(def => !def.key);
                 sinks[load] = Math.max(0, sources.reduce((a, b) => a + b, 0) - sinks.reduce((a, b, j) => a + (j === load ? 0 : b), 0));
-                allocateFlows(sources, sinks).forEach((row, i) => row.forEach((v, j) => { flows[i][j] += v; }));
+                intervals.push([sources, sinks]);
             }
-            Object.assign(stat, { flows, sourceIds, sinkIds });
+            const { flows, totals } = splitIntervals(intervals);
+            Object.assign(stat, { flows, totals, sourceIds, sinkIds });
             const debug = this._id('statDebug');
             debug.hidden = !this.config.debug_energy_statistics;
             debug.textContent = Object.entries(raw).map(([id, value]) => `${id}: ${value.toFixed(2)} kWh`).join('\n');
@@ -1425,9 +1447,7 @@ class SigenergyFlowCard extends HTMLElement {
         };
         const { flows } = stat;
         if (!flows) return clear();
-        const total = (list, i) => list === STAT_SOURCES ? flows[i].reduce((a, b) => a + b, 0) : flows.reduce((a, row) => a + row[i], 0);
-        const nodes = (list, ids) => list.map((def, i) => ({ ...def, i, total: total(list, i), shown: !!ids[i] })).filter(node => node.shown);
-        const left = nodes(STAT_SOURCES, stat.sourceIds), right = nodes(STAT_SINKS, stat.sinkIds);
+        const left = statNodes(STAT_SOURCES, stat.sourceIds, stat), right = statNodes(STAT_SINKS, stat.sinkIds, stat);
         const sum = list => list.reduce((a, node) => a + node.total, 0);
         const most = Math.max(sum(left), sum(right));
         if (!(most > 0)) return clear();
@@ -1451,7 +1471,7 @@ class SigenergyFlowCard extends HTMLElement {
             const value = flows[a.i][b.i];
             if (!(value > 0)) continue;
             // Each end covers its node in proportion, so a node taller than its energy (minimum height) is still filled.
-            const heightA = value / a.total * a.h, heightB = value / b.total * b.h, y0 = a.y + (used.get(a) ?? 0), y1 = b.y + (used.get(b) ?? 0);
+            const heightA = value / a.split * a.h, heightB = value / b.split * b.h, y0 = a.y + (used.get(a) ?? 0), y1 = b.y + (used.get(b) ?? 0);
             used.set(a, (used.get(a) ?? 0) + heightA);
             used.set(b, (used.get(b) ?? 0) + heightB);
             const related = selection && (selection.side === 'src' ? a.i === selection.index : b.i === selection.index);
@@ -1460,11 +1480,12 @@ class SigenergyFlowCard extends HTMLElement {
         const labels = ribbons.filter(r => r.related).map(r => ({ r, y: selection.side === 'src' ? r.y0 + r.heightA / 2 : r.y1 + r.heightB / 2 })).sort((p, q) => p.y - q.y);
         labels.forEach((label, i) => { if (i) label.y = Math.max(label.y, labels[i - 1].y + 13); });
         const touched = new Set(ribbons.filter(r => r.related).flatMap(r => [r.a, r.b]));
+        const picked = selection && (selection.side === 'src' ? left : right).find(node => node.i === selection.index);
         const column = (list, side, x) => list.map(node => {
             const chosen = selection?.side === side && selection.index === node.i;
             const dim = selection && !chosen && !touched.has(node) ? ' dim' : '';
             // Opposite the selected node, a connected node shows just what it exchanged with the selection.
-            const exchanged = selection && selection.side !== side && touched.has(node) ? (side === 'snk' ? flows[selection.index][node.i] : flows[node.i][selection.index]) : null;
+            const exchanged = selection && selection.side !== side && touched.has(node) ? statPart(picked, side === 'snk' ? flows[selection.index][node.i] : flows[node.i][selection.index]) : null;
             const value = kWh(exchanged ?? node.total), size = Math.min(15, (nodeWidth - 14) / (value.length * .6));
             const text = (exchanged ?? node.total) > 0
                 ? `<text class="sktext" x="${x + 8}" y="${node.y + 15}" font-size="11" font-weight="700">${node.name}</text><text class="sktext" x="${x + 8}" y="${node.y + 32}" font-size="${size.toFixed(1)}" font-weight="700">${value}</text><text class="sktext" x="${x + 8}" y="${node.y + 45}" font-size="11">kWh</text>${selection || node.h < 76 ? '' : `<text class="sktext" x="${x + 8}" y="${node.y + node.h - 8}" font-size="11">${(node.total / sum(list) * 100).toFixed(2)}%</text>`}`
@@ -1476,21 +1497,20 @@ class SigenergyFlowCard extends HTMLElement {
         svg.innerHTML = `<defs>${ribbons.map(r => `<linearGradient id="skg${r.a.i}-${r.b.i}"><stop offset="0" style="stop-color:${r.a.color}"/><stop offset="1" style="stop-color:${r.b.color}"/></linearGradient>`).join('')}</defs>`
             + ribbons.map(r => `<path class="skr${selection ? (r.related ? ' on' : ' dim') : ''}" fill="url(#skg${r.a.i}-${r.b.i})" d="M${xLeft} ${r.y0} C${middle} ${r.y0} ${middle} ${r.y1} ${xRight} ${r.y1} L${xRight} ${r.y1 + r.heightB} C${middle} ${r.y1 + r.heightB} ${middle} ${r.y0 + r.heightA} ${xLeft} ${r.y0 + r.heightA} Z"/>`).join('')
             + labels.map(({ r, y }) => selection.side === 'src'
-                ? `<text class="skpct" x="${xLeft + 6}" y="${y + 4}">${(r.value / r.a.total * 100).toFixed(2)}%</text>`
-                : `<text class="skpct" text-anchor="end" x="${xRight - 6}" y="${y + 4}">${(r.value / r.b.total * 100).toFixed(2)}%</text>`).join('')
+                ? `<text class="skpct" x="${xLeft + 6}" y="${y + 4}">${(r.value / r.a.split * 100).toFixed(2)}%</text>`
+                : `<text class="skpct" text-anchor="end" x="${xRight - 6}" y="${y + 4}">${(r.value / r.b.split * 100).toFixed(2)}%</text>`).join('')
             + column(left, 'src', 0) + column(right, 'snk', width - nodeWidth);
         if (!selection) {
             summary.hidden = true;
             cards.replaceChildren();
             return;
         }
-        const chosen = (selection.side === 'src' ? left : right).find(node => node.i === selection.index);
         const others = selection.side === 'src' ? right : left;
         summary.hidden = false;
-        summary.innerHTML = `<b>${kWh(chosen.total)}</b><small>kWh</small><div>${chosen.caption}</div>`;
+        summary.innerHTML = `<b>${kWh(picked.total)}</b><small>kWh</small><div>${picked.caption}</div>`;
         cards.innerHTML = others.map(other => {
-            const value = selection.side === 'src' ? flows[chosen.i][other.i] : flows[other.i][chosen.i];
-            return value > 0 ? `<div class="statcard"><b>${(value / chosen.total * 100).toFixed(2)}%</b><span>${other.caption}</span><span>${kWh(value)} kWh</span></div>` : '';
+            const value = selection.side === 'src' ? flows[picked.i][other.i] : flows[other.i][picked.i];
+            return value > 0 ? `<div class="statcard"><b>${(value / picked.split * 100).toFixed(2)}%</b><span>${other.caption}</span><span>${kWh(statPart(picked, value))} kWh</span></div>` : '';
         }).join('');
     }
     async _loadHistory() {

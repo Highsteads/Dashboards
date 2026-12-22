@@ -38,6 +38,9 @@ ctx.plugs = [{ name: "Kettle", month: { kwh: 2.5 } }, { name: "Printer", month: 
 const names = l => Array.from(l, p => p.name);
 const s = vm.runInContext("splitPlugs(plugs)", ctx);
 checkEq("a plug that used energy", names(s.used), ["Kettle"]);
+ctx.withGone = [...ctx.plugs, { name: "Plugs since removed", removed: true, month: { kwh: 0 } }];
+checkEq("the line for plugs since removed is not a plug that used nothing",
+        names(vm.runInContext("splitPlugs(withGone)", ctx).idle), ["Printer"]);
 checkEq("a plug that measured none", names(s.idle), ["Printer"]);
 checkEq("a plug with nothing on record", names(s.blank), ["New Plug", "Bare"]);
 check("the page says so in its own words", /No energy on record for/.test(src) && /blank\.length/.test(src));

@@ -12,8 +12,10 @@
  * Author:      CliveS & Claude Opus 5.5
  * Date:        29-10-2026; 13-12-2026 (1.1, house time); 22-12-2026 (1.2,
  *              the battery at sunrise from the plan, and "not known yet" when
- *              only a sum without tonight's charge says it would run low)
- * Version:     1.2
+ *              only a sum without tonight's charge says it would run low);
+ *              22-12-2026 (1.3, Octopus bookings by DashCalc.savingSessions,
+ *              the rule Home and Energy use)
+ * Version:     1.3
  */
 (function (root) {
   'use strict';
@@ -86,6 +88,8 @@
     return 'about ' + m + ' minutes';
   }
   function quoted(s) { return '"' + String(s) + '"'; }
+  /* How far ahead the Grid pop-up lists Octopus events, as Energy's list does. */
+  var EVENTS_AHEAD_MS = 8 * 24 * 3600 * 1000;
 
   /* The plugin's decision codes, said as what the battery is doing. */
   var DOING = {
@@ -321,13 +325,22 @@
       lines.push({ key: 'supply', tone: inside && (hz === null || Math.abs(hz - 50) <= 0.5) ? '' : 'bad', text: vt + '.' });
     }
 
-    // Octopus events booked
-    var up = ((s.octopus_sessions || {}).upcoming) || [];
-    up.slice(0, 3).forEach(function (e) {
-      var a = Date.parse(e.start), z = Date.parse(e.end);
-      if (!isFinite(a) || !isFinite(z)) return;
-      var kind = e.direction === 'TURN_DOWN' ? 'Saving Session (use less)' : e.direction === 'TURN_UP' ? 'Power-up (use more)' : quoted(e.direction || 'Octopus event');
-      lines.push({ key: 'session', text: kind + ' booked ' + dayWords(a, nowMs) + ', ' + timeOf(a) + ' to ' + timeOf(z) + '.' });
+    // Octopus events, by the rule Home and Energy use (DashCalc). This list had
+    // its own: it said every free hour on offer was booked, and by its code word.
+    // With no DashCalc it says nothing rather than something untrue.
+    var calc = root.DashCalc;
+    var events = calc && calc.savingSessions
+      ? calc.savingSessions(s.octopus_sessions, nowMs, EVENTS_AHEAD_MS) : [];
+    events.slice(0, 3).forEach(function (e) {
+      var many = e.hours > 1;
+      var kind = e.isHappyHour ? (many ? 'Free hours' : 'Free hour')
+        : e.isTurnDown ? 'Saving Session (use less)'
+        : e.direction === 'TURN_UP' ? 'Power-up (use more)'
+        : quoted(e.direction || 'Octopus event');
+      var text = e.live
+        ? kind + ' running until ' + timeOf(e.endMs)
+        : kind + (e.joined ? ' booked ' : ' offered ') + dayWords(e.startMs, nowMs) + ', ' + timeOf(e.startMs) + ' to ' + timeOf(e.endMs);
+      lines.push({ key: 'session', text: text + (e.joined ? '.' : ', and not booked.') });
     });
 
     // Power cuts

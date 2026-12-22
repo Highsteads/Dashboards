@@ -361,4 +361,16 @@ console.log("\nDay: each energy reading holds until it changes");
     check("nothing past what was read", at(1002) === null);
 }
 
+console.log("\nDay: after its five minutes the last reading stands, not the average");
+{
+    const house = { ymd: today, min: 1300 };
+    const p = await dayPage(() => made(today, 1300, [], [{ m: 900, soc: 70.4, pv: 900 }, { m: 910, soc: 71.2, socEnd: 71.5, pv: 802, pvEnd: 0 }]), house);
+    const at = m => JSON.parse(p.run(`JSON.stringify(energyAt(${m}))`));
+    check("inside the five minutes it is their average", at(912).pv === 802 && at(912).soc === 71.2, JSON.stringify(at(912)));
+    check("after them, what the meter last said", at(915).pv === 0 && at(915).soc === 71.5, JSON.stringify(at(915)));
+    check("a point with nothing else to say holds as it was", at(907).pv === 900 && at(907).soc === 70.4, JSON.stringify(at(907)));
+    p.run("setPlayhead(1260)");
+    check("no solar at nine in the evening", / 0 W/.test(p.chips()) && !/802/.test(p.chips()), p.chips());
+}
+
 done();
