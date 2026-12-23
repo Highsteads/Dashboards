@@ -39,7 +39,7 @@ import device_cost as C
 import history_db as _history_db
 
 PLUGS_TTL = 300                 # the page asks every 5 minutes
-PLUGS_WAIT = 0.75
+PLUGS_WAIT = 0.15               # the page asks again: nobody else need wait for a first build
 PLUGS_DAYS = 30                 # today and the 29 days before it
 PLUGS_LEDGER = "plug_costs.json"
 # 2 (3.73.4): the days kept under 1 were worked out before a change of unit

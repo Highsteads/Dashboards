@@ -17,9 +17,9 @@
 #              browser for live tiles, and a small HTTP server on port 8177
 #              for the WebRTC signalling and the bootstrap routes. Tiles that
 #              are not live poll the snapshots.
-# Author:      CliveS & Claude Opus 5.6 (3.109.2); Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
+# Author:      CliveS & Claude Opus 5.6 (3.109.3); Claude Opus 5.6 (3.109.2); Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
 # Date:        23-12-2026
-# Version:     3.109.2
+# Version:     3.109.3
 #
 # Version history: docs/changelog.md (what each release does, for users) and
 # `git log` (why, for developers). The per-version engineering notes that sat
@@ -82,7 +82,7 @@ LONGITUDE = secret("LONGITUDE", None)
 # ============================================================
 
 PLUGIN_ID         = "com.clives.indigoplugin.dashboards"
-PLUGIN_VERSION = "3.109.2"
+PLUGIN_VERSION = "3.109.3"
 
 import logging
 from dash_common import (  # noqa: E402
@@ -2367,7 +2367,7 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
     SIGEN_FRESH_SECONDS = 2.5
     # What the WORKER allows the upstream. Still 12 s, and still for the reason
     # given in _sigen_fetch — the difference is who waits it out. The handler's
-    # own cap is OFFPATH_WAIT.
+    # own cap is SIGEN_WAIT.
     SIGEN_UPSTREAM_TIMEOUT = 12
 
     _SIGEN_API_BASE      = "http://127.0.0.1:8179/api"
@@ -2442,9 +2442,13 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
     # 779 ms, which is the CAP rather than the work, and still nearly a second
     # of everything else waiting. A page that can wait should be told to.
     #
-    # The default stays 0.75 s for sigenApi, whose callers (hub, energy, cost)
-    # do NOT poll on pending — they keep their last render — so a longer look
-    # before giving up is worth more to them than a shorter one.
+    # sigenApi too (3.109.3). Its reply never said it was pending, so no page
+    # waited for it: Cost opened on "Nothing to show yet" for half a minute
+    # whenever the battery manager was slow, and Energy's six questions could
+    # hold everybody else for 0.75 s each. It says so now, and the pages ask
+    # again, so the handler need not wait either. Plugs, Air and Savings the
+    # same (PLUGS_WAIT, SAVINGS_WAIT).
+    SIGEN_WAIT         = 0.15
     TIMELINE_WAIT      = 0.15
     SYSTEM_HEALTH_WAIT = 0.15
 
@@ -2710,7 +2714,7 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         # since v3.19.0). See the block above _offpath for what this replaced.
         state, payload = self._offpath_get(
             f"sigen:{url}", lambda: self._sigen_fetch(url), self.SIGEN_FRESH_SECONDS,
-            lane="sigen")
+            wait=self.SIGEN_WAIT, lane="sigen")
         if state == "fresh":
             return {
                 "status":  200,
@@ -2724,7 +2728,7 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
                 status=502)
         return self._evo_reply(
             {"error": "Sigenergy data is still being fetched",
-             "reason": "sigen_pending"},
+             "pending": True, "reason": "sigen_pending"},
             status=503)
 
     _SIGEN_PLUGIN_ID = "com.clives.indigoplugin.sigenergy-energy-manager"

@@ -68,6 +68,20 @@ check("but not the car charger, which answers for itself and is on no other page
     delete globalThis.document; delete globalThis.DashUI;
 }
 
+console.log("\nhow long a reading is waited for");
+for (const [name, page, shown] of [["Cost", cost, "_costShown"], ["Energy", energy, "_lastStatus"]]) {
+    const asked = [];
+    const ctx = vm.createContext({ [shown]: null, DashUI: { message: async (n, b, o) => { asked.push([n, b.path, o.pendingMs]); return {}; } } });
+    vm.runInContext(fn(page, "async function sigenFetch("), ctx);
+    await ctx.sigenFetch("status"); await ctx.sigenFetch("vpp");
+    ctx[shown] = { soc: 1 };
+    await ctx.sigenFetch("status");
+    // 3.109.3: a slow first answer left the page empty until its next poll.
+    checkEq(name + ": the first reading is waited for, a card or a later one is not", asked,
+            [["sigenApi", "status", 20000], ["sigenApi", "vpp", 3000], ["sigenApi", "status", 3000]]);
+}
+check("the plan is waited for too, by the one shared asker", /DashUI\.message\("sigenApi", \{ path: "plan", query: \{\} \}, \{ pendingMs: 20000 \}\)/.test(read("plan.html")) && !/sigen_pending/.test(read("plan.html")));
+
 console.log("\na chart whose records did not come");
 {
     const els = {};

@@ -19,9 +19,9 @@ import { check, done } from "./lib/check.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const src = fs.readFileSync(path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
                                       "Resources", "static", "pages", "dashboards-ui.js"), "utf8");
-function page({ gate = "up", key = "k123", replies = [] } = {}) {
+function page({ gate = "up", key = "k123", replies = [], timer = setTimeout } = {}) {
     const calls = [];
-    const win = { setTimeout, clearTimeout, setInterval, clearInterval, Date, Math, JSON, Promise,
+    const win = { setTimeout: timer, clearTimeout, setInterval, clearInterval, Date, Math, JSON, Promise,
                   AbortController, INDIGO_CONFIG: { apiKey: key },
                   DashGate: { check: async () => (Array.isArray(gate) ? (gate.shift() || "ok") : gate) } };
     win.window = win;
@@ -92,6 +92,19 @@ function page({ gate = "up", key = "k123", replies = [] } = {}) {
     const { M } = page({ replies: Array(50).fill({ status: 503, body: { pending: true, error: "still building" } }) });
     let err = null; try { await M("x", {}, { everyMs: 5, pendingMs: 40 }); } catch (e) { err = e; }
     check("gives up on pending after pendingMs", err && err.status === 503 && /still building/.test(err.message));
+}
+{
+    // 3.109.3: two quick asks, for an answer that was nearly ready, then one a second.
+    const gaps = [];
+    const fast = (fn, ms) => { if (ms < 12000) { gaps.push(ms); ms = 0; } return setTimeout(fn, ms); };
+    const busy = Array(5).fill({ status: 503, body: { pending: true } });
+    const { M } = page({ replies: [...busy, { status: 200, body: { done: 1 } }], timer: fast });
+    const d = await M("x");
+    check("asks again after 0.4 s twice, then each second", d.done === 1 && String(gaps) === "400,400,1000,1000,1000", String(gaps));
+    gaps.length = 0;
+    const own = page({ replies: [...busy, { status: 200, body: {} }], timer: fast });
+    await own.M("x", {}, { everyMs: 7 });
+    check("a page that names its own pause keeps it", String(gaps) === "7,7,7,7,7", String(gaps));
 }
 {
     const { M } = page({ replies: [{ status: 503, body: { error: "SigenEnergyManager is not installed" } }] });

@@ -35,7 +35,7 @@ from datetime import date, timedelta
 import savings_model as SM
 
 SAVINGS_TTL = 15 * 60
-SAVINGS_WAIT = 0.75
+SAVINGS_WAIT = 0.15                    # the page asks again: nobody else need wait
 SAVINGS_DAYS = 36600                   # every day on record (an older SEM allows 800)
 RATES_FILE = "savings_rates.json"
 RATES_MAX_AGE = 24 * 3600

@@ -1477,8 +1477,9 @@
        - refuses while the plugin is restarting (DashGate says "down"),
          asking again before every retry;
        - gives up after opts.timeoutMs (12 s), body included;
-       - on 503 + {pending: true} waits opts.everyMs (400 ms) and asks again,
-         for up to opts.pendingMs (30 s), calling opts.onWait(body) once;
+       - on 503 + {pending: true} waits opts.everyMs (400 ms twice, then a
+         second) and asks again, for up to opts.pendingMs (30 s), calling
+         opts.onWait(body) once;
        - rejects with an Error whose message is the server's own `error`
          text when it gave one, carrying .status, .body and .auth (401/403).
      A page that needs the raw status can read err.status. */
@@ -1496,7 +1497,7 @@
     var key = cfg.apiKey || '';
     if (!key) { var nk = msgError('this device has no API key', 0, null); nk.sent = false; throw nk; }
     var deadline = Date.now() + (o.pendingMs || 30000);
-    var onWait = o.onWait;
+    var onWait = o.onWait, waits = 0;
     for (;;) {
       // The gate is asked before EVERY post, retries included (review
       // 02-10-2026): a plugin that starts stopping while a pending reply is
@@ -1556,7 +1557,8 @@
       if (r.status === 503 && data && data.pending) {
         if (Date.now() >= deadline) throw msgError(data.error || 'still not ready', 503, data);
         if (typeof onWait === 'function') { try { onWait(data); } catch (e) { /* page's problem */ } onWait = null; }
-        await new Promise(function (res) { setTimeout(res, o.everyMs || 400); });
+        var gap = o.everyMs || (waits++ < 2 ? 400 : 1000);
+        await new Promise(function (res) { setTimeout(res, gap); });
         continue;
       }
       if (!r.ok) throw msgError((data && data.error) || ('HTTP ' + r.status), r.status, data);

@@ -411,6 +411,48 @@ def test_the_pages_that_wait_properly_get_a_shorter_hand_off(plug):
     assert plug.SYSTEM_HEALTH_WAIT < plug.OFFPATH_WAIT
 
 
+def test_a_battery_answer_on_its_way_says_so_and_holds_nobody(plug, monkeypatch):
+    """3.109.3. The reply said "sigen_pending" and never `pending`, the one mark
+    DashUI.message waits for, so Cost stood on "Nothing to show yet" until its
+    next poll, half a minute on. And each question held the one queue for
+    three quarters of a second, which nothing asked for by then needed."""
+    import plugs_mixin
+    import savings_mixin
+    monkeypatch.setattr(plug, "_sigen_fetch", plug._hold)
+    reply = sigen(plug)
+    assert reply["status"] == 503
+    assert body(reply)["pending"] is True and body(reply)["reason"] == "sigen_pending"
+
+    asked = {}
+    monkeypatch.setattr(plug, "_offpath_get", lambda key, make, ttl, wait=None, lane=None:
+                        asked.update(wait=wait, lane=lane) or ("pending", None))
+    sigen(plug)
+    assert asked == {"wait": plug.SIGEN_WAIT, "lane": "sigen"}
+    for wait in (plug.SIGEN_WAIT, plugs_mixin.PLUGS_WAIT, savings_mixin.SAVINGS_WAIT):
+        assert 0 < wait <= 0.2
+
+
+def test_a_slow_battery_manager_is_heard_at_the_next_ask(plug, monkeypatch):
+    """The page's side of it, played by hand: not yet, not yet, then the
+    answer, from the one question put to the battery manager."""
+    runs = []
+
+    def slow(url):
+        runs.append(url)
+        plug._release.wait(8)
+        return '{"soc": 50}'
+
+    monkeypatch.setattr(plug, "_sigen_fetch", slow)
+    assert [sigen(plug)["status"], sigen(plug)["status"]] == [503, 503]
+    plug._release.set()
+    deadline = time.time() + 5
+    reply = sigen(plug)
+    while reply["status"] == 503 and time.time() < deadline:
+        time.sleep(0.02)
+        reply = sigen(plug)
+    assert (reply["status"], body(reply), len(runs)) == (200, {"soc": 50}, 1)
+
+
 @pytest.mark.parametrize("handler,producer_attr,cap_attr", [
     (timeline, "_timeline_day",          "TIMELINE_WAIT"),
     (health,   "_system_health_payload", "SYSTEM_HEALTH_WAIT"),

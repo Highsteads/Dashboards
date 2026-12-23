@@ -522,11 +522,12 @@ if (!IndigoAPI.isConfigured()) location.href = 'index.html';      // the form is
    were written against a fetch Response, so this hands one back: ok + json()
    for an answer, ok:false + status for a refusal. A pending reply is waited
    for briefly — these pages keep their last render, and a long wait would
-   only overlap the next poll. */
+   only overlap the next poll. Until the first reading there is no render to
+   keep, so that one is waited for (3.109.3). */
 async function sigenFetch(path, query) {
   try {
     const d = await DashUI.message('sigenApi', { path: path, query: query || {} },
-                                   { pendingMs: 3000 });
+                                   { pendingMs: path === 'status' && !_lastStatus ? 20000 : 3000 });
     return { ok: true, status: 200, json: async () => d };
   } catch (e) {
     if (e.status) return { ok: false, status: e.status, error: e, json: async () => e.body };

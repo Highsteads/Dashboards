@@ -144,21 +144,6 @@ function paint(html) {
     }
 }
 
-/* The proxy answers 503 "sigen_pending" while it fetches from the manager,
-   with no {pending: true}, so DashUI.message does not wait for it. Ask again a
-   few times, three seconds apart, rather than leave "still asking" on screen
-   until the next minute's poll. */
-async function fetchPlan() {
-    for (let i = 0; ; i++) {
-        try {
-            return await DashUI.message("sigenApi", { path: "plan", query: {} });
-        } catch (e) {
-            if (i >= 4 || e.status !== 503 || !e.body || e.body.reason !== "sigen_pending") throw e;
-            await new Promise(r => setTimeout(r, 3000));
-        }
-    }
-}
-
 /* The last plan read, kept so a failed read can draw it again against the
    clock (review 16-12-2026): its age words and the "now" step move on, and a
    line says it could not be refreshed, instead of a frozen plan. */
@@ -176,7 +161,7 @@ function redraw() {
 window.addEventListener("resize", redraw);
 async function tick() {
     try {
-        const plan = await fetchPlan();
+        const plan = await DashUI.message("sigenApi", { path: "plan", query: {} }, { pendingMs: 20000 });
         LAST_PLAN = plan; LAST_FAIL = "";
         redraw();
         setTs();
