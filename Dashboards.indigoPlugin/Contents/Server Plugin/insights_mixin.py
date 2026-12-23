@@ -6,9 +6,9 @@
 #              quiet, a room colder than it tends to be, a device on for far
 #              longer than normal — built from the SQL Logger history. Split out
 #              of plugin.py in v3.30.0; Plugin inherits it.
-# Author:      CliveS & Claude Opus 5.5
-# Date:        23-09-2026
-# Version:     1.0
+# Author:      CliveS & Claude Opus 5.6
+# Date:        23-12-2026
+# Version:     1.1
 
 import json
 import os
@@ -48,7 +48,8 @@ class InsightsMixin:
 
     _INS_BATT_STEP        = 15     # pts in one move: a step, or a new battery
 
-    _INS_QUIET_EXPECTED   = 6.0    # events expected so far today before silence is odd
+    _INS_QUIET_EXPECTED   = 6.0    # times a sensor has usually noticed something
+                                   # by now, before silence is odd
 
     _INS_TEMP_NOTE_DELTA  = 2.5    # degC off the same-hour norm
 
@@ -135,19 +136,42 @@ class InsightsMixin:
                 "deviceId": dev_id}
 
     @staticmethod
-    def _insight_quiet_sensor(name, dev_id, today_events, daily_avg, hours_elapsed):
-        """A motion/presence sensor that normally logs plenty but has logged
-        NOTHING today. Expected-so-far scales the norm by the elapsed part of
-        the day, so an early-morning check doesn't cry wolf."""
-        if daily_avg is None or today_events > 0 or daily_avg <= 0 or hours_elapsed <= 0:
+    def _noticed_by_now(rows, now, days):
+        """How often a sensor has noticed something: (today, [by this time of
+        day on each of the `days` days before]). `rows` = [(epoch, value)],
+        oldest first. A change to on counts, the change back does not. Goes by
+        the clock, so a day of 23 or 25 hours is compared like any other."""
+        at, was = datetime.fromtimestamp(now), 0
+        today, before = 0, [0] * days
+        for epoch, value in rows:
+            on = as_bool01(value)
+            if on and not was:
+                when = datetime.fromtimestamp(float(epoch))
+                ago = (at.date() - when.date()).days
+                if ago == 0:
+                    today += 1
+                elif 0 < ago <= days and when.time() <= at.time():
+                    before[ago - 1] += 1
+            was = on
+        return today, before
+
+    @staticmethod
+    def _insight_quiet_sensor(name, dev_id, today, before):
+        """A motion or presence sensor that has noticed NOTHING today, though
+        by this time of day it had on every one of the days `before`, and
+        usually about _INS_QUIET_EXPECTED times or more. Sharing a day's count
+        evenly over 24 hours called a camera on the drive broken by four in
+        the morning: 129 times in a fortnight here, against once this way
+        (33 sensors, 23-Dec-2026)."""
+        if today or not before or not all(before):
             return None
-        expected_so_far = daily_avg * (min(hours_elapsed, 24.0) / 24.0)
-        if expected_so_far < InsightsMixin._INS_QUIET_EXPECTED:
+        usual = sum(before) / len(before)
+        if usual < InsightsMixin._INS_QUIET_EXPECTED:
             return None
         return {"kind": "quiet", "level": "warn", "icon": "walk",
                 "title": f"{name} has gone quiet",
-                "detail": f"No events today; it normally logs about "
-                          f"{daily_avg:.0f} a day. It may be stuck or offline.",
+                "detail": f"Nothing new today. By this time it has usually noticed "
+                          f"something about {usual:.0f} times. It may be stuck or offline.",
                 "deviceId": dev_id}
 
     @staticmethod
@@ -248,10 +272,9 @@ class InsightsMixin:
         hist = self._history()
 
         now = _t.time()
-        lt = datetime.now()
+        lt = datetime.fromtimestamp(now)
         midnight = datetime(lt.year, lt.month, lt.day)
         start_epoch = int(_t.mktime(midnight.timetuple()))
-        hours_elapsed = (now - start_epoch) / 3600.0
 
         def utc(epoch):
             return datetime.fromtimestamp(epoch, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
@@ -332,30 +355,22 @@ class InsightsMixin:
                     if not col:
                         continue
                     table = f"device_history_{dev_id}"
-                    b_fort = self._rowid_for_ts(conn, table, fortnight_utc)
-                    b_today = self._rowid_for_ts(conn, table, today_utc)
-                    if b_fort is None or b_today is None:
+                    first = first_record(table, col)
+                    if first is None:
                         continue
                     checked["sensors"] += 1
-                    today_n = conn.execute(
-                        f'SELECT count(*) FROM "{table}" '
-                        f'WHERE id >= ? AND "{col}" IS NOT NULL',
-                        (b_today,)).fetchone()[0]
-                    n = self._whole_days_since(
-                        first_record(table, col), midnight.date(), 14)
-                    daily_avg = None
-                    if n:
-                        since = midnight - timedelta(days=n)
-                        b_since = self._rowid_for_ts(
-                            conn, table, utc(_t.mktime(since.timetuple())))
-                        prior_n = conn.execute(
-                            f'SELECT count(*) FROM "{table}" '
-                            f'WHERE id >= ? AND id < ? AND "{col}" IS NOT NULL',
-                            (b_since, b_today)).fetchone()[0]
-                        daily_avg = prior_n / n
+                    n = self._whole_days_since(first, midnight.date(), 14)
+                    if not n:
+                        continue               # too new to have a usual day
+                    since = midnight - timedelta(days=n)
+                    rows = conn.execute(
+                        f'SELECT {hist.epoch()}, "{col}" FROM "{table}" '
+                        f'WHERE id >= ? AND "{col}" IS NOT NULL ORDER BY id',
+                        (self._rowid_for_ts(
+                            conn, table, utc(_t.mktime(since.timetuple()))),)).fetchall()
                     ins = self._insight_quiet_sensor(
                         self._device_name(dev_id), dev_id,
-                        today_n, daily_avg, hours_elapsed)
+                        *self._noticed_by_now(rows, now, n))
                     if ins:
                         insights.append(ins)
             except Exception as exc:

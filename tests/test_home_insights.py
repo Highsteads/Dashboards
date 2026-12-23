@@ -3,9 +3,9 @@
 # Filename:    test_home_insights.py
 # Description: Contract tests for the Home Insights evaluators (v2.42.0) — the
 #              pure anomaly-vs-own-norm functions behind the hub Insights card:
-#              battery trend projection, quiet-sensor detection (scaled by the
-#              elapsed day), room-temperature deviation, on-longer-than-usual,
-#              and the per-day ON-minutes splitter they share.
+#              battery trend projection, quiet-sensor detection (against this
+#              time of day on the days before), room-temperature deviation,
+#              on-longer-than-usual, and the per-day ON-minutes splitter.
 # Author:      CliveS & Claude Fable 5
 # Date:        15-07-2026
 # Version:     1.0
@@ -150,25 +150,59 @@ def test_the_home_list_reads_the_battery_history(P, monkeypatch, tmp_path):
 
 # ── quiet sensor ─────────────────────────────────────────────────────────────
 
-def test_chatty_sensor_silent_all_day_warns(P):
-    ins = P._insight_quiet_sensor("Kitchen PIR", 3, today_events=0,
-                                  daily_avg=40.0, hours_elapsed=12.0)
-    assert ins["kind"] == "quiet" and ins["level"] == "warn"
+def test_a_sensor_that_has_always_noticed_something_by_now_warns(P):
+    ins = P._insight_quiet_sensor("Kitchen PIR", 3, 0, [9, 7, 8, 8, 6])
+    assert ins["kind"] == "quiet" and ins["level"] == "warn" and ins["deviceId"] == 3
+    assert ins["detail"] == ("Nothing new today. By this time it has usually noticed something "
+                             "about 8 times. It may be stuck or offline.")
 
 
-def test_quiet_sensor_early_morning_does_not_cry_wolf(P):
-    # avg 40/day but only 2h elapsed -> expected ~3.3 < threshold 6 -> no insight.
-    assert P._insight_quiet_sensor("X", 3, 0, 40.0, 2.0) is None
+def test_a_drive_that_sleeps_at_night_is_not_called_broken_in_the_morning(P):
+    # Busy by day, and on most mornings nothing by now.
+    assert P._insight_quiet_sensor("Drive", 3, 0, [0, 0, 1, 0, 0, 2]) is None
+    # One quiet morning among busy ones is enough to say nothing.
+    assert P._insight_quiet_sensor("Drive", 3, 0, [20, 20, 0, 20, 20, 20]) is None
 
 
-def test_sensor_with_events_today_is_fine(P):
-    assert P._insight_quiet_sensor("X", 3, today_events=5,
-                                   daily_avg=40.0, hours_elapsed=12.0) is None
+def test_a_sensor_that_has_noticed_something_today_is_fine(P):
+    assert P._insight_quiet_sensor("X", 3, 1, [9, 7, 8, 8, 6]) is None
 
 
 def test_rarely_active_sensor_never_flags(P):
-    # avg 3/day: even a full silent day never reaches the expected-6 bar.
-    assert P._insight_quiet_sensor("X", 3, 0, 3.0, 24.0) is None
+    assert P._insight_quiet_sensor("X", 3, 0, [1, 3, 2, 1, 2]) is None
+    assert P._insight_quiet_sensor("X", 3, 0, [6, 6, 6, 6, 5]) is None      # 5.8, just under six
+    assert P._insight_quiet_sensor("X", 3, 0, [6, 6, 6, 6, 6]) is not None
+
+
+def _at(*a):
+    return datetime(*a).timestamp()
+
+
+def test_a_detection_counts_once_and_only_up_to_this_time_of_day(P):
+    rows = [(_at(2026, 3, 9, 8, 0), 1), (_at(2026, 3, 9, 8, 1), 0),       # three days back: too old
+            (_at(2026, 3, 10, 9, 0), 1), (_at(2026, 3, 10, 9, 0), 1),     # written twice
+            (_at(2026, 3, 10, 9, 1), 0),
+            (_at(2026, 3, 10, 12, 1), 1), (_at(2026, 3, 10, 12, 2), 0),   # later than noon
+            (_at(2026, 3, 11, 12, 0), 1), (_at(2026, 3, 11, 12, 5), 0),   # noon itself
+            (_at(2026, 3, 11, 23, 0), 1), (_at(2026, 3, 12, 0, 10), 0),   # held over midnight
+            (_at(2026, 3, 12, 7, 0), "true"), (_at(2026, 3, 12, 7, 1), "false")]
+    assert P._noticed_by_now(rows, _at(2026, 3, 12, 12, 0), 2) == (1, [1, 1])
+    # The change back to off, today, is not something noticed today.
+    assert P._noticed_by_now(rows[:-2], _at(2026, 3, 12, 12, 0), 2) == (0, [1, 1])
+
+
+def test_the_day_the_clocks_change_is_compared_by_the_clock(P, monkeypatch):
+    import time
+    monkeypatch.setenv("TZ", "Europe/London")
+    time.tzset()
+    try:
+        # 9:00 on the day before the clocks go back, against 8:30 the day after.
+        rows = [(_at(2026, 10, 24, 9, 0), 1), (_at(2026, 10, 24, 9, 1), 0),
+                (_at(2026, 10, 25, 8, 15), 1), (_at(2026, 10, 25, 8, 16), 0)]
+        assert P._noticed_by_now(rows, _at(2026, 10, 26, 8, 30), 2) == (0, [1, 0])
+    finally:
+        monkeypatch.undo()
+        time.tzset()
 
 
 # ── room temperature ─────────────────────────────────────────────────────────
@@ -322,7 +356,7 @@ def test_whole_days_since_the_first_record(P):
 
 def test_no_norm_means_no_line(P):
     assert P._insight_on_too_long("X", 9, 1080.0, None) is None
-    assert P._insight_quiet_sensor("X", 3, 0, None, 24.0) is None
+    assert P._insight_quiet_sensor("X", 3, 0, []) is None
 
 
 def _history_with(tmp_path, monkeypatch, rows_by_dev, rooms):
@@ -385,13 +419,50 @@ def test_an_older_plugs_norm_uses_only_its_newest_whole_days(P, monkeypatch, tmp
     assert out[0]["detail"].endswith("its daily norm is 2.0h.")
 
 
-def test_a_new_sensors_average_starts_at_its_first_record(P, monkeypatch, tmp_path):
-    rooms = {"r": {"motion": [6]}}
-    rows = [(_days_back(d, 0, m), m % 2) for d in range(1, 8) for m in range(60)]
-    monkeypatch.setattr(_mixin(), "_INS_QUIET_EXPECTED", 0.0)
-    out = _history_with(tmp_path, monkeypatch, {6: rows}, rooms)
+def _clock(monkeypatch, *a):
+    """The time of day the list is worked out at."""
+    import time
+    monkeypatch.setattr(time, "time", lambda: datetime(*a).timestamp())
+
+
+def _noticed(day, *hours):
+    """Rows of a sensor that notices something at these hours, for ten minutes."""
+    return [r for h in hours for r in ((datetime(*day, h), 1), (datetime(*day, h, 10), 0))]
+
+
+def test_a_new_sensors_usual_day_starts_at_its_first_record(P, monkeypatch, tmp_path):
+    # Seven whole days of 30 by noon: over fourteen days that would read 15.
+    _clock(monkeypatch, 2026, 3, 20, 12, 0)
+    rows = [(datetime(2026, 3, d, 6, m), m % 2) for d in range(12, 20) for m in range(60)]
+    out = _history_with(tmp_path, monkeypatch, {6: rows}, {"r": {"motion": [6]}})
     assert [i["kind"] for i in out] == ["quiet"]
-    assert "about 60 a day" in out[0]["detail"]
+    assert "about 30 times" in out[0]["detail"]
+
+
+def test_a_sensor_under_five_days_old_is_not_judged(P, monkeypatch, tmp_path):
+    _clock(monkeypatch, 2026, 3, 20, 12, 0)
+    new = [(datetime(2026, 3, d, 6, m), m % 2) for d in range(16, 20) for m in range(60)]
+    old = [(datetime(2026, 3, d, 6, m), m % 2) for d in range(12, 20) for m in range(60)]
+    out = _history_with(tmp_path, monkeypatch, {6: new, 7: old}, {"r": {"motion": [6, 7]}})
+    assert [i["deviceId"] for i in out] == [7]                         # and the next one still is
+
+
+def test_the_drive_through_a_day(P, monkeypatch, tmp_path):
+    # Eight times a day between nine and five, and once at two one night.
+    rows = _noticed((2026, 3, 11), 2)
+    for d in range(4, 20):
+        rows += _noticed((2026, 3, d), 9, 10, 11, 12, 13, 14, 15, 16)
+    rooms = {"r": {"motion": [6]}}
+    said = {}
+    for hour in (4, 7, 10, 13, 17):
+        _clock(monkeypatch, 2026, 3, 20, hour, 20)
+        (tmp_path / str(hour)).mkdir()
+        said[hour] = [i["detail"] for i in _history_with(tmp_path / str(hour), monkeypatch, {6: rows}, rooms)]
+    assert said[4] == said[7] == said[10] == said[13] == []            # five by 1:20pm: too few to judge
+    assert len(said[17]) == 1 and "about 8 times" in said[17][0]
+    _clock(monkeypatch, 2026, 3, 20, 17, 20)
+    (tmp_path / "one").mkdir()
+    assert _history_with(tmp_path / "one", monkeypatch, {6: rows + _noticed((2026, 3, 20), 9)}, rooms) == []
 
 
 def _mixin():

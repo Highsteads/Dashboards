@@ -16,6 +16,7 @@ import io
 import json
 import os
 import sys
+import threading
 import time
 import urllib.parse
 from datetime import date
@@ -330,12 +331,19 @@ def test_the_nas_down_is_an_answer_not_a_crash(monkeypatch):
 
 
 def test_changing_the_login_forgets_the_session(monkeypatch):
-    p = make_plugin(monkeypatch, FakeNAS())
+    nas = FakeNAS()
+    p = make_plugin(monkeypatch, nas)
     p._ss_sid, p._ss_cams = "old", (time.time(), {})
     p._ss_set_credentials(NAS, "viewer", "pw")
     assert p._ss_sid == "old"                        # nothing changed
     p._ss_set_credentials(NAS, "other", "pw")
     assert p._ss_sid is None and p._ss_cams is None
+    # The old session is signed out on a thread. Waited for here, or on a busy
+    # machine it asks the next test's Synology instead (seen 23-Dec-2026).
+    for t in threading.enumerate():
+        if t.name.startswith("dashboards-ss-"):
+            t.join(5)
+    assert [(c[0].get("method"), c[0].get("_sid")) for c in nas.calls] == [("logout", "old")]
 
 
 # ── the :8177 pass-through ──────────────────────────────────────────────────
