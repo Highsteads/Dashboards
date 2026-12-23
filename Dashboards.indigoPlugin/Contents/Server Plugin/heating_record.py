@@ -8,7 +8,7 @@
 #              go out of date: the rooms a Boost warms and the dates of the summer shut-off.
 # Author:      CliveS & Claude Opus 5.6
 # Date:        23-12-2026
-# Version:     1.0
+# Version:     1.1 (since when a radiator has been asked for its setting)
 
 import json
 import math
@@ -54,7 +54,8 @@ def _run(entry, now):
 def _reason(entry, now):
     """Why one radiator has its setting, the rule that stands behind that, and, where they
     are so: a change by hand would not hold (firm), when a cancelled boost's hold ends
-    (until), and what the room's guest plan has for this hour (guest)."""
+    (until), what the room's guest plan has for this hour (guest), and since when the
+    radiator has been asked for that setting without showing it (asked, 1.36.1)."""
     zone = _zone(entry)
     if zone is None or not isinstance(entry.get("why"), str):
         return None
@@ -64,10 +65,13 @@ def _reason(entry, now):
     if entry.get("firm") is True:
         out["firm"] = True
     until, guest = _number(entry.get("until"), now, now + 2 * 86400), _number(entry.get("guest"), 0, 40)
+    asked = _number(entry.get("asked"), now - 2 * 86400, now + 60)
     if until is not None:
         out["until"] = until
     if guest is not None:
         out["guest"] = guest
+    if asked is not None:
+        out["asked"] = asked
     return out
 
 
@@ -84,7 +88,7 @@ def for_page(raw, now):
     (seconds since the epoch). {} for anything that is not such a record.
 
       checkedAt  when the heating was last checked
-      reasons    [{id, why, temp, rule, firm, until, guest}]: what each radiator was sent
+      reasons    [{id, why, temp, rule, firm, until, guest, asked}]: what each radiator was sent
                  then, and why (_reason)
       bothOut    the degrees taken off every timetable while everybody is out, 0 when not
       boostFor   [{id, room, temp}]: the rooms a Boost warms

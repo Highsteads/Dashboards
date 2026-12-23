@@ -91,6 +91,9 @@ def test_what_stands_behind_a_setting():
     assert one(guest=0) == {**plain, "guest": 0.0}
     for bad in ({"rule": 3}, {"firm": "yes"}, {"firm": 1}, {"until": NOW - 1}, {"until": NOW + 3 * 86400}, {"until": "soon"}, {"guest": 41}, {"guest": None}, {"guest": True}):
         assert one(**bad) == plain, bad
+    assert one(asked=NOW - 30) == {**plain, "asked": NOW - 30}               # since when the radiator has not answered (1.36.1)
+    for bad in (NOW + 3600, NOW - 3 * 86400, "a while ago", None, True):
+        assert one(asked=bad) == plain, bad
 
 
 def test_the_turns_of_the_summer_and_what_a_house_with_nobody_in_takes_off():

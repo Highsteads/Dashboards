@@ -931,7 +931,7 @@
     (r && Array.isArray(r.reasons) ? r.reasons : []).forEach(function (x) {
       if (x && isFinite(Number(x.id)) && isFinite(parseFloat(x.temp))) {
         reasons[Number(x.id)] = { why: String(x.why || ''), temp: Number(x.temp), rule: String(x.rule || ''), firm: x.firm === true,
-                                  untilMs: toMs(x.until), guest: typeof x.guest === 'number' ? x.guest : null };
+                                  untilMs: toMs(x.until), guest: typeof x.guest === 'number' ? x.guest : null, askedMs: toMs(x.asked) || 0 };
       }
     });
     morning = r ? daily(r.morning) : null;
@@ -961,6 +961,24 @@
   var BY_HAND = 'dash_by_hand', byHand = {};       // device id -> { v, at, until }, kept for the next page of this tab
   try { byHand = JSON.parse(root.sessionStorage.getItem(BY_HAND)) || {}; } catch (e) { byHand = {}; }
 
+  /* A radiator takes half a minute or so to show the setting it was sent (636 of
+     them in the five days to 23-12-2026: 6 seconds as a rule, 47 at the longest),
+     and until then the figure it shows and the controller's reason do not go
+     together: "Turned down to 19\u00b0 for now", at every step of the timetable.
+     The controller says since when it waits for an answer. unanswered: since when,
+     or 0. A setting changed after that is the answer, or somebody's own. */
+  var NOT_TAKEN_MS = 120000;
+  function changedMs(d) { return Number((d.states || {}).setpointChangedAtEpoch) * 1000 || 0; }
+  function unanswered(d, said) {
+    if (!said || !said.askedMs || setpoint(d) == null || Math.abs(setpoint(d) - said.temp) < 0.26) return 0;
+    return changedMs(d) >= said.askedMs ? 0 : said.askedMs;
+  }
+  /* The other way round: the radiator shows a new setting, and the reason for it
+     has not been read yet. A page asks for those every 15 seconds, Home every 60. */
+  var READ_MS = 75000;
+  function unread(d, said, now) {
+    return !!said && checkedMs > 0 && changedMs(d) > checkedMs && now - changedMs(d) < READ_MS;
+  }
   /* What it is meant to be at, and who says so. "Setpoint" is only the last
      figure sent to the valve: a heating controller sends figures of its own,
      and on nine radiators of twelve they were not what the room was meant to
@@ -980,7 +998,9 @@
      then it is temp too. why is the rule that keeps the valve from it:
      "window", "mild". late: the timetable has stepped since the last check;
      stuck: the last setting was not taken; kept: it does not follow its
-     timetable. */
+     timetable; sent: the setting it was sent last, which it may not show yet;
+     unread: it shows a new one, and why has not been read yet; warm: the
+     controller turned it down because it is warm enough, or nearly. */
   function meant(d, now, o) {
     if (!d) return null;
     now = now || page.now || Date.now();
@@ -1004,9 +1024,10 @@
     if (mine && runs && week) return { temp: own, from: 'hold', untilMs: undefined, next: null };
 
     // The controller's own word for the setting, while the radiator still has that
-    // setting. A room over its plan, or one whose window has just been shut, is
-    // held by the rule behind that too, and it is the one that lasts.
-    var why = said && near(said.temp) ? said.why : null, by = why;
+    // setting or has yet to show it. A room over its plan, or one whose window has just
+    // been shut, is held by the rule behind that too, and it is the one that lasts.
+    var asked = unanswered(d, said), why = said && (asked || near(said.temp)) ? said.why : null, by = why;
+    var stuck = why === 'refused' || (asked > 0 && now - asked > NOT_TAKEN_MS);
     if (why !== null && rule && (/^(limit|warm)?$/.test(why) || (why === 'boost cancelled' && rule === 'sliding door'))) by = rule;
 
     var b = o.boost !== undefined ? o.boost : boosts[id];
@@ -1014,9 +1035,10 @@
       if (near(b.temp) && !b.held) return { temp: own, from: 'boost', untilMs: b.untilMs, next: goesTo(d, b.untilMs, said) };
       return { temp: own, from: 'set', asked: b.held ? null : b.temp, held: b.held || '', next: null };
     }
+    if (asked) own = said.temp;            // a Boost says what the radiator shows, and the rest what it was sent
     if (by && OWN[by]) {
       var ends = by === 'morning' ? morning && morning.untilMs : by === 'summer' ? turns.onMs : by === 'boost cancelled' ? said.untilMs : null;
-      return { temp: own, from: OWN[by], untilMs: ends || null, firm: firmly, soon: by === 'summer' && ends - now < DAY_MS,
+      return { temp: own, from: OWN[by], untilMs: ends || null, firm: firmly, stuck: stuck, soon: by === 'summer' && ends - now < DAY_MS,
                next: by === 'summer' ? planAfter(d, now, said) : ends ? goesTo(d, ends, said) : null };
     }
     /* An override that lasts is not the timetable: the summer hold of an older
@@ -1028,16 +1050,18 @@
     var guest = said && said.guest != null, plan = guest ? said.guest : week ? wants(d, week, now) : null, from = guest ? 'guest' : 'plan';
     if (!forced && by && RULE[by]) {
       // Where another rule would have it once this one has passed, it is not meant to be at its timetable's figure either.
-      if (plan == null || (HOLDS[rule] && rule !== by)) return { temp: own, from: 'set', why: by, aim: own, next: planAfter(d, now, said), firm: firmly };
-      return { temp: plan, from: from, why: by, aim: own, next: planAfter(d, now, said), firm: firmly };
+      if (plan == null || (HOLDS[rule] && rule !== by)) return { temp: own, from: 'set', why: by, aim: own, next: planAfter(d, now, said), firm: firmly, stuck: stuck };
+      return { temp: plan, from: from, why: by, aim: own, next: planAfter(d, now, said), firm: firmly, stuck: stuck };
     }
     if (plan != null && !forced) {
       var warm = !guest && !!morningAt(d, now), aim = weatherBy && unitOf(d) === 'C' && !warm ? plan + weatherBy : plan;
       var late = !!checkedMs && !guest && wants(d, week, checkedMs) !== plan;
-      if (own != null && own > aim + 0.26) aim = plan;
+      // Just after its timetable has gone down it still has the figure from before, and that tells of no other rule.
+      if (own != null && own > aim + 0.26 && !late) aim = plan;
       // What it was sent at the last check is what it goes for, unless its timetable has moved on since.
       if ((why === '' || why === 'limit') && checkedMs && !late) aim = own;
-      return { temp: plan, from: from, next: planAfter(d, now, said), aim: aim, late: late, firm: firmly, stuck: why === 'refused', kept: !!HOLDS[rule] };
+      return { temp: plan, from: from, next: planAfter(d, now, said), aim: aim, sent: own, late: late, warm: why === 'warm', firm: firmly, stuck: stuck, kept: !!HOLDS[rule],
+               unread: why === null && unread(d, said, now) };
     }
     if (own == null) return null;
     return { temp: own, from: 'set', untilMs: forced && over > now ? over : null, next: forced && over > now ? goesTo(d, over, said) : null, forced: forced, firm: firmly };
@@ -1213,17 +1237,20 @@
     if (!dead && old) foot.push(['d-bad', tempSeen(d) > 0 ? 'Last measured ' + atWords(tempSeen(d), now) + '.' : 'The valve has gone silent.']);
     // Why it does not heat, or does, where the figures alone would puzzle: below
     // what it goes for and turned down; below its timetable, and that is the weather.
-    if (!dead && m && m.why) foot.push(['d-dim', ruleWords(m, d)]);
-    else if (!dead && m && m.stuck) foot.push(['d-bad', 'It has not taken the last setting it was sent.']);
-    else if (!dead && m && m.late && setpoint(d) != null && setpoint(d) < m.aim - 0.5) foot.push(['d-dim', 'It is raised at the next check.']);
-    else if (!dead && m && /^(plan|guest)$/.test(m.from) && room != null && setpoint(d) != null) {
+    if (!dead && m && m.stuck) foot.push(['d-bad', 'It has not taken the last setting it was sent.']);
+    else if (!dead && m && m.why) foot.push(['d-dim', ruleWords(m, d)]);
+    else if (!dead && m && /^(plan|guest)$/.test(m.from) && room != null && m.sent != null) {
       var aims = 'Aiming for ' + temp.whole(m.aim) + ' ' + weatherWords(m);
       // The heating goes by the figure at the radiator, and never sees the room's own sensor.
-      var near = cur != null && cur >= m.aim - 1 && !old && !gone, apartFrom = near && !hot && typeof o.inRoom === 'number' && room < m.aim - 0.5;
-      if (apartFrom) foot.push(['d-dim', m.aim < m.temp && cur < m.temp - 0.5 ? aims + ', by the figure at the ' + (isValve(d) ? 'radiator' : 'thermostat') + '.'
+      var near = cur != null && cur >= m.aim - 1 && !old && !gone, apartFrom = near && !hot && typeof o.inRoom === 'number' && room < m.aim - 0.5 && cur - room > 0.5;
+      if (m.late && m.sent < m.aim - 0.5) { if (!near) foot.push(['d-dim', 'It is raised at the next check.']); }
+      else if (m.unread && m.sent < m.aim - 0.5) { /* it was turned down a moment ago, and why comes with the next answer */ }
+      else if (apartFrom) foot.push(['d-dim', m.aim < m.temp && cur < m.temp - 0.5 ? aims + ', by the figure at the ' + (isValve(d) ? 'radiator' : 'thermostat') + '.'
         : 'The heating goes by the ' + (isValve(d) ? 'radiator' : 'thermostat') + ', which is at ' + temp.say(cur) + ', so it has stopped for now.']);
-      else if (room < m.aim - 0.5 && setpoint(d) < m.aim - 0.5) {
-        foot.push(['d-dim', near ? 'Nearly warm enough, so it has ' + (hot ? 'been turned down.' : 'stopped for now.') : 'Turned down to ' + temp.whole(setpoint(d)) + ' for now.']);
+      else if (room < m.aim - 0.5 && m.sent < m.aim - 0.5) {
+        // Within a degree of its aim the controller lets it rest; further off it comes on again at the next check.
+        foot.push(['d-dim', near ? (m.aim < m.temp ? aims + ', and nearly there.' : 'Nearly warm enough, so it has ' + (hot ? 'been turned down.' : 'stopped for now.'))
+          : m.warm && !old && !gone ? 'It is raised at the next check.' : 'Turned down to ' + temp.whole(m.sent) + ' for now.']);
       } else if (m.aim < m.temp ? room < m.temp - 0.5 : m.aim > m.temp && hot && room >= m.temp - 0.5) foot.push(['d-dim', aims + '.']);
     }
     if (b != null && b <= LOW_BATTERY && !off) foot.push(['d-bad', 'Valve battery at ' + b + '%. Change it soon.']);

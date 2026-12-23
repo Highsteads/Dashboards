@@ -87,7 +87,9 @@ console.log("\nwhich thermometer the heating goes by");
     checkEq("a cold room whose radiator is warm: why nothing comes", [c(15.4, 17.4).says, c(15.4, 17.4).foot], ["Not heating", "The heating goes by the radiator, which is at 17.4°, so it has stopped for now."]);
     checkIs("a mild day as well: both, in one line", c(14.1, 16.1, 12, {}, { weatherOffset: -2 }).foot, "Aiming for 15° while it is mild outside, by the figure at the radiator.");
     checkIs("a room warm enough needs none of it", c(16.8, 17.4).foot, "");
-    checkIs("nor one whose radiator is cold too", c(15.4, 15.2).foot, "Turned down to 12° for now.");
+    checkEq("one that has cooled by more than a degree since the controller let it rest: it comes on again, and no bare figure", [c(15.4, 15.2).foot, c(13.4, 13.6, 12, {}, { weatherOffset: -2 }).foot], Array(2).fill("It is raised at the next check."));
+    checkEq("a room and its radiator that read much the same: how near, and not by whose figure", [c(16.2, 16.4).foot, c(16.2, 17.4).foot], ["Nearly warm enough, so it has stopped for now.", "The heating goes by the radiator, which is at 17.4°, so it has stopped for now."]);
+    checkIs("nearly there on a mild day: what for, and how near", c(14.2, 14.3, 12, {}, { weatherOffset: -2 }).foot, "Aiming for 15° while it is mild outside, and nearly there.");
     checkIs("nor one that heats", c(15.4, 17.4, 17, { hvacHeaterIsOn: true, heatDemand: 30 }).foot, "");
     checkIs("within a degree of it by its own thermometer, it has stopped early", card(status([REASON("warm", 12)]), hall(16.2, 12)).foot, "Nearly warm enough, so it has stopped for now.");
 }
@@ -234,6 +236,52 @@ console.log("\nthe rule that stands behind a setting decides what comes next");
         if (guest && r.list.length) wrong.push(["a guest", why, rule, r]);
     }
     checkEq("no card and list disagree, whatever the reason and the rule behind it", wrong, []);
+}
+
+console.log("\nwhile a radiator has yet to answer");
+{
+    // As it was on 23-12-2026: 21 until 9pm and 20 after it, two degrees less in mild weather. The check of
+    // 9pm sent 18, and the radiator showed 19 for half a minute more.
+    const NINE = NOW + 9 * HOUR, S = 1000, plan = week([[540, 17], [1140, 21], [1260, 20], [1320, 16]]);
+    const lounge = (set, changed, more) => hall(19, set, { timetableData: plan, temperatureSeenEpoch: at(NINE - 4 * MIN), zoneOverrideUntil: stamp(NINE + 100 * MIN), setpointChangedAtEpoch: changed && at(changed), hvacHeaterIsOn: set > 12, heatDemand: set > 12 ? 15 : 0, ...more });
+    const page = (now, checked, reason, d, o = {}, reply = {}) => { Z.setStatus(status(reason ? [reason] : [], { checkedAt: at(checked), serverNow: at(now), weatherOffset: -2, ...reply })); const html = T.radiator(d, { now, inRoom: 18.5, ...o });
+        return [/\d+° (?:Meant to be|Held at|Set to|Boosted to)/.exec(plain(html))[0], [...html.matchAll(/<p class="d-s d-\w+ d-foot">(.*?)<\/p>/g)].map(m => plain(m[1])).join(" | ")]; };
+    const OLD = NINE - 2 * HOUR, FIVE_TO = NINE - 5 * MIN, CHECK = NINE + 43 * S, ANSWER = NINE + 74 * S, ASKED = { asked: at(CHECK) };
+    const steps = [
+        page(NINE - 40 * S, FIVE_TO, REASON("", 19), lounge(19, OLD)),
+        page(NINE + 20 * S, FIVE_TO, REASON("", 19), lounge(19, OLD)),
+        page(NINE + 45 * S, CHECK, REASON("", 18, 1, ASKED), lounge(19, OLD)),
+        page(NINE + 80 * S, CHECK, REASON("", 18, 1, ASKED), lounge(18, ANSWER)),
+        page(NINE + 4 * MIN, CHECK, REASON("", 18, 1, ASKED), lounge(18, ANSWER)) ];
+    checkEq("a step of the timetable, from a minute before it to the radiator's answer: never turned down, never to be raised", steps,
+        [["21° Meant to be", "Aiming for 19° while it is mild outside."], ...Array(4).fill(["20° Meant to be", "Aiming for 18° while it is mild outside."])]);
+    checkIs("the radiator answers before the page has read the check", page(NINE + 62 * S, FIVE_TO, REASON("", 19), lounge(18, NINE + 50 * S))[1], "Aiming for 18° while it is mild outside.");
+
+    const late = (reason, set, more) => page(CHECK + 121 * S, CHECK, reason, lounge(set, OLD), {}, more)[1], soon = (reason, set, more) => page(CHECK + 119 * S, CHECK, reason, lounge(set, OLD), {}, more);
+    checkEq("no answer: after two minutes that is said", [soon(REASON("", 18, 1, ASKED), 19)[1], late(REASON("", 18, 1, ASKED), 19)], ["Aiming for 18° while it is mild outside.", "It has not taken the last setting it was sent."]);
+    checkEq("a window that has just been opened: why, at once, and not that it is off once it has not taken it", [soon(REASON("window", 8, 1, ASKED), 18), late(REASON("window", 8, 1, ASKED), 18)],
+        [["20° Meant to be", "Off while a window is open."], "It has not taken the last setting it was sent."]);
+    checkEq("a sliding door that has just been shut: held at what it was sent", [soon(REASON("sliding door", 12, 1, ASKED), 18)[0], late(REASON("sliding door", 12, 1, ASKED), 18)], ["12° Held at", "It has not taken the last setting it was sent."]);
+
+    // What the radiator shows of its own accord goes before it: a hand on it, and a Boost, which is not on until it is.
+    checkEq("turned by hand after it was asked: that is its setting", [90, 144, 146].map(s => page(NINE + s * S, CHECK, REASON("", 18, 1, ASKED), lounge(15, NINE + 70 * S, { temperatureInput1: 16 }), { inRoom: 16 })[1]), ["", "", "Turned down to 15° for now."]);
+    const BOOST = { boostExpiry: at(NINE + HOUR), boostHours: 1, boostRooms: [{ id: 1, room: "Hall", target: 22, requested: 22, held: "", at: at(CHECK) }] };
+    checkEq("a boost is on when the radiator has it, and not before", [lounge(18, OLD), lounge(22, ANSWER)].map(d => page(NINE + 80 * S, CHECK, REASON("boost", 22, 1, ASKED), d, {}, BOOST)[0]), ["18° Set to", "22° Boosted to"]);
+
+    // The radiator has it, and the page has not asked why yet: a window, and not a room that is nearly warm.
+    const opened = (s, reads, inRoom) => page(NINE + s * S, CHECK, REASON("", 18), lounge(8, NINE + 100 * S, { temperatureInput1: reads }), { inRoom })[1];
+    checkEq("a new setting with no reason yet: nothing made up for the time it takes to ask", [opened(105, 19, 16), opened(174, 19, 16), opened(105, 15, 15), opened(174, 15, 15)], ["", "", "", ""]);
+    checkEq("and when none has come by then, what can be seen", [opened(177, 19, 16), opened(177, 15, 15)], ["Aiming for 18° while it is mild outside, by the figure at the radiator.", "Turned down to 8° for now."]);
+    checkEq("a controller that does not say what it waits for: as before", page(NINE + 45 * S, CHECK, REASON("", 18), lounge(19, OLD, { temperatureInput1: 18.96 }))[1], "Turned down to 19° for now.");
+    checkIs("nor is anything waited for that the check already knew of", page(NINE + 45 * S, CHECK, REASON("", 18), lounge(15, NINE + 10 * S, { temperatureInput1: 16 }), { inRoom: 16 })[1], "Turned down to 15° for now.");
+    checkIs("a room that the check left out: no reason will come, so there is none to wait for", page(NINE + 65 * S, CHECK, null, lounge(8, NINE + 60 * S, { temperatureInput1: 15 }), { inRoom: 15 })[1], "Turned down to 8° for now.");
+    checkIs("one turned down because it is nearly warm says so as soon as it has answered", page(NINE + 80 * S, CHECK, REASON("warm", 12, 1, ASKED), lounge(12, ANSWER, { temperatureInput1: 17.2 }), { inRoom: 17 })[1], "Aiming for 18° while it is mild outside, and nearly there.");
+    const bare = s => { const d = lounge(18, OLD, { timetableData: undefined }); Z.setStatus(status([REASON("window", 8, 1, ASKED)], { checkedAt: at(CHECK) })); return [...T.radiator(d, { now: CHECK + s * S }).matchAll(/<p class="d-s d-\w+ d-foot">(.*?)<\/p>/g)].map(m => plain(m[1])).join(" | "); };
+    checkEq("a radiator without a timetable too", [bare(119), bare(121)], ["Off while a window is open.", "It has not taken the last setting it was sent."]);
+    // Between a step of the timetable and the check that follows it.
+    const step = (reads, set, from, to) => { const d = hall(reads, set, { timetableData: week([[540, from], [719, to], [1290, 16]]), hvacHeaterIsOn: false }); Z.setStatus(status([REASON(set === 12 ? "warm" : "", set)], { checkedAt: at(NOW - 2 * MIN) })); return /It is raised at the next check\./.test(T.radiator(d, { now: NOW })); };
+    checkEq("after a step it is to be raised where it is cold, and not where the room is warm enough, up or down", [step(15.2, 15, 15, 19), step(18.4, 12, 18, 19), step(18.4, 12, 19, 18), step(16, 12, 19, 18), step(17, 19, 19, 18)], [true, false, false, true, false]);
+    checkEq("a radiator that has no time for its last change is waited for all the same", [page(NINE + 45 * S, CHECK, REASON("", 18, 1, ASKED), lounge(19, 0))[1], page(NINE + 80 * S, CHECK, REASON("", 18, 1, ASKED), lounge(18, 0))[1]], Array(2).fill("Aiming for 18° while it is mild outside."));
 }
 
 console.log("\nthe warm morning, by the hour");
