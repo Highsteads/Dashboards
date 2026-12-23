@@ -8,8 +8,13 @@
 # Author:      CliveS & Claude Opus 5.5
 # Date:        23-09-2026
 # Version:     1.0
+import base64
+import gzip
+import http.server
 import importlib.util
 import json
+import threading
+import urllib.request
 from pathlib import Path
 
 TOOL = Path(__file__).resolve().parents[1] / "tools/capture_screenshots.py"
@@ -135,3 +140,46 @@ def test_the_question_never_covers_a_captured_page():
     for tool in ("capture_screenshots.py", "theme_shots.py"):
         src = (TOOL.parent / tool).read_text(encoding="utf-8")
         assert """localStorage.setItem('dash_device','{\\"name\\":\\"\\"}')""" in src, tool
+
+
+def test_a_packed_answer_never_passes_unread():
+    """The plugin packs a long list of devices (gzip inside the JSON) for a
+    page that says it can open one, and no scrub reads that: every name in the
+    house would have gone into the pictures, with nothing reported."""
+    asked = []
+
+    class House(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_POST(self):
+            ask = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            asked.append(ask)
+            rows = json.dumps({"devices": [{"id": n, "name": "Robin Lamp"} for n in range(9)]})
+            packed = base64.b64encode(gzip.compress(rows.encode())).decode()
+            body = json.dumps({"ok": True, "v": 2, "z": packed}).encode() if ask.get("v") else rows.encode()
+            self.send_response(200)
+            self.send_header("content-type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    house = http.server.HTTPServer(("127.0.0.1", 0), House)
+    threading.Thread(target=house.serve_forever, daemon=True).start()
+    srv = cap.serve(0, f"http://127.0.0.1:{house.server_address[1]}", cap.Sanitiser([("Robin", "Sam")]), threading.Lock())
+
+    def post(path, ask):
+        url = f"http://127.0.0.1:{srv.server_address[1]}/message/some.plugin/{path}/"
+        with urllib.request.urlopen(urllib.request.Request(url, data=json.dumps(ask).encode()), timeout=5) as r:
+            return json.loads(r.read())
+    try:
+        got = post("changedSince", {"since": 12.5, "v": 2, "of": "0a1b2c3d"})
+        assert got["devices"][0]["name"] == "Sam Lamp" and "z" not in got
+        post("historyQuery", {"action": "states", "v": 2})
+        assert asked == [{"since": 12.5}, {"action": "states", "v": 2}], "any other question goes as it was put"
+        post("changedSince", {})
+        assert asked[-1] == {"since": 0}
+    finally:
+        for s in (srv, house):
+            s.shutdown()
+            s.server_close()

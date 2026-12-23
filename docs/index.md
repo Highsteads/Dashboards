@@ -75,13 +75,13 @@ The source is on [GitHub](https://github.com/Highsteads/Dashboards).
 Every one of these is a real house, captured from a live server. The addresses in them were changed to
 examples on the way to the browser, so the pictures do not give the network away.
 
-<img src="screenshots/living-room.png" width="49%" alt="A room page as it was before 3.109.0"> <img src="screenshots/garage.png" width="49%" alt="The garage as it was before 3.109.0, with the door tile">
+<img src="screenshots/living-room.png" width="49%" alt="A room page as it was before 3.110.0"> <img src="screenshots/garage.png" width="49%" alt="The garage as it was before 3.110.0, with the door tile">
 
-*The pictures show the layout before 3.109.0.*
+*The pictures show the layout before 3.110.0.*
 
-**A room, end to end.** Lights and sockets with real controls, its own sensors and
-its own cameras. The Garage has the door itself — press Open and the button turns red, counts
-the seconds and holds until the contact sensors show that the door has really moved.
+**A room, end to end.** Its lights and plugs with a switch each, its heating, its own sensors and
+its own cameras. The Garage has the door itself — press Open and the button turns red, and
+stays so until the contact sensors show that the door has really moved.
 
 <img src="screenshots/energy.png" width="860" alt="The Energy page as it was before 3.109.0">
 

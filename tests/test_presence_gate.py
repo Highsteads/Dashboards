@@ -2,12 +2,12 @@
 # -*- coding: utf-8 -*-
 # Filename:    test_presence_gate.py
 # Description: System Health shows a presence-gated device as out of contact while
-#              someone is away, instead of "unreachable". Stays "unreachable" when
-#              both are home, or when any presence reading is missing or unknown.
+#              someone is away. When both are home, or when any presence reading is
+#              missing or unknown, it is not answering like any other device.
 #              Mirrors Device Health Monitor's presence gate (same rule, same file).
-# Author:      CliveS & Claude Haiku 5.5
-# Date:        19-10-2026
-# Version:     1.0
+# Author:      CliveS & Claude Haiku 5.5; Claude Opus 5.6 (1.1)
+# Date:        23-12-2026
+# Version:     1.1 (3.110.0: "unreachable" is listed as not answering, and no error)
 
 import json
 from types import SimpleNamespace
@@ -63,8 +63,10 @@ def _presence(clive, jane):
 GATE = [{"id": QASHQAI, "presence_ids": [CLIVE, JANE], "name": "Qashqai"}]
 
 
-def _label(out, dev_id):
-    return next(d["error"] for d in out["in_error"] if d["id"] == dev_id)
+def _out(out, dev_id=QASHQAI):
+    """Is this device, which does not answer, taken to be out with somebody?"""
+    assert out["in_error"] == []
+    return next(d["usual"] == "away" for d in out["not_answering"] if d["id"] == dev_id)
 
 
 class TestRule:
@@ -104,46 +106,50 @@ class TestRule:
 
 
 class TestLabel:
-    """What the System Health page is told for the device while the household is out."""
+    """What the System Health page is told for the device while the household is out.
+    The words for it are the page's own (test_system_pages.mjs)."""
 
     def test_car_out_with_clive_reads_out_of_contact(self, monkeypatch, tmp_path):
         p = _page(monkeypatch, tmp_path, [_car()] + _presence("away", "home"), GATE)
-        out = p._device_health()
-        assert _label(out, QASHQAI) == AWAY_LABEL
+        assert _out(p._device_health()) is True
 
     def test_car_out_with_jane_reads_out_of_contact(self, monkeypatch, tmp_path):
         p = _page(monkeypatch, tmp_path, [_car()] + _presence("home", "away"), GATE)
-        assert _label(p._device_health(), QASHQAI) == AWAY_LABEL
+        assert _out(p._device_health()) is True
 
-    def test_the_raw_error_is_still_carried(self, monkeypatch, tmp_path):
-        p = _page(monkeypatch, tmp_path, [_car()] + _presence("away", "home"), GATE)
-        entry = next(d for d in p._device_health()["in_error"] if d["id"] == QASHQAI)
-        assert entry["error_state"] == "unreachable"
+    def test_any_other_error_stays_an_error_and_its_own_word_is_carried(self, monkeypatch, tmp_path):
+        def entry(clive):
+            p = _page(monkeypatch, tmp_path, [_car("timeout")] + _presence(clive, "home"), GATE)
+            out = p._device_health()
+            assert out["not_answering"] == []
+            return next((d["error"], d["error_state"]) for d in out["in_error"] if d["id"] == QASHQAI)
+        assert entry("away") == (AWAY_LABEL, "timeout")
+        assert entry("home") == ("timeout", "timeout")
 
     def test_both_home_stays_unreachable(self, monkeypatch, tmp_path):
         p = _page(monkeypatch, tmp_path, [_car()] + _presence("home", "home"), GATE)
-        assert _label(p._device_health(), QASHQAI) == "unreachable"
+        assert _out(p._device_health()) is False
 
     def test_a_missing_presence_device_stays_unreachable(self, monkeypatch, tmp_path):
         p = _page(monkeypatch, tmp_path, [_car(), _dev(CLIVE, "Presence - Clive",
                                                        states={"presence": "away"})], GATE)
-        assert _label(p._device_health(), QASHQAI) == "unreachable"
+        assert _out(p._device_health()) is False
 
     def test_an_unknown_presence_value_stays_unreachable(self, monkeypatch, tmp_path):
         p = _page(monkeypatch, tmp_path, [_car()] + _presence("away", ""), GATE)
-        assert _label(p._device_health(), QASHQAI) == "unreachable"
+        assert _out(p._device_health()) is False
 
     def test_an_ungated_device_keeps_its_label(self, monkeypatch, tmp_path):
         other = _dev(8001, "Garage Light", error="unreachable")
         p = _page(monkeypatch, tmp_path, [other] + _presence("away", "away"), GATE)
-        assert _label(p._device_health(), 8001) == "unreachable"
+        assert _out(p._device_health(), 8001) is False
 
     def test_no_presence_file_changes_nothing(self, monkeypatch, tmp_path):
         p = _page(monkeypatch, tmp_path, [_car()] + _presence("away", "away"))
-        assert _label(p._device_health(), QASHQAI) == "unreachable"
+        assert _out(p._device_health()) is False
 
     def test_a_broken_presence_file_changes_nothing(self, monkeypatch, tmp_path):
         p = _page(monkeypatch, tmp_path, [_car()] + _presence("away", "away"),
                   raw="{not json")
-        assert _label(p._device_health(), QASHQAI) == "unreachable"
+        assert _out(p._device_health()) is False
         assert p.logger.error.called

@@ -4,9 +4,9 @@
 # Description: The System Health page's server side: Mac vitals, storage, services
 #              and the device-health census.
 #              Split out of plugin.py in v3.32.0; Plugin inherits it.
-# Author:      CliveS & Claude Opus 5.5
-# Date:        23-09-2026
-# Version:     1.0
+# Author:      CliveS & Claude Opus 5.5; Claude Opus 5.6 (1.1)
+# Date:        23-12-2026
+# Version:     1.1 (F-173: what does not answer; F-174: what is marked not used)
 
 try:
     import indigo
@@ -20,6 +20,9 @@ import shutil
 import time
 from datetime import datetime, timezone
 
+from dash_util import as_bool01
+from plugs_mixin import plug_answering
+
 # Presence gate, shared with Device Health Monitor. A device that leaves with the
 # household (the car battery monitor drops off the network whenever the car is
 # driven) is out of contact while someone is away, so the page says that rather
@@ -31,6 +34,10 @@ PRESENCE_GATED_FILE = os.path.expanduser(
 )
 PRESENCE_STATES     = ("home", "away")
 AWAY_WITH_HOUSEHOLD = "out of contact while someone is away"
+
+# The word some plugins put in errorState for a device they cannot reach (ShellyDirect,
+# Shelly Gen 1). On every page that is "not answering" and no error (DashTile.unknownReason).
+OUT_OF_REACH = "unreachable"
 
 
 def parse_presence_gated(data):
@@ -144,6 +151,9 @@ class HealthMixin:
             # Info.plist, which is what Indigo shows (v3.25.0) — the constant can lag it.
             "plugin_version": getattr(self, "pluginVersion", None) or "",
             "go2rtc":         bool(go2 is not None and go2.poll() is None),
+            # Up at this moment is not the whole answer: one that keeps stopping
+            # is up now and then (F-136).
+            "go2rtc_failing": bool(getattr(self, "_go2rtc_failing", False)),
             "proxy":          bool(px is not None),
             "cameras":        len(self.cameras),
         }
@@ -498,11 +508,51 @@ class HealthMixin:
                 states.append(None)
         return presence_gate_away(states)
 
+    def _machines_off(self):
+        """{plug id: is its machine off?} for each plug whose machine is followed.
+        A room's `appliances` in Settings pair the two: a meter, and the device
+        that follows the machine's cycle. A fridge has a health and no cycle, so
+        its plug is not among them."""
+        off, extras = {}, getattr(self, "room_extras", None)
+        for room in (extras.values() if isinstance(extras, dict) else ()):
+            for one in ((room.get("appliances") if isinstance(room, dict) else None) or ()):
+                try:
+                    follows = indigo.devices[int(one["cycleId"])]
+                    cycle = str(follows.states.get("cycleState") or "").strip().lower()
+                    if follows.enabled and cycle:
+                        off[int(one["monitorId"])] = cycle != "running"
+                except Exception:
+                    continue
+        return off
+
+    def _usual_silence(self, dev, gated, machines):
+        """Why it is no news that a device does not answer, or "":
+        "away"     it is out with somebody;
+        "machine"  a plug that goes off at the wall with what it feeds: its
+                   machine is followed and is not running, or its plugin has been
+                   told that it may be offline (Shelly Direct's Suppress Offline
+                   Alerts, which is there for such a plug);
+        "told"     anything else whose plugin has been told so.
+        A plug should answer in the middle of a wash, and one that must stay on
+        always should."""
+        if self._household_away(dev.id, gated):
+            return "away"
+        off = machines.get(dev.id)
+        try:
+            told = as_bool01((dev.globalProps.get(dev.pluginId) or {}).get("suppress_offline_alerts")) == 1
+        except Exception:
+            told = False
+        if off is False or not (off or told) or dev.id in self._must_stay_on():
+            return ""
+        plug = dev.__class__.__name__ == "RelayDevice" and self._classify_device(dev) != "light"
+        return "machine" if off or plug else "told"
+
     def _device_health(self):
         """Per-device alerts + per-plugin census, computed over the live IOM.
-        'In error' uses dev.errorState (the reliable liveness signal); 'quiet'
-        uses lastChanged age (not a true comms probe — framed as such on the
-        page) with a configurable threshold."""
+        'In error' uses dev.errorState; 'not answering' is a device that its
+        plugin cannot reach, with errorState empty or saying no more than that,
+        as the pages read it (F-173); 'quiet' uses lastChanged age (not a true
+        comms probe — framed as such on the page) with a configurable threshold."""
         try:
             stale_hours = int(self.pluginPrefs.get("healthStaleHours", 48) or 48)
         except (TypeError, ValueError):
@@ -510,10 +560,11 @@ class HealthMixin:
         low_batt_pct = self._low_battery_threshold()
 
         now = indigo.server.getTime()
-        in_error, stale = [], []
+        in_error, silent, stale = [], [], []
         census = {}
         gated = self._presence_gated_map()
-        total = enabled = 0
+        machines = self._machines_off()
+        total = enabled = not_used = 0
         # len() and iteration disagree: iteration skips unconfigured devices
         # (measured 209 vs 211 here). Publish both so the page can show the gap.
         try:
@@ -523,6 +574,7 @@ class HealthMixin:
 
         for d in indigo.devices:
             if self._not_used(d):
+                not_used += 1
                 continue
             total += 1
             is_on = bool(d.enabled)
@@ -539,10 +591,19 @@ class HealthMixin:
             # is off on purpose, its states are frozen, and one disabled with a
             # flat battery or an error sat on the attention page for good.
             es = (d.errorState or "").strip()
-            if is_on and es:
+            if is_on and es and es.lower() != OUT_OF_REACH:
                 label = AWAY_WITH_HOUSEHOLD if self._household_away(d.id, gated) else es
                 in_error.append({"id": d.id, "name": d.name, "plugin": pid,
                                  "error": label, "error_state": es})
+            elif is_on and not plug_answering(d):
+                last = None
+                try:
+                    if 0 <= (now - d.lastChanged).total_seconds() < 366 * 86400:
+                        last = d.lastChanged.timestamp()
+                except Exception:
+                    pass
+                silent.append({"id": d.id, "name": d.name, "plugin": pid, "last": last,
+                               "usual": self._usual_silence(d, gated, machines)})
 
             bl, alarm = self._battery_pct(d)
 
@@ -587,6 +648,7 @@ class HealthMixin:
                             "pluginEnabled": plugin_enabled})
 
         in_error.sort(key=lambda x: x["name"].lower())
+        silent.sort(key=lambda x: (bool(x["usual"]), x["name"].lower()))
         told = {}
         low_batt = self._low_batteries(low_batt_pct, told)
         stale.sort(key=lambda x: -x["age_hours"])
@@ -594,6 +656,7 @@ class HealthMixin:
 
         return {
             "total":        total,
+            "not_used":     not_used,
             "known":        known,
             "enabled":      enabled,
             "disabled":     total - enabled,
@@ -601,6 +664,7 @@ class HealthMixin:
             "low_batt_pct": low_batt_pct,
             "low_batt_history": told.get("history", True),
             "in_error":     in_error[:50],
+            "not_answering": silent,
             "low_battery":  low_batt[:50],
             "stale":        stale[:30],
             "stale_count":  len(stale),

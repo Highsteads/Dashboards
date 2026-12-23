@@ -19,10 +19,13 @@
 #              plug_costs.json in the plugin's Preferences folder; after that
 #              only today is read from the history on each request. All of it
 #              runs off the dispatch path, on its own lane.
+#
+#              Also here: the things that must stay on, which the pages give
+#              no switch (3.110.0, stay_on.py).
 #              Plugin inherits this.
-# Author:      CliveS & Claude Opus 5.5
-# Date:        08-11-2026 19:45
-# Version:     1.1
+# Author:      CliveS & Claude Opus 5.6
+# Date:        23-12-2026
+# Version:     1.2
 
 try:
     import indigo
@@ -37,6 +40,8 @@ from datetime import date, datetime, timedelta, timezone
 
 import device_cost as C
 import history_db as _history_db
+import stay_on as S
+from dash_util import is_lock
 
 PLUGS_TTL = 300                 # the page asks every 5 minutes
 PLUGS_WAIT = 0.15               # the page asks again: nobody else need wait for a first build
@@ -274,14 +279,63 @@ class PlugsMixin:
         return sorted(({"id": i, "name": n} for i, n in found.items()),
                       key=lambda x: x["name"].lower())
 
-    @staticmethod
-    def _plug_room(dev):
+    # ---- what must stay on (3.110.0) --------------------------------------
+
+    def _stay_on_rows(self, devices=None):
+        """[(id, name, True when the device says so itself)] for all that
+        Settings can mark as having to stay on: every plug and switch, and
+        every meter that has no switch. A lock is neither. A meter that feeds
+        others is a circuit's, and so is no one thing's."""
+        feeding = set(self._fed_by().values())
+        rows = []
+        for dev in (indigo.devices if devices is None else devices):
+            try:
+                kind, type_id = dev.__class__.__name__, dev.deviceTypeId or ""
+                if self._not_used(dev):
+                    continue
+                if kind == "RelayDevice":
+                    if is_lock(dev):
+                        continue
+                    itself = S.plug_says_so(dev.name, type_id, self._has_word(dev.name, self._LIGHT_WORDS))
+                elif kind in ("SensorDevice", "Device") and dev.pluginId \
+                        and C.meter_for(dev.pluginId, dev.states.keys(), type_id):
+                    itself = type_id not in S.CIRCUIT_METERS and dev.id not in feeding
+                else:
+                    continue
+                rows.append((dev.id, dev.name, itself))
+            except Exception:
+                continue
+        return rows
+
+    def _must_stay_on(self):
+        """The device ids config.js gives the pages, lowest first. Asked in
+        startup and every 30 seconds, so it never raises: while the devices
+        cannot be listed, what was said last stands, because an empty list
+        would hand a freezer its switch back."""
+        said = S.choices((getattr(self, "cfg_store", None) or {}).get("mustStayOn"))
         try:
-            if dev.folderId and dev.folderId in indigo.devices.folders:
-                return indigo.devices.folders[dev.folderId].name
+            self._stay_on_seen = self._stay_on_rows()
+        except Exception as exc:
+            self.logger.debug(f"[Settings] what must stay on: the devices could not be listed ({exc})")
+        return S.settled(getattr(self, "_stay_on_seen", ()), said)
+
+    def _stay_on_choices(self, devices):
+        """[{id, name, itself}] by name, for the tick boxes in Settings."""
+        try:
+            return sorted(({"id": i, "name": n, "itself": itself} for i, n, itself in self._stay_on_rows(devices)),
+                          key=lambda x: x["name"].lower())
+        except Exception as exc:
+            self.logger.warning(f"[Settings] could not list what must stay on ({exc})")
+            return []
+
+    def _plug_room(self, dev):
+        """The room a plug is in: its folder, where Settings says that the
+        folder is a room, else "". A plugin's own folder is none (F-145)."""
+        try:
+            name = indigo.devices.folders[dev.folderId].name if dev.folderId else ""
+            return name if name in self._room_folders() else ""
         except Exception:
-            pass
-        return ""
+            return ""
 
     # ---- the ledger of finished days --------------------------------------
 

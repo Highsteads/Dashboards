@@ -5,12 +5,14 @@
  *              manager's status and plan, the weather file, rooms.json): no
  *              DOM, no fetch, and no clock of their own for anything shown
  *              (the page passes nowMs). They give plain data and plain words,
- *              never HTML, so the page escapes what it draws.
+ *              never HTML, so the page escapes what it draws. One gives HTML,
+ *              its words escaped: roomTile, the tile of a room, because Home
+ *              and Every room (menu.html?g=rooms) draw the same one.
  *
  *              No rule is written twice. What is open is Night check's rule
  *              (nightcheck-view.js), a room's state the floor plan's
  *              (floorplan-view.js), the battery's steps the plan page's
- *              (plan-view.js), a radiator's heat the tile's (DashTile), and
+ *              (plan-view.js), a radiator's heat its card's (DashTile), and
  *              the functions that came from index.html are here as they were.
  *
  *              Needs, loaded first: dashboards-action.js, dashboards-controls.js,
@@ -70,6 +72,13 @@
         const andJoin = list => list.length > 1 ? list.slice(0, -1).join(", ") + " and " + list[list.length - 1] : (list[0] || "");
         // Name them while the list is short enough to read at a glance.
         const named = (names, k) => (names && names.length === k && k <= 3) ? names : null;
+        // A freezer or a router that must stay on (Settings), and is off.
+        const stopped = dev.stopped || [];
+        if (stopped.length) {
+            const one = stopped.length === 1;
+            out.push({ level: "bad", href: "active.html", title: one ? `${stopped[0]} is off` : `${stopped.length} things that must stay on are off`,
+                detail: one ? "It must stay on." : named(stopped, stopped.length) ? andJoin(stopped) + "." : "What's on has the list." });
+        }
         if (errors) {
             const nm = named(dev.errNames, errors);
             out.push({ level: "bad", href: "system-health.html",
@@ -82,7 +91,7 @@
             const worst = (feed.rows || []).filter(x => x.level === "error" && !x.muted)[0];
             out.push({ level: "bad", href: "alerts.html",
                 title: `${n(logErrs, "error", "errors")} in the Indigo log`,
-                detail: worst ? `${worst.source}: ${String(worst.message || "").slice(0, 110)}` : "Alerts has the detail." });
+                detail: worst ? `${worst.source}: ${cutShort(worst.message, 110)}` : "Alerts has the detail." });
         }
         // The camera service itself first: when go2rtc is down, or the health
         // summary has stopped being written, there is no per-camera answer.
@@ -104,6 +113,16 @@
             out.push({ level: "bad", href: "cameras.html",
                 title: offline.length === 1 ? `The ${joined} camera is not answering` : `${n(offline.length, "camera", "cameras")} are not answering`,
                 detail: offline.length === 1 ? "No picture for the last three tries." : joined + "." });
+        }
+        // Out of reach is not a failure, and can wait: a monitor in a car says
+        // so whenever the car is out. Its own tile says "Not answering" too.
+        // Not so a lock, a radiator or a thing that must stay on.
+        const away = dev.away || 0;
+        if (away) {
+            const nm = named(dev.awayNames, away);
+            out.push({ level: dev.awayGrave ? "bad" : "warn", href: "system-health.html",
+                title: nm && away === 1 ? `${nm[0]} is not answering` : `${away} devices are not answering`,
+                detail: nm && away > 1 ? andJoin(nm) + "." : "System health has the detail." });
         }
         if (lowBatt) {
             const nm = named(dev.lowNames, lowBatt);
@@ -254,6 +273,13 @@
     /* ── small words ───────────────────────────────────────────────── */
     const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
     const numberWord = n => (n >= 0 && n < WORDS.length ? WORDS[n] : String(n));
+    /* A long line cut at a word, with a mark that it was cut. */
+    function cutShort(text, most) {
+        const t = String(text || "").replace(/\s+/g, " ").trim();
+        if (t.length <= most) return t;
+        const at = t.lastIndexOf(" ", most - 1);
+        return t.slice(0, at > most / 2 ? at : most - 1).replace(/[\s,;:.'"(\u2013\u2014-]+$/, "") + "\u2026";
+    }
     const cap = s => { s = String(s || ""); return s.charAt(0).toUpperCase() + s.slice(1); };
     const joinAnd = l => (l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " and " + l[l.length - 1]);
     const finite = v => (v == null || v === "" || typeof v === "boolean" || !isFinite(Number(v)) ? null : Number(v));
@@ -344,6 +370,9 @@
         return out.join(" ");
     }
 
+    /* The plugin is being restarted and this page has had no list yet: it is
+       back in seconds, so the page says that at once (F-192). */
+    function restarting(night) { return !!night.restarting && !night.fromCache && !(night.lastGoodMs > 0); }
     /* Has the device list stopped coming (Night check's rule)? */
     function listStopped(night) {
         if (night.fromCache) return true;
@@ -364,6 +393,9 @@
     const COUNTS_ALL = "Every door and window is counted for now, because the choice made on Night check could not be read.";
     function shutSentence(night, siteName) {
         const NC = window.NightCheckView;
+        if (restarting(night)) {
+            return { kind: "stopped", title: "The dashboard is restarting.", told: [], note: "This page will fill in by itself." };
+        }
         if (neverCame(night)) {
             return { kind: "stopped", title: "Cannot tell: no reading yet.", told: [],
                      note: "The house has not sent its readings since this page was opened. Still asking." };
@@ -434,23 +466,39 @@
         }).filter(d => d.enabled !== false);
     }
 
-    /* "Two radiators are heating.", by the Heating page's "Calling for heat"
-       rule. A radiator that cannot be read is never counted as not heating
-       without saying so. '' where there is no zoned heating. */
-    function heatingWords(devices, roomsJson, nowMs) {
-        const zones = heatingZones(devices, roomsJson);
+    /* "Two radiators are heating.", counted as the Heating page counts them. A
+       radiator that cannot be read is never counted as not heating without
+       saying so. A floor's own thermostat (notRoomTemp) is no radiator, unless
+       that is all there is, and is told of by its name while it is on. '' where
+       there is no zoned heating. */
+    function heatingWords(devices, roomsJson, nowMs, notRoomTemp) {
+        const floors = new Set((notRoomTemp || []).map(Number)), all = heatingZones(devices, roomsJson);
+        const rads = all.filter(d => !floors.has(Number(d.id))), zones = rads.length ? rads : all;
         if (!zones.length) return { text: "", calling: null };
         const Z = window.DashTile.zone;
-        const live = zones.filter(d => !Z.notLive(d) && !Z.stale(d, nowMs));
-        if (!live.length) return { text: "Cannot tell if any radiator is heating.", calling: null };
-        const n = live.filter(d => Z.heating(d, nowMs)).length;
-        const silent = zones.length - live.length;
-        let text = n === 0 ? "No radiators are heating."
-            : cap(numberWord(n)) + (n === 1 ? " radiator is heating." : " radiators are heating.");
-        if (silent) text += " " + cap(numberWord(silent)) + (silent === 1 ? " radiator is" : " radiators are") + " not answering.";
-        return { text, calling: n };
+        const live = zones.filter(d => !Z.notLive(d) && !Z.stale(d, nowMs)), n = live.filter(d => Z.heating(d, nowMs)).length, cold = live.some(d => Z.cooling(d));
+        const old = zones.filter(d => Z.unmeasured(d, nowMs)).length, gone = zones.length - live.length - old;
+        // A house with thermostats on its walls and no valves is told of those.
+        const valves = zones.some(d => Z.valve(d)), what = valves ? " radiator" : " thermostat";
+        const tell = (k, one, more) => (k ? " " + cap(numberWord(k)) + what + (k === 1 ? " " + one : "s " + more) : "");
+        let text = !live.length ? (valves ? "Cannot tell if any radiator is heating." : "Cannot tell if the heating is running.")
+            : !valves ? (n ? "The heating is running." : cold ? "" : "The heating is not running.") : n ? tell(n, "is heating.", "are heating.").trim() : "No radiators are heating.";
+        if (cold) text = (text + " The cooling is running.").trim();
+        if (live.length) text += tell(gone, "is not answering.", "are not answering.") + tell(old, "has sent no temperature for hours.", "have sent no temperature for hours.");
+        const on = all.filter(d => !zones.includes(d) && Z.heating(d, nowMs)).map(d => Z.named(d));
+        if (on.length) text += " " + cap(joinAnd(on)) + (on.length > 1 ? " are on." : " is on.");
+        return { text, calling: live.length ? n : null };
     }
 
+    /* A room in a sentence: "in the Kitchen", "in Bedroom 2", "on the Drive",
+       "upstairs". */
+    function inRoom(name) {
+        const n = String(name || "").trim();
+        if (/^(up|down)stairs$|^(out|in)(side|doors)$/i.test(n)) return n.toLowerCase();
+        const bare = /\d$/.test(n) || /['\u2019]s?\s/.test(n) || /^the\s/i.test(n);
+        const on = /\b(drive(way)?|patio|landing|terrace|balcony|deck(ing)?|lawn|roof)$/i.test(n);
+        return (on ? "on " : "in ") + (bare ? "" : "the ") + n;
+    }
     /* The sentence and the line under it. night: {devices, setup, asking, unread,
        lastGoodMs, fromCache, down, nowMs}; parts: {siteName, rooms, weather, devices,
        roomsJson}. */
@@ -462,9 +510,9 @@
                       calling: null, href: "nightcheck.html" };
         const say = (t, b) => line.push(b ? { t, b: true } : { t });
         const gap = () => { if (line.length) say(" "); };
-        if (s.note) say(s.note);
         // Readings that have stopped make the rest of the line old as well.
-        if (s.kind === "stopped" || s.kind === "waiting") return out;
+        if (s.kind === "stopped" || s.kind === "waiting") { if (s.note) say(s.note); return out; }
+        if (s.note) say(s.note);
 
         const counted = (parts.rooms || []).filter(r => r.temp != null && !r.marked && !r.outside && !r.unheated);
         if (counted.length) {
@@ -486,12 +534,21 @@
             }
             say(".");
         }
-        const heat = heatingWords(night.devices, parts.roomsJson, night.nowMs);
+        const heat = heatingWords(night.devices, parts.roomsJson, night.nowMs, (window.INDIGO_CONFIG || {}).notRoomTemp);
         out.calling = heat.calling;
         if (heat.text) { gap(); say(heat.text); }
         const fire = fireHeaterChip(night.devices, parts.roomsJson);
         if (fire) { gap(); say(fire.text.replace(" \u00b7 ", ", using ") + "."); }
-        return out;
+        return waterFirst(out, (parts.rooms || []).filter(r => r.wet));
+    }
+    /* Water on a floor is said before every door: "Everything is shut and
+       locked." over a wet floor reads as all is well. plain: the same answer
+       without it, for a page that says it in words of its own. */
+    function waterFirst(a, wet) {
+        if (!wet.length) return a;
+        const doors = a.kind === "site" ? [] : [{ t: a.title }].concat(a.line.length ? [{ t: " " }] : []);
+        return Object.assign({}, a, { plain: a, title: "Water was found " + joinAnd(wet.map(r => inRoom(r.name))) + ".", line: doors.concat(a.line),
+                                      href: wet.length === 1 ? wet[0].href : "menu.html?g=rooms" });
     }
 
     /* ── the line over the sentence ────────────────────────────────── */
@@ -550,11 +607,21 @@
         const named = new Set((told || []).map(Number));
         const devices = src.devices || null;
         const low = (src.battery && src.battery.items) || [];
-        let counts = null;
+        let counts = null, listed = new Set();
         if (devices) {
-            const bad = devices.filter(d => d.enabled !== false && String(d.errorState || "") !== ""
-                && !named.has(Number(d.id)));
-            counts = { errors: bad.length, errNames: bad.map(d => String(d.name || "")), errIds: bad.map(d => d.id),
+            const T = window.DashTile, grave = d => T.mustStayOn(d) || T.isLock(d) || /Thermostat/.test(String(d.class || ""));
+            const why = d => T.unknownReason(d, src.devicesAt), inRed = new Set((src.quiet || []).filter(d => d.red).map(d => Number(d.id)));
+            // One that must not be missed counts whether or not its plugin calls it an error, and so
+            // does a door, a window or a fridge that has gone quiet: its room is red for it.
+            const lost = d => inRed.has(Number(d.id)) && !!why(d);
+            const bad = devices.filter(d => d.enabled !== false && !named.has(Number(d.id)) && (String(d.errorState || "") !== ""
+                || lost(d) || (grave(d) && why(d) === "not answering")));
+            const away = bad.filter(d => lost(d) || why(d) === "not answering");
+            const failed = bad.filter(d => !away.includes(d));
+            const stopped = devices.filter(d => d.enabled !== false && !d.checking && T.mustStayOn(d) && !why(d) && T.state(d.onState) === false);
+            listed = new Set(bad.map(d => Number(d.id)));
+            counts = { stopped: stopped.map(d => String(d.name || "")), errors: failed.length, errNames: failed.map(d => String(d.name || "")), errIds: failed.map(d => d.id),
+                       away: away.length, awayNames: away.map(d => String(d.name || "")), awayGrave: away.some(d => lost(d) || grave(d)),
                        lowBatt: low.length, lowPct: src.battery && src.battery.threshold,
                        lowPast: !(src.battery && src.battery.history === false),
                        lowNames: low.map(x => String(x.name || "")) };
@@ -596,7 +663,7 @@
         const notes = [];
         if (checked.length) notes.push((items.length ? "Checked " : "Nothing out of the ordinary in ") + joinAnd(checked) + ".");
         if (unchecked.length) notes.push("Not checked just now: " + joinAnd(unchecked.map(u => u.name)) + ".");
-        const quiet = quietWords((src.quiet || []).filter(d => !named.has(Number(d.id))));
+        const quiet = quietWords((src.quiet || []).filter(d => !named.has(Number(d.id)) && !listed.has(Number(d.id))));
         if (quiet) notes.push(quiet);
         const n = items.length;
         const others = !n ? "" : n + (named.size ? " other" : "") + (n === 1 ? " thing" : " things") + " to look at";
@@ -619,7 +686,7 @@
     }
     function kindOf(i) {
         const byPage = { "system-health.html": /battery|batteries/i.test(i.title) ? "battery" : "error",
-                         "alerts.html": "log", "cameras.html": "camera" };
+                         "alerts.html": "log", "cameras.html": "camera", "active.html": "off" };
         return byPage[i.href] || "unusual";
     }
 
@@ -875,7 +942,7 @@
     function lightNames(def, byId, roomName) {
         const openLoop = new Set(def.openLoop || []);
         return (def.lights || []).filter(id => !openLoop.has(id)).map(id => byId[id])
-            .filter(d => d && !window.DashTile.unknownReason(d) && window.DashTile.state(d.onState) === true)
+            .filter(d => d && !window.FloorPlanView.isFan(d) && !window.DashTile.unknownReason(d) && window.DashTile.state(d.onState) === true)
             .map(d => {
                 let n = String(d.name || "");
                 if (n.toLowerCase().startsWith(roomName.toLowerCase() + " ")) n = n.slice(roomName.length + 1);
@@ -890,54 +957,92 @@
         }
         return n + (n === 1 ? " light on" : " lights on");
     }
-    function openText(names) {
-        let w = window.FloorPlanView.openWords(names);
-        if (/^a /.test(w) && w.indexOf(" and ") < 0) w = w.slice(2);
-        return cap(w);
+    /* inside: none of them counts in "everything is shut", so a door says
+       which kind it is. */
+    function openText(names, inside) {
+        const w = window.FloorPlanView.openWords(names, inside);
+        return cap(w.indexOf(" and ") < 0 ? w.replace(/^an? /, "") : w);
     }
 
+    /* "Hall Router Plug" on the Hall's own card. */
+    function bare(device, room) {
+        const n = String(device || "").trim(), own = n.toLowerCase().startsWith(room.toLowerCase() + " ") ? n.slice(room.length + 1) : n;
+        return cap(own.replace(/\s+plug$/i, "").trim() || own);
+    }
     function roomOne(name, def, byId, opts) {
         const FP = window.FloorPlanView, T = window.DashTile;
         const o = { room: name, notRoomTemp: opts.notRoomTemp || [], now: opts.nowMs };
         const s = FP.summarise(def, byId, o);
-        const rt = FP.airSources(def, byId, o).rt;
+        const airs = FP.airSources(def, byId, o), rt = airs.rt;
         const outside = OUTDOOR.test(name);
         const radiators = (def.radiators || []).length > 0;
         const plugs = (def.plugs || []).map(id => byId[id]).filter(d => d && d.enabled !== false);
-        const quietPlugs = plugs.filter(d => T.unknownReason(d));
-        const plugsOn = plugs.filter(d => !T.unknownReason(d) && T.state(d.onState) === true).length;
-        const silent = s.unread + quietPlugs.length;
+        const now = opts.nowMs, runs = d => !T.unknownReason(d, now) && T.state(d.onState) === true;
+        const plugsOn = plugs.filter(runs).length;
+        const fansOn = (def.lights || []).concat(def.switches || []).map(id => byId[id]).filter(d => d && d.enabled !== false && FP.isFan(d) && runs(d)).length;
+        // What cannot be read. A plug that is off with its machine is as it is
+        // meant to be: the room's own page says so, and it is no news here.
+        const deadPlugs = plugs.filter(d => T.unknownReason(d, now) && !T.isLock(d) && !T.withMachine(T.quiet(d, now), T.mustStayOn(d)) && !s.mute.some(x => x.d === d));
+        // One that answers and has sent no figure yet is not one of them.
+        const blank = s.mute.filter(x => !x.sure && x.blank && !T.quiet(x.d, now));
+        const mute = s.mute.filter(x => !blank.includes(x)).concat(deadPlugs.map(d => ({ d })));
         // Those their own plugin does not count as a fault: the list of things
-        // to look at says so of each, and the room is not red for them.
-        const quiet = ROOM_READS.flatMap(k => def[k] || []).map(id => byId[id])
-            .filter(d => d && d.enabled !== false && !String(d.errorState || "").trim() && T.unknownReason(d));
-        const silentText = silent === 1 ? (quietPlugs.length === 1 ? "A plug is not answering" : "A device is not answering")
-            : silent + " devices not answering";
+        // to look at says so of each, and the room is not red for them. Nor for
+        // what is only out of reach, which is amber there, unless it is a lock, a
+        // thing that must stay on, or a window or door that counts.
+        // A freezer's door counts always, as it does on the room's own page.
+        const among = (key, d) => (def[key] || []).map(Number).includes(Number(d.id));
+        const inside = id => !!opts.outside && !opts.outside.has(Number(id)) && !T.keepsCold((byId[id] || {}).name);
+        const opens = d => among("windows", d) || ((among("motion", d) || among("sensors", d)) && FP.sensorKind(d) === "open");
+        const grave = d => T.mustStayOn(d) || T.isLock(d) || (opens(d) && !inside(d.id));
+        const quiet = [...new Set(ROOM_READS.flatMap(k => def[k] || []).map(id => byId[id]).concat(s.mute.map(x => x.d)))]
+            .filter(d => d && d.enabled !== false && T.unknownReason(d, now) && !String(d.errorState || "").trim());
+        const canWait = x => { const q = x.sure ? null : T.quiet(x.d, now); return !!q && !grave(x.d) && (!q.fault || q.later); };
+        const loud = mute.some(x => !canWait(x));
+        const silentText = mute.length === 1 ? (deadPlugs.length ? "A plug is not answering" : "A device is not answering")
+            : mute.length + " devices not answering";
         // Only what the sentence at the top counts is a fault when open: a
         // bathroom or cupboard door is said in plain words, further on, and
         // not at all beside one ("a door open, door open").
-        const inner = (def.windows || []).concat(def.motion || []).map(Number).filter(id => opts.outside && !opts.outside.has(id));
-        const within = s.open.filter((n, i) => inner.includes(Number(s.openIds[i])));
-        const outward = s.open.filter((n, i) => !inner.includes(Number(s.openIds[i])));
+        const doorOf = id => (def.doors || []).some(x => x && Number(x.deviceId || x.statusContactId) === Number(id));
+        const counts = s.open.map((n, i) => doorOf(s.openIds[i]) || !inside(s.openIds[i]));
+        const within = s.open.filter((n, i) => !counts[i]), outward = s.open.filter((n, i) => counts[i]);
         const states = [];
         const add = (text, tone) => states.push({ text, tone: tone || "" });
         if (s.wet) add("Water found", "bad");
         if (outward.length) add(openText(outward), "bad");
-        if (silent > quiet.length) add(silentText, "bad");
+        if (s.unlocked.length) add(s.unlocked.length === 1 ? "Door unlocked" : s.unlocked.length + " doors unlocked", "bad");
+        if (s.jammed.length) add(s.jammed.length === 1 ? "Lock jammed" : s.jammed.length + " locks jammed", "bad");
+        if (s.stopped.length) add(s.stopped.length === 1 ? bare(s.stopped[0].name, name) + (T.words.isAre(bare(s.stopped[0].name, name)) === "are" ? " are off" : " is off") : s.stopped.length + " things off that must stay on", "bad");
+        if (loud) add(silentText, "bad");
+        if (s.needsLook.length) add(s.needsLook.length === 1 ? cap(s.needsLook[0]) + (T.words.isAre(s.needsLook[0]) === "are" ? " need a look" : " needs a look") : s.needsLook.length + " appliances need a look", "bad");
+        // One of several radiators that cannot be read is as red as an only one.
+        const parts = s.parts ? s.parts.map(p => ({ name: p.name, temp: p.temp, text: p.temp == null ? "not reading" : deg(p.temp) + "\u00b0" })) : null;
+        const partsText = !parts ? "" : s.parts.some(p => p.valve === false) ? joinAnd(s.parts.map((p, i) => parts[i].text + (p.valve === false ? " at thermostat" : " at radiator")))
+            : joinAnd(parts.map(p => p.text)) + " at radiators";
+        const partDead = !!parts && s.parts.some(p => p.temp == null && !p.blank);
+        if (partDead) add(cap(partsText), "bad");
         if (s.fire) add(/fire/i.test(s.fire) ? "Fire on" : s.fire + " on", "on");
         if (s.lightsOn) add(lightsText(s, def, byId, name, outside), "on");
-        if (silent && silent <= quiet.length) add(silentText);
+        if (fansOn) add(fansOn === 1 ? "Fan on" : fansOn + " fans on", "on");
+        if (mute.length && !loud) add(silentText);
+        if (blank.length && !mute.length && !rt) add("No temperature reading");
         if (s.heating) add("Heating");
+        if (s.cooling) add("Cooling");
         if (s.moving) add("Movement");
-        if (within.length && !outward.length) add(openText(within));
+        if (within.length && !outward.length) add(openText(within, true));
         if (plugsOn) add(plugsOn === 1 ? "1 plug on" : plugsOn + " plugs on", "on");
-        const parts = s.parts ? s.parts.map(p => ({ name: p.name, temp: p.temp, text: p.temp == null ? "not reading" : deg(p.temp) + "\u00b0" })) : null;
-        if (parts) add(joinAnd(parts.map(p => p.text)) + " at radiators");
+        if (parts && !partDead) add(partsText);
         const sensed = (def.motion || []).length || (def.sensors || []).length || (def.windows || []).length;
-        // Nothing else to say: what the grey of the figure beside it means.
+        // Nothing else to say: what the grey of the figure beside it means, or
+        // what else is on. Only then that nothing is.
         const from = s.temp != null && rt ? rt.from : "";
         const saysRadiator = !states.length && from === "radiator";
-        if (!states.length) add(saysRadiator ? "At radiator" : sensed && !outside ? "Quiet" : "All off");
+        const tv = s.playing.find(d => !T.makesSound(d.name));
+        const going = tv ? bare(tv.name, name) + " on" : s.playing.length ? "Sound on" : s.running.length ? cap(s.running[0]) + " running"
+            : s.switchesOn.length > 1 ? s.switchesOn.length + " switches on" : s.switchesOn.length ? cap(s.switchesOn[0]) + " on" : "";
+        if (saysRadiator) add("At radiator");
+        else if (!states.length) add(going || (sensed && !outside ? "Quiet" : "All off"), going ? "on" : "");
         // The first two, what is on before what is not, so that the mark at the
         // front of the line stands beside the thing it means.
         const rank = x => (x.tone === "bad" ? 0 : x.tone === "on" ? 1 : 2);
@@ -946,13 +1051,13 @@
             name, href: "room.html?room=" + encodeURIComponent(name),
             temp: s.temp, tempText: s.temp == null ? "" : deg(s.temp) + "\u00b0", tempFrom: from,
             marked: from === "radiator", saysRadiator, atRadiators: parts, outside,
-            unheated: UNHEATED.test(name) && !radiators,
+            unheated: UNHEATED.test(name) && !radiators, wet: !!s.wet,
             states: shown.map((x, i) => ({ text: i ? lower(x.text) : x.text, tone: x.tone })), fault: states.some(x => x.tone === "bad"),
             // Something is on, marked once at the front of the line; a fault
             // is the first thing said, in its own colour, and takes no mark.
             on: shown.some(x => x.tone === "on") && shown[0].tone !== "bad",
             say: shown.map((x, i) => (i ? lower(x.text) : x.text)).join(", "),
-            quiet: quiet.map(d => ({ id: d.id, name: d.name })),
+            quiet: quiet.map(d => ({ id: d.id, name: d.name, red: mute.some(x => x.d === d && !canWait(x)) })),
         };
     }
     const lower = s => (/^[A-Z][a-z]/.test(s) || /^A /.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
@@ -968,6 +1073,38 @@
         const said = news || (r.tempText ? null : r.states[0]);
         const words = !said ? "" : r.tempText ? lower(said.text) : cap(said.text);
         return { text: [r.tempText, words].filter(Boolean).join(", "), bad: !!(news && news.tone === "bad") };
+    }
+
+    /* What may be drawn before the house has answered, from the list the last
+       page in this tab left: the devices but for its doors, windows and locks,
+       whose reading is not given on, and rooms.json without the garage doors it
+       names among them, or each would be a device that does not answer. */
+    function unopened(kept, roomsJson) {
+        const devices = kept.filter(d => !d.checking), has = new Set(devices.map(d => Number(d.id))), rooms = {};
+        const waits = new Set(kept.filter(d => d.checking).map(d => Number(d.id)));       // a washing machine says how its door is
+        Object.entries((roomsJson && roomsJson.rooms) || {}).forEach(([name, def]) => {
+            rooms[name] = Object.assign({}, def, { doors: (def.doors || []).filter(e => e && has.has(Number(e.deviceId || e.statusContactId))),
+                                                   appliances: (def.appliances || []).filter(a => a && !waits.has(Number(a.monitorId)) && !waits.has(Number(a.cycleId))) });
+        });
+        return { devices, roomsJson: { rooms } };
+    }
+
+    /* The tile of a room, as Home and Every room draw it: one entry of rooms()
+       in, one link out. `also` is a quiet line under the rest, which only
+       Every room has a place for. */
+    // "Front door and garage lights on", "18° and 19° at radiators": the last word is not left on a line alone.
+    const keepOn = text => text.replace(/\b(\d+) (?=[a-z]+ on$)/, "$1\u00a0").replace(/ (on|radiators)$/, "\u00a0$1");
+    function roomTile(r, also) {
+        const esc = window.DashUI.esc;
+        // Each thing said is kept whole where the line turns, the dot with the first.
+        const words = r.states.map((s, i) => `<span>${r.on && !i ? `<i class="d-mark"></i>` : ""}`
+            + (s.tone === "bad" ? `<span class="d-bad">${esc(s.text)}</span>` : esc(keepOn(s.text)))
+            + `${i < r.states.length - 1 ? "," : ""}</span>`).join(" ");
+        return `<a class="d-card d-room${r.fault ? " d-fault" : ""}" href="${esc(r.href)}"><span><span class="d-b d-s">${esc(r.name)}</span>`
+            + (words ? `<span class="d-s d-dim">${words}</span>` : "") + `</span>`
+            // Grey: read at the radiator, not in the room. Said for who cannot see grey, where the words do not say it.
+            + (r.tempText ? `<span class="d-t d-big${r.marked ? ` d-dim" title="Read at the radiator, not in the room` : ""}">${esc(r.tempText)}${r.marked && !r.saysRadiator ? `<span class="sr-only"> at the radiator</span>` : ""}</span>` : "")
+            + (also ? `<span class="d-s d-dim d-also">${esc(also)}</span>` : "") + `</a>`;
     }
 
     /* One entry per room folder (rooms.json holds only those Settings keeps),
@@ -1032,40 +1169,6 @@
         }
     }
 
-    /* The next timetable change of each radiator, from its own week table
-       (RAMSES ESP's timetableData, Monday first). A change that falls while
-       the radiator is held by hand does not happen. */
-    function nextChange(d, nowMs) {
-        const s = d.states || {};
-        let table;
-        try { table = JSON.parse(s.timetableData); } catch (_) { return null; }
-        if (!table || typeof table !== "object") return null;
-        const now = window.DashUI.serverNow(nowMs);
-        const day = (new Date(now.ymd + "T00:00:00Z").getUTCDay() + 6) % 7;
-        const points = k => (Array.isArray(table[String(k)]) ? table[String(k)] : []);
-        const past = points(day).filter(p => p[0] <= now.min);
-        const before = past.length ? past[past.length - 1] : points((day + 6) % 7).slice(-1)[0];
-        let meant = before ? before[1] : null;
-        const until = s.zoneOverrideUntil ? window.DashUI.serverTime(s.zoneOverrideUntil, nowMs) : NaN;
-        if (/permanent/i.test(String(s.zoneMode || ""))) return null;
-        const midnight = window.DashUI.serverTime(now.ymd + " 00:00:00", nowMs);
-        for (let ahead = 0; ahead <= 1; ahead++) {
-            for (const p of points((day + ahead) % 7)) {
-                if (ahead === 0 && p[0] <= now.min) continue;
-                if (p[1] === meant) continue;
-                meant = p[1];
-                // The wall time of the change, so a clock change overnight
-                // does not move it by an hour.
-                const ymd = new Date(Date.parse(now.ymd + "T00:00:00Z") + ahead * DAY_MS).toISOString().slice(0, 10);
-                const hh = String(Math.floor(p[0] / 60)).padStart(2, "0"), mm = String(p[0] % 60).padStart(2, "0");
-                let at = window.DashUI.serverTime(ymd + " " + hh + ":" + mm + ":00", nowMs);
-                if (!isFinite(at)) at = midnight + ahead * DAY_MS + p[0] * MIN_MS;
-                if (isFinite(until) && at < until) continue;
-                return { atMs: at, temp: Number(p[1]) };
-            }
-        }
-        return null;
-    }
     function roomOfDevice(roomsJson, id) {
         for (const [name, r] of Object.entries((roomsJson && roomsJson.rooms) || {})) {
             if ((r.radiators || []).indexOf(id) >= 0) return name;
@@ -1073,16 +1176,30 @@
         return "";
     }
     /* One line for the next round of changes: those within four hours of the
-       first, so a morning's warm-up reads as one thing. */
+       first, so a morning's warm-up reads as one thing. What comes next in a
+       room is the shared radiator card's to say (DashTile.zone.meant). Home had
+       a rule of its own until 3.110.0, which passed over every change before a
+       radiator's override ends. The heating controller holds each radiator that
+       way for an hour or two at a time and changes it on the timetable all the
+       same, so at midday six rooms of twelve were given a later change.
+       A room can change twice within the four hours, at 7pm and at 10pm, so
+       every change counts and not only each room's first: the line gave 9pm as
+       the last while Heating listed two more at 10pm. */
     function heatingLine(devices, roomsJson, nowMs, add) {
         const Z = window.DashTile.zone;
         const changes = [];
         for (const d of heatingZones(devices, roomsJson)) {
             if (Z.notLive(d) || Z.stale(d, nowMs)) continue;
-            const c = nextChange(d, nowMs);
-            if (!c || !isFinite(c.temp)) continue;
-            const name = String(d.name || "").replace(/\s+(Radiator|Thermostat)$/i, "");
-            changes.push({ atMs: c.atMs, temp: c.temp, name, room: roomOfDevice(roomsJson, d.id) || name });
+            const m = Z.meant(d, nowMs);
+            let c = m && m.next;
+            // A hold that ends on the figure it held changes nothing.
+            if (c && c.temp === m.temp) c = Z.after(d, c.atMs);
+            const name = String(d.name || "").replace(/\s+(Radiator|Thermostat)$/i, ""), room = roomOfDevice(roomsJson, d.id) || name;
+            while (c && c.temp != null && isFinite(c.temp) && c.atMs > nowMs && c.atMs <= nowMs + 2 * DAY_MS) {
+                changes.push({ atMs: c.atMs, temp: c.temp, name, room });
+                const then = Z.after(d, c.atMs);
+                c = then && then.atMs > c.atMs ? then : null;
+            }
         }
         if (!changes.length) return;
         changes.sort((a, b) => a.atMs - b.atMs || a.name.localeCompare(b.name));
@@ -1095,7 +1212,7 @@
         const names = new Set(group.map(c => c.room));
         const last = group[group.length - 1].atMs;
         const where = names.size === 1 ? "the " + [...names][0] : names.size + " rooms";
-        add(first, "Heating changes in " + where + (last === first ? "" : ", the last at " + clockAt(last)) + ".",
+        add(first, "Heating changes in " + where + (last === first ? "" : " by " + clockAt(last)) + ".",
             { detail, href: "heating.html" });
     }
 
@@ -1244,7 +1361,8 @@
     }
 
     const API = {
-        answer, over, things, battery, money, coming, rooms, roomLine, power, weather, event,
+        answer, waterFirst, over, things, battery, money, coming, rooms, roomLine, power, weather, event,
+        inRoom, roomOrder, roomTile, keepOn, unopened,
         heatingZones, peopleAt, sinceWords, atWords,
         // moved from index.html
         attentionItems, attentionUnchecked, ATT_MAX_AGE_MS, ATT_NAMES, SIGEN_API_STALE_MS, SIGEN_DEVICE_STALE_MS,

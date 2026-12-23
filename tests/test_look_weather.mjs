@@ -47,7 +47,7 @@ function world() {
     vm.runInContext(fs.readFileSync(path.join(PAGES, "dashboards-ui.js"), "utf8"), ctx);
     ctx.DashUI.liveness = () => ({ mark() {} });
     ctx.DashUI.authStrikes = () => ({ fail() {}, ok() {} });
-    ctx.IndigoAPI = class { static isConfigured() { return true; } onAuthFailure() {}
+    ctx.IndigoAPI = class { static isConfigured() { return true; } onAuthFailure() {} async getDevice() { throw new Error("no answer"); }
         observeAll(cb, ms, bad, ok) { Object.assign(hooks, { cb, bad, ok }); } };
     vm.runInContext(script, ctx);
     return { ctx, hooks, made, boxes, button, html: () => boxes.content._html,

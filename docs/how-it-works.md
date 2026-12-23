@@ -26,11 +26,26 @@ or on a network you have added in Configure.
 
 ## Keeping up with the house
 
-A page fetches every device once when it opens, and after that, each time it refreshes, asks only
-which devices have changed since it last looked, with a full refresh every five minutes to be safe. So a room page stays current without pulling the
-whole house across the network each time. Where a page needs something Indigo cannot give it
-directly, such as the server's own health, the history of a sensor or the plan for the washing
-machine, it asks the plugin, which works the answer out on the Indigo Mac and hands it back.
+The plugin keeps a copy of Indigo's device list, and reads a device again when Indigo says that it has
+changed (3.110.0). A page asks the plugin for the whole list once. After that it sends one short question every
+three seconds, and the reply is the readings that have changed since the last one. So a room page stays current
+without pulling the whole house across the network each time. To be safe, the plugin reads every device again
+every five minutes, and a page asks for the whole list every fifteen. Where a page needs something Indigo cannot
+give it directly, such as the server's own health, the history of a sensor or the plan for the washing machine,
+it asks the plugin, which works the answer out on the Indigo Mac and hands it back.
+
+When you go from one page to the next, the first leaves its list in the browser's tab. The next one shows those
+readings at once and asks only for what has changed since. It gives the time they were read, or says "Checking"
+when that is more than a minute ago.
+[Live, or out of date](using.md#live-or-out-of-date) names the pages that do so. Some things are never taken from
+that list:
+
+- Doors, windows and locks have no reading in it, so nothing is called shut or locked until the house has said so.
+- It holds no password, no key and none of a device's settings, because the plugin leaves those out of every list.
+- Night check and the Floor plan do not use it. They wait for the house.
+
+The list is gone when you close the tab. It is not used on another day, with another key or after an update of the
+plugin.
 
 Before a page asks the plugin anything, it checks a small file the plugin rewrites every two
 seconds while it is running, and marks as stopping when it shuts down. If the plugin is restarting,
@@ -46,10 +61,22 @@ lets you move a device, hide it or put it first, room by room.
 
 ## Controls that check the result
 
-When you press a button it turns red while the command is on its way. A device whose plugin has stopped can
-accept a command and do nothing at all, so the page checks with the device a few seconds later and puts the
-button back, with a warning, if the device disagrees. A door's button stays red until the door's own sensors show
-that it has moved.
+When you press a switch it turns red, and it stays red until the device itself shows what you asked for. A device
+whose plugin has stopped can accept a command and do nothing at all. So the page goes on asking the device for a
+few seconds, and if nothing has changed it puts the switch back and says so in the row: "No confirmation, check it".
+It says "Failed" when the house could not do it, and "Not sent" when nothing went to the device.
+[Controls, confirmation and the PIN](using.md#controls-confirmation-and-the-pin) has all the words. A door's button
+stays red until the door's own sensors show that it has moved.
+
+A page draws itself again as readings come in, and that can put another button under a finger that is on its way.
+So a press in the half second after that is not taken, and nothing is sent (3.110.0).
+
+Some garage doors and gates open by a relay that has to be on for a second or two, like a finger on a button. The
+page sends the plugin one request, and the plugin turns the relay on, waits, turns it off and makes sure that it
+went off (3.110.0). The page used to time this itself, with a request for on and another for off, so a phone that
+was locked between the two could leave the relay on. If the relay may still be on, the row says so. If it did not
+answer as it should, the row says that the door may not have been pressed. The plugin does this only for a relay
+that you have named as a door's in Settings, and never for a lock.
 
 ## Cameras
 

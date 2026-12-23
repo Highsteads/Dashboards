@@ -61,7 +61,7 @@ body{background:var(--page);color:var(--text);font-family:var(--font-ui);min-hei
 .fp :is(.fp-name,.fp-mark,.heat){font-weight:600}
 .fp-temp,.fp-size{font-variant-numeric:tabular-nums}
 .fp :is(.fp-fixlab,.fp-size,.fp-hum){fill:var(--text-2);font-weight:400}
-/* 3.86.0: the radiator tiles' four bands, mixed toward the text colour so a
+/* 3.86.0: the four bands of temperature, mixed toward the text colour so a
    small number stays readable on a white, dark or amber (lit) room. */
 .fp .t-cold{fill:var(--accent-text);fill:color-mix(in srgb, var(--accent-text) 70%, var(--text));font-weight:600}
 .fp .t-warm{fill:var(--warn);fill:color-mix(in srgb, var(--warn) 60%, var(--text));font-weight:600}
@@ -230,7 +230,7 @@ function render() {
         }) : [];
         const hasOpenings = !!(PLAN.openings && PLAN.openings.length), hasMarks = !!(PLAN.marks && PLAN.marks.length);
         html += `<section class="card"><h2>The house</h2>${FloorPlanView.svg(PLAN, DEVICES ? states : null, { scale: planScale(), measure, byId: DEVICES ? byId : null, now: opts.now })}
-            ${DOWN && !DEVICES ? `<p class="note">Cannot reach the house yet. Trying again.</p>` : ""}
+            ${DOWN && !DEVICES ? `<p class="note">${DashUI.noReadingWords()}</p>` : ""}
             <div class="legend"><span class="key"><i class="lit"></i>Lights on</span>
             <span class="key"><i class="open"></i>A window or door open</span>
             ${hasOpenings ? `<span class="key"><i class="opening"></i>A window or door. Open, it swings out, or a sliding door leaves a gap</span>
@@ -274,7 +274,7 @@ async function start() {
     for (;;) {
         try { await loadRooms(); break; }
         catch (_) {
-            paint('<p class="card">Cannot reach the house yet. Trying again.</p>');
+            paint('<p class="card">' + DashUI.noReadingWords() + '</p>');
             await new Promise(res => setTimeout(res, FIRST_RETRY_MS));
         }
     }
@@ -293,5 +293,6 @@ start();
 </script>
 <script src="a11y.js"></script>
 <script src="standalone-nav.js"></script>
+<i id="whole" hidden></i>
 </body>
 </html>

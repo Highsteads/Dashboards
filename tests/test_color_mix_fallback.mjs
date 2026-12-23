@@ -17,7 +17,13 @@ import { check, done } from "./lib/check.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
 
-for (const page of ["floorplan.html", "room.html"]) {
+// A room's page has its colours from the shared sheets since 3.110.0: neither
+// it nor they mix any, but for one that a page's own scrim comes before.
+for (const f of ["room.html", "dashboards-theme.css", "dashboards-blocks.css", "dashboards-chrome.css"]) {
+    const mixes = fs.readFileSync(path.join(PAGES, f), "utf8").match(/[a-z-]+\s*:[^;{}]*color-mix\([^;]*/g) || [];
+    check(`${f}: no colour that only a newer browser can make`, mixes.every(m => /^background: var\(--scrim, color-mix\(/.test(m)), mixes.join(" | "));
+}
+for (const page of ["floorplan.html"]) {
     const src = fs.readFileSync(path.join(PAGES, page), "utf8");
     const re = /([a-z-]+)\s*:\s*color-mix\(/g;
     let m, n = 0;

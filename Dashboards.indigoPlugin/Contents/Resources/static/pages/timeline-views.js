@@ -391,7 +391,7 @@
     /* Pure: what an on/off state's two levels are called, [low, high]: closed
        and open for a door or window, off and on for the rest. Every word for a
        level on the Chart, its scale included, comes from here. */
-    const levelWords = (opening) => (opening ? ["closed", "open"] : ["off", "on"]);
+    const levelWords = (opening) => (opening ? ["shut", "open"] : ["off", "on"]);
     const stateWord = (v, opening) => levelWords(opening)[v > 0.5 ? 1 : 0];
     /* Pure: what the tooltip says of an on/off slot. */
     const slotWord = (v, opening) => (v > 0 && v < 1 ? levelWords(opening)[1] + " for part of this time" : stateWord(v, opening));
@@ -1102,10 +1102,10 @@
         async function load() {
             try {
                 const d = await root.DashUI.message("activityFeed");
-                const diary = (d && d.diary) || [];
+                const diary = (d && d.diary) || [], from = esc(timeWords((d && d.diaryFrom) || ""));      // "" is exactly the whole day (F-165)
                 body.innerHTML = diary.length ? diary.map(e => `<div class="row"><span class="rt">${esc(timeWords(e.time))}</span>${I(diaryIcon(e))}
-                        <div class="bd">${esc(diaryWords(e.msg))}<div class="s">${esc(e.src === "Application" ? "Indigo" : e.src)}${times(e.count)}</div></div></div>`).join("")
-                    : `<p class="empty">Nothing in the recent log. A lock, the garage door, a leak, an alarm or a plugin restart shows here.</p>`;
+                        <div class="bd">${esc(diaryWords(e.msg))}<div class="s">${esc(e.src === "Application" ? "Indigo" : e.src)}${times(e.count)}</div></div></div>`).join("") + (from && `<p class="empty">Goes back to ${from}.</p>`)
+                    : `<p class="empty">Nothing ${from ? "since " + from : "today"}. A lock, the garage door, a leak, an alarm or a plugin restart shows here.</p>`;
                 read = { builtAt: Date.now() / 1000 };
                 setStatus("", read);
             } catch (e) {

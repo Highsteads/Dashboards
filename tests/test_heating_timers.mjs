@@ -1,46 +1,38 @@
-import fs from "node:fs";
-import vm from "node:vm";
-import {check, done} from "./lib/check.mjs";
-const page = fs.readFileSync(new URL("../Dashboards.indigoPlugin/Contents/Resources/static/pages/heating.html", import.meta.url), "utf8");
-const elements = {};
-for (const key of ["boost1", "boost2", "summer", "timer-status"]) elements["evo-" + key] = {
- textContent: "", attrs: {}, active: false,
- setAttribute(k,v) { this.attrs[k] = v; },
- classList: {toggle(k,v) { elements["evo-" + key].active = v; }},
-};
-let clock = 100000;
-let reply = {ok:true, serverNow:1000, boostHours:1, boostExpiry:4600, summerExpiry:87400};
-const ctx = {Date:{now:()=>clock}, document:{getElementById:id=>elements[id]},
- window:{INDIGO_CONFIG:{heatingControls:true}},
- DashUI:{message:async()=> {if(reply instanceof Error) throw reply; return reply;},poll(){}},
- setInterval(){}, _pad:n=>String(n).padStart(2,"0")};
-vm.createContext(ctx);
-vm.runInContext(page.slice(page.indexOf("    let _evoToastTimer"), page.indexOf("    async function callEvoAction")),ctx);
-await ctx.refreshEvoTimers();
-check("one-hour and summer timers can both be active",elements["evo-boost1"].active && elements["evo-summer"].active);
-check("other boost stays blue",!elements["evo-boost2"].active);
-check("saved boost has countdown",elements["evo-boost1"].textContent.endsWith("1:00:00 left"));
-check("24-hour countdown",elements["evo-summer"].textContent.endsWith("24:00:00 left"));
-clock+=1000;ctx.renderEvoTimers();
-check("ticks each second",elements["evo-boost1"].textContent.endsWith("0:59:59 left"));
-reply={ok:true,serverNow:1001,boostHours:2,boostExpiry:8201,summerExpiry:null};await ctx.refreshEvoTimers();
-check("switch duration and cancel summer",!elements["evo-boost1"].active && elements["evo-boost2"].active && !elements["evo-summer"].active);
-reply={ok:true,serverNow:8201,boostHours:2,boostExpiry:8201,summerExpiry:null};await ctx.refreshEvoTimers();
-check("expiry clears red",!elements["evo-boost2"].active);
-reply=new Error("offline");await ctx.refreshEvoTimers();
-check("failure says unknown",elements["evo-timer-status"].textContent.includes("unavailable"));
-reply={ok:true,serverNow:1000,boostHours:1,boostExpiry:4600,summerExpiry:null};await ctx.refreshEvoTimers();
-clock+=16000;ctx.renderEvoTimers();
-check("stale status loses active claim",!elements["evo-boost1"].active && elements["evo-timer-status"].textContent.includes("unavailable"));
-// 3.79.0: the countdown goes in the label span, so the flame icon stays.
-{
-  const label = {textContent: "22°C for 1 hour"};
-  const btn = elements["evo-boost1"];
-  btn.textContent = "ICON+LABEL"; btn.querySelector = sel => sel === ".btn-label" ? label : null;
-  reply={ok:true,serverNow:1000,boostHours:1,boostExpiry:4600,summerExpiry:null};clock=200000;await ctx.refreshEvoTimers();
-  check("countdown lands in the label", label.textContent.endsWith("1:00:00 left"));
-  check("button content (the icon) left alone", btn.textContent === "ICON+LABEL");
-  const html = page.slice(page.indexOf('id="evo-boost1"'), page.indexOf('id="evo-boost1"') + 300);
-  check("boost button carries a separate label span", /data-icon="flame"><\/span><span class="btn-label">/.test(html));
-}
+// The Boost and the bypass of the summer shut-off, each with its time left, on
+// the Heating page (3.62.0). 23-12-2026: the page is run whole. The time left
+// stands above the buttons, in minutes, and only the button that was chosen is
+// blue (3.110.0).
+import {check, checkEq, done} from "./lib/check.mjs";
+import {HOUR, MIN, NOW} from "./lib/controls.mjs";
+import {HOUSE, openHeating} from "./lib/heating.mjs";
+
+const DAY = 24 * HOUR;
+const p = await openHeating(HOUSE(), {controller: {hours: 1, ends: NOW + HOUR, bypass: NOW + DAY}});
+await p.beat(); await p.pass(50);
+const states = () => [p.text("#s-boost .d-state"), p.has("#s-first .d-state") ? p.text("#s-first .d-state") : ""];
+checkEq("one-hour and summer timers can both be active", p.blue().sort(), ["1 hour", "24 hours"]);
+check("the other boost is not chosen", p.button("2 hours").getAttribute("aria-pressed") === "false");
+checkEq("each says until when and how long that is", states(), ["Until 1pm, 1 hour left", "Bypassed until noon tomorrow, 24 hours left"]);
+checkEq("each can be cancelled", ["unboost", "unpass"].map(k => p.has(`[data-pick="${k}"]`)), [true, true]);
+await p.wait(MIN);
+checkEq("counted down in the page, while the controller is asked each fifteen seconds", states(), ["Until 1pm, 59 minutes left", "Bypassed until noon tomorrow, 23 hours 59 minutes left"]);
+check("which is what it was asked", p.asks("evoHomeStatus") <= 6, p.asks("evoHomeStatus"));
+Object.assign(p.controller, {hours: 2, ends: p.clock.now() + 2 * HOUR, bypass: 0});
+await p.wait(18000);
+checkEq("changed for two hours elsewhere, and the bypass cancelled", [p.blue(), p.one("#s-first").hidden], [["2 hours"], true]);
+p.controller.ends = p.clock.now() + 20000;
+await p.wait(18000);
+checkEq("the last seconds are said as that", p.text("#s-boost .d-state").replace(/^Until .*, /, ""), "less than a minute left");
+await p.wait(18000);
+checkEq("its end clears it", [p.blue(), p.text("#s-boost .d-state"), p.has('[data-pick="unboost"]')], [[], "The chosen rooms to 22° for", false]);
+p.controller.instead = new Error("offline");
+await p.wait(60000);
+checkEq("no answer: it cannot tell, and either may be cancelled as one may be running", [p.text("#s-boost .d-state"), p.text('#s-more [data-dsh-act-key="heating:summer"] .d-state'), ["unboost", "unpass"].map(k => p.has(`[data-pick="${k}"]`))],
+  ["Cannot tell if a boost is running.", "Cannot tell if the summer shut-off is bypassed.", [true, true]]);
+Object.assign(p.controller, {instead: null, hours: 1, ends: p.clock.now() + HOUR});
+await p.wait(18000);
+checkEq("back, and running", p.blue(), ["1 hour"]);
+p.controller.instead = 503;
+await p.wait(60000);
+checkEq("a status that is stale loses the claim that one runs", [p.blue(), p.text("#s-boost .d-state")], [[], "Cannot tell if a boost is running."]);
 done();

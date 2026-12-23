@@ -274,6 +274,9 @@ server on port 8177, the same one the live cameras use.
 
 - A tile that cannot get a still says why on the tile — "No picture from this camera", "Its picture is
   taking too long" or "Can't reach the house" — rather than sitting as a blank black square.
+- If go2rtc stops, the plugin starts it again within about half a minute, with a warning in the log. If it keeps
+  stopping, each wait is longer than the last, up to ten minutes. The fifth time in a row that it does not stay up
+  for ten minutes is an error in the log and a line on Health, and the tries after that are quiet until it lasts.
 - go2rtc's API (1984) and RTSP (8554) listen on the Mac itself only. WebRTC media (8555) and the
   plugin's server (8177) answer the LAN and Tailscale, and 8177 refuses any other source. Neither
   is authenticated beyond that — the same trusted-LAN / Tailscale threat model as Indigo's

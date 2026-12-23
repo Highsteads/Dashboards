@@ -233,7 +233,7 @@ def test_nothing_narrows_the_logger_behind_apply_log_levels_back():
 
 # name of the enclosing function -> the fragment of the quietened message
 QUIETENED = [
-    ("_sync_pages_to_public",  "Synced manifest.json"),
+    ("_sync_pages_to_public",  "Synced   to "),              # manifest.json and the flow card's licence, by name
     ("_sync_pages_to_public",  "asset(s) to"),
     ("_sync_pages_to_public",  "Removed stale"),
     ("_write_config_js",       "Wrote "),
@@ -379,7 +379,7 @@ def test_the_latch_starts_empty_on_each_plugin_run():
 FAULT_SIBLINGS = [
     # (function, fragment of the fault message that must stay loud)
     ("_sync_pages_to_public", "Could not remove stale"),
-    ("_sync_pages_to_public", "Manifest copy failed"),
+    ("_sync_pages_to_public", "Copy failed for "),
     ("_write_config_js",      "Failed to write"),
     ("_stop_proxy",     "[Proxy] Shutdown error"),
     ("_stop_go2rtc",          "[go2rtc] Shutdown error"),

@@ -16,6 +16,8 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, done } from "./lib/check.mjs";
 import { frame } from "./lib/navpage.mjs";
+import { openRoom } from "./lib/room_house.mjs";
+import { radiator } from "./lib/controls.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = process.env.PAGES
@@ -119,7 +121,7 @@ function wifi() {
 
 // ── F-010: a list of rooms that is never answered is not waited for without end ──
 {
-    const readers = fs.readdirSync(PAGES).filter(f => /\.html$/.test(f)).flatMap(f => (read(f).match(/fetch\("rooms\.json[^;]*;/g) || []).map(c => [f, c]));
+    const readers = fs.readdirSync(PAGES).filter(f => /\.(html|js)$/.test(f)).flatMap(f => (read(f).match(/fetch\("rooms\.json[^;]*;/g) || []).map(c => [f, c]));
     // Nor is any other request. Three hand theirs on: the video link's is given
     // by its caller, and the power picture's own two are not requests.
     const open = fs.readdirSync(PAGES).filter(f => /\.(html|js)$/.test(f) && !/\.min\.js$|^dashboards-webrtc\.js$|^sigenergy-flow-card\.js$/.test(f)).flatMap(f => {
@@ -177,11 +179,12 @@ for (const zone of ["America/New_York", "Australia/Perth", "Europe/London"]) {
     check(t("the card is told the house's zone"), B.hass({}).config.time_zone === "Europe/London");
     check(t("an age is counted from the server's clock"),
           w.LevoitView.updatedWords("2026-12-22 11:50:00", now22) === "10 minutes ago");
-    w.DashTile.zone.setHolds([{ id: 5, until: Date.UTC(2099, 0, 2, 14, 5) / 1000 }]);
-    check(t("a hand hold ends at the house's time"), /2:05pm/.test(w.DashTile.zone.holdText(5)));
-    const heat = world(LONDON);
-    vm.runInContext("function _pad(n){return String(n).padStart(2,'0')}" + fn(read("heating.html"), "_clockWords"), heat);
-    check(t("a heating boost ends at the house's time"), heat._clockWords(at17) === "5pm");
+    w.DashTile.zone.setHolds([{ id: 5, until: Date.UTC(2026, 11, 22, 14, 5) / 1000 }]);
+    const held = w.DashTile.radiator(radiator(5, "Hall", 17, 19), { now: now22 });
+    check(t("a hand hold ends at the house's time"), />Held until 2:05pm, then 17°\.</.test(held), held);
+    const heat = world(LONDON, ["dashboards-ui.js", "dashboards-action.js", "dashboards-controls.js", "home-view.js", "heating-view.js"]);
+    const boost = heat.HeatingView.answer({ list: [], now: at17 - 1800000, status: { boost: { endsMs: at17, leftMs: 1800000 } }, rooms: [] }).title;
+    check(t("a heating boost ends at the house's time"), boost === "Boost is on until 5pm.", boost);
     const met = world(LONDON);
     vm.runInContext(read("energy-words.js") + fn(read("meter.html"), "hhmm"), met);
     check(t("a meter chart's end is the house's time"), met.hhmm(at17 / 1000, false) === "5pm" && met.hhmm(at17 / 1000, true) === "Mon 5pm");
@@ -211,7 +214,7 @@ process.env.TZ = HOME_TZ || "Europe/London";
 // Every place that reads a moment out as words, in one list.
 {
     const want = { "alerts.html": 2, "energy.html": 1, "system-health.html": 1, "meter.html": 3, "timeline.html": 1,
-                   "cost.html": 1, "index.html": 3, "savings-view.js": 1, "heating.html": 1 };
+                   "cost.html": 1, "index.html": 3, "savings-view.js": 1, "heating-history.js": 1 };
     const short = Object.keys(want).filter(f => ((read(f) + (f === "index.html" ? read("home-view.js") : "")).match(/houseDate\(/g) || []).length < want[f]);
     check("F-198 every listed page reads moments on the house's clock " + short.join(" "), !short.length);
     check("F-198 the Timeline measures from the house's midnight",
@@ -288,27 +291,24 @@ process.env.TZ = HOME_TZ || "Europe/London";
 
 // ── one reading, one figure ────────────────────────────────────────────
 {
-    const heat = world(LONDON);
-    vm.runInContext(fn(read("heating.html"), "_deg"), heat);
-    check("boost wording rounds a half as the tiles do", heat._deg(17.45) === "17.5" && heat._deg("-0.04") === "0.0");
-    check("boost wording keeps a whole number whole, and no reading a dash",
-          heat._deg(21) === "21" && heat._deg(null) === "—" && heat._deg("") === "—");
-    const room = world(LONDON);
-    const src = read("room.html");
-    const branch = (from, to) => src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from)));
-    const rows = (s, d) => {
-        room.s = s; room.d = d;
-        return vm.runInContext("(function(){ var out=''; var _detailRow=(k,v)=>k+'='+v+';';"
-            + "var cur=null;" + branch('if (cur != null) out += _detailRow("Temperature now"', 'if (s["valve-position"]')
-            + branch('if (DashUI.deg(s.temperature)', 'if (s.humidity != null)')
-            + branch('if (s.temperature != null) out += _detailRow("Temperature"', 'if (s.humidity != null)')
-            + "return out; })()", room);
+    // The Heating page's words are the shared controls' own since 3.110.0: a set temperature by whole, a reading by say.
+    const heat = world(LONDON, ["dashboards-ui.js", "dashboards-action.js", "dashboards-controls.js", "home-view.js", "heating-view.js"]);
+    const line = set => heat.HeatingView.boostRooms({ boostRooms: [{ id: 1, room: "Hall", held: "a window is open", requested: set }] }, [], at17).lines[0].words;
+    check("boost wording rounds a half as the tiles do", /17\.5° was sent/.test(line(17.45)) && !/-0/.test(line("-0.04")), line(17.45) + " " + line("-0.04"));
+    check("boost wording keeps a whole number whole, and says nothing of a figure that is not there",
+          /\. 21° was sent/.test(line(21)) && line(null) === "not boosted, because a window is open", line(21) + " " + line(null));
+    // A device's sheet on a room's page, the page run whole (3.110.0).
+    const sheet = async (reads, set) => {
+        const p = await openRoom({ radiators: [1] }, [radiator(1, "Hall Radiator", reads, set)]);
+        await p.press(p.one('.d-i[data-details-id="1"]'));
+        return p.all("#details-now .d-kv").map(k => k.words);
     };
-    const got = rows({ temperature: "17.45" }, { setpointHeat: 16.25 });
-    check("the details panel rounds a temperature as the tiles do", got.includes("Temperature=17.5 °C;"));
-    check("and a target", got.includes("Set to=16.3 °C;"));
-    check("a whole target stays whole", rows({}, { setpointHeat: 21 }).includes("Set to=21 °C;"));
-    check("no temperature, no row", !rows({ temperature: "" }, {}).includes("Temperature="));
+    const got = await sheet("17.45", 16.25);
+    check("the details panel rounds a temperature as the tiles do", got.includes("Temperature 17.5\u00b0"), got.join("; "));
+    check("and a target", got.includes("Valve set to 16.3\u00b0"), got.join("; "));
+    const none = await sheet("", 21);
+    check("a whole target stays whole", none.includes("Valve set to 21\u00b0"), none.join("; "));
+    check("no temperature, no row", !none.some(k => /^Temperature/.test(k)), none.join("; "));
 }
 
 // ── the target line steps when the target was changed ──────────────────
@@ -319,7 +319,7 @@ process.env.TZ = HOME_TZ || "Europe/London";
     const box = {};
     vm.createContext(box);
     if (m) vm.runInContext(fn(lib, m[1]) + ";var draw=" + m[1], box);
-    const mode = (/label:'Target temperature'[^}]*stepped:'(\w+)'/.exec(read("heating-history.js")) || [])[1];
+    const mode = (/label:TARGET[^}]*stepped:'(\w+)'/.exec(read("heating-history.js")) || [])[1];
     const path = [];
     if (box.draw) box.draw({ lineTo: (x, y) => path.push([x, y]) }, { x: 10, y: 17 }, { x: 20, y: 21 }, false, mode);
     check("the target keeps its old value until the time it was changed",

@@ -18,6 +18,8 @@ import vm from "node:vm";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkOk as check, done } from "./lib/check.mjs";
+import { openRoom } from "./lib/room_house.mjs";
+import { sensor as reading } from "./lib/controls.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -84,7 +86,13 @@ for (const page of ["floorplan.html", "room.html"]) {
     const i = h.indexOf('<script src="nightcheck-view.js">'), j = h.indexOf('<script src="floorplan-view.js">'), k = h.indexOf('<script src="dashboards-controls.js">');
     check(i > k && i < j, `3: ${page} loads the opening rule after the controls and before the floor plan reader`);
 }
-check(/const ncv = typeof window !== "undefined" \? window\.NightCheckView : null;[\s\S]{0,300}\(ncv \? ncv\.isOpening\(d\) : DashTile\.isContact\(d\)\)/.test(read("room.html")), "3: the room page's own fallback uses the opening rule too");
+{
+    // The room's page itself, run whole (3.110.0): the same two sensors, both in its list of movement.
+    const p = await openRoom({ motion: [80, 82] }, [reading(80, "Hall Back Door", true, {}, { deviceTypeId: "zwOnOffSensorType" }), reading(82, "Hall Front Door Person", true, {}, { deviceTypeId: "dahuaDetection" })]);
+    const says = id => p.one(`[data-dsh-act-key="device:${id}"] .d-state`).words;
+    check(p.has('#g-openings [data-dsh-act-key="device:80"]') && says(80) === "Open", "3: a room's page has the door among its doors, and Open: " + says(80));
+    check(p.has('#g-sensors [data-dsh-act-key="device:82"]') && says(82) === "Movement", "3: and the camera's among its sensors: " + says(82));
+}
 
 // ── 6: a past day is asked again every ten minutes ────────────────────────
 const day = { clips: [{ recording: false }] }, live = { clips: [{ recording: false }, { recording: true }] };

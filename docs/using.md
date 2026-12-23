@@ -18,10 +18,10 @@ From 3.109.0 every page has the same way round:
   one you are on. The name of the house at the top of the list goes back to Home, and Every page at
   its end has everything on one page.
 - **On a tablet** the list is a narrow rail at the left, with an icon over each name and Every page
-  at its end. The pages of the section are in a row under the title.
+  at its end. The pages of the section are in a row under the title, or above the sentence on Every room.
 - **On a phone** a bar at the foot of the screen has Home, Rooms, Energy, Cameras and More. More
-  opens the other sections, then Every page and This screen. The pages of the section are in a row
-  under the title.
+  opens the other sections, then Every page and This screen. The pages of the section are in a row,
+  as on a tablet.
 
 | Section | Its pages |
 |---|---|
@@ -41,8 +41,9 @@ Recordings needs [setting up](pages/recordings.md), and Cameras needs a camera. 
 pages is left out, and the phone's bar gives its place to the next section.
 
 Home has no row of pages on a phone or a tablet, so press the sentence at the top of it for Night
-check. A room, a meter, an access point and a radiator each have a page of their own, with a small
-link over the title that goes back to the list they came from.
+check. A room, a radiator, a meter and an access point each have a page of their own. A room's page has a
+row of all the rooms at the top, and a radiator's a row of all the radiators, so the next one is one press
+away. A radiator, a meter and an access point have a small link that goes back to the list they came from.
 
 Some names changed in 3.109.0. The Hub is now Home, Active is What's on, Flow is Power flow, Timeline
 is History, System is Health, WiFi is Wi-Fi, and the Menu is Every page. The addresses are the same,
@@ -50,22 +51,31 @@ so old bookmarks still work.
 
 ## Live, or out of date
 
-A page of readings says when the last one came, such as "Live, 6:20pm", beside a green dot. The words
-are at the foot of the list on a Mac or a tablet. On a phone they are under the title, and on Home
-beside the greeting.
+A page of readings says when the last one came, such as "Live, 6:20pm". On a Mac or a tablet the words
+are at the foot of the list, with a green dot. On a phone they are at the right, above the sentence, on the
+pages that open with one: Home, Night check, Every room, a room, Heating and What's on. On the other pages
+they are under the title, with the dot.
 
-When the readings stop, the dot turns amber, the words become "Last read 6:20pm", and a strip across
-the top of the page says "Out of date. Last reading 6:20pm." If the house gives no answer at all, the
-strip says "Can't reach the house. Last reading 6:20pm." Both go when a new reading arrives.
-"Checking" means that you have just come back to the page and it is waiting for its first new
-reading.
+When the readings stop, the words become "Last read 6:20pm", the dot turns amber, and a strip across the top
+of the page says "Out of date. Last reading 6:20pm." If the house gives no answer at all, the strip says
+"Can't reach the house. Last reading 6:20pm." Both go when a new reading arrives. "Checking" means that the
+page is waiting for its first new reading. You have just come back to it, or it has opened with readings that
+are more than a minute old.
+
+From 3.110.0 the rooms, Every room, What's on, Heating, Weather, Air, Wi-Fi and Power flow open at once
+when you come from another page: they show the last readings while they ask for what has changed since. The words
+give the time of those readings, or "Checking" when they are more than a minute old. On a phone away from home that
+saves a second or two. Home does the same with its
+favourites and its rooms. Doors, windows and locks wait for the answer, so nothing is called shut or
+locked from a reading that may be old. Night check and the Floor plan wait for all of theirs.
+[How it works](how-it-works.md#keeping-up-with-the-house) says how that list is kept.
 
 How long a page waits before it says so depends on how often it asks. A room, What's on, Heating,
-Weather, Air and Wi-Fi wait fifteen seconds. Home, Energy, Power flow and Cameras wait half a minute.
-Pages that ask less often, such as Cost and Plugs, wait longer. The check has a timer of its own,
-because a page that has stopped asking cannot be trusted to notice that it has.
+Weather, Air and Wi-Fi wait fifteen seconds. Home, Night check, Every room, the Floor plan, Energy, Power flow
+and Cameras wait half a minute. Pages that ask less often, such as Cost and Plugs, wait longer. The check has
+a timer of its own, because a page that has stopped asking cannot be trusted to notice that it has.
 
-Every page, Every room, This screen, Scenes and Settings show no readings, so they have no such words.
+Every page, This screen, Scenes and Settings show no readings, so they have no such words.
 
 ## The two looks
 
@@ -85,14 +95,24 @@ A colour means the same thing on every page, in both looks:
 |---|---|
 | Solid blue | Chosen, or switched on |
 | Pale blue | A tile or a card for something that is on or running |
-| Solid red | A press on its way to the device, and on Home a door that is moving. No other button or tile is solid red |
-| Pale red, or red words | Something is open, unlocked or has a fault |
-| Amber | Have a look when you can |
+| Solid red | A press on its way to the device, and a door that is moving. No other button or tile is solid red |
+| Pale red, or red words | Something is open, unlocked or has a fault, or is off when it must stay on |
+| Amber | Have a look when you can, such as at a lamp, a plug or a sensor that its plugin cannot reach |
 | Green | All is well. It is a word or a dot, and never means "on" |
 
+A thing that does not answer is coloured by how much it matters. On a room's page a lamp, a plug or a sensor
+is amber when its plugin says that it cannot reach it. A lamp or a plug has no colour when it has only gone
+quiet, with no error from its plugin, as one switched off at the wall does. An appliance or a radiator that is
+disabled in Indigo says so, with no colour. What you rely on is never amber. A radiator, a lock, a door with a
+button, a fridge or a freezer, a thing that [must stay on](pages/settings.md#must-stay-on), and a window or a
+door that counts on [Night check](pages/nightcheck.md) are red whenever they do not answer, and a window or a
+door also when its sensor has gone silent. Home and Every room colour a room's card in the same way. A window or a door that does
+not count, such as one between two rooms, is coloured like a lamp. On Night check itself a window, a door or a
+lock is red for any reason that keeps it from being read.
+
 Energy has five colours of its own: amber for the sun, green for the battery, red for what you buy,
-blue for what you sell and purple for what the house uses. A temperature in a room, on the floor plan
-or on Heating is blue under 16°, plain from 16° to 21°, amber from 21° to 24° and red from 24°.
+blue for what you sell and purple for what the house uses. A temperature on the floor plan
+is blue under 16°, plain from 16° to 21°, amber from 21° to 24° and red from 24°.
 
 ## Things that move
 
@@ -103,12 +123,14 @@ every five seconds, and the ring round the battery moves to its new level. The
 [Power flow](pages/flow.md) page draws the same thing the way the Sigenergy app does.
 
 **A press on its way.** A door's tile turns solid red, says "Opening…" and counts the seconds, until
-the door's own sensors say that it has moved. Then the tile says Open or Closed. It turns pale red if
+the door's own sensors say that it has moved. Then the tile says Open or Shut. It turns pale red if
 the press failed, and amber if nothing confirmed it either way, which means go and look. A tap on
 that note puts it away and sends nothing. The tile is reporting the door, not the fact that Indigo
 accepted the request. With the Garage Door plugin the
 tile reads **Opening…** or **Closing…** as soon as the door starts to move, even on a page you opened
-part-way through.
+part-way through. On a room's page the door is a row: its button turns red, the words beside it say
+"Opening", and what went wrong is a line of its own under them. Lamps, plugs and radiators are in
+[Controls, confirmation and the PIN](#controls-confirmation-and-the-pin).
 
 **Cameras.** The Cameras page and Home play live video wherever the connection is fast enough to
 carry it, which the pages time for themselves. On a slower connection they show still pictures, each
@@ -134,9 +156,16 @@ dots, the fades and the sweeps all go, while everything keeps working.
 | Home | the Battery card, or the car charger | Energy |
 | Home | the Better off today card | Cost |
 | Home | the Weather card | Weather |
+| Night check | something the cameras saw | the recording, from just before |
+| Night check | Battery plan, beside Tonight | the Battery plan |
 | Every room, Floor plan | a room | that room |
-| Heating | a radiator | its own page, with its history |
+| Room | another room in the row at the top | that room |
+| Room | Timetable, beside Heating | the radiator's own page, or Heating where the room has two or more |
 | Room | a camera | Cameras, with that camera large |
+| Room, Night check | Door button, beside a lock | Home, where the button for that door is |
+| Room, Heating | a radiator's name, or its "At radiator" figure | its own page, with its history |
+| What's on | the line about the locks | Home |
+| What's on | Change this in Settings | Settings, at [Must stay on](pages/settings.md#must-stay-on) |
 | Mains | a meter | that meter's own page: its live reading, its rank against every other meter, its seven-day offset and its history |
 | Wi-Fi | an access point | its own page: the state of each radio and every device on it |
 | Energy | Full breakdown | Cost |
@@ -147,6 +176,9 @@ dots, the fades and the sweeps all go, while everything keeps working.
 | On this page | Press this | It opens |
 |---|---|---|
 | Home | "2 things to look at" | the list of them, most with a link to the page that has the detail |
+| Room, Night check, What's on | Show them | the rest of a long list, which stays open while you are on the page |
+| Home, Night check | Show all, on the line about the heating | each change with its time. It reads Hide while they are shown |
+| Night check | Choose what is counted | the list of windows, doors and locks to tick |
 | Room | More colours on a lamp | the full colour picker |
 | Room | the small *i* on a device | what Indigo knows about it |
 | Weather | the small *i* on a sensor | what Indigo knows about it |
@@ -154,7 +186,7 @@ dots, the fades and the sweeps all go, while everything keeps working.
 | Cameras | Selected camera, or All cameras | one camera large, or all of them alike |
 | Cameras | the icons on a picture | that camera over the full screen, a copy of the picture, its recordings |
 | Cameras | Details | addresses and connection figures |
-| Meter, Health, Settings | a fold | the detail underneath, which stays open while you are on the page |
+| Heating, Meter, Health, Settings | a fold | the detail underneath, which stays open while you are on the page |
 
 A favourite on Home opens nothing. It acts as soon as you press it, unless it is a link to a page or a
 room, which has an arrow on it.
@@ -166,21 +198,72 @@ house, because a reading that has stopped cannot be set among live ones.
 
 Indigo accepting a command does not prove that anything happened. A device that is switched off in
 Indigo, or whose plugin has stopped, swallows a command without an error, and the page would otherwise
-show a lamp as on for ever while nothing had changed. So a switch turns red while its command is on its
-way, and a few seconds later the page checks with the device. If the device disagrees the switch goes
-back, and a note on its card says that there was no confirmation. When the command could not be sent the
-note says why, a key that the house refuses among the reasons. A tap on the note puts it away, and
-the switch beside it can be pressed again at once. A door, or a scene that has been told which devices to
-watch, stays red until those devices show that it has happened.
+show a lamp as on for ever while nothing had changed. So a press is shown as done only when the device
+itself shows it.
 
-Devices on the **PIN list** (Settings → Security) ask for the control PIN once per session before
-any command. It stops a stray press on a shared tablet. It is not a lock.
+**On its way.** The switch or the button is solid red, and the words beside it say what you asked for:
+"Turning on", "Turning off", "Opening", "Closing", or "Changing" for a slider, **Warm white** or **Movie**.
+After that a door says how it stands: "Still closed, waiting". Pressing it again meanwhile sends nothing. A
+switch sends on or off, whichever you asked for, so a lamp that a sensor has turned on in the same moment is
+not turned off by your press.
+
+**Not taken.** A page draws itself again as readings come in. If that has just put another button under your
+finger, or has turned the one there the other way round, a press in the next half second is not taken and
+nothing is sent. Press again.
+
+**Done.** The red goes, and the switch and the words are what the device now says. The page looks for about
+four seconds at a lamp or a plug. **Warm white** and **Movie** stay red until the lamp is on, as bright as
+they make it and in their colour. A door has 45 seconds, a scene that has been told which devices to watch a
+minute, and a radiator five.
+
+**Not done.** The switch goes back to how the device stands, and a line under the row says why. The line goes
+after ten seconds, or as soon as the device shows what you asked for after all.
+
+| It says | What it means |
+|---|---|
+| "No confirmation, check it" | Indigo took the command, and the device has not shown it. It may still do it. A slider says where the lamp stands, "No confirmation, it is at 40%", and a door "No confirmation, check the door" |
+| "Failed: no answer from the house" | The command may or may not have arrived. Look before you press again |
+| "Failed: ..." | The house refused it or could not do it, and the words after the colon are the reason. A door that opens by a relay gives a whole sentence instead, such as "The relay may still be on. Check it.", which stands for a minute |
+| "The relay did not answer as it should, so the door may not have been pressed." | Nobody can tell whether the door was pressed. Look at the door before you press again |
+| "Not sent: ..." | Nothing went to the device, and the words after the colon say why: "Not sent: wrong PIN", or on a door or a boost "Not sent: the Dashboards plugin is restarting" |
+| "Not sent" | The phone went to sleep before a slider's change could go. It is not sent late, when you next pick the phone up |
+| "Cancelled" | You closed the PIN box, and nothing was sent. It is not red, as nothing is wrong |
+
+A button for several things says beside it how many did not go, "1 of 3 failed", or how many did, "2 of 3 went
+off".
+
+A favourite on Home and a button on Scenes have no line under them, so the words lie over them: "Failed" with the
+reason in red, or "No confirmation" in amber. Press it again to try again. On a door the first tap only puts the
+words away.
+
+A radiator takes longer than a lamp, because the command goes to it by radio. The figure that you changed is red
+until the thermostat itself reports it. If it never does, the card says "Not confirmed after five minutes" and what
+the controller still has, and the figure goes back. See [A change for an hour](pages/heating.md#a-change-for-an-hour).
+
+Devices on the **PIN list** (Settings → Security) ask for the control PIN once per session before any command.
+A button for several things asks once for all of them, and sends nothing if you close the box. The PIN stops a
+stray press on a shared tablet. It is not a lock.
 
 A **guest-paired** browser is shown the pages that work without the API key: Home, the rooms, the
 weather, the air, the energy now, the heating, the live cameras, what's on, the alerts and the
-Wi-Fi. It can control nothing, and as it holds no key that is not a matter of the interface
-politely hiding buttons. It can still read every device's state and watch the cameras live, so
-treat a guest link as a view of the house, see [Guest devices](remote-access.md#guest-devices).
+Wi-Fi. It can control nothing, and a press on a switch brings up a box that says so. As it holds no
+key, that is not a matter of the interface politely hiding buttons. It can still read every device's
+state and watch the cameras live, so treat a guest link as a view of the house, see
+[Guest devices](remote-access.md#guest-devices).
+
+## A radiator's three temperatures
+
+A radiator's card, on [Heating](pages/heating.md) and on a room's page, has up to three figures, because the
+valve sits beside the hot pipe and often reads something other than the room does:
+
+| Figure | What it is |
+|---|---|
+| In the room | What the room's own sensor reads. It is the one to go by for how warm it is. A radiator in a room with no sensor has a card without it |
+| At radiator | What the valve itself reads. It can differ from the room by some degrees. It is "At thermostat" where the reading is not a valve's, and "At the floor" for a probe under a floor |
+| Meant to be | What the timetable has for the room now. It reads "Set by hand", "Boosted to" or "Set to" when something else decides it, and "Cool to" on a thermostat that is set to cool |
+
+Minus and plus change the last one, a degree at a time. A thermostat that is set to cool has neither. On Home
+and on Every room, a temperature in grey was read at a radiator and not in the room.
 
 ## Alerts
 

@@ -1,7 +1,7 @@
 // Filename:    test_colour_one_call.mjs
 // Description: Contract test for the browser half of the v2.94.0 colour move —
-//              IndigoAPI.applyColour in dashboard.js, and the two room.html
-//              callers that used to fire the sequence themselves.
+//              IndigoAPI.applyColour in dashboard.js, and the two ways a room's
+//              page sends it (they used to fire the sequence themselves).
 //
 //              THE RULES
 //              1. ONE request per colour change. It was three, in a fixed
@@ -15,9 +15,9 @@
 //                 empty catch, which is how a half-set lamp said nothing.
 //              4. The page sends the preset KEY, never the preset's values, so
 //                 the server's table stays the authority.
-// Author:      CliveS & Claude Opus 5
-// Date:        30-08-2026
-// Version:     1.0
+// Author:      CliveS & Claude Opus 5.6
+// Date:        23-12-2026
+// Version:     2.0
 //
 // Run: node tests/test_colour_one_call.mjs   (exit 0 = pass)
 
@@ -25,12 +25,13 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
-import { check, done } from "./lib/check.mjs";
+import { check, checkEq, done } from "./lib/check.mjs";
+import { openRoom } from "./lib/room_house.mjs";
+import { colourLamp } from "./lib/controls.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
 const apiSrc = fs.readFileSync(path.join(PAGES, "dashboard.js"), "utf8");
-const roomSrc = fs.readFileSync(path.join(PAGES, "room.html"), "utf8");
 
 // A context with just enough browser for IndigoAPI to run, and every fetch
 // recorded so the request COUNT can be asserted.
@@ -47,7 +48,7 @@ function makeCtx(opts = {}) {
             setItem: (k, v) => { store[k] = String(v); },
         },
         fetch: async (url, init) => {
-            calls.push({ url, body: init && init.body ? JSON.parse(init.body) : null });
+            calls.push({ url, kept: !!(init && init.keepalive), body: init && init.body ? JSON.parse(init.body) : null });
             const reply = opts.reply ? opts.reply(url) : { ok: true, steps: [] };
             return { ok: true, status: 200,
                      headers: { get: () => "application/json" },
@@ -72,6 +73,7 @@ console.log("colour — one request, not three");
     check("a preset is ONE request", calls.length === 1);
     check("to the plugin's applyColour endpoint",
           String(calls[0].url).endsWith("/message/com.clives.indigoplugin.dashboards/applyColour/"));
+    check("and it goes though the page is left, as every command does", calls[0].kept);
     check("carrying the device and the preset KEY, not the preset's values",
           calls[0].body.deviceId === 4711 && calls[0].body.preset === "warm"
           && calls[0].body.whiteTemperature === undefined);
@@ -124,33 +126,26 @@ console.log("\ncolour — the command gate still applies");
           urls.length === 2 && urls[0].endsWith("verifyPin/") && urls[1].endsWith("applyColour/"));
 }
 
-console.log("\nroom page — the callers no longer sequence anything (source checks)");
-function extractFn(s, name) {
-    const start = s.search(new RegExp("(async\\s+)?function\\s+" + name + "\\s*\\("));
-    if (start < 0) throw new Error("not found: " + name);
-    let depth = 0;
-    for (let j = s.indexOf("{", start); j < s.length; j++) {
-        if (s[j] === "{") depth++;
-        else if (s[j] === "}") { depth--; if (!depth) return s.slice(start, j + 1); }
-    }
-    throw new Error("unbalanced: " + name);
-}
-for (const name of ["applyPreset", "applyColorSelection"]) {
-    const fn = extractFn(roomSrc, name);
-    check(`${name} makes exactly one call, through setColour`,
-          (fn.match(/setColour\(/g) || []).length === 1 && !/indigo\.applyColour\(/.test(fn));
-    check(`${name} no longer fires turnOn / setBrightness / setColorLevels itself`,
-          !/indigo\.(turnOn|setBrightness|setColorLevels)\(/.test(fn));
-    check(`${name} has no empty catch`, !/catch\s*(\([^)]*\)\s*)?\{\s*\}/.test(fn));
-}
+console.log("\nroom page: a press sends that one request, and says when it fails");
 {
-    // Driven in test_rooms_pages.mjs: red while it is on its way, and the
-    // words of a failure.
-    const fn = extractFn(roomSrc, "setColour");
-    check("setColour makes that one call, under DashAction, which says when it fails",
-          (fn.match(/indigo\.applyColour\(/g) || []).length === 1 && /DashAction\.run\(/.test(fn));
+    // The page is run whole (3.110.0): a colour under the lamp, and its sheet.
+    const warm = { label: "Amber", mode: "white", whiteTemperature: 2200, brightness: 60 };
+    const p = await openRoom({ lights: [5] }, [colourLamp(5, "Hall Lamp", false, 0)], { config: { colourPresets: { amber: warm } } });
+    const colours = () => p.all(".d-presets button"), sent = () => p.commands.filter(c => c[0] !== "gateAny"), row = () => p.one('[data-dsh-act-key="device:5"]');
+    checkEq("the colours offered are the server's own table", colours().map(b => b.words), ["Amber", "More colours"]);
+    await p.press(colours()[0]);
+    checkEq("a colour is ONE request, with its key and none of its figures", sent(), [["applyColour", 5, { preset: "amber" }]]);
+    await p.pass(30000);
+    p.commands.length = 0;
+    await p.press(colours()[1]);
+    await p.press(p.button("Apply"));
+    checkEq("so is one from the sheet, with its levels", [sent().length, sent()[0][0], Object.keys(sent()[0][2])], [1, "applyColour", ["whiteTemperature"]]);
+    await p.pass(30000);
+    p.house.applyColour = async () => { throw new Error("setColorLevels did not go through"); };
+    await p.press(colours()[1]);
+    await p.press(p.button("Apply"));
+    await p.pass(1000);
+    check("one that fails is said on the lamp, and not swallowed", /^Failed/.test(row().querySelector(".d-note").words), row().words);
 }
-check("the room page prefers the server's preset table",
-      /colourPresets/.test(roomSrc));
 
 done();

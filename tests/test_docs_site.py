@@ -9,12 +9,16 @@
 #              the theme needs; every local link and image resolves; the
 #              site config points at this repository; and the README says
 #              where the site is. Nothing here can name a house.
-# Author:      CliveS & Claude Fable 5.1
-# Date:        11-09-2026
-# Version:     1.0
+#              1.1: the architecture page names every request the plugin
+#              answers. 1.2: a link to a heading finds the heading, and the
+#              notes on Settings have every card of that page.
+# Author:      CliveS & Claude Fable 5.1; Claude Opus 5.6 (1.1, 1.2)
+# Date:        11-09-2026; 23-12-2026 (1.1, 1.2)
+# Version:     1.2
 
 import re
 import subprocess
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -137,6 +141,25 @@ def test_every_doc_has_the_front_matter_the_theme_needs():
             assert fm.get("nav_order", "").isdigit(), f"{path.relative_to(ROOT)}: nav_order"
 
 
+def test_the_architecture_page_names_every_request_the_plugin_answers():
+    actions = ET.parse(ROOT / "Dashboards.indigoPlugin/Contents/Server Plugin/Actions.xml").getroot()
+    names = [a.get("id") for a in actions.iter("Action")]
+    assert len(names) > 40, "the list of actions was not read"
+    text = (DOCS / "architecture.md").read_text(encoding="utf-8")
+    missing = [n for n in names if f"`{n}`" not in text]
+    assert not missing, f"docs/architecture.md does not name {', '.join(missing)}"
+
+
+def test_the_notes_on_settings_have_every_card():
+    """A setting nobody wrote about is one nobody finds: each card of the page is
+    named in bold in its notes, in the page's own words."""
+    cards = re.findall(r"<h2>([^<]+)</h2>", (PAGES / "settings.html").read_text(encoding="utf-8"))
+    assert len(cards) >= 12, f"the cards were not read: {cards}"
+    text = (DOCS / "pages/settings.md").read_text(encoding="utf-8")
+    missing = [c for c in cards if f"**{c}" not in text]
+    assert not missing, f"docs/pages/settings.md has nothing on {', '.join(missing)}"
+
+
 def test_page_notes_nav_order_is_unique():
     orders = [_front_matter(p)[0]["nav_order"] for p in (DOCS / "pages").glob("*.md") if p.stem != "index"]
     assert len(orders) == len(set(orders)), "two page notes share a nav_order"
@@ -196,6 +219,45 @@ def test_every_local_link_and_image_resolves(path):
     on the site. Stage new docs before running the gate."""
     bad = [t for t in _local_targets(path) if t and not _resolves(path, t)]
     assert not bad, f"{path.relative_to(ROOT)}: local links to nothing git tracks {bad}"
+
+
+def _heading_ids(path):
+    """The ids that the site and GitHub both give a page's headings: markup out,
+    lower case, a hyphen for each space, everything but words dropped, and -1,
+    -2 after the ones that come again."""
+    ids, seen, fenced = set(), {}, False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("```"):
+            fenced = not fenced
+        m = None if fenced else re.match(r"#{1,6}\s+(.*?)\s*#*$", line)
+        if not m:
+            continue
+        words = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", m.group(1))
+        slug = re.sub(r"[^\w\- ]", "", words.lower()).replace(" ", "-")
+        n = seen[slug] = seen.get(slug, -1) + 1
+        ids.add(f"{slug}-{n}" if n else slug)
+    return ids
+
+
+def _links_to_headings(path):
+    for m in _LINK_RE.finditer(path.read_text(encoding="utf-8")):
+        page, _, heading = (m.group(1) or m.group(2)).partition("#")
+        if heading and not re.match(r"^(https?:|mailto:)", page):
+            to = (path.parent / page).resolve() if page else path
+            if to.suffix == ".md" and to.exists():     # one that is not there fails above
+                yield f"{page}#{heading}", heading, to
+
+
+@pytest.mark.parametrize("path", [README] + sorted(DOCS.rglob("*.md")), ids=lambda p: str(p.relative_to(ROOT)))
+def test_every_link_to_a_heading_finds_it(path):
+    """A heading that is given a new name leaves its links opening the top of the
+    page, and nothing says so."""
+    bad = [link for link, heading, to in _links_to_headings(path) if heading not in _heading_ids(to)]
+    assert not bad, f"{path.relative_to(ROOT)}: links to headings that are not there {bad}"
+
+
+def test_the_heading_scan_is_not_vacuous():
+    assert sum(1 for p in DOCS.rglob("*.md") for _ in _links_to_headings(p)) >= 50
 
 
 def test_the_published_set_was_read():

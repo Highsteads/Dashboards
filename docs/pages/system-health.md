@@ -30,16 +30,32 @@ together) with any swap beside it, the three load averages, how long since it st
 versions, the macOS version and architecture, and the Python version. *Storage* — the SQL history database's size
 with a bar showing it against free space, and the advice that clearing out old device history gives the space
 back, then "Dashboard services": go2rtc (the camera video service), the plugin's camera proxy, and the number of
-cameras configured.
+cameras configured. go2rtc "keeps stopping" means that it has stopped within ten minutes of starting five times in a
+row, and the page says so at the top as well until it has stayed up for ten minutes.
 
-**Devices.** How many there are, how many are enabled and how many are off, then *In error*
-(which says so when there are none), *Low battery* (at or below the figure set
+**Devices.** How many are in use, how many are [marked not used](../configuration.md#devices-named-not-used)
+and how many of those in use are enabled and off, then *In error*, *Not answering* and
+*Low battery* (at or below the figure set
 under Configure at any time in the last two days, unless it has since read 80% or more, each with
-its plugin and the percentage), and two lists that open with a press: *Quiet battery
+its plugin and the percentage). Each of the three says so when there is nothing in it. After them
+come two lists that open with a press: *Quiet battery
 devices*, those not heard from for longer than the time set, and *Plugin by plugin*, every plugin that owns
 devices with how many it has. Home uses the same list of low batteries. A plugin that
 is enabled and has crashed reads **stopped**, with a red dot. One switched off on purpose reads **disabled**,
 with a grey one. The two are kept apart because "enabled" alone stays true for a plugin that has crashed.
+
+A device can stop answering without an error in Indigo, or with one that says no more than "unreachable":
+its plugin cannot reach it, and the last reading stays on show. *Not answering* lists these, each with
+when it last answered, as [What's on](active.md) does. Some are listed and not held against the house:
+
+- **A plug that goes off at the wall with its machine** reads "Off since 6:51am. Normal when the machine
+  is off." The page knows it by the **Suppress Offline Alerts** box in Shelly Direct, or by
+  [the room's appliances](../configuration.md#room-extras) in Settings. While the machine is running the
+  plug counts as not answering like any other, and so does a plug that
+  [must stay on](settings.md#must-stay-on).
+- **Anything else with that box ticked**, such as a blind on an isolator, reads "No answer since 6:51am.
+  Its offline alerts are switched off."
+- **Something that has gone out with one of you** reads "Out of contact while someone is away".
 
 **Automation** (from 3.33.0, when the Activity page retired). A count of schedules, triggers and how
 many are switched off, then the schedules coming up with how long until each runs, and three

@@ -45,9 +45,10 @@
  *              the same way, so the page can spot a repeat), ruleSummary and
  *              episodeText (what the rule list says), and firingOutcome's
  *              "kept back" for an alert that came outside its rule's hours.
- * Author:      CliveS & Claude; Claude Opus 5.5 (2.1)
- * Date:        10-12-2026
- * Version:     2.2 (3.101.0: no worker while the Home page is moving on)
+ * Author:      CliveS & Claude; Claude Opus 5.5 (2.1); Claude Opus 5.6 (2.3)
+ * Date:        23-12-2026
+ * Version:     2.3 (3.110.0: asks only where a notification can be shown, F-217)
+ *              2.2 (3.101.0: no worker while the Home page is moving on)
  */
 
 (function (root) {
@@ -419,9 +420,15 @@
 
   /* The hub, room and Energy pages load this file and do nothing more: once
      the page has parsed, the watcher starts itself for a paired browser. A
-     guest holds no key, so it raises no alerts. alerts.html starts it itself, with alwaysPoll. */
+     guest holds no key, so it raises no alerts. alerts.html starts it itself, with alwaysPoll.
+     Only where one can be shown (3.110.0, F-217): a secure page that has the
+     permission. On a plain http address it asked every five seconds for alerts
+     that no browser would have let it show. The permission is given on the
+     Alerts page, maybe while this one is open, so a page that is shown again
+     looks again. */
   function autoStart() {
     if (_started) return;
+    if (!root.isSecureContext || !root.Notification || root.Notification.permission !== 'granted') return;
     try {
       var cfg = root.INDIGO_CONFIG || {};
       if (!cfg.apiKey) return;
@@ -453,5 +460,7 @@
   if (d && typeof d.addEventListener === 'function') {
     if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', autoStart);
     else setTimeout(autoStart, 0);
+    d.addEventListener('visibilitychange', autoStart);
+    if (typeof root.addEventListener === 'function') root.addEventListener('pageshow', autoStart);
   }
 })(typeof window !== 'undefined' ? window : globalThis);

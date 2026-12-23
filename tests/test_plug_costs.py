@@ -18,9 +18,10 @@
 #                 kept in the ledger only once settled, and are then read from
 #                 it, not the history.
 #              6. The page, the action and the menu tile agree.
-# Author:      CliveS & Claude Opus 5.5
-# Date:        08-11-2026 20:10
-# Version:     1.0
+#              7. The room beside a plug is a room, never a plugin's folder.
+# Author:      CliveS & Claude Opus 5.5; Claude Opus 5.6
+# Date:        23-12-2026
+# Version:     1.1
 
 import json
 import os
@@ -252,6 +253,19 @@ def producer_rig(monkeypatch, tmp_path, today):
     monkeypatch.setattr(M, "indigo", fake, raising=False)
     monkeypatch.setattr(M, "date", types.SimpleNamespace(today=lambda: today))
     return p, M, starts
+
+
+def test_a_plugins_own_folder_is_no_room(monkeypatch, tmp_path, london):
+    p, M, _starts = producer_rig(monkeypatch, tmp_path, date(2026, 11, 8))
+    p.cfg_store = {"roomFolders": ["Kitchen", "Hall"]}
+    kettle = M.indigo.devices[7]
+    M.indigo.devices.folders = {1: types.SimpleNamespace(name="Kitchen"), 2: types.SimpleNamespace(name="Radio Bridge")}
+
+    def room_in(folder):
+        kettle.folderId = folder
+        return p._plug_costs()["plugs"][0]["room"]
+    # a room; the bridge's folder; none at all; one that has been deleted
+    assert [room_in(f) for f in (1, 2, 0, 3)] == ["Kitchen", "", "", ""]
 
 
 def test_the_producer_reads_the_history_and_keeps_finished_days(monkeypatch, tmp_path, london):

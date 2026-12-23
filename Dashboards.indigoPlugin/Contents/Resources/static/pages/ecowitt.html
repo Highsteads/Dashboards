@@ -439,12 +439,14 @@
         return days + "d " + (h % 24) + "h";
     }
 
+    let _detailsOf = null;          // what the list has of the device whose panel is open
     function openDeviceDetails(deviceId) {
         const dev = (window.__lastDevices || []).find(d => d.id === deviceId);
         if (!dev) return;
         document.getElementById("details-modal-title").textContent = dev.name || "Sensor";
         document.getElementById("details-curated").innerHTML = renderCuratedDetails(dev);
         document.getElementById("details-raw").textContent = DashUI.recordText(dev);
+        _detailsOf = dev;
         document.getElementById("details-raw").hidden = true;
         document.getElementById("raw-toggle-btn").textContent = "Show the full record";
         _openedFor = deviceId;
@@ -460,6 +462,7 @@
         const btn = document.getElementById("raw-toggle-btn");
         raw.hidden = !raw.hidden;
         btn.textContent = raw.hidden ? "Show the full record" : "Hide the full record";
+        if (!raw.hidden) DashUI.wholeRecord(raw, indigo, _detailsOf);
     }
     function _detailRow(k, v) {
         const safeK = escapeHtml(String(k));
@@ -508,5 +511,6 @@
 <script src="a11y.js"></script>
 
 <script src="standalone-nav.js"></script>
+<i id="whole" hidden></i>
 </body>
 </html>

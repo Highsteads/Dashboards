@@ -35,8 +35,37 @@ def test_the_frame_list_is_not_vacuous():
     assert len(FRAME) >= 17, FRAME
 
 
-# Home (3.109.0) has no header: its answer is the top of the page.
-@pytest.mark.parametrize("name", [n for n in FRAME if n != "index.html"])
+# Home (3.109.0) has no header: its answer is the top of the page. So it is on
+# every page rebuilt since (3.110.0), which draws with the blocks alone.
+ANSWERS = [n for n in FRAME if '<div class="d-answer">' in _body(n)[1]]
+
+
+@pytest.mark.parametrize("name", FRAME)
+def test_the_last_line_of_a_page_is_the_mark_that_it_came_whole(name):
+    """A page cut short on its way has no mark, and dashboards-nav.js asks for it again."""
+    body = _body(name)[1]
+    assert body.count('id="whole"') == 1
+    assert re.search(r'<i id="whole" hidden></i>\s*</body>\s*</html>\s*\Z', body), "nothing may stand after it"
+
+
+def test_the_pages_that_open_with_their_answer():
+    assert {"index.html", "heating.html", "room.html", "active.html", "nightcheck.html"} <= set(ANSWERS), ANSWERS
+
+
+@pytest.mark.parametrize("name", ANSWERS)
+def test_the_answer_is_the_head_of_its_page(name):
+    s, body = _body(name)
+    assert 'class="topbar"' not in body and "<header" not in body[:body.index('<div class="d-answer">')], f"{name} still has the old head"
+    top = body[body.index('<div class="d-answer">'):]
+    small, h1 = top.index('class="d-over'), top.index("<h1")
+    assert small < h1, f"{name}: the small line comes above the answer"
+    assert s.count("<h1") == 1, f"{name}: one answer, one h1"
+    # On a phone the frame writes there when the page was last read (dashboards-nav.js).
+    assert re.search(r'data-live>.*data-dn-live></span>', top[small:h1]), f"{name}: no place for how old the readings are"
+    assert 'href="dashboards-bridge.css"' not in s, f"{name}: the bridge is for pages drawn the old way"
+
+
+@pytest.mark.parametrize("name", [n for n in FRAME if n not in ANSWERS])
 def test_the_header_uses_the_one_markup(name):
     s, body = _body(name)
     m = HEADER_RE.search(body)
@@ -71,8 +100,8 @@ def test_no_page_keeps_its_own_frame_rules(name):
 
 
 # ── 3.109.0: one frame, built from one list of pages ─────────────────────────
-# Home's head is its answer, not a bar with a name in it.
-HEADED = [n for n in FRAME if n != "index.html"]
+# The head of a page in ANSWERS is its answer, not a bar with a name in it.
+HEADED = [n for n in FRAME if n not in ANSWERS]
 NAV = ('<nav id="dash-nav" class="dash-nav" aria-label="Sections">'
        '<a class="dn-fallback" href="index.html">Home</a></nav>\n'
        '<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>\n'
@@ -125,7 +154,7 @@ def test_the_sheets_come_in_one_order(name):
     s, _ = _body(name)
     links = re.findall(r'<link rel="stylesheet" href="([^"]+)"', s[:s.index("</head>")])
     assert links[:2] == ["dashboards-theme.css", "dashboards-blocks.css"], f"{name}: {links}"
-    tail = ["dashboards-chrome.css"] if name in ("menu.html", "index.html") else ["dashboards-chrome.css", "dashboards-bridge.css"]
+    tail = ["dashboards-chrome.css"] if name == "menu.html" or name in ANSWERS else ["dashboards-chrome.css", "dashboards-bridge.css"]
     assert links[-len(tail):] == tail, f"{name}: {links}"
 
 

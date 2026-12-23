@@ -16,6 +16,7 @@ export class Node {
         this.listeners = {}; this._text = ""; this.hidden = false; this.doc = null;
     }
     get children() { return this.childNodes; }
+    get firstChild() { return this.childNodes[0] || null; }
     get nextSibling() { const s = this.parentNode && this.parentNode.childNodes; return (s && s[s.indexOf(this) + 1]) || null; }
     set className(v) { this.attrs.class = v; } get className() { return this.attrs.class || ""; }
     set id(v) { this.attrs.id = v; } get id() { return this.attrs.id || ""; }
@@ -44,6 +45,7 @@ export class Node {
         if (i < 0) this.childNodes.push(c); else this.childNodes.splice(i, 0, c);
         return c;
     }
+    removeChild(c) { this.childNodes = this.childNodes.filter(x => x !== c); c.parentNode = null; return c; }
     addEventListener(t, f) { (this.listeners[t] ||= []).push(f); }
     focus() { this.doc.activeElement = this; }
     all() { const out = []; const walk = n => { out.push(n); n.childNodes.forEach(walk); }; walk(this); return out; }
@@ -73,7 +75,8 @@ function compound(n, sel) {
 }
 
 // One page at an address, with its frame built.
-export function frame({ url = "/public/dashboards/room.html", config = {}, cameras, header = true, ui = true, store = {} } = {}) {
+// `coming` is a page still on its way: {list, got, t, w}, what has come so far, the scripts that have, the clock and what waits on it.
+export function frame({ url = "/public/dashboards/room.html", config = {}, cameras, header = true, ui = true, store = {}, coming } = {}) {
     const doc = { readyState: "complete", listeners: {}, activeElement: null };
     const make = tag => { const n = new Node(tag); n.doc = doc; return n; };
     const body = make("body");
@@ -97,6 +100,13 @@ export function frame({ url = "/public/dashboards/room.html", config = {}, camer
                   listeners: {}, addEventListener(t, f) { (this.listeners[t] ||= []).push(f); },
                   localStorage: { getItem: k => (k in store ? store[k] : null) },
                   DashIcons: { svg: n => `<svg data-icon="${n}"></svg>` } };
+    if (coming) {
+        doc.readyState = "loading"; doc.getElementsByTagName = tag => coming.list.filter(x => tag === "*" || x.tagName === tag.toUpperCase());
+        win.performance = { getEntriesByName: src => coming.got.filter(x => x === src) };
+        win.Date = class extends Date { constructor(...a) { super(...(a.length ? a : [coming.t])); } static now() { return coming.t; } };
+        win.setTimeout = (f, ms) => coming.w.push({ f, at: coming.t + ms });
+        win.location.reload = () => { coming.loads = (coming.loads || 0) + 1; };
+    }
     win.window = win;
     vm.createContext(win);
     vm.runInContext(read("dashboards-nav.js"), win, { filename: "dashboards-nav.js" });

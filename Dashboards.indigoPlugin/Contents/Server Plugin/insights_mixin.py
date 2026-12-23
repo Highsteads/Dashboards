@@ -8,13 +8,16 @@
 #              of plugin.py in v3.30.0; Plugin inherits it.
 # Author:      CliveS & Claude Opus 5.6
 # Date:        23-12-2026
-# Version:     1.1
+# Version:     1.2 (F-008: a room is judged by what the Floor plan measures it
+#              by, and left out while its heating is asked for something else)
 
 import json
 import os
 from datetime import date, datetime, timedelta, timezone
-from statistics import median
+from statistics import mean, median
 
+import room_air
+from dash_common import _safe_int_list
 from dash_util import as_bool01
 from health_mixin import HealthMixin
 
@@ -57,6 +60,8 @@ class InsightsMixin:
 
     _INS_TEMP_MIN_SAMPLES = 12     # history rows needed for a meaningful norm
 
+    _INS_TEMP_MIN_DAYS    = 3      # and how many days they must come from
+
     _INS_ON_MIN_EXTRA     = 90.0   # minutes beyond the daily norm
 
     _INS_ON_RATIO         = 2.0    # and at least this multiple of the norm
@@ -64,11 +69,12 @@ class InsightsMixin:
     _INS_MIN_DAYS         = 5      # whole days of record before there is a norm
 
     @staticmethod
-    def _battery_trend(readings, now):
-        """How fast a battery is running down, from (epoch, pct) readings, oldest
-        first. Returns None unless it has fallen smoothly for three days or
-        more. Each day counts at its middle reading, and a day with none holds
-        the value before it (SQL Logger writes changes only)."""
+    def _battery_middles(readings, now):
+        """{day: its middle reading} since the battery was last renewed, from
+        (epoch, pct) readings, oldest first. A day with none holds the value
+        before it (SQL Logger writes changes only). None where a fall could not
+        be told: nothing on record, under three days of it, or a battery that
+        drops in big steps, which has no rate to project from."""
         seq = HealthMixin._stood(readings)
         if not seq:
             return None
@@ -95,16 +101,27 @@ class InsightsMixin:
         for before, after in zip(days, days[1:]):
             if mids[after] - mids[before] >= InsightsMixin._INS_BATT_STEP:
                 days = [d for d in days if d >= after]      # a new battery
-        # A battery that drops in big steps has no rate to project from.
         # The reading before the first day used counts however old it is:
         # a step from it is still a step.
-        if any(a - b >= InsightsMixin._INS_BATT_STEP
-               for (_, a), (at, b) in zip(seq, seq[1:])
-               if date.fromtimestamp(at) >= days[0]):
+        if (today - days[0]).days < 3 or any(
+                a - b >= InsightsMixin._INS_BATT_STEP
+                for (_, a), (at, b) in zip(seq, seq[1:])
+                if date.fromtimestamp(at) >= days[0]):
             return None
+        return {d: mids[d] for d in days}
+
+    @staticmethod
+    def _battery_trend(readings, now):
+        """How fast a battery is running down. None unless it has fallen
+        smoothly for three days or more."""
+        mids = InsightsMixin._battery_middles(readings, now)
+        if mids is None:
+            return None
+        today    = date.fromtimestamp(now)
+        days     = sorted(mids)
         now_pct  = mids[today]
         week_ago = today - timedelta(days=7)
-        ref      = mids[week_ago if week_ago in days else days[0]]
+        ref      = mids[week_ago if week_ago in mids else days[0]]
         if ref - now_pct < InsightsMixin._INS_BATT_WEEK_DROP:
             return None
         peak  = max(mids[d] for d in days)
@@ -175,8 +192,9 @@ class InsightsMixin:
                 "deviceId": dev_id}
 
     @staticmethod
-    def _insight_room_temp(room, temp_now, usual, samples):
-        """A room materially off its own same-hour-of-day fortnight norm."""
+    def _insight_room_temp(room, temp_now, usual, samples, heat=""):
+        """A room materially off its own same-hour-of-day fortnight norm. `heat`
+        is what its radiators are doing about it, if anything."""
         if temp_now is None or usual is None or samples < InsightsMixin._INS_TEMP_MIN_SAMPLES:
             return None
         delta = temp_now - usual
@@ -184,12 +202,36 @@ class InsightsMixin:
             return None
         level = "warn" if abs(delta) >= InsightsMixin._INS_TEMP_WARN_DELTA else "note"
         word = "warmer" if delta > 0 else "colder"
+
+        def deg(value):
+            return f"{value + 1e-7:.1f}°C"       # a half goes up, as on the pages (DashUI.deg)
         return {"kind": "temp", "level": level, "icon": "thermo",
                 "title": f"{room} is {word} than usual",
-                "detail": f"{temp_now:.1f}°C now against a usual "
-                          f"{usual:.1f}°C at this time of day "
-                          f"({abs(delta):.1f}°C {word}).",
+                "detail": f"{deg(temp_now)} now against a usual {deg(usual)} "
+                          f"at this time of day ({deg(abs(delta))} {word}).{heat}",
                 "room": room}
+
+    @staticmethod
+    def _heat_words(room, name, radiators):
+        """What the radiators of a room (or the one that stands for itself, by
+        its own name) are doing, said after its temperature."""
+        hot = sum(map(room_air.heating, radiators))
+        if not hot:
+            return ""
+        if name != room:
+            return " It is heating."
+        if len(radiators) == 1:
+            return " Its radiator is heating."
+        return " Its radiators are heating." if hot == len(radiators) else " Not all of its radiators are heating."
+
+    def _heating_by_hand(self):
+        """(is a Boost running, {radiators left as somebody set them}), from the
+        heating plugin's own file. A house without that plugin has neither."""
+        try:
+            timers = self._read_evo_timers()
+            return bool(timers["boostExpiry"]), {h["id"] for h in timers["handHolds"]}
+        except Exception:
+            return False, set()
 
     @staticmethod
     def _insight_on_too_long(name, dev_id, on_min_today, daily_avg_min):
@@ -293,6 +335,8 @@ class InsightsMixin:
             rooms = (self._build_rooms_json() or {}).get("rooms", {})
 
         insights = []
+        # Counted once it is known that there was enough on record to judge by:
+        # Home prints these as what it has looked at.
         checked = {"batteries": 0, "sensors": 0, "rooms": 0, "devices": 0}
         try:
             conn = hist.connect()
@@ -306,13 +350,16 @@ class InsightsMixin:
                     return want
                 return next((c for c in cols if c.startswith(want)), None)
 
+            def device(dev_id):
+                try:
+                    return indigo.devices[dev_id]
+                except Exception:
+                    return None
+
             def readable(dev_id):
                 # A disabled device's states are frozen; an errored one's are
                 # stale. Neither is evidence about the house.
-                try:
-                    d = indigo.devices[dev_id]
-                except Exception:
-                    return None
+                d = device(dev_id)
                 if not getattr(d, "enabled", True) or (getattr(d, "errorState", "") or "").strip():
                     return None
                 return d
@@ -333,10 +380,12 @@ class InsightsMixin:
                         continue
                     if readable(d.id) is None:
                         continue
-                    checked["batteries"] += 1
                     native = getattr(d, "batteryLevel", None) is not None
                     readings = self._battery_history(
                         hist, conn, d.id, native, now - self._INS_BATT_DAYS * 86400)
+                    if self._battery_middles(readings, now) is None:
+                        continue
+                    checked["batteries"] += 1
                     ins = self._insight_battery_trend(d.name, d.id, readings, now, pct)
                     if ins:
                         insights.append(ins)
@@ -355,13 +404,10 @@ class InsightsMixin:
                     if not col:
                         continue
                     table = f"device_history_{dev_id}"
-                    first = first_record(table, col)
-                    if first is None:
-                        continue
-                    checked["sensors"] += 1
-                    n = self._whole_days_since(first, midnight.date(), 14)
+                    n = self._whole_days_since(first_record(table, col), midnight.date(), 14)
                     if not n:
                         continue               # too new to have a usual day
+                    checked["sensors"] += 1
                     since = midnight - timedelta(days=n)
                     rows = conn.execute(
                         f'SELECT {hist.epoch()}, "{col}" FROM "{table}" '
@@ -377,36 +423,60 @@ class InsightsMixin:
                 self.logger.warning(f"[Insights] quiet-sensor section failed: {exc}")
 
             # ── rooms off their usual temperature ───────────────────────
+            # Measured as the Floor plan measures them (room_air.py), and each
+            # thermometer against its own record, on the days whose timetable
+            # had the same figure for this time.
             try:
+                here = datetime.fromtimestamp(now)
                 utc_hour = datetime.fromtimestamp(now, timezone.utc).strftime("%H")
+                boost, by_hand = self._heating_by_hand()
+                not_room = _safe_int_list((getattr(self, "cfg_store", None) or {}).get("notRoomTemp"))
+
+                def usual_now(dev_id, want, like_today):
+                    """(mean, readings) of a device's own record at this hour on
+                    the days of the fortnight that are `like_today`."""
+                    col, table = has_col(dev_id, want), f"device_history_{dev_id}"
+                    b_fort = self._rowid_for_ts(conn, table, fortnight_utc) if col else None
+                    if b_fort is None:
+                        return None, 0
+                    # A reading of nought is the bridge's seed for a new sensor. Left out
+                    # here and not in the WHERE: PostgreSQL may try the number there first,
+                    # and an empty text is none.
+                    value = f'NULLIF(CAST("{col}" AS REAL), 0)'
+                    days = [(avg, n) for day, avg, n in conn.execute(
+                        f'SELECT {hist.epoch()} / 86400, avg({value}), count({value}) '
+                        f'FROM "{table}" '
+                        f'WHERE id >= ? AND id < ? AND {hist.hour_of()} = ? '
+                        f'  AND "{col}" IS NOT NULL AND CAST("{col}" AS TEXT) != \'\' GROUP BY 1',
+                        (b_fort, self._rowid_for_ts(conn, table, today_utc), utc_hour)).fetchall()
+                        if n and like_today(datetime.fromtimestamp(day * 86400 + now % 86400))]
+                    n = sum(n for _, n in days)
+                    if n < self._INS_TEMP_MIN_SAMPLES or len(days) < self._INS_TEMP_MIN_DAYS:
+                        return None, 0
+                    return sum(avg * k for avg, k in days) / n, n
+
                 for room, cfg in rooms.items():
-                    for dev_id in (cfg.get("sensors") or []):
-                        d_now = readable(dev_id)
-                        if d_now is None:
-                            continue
-                        try:
-                            temp_now = float(d_now.states.get("temperature"))
-                        except Exception:
-                            continue
-                        col = has_col(dev_id, "temperature")
-                        if not col:
-                            continue
-                        table = f"device_history_{dev_id}"
-                        b_fort = self._rowid_for_ts(conn, table, fortnight_utc)
-                        b_today = self._rowid_for_ts(conn, table, today_utc)
-                        if b_fort is None or b_today is None:
-                            continue
-                        checked["rooms"] += 1
-                        usual, samples = conn.execute(
-                            f'SELECT avg(CAST("{col}" AS REAL)), count(*) '
-                            f'FROM "{table}" '
-                            f'WHERE id >= ? AND id < ? AND {hist.hour_of()} = ? '
-                            f'  AND "{col}" IS NOT NULL AND CAST("{col}" AS TEXT) != \'\'',
-                            (b_fort, b_today, utc_hour)).fetchone()
-                        ins = self._insight_room_temp(room, temp_now, usual, samples or 0)
+                    judged = False
+                    for name, air, rads in room_air.thermometers(room, cfg, device, now, not_room):
+                        if rads and (boost or any(d.id in by_hand for d in rads)):
+                            continue               # changed on purpose, for a while
+                        weeks = [room_air.week_of(d) for d in rads]
+                        plans = [room_air.plan_at(w, here) for w in weeks]
+                        norms = [(t, *usual_now(d.id, col, lambda day: [
+                            room_air.plan_at(w, day) for w in weeks] == plans)) for d, t, col in air]
+                        off = [t - usual for t, usual, n in norms if n]
+                        if not off:
+                            continue               # too little on record to have a usual
+                        temp = mean(t for t, _, _ in norms)
+                        ins = self._insight_room_temp(
+                            name, temp, temp - mean(off), min(n for _, _, n in norms if n),
+                            self._heat_words(room, name, rads))
+                        if ins and room_air.meant_otherwise(rads, plans, mean(off) > 0):
+                            continue               # the heating was asked for it
+                        judged = True
                         if ins:
                             insights.append(ins)
-                        break     # one representative sensor per room
+                    checked["rooms"] += judged
             except Exception as exc:
                 self.logger.warning(f"[Insights] room-temp section failed: {exc}")
 
@@ -428,10 +498,12 @@ class InsightsMixin:
                     if not col:
                         continue
                     table = f"device_history_{dev_id}"
-                    b_week = self._rowid_for_ts(conn, table, week_utc)
-                    if b_week is None:
-                        continue
+                    n = self._whole_days_since(
+                        first_record(table, col), midnight.date(), 7)
+                    if not n:
+                        continue               # too new to have a norm
                     checked["devices"] += 1
+                    b_week = self._rowid_for_ts(conn, table, week_utc)
                     carry = conn.execute(
                         f'SELECT "{col}" FROM "{table}" '
                         f'WHERE id < ? AND "{col}" IS NOT NULL '
@@ -446,11 +518,9 @@ class InsightsMixin:
                         now_min=(now - week_epoch) / 60.0)
                     # Day 8 is today (partial); days 1-7 are the norm, less
                     # any from before the device was first recorded.
-                    n = self._whole_days_since(
-                        first_record(table, col), midnight.date(), 7)
                     ins = self._insight_on_too_long(
                         self._device_name(dev_id), dev_id,
-                        per_day[7], sum(per_day[7 - n:7]) / n if n else None)
+                        per_day[7], sum(per_day[7 - n:7]) / n)
                     if ins:
                         insights.append(ins)
             except Exception as exc:

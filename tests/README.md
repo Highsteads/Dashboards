@@ -29,6 +29,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | File | Locks |
 |------|-------|
 | `test_action_note_targets.py` | A DashAction.note(key, ...) is painted only on an element that |
+| `test_action_rows.mjs` | What a press came to, said in a row (dashboards-action.js 1.4). |
 | `test_action_watch.mjs` | Contract test for DashAction — how the dashboard's control |
 | `test_actions_xml_comments.py` | Each endpoint comment in Actions.xml sits above the action it |
 | `test_alert_callbacks.py` | The alert rules fire from Indigo's own change callbacks, with |
@@ -49,7 +50,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_battery_pct.py` | Truth-table test for Plugin._battery_pct — the estate's three |
 | `test_bootstrap_seed_default.py` | Key auto-seed is OFF for a new install (3.46.0), and an |
 | `test_build_reload.mjs` | An open page reloads itself when the plugin is newer than the |
-| `test_bulk_lights_open_loop.mjs` | Contract test for the Lights section's "All On / All Off" when |
+| `test_bulk_lights_open_loop.mjs` | Contract test for the one button for a room's lights when the |
 | `test_camera_boot_policy.mjs` | Contract test for the camera page's BOOT POLICY and the |
 | `test_camera_frame_age.mjs` | Contract test for the per-tile frame-age readout and the |
 | `test_camera_list_vetted.py` | The RUNNING camera list is held to the Settings-save rules |
@@ -63,13 +64,16 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_camera_watch.mjs` | Pages tell the plugin which cameras they are showing (3.48.0), |
 | `test_camera_watch.py` | Stills only while a page is showing them (3.48.0). The poller |
 | `test_camera_webrtc.mjs` | Contract test for the away-from-home WebRTC focused tile |
+| `test_capabilities.mjs` | The catalogue of device kinds (capabilities.js), which a room's |
 | `test_capture_rename.py` | capture_screenshots.py --rename (v1.3): people's names are |
 | `test_car_charger.mjs` | Node contract test for DashCalc.chargerDevices / chargerView, |
 | `test_carbon_advice.py` | Decision-table test for Plugin._carbon_advice — the run-a-load |
 | `test_carbon_hhmm.py` | _carbon_hhmm — a UTC forecast slot as local HH:MM, with |
+| `test_card_and_page_agree.mjs` | One silent thing is told in one way: a room's card on Home and on |
 | `test_change_stamp.py` | Contract tests for the v2.70.0 liveness stamp — the tiny |
 | `test_changed_since.py` | The changedSince ledger policy — ONE implementation (v2.95.1) |
 | `test_charger_mode.py` | Contract test for Plugin.handleChargerMode — the Energy page's |
+| `test_checks_2026_12_23.mjs` | What the second reading of the rooms, Heating, What's on and |
 | `test_classify_device.py` | Truth-table contract test for Plugin._classify_device — the |
 | `test_closed_prefs.py` | The credential resolution every NON-IndigoSecrets user relies |
 | `test_color_mix_fallback.mjs` | Review 16-12-2026, finding 102. Every color-mix() in the pages |
@@ -77,6 +81,8 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_command_guards.py` | applyColour must refuse a command Indigo would swallow |
 | `test_config_js_no_secrets.py` | Pins the plugin's single most important security invariant: |
 | `test_config_store_unreadable.py` | A dashboards_config.json that is PRESENT but will not parse is |
+| `test_control_press.mjs` | A press on a shared control (dashboards-controls.js 3.0): a |
+| `test_control_rows.mjs` | What the shared controls draw for each kind of thing |
 | `test_cost_figures.mjs` | Contract tests for the figures on the Cost page: pennies, free-hour credits, |
 | `test_cost_incomplete_period.mjs` | Contract tests for the Cost page's "import not priced" note on period rows. |
 | `test_cost_rate_tiers.mjs` | Contract tests for the Cost page's Rates tiles. |
@@ -84,16 +90,19 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_daily_figures_date.mjs` | The inverter's six daily kWh states belong to the London date in |
 | `test_dash_message.mjs` | Contract test for DashUI.message (v3.28.0) — the one way a page |
 | `test_dash_poll.mjs` | Contract test for DashUI.poll (v3.28.0): one polling loop for |
-| `test_dash_tile.mjs` | One tile system (v3.37.0). Runs the shipped dashboards-controls.js |
+| `test_dash_tile.mjs` | What the shared controls do behind what they draw. Runs the |
 | `test_day_patterns.mjs` | Node contract test for DashCalc.dayPattern / dayPatternCaption / |
 | `test_decisions_2026_11_26.mjs` | The page side of CliveS's answers to the deep review's |
 | `test_decisions_2026_11_26.py` | The server side of CliveS's answers to the deep review's |
 | `test_device_ask.mjs` | Whose device is this? (3.100.0), the browser's side. Drives the |
+| `test_device_list.py` | The plugin's own copy of Indigo's device list (device_list.py): |
+| `test_device_list_page.mjs` | The page's side of the device list (dashboard.js). The replies |
 | `test_device_names.py` | Whose device is this? (3.100.0), the server's side: the names |
 | `test_diagnostic_banner.py` | Every diagnostic menu dumps the SAME banner, extras included |
 | `test_docs_site.py` | The documentation site (docs/, GitHub Pages) and the README |
 | `test_door_tile.mjs` | Contract test for the hub's state-driven door favourite — |
-| `test_door_tile_compact_colour.py` | A door tile beside a room's cameras shows its state colour. |
+| `test_door_tile_compact_colour.py` | A door's state colour can be seen, and its words read, wherever |
+| `test_doors_view.mjs` | The words and sums of Night check and Every room (3.110.0, |
 | `test_draw_again.mjs` | What a page does with a reading that changes nothing on it, and |
 | `test_energy_alert_bar.mjs` | Node contract test for energy.html's alert bar. Extracts the |
 | `test_energy_cost.mjs` | Node contract test for energy-calc.js — the shared arithmetic |
@@ -105,6 +114,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_energy_words.mjs` | energy-words.js says times, dates and a reading that did not |
 | `test_escape_helpers.mjs` | DashUI.esc escapes all five characters that matter, DashUI.ago |
 | `test_event_log_quiet.py` | The Indigo event log is shared by every plugin on the server and |
+| `test_every_room.mjs` | Every room (menu.html?g=rooms, 3.110.0), run whole: Home's tiles |
 | `test_everywhere_2026_12_22.mjs` | Figures put right on 22-12-2026: pressure at the house, the |
 | `test_fav_device_label.mjs` | Contract test for the label on a plain on/off device favourite |
 | `test_fav_group_tile.mjs` | Contract test for the group favourite (v2.93.0) — ONE hub tile |
@@ -113,7 +123,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_fav_savings_tile.mjs` | The hub's Savings tile shows the amount saved (3.71.1). |
 | `test_fav_spoken_when.mjs` | Contract test for spokenWhen() (v3.23.0) — a reading favourite |
 | `test_fire_heater_chip.mjs` | Contract test for the hub's fire-heater chip (index.html |
-| `test_fire_heater_line.mjs` | Contract test for the living room fire's tile line (room.html |
+| `test_fire_heater_line.mjs` | Contract test for what a room says of its fire (v3.21.0). |
 | `test_first_pairing.mjs` | A browser that holds no key asks the house for one. The question |
 | `test_floor_plan.py` | The floor plan's server side (3.81.0): the floorPlan setting is |
 | `test_floorplan_view.mjs` | Node contract test for FloorPlanView (floorplan-view.js), the |
@@ -141,9 +151,11 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_heating_boost_rooms.mjs` | The Heating page says, room by room, what a running boost asked for, whether |
 | `test_heating_history.mjs` | Real heating plot transformations: sparse changes, unknowns and clocks. |
 | `test_heating_history.py` | Sparse heating history, query bounds and recorded reasons. |
-| `test_heating_timers.mjs` |  |
+| `test_heating_page.mjs` | The Heating page (heating.html) and a radiator's own page |
+| `test_heating_timers.mjs` | The Boost and the bypass of the summer shut-off, each with its time left, on |
 | `test_heating_timers.py` | Heating timers use persisted, offset-aware expiries, never button press times.""" |
-| `test_heating_truth.mjs` | The heating tiles and summary say only what is measured |
+| `test_heating_truth.mjs` | The radiators' cards and the summary say only what is measured |
+| `test_heating_view.mjs` | The Heating page's words and sums (heating-view.js): what its |
 | `test_history_compare.py` | The Timeline chart's compare (3.104.0): offsetHours asks for the |
 | `test_history_db.py` | Contract tests for history_db.py — the SQL Logger artefact |
 | `test_history_on_time.py` | The chart's series reply measures an on/off state by time, not by |
@@ -154,6 +166,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_home_page.mjs` | The new Home page (3.109.0): the order of its parts at each |
 | `test_home_per_screen.mjs` | The page each screen opens on (3.101.0). Drives the shipped |
 | `test_home_view.mjs` | Node contract test for HomeView (home-view.js), the words and |
+| `test_house_diary.py` | The Diary on the Timeline page. It read the last 500 lines of the |
 | `test_hub_attention.mjs` | The hub's "needs a look" chip (v3.35.0). Devices in error, low |
 | `test_hub_lean_away.mjs` | Contract test for the hub's REGION POLICY (v2.97.0). The light |
 | `test_hub_saving_session_chip.mjs` | Contract test for what Home says about an Octopus Saving |
@@ -167,6 +180,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_indigo_names_exist.py` | Fail when plugin code names an `indigo` attribute that Indigo does not have, |
 | `test_insights_sql_portable.py` | The battery-trend and room-temperature insight queries compared |
 | `test_lan_origin.py` | The "at home use this" LAN link (config.js lanURL, the |
+| `test_last_look_2026_12_23.mjs` | What the last reading of the rooms and Heating pages found before |
 | `test_laundry_deadline.py` | Contract test for the Laundry page's deadline validation. |
 | `test_laundry_replan_offpath.py` | A laundry deadline replans on the off-path pool, not on IWS's |
 | `test_legacy_config_import.py` | One settings store (v3.27.0). A first start with no |
@@ -192,6 +206,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_meter_last_logged.mjs` | The Meter page's 24-hour charts, run whole: what the page asks |
 | `test_nav.mjs` | The one list of pages and the frame built from it (3.109.0): |
 | `test_night_check.py` | The Night check page's server side (3.99.0): the nightCheck |
+| `test_nightcheck_page.mjs` | Night check (nightcheck.html 2.0, 3.110.0), run whole in a |
 | `test_nightcheck_view.mjs` | Node contract test for NightCheckView (nightcheck-view.js), |
 | `test_no_login_is_shown.py` | The places other than IndigoSecrets.py where a login, a key or a |
 | `test_no_orphan_pages.py` | Every page can be reached from another page (v3.33.0). The |
@@ -220,10 +235,13 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_poller_auth_and_hidden.mjs` | Contract test for the hub's four side pollers — sigen, string |
 | `test_presence_endpoint.py` | Contract tests for the v2.71.0 presence-data privacy fix — the |
 | `test_presence_gate.py` | System Health shows a presence-gated device as out of contact while |
+| `test_press_aim.mjs` | A press goes to what stood under the finger when it set out (3.110.0). |
 | `test_proxy_host_check.py` | The :8177 server hands out the API key (/bootstrap) and the |
 | `test_proxy_status_reason.py` | The :8177 proxy's error replies always reach the browser |
 | `test_psql_encoding.py` | Inside IndigoPluginHost3 the preferred encoding is US-ASCII, so |
+| `test_pulse_relay.py` | A door that is a plain relay, from the page's side (3.110.0): |
 | `test_pv_string_sanity.py` | The solarStringHours reader must reject the impossible |
+| `test_radiator_card.mjs` | A radiator's card (dashboards-controls.js 3.0). It used to show |
 | `test_record_text.mjs` | A page's full record names a password, a key or a pairing code |
 | `test_record_tour.py` | tools/record_tour.py: the tour script names real pages, the |
 | `test_recordings.py` | Recordings playback (3.93.0): the Synology client, the |
@@ -233,6 +251,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_reflector_block.mjs` | Contract test for "refuse the reflector" (v3.1.0). Indigo |
 | `test_reflector_guard.py` | Every browser-facing handler refuses the reflector when the |
 | `test_reflector_note.py` | Contract test for Plugin._note_reflector_use (v2.96.1) — a |
+| `test_relay_pulse.py` | relay_pulse.py, one press of a door that is a plain relay |
 | `test_release_versions.py` | Keep every user-visible Dashboards version declaration in lock-step. |
 | `test_repo_notes_size.py` | The repo's CLAUDE.md holds CURRENT facts only. It had grown to |
 | `test_review_2026_10_02.py` | Three faults from the independent review of 3.58.1, each one a |
@@ -252,12 +271,18 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_review_batch8.mjs` | Eighth group from the 25/26-Nov-2026 review (3.73.11): |
 | `test_review_batch9.mjs` | Ninth group from the 25/26-Nov-2026 review (3.73.12): |
 | `test_review_small_pages.mjs` | Small page faults from the 25/26-Nov-2026 review (3.73.5): |
-| `test_room_camera_keyboard.mjs` | A room page's camera card works from the keyboard (3.46.0). |
-| `test_room_door_device.mjs` | Contract test for the ROOM page's state-driven door tile |
-| `test_room_env_battery.mjs` | Contract test for the ROOM page's battery figure on a |
+| `test_room_air.py` | Home Insights' rooms (F-008). Which devices tell a room's |
+| `test_room_air_agrees.mjs` | The pages' rule for what measures a room (floorplan-view.js), |
+| `test_room_camera_keyboard.mjs` | A camera on a room's page works from the keyboard (3.46.0). It |
+| `test_room_door_device.mjs` | Contract test for a door with a state of its own on a room's |
+| `test_room_env_battery.mjs` | Contract test for the battery figure of a sensor on a room's |
 | `test_room_extras_isolation.py` | One room's roomExtras entry of the wrong shape must cost that |
-| `test_room_fridge_health.mjs` | Contract test for the ROOM page's fridge or freezer card |
-| `test_room_windows_row.mjs` | Contract test for the ROOM page's windows row (3.73.2): a |
+| `test_room_fridge_health.mjs` | Contract test for an appliance's row on a room's page. A fridge |
+| `test_room_page.mjs` | A room's page over the made-up house (lib/room_house.mjs), run |
+| `test_room_tile.mjs` | The tile of a room is drawn in one place (HomeView.roomTile) and |
+| `test_room_view.mjs` | What a room's page says (room-view.js), over a made-up house |
+| `test_room_windows_row.mjs` | Contract test for where a room's page puts its window and door |
+| `test_rooms_fingerprint.py` | rooms.json and changed.stamp carry the same short fingerprint of |
 | `test_rooms_pages.mjs` | The rooms pages, each run whole in a stand-in page. |
 | `test_rotate_guest_stills.py` | Plugins > Dashboards > Rotate Guest Link and Camera-Stills |
 | `test_rtt_estimator.mjs` | Contract test for the estimator inside DashUI.probeRtt — which |
@@ -275,6 +300,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_session_house_time.mjs` | Review 16-12-2026, findings 62 and 103. DashCalc.sessionRange |
 | `test_settings_door_passthrough.mjs` | Contract test for the Settings page carrying a room door it |
 | `test_settings_fav_passthrough.mjs` | Contract test for the settings editor carrying favourites it |
+| `test_settings_file_again.mjs` | A page whose settings file did not come says so and tries again |
 | `test_settings_other_camera.mjs` | The Settings page's camera table and the "other" make (3.52.0). |
 | `test_settings_save_keeps.mjs` | A Settings Save must not change what it was not asked to |
 | `test_shared_ui_present.mjs` | Every user-facing page must load dashboards-ui.js (v2.97.0). |
@@ -293,6 +319,8 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_solar_string_hours.py` | Contract tests for Plugin._string_hours_payload — the pure half |
 | `test_stamp_gate.mjs` | Node contract test for dashboards-gate.js (v2.70.0) — the |
 | `test_status_draw_fault.mjs` | Review 16-12-2026, findings 57 and 58. Energy and Cost draw a |
+| `test_stay_on.py` | The things that must stay on, which the pages give no switch |
+| `test_stay_on_page.mjs` | The Settings card "Must stay on" (3.110.0): what it ticks when |
 | `test_still_conditional_refresh.mjs` | The hub strip and the room tiles added a ?_t= cache-buster to |
 | `test_streams_health_always.py` | streams.json is the only carrier of _cameraHealth, and it was |
 | `test_sync_pages.py` | _sync_pages_to_public — the startup copy of the bundle's pages |
@@ -316,5 +344,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_version_consistency.py` | Fails when the version signals disagree — the bundle's |
 | `test_vpp_card.mjs` | Contract tests for the Cost page's Grid events (Axle VPP) card. |
 | `test_wall_panel.mjs` | Wall-panel mode (3.78.0, competitor review wave 3). Drives the |
-| `test_weather_thread_restart.py` | A Configure save that restarts the weather thread while a fetch |
+| `test_weather_thread_restart.py` | The weather thread: never two of them, and quicker tries after a failed fetch |
 | `test_webrtc_route.py` | Contract tests for the WHEP signalling forward (v2.68.0) — |
+| `test_whatson_page.mjs` | What's on (active.html), run whole in a made-up house: which |
+| `test_whatson_view.mjs` | Node contract test for WhatsOnView (whatson-view.js), the words |

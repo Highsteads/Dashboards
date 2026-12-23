@@ -1418,26 +1418,30 @@
                       sub: plug === 'unplugged' ? 'nothing connected' : words(CHARGE_WORDS, st.chargeState),
                       cls: plug === 'fault' ? 'warn' : (charging ? 'good' : '') });
     view.tiles.push({ lab: 'Mode', val: words(MODE_WORDS, mode),
-                      sub: guard === 'paused' ? 'held by the export guard' : (MODE_SUBS[mode] || ''), cls: '' });
+                      sub: guard === 'paused' ? 'held while the battery sells' : (MODE_SUBS[mode] || ''), cls: '' });
     view.tiles.push({ lab: 'Into the car', val: (charging && watts) ? fmtKw(watts) : 'Not charging',
                       sub: 'charging power', cls: (charging && watts) ? 'good' : '' });
     view.tiles.push({ lab: 'This session', val: session === null ? '—' : fmtKwh(session),
                       sub: 'charge added', cls: '' });
 
-    var g = { lab: 'Export guard', val: '—', sub: '', cls: '' };
+    // The plugin's export guard, in the words of what it is about: whether the
+    // house battery is selling, and what that means for the car (F-011). It read
+    // "Export guard: Watching", which told nobody anything. "exporting" is a sale
+    // with nothing to hold: no car, Fast, a boost, or a mode chosen meanwhile.
+    var g = { lab: 'House battery', val: '—', sub: '', cls: '', says: true };
     if (guard === 'paused') {
-      g.val = 'Paused'; g.cls = 'warn';
-      g.sub = st.guardPausedFrom ? 'back to ' + words(MODE_WORDS, st.guardPausedFrom) + ' after the export' : 'until the export ends';
+      g.val = 'Selling'; g.cls = 'warn';
+      g.sub = 'the car waits' + (st.guardPausedFrom ? ', then back to ' + words(MODE_WORDS, st.guardPausedFrom) : ' until that ends');
     } else if (guard === 'arming') {
-      g.val = 'About to pause'; g.sub = 'the battery is exporting';
+      g.val = 'Selling'; g.sub = 'the car is about to wait';
     } else if (guard === 'exporting') {
-      g.val = 'Battery exporting'; g.sub = 'nothing to pause';
+      g.val = 'Selling'; g.sub = plugged ? 'the car is not held back' : 'no car to hold back';
     } else if (guard === 'watching') {
-      g.val = 'Watching'; g.sub = 'battery not exporting'; g.cls = 'good';
+      g.val = 'Not selling'; g.sub = 'the car is not held back'; g.cls = 'good';
     } else if (guard === 'unknown') {
-      g.val = 'No reading'; g.sub = 'cannot read the battery'; g.cls = 'warn';
+      g.val = 'No reading'; g.sub = 'it may be selling'; g.cls = 'warn';
     } else if (guard === 'off') {
-      g.val = 'Off'; g.sub = 'not switched on';
+      g.val = 'Not watched'; g.sub = 'a sale does not hold the car back';
     } else {
       g.val = words({}, guard);
     }

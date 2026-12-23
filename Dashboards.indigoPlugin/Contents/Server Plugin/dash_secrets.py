@@ -17,7 +17,7 @@
 #              Nothing here needs Indigo, so any module may import it.
 # Author:      CliveS & Claude Opus 5.6
 # Date:        23-12-2026
-# Version:     1.0
+# Version:     1.1
 
 import importlib
 import os
@@ -31,9 +31,20 @@ SECRETS_DIR = "/Library/Application Support/Perceptive Automation"
 if SECRETS_DIR not in sys.path:
     sys.path.insert(0, SECRETS_DIR)
 
-# A backslash in a password makes Python print the line as a warning, whoever
-# is first to read the file: this plugin, or a companion script it runs.
-warnings.filterwarnings("ignore", module=rf"(.*[/.])?{NAME}$")
+# Python also prints a line as a warning, before it runs any of it and with or
+# without a fault in it: for a backslash in a password, or a comma left out
+# between two logins. Whoever is the reader, this plugin or a companion script
+# it runs, none is printed of this one file. It goes by the file's own name: to
+# a filter, such a warning comes from whatever code is running (3.110.0).
+_show = warnings.showwarning
+
+
+def _show_others(message, category, filename, *rest, **more):
+    if os.path.basename(str(filename)) != FILE:
+        _show(message, category, filename, *rest, **more)
+
+
+warnings.showwarning = _show_others
 
 _LOOK_FOR = {
     "NameError":        " A value there probably has no quotes round it.",
@@ -159,6 +170,7 @@ _PASSWORD_NAMED = re.compile(
     r"((?:password|passwd|passwort|passphrase|passcode|pwd|psw|loginpas|secret|token|api[_-]?key)="
     rf"|auth(?:basic)?=(?=[^&{_END}]{{8}})){_VALUE}", re.I | re.A)
 _PASS_NAMED = re.compile(rf"((?<![a-z])(?:pass|pw)=){_VALUE}", re.I | re.A)
+_KEY_ASKED = re.compile(rf"([?&]key=){_VALUE}", re.I | re.A)       # in an address, never a plain "key=" in a text
 _USER_NAMED = re.compile(r"(?:user(?:name)?|usr|login|account)=", re.I | re.A)
 
 
@@ -167,12 +179,13 @@ def no_logins(text, link=False):
     loses the part before the @, and password=, token= and their like lose
     their value. For whatever is about to be shown, logged or published.
     `link` is for one of the owner's own links, where "pass=" or "pw=" with no
-    user name beside it is as likely a ticket as a password, and is left alone."""
+    user name beside it is as likely a ticket as a password, and is left alone,
+    and so is "?key="."""
     text = _LOGIN_IN_ADDRESS.sub(r"\1", text)
     text = _PASSWORD_NAMED.sub(r"\1****", _LOGIN_IN_PATH.sub(r"\1****", text))
     if not link or _USER_NAMED.search(text):
         text = _PASS_NAMED.sub(r"\1****", text)
-    return text
+    return text if link else _KEY_ASKED.sub(r"\1****", text)
 
 
 # Words that mark a field as a secret wherever they stand in its name, and the

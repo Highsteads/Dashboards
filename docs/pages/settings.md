@@ -47,11 +47,15 @@ Garage Door plugin, shows only its label here, and saving leaves the rest of it 
 that hides the whole folder.
 
 **Heating and sensors.** A tick for any thermostat that does not measure a room's air, such as an
-underfloor probe: it keeps its tile and is left out of the Heating page's house average, coldest and
-warmest. And the number of hours a window or door sensor may go unheard before the pages stop
-counting its last state (25 unless you change it, and 0 switches the check off). Added in 3.74.0.
+underfloor probe: it keeps its card on the Heating page, under Floor heating or Other thermostats, and is left
+out of the house average, coldest and warmest. And the number of hours a window or door sensor may go unheard
+before the pages stop counting its last state (25 unless you change it, and 0 switches the check off). Added in
+3.74.0.
 
 **Meters fed by other meters.** For a plug that gets its power through another plug, so both measure the same electricity. Choose the fed one and the one that feeds it, and the [Plugs](plugs.md) and [Mains](mains.md) pages then count it once. Nothing is marked until you add a row. A loop is refused.
+
+**Must stay on.** The things that nobody should be able to turn off with a stray tap. See
+[Must stay on](#must-stay-on) below. Added in 3.110.0.
 
 **Whose device is this?** The phones, tablets and computers that use the pages, one name to a line.
 Each browser then asks once which it is and sends that name with every command, and with what it asks the plugin, for a server that keeps
@@ -61,8 +65,8 @@ a record of who sent what. It is a label, not a login. Blank, and nothing is ask
 
 **Security.** The guest address (open it on the guest's own device), the guest token shown for
 reference, and the control PIN — asked once each time a browser is opened, before any command on the listed
-devices (and before the Heating page's boost and summer bypass buttons when any heating zone is listed). It slows down a
-shared or family device rather than keeping anyone out. The PIN field hides what
+devices (and before the Heating page's boost, summer bypass and log buttons when any radiator is listed). It slows
+down a shared or family device rather than keeping anyone out. The PIN field hides what
 you type and is not offered to the browser's form memory. Leave it blank to keep the current PIN, or
 tick *Remove the PIN* to take it away. Below it, the devices that ask for the PIN.
 
@@ -76,6 +80,34 @@ not settings changes nothing and stays in the box.
 red. Then the line beside it says "Saved. The pages use it now.", or that a change to the cameras needs the plugin
 restarted, or why it was not saved.
 
+## Must stay on
+
+A freezer, a server or a router should not be one stray tap from off. What is ticked here has no switch in the pages'
+lists (3.110.0).
+
+The plugin ticks what it can tell by itself: a fridge or freezer, the server, network storage and network gear by the
+words in their names, and a meter that has no switch. It never ticks a light by itself, nor a meter that measures a
+whole circuit or feeds other meters. Untick one and it gets its switch back, and stays unticked. Tick anything else
+that must not go off, such as medical equipment. The ticked ones and those that the plugin knows by itself come first,
+and every other plug and switch is in the fold under them. A lock is not offered, as the lists never give one a
+switch.
+
+Only what you choose yourself is saved. The rest is worked out from the devices as they are now, so a plug that you add
+for a new freezer is ticked without you.
+
+A tick changes this on the other pages:
+
+- Its row says "Must stay on" and has no switch. If it is off, the row says so in red.
+- On [What's on](active.md) it stands under Always on. When it is off it is at the top, under Should be on, with a
+  button that turns it on.
+- No button for several things in those lists turns it off, such as **All off** in a room or the one for the lights on
+  [Night check](nightcheck.md).
+- When it does not answer, that is a fault, and never "Normal when the machine is off". Its row in a room and on
+  What's on is red. [Health](system-health.md) counts it as not answering too.
+
+A favourite on Home still switches it, by itself or as one of a group, and so does a scene, because you made those
+yourself.
+
 ## Where the data comes from
 
 `getDashboardsConfig` returns the effective configuration plus a device index for the pickers,
@@ -85,7 +117,9 @@ restarted, or why it was not saved.
 ## Refresh
 
 None. It loads once, and nothing changes until you press Save. If you leave the page with changes that are not
-saved, it asks first.
+saved, it asks first. When the plugin has been updated meanwhile, most pages load themselves again. This one says
+"Dashboards has been updated. Reload when you have finished." when you press Save, as it asks the plugin nothing
+before that. Alerts, and Night check while its list is open, say the same as soon as they notice.
 
 ## What you can do here
 

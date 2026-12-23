@@ -7,8 +7,8 @@
 #              time of day on the days before), room-temperature deviation,
 #              on-longer-than-usual, and the per-day ON-minutes splitter.
 # Author:      CliveS & Claude Fable 5
-# Date:        15-07-2026
-# Version:     1.0
+# Date:        23-12-2026
+# Version:     1.1 (what is counted as checked; the rooms are in test_room_air.py)
 
 from datetime import datetime, timedelta
 
@@ -114,7 +114,8 @@ def test_no_history_says_nothing(P):
     assert P._insight_battery_trend("X", 1, [], NOW, 50) is None
 
 
-def test_the_home_list_reads_the_battery_history(P, monkeypatch, tmp_path):
+def _batteries_with(tmp_path, monkeypatch, **readings):
+    """A Home Insights run over batteries alone: {name: [(days ago, pct)], oldest first}."""
     import json
     import sqlite3
     import time
@@ -124,28 +125,41 @@ def test_the_home_list_reads_the_battery_history(P, monkeypatch, tmp_path):
     import insights_mixin
     path = str(tmp_path / "h.sqlite")
     db = sqlite3.connect(path)
-    db.execute('CREATE TABLE device_history_5 (id INTEGER PRIMARY KEY, ts TIMESTAMP, "batterylevel" INTEGER)')
-    for days, pct in ((12, 100), (5, 99), (4, 95), (3, 88), (2, 79), (1, 74), (0, 69)):
-        ts = datetime.fromtimestamp(time.time() - days * 86400 - 60, timezone.utc)
-        db.execute('INSERT INTO device_history_5 (ts, "batterylevel") VALUES (?, ?)',
-                   (ts.strftime("%Y-%m-%d %H:%M:%S"), pct))
+    devs = []
+    for i, (name, rows) in enumerate(readings.items(), 5):
+        db.execute(f'CREATE TABLE device_history_{i} (id INTEGER PRIMARY KEY, ts TIMESTAMP, "batterylevel" INTEGER)')
+        for days, pct in rows:
+            ts = datetime.fromtimestamp(time.time() - days * 86400 - 60, timezone.utc)
+            db.execute(f'INSERT INTO device_history_{i} (ts, "batterylevel") VALUES (?, ?)',
+                       (ts.strftime("%Y-%m-%d %H:%M:%S"), pct))
+        devs.append(SimpleNamespace(id=i, name=name, enabled=True, errorState="",
+                                    batteryLevel=74, states={}, pluginId="x"))
     db.commit()
     db.close()
-    dev = SimpleNamespace(id=5, name="Window", enabled=True, errorState="",
-                          batteryLevel=74, states={}, pluginId="x")
 
     class _Devices(list):
         def __getitem__(self, i):
             return next(d for d in self if d.id == i)
-    monkeypatch.setattr(insights_mixin.indigo, "devices", _Devices([dev]))
+    monkeypatch.setattr(insights_mixin.indigo, "devices", _Devices(devs))
     (tmp_path / "rooms.json").write_text(json.dumps({"rooms": {}}))
     plug = bare_plugin()
     plug._history = lambda: history_db.HistoryDB(sqlite_path=path)
     plug._public_dashboards_dir = lambda: str(tmp_path)
-    out = plug._home_insights()
+    return plug._home_insights()
+
+
+def test_the_home_list_reads_the_battery_history(P, monkeypatch, tmp_path):
+    out = _batteries_with(tmp_path, monkeypatch, Window=[
+        (12, 100), (5, 99), (4, 95), (3, 88), (2, 79), (1, 74), (0, 69)])
     assert out["checked"]["batteries"] == 1
     assert [i["kind"] for i in out["insights"]] == ["battery"]
     assert ", 74% now." in out["insights"][0]["detail"]
+
+
+def test_only_batteries_that_could_be_judged_are_counted(P, monkeypatch, tmp_path):
+    out = _batteries_with(tmp_path, monkeypatch, Nothing=[], New=[(2, 100), (0, 90)], Steps=[(9, 50), (4, 20), (0, 20)],
+                          Steady=[(20, 80)], Renewed=[(20, 80), (3, 30), (1, 100)], Slow=[(12, 90), (4, 85), (0, 80)])
+    assert out["checked"]["batteries"] == 2 and out["insights"] == []          # Steady and Slow
 
 
 # ── quiet sensor ─────────────────────────────────────────────────────────────
@@ -359,7 +373,7 @@ def test_no_norm_means_no_line(P):
     assert P._insight_quiet_sensor("X", 3, 0, []) is None
 
 
-def _history_with(tmp_path, monkeypatch, rows_by_dev, rooms):
+def _reply_with(tmp_path, monkeypatch, rows_by_dev, rooms):
     """A Home Insights run over a tiny SQL Logger. rows_by_dev: {id: [(datetime, on)]}."""
     import json
     import sqlite3
@@ -390,7 +404,11 @@ def _history_with(tmp_path, monkeypatch, rows_by_dev, rooms):
     plug._history = lambda: history_db.HistoryDB(sqlite_path=path)
     plug._public_dashboards_dir = lambda: str(tmp_path)
     plug._device_name = lambda i: f"Dev {i}"
-    return plug._home_insights()["insights"]
+    return plug._home_insights()
+
+
+def _history_with(*a):
+    return _reply_with(*a)["insights"]
 
 
 def _days_back(n, hour=0, minute=0):
@@ -445,6 +463,16 @@ def test_a_sensor_under_five_days_old_is_not_judged(P, monkeypatch, tmp_path):
     old = [(datetime(2026, 3, d, 6, m), m % 2) for d in range(12, 20) for m in range(60)]
     out = _history_with(tmp_path, monkeypatch, {6: new, 7: old}, {"r": {"motion": [6, 7]}})
     assert [i["deviceId"] for i in out] == [7]                         # and the next one still is
+
+
+def test_only_what_has_a_usual_to_compare_with_is_counted(P, monkeypatch, tmp_path):
+    # Home says "the usual behaviour of 1 device, 1 sensor": the new ones, and
+    # one never recorded, were looked at and not judged.
+    _clock(monkeypatch, 2026, 3, 20, 12, 0)
+    new, old = [(datetime(2026, 3, 17), 0)], [(datetime(2026, 3, 1), 0)]
+    rows = {4: [], 5: new, 6: old, 7: new, 8: old}
+    out = _reply_with(tmp_path, monkeypatch, rows, {"r": {"motion": [4, 5, 6], "lights": [4, 7, 8]}})
+    assert out["checked"] == {"batteries": 0, "sensors": 1, "rooms": 0, "devices": 1}
 
 
 def test_the_drive_through_a_day(P, monkeypatch, tmp_path):

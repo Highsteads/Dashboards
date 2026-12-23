@@ -36,66 +36,74 @@ const STILLS = { imagePattern: "stills-x/{host}.jpg", thumbPattern: "stills-x/{h
 const house = replies => what => { const r = replies[what]; return r === undefined ? 503 : typeof r === "function" ? r() : r; };
 const room = async (o = {}, replies = {}) => openPage("room.html", { search: "?room=Hall", ...o, answer: house({ "rooms.json": ROOMS, cameraStills: STILLS, evoHomeStatus: { ok: false }, ...replies }) });
 
+// The answer and its line, a group's names, and one thing's row, by its id.
+const answer = p => p.text("#ans-title") + (p.one("#ans-line").hidden ? "" : " | " + p.text("#ans-line"));
+const row = (p, id) => p.one(`[data-dsh-act-key="device:${id}"]`), says = (p, id) => row(p, id).querySelector(".d-state").words;
+const sw = (p, id) => p.one(`.d-sw[data-id="${id}"]`), wrong = (p, id) => row(p, id).querySelector(".d-note").words;
+
 await part("Room page: before the room list has come", async () => {
-    let list = () => FAILED;
+    let list = () => never();
     const p = await openPage("room.html", { search: "?room=Hall", answer: house({ "rooms.json": () => list() }) });
-    checkEq("the page is called by the room in its address", [p.doc.title, p.text("h1")], ["Hall · Dashboards", "Hall"]);
-    checkEq("it says it cannot reach the house, and that it goes on asking", p.text("#content"), "Cannot reach the house yet. Trying again every ten seconds.");
+    checkEq("the page is called by the room in its address, and asks", [p.doc.title, p.text("#over"), p.text("#ans-line")], ["Hall · Dashboards", "Hall", "Asking the house"]);
+    check("with nothing said of the room yet", !!p.one("#ans-title .d-skel") && p.text("#groups") === "");
     const asks = () => p.asked.filter(a => a[0] === "rooms.json").length;
+    list = () => FAILED;
+    await p.pass(10500);
+    checkEq("a list that does not come: it cannot reach the house, and goes on asking", answer(p), "Cannot reach the house yet. | Trying again.");
+    const so = asks();
     await p.pass(9000);
-    checkEq("it is not asked for again before ten seconds", asks(), 1);
+    checkEq("it is not asked for again before ten seconds", asks(), so);
     list = never;
     await p.pass(1500);
-    checkEq("and it is after", asks(), 2);
+    checkEq("and it is after", asks(), so + 1);
     await p.pass(10500);
-    check("a list that never answers is given up on after ten seconds", /Cannot reach the house yet/.test(p.text("#content")));
+    check("a list that never answers is given up on after ten seconds", /Cannot reach the house yet/.test(answer(p)));
     list = () => ROOMS;
     await p.pass(10500);
-    checkEq("the next answer opens the room, with no press from the reader", asks(), 3);
+    checkEq("the next answer opens the room, with no press from the reader", asks(), so + 2);
     await p.readings(HALL());
-    check("and its tiles are drawn", /Main Light Off/.test(p.text("#content")));
+    checkEq("and its things are drawn", says(p, 2), "Off");
 });
 
 await part("Room page: a room that is not there", async () => {
-    const p = await room({ search: "?room=Attic" });
-    checkEq("it says so, and gives the rooms there are", p.text("#content"), "There is no room called Attic. It may have been renamed. The rooms are: Hall Living Room");
-    checkEq("each is a link to its own page", p.all("#content a").map(a => a.getAttribute("href")), ["room.html?room=Hall", "room.html?room=Living%20Room"]);
-    check("and no other room's switches are fetched", !p._draw);
+    const p = await room({ search: "?room=Attic" }, { "rooms.json": { rooms: { ...ROOMS.rooms, "Bedroom 1": { lights: [1] } } } });
+    checkEq("it says so", answer(p), "There is no room called Attic. | It may have been renamed.");
+    checkEq("and the rooms with something in them stand above it, each a link to its own page", p.all("#rooms a").map(a => a.words + " " + a.getAttribute("href")), ["Bedroom 1 room.html?room=Bedroom%201", "Hall room.html?room=Hall"]);
+    check("none of them is the one that is open", !p.has("#rooms [aria-current]"));
+    await p.readings(HALL());
+    check("and no other room's switches are drawn (F-114)", !p.has(".d-sw") && /no room called Attic/.test(answer(p)));
 });
 
 await part("Room page: the readings do not come", async () => {
     const p = await room();
     await p.noAnswer(Object.assign(new Error("the plugin is restarting"), { fromCache: true }));
-    checkEq("a list from the store is no refusal", p.text("#content"), "Reading the room…");
+    checkEq("a list from the store is no refusal", p.text("#ans-line"), "Asking the house");
     await p.noAnswer();
-    checkEq("a page with nothing drawn says so", p.text("#content"), "Cannot reach the house yet. Trying again.");
+    checkEq("a page with nothing drawn says so", answer(p), "Cannot reach the house yet. | Trying again.");
     await p.readings(HALL());
     const drawn = p.text("#content");
     await p.noAnswer();
     checkEq("one that is drawn keeps what it has", p.text("#content"), drawn);
     const bare = await room({ search: "?room=Living%20Room" }, { "rooms.json": { rooms: { "Living Room": {} } } });
     await bare.readings([]);
-    checkEq("a room with nothing in it says where its devices are chosen", bare.text("#content"),
-        "There is nothing to show in this room yet. You can choose its devices on the Settings page, under Rooms.");
+    checkEq("a room with nothing in it says where its devices are chosen", answer(bare),
+        "There is nothing to show in this room yet. | Choose its devices on the Settings page, under Rooms. If it is not a room, untick its folder there.");
+    checkEq("with the way there", bare.one("#ans-line a").getAttribute("href"), "settings.html");
 });
 
-await part("Room page: what the tiles say", async () => {
+await part("Room page: what the rows say", async () => {
     const p = await room();
     await p.readings(HALL());
-    const tile = id => { const b = p.one(`[data-details-id="${id}"]`); return b.closest(".light-card, .motion-card"); };
-    const says = id => (tile(id).querySelector(".light-state, .motion-state")).words;
-    checkEq("a dimmer says its level, a relay on or off", [says(1), says(2)], ["On at 40%", "Off"]);
-    checkEq("movement, a doorbell, an alarm and a leak each in its own words", [11, 12, 13, 14, 21].map(says),
-        ["Movement, updated 2m ago", "Not pressed, updated 2m ago", "Clear, updated 2m ago", "Wet, updated 2m ago", "Closed, updated 2m ago"]);
-    const under = p.all("#content .section-header").map(h => { const g = h.parentNode.children; return h.querySelector("h2").words + ": " + g[g.indexOf(h) + 1].querySelectorAll(".light-name, .motion-name, .zone-name").map(n => n.words).join(", "); });
-    checkEq("each under its own heading, a leak not among the movement", under.slice(1),
-        ["Lights: Lamp, Main Light", "Movement: Presence, Doorbell, Smoke Alarm", "Leaks: Boiler Leak", "Heating: Bedroom radiator", "Windows and doors: Window"]);
-    check("water found is a red tile, movement is not", tile(14).classList.contains("is-bad") && !tile(11).classList.contains("is-bad"));
-    check("a device switched off in Indigo has no tile", !/Old Camera/.test(p.text("#content")));
-    check("a radiator says that it is one, to a screen reader too", p.has('[aria-label="Details for Bedroom radiator"]'));
+    checkEq("a lamp says its level, a relay on or off", [says(p, 1), says(p, 2)], ["On at 40%", "Off"]);
+    checkEq("movement, a doorbell, an alarm and a leak each in its own words", [11, 12, 13, 14, 21].map(id => says(p, id)), ["Movement", "Not pressed", "Clear", "Wet", "Shut"]);
+    checkEq("each under its own heading", p.all("#groups section").map(s => s.querySelector("h2").words + ": " + s.querySelectorAll(".d-txt .d-b, .d-name .d-b").map(n => n.words).join(", ")).slice(0, 4),
+        ["Lights: Lamp, Main Light", "Heating: Bedroom Radiator", "Windows: Window", "Sensors: Presence, Doorbell, Smoke Alarm, Boiler Leak"]);
+    check("water found is red, movement is not", row(p, 14).classList.contains("d-fault") && !row(p, 11).classList.contains("d-fault"));
+    check("a device switched off in Indigo has no row (F-123)", !/Old Camera/.test(p.text("#content")));
+    check("a radiator says that it is one, to a screen reader too", p.has('[aria-label="Details for Bedroom Radiator"]'));
     await p.readings(HALL().map(d => d.id === 12 || d.id === 13 ? { ...d, onState: true } : d.id === 14 || d.id === 11 ? { ...d, onState: false } : d));
-    checkEq("and the other way about", [11, 12, 13, 14].map(says), ["No movement, updated 2m ago", "Pressed, updated 2m ago", "Set off, updated 2m ago", "Dry, updated 2m ago"]);
-    checkEq("every heading stands under the page's one", p.all("h1").length === 1 && p.all("#content h2, #cameras-section h2").every(h => h.classList.contains("section-title")), true);
+    checkEq("and the other way about", [11, 12, 13, 14].map(id => says(p, id)), ["No movement", "Pressed", "Set off", "Dry"]);
+    checkEq("one answer, and every heading stands under it", [p.all("h1").length, p.all("#groups h2").length === p.all("#groups section").length], [1, true]);
 });
 
 await part("Room page: a press is red until the lamp shows it, whatever is drawn meanwhile", async () => {
@@ -103,84 +111,102 @@ await part("Room page: a press is red until the lamp shows it, whatever is drawn
     let lamp = false, take = null;
     Object.assign(p.house, { getDevice: async id => ({ id, onState: id === 2 ? lamp : true }), applyColour: () => new Promise(ok => { take = ok; }) });
     await p.readings(HALL());
-    const sw = () => p.one('input[type="checkbox"][data-id="2"]'), now = () => [sw().checked, sw().closest(".toggle").classList.contains("waiting")];
-    await p.press(sw());
-    checkEq("pressed on", now(), [true, true]);
+    const now = () => [sw(p, 2).getAttribute("aria-checked"), sw(p, 2).classList.contains("d-waiting")];
+    await p.press(sw(p, 2));
+    checkEq("pressed on", now(), ["true", true]);
     await p.readings(HALL());
-    checkEq("a list read before the lamp moved draws the room anew: it is still red", now(), [true, true]);
-    await p.press(sw());
-    checkEq("a second press sends nothing", [p.commands, now()], [[["turnOn", 2]], [true, true]]);
+    checkEq("a list read before the lamp moved draws the room anew: it is still red", now(), ["true", true]);
+    await p.press(sw(p, 2));
+    checkEq("a second press sends nothing", [p.commands, now()], [[["turnOn", 2]], ["true", true]]);
     lamp = true;
     await p.pass(400);
-    checkEq("the lamp shows it, and the red ends", now(), [true, false]);
-    await p.press(sw());
+    checkEq("the lamp shows it, and the red ends", now(), ["true", false]);
+    const lit = () => HALL().map(d => d.id === 2 ? { ...d, onState: true } : d);
+    await p.readings(lit());
+    await p.press(sw(p, 2));
     lamp = true;                                              // and now it does not follow
     await p.pass(4500);
-    checkEq("one that does not follow goes back", now(), [true, false]);
-    const veil = id => (p.all(`[data-dsh-act-key="device:${id}"] .dsh-act-txt`)[0] || { words: "" }).words;
-    checkEq("and is told of on its row", veil(2), "No confirmation — check it");
-    await p.press(sw());
-    checkEq("pressed again under those words, they go and it is sent", [veil(2), p.commands.length], ["", 3]);
+    checkEq("one that does not follow goes back", now(), ["true", false]);
+    checkEq("and is told of on its row (F-110)", wrong(p, 2), "No confirmation, check it");
+    await p.readings(lit());
+    checkEq("which a new drawing leaves", wrong(p, 2), "No confirmation, check it");
+    await p.press(sw(p, 2));
+    checkEq("pressed again under those words, they go and it is sent", [wrong(p, 2), p.commands.length], ["", 3]);
     p.commands.length = 0;
-    await p.press(p.button("Warm white"));
-    await p.press(p.button("Movie"));
-    checkEq("a colour is red until the house has it, and a second meanwhile does nothing", [veil(1), p.commands], ["Sending…", [["applyColour", 1, { preset: "warm" }]]]);
+    const warm = () => p.button("Warm white"), movie = () => p.button("Movie");
+    await p.press(warm());
+    await p.press(movie());
+    checkEq("a colour is red until the house has it, and a second meanwhile does nothing", [warm().classList.contains("d-waiting"), p.commands], [true, [["applyColour", 1, { preset: "warm" }]]]);
     take({ ok: true });
     await p.pass(100);
-    checkEq("then it says that it is sent, which is all that is known", veil(1), "Sent");
-    await p.press(p.button("Movie"));
-    checkEq("and the next press is taken under that word", [veil(1), p.commands.length], ["Sending\u2026", 2]);
+    checkEq("then it is not", warm().classList.contains("d-waiting"), false);
+    await p.press(movie());
+    checkEq("and the next press is taken", p.commands.length, 2);
 });
 
 await part("Room page: a press sends what it always sent", async () => {
     const p = await room();
     await p.readings(HALL());
-    const sent = () => p.commands.splice(0);
-    await p.press('input[type="checkbox"][data-id="2"]');
-    await p.press('input[type="checkbox"][data-id="1"]');
+    const sent = () => p.commands.splice(0).filter(c => c[0] !== "gateAny");
+    await p.press(sw(p, 2));
+    await p.press(sw(p, 1));
     checkEq("a switch", sent(), [["turnOn", 2], ["turnOff", 1]]);
     check("and the lamp's own switch opens nothing", !p.has("dialog[open]"));
+    await p.pass(5000);
+    await p.readings(HALL());
     await p.set('input[type="range"][data-id="1"]', "70");
+    checkEq("whose filled part goes with the knob", p.one('input[type="range"][data-id="1"]').style.getPropertyValue("--v"), "70%");
     await p.pass(1000);
     checkEq("a slider", sent(), [["setBrightness", 1, 70]]);
-    checkEq("whose filled part goes with the knob", p.one('input[type="range"][data-id="1"]').style.getPropertyValue("--v"), "70%");
+    await p.pass(5000);
+    await p.readings(HALL());
     await p.press(p.button("Warm white"));
     checkEq("a colour, by its key", sent(), [["applyColour", 1, { preset: "warm" }]]);
+    await p.pass(5000);
+    await p.readings(HALL());
+    await p.press(p.button("All lights off"));
+    await p.pass(5000);
+    checkEq("one lamp is on: the button turns the lights off, all of them (F-112)", sent(), [["turnOff", 1], ["turnOff", 2]]);
+    await p.readings(HALL().map(d => d.id === 1 ? { ...d, onState: false, brightness: 0 } : d));
     await p.press(p.button("All on"));
-    checkEq("All on, to every light in the room", sent(), [["turnOn", 1], ["turnOn", 2]]);
-    await p.press(p.button("Raise Bedroom radiator setpoint"));
+    checkEq("none is on: it turns them on", sent(), [["turnOn", 1], ["turnOn", 2]]);
+    await p.pass(8000);
+    await p.readings(HALL());
+    await p.press(p.button("Bedroom Radiator, one degree warmer"));
     await p.pass(1500);
     checkEq("a radiator, by one whole degree", sent().slice(0, 1), [["setHeatSetpoint", 31, 19]]);
     await p.pass(5000);
     p.house.applyColour = async () => { throw new Error("Network error: Failed to fetch"); };
     await p.press(p.button("Movie"));
-    checkEq("one that gets no answer says so on its tile, in words", p.one('[data-dsh-act-key="device:1"] .dsh-act-txt').words, "Failed — no answer from the house");
+    checkEq("one that gets no answer says so in its row, in words", wrong(p, 1), "Failed: no answer from the house");
     p.house.applyColour = async () => { throw new Error("Incorrect PIN"); };
-    await p.pass(20000);
     await p.press(p.button("Movie"));
-    checkEq("and one that is refused gives the reason", p.one('[data-dsh-act-key="device:1"] .dsh-act-txt').words, "Failed — Incorrect PIN");
+    checkEq("and one that is refused gives the reason", wrong(p, 1), "Not sent: wrong PIN");
 });
 
-await part("Room page: the two dialogs", async () => {
+await part("Room page: the two sheets", async () => {
     const p = await room();
     await p.readings(HALL());
-    const i = () => p.one('.info-btn[data-details-id="2"]');
+    const i = () => p.one('.d-i[data-details-id="2"]');
     i().focus();
     await p.press(i());
-    check("the i opens the details, and only them", p.one("#details-modal").open && !p.one("#color-modal").open);
-    checkEq("named by the device", p.text("#details-modal-title"), "Hall Main Light");
-    checkEq("a long id can break at its dots", p.all("#details-curated wbr").length, 3);
-    check("the full record waits to be asked for", p.one("#details-raw").hidden);
+    check("the i opens the details, and only them", p.one("#details").open && !p.one("#colour").open);
+    checkEq("named as the row is", p.text("#details-title"), "Main Light");
+    checkEq("with its whole name in it", p.all("#details-about .d-kv").map(x => x.words)[0], "Name in Indigo Hall Main Light");
+    checkEq("a long id can break at its dots", p.all("#details-about wbr").length, 3);
+    check("all its readings and the full record wait to be asked for", !p.one("#details-all").open && !p.one("#details-record").open && p.text("#details-raw") === "");
     await p.readings(HALL());
-    await p.press(p.one('#details-modal [aria-label="Close"]'));
-    check("closed, the keyboard is back on the same i of the tiles drawn since", !p.one("#details-modal").open && p.doc.activeElement === i());
-    await p.press('.light-card.is-colour');
-    check("a press on a colour lamp's tile opens its colours", p.one("#color-modal").open);
-    await p.press(p.button("Cancel"));
+    await p.press(p.one("#details").querySelector("button"));
+    check("closed, the keyboard is back on the same i of the rows drawn since", !p.one("#details").open && p.doc.activeElement === i());
     p.button("More colours").focus();
     await p.press(p.button("More colours"));
-    await p.press(p.one("#tab-white"));
-    checkEq("the chosen one of the two is the pressed one", [p.one("#tab-white").getAttribute("aria-pressed"), p.one("#tab-color").getAttribute("aria-pressed")], ["true", "false"]);
+    check("More colours opens the lamp's colours", p.one("#colour").open && p.text("#colour-title") === "Lamp");
+    await p.press(p.button("Cancel"));
+    check("Cancel sends nothing", !p.has("dialog[open]") && p.commands.length === 0);
+    p.button("More colours").focus();
+    await p.press(p.button("More colours"));
+    await p.press("#colour-white");
+    checkEq("the chosen one of the two is the pressed one", [p.one("#colour-white").getAttribute("aria-pressed"), p.one("#colour-any").getAttribute("aria-pressed")], ["true", "false"]);
     await p.set("#ct-slider", "2700");
     p.commands.length = 0;
     await p.press(p.button("Apply"));
@@ -191,24 +217,17 @@ await part("Room page: the two dialogs", async () => {
 await part("Room page: its camera", async () => {
     let stills = 503;
     const p = await room({}, { cameraStills: () => stills });
-    const asks = () => p.asked.filter(a => a[0] === "cameraStills").length;
-    check("no address for the pictures: it says no picture", p.one(".camera-frame").classList.contains("no-picture"));
+    await p.readings(HALL());
+    const asks = () => p.asked.filter(a => a[0] === "cameraStills").length, frame = () => p.one("#g-cameras .home-cam-frame");
+    check("no address for the pictures: it says no picture", frame().classList.contains("cam-nopic"));
     const before = asks();
     stills = STILLS;
     await p.pass(61000);
-    check("and it asks again after a minute", asks() > before);
+    check("and it asks again after a minute (F-115)", asks() > before);
     check("then the picture is fetched", p.asked.some(a => /^stills-x\/192\.0\.2\.50-small\.jpg/.test(a[0])));
-    for (const [how, go] of [["a click", () => p.press(".camera-card")], ["Enter", () => p.key(".camera-card", "Enter")], ["Space", () => p.key(".camera-card", " ")]]) {
-        p.went = "";
-        await go();
-        checkEq(`${how} opens the Cameras page at that camera`, p.went, "cameras.html?focus=192.0.2.50");
-    }
-});
-
-await part("A device that does not answer, on a room page and on Heating alike", async () => {
-    const css = read("dashboards-controls.css");
-    check("a radiator's figures are faint", /\.zone\.unknown :is\(\.cur-temp, \.setpoint-val\) \{ color: var\(--text-2\); \}/.test(css));
-    check("and no tile is faded whole, so its reason can be read", ![css, read("room.html"), read("heating.html")].some(s => /\.unknown\b[^{}]*\{[^}]*opacity/.test(s)));
+    p.went = "";
+    await p.press("#g-cameras a");
+    checkEq("a press opens the Cameras page at that camera, and as a link so does Enter", p.went, "cameras.html?focus=192.0.2.50");
 });
 
 // ── Heating ─────────────────────────────────────────────────────────────────
@@ -219,61 +238,82 @@ const quiet = { ok: true, serverNow: NOW / 1000, boostExpiry: null, boostHours: 
 const heating = async (replies = {}, o = {}) => openPage("heating.html", { config: { heatingControls: true, notRoomTemp: [33] }, ...o,
     answer: house({ "rooms.json": { rooms: { Hall: { radiators: [31] }, Kitchen: { radiators: [32] }, Bathroom: { radiators: [33] } } }, evoHomeStatus: quiet, ...replies }) });
 
-await part("Heating: the boost and the summer override", async () => {
+await part("A device that does not answer, on a room page and on Heating alike", async () => {
+    const gone = list => list.map(d => (d.id === 31 ? { ...d, errorState: "timeout" } : d));
+    for (const [page, open, all] of [["a room", room, HALL], ["Heating", heating, ZONES]]) {
+        const p = await open(), card = () => p.one('[data-dsh-act-key="device:31"]');
+        await p.readings(all());
+        check(`${page}: one that answers has its reading, not faint`, !!card().querySelector(".d-figs .d-big") && !card().querySelector(".d-figs .d-none, .d-big.d-dim"), card().words);
+        await p.readings(gone(all()));
+        const none = card().querySelector(".d-figs .d-none");
+        check(`${page}: a radiator that does not has no figure for it, and what stands there is faint`, !!none && none.words === "No reading" && none.classList.contains("d-dim"), card().words);
+    }
+    check("and no row is faded whole, so its reason can be read", !["room.html", "heating.html", "active.html", "dashboards-blocks.css"].some(f => /\.(d-fault|d-later|d-row|d-rad)\b[^{}]*\{[^}]*opacity/.test(read(f))));
+});
+
+// Heating is in the new look since 3.110.0. What each of these parts promised still holds, in its new words;
+// what is new on the page has a test of its own, test_heating_page.mjs.
+const choice = (p, pick) => p.one(`[data-pick="${pick}"]`), picks = p => p.all("[data-pick]").map(b => b.getAttribute("data-pick"));
+await part("Heating: the boost and the bypass of the summer shut-off", async () => {
     let status = quiet;
     const p = await heating({ evoHomeStatus: () => status });
-    const cancels = () => ["#evo-boost-cancel", "#evo-summer-cancel"].map(s => p.one(s).hidden);
-    checkEq("nothing runs: there is nothing to cancel", cancels(), [true, true]);
-    checkEq("and it says so", p.text("#evo-timer-status"), "Neither is running now. Each radiator works to its own setting.");
-    const words = p.one("#evo-timer-status").firstChild;
-    await p.pass(5000);
-    check("the line is not written again each second, so it is read out once", p.one("#evo-timer-status").firstChild === words);
+    const poll = async ms => { for (let t = 0; t < ms; t += 3000) { await p.readings(ZONES()); await p.pass(3000); } };
+    await poll(3000);
+    checkEq("nothing runs: there is nothing to cancel, and nothing says that it runs", [picks(p), p.all('[aria-pressed="true"]').length], [["boost1", "boost2", "bypass", "log"], 0]);
+    const words = p.one("#s-boost .d-state");
+    await poll(6000);
+    check("the line is not written again at each reading, so it is not read out again", p.one("#s-boost .d-state") === words);
     status = { ...quiet, boostHours: 1, boostExpiry: NOW / 1000 + 3600 };
-    await p.pass(3000);
-    checkEq("a boost runs: it alone can be cancelled", cancels(), [false, true]);
-    checkEq("its button is the pressed one", ["#evo-boost1", "#evo-boost2", "#evo-summer"].map(s => p.one(s).getAttribute("aria-pressed")), ["true", "false", "false"]);
-    check("with the time left on it", /^22°C for 1 hour, 0:59:\d\d left$/.test(p.text("#evo-boost1")), p.text("#evo-boost1"));
+    await poll(15000);
+    checkEq("a boost runs: it alone can be cancelled", ["unboost", "unpass"].map(k => p.has(`[data-pick="${k}"]`)), [true, false]);
+    checkEq("its button is the pressed one", ["boost1", "boost2", "bypass"].map(k => choice(p, k).getAttribute("aria-pressed")), ["true", "false", "false"]);
+    checkEq("with the time left beside it", p.text("#s-boost .d-state"), "Until 1pm, 1 hour left");
     status = 503;
-    await p.pass(16000);
-    checkEq("no word of either: both can be cancelled, as one may be running", cancels(), [false, false]);
-    checkEq("and it says so", p.text("#evo-timer-status"), "Timer status unavailable. A boost or the override may still be running.");
+    await poll(60000);
+    checkEq("no word of either: both can be cancelled, as one may be running", ["unboost", "unpass"].map(k => p.has(`[data-pick="${k}"]`)), [true, true]);
+    checkEq("and it says so", p.all(".d-state").map(e => e.words).filter(Boolean).slice(0, 2), ["Cannot tell if a boost is running.", "Cannot tell if the summer shut-off is bypassed."]);
 });
 
 await part("Heating: a press on the panel", async () => {
-    let answered;
-    const p = await heating({ evoHomeAction: () => new Promise(r => { answered = r; }) });
+    let answered, status = quiet;
+    const p = await heating({ evoHomeAction: () => new Promise(r => { answered = r; }), evoHomeStatus: () => status });
     await p.readings(ZONES());
-    await p.press("#evo-boost1");
-    check("on its way it is the one marked, and no other can be pressed", p.one("#evo-boost1").classList.contains("d-waiting")
-        && p.all(".ctrl-btn").every(b => b.disabled) && !p.one("#evo-boost2").classList.contains("d-waiting"));
-    checkEq("the control PIN is asked for every radiator on the page", p.commands, [["gateAny", [33, 31, 32]]]);
+    await p.pass(50);
+    await p.press(choice(p, "boost1"));
+    check("on its way it is the one marked, and the other does nothing", choice(p, "boost1").classList.contains("d-waiting") && !choice(p, "boost2").classList.contains("d-waiting"));
+    await p.press(choice(p, "boost2"));
+    checkEq("the control PIN is asked for every radiator on the page", p.commands.map(c => [c[0], [...c[1]].sort()]), [["gateAny", [31, 32, 33]]]);
     checkEq("and the plugin is sent the same action", p.asked.filter(a => a[0] === "evoHomeAction"), [["evoHomeAction", { action_id: "startTimedBoost1h" }]]);
+    status = { ...quiet, boostHours: 1, boostExpiry: NOW / 1000 + 3600 };
     answered({ ok: true });
+    await p.pass(1200);
+    await p.readings(ZONES());
+    checkEq("answered, it says that it runs and lets go", [p.text("#s-boost .d-state"), p.has(".d-waiting"), choice(p, "boost1").getAttribute("aria-pressed")], ["Until 1pm, 1 hour left", false, "true"]);
+    p.answer = house({ evoHomeAction: () => FAILED, evoHomeStatus: () => status });
+    await p.press(choice(p, "boost2"));
     await p.pass(100);
-    checkEq("answered, it says what was done and lets go", [p.text("#evo-toast"), p.has(".d-waiting"), p.one("#evo-boost2").disabled], ["Boost started, for 1 hour", false, false]);
-    p.answer = house({ evoHomeAction: () => FAILED, evoHomeStatus: quiet });
-    await p.press("#evo-boost2");
-    await p.pass(100);
-    checkEq("no answer is said as that, not as done or refused", p.text("#evo-toast"), "No answer from the house, so it may not have been done.");
+    checkEq("no answer is said as that, not as done or refused", p.text("#s-boost .d-note"), "No answer from the house, so it may not have been done.");
 });
 
 await part("Heating: the house in figures, and none to give", async () => {
     const p = await heating();
     await p.noAnswer();
-    checkEq("no reading yet is said", p.text("#content"), "Cannot reach the house yet. Trying again.");
+    checkEq("no reading yet is said", [p.text("#ans-title"), p.text("#ans-line")], ["Cannot reach the house yet.", "Trying again."]);
     await p.readings(ZONES());
-    checkEq("the average is of the rooms, not of the floor", p.all(".h-metric").map(m => m.querySelectorAll(".h-mval, .h-msub").map(x => x.words).join(" ")), ["1", "18.2°", "17.4° Hall", "19.0° Kitchen"]);
-    checkEq("and it says whose figures they are and what is left out", p.text(".h-whose"),
-        "Read at the radiators, which can differ from the rooms. Bathroom Floor does not measure a room, so it is left out.");
-    p.one('.zone a').focus();
+    await p.pass(50);
+    checkEq("the average is of the rooms, not of the floor, and it says whose figure it is", [p.text("#ans-title"), p.text("#ans-line")], ["One radiator is heating, in the Kitchen.", "The house averages 18.2° at its radiators."]);
+    check("the coldest, the warmest, and that they are read at the radiators", /At the radiators, the coldest is the Hall, 17\.4°, and the warmest the Kitchen, 19\.0°\./.test(p.text("#s-more")));
+    check("the floor is said to be left out", /Floor temperature, not counted in the room figures\./.test(p.text("#s-floor")));
+    p.one("#s-rads .d-rad a").focus();
     const at = p.doc.activeElement.getAttribute("href");
-    await p.readings(ZONES());
-    checkEq("the keyboard keeps its place when the tiles are drawn anew", p.doc.activeElement.getAttribute("href"), at);
-    const silent = ZONES().map(d => d.id === 33 ? d : { ...d, states: { ...d.states, temperatureSeenEpoch: NOW / 1000 - 4 * 3600 } });
+    await p.readings(ZONES().map(d => d.id === 31 ? { ...d, states: { ...d.states, temperatureInput1: 17.9 } } : d));
+    checkEq("the keyboard keeps its place when the cards are drawn anew", [p.doc.activeElement.getAttribute("href"), /17\.9°/.test(p.text("#s-rads"))], [at, true]);
+    const silent = ZONES().map(d => d.id === 33 ? d : { ...d, states: { ...d.states, temperatureSeenEpoch: NOW / 1000 - 4 * 3600, lastSeen: ago(4 * 3600) } });
     await p.readings(silent);
-    checkEq("radiators gone quiet are named, with an and", p.text(".h-stale"), "2 radiators have not been heard from for over three hours: Hall and Kitchen.");
+    checkEq("radiators gone quiet are named, with an and", [p.text("#ans-title"), p.text("#ans-line")], ["Cannot tell if any radiator is heating.", "The Hall radiator and the Kitchen radiator are not answering."]);
     await p.readings([]);
-    checkEq("none at all: where they are chosen", p.text("#content"), "There are no radiators to show. They are chosen on the Settings page, under Rooms.");
+    checkEq("none at all: where they are chosen", [p.text("#ans-title"), p.text("#ans-line"), p.has('a[href="settings.html"]')],
+        ["There is no heating to show.", "Radiators and thermostats are chosen on the Settings page, under Rooms.", true]);
 });
 
 await part("A radiator's own page", async () => {
@@ -284,89 +324,82 @@ await part("A radiator's own page", async () => {
     series.setpointheat.push({ t: end - 600, v: 21 });
     let history = { start, end, gapSeconds: 10800, series, decisions: { available: true, items } };
     const p = await openPage("heating.html", { search: "?zone=31", answer: house({ "rooms.json": 404, historyQuery: () => history }) });
+    const library = () => p.all("script").filter(s => s.src === "chart.umd.min.js");
+    checkEq("the chart library is asked for on this page, and on this page only (F-051)", [library().length, (await heating()).all("script").filter(s => s.src === "chart.umd.min.js").length], [1, 0]);
     p.win.Chart = class { constructor(_, o) { p.drawn = o; this.chartArea = { left: 40, right: 340 }; this.width = 350; } destroy() {}
         static defaults = { font: {}, plugins: { legend: { labels: { generateLabels: c => c.data.datasets.map(d => ({ text: d.label })) } } } }; };
+    library()[0].onload();
     await p.readings(ZONES());
     await p.pass(100);
-    checkEq("it is named by its room", [p.text("h1"), p.one(".hdr-left a").hidden, p.one("#evo-panel").hidden], ["Hall", false, true]);
-    checkEq("the graph's key draws each line as the graph does: the target dashed", p.drawn.options.plugins.legend.labels.generateLabels(p.drawn).map(m => m.text + (m.lineDash ? ", dashed" : "")),
-        ["Room temperature", "Target temperature, dashed", "Controller request"]);
+    checkEq("it is named by its room, with a way back, and has no Boost of its own", [p.text("h1"), p.one("a.dn-back").getAttribute("href"), p.has("#s-boost")], ["The Hall radiator is not heating.", "heating.html", false]);
+    checkEq("the graph's key draws each line as the graph does: what it is set to dashed", p.drawn.options.plugins.legend.labels.generateLabels(p.drawn).map(m => m.text + (m.lineDash ? ", dashed" : "")),
+        ["At the radiator", "Set to, dashed", "Asked for"]);
     const lines = () => p.all("#heat-events li").map(l => l.words);
     checkEq("the newest dozen changes, one line each", [lines().length, p.text("#heat-more")], [12, "Show all 15"]);
     checkEq("asked for and reported in one line, and one it was not asked for", [lines()[0], lines()[1], lines()[2]],
-        ["11:50am The thermostat reports 21.0°C.", "2am Set to 18.0°C. Its timetable went up.", "1am Set to 12.0°C. 0.6 degrees over its target."]);
-    checkEq("the days are headings of the second rank", [p.all("#heat-events h2").map(h => h.words), p.all("#heat-events h3").length], [["Today", "Yesterday"], 0]);
+        ["11:50am The thermostat reports 21°.", "2am Set to 18°. Its timetable went up.", "1am Set to 12°. 0.6 degrees over its target."]);
+    checkEq("the days are headings, one rank under the card's own", [p.text("#z-changed h2"), p.all("#heat-events h3").map(h => h.words)], ["What changed", ["Today", "Yesterday"]]);
     await p.press("#heat-more");
     checkEq("the rest is one press away", [lines().length, p.has("#heat-more")], [15, false]);
-    checkEq("what it did is said in whole hours and minutes", p.text("#heat-summary"), "It read from 17.0 to 17.0°C. It called for heat for no time of the 24 hours.");
+    checkEq("what it did is said in one sentence, in whole hours and minutes", p.text("#heat-summary"),
+        "It stayed at 17.0° at the radiator in the last 24 hours. It did not heat in that time. Its valve has been set to 21° since 11:50am.");
     history = 503;
     await p.pass(61000);
     checkEq("a failed reading keeps the picture and says it is the last that came", p.text("#heat-status"),
-        "The history cannot be read just now. What is drawn below is the last that came. It is asked for again each minute.");
+        "The history cannot be read just now. What is drawn is the last that came. It is asked for again each minute.");
 });
 
 {
     console.log("\nHeating on a narrow screen");
-    const css = read("heating.html").match(/<style>[\s\S]*?<\/style>/)[0];
-    check("one radiator across up to 699 px: with larger text two put the minus button over the temperature",
-          /@media \(max-width: 699px\) \{(?:[^{}]*\{[^{}]*\})*[^{}]*\.grid \{ grid-template-columns: 1fr; \}/.test(css));
-    check("the list of rooms has 16 px words or more on a touch screen, or an iPhone zooms the page (F-184)",
-          /@media \(max-width: 699px\), \(pointer: coarse\) \{ \.heat-nav select \{ font-size: var\(--t-title\); \} \}/.test(css));
+    const narrow = read("dashboards-blocks.css").split("@media (max-width:699px){")[1].split("\n}")[0];
+    check("one radiator across up to 699 px: with larger text two put the minus button over the temperature", /\.d-zones\{grid-template-columns:minmax\(0,1fr\)\}/.test(narrow)
+          && !/\.d-zones \{ grid-template-columns: (?!minmax\(0, 1fr\);)/.test(read("heating.html")));
+    check("no list to choose a radiator from, which made an iPhone zoom the page (F-184): each is a press away", !/<select/.test(read("heating.html") + read("heating-history.js")));
 }
 
 await part("A radiator's history: its reasons and times in words", async () => {
     const H = (await heating()).win.HeatingHistory;
     checkEq("the controller's words as a person says them", ["Schedule step down", "Overheat +0.0degC above target", "Overheat +1.2degC above target", "Still warming, turned down early 0.4degC below target",
-        "Window open (12degC)", "Something new", "Solar/passive gain (+2.4degC)", "Overheat prevention"].map(H.sayReason),
+        "Window open (12degC)", "Something new", "Solar/passive gain (+2.4degC)", "Overheat prevention", "Slide door closed", "Window/door closed"].map(r => H.sayReason(r)),
         ["Its timetable went down", "It reached its target", "1.2 degrees over its target", "Still warming, so turned down early, 0.4 degrees under its target", "Window open, 12 degrees", "Something new",
-            "The sun or other warmth has it 2.4 degrees over its target", "Turned down so that it does not get too warm"]);
+            "The sun or other warmth has it 2.4 degrees over its target", "Turned down so that it does not get too warm", "Slide door shut", "Window or door shut"]);
     checkEq("how long", [0, 1, 60, 61, 135].map(H.lasting), ["no time", "1 minute", "1 hour", "1 hour 1 minute", "2 hours 15 minutes"]);
     const t = NOW / 1000, one = H.changes([{ t, target: 18, reason: "Schedule step up" }], [{ t: t + 599, target: 18, reason: "" }]), two = H.changes([{ t, target: 18, reason: "Schedule step up" }], [{ t: t + 601, target: 18, reason: "" }]);
     checkEq("a report within ten minutes is the same change, a later one is not", [one.length, two.length], [1, 2]);
     checkEq("a request nothing followed is said as a request", [H.sayChange(two[1], t + 60), H.sayChange(two[1], t + 7200)],
-        ["18.0°C was asked for. Its timetable went up. The thermostat has not reported it yet.", "18.0°C was asked for. Its timetable went up. The thermostat reported no change."]);
+        ["18° was asked for. Its timetable went up. The thermostat has not reported it yet.", "18° was asked for. Its timetable went up. The thermostat reported no change."]);
 });
 
 // ── What's on ───────────────────────────────────────────────────────────────
+// Its groups, and how a row moves between them, have a test of their own (test_whatson_page.mjs, 3.110.0).
 await part("What's on: what it says", async () => {
-    const p = await openPage("active.html");
+    const p = await openPage("active.html"), answer = () => p.text("#ans-title") + " " + p.text("#ans-line");
     await p.noAnswer();
-    checkEq("no reading yet is said", p.text("#list"), "Cannot reach the house yet. Trying again.");
+    checkEq("no reading yet is said", answer(), "Cannot reach the house yet. Trying again.");
     const all = [dev(1, "Desk Lamp", "Dimmer", { onState: true, brightness: 30 }), dev(2, "Kettle Plug", "Relay", { onState: true, states: { powerWatts: 40 } }), dev(3, "Hall Light", "Relay"),
         dev(4, "Freezer Plug", "Relay", { onState: true, states: { powerWatts: 5, deviceOnline: false } }), dev(5, "Porch Light", "Relay", { onState: null }),
         dev(6, "Back Door Lock", "Relay", { onState: true, deviceTypeId: "doorLock", states: { lockState: "locked" } }), dev(7, "Old Plug", "Relay", { enabled: false })];
     await p.readings(all);
-    checkEq("how many are on, a locked door not among them, how many are measured, and what is not answering", p.text(".active-total"),
-        "2 things are on. The 1 that measures its power is using 40 W. 1 more was on when last heard, and is not answering.");
-    checkEq("a line a device, in words", p.all(".device-row").map(r => r.querySelector(".device-name").words + ": " + r.querySelector(".device-state").words),
-        ["Back Door Lock: Locked", "Desk Lamp: On at 30%", "Freezer Plug: Not answering. It was on, using 5 W when last heard", "Hall Light: Off", "Kettle Plug: On, using 40 W", "Porch Light: No reading"]);
-    const box = id => p.one(`input[type="checkbox"][data-id="${id}"]`);
-    checkEq("a plug that is not answering is not drawn as on, and cannot be switched, as in its room", [2, 4, 5].map(id => [box(id).checked, box(id).disabled]), [[true, false], [false, true], [false, false]]);
+    checkEq("which lights are on, what is not answering and what uses most", answer(), "The desk lamp is on. The porch light is not answering. The biggest user is the kettle, at 40 W.");
+    checkEq("how much is measured, the plug that does not answer not among it", p.text("#g-using header .d-dim"), "40 W on the one that measures it");
+    const lines = () => p.all("#groups [data-dsh-act-key]").filter(r => r.querySelector(".d-b")).map(r => r.querySelector(".d-b").words + ": " + r.querySelector(".d-state").words);
+    checkEq("a line a device, in words", lines(), ["Desk Lamp: On at 30%", "Porch Light: No reading", "Freezer Plug: Off since 11:58am. Normal when the machine is off.", "Kettle: On, using 40 W", "Hall Light: Off"]);
+    checkEq("a locked door is a line at the foot, and no switch", [p.text("#locks"), p.has('[data-id="6"]')], ["The back door is locked.", false]);
+    const tap = id => p.all(`.d-sw[data-id="${id}"]`)[0], on = id => (tap(id) ? tap(id).getAttribute("aria-checked") : "no switch");
+    checkEq("a plug that is not answering is not drawn as on, and cannot be switched, as in its room", [2, 4, 5].map(on), ["true", "no switch", "false"]);
     await p.readings(all.map(d => d.id === 1 ? { ...d, states: { deviceOnline: "false" } } : d));
-    check("nor has a silent lamp a level to set", !p.has('input[type="range"][data-id="1"]') && box(1).disabled);
+    check("nor has a silent lamp a level to set", !p.has('input[type="range"][data-id="1"]') && !tap(1));
     await p.readings(all);
-    check("back when it answers", p.has('input[type="range"][data-id="1"]') && box(1).checked && !box(1).disabled);
-    checkEq("the filters that can find something, the chosen one pressed", p.all("#filters button").map(b => b.words + " " + b.getAttribute("aria-pressed")), ["All true", "Lights false", "Switches false"]);
-    const names = () => p.all(".device-name").map(n => n.words).sort();
-    const every = names();
-    await p.press('[data-filter="lights"]'); const lights = names();
-    await p.press('[data-filter="switches"]'); const switches = names();
-    checkEq("every device is in one of the two, so nothing went with Other", [...lights, ...switches].sort(), every);
-    await p.press('[data-filter="all"]');
-    p.one('input[type="checkbox"][data-id="3"]').focus();
+    check("back when it answers", p.has('input[type="range"][data-id="1"]') && on(1) === "true");
+    tap(3).focus();
     await p.readings(all.map(d => d.id === 2 ? { ...d, onState: false } : d));
-    check("the keyboard keeps its place when the list is drawn anew", p.doc.activeElement === p.one('input[type="checkbox"][data-id="3"]'));
-    await p.press('input[type="checkbox"][data-id="3"]');
-    await p.press('input[type="checkbox"][data-id="6"]');
+    check("the keyboard keeps its place when the list is drawn anew", p.doc.activeElement === tap(3));
+    await p.press(tap(3));
     await p.set('input[type="range"][data-id="1"]', "55");
     await p.pass(1000);
-    checkEq("a press sends what it always sent", p.commands, [["turnOn", 3], ["turnOff", 6], ["setBrightness", 1, 55]]);
-    await p.press('[data-filter="lights"]');
-    await p.readings([all[1]]);
-    checkEq("a filter that finds nothing says so", p.text("#list"), "1 thing is on. The 1 that measures its power is using 40 W. There are no lights to show.");
-    await p.press('[data-filter="all"]');
+    checkEq("a press sends what it always sent", p.commands, [["turnOn", 3], ["setBrightness", 1, 55]]);
     await p.readings([]);
-    checkEq("and so does a house with none", p.text("#list"), "There are no lights or switches to show.");
+    checkEq("a house with none says so", answer(), "There are no lights or switches to show. Whatever Indigo can switch on and off is listed here.");
 });
 
 // ── Scenes ──────────────────────────────────────────────────────────────────
@@ -374,7 +407,7 @@ const SCENES = { folders: [{ name: "Evening", scenes: [{ id: 71, name: "Movie_Ni
 await part("Scenes: a list that fails, and comes back", async () => {
     let list = () => FAILED;
     const p = await openPage("scenes.html", { answer: house({ "scenes.json": () => list() }) });
-    checkEq("nothing yet is said", p.text("#content"), "Cannot reach the house. Trying again.");
+    checkEq("nothing yet is said", p.text("#content"), "Cannot reach the house yet. Trying again.");
     list = () => SCENES;
     await p.pass(10500);
     checkEq("and asked for again after ten seconds", p.all(".scene-btn").map(b => b.words), ["Movie Night late", "All off", "Path"]);
@@ -405,20 +438,23 @@ await part("Scenes: a list that fails, and comes back", async () => {
 // ── Night check ─────────────────────────────────────────────────────────────
 const DOORS = () => [dev(1, "Kitchen Window Contact Sensor", "Sensor", { deviceTypeId: "z2mContactSensor" }), dev(2, "Back Door Contact Sensor", "Sensor", { deviceTypeId: "z2mContactSensor", errorState: "timeout" }),
     dev(4, "Front Door Lock", "Relay", { onState: true, deviceTypeId: "doorLock", states: { lockState: "locked" } })];
+// Its rows, its times, its fold and what is counted have a test of their own (test_nightcheck_page.mjs, 3.110.0).
 await part("Night check: the answer, its reasons and the choice", async () => {
     let saved = () => ({ ok: true, setup: { openings: [1, 2], locks: [4], garages: [] }, rev: 8 }), smooth = true;
     const p = await openPage("nightcheck.html", { media: q => /reduced-motion/.test(q) && !smooth, answer: house({ nightCheck: { ok: true, setup: { openings: [1, 2], locks: [4], garages: [] }, rev: 7 }, saveNightCheck: () => saved() }) });
+    const answer = () => (p.text("#ans-title") + " " + p.text("#ans-line")).trim();
     await p.noAnswer();
-    checkEq("no reading yet is said", p.text("#content"), "Cannot reach the house yet. Trying again.");
+    checkEq("no reading yet is said", answer(), "Cannot reach the house yet. Trying again.");
     const cam = dev(9, "Drive Person", "Sensor", { deviceTypeId: "dahuaDetection", address: "192.0.2.50", states: { lastDetection: "2026-12-22 10:05:09" } });
     await p.readings([...DOORS(), cam]);
-    const row = name => p.all(".rows li").find(l => l.querySelector(".rname").words === name).querySelector(".rtext").words;
-    checkEq("shut, locked, and why one cannot be read", [row("Kitchen Window"), row("Back Door"), row("Front Door Lock")], ["Shut", "Reports an error", "Locked"]);
-    check("the answer's mark is drawn", p.has(".verdict .vicon svg"));
-    checkEq("what a camera saw opens the recording there", [p.one(".rows a").words, p.one(".rows a").getAttribute("href")],
-        ["Drive Person 10:05am", "recordings.html?camera=192.0.2.50&date=2026-12-22&seen=10:05:09"]);
+    await p.pass(5000);                                       // the list of rooms does not come here, and is not waited for
+    const row = name => p.all("#night .d-row").find(l => l.querySelector(".d-b").words === name).querySelector(".d-state").words;
+    checkEq("shut, locked, and why one cannot be read", [row("Kitchen Window"), row("Back Door"), row("Front Door Lock")], ["Shut", "The device reports an error", "Locked"]);
+    checkEq("which stands first, and in the answer", [p.all("#n-first .d-b").map(b => b.words), answer()], [["Back Door"], "Cannot tell if the house is shut. No answer from the back door. Everything else is shut."]);
+    checkEq("what a camera saw opens the recording there", [p.one("#n-seen a").words, p.one("#n-seen a").getAttribute("href")],
+        ["10:05am Drive: someone", "recordings.html?camera=192.0.2.50&date=2026-12-22&seen=10:05:09"]);
     await p.readings(DOORS().map(d => d.id === 2 ? { ...d, enabled: false } : d));
-    checkEq("one switched off says that", row("Back Door"), "Switched off in Indigo");
+    checkEq("one switched off says that", row("Back Door"), "Disabled in Indigo");
     const open = async () => { p.one("#choose-open").focus(); await p.press("#choose-open"); };
     await open();
     checkEq("the list opens and is brought up gently", p.one("#chooser").scrolled, [{ behavior: "smooth", block: "start" }]);
@@ -483,16 +519,17 @@ await part("Readings that have stopped: every sensor is judged as it was last re
 
     const night = await openPage("nightcheck.html", { config, answer: house({ nightCheck: { ok: true, setup: { openings: [21, 22], locks: [], garages: [] }, rev: 1 } }) });
     await night.readings(last());
-    const said = () => [night.text(".vt"), night.all(".rows .rtext").map(e => e.words).join(", ")];
-    checkEq("Night check, live", said(), ["All shut", "Shut, Shut"]);
+    await night.pass(5000);
+    const said = () => [night.text("#ans-title"), night.all("#n-first .d-state, #n-shut .d-state").map(e => e.words).join(", ")];
+    checkEq("Night check, live", said(), ["Everything is shut.", "Shut. Heard 50 minutes ago, Shut. Heard 20 minutes ago"]);
     for (const [more, words] of [[5 / 60, "No reading has come for 5 minutes. It last read all shut at noon."], [55 / 60, "No reading has come for 1 hour. It last read all shut at noon."],
-                                 [8, "No reading has come for 9 hours. It last read all shut at noon."], [5, "No reading has come for 14 hours. It last read all shut on Tuesday at noon."]]) {
+                                 [8, "No reading has come for 9 hours. It last read all shut at noon."], [5, "No reading has come for 14 hours. It last read all shut at noon yesterday."]]) {
         night.clock.sleep(more * HOUR);
         await night.pass(5000);
-        checkEq(words.slice(20).split(".")[0], [...said(), night.text(".vs")], ["Cannot tell: the readings have stopped", "Shut, Shut", words]);
+        checkEq(words.slice(20).split(".")[0], [...said(), night.text("#ans-line")], ["Cannot tell: the readings have stopped.", "Shut, Shut", words]);
     }
     await night.readings(last());
-    checkEq("a sensor still silent when the readings come back is said to be", said(), ["Cannot tell if it is all shut", "Not heard from, Not heard from"]);
+    checkEq("a sensor still silent when the readings come back is said to be", said(), ["Cannot tell if the house is shut.", "Not heard from since 11:10am yesterday, Not heard from since 11:40am yesterday"]);
 
     const plan = { width: 600, height: 600, rooms: [{ room: "Hall", points: [[0, 0], [600, 0], [600, 600], [0, 600]] }],
         openings: [{ id: 21, from: [0, 100], to: [0, 200] }, { id: 24, from: [0, 300], to: [0, 400] }], marks: [{ id: 22, at: [300, 500] }] };   // 24 is in no room's list
@@ -512,31 +549,35 @@ await part("Readings that have stopped: every sensor is judged as it was last re
     // Here the porch door is among the room's other sensors, not its windows.
     const hall = await room({ config }, { "rooms.json": { rooms: { Hall: { ...rooms.rooms.Hall, sensors: [23, 24] } } } });
     await hall.readings(last());
-    const tiles = () => [hall.all(".motion-state").map(e => e.words.split(",")[0]).join(), hall.all(".room-air .env-temp").map(e => e.words).join(), hall.all(".env-card.unknown").length];
-    checkEq("a room, live", tiles(), ["Closed,Closed", "20.5\u00b0C", 0]);
+    const rows = () => [21, 22, 24, 23].map(id => row(hall, id)).map(r => (r.classList.contains("d-fault") ? "red: " : "") + r.querySelector(".d-txt .d-s").words + (r.querySelector(".d-end") ? " | " + r.querySelector(".d-end").words : ""));
+    const live = [answer(hall), ...rows()];
+    checkEq("a room, live", live, ["20.5\u00b0 in here. | 50% humidity and the windows and doors shut.",
+        "Shut. Heard 50 minutes ago", "Shut. Heard 20 minutes ago", "Shut. Heard 30 minutes ago", " | 20.5\u00b0 50%"]);
     hall.clock.sleep(14 * HOUR);
-    hall.run("render(window.__lastDevices)");
-    checkEq("drawn again fourteen hours on, it is as it was", tiles(), ["Closed,Closed", "20.5\u00b0C", 0]);
+    await hall.pass(5000);
+    checkEq("drawn again fourteen hours on, its rows are as they were", rows(), live.slice(1));
+    checkEq("and nothing is said of now", answer(hall), "Cannot tell: the readings have stopped. | It was 20.5\u00b0 in here at noon yesterday. What is below was read then.");
     await hall.readings(last());
-    checkEq("until a new reading says otherwise", tiles(), ["Not heard from,Not heard from", "", 1]);
+    checkEq("until a new reading says otherwise", [answer(hall).split(" | ")[0], ...rows().map(r => r.split(" since ")[0])],
+        ["Five things are not answering.", "red: Not heard from", "red: Not heard from", "red: Not heard from", "red: Not heard from"]);
 });
 
 await part("Colours and sizes a picture cannot be asked about", async () => {
     const css = f => read(f).match(/<style>[\s\S]*?<\/style>/g).join("\n");
     // the rules of a room's pictures: which stand in which media block of its own style
     const under = px => (css("room.html").split(`@media (max-width: ${px}px) {`)[1] || "").split("@media")[0];
-    check("a room's pictures stand two across on a phone and a small tablet, as before, the first of an odd number across the width",
-        /\.camera-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/.test(under(807))
-        && /\.camera-grid:is\(\[data-cams="1"\], \[data-cams="3"\], \[data-cams="5"\]\) > :first-child, \.door-slot \{ grid-column: 1 \/ -1; \}/.test(under(807)));
+    check("a room's pictures stand two across on a phone, as before, the first of an odd number across the width",
+        /#g-cameras \.d-cams \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/.test(under(699))
+        && /#g-cameras \.d-cams:is\(\[data-n="1"\], \[data-n="3"\], \[data-n="5"\]\) > :first-child \{ grid-column: 1 \/ -1; \}/.test(under(699)));
     check("on a larger screen no picture is under 220 px wide, and four stand two by two until they fit in one row",
-        /\n {8}\.camera-grid \{ grid-template-columns: repeat\(auto-fit, minmax\(220px, 1fr\)\); \}/.test(css("room.html"))
-        && /\.camera-grid\[data-cams="4"\]:not\(:has\(\.door-slot\)\) \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/.test(under(1199)));
+        /\n#g-cameras \.d-cams \{ grid-template-columns: repeat\(auto-fit, minmax\(220px, 1fr\)\); \}/.test(css("room.html"))
+        && /#g-cameras \.d-cams\[data-n="4"\] \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/.test(under(1199)));
     check("movement on the plan is the blue of on, in the picture and in its key", /\.fp-move\{fill:var\(--accent\)/.test(css("floorplan.html")) && /\.legend i\.move\{background:var\(--accent\)/.test(css("floorplan.html"))
         && /\.fp-dev\.motion\.on\{fill:var\(--accent\)/.test(css("floorplan.html")));
     // A line of 16 px text is 18 px at the least: 13 px above and below it makes 44.
     const tall = (f, rx) => { const m = rx.exec(css(f)); return !!m && Number(m[1]) >= 13; };
-    check("a row that is a link is 44 px under a finger", tall("nightcheck.html", /\.rows li>a\{padding:(\d+)px 0\}\}/) && tall("floorplan.html", /\.rooms a\{padding:(\d+)px 0\}\}/));
-    for (const f of ["room.html", "active.html", "scenes.html"])
+    check("a row that is a link is 44 px under a finger", /#n-seen a \{[^}]*min-height: 44px;/.test(css("nightcheck.html")) && tall("floorplan.html", /\.rooms a\{padding:(\d+)px 0\}\}/));
+    for (const f of ["scenes.html"])           // a room and What's on say it in the row itself (test_room_page.mjs, test_whatson_page.mjs)
         check(`a press that failed is pale red with red words (${f})`, /\.dsh-act-error \.dsh-act-veil\s*\{[^}]*background: var\(--bad-tint\)[^}]*color: var\(--bad\)/.test(css(f)));
 });
 

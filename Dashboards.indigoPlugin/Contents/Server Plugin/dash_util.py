@@ -3,10 +3,37 @@
 # Filename:    dash_util.py
 # Description: Small pure helpers shared by plugin.py and its mixin modules
 #              (v3.30.0), so no mixin has to reach into another for them.
-# Author:      CliveS & Claude Opus 5.5
-# Date:        25-09-2026
-# Version:     1.2 (stills_idle_minutes: the saved stillsIdleMinutes, clamped)
+# Author:      CliveS & Claude Opus 5.6
+# Date:        23-12-2026
+# Version:     1.3 (is_lock: a lock told from every other thing that switches)
+#              1.2 (stills_idle_minutes: the saved stillsIdleMinutes, clamped)
 #              1.1 (live_pool_size: the saved livePoolSize, clamped)
+
+import re
+
+# "lock" as a word or a camelCase part of a device type (zwLockType, doorLock,
+# lock): never the lock inside clock or block. A lower-case compound
+# (doorlock) counts only beside a lock's own states. nightcheck-view.js isLock
+# is the same rule for the pages.
+_LOCK_TYPE_RE     = re.compile(r"(?:^|[^A-Za-z])lock|[a-z0-9]Lock|^Lock")
+_LOCK_COMPOUND_RE = re.compile(r"lock$", re.IGNORECASE)
+_CLOCK_BLOCK_RE   = re.compile(r"(?:^|[^a-z])[bc]lock$", re.IGNORECASE)
+
+
+def is_lock(dev):
+    """True for a lock. Indigo makes one a relay, where on is locked and off is
+    unlocked, so it must never be worked or drawn as a plain switch."""
+    if str(getattr(dev, "subType", "") or "") == "Lock":
+        return True
+    kind = str(getattr(dev, "deviceTypeId", "") or "")
+    if _LOCK_TYPE_RE.search(kind):
+        return True
+    states = getattr(dev, "states", None) or {}
+    try:
+        own = "lockState" in states or "jammed" in states
+    except TypeError:
+        own = False
+    return bool(own and _LOCK_COMPOUND_RE.search(kind) and not _CLOCK_BLOCK_RE.search(kind))
 
 
 def as_bool01(v):

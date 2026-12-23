@@ -19,11 +19,12 @@ import { check, done } from "./lib/check.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const src = fs.readFileSync(path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
                                       "Resources", "static", "pages", "dashboards-ui.js"), "utf8");
-function page({ gate = "up", key = "k123", replies = [], timer = setTimeout } = {}) {
+function page({ gate = "up", key = "k123", replies = [], timer = setTimeout, why } = {}) {
     const calls = [];
     const win = { setTimeout: timer, clearTimeout, setInterval, clearInterval, Date, Math, JSON, Promise,
                   AbortController, INDIGO_CONFIG: { apiKey: key },
-                  DashGate: { check: async () => (Array.isArray(gate) ? (gate.shift() || "ok") : gate) } };
+                  DashGate: { check: async () => (Array.isArray(gate) ? (gate.shift() || "ok") : gate),
+                              ...(why === undefined ? {} : { reason: () => why }) } };
     win.window = win;
     win.fetch = async (url, opts) => {
         calls.push({ url, opts });
@@ -41,7 +42,7 @@ function page({ gate = "up", key = "k123", replies = [], timer = setTimeout } = 
     };
     vm.createContext(win);
     vm.runInContext(src, win);
-    return { M: win.DashUI.message, calls };
+    return { M: win.DashUI.message, ui: win.DashUI, calls };
 }
 
 {
@@ -51,6 +52,18 @@ function page({ gate = "up", key = "k123", replies = [], timer = setTimeout } = 
     check("posts to the plugin's endpoint", calls[0].url === "/message/com.clives.indigoplugin.dashboards/carbonAdvisor/");
     check("sends the Bearer key", calls[0].opts.headers.Authorization === "Bearer k123");
     check("sends the body as JSON", calls[0].opts.body === '{"a":1}' && calls[0].opts.method === "POST");
+}
+{
+    const { M, calls } = page({ replies: [{ status: 200, body: {} }, { status: 200, body: {} }] });
+    await M("pulseRelay", { deviceId: 1 }, { keepalive: true });
+    await M("sigenApi", {});
+    check("a press may ask to go though the page is left; nothing else does", calls[0].opts.keepalive === true && calls[1].opts.keepalive === false);
+}
+{
+    // F-192: a page opened while the plugin restarts says that, not that the house is out of reach.
+    const say = why => { const { ui } = page({ why }); return ui.noReadingWords(); };
+    check("restarting: it says so, and that the page fills in by itself", say("stopped") === "The dashboard is restarting. This page will fill in by itself.");
+    check("no route to the house, or no reason known: out of reach, and still trying", ["unreachable", "", undefined].every(w => say(w) === "Cannot reach the house yet. Trying again."));
 }
 {
     const { M, calls } = page({ gate: "down", replies: [{ status: 200, body: {} }] });

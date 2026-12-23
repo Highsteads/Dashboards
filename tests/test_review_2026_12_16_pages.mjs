@@ -21,6 +21,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { checkOk as check, done } from "./lib/check.mjs";
+import { openPage } from "./lib/page.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -120,17 +121,50 @@ check(sv.level === "warn" && sv.title === "Cannot tell: the readings have stoppe
 check(N.staleVerdict(good, "", "", true).sub === "The house cannot be reached. It last read all shut.", "46: out of reach says so");
 check(!/;/.test(sv.sub), "46: no semicolons in the words");
 
-const NP = read("nightcheck.html");
-check(/NightCheckView\.staleVerdict\(/.test(NP) && /if \(STALE \|\| FROM_CACHE\)/.test(NP), "46: the page withdraws the verdict when stale");
-check(/e && e\.fromCache && !FROM_CACHE/.test(NP), "46: a cached list withdraws it at once");
-check(/if \(stale !== STALE\) \{ STALE = stale; render\(\); \}/.test(NP) && /setInterval\(markFreshness, 5000\)/.test(NP),
-      "67: the freshness timer is there and repaints the verdict");
-check(/async function openChooser\(\) \{[\s\S]{0,300}await loadSetup\(\);\s*CHOOSER_REV = REV;/.test(NP), "49: the chooser reads the choice afresh");
-check(/if \(stale\) \{[\s\S]{0,300}await loadSetup\(\);/.test(NP), "49: a refusal reads the choice again");
-check(/the saved choice has not been read yet/.test(NP), "49: a save with no revision says the choice is not read yet");
-check(/The saved choice could not be used \(\$\{esc\(SETUP_ERR\)\}\), so everything is counted for now/.test(NP),
-      "96: a bad stored choice says everything is counted");
-check(/this page recognises is counted/.test(NP) && /Other on\/off sensors/.test(NP), "10: the note no longer claims every sensor");
+// The page itself, run whole. It was drawn anew in 3.110.0, with Home's sentence in place of the verdict's card.
+{
+    const doors = [sensor(90, "Back Door", false), sensor(91, "Larder Door", true), sensor(92, "Freezer Alarm", false)];
+    const night = async choice => {
+        const at = { choice, save: 409 };
+        const p = await openPage("nightcheck.html", { answer: what => (what === "nightCheck" ? at.choice : what === "saveNightCheck" ? at.save : 404) });
+        await p.pass(3100);                  // the list of rooms does not come here, and is not waited for
+        await p.readings(doors);
+        return Object.assign(p, { at, title: () => p.text("#ans-title"), asks: () => p.asked.filter(a => a[0] === "nightCheck").length,
+                                  sent: () => p.asked.filter(a => a[0] === "saveNightCheck").map(a => a[1].rev) });
+    };
+    const saved = rev => ({ ok: true, setup: { openings: [90], locks: [], garages: [] }, rev });
+    let p = await night(saved(3));
+    check(p.title() === "Everything is shut.", "46: the page says all is shut while live", p.title());
+    await p.noAnswer(Object.assign(new Error("the last known states"), { fromCache: true }));
+    check(p.title() === "Cannot tell: the readings have stopped.", "46: a cached list withdraws it at once", p.title());
+    await p.readings(doors);
+    await p.pass(36000);
+    check(p.title() === "Cannot tell: the readings have stopped.", "46, 67: and so do readings that stop, by the page's own timer", p.title());
+    await p.readings(doors);
+    p.at.choice = saved(4);
+    const before = p.asks();
+    await p.press("#choose-open");
+    check(p.asks() === before + 1, "49: the chooser reads the choice afresh", p.asks() - before);
+    p.at.choice = saved(5);
+    await p.press("#choose-save");
+    check(p.asks() === before + 2 && /another screen changed the choice/.test(p.text("#choose-msg")), "49: a refusal reads the choice again", p.text("#choose-msg"));
+    await p.press("#choose-cancel");
+    await p.press("#choose-open");
+    await p.press("#choose-save");
+    check(p.sent().join() === "4,5", "49: so opening the list again works at once", p.sent());
+
+    p = await night(503);
+    await p.press("#choose-open");
+    await p.press("#choose-save");
+    check(!p.sent().length && /the saved choice has not been read yet/.test(p.text("#choose-msg")), "49: a save with no revision says the choice is not read yet", p.text("#choose-msg"));
+    p = await night({ ok: true, setup: null, rev: 3, error: "nightCheck.openings must be a list" });
+    check(p.text("#n-choice p") === "The saved choice could not be used (nightCheck.openings must be a list), so everything is counted for now. Choose again to put it right.",
+          "96: a bad stored choice says everything is counted", p.text("#n-choice p"));
+    p = await night({ ok: true, setup: null, rev: 3 });
+    check(/this page recognises is counted/.test(p.text("#n-choice p")), "10: the note no longer claims every sensor", p.text("#n-choice p"));
+    await p.press("#choose-open");
+    check(p.text("#chooser summary") === "Other on/off sensors (1)", "10: and the others can be ticked", p.text("#chooser summary"));
+}
 
 // ── Battery plan ──────────────────────────────────────────────────────────
 const pctx = { window: { INDIGO_CONFIG: { serverTz: "Europe/London" } }, console, Date, Math, JSON, Intl };

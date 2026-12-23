@@ -26,7 +26,7 @@
 <link rel="stylesheet" href="dashboards-blocks.css">
 <style>
     /* The head above already leaves the gap a page with no head needs. */
-    body.menu-page > .d-page { padding-top: 0; }
+    .menu-page > .d-page { padding-top: 0; }
     .menu-page h1:focus { outline: none; }        /* given the focus when the view changes; not a control */
     /* The chevron is the back arrow turned round. */
     .d-door .go .dsh-icon { transform: rotate(180deg); }
@@ -37,19 +37,19 @@
     #grid .menu-sec { --k: 5; grid-column: span var(--k); }
     #grid .d-doors { grid-template-columns: repeat(var(--k), minmax(0, 1fr)); }
     #grid .menu-sec .d-doors { flex: 1; }
-    #grid > .d-doors { --k: 5; grid-column: 1 / -1; }
     #grid .n1 { --k: 1; }  #grid .n2 { --k: 2; }  #grid .n3 { --k: 3; }  #grid .n4 { --k: 4; }
     @media (max-width: 1099px) {
         #grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-        #grid > .d-doors, #grid .menu-sec:not(.n1, .n2) { --k: 3; }
+        #grid .menu-sec:not(.n1, .n2) { --k: 3; }
     }
     @media (max-width: 699px) {
         #grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 8px; }
-        #grid > .d-doors, #grid .menu-sec:not(.n1) { --k: 2; }
+        #grid .menu-sec:not(.n1) { --k: 2; }
     }
-    .menu-note { grid-column: 1 / -1; color: var(--text-2); }
-    .menu-note .d-link { text-decoration: underline; }
-    .menu-note .d-btn { color: var(--text); }
+
+    /* Every room has a sentence and no title: the row of pages is its top. */
+    .rooms-page > .dn-row { padding-top: var(--pad); }
+    @media (max-width: 1099px) { .rooms-page > .d-page { padding-top: 0; } }
 
     /* This screen: the words at the left, the choice at the right on the same
        line. The lists under a choice take the whole row on a phone. */
@@ -104,26 +104,46 @@
             </ul>
             <p class="d-s d-dim">Everything here is kept by this browser alone. Each phone, tablet and computer has its own.</p>
         </section>
+        <div id="rooms-view" class="d-stack" hidden>
+            <div class="d-answer" id="rooms-answer">
+                <div class="d-over d-s">Every room <span class="d-phone h-live" data-live><span data-dn-live></span></span></div>
+                <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
+                <p id="ans-line"><span class="d-skel h-skel-line"></span></p>
+            </div>
+            <section id="n-rooms" hidden></section>
+        </div>
     </div>
 </main>
+<script>
+    // Every room has Home's head, a sentence, in place of a title, and Home's width.
+    // Before anything else arrives, so that nothing moves when it does.
+    if (new URLSearchParams(location.search).get("g") === "rooms") {
+        const head = document.querySelector("header.topbar");
+        head.hidden = true;
+        head.style.display = "none";            // the shared sheet gives a head a display of its own
+        document.body.className = "rooms-page";
+        document.getElementById("rooms-view").hidden = false;
+        // The row of pages stands over the sentence. The frame puts it in once the
+        // whole page is read, and by then the sentence would be pushed down.
+        if (window.DashNav && DashNav.render) DashNav.render();
+    }
+</script>
 
 <script src="dashboards-auth.js"></script>
 <script src="dashboards-ui.js"></script>
 <script src="dashboards-home.js"></script>
 <script src="a11y.js"></script>
 <script>
-    /* Three views of one page, none with a key or a device poll:
+    /* Three views of one page. Only the rooms are read from the house:
          menu.html           Every page: each section and its pages, then the
                              user's own links. The list is dashboards-nav.js.
-         menu.html?g=rooms   Every room.
+         menu.html?g=rooms   Every room, live (every-room.js).
          menu.html#screen    This screen: what this browser keeps for itself. */
     "use strict";
 
     const esc = s => DashUI.esc(s);   // v3.25.0: one shared escape
     const icon = n => (window.DashIcons && DashIcons.has(n)) ? DashIcons.svg(n) : "";
 
-    // "1 light", "3 lights": the room tiles said "1 lights".
-    function countWords(n, one) { return n + " " + one + (n === 1 ? "" : "s"); }
     // One row or door to another page: its name and what it is for.
     function door(href, title, desc, extra) {
         return `<a class="d-card d-door" href="${esc(href)}"${extra || ""}>
@@ -146,40 +166,10 @@
     }
 
     // Living Room first, then the rest alphabetically (v2.97.0) — it is
-    // the room opened most and a strict alphabet put it sixth. Shared by the
-    // rooms list and the Open this device on list (3.101.0).
+    // the room opened most and a strict alphabet put it sixth.
     const FIRST_ROOMS = ["living room"];
     const roomRank = n => { const i = FIRST_ROOMS.indexOf(String(n).toLowerCase()); return i < 0 ? FIRST_ROOMS.length : i; };
     const roomOrder = (a, b) => (roomRank(a) - roomRank(b)) || a.localeCompare(b);
-
-    async function roomTiles() {
-        let rooms = {};
-        let failed = false;         // a read that failed is not "no rooms"
-        try {
-            const r = await fetch("rooms.json?t=" + Date.now(), { cache: "no-store", signal: DashUI.giveUp(8000) });
-            if (r.ok) rooms = (await r.json()).rooms || {};
-            else failed = true;
-        } catch (e) { failed = true; }
-        const names = Object.keys(rooms).sort(roomOrder);
-        if (!names.length) {
-            return failed
-                ? `<p class="menu-note" role="status">The list of rooms did not arrive.</p><p class="menu-note"><button type="button" class="d-btn" id="rooms-again">Try again</button></p>`
-                : `<p class="menu-note">No rooms yet. Choose the folders that are rooms in <a class="d-link" href="settings.html">Settings</a>, under Rooms.</p>`;
-        }
-        return names.map(n => {
-            const s = rooms[n] || {};
-            const bits = [];
-            if ((s.lights || []).length)  bits.push(countWords((s.lights).length, "light"));
-            if ((s.motion || []).length)  bits.push("motion");
-            // The plugin's list holds doors too, and does not say which is which.
-            const w = (s.windows || []).length;
-            if (w) bits.push(w === 1 ? "1 window or door" : w + " windows and doors");
-            const rest = ["radiators", "sensors", "cameras", "plugs", "extras", "appliances", "tv"].reduce((n, k) => n + (s[k] || []).length, 0);
-            const words = bits.join(" \u00b7 ") || (rest ? countWords(rest, "device") : "Nothing in it yet");
-            return door("room.html?room=" + encodeURIComponent(n), n,
-                        esc(words.charAt(0).toUpperCase() + words.slice(1)));
-        }).join("");
-    }
 
     /* Every section and its pages, as this install has them. */
     function sectionsHtml() {
@@ -215,7 +205,7 @@
     // offer (a room renamed) stays listed, so it is not changed by accident.
     (async () => {
         const row = document.getElementById("home-row");
-        if (!row || !window.DashHome) return;
+        if (!row || !window.DashHome || view() === "rooms") return;         // Every room asks for the list of rooms itself, once
         const box = document.createElement("div");
         box.className = "panel-controls home-controls";
         const sel = document.createElement("select");
@@ -351,24 +341,16 @@
         return location.hash === "#screen" ? "screen" : "pages";
     }
     const TITLES = { pages: "Every page", rooms: "Every room", screen: "This screen" };
-    async function drawRooms(press) {
-        const main = document.getElementById("grid");
-        // 3.81.0: the floor plan leads the rooms, as the whole-house view.
-        const plan = DashNav.pages().some(p => p.href === "floorplan.html") ? door("floorplan.html", "Floor plan", "Every room at a glance") : "";
-        main.innerHTML = `<div class="d-doors">${plan}</div>`;
-        main.innerHTML = `<div class="d-doors">${plan}${await roomTiles()}</div>`;
-        const again = document.getElementById("rooms-again");
-        again?.addEventListener("click", drawRooms);
-        if (press) (again || main.querySelector("a")).focus();      // the button pressed has gone
-    }
+    // What Every room draws with, in this order. The other two views need none of it.
+    const FOR_ROOMS = ["dashboards-gate.js", "dashboard.js", "dashboards-action.js", "dashboards-controls.js", "energy-calc.js",
+                       "nightcheck-view.js", "floorplan-view.js", "plan-view.js", "home-view.js", "doors-view.js", "doors-page.js", "every-room.js"];
     function show(moved) {
         const v = view(), title = document.getElementById("menu-title");
         title.textContent = TITLES[v];
         document.title = TITLES[v] + " \u00b7 Dashboards";
-        document.getElementById("grid").hidden = v === "screen";
+        document.getElementById("grid").hidden = v !== "pages";
         document.getElementById("screen-view").hidden = v !== "screen";     // not named as the address is: Safari would scroll to it and hide the title
-        if (v === "rooms") drawRooms();
-        else if (v === "pages") document.getElementById("grid").innerHTML = sectionsHtml();
+        if (v === "pages") document.getElementById("grid").innerHTML = sectionsHtml();
         if (!moved) return;
         // The address changed under the same page: start it from the top, for
         // the eye and for a screen reader alike.
@@ -378,6 +360,13 @@
     }
     show(false);
     window.addEventListener("hashchange", () => show(true));
+    if (view() === "rooms") FOR_ROOMS.forEach(src => {
+        const s = document.createElement("script");
+        s.src = src;
+        s.async = false;            // one after the other, as written
+        document.body.appendChild(s);
+    });
 </script>
+<i id="whole" hidden></i>
 </body>
 </html>

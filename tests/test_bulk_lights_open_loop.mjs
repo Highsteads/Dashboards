@@ -1,204 +1,121 @@
 // Filename:    test_bulk_lights_open_loop.mjs
-// Description: Contract test for the Lights section's "All On / All Off" when
-//              the room contains a device whose state cannot be READ back —
-//              the living room fire, a one-way RF relay whose onOffState is
-//              only what was last transmitted.
+// Description: Contract test for the one button for a room's lights when the
+//              room contains a device whose state cannot be READ back: a fire
+//              behind a one-way radio relay, whose onOffState is only what was
+//              last transmitted.
 //
 //              THE RULE: a vote in the COMMAND, never in the DECISION.
-//              1. An unreadable device does not decide the button's mode. Left
-//                 in, the fire's permanently-"off" belief meant the button
-//                 never once offered "All Off" while the fire was lit from its
-//                 handset — so the single press that would have turned it off
-//                 was never available.
-//              2. It IS still commanded. "All Off" sends off to EVERY id,
-//                 including ones already believed off and including the
-//                 unreadable one. Belt and braces: an off to something already
-//                 off costs nothing, and it is the only way to be sure about a
-//                 device that cannot be read.
-//              3. The label and the action use the SAME rule. If they diverge
-//                 the button says one thing and does another, which is worse
-//                 than either behaviour on its own.
-// Author:      CliveS & Claude Opus 5
-// Date:        28-08-2026
-// Version:     1.0
+//              1. An unreadable device does not decide what the button does.
+//                 Left in, the fire's permanently-"off" belief once meant the
+//                 button never offered "off" while the fire was lit from its
+//                 handset, so the one press that would have put it out was
+//                 never there.
+//              2. It IS still commanded. "All off" sends off to EVERY id,
+//                 the unreadable one and the ones believed off among them. An
+//                 off to something already off costs nothing, and it is the
+//                 only way to be sure of a device that cannot be read.
+//              3. The words and the action use the SAME rule. If they part, the
+//                 button says one thing and does another.
+//              3.110.0: the button puts the lights out when ANY is on (F-112);
+//              until then it took all of them. The page is run whole, so the
+//              test presses the button that is drawn.
+// Author:      CliveS & Claude Opus 5.6
+// Date:        23-12-2026
+// Version:     2.0
 //
 // Run: node tests/test_bulk_lights_open_loop.mjs   (exit 0 = pass)
 
 import fs from "node:fs";
 import path from "node:path";
-import vm from "node:vm";
 import { fileURLToPath } from "node:url";
-import { check, done } from "./lib/check.mjs";
+import { check, checkEq, done } from "./lib/check.mjs";
+import { openRoom } from "./lib/room_house.mjs";
+import { relay } from "./lib/controls.mjs";
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const PAGE = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
-                       "Resources", "static", "pages", "room.html");
-const src = fs.readFileSync(PAGE, "utf8");
+const LAMP_A = 11, LAMP_B = 12, FIRE = 13, MAIN = 99;
+const NAMES = { [LAMP_A]: "Hall Table Lamp", [LAMP_B]: "Hall Stairs Light", [FIRE]: "Hall Fire On/Off", [MAIN]: "Hall Main Light" };
 
-function extractFn(s, name) {
-    const start = s.search(new RegExp("(async\\s+)?function\\s+" + name + "\\s*\\("));
-    if (start < 0) throw new Error("not found: " + name);
-    let depth = 0;
-    for (let j = s.indexOf("{", start); j < s.length; j++) {
-        if (s[j] === "{") depth++;
-        else if (s[j] === "}") { depth--; if (!depth) return s.slice(start, j + 1); }
-    }
-    throw new Error("unbalanced: " + name);
+/** The room with these on/off states: what its button says, and what a press sends. */
+async function press(states, openLoop = [FIRE], mainLight = []) {
+    const ids = Object.keys(states).map(Number);
+    const p = await openRoom({ lights: ids, openLoop, mainLight }, ids.map(id => relay(id, NAMES[id], states[id])));
+    if (!p.has("#head-act .d-btn")) return { words: "", sent: [] };
+    const words = p.text("#head-act .d-btn");
+    await p.press("#head-act .d-btn");
+    await p.pass(5000);
+    return { words, sent: p.commands.filter(c => /^turn/.test(c[0])).map(c => [c[0] === "turnOn" ? "on" : "off", c[1]]) };
 }
 
-const LAMP_A = 11, LAMP_B = 12, FIRE = 614164061;
+const ids = r => r.sent.map(x => x[1]).sort((a, b) => a - b);
+const dir = r => [...new Set(r.sent.map(x => x[0]))].join();
 
-/** Run toggleLights with the given believed on/off states. */
-function press(states, openLoop = [FIRE], mainLight = []) {
-    const sent = [];
-    const ctx = vm.createContext({
-        console,
-        LIGHT_IDS: new Set(Object.keys(states).map(Number)),
-        MAIN_LIGHT_IDS: new Set(mainLight),
-        OPEN_LOOP_IDS: new Set(openLoop),
-        document: { querySelector: sel => {
-            const id = Number((sel.match(/data-id="(\d+)"/) || [])[1]);
-            return id in states ? { checked: states[id] } : null;
-        } },
-        indigo: {
-            turnOn:  id => { sent.push(["on", id]);  return Promise.resolve(); },
-            turnOff: id => { sent.push(["off", id]); return Promise.resolve(); },
-        },
-        Promise,
-        DashAction: { note() {} },
-    });
-    // toggleLights sends through the room's one sender (lows batch [62]).
-    ctx.window = ctx.window || {}; ctx.DashTile = { hold: (key, want, work) => work(), allShown: async () => {} };
-    vm.runInContext(extractFn(src, "sendToAll") + "\n"
-        + extractFn(src, "toggleLights"), ctx);
-    return vm.runInContext("toggleLights()", ctx).then(() => sent);
-}
+console.log("The lights button with an unreadable device");
 
-console.log("Lights bulk button with an unreadable device");
+// The case that prompted this: lamps on, fire believed off but actually lit.
+let r = await press({ [LAMP_A]: true, [LAMP_B]: true, [FIRE]: false });
+check("lamps on, fire believed off: it still offers off (the fire does not veto it)", dir(r) === "off", r.words);
+checkEq("and the off reaches every one, the fire and any believed off", ids(r), [LAMP_A, LAMP_B, FIRE]);
+checkEq("its words say that the fire is one of them", r.words, "All lamps and fire off");
 
-const ids = s => s.map(x => x[1]).sort((a, b) => a - b);
-const dir = s => [...new Set(s.map(x => x[0]))];
+// Everything off: it turns them on, all of them.
+r = await press({ [LAMP_A]: false, [LAMP_B]: false, [FIRE]: false });
+checkEq("everything off: on, to every device including the fire", [r.words, dir(r), ids(r)], ["All on", "on", [LAMP_A, LAMP_B, FIRE]]);
 
-// THE CASE THAT PROMPTED THIS: lamps on, fire believed off but actually lit.
-let sent = await press({ [LAMP_A]: true, [LAMP_B]: true, [FIRE]: false });
-check("lamps on + fire believed off still offers OFF (the fire does not veto it)",
-      dir(sent).join() === "off");
-check("...and the OFF reaches the fire too",
-      ids(sent).includes(FIRE));
-check("...and every light, not only those believed on",
-      ids(sent).join() === [LAMP_A, LAMP_B, FIRE].sort((a, b) => a - b).join());
-
-// Everything off — the button is an ON, and it asserts on to all of them.
-sent = await press({ [LAMP_A]: false, [LAMP_B]: false, [FIRE]: false });
-check("everything off sends ON", dir(sent).join() === "on");
-check("...to every device including the fire", ids(sent).includes(FIRE));
-
-// Belt and braces the other way: one lamp already on, pressing ON re-sends it.
-sent = await press({ [LAMP_A]: true, [LAMP_B]: false, [FIRE]: false });
-check("a mixed room sends ON to all, re-asserting the lamp already on",
-      dir(sent).join() === "on" && ids(sent).length === 3);
+// One lamp left on is what somebody leaving the room wants out (F-112).
+r = await press({ [LAMP_A]: true, [LAMP_B]: false, [FIRE]: false });
+checkEq("one lamp of two is on: off, to all of them", [dir(r), ids(r)], ["off", [LAMP_A, LAMP_B, FIRE]]);
 
 // The fire's own belief must never flip the decision on its own.
-const bothWays = await Promise.all([
-    press({ [LAMP_A]: true, [LAMP_B]: true, [FIRE]: false }),
-    press({ [LAMP_A]: true, [LAMP_B]: true, [FIRE]: true }),
+const both = await Promise.all([
+    press({ [LAMP_A]: false, [LAMP_B]: false, [FIRE]: false }),
+    press({ [LAMP_A]: false, [LAMP_B]: false, [FIRE]: true }),
 ]);
-check("the fire's belief does not change the direction either way",
-      dir(bothWays[0]).join() === dir(bothWays[1]).join());
-
-// Without the exclusion the old behaviour returns — proves the mechanism.
-sent = await press({ [LAMP_A]: true, [LAMP_B]: true, [FIRE]: false }, []);
-check("with nothing marked unreadable the fire DOES veto — the old behaviour",
-      dir(sent).join() === "on");
-
+checkEq("the fire's belief does not change the direction either way", [dir(both[0]), dir(both[1])], ["on", "on"]);
+// Proves the mechanism: with nothing marked unreadable, it does.
+r = await press({ [LAMP_A]: false, [LAMP_B]: false, [FIRE]: true }, []);
+check("with nothing marked unreadable a fire that says on does decide", dir(r) === "off");
 
 // ---------------------------------------------------------------------------
-// mainLight — a light the bulk button must LEAVE ALONE (v3.4.0)
+// mainLight: a light the button must LEAVE ALONE (v3.4.0)
 //
 // The room's main light. You want the lamps off in one press without also
-// killing the ceiling light. It still renders and is still switchable on its
-// own; it is only out of the GROUP.
-//
-// This existed as a MAIN_LIGHT_ID pinned to -1 in both the label and the
-// command, so it read as implemented in two places and had never excluded
-// anything — -1 matches no device. These cases would all have passed against
-// that, which is why the last one asserts the opposite direction too.
+// killing the ceiling light. It has its row and its own switch; it is only out
+// of the group. This once existed as a MAIN_LIGHT_ID pinned to -1 in both the
+// words and the command, so it read as done and had never excluded anything.
 // ---------------------------------------------------------------------------
-console.log("\nLights bulk button with a main light held out");
+console.log("\nThe lights button with a main light held out");
 
-const MAIN = 99;
-
-// Lamps on, main light on: the button is still an OFF, and the main light
-// keeps its state.
-sent = await press({ [LAMP_A]: true, [LAMP_B]: true, [MAIN]: true }, [], [MAIN]);
-check("the main light is never commanded", !ids(sent).includes(MAIN));
-check("...while the rest of the room still gets its OFF",
-      dir(sent).join() === "off" && ids(sent).join() === [LAMP_A, LAMP_B].join());
-
-// It must not get a VOTE either: lamps on + main light OFF must still read as
-// "all on" and offer OFF. If it voted, one dark ceiling light would flip the
-// button to ON and turning the lamps off in one press would be impossible.
-sent = await press({ [LAMP_A]: true, [LAMP_B]: true, [MAIN]: false }, [], [MAIN]);
-check("a main light that is OFF does not veto the room's OFF",
-      dir(sent).join() === "off");
-
-// ...and the mirror: lamps off + main light ON must still be an ON for the
-// lamps, not an OFF.
-sent = await press({ [LAMP_A]: false, [LAMP_B]: false, [MAIN]: true }, [], [MAIN]);
-check("a main light that is ON does not make the room read as lit",
-      dir(sent).join() === "on" && !ids(sent).includes(MAIN));
+r = await press({ [LAMP_A]: true, [LAMP_B]: true, [MAIN]: true }, [], [MAIN]);
+checkEq("the main light is never commanded, while the rest get their off", [dir(r), ids(r)], ["off", [LAMP_A, LAMP_B]]);
+// It must not get a vote either: a ceiling light left on is no reason to offer
+// off to lamps that are already out.
+r = await press({ [LAMP_A]: false, [LAMP_B]: false, [MAIN]: true }, [], [MAIN]);
+checkEq("a main light that is on does not make the room read as lit", [dir(r), ids(r)], ["on", [LAMP_A, LAMP_B]]);
+r = await press({ [LAMP_A]: true, [LAMP_B]: true, [MAIN]: false }, [], [MAIN]);
+check("nor one that is off as dark", dir(r) === "off");
 
 // The distinction from openLoop, which is the easy thing to get wrong: an
-// unreadable device is excluded from the DECISION but still COMMANDED. A main
-// light is excluded from BOTH.
-sent = await press({ [LAMP_A]: true, [LAMP_B]: true, [FIRE]: false }, [FIRE], []);
-check("an openLoop device is still commanded (it is only out of the vote)",
-      ids(sent).includes(FIRE));
-sent = await press({ [LAMP_A]: true, [LAMP_B]: true, [FIRE]: false }, [FIRE], [FIRE]);
-check("...but marked mainLight as well, it is left alone entirely",
-      !ids(sent).includes(FIRE));
+// unreadable device is out of the DECISION but still COMMANDED. A main light is
+// out of BOTH.
+r = await press({ [LAMP_A]: true, [LAMP_B]: true, [FIRE]: false }, [FIRE], []);
+check("an openLoop device is still commanded (it is only out of the vote)", ids(r).includes(FIRE));
+r = await press({ [LAMP_A]: true, [LAMP_B]: true, [FIRE]: false }, [FIRE], [FIRE]);
+check("but marked mainLight as well, it is left alone entirely", ids(r).length === 2 && !ids(r).includes(FIRE));
+// Proves the mechanism and not the default: with nothing held out it IS commanded.
+r = await press({ [LAMP_A]: true, [LAMP_B]: true, [MAIN]: true }, [], []);
+check("with nothing held out the main light is commanded", ids(r).includes(MAIN));
 
-// Proves the mechanism rather than the default: with nothing held out, the
-// main light IS commanded — which is exactly what it did before this release.
-sent = await press({ [LAMP_A]: true, [LAMP_B]: true, [MAIN]: true }, [], []);
-check("with nothing held out the main light IS commanded — the old behaviour",
-      ids(sent).includes(MAIN));
+// A room of nothing but unreadable devices must not claim that they are on.
+r = await press({ [FIRE]: true, [LAMP_A]: true }, [FIRE, LAMP_A]);
+check("a room with only unreadable devices offers on, never a false off", dir(r) === "on", r.words);
 
-// A room of nothing but unreadable devices must not claim "all on".
-sent = await press({ [FIRE]: true }, [FIRE]);
-check("a room with only unreadable devices sends ON, never a false 'all on' OFF",
-      dir(sent).join() === "on");
-
-// The set must actually be WIRED to rooms.json. This test supplies
-// OPEN_LOOP_IDS directly, so without checking the source a page that never
-// populated it would sail through — a mutation run proved exactly that.
-check("OPEN_LOOP_IDS is populated from the room's openLoop list",
-      /OPEN_LOOP_IDS\s*=\s*new Set\(sec\("openLoop"\)\)/.test(src));
-
-// Same for mainLight, and this one is not hypothetical: it shipped as a
-// MAIN_LIGHT_ID pinned to -1 with the filters already in place, so the feature
-// read as done in two places and excluded nothing for months. A mutation run
-// that blanked the assignment stayed green until this check existed.
-check("MAIN_LIGHT_IDS is populated from the room's mainLight list",
-      /MAIN_LIGHT_IDS\s*=\s*new Set\(sec\("mainLight"\)\)/.test(src));
-check("...and is never left as a set that can match nothing",
-      !/MAIN_LIGHT_IDS?\s*=\s*-1/.test(src));
-
-// The page reads sec("mainLight"); the PLUGIN has to write that same key into
-// rooms.json or the whole chain is dead again, silently. Both ends, one name.
-const PLUGIN = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
-                         "Server Plugin", "plugin.py");
+// The page reads the room's mainLight; the PLUGIN has to write that same key
+// into rooms.json or the whole chain is dead again, silently. Both ends, one name.
+const PLUGIN = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "Dashboards.indigoPlugin", "Contents", "Server Plugin", "plugin.py");
 const py = fs.readFileSync(PLUGIN, "utf8");
-check("the plugin emits mainLight into rooms.json",
+check("the plugin writes mainLight into rooms.json",
       /room_data\["mainLight"\]\s*=/.test(py) && /cfg\.get\("mainLight"\)/.test(py));
-check("...and does NOT pin it out of lights (it must still render)",
+check("and does not take it out of lights (it must still have its row)",
       !/mainLight[\s\S]{0,400}?room_data\[k\] = \[i for i in room_data\[k\]/.test(py));
-
-// The label must use the same rule as the action.
-const label = src.slice(src.indexOf("const others      = lights.filter"),
-                        src.indexOf("const lbl = allOthersOn"));
-check("the label excludes unreadable devices too, so it cannot disagree",
-      label.includes("OPEN_LOOP_IDS.has(d.id)"));
-check("the label holds the main light out too", label.includes("MAIN_LIGHT_IDS.has(d.id)"));
 
 done();

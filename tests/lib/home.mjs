@@ -47,6 +47,7 @@ export function loadHome(ctx) {
     give("DashIcons", { has: () => false, svg: () => "" });
     give("DashNav", require(path.join(PAGES, "dashboards-nav.js")));
     if (ctx.window.DashAction) give("DashAction", ctx.window.DashAction);
+    give("DashTile", ctx.window.DashTile || { lately: d => d });
     give("setTimeout", () => 0);
     give("clearTimeout", () => {});
     give("setInterval", () => 0);

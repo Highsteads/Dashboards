@@ -8,8 +8,9 @@
 #              Active page never loaded the script, so every one of those
 #              failure messages vanished. This cross-checks every page.
 # Author:      CliveS & Claude Opus 5.6
-# Date:        23-09-2026, 22-12-2026
-# Version:     1.2 (3.109.0: a press names its key once and says what became of it under that key)
+# Date:        23-09-2026, 22-12-2026, 23-12-2026
+# Version:     1.4 (a row, a lamp and a radiator carry the key the shared controls
+#              made for them; the old tile, which had its own written out, has gone)
 import re
 from pathlib import Path
 
@@ -21,14 +22,17 @@ PAGES = Path(__file__).resolve().parents[1] / "Dashboards.indigoPlugin/Contents/
 # key = opts.key || ('device:' + id). Not the attribute itself, which KEY_RE reads.
 NOTE_RE = re.compile(r"""(?:DashAction\.note\(|\bsay(?:Failed)?\(|(?<![\w-])\w*[kK]ey\s*[:=][^"'\n;,]*)\s*["']([a-z]+):["']""")
 KEY_RE  = re.compile(r"""data-dsh-act-key=["']([a-z]+):""")
+# What the shared controls draw: keyFor makes a device's key, readDoor a door's,
+# and the row, the lamp or the radiator's card carries the one it is given.
+ROW_KEY_RE = re.compile(r"""(?:\bout\.key = |\bfunction keyFor\([^\n]*\? )["']([a-z]+):["']""")
 
 
 SHARED = "dashboards-controls.js"
 
 
 def _source(page):
-    """The page plus the shared tile module when it loads it: the toggle and
-    setpoint notes, and the zone tile's key, live in that module now."""
+    """The page plus the shared controls when it loads them: what is said of a
+    press, and the key of the row or card it is said on, are both in there."""
     src = (PAGES / page).read_text(encoding="utf-8")
     if SHARED in src:
         src += (PAGES / SHARED).read_text(encoding="utf-8")
@@ -49,9 +53,18 @@ def test_every_note_has_somewhere_to_land(page):
     src = _source(page)
     assert "dashboards-action.js" in src, f"{page} sends DashAction notes but never loads dashboards-action.js"
     sent = set(NOTE_RE.findall(src))
-    keyed = set(KEY_RE.findall(src))
+    keyed = set(KEY_RE.findall(src)) | set(ROW_KEY_RE.findall(src))
     missing = sent - keyed
     assert not missing, f"{page} sends notes to key prefixes no element carries: {sorted(missing)}"
+
+
+def test_a_row_carries_the_key_it_is_given():
+    """What ROW_KEY_RE counts on. tests/test_control_press.mjs presses such a row."""
+    src = (PAGES / SHARED).read_text(encoding="utf-8")
+    assert """' data-dsh-act-key="' + esc(r.key) + '"'""" in src                          # a row
+    assert """<li class="d-lamp" data-dsh-act-key="' + esc(m.key) + '">'""" in src         # a lamp, with its slider
+    assert """'" data-dsh-act-key="' + esc(keyFor(d, o)) + '">'""" in src                  # a radiator's card
+    assert {"device", "door"} == set(ROW_KEY_RE.findall(src)) and "key: r.key" in src and "key: keyFor(d, o)" in src
 
 
 @pytest.mark.parametrize("page", sorted(p.name for p in PAGES.glob("*.html")

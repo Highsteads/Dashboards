@@ -119,6 +119,7 @@ def bare_plugin():
     plugin = load_plugin_module()
     p = plugin.Plugin.__new__(plugin.Plugin)
     p.logger = MagicMock()
+    p.pluginPrefs = {}
     return p
 
 

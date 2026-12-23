@@ -191,9 +191,10 @@ def test_single_page_fixes_hold():
     # a rule whose device has gone: red words on pale red, never white on solid
     assert ".badge.bad{background:var(--bad-tint);color:var(--bad)}" in _page("alerts.html")
     assert re.search(r'\.cam-chip\[aria-pressed="true"\]\{[^}]*color:var\(--on-accent', _page("recordings.html"))
-    room = _page("room.html")
-    assert re.search(r"\.door-state-open\s+:is\([^)]*\) \{ color: var\(--bad\); \}", room), "an open door says so in red"
-    assert re.search(r"\.door-state-open\s+\{ background: var\(--bad-tint\);", room), "on a pale red tile"
+    # a room draws the shared rows since 3.110.0: which door is red is in test_room_door_device.mjs
+    blocks = _page("dashboards-blocks.css")
+    assert ".d-row.d-fault .d-state{color:var(--bad)}" in blocks, "an open door says so in red"
+    assert ".d-row.d-fault{background:var(--bad-tint)}" in blocks, "on a pale red row"
     assert "socPct.style.color" not in _page("energy.html"), "the battery's figure is in the text colour, not a mix"
     assert ".note a,.muted a{color:var(--accent-text)}" in _page("cost.html")
     assert re.search(r"\.scene-btn \{\s*overflow-wrap: anywhere;", _page("scenes.html"))

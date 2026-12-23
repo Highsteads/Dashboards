@@ -344,7 +344,7 @@ body .ev-choice button.ev-busy,body .ev-choice button.ev-busy[aria-pressed]{opac
   <!-- ═══ CAR CHARGER (v3.55.0) — only when the Zappi plugin has a device ═══ -->
   <h2 class="sec-label" id="ev-label" style="display:none">Car charger</h2>
   <section class="card" id="ev-card" style="display:none">
-    <h3 data-help-title="Car charger" data-help="The myenergi Zappi, as the Zappi plugin reports it: whether a car is plugged in, the charging mode, the power going into the car and what this session has added. The export guard stops the charger in Eco and Eco+ while the house battery is selling to the grid, so the car never soaks up energy the tariff is paying for, and puts it back when the export ends. Readings are held back when the charger has not reported for ten minutes."><span id="ev-title">Charger</span></h3>
+    <h3 data-help-title="Car charger" data-help="The myenergi Zappi, as the Zappi plugin reports it: whether a car is plugged in, the charging mode, the power going into the car and what this session has added. While the house battery is selling to the grid, a car charging in Eco or Eco+ is made to wait, so that it never takes energy the tariff is paying for, and it goes on when the sale ends. House battery says whether that is so now. Readings are held back when the charger has not reported for ten minutes."><span id="ev-title">Charger</span></h3>
     <div id="ev-body"></div>
   </section>
 
@@ -2431,5 +2431,6 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
 </script>
 <script src="a11y.js"></script>
 <script src="standalone-nav.js"></script>
+<i id="whole" hidden></i>
 </body>
 </html>

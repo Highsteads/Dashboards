@@ -12,9 +12,10 @@
  *              device that is off in Indigo, in error, not answering or not
  *              heard from is "cannot tell", never shut: a frozen "Closed"
  *              is how a dead sensor lies.
- * Author:      CliveS & Claude Opus 5.5
- * Date:        15-12-2026
- * Version:     1.3 (3.106.1: the words that rule an opening out are whole
+ * Author:      CliveS & Claude Opus 5.5; Claude Opus 5.6 (1.4)
+ * Date:        23-12-2026
+ * Version:     1.4 (3.110.0: "movement" rules an opening out as "motion" does)
+ *              1.3 (3.106.1: the words that rule an opening out are whole
  *              words in a name, so a door named Block or Waterloo counts)
  *              1.2 (review 16-12-2026: a window or door sensor of any plugin, by
  *              its name and its on/off reading, not only a contact type; other on/off
@@ -44,7 +45,7 @@
      before it and a common ending after it (Locked, Unlocked, Tampered,
      Leaking, Waterleak, Motionsensor, PIRsensor). A TYPE is camelCase
      (zwLockType, dahuaDetection), so there they are matched anywhere in it. */
-  var NOT_OPENING_WORDS = 'motion|presence|occupancy|pir|leak|water|person|vehicle|detection|bell|doorbell|smoke|tamper|freezer|fridge|lock';
+  var NOT_OPENING_WORDS = 'motion|movement|presence|occupancy|pir|leak|water|person|vehicle|detection|bell|doorbell|smoke|tamper|freezer|fridge|lock';
   var NOT_OPENING = new RegExp(NOT_OPENING_WORDS, 'i');
   var NOT_OPENING_NAME = new RegExp('(^|[^a-z])(?:un)?(' + NOT_OPENING_WORDS + ')(?:s|es|ed|ing|sensors?|detectors?|leaks?|leaking)?([^a-z]|$)', 'i');
   /* A window or door sensor: a contact type, or a contact state (some
@@ -299,6 +300,7 @@
 
   root.NightCheckView = {
     candidates: candidates, pick: pick, check: check, staleVerdict: staleVerdict, isOpening: isOpening,
-    readOpening: readOpening, readLock: readLock, readGarage: readGarage, joinAnd: joinAnd, shortName: shortName
+    readOpening: readOpening, readLock: readLock, readGarage: readGarage, joinAnd: joinAnd, shortName: shortName,
+    count: count, cap: cap
   };
 })(typeof window !== 'undefined' ? window : this);

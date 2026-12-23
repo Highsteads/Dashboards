@@ -374,16 +374,16 @@ check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-siz
   const sensor = (o) => dev(50, Object.assign({ name: "Room T&H", states: { temperature: 20.04, humidity: 95 } }, o));
   const fp = (id, t, samp, h) => dev(id, { name: "Presence " + id, states: { temperature: t, humidity: h, tempAndHumiditySampling: samp } });
   const radv = rad(54, 21.6, { states: { temperatureInput1: 21.6, setpointHeat: 22, temperatureSeenEpoch: fresh, "valve-position": 60 } });
-  let rt = V.roomTemp(def, by([sensor(), fp(51, 18, "low", 60), fp(52, 25, false, 40), dev(53, { name: "Leak", states: { temperature: 0, deviceTemperature: 22 } }), radv]));
+  let rt = V.airSources(def, by([sensor(), fp(51, 18, "low", 60), fp(52, 25, false, 40), dev(53, { name: "Leak", states: { temperature: 0, deviceTemperature: 22 } }), radv])).rt;
   check(rt && rt.from === "sensor" && rt.temp === 20 && rt.humidity === 95, "a temperature sensor wins: " + JSON.stringify(rt));
   check(rt.heating === true, "the radiator's call for heat is kept whichever source gave the temperature");
-  rt = V.roomTemp(def, by([sensor({ errorState: "timeout" }), fp(51, 18, "low", 60), fp(52, 25, false, 40), fp(53, 17, "custom", 50), radv]));
+  rt = V.airSources(def, by([sensor({ errorState: "timeout" }), fp(51, 18, "low", 60), fp(52, 25, false, 40), fp(53, 17, "custom", 50), radv])).rt;
   check(rt && rt.from === "presence" && rt.temp === 17.5 && rt.humidity === 55 && rt.count === 2,
         "with the sensor in error, the sampling presence sensors average and the one not sampling is left out: " + JSON.stringify(rt));
-  rt = V.roomTemp(def, by([sensor({ enabled: false }), fp(51, 18, "off", 60), fp(52, 25, "False", 40), dev(53, { name: "Leak", states: { temperature: 0 } }), radv]));
+  rt = V.airSources(def, by([sensor({ enabled: false }), fp(51, 18, "off", 60), fp(52, 25, "False", 40), dev(53, { name: "Leak", states: { temperature: 0 } }), radv])).rt;
   check(rt && rt.from === "radiator" && rt.temp === 21.6 && rt.humidity === null, "with no air reading, the radiator valve: " + JSON.stringify(rt));
   check(/radiator valve/.test(V.roomTempSource(rt)) && /low/.test(V.roomTempSource(rt)), "and the page says it came from the valve: " + V.roomTempSource(rt));
-  check(V.roomTemp({ motion: [53] }, by([dev(53, { states: { temperature: 0 } })])) === null, "a room where nothing measures the air has no temperature");
+  check(V.airSources({ motion: [53] }, by([dev(53, { states: { temperature: 0 } })])).rt === null, "a room where nothing measures the air has no temperature");
   check(V.roomTempSource({ from: "presence", count: 1 }) === "from the presence sensor", "one presence sensor in words");
   check(V.roomTempSource({ from: "presence", count: 2 }) === "the average of two presence sensors", "two in words");
   check(V.roomTempSource({ from: "radiator", count: 2 }) === "from two radiator valves, each shown by itself, which often read a degree or so low", "plural valves, plural verb");
@@ -403,10 +403,10 @@ check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-siz
   check(!/>16\.3° · 17\.7°/.test(out), "a placed reading is not repeated under the name");
 }
 
-// temperatures in the radiator tiles' four bands (3.86.0)
+// temperatures in four bands of colour (3.86.0), DashTile.zone.tempClass
 {
   check(V.tempBand(15.9) === "t-cold" && V.tempBand(16) === "" && V.tempBand(20.9) === "" && V.tempBand(21) === "t-warm"
-        && V.tempBand(23.9) === "t-warm" && V.tempBand(24) === "t-hot" && V.tempBand(null) === "", "the four bands, as the radiator tiles use");
+        && V.tempBand(23.9) === "t-warm" && V.tempBand(24) === "t-hot" && V.tempBand(null) === "", "the four bands, by the shared rule for them");
   const plan = { width: 400, height: 300, rooms: [{ room: "Hall", label: "Hall", points: [[0, 0], [400, 0], [400, 300], [0, 300]],
                  readings: [{ id: 8, at: [50, 250] }] }, { room: "Den", label: "Den", points: [[0, 0], [100, 0], [100, 100], [0, 100]] }] };
   const q = (o) => Object.assign({ lightsOn: 0, open: [], wet: 0, moving: false, fire: false, unread: 0, temp: null, heating: false }, o);
@@ -528,6 +528,15 @@ check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-siz
   check(V.words(V.summarise(def, off, { room: "En Suite" })) === "all quiet", "a switch that is off is quiet");
 }
 
+// a fan that a room lists among its lights (3.110.0): named when it runs, never counted as a light
+{
+  const def = { lights: [71, 72] }, fan = (on, light) => ({ 71: { id: 71, name: "Sun Room Fan", onState: on, states: {} }, 72: { id: 72, name: "Sun Room Fan Light", onState: light, states: {} } });
+  const s = V.summarise(def, fan(true, false), { room: "Sun Room" });
+  check(s.lightsOn === 0 && V.words(s) === "fan on", "a fan that runs is not a light: " + V.words(s));
+  check(V.words(V.summarise(def, fan(true, true), { room: "Sun Room" })) === "1 light on and fan on", "a fan's own light is one");
+  check(V.words(V.summarise(def, fan(false, false), { room: "Sun Room" })) === "all quiet", "a fan that stands still is quiet");
+}
+
 // review 16-12-2026: findings 9, 37, 40, 41, 42, 88
 {
   const by = (list) => Object.fromEntries(list.map(d => [d.id, d]));
@@ -547,7 +556,7 @@ check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-siz
   const old = new Date(nowMs - 4 * 3600 * 1000), recent = new Date(nowMs - 10 * 60 * 1000);
   const local = (d) => d.toISOString();
   const sens = (seen) => dev(60, { name: "Den T&H", states: { temperature: 25.2, humidity: 70, lastSeen: local(seen) } });
-  const valve = rad(61, 18.4);
+  const valve = rad(61, 18.4, { name: "Study Radiator" });
   let a = V.airSources({ sensors: [60], radiators: [61] }, by([sens(old), valve]), {});
   check(a.rt && a.rt.from === "radiator" && a.rt.temp === 18.4 && a.skipped === 1 && a.rt.staleSensors === 1,
         "a sensor 4 hours silent is left out and the valve gives the figure: " + JSON.stringify(a));
@@ -557,7 +566,7 @@ check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-siz
   // (40) the bridge's seed 0.0 and 0% is no reading
   a = V.airSources({ sensors: [60], radiators: [61] }, by([dev(60, { states: { temperature: 0, humidity: 0 } }), valve]), {});
   check(a.rt && a.rt.temp === 18.4 && a.rt.from === "radiator" && a.skipped === 1, "a new sensor's seed 0 degrees and 0% is not a reading: " + JSON.stringify(a));
-  check(V.roomTemp({ sensors: [60] }, by([dev(60, { states: { temperature: 0, humidity: 41 } })])).temp === 0, "0 degrees with a real humidity is a reading");
+  check(V.airSources({ sensors: [60] }, by([dev(60, { states: { temperature: 0, humidity: 41 } })])).rt.temp === 0, "0 degrees with a real humidity is a reading");
   // (41) a relay lamp with no brightness placed on the plan is a light, a sensor is a sensor
   check(V.markKind({ "class": "indigo.RelayDevice" }) === "light" && V.markKind({ "class": "indigo.DimmerDevice" }) === "light"
         && V.markKind({ "class": "indigo.SensorDevice" }) === "motion", "a relay or dimmer is a light, a sensor a sensor");
@@ -633,15 +642,15 @@ check(V.words({ lightsOn: 1, open: [], wet: 0, moving: false, fire: false, unrea
                 parts: [{ id: 1, name: "Bedroom", temp: 18, heating: false }, { id: 2, name: "Kitchen", temp: 19, heating: false }] })
       === "1 light on, bedroom radiator 18.0° and kitchen radiator 19.0°", "one and in a sentence");
 
-// one rounding for a temperature, on the tile and on the plan (21-12 review)
+// one rounding for a temperature, on a radiator's card and on the plan (21-12 review)
 const UI = ctx.window.DashUI;
 const deg = (v, p) => UI.deg ? UI.deg(v, p) : "no DashUI.deg";
 check(deg(17.45) === "17.5" && deg(18.45) === "18.5" && deg(-0.45) === "-0.5" && deg(1.005, 2) === "1.01",
       "halves go away from nought: " + deg(17.45));
 check(deg(-0.4, 0) === "0" && deg(-0.04) === "0.0" && deg(-1.2, 0) === "-1", "never -0: " + deg(-0.4, 0));
 check(deg(null) === null && deg("") === null && deg(undefined) === null && deg("n/a") === null, "no reading is no text, never 0");
-const tileHtml = ctx.window.DashTile.zone.render(rad(5, 17.45), {});
-check(/class="cur-temp[^"]*">17\.5<span/.test(tileHtml), "the Heating tile says 17.5");
+const cardHtml = ctx.window.DashTile.radiator(rad(5, 17.45), {});
+check(/class="d-big">17\.5°</.test(cardHtml), "the radiator's card says 17.5: " + cardHtml);
 k = V.words(S("Kitchen", { 5: { states: { temperatureInput1: 17.45 } } }));
 check(k === "1 light on and 17.5°", "and so does the floor plan: " + k);
 

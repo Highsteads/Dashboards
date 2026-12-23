@@ -17,9 +17,9 @@
 #              browser for live tiles, and a small HTTP server on port 8177
 #              for the WebRTC signalling and the bootstrap routes. Tiles that
 #              are not live poll the snapshots.
-# Author:      CliveS & Claude Opus 5.6 (3.109.4); Claude Opus 5.6 (3.109.3); Claude Opus 5.6 (3.109.2); Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
+# Author:      CliveS & Claude Opus 5.6 (3.110.0); Claude Opus 5.6 (3.109.4); Claude Opus 5.6 (3.109.3); Claude Opus 5.6 (3.109.2); Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
 # Date:        23-12-2026
-# Version:     3.109.4
+# Version:     3.110.0
 #
 # Version history: docs/changelog.md (what each release does, for users) and
 # `git log` (why, for developers). The per-version engineering notes that sat
@@ -82,7 +82,7 @@ LONGITUDE = secret("LONGITUDE", None)
 # ============================================================
 
 PLUGIN_ID         = "com.clives.indigoplugin.dashboards"
-PLUGIN_VERSION = "3.109.4"
+PLUGIN_VERSION = "3.110.0"
 
 import logging
 from dash_common import (  # noqa: E402
@@ -137,11 +137,14 @@ from alerts_mixin import AlertsMixin  # noqa: E402
 from cameras_mixin import CamerasMixin  # noqa: E402
 from carbon_mixin import CarbonMixin  # noqa: E402
 from config_mixin import ConfigMixin  # noqa: E402
-from dash_util import as_bool01  # noqa: E402
+from doors_mixin import DoorsMixin  # noqa: E402
+from dash_util import as_bool01, is_lock  # noqa: E402
+from device_list import DeviceListMixin  # noqa: E402
 from health_mixin import HealthMixin  # noqa: E402
 from history_mixin import HistoryMixin  # noqa: E402
 from insights_mixin import InsightsMixin  # noqa: E402
 import automation_lists  # noqa: E402
+import house_diary  # noqa: E402
 import open_since  # noqa: E402
 from mains_mixin import MainsMixin  # noqa: E402
 from plugs_mixin import PlugsMixin  # noqa: E402
@@ -151,9 +154,9 @@ from savings_mixin import SavingsMixin  # noqa: E402
 from scripts_mixin import ScriptsMixin  # noqa: E402
 
 
-class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
+class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, ScriptsMixin,
              CarbonMixin, InsightsMixin, MainsMixin, HistoryMixin, AlertsMixin,
-             PlugsMixin, SavingsMixin, RecordingsMixin, indigo.PluginBase):
+             PlugsMixin, SavingsMixin, RecordingsMixin, DeviceListMixin, indigo.PluginBase):
     cameras       = ()          # the running camera list; __init__ sets it
     swap_out_host = ""
 
@@ -617,6 +620,7 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         # Sort happens AFTER this so manually-included devices land in the
         # right alphabetical position.
         self._merge_room_extras(rooms)
+        self._fans_are_switches(rooms)
 
         # Re-sort sections after include-merge so manually-added IDs slot in
         # alphabetically next to the auto-classified ones — UNLESS the room
@@ -632,14 +636,20 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         except Exception as exc:
             self.logger.debug(f"[Open] could not follow the contact sensors: {exc}")
 
+        # "sig" (3.110.0): a short fingerprint of the rooms. changed.stamp
+        # carries the same one, so an open page can tell that a device has
+        # joined or left a room and read this file again, without a reload.
+        sig = hashlib.sha256(json.dumps(rooms, sort_keys=True).encode("utf-8")).hexdigest()[:12]
         payload = {
             "_writeTs": time.time(),
+            "sig":      sig,
             "rooms":    rooms,
         }
 
         try:
             path = os.path.join(self._public_dashboards_dir(), "rooms.json")
             self._write_json_if_changed(path, payload, indent=2)
+            self._rooms_sig = sig       # only once the file says it too
         except Exception as exc:
             log(f"[Rooms] rooms.json write failed: {exc}", level="WARNING")
         return payload   # also return it so callers (e.g. timeline) can use it
@@ -666,6 +676,23 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
                 "be read without a key, so the address is sent out without it. Take it out in Settings, "
                 "and let the page ask for its own login.", level="WARNING")
         return links
+
+    def _fans_are_switches(self, rooms):
+        """A fan with speeds has an on and an off and is no light, so it stands
+        with its room's switches (3.110.0); no page drew it before. Only one
+        that Settings has put nowhere else, and that is not hidden: those have
+        left `extras` by now."""
+        for room in rooms.values():
+            fans = []
+            for i in room["extras"]:
+                try:
+                    if indigo.devices[i].__class__.__name__ == "SpeedControlDevice":
+                        fans.append((indigo.devices[i].name.lower(), i))
+                except Exception:
+                    continue                # one of its ids is of a device that has gone
+            if fans:
+                room["switches"] = (room.get("switches") or []) + [i for _, i in sorted(fans)]
+                room["extras"] = [i for i in room["extras"] if i not in room["switches"]]
 
     def _sort_room_sections(self, rooms):
         """Sort every room's sections, honouring each room's sortOrder.
@@ -881,7 +908,7 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         # (3) doors
         doors = cfg.get("doors") or []
         if doors:
-            room_data["doors"] = list(doors)
+            room_data["doors"] = self._doors_for_page(doors)
             # Auto-hide the devices that feed the door tile (relay openers
             # and status contact sensors) so they don't ALSO show up as
             # stray tiles in Lights / Windows & Doors. Saves the user
@@ -940,12 +967,11 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
     # --------------------------------------------------------
 
     _WEATHER_POLL_SECONDS = 60 * 60          # OWM call cadence (free-tier safe)
+    _WEATHER_RETRY_SECONDS = (60, 120, 300, 900)     # after a fetch that failed; then hourly again (3.110.0)
 
-    def _start_weather_thread(self):
-        """Spawn the hourly OWM fetch on its own thread. No-op if either the
-        API key OR lat/long is missing — the rest of the Weather card still
-        works (the Ecowitt-derived lines render unconditionally), and
-        weather.json simply never appears."""
+    def _weather_setup(self):
+        """(key, latitude, longitude) for the forecast. What is not set is ""
+        for the key and None for the others."""
         def _f(v):
             try:
                 return float(v) if str(v).strip() != "" else None
@@ -953,13 +979,27 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
                 return None
         # IndigoSecrets first, PluginConfig fallback — the plugin's own
         # documented credential policy, which this thread alone ignored.
-        self._owm_key = as_text(OWM_API_KEY) or (self.pluginPrefs.get("owmApiKey", "") or "").strip()
         # A secrets value of 0.0 is the TEMPLATE placeholder, not a site in
         # the Gulf of Guinea (v2.95.1): it used to beat the PluginConfig
         # fields for anyone who kept IndigoSecrets_example.py's defaults.
-        self._owm_lat = _f(LATITUDE) or _f(self.pluginPrefs.get("siteLatitude"))
-        self._owm_lon = _f(LONGITUDE) or _f(self.pluginPrefs.get("siteLongitude"))
-        if not (self._owm_key and self._owm_lat is not None and self._owm_lon is not None):
+        return (as_text(OWM_API_KEY) or str(self.pluginPrefs.get("owmApiKey") or "").strip(),
+                _f(LATITUDE) or _f(self.pluginPrefs.get("siteLatitude")),
+                _f(LONGITUDE) or _f(self.pluginPrefs.get("siteLongitude")))
+
+    def _forecast_wanted(self):
+        """Is weather.json ever written here? Without a key and a place it is
+        not, and a page that asks for it all the same puts a line in Indigo's
+        log each time."""
+        key, lat, lon = self._weather_setup()
+        return bool(key) and lat is not None and lon is not None
+
+    def _start_weather_thread(self):
+        """Spawn the hourly OWM fetch on its own thread. No-op if either the
+        API key OR lat/long is missing — the rest of the Weather card still
+        works (the Ecowitt-derived lines render unconditionally), and
+        weather.json simply never appears."""
+        self._owm_key, self._owm_lat, self._owm_lon = self._weather_setup()
+        if not self._forecast_wanted():
             log("[Weather] Skipping — OWM key / latitude / longitude not set in "
                 "IndigoSecrets or PluginConfig; Home's Weather card will use Ecowitt only.",
                 level="INFO")
@@ -989,35 +1029,46 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         """Hit OWM once on entry then every _WEATHER_POLL_SECONDS until stop.
         The stop Event lets us wake up promptly on shutdown rather than
         sleeping out the full hour. `stop` is this thread's own Event, never
-        re-read from self, so a replaced Event cannot adopt an old thread."""
+        re-read from self, so a replaced Event cannot adopt an old thread.
+
+        A fetch that fails is tried again after 1, 2, 5 and 15 minutes, and
+        only then hourly (3.110.0, F-197): the first one after a reboot can be
+        too early for the network, and cost the whole hour. The log hears of it
+        once when it starts to fail and once when it works again."""
         stop = stop or self._weather_stop
+        failed = 0                               # in a row
         # First fetch is fast — get the page into a useful state on next refresh.
-        if stop.is_set():
-            return
-        self._fetch_and_write_weather()
-        while not stop.wait(self._WEATHER_POLL_SECONDS):
-            self._fetch_and_write_weather()
+        while not stop.is_set():
+            why = self._fetch_and_write_weather()
+            if why and not failed:
+                log(f"[Weather] The forecast could not be fetched: {why}. It is tried again in 1, 2, 5 and "
+                    "15 minutes, then every hour.", level="WARNING")
+            elif failed and not why:
+                log("[Weather] The forecast is being fetched again.")
+            failed = failed + 1 if why else 0
+            waits = (*self._WEATHER_RETRY_SECONDS, self._WEATHER_POLL_SECONDS)     # the last one when none has failed
+            if stop.wait(waits[min(failed, len(waits)) - 1]):
+                return
 
     def _fetch_and_write_weather(self):
-        """One OWM round-trip → weather.json in the public dir. All exceptions
-        swallowed and logged — a failed fetch must not take the thread down."""
+        """One OWM round-trip → weather.json in the public dir. Returns None
+        when it is written, else why not, in a few words: the thread that asked
+        says it, and no failure takes that thread down."""
         try:
-            data = self._fetch_owm_onecall()
-            if not data:
-                return
-            payload = self._build_weather_payload(data)
+            payload = self._build_weather_payload(self._fetch_owm_onecall())
             path = os.path.join(self._public_dashboards_dir(), "weather.json")
             self._write_atomic(path, json.dumps(payload, indent=2).encode("utf-8"))
+            return None
         except Exception as exc:
-            log(f"[Weather] Fetch failed: {exc}", level="WARNING")
+            return str(exc) or type(exc).__name__
 
     def _fetch_owm_onecall(self):
         """OpenWeatherMap One Call API 3.0 — current weather + daily forecast
         + sunset/sunrise + UV in a single request. Uses the v3 endpoint
         (1000 calls/day free tier with "One Call by Call" subscription;
         Highsteads' OWM_API_KEY is already provisioned for it because
-        EvoHomeControl uses the same endpoint). Returns the parsed dict on
-        success, None on any HTTP/JSON failure (the caller logs)."""
+        EvoHomeControl uses the same endpoint). Returns the parsed dict, and
+        raises on any HTTP/JSON failure (the caller logs)."""
         import urllib.request
         import urllib.parse
         params = {
@@ -1029,15 +1080,11 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         }
         url = "https://api.openweathermap.org/data/3.0/onecall?" + urllib.parse.urlencode(params)
         req = urllib.request.Request(url, headers={"User-Agent": f"Dashboards/{PLUGIN_VERSION}"})
-        try:
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                if resp.status != 200:
-                    log(f"[Weather] OWM HTTP {resp.status}", level="WARNING")
-                    return None
-                return json.loads(resp.read().decode("utf-8"))
-        except Exception as exc:
-            log(f"[Weather] OWM request error: {exc}", level="WARNING")
-            return None
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8")) if resp.status == 200 else None
+        if not data:
+            raise ValueError(f"OpenWeatherMap sent nothing to read (HTTP {resp.status})")
+        return data
 
     def _build_weather_payload(self, owm):
         """Pull the slim subset of the OWM response that the hub page needs.
@@ -1196,6 +1243,7 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         # endpoint so they refetch only what actually changed.
         self._dev_changes  = {}                              # dev id -> epoch
         self._dev_deleted  = {}                              # dev id -> epoch
+        self._list_start()               # the copy of the list the pages are kept up to date from (device_list.py)
         # 3.74.0: when each window and door was opened (open_since.py). Read
         # here, before the stamp file is written again: its last time says
         # how long the plugin was away, and so whether the kept times can
@@ -1284,6 +1332,9 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
             pass
 
     def stopConcurrentThread(self):
+        # Before anything else: a door's relay that is being held on goes off
+        # (3.110.0). By shutdown() the way to the server may be closed.
+        self._stop_pulses()
         # Freeze the stamp at the FIRST sign of a stop — Indigo calls this
         # before it waits out runConcurrentThread and long before shutdown()'s
         # teardown, so gated pages go quiet while the host is still healthy.
@@ -1291,6 +1342,7 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         super().stopConcurrentThread()
 
     def shutdown(self):
+        self._stop_pulses()           # nothing to do when the stop above ran
         self._freeze_stamp()          # idempotent belt-and-braces
         # The open times first: a small local write, done before anything
         # that can take time, so a restart keeps them (3.74.0).
@@ -1337,6 +1389,7 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         # wake them; each join is capped at a second and the budget above
         # still holds.
         self._stop_offpath_workers()
+        self._list_stop()
         # The alert worker waits a second at most, like the joins above.
         try:
             self._stop_alert_worker()
@@ -1355,6 +1408,7 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         if new_dev.pluginId == self.pluginId:   # ignore own device updates (loop guard)
             return
         self._dev_changes[new_dev.id] = time.time()
+        self._list_note(new_dev)
         self._stamp_note_change()
         # 3.74.0: a window or door opening or closing. In memory only; the
         # sweep saves it. Never raises into Indigo's callback.
@@ -1376,12 +1430,14 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
     def deviceCreated(self, dev):
         super().deviceCreated(dev)
         self._dev_changes[dev.id] = time.time()
+        self._list_note(dev)
         self._stamp_note_change()
 
     def deviceDeleted(self, dev):
         super().deviceDeleted(dev)
         self._dev_changes.pop(dev.id, None)
         self._dev_deleted[dev.id] = time.time()
+        self._list_note(dev, deleted=True)
         self._stamp_note_change()
 
     # ── Liveness stamp (v2.70.0) — /public/dashboards/changed.stamp ─────────
@@ -1431,10 +1487,14 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         # loaded before a camera was removed reloads instead of asking for its
         # stills twice a second for ever (12-Dec-2026: 13,657 Web Server
         # warnings from one phone left open on the old list).
+        # "rooms" (3.110.0): the "sig" of the rooms.json now on disk, so a page
+        # reads that file again when a device joins or leaves a room. "" until
+        # this start has built it.
         payload = {"v": 1, "boot": self._boot_ts, "ts": time.time(),
                    "hwm": self._ledger_hwm(), "state": state,
                    "build": str(getattr(self, "pluginVersion", "") or ""),
-                   "cams": self._cameras_sig()}
+                   "cams": self._cameras_sig(),
+                   "rooms": str(getattr(self, "_rooms_sig", "") or "")}
         self._write_atomic(self._stamp_path(), json.dumps(payload).encode("utf-8"))
         self._stamp_last_write = time.time()
 
@@ -1518,17 +1578,20 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
     def handleChangedSince(self, action, dev=None, callerWaitingForResult=True):
         """POST /message/com.clives.indigoplugin.dashboards/changedSince/
         Body: {"since": <server epoch float>}  (Bearer-authenticated by IWS)
-        Returns the device IDs that changed/were deleted after `since`, plus
-        the current server clock for the next poll. Tells the client to do a
-        full refetch when `since` is missing/stale or the change set is large."""
-        payload, _reply = self._request_body(action)
+        With "v": 2 and "of", the page puts the changes in its list itself and
+        is sent them in this reply (_changes_reply, device_list.py).
+        Without, it returns the device IDs that changed/were deleted after
+        `since`, plus the current server clock for the next poll, and tells
+        the client to do a full refetch when `since` is missing/stale or the
+        change set is large."""
+        ask, _reply = self._request_body(action)
         if _reply:
             return _reply
         try:
-            since = float(payload.get("since") or 0)
+            since = float(ask.get("since") or 0)
         except (TypeError, ValueError):
             return self._evo_reply({"ok": False, "error": "since must be a number"}, status=400)
-        payload = self._changed_since_payload(since)
+        payload = self._changes_reply(since, ask)
         if self._note_reflector_use(action):
             payload["via"] = "reflector"       # the pages slow down on this even when the address lies
         return self._evo_reply(payload)
@@ -1536,8 +1599,11 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
     # The ledger policy lives ONCE (v2.95.1). It used to be copied into the
     # guest route on :8177, so a change to one copy would have quietly given
     # the guest tablet a different idea of "stale" from the main pages.
+    # For a page that reads each changed device by itself, which since 3.110.0
+    # is an old browser, or any page while the copy cannot be vouched for.
     CHANGED_SINCE_STALE_S = 600      # older than this: the client refetches all
-    CHANGED_SINCE_MAX_IDS = 40       # more than this: cheaper to refetch all
+    CHANGED_SINCE_MAX_IDS = 120      # more than this: cheaper to refetch all. It was 40, which a
+                                     # house of 226 devices passes in half a minute (F-190)
 
     REFLECTOR_WARN_S = 3600     # one line per device per hour, no more
 
@@ -1868,9 +1934,10 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
             "" if fresh else "stale/missing — restart gating will not work")
         chk("Cameras configured", True, f"{len(self.cameras)} camera(s)")
         if self.cameras:
-            proc = getattr(self, "_go2rtc_proc", None)
-            chk("go2rtc running", proc is not None and proc.poll() is None,
-                getattr(self, "_go2rtc_bin", GO2RTC_BIN))
+            proc, failing = getattr(self, "_go2rtc_proc", None), getattr(self, "_go2rtc_failing", False)
+            chk("go2rtc running", proc is not None and proc.poll() is None and not failing,
+                f"it keeps stopping; its own log is {self._go2rtc_log_path()}" if failing
+                else getattr(self, "_go2rtc_bin", GO2RTC_BIN))
             chk("Camera credentials", self._cameras_can_stream(),
                 self._camera_state())
             ff = shutil.which("ffmpeg") or next((c for c in ("/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg")
@@ -2077,10 +2144,17 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         hours = saved.get("timed_boost_hours", 0)
         if boost and hours not in (1, 2):
             raise ValueError("Heating boost duration is unknown")
-        return {"boostExpiry": boost, "boostHours": hours if boost else 0,
-                "boostRooms": self._evo_boost_rooms(saved, now) if boost else [],
-                "handHolds": self._evo_hand_holds(saved, now),
-                "summerExpiry": expiry("summer_force")}
+        timers = {"boostExpiry": boost, "boostHours": hours if boost else 0,
+                  "boostRooms": self._evo_boost_rooms(saved, now) if boost else [],
+                  "handHolds": self._evo_hand_holds(saved, now),
+                  "summerExpiry": expiry("summer_force")}
+        # How long it leaves a room alone after somebody has changed it by hand
+        # (3.110.0): the radiator card says so before the press, and takes the
+        # usual hour where an older controller saves nothing.
+        minutes = saved.get("hand_hold_minutes")
+        if isinstance(minutes, int) and not isinstance(minutes, bool) and 0 <= minutes <= 24 * 60:
+            timers["handHoldMinutes"] = minutes
+        return timers
 
     @staticmethod
     def _evo_hand_holds(saved, now):
@@ -2271,9 +2345,9 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         return {"ok": False, "pinWrong": True, "error": "That PIN is not right."}
 
     @staticmethod
-    def _sender_words(action):
-        """'Clive's iPhone' from the page's X-Dashboards-Device header, else
-        'A Dashboards page' (3.103.0). Only a label for the log line."""
+    def _sender_words(action, page="the Automation page"):
+        """Who asked, for a log line (3.103.0): the name in the page's
+        X-Dashboards-Device header, where it sends one, and the page."""
         from urllib.parse import unquote
         try:
             hdrs = {str(k).lower(): str(v) for k, v in
@@ -2282,7 +2356,7 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         except Exception:
             name = ""
         name = "".join(ch for ch in name if ch.isprintable())[:40]
-        return f"From {name}, the Automation page" if name else "The Automation page"
+        return f"From {name}, {page}" if name else page[:1].upper() + page[1:]
 
     def handleNightCheck(self, action, dev=None, callerWaitingForResult=True):
         """POST /message/com.clives.indigoplugin.dashboards/nightCheck/  (3.99.0)
@@ -2817,32 +2891,37 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
     # Activity feed + automation health — a curated "house diary" from the
     # event log (comings/goings, safety, system events), collapsed alerts, and
     # an automation panel (what fires next, what watches for problems, what's
-    # switched off, who holds a door code). Powers activity.html. The event log
-    # is very chatty (per-sensor motion spam), so the diary is curated by source
-    # + pattern rather than dumped raw. Bearer-authed by IWS upstream.
+    # switched off, who holds a door code). Powers the Diary on the Timeline
+    # page and the automation list on System health. The event log is very
+    # chatty (per-sensor motion spam), so house_diary.py picks the lines out
+    # rather than the log being dumped raw. Bearer-authed by IWS upstream.
     # -----------------------------------------------------------------------
-    _ACTIVITY_NOISE_SRC = ("Device Activity Monitor",)      # motion/CLEAR spam
-    _ACTIVITY_SAFETY_RE = re.compile(r"leak|flood|water detect|smoke|\balarm\b|power ?cut", re.I)
-    # A script reasoning aloud is not a house event. The battery optimiser
-    # narrates its working with bracketed tags — "[FLOOD-GATE ] solar 36.7 kWh
-    # / need 21.9 = 1.68x vs 3.0x gate -> NOT eligible" — and the safety regex
-    # above matches "flood" and "power cut" in every one of them, so a single
-    # evening's run put a dozen near-identical debug lines in the house diary.
-    _ACTIVITY_TRACE_RE = re.compile(
-        r"^\[[A-Z][A-Z0-9 _-]{2,}\]"          # [FLOOD-GATE ] / [POWERCUT ]
-        r"|^(?:calculating|checking|phase \d)"  # running commentary
-        r"|^(?:flood prevention|power cut min)", re.I)
     _ACTIVITY_MAX_MSG = 220                     # a Pushover body is not a diary entry
 
     def handleActivityFeed(self, action, dev=None, callerWaitingForResult=True):
         """POST /message/com.clives.indigoplugin.dashboards/activityFeed/
-        Returns {alerts, diary, automation}. Each section is defensive."""
-        _refused = self._refuse_reflector(action)
-        if _refused:
-            return _refused
+        Body: {"date": "YYYY-MM-DD"} for the Diary of a day gone by (default: today).
+        Returns {alerts, diary, diaryDay, diarySince, diaryFrom, automation}.
+        Each section is defensive."""
+        params, _reply = self._request_body(action)
+        if _reply:
+            return _reply
+        day, asked = datetime.now().date(), str(params.get("date") or "").strip()
+        if asked:
+            try:
+                when = datetime.strptime(asked, "%Y-%m-%d").date()
+            except ValueError:
+                return self._evo_reply({"ok": False, "error": "date must be YYYY-MM-DD"}, status=400)
+            if when > day:
+                return self._evo_reply(
+                    {"ok": False, "error": "that day has not started at the house yet"}, status=400)
+            day = when
         out = {"ok": True, "now": time.time()}
         try:
-            out["alerts"], out["diary"] = self._activity_events()
+            out["alerts"], out["diary"], about = self._activity_events(day)
+            out.update(about)
+            if asked and about["diarySince"] is None:
+                return self._evo_reply({"ok": False, "error": "no log is kept for that day"}, status=400)
         except Exception as exc:
             self.logger.warning(f"[Activity] events section failed: {exc}")
             out["alerts"], out["diary"] = [], []
@@ -2925,102 +3004,99 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
             self.logger.warning(f"[Presence] data read failed: {exc}")
             return self._evo_reply({"ok": False, "error": "presence data unavailable"})
 
-    def _activity_events(self):
-        """Turn the raw event log into (alerts, diary). Alerts = errors/warnings
-        collapsed by source+message with a repeat count. Diary = a curated,
-        low-noise stream of comings/goings, safety and system events."""
-        try:
-            rows = indigo.server.getEventLogList(returnAsList=True, lineCount=500)
-        except Exception:
-            rows = []
-
-        def _clean(m):
-            m = str(m or "").strip()
-            return re.sub(r"^\[\d\d:\d\d:\d\d(?:\.\d+)?\]\s*", "", m).strip()
-
+    def _activity_events(self, day=None):
+        """(alerts, diary, about the diary). Alerts = the errors and warnings of
+        the log's last 500 lines, collapsed by source+message with a repeat
+        count. Diary = the notable lines of the whole of `day` (default: today):
+        comings and goings, safety and restarts. About it: the day, and how far
+        back the list goes. diarySince is the oldest line it was made from, and
+        diaryFrom the same as the page says it, "" when that is the start of the
+        day and nothing before it."""
         today = datetime.now().date()
-        alerts, diary, diary_seen = {}, [], {}
+        day   = day or today
+        try:
+            listed = list(indigo.server.getEventLogList(returnAsList=True, lineCount=500) or [])
+        except Exception:
+            listed = []
+        rows, oldest, exact = self._diary_lines(day, listed if day == today else [])
+        shown = lambda msg, lock: self._activity_clip(self._line_shown(msg, lock), self._ACTIVITY_MAX_MSG)
+        diary, cut = house_diary.entries(rows, day, shown, self._diary_doors)
+        since, clock = (diary[-1]["epoch"], diary[-1]["time"]) if cut else house_diary.at(oldest, day)
+        exact = exact and not cut
+        about = {"diaryDay": day.strftime("%Y-%m-%d"), "diarySince": since or None,
+                 "diaryFrom": "" if exact else clock}
+        return self._activity_alerts(listed, today), diary, about
+
+    @staticmethod
+    def _activity_clip(text, most):
+        return (text[:most - 1] + "…") if len(text) > most else text
+
+    def _diary_lines(self, day, listed):
+        """(rows, oldest, exact) for the Diary of a day: the day's own log file,
+        with the lines of `listed` (Indigo's own last 500, for today) that fall
+        outside it, such as those from before midnight. exact: this is the whole
+        day and nothing more. Without the file it is those lines alone."""
+        rows, oldest, newest, exact = [], None, None, False
+        try:
+            path = house_diary.log_file(indigo.server.getInstallFolderPath(), day)
+            rows, oldest, newest, exact = house_diary.read_day(
+                path, lambda src, msg: house_diary.kind(src, msg) is not None)
+        except (OSError, TypeError) as exc:
+            self.logger.debug(f"[Activity] no log file for {day}: {type(exc).__name__}")
+        timed  = sorted((r for r in listed if hasattr(r.get("TimeStamp"), "timetuple")), key=lambda r: r["TimeStamp"])
+        before = [r for r in timed if oldest is None or r["TimeStamp"] < oldest]
+        after  = [r for r in timed if oldest is not None and r["TimeStamp"] > newest]
+        if before:
+            oldest, exact = before[0]["TimeStamp"], False
+        return before + rows + after, oldest, exact
+
+    def _diary_doors(self):
+        """(owners, locks): whose word the Diary takes about a door. The names of
+        the plugins that have a garage door (as the pages know one: a doorState,
+        and garage in the type or the name), and every lock's name with its
+        address. Kept for ten minutes."""
+        kept = getattr(self, "_diary_doors_kept", None)
+        if kept and time.time() - kept[0] < 600:
+            return kept[1]
+        try:
+            garages, locks = set(), {}
+            for dev in indigo.devices:
+                if is_lock(dev):
+                    locks[dev.name] = str(dev.address or "")
+                elif "doorState" in dev.states and "garage" in f"{dev.deviceTypeId} {dev.name}".lower():
+                    garages.add(dev.pluginId)
+            names = {indigo.server.getPlugin(pid).pluginDisplayName for pid in garages}
+            found = ({n for n in names if n}, locks)
+        except Exception as exc:
+            self.logger.debug(f"[Activity] the doors could not be listed: {exc}")
+            return kept[1] if kept else (set(), {})
+        self._diary_doors_kept = (time.time(), found)
+        return found
+
+    def _activity_alerts(self, rows, today):
+        """Errors and warnings, collapsed so 50 identical lines read as one.
+        Digits are normalised in the KEY (not the display) so variants of the
+        same fault merge too: "read error regs 30220-30223" and "regs
+        30216-30219" become one row with a count."""
+        alerts = {}
         for r in rows:
-            msg = _clean(r.get("Message"))
-            if not msg:
+            line = house_diary.said(r, today)
+            if not line or line.level not in ("error", "warn"):
                 continue
-            src = str(r.get("TypeStr", "")).strip()
-            tv = r.get("TypeVal")
-            t = r.get("TimeStamp")
-            try:
-                epoch = time.mktime(t.timetuple()) if hasattr(t, "timetuple") else 0
-                # Bare HH:MM for today; "Mon 14:01" once the log window spans days.
-                fmt = "%H:%M" if (hasattr(t, "date") and t.date() == today) else "%a %H:%M"
-                hhmm = t.strftime(fmt) if hasattr(t, "strftime") else ""
-            except Exception:
-                epoch, hhmm = 0, ""
-            base_src = src.replace(" Error", "").replace(" Warning", "").strip()
-            # A core-server message carries the BARE level as its source, and
-            # the replace above is a no-op on that (no leading space) — so those
-            # rows used to be attributed to a plugin called "Error"/"Warning".
-            if base_src in ("", "Error", "Warning"):
-                base_src = "Indigo Server"
-            level = ("error" if (tv == 1 or src.endswith("Error"))
-                     else "warn" if (tv == 3 or src.endswith("Warning")) else "info")
-
-            # Alerts — collapse errors + warnings so 50 identical lines read as
-            # one. Digits are normalised in the KEY (not the display) so variants
-            # of the same fault merge too — "read error regs 30220-30223" and
-            # "regs 30216-30219" become one row with a count.
-            if level in ("error", "warn"):
-                key = base_src + "|" + re.sub(r"\d+", "#", msg)[:80]
-                a = alerts.get(key)
-                if a is None:
-                    shown = self._line_shown(msg, "lock" in src.lower())
-                    disp = (shown[:157] + "…") if len(shown) > 158 else shown
-                    alerts[key] = {"src": base_src, "message": disp, "level": level,
-                                   "count": 1, "last": hhmm, "_ep": epoch}
-                else:
-                    a["count"] += 1
-                    if epoch >= a["_ep"]:
-                        a["last"], a["_ep"] = hhmm, epoch
-
-            # Diary — curated by source + pattern (skip motion spam entirely).
-            if base_src in self._ACTIVITY_NOISE_SRC:
-                continue
-            low = msg.lower()
-            cat = None
-            if "lock" in src.lower():
-                # The readable "... Lock Manager: Door unlocked ..." line. The raw
-                # "Z-Wave: received ... status update" echo of the SAME event is
-                # deliberately not matched here, so a lock event is one diary row.
-                cat = "lock"
-            elif "garage door" in low:
-                cat = "lock"
-            elif self._ACTIVITY_SAFETY_RE.search(msg):
-                cat = "safety"
-            elif src == "Application" and low.startswith("started plugin"):
-                cat = "system"          # one clean line per restart, not the full 5-line lifecycle
-            if cat and not self._ACTIVITY_TRACE_RE.search(msg):
-                # A lock's log line can carry a door code ("Setting PIN ..."),
-                # and nothing scrubbed the Diary (review 26-11-2026).
-                shown = self._line_shown(msg, cat == "lock")
-                disp = (shown[:self._ACTIVITY_MAX_MSG - 1] + "…") if len(shown) > self._ACTIVITY_MAX_MSG else shown
-                # Join only lines whose words are exactly the same, so the
-                # words on a row always belong to the time on it. Masking the
-                # digits, as the alerts do, gave "Started plugin ... 5.153.0"
-                # the time 5.153.1 started. The key is never sent.
-                dkey = base_src + "|" + cat + "|" + msg
-                d = diary_seen.get(dkey)
-                if d is None:
-                    diary_seen[dkey] = {"time": hhmm, "epoch": epoch, "src": base_src,
-                                        "msg": disp, "level": level, "cat": cat, "count": 1}
-                    diary.append(diary_seen[dkey])
-                else:
-                    d["count"] += 1
-                    if epoch >= d["epoch"]:
-                        d["time"], d["epoch"] = hhmm, epoch
-
+            key = line.src + "|" + re.sub(r"\d+", "#", line.msg)[:80]
+            a = alerts.get(key)
+            if a is None:
+                shown = self._line_shown(line.msg, "lock" in line.src.lower())
+                alerts[key] = {"src": line.src, "message": self._activity_clip(shown, 158), "level": line.level,
+                               "count": 1, "last": line.clock, "_ep": line.epoch}
+            else:
+                a["count"] += 1
+                if line.epoch >= a["_ep"]:
+                    a["last"], a["_ep"] = line.clock, line.epoch
         alert_list = sorted(alerts.values(), key=lambda a: -a["_ep"])[:15]
         for a in alert_list:
             a.pop("_ep", None)
-        diary = sorted(diary, key=lambda d: -d["epoch"])[:40]
-        return alert_list, diary
+        return alert_list
 
     @staticmethod
     def _parse_lock_code_trigger(name):

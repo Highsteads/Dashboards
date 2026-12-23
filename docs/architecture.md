@@ -29,8 +29,8 @@ or after `dashboards-blocks.css` where that one is not used:
 | File | What it holds |
 |---|---|
 | `dashboards-theme.css` | Every colour, size, corner and gap, each with one name, in light and dark (3.109.0). Glass is set at the foot of this file and changes values only, so the two looks share one layout |
-| `dashboards-blocks.css` | The blocks a page is built from: the sentence at the top, cards, tiles, rows, buttons, figures, pictures and folds. Every name in it starts with `d-` |
-| `dashboards-controls.css` | The device tiles on the room, What's on, Heating, Weather and Air pages |
+| `dashboards-blocks.css` | The blocks a page is built from: the sentence at the top, cards, tiles, rows, radiators, buttons, figures, pictures and folds. Every name in it starts with `d-` |
+| `dashboards-controls.css` | Two controls for two pages: the round *i* button on the Weather page and the on/off switch on the Air page |
 | `energy-pages.css` | What the pages under Energy and Money share |
 | `dashboards-chrome.css` | The frame: the list at the left, the rail, the bar at the foot of a phone, the page's heading and its width |
 | `dashboards-bridge.css` | Gives the class names on pages that have not been rebuilt on the blocks the same look. It goes when the last of those pages has been |
@@ -40,21 +40,23 @@ The shared scripts. The first three load straight after `<body>`, so the frame i
 
 | File | What it holds |
 |---|---|
-| `config.js` | Written by the plugin at startup and whenever a feature flag changes: the API base URL, the site name, your favourites and links, the camera list, the colour presets, and flags such as `heatingControls` and `sigenAvailable`. Never a credential |
+| `config.js` | Written by the plugin at startup and whenever a feature flag changes: the API base URL, the site name, your favourites and links, the camera list, the colour presets, what must stay on (`mustStayOn`), and flags such as `heatingControls`, `sigenAvailable` and `forecast`. The last is false where no weather key and place are set, and then no page asks for `weather.json`, which is never written there (3.110.0). Never a credential |
 | `dashboards-icons.js` | The icon set |
 | `dashboards-nav.js` | `DashNav`: the one list of pages, and the frame built from it (3.109.0). Every page in the list has its section, its name, its purpose and the optional plugin it needs. Every page, the page favourites in Settings and the *Open this device on* list all read it. It also draws the "Live, 6:20pm" words and the strip for a page that is out of date. Driven by `tests/test_nav.mjs` |
-| `dashboards-auth.js` | Merges the browser's stored API key in, refuses the reflector when asked to, and publishes `DashFeatures`, which says whether SigenEnergyManager is present |
-| `dashboards-gate.js` | Checks the plugin's liveness stamp before any call to it. A page never polls a plugin that is stopping |
-| `dashboard.js` | The device cache: one fetch of everything, then only the devices the `changedSince` endpoint says have moved |
+| `dashboards-auth.js` | Merges the browser's stored API key in, refuses the reflector when asked to, and publishes `DashFeatures`, which says whether SigenEnergyManager is present. Where `config.js` did not come it says so at the top of the page and asks for it again, on every page but Settings, and goes by the last lists it had of what asks for the PIN and what must stay on, which it keeps in the browser under `dash_careful` (3.110.0, `tests/test_settings_file_again.mjs`). Reset connection clears them with the key. `DashPageLine` says where such a line stands |
+| `dashboards-gate.js` | Checks the plugin's liveness stamp before any call to it. A page never polls a plugin that is stopping. After an update the page is loaded again, but Settings, Alerts, and Night check while its list of what is counted is open, only say so and leave it to you (3.110.0, `tests/test_build_reload.mjs`) |
+| `dashboard.js` | The device list: the whole of it once, then every three seconds one request that brings what has changed. The next page in the same tab draws at once from the list that the last one left (3.110.0). Driven by `tests/test_device_list_page.mjs` |
 | `capabilities.js` | Which control each device gets, from a capability catalogue |
-| `dashboards-action.js` | Control buttons: run the action, take the button over, watch the device states until the thing has really happened. Its rule evaluator is a pure function driven by `tests/test_action_watch.mjs` |
-| `dashboards-controls.js` | The device tiles that the room, What's on, Heating and other pages share: the one on/off rule, the toggle and brightness handlers and the press of a favourite device on Home (each confirmed from the device, and put right if the command went nowhere), and the heating zone tile with its read-back setpoint buttons. Needs `dashboards-action.js` loaded first. Driven by `tests/test_dash_tile.mjs` |
-| `dashboards-ui.js` | How fast the connection is, the age of a page's readings, the idle guard, the camera cross-fade (`swapImage`), the tap guard, and the other pieces several pages share |
+| `dashboards-action.js` | Control buttons: run the action, take the button over, watch the device states until the thing has really happened. In a row, what went wrong is a line of its own under the row's words, and nothing is laid over the switch (3.110.0, `tests/test_action_rows.mjs`). Its rule evaluator is a pure function driven by `tests/test_action_watch.mjs` |
+| `dashboards-controls.js` | One way to draw each kind of thing, for every page (3.110.0): a light or a plug, a lamp with its slider and colours, a radiator, a door that opens, a window, a sensor, a lock, a thing that must stay on, and one that does not answer. It has the one on/off rule, the one way of saying a temperature, and what a radiator is meant to be at. A press is red until the device shows it, is not sent twice, and says in the row when it did not go. Home's favourites have a tile of their own, and the press on one is here too. Needs `dashboards-action.js` loaded first, and `nightcheck-view.js` on a page that draws a lock. Driven by `tests/test_dash_tile.mjs`, `tests/test_control_rows.mjs`, `tests/test_radiator_card.mjs` and `tests/test_control_press.mjs` |
+| `dashboards-ui.js` | How fast the connection is, the age of a page's readings, the idle guard, the camera cross-fade (`swapImage`), the tap guard, and the other pieces several pages share. The guard takes no press from a finger that is scrolling, nor one that comes down within half a second of a drawing that put another control there or turned it the other way round (`DashUI.drawing`, 3.110.0, `tests/test_press_aim.mjs`) |
 | `dashboards-webrtc.js` | One live camera tile, shared by the Cameras page and Home |
-| `dashboards-alerts.js` | Browser notifications for the alert rules, loaded by Home, the room pages, Energy and Alerts. The plugin judges the rules (3.47.0). This asks it for new firings and raises a notification for each whose rule includes Browser. One tab polls at a time, and a firing is claimed in `localStorage` so two open tabs never announce it twice. It also keeps the page-side statement of what a rule means, which the plugin's Python is held to case for case (`tests/lib/alert_rule_cases.json`). Driven by `tests/test_alerts_shared.mjs` |
+| `dashboards-alerts.js` | Browser notifications for the alert rules, loaded by Home, the room pages, Energy and Alerts. The plugin judges the rules (3.47.0). This asks it for new firings and raises a notification for each whose rule includes Browser. It asks only where one can be shown, on a secure address with the permission given (3.110.0). One tab polls at a time, and a firing is claimed in `localStorage` so two open tabs never announce it twice. It also keeps the page-side statement of what a rule means, which the plugin's Python is held to case for case (`tests/lib/alert_rule_cases.json`). Driven by `tests/test_alerts_shared.mjs` |
 | `energy-calc.js` | The arithmetic shared by the Energy and Cost pages — unit formatting, the daily energy allocation behind the Sankey, the half-hourly balance, the rolling money sums. DOM-free, so `tests/test_energy_cost.mjs` can drive it |
 | `energy-words.js` | Times, dates and a reading that did not come, said the same way on every page under Energy and Money |
-| `home-view.js`, `nightcheck-view.js`, `floorplan-view.js`, `plan-view.js`, `savings-view.js`, `timeline-views.js` and the other `-view.js` files | A page's words and sums, kept apart from its HTML so that a Node test can drive them. Home uses four of them, so that what it says of a room, a door or the battery is what the page with the detail says |
+| `home-view.js`, `doors-view.js`, `room-view.js`, `heating-view.js`, `nightcheck-view.js`, `whatson-view.js`, `floorplan-view.js`, `plan-view.js`, `savings-view.js`, `timeline-views.js` and the other `-view.js` files | A page's words and sums, kept apart from its HTML so that a Node test can drive them. Home uses four of them, so that what it says of a room, a door or the battery is what the page with the detail says |
+| `doors-page.js`, `every-room.js` | `DoorsPage`: what Night check and Every room both ask of the house, how old each answer is, and when to draw again (3.110.0). `every-room.js` is Every room itself, which `menu.html` loads for that view alone. Driven by `tests/test_nightcheck_page.mjs` and `tests/test_every_room.mjs` |
+| `heating-history.js` | A radiator's own page, `heating.html?zone=`: its chart with a sentence of the same numbers, and what changed and why. It fetches the chart library, so the Heating page itself does not. Driven by `tests/test_heating_history.mjs` |
 | `sigenergy-flow-card.js`, `sigen-flow-bridge.js`, `flow-popups.js`, `flow-look.js` | The Power flow page: Jean-Yves Avenard's card (Apache-2.0), the readings it is given, the words in its windows, and the sheet that puts it in this plugin's look |
 | `dashboards-home.js` | The page that this browser opens on |
 | `a11y.js`, `standalone-nav.js`, `sw.js` | Accessibility polish, keeping links inside the home-screen app, and the service worker that raises notifications |
@@ -62,9 +64,32 @@ The shared scripts. The first three load straight after `<body>`, so the frame i
 
 ## Where the data comes from
 
-- **Indigo's REST API** (`/v2/api`, port 8176, Bearer-authed) for device state and control. The
-  pages poll it through the delta cache, so a room page asks every three seconds which devices have changed
-  and fetches only those, not a full device dump.
+- **Indigo's REST API** (`/v2/api`, port 8176, Bearer-authed) for control, and for one device with everything
+  Indigo has on it. The plugin reads the device list from it too, and hands that list to the pages.
+- **The plugin's copy of the device list** (3.110.0, `device_list.py`). A thread of its own reads a device again
+  when Indigo says that it has changed, and the whole list every five minutes. A page asks `changedSince` every
+  three seconds and gets the changes themselves in that one reply: the readings that moved, not the whole device.
+  Clocks and signal strengths go once a minute, or at once with any other change of that device. A device's
+  settings, a mail device's last letter and any reading named as a password, a key or a pairing code are not in
+  the list, and an address in a reading has its login taken out. A long reply is packed (gzip), because Indigo's
+  web server packs nothing: the first list of a house of 226 devices is 60 KB, where it was 797 KB. When no page
+  has asked for ten minutes the reading stops. A browser that cannot unpack a reply, and every page while the
+  plugin cannot vouch for its copy, reads the devices from Indigo itself, as all pages did before.
+- **The list that the tab keeps** (3.110.0). A page leaves its list in the browser tab (`dash_list` in
+  `sessionStorage`), and the next page draws from it when the house has not answered within 80 ms, with the time
+  it was read in the frame's own "Live, 7:54am", or "Checking" when that is more than a minute ago, and asks only
+  for what has changed since. After ten seconds with no answer the frame says that the page is out of date. Doors,
+  windows and locks have no reading in a kept list, so nothing is called shut or locked from it. It is thrown away
+  on another day, for another key or guest, after an update of the plugin, and when the key is refused or reset.
+  Only a list that came from the plugin's copy is kept, so a device's settings are never in it. Night check and
+  the Floor plan always wait for the answer.
+- **A door that is a plain relay** (3.110.0, `doors_mixin.py` and `relay_pulse.py`). The page sends one `pulseRelay`
+  with the relay's device id and the room. It is answered at once, with 202, or with 200 and `busy` while an
+  earlier press of that door is under way, and then nothing more is sent. A thread of the plugin's own turns the
+  relay on, waits for the door's `pulseMs` (1.5 seconds unless it is set, and five minutes at most), turns it off
+  and reads it back, asking again if it is still on. The page asks `pulseState` each second for how it went, and
+  shows the plugin's own words when it went wrong. Only a relay that a door in Settings names is taken, never a
+  lock. When the plugin stops, a relay that it holds on goes off at once.
 - **The plugin's own endpoints**, each a hidden action served by the Indigo web server at
   `/message/<plugin id>/<action>/` and gated by the same API key: `changedSince`, `sigenApi` (the
   proxy to SigenEnergyManager, so the Energy page works away from home), `systemHealth`,
@@ -73,25 +98,29 @@ The shared scripts. The first three load straight after `<body>`, so the frame i
   `activityFeed`, `logErrors`, `presenceData`, `solarStringHours`, `laundryPlan` and
   `laundryDeadline`, `plugCosts`, `savingsReport`, `nightCheck` and `saveNightCheck`, `floorPlan`,
   `evoHomeStatus` and `evoHomeAction`, `levoitControl` and `levoitEnergy`, `chargerMode` and
-  `chargerBoost`, `automationLists` and `automationControl`, `applyColour`, `verifyPin`, `cameraStills`
+  `chargerBoost`, `automationLists` and `automationControl`, `applyColour`, `pulseRelay` and
+  `pulseState` (a door that is a plain relay, 3.110.0), `verifyPin`, `cameraStills`
   (where this install's camera pictures are), `watchCameras`, `recordings`, `deviceNames`,
   `getDashboardsConfig` and `saveDashboardsConfig`, `burnSetupToken`, `alertRules`,
   `saveAlertRules` and `sendTestAlert` (the Alerts page, 3.47.0), and `mcp_tool_invoke`. The ones
   that change something (`saveDashboardsConfig`, `saveNightCheck`, `saveAlertRules`, `evoHomeAction`,
-  `levoitControl`, `chargerMode`, `chargerBoost`, `automationControl`, `applyColour`, `laundryDeadline`,
-  `verifyPin`, `watchCameras`, `burnSetupToken`, `sendTestAlert`) also refuse a request that is
+  `levoitControl`, `chargerMode`, `chargerBoost`, `automationControl`, `applyColour`, `pulseRelay`,
+  `laundryDeadline`, `verifyPin`, `watchCameras`, `burnSetupToken`, `sendTestAlert`) also refuse a request that is
   not sent as `application/json`, so a plain HTML form on another website cannot reach them
   (3.46.0). None of them is reachable with a guest link.
 - **Indigo's change callbacks.** The plugin subscribes to device changes (and to variable changes
-  once an alert rule needs them) and receives the old and new copy of each. They feed the
-  `changedSince` ledger and, from 3.47.0, the alert rules: a rule is judged in memory on the
+  once an alert rule needs them) and receives the old and new copy of each. They tell the copy of the
+  device list what to read again and, from 3.47.0, feed the alert rules: a rule is judged in memory on the
   callback, and the Pushover and email sending is handed to the plugin's own alert thread, so a
   slow mail server or a stopped Pushover plugin never holds Indigo up.
 - **Files the plugin writes** under `/public/dashboards/`: `config.js`, `rooms.json`, `weather.json`,
   `scenes.json`, `streams.json` (each camera's health, for the camera pages), the camera stills and thumbnails (in a `stills-<token>` folder that only the
   Bearer-authenticated `cameraStills` action names), and `changed.stamp` — the liveness stamp,
   rewritten every two seconds and flipped to "stopping" on shutdown. A static file cannot stall the
-  web server, which is why the gate reads that rather than asking the plugin.
+  web server, which is why the gate reads that rather than asking the plugin. The stamp also says
+  which version is running, which camera list it holds and, from 3.110.0, which rooms (`rooms`, the
+  same short fingerprint as `sig` in `rooms.json`), so an open page can tell that one of them has
+  changed under it.
 - **Files the plugin keeps to itself** in its Preferences folder (`Preferences/Plugins/<plugin
   id>/`, never served): `dashboards_config.json` (the Settings page's store, and the alert rules)
   with a `.bak` beside it, `guest_token.txt`, and `alert_firings.json`, the last fifty alert
@@ -161,10 +190,11 @@ Dashboards/
 └── README.md                      the front page
 ```
 
-`plugin.py` holds the plugin's core: start-up and shutdown, the background loop, the rooms and
-scenes maps, the weather card, the liveness stamp and most of the page endpoints. Everything else
-lives in modules beside it. `Plugin` inherits the ones named `_mixin`, so every method is still `self.<name>` and
-`Actions.xml` still names the same callbacks:
+`plugin.py` holds the plugin's core: start-up and shutdown, the background loop, the rooms and scenes maps, the
+weather card, the liveness stamp and most of the page endpoints. In the rooms map a fan with speeds stands with
+its room's switches, unless Settings has it elsewhere (3.110.0, `tests/test_room_extras_isolation.py`). Everything
+else lives in modules beside it. `Plugin` inherits the ones named `_mixin`, so every method is still `self.<name>`
+and `Actions.xml` still names the same callbacks:
 
 | Module | What it holds |
 |---|---|
@@ -177,12 +207,16 @@ lives in modules beside it. `Plugin` inherits the ones named `_mixin`, so every 
 | `history_mixin.py` | Everything that reads the SQL Logger history: the History page and its Chart view, the per-string solar hours, and the primary-key helpers that keep those queries off a full scan |
 | `mains_mixin.py` | The Mains and Meter pages: every 240 V meter and how far each can be trusted |
 | `plugs_mixin.py`, `device_cost.py` | The Plugs page: what every plug that measures its own energy costs a day, and which meter is fed by which |
+| `stay_on.py` | Which things must stay on and so get no switch on the pages: the words in a name that say so, and the user's own ticks, which win |
 | `savings_mixin.py`, `savings_model.py` | The Savings page: its readings and prices, and its sums |
 | `recordings_mixin.py` | The Recordings page: a day's recordings from a Synology Surveillance Station, played through the :8177 server so that the browser never holds the Synology login |
 | `automation_lists.py` | The Automation page's variables, schedules and triggers, each said in plain words |
+| `doors_mixin.py`, `relay_pulse.py` | A door that is a plain relay: which doors are one, and one press of it, timed by the plugin on a thread of its own so that a phone locked in the middle cannot leave the relay on |
 | `heating_history.py` | A radiator's history and the heating controller's recorded decisions |
 | `open_since.py` | When each window and door was opened, which Indigo itself does not keep |
-| `insights_mixin.py` | Home Insights: the devices not behaving as they usually do, which Home lists under the things to look at |
+| `device_list.py` | The plugin's copy of Indigo's device list, and what `changedSince` answers from it (3.110.0) |
+| `insights_mixin.py`, `room_air.py` | Home Insights: the devices not behaving as they usually do, which Home lists under the things to look at. The second says what measures a room and what its radiators are meant to be at, by the Floor plan's own rules (`tests/lib/room_air_cases.json` holds the two to the same answers) |
+| `house_diary.py` | The Diary on History: the notable lines of one day's event log, read from the dated file that Indigo keeps |
 | `carbon_mixin.py` | The retained grid-carbon advice endpoint (answers at once, with no lookup, without SigenEnergyManager) |
 | `dash_common.py` | The constants and the `log()` helper every module shares |
 | `dash_secrets.py` | The only reader of `IndigoSecrets.py`: a slip in that file is told by its line and never by what is on it. Also the rule that takes a login out of an address before it is shown, logged or published |

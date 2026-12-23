@@ -27,11 +27,11 @@ accounts with pre-paid credits. It is not on the free plan. It shares the plan's
 
 To give a flavour of the kind of thing you can ask:
 
-- *"Add a heating page that shows all my thermostat zones with their current temperature and
-  setpoint"*
+- *"Add a page that shows all my thermostats, with how warm each room is and what each one is set
+  to"*
 - *"The garden camera is not showing in the grid — check the go2rtc config and see what is wrong"*
-- *"Add a door control tile to the garage room page that pulses relay device 12345 for 2 seconds
-  when tapped, and shows open or closed using contact sensor 67890"*
+- *"Put the garage door on the garage's page: relay device 12345 opens it when it is on for 2
+  seconds, and contact sensor 67890 says whether it is open or shut"*
 - *"Create a room page for the conservatory showing its lights, the patio contact sensor, and the
   camera on 192.168.1.55"*
 - *"Install ffmpeg and go2rtc on my Mac so the camera grid works"*

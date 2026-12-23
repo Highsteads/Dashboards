@@ -16,7 +16,11 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { openRoom } from "./lib/room_house.mjs";
+import { lamp, openControls, radiator, relay, sensor } from "./lib/controls.mjs";
 import { houseContext, homeView } from "./lib/home.mjs";
+import { HOUR, MIN, NOW as NOON, stamp as at } from "./lib/controls.mjs";
+import { openHeating } from "./lib/heating.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -111,78 +115,50 @@ await section(async () => {
     check("Home keeps no pressure history", !/dashboards-pressure-history|_trackPressure/.test(src));
 });
 
-// ── [62] room All On / All Off report failures ─────────────────────────────
-console.log("\n[62] room All On / All Off: a failed device is counted and said");
+// ── [62] a room's All on / All off report failures ─────────────────────────
+// The room's page is run whole (3.110.0), in [62] and in [66].
+console.log("\n[62] a room's All on / All off: a failed device is counted and said");
 await section(async () => {
-    const src = code("room.html");
-    const notes = [];
-    const btn = { getAttribute: () => "room:tv", querySelector: () => null, classList: { set: new Set(), add(c) { this.set.add(c); }, remove(c) { this.set.delete(c); } } };
-    let seenBusy = false;
-    const ctx = {
-        console, Promise, Set, Array, window: {},
-        document: { querySelectorAll: () => [btn], querySelector: () => null, addEventListener() {} },
-        DashAction: { note: (k, ph, t) => notes.push([k, ph, t]) },
-        indigo: { turnOn: async id => { seenBusy = btn.classList.set.has("busy"); if (id === 2) throw new Error("timeout"); } },
-        TV_IDS: new Set([1, 2, 3]),
+    const TV = [1, 2, 3], LAMPS = [4, 5, 6], NAMES = { 1: "Hall TV", 2: "Hall Soundbar", 3: "Hall Amplifier", 4: "Hall Lamp", 5: "Hall Desk Lamp", 6: "Hall Shelf Lamp" };
+    // A press on one of the two buttons: what it says a moment later, and six seconds on.
+    const press = async (box, was, fails, deaf) => {
+        const on = {}, list = () => [...TV, ...LAMPS].map(id => relay(id, NAMES[id], id in on ? on[id] : was));
+        const set = to => async id => { if (fails.includes(id)) throw new Error("timeout"); if (!deaf.includes(id)) on[id] = to; return { success: true }; };
+        const p = await openRoom({ tv: TV, lights: LAMPS }, list(), { house: { turnOn: set(true), turnOff: set(false), getDevice: async id => list().find(d => d.id === id) } });
+        const b = p.one(box + " .d-bulk .d-btn"), offers = b.words, note = () => { const n = p.one(box + " .d-bulk"); return n.words.slice(0, -n.querySelector(".d-btn").words.length).trim(); };
+        await p.press(b);
+        await p.pass(200);
+        const out = { offers, waiting: p.one(box + " .d-bulk .d-btn").classList.contains("d-waiting"), first: note() };
+        await p.pass(6000);
+        return Object.assign(out, { then: note(), left: p.one(box + " .d-bulk .d-btn").classList.contains("d-waiting") });
     };
-    ctx.window = ctx; ctx.setTimeout = f => { f(); return 0; };
-    vm.createContext(ctx);
-    vm.runInContext(read("dashboards-controls.js"), ctx);          // the shared press marks the button
-    vm.runInContext(extractFn(src, "sendToAll") + "\n" + extractFn(src, "toggleTv") + "\nglobalThis.__r = { toggleTv };", ctx);
-    await ctx.__r.toggleTv();
-    checkEq("one of three failing is noted on the section button", notes, [["room:tv", "error", "1 of 3 failed"]]);
-    check("the button is busy while the commands are in flight, and not after", seenBusy && !btn.classList.set.has("busy"));
-    ctx.indigo.turnOn = async () => { throw new Error("down"); };
-    notes.length = 0;
-    await ctx.__r.toggleTv();
-    checkEq("all failing says no response", notes, [["room:tv", "error", "Failed — no response"]]);
-    // All Off, and one lamp stays on: it used to be red for a moment and then say nothing.
-    const lamps = { 1: true, 2: true, 3: true }, clock = [];
-    Object.assign(ctx, { setTimeout: f => { clock.push(f); return 0; }, LIGHT_IDS: new Set([1, 2, 3]), MAIN_LIGHT_IDS: new Set(), OPEN_LOOP_IDS: new Set(),
-        indigo: { turnOff: async id => { if (id !== 2) lamps[id] = false; }, getDevice: async id => ({ id, onState: lamps[id] }) },
-        decides: d => !!d, DashAction: { note: (k, ph, t) => notes.push([k, ph, t]), truthy: v => v === true } });
-    ctx.__lastDevices = [1, 2, 3].map(id => ({ id, onState: true }));
-    notes.length = 0;
-    const off = vm.runInContext(extractFn(src, "toggleLights") + "\ntoggleLights()", ctx);
-    for (let i = 0; i < 60; i++) { for (let j = 0; j < 20; j++) await null; const f = clock.shift(); if (f) f(); }
-    await off;
-    checkEq("All Off, and one that stays on is said", notes, [["room:lights", "timeout", "2 of 3 went off"]]);
-    check("no inner .catch swallows a rejection any more", !/indigo\[fn\]\(id\)\.catch\(/.test(src));
-    check("both section buttons carry an action key", /data-dsh-act-key="room:lights"/.test(src) && /data-dsh-act-key="room:tv"/.test(src));
+    const one = await press("#g-tv", false, [2], []);
+    checkEq("one of three failing is said beside the button", [one.offers, one.first], ["All on", "1 of 3 failed"]);
+    check("the button is free once the rest have been seen: the one that failed is not waited for", !one.waiting && !one.left);
+    const slow = await press("#g-tv", false, [2], [3]);
+    check("and waits while one of the rest is looked for, and not after", slow.waiting && !slow.left && slow.first === "1 of 3 failed", JSON.stringify(slow));
+    checkEq("all failing gives the reason that one of them gives", (await press("#g-tv", false, TV, [])).first, "Failed: timeout");
+    // All off, and one lamp stays on: it used to be red for a moment and then say nothing.
+    checkEq("all off, and one that stays on is said", (await press("#head-act", true, [], [5])).then, "2 of 3 went off");
+    checkEq("and nothing is said when every one went", (await press("#head-act", true, [], [])).then, "");
 });
 
 // ── [66] room controls have names, and focus survives a re-render ───────────
 console.log("\n[66] room: controls named by device, focus kept across the rebuild");
 await section(async () => {
-    const src = read("room.html");
-    const box = {
-        console, Math, JSON, String, Number, parseFloat, parseInt, isFinite, isNaN, Object,
-        setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
-        document: { getElementById: () => null, createElement: () => ({ style: {} }), head: { appendChild() {} }, querySelectorAll: () => [] },
-        DashUI: { esc, ago: () => "5m", deg }, DashIcons: { svg: () => "" },
-        escapeHtml: esc, prettyLightName: s => s, prettyMotionName: s => s, infoMark: () => "i",
-        fireSubtitle: () => null, lightSupportsColour: () => false, colorSwatchCss: () => "",
-        COLOUR_PRESETS: {}, I: () => "", formatWhen: () => "5m ago", _motionWording: () => ({ on: "Motion", off: "Clear" }),
-        _lastUpdate: 0,
-    };
-    box.window = box;
-    vm.createContext(box);
-    vm.runInContext(read("dashboards-action.js"), box);
-    vm.runInContext(read("dashboards-controls.js"), box);
-    vm.runInContext(["renderLight", "tileAge", "renderMotion"].map(n => extractFn(src, n)).join("\n")
-        + "\nglobalThis.__R = { renderLight, renderMotion };", box);
-    const R = box.__R;
-    const h = R.renderLight({ id: 3, name: "Hall <Lamp>", class: "Dimmer", enabled: true, onState: true, brightness: 40, states: {} });
-    check("the switch is named after the device", /type="checkbox"[^>]*aria-label="Hall &lt;Lamp&gt;"/.test(h), h);
-    check("the brightness slider says whose brightness", /type="range"[^>]*\s+aria-label="Hall &lt;Lamp&gt; brightness"/.test(h));
-    check("the details button names its device", /aria-label="Details for Hall &lt;Lamp&gt;"/.test(h));
-    const m = R.renderMotion({ id: 4, name: "Landing", onState: false, enabled: true, states: {} });
-    check("so do the sensor tiles' details buttons", /aria-label="Details for Landing"/.test(m) && !/aria-label="Details"/.test(src));
-    // [86] the shared radiator tile
-    const z = box.DashTile.zone.render({ id: 9, name: "Kitchen", states: { setpointHeat: 19, temperatureInput1: 18.5 } }, { info: true });
-    check("[86] setpoint buttons name their zone", /aria-label="Lower Kitchen setpoint"/.test(z) && /aria-label="Raise Kitchen setpoint"/.test(z), z);
-    check("[86] the setpoint is announced when it changes", /class="setpoint-val"[^>]*aria-live="polite"/.test(z));
-    check("[86] the zone's details button names it", /aria-label="Details for Kitchen"/.test(z));
+    const p = await openRoom({ lights: [3], motion: [4] }, [lamp(3, "Hall <Lamp>", 40), sensor(4, "Landing", false)]);
+    const row = id => p.one(`[data-dsh-act-key="device:${id}"]`), called = (id, what) => row(id).querySelector(what).getAttribute("aria-label");
+    checkEq("the switch is named after the device", called(3, ".d-sw"), "<Lamp>");
+    checkEq("the brightness slider says whose brightness", called(3, "input"), "<Lamp> brightness");
+    checkEq("the details button names its device", called(3, ".d-i"), "Details for <Lamp>");
+    checkEq("so do the sensors' details buttons", called(4, ".d-i"), "Details for Landing");
+    // [86] the shared radiator card
+    const z = (await openControls({ devices: [radiator(9, "Kitchen", 18.5, 19, { timetableData: undefined })], draw: (T, by) => T.radiator(by[9], { info: true }) })).draw();
+    const buttons = z.row(9).querySelectorAll(".d-ctl button");
+    checkEq("[86] setpoint buttons name their zone", buttons.map(b => b.getAttribute("aria-label")), ["Kitchen, one degree cooler", "Kitchen, one degree warmer"]);
+    await z.press(buttons[1]);
+    checkEq("[86] the setpoint is announced when it changes, by its zone's name", [z.one(".dsh-act-told").getAttribute("role"), z.text(".dsh-act-told")], ["status", "Kitchen. Waiting for 20 degrees to be confirmed."]);
+    checkEq("[86] the zone's details button names it", z.in(9, ".d-i").getAttribute("aria-label"), "Details for Kitchen");
 });
 
 // ── [63] tomorrow's price, and [87] the dead summary writes ────────────────
@@ -350,31 +326,20 @@ await section(async () => {
 // ── [73] Heating: the headline figures leave out stale and disabled zones ──
 console.log("\n[73] Heating: house average, coldest and warmest come from live zones only");
 await section(async () => {
-    const src = read("heating.html");
-    const ctx = { console, Date, Math, String, parseFloat, isFinite, isNaN, JSON, Object, window: {} };
-    ctx.window = ctx;
-    ctx.document = { getElementById: () => null, createElement: () => ({ style: {} }), head: { appendChild() {} } };
-    ctx.DashUI = ctx.DashUI || { serverTime: v => Date.parse(String(v || "").replace(" ", "T")), deg };
-    vm.createContext(ctx);
-    vm.runInContext(read("dashboards-action.js"), ctx);
-    vm.runInContext(read("dashboards-controls.js"), ctx);
-    vm.runInContext(`const getCurrentTemp = DashTile.zone.currentTemp; const getLastSeen = DashTile.zone.lastSeen;
-        const TRV_STALE_MS = DashTile.zone.TRV_STALE_MS;
-        function cleanZoneName(s) { return String(s || ""); }
-        function escapeHtml(s) { return String(s); } function I() { return ""; }\n`
-        + extractFn(strip(src), "houseSummaryCard") + "\nglobalThis.__h = houseSummaryCard;", ctx);
-    const pad = n => String(n).padStart(2, "0");
-    const seen = ms => { const d = new Date(Date.now() - ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
-    const z = (name, t, extra = {}) => ({ id: name.length, name, enabled: true, states: { temperatureInput1: t, setpointHeat: 19, lastSeen: seen(60000) }, ...extra });
-    const zones = [z("Hall", 19), z("Kitchen", 21),
-                   { ...z("Loft", 8), states: { temperatureInput1: 8, setpointHeat: 19, lastSeen: seen(5 * 3600000) } },
-                   z("Garage", 30, { enabled: false })];
-    const out = { name: "Garden", enabled: false, states: { temperature: 12.3, humidity: 80, dewPoint: 9 } };
-    const h = ctx.__h(zones, [...zones, out]);
-    check("the average leaves out the stale and disabled zones", /20\.0°<\/div><div class="h-mlab">House average<span class="h-msub">2 zones not counted/.test(h), h);
-    check("coldest and warmest are live zones", /Hall/.test(h) && /Kitchen/.test(h) && !/8\.0°/.test(h) && !/30\.0°/.test(h));
-    check("a disabled outdoor sensor is not shown as the outside temperature", !/Outside/.test(h));
-    check("the stale TRV is still named in its warning", /Loft/.test(h));
+    // The page itself, run whole (3.110.0).
+    const z = (id, name, t, extra = {}, ago = MIN) => ({ id, name, enabled: true, states: { temperatureInput1: t, setpointHeat: 19, lastSeen: at(NOON - ago) }, ...extra });
+    const zones = [z(1, "Hall", 19), z(2, "Kitchen", 21), z(3, "Loft", 8, {}, 5 * HOUR), z(4, "Garage", 30, { enabled: false })];
+    const out = { id: 5, name: "Garden Outdoor Sensor", enabled: false, states: { temperature: 12.3, humidity: 80, dewPoint: 9, lastUpdate: at(NOON - MIN) } };
+    const p = await openHeating([...zones, out], { rooms: 404, config: { heatingControls: false, notRoomTemp: [] } });
+    await p.beat(); await p.pass(50);
+    const line = p.says().join(" "), more = p.text("#s-more");
+    check("the average leaves out the stale and disabled zones", /averages 20\.0\u00b0/.test(line), line);
+    check("coldest and warmest are live zones", /the coldest is the Hall, 19\.0\u00b0, and the warmest the Kitchen, 21\.0\u00b0/.test(more), more);
+    check("a disabled outdoor sensor is not shown as the outside temperature", !/outside/i.test(line), line);
+    check("the stale TRV is still named in its warning", /The Loft thermostat is not answering\./.test(line), line);
+    out.enabled = true;
+    await p.beat(); await p.pass(50);
+    check("an enabled one is", /12\.3\u00b0 outside/.test(p.says().join(" ")), p.says().join(" "));
 });
 
 // ── [74] [75] Settings: the camera hint and the swap-out list ──────────────

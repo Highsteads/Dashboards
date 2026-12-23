@@ -74,6 +74,30 @@ def test_a_rebuilt_json_file_is_written_only_when_it_changes(tmp_path):
     assert len(writes) == 3
 
 
+def test_a_fan_with_speeds_stands_with_the_rooms_switches(monkeypatch):
+    """No page drew one (3.110.0): the classifier files it in `extras`. One that
+    Settings has put somewhere, or hidden, is left where that put it."""
+    import plugin as mod
+
+    class SpeedControlDevice:
+        def __init__(self, name):
+            self.name = name
+
+    class RelayDevice(SpeedControlDevice):
+        pass
+    devs = {1: SpeedControlDevice("Loft Fan"), 2: SpeedControlDevice("Attic Fan"), 3: RelayDevice("Heater"),
+            4: SpeedControlDevice("Desk Fan"), 5: SpeedControlDevice("Old Fan")}
+    monkeypatch.setattr(mod.indigo, "devices", devs)
+    p = _plugin({"Hall": {"switches": [6], "plugs": [4], "hideDeviceIds": [5]}})
+    rooms = {"Hall": _room(extras=[1, 2, 3, 4, 5, 999]), "Lounge": _room(extras=[3])}      # 999 was deleted
+    p._merge_room_extras(rooms)
+    p._fans_are_switches(rooms)
+    assert rooms["Hall"]["switches"] == [6, 2, 1], "the user's own first, then the fans by name"
+    assert rooms["Hall"]["plugs"] == [4] and 5 not in rooms["Hall"]["switches"]
+    assert rooms["Hall"]["extras"] == [3, 999]
+    assert "switches" not in rooms["Lounge"] and rooms["Lounge"]["extras"] == [3]
+
+
 def test_a_deleted_pinned_device_does_not_stop_sorting(monkeypatch):
     """Review 24-09-2026 [25]: the sort key raised on an id whose device had
     been deleted, and one try around every room swallowed it, so that room and

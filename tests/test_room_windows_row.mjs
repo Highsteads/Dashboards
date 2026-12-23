@@ -1,70 +1,45 @@
 // Filename:    test_room_windows_row.mjs
-// Description: Contract test for the ROOM page's windows row (3.73.2): a
-//              room's temperature and humidity sensors sit on the same row
-//              as its window and door contacts, after them. A room with no
-//              contacts keeps a Sensors row of its own, and a room with no
-//              sensors keeps the plain "Windows & Doors" heading.
-//
-//              Extracts renderWindowsRow from the SHIPPED room.html.
-// Author:      CliveS & Claude Fable 5.2
-// Date:        25-11-2026
-// Version:     1.0
+// Description: Contract test for where a room's page puts its window and door
+//              contacts and its other sensors. From 3.73.2 the temperature
+//              sensors stood on the contacts' row. 3.110.0 gives each a group
+//              of its own: the contacts under "Windows and doors" (or the one
+//              of the two that the room has), in the order the settings give
+//              them, the rest under "Sensors". Nothing is in both, a door that
+//              opens from here stands with the contacts, and a room without one
+//              kind has no heading for it.
+// Author:      CliveS & Claude Opus 5.6
+// Date:        23-12-2026
+// Version:     2.0
 //
 // Run: node tests/test_room_windows_row.mjs   (exit 0 = pass)
 
-import fs from "node:fs";
-import path from "node:path";
-import vm from "node:vm";
-import { fileURLToPath } from "node:url";
-import { checkOk, done } from "./lib/check.mjs";
+import { check, checkEq, done } from "./lib/check.mjs";
+import { openRoom } from "./lib/room_house.mjs";
+import { sensor } from "./lib/controls.mjs";
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const PAGE = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
-                       "Resources", "static", "pages", "room.html");
+const win = (id, name, open = false) => sensor(id, name, open, { contact: !open }, { deviceTypeId: "z2mSensor" });
+const env = (id, name) => sensor(id, name, null, { temperature: 19.5, humidity: 60 }, { supportsOnState: false });
+const garage = { id: 31, name: "Hall Garage Door", class: "indigo.Device", enabled: true, errorState: "", states: { doorState: "closed" } };
+const LIST = [win(1, "Hall Left Window"), win(2, "Hall Right Window", true), win(3, "Hall Side Door"), env(8, "Hall Shelf Sensor"), env(9, "Hall Loft Sensor"), garage];
 
-function extractFn(src, name) {
-    const start = src.indexOf("function " + name + "(");
-    if (start < 0) throw new Error("function not found: " + name);
-    let i = src.indexOf("{", start), depth = 0;
-    for (let j = i; j < src.length; j++) {
-        if (src[j] === "{") depth++;
-        else if (src[j] === "}") { depth--; if (depth === 0) return src.slice(start, j + 1); }
-    }
-    throw new Error("unbalanced braces in " + name);
+/** The page's groups: { heading: [the names in it, in their order] }. */
+async function groups(def) {
+    const p = await openRoom(def, LIST), out = {};
+    for (const s of p.all("#groups section")) out[s.querySelector("h2").words] = s.querySelectorAll(".d-row .d-b").map(b => b.words);
+    return out;
 }
 
-const page = fs.readFileSync(PAGE, "utf8");
-const ctx = vm.createContext({ console });
-vm.runInContext("var renderSectionHeader = t => '<h>' + t + '</h>';" +
-                "var renderMotion = (d, w) => '<win ' + d.id + ' ' + w.on + '/' + w.off + '>';" +
-                "var renderEnvSensor = d => '<env ' + d.id + '>';", ctx);
-vm.runInContext(extractFn(page, "renderWindowsRow"), ctx);
+console.log("where the contacts and the other sensors stand");
 
-function row(windows, sensors) {
-    ctx.__w = windows; ctx.__s = sensors;
-    return vm.runInContext("renderWindowsRow(__w, __s)", ctx);
-}
+const both = await groups({ windows: [1, 3, 2], sensors: [8, 9] });
+checkEq("each kind under its own heading, in the settings' order", both,
+        { "Windows and doors": ["Left Window", "Side Door", "Right Window"], Sensors: ["Shelf", "Loft"] });
 
-console.log("room page: sensors share the windows row");
-
-const both = row([{ id: 1 }], [{ id: 9 }]);
-checkOk(both === '<h>Windows, doors and sensors</h><div class="grid"><win 1 Open/Closed><env 9></div>',
-        "one grid holds the window then the sensor", both);
-checkOk((both.match(/class="grid"/g) || []).length === 1, "there is one row, not two");
-
-const many = row([{ id: 1 }, { id: 2 }], [{ id: 8 }, { id: 9 }]);
-checkOk(many.indexOf("<win 2") < many.indexOf("<env 8") && many.indexOf("<env 8") < many.indexOf("<env 9"),
-        "contacts come first, then the sensors in their order");
-
-const winOnly = row([{ id: 1 }], []);
-checkOk(winOnly === '<h>Windows and doors</h><div class="grid"><win 1 Open/Closed></div>',
-        "a room with no sensors keeps the plain heading", winOnly);
-
-checkOk(row([], [{ id: 9 }]) === "", "a room with no contacts draws no windows row");
-checkOk(row([], []) === "", "an empty room draws nothing");
-
-checkOk(/if \(sensors\.length && !windows\.length\) \{\s*html \+= renderSectionHeader\("Sensors"\)/.test(page),
-        "the Sensors row is drawn only where there are no contacts");
-checkOk(/html \+= renderWindowsRow\(windows, sensors\);/.test(page), "the page draws the shared row");
+checkEq("a room with windows and no doors says Windows, and has no heading for sensors", Object.keys(await groups({ windows: [1, 2] })), ["Windows"]);
+checkEq("one with a door only says Doors", Object.keys(await groups({ windows: [3] })), ["Doors"]);
+checkEq("nor one with no contacts for those", Object.keys(await groups({ sensors: [9] })), ["Sensors"]);
+checkEq("a thing that the settings name twice is drawn once", Object.values(await groups({ windows: [1], sensors: [1, 9] })).flat().sort(), ["Left Window", "Loft"]);
+const door = await groups({ windows: [1], doors: [{ label: "Garage Door", deviceId: 31, openAction: 71, closeAction: 72 }] });
+check("a door that opens from here stands with the contacts, and first", door["Windows and doors"][0] === "Garage Door" && door["Windows and doors"].length === 2, JSON.stringify(door));
 
 done();

@@ -30,29 +30,38 @@ doors chosen on [Night check](nightcheck.md), and pressing it opens that page.
 |---|---|
 | "Everything is shut and locked." | Every one of them has answered, and all are shut and locked. In a house with no lock it reads "Everything is shut." |
 | "The kitchen window is open." | That one is not shut. The line underneath says since when, if the plugin saw it open. A lock or a garage door has no time, because the plugin does not time those |
+| "Water was found in the Bathroom." | A leak sensor is wet. This comes before the doors and windows, which the line underneath then has. Pressing it opens that room, or Every room when there are two or more |
 | "Nine things are open." | The line underneath names up to three, locks and garage doors first, then says how many more there are |
 | "Cannot tell if the house is shut." | Nothing is known to be open, but a sensor or a lock has not answered. The line underneath names it |
 | "Cannot tell: no reading yet." | The page has been open for twenty seconds and no reading has come. It goes on asking |
+| "The dashboard is restarting." | You opened the page just as the Dashboards plugin was starting. It fills in by itself, in a few seconds as a rule (from 3.110.0) |
 | "Cannot tell: the readings have stopped." | The last reading is more than half a minute old. The line underneath says when it came and what it said |
 
-If your choice on Night check cannot be read, every door and window counts until it can. In a house
-with nothing to count, the name of the house stands here instead.
+If your choice on Night check cannot be read, every door and window counts until it can. While the
+plugin restarts the page waits a minute for that choice before it does so. In a house with nothing to
+count, the name of the house stands here instead.
 
-**The line under the sentence.** How warm the house is on average, how warm it is outside, and how
-many radiators are heating. The average is of the rooms with a sensor of their own. It leaves out a
-temperature read at a radiator, a place out of doors, and a garage or a loft with no radiator. The
-temperature outside comes from your own weather station. While a fire's heater is on, the line says
-so and gives the watts (Broadlink RF 1.4.0 with a power meter).
+**The line under the sentence.** How warm the house is on average, how warm it is outside, and how many
+radiators are heating. The average is of the rooms with a sensor of their own. It leaves out a
+temperature read at a radiator, a place out of doors, and a garage or a loft with no radiator. In a
+house with thermostats and no radiators the line says whether the heating is running. The temperature
+outside comes from your own weather station. While a fire's heater is on, the line says so and gives the
+watts (Broadlink RF 1.4.0 with a power meter).
 
-**Things to look at.** A button such as "2 things to look at" opens a list in place. When all is well
-it is not there. The list holds devices reporting an error, errors in the Indigo log, cameras that
-have stopped answering, batteries running low (the same list as [Health](system-health.md), taken over
-the last two days) and anything Home Insights finds out of the ordinary. Most lines open the page that
-has the detail. When more than three things are open, all of them are here as well. The button is pale
-red when something in the list is open or has failed, and amber when it can all wait. The end of the
-list says what was checked, and what could not be checked just now. A battery list more than ten
-minutes old is not counted as checked, and a new one is asked for. "Not everything checked" means that
-nothing was found, but one of the checks could not be made.
+**Things to look at.** A button such as "2 things to look at" opens a list in place. When all is well it
+is not there. The list holds devices reporting an error or not answering, errors in the Indigo log,
+cameras that have stopped answering, batteries running low (the same list as [Health](system-health.md),
+taken over the last two days) and anything Home Insights finds out of the ordinary. Most lines open the
+page that has the detail. A room is out of the ordinary when it is 2.5 degrees or more from its usual
+temperature at this time of day, by the same sensor. It is not named when the heating was asked for the
+difference: while a Boost runs, while its radiator is held by hand, or while it is set to something
+other than its timetable's figure. When more than three things are open, all of them are here as well.
+The button is pale red when something in the list is open or has failed, or when a window or a door that
+counts, a lock, a radiator or a thing that must stay on does not answer. It is amber when it can all wait, as a
+low battery or a lamp out of reach can. The end of the list says what was checked and what could
+not be checked just now, and names a device that has only gone quiet, with no error from its plugin. A
+battery list more than ten minutes old is not counted as checked, and a new one is asked for. "Not
+everything checked" means that nothing was found, but one of the checks could not be made.
 
 **The picture at the top.** One camera, live where the connection is fast enough. It is the first
 camera marked for Home, unless you choose another, or no picture, under **Picture at the top of Home**
@@ -67,8 +76,8 @@ row of their own underneath. A tile can be:
 
 - **a device, a scene or a group of devices**, which acts as soon as you press it. A device's tile is red
   while its command is on its way. A few seconds later the page checks with the device, and puts the tile
-  right, with a note, if the command went nowhere. A tile that is on is pale blue. A group says how many
-  of its devices are on, such as "3 of 4 on",
+  right, with a note, if the command went nowhere. When the house refuses a press, the note says why. A
+  tile that is on is pale blue. A group says how many of its devices are on, such as "3 of 4 on",
 - **a door or a lock**, which shows its state and works it in the direction that state calls for. It is
   pale red when it is open or unlocked, and takes no press while it is moving,
 - **a reading**, which shows one value of a device. It is a display, not a button,
@@ -88,19 +97,27 @@ neither. When the battery holds more or less than it did at midnight, the card s
 It reads "Behind the grid today" when the day has cost more so far. Press it for [Cost](cost.md).
 
 **Coming up.** The next twenty-four hours in up to six lines: when the battery charges, sells and is
-full, with the price a unit, the next round of heating changes, sunrise or sunset with the sun that is
-forecast, and the best time to start the washing machine. A grid event, a Saving Session or a free hour
-is listed as soon as it is booked, with its day if it is further off. **Show all** on the heating line
-gives each radiator. The heating changes come from the timetables that the RAMSES ESP plugin reads, and
-the washing machine's time needs a [companion script](../how-it-works.md#companion-scripts), the
-Appliance Monitor plugin and SigenEnergyManager's solar forecast.
+full, with the price a unit, the next heating changes, sunrise or sunset with the sun that is forecast,
+and the best time to start the washing machine. A grid event, a Saving Session or a free hour is listed
+as soon as it is booked, with its day if it is further off. The heating line counts the rooms that
+change within four hours of the first and says when the last one does, "Heating changes in five rooms by 9pm.", and
+**Show all** gives each change with its time. It reads
+**Hide** while they are shown. The changes come from the timetables that the RAMSES ESP plugin reads.
+With the EvoHomeControl plugin, a radiator that somebody has set by hand, or that a Boost has warmed,
+changes when that is over. The washing machine's time needs a
+[companion script](../how-it-works.md#companion-scripts), the Appliance Monitor plugin and
+SigenEnergyManager's solar forecast.
 
 **Rooms.** A card for each room, the living room first and the rest from A to Z. It gives the
 temperature and up to two things worth saying, such as a light that is on, movement, heating, or a
-device that is not answering. "Quiet" means that there is nothing to say. A blue dot marks something
+device that is not answering. With none of those it says what else is on, such as "TV on" or "Washing
+Machine running". "Quiet" and "All off" mean that there is nothing to say. A blue dot marks something
 that is on. A temperature in grey was read at the radiator and not in the room. A card turns pale red
-for water found, a device that is not answering, or an open door or window that Night check counts. A
-door inside the house is only mentioned.
+for water found, a device in error, an unlocked door, an open door or window that Night check counts, an
+appliance that needs a look, or a thing that must stay on and is off, and when such a window or door, a
+lock, a radiator, a fridge, a freezer or a thing that must stay on does not answer. An open door that does
+not count is only mentioned, "Inside door open", and so is a lamp, a plug or a sensor that is just out of
+reach.
 
 **Cameras.** The other cameras marked for Home, two across on a phone and up to three across on a wider
 screen. Each has its name and what it is showing, such as "Live", "Picture 7 seconds old", "Picture
@@ -116,9 +133,10 @@ ten idle minutes. On a phone or a tablet **Use still pictures only on this devic
 on any connection. [This screen](menu.md#this-screen) has the same choice.
 
 **Car charger** (from 3.56.0, only when Indigo has a myenergi Zappi from the Zappi plugin). The
-charger's own status line, the power going into the car, the charge added and what the export guard is
-doing. It opens the Car charger card on the [Energy](energy.md) page. When the charger cannot be
-reached, or has not reported for ten minutes, it says which and shows no figures.
+charger's own status line, the power going into the car, the charge added, and whether the house
+battery is selling and the car waits for it. It opens the Car charger card on the [Energy](energy.md)
+page. When the charger cannot be reached, or has not reported for ten minutes, it says which and shows
+no figures.
 
 **Weather.** The temperature, the wind, the rain today, the humidity and the UV index from your own
 weather station, with the forecast's words for the day, today's range and the times of sunrise and
@@ -174,7 +192,7 @@ A part with nothing to show is left out, and what is left closes up.
 
 | Part | Source |
 |---|---|
-| Devices, rooms, favourites, doors, heating, car charger, what the cameras saw | Indigo REST `/v2/api`, through the shared delta cache |
+| Devices, rooms, favourites, doors, heating, car charger, what the cameras saw | Indigo's devices, in the device list that every page shares |
 | Which doors, windows and locks count | `nightCheck`, the choice saved on Night check |
 | Room list and membership | `rooms.json`, written by the plugin |
 | Weather | the weather station's own devices, and for the forecast `weather.json`, written by the plugin from OpenWeatherMap |
@@ -188,7 +206,10 @@ date from another year carries its year, and an alert six days old or more carri
 
 ## Refresh
 
-- Device summary every 3 s, and only for devices the `changedSince` endpoint says have moved.
+- Device summary every 3 s, in one request that brings only what has changed.
+- When you come from another page in the same tab, the favourites and the rooms show the readings that
+  it left, with their time, until the house answers (3.110.0). A favourite for a device, a group or a
+  scene takes a press meanwhile. The sentence, doors, windows and locks wait for the house.
 - Energy every 30 s, and the battery plan every 5 minutes.
 - Batteries, insights, the log watch and the choice made on Night check every 5 minutes. Camera health
   every minute.

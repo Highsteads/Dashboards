@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.109.4 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.110.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 29 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.109.4-5856d6" alt="Version 3.109.4">
+<img src="https://img.shields.io/badge/version-3.110.0-5856d6" alt="Version 3.110.0">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-29-0a84ff" alt="29 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -27,7 +27,7 @@ This plugin gives [Indigo](https://www.indigodomo.com) a set of web pages for yo
 
 - **Home** says at a glance whether the house is shut, how warm it is and whether anything needs a look, and has a camera and your favourite controls on the first screen. A tablet or a computer also says who is home.
 - **One way round on every page**: the same list of sections at the left on a computer and along the foot of the screen on a phone, the same colours with the same meaning, and a line that says whether the readings are live. There is a plain look and a glass one, and both follow the light or dark setting of your device.
-- **A page for every room**, built from your Indigo device folders, with lights, sockets, sensors, doors and cameras, and buttons that check the device really did what you asked.
+- **A page for every room**, built from your Indigo device folders, with its lights, heating, plugs, sensors, doors and cameras, and buttons that check the device really did what you asked.
 - **Live camera video** from IP cameras with a video stream, with priority for the camera you select, full screen and an all-camera grid. Slow connections use still pictures, and every tile says how fresh its picture is.
 - **The solar and battery picture, and what the house costs to run**, for anyone with a Sigenergy solar and battery system, through my free SigenEnergyManager plugin.
 - **Any day replayed** — presence, lights, doors and heating hour by hour, and a chart of anything Indigo has recorded, from the SQL Logger that comes with Indigo.
@@ -45,9 +45,9 @@ It needs Indigo 2025.2 and nothing else. Each of these adds to it, and a page th
 | Add this | And you get |
 |---|---|
 | **ffmpeg** and **go2rtc**, two free programs installed with Homebrew | The cameras. Both are needed |
-| The **SQL Logger** plugin, which comes with Indigo | The History page with its charts, the history on the meter pages, and the past days on the Plugs page |
+| The **SQL Logger** plugin, which comes with Indigo | The History page with its charts, the history of each meter and each radiator, and the past days on the Plugs page |
 | My free **SigenEnergyManager** plugin, for any Sigenergy solar and battery system | The Energy, Battery plan, Power flow, Cost and Savings pages, and the battery and solar on Home |
-| **EvoHomeControl** | The boost and summer bypass buttons on the Heating page. Temperatures and setpoints work with any thermostat |
+| **EvoHomeControl** | A boost, a bypass of the summer shut-off and a change that lasts for an hour, on the Heating page. Temperatures and settings work with any thermostat |
 | **UniFiHealth** 0.2.0 or later | The Wi-Fi pages |
 | The **Pushover** plugin and a Pushover user key | Alerts on your phone. Without it an alert can still go by email |
 | An **OpenWeatherMap** key | The day's forecast on Home, with its high and low, sunrise and sunset |
@@ -60,11 +60,11 @@ Twenty-five pages you use, plus four that hold the whole thing together (Every p
 | Page | What it is for |
 |---|---|
 | **[Home](docs/pages/hub.md)** | The front page: whether the house is shut, anything that needs a look, a camera, your favourites, what is coming up, every room and the battery, and on a tablet or a computer who is home |
-| **[Every page and This screen](docs/pages/menu.md)** | Every page in one list, every room, and the choices for the device in your hand |
-| **[Night check](docs/pages/nightcheck.md)** | Is the house shut? Every outside window and door, the locks and the garage, with the answer in one line |
+| **[Every page and This screen](docs/pages/menu.md)** | Every page in one list, every room live on one page, and the choices for the device in your hand |
+| **[Night check](docs/pages/nightcheck.md)** | Is the house shut? The answer in one line, what to do first if it is not, every outside window and door, the locks and the garage, and the lights still on |
 | **[Floor plan](docs/pages/floorplan.md)** | The house from above, each room coloured by its lights, open windows and doors, movement and temperature |
-| **[Room](docs/pages/room.md)** | One room end to end — lights and sockets with real controls, sensors, cameras and doors |
-| **[What's on](docs/pages/active.md)** | Everything that can be switched, across the whole house, with a control on every row and how much of it is on |
+| **[Room](docs/pages/room.md)** | One room: how it stands in a sentence, one button for its lights, then everything in it, with a switch for each thing that has one: lights, heating, windows and doors, TV and sound, plugs, sensors and cameras |
+| **[What's on](docs/pages/active.md)** | Which lights are on, what is drawing power, what must stay on, and everything else that can be switched, each in a group of its own |
 | **[Scenes](docs/pages/scenes.md)** | Every Indigo action group as a button, each saying what actually happened |
 | **[Energy](docs/pages/energy.md)** | The solar and battery picture. Needs SigenEnergyManager |
 | **[Cost](docs/pages/cost.md)** | What the house costs to run, day by day. Needs SigenEnergyManager |
@@ -75,7 +75,7 @@ Twenty-five pages you use, plus four that hold the whole thing together (Every p
 | **[Mains](docs/pages/mains.md)** | Every mains meter and how far each one disagrees with the others |
 | **[Meter](docs/pages/meter.md)** | One meter in detail — its live reading, its rank and its history |
 | **[History](docs/pages/timeline.md)** | A day replayed, presence night by night, a chart of anything recorded, and the house diary |
-| **[Heating](docs/pages/heating.md)** | Every heating zone, its temperature and its setpoint, with controls |
+| **[Heating](docs/pages/heating.md)** | Every radiator: how warm the room is, what it is meant to be and what comes next, with minus and plus to change it. Each has its history on a page of its own |
 | **[Cameras](docs/pages/cameras.md)** | Live video or fresh stills, selected view or full grid, and full screen |
 | **[Recordings](docs/pages/recordings.md)** | Play back what the cameras recorded, a day at a time. Needs a Synology running Surveillance Station |
 | **[Weather](docs/pages/ecowitt.md)** | The weather station in full |
@@ -84,7 +84,7 @@ Twenty-five pages you use, plus four that hold the whole thing together (Every p
 | **[Wi-Fi](docs/pages/wifi.md)** | Every access point and how hard it is working, with [a page for each one](docs/pages/wifi-ap.md). Needs UniFiHealth |
 | **[Alerts](docs/pages/alerts.md)** | The alert rules, how each one reaches you, and Indigo's recent errors |
 | **[Automation](docs/pages/automation.md)** | Every variable, schedule and trigger in plain lists, with a search box. Run or switch a schedule or trigger. Variables can be read but not changed |
-| **[Settings](docs/pages/settings.md)** | Favourites, links, cameras, rooms, scenes and security, set in the browser |
+| **[Settings](docs/pages/settings.md)** | Favourites, links, cameras, rooms, scenes, what must stay on and security, set in the browser |
 | **[Setup](docs/pages/setup.md)** and **[Guest](docs/pages/guest.md)** | Pairing a browser, and pairing a look-only guest device |
 
 ## Installing
@@ -106,11 +106,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.110.0** (23-Dec-2026) - **Rooms, Heating, What's on and Night check in the new look.** This is the second part of the new design. Each of these pages opens with one sentence that answers the question, such as "Five of twelve radiators are heating.", and leaves out a part with nothing in it. **Every room** is live now, with a tile for each room that gives its temperature where something measures it, what is on or open in it and, where there is a movement sensor, when somebody last moved there. A room's card counts what the room's own page does, so a fridge that needs a look, a door left unlocked or a thing that must stay on and is off now turns it red, there and on Home. **A room's own page** says how warm it is, what is on and what is open or not answering, and lists only what the room has, with the other rooms in a row at the top. **Heating** gives each radiator its temperatures by name: in the room, where the room has a sensor, at the radiator, and what it is meant to be. Then comes its next change, where there is a timetable. All the changes of the next twelve hours have a list of their own. A radiator's own page has today's timetable, its chart, and what changed and why. **What's on** lists the lights that are on, with one button to turn them all off, and then what is not answering, what is drawing power, what is always on, what is on and using nothing, and what is off. **Night check** opens with the same sentence as Home and puts what needs doing first, with a button where one can help. When a leak sensor finds water, that sentence says so before anything else. Four things work differently on these pages. The button for a room's lights turns them all off as soon as one of them is on, where it used to turn the rest on. Plus and minus on a radiator start from what the room is meant to be, not from the last figure sent to the valve. A lock says whether it is locked and has no switch, so work it from a door button on Home, which you add in Settings. What must stay on, such as a fridge or a network switch, has no switch in these lists either. Settings has a new list for these, Must stay on, filled in from the names of your devices, and you can tick and untick them. A press is solid red until the device shows it, and when the house refuses it, or nothing changes, the row says so. A press of plus or minus, a colour you choose, or the last move of a dimmer, is no longer lost when you leave the page or lock the phone within a second of it, and a press that comes just as the page moves under your finger is not taken for another control. Where a garage door or a gate opens on a short pulse from a relay, the plugin now switches the relay on and off again itself, so closing the page half way no longer leaves it on. The pages that show your devices open faster, above all away from home. On a line slowed to a weak mobile signal, Home's first tiles came after one second where they had taken three and a half. When you go from one page to another in the same tab, the next one fills in at once from the list of devices that the browser kept, and says "Checking" beside doors, windows and locks until the house has answered. Night check and Floor plan wait for the house. A door, a window or a garage that is shut now says "Shut" on every page, where some said "Closed". With the EvoHomeControl plugin, Home's next heating change no longer leaves out the radiators that the plugin is holding at a figure. Health lists what is not answering and since when. The Diary on History covers the whole of today, where it read only the last 500 lines of the log. After an update of the plugin, Settings and Alerts say so and wait for you, where they could load themselves again in the middle of a change. Every page but Settings says when config.js, the small file with your cameras, favourites and features, did not come, and asks for it again. Before, only Home did both. A page that a bad line breaks off half way says so too, and loads itself again. And a comma left out between two logins in IndigoSecrets.py no longer puts that line in the event log.
+
 **3.109.4** (23-Dec-2026) - **One slow answer no longer holds up everything else.** Indigo hands this plugin one request at a time, so while one is being waited for, every other page and alert waits too. A page whose figures are slow to come asks again each second, and each of those repeats was waited for as well. Now only the first is. With a battery manager that is slow for five seconds just as Energy opens, everything else was held up for four and a half of them, and is now held up for about a sixth of a second. A fault that comes between two questions now reaches the page as well: it could go on asking before, and never learn why.
 
 **3.109.3** (23-Dec-2026) - **A page waits for a slow battery manager instead of giving up on it.** When SigenEnergyManager took more than a moment to answer, the plugin told the page that the figures were on their way, but without the mark that makes a page wait. So Cost said "Nothing to show yet" and did not ask again for half a minute. The mark is there now, and a page with nothing on it yet waits up to 20 seconds for its first reading. With a battery manager that is slow for five seconds, Cost has its figures after 7 seconds where it took 30, and Energy after 7 where it took 11. One slow answer also holds up the other pages less: each such question used to hold the queue they all share for up to three quarters of a second, and now holds it for less than a fifth of a second. Plugs, Air and Savings are the same.
-
-**3.109.2** (23-Dec-2026) - **Home no longer calls a camera broken because nobody came up the drive in the night.** The list of things to look at says when a motion sensor or a camera has gone quiet. It shared out a sensor's usual day evenly over 24 hours, so one that watches a drive was said to be stuck or offline by four on most mornings. It now goes by what the sensor had usually noticed by the same time of day, and it speaks up only if the sensor had noticed something by then on every day it is compared with. Played over a fortnight of one house's records, 33 sensors, the old rule was wrong 129 times and the new one once. A busy sensor that really stops is still named, usually within a day. One that notices only a few things a day is not judged, because its silence says nothing. The line also counted each visit twice, once as it began and once as it ended, and counts it once now.
 
 ## Acknowledgements
 

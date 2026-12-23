@@ -1,22 +1,18 @@
 <!DOCTYPE html>
 <!--
   Filename:    nightcheck.html
-  Description: Night check (3.99.0): one page that answers "is the house
-               shut?". Every outside window and door, the locks and the garage
-               doors, each read from the same device poll as the room pages,
-               with the answer in one line at the top ("All shut", "Kitchen
-               Window is open"). A sensor that cannot be read says so, never
-               "shut". Which devices count is chosen on the page and kept in
-               the settings (key nightCheck, behind the API key); until then
-               every window and door sensor, lock and garage door counts.
-               Under that, the cameras' last sightings today, each a link to
-               the recording. nightcheck-view.js does the reading. The base
-               styles are copied from floorplan.html, as every page declares
-               its own layout.
-  Author:      CliveS & Claude Opus 5.5
-  Date:        15-12-2026
-  Version:     1.1 (15-12-2026, after review and live check: the chooser keeps its own revision
-               and every chosen device; house today; notes)
+  Description: Night check: is the house shut, and if not, what to do. Home's own
+               sentence at the top (HomeView.answer, so that the two can never
+               differ), then what needs doing with its control beside it, every
+               window, door, lock and garage door with when it last shut and when
+               it was heard from, the lights left on, who is at home, what the
+               house does until 7am and what the cameras saw. Which of them count
+               is chosen at the foot of the page and kept in the settings (key
+               nightCheck). What is asked and how old it is: doors-page.js. The
+               words: nightcheck-view.js and doors-view.js.
+  Author:      CliveS & Claude Opus 5.6
+  Date:        23-12-2026
+  Version:     2.0
 -->
 <html lang="en">
 <head>
@@ -35,259 +31,325 @@
     <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
     <title>Night check · Dashboards</title>
-<link rel="stylesheet" href="dashboards-theme.css">
-<link rel="stylesheet" href="dashboards-blocks.css">
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--page);color:var(--text);font-family:var(--font-ui);min-height:100vh}
+    <link rel="stylesheet" href="dashboards-theme.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
+    <style>
+body { margin: 0; text-wrap: pretty; }
+#night { column-gap: 20px; }
+/* Side by side where there is room, no line over either. */
+.n-two { overflow: hidden; }
+.n-two > .d-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); margin-top: -1px; }
+.n-two .d-row:first-child { border-top: 1px solid transparent; }
+.n-two > .d-list:has(> :last-child:nth-child(2n+3))::after { content: ""; margin-bottom: -1px; border-top: 1px solid var(--line); }
+@media (min-width: 700px) { #n-shut .d-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* A row's two sentences under each other: a later time moves nothing. */
+#n-shut .d-state { text-wrap: wrap; }
+@media (min-width: 700px) and (max-width: 1399px) { #n-shut .d-state { white-space: pre-line; } }
+/* No marks: many alike say nothing. */
+#n-shut .d-ico { display: none; }
+#n-shut .d-row { align-items: start; }
+#n-shut p { padding-bottom: 0; }
+#n-shut summary { padding-block: 0; }
+#n-shut .d-fold > .n-two { border-top: 1px solid var(--line); }
+#n-seen a { flex: 1; display: flex; align-items: center; gap: 12px; min-height: 44px; }
+#n-seen .d-row { min-height: 0; padding-block: 0; }
+#n-seen a > :first-child { min-width: 3.625rem; }
+#n-seen .dsh-icon { margin-left: auto; width: 16px; height: 16px; color: var(--text-2); }
+#n-choice p { margin-bottom: 12px; }
 
-/* the answer */
-.verdict{display:flex;align-items:center;gap:14px}
-.vicon{flex:none;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%}
-.vicon .dsh-icon{width:24px;height:24px}
-.vt{font-size:var(--t-figure);font-weight:600;line-height:1.214}
-.vs{margin-top:4px;max-width:720px;color:var(--text-2)}
-.verdict.good :is(.vicon,.vt){color:var(--good)}.verdict.good .vicon{background:var(--good-tint)}
-.verdict.warn :is(.vicon,.vt){color:var(--warn)}.verdict.warn .vicon{background:var(--warn-tint)}
-.verdict.bad :is(.vicon,.vt){color:var(--bad)}.verdict.bad .vicon{background:var(--bad-tint)}
+#chooser { scroll-margin-top: 16px; outline: none; }
+#chooser .d-pad > * + * { margin-top: 16px; }
+#chooser h3 { font-size: var(--t-body); font-weight: 600; }
+.n-ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); column-gap: 24px; }
+.n-ticks label { display: flex; align-items: center; gap: 12px; min-height: 44px; padding-block: 10px; border-top: 1px solid var(--line); cursor: pointer; }
+.n-ticks input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.n-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* what each one reads: its words stand on the heading's own two edges */
-.card h2{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:6px}
-.rows{list-style:none;margin-bottom:-8px}
-.rows li+li{border-top:1px solid var(--line)}
-.rows li>:is(a,div){display:flex;justify-content:space-between;gap:12px;padding:10px 0;color:inherit;text-decoration:none}
-.rows .rname{font-weight:600}
-.rows .rtext{text-align:right;color:var(--text-2)}
-.rows .open .rtext{color:var(--bad);font-weight:600}
-.rows .unknown .rtext{color:var(--warn);font-weight:600}
-.rows a .rtext{color:var(--accent-text)}
-@media (max-width:699px),(pointer:coarse){.rows li>a{padding:13px 0}}
-
-/* choosing what is counted */
-.d-btn{font-size:var(--t-body)}
-.note{max-width:720px;color:var(--text-2)}
-.note+.note,.note+.d-btn{margin-top:12px}
-.chooser{margin-top:12px}
-.card.chooser h3{margin:16px 0 4px;font-size:var(--t-body)}
-.ticks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));column-gap:24px}
-.ticks label{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 0;line-height:1.25;border-top:1px solid var(--line);cursor:pointer}
-.ticks input{flex:none;width:20px;height:20px;accent-color:var(--accent)}
-.ticks .gone{color:var(--text-2)}
-.chooser .d-fold{margin-top:8px}
-.chooser .d-fold>summary .dsh-icon{transform:rotate(-90deg)}   /* the "back" chevron, turned down and up */
-.chooser .d-fold[open]>summary .dsh-icon{transform:rotate(90deg)}
-.chooser .d-fold .note{margin-bottom:8px}
-.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-.saymsg:not(:empty){margin-top:12px}
-.saymsg.bad{color:var(--bad)}
-</style>
-<link rel="stylesheet" href="dashboards-chrome.css">
-<link rel="stylesheet" href="dashboards-bridge.css">
+/* A tablet: the short groups two by two. */
+@media (min-width: 700px) and (max-width: 959px) {
+    #night > :last-child { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+    #n-tonight { grid-area: 1 / 2 / span 2; }
+}
+@media (min-width: 960px) and (max-width: 1199px) {
+    #night { display: grid; gap: 28px 20px; }
+    #night > .d-stack { display: flex; grid-column: span 7; }
+    #night > :last-child { grid-column: span 5; }
+}
+    </style>
+    <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
-<body class="dn-narrow">
+<body>
 <nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
 <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-icons.js"></script>
 <script src="dashboards-nav.js"></script>
-<header class="topbar">
-    <div class="hdr-left"></div>
-    <div class="hdr-center">
-        <h1>Night check</h1>
-        <span class="topbar-status" id="freshness"></span>
+<main class="d-page" id="content">
+    <div class="d-wrap" id="page">
+        <div class="d-answer">
+            <div class="d-over d-s">Night check <span class="d-phone h-live" data-live><span data-dn-live></span></span></div>
+            <h1 id="ans-title" aria-live="polite"><span class="d-skel h-skel-title"></span></h1>
+            <p id="ans-line"><span class="d-skel h-skel-line"></span></p>
+        </div>
+        <div class="d-home" id="night">
+            <div class="d-stack">
+                <section id="n-first" hidden></section>
+                <section id="n-shut" hidden></section>
+                <section id="n-lights" hidden></section>
+            </div>
+            <div class="d-stack">
+                <section id="n-people" hidden></section>
+                <section id="n-tonight" hidden></section>
+                <section id="n-seen" hidden></section>
+                <section id="n-choice" hidden></section>
+            </div>
+        </div>
+        <section id="chooser" aria-label="What is counted" tabindex="-1" hidden></section>
     </div>
-    <div class="hdr-right"></div>
-</header>
-
-<main class="main">
-  <div id="content" class="bridge-stack"><p class="card">Reading the windows, doors and locks&hellip;</p></div>
-  <div id="chooser"></div>
 </main>
 
 <script src="dashboards-auth.js"></script>
 <script src="dashboards-ui.js"></script>
 <script src="dashboards-gate.js"></script>
 <script src="dashboard.js"></script>
-<script src="dashboards-action.js"></script>   <!-- DashAction.doorTile and truthy -->
-<script src="dashboards-controls.js"></script> <!-- DashTile: on/off and "cannot tell" -->
+<script src="dashboards-action.js"></script>
+<script src="dashboards-controls.js"></script>
+<script src="energy-calc.js"></script>
 <script src="nightcheck-view.js"></script>
+<script src="floorplan-view.js"></script>
+<script src="plan-view.js"></script>
+<script src="home-view.js"></script>
+<script src="doors-view.js"></script>
+<script src="doors-page.js"></script>
 <script>
-const POLL_INTERVAL_MS = 5000;            // as the room pages
-const SETUP_EVERY_MS   = 60000;           // the saved choice, in case another screen changed it
-
+"use strict";
+// A guest is not told which doors count, so this page is for a paired browser alone.
 if (!window.INDIGO_CONFIG || !window.INDIGO_CONFIG.apiKey) { location.href = "index.html"; }
 
-function esc(t) { return DashUI.esc(t); }
+const V = window.DoorsView, CFG = window.INDIGO_CONFIG || {};
+const esc = s => DashUI.esc(s), el = id => document.getElementById(id);
+const NEXT = DashIcons.svg("next", 16);
+const ROOMS_WAIT_MS = 3000;           // the first drawing waits so long for the list of rooms, which has the lights and the garage's opener
+const TONIGHT_WAIT_MS = 4000;         // and the second column for the plan, the weather and the heating, so that nothing in it moves
+const LIGHT_STAYS_MS = 10000;         // a light that has gone off keeps its row so long
+const phone = window.matchMedia ? matchMedia("(max-width: 699px)") : { matches: false };
 
-const STALE_AFTER_MS = 30000;             // six missed polls
-let _lastGood = 0;
-function setTs() {
-    _lastGood = Date.now();
-    markFreshness();
+let untimed = false;                  // a door that is shut has no time in today's record
+const lit = new Map();                // when each light was last seen on, for this visit
+const folds = {};                     // the folds that are open, for this visit
+
+const house = DoorsPage.open({ name: "_night", draw: render, choiceMs: 60000, wantsYesterday: () => untimed });
+
+// Nothing is drawn under a finger (DashUI.draw), so nothing goes from under one either.
+function put(id, html) {
+    const s = el(id);
+    if (DashUI.draw(s, html)) s.hidden = !html;
 }
-function markFreshness() {
-    if (!_lastGood) return;
-    const stale = Date.now() - _lastGood > STALE_AFTER_MS;
-    const down = window.DashGate && DashGate.reason && DashGate.reason() === "unreachable";
-    // The frame says it: "Live, 10:57pm", or the strip when readings stop.
-    if (window.DashNav) DashNav.live("page", { at: _lastGood, stale: stale, why: stale && down ? "unreachable" : "" });
-    // The verdict itself is withdrawn while the readings have stopped
-    // (review 16-12-2026), not only the status line.
-    if (stale !== STALE) { STALE = stale; render(); }
-    else if (stale) render();
+const part = (title, body, right) => `<header><h2>${esc(title)}</h2>${right || ""}</header>${body}`;
+const foldWord = name => (folds[name] ? "Hide them" : "Show them");
+document.addEventListener("toggle", e => {
+    const name = e.target.dataset && e.target.dataset.fold;
+    if (!name) return;
+    folds[name] = e.target.open;
+    const word = e.target.querySelector("[data-word]");
+    if (word) word.textContent = foldWord(name);
+}, true);
+
+/* ── what Tonight is made of ───────────────────────────────────────────
+   The same questions as Home asks, and what it keeps of the answers. */
+const got = { plan: null, status: null, statusAt: 0, forecast: null, laundry: null };
+const waits = new Set();
+function ask(name, everyMs, fn) {
+    waits.add(name);
+    DashUI.poll(async () => {
+        let ok = true;
+        try { await fn(); } catch (_) { ok = false; }       // what was read before still stands
+        waits.delete(name);
+        house.draw();
+        return ok;
+    }, everyMs);
 }
-let STALE = false;            // no good read for longer than STALE_AFTER_MS
-let FROM_CACHE = false;       // the last poll was the cached list of a stopped plugin
-setInterval(markFreshness, 5000);
-
-let DEVICES = null, SETUP = null, SETUP_ERR = "", REV = null, SETUP_READ = false;
-let CHOOSER_REV = null;   // the revision the open chooser's ticks came from
-
-async function loadSetup() {
-    try {
-        const r = await DashUI.message("nightCheck", {});
-        SETUP = (r && r.setup) || null;
-        SETUP_ERR = (r && r.error) || "";
-        REV = r ? r.rev : null;
-        SETUP_READ = true;
-        return true;
-    } catch (e) {
-        if (!SETUP_READ) SETUP_ERR = "the saved choice could not be read, so everything is counted for now";
-        return false;
+function askTonight() {
+    if (CFG.sigenAvailable !== false) {
+        ask("status", 60000, async () => { got.status = await DashUI.message("sigenApi", { path: "status", query: {} }, { pendingMs: 3000 }); got.statusAt = Date.now(); });
+        ask("plan", 5 * 60000, async () => { got.plan = await DashUI.message("sigenApi", { path: "plan", query: {} }, { pendingMs: 8000 }); });
+    }
+    ask("forecast", 10 * 60000, async () => {
+        if (!DashUI.wantsForecast()) return;
+        const r = await fetch("weather.json?t=" + Date.now(), { cache: "no-store", signal: DashUI.giveUp(8000) });
+        if (r.ok) got.forecast = HomeView.freshWeather(await r.json(), Date.now());
+    });
+    if ((CFG.scripts || {}).laundry) ask("laundry", 10 * 60000, async () => { got.laundry = await DashUI.message("laundryPlan"); });
+    if (CFG.heatingControls === true) {
+        ask("heating", 60000, async () => {
+            let r = null;
+            try { r = await DashUI.message("evoHomeStatus", {}); } finally { DashTile.zone.setStatus(r); }
+        });
     }
 }
 
-/* One writer: identical output touches nothing. */
-let _lastHtml = "";
-function paint(html) {
-    const host = document.getElementById("content");
-    if (!host || html === _lastHtml) return;
-    _lastHtml = html;
-    host.innerHTML = html;
+/* ── the rows ──────────────────────────────────────────────────────── */
+const whole = s => s.replace(/ /g, "\u00a0");               // a line turns before it, not inside
+const lowBattery = d => { const b = DashTile.battery(d); return b != null && b <= 20; };
+// One thing that needs seeing to, with what it can be pressed for. live false:
+// the readings have stopped, and an old one may not close a door.
+function firstRow(x, live) {
+    const o = { name: x.name, say: x.words, also: x.heard };
+    if (!live || x.key === "unknown") return DashTile.line({ name: x.name, words: x.words, also: x.heard, fault: true,
+        icon: x.key === "unknown" ? "warn" : x.kind === "locks" ? "lock" : x.kind === "garages" ? "garage" : /window/i.test(x.name) ? "window" : "door" });
+    if (x.kind === "locks") return DashTile.lock(x.d, o);
+    if (x.kind === "openings") return DashTile.opening(x.d, Object.assign(o, lowBattery(x.d) ? {} : { end: "" }));
+    const own = V.openerOf(x.id, house.rooms, CFG.favourites), when = x.sinceMs ? "Opened " + DashTile.words.at(x.sinceMs, Date.now()) + ". " : "";
+    return DashTile.door(own ? own.entry : { deviceId: x.id }, house.byId,
+        { name: x.name, room: own ? own.room : "", also: own ? when.replace(/\. $/, "") : when + "It cannot be closed from here: no opener is set up." });
 }
-
-const ICON = { good: "check", warn: "warn", bad: "alert" };
-const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-function rowsHtml(list, openKeys) {
-    return `<ul class="rows">` + list.map(x => {
-        const k = x.r.key, cls = openKeys.indexOf(k) >= 0 ? "open" : k === "unknown" ? "unknown" : "";
-        let text = x.r.words === "error" ? "reports an error" : x.r.words;
-        if (k === "open" && x.r.words === "open" && DashUI.openWords) text = DashUI.openWords(x.id);
-        return `<li class="${cls}"><div><span class="rname">${esc(x.name)}</span><span class="rtext">${esc(cap(text))}</span></div></li>`;
-    }).join("") + `</ul>`;
+// In the shared row's markup, by hand: its button opens the list on this page
+// and goes to no device.
+function goneRow(n) {
+    return `<li class="d-row d-fault"><span class="d-ico">${DashIcons.svg("warn")}</span><span class="d-txt"><span class="d-b">${n === 1 ? "A chosen sensor is gone" : n + " chosen sensors are gone"}</span>`
+        + `<span class="d-s d-bad">Perhaps swapped for a new one</span></span><button class="d-btn" type="button" id="choose-again" aria-label="Choose what is counted">Choose</button></li>`;
 }
-
-/* The house day's date and a time as the camera wrote it ("2026-12-15 18:20:54"). */
-function sightings() {
-    const out = [];
-    // The house's today, not the phone's (a phone abroad is in another day).
-    const today = (() => {
-        if (DashUI.serverNow) { try { return DashUI.serverNow(Date.now()).ymd; } catch (_) {} }
-        const d = new Date(), p = n => String(n).padStart(2, "0"); return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
-    })();
-    (DEVICES || []).forEach(d => {
-        if (!d || d.enabled === false || d.deviceTypeId !== "dahuaDetection") return;
-        const last = String((d.states || {}).lastDetection || "");
-        const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(last);
-        if (!m || m[1] !== today) return;
-        out.push({ name: d.name, day: m[1], hh: +m[2], mm: +m[3], ss: m[4], host: d.address || "", sort: m[2] + m[3] + m[4] });
-    });
-    out.sort((a, b) => b.sort.localeCompare(a.sort));
-    return out.slice(0, 6);
+function first(rows, live, then) {
+    const list = rows.first.map(x => firstRow(x, live)).join("") + (rows.gone ? goneRow(rows.gone) : "");
+    return list && part(live ? "Do this first" : "What needed doing" + then, `<ul class="d-card d-list">${list}</ul>`);
 }
-function clock(h, m) {
-    if (!m && h % 12 === 0) return h ? "noon" : "midnight";
-    const ap = h < 12 ? "am" : "pm", h12 = h % 12 || 12;
-    return h12 + (m ? ":" + String(m).padStart(2, "0") : "") + ap;
+function restRow(x) {
+    const says = x.heard ? x.words + ".\n" + whole(x.heard) : x.words;
+    if (x.kind === "openings") return DashTile.opening(x.d, Object.assign({ name: x.name, say: says }, lowBattery(x.d) ? {} : { end: "" }));
+    return DashTile.line({ name: x.name, words: says, icon: x.kind === "locks" ? "lock" : "garage", end: lowBattery(x.d) ? "Battery " + DashTile.battery(x.d) + "%" : "" });
+}
+function shut(rows, then) {
+    if (!rows.rest.length) return "";
+    const says = V.restWords(rows), list = `<ul class="d-list">${rows.rest.map(restRow).join("")}</ul>`, title = V.listTitle(rows) + then;
+    if (rows.rest.length < (phone.matches ? V.FOLD_FROM : V.FOLD_WIDE)) return part(title, `<div class="d-card n-two">${list}</div>`, says && `<span class="d-s d-dim">${esc(says)}</span>`);
+    return part(title, `<div class="d-card"><p class="d-pad">${esc(says)}.</p><details class="d-fold" data-fold="shut"${folds.shut ? " open" : ""}><summary class="d-pad">`
+        + `<span data-word>${foldWord("shut")}</span>${NEXT}</summary><div class="n-two">${list}</div></details></div>`);
+}
+function lights(devices, at, then) {
+    const order = house.roomList().map(r => r.name), now = Date.now();
+    const list = V.lightsOn(devices, house.rooms, order, at, id => now - (lit.get(id) || 0) < LIGHT_STAYS_MS);
+    if (!list.length) return "";
+    list.forEach(x => { if (x.on) lit.set(x.d.id, now); });
+    // One that has just gone off still counts: the button stays with its rows, and so do its words on one that did not go.
+    const can = list.filter(x => !DashTile.mustStayOn(x.d)), send = can.filter(x => x.on).map(x => x.d);
+    return part("Lights on" + then, `<div class="d-card n-two"><ul class="d-list">${list.map(x => DashTile.row(x.d, { icon: "bulb", name: x.name })).join("")}</ul></div>`,
+        can.length < 2 ? "" : DashTile.bulk({ key: "night:lights", send: send.map(d => d.id), look: send, want: false,
+            label: send.length === 1 ? "Turn this one off" : `Turn these ${send.length} off` }));
+}
+function tonight(devices, now) {
+    const t = V.tonight(HomeView.coming({ plan: got.plan, status: got.status, statusAtMs: got.statusAt,
+        forecast: got.forecast, devices, roomsJson: house.rooms, laundry: got.laundry }, now), now);
+    if (!t.lines.length) return "";
+    const items = t.lines.map(c => {
+        const fold = "tonight:" + c.say;
+        const says = !c.detail ? esc(c.say) : `<details data-fold="${esc(fold)}"${folds[fold] ? " open" : ""}><summary>${esc(c.say)} <span class="d-more-w">Show&nbsp;all</span><span class="d-less-w">Hide</span></summary><div>`
+            + c.detail.map(d => `<p>${esc(d.when)} ${esc(d.text)}</p>`).join("") + `</div></details>`;
+        return `<li><span class="d-dim">${esc(c.when)}</span><div>${says}</div></li>`;
+    }).join("");
+    return part(t.title, `<div class="d-card d-pad"><ul class="d-when d-s">${items}</ul></div>`, got.plan ? `<a class="d-more d-s" href="plan.html">Battery plan${NEXT}</a>` : "");
+}
+function seen(devices, now) {
+    const list = V.seenToday(devices, now, (window.CAMERA_CONFIG || {}).names);
+    return list.length ? part("Last seen by the cameras today", `<ul class="d-card d-list">` + list.map(s =>
+        `<li class="d-row"><a href="${esc(s.href)}"><span class="d-s d-dim">${esc(s.when)}</span><span>${esc(s.name)}</span>${NEXT}</a></li>`).join("") + `</ul>`) : "";
+}
+// Which of them count, why all of them do when they do, and the way to change it.
+function choice(chosen) {
+    const notes = [];
+    if (house.setupError) notes.push(`The saved choice could not be used (${house.setupError}), so everything is counted for now. Choose again to put it right.`);
+    else if (!house.choiceRead()) notes.push("The saved choice could not be read, so everything is counted for now.");
+    else if (!chosen) notes.push("Every window and door sensor, lock and garage door this page recognises is counted, because none have been chosen. "
+        + "Choose which ones are on the outside of the house, so an inside door or a freezer door is not counted. "
+        + "A door sensor the page does not recognise can be ticked from Other on/off sensors.");
+    return `<div${notes.length ? ' class="d-card d-pad"' : ""}>${notes.map(n => `<p>${esc(n)}</p>`).join("")}`
+        + `<button class="d-btn" type="button" id="choose-open">${chosen ? "Change what is counted" : "Choose what is counted"}</button></div>`;
 }
 
 function render() {
-    if (!DEVICES) return;
-    const res = NightCheckView.check(DEVICES, SETUP, _lastGood);   // judged as it was read, however long ago
-    const r = res.rows;
-    let v = res.verdict;
-    if (STALE || FROM_CACHE) {
-        const down = window.DashGate && DashGate.reason && DashGate.reason() === "unreachable";
-        // Said as the frame says it above: with its day, once that is not today.
-        v = NightCheckView.staleVerdict(v, _lastGood ? DashUI.ago(Date.now() - _lastGood, { words: true }) : "",
-                                        _lastGood && window.DashNav ? DashNav.clockWords(_lastGood) : "", down);
+    const devices = house.devices, now = Date.now();
+    if (!devices || (!house.rooms && !house.roomsMissed && now - house.bootAt < ROOMS_WAIT_MS)) { house.say(null); return false; }
+    const at = house.judgedAt(), weather = HomeView.weather(got.forecast, devices, now, house.lastGood());
+    const a = house.answer(house.roomList(), { weather }), live = a.kind !== "stopped", then = house.then(a);
+    house.say(V.nightAnswer(a));
+    if (a.kind === "waiting") return false;
+    DashAction.tick(devices);
+    DashTile.reading({ now: at });
+    const res = NightCheckView.check(devices, house.setup, at), rows = V.nightRows(res, devices, house.when, at, live);
+    untimed = rows.rest.some(x => x.kind === "openings" && !x.sinceMs);
+    put("n-first", first(rows, live, then));
+    put("n-shut", shut(rows, then));
+    put("n-lights", lights(devices, at, then));
+    if (!waits.size || now - house.bootAt > TONIGHT_WAIT_MS) {
+        const people = live ? HomeView.over(now, devices).people : "";
+        put("n-people", people && part("Who is at home", `<p class="d-card d-pad">${esc(people)}</p>`));
+        put("n-tonight", tonight(devices, now));
+        put("n-seen", seen(devices, now));
+        put("n-choice", choice(res.chosen));
     }
-    let html = `<section class="card"><div class="verdict ${v.level}" role="status" aria-live="polite">
-        ${ICON[v.level] ? `<div class="vicon">${DashIcons.svg(ICON[v.level])}</div>` : ""}
-        <div><div class="vt">${esc(v.title)}</div>${v.sub ? `<div class="vs">${esc(v.sub)}</div>` : ""}</div></div></section>`;
-    if (r.openings.length) html += `<section class="card"><h2>Windows and doors <span class="h2sub">${r.openings.length}</span></h2>${rowsHtml(r.openings, ["open"])}</section>`;
-    if (r.locks.length) html += `<section class="card"><h2>Locks</h2>${rowsHtml(r.locks, ["unlocked", "jammed"])}</section>`;
-    if (r.garages.length) html += `<section class="card"><h2>Garage</h2>${rowsHtml(r.garages, ["open"])}</section>`;
-    const seen = sightings();
-    if (seen.length) {
-        html += `<section class="card"><h2>Last seen by the cameras today</h2><ul class="rows">` + seen.map(s => {
-            const q = "recordings.html?" + (s.host ? "camera=" + encodeURIComponent(s.host) + "&" : "") +
-                      "date=" + s.day + "&seen=" + String(s.hh).padStart(2, "0") + ":" + String(s.mm).padStart(2, "0") + ":" + s.ss;
-            return `<li><a href="${esc(q)}"><span class="rname">${esc(s.name)}</span><span class="rtext">${esc(clock(s.hh, s.mm))}</span></a></li>`;
-        }).join("") + `</ul></section>`;
-    }
-    let note = "";
-    // A stored choice the server refused is said in words, and so is what
-    // the page does instead (review 16-12-2026). The read-failure text from
-    // loadSetup already says so.
-    if (SETUP_ERR) note += SETUP_READ
-        ? `<p class="note">The saved choice could not be used (${esc(SETUP_ERR)}), so everything is counted for now. Choose again to put it right.</p>`
-        : `<p class="note">${esc(cap(SETUP_ERR))}.</p>`;
-    if (!res.chosen && !SETUP_ERR) note += `<p class="note">Every window and door sensor, lock and garage door this page recognises is counted, because none have been chosen. Choose which ones are on the outside of the house, so an inside door or a freezer door is not counted. A door sensor the page does not recognise can be ticked from Other on/off sensors.</p>`;
-    if (res.missing.length) note += `<p class="note">${res.missing.length === 1 ? "One chosen device is" : res.missing.length + " chosen devices are"} no longer in the house, perhaps swapped for a new one. Choose again, ticking the new one.</p>`;
-    html += `<section${note ? ' class="card"' : ""}>${note}<button class="d-btn" type="button" id="choose-open">${res.chosen ? "Change what is counted" : "Choose what is counted"}</button></section>`;
-    paint(html);
+    // A column with nothing in it gives its place to the other.
+    document.querySelectorAll("#night > .d-stack").forEach(s => { s.hidden = !s.querySelector("section:not([hidden])"); });
+    DashAction.repaint();
+    return true;
 }
 
-/* The chooser lives outside #content, so the five-second repaint never
-   touches a tick being set. */
+/* ── choosing what is counted ──────────────────────────────────────────
+   Outside the part that is drawn again, so that no redraw touches a tick that
+   is being set. */
+let CHOOSER_REV = null, chooserFrom = "";    // the revision, and the choice, that the open list's ticks came from
+let opener = "choose-open";
+function showChooser(html) {
+    const box = el("chooser");
+    box.innerHTML = part("What is counted", `<div class="d-card d-pad">${html}</div>`);
+    box.hidden = false;
+    box.setAttribute("data-editing", "");     // no reload under somebody's ticks (dashboards-gate.js)
+    // It jumps where the reader has asked for less movement (F-208).
+    const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    box.focus({ preventScroll: true });
+    box.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+}
 async function openChooser() {
-    const box = document.getElementById("chooser");
-    if (!box || !DEVICES) return;
-    // Read the saved choice afresh, so the list starts from the store's own
-    // revision (review 16-12-2026): after a refusal the old one was reused
-    // until the minute's poll, and was refused again.
-    await loadSetup();
-    CHOOSER_REV = REV;
-    const all = NightCheckView.candidates(DEVICES);
-    const byId = new Map((DEVICES || []).map(d => [Number(d.id), d]));
-    const chosen = SETUP || { openings: [], locks: [], garages: [] };
-    const ticked = new Set(SETUP ? [].concat(chosen.openings, chosen.locks, chosen.garages).map(Number)
-                                 : [].concat(all.openings, all.locks, all.garages).map(d => Number(d.id)));
+    if (!house.devices) return;
+    // Read afresh, so that the list starts from the store's own revision: after
+    // a refusal the old one was used again, and was refused again.
+    const slow = setTimeout(() => showChooser(`<p role="status">Reading the saved choice\u2026</p>`), 500);
+    await house.askChoice();
+    clearTimeout(slow);
+    CHOOSER_REV = house.rev;
+    chooserFrom = JSON.stringify(house.setup);
+    const setup = house.setup, all = NightCheckView.candidates(house.devices);
+    const chosen = setup || { openings: [], locks: [], garages: [] };
+    const ticked = new Set((setup ? [].concat(chosen.openings, chosen.locks, chosen.garages) : [].concat(all.openings, all.locks, all.garages).map(d => d.id)).map(Number));
+    const tick = (kind, d, note) => `<label><input type="checkbox" data-kind="${kind}" value="${Number(d.id)}"${ticked.has(Number(d.id)) ? " checked" : ""}>`
+        + `<span>${esc(d.name)}${note ? `<span class="d-dim">${esc(note)}</span>` : ""}</span></label>`;
     // A chosen device the list would not offer (switched off, gone, or set
     // through Raw JSON) is shown too, ticked, so a save never drops it unseen.
     const group = (title, kind, list) => {
         const ids = new Set(list.map(d => Number(d.id)));
         const extra = (chosen[kind] || []).map(Number).filter(id => !ids.has(id)).map(id => {
-            const d = byId.get(id);
-            return { id, name: d ? d.name : "Device " + id, note: !d ? " (no longer in the house)" : d.enabled === false ? " (switched off in Indigo)" : "" };
+            const d = house.byId[id];
+            return tick(kind, d || { id, name: "Device " + id }, !d ? " (no longer in the house)" : d.enabled === false ? " (switched off in Indigo)" : "");
         });
-        const rows = list.map(d => ({ id: d.id, name: d.name, note: "" })).concat(extra);
-        return rows.length ? `<h3>${esc(title)}</h3><div class="ticks">` + rows.map(d =>
-            `<label><input type="checkbox" data-kind="${kind}" value="${d.id}"${ticked.has(Number(d.id)) ? " checked" : ""}><span>${esc(d.name)}${d.note ? `<span class="gone">${esc(d.note)}</span>` : ""}</span></label>`).join("") + `</div>` : "";
+        const rows = list.map(d => tick(kind, d)).concat(extra);
+        return rows.length ? `<h3>${esc(title)}</h3><div class="n-ticks">${rows.join("")}</div>` : "";
     };
-    // Every other on/off sensor, unticked unless already chosen, saved as a
-    // window or door when ticked (review 16-12-2026).
-    const chosenOpen = new Set((chosen.openings || []).map(Number));
-    const others = all.others.filter(d => !chosenOpen.has(Number(d.id)));
-    const otherRows = others.length ? `<details class="d-fold"><summary>Other on/off sensors (${others.length})${DashIcons.svg("back")}</summary>`
-        + `<p class="note">Not recognised as a window or door. Tick one only if it is a window or door sensor: it is then counted with the windows and doors.</p>`
-        + `<div class="ticks">` + others.map(d => `<label><input type="checkbox" data-kind="openings" value="${d.id}"><span>${esc(d.name)}</span></label>`).join("")
-        + `</div></details>` : "";
-    box.innerHTML = `<section class="card chooser"><h2>What is counted</h2>
-        <p class="note">Tick the windows and doors to the outside, the locks and the garage doors. Leave out inside doors and things like a freezer door. This is kept for every screen.</p>
-        ${group("Windows and doors", "openings", all.openings)}${otherRows}${group("Locks", "locks", all.locks)}${group("Garage doors", "garages", all.garages)}
-        <div class="btns"><button class="d-btn" type="button" id="choose-save">Save</button>
+    // Every other on/off sensor, unticked unless already chosen, and saved as a
+    // window or door when ticked.
+    const chosenOpen = new Set((chosen.openings || []).map(Number)), others = all.others.filter(d => !chosenOpen.has(Number(d.id)));
+    const more = others.length ? `<details class="d-fold"><summary>Other on/off sensors (${others.length})${NEXT}</summary>`
+        + `<p class="d-dim">Not recognised as a window or door. Tick one only if it is a window or door sensor: it is then counted with the windows and doors.</p>`
+        + `<div class="n-ticks">${others.map(d => tick("openings", d)).join("")}</div></details>` : "";
+    showChooser(`<p class="d-dim">Tick the windows and doors to the outside, the locks and the garage doors. Leave out inside doors and things like a freezer door. This is kept for every screen.</p>
+        ${group("Windows and doors", "openings", all.openings)}${more}${group("Locks", "locks", all.locks)}${group("Garage doors", "garages", all.garages)}
+        <div class="n-acts"><button class="d-btn" type="button" id="choose-save">Save</button>
         <button class="d-btn" type="button" id="choose-cancel">Cancel</button>
-        ${SETUP ? `<button class="d-btn" type="button" id="choose-reset">Count everything again</button>` : ""}</div>
-        <div class="saymsg" id="choose-msg" role="status"></div></section>`;
-    // It jumps where the reader has asked for less movement (F-208).
-    const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    box.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+        ${setup ? `<button class="d-btn" type="button" id="choose-reset">Count everything again</button>` : ""}</div>
+        <p id="choose-msg" role="status"></p>`);
 }
 // The list closes, and the keyboard goes back to the button that opened it.
 function closeChooser() {
-    document.getElementById("chooser").innerHTML = "";
-    const b = document.getElementById("choose-open");
+    el("chooser").innerHTML = "";
+    el("chooser").hidden = true;
+    el("chooser").removeAttribute("data-editing");
+    const b = el(opener) || el("choose-open");
     if (b) b.focus({ preventScroll: true });
 }
 // Why a save failed: the server's own words, or that no answer came.
@@ -297,78 +359,52 @@ function sayWhy(e) {
     return !m || /^HTTP\b|fetch|network|timed out|load failed/i.test(m) ? "no answer from the house" : m.replace(/\.$/, "");
 }
 async function saveChoice(setup) {
-    const msg = document.getElementById("choose-msg");
     const btns = Array.from(document.querySelectorAll("#chooser button"));
-    btns.forEach(b => b.disabled = true);
-    if (msg) { msg.className = "saymsg"; msg.textContent = "Saving\u2026"; }
+    const say = (words, bad) => { const m = el("choose-msg"); if (m) { m.className = bad ? "d-bad" : ""; m.textContent = words; } };
+    const sorry = words => { say("Not saved: " + words, true); btns.forEach(b => { b.disabled = false; }); };
+    btns.forEach(b => { b.disabled = true; });
+    say("Saving\u2026");
+    // The saved choice has never been read, so there is no revision to save
+    // against: say so rather than blame another screen. Read only now, and other
+    // than what the list was made from, it would be written over unseen.
     if (CHOOSER_REV == null) {
-        // The saved choice has never been read, so there is no revision to
-        // save against: say so rather than blame another screen.
-        if (await loadSetup()) CHOOSER_REV = REV;
-        if (CHOOSER_REV == null) {
-            if (msg) { msg.className = "saymsg bad"; msg.textContent = "Not saved: the saved choice has not been read yet. Try again in a moment."; }
-            btns.forEach(b => b.disabled = false);
-            return;
-        }
+        if (!await house.askChoice()) return sorry("the saved choice has not been read yet. Try again in a moment.");
+        if (JSON.stringify(house.setup) !== chooserFrom) return sorry("this list was opened before the saved choice was read. Press Cancel, then open the list again.");
+        CHOOSER_REV = house.rev;
     }
     try {
         const r = await DashUI.message("saveNightCheck", { setup: setup, rev: CHOOSER_REV });
-        if (r && r.ok) {
-            SETUP = r.setup || null; REV = r.rev; SETUP_ERR = "";
-            _lastHtml = ""; render();
-            closeChooser();
-            return;
-        }
-        throw new Error((r && r.error) || "the plugin did not say why");
+        if (!r || !r.ok) throw new Error((r && r.error) || "the plugin did not say why");
+        house.took({ setup: r.setup, rev: r.rev });
+        house.draw();
+        closeChooser();
     } catch (e) {
-        const stale = (e && (e.status === 409 || /changed since this page was opened/.test(e.message || "")));
-        if (stale) {
-            // Read the choice again now, so opening the list again works at
-            // once (review 16-12-2026), and redraw the page under it.
-            await loadSetup();
-            _lastHtml = ""; render();
-        }
-        if (msg) { msg.className = "saymsg bad"; msg.textContent = stale
-            ? "Not saved: another screen changed the choice since this list was opened. Press Cancel, then open the list again."
-            : "Not saved: " + sayWhy(e) + "."; }
-        btns.forEach(b => b.disabled = false);
+        const changed = e && (e.status === 409 || /changed since this page was opened/.test(e.message || ""));
+        // Read the choice again now, so that opening the list again works at once.
+        if (changed) await house.askChoice();
+        sorry(changed ? "another screen changed the choice since this list was opened. Press Cancel, then open the list again." : sayWhy(e) + ".");
     }
 }
 document.addEventListener("click", ev => {
-    const t = ev.target;
-    if (!t || !t.id) return;
-    if (t.id === "choose-open") openChooser();
-    else if (t.id === "choose-cancel") closeChooser();
-    else if (t.id === "choose-reset") saveChoice(null);
-    else if (t.id === "choose-save") {
+    const id = ev.target && ev.target.id;
+    if (id === "choose-open" || id === "choose-again") { opener = id; openChooser(); }
+    else if (id === "choose-cancel") closeChooser();
+    else if (id === "choose-reset") saveChoice(null);
+    else if (id === "choose-save") {
         const setup = { openings: [], locks: [], garages: [] };
-        document.querySelectorAll("#chooser input[type=checkbox]:checked").forEach(cb => {
-            setup[cb.dataset.kind].push(Number(cb.value));
-        });
+        document.querySelectorAll("#chooser input[type=checkbox]:checked").forEach(cb => { setup[cb.dataset.kind].push(Number(cb.value)); });
         saveChoice(setup);
     }
 });
 
-async function start() {
-    await loadSetup();
-    DashUI.poll(async () => { await loadSetup(); render(); }, SETUP_EVERY_MS);
-    const indigo = new IndigoAPI();
-    DashTile.bind(indigo);
-    const auth = DashUI.authStrikes();
-    indigo.onAuthFailure(auth.fail);
-    // A list served from the cache while the plugin is down comes to onErr
-    // (dashboard.js observeAll): the verdict is withdrawn at once then, not
-    // after the status line's wait (review 16-12-2026).
-    indigo.observeAll(d => { DEVICES = d; render(); }, POLL_INTERVAL_MS,
-        e => {
-            if (e && e.fromCache && !FROM_CACHE) { FROM_CACHE = true; render(); }
-            else if (!DEVICES) paint('<p class="card">Cannot reach the house yet. Trying again.</p>');
-        },
-        () => { auth.ok(); FROM_CACHE = false; setTs(); render(); });
+if (CFG.apiKey) {
+    house.start();
+    askTonight();
+    [ROOMS_WAIT_MS, TONIGHT_WAIT_MS].forEach(ms => setTimeout(house.draw, ms + 50));
 }
-start();
 </script>
 <script src="a11y.js"></script>
 <script src="standalone-nav.js"></script>
+<i id="whole" hidden></i>
 </body>
 </html>

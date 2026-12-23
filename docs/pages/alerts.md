@@ -122,8 +122,8 @@ device or variable it hands the plugin, so nothing is polled and an on-then-off 
 seconds is two alerts rather than none. A rule's wait, and an alert kept back by its hours, are
 looked at every five seconds. The rule list and its "now" column refresh every 15 s while
 this page is on screen. Pages with Browser rules to raise ask for new firings every 5 s (every 30 s
-while no rule wants the browser), one tab at a time. A firing two tabs both see is raised once. The
-log-error card refreshes every five minutes.
+while no rule wants the browser), one tab at a time, and only on a secure address with the permission
+given. A firing two tabs both see is raised once. The log-error card refreshes every five minutes.
 
 ## What you can do here
 

@@ -29,9 +29,6 @@
     <link rel="stylesheet" href="dashboards-blocks.css">
     <style>
         body { margin: 0; background: var(--wall) fixed var(--page); color: var(--text); text-wrap: pretty; }
-        /* dashboards-chrome.css: room for list and bar. */
-        :where(#content) { padding: 28px 36px 40px; }
-        @media (max-width: 699px) { :where(#content) { padding: max(16px, env(safe-area-inset-top)) 16px 40px; } }
         /* A wall screen: the whole width. */
         @media (min-width: 1900px) { html body[data-page="home"] { --page-w: 2240px; } }
 
@@ -43,6 +40,7 @@
             .d-when details summary { padding: 13px 0; margin: -13px 0; }
         }
         #s-weather .h-kvs { margin-top: 8px; }
+        #s-weather .d-card > .d-s { display: block; }
         #charger-card .big { margin-bottom: 8px; }
 
         /* The picture at the top: the strip's tile, whole but on a phone. */
@@ -53,17 +51,21 @@
         #peek > span > * { margin: 0; }
         #peek.h-old b { color: inherit; }
         #peek.h-old .h-seen { color: var(--bad); }
-        #home .d-tiles, #cameras-mosaic { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        #favourites .d-tiles, #cameras-mosaic { grid-template-columns: repeat(3, minmax(0, 1fr)); }
         #cameras-mosaic:is([data-n="1"], [data-n="2"], [data-n="4"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
         #top3 { column-gap: 12px; } #card-money { text-wrap: wrap; }
-        .d-room .d-dim > span { display: inline-block; }
 
         /* Two columns; on a wall screen the plan between. */
         @media (min-width: 960px) {
             #home { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 28px 12px; }
             #home > .d-stack { display: flex; grid-column: span 6; }
             #home.h-one > .d-stack { grid-column: 1 / -1; }
+        }
+        @media (min-width: 1200px) {
+            /* The answer may grow; the two cards beside it keep their own height. */
+            #top3:not(:has(#peek)) { grid-template-rows: auto 1fr; row-gap: 0; }
+            #top3:not(:has(#peek)) > .d-answer { grid-row: 1 / span 2; }
         }
         @media (min-width: 1900px) {
             #home.d-has-plan > :first-child, #top3.h-plan > .d-answer { grid-column: span 5; }
@@ -76,8 +78,8 @@
         @media (max-width: 699px) {
             #home, #home > .d-stack { display: contents; }
             #home > .d-stack > * { grid-column: 1 / -1; min-width: 0; }
-            #favourites { order: 1; } .d-tiles + .d-tiles { margin: 0; }
-            #home .d-state { hyphenate-limit-chars: 10; -webkit-hyphenate-limit-before: 7; }
+            #favourites { order: 1; grid-column: 1 / -1; min-width: 0; } .d-tiles + .d-tiles { margin: 0; }
+            #page .d-state { hyphenate-limit-chars: 10; -webkit-hyphenate-limit-before: 7; }
             #s-coming { order: 3; } #s-rooms { order: 4; } #s-cams { order: 5; }
             #charger-row { order: 6; } #s-weather { order: 7; } #s-earlier { order: 8; }
             #peek .home-cam-frame { aspect-ratio: 5 / 2; }
@@ -154,6 +156,9 @@
     let _lastUpdate = 0;
     let _lastDevices = null;
     let _fromCache = false;
+    // The list that the last page in this tab left, until the house has
+    // answered (3.110.0), and what draws from it (IndigoAPI.firstFromKept).
+    let _keptList = null, _first = null;
     // 3.46.0: says "Out of date" when loadSummary has brought nothing back for
     // ten polls (DashUI.liveness).
     const _liveness = DashUI.liveness({ staleAfterMs: 30000 });
@@ -320,6 +325,9 @@
 
     // Idempotent: the upgrade path can call it without stacking intervals.
     let _heavyTimers = [];
+    // The favourites and the rooms come first: timing the line fetches twelve
+    // pictures, and on a slow one those stood in their way (F-022).
+    let _firstTiles = Promise.resolve();
     // Only the camera strip needs the measured class, so boot asks for the
     // rest at once (noStripYet) and _goFull adds the strip.
     function startHeavyRefreshers(noStripYet) {
@@ -334,14 +342,13 @@
         }
         if (!noStripYet && !startHeavyRefreshers.strip) {
             startHeavyRefreshers.strip = true;
-            renderCamerasOnce().catch(e => console.warn("camera strip", e));
+            _firstTiles.then(renderCamerasOnce).catch(e => console.warn("camera strip", e));
         }
     }
     async function bootCommandCentre() {
         // The settings file failed to load: say so and try again (F-196), or
         // the page would be a smaller dashboard with no favourites or cameras.
-        if (window.INDIGO_CONFIG_MISSING) retrySettingsFile();
-        else try { sessionStorage.removeItem("dash_config_tries"); } catch (_) { /* private mode */ }
+        if (window.INDIGO_CONFIG_MISSING) settingsFileNote();
         let _sigenOff = false;
         try { _sigenOff = applySigenAvailability(); }
         catch (e) { console.warn("sigen availability", e); }
@@ -352,7 +359,7 @@
         // order that the page is read: the devices, which the sentence, the
         // favourites and the rooms wait for, then the picture, then the rest.
         setupFavourites();          // one-time delegated click handler for fav tiles
-        loadSummary();
+        _firstTiles = Promise.race([loadSummary(), new Promise(go => setTimeout(go, 8000))]);
         renderPeek().catch(e => console.warn("picture", e));
         loadRooms().then(ok => { if (ok) renderAll(); });
         if (window.DashGate) { try { await DashGate.check(); } catch (_) { /* it says so itself */ } }
@@ -369,6 +376,10 @@
             keepAsking("savings", _refreshSavingsTile, 15);
         }
         if (((window.INDIGO_CONFIG || {}).scripts || {}).laundry) keepAsking("laundry", _refreshLaundry, 10);
+        if ((window.INDIGO_CONFIG || {}).heatingControls === true && !GUEST) {
+            _refreshHeating();
+            setInterval(_refreshHeating, 60 * 1000);
+        }
         // Low batteries. Not one of the heavy refreshers: the lean hub away
         // from home needs it too.
         _refreshBatteries();
@@ -402,18 +413,16 @@
         // fixed 3 s beat used to stack overlapping getDevices calls.
         setInterval(loadSummary, POLL_INTERVAL_MS);
     }
-    function retrySettingsFile() {
+    // dashboards-auth.js tries for it again, as on every page. Here are the
+    // words and the place, since Home has no head for its note to stand in.
+    function settingsFileNote() {
         const note = document.getElementById("reflector-note");
-        let tries = 0;
-        try { tries = Number(sessionStorage.getItem("dash_config_tries")) || 0; } catch (_) { /* private mode */ }
-        note.textContent = "The settings file could not be loaded, so favourites and cameras are missing."
-            + (tries < 3 ? " Trying again." : " Reload the page to try again.");
         note._kept = true;
         show(note, true);
-        if (tries < 3) {
-            try { sessionStorage.setItem("dash_config_tries", String(tries + 1)); } catch (_) { return; }
-            setTimeout(() => location.reload(), 10000);
-        }
+        DashSettingsFile.again(trying => {
+            note.textContent = "The settings file could not be loaded, so favourites and cameras are missing."
+                + (trying ? " Trying again." : " Reload the page to try again.");
+        });
     }
 
     // What the page draws before the first reading: favourites from the
@@ -442,6 +451,7 @@
     // while the plugin gave no answer.
     const _again = {};
     function askAgain(fn, ms) { clearTimeout(_again[fn.name]); _again[fn.name] = setTimeout(fn, ms); }
+    function gateSays(why) { return !!(window.DashGate && DashGate.reason && DashGate.reason() === why); }
     async function _refreshNightSetup() {
         if (document.hidden || GUEST) return;
         _nightAsked = _nightAsked || Date.now();
@@ -452,10 +462,22 @@
             if (NIGHT_READ) { try { localStorage.setItem(NIGHT_KEPT, JSON.stringify({ setup: NIGHT_SETUP })); } catch (_) { /* private mode */ } }
         } catch (_) {
             if (NIGHT_READ) return;            // the choice read before still stands
+            // The plugin is being restarted: the answer is late, not refused. A
+            // minute of that at most, or a stopped plugin would hide an open door.
+            if (gateSays("stopped") && Date.now() - _bootAt < 60000) { _nightAsked = Date.now(); return askAgain(_refreshNightSetup, 2000); }
             NIGHT_READ = false;
             askAgain(_refreshNightSetup, 15000);
         }
         renderAll();
+    }
+    // Which rooms somebody has set by hand, and whether a Boost runs: the next
+    // change of a radiator waits for either to end. No answer: the timetable.
+    async function _refreshHeating() {
+        if (document.hidden) return;
+        let r = null;
+        try { r = await DashUI.message("evoHomeStatus", {}); } catch (_) { /* the timetable alone */ }
+        DashTile.zone.setStatus(r);
+        renderAttention();
     }
     // Until the choice is known (for four seconds at most) no door is called
     // open that may only be a cupboard's. If it cannot be had they all count,
@@ -572,7 +594,10 @@
         // would only say that the readings have stopped, and still say so in
         // the first second after the page is shown again.
         if (document.hidden && _lastUpdate) return;
-        devices = devices || _lastDevices;
+        DashUI.drawing(() => renderParts(devices || _lastDevices));
+    }
+    function renderParts(devices) {
+        if (!devices && _keptList) part("kept", renderKept);
         const nowMs = Date.now();
         const sigenOff = (window.INDIGO_CONFIG || {}).sigenAvailable === false;
         // Worked out while the reading is fresh, and kept after that: judged by
@@ -588,7 +613,7 @@
         // 8:20pm" (F-001). A lock that reads "Locked" is taken to be locked.
         const then = answer.kind === "stopped" && _lastUpdate ? " " + HomeView.atWords(_lastUpdate, nowMs) : "";
         if (devices && !awaiting("devices", "forecast")) part("weather drawn", () => renderWeather(weather, then));
-        part("rooms drawn", () => renderRooms(rooms, then));
+        if (devices || !_keptList) part("rooms drawn", () => renderRooms(rooms, then));
         part("things", () => renderThings(devices, answer, nowMs, rooms));
         if (!awaiting("status")) part("notice", () => renderBanner(nowMs));
         if (!sigenOff) {
@@ -618,8 +643,8 @@
             answer.style.minHeight = !_lastUpdate && kept.startsWith(key) ? parseInt(kept.slice(key.length), 10) + "px" : "";
             if (_lastUpdate && kept !== key + answer.offsetHeight) localStorage.setItem(ANSWER_KEPT, key + answer.offsetHeight);
         } catch (_) { /* a private window: they move, and are guarded below */ }
-        const box = host.getBoundingClientRect(), at = [box.top + window.scrollY, box.bottom + window.scrollY];
-        if (_favAt && at.some((y, i) => Math.abs(y - _favAt[i]) > 4)) _favMoved = Date.now();
+        const at = host.getBoundingClientRect().top + window.scrollY;      // its foot moves when a tile below gets a line, and nothing above it does
+        if (_favAt != null && Math.abs(at - _favAt) > 4) _favMoved = Date.now();
         _favAt = at;
     }
 
@@ -628,10 +653,21 @@
     // for five seconds, with the time of its reading beside it, before it says
     // that it cannot tell.
     let _answerSaid = null;
+    // The favourites and the rooms as they were a page ago. The sentence and
+    // the cards that judge wait for a reading, and nothing is said of a door, a
+    // window or a lock: nobody has looked at them since.
+    function renderKept() {
+        const k = HomeView.unopened(_keptList, ROOMS);
+        const rooms = ROOMS ? HomeView.rooms(k.devices, k.roomsJson,
+            { nowMs: _keptList.readAt, notRoomTemp: (window.INDIGO_CONFIG || {}).notRoomTemp || [] }) : [];
+        if (ROOMS) renderRooms(rooms, "");
+        renderFavouritesCard(_keptList, rooms, "");
+        favPlace();
+    }
     function renderAnswer(devices, rooms, weather, nowMs) {
         const a = HomeView.answer(Object.assign({ devices, lastGoodMs: _lastUpdate, fromCache: _fromCache,
                                     lastVerdict: _answerSaid && _answerSaid.verdict, openedMs: Math.max(_bootAt, _backAt),
-                                    down: !!(window.DashGate && DashGate.reason && DashGate.reason() === "unreachable"), nowMs }, nightChoice(nowMs)),
+                                    down: gateSays("unreachable"), restarting: gateSays("stopped"), nowMs }, nightChoice(nowMs)),
                                   { siteName: (window.INDIGO_CONFIG || {}).siteName || "Home",
                                     rooms, weather, devices: devices || [], roomsJson: ROOMS });
         const stands = a.kind === "stopped" && _answerSaid && nowMs - _backAt < BACK_WAIT_MS;
@@ -643,6 +679,7 @@
         if (a.kind !== "waiting") {
             _answerSaid = a;
             put(document.getElementById("ans-title"), escapeAttr(a.title));
+            document.getElementById("ans-title").setAttribute("href", a.href);
             put(document.getElementById("ans-line"), a.line.map(s => s.b ? `<b>${escapeAttr(s.t)}</b>` : escapeAttr(s.t)).join(""));
         }
         return a;
@@ -723,22 +760,12 @@
         layoutTop();
     }
 
-    // "Front door and garage lights on", "18° and 19° at radiators": the last word is not left on a line alone.
-    const keepOn = text => text.replace(/\b(\d+) (?=[a-z]+ on$)/, "$1\u00a0").replace(/ (on|radiators)$/, "\u00a0$1");
     function renderRooms(rooms, then) {
         if (!ROOMS) {
             return fill("s-rooms", _roomsFails >= 2 ? sectionHtml("Rooms", `<p class="d-s d-bad">Could not read the room list. Trying again.</p>`) : "");
         }
         if (!rooms.length) return fill("s-rooms", "");
-        const cards = rooms.map(r => {
-            // Each thing said is kept whole where the line turns, the dot with the first.
-            const words = r.states.map((s, i) => `<span>${r.on && !i ? `<i class="d-mark"></i>` : ""}`
-                + (s.tone === "bad" ? `<span class="d-bad">${escapeAttr(s.text)}</span>` : escapeAttr(keepOn(s.text)))
-                + `${i < r.states.length - 1 ? "," : ""}</span>`).join(" ");
-            return `<a class="d-card d-room${r.fault ? " d-fault" : ""}" href="${escapeAttr(r.href)}"><span><span class="d-b d-s">${escapeAttr(r.name)}</span><span class="d-s d-dim">${words}</span></span>`
-                // Grey: read at the radiator, not in the room. Said for who cannot see grey, where the words do not say it.
-                + (r.tempText ? `<span class="d-t d-big${r.marked ? ` d-dim" title="Read at the radiator, not in the room` : ""}">${escapeAttr(r.tempText)}${r.marked && !r.saysRadiator ? `<span class="sr-only"> at the radiator</span>` : ""}</span>` : "") + `</a>`;
-        }).join("");
+        const cards = rooms.map(r => HomeView.roomTile(r)).join("");
         fill("s-rooms", sectionHtml("Rooms" + (then || ""), `<div class="d-rooms">${cards}</div>`, moreLink("Every room", "menu.html?g=rooms")));
     }
 
@@ -781,7 +808,7 @@
                                        devices, roomsJson: ROOMS, laundry: LAUNDRY }, nowMs);
         if (!list.length) return fill("s-coming", "");
         const items = list.map(c => {
-            const detail = !c.detail ? "" : `<details><summary>${escapeAttr(c.say)} <span>Show&nbsp;all</span></summary><div>`
+            const detail = !c.detail ? "" : `<details><summary>${escapeAttr(c.say)} <span class="d-more-w">Show&nbsp;all</span><span class="d-less-w">Hide</span></summary><div>`
                 + c.detail.map(d => `<p>${escapeAttr(d.when)} ${escapeAttr(d.text)}</p>`).join("") + `</div></details>`;
             return `<li><span class="d-dim">${escapeAttr(c.when)}</span><div>${detail || escapeAttr(c.say)}</div></li>`;
         }).join("");
@@ -1395,6 +1422,38 @@
             answer.insertAdjacentElement("afterend", peek);
         }
     }
+    // Under 960 px Home is one list, in an order of its own (the sheet's `order`),
+    // and on a phone the favourites come before the two figures. The parts whose
+    // turn is another there are moved as well, so that the Tab key and a screen
+    // reader follow the eye. None of them holds a live picture: a move would
+    // start that again.
+    const PHONE_MQ = "(max-width: 699px)";
+    function placeParts() {
+        placePeek();
+        const is = q => !!(window.matchMedia && window.matchMedia(q).matches), el = id => document.getElementById(id);
+        const stacks = document.querySelectorAll ? document.querySelectorAll("#home > .d-stack") : [];
+        const [top, peek, favs, coming, power, earlier] = ["top3", "peek", "favourites", "s-coming", "s-power", "s-earlier"].map(el);
+        if (stacks.length < 2 || !top || !peek || !favs || !coming || !power || !earlier) return;
+        const left = stacks[0], right = stacks[stacks.length - 1];
+        // `before` null: to the end. A part already in its place is left alone.
+        const move = (part, parent, before) => {
+            if (part.parentNode === parent && part.nextElementSibling === before) return;
+            const at = document.activeElement, held = at && part.contains(at);
+            parent.insertBefore(part, before);
+            if (held) at.focus({ preventScroll: true });
+        };
+        if (is(PHONE_MQ)) move(favs, top, el("card-battery"));
+        else move(favs, left, Array.from(left.children).find(c => c !== favs) || null);
+        if (is(COLUMNS_MQ)) {
+            move(power, right, el("charger-row"));
+            move(coming, right, power);
+            move(earlier, left, null);
+        } else {
+            move(coming, left, el("s-rooms"));
+            move(power, left, coming);
+            move(earlier, right, null);
+        }
+    }
     // A column with nothing to show gives its room to the other.
     function layoutColumns() {
         const home = document.getElementById("home");
@@ -1464,7 +1523,7 @@
         const peek = document.getElementById("peek");
         if (!peek) return;
         const host = pictureHost();
-        placePeek();
+        placeParts();
         show(peek, !!host);
         layoutColumns();
         if (!host) return;
@@ -1483,9 +1542,9 @@
         _hubRun(peek, _stripPats.imagePattern);
     }
     if (window.matchMedia) {
-        [COLUMNS_MQ, LOW_MQ].forEach(q => {
+        [COLUMNS_MQ, LOW_MQ, PHONE_MQ].forEach(q => {
             const mq = window.matchMedia(q);
-            if (mq.addEventListener) mq.addEventListener("change", () => { placePeek(); layoutColumns(); });
+            if (mq.addEventListener) mq.addEventListener("change", () => { placeParts(); layoutColumns(); });
         });
     }
 
@@ -1503,6 +1562,14 @@
                   : (d.enabled === false ? "disabled" : String(d.errorState || "").trim() ? "error" : "");
         return why ? why.charAt(0).toUpperCase() + why.slice(1) : "";
     }
+    /* As its own row on a room's page: what is only out of reach can wait, and
+       what its plugin does not count, or is disabled in Indigo, is no fault. */
+    const deadCls = d => {
+        const q = DashTile.quiet(d, _lastUpdate) || {}, id = Number((d || {}).id);
+        const grave = q.why !== "disabled" && !!d && (DashTile.mustStayOn(d) || DashTile.isLock(d) || /Thermostat/.test(String(d.class || ""))
+            || (NIGHT_READ && NightCheckView.check([d], NIGHT_SETUP).rows.openings.some(r => Number(r.id) === id)));
+        return " off-line" + (grave || (q.fault && !q.later) ? " d-fault" : q.fault ? " d-later" : "");
+    };
 
     // ── Favourites (v2.10.0): one-tap tiles at the top of the hub ─────
     // Driven by window.INDIGO_CONFIG.favourites (published in config.js):
@@ -1610,19 +1677,6 @@
             + `</span></${tag}>`;
     }
 
-    // What a press asked for, held for a moment so that a poll which has not
-    // caught up cannot flick the tile back (F-016). Shorter than the four
-    // seconds that DashTile goes on looking for the device to say so.
-    const HOLD_MS = 3500;
-    const _held = {};
-    function favHold(id, on) { _held[id] = { on, until: Date.now() + HOLD_MS }; }
-    function heldState(id, real) {
-        const h = _held[id];
-        if (!h) return real;
-        if (Date.now() >= h.until || real === h.on) { delete _held[id]; return real; }
-        return h.on;
-    }
-
     // Menu and Rooms are in the bar and the list down the left, so their
     // tiles are not drawn here. They stay in the user's settings.
     const NOT_DRAWN_HERE = new Set(["menu.html", "menu.html?g=rooms"]);
@@ -1671,16 +1725,17 @@
             // door device's state and fires the direction-safe action for the
             // state it is showing. Closed is quiet, open or stuck red, moving
             // the waiting red; presses are ignored mid-travel and when the state
-            // is unknown (an absent device must never read as "Closed").
+            // is unknown (an absent device must never read as "Shut").
             // v2.77.0: a lockId makes it a LOCK-flavoured door (front door):
             // contact device + lock device, Locked / Unlocked / Open, press
             // fires the unlock only from Locked.
             if (f.type === "door") {
                 const did = Number(f.id);
                 const d = byId.get(did);
+                const lk = f.lockId ? byId.get(Number(f.lockId)) : null;
                 let t = { key: "unknown", label: "\u2014", intent: null };
-                if (f.lockId) {
-                    const lk = byId.get(Number(f.lockId));
+                if ((d && d.checking) || (lk && lk.checking)) t.label = "Checking";
+                else if (f.lockId) {
                     // A frozen contact or lock is unknown, whatever it last
                     // said: the tile names the reason and offers no press.
                     const dWhy = favNotLive(d), lWhy = favNotLive(lk);
@@ -1697,7 +1752,7 @@
                 }
                 const dname = f.label || (d && d.name) || "Door";
                 const kind = f.lockId ? "lock" : (/garage/i.test(dname) ? "garage" : "door");
-                const bad = t.key === "open" || t.key === "unlocked" || t.key === "stuck" || (t.key === "unknown" && t.label !== "\u2014");
+                const bad = t.key === "open" || t.key === "unlocked" || t.key === "stuck" || (t.key === "unknown" && !/^(\u2014|Checking|Disabled)$/.test(t.label));
                 return favTile({ cls: `fav-door fav-door-${t.key}${bad ? " d-fault" : ""}`,
                     attrs: `data-fav-type="door" data-fav-id="${escapeAttr(f.id)}" data-door-intent="${t.intent || ""}" data-dsh-act-key="door:${escapeAttr(f.id)}"`,
                     icon: DashIcons.svg(kind), name: dname, state: t.key === "unknown" ? t.label : read(t.label) });
@@ -1710,7 +1765,7 @@
             // counted in the label but never decides which way a press goes.
             if (f.type === "group") {
                 const t = (window.DashAction && DashAction.groupTile)
-                    ? DashAction.groupTile(f.devices, byId)
+                    ? DashAction.groupTile(f.devices, { get: id => DashTile.lately(byId.get(id)) })
                     : { key: "unknown", label: "\u2014", intent: "on" };
                 const gname = f.label || "Group";
                 return favTile({ cls: `fav-group fav-group-${t.key}${t.key === "on" || t.key === "part" ? " on" : ""}`,
@@ -1748,7 +1803,7 @@
                 // A reading is something to look at, so it is not a button
                 // (v3.41.0): a screen reader called it one, it took a Tab stop,
                 // and nothing happened when it was pressed.
-                return favTile({ tag: "div", way: true, cls: `fav-reading${rdead ? " off-line d-fault" : ""}${valCls === "fav-val-bad" ? " d-fault" : ""}`,
+                return favTile({ tag: "div", way: true, cls: `fav-reading${rdead ? deadCls(d) : ""}${valCls === "fav-val-bad" ? " d-fault" : ""}`,
                     attrs: `role="group" aria-label="${escapeAttr(rname)}: ${escapeAttr(valTxt)}" data-fav-type="device" data-fav-id="${escapeAttr(f.id)}" data-fav-readonly="1"`,
                     icon: favIconSvg("reading", rname + " " + f.state), name: rname, state: valTxt, stateCls: "val" + (valCls ? " " + valCls : "") });
             }
@@ -1763,11 +1818,11 @@
             // be "Off" (v2.95.3, widened 3.73.4).
             const dwhy = favNotLive(d);
             const dead = !!dwhy;
-            const st = (d && !dead) ? heldState(f.id, DashAction.truthy(d.onState)) : null;
+            const st = (d && !dead) ? DashAction.truthy(DashTile.lately(d).onState) : null;
             const on = st === true;
             const stateTxt = !d ? absent : dead ? dwhy
                            : (st === true ? read("On") : st === false ? read("Off") : "\u2014");
-            return favTile({ cls: `${on ? "on" : ""}${dead ? " off-line d-fault" : ""}`,
+            return favTile({ cls: `${on ? "on" : ""}${dead ? deadCls(d) : ""}`,
                 attrs: `data-fav-type="device" data-fav-id="${escapeAttr(f.id)}" data-fav-dead="${dead ? 1 : 0}" data-fav-why="${escapeAttr(dwhy)}" data-dsh-act-key="device:${escapeAttr(f.id)}"`,
                 icon: favIconSvg("device", name), name, state: stateTxt });
         }).join("");
@@ -1782,7 +1837,7 @@
             const says = HomeView.roomLine((rooms || []).find(r => r.name === name));
             return favTile({ tag: "a", way: true, chevron: true, cls: "fav-roomlink" + (says.bad ? " d-fault" : ""),
                 attrs: `data-fav-readonly="1" href="room.html?room=${encodeURIComponent(name)}"`,
-                icon: favIconSvg("room", name), name: f.label || name, state: says.text ? keepOn(read(says.text)) : undefined });
+                icon: favIconSvg("room", name), name: f.label || name, state: says.text ? HomeView.keepOn(read(says.text)) : undefined });
         }).join("");
         const markup = (tiles ? `<div class="fav-grid d-tiles">${tiles}</div>` : "")
             + (roomTiles ? `<div class="fav-grid fav-grid-rooms d-tiles">${roomTiles}</div>` : "");
@@ -1807,7 +1862,7 @@
             const type = tile.dataset.favType;
             // Nothing read yet: whether it is on is not known, so neither On
             // nor Off can have been asked for.
-            if (!_lastDevices && (type === "device" || type === "group")) return;
+            if (!_lastDevices && !_keptList && (type === "device" || type === "group")) return;
 
             // Group favourite (v2.93.0): several devices behind one press, so
             // it is handled before the device-id parse below — a group has no
@@ -1842,15 +1897,18 @@
                     // Say so when a member did not take the command. The old
                     // room-page pattern swallowed every rejection, so half a
                     // group going through looked exactly like all of it.
-                    const bad = results.filter(r => r.status === "rejected").length;
+                    const no = results.filter(r => r.status === "rejected"), bad = no.length;
                     if (bad) DashAction.note(gkey, "error",
-                        bad === plan.length ? "Failed — no response"
+                        bad === plan.length ? "Failed — " + DashAction.why(no[0].reason || "no answer")
                                             : `${bad} of ${plan.length} failed`);
                     // A group whose lamps ignore the press says so (F-017). The
                     // fire has no reading to check, so it is left out.
                     if (bad < plan.length) await DashTile.allShown(gapi, gkey,
                         g.devices.filter(m => m && !m.openLoop).map(m => Number(m.id)), intent === "on", bad);
-                    await loadSummary();
+                    // Drawn at once from what the lamps were just seen to do: a
+                    // list that was asked for before the press is older (F-016).
+                    if (!bad) g.devices.filter(m => m && m.openLoop).forEach(m => DashTile.keep(Number(m.id), intent === "on"));
+                    renderAttention();
                 });
                 afterPress();
                 return;
@@ -1888,7 +1946,7 @@
                 if (!actionId || isNaN(actionId)) return;
                 // Door theme: blue in-flight veil, and holdDone 0 clears the
                 // veil the moment travel confirms — the tile itself turning
-                // red "Open" or white "Closed" IS the confirmation. Failure
+                // red "Open" or white "Shut" IS the confirmation. Failure
                 // veils (timeout / stuck / error) keep their long holds.
                 const spec = DashAction.watchSpec(actionId);
                 await DashAction.run({ api: indigo, key, actionId,
@@ -1907,11 +1965,9 @@
             // The shared device press (v3.41.0): red until the device shows it,
             // and said on the tile if it never does. The room pages' switches
             // follow the same rule.
-            if (await DashTile.pressDevice(tile, id, { api: indigo, key })) {
-                favHold(id, tile.classList.contains("on"));
-                host._markup = null;       // the press painted the tile by hand
-                afterPress();
-            }
+            await DashTile.pressDevice(tile, id, { api: indigo, key });
+            host._markup = null;           // the press painted the tile by hand, and wrongly where only the answer was lost
+            afterPress();
         });
     }
     // The sentence follows a press at once, when the device has answered.
@@ -1972,6 +2028,7 @@
 
     async function _refreshOwm() {
         if (document.hidden) return;
+        if (!DashUI.wantsForecast()) { _heard.forecast = Date.now(); return; }
         try {
             const r = await fetch("weather.json?t=" + Date.now(), { cache: "no-store", signal: DashUI.giveUp(8000) });
             _heard.forecast = Date.now();       // "there is none" is an answer too
@@ -1999,8 +2056,8 @@
             for (const t of v.tiles) {
                 if (t.lab === "Car" || t.lab === "Mode") continue;     // the headline says these
                 // A tile's caption repeats the row's label ("charging power"),
-                // except the guard's, which says what it is doing about it.
-                const val = (t.lab === "Export guard" && t.sub) ? `${t.val}, ${t.sub}` : t.val;
+                // except the battery's, which says what its sale means for the car.
+                const val = (t.says && t.sub) ? `${t.val}, ${t.sub}` : t.val;
                 h += `<div class="row"><span class="key">${escapeAttr(t.lab)}</span>`
                    + `<span class="val ${toneCls[t.cls] || ""}">${escapeAttr(val)}</span></div>`;
             }
@@ -2108,8 +2165,12 @@
         _summaryBusy = true;
         const indigo = new IndigoAPI();
         indigo.onAuthFailure(_onAuthFail);
+        // A browser may still hold the dashboard.js of the version before.
+        if (!_first && indigo.firstFromKept) _first = indigo.firstFromKept(list => { _keptList = list; renderAll(); });
         try {
             const devices = await indigo.getDevices();
+            if (_first) _first.over();
+            _keptList = null;
             // A cached list made no request, so it neither clears nor counts.
             if (!devices.fromCache) _hubAuth.ok();
             // Served from cache while the plugin is down: the one outage
@@ -2124,6 +2185,7 @@
             renderAll(devices);
         } catch (e) {
             // Errors surface as "Out of date" + auth-failure handler above.
+            if (!_first || !_first.missed(e)) _keptList = null;
             renderAll();        // the sentence says what is old
         } finally {
             _summaryBusy = false;
@@ -2139,5 +2201,6 @@
 
 <script src="a11y.js"></script>
 <script src="standalone-nav.js"></script>
+<i id="whole" hidden></i>
 </body>
 </html>

@@ -88,9 +88,10 @@
   var PASSWORD_NAMED = new RegExp('((?:password|passwd|passwort|passphrase|passcode|pwd|psw|loginpas|secret|token|api[_-]?key)=' +
     '|auth(?:basic)?=(?=[^&' + END + ']{8}))' + VALUE, 'gi');
   var PASS_NAMED = new RegExp('((?:^|[^a-z])(?:pass|pw)=)' + VALUE, 'gi');      // no look-behind: an older iPad cannot read one
+  var KEY_ASKED = new RegExp('([?&]key=)' + VALUE, 'gi');                      // in an address, never a plain "key=" in a text
   function noLogins(text) {
     return text.replace(LOGIN_IN_ADDRESS, '$1').replace(LOGIN_IN_PATH, '$1****')
-      .replace(PASSWORD_NAMED, '$1****').replace(PASS_NAMED, '$1****');
+      .replace(PASSWORD_NAMED, '$1****').replace(PASS_NAMED, '$1****').replace(KEY_ASKED, '$1****');
   }
 
   /* A whole record as text, for the pages' full record. A plugin may keep a
@@ -105,6 +106,19 @@
       var hidden = isSecretName(name) || /^displayStateVal/.test(name) && isSecretName(this.displayStateId || '');
       return !bare && hidden ? 'not shown here' : typeof value === 'string' ? noLogins(value) : value;
     }, 2);
+  }
+
+  /* "Show the full record" (3.110.0). The list that the pages share leaves out
+     a device's settings, so when somebody looks the device is read for itself.
+     `dev`, what the list has of it, is what shows when it does not come. */
+  function wholeRecord(box, api, dev) {
+    var mine = box._wanted = {};
+    return Promise.resolve(api.getDevice(dev.id)).then(function (d) {
+      if (!d || d.id !== dev.id) throw new Error('not that device');
+      if (box._wanted === mine) box.textContent = recordText(d);
+    }).catch(function () {
+      if (box._wanted === mine) box.textContent = recordText(dev) + '\n\nThis is without its settings: the house did not send them.';
+    });
   }
 
   /* A time from the Indigo server, as epoch milliseconds (3.73.4). Indigo
@@ -197,6 +211,17 @@
     return new Date(y[0], y[1] - 1, y[2], Math.floor(p.min / 60), p.min % 60, real.getSeconds());
   }
 
+  /* Whether to ask for weather.json. With no weather key there is none, and
+     config.js says so (forecast: false). A key may be entered while a page
+     stands open on a wall, so then it is looked for once an hour. */
+  var lookedMs = Date.now();
+  function wantsForecast() {
+    if ((root.INDIGO_CONFIG || {}).forecast !== false) return true;
+    if (Date.now() - lookedMs < 3600000) return false;
+    lookedMs = Date.now();
+    return true;
+  }
+
   /* What a fetch is given so that it ends by itself after `ms`: a request that
      is never answered would otherwise be waited for without end (F-010). */
   function giveUp(ms) {
@@ -216,7 +241,7 @@
   var DRAW_HELD_MS = 10000, DRAW_CLICK_MS = 300, DRAW_AFTER_MS = 15000;
   function draw(box, html) {
     var d = box._dashDraw || (box._dashDraw = drawWatch(box)), now = Date.now();
-    if (now < d.held) return false;
+    if (now < d.held && d.held - now <= DRAW_HELD_MS) return false;     // longer: the clock was put back
     if (html === d.html && box.firstChild === d.first && !d.pressed && asDrawn(box)) return false;
     var back = placeOf(box, box.ownerDocument && box.ownerDocument.activeElement);
     box.innerHTML = html;
@@ -254,15 +279,79 @@
      again. By what the control does, since its words change with the device. */
   var PLACES = 'a[href],button,input,select,textarea,summary,[tabindex]';
   var PLACE_BY = ['type', 'id', 'data-id', 'data-details-id', 'data-dsh-act-key', 'href', 'onclick'];
+  function does(e) { return e.tagName + PLACE_BY.map(function (a) { return '\n' + (e.getAttribute(a) || ''); }).join(''); }
   function placeOf(box, el) {
     if (!el || el === box || !box.contains || !box.contains(el)) return null;
     function all() { return Array.prototype.slice.call(box.querySelectorAll(PLACES)); }
-    function does(e) { return e.tagName + PLACE_BY.map(function (a) { return '\n' + (e.getAttribute(a) || ''); }).join(''); }
     var at = all().indexOf(el), same = does(el);
     return function () {
       var now = all();
       return now[at] && does(now[at]) === same ? now[at] : now.filter(function (e) { return does(e) === same; })[0] || null;
     };
+  }
+
+  /* A drawing can put another control under a finger that is on its way: the
+     house's answer takes the place of the list the last page left, a lamp comes
+     on by itself and adds a row, a sentence grows by a line. The plus of one
+     room was then the plus of another, and "All off" was "All on" (3.110.0).
+     A finger needs about half a second from seeing a thing to touching it. So a
+     press that comes down within that of a drawing, on a control which that
+     drawing put there or turned the other way round, is dropped. One that was
+     down already does what it saw, and a key is not aimed. A page draws itself
+     inside drawing(); IndigoAPI.observeAll does that by itself. */
+  var AIM_MS = 500, AIM_AT = 'button,input,a[href],summary', AIM_BY = ['aria-checked', 'data-want', 'data-group-intent', 'data-title', 'data-action', 'data-open', 'data-door-intent'];
+  var moves = [], isDrawing = false;
+  function aims(e) {
+    var row = e.closest && e.closest('[data-dsh-act-key]');
+    return does(e) + AIM_BY.map(function (a) { return '\n' + (e.getAttribute(a) || ''); }).join('') + (row ? '\n' + row.getAttribute('data-dsh-act-key') : '') + (e.classList && e.classList.contains('on') ? '\non' : '');
+  }
+  function standing() {
+    return Array.prototype.map.call(root.document.querySelectorAll(AIM_AT), function (e) {
+      var r = e.getBoundingClientRect();
+      return { x: Math.round(r.left), y: Math.round(r.top), x2: Math.round(r.right), y2: Math.round(r.bottom), does: aims(e) };
+    });
+  }
+  function drawing(draw) {
+    if (isDrawing || !root.document || !root.document.querySelectorAll) return draw();
+    var was = standing();
+    isDrawing = true;
+    try { return draw(); }
+    finally {
+      isDrawing = false;
+      var is = standing(), now = Date.now();
+      moves = moves.filter(function (m) { return Math.abs(now - m.at) < AIM_MS; });
+      if (JSON.stringify(was) !== JSON.stringify(is)) moves.push({ at: now, was: was, is: is });
+    }
+  }
+  /* p: when and where the finger came down. A browser gives a tap that lands
+     just beside a button to that button, so it is the click's own target that
+     is asked about, and a control counts as having stood there when it was
+     within a finger's reach of the place, or was hardly moved. */
+  var AIM_NEAR = 16;
+  function aimed(target, p) {
+    var e = target && target.closest && target.closest(AIM_AT);
+    if (!e || !moves.length) return true;
+    var me = aims(e), mine = function (i) { return i.does === me; };
+    return !moves.some(function (m) {
+      if (Math.abs(p.at - m.at) >= AIM_MS || !m.is.some(mine)) return false;    // either way: a clock can be put back
+      return !m.was.filter(mine).some(function (w) {
+        return (p.x >= w.x - AIM_NEAR && p.x <= w.x2 + AIM_NEAR && p.y >= w.y - AIM_NEAR && p.y <= w.y2 + AIM_NEAR)
+          || m.is.filter(mine).some(function (i) { return Math.abs(i.x - w.x) < AIM_NEAR && Math.abs(i.y - w.y) < AIM_NEAR; });
+      });
+    });
+  }
+
+  /* The sentence at the head of a page changes with the house, and a line more
+     or less of it moves everything below. So once the house has answered, its
+     place is never made lower than it has been, until the window has another
+     width. free: it has not answered yet. */
+  function steady(box, free) {
+    if (!box || !box.style) return;
+    function turned() { if (box._wide !== root.innerWidth) { box._wide = root.innerWidth; box.style.minHeight = ''; } }
+    if (box._wide === undefined && root.addEventListener) root.addEventListener('resize', turned);
+    turned();
+    if (free) box.style.minHeight = '';
+    else if (box.offsetHeight) box.style.minHeight = Math.max(parseFloat(box.style.minHeight) || 0, box.offsetHeight) + 'px';
   }
 
   /* When the figures on a page were worked out, by the house's clock: "4:38pm",
@@ -1397,6 +1486,28 @@
       ev.stopImmediatePropagation();
     }, { capture: true });
 
+    // A press on a control that a drawing has only just put there (drawing()).
+    // A slider's knob is under the finger at once, so it is put back.
+    var down = null, late = null;
+    d.addEventListener('pointerdown', function (ev) {
+      down = ev ? { at: Date.now(), x: ev.clientX, y: ev.clientY } : null;
+      late = down && ev.target && ev.target.type === 'range' && !aimed(ev.target, down) ? { el: ev.target, was: ev.target.value } : null;
+    }, CAP);
+    ['input', 'change'].forEach(function (name) {
+      d.addEventListener(name, function (ev) {
+        if (!late || !ev || ev.target !== late.el) return;
+        ev.stopImmediatePropagation();
+        if (name === 'change') { late.el.value = late.was; late = null; }
+      }, { capture: true });
+    });
+    d.addEventListener('click', function (ev) {
+      var p = down;
+      down = null;
+      if (!p || !ev || ev.detail === 0 || Date.now() - p.at > 5000 || aimed(ev.target, p)) return;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+    }, { capture: true });
+
     // One timer PER ELEMENT: a single shared one meant a second tap within
     // 220 ms cancelled the first tile's clear, leaving it shrunk until pressed
     // again.
@@ -1533,6 +1644,7 @@
             headers: Object.assign({ 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
               root.DashDevice ? root.DashDevice.headers() : {}),
             body: JSON.stringify(body || {}),
+            keepalive: o.keepalive === true,     // a press that must go though the page is left (3.110.0)
             signal: ctrl ? ctrl.signal : undefined
           });
           Promise.resolve(req).catch(function () { /* raced below */ });
@@ -2009,6 +2121,15 @@
     var g = root.DashGate;
     return g && typeof g.reason === 'function' && g.reason() === 'unreachable'
       ? LIVE_UNREACHABLE_TEXT : LIVE_STALE_TEXT;
+  }
+  /* What stands where no reading has come yet (3.110.0, F-192). The gate knows
+     why: a plugin that is being restarted is back in seconds, so the page says
+     that and not that the house cannot be reached. */
+  function noReadingWords() {
+    var g = root.DashGate;
+    return g && typeof g.reason === 'function' && g.reason() === 'stopped'
+      ? 'The dashboard is restarting. This page will fill in by itself.'
+      : 'Cannot reach the house yet. Trying again.';
   }
   function livenessState(ageMs, staleAfterMs) {
     if (!(ageMs >= 0) || !(staleAfterMs > 0)) return { stale: false };
@@ -2739,13 +2860,18 @@
     isSecretName: isSecretName,
     noLogins: noLogins,
     recordText: recordText,
+    wholeRecord: wholeRecord,
+    noReadingWords: noReadingWords,
     ago: ago,
     deg: deg,
     serverTime: serverTime,
     serverNow: serverNow,
     houseDate: houseDate,
     giveUp: giveUp,
+    wantsForecast: wantsForecast,
     draw: draw,
+    drawing: drawing,
+    steady: steady,
     placeOf: placeOf,
     asAt: asAt,
     yearTail: yearTail,

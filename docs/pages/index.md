@@ -39,13 +39,13 @@ under. Three have a shorter name there: Energy is **Now**, Cameras is **Live** a
 
 | Page | File | What it is for |
 |---|---|---|
-| [Night check](nightcheck.md) | `nightcheck.html` | Is the house shut? Every outside window and door, the locks and the garage, with the answer in one line, and the cameras' last sightings today |
+| [Night check](nightcheck.md) | `nightcheck.html` | Is the house shut? What is open and what to do about it, every window and door, the lights still on, who is at home, what the house does until 7am, and what the cameras last saw today |
 | [Floor plan](floorplan.md) | `floorplan.html` | The house from above, each room coloured by its lights, open windows and doors, movement and temperature. Tap a room to open it |
-| [Room](room.md) | `room.html?room=Name` | One room end to end — lights and sockets with real controls, sensors, cameras, doors |
-| [Heating](heating.md) | `heating.html` | Every zone, its temperature and its setpoint, with controls |
+| [Room](room.md) | `room.html?room=Name` | One room end to end: how warm it is, what is on and what is open, with a switch for each thing that has one |
+| [Heating](heating.md) | `heating.html` | Which radiators are heating, how warm each room is and what it is meant to be at, with a change for an hour, a boost and what the timetable does next |
 | [Cameras](cameras.md) | `cameras.html` | Every camera, live where the connection is fast enough. Tap one to enlarge it |
 | [Recordings](recordings.md) | `recordings.html` | Play back what the cameras recorded, a day at a time. Needs a Synology running Surveillance Station |
-| [What's on](active.md) | `active.html` | Everything that can be switched, with a control on every row and how much of it is on |
+| [What's on](active.md) | `active.html` | Which lights are on, what is drawing power, what must stay on, and everything else that can be switched, each in a group of its own |
 | [Automation](automation.md) | `automation.html` | Every variable, schedule and trigger in plain lists, with a search box. Run or switch a schedule or trigger. Variables can only be read |
 | [Scenes](scenes.md) | `scenes.html` | Every Indigo action group as a button, grouped by folder |
 | [Weather](ecowitt.md) | `ecowitt.html` | The weather station in full |
@@ -65,6 +65,6 @@ under. Three have a shorter name there: Energy is **Now**, Cameras is **Live** a
 
 | Page | File | What it is for |
 |---|---|---|
-| [Settings](settings.md) | `settings.html` | The forms-based configuration editor |
+| [Settings](settings.md) | `settings.html` | Favourites, links, cameras, rooms, scenes, what must stay on and security, set in the browser |
 | [Setup](setup.md) | `setup.html` | First-run pairing from a one-time link |
 | [Guest](guest.md) | `guest.html` | Pairing for a read-only device |

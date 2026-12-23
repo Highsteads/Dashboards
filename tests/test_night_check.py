@@ -150,12 +150,13 @@ def test_config_js_never_carries_the_choice():
 def test_the_chooser_saves_with_its_own_revision_and_keeps_every_chosen_device():
     """A background refresh of the revision while the list is open must not
     let a save overwrite another screen's newer choice (review, 15-12-2026),
-    and a chosen device the list would not offer is shown, not dropped."""
+    and a chosen device the list would not offer is shown, not dropped. The
+    page itself is run in test_nightcheck_page.mjs."""
     import pathlib
     page = (pathlib.Path(plugin.__file__).parent.parent / "Resources" / "static" / "pages" / "nightcheck.html").read_text()
-    assert "CHOOSER_REV = REV;" in page
+    assert "CHOOSER_REV = house.rev;" in page
     assert 'message("saveNightCheck", { setup: setup, rev: CHOOSER_REV })' in page
-    assert "rev: REV" not in page
+    assert "rev: house.rev" not in page
     assert "no longer in the house" in page and "switched off in Indigo" in page
 
 

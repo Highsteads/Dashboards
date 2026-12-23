@@ -1024,6 +1024,13 @@ GO2RTC_BIN           = os.path.expanduser("~/bin/go2rtc")
 # go2rtc.log is kept for triage only; start a fresh file past this size
 # (checked at start AND on the 30 s supervision sweep while it runs).
 GO2RTC_LOG_CAP_BYTES = 5 * 1024 * 1024
+# When it stops: tried again after the first wait, which doubles up to the
+# longest. A run as long as "good" brings the first wait back, and this many
+# shorter ones in a row are one plain error (F-136).
+GO2RTC_RETRY_S       = 30
+GO2RTC_RETRY_MAX_S   = 600
+GO2RTC_GOOD_S        = 600
+GO2RTC_SHORT_RUNS    = 5
 GO2RTC_API_PORT      = 1984
 # Snapshots are only ever shown in a TILE — the hub's camera strip at ~215px
 # and the cameras grid at about the same. They were being fetched at the

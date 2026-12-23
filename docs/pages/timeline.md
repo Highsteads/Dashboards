@@ -113,14 +113,14 @@ chart: the bucketed average as a line with a lighter band for the lowest and hig
 bucket, so a spike stays a spike. The strip underneath gives the latest reading with how long ago
 it was recorded, and the lowest and highest.
 
-**Settings.** A heating setpoint, a brightness or a fan speed stays as it is until somebody changes
+**Settings.** What a radiator is set to, a brightness or a fan speed stays as it is until somebody changes
 it, so it is drawn as a square step at each real change, with no lighter band. Temperatures and
 power are still drawn as bucketed averages.
 
 **On/off states.** An on/off state is drawn as a step: each slot at the share of it spent on, with
 any time on drawn high enough to see. The strip underneath says how often and for how long, such as
 "on 12 times, 5 hours 25 minutes in all (23% of the time)", and for a door, window or contact "open
-5 times, 5 minutes in all". The scale at the side uses the same words: open and closed for those,
+5 times, 5 minutes in all". The scale at the side uses the same words: open and shut for those,
 on and off for everything else. The figures are worked out from the time between changes, not from how many
 records there were. Time with no record is left out of the total, and said when it is more than a
 quarter of an hour: before the device was first recorded, or while the SQL Logger wrote nothing at
@@ -157,12 +157,28 @@ that many hours ago, bounded by row id at both ends. Timestamps are stored in UT
 
 ## Diary
 
-The notable lines from the Indigo event log, newest first: locks and door codes, the garage door, leaks and
-alarms, and plugin restarts. Lines are joined, with a count such as "3 times", only when their words are
-exactly the same, so each line shows the time it was said. When there is nothing, it says so. Refreshes every
+The notable lines from the Indigo event log, newest first: each use of a lock and its door codes, the
+garage door, leaks and alarms, and plugin restarts. When there is nothing, it says so. Refreshes every
 30 seconds while open.
 
-Data: `activityFeed`. The automation list that used to sit beside the diary is now on the
+- **How far back.** The whole of today is read from the day's own log file, so what happened before
+  breakfast is still there at bedtime. Lines from before midnight stay while they are among Indigo's
+  last 500. When the list is not exactly the whole day, the page says how far back it goes, such as
+  "Goes back to 6:51pm".
+- **A row for each use.** Every time a lock is used, and every time the garage door opens, shuts or
+  sticks, there is a row at its own time. Where two plugins report the same lock, one use is still one
+  row. Setting a lock's clock is not a use, and is left out.
+- **The garage door** is taken from the plugin that has the door (a device with a `doorState`), and only
+  when it says that the door is open, shut or stuck. A phone message or a script that mentions the
+  garage door is not listed.
+- **Any other line** is joined with those of exactly the same words, with a count such as "3 times", so
+  the time beside a line is always one at which it was said.
+
+Data: `activityFeed`. The plugin reads the newest 8 MB of the log file, for half a second at most, and
+sends the newest 300 rows. That is far more than a usual day: the limits are for a log that a plugin has
+flooded. `{"date": "2026-12-20"}` asks for the diary of a day gone by.
+
+The automation list that used to sit beside the diary is now on the
 [System health](system-health.md) page, and errors are on [Alerts](alerts.md).
 
 ## Worth knowing

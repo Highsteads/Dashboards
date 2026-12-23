@@ -8,16 +8,16 @@
 //                   Shelly that has dropped off the network keeps its last
 //                   on/off and watts with an empty errorState, and read as
 //                   live on room tiles, hub favourites, doors and locks.
-//                3. The heating zone tile drew a disabled or silent zone as
-//                   live, with its buttons on.
+//                3. A radiator that was disabled or silent was drawn as live,
+//                   with its buttons on.
 //                4. Indigo's times carry no zone and were read in the
 //                   BROWSER's zone, so from Australia every age was eleven
 //                   hours out and every radiator read as stale.
 //              Runs the shipped room.html, index.html, dashboards-ui.js,
 //              dashboards-action.js and dashboards-controls.js.
-// Author:      CliveS & Claude Fable 5.2
-// Date:        26-11-2026
-// Version:     1.0
+// Author:      CliveS & Claude Opus 5.6
+// Date:        23-12-2026
+// Version:     1.1 (the radiator's card, in the stand-in page of lib/controls.mjs)
 //
 // Run: node tests/test_tiles_not_live.mjs   (exit 0 = pass)
 
@@ -28,6 +28,8 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
 import { loadHome } from "./lib/home.mjs";
+import { openRoom } from "./lib/room_house.mjs";
+import { openControls, relay, sensor } from "./lib/controls.mjs";
 
 // The viewer is in Sydney for every check below; the server is in London.
 process.env.TZ = "Australia/Sydney";
@@ -102,26 +104,30 @@ checkEq("Tasmota availability", T.unknownReason({ states: { availability: "Offli
 checkEq("ESPHome connected", T.unknownReason({ states: { connected: false } }), "not answering");
 checkEq("a live device", T.unknownReason({ enabled: true, errorState: "", states: { deviceOnline: true } }), "");
 
-console.log("\nthe heating zone tile");
-const zone = extra => Object.assign({ id: 7, name: "En Suite Radiator", enabled: true, errorState: "", hvacMode: "Heat",
-    setpointHeat: 22, states: { temperatureInput1: 17.4, hvacHeaterIsOn: true, lastSeen: "2026-11-25 23:10:00" } }, extra);
-const realNow = Date.now;
-vm.runInContext("Date.now = function () { return " + Date.UTC(2026, 10, 25, 23, 15, 0) + "; };", box);
-const live = T.zone.render(zone({}));
-check("a live zone calls for heat", /Calling for heat/.test(live) && /class="zone heating"/.test(live));
-check("and was heard five minutes ago, even from Sydney", /Heard 5m ago/.test(live) && !/trv-age stale/.test(live), live.match(/Heard[^<]*/));
-const off = T.zone.render(zone({ enabled: false }));
-check("a disabled zone says so", /Disabled in Indigo/.test(off), off.match(/zone-meta.*/));
-check("claims no heat", !/Calling for heat/.test(off) && !/class="zone heating/.test(off) && !/zone-flame on/.test(off));
-check("is marked unknown", /class="zone unknown"/.test(off));
-check("and its buttons are off", (off.match(/setpoint-btn"[^>]*disabled/g) || []).length === 2);
-const err = T.zone.render(zone({ errorState: "valve silent" }));
-check("a zone in error says so", /reports an error/.test(err) && !/Calling for heat/.test(err));
-const gw = T.zone.render(zone({ states: { temperatureInput1: 17.4, hvacHeaterIsOn: true, gatewayStatus: "offline" } }));
-check("a zone behind an offline gateway says so", /Heating gateway offline/.test(gw) && !/Calling for heat/.test(gw) && /class="zone unknown"/.test(gw));
-check("its buttons stay, so the press can explain itself", !/setpoint-btn"[^>]*disabled/.test(gw));
+console.log("\na radiator's card");
+{
+    const p = await openControls({ devices: [], draw: () => "", at: Date.UTC(2026, 10, 25, 23, 15, 0) });
+    // Its head, its first figure, what stands under them, and how many buttons it has.
+    const card = extra => {
+        p.one("#box").innerHTML = p.T.radiator(Object.assign({ id: 7, name: "En Suite Radiator", enabled: true, errorState: "", hvacMode: "Heat",
+            setpointHeat: 22, states: { temperatureInput1: 17.4, hvacHeaterIsOn: true, lastSeen: "2026-11-25 23:10:00" } }, extra));
+        const c = p.one("#box .d-rad"), fig = c.querySelector(".d-figs > span");
+        return { says: c.querySelector(".d-h").words.replace("En Suite Radiator", "").trim(), reads: fig.words, faint: !!fig.querySelector(".d-dim.d-big, .d-dim.d-none"),
+                 under: c.querySelectorAll(".d-foot").map(e => e.words).join(" "), heat: c.classList.contains("d-heat") || !!c.querySelector(".d-flame"), buttons: c.querySelectorAll(".d-ctl button").length };
+    };
+    checkEq("a live zone calls for heat, and was heard five minutes ago, even from Sydney", card({}),
+        { says: "Heating", reads: "17.4° At radiator", faint: false, under: "", heat: true, buttons: 2 });
+    checkEq("one heard four hours ago says when, by the house's clock, and claims no heat", card({ states: { temperatureInput1: 17.4, hvacHeaterIsOn: true, lastSeen: "2026-11-25 19:10:00" } }),
+        { says: "", reads: "17.4° At radiator", faint: true, under: "Last measured at 7:10pm.", heat: false, buttons: 2 });
+    checkEq("a disabled zone says so, claims no heat, gives no reading, and its buttons are off", card({ enabled: false }),
+        { says: "Disabled in Indigo", reads: "No reading At radiator", faint: true, under: "", heat: false, buttons: 0 });
+    checkEq("a zone in error says so", card({ errorState: "valve silent" }),
+        { says: "Reports an error", reads: "No reading At radiator", faint: true, under: "", heat: false, buttons: 0 });
+    checkEq("a zone behind an offline gateway says so, and its buttons stay, so the press can explain itself",
+        card({ states: { temperatureInput1: 17.4, hvacHeaterIsOn: true, gatewayStatus: "offline" } }),
+        { says: "Gateway offline", reads: "17.4° At radiator", faint: true, under: "", heat: false, buttons: 2 });
+}
 checkEq("a setpoint that is not a number is no setpoint", T.zone.setpoint({ setpointHeat: "n/a", states: {} }), null);
-vm.runInContext("Date.now = " + "function () { return " + realNow() + "; };", box);
 
 console.log("\nthe group tile leaves out a member that cannot be believed");
 const byId = new Map([[1, { id: 1, onState: true, states: {} }],
@@ -131,68 +137,55 @@ const g = box.DashAction.groupTile([{ id: 1 }, { id: 2 }, { id: 3 }], byId);
 checkEq("one believed, two unknown", [g.on, g.total, g.unknown], [1, 1, 2]);
 
 // ── room.html ────────────────────────────────────────────────────────────
+// The page is run whole (3.110.0): what it says is read off what it draws.
 console.log("\nroom page");
-const room = read("room.html");
 {
-    const ctx = vm.createContext({ console, DashTile: T, DashUI: UI, _lastUpdate: 0,
-        escapeHtml: s => String(s == null ? "" : s), prettyMotionName: n => n,
-        formatWhen: () => "3m ago" });
-    vm.runInContext(extractFn(room, "_motionWording"), ctx);
-    vm.runInContext(extractFn(room, "tileAge"), ctx);
-    vm.runInContext("function infoMark() { return 'i'; }", ctx);
-    vm.runInContext(extractFn(room, "renderMotion"), ctx);
-    // The page's own call, lifted from its Motion section.
-    const call = /html \+= '<div class="grid">' \+ (motion\.map\([^;]*\))\.join\(""\)/.exec(room);
-    check("the Motion section's call was found", !!call);
-    ctx.motion = [{ id: 1, name: "Left Presence", onState: false, lastChanged: "x", states: {} },
-                  { id: 2, name: "Right Presence", onState: false, lastChanged: "x", states: {} },
-                  { id: 3, name: "Twigs Presence", onState: true, lastChanged: "x", states: {} }];
-    const tiles = call ? vm.runInContext(call[1], ctx) : [];
-    const word = h => (/motion-state">\s*([^,<]*),/.exec(h) || [])[1].trim();
-    checkEq("every motion tile says its state, not only the first", tiles.map(word), ["No movement", "No movement", "Movement"]);
-    ctx.d = { id: 4, name: "Left Window", onState: false, lastChanged: "2026-11-25T23:12:32",
-              states: { lastSeen: "2026-11-25 22:36:04" } };
-    ctx.formatWhen = v => "<" + v + ">";
-    const win = vm.runInContext('renderMotion(d, { on: "Open", off: "Closed" })', ctx);
-    check("a sensor that says when it was last heard shows that, not the record's last write",
-          /Closed, heard <2026-11-25 22:36:04>/.test(win), (/motion-state">([^<]*)/.exec(win) || [])[1]);
-    ctx.d = { id: 5, name: "Rear Garage Person", onState: false, lastChanged: "2026-11-25T23:12:32", states: {} };
-    const plain = vm.runInContext("renderMotion(d)", ctx);
-    check("one that does not keeps the record's time", /No movement, updated <2026-11-25T23:12:32>/.test(plain), (/motion-state">([^<]*)/.exec(plain) || [])[1]);
-    // review 16-12-2026 (8): a motion or camera sensor named door sees movement, it is not a door
-    ctx.d = { id: 6, name: "Front Door Person", deviceTypeId: "dahuaDetection", enabled: true, errorState: "", onState: true, lastChanged: "x", states: {} };
-    check("a camera's Front Door Person reads Movement, not Open", /motion-state">\s*Movement,/.test(vm.runInContext("renderMotion(d)", ctx)));
-    ctx.d = { id: 7, name: "Back Door", deviceTypeId: "z2mSensor", enabled: true, errorState: "", onState: true, lastChanged: "x", states: { contact: false } };
-    check("a contact sensor named door still reads Open", /motion-state">\s*Open,/.test(vm.runInContext("renderMotion(d)", ctx)));
+    const p = await openRoom({ motion: [1, 2, 3, 5, 6], windows: [4, 7] }, [
+        sensor(1, "Hall Left Presence", false), sensor(2, "Hall Right Presence", false), sensor(3, "Hall Shelf Presence", true),
+        sensor(4, "Hall Left Window", false, { contact: true, lastSeen: "2026-12-22 11:36:04" }, { deviceTypeId: "z2mSensor", lastChanged: "2026-12-22T11:52:32" }),
+        sensor(5, "Rear Garage Person", false, {}, { lastChanged: "2026-12-22T11:12:32" }),
+        // review 16-12-2026 (8): a motion or camera sensor named door sees movement, it is not a door
+        sensor(6, "Hall Front Door Person", true, {}, { deviceTypeId: "dahuaDetection" }),
+        sensor(7, "Hall Back Door", true, { contact: false }, { deviceTypeId: "z2mSensor" }),
+    ]);
+    const row = id => p.one(`[data-dsh-act-key="device:${id}"]`), says = id => row(id).querySelector(".d-state").words;
+    checkEq("every movement sensor says its state, not only the first", [1, 2, 3].map(says), ["No movement", "No movement", "Movement"]);
+    check("a sensor that says when it was last heard shows that, not the record's last write", /^Shut\. Heard 23 minutes ago$/.test(says(4)), says(4));
+    const sheet = async id => {
+        await p.press(row(id).querySelector(".d-i"));
+        const said = p.all("#details-now .d-kv").map(k => k.words);
+        await p.press(p.one("#details").querySelector("button"));
+        return said;
+    };
+    const heard = await sheet(4), plain = await sheet(5);
+    check("its sheet tells the two apart", heard.includes("Last heard from 23 minutes ago") && heard.includes("Last changed 7 minutes ago"), heard.join(", "));
+    check("one that does not keeps the record's time", plain.includes("Last changed 47 minutes ago") && !/heard/.test(plain.join()), plain.join(", "));
+    check("a camera's Front Door Person reads Movement, not Open", says(6) === "Movement");
+    check("a contact sensor named door still reads Open", says(7) === "Open");
 }
 {
-    // The door tile that follows a door device.
-    const ctx = vm.createContext({ console, DashTile: T, window: { DashAction: box.DashAction }, DashAction: box.DashAction,
-        escapeHtml: s => String(s == null ? "" : s) });
-    vm.runInContext(extractFn(room, "renderStateDoorTile"), ctx);
-    ctx.door = { label: "Garage Door", deviceId: 9, openAction: 11, closeAction: 12 };
-    ctx.devs = [{ id: 9, name: "Garage Door", enabled: true, errorState: "", states: { doorState: "closed" } }];
-    const ok = vm.runInContext("renderStateDoorTile(door, devs, true)", ctx);
-    check("a live closed door offers Press to open", />Press to open</.test(ok) && !/disabled/.test(ok));
-    ctx.devs = [{ id: 9, name: "Garage Door", enabled: false, errorState: "", states: { doorState: "closed" } }];
-    const dead = vm.runInContext("renderStateDoorTile(door, devs, true)", ctx);
-    check("a disabled door device is not called Closed", !/>Closed</.test(dead) && /Disabled/.test(dead), (/door-status">([^<]*)/.exec(dead) || [])[1]);
-    check("and its button is off", /<button class="door-btn"[^>]*disabled/.test(dead));
+    // The door that is a device of its own.
+    const door = more => openRoom({ doors: [{ label: "Garage Door", deviceId: 9, openAction: 11, closeAction: 12 }] },
+        [{ id: 9, name: "Hall Garage Door", class: "indigo.Device", enabled: true, errorState: "", states: { doorState: "closed" }, ...more }]);
+    const ok = await door({}), dead = await door({ enabled: false });
+    check("a live closed door offers to open", ok.one("#g-openings .d-btn").words === "Open" && !ok.one("#g-openings .d-btn").disabled);
+    const says = dead.one("#g-openings .d-state").words;
+    check("a disabled door device is not called Shut", says === "Disabled in Indigo", says);
+    check("and there is nothing to press", !dead.has("#g-openings .d-btn"));
 }
-check("the TV and Lights buttons decide from believable devices only",
-      /function decides\(d\)/.test(room) && /tv\.filter\(decides\)/.test(room) && /others\.filter\(d => !OPEN_LOOP_IDS\.has\(d\.id\) && decides\(d\)\)/.test(room));
 {
-    // toggleTv decides from the feed, by the same rule as its label.
-    const sent = [];
-    const ctx = vm.createContext({ console, DashTile: T, TV_IDS: new Set([1, 2]),
-        window: { __lastDevices: [{ id: 1, onState: false, states: {} },
-                                  { id: 2, onState: true, enabled: false, states: {} }] },
-        document: { querySelector: () => ({ checked: true }) },
-        sendToAll: async (key, ids, fn) => { sent.push(fn); } });
-    vm.runInContext(extractFn(room, "decides"), ctx);
-    vm.runInContext(extractFn(room, "toggleTv"), ctx);
-    await vm.runInContext("toggleTv()", ctx);
-    checkEq("a disabled set frozen 'on' does not turn All On into All Off", sent, ["turnOn"]);
+    // What the two group buttons offer is decided by the ones that can be believed:
+    // one switched off in Indigo and one that is silent are both frozen "on".
+    const off = { enabled: false }, silent = { deviceOnline: false };
+    const p = await openRoom({ tv: [1, 2, 5], lights: [3, 4, 6] }, [
+        relay(1, "Hall TV", false), relay(2, "Hall Speaker", true, {}, off), relay(5, "Hall Soundbar", true, silent),
+        relay(3, "Hall Lamp", false), relay(4, "Hall Shelf Lamp", true, {}, off), relay(6, "Hall Desk Lamp", true, silent)]);
+    const tv = p.one("#g-tv .d-bulk .d-btn"), lights = p.one("#head-act .d-btn");
+    checkEq("neither turns All on into All off", [tv.words, lights.words], ["All on", "All on"]);
+    await p.press(tv);
+    await p.pass(1000);
+    checkEq("and the press is by the same rule as its words", [...new Set(p.commands.filter(c => /^turn/.test(c[0])).map(c => c[0]))], ["turnOn"]);
+    check("one that is switched off in Indigo is not on the page", !p.has('[data-dsh-act-key="device:2"]') && !p.has('[data-dsh-act-key="device:4"]'));
 }
 
 // ── index.html (the hub) ─────────────────────────────────────────────────
@@ -217,12 +210,17 @@ const hub = read("index.html");
     const away = render(reading, [car]);
     check("a reading from a device in error is not shown as a reading", !/12\.12/.test(away) && /Not answering|Error/i.test(away), (/fav-state[^>]*>([^<]*)/.exec(away) || [])[1]);
     check("and carries no colour band", !/fav-val-(good|warn|bad)/.test(away) && /off-line/.test(away));
+    check("it is only out of reach, so the tile is amber and not red", /d-later/.test(away) && !/d-fault/.test(away));
+    const ill = render(reading, [Object.assign({}, car, { errorState: "no ack" })]);
+    check("one in error is red", /d-fault/.test(ill) && !/d-later/.test(ill));
     const home = render(reading, [Object.assign({}, car, { errorState: "" })]);
     check("a live reading still shows, with its band", /12\.12 V/.test(home) && /fav-val-warn/.test(home));
     const blank = render(reading, [Object.assign({}, car, { errorState: "", states: { voltage: "" } })]);
     check("an empty reading gets a dash and no colour", /fav-state d-state d-s val">—</.test(blank), (/fav-state[^>]*>[^<]*/.exec(blank) || [])[0]);
     const sw = render([{ type: "device", id: 6 }], [{ id: 6, name: "Twigs", onState: true, enabled: true, errorState: "", states: { deviceOnline: false } }]);
     check("a switch that is not answering does not read On", !/>On</.test(sw) && /Not answering/.test(sw) && /data-fav-dead="1"/.test(sw));
+    const far = render([{ type: "device", id: 6 }], [{ id: 6, name: "Twigs", onState: true, enabled: true, errorState: "unreachable", states: {} }]);
+    check("and one that is out of reach is amber", /d-later/.test(far) && !/d-fault/.test(far));
     const lock = [{ type: "door", id: 7, lockId: 8, openAction: 1, label: "Front Door" }];
     const locked = render(lock, [{ id: 7, enabled: true, errorState: "", states: { onOffState: false } },
                                  { id: 8, enabled: true, errorState: "", states: { onOffState: true } }]);
@@ -232,7 +230,7 @@ const hub = read("index.html");
     check("a lock in error is not called Locked", !/>Locked</.test(silent) && /data-door-intent=""/.test(silent), (/fav-state[^>]*>([^<]*)/.exec(silent) || [])[1]);
     const garage = [{ type: "door", id: 9, openAction: 1, closeAction: 2, label: "Garage" }];
     const gone = render(garage, [{ id: 9, enabled: false, errorState: "", states: { doorState: "closed" } }]);
-    check("a disabled door device is not called Closed", !/>Closed</.test(gone) && /data-door-intent=""/.test(gone), (/fav-state[^>]*>([^<]*)/.exec(gone) || [])[1]);
+    check("a disabled door device is not called Shut", !/>Shut</.test(gone) && /data-door-intent=""/.test(gone), (/fav-state[^>]*>([^<]*)/.exec(gone) || [])[1]);
 }
 check("the hub's Not live row no longer says 'ago ago'", !/DashUI\.ago\(sigen\.lastChanged\)\) \+ " ago"/.test(hub));
 check("the hub reads the Sigen device's time in the server's zone", /DashUI\.serverTime\(sigen\.lastChanged\)/.test(read("home-view.js")));

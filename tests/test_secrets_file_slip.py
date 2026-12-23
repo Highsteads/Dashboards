@@ -28,6 +28,8 @@ import pytest
 from conftest import SP, alert_plugin, bare_plugin, load_plugin_module
 
 SERVER = Path(SP).resolve()
+# pytest keeps such warnings and prints them at the end, line and all.
+pytestmark = pytest.mark.filterwarnings("ignore::SyntaxWarning")
 
 GOOD = 'INDIGO_API_KEY = "MadeUpKey1"\nDAHUA_USER = "MadeUpUser"\nDAHUA_PASS = "MadeUpPass1"\n'
 
@@ -45,6 +47,7 @@ SLIPS = {
     "a word as a number":  ('PORT = int("MadeUpPass99")\n', "ValueError", 3),
     "a file it wants":     ('from MadeUpPass99 import thing\n', "ModuleNotFoundError", 3),
     "an exit":             ('exit("MadeUpPass99")\n', "SystemExit", 3),
+    "a comma left out":    ('CAMERA_LOGINS = [("MadeUpUser", "MadeUpPass99") ("MadeUpUser", "MadeUpPass98")]\n', "TypeError", 3),
     "a fault of its own":  ('raise type("MadeUpPass99", (Exception,), {})\n', "an error", 3),
 }
 
@@ -378,7 +381,7 @@ def _start(tmp_path, text, prefs=None):
     return said, json.loads(said.split("PREFS ", 1)[1].splitlines()[0])
 
 
-@pytest.mark.parametrize("name", ["no quotes", "a quote left open", "an exit"])
+@pytest.mark.parametrize("name", ["no quotes", "a quote left open", "an exit", "a comma left out"])
 def test_the_plugin_starts_and_says_which_line_and_nothing_of_it(name, tmp_path):
     text, kind, line = _slip(name)
     said, _prefs = _start(tmp_path, text)
@@ -401,11 +404,23 @@ def test_the_plugin_starts_with_a_good_file_and_with_none(tmp_path):
     assert "| STATE no key in IndigoSecrets" in said
 
 
-def test_a_backslash_is_not_warned_about_by_the_plugin_or_by_a_script(tmp_path):
+@pytest.mark.parametrize("odd", [BACKSLASH, 'ODD = "MadeUp" is "MadeUpPass98"\n',
+                                 'ODD = lambda: ("MadeUpUser", "MadeUpPass98") ("MadeUpUser", "MadeUpPass97")\n'])
+def test_a_line_python_warns_about_is_not_printed_by_the_plugin_or_by_a_script(odd, tmp_path):
+    """None of the three is a fault by itself. Python prints each as a warning
+    all the same, and to a filter only the first comes from this file."""
     (tmp_path / "Python Scripts").mkdir()
     (tmp_path / "Python Scripts" / "Drive_Lights_Sun.py").write_text(READS["as it comes"], encoding="utf-8")
-    said, _prefs = _start(tmp_path, BACKSLASH + "DAHUA_PASS = MadeUpPass99\n")     # a script reads it over again
+    said, _prefs = _start(tmp_path, odd + "DAHUA_PASS = MadeUpPass99\n")     # a script reads it over again
     assert "at line 2." in said.split("SCRIPT ", 1)[1] and "MadeUp" not in said
+
+
+def test_a_warning_about_any_other_file_is_still_shown():
+    code = ("import sys, warnings; sys.path[:0] = [%r]; import dash_secrets\n"
+            "for f in ('/x/IndigoSecrets.py', 'IndigoSecrets.py', '/x/other.py'):\n"
+            "    warnings.warn_explicit('about ' + f, SyntaxWarning, f, 1)\n" % str(SERVER))
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    assert r.stderr.count("about ") == 1 and "about /x/other.py" in r.stderr
 
 
 OLD = GOOD + 'DASHBOARDS_CAMERAS = [{"host": "192.0.2.5", "name": "Porch", "vendor": "dahua"}]\n'

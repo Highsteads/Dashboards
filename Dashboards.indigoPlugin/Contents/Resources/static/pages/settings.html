@@ -275,6 +275,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         }
 
         // ── render ───────────────────────────────────────────────────────
+        let placed = false;
         function render() {
             const main = document.getElementById("content");
             main.innerHTML = "";
@@ -286,6 +287,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             main.appendChild(renderScenes());
             main.appendChild(renderHeatingSensors());
             main.appendChild(renderFedBy());
+            main.appendChild(renderStayOn());
             main.appendChild(renderDeviceNames());
             main.appendChild(renderSavings());
             main.appendChild(renderSecurity());
@@ -293,6 +295,11 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             // device datalist for manual id lookup
             document.getElementById("devlist").innerHTML =
                 DEVICES.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join("");
+            // A link to one card ("settings.html#stay-on"): the browser looked for
+            // it before the cards were made. Once, so a later drawing moves nothing.
+            const at = !placed && location.hash && document.getElementById(location.hash.slice(1));
+            placed = true;
+            if (at) at.scrollIntoView();
         }
 
         function el(html) {
@@ -1137,7 +1144,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             const hours = (cs.hours === undefined || cs.hours === null) ? "" : String(cs.hours);
             const card = el(`<section class="card"><h2>Heating and sensors</h2>
                 <p class="hint">Tick any thermostat that does not measure a room's air, such as an underfloor probe.
-                    It keeps its tile, and is left out of the Heating page's house average, coldest and warmest.</p>
+                    It keeps its card on the Heating page, and is left out of the house's average, coldest and warmest.</p>
                 <div class="ticks" id="notroom-list"></div>
                 <div class="field"><label for="silent-hours">A window or door sensor not heard from for this many hours is shown as "not heard from" (0 switches the check off; blank is 25)</label>
                     <input type="number" class="short" id="silent-hours" min="0" max="720" step="1" inputmode="numeric" value="${esc(hours)}">
@@ -1228,6 +1235,56 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                     at = String(out[at]);
                     if (at === start) throw new Error(where + fedByName(start) + " is fed round in a circle, back to itself. Change one of those rows");
                 }
+            });
+            return out;
+        }
+
+        // ── what must stay on (3.110.0) ──────────────────────────────────
+        // cfg.mustStayOn is what the user has said, { "<id>": true or false }.
+        // A device nobody has spoken for is ticked when it says so itself
+        // (the server's "itself"), and stays that way as devices come and go.
+        function stayOnSaid() {
+            const said = cfg.mustStayOn;
+            return (said && typeof said === "object" && !Array.isArray(said)) ? said : {};
+        }
+        function renderStayOn() {
+            const said = stayOnSaid();
+            const card = el(`<section class="card" id="stay-on"><h2>Must stay on</h2>
+                <p class="hint">Nothing ticked here has a switch in the lists on these pages, so a stray tap cannot turn it off.
+                    The plugin ticks what it can tell by itself: a fridge or freezer, the server, network storage and network
+                    gear by their names, and a meter that has no switch. Untick one to give it its switch back, and tick anything
+                    else that must not go off, such as medical equipment. A favourite made of one still switches it.</p>
+                <div class="ticks" id="stay-on-first"></div>
+                <details><summary>Every other plug and switch${I("back")}</summary><div class="ticks" id="stay-on-rest"></div></details>
+            </section>`);
+            const first = card.querySelector("#stay-on-first"), rest = card.querySelector("#stay-on-rest");
+            const rows = (window._stayOnDevices || []).slice();
+            // Ticked, and not one of the plugs and meters now: still drawn, so
+            // a save cannot drop it without the reader seeing it go.
+            Object.keys(said).forEach(id => {
+                if (said[id] === true && !rows.some(d => String(d.id) === id))
+                    rows.push({ id, name: DEVNAMES[id] || `Device ${id} (no longer in Indigo)`, itself: false });
+            });
+            rows.forEach(d => {
+                const itself = d.itself === true, on = typeof said[d.id] === "boolean" ? said[d.id] : itself;
+                (itself || on ? first : rest).appendChild(el(`<label><input type="checkbox" class="so-item"
+                    data-id="${esc(d.id)}" data-itself="${itself ? 1 : 0}" ${on ? "checked" : ""}> ${esc(d.name)}</label>`));
+            });
+            if (!first.children.length) first.appendChild(el(`<p class="hint">Nothing so far.</p>`));
+            if (!rest.children.length) card.querySelector("details").remove();
+            return card;
+        }
+        // null when nothing could be ticked, so what is stored rides through.
+        // Only what the user has said is sent: a box that agrees with the
+        // device is no choice, unless it was one before.
+        function collectStayOn(root) {
+            const boxes = root.querySelectorAll("#stay-on .so-item");
+            if (!boxes.length) return null;
+            const said = stayOnSaid(), out = { ...said };
+            boxes.forEach(b => {
+                const id = b.dataset.id;
+                if (b.checked === (b.dataset.itself === "1") && said[id] !== b.checked) delete out[id];
+                else out[id] = b.checked;
             });
             return out;
         }
@@ -1374,6 +1431,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             const heatSens = collectHeatingSensors(main);
             const deviceNames = collectDeviceNames(main);
             const fedBy = collectFedBy(main);
+            const stayOn = collectStayOn(main);
             return {
                 // controlPinSet is derived on load, never a stored key
                 ...Object.fromEntries(Object.entries(cfg || {}).filter(([k]) => k !== "controlPinSet")),
@@ -1383,6 +1441,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                 ...(heatSens || {}),
                 ...(deviceNames ? { deviceNames } : {}),
                 ...(fedBy ? { meterFedBy: fedBy } : {}),
+                ...(stayOn ? { mustStayOn: stayOn } : {}),
                 cameras:      cams,
                 mainCameras:  mainCams,
                 swapOutHost:  swap,
@@ -1569,6 +1628,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                 window._cfgRev = (typeof res.rev === "string") ? res.rev : "";
                 window._thermostats = Array.isArray(res.thermostats) ? res.thermostats : [];
                 window._meterDevices = Array.isArray(res.meterDevices) ? res.meterDevices : [];
+                window._stayOnDevices = Array.isArray(res.stayOnDevices) ? res.stayOnDevices : [];
                 window._camLoginHosts = Array.isArray(res.cameraLoginHosts) ? res.cameraLoginHosts : null;
                 window._camOwnLoginHosts = Array.isArray(res.cameraOwnLoginHosts) ? res.cameraOwnLoginHosts : [];
                 window._camMakes = Array.isArray(res.cameraMakes) ? res.cameraMakes : null;
@@ -1587,5 +1647,6 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
     </script>
 <script src="a11y.js"></script>
     <script src="standalone-nav.js"></script>
+<i id="whole" hidden></i>
 </body>
 </html>

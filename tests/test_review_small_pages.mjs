@@ -5,9 +5,9 @@
 //                - the Rooms menu said "1 lights" and "1 windows", and a
 //                  failed read of the room list read "No rooms found";
 //                - the hub showed a days-old forecast file as today's.
-// Author:      CliveS & Claude Fable 5.2
-// Date:        26-11-2026
-// Version:     1.0
+// Author:      CliveS & Claude Opus 5.6
+// Date:        23-12-2026
+// Version:     1.1 (the switch that is pressed is the one the pages draw now)
 //
 // Run: node tests/test_review_small_pages.mjs   (exit 0 = pass)
 
@@ -16,6 +16,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { openControls, relay } from "./lib/controls.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -33,50 +34,29 @@ function extractFn(s, name) {
 
 console.log("on, then off a moment later: each is judged on the lamp, and neither raises a false alarm");
 {
-    const timers = [], notes = [], rows = [];
-    const box = { console, Promise, Math, JSON, String, Number, parseFloat, parseInt, isFinite, isNaN,
-        setTimeout: (fn, ms) => { timers.push(fn); return timers.length; }, clearTimeout: () => {},
-        setInterval: () => 0, clearInterval: () => {},
-        document: { getElementById: () => null, createElement: () => ({ style: {} }), head: { appendChild() {} }, querySelectorAll: () => rows },
-        DashUI: { esc: s => String(s), ago: () => "" }, DashIcons: { svg: () => "" } };
-    box.window = box; box.globalThis = box;
-    vm.createContext(box);
-    vm.runInContext(read("dashboards-action.js"), box);
-    vm.runInContext(read("dashboards-controls.js"), box);
-    box.DashAction.note = (key, phase, text) => notes.push(text);
-    let real = false;                                   // what the lamp really is
-    box.DashTile.bind({ turnOn: async () => { real = true; }, turnOff: async () => { real = false; },
-                        getDevice: async id => ({ id, onState: real }) });
-    const label = { classList: { add() {}, remove() {} } }, el = { dataset: { id: "5" }, checked: true, closest: () => label };
-    rows.push({ getAttribute: () => "device:5", dataset: {}, classList: label.classList, querySelector: s => (s === ".toggle input" ? el : null) });
-    const press = async () => {
-        const p = box.DashTile.toggle(el), next = () => new Promise(r => setImmediate(r));
-        await next();
-        while (timers.length) { await timers.shift()(); await next(); }
-        await p;
-    };
-    await press();                                      // on
-    el.checked = false;
-    await press();                                      // off, a moment later
-    checkEq("no false alarm", notes.filter(n => /No confirmation/.test(n)), []);
-    check("the switch is left as the lamp really is", el.checked === false);
+    const p = (await openControls({ devices: [relay(5, "Porch", false)], draw: (T, by) => `<ul class="d-card d-list">${T.row(by[5])}</ul>` })).draw();
+    const stands = () => `${p.says(5)}, ${p.in(5, ".d-sw").getAttribute("aria-checked")}`;
+    // What the row says went wrong, looked for twice a second, with the page drawing itself again each time.
+    const said = async seconds => { const all = []; for (let i = 0; i < seconds * 2; i++) { all.push(p.wrong(5)); await p.pass(500); p.draw(); } return [...new Set(all.filter(Boolean))]; };
+    await p.press(p.in(5, ".d-sw"));                    // on
+    const first = await said(1);
+    await p.press(p.in(5, ".d-sw"));                    // off, a moment later
+    checkEq("no false alarm", [p.sent(), first, await said(12)], [["turnOn 5", "turnOff 5"], [], []]);
+    checkEq("the switch is left as the lamp really is", [stands(), p.by[5].onState], ["Off, false", false]);
     // A press that really is swallowed is still caught.
-    notes.length = 0; el.checked = true;
-    box.DashTile.bind({ turnOn: async () => {}, turnOff: async () => {}, getDevice: async id => ({ id, onState: false }) });
-    await press();
-    check("a swallowed press is still reported, and the switch put back", notes.some(n => /No confirmation/.test(n)) && el.checked === false);
+    p.house.turnOn = () => ({ success: true });
+    await p.press(p.in(5, ".d-sw"));
+    checkEq("a swallowed press is still reported, and the switch put back", [await said(8), stands()], [["No confirmation, check it"], "Off, false"]);
 }
 
-console.log("\nthe Rooms menu");
+console.log("\nEvery room");
 {
-    const menu = read("menu.html");
-    const ctx = vm.createContext({});
-    vm.runInContext(extractFn(menu, "countWords"), ctx);
-    checkEq("one of a thing", [vm.runInContext('countWords(1, "light")', ctx), vm.runInContext('countWords(1, "window")', ctx)], ["1 light", "1 window"]);
-    checkEq("several", vm.runInContext('countWords(3, "light")', ctx), "3 lights");
-    check("the tiles use it", /countWords\(\(s\.lights\)\.length, "light"\)/.test(menu) && /"1 window or door"/.test(menu));
-    // Driven in test_system_pages.mjs: the words, and the button that asks again.
-    check("a failed read of the room list says so", /The list of rooms did not arrive/.test(menu) && /else failed = true;/.test(menu));
+    // 3.110.0: the tiles say what is on and open in Home's words, so a count of a thing is left only for a folder Home does not show.
+    const ctx = vm.createContext({ HomeView: { roomOrder: (a, b) => a.localeCompare(b) } });
+    vm.runInContext(read("doors-view.js"), ctx);
+    checkEq("one of a thing, and several", vm.runInContext("DoorsView.tiles([], { rooms: { Attic: { extras: [1] }, Loft: { extras: [1, 2, 3] } } }, {}, null, 0).map(t => t.room.states[0].text)", ctx), ["1 device", "3 devices"]);
+    // Driven in test_every_room.mjs: the words, and that it asks again by itself.
+    check("a failed read of the room list says so", /Could not read the room list\./.test(read("every-room.js")));
 }
 
 console.log("\nthe hub's forecast");

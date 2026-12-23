@@ -5,9 +5,11 @@
 #              signalling, bootstraps, guest reads), the snapshot poller and its thumbnails, and the
 #              stream and camera-health files the Cameras page reads.
 #              Split out of plugin.py in v3.32.0; Plugin inherits it.
-# Author:      CliveS & Claude Opus 5.5
-# Date:        25-09-2026
-# Version:     1.3 (3.48.0: stills only while a page is showing them —
+# Author:      CliveS & Claude Opus 5.5; Claude Opus 5.6 (1.4)
+# Date:        23-12-2026
+# Version:     1.4 (3.110.0: go2rtc that dies soon after each start is left
+#              longer each time, and said once, F-136)
+#              1.3 (3.48.0: stills only while a page is showing them —
 #              watchCameras, per-camera due times, an idle health check)
 #              1.2 (3.46.0: guest variables are an allow-list; the shared camera
 #              login goes only to hosts approved in Configure)
@@ -42,8 +44,12 @@ from dash_common import (
     CAMERA_WATCH_TTL_S,
     GO2RTC_API_PORT,
     GO2RTC_BIN,
+    GO2RTC_GOOD_S,
     GO2RTC_LOG_CAP_BYTES,
+    GO2RTC_RETRY_MAX_S,
+    GO2RTC_RETRY_S,
     GO2RTC_RTSP_PORT,
+    GO2RTC_SHORT_RUNS,
     GO2RTC_WEBRTC_PORT,
     IFCONFIG_PATH,
     LOOPBACK_NETWORKS,
@@ -668,7 +674,8 @@ class CamerasMixin:
                             since = float((qs.get("since") or ["0"])[0])
                         except ValueError:
                             since = 0.0
-                        body = plugin_self._changed_since_payload(since)
+                        ask = {k: (qs.get(k) or [""])[0] for k in ("v", "of")}
+                        body = plugin_self._changes_reply(since, ask, guest=True)
                         _send_json(json.dumps(body).encode("utf-8"))
                         return
 
@@ -1163,15 +1170,15 @@ class CamerasMixin:
             with urllib.request.urlopen(
                     f"http://127.0.0.1:{GO2RTC_API_PORT}/api", timeout=1.0) as _r:
                 if _r.status == 200:
-                    log("[go2rtc] Found an instance already on "
-                        f":{GO2RTC_API_PORT} (orphan from an unclean exit) — "
-                        "terminating it before starting fresh", level="WARNING")
+                    self._go2rtc_tell("[go2rtc] Found an instance already on "
+                                      f":{GO2RTC_API_PORT} (orphan from an unclean exit) — "
+                                      "terminating it before starting fresh", level="WARNING")
                     subprocess.run(["/usr/bin/pkill", "-f", "--", self._go2rtc_orphan_pattern()],
                                    capture_output=True)
                     if not self._go2rtc_port_freed():
-                        log(f"[go2rtc] :{GO2RTC_API_PORT} is still answering after the orphan "
-                            f"was stopped. Something else holds the port, so the cameras "
-                            f"may run on an old config until it is freed.", level="WARNING")
+                        self._go2rtc_tell(f"[go2rtc] :{GO2RTC_API_PORT} is still answering after the orphan "
+                                          f"was stopped. Something else holds the port, so the cameras "
+                                          f"may run on an old config until it is freed.", level="WARNING")
         except (urllib.error.URLError, OSError, TimeoutError):
             pass   # nothing answering on :1984 — the normal case
         except Exception as exc:
@@ -1180,9 +1187,9 @@ class CamerasMixin:
             # v2.37.0 to v2.55.0 — a missing import raised NameError straight
             # into a bare `except Exception: pass` and looked exactly like the
             # normal case. Never let a failed check pass as a passed check.
-            log(f"[go2rtc] orphan check failed to run ({type(exc).__name__}: "
-                f"{exc}) — starting anyway, but a stale instance would not "
-                f"have been detected", level="WARNING")
+            self._go2rtc_tell(f"[go2rtc] orphan check failed to run ({type(exc).__name__}: "
+                              f"{exc}) — starting anyway, but a stale instance would not "
+                              f"have been detected", level="WARNING")
         # Augment PATH so go2rtc can find ffmpeg (Indigo's plugin host PATH is
         # minimal and excludes Homebrew). The yaml's `ffmpeg.bin` setting is
         # the primary mechanism; this PATH augmentation is belt-and-braces in
@@ -1239,7 +1246,7 @@ class CamerasMixin:
             if settle:
                 self._go2rtc_settle_check()
         except Exception as exc:
-            log(f"[go2rtc] Could not start: {exc}", level="ERROR")
+            self._go2rtc_tell(f"[go2rtc] Could not start: {exc}")
             self._go2rtc_proc = None
 
     def _stamp_go2rtc_log(self, force=False):
@@ -1313,8 +1320,8 @@ class CamerasMixin:
             return False                 # shutting down: an exit now is ours
         rc = proc.poll()
         if rc is not None:
-            log(f"[go2rtc] Exited immediately (code {rc}) — likely a port "
-                f"still in use; see {self._go2rtc_log_path()}", level="ERROR")
+            self._go2rtc_tell(f"[go2rtc] Exited immediately (code {rc}) — likely a port "
+                              f"still in use; see {self._go2rtc_log_path()}")
             if self._go2rtc_proc is proc:  # the supervisor may have moved on
                 self._go2rtc_proc = None
             return False
@@ -1330,13 +1337,45 @@ class CamerasMixin:
         except Exception as exc:
             log(f"[go2rtc] settle check failed: {exc}", level="WARNING")
 
+    def _go2rtc_tell(self, message, level="ERROR"):
+        """A line about a start that went wrong: an error the first time, a
+        warning while it is being tried again, and once the log has been told
+        that the service keeps stopping, a debug line."""
+        if getattr(self, "_go2rtc_failing", False):
+            self.logger.debug(message)
+        elif level == "ERROR" and getattr(self, "_go2rtc_short", 0):
+            log(message, level="WARNING")
+        else:
+            log(message, level=level)
+
+    def _go2rtc_lasting(self, proc, now):
+        """Called while go2rtc is up. Once one run has lasted ten minutes the
+        short wait is back, and a trouble that was reported is over."""
+        if getattr(self, "_go2rtc_run", None) is not proc:
+            self._go2rtc_run, self._go2rtc_run_from = proc, now
+        elif now - self._go2rtc_run_from >= GO2RTC_GOOD_S:
+            self._go2rtc_lasted  = True
+            self._go2rtc_backoff = GO2RTC_RETRY_S
+            if getattr(self, "_go2rtc_failing", False):
+                self._go2rtc_failing = False
+                log("[go2rtc] The camera video service has stayed up for ten minutes, "
+                    "so live video and camera pictures are back.")
+
     def _supervise_go2rtc(self):
         """Restart go2rtc if it died mid-run. Until v2.72.0 a crash killed
         every camera function — snapshots and WebRTC — SILENTLY until a
         manual plugin restart (the only mid-run check was the /streams
         consumer path, which merely errored). Called from the poller's 30 s
-        sweep; backoff stops a crash-looping binary from thrashing."""
+        sweep.
+
+        The wait before the next try doubles up to ten minutes, and goes back
+        to half a minute only after a run of ten good minutes (F-136,
+        3.110.0). It used to go back whenever a start worked, so one that died
+        five seconds later was started 120 times an hour with a warning each
+        time. The fifth short run in a row is one plain error, and a line on
+        the Health page until a run lasts. The tries after that are quiet."""
         proc = getattr(self, "_go2rtc_proc", None)
+        now  = time.time()
         if proc is not None and proc.poll() is None:
             # Healthy is the common case, and a healthy go2rtc can run for days
             # (this one had been up since Tuesday), so the date marker has to go
@@ -1346,6 +1385,7 @@ class CamerasMixin:
             # a day, and a cap applied only at start never fires.
             self._cap_go2rtc_log()
             self._stamp_go2rtc_log()
+            self._go2rtc_lasting(proc, now)
             return                      # healthy
         if proc is None and not getattr(self, "_go2rtc_wanted", False):
             return                      # never started: no cameras, no binary
@@ -1356,26 +1396,31 @@ class CamerasMixin:
         # supervised restart switched supervision off for good — every camera
         # function dead until someone restarted the plugin by hand, which is
         # precisely the failure this method exists to remove.
-        now = time.time()
         if now < getattr(self, "_go2rtc_retry_at", 0):
             return
-        backoff = min(getattr(self, "_go2rtc_backoff", 30), 600)
+        backoff = min(getattr(self, "_go2rtc_backoff", GO2RTC_RETRY_S), GO2RTC_RETRY_MAX_S)
         self._go2rtc_retry_at = now + backoff
         self._go2rtc_backoff = backoff * 2
-        if proc is not None:
-            log(f"[go2rtc] process died (exit {proc.returncode}) — restarting "
-                f"(retry in {backoff:.0f}s if it dies again)", level="WARNING")
+        # Once for each run that has ended, a start that failed included.
+        self._go2rtc_short  = 0 if getattr(self, "_go2rtc_lasted", False) else getattr(self, "_go2rtc_short", 0) + 1
+        self._go2rtc_lasted = False
+        if self._go2rtc_short >= GO2RTC_SHORT_RUNS and not getattr(self, "_go2rtc_failing", False):
+            log(f"[go2rtc] The camera video service keeps stopping: {self._go2rtc_short} times in a row it "
+                f"has not stayed up for ten minutes. Live video and new camera pictures come and go, or stop, "
+                f"until it does. The plugin goes on trying, every ten minutes, and will say here when it "
+                f"stays up. Its own log may say why: {self._go2rtc_log_path()}", level="ERROR")
+            self._go2rtc_failing = True
+        elif proc is not None:
+            self._go2rtc_tell(f"[go2rtc] process died (exit {proc.returncode}) — restarting "
+                              f"(retry in {backoff:.0f}s if it dies again)", level="WARNING")
         else:
-            log(f"[go2rtc] last start failed — trying again "
-                f"(next retry in {backoff:.0f}s if this one fails)", level="WARNING")
+            self._go2rtc_tell(f"[go2rtc] last start failed — trying again "
+                              f"(next retry in {backoff:.0f}s if this one fails)", level="WARNING")
         self._go2rtc_proc = None
         try:
             self._start_go2rtc()
-            live = getattr(self, "_go2rtc_proc", None)
-            if live is not None and live.poll() is None:
-                self._go2rtc_backoff = 30           # healthy again — reset
         except Exception as exc:
-            log(f"[go2rtc] supervised restart failed: {exc}", level="ERROR")
+            self._go2rtc_tell(f"[go2rtc] supervised restart failed: {exc}")
 
     def _stop_go2rtc(self):
         proc = getattr(self, "_go2rtc_proc", None)

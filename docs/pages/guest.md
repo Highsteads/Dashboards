@@ -34,7 +34,8 @@ guest access to your own network and Tailscale.
 View the pages that work without the API key: Home, every room, Weather, Air, Energy, Heating, the
 live cameras, What's on, Alerts, Wi-Fi and This screen. The menu leaves out the others. Opened by its
 address, one of those goes back to Home, or says that there is nothing to show. Control nothing: the
-tiles render, the toggles do not act.
+switches are there, and a press on one brings up a box that says "This device has read-only guest
+access".
 
 A guest device cannot switch anything: it holds no API key, so that is not a matter of the
 interface politely hiding buttons. It is not a private view, though. It reads every device's name

@@ -4,7 +4,7 @@
 //              same alone and with Compare), "open" for a door, the last
 //              reading and its time as Latest, each slot's last value carried
 //              on, a break where there is no record, a scale that says open
-//              and closed for a door, and an older plugin's reply still drawn.
+//              and shut for a door, and an older plugin's reply still drawn.
 // Author:      CliveS & Claude Sonnet 5.6
 // Date:        22-12-2026
 // Version:     1.0
@@ -123,11 +123,11 @@ console.log("\nwhich states are a door or window opening");
 console.log("\nwhat a scale calls its two levels");
 {
     const w = (...o) => plain(T.scaleWords && T.scaleWords(o));
-    checkEq("a door", w(true), { off: "closed", on: "open", title: "open/closed" });
+    checkEq("a door", w(true), { off: "shut", on: "open", title: "open/shut" });
     checkEq("anything else", w(false), { off: "off", on: "on", title: "on/off" });
-    checkEq("two doors", w(true, true), { off: "closed", on: "open", title: "open/closed" });
+    checkEq("two doors", w(true, true), { off: "shut", on: "open", title: "open/shut" });
     checkEq("a door and a lamp on one scale", w(true, false),
-            { off: "off or closed", on: "on or open", title: "on/off, open/closed" });
+            { off: "off or shut", on: "on or open", title: "on/off, open/shut" });
 }
 
 // The Chart view itself, with a stub page, for one device and then compared.
@@ -181,7 +181,7 @@ console.log("\nthe Chart view");
 {
     const alone = await chartView(doorReply, door, "onoffstate", false);
     check("says what the door did", alone.text.includes("Open 5 times, 5 minutes in all"), alone.text);
-    check("and what it is now", alone.text.includes("Last closed, recorded 5 min ago"), alone.text);
+    check("and what it is now", alone.text.includes("Last shut, recorded 5 min ago"), alone.text);
     const set = alone.cfg.data.datasets[0];
     const low = set.data.map(p => p.y).filter(y => y > 0);
     checkEq("a short opening is still drawn high enough to see", low.length && Math.min(...low), 0.08);
@@ -189,21 +189,21 @@ console.log("\nthe Chart view");
     checkEq("the tooltip says it was open for part of the slot",
             tip && tip({ parsed: { y: 0.08 }, dataset: { label: "onOffState" } }), "onOffState: open for part of this time");
     const both = await chartView(doorReply, door, "onoffstate", true);
-    check("with Compare the figures are the same", both.text.includes("open 5 times, 5 minutes in all, now closed"), both.text);
+    check("with Compare the figures are the same", both.text.includes("open 5 times, 5 minutes in all, now shut"), both.text);
     check("and the period before has its own", both.text.includes("the day before: open 2 times, 2 minutes in all"), both.text);
     const label = both.cfg.options.plugins.tooltip.callbacks.label;
     checkEq("the compared tooltip too", label({ datasetIndex: 0, parsed: { y: 0.3 } }),
             "Front Door Contact Sensor onOffState: open for part of this time");
     const ends = axis => [axis.ticks.callback(0), axis.ticks.callback(1)];
-    checkEq("the door's scale says closed and open", ends(alone.cfg.options.scales.y), ["closed", "open"]);
-    checkEq("and so when compared", ends(both.cfg.options.scales.y), ["closed", "open"]);
-    checkEq("with the same words as its title", both.cfg.options.scales.y.title.text, "open/closed");
+    checkEq("the door's scale says shut and open", ends(alone.cfg.options.scales.y), ["shut", "open"]);
+    checkEq("and so when compared", ends(both.cfg.options.scales.y), ["shut", "open"]);
+    checkEq("with the same words as its title", both.cfg.options.scales.y.title.text, "open/shut");
     const lamp = { id: 8, name: "Hall Lamp", class: "indigo.DimmerDevice", states: { onOffState: false } };
     const plainLamp = await chartView(doorReply, lamp, "onoffstate", false);
     checkEq("a lamp's scale says off and on", ends(plainLamp.cfg.options.scales.y), ["off", "on"]);
     const mixed = await chartView(doorReply, door, "onoffstate", false, lamp);
-    checkEq("a door and a lamp sharing a scale: both pairs", ends(mixed.cfg.options.scales.y), ["off or closed", "on or open"]);
-    checkEq("and a title saying both", mixed.cfg.options.scales.y.title.text, "on/off, open/closed");
+    checkEq("a door and a lamp sharing a scale: both pairs", ends(mixed.cfg.options.scales.y), ["off or shut", "on or open"]);
+    checkEq("and a title saying both", mixed.cfg.options.scales.y.title.text, "on/off, open/shut");
     const old = await chartView(offset => Object.assign(doorReply(offset), { onoff: undefined }), door, "onoffstate", false);
     check("an older plugin's figure for a door says open", old.text.includes("Open for "), old.text);
     const meter = { id: 9, name: "House", class: "indigo.SensorDevice", states: { watts: 1 } };

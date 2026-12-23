@@ -2,9 +2,10 @@
 // Description: Browser-side credential merge + LAN auto-seed for the
 //              Dashboards pages. Loaded immediately AFTER config.js on every
 //              page that talks to the Indigo REST API.
-// Author:      CliveS & Claude Fable 5
-// Date:        11-06-2026
-// Version:     1.5 (DashDevice.answered: a "None of these" survives the list
+// Author:      CliveS & Claude Fable 5; Claude Opus 5.6 (1.6)
+// Date:        23-12-2026
+// Version:     1.6 (DashSettingsFile: config.js did not come, 3.110.0, F-196)
+//              1.5 (DashDevice.answered: a "None of these" survives the list
 //              being opened again and put away, review 16-12-2026)
 //              1.4 (DashDevice: whose device this is, 3.100.0)
 //
@@ -142,14 +143,108 @@
     // config.js, every one reads as installed, for the same reason.
     var _sc = (cfg.scripts && typeof cfg.scripts === "object") ? cfg.scripts : {};
     window.INDIGO_CONFIG.scripts = { presence: _sc.presence !== false, laundry: _sc.laundry !== false };
+    // WHAT TO ASK FOR AND WHAT TO LEAVE ALONE, KEPT (3.110.0, F-196). While the
+    // settings file does not come, a page knew of no device that asks for the
+    // PIN and of none that must stay on, and switched them like any other. So
+    // the last two lists this browser was given, numbers only, stand in.
+    var CAREFUL = "dash_careful";
+    try {
+        if (!window.INDIGO_CONFIG_MISSING) {
+            localStorage.setItem(CAREFUL, JSON.stringify([cfg.pinRequired || [], cfg.mustStayOn || []]));
+        } else {
+            var _kept = JSON.parse(localStorage.getItem(CAREFUL) || "[]");
+            if (Array.isArray(_kept[0])) window.INDIGO_CONFIG.pinRequired = _kept[0];
+            if (Array.isArray(_kept[1])) window.INDIGO_CONFIG.mustStayOn = _kept[1];
+        }
+    } catch (e) { /* private mode: nothing was kept, and the page is as it was */ }
     window.DashFeatures = { sigen: _dashSigenOn, sigenAbsent: _dashSigenAbsent };
     // "Reset connection", for whichever page offers it (This screen): forget
     // what this browser holds and start again.
     window.resetConfig = function () {
         if (!confirm("Forget Indigo server credentials?")) return;
-        try { localStorage.removeItem("indigo_config"); localStorage.removeItem("dash_night_choice"); } catch (e) { /* private mode */ }
+        try { ["indigo_config", "dash_night_choice", "dash_careful"].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { /* private mode */ }
+        try { sessionStorage.removeItem("dash_list"); } catch (e) { /* the list this tab kept (3.110.0) */ }
         location.reload();
     };
+
+    // WHERE A LINE ABOUT THE PAGE ITSELF STANDS (3.110.0): under the title in
+    // the head, or above the answer of a page of the new look, which has no
+    // such head. Outside what a page draws, so that no redraw takes it away.
+    // What comes back ends where the page's own content begins: the head, or
+    // the line. Null where a page has no place for one.
+    window.DashPageLine = function (line) {
+        var head = document.querySelector("body > header.topbar"), main = document.querySelector("body > main.d-page");
+        if (head) {
+            line.className = "d-page";
+            line.style.gridColumn = "1 / -1";
+            head.appendChild(line);
+        } else if (main) {
+            var own = main.querySelector(".d-wrap");
+            line.className = own ? own.className : "d-wrap";       // as wide as what it stands above
+            main.insertBefore(line, main.firstChild);
+        }
+        return head || (main ? line : null);
+    };
+
+    // THE SETTINGS FILE DID NOT COME (3.110.0, F-196). When config.js fails, a
+    // page goes on with what this browser holds and is short of something: the
+    // favourites, the cameras, the heating's timed boost. Home said so and
+    // tried again; now every page does. Not Settings, which reads its settings
+    // from the plugin and may hold something that is not saved.
+    // Three tries, ten seconds apart: the file is asked for, and the page is
+    // loaded again once it is there, so a house that does not answer never
+    // costs the reader the page they have. A press puts a try off, and once a
+    // box has been filled in or ticked the reload is left to the reader.
+    var TRIES = 3, WAIT_MS = 10000, TRIED = "dash_config_tries";
+    /* again(say): say(true) while it is still trying, say(false) once it is not. */
+    function settingsFileAgain(say) {
+        var tries = TRIES, at = Date.now(), filled = false;
+        try { tries = Number(sessionStorage.getItem(TRIED)) || 0; } catch (e) { /* nowhere to count them, so none */ }
+        ["pointerdown", "keydown"].forEach(function (t) { document.addEventListener(t, function () { at = Date.now(); }, true); });
+        document.addEventListener("input", function () { filled = true; }, true);
+        function next() {
+            say(tries < TRIES);
+            if (tries >= TRIES) return;
+            var timer = setInterval(function () {
+                if (filled) { clearInterval(timer); say(false); return; }
+                if (document.hidden || Date.now() - at < WAIT_MS) return;
+                clearInterval(timer);
+                try { sessionStorage.setItem(TRIED, String(++tries)); } catch (e) { say(false); return; }
+                var ctrl = new AbortController(), limit = setTimeout(function () { ctrl.abort(); }, WAIT_MS);
+                fetch("config.js", { cache: "no-store", signal: ctrl.signal }).then(function (r) {
+                    if (!r.ok) throw new Error("config.js " + r.status);
+                    location.reload();
+                }).catch(function () { clearTimeout(limit); at = Date.now(); next(); });
+            }, 1000);
+        }
+        next();
+    }
+    window.DashSettingsFile = { again: settingsFileAgain };      // Home has its own words for it, and its own place
+    if (!window.INDIGO_CONFIG_MISSING) {
+        try { sessionStorage.removeItem(TRIED); } catch (e) { /* private mode */ }
+    } else if (!/\/settings\.html$/.test(location.pathname) && document.body.getAttribute("data-page") !== "home") {
+        (function () {
+            var line = document.createElement("div"), card = document.createElement("div");
+            var words = document.createElement("p"), again = document.createElement("button");
+            var above = window.DashPageLine(line);
+            if (!above) return;
+            card.className = "d-card d-row";
+            card.style.margin = above === line ? "0 0 20px" : "12px 0 0";
+            words.className = "d-txt";
+            words.setAttribute("role", "status");
+            again.className = "d-btn";
+            again.setAttribute("type", "button");
+            again.textContent = "Reload";
+            again.addEventListener("click", function () { location.reload(); });
+            card.appendChild(words);
+            card.appendChild(again);
+            line.appendChild(card);
+            settingsFileAgain(function (trying) {
+                words.textContent = "The settings file could not be loaded, so parts of this page may be missing."
+                    + (trying ? " Trying again." : " Press Reload.");
+            });
+        })();
+    }
 
     // REFUSE THE REFLECTOR (v3.1.0). The server refuses the data; this stops
     // the page ASKING, which matters because a page's camera pictures come

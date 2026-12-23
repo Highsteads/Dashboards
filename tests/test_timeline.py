@@ -131,7 +131,8 @@ def test_the_built_minute_is_clock_time_on_the_day_the_clocks_go_back(tmp_path, 
     assert out["builtMin"] == 960, "17 hours after midnight, and 16:00 on the clock"
 
 
-# -- the diary joins only identical lines (21-12 review) ----------------------
+# -- the diary joins only identical lines (21-12 review), and never two uses of
+#    a lock (F-165: the morning's unlockings were hidden in the evening's row) ----
 
 def test_the_diary_keeps_each_line_with_its_own_time(monkeypatch):
     from datetime import datetime, timedelta
@@ -148,14 +149,20 @@ def test_the_diary_keeps_each_line_with_its_own_time(monkeypatch):
             row(1, "Hall Lock", "Door locked manually [Node: 44]"),
             row(2, "Hall Lock", "Door locked manually [Node: 44]"),
             row(3, "Application", 'Started plugin "Example 1.2.1"'),
-            row(4, "Hall Lock", "Door locked manually [Node: 44]"),
-            row(5, "Porch Lock", "Door locked manually [Node: 44]")]
+            row(4, "Hall Lock", "the battery is low"),
+            row(5, "Porch Lock", "Door locked manually [Node: 44]"),
+            row(6, "Hall Lock", "the battery is low"),
+            row(7, "Porch Lock", "the battery is low")]
     monkeypatch.setattr(indigo.server, "getEventLogList", lambda **kw: rows, raising=False)
     diary = bare_plugin()._activity_events()[1]
-    at = lambda minute: (base + timedelta(minutes=minute))
-    got = {(d["msg"], d["count"], d["epoch"]) for d in diary}
-    assert got == {('Started plugin "Example 1.2.0"', 1, time.mktime(at(0).timetuple())),
-                   ('Started plugin "Example 1.2.1"', 1, time.mktime(at(3).timetuple())),
-                   ("Door locked manually [Node: 44]", 3, time.mktime(at(4).timetuple())),
-                   # the same words from another device are its own line
-                   ("Door locked manually [Node: 44]", 1, time.mktime(at(5).timetuple()))}
+    at = lambda minute: time.mktime((base + timedelta(minutes=minute)).timetuple())
+    assert [(d["msg"], d["src"], d["count"], d["epoch"]) for d in diary] == [
+        ("the battery is low", "Porch Lock", 1, at(7)),
+        # the same words again are one row, at the last time they were said
+        ("the battery is low", "Hall Lock", 2, at(6)),
+        ("Door locked manually [Node: 44]", "Porch Lock", 1, at(5)),
+        ('Started plugin "Example 1.2.1"', "Application", 1, at(3)),
+        # each use of a lock is its own row, whatever its words
+        ("Door locked manually [Node: 44]", "Hall Lock", 1, at(2)),
+        ("Door locked manually [Node: 44]", "Hall Lock", 1, at(1)),
+        ('Started plugin "Example 1.2.0"', "Application", 1, at(0))]

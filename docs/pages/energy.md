@@ -56,8 +56,9 @@ know does not appear. The dawn reserve is on the Manager card.
 **Car charger** (from 3.55.0, only when Indigo has a myenergi Zappi from the Zappi plugin). The
 charger's own status line, then tiles for the car (unplugged, plugged in, charging, charge
 complete or a fault), the mode (Fast, Eco, Eco+ or Stopped), the power going into the car, what
-this session has added, and the export guard. When the guard has stopped the charger because the
-house battery is selling to the grid, the card says so and names the mode it goes back to. If
+this session has added, and **House battery**: whether the battery is selling to the grid, and
+whether the car is held back for it. When the Zappi plugin's export guard has stopped the charger
+for a sale, the card says that the car waits and names the mode it goes back to. If
 myenergi cannot reach the charger, or it has not reported for ten minutes, the card says which
 and shows no readings, because an old "charging at 7 kW" is worse than none. With two chargers,
 each gets its own block under its name.

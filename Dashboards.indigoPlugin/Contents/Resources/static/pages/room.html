@@ -9,7 +9,7 @@
     <meta name="indigo-page-name" content="Room">
     <meta name="indigo-page-icon" content="house.fill">
     <meta name="indigo-page-description" content="One room: its lights, sensors, radiators and windows">
-    
+
     <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -22,294 +22,105 @@
     <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
     <title>Room · Dashboards</title>
     <link rel="stylesheet" href="dashboards-theme.css">
-<link rel="stylesheet" href="dashboards-blocks.css">
-    <link rel="stylesheet" href="dashboards-controls.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: var(--font-ui); background: var(--page); color: var(--text); min-height: 100vh; }
-
-        /* A section: its title, the one button for all of it, its tiles. */
-        .section-header {
-            display: flex; align-items: center; justify-content: space-between; gap: 12px;
-            min-height: 36px; margin: 20px 0 8px;
-        }
-        #cameras-section > .section-header,
-        #cameras-section:empty + #content > .section-header:first-child { margin-top: 0; }
-        .d-btn { font: inherit; color: inherit; cursor: pointer; }
-        .section-action { flex: none; }
-        .section-action.busy { background: var(--waiting); border-color: var(--waiting); color: var(--on-waiting); }
-        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-
-        /* A tile: its name and state, the i, then the switch or the mark. The
-           words give way, so nothing on the right ever leaves the tile (F-117). */
-        .light-card { justify-content: center; }
-        .light-head, .motion-card, .env-card, .appliance-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
-        .head-text, .motion-info, .env-info, .appliance-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-        .light-name, .motion-name, .env-name, .appliance-name { font-weight: 600; line-height: 1.3; }
-        .light-state, .motion-state, .env-meta, .appliance-meta, .appliance-health {
-            margin-top: 2px; font-size: var(--t-small); line-height: 1.385; color: var(--text-2); text-wrap: balance;
-        }
-        .light-state.heater-on { color: var(--warn); font-weight: 600; }
-        .info-btn { flex: none; font-size: var(--t-title); }
-
-        /* The brightness slider is the shared one, its lit part drawn to --v. */
-        .light-card .d-dimmer { padding: 0; }
-        .light-card .d-dimmer input { height: 32px; cursor: pointer; }
-        .brightness-row .pct { min-width: 38px; text-align: right; font-size: var(--t-small); color: var(--text-2); }
-        .light-card .d-presets { padding: 0; }
-        .d-presets .preset-chip { padding: 0 12px; font-size: var(--t-small); }
-        .preset-swatch { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--edge); }
-
-        /* Movement, windows, doors and leaks: words alone at rest, a dot before
-           them when there is something to say, and red for a window open or
-           water found. */
-        .motion-card.active .motion-state::before {
-            content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--accent);
-        }
-        .motion-card.is-bad { background-color: var(--bad-tint); border-color: var(--bad-line); }
-        .motion-card.is-bad .motion-state { color: var(--bad); font-weight: 600; }
-        .motion-card.is-bad .motion-state::before { background: var(--bad); }
-
-        /* Temperature sensors, and the room's own temperature, which comes
-           first and is large, in the radiator tiles' four bands (3.86.0):
-           16 to 21 is the plain text colour. */
-        .env-temp { flex: none; font-size: var(--t-title); font-weight: 600; }
-        .room-air { gap: 14px; }
-        .room-air .env-temp { font-size: var(--t-figure); line-height: 1.214; font-variant-numeric: tabular-nums; }
-        .env-temp.t-cold { color: var(--accent-text); color: color-mix(in srgb, var(--accent-text) 80%, var(--text)); }
-        .env-temp.t-warm { color: var(--warn); color: color-mix(in srgb, var(--warn) 70%, var(--text)); }
-        .env-temp.t-hot  { color: var(--bad); color: color-mix(in srgb, var(--bad) 80%, var(--text)); }
-
-        /* Appliances: only looked at, so a word in place of a switch. */
-        .appliance-card { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
-        .appliance-pill { flex: none; padding: 2px 10px; border-radius: var(--r-pill); background: var(--inset); color: var(--text-2); font-size: var(--t-small); }
-        .appliance-pill.running { background: var(--tint); color: var(--accent-text); }
-        .appliance-pill.ready   { background: var(--good-tint); color: var(--good); }
-        .appliance-pill.problem { background: var(--bad-tint); color: var(--bad); font-weight: 600; }
-        .appliance-meta { display: flex; flex-wrap: wrap; gap: 0 10px; }
-        .appliance-watts:empty { display: none; }
-        .appliance-watts.live { color: var(--text); font-weight: 600; }
-
-        /* The room's cameras, a tap away from the Cameras page, and its door:
-           as many across as leaves each 220 px. */
-        .camera-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-        .camera-card { overflow: hidden; cursor: pointer; }
-        /* 3.46.0: the card takes keyboard focus; show where it is. overflow is
-           hidden, so the ring sits inside the edge rather than outside it. */
-        .camera-card:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
-        .camera-frame { position: relative; background: var(--picture-bg); aspect-ratio: 16 / 9; overflow: hidden; }
-        .camera-frame img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
-        .camera-frame.no-picture::after {
-            content: "No picture"; position: absolute; inset: 0; display: flex;
-            align-items: center; justify-content: center; color: var(--picture-text); font-size: var(--t-small);
-        }
-
-        /* State-driven door tile (v2.86.0): pale red standing open, pale blue in
-           travel, amber when it is stuck, quiet when shut. A door that cannot be
-           read stays quiet and says so: an unknown door must never look like a
-           confident "Closed". :root, or the card's own white would hide it. */
-        :root .door-state-open    { background: var(--bad-tint);  border-color: var(--bad-line); }
-        :root :is(.door-state-opening, .door-state-closing, .door-state-moving) { background: var(--tint); border-color: var(--tint-line); }
-        :root .door-state-stuck   { background: var(--warn-tint); border-color: var(--warn-line); }
-        .door-state-open    :is(.light-name, .light-state, .door-label, .door-status) { color: var(--bad); }
-        .door-state-stuck   :is(.light-name, .light-state, .door-label, .door-status) { color: var(--warn); }
-        :is(.door-state-opening, .door-state-closing, .door-state-moving) :is(.light-name, .light-state, .door-label, .door-status) { color: var(--accent-text); }
-        .door-btn {
-            min-height: 44px; padding: 0 16px; border: 1px solid var(--edge); border-radius: var(--r-control);
-            background: var(--card); color: var(--text); font: 600 var(--t-body) var(--font-ui); cursor: pointer;
-        }
-        .door-btn[disabled] { border-color: var(--line); color: var(--text-2); cursor: default; }
-        /* Beside a camera: as tall as the picture, the button under its words.
-           The colour is on the frame itself (3.54.1): the card's own white hid
-           it, so an open or moving door drew pale words on white. */
-        .door-slot { display: flex; }
-        .door-card-compact { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
-        .door-card-compact .door-status-frame {
-            flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 12px;
-        }
-        .door-card-compact .door-label  { color: var(--text-2); }
-        .door-card-compact .door-status { font-size: var(--t-figure); font-weight: 600; line-height: 1.214; }
-        .door-card-compact .door-btn    { margin-top: 10px; }
-        .door-card-compact.door-state-open    .door-status-frame { background: var(--bad-tint); }
-        .door-card-compact.door-state-opening .door-status-frame,
-        .door-card-compact.door-state-closing .door-status-frame,
-        .door-card-compact.door-state-moving  .door-status-frame { background: var(--tint); }
-        .door-card-compact.door-state-stuck   .door-status-frame { background: var(--warn-tint); }
-
-        /* A press that did not work: pale, and in words. A button has no room
-           for them, so they stand beside "All on", and over the whole of a
-           door's tile. No fade: every tile is drawn anew with each reading,
-           and would blink. */
-        .container .dsh-act-veil { animation: none; }
-        .container .dsh-act-timeout .dsh-act-veil { background: var(--warn-tint); color: var(--warn); }
-        .container .dsh-act-error .dsh-act-veil { background: var(--bad-tint); color: var(--bad); }
-        .section-header .section-action .dsh-act-veil {
-            inset: 0 calc(100% + 10px) 0 auto; width: max-content; max-width: calc(100vw - 230px); padding: 0;
-            text-align: right; background: none; color: var(--bad);
-        }
-        :is(.door-card-compact, .is-door) { position: relative; }
-        :is(.door-card-compact, .is-door) :is(.dsh-act-error, .dsh-act-timeout) { position: static; }
-        :is(.door-card-compact, .is-door) :is(.dsh-act-error, .dsh-act-timeout) .dsh-act-veil { border-radius: var(--r-card); }
-
-        /* Radiators: the i is at the right, as on every other tile. */
-        .zone .name-row { flex: 1; justify-content: space-between; }
-
-        @media (min-width: 700px) {
-            /* The colour lamp is two tiles wide and two deep, so that its small
-               neighbours stay small; the room's temperature is two wide. */
-            .grid > .is-colour { grid-row: span 2; }
-            .grid > .room-air { grid-column: span 2; }
-        }
-        @media (max-width: 1199px) {
-            /* four pictures stand two by two until they fit in one row */
-            .camera-grid[data-cams="4"]:not(:has(.door-slot)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        }
-        @media (max-width: 699px), (pointer: coarse) {
-            /* the button is 44 px under a finger, and keeps clear of the card */
-            .section-header.has-action { min-height: 44px; margin-top: 12px; }
-        }
-        @media (max-width: 699px) {
-            /* A phone: one card to a section, a row across it for each device. */
-            .grid:not(.camera-grid) {
-                grid-template-columns: minmax(0, 1fr); gap: 0; overflow: hidden;
-                background: var(--card); border: 1px solid var(--card-line); border-radius: var(--r-card);
-                box-shadow: var(--card-lift); -webkit-backdrop-filter: var(--card-blur); backdrop-filter: var(--card-blur);
-            }
-            .grid:not(.camera-grid) > * {
-                grid-column: auto; min-height: 60px; padding: 10px 16px; border: 0; border-radius: 0; box-shadow: none;
-                -webkit-backdrop-filter: none; backdrop-filter: none;
-            }
-            .grid:not(.camera-grid) > * + * { border-top: 1px solid var(--line); }
-            .grid:not(.camera-grid) > :not(.is-bad, [class*="door-state-"]) { background: none; }
-            .d-presets .preset-icon { display: none; }   /* the three then stand on one line */
-        }
-        @media (max-width: 807px) {
-            /* pictures stand two across, and of one, three or five the first
-               takes the width; the door is a row under them */
-            .camera-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            .camera-grid:is([data-cams="1"], [data-cams="3"], [data-cams="5"]) > :first-child, .door-slot { grid-column: 1 / -1; }
-            .door-card-compact .door-status-frame { display: grid; grid-template-columns: minmax(0, 1fr) auto; justify-items: start; gap: 0 12px; padding: 12px 16px; }
-            .door-card-compact .door-status { font-size: var(--t-title); }
-            .door-card-compact .door-btn { grid-column: 2; grid-row: 1 / span 2; margin: 0; align-self: center; }
-        }
-
-        /* The details of a device, and a lamp's colour: the browser's own
-           dialog, which keeps the keyboard inside it (F-119). */
-        .sheet {
-            width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 32px); margin: auto; overflow: hidden;
-            border: 1px solid var(--card-line); border-radius: var(--r-card); background: var(--card); color: var(--text);
-            -webkit-backdrop-filter: var(--card-blur); backdrop-filter: var(--card-blur);
-        }
-        .sheet::backdrop { background: var(--scrim); }
-        .sheet[open] { display: flex; flex-direction: column; }
-        .modal-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 20px; border-bottom: 1px solid var(--line); }
-        .modal-head h2 { font-size: var(--t-title); overflow-wrap: anywhere; }
-        .modal-close { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: var(--r-control); background: none; color: var(--text-2); cursor: pointer; }
-        .modal-close:hover { background: var(--inset); }
-        .modal-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px; display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
-        .modal-actions { flex: none; display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); }
-        .modal-ok { font-weight: 600; }
-        .detail-group-title { margin: 16px 0 2px; }
-        .detail-group-title:first-child { margin-top: 0; }
-        .detail-val { overflow-wrap: anywhere; }
-        .sheet .d-kv > :first-child { flex: none; }
-        .raw-toggle { align-self: flex-start; }
-        .raw-json {
-            flex: none; max-height: 320px; overflow: auto; padding: 10px 12px; border-radius: var(--r-control); background: var(--inset);
-            font: 400 var(--t-small)/1.45 var(--font-mono); white-space: pre;
-        }
-        .modal-label { display: flex; flex-direction: column; gap: 6px; color: var(--text-2); font-size: var(--t-small); }
-        .mode-tabs button { flex: 1; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-        .modal-label.d-dimmer { padding: 0; align-items: stretch; }
-        .ct-display, .rgb-preview { display: flex; align-items: center; gap: 10px; color: var(--text-2); font-size: var(--t-small); }
-        .ct-display { justify-content: space-between; }
-        .ct-current { color: var(--text); font-size: var(--t-body); font-weight: 600; }
-        #rgb-picker { width: 100%; height: 56px; border: 1px solid var(--edge); border-radius: var(--r-control); background: none; cursor: pointer; }
-        .rgb-preview { margin-top: 10px; }
-        .rgb-preview-swatch { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--edge); }
-
-        /* before the first reading, and when there is nothing to show */
-        .room-note p + p, .room-note nav { margin-top: 10px; }
-        .room-note nav { flex-wrap: wrap; margin-inline: 0; padding: 0; }
-        .room-note a { color: inherit; text-decoration: none; }
+body { margin: 0; text-wrap: pretty; }
+#rooms { min-height: 44px; }
+/* The answer, and the lights' button beside it or under it. */
+.r-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.r-head > .d-answer { flex: 1 1 320px; }
+#head-act:empty { display: none; }
+/* A room with little in it: no empty columns. */
+@media (min-width: 700px) {
+    #groups[data-n="1"] { grid-template-columns: minmax(0, 560px); }
+    #groups[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* In a narrow column a battery's words go under the others: beside them they broke a window's name. */
+.d-stack > section { container-type: inline-size; }
+@container (max-width: 24rem) {
+    #g-openings .d-row { flex-wrap: wrap; row-gap: 0; }
+    #g-openings .d-end { order: 1; flex: 0 0 100%; display: flex; gap: inherit; }
+    #g-openings .d-end::before { content: ""; flex: 0 0 36px; }
+}
+/* A long quiet list: what needs a look, a line for the rest, and the rest folded. */
+.r-more { padding: 14px 20px 0; }
+ul + .r-more { border-top: 1px solid var(--line); }
+.r-more > details { margin: 0 -20px; }
+.r-more summary { padding: 0 20px; }
+.r-more details > ul { border-top: 1px solid var(--line); }
+/* One camera stands in a column, more across the page. */
+#groups:empty, #across:empty { display: none; }
+#g-cameras .d-cams { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+@media (max-width: 1199px) { #g-cameras .d-cams[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 699px) {
+    #g-cameras .d-cams { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #g-cameras .d-cams:is([data-n="1"], [data-n="3"], [data-n="5"]) > :first-child { grid-column: 1 / -1; }
+}
+/* A device's readings, and a lamp's colour. */
+.r-sheet {
+    margin: auto; box-sizing: border-box; width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); overflow-y: auto;
+    padding: 20px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card);
+    -webkit-backdrop-filter: var(--card-blur); backdrop-filter: var(--card-blur); box-shadow: var(--lift-dialog);
+}
+.r-sheet::backdrop { background: var(--scrim); }
+.r-sheet > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.r-sheet h3 { margin: 20px 0 8px; font: inherit; font-weight: 600; }
+.r-sheet .d-kv > span:first-child { flex: none; }
+.r-sheet .d-kv > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.r-sheet .d-dimmer { padding: 0; }
+.r-sheet .d-dimmer + .d-kv { padding-top: 0; border: 0; }
+.r-sheet pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 var(--t-small)/1.45 ui-monospace, monospace; }
+.r-sheet input[type="color"] { width: 100%; height: 88px; margin: 12px 0 8px; padding: 0; border: 0; background: none; }
+.r-ends { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
     </style>
-<link rel="stylesheet" href="dashboards-chrome.css">
-<link rel="stylesheet" href="dashboards-bridge.css">
+    <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
-<body class="dn-narrow">
+<body>
 <nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
 <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-icons.js"></script>
 <script src="dashboards-nav.js"></script>
-    <!-- A lamp's colour: opened by More colours, or by a tap on the lamp's tile. -->
-    <dialog id="color-modal" class="sheet" aria-labelledby="color-modal-title" onclose="_sheetClosed()" onclick="if(event.target===this)closeColorPicker()">
-        <div class="modal-head">
-            <h2 id="color-modal-title">Colour lamp</h2>
-            <button class="modal-close" aria-label="Close" onclick="closeColorPicker()"><span data-icon="cross"></span></button>
-        </div>
-        <div class="modal-body">
-            <div class="d-choice mode-tabs">
-                <button id="tab-white" onclick="setMode('white')">White</button>
-                <button id="tab-color" onclick="setMode('color')">Colour</button>
-            </div>
-            <div id="white-panel">
-                <label class="modal-label d-dimmer">
-                    How warm the white is
-                    <input type="range" id="ct-slider" min="2200" max="6500" step="100" oninput="onCtInput()">
-                </label>
-                <div class="ct-display">
-                    <span>Warm, 2200K</span>
-                    <span class="ct-current" id="ct-value">3000K</span>
-                    <span>Cool, 6500K</span>
+    <main class="d-page" id="content">
+        <div class="d-wrap">
+            <nav class="d-switcher" id="rooms" aria-label="Rooms"></nav>
+            <div class="r-head">
+                <div class="d-answer">
+                    <div class="d-over d-s"><span id="over">Rooms</span> <span class="d-phone h-live" data-live><span data-dn-live></span></span></div>
+                    <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
+                    <p id="ans-line">Asking the house</p>
                 </div>
+                <div id="head-act"></div>
             </div>
-            <div id="color-panel" hidden>
-                <label class="modal-label">
-                    Pick a colour
-                    <input type="color" id="rgb-picker" oninput="onRgbInput()">
-                </label>
-                <div class="rgb-preview">
-                    <span class="rgb-preview-swatch" id="rgb-swatch"></span>
-                    <span id="rgb-hex">#ffffff</span>
-                </div>
-            </div>
+            <div class="d-cols" id="groups"></div>
+            <div id="across"></div>
         </div>
-        <div class="modal-actions">
-            <button class="d-btn" onclick="closeColorPicker()">Cancel</button>
-            <button class="d-btn modal-ok" onclick="applyColorSelection()">Apply</button>
-        </div>
+    </main>
+
+    <dialog class="d-page r-sheet" id="details" aria-labelledby="details-title" onclose="sheetClosed()" onpointerdown="beside(event)" onclick="beside(event)">
+        <header><h2 id="details-title"></h2><button type="button" class="d-btn" onclick="document.getElementById('details').close()">Close</button></header>
+        <div id="details-now"></div>
+        <h3>What it is</h3>
+        <div id="details-about"></div>
+        <details class="d-fold" id="details-all"><summary><span>All readings</span></summary><div id="details-readings"></div></details>
+        <details class="d-fold" id="details-record" ontoggle="fullRecord()"><summary><span>The full record</span></summary><pre id="details-raw"></pre></details>
     </dialog>
 
-    <!-- The details of one device: opened by the i on its tile. -->
-    <dialog id="details-modal" class="sheet" aria-labelledby="details-modal-title" onclose="_sheetClosed()" onclick="if(event.target===this)closeDeviceDetails()">
-        <div class="modal-head">
-            <h2 id="details-modal-title">Device</h2>
-            <button class="modal-close" aria-label="Close" onclick="closeDeviceDetails()"><span data-icon="cross"></span></button>
+    <dialog class="d-page r-sheet" id="colour" aria-labelledby="colour-title" onclose="sheetClosed()" onpointerdown="beside(event)" onclick="beside(event)">
+        <header><h2 id="colour-title"></h2></header>
+        <div class="d-choice" role="group" aria-label="White or a colour">
+            <button type="button" id="colour-white" aria-pressed="true" onclick="pickColour({ mode: 'white' })">White</button>
+            <button type="button" id="colour-any" aria-pressed="false" onclick="pickColour({ mode: 'colour' })">Colour</button>
         </div>
-        <div class="modal-body">
-            <div id="details-curated"></div>
-            <button class="d-btn raw-toggle" onclick="toggleRawDetails()" id="raw-toggle-btn">Show the full record</button>
-            <pre class="raw-json" id="details-raw" hidden></pre>
+        <div id="white-panel">
+            <div class="d-dimmer"><input type="range" id="ct-slider" min="2200" max="6500" step="100" aria-label="Warm to cool white" oninput="pickColour({ kelvin: Number(this.value) })"><output id="ct-value" aria-hidden="true"></output></div>
+            <div class="d-kv d-s"><span>Warm</span><span class="d-dim">Cool</span></div>
+        </div>
+        <div id="colour-panel" hidden><label class="d-s d-dim" for="rgb-picker">Press to pick a colour</label><input type="color" id="rgb-picker" aria-label="The colour" oninput="pickColour({ hex: this.value })"></div>
+        <div class="r-ends">
+            <button type="button" class="d-btn" onclick="document.getElementById('colour').close()">Cancel</button>
+            <button type="button" class="d-btn" onclick="applyColour()">Apply</button>
         </div>
     </dialog>
-
-<header class="topbar">
-    <div class="hdr-left"><a class="dn-back" href="menu.html?g=rooms"><span data-icon="back"></span>Rooms</a></div>
-    <div class="hdr-center">
-        <h1>Room</h1>
-        <span class="topbar-status" data-live></span>
-    </div>
-    <div class="hdr-right"></div>
-</header>
-    <div class="container">
-        <!-- Cameras render ONCE into this sibling so the 5s device-state poll
-             (which wholesale-replaces #content) does not restart their
-             picture timers every cycle. -->
-        <div id="cameras-section"></div>
-        <div id="content">
-            <div class="card room-note"><p>Reading the room…</p></div>
-        </div>
-    </div>
 
     <script src="dashboards-auth.js"></script>
     <script src="dashboards-ui.js"></script>
@@ -319,165 +130,35 @@
     <script src="dashboards-action.js"></script>
     <script src="dashboards-controls.js"></script>
     <script src="capabilities.js"></script>
-    <script src="nightcheck-view.js"></script>   <!-- 3.106.1: the opening rule a door sensor is read by -->
-    <script src="floorplan-view.js"></script>   <!-- 3.84.0: the room temperature, chosen as the floor plan chooses it -->
+    <script src="nightcheck-view.js"></script>
+    <script src="floorplan-view.js"></script>
+    <script src="levoit-view.js"></script>
+    <script src="room-view.js"></script>
     <script>
     // Each good poll is marked. The frame says when (dashboards-nav.js), and
     // says so across the page when the readings stop.
     const POLL_INTERVAL_MS = 3000;
-    const ROOMS_RETRY_MS = 10000;   // how long the room list may take, and how long until it is asked again
-    let _lastUpdate = 0;
     const _liveness = DashUI.liveness({ staleAfterMs: 15000 });
+    let _lastUpdate = 0;
     function markRefreshed() {
         _lastUpdate = Date.now();
         _liveness.mark();
     }
+    // Then what is drawn is judged as it was at the last reading, and the answer
+    // speaks of the past. A page looked at again has as long to ask.
+    let _shownAt = Date.now(), _stopped = false;
+    const isStopped = () => Date.now() - Math.max(_lastUpdate, _shownAt) > 15000;
 
-    // ── Shared room template ───────────────────────────────────
-    // Which room this page is showing is decided by the ?room= URL parameter
-    // (default: first room in rooms.json). The Sets below start empty and get
-    // populated when rooms.json loads — _initRoomFromConfig() runs before the
-    // first render() call.
-    const ROOM_NAME    = new URLSearchParams(location.search).get("room") || "";
-    let   LIGHT_IDS    = new Set();
-    let   MOTION_IDS   = new Set();
-    let   RADIATOR_IDS = new Set();
-    let   WINDOW_IDS   = new Set();
-    let   TV_IDS       = new Set();        // populated from rooms.json `tv` list (Living Room etc.)
-    let   PLUG_IDS     = new Set();        // rooms.json `plugs` list — mains sockets, toggleable (v2.32.0)
-    let   FIRE_IDS     = new Set();        // rooms.json `fire` list — the living room fire, toggleable (v2.85.0)
-    let   SWITCH_IDS   = new Set();        // rooms.json `switches` — other on/off devices, not lights (3.83.0)
-    let   ROOM_DEF     = null;             // this room's rooms.json record, for its temperature (3.84.0)
-    // Lights the room's bulk "All On / All Off" must LEAVE ALONE — the room's
-    // main light, typically. It still renders as its own tile and is still
-    // switchable on its own; it is simply not part of the group.
-    //
-    // This was a single MAIN_LIGHT_ID pinned to -1 and commented "unused in
-    // shared template", left over from the per-room pages. Both the label and
-    // the command filtered on it, so the mechanism LOOKED present in two
-    // places and had never once excluded anything: -1 matches no device. A
-    // Set, filled from the room config, so a room can spare more than one.
-    let   MAIN_LIGHT_IDS = new Set();
-    // Devices whose onOffState is a BELIEF, not a reading — the living room
-    // fire is a one-way RF relay, so if it is lit from its own handset Indigo
-    // still says off. They get a vote in the COMMAND but never in a DECISION
-    // derived from state (v2.90.0).
-    let   OPEN_LOOP_IDS = new Set();
-    let   SENSOR_IDS   = new Set();         // continuous-value sensors (temp+humidity)
-    let   ROOM_CAMERAS = [];                // [{host,name}, …] for this room (may be empty)
-    let   ROOM_DOORS   = [];                // [{label,relayIds,pulseMs,statusContactId,openWhenContactOnState}, …]
-    let   ROOM_APPLIANCES = [];             // [{label,monitorId,cycleId}, …] for read-only Appliances section
-
-    function lightSupportsColour(d) {
-        return d.supportsRGB === true
-            || d.supportsWhiteTemperature === true
-            || d.supportsColor === true;
-    }
-    // v2.94.0: the presets now live in the PLUGIN and arrive in config.js, so
-    // the button a preset draws and the commands it sends come from one table.
-    // The literals below are only the fallback for a page being served beside
-    // an older plugin that publishes no colourPresets — drawing no buttons at
-    // all would be a worse answer than drawing the two that have always
-    // existed. Applying one sends the KEY, never these values, so the server
-    // stays the authority even when this fallback is what drew the button.
-    const COLOUR_PRESETS = (window.INDIGO_CONFIG || {}).colourPresets || {
-        warm:  { label: "Warm white", icon: "cloudsun", mode: "white", whiteTemperature: 2700, brightness: 100 },
-        movie: { label: "Movie",      icon: "film", mode: "color", redLevel: 100, greenLevel: 35, blueLevel: 8, brightness: 18 },
-    };
-    // rooms.json arrives PRE-SORTED by the server — alphabetical unless the
-    // room config supplies a sortOrder for a section. Every section keeps
-    // that order; re-sorting locale-alphabetically here (as all sections
-    // except lights did until v2.72.0) silently discarded sortOrder.
-    let SECTION_ORDER = {};
-    function orderIndex(section, d) {
-        const arr = SECTION_ORDER[section] || [];
-        const i = arr.indexOf(d.id);
-        return i < 0 ? arr.length : i;
-    }
-    const bySection = (section) => (a, b) =>
-        (orderIndex(section, a) - orderIndex(section, b)) || a.name.localeCompare(b.name);
-
-    // Fetch the rooms.json (same-origin, written by the plugin) and populate
-    // the device-ID Sets for the current room before the first render() call.
-    async function _initRoomFromConfig() {
-        const stop = new AbortController();
-        const late = setTimeout(() => stop.abort(), ROOMS_RETRY_MS);
-        let cfg;
-        try {
-            const r = await fetch("rooms.json?t=" + Date.now(), { cache: "no-store", signal: stop.signal });
-            if (!r.ok) throw new Error("rooms.json " + r.status);
-            cfg = await r.json();
-        } finally { clearTimeout(late); }
-        const names = Object.keys(cfg.rooms).sort();
-        // A room that is not there is said, with the rooms that are: a link to
-        // a renamed room used to open another room's live switches (F-114).
-        if (ROOM_NAME && !cfg.rooms[ROOM_NAME]) { _noSuchRoom(names); return null; }
-        const room = ROOM_NAME || names[0];
-        const r0 = cfg.rooms[room] || {};
-        ROOM_DEF = r0;
-        // Every section normalised — a room entry missing (say) `lights`
-        // used to kill the whole page via [...undefined].
-        const sec = k => Array.isArray(r0[k]) ? r0[k] : [];
-        LIGHT_IDS    = new Set(sec("lights"));
-        MOTION_IDS   = new Set(sec("motion"));
-        RADIATOR_IDS = new Set(sec("radiators"));
-        WINDOW_IDS   = new Set(sec("windows"));
-        SENSOR_IDS   = new Set(sec("sensors"));
-        TV_IDS       = new Set(sec("tv"));
-        PLUG_IDS     = new Set(sec("plugs"));
-        OPEN_LOOP_IDS = new Set(sec("openLoop"));
-        MAIN_LIGHT_IDS = new Set(sec("mainLight"));
-        FIRE_IDS     = new Set(sec("fire"));
-        SWITCH_IDS   = new Set(sec("switches"));
-        SECTION_ORDER = {
-            lights:    sec("lights"),
-            tv:        sec("tv"),
-            plugs:     sec("plugs"),
-            fire:      sec("fire"),
-            switches:  sec("switches"),
-            motion:    sec("motion"),
-            radiators: sec("radiators"),
-            windows:   sec("windows"),
-            sensors:   sec("sensors"),
-        };
-        ROOM_CAMERAS = Array.isArray(r0.cameras) ? r0.cameras : [];
-        ROOM_DOORS   = Array.isArray(r0.doors)   ? r0.doors   : [];
-        // Each entry: { label, monitorId (Shelly plug for live W), cycleId
-        // (ApplianceMonitor virtual for idle/running cycle state) }. Pair
-        // lookup happens at render time against the live device list.
-        ROOM_APPLIANCES = Array.isArray(r0.appliances) ? r0.appliances : [];
-        nameThePage(room);
-        window.__ROOM_NAME = room;
-        // Render the cameras (and any pulse-door tiles) ONCE into the same
-        // grid — cameras have no device-state dependence so the 5s render()
-        // cycle never touches the camera frame. The door tiles
-        // get re-rendered IN PLACE into per-door slots below, so the camera
-        // picture keeps going while door status / button label still update.
-        renderRoomCameras();
-        _bootRoomStills();
-        return room;
-    }
-
-    function nameThePage(room) {
-        document.title = `${room} · Dashboards`;
-        const h1 = document.querySelector(".topbar h1");
-        if (h1) h1.textContent = room;
-    }
-
-    // One card of words in place of the tiles: no room list yet, no such room,
-    // or a room with nothing in it.
-    function roomNote(html) { return `<div class="card room-note">${html}</div>`; }
-    function _noSuchRoom(names) {
-        document.getElementById("content").innerHTML = roomNote(
-            `<p>There is no room called ${escapeHtml(ROOM_NAME)}. It may have been renamed. The rooms are:</p>
-             <nav class="d-switcher" aria-label="Rooms">${names.map(n =>
-                `<a href="room.html?room=${encodeURIComponent(n)}">${escapeHtml(n)}</a>`).join("")}</nav>`);
-    }
-
-    // Indigo's REST API requires setHeatSetpoint `value` to be an integer
-    // — half-degree values are rejected with HTTP 400. So step in 1°C.
+    const ROOMS_RETRY_MS = 10000;   // how long the list of rooms may take, and how long until it is asked for again
+    const ROOMS_AGAIN_MS = 60000;   // one that has changed is asked for at once, and then this often until it comes
+    const HOUSE = window.INDIGO_CONFIG || {}, GUEST = !!HOUSE.guestToken;
+    const esc = DashUI.esc, box = id => document.getElementById(id);
 
     let indigo = null;
+    let _name = new URLSearchParams(location.search).get("room") || "";   // the first room, where the address says none
+    let _rooms = null, _room = null;                 // rooms.json, and the room as last drawn (RoomView.read)
+    let _choice = null;                              // Night check's choice of windows and doors
+    const _open = {};                                // the folds that are open, for this visit
 
     if (!IndigoAPI.isConfigured()) {
         location.href = "index.html";
@@ -486,1394 +167,344 @@
     }
 
     async function start() {
-        if (ROOM_NAME) nameThePage(ROOM_NAME);   // the address says which, before the room list does
+        nameThePage();                               // the address says which, before the list of rooms does
+        try { drawRooms(JSON.parse(sessionStorage.getItem("dash_rooms_row")) || []); } catch (_) { /* a private window */ }
         indigo = new IndigoAPI();
-        DashTile.bind(indigo);
-        // Rooms held by hand, and until when, for the radiator tiles (3.72.0). The
-        // heating controller may not be installed: any failure simply shows no holds.
-        DashUI.poll(async function () {
-            try {
-                const status = await DashUI.message("evoHomeStatus", {});
-                DashTile.zone.setHolds(status && status.ok === true ? status.handHolds : []);
-            } catch (_) {
-                DashTile.zone.setHolds([]);
-            }
+        DashTile.bind(indigo, () => render(window.__lastDevices));
+        // Radiators held by hand and the timetable's next change. The heating
+        // controller may not be installed: then there are no holds.
+        DashUI.poll(async () => {
+            let status = null;
+            try { status = await DashUI.message("evoHomeStatus", {}); } catch (_) { /* none */ }
+            DashTile.zone.setStatus(status && status.ok === true ? status : null);
         }, 15000);
         // Three consecutive refusals, not one, before the key is forgotten;
         // a reflector refusal is shown, never counted (DashUI.authStrikes).
         const auth = DashUI.authStrikes();
         indigo.onAuthFailure(auth.fail);
-        // Load rooms.json BEFORE we start polling devices — otherwise the
-        // first render() runs with empty Sets and shows an empty page until
-        // the second poll arrives. A page opened while the plugin restarts
-        // keeps trying, as the Floor plan does (F-111): one opened from the
+        document.addEventListener("toggle", e => {
+            const f = e.target.getAttribute && e.target.getAttribute("data-fold");
+            if (!f) return;
+            _open[f] = e.target.open;
+            e.target.querySelector("span").textContent = foldWord(f);
+        }, true);
+        // The rooms first: without them nothing can be drawn. A page opened
+        // while the plugin restarts keeps trying (F-111): one opened from the
         // Home Screen has no reload button.
         for (;;) {
-            try {
-                if (!await _initRoomFromConfig()) return;
-                break;
-            } catch (e) {
+            try { _rooms = await readRooms(); break; } catch (e) {
                 console.warn("room list", e);
-                document.getElementById("content").innerHTML =
-                    roomNote("<p>Cannot reach the house yet. Trying again every ten seconds.</p>");
+                noReadingYet();
                 await new Promise(r => setTimeout(r, ROOMS_RETRY_MS));
             }
         }
-        // Load the device capability catalog (non-blocking) — controlFor uses it
-        // to pick the right control per device; falls back to live class inference
-        // until it's ready, so the first render is never blocked on it.
-        // Guarded: a failed capabilities.js load used to strand the page on
-        // the boot spinner before observeAll ever started.
+        showRooms();
+        askChoice();
+        // Which control suits a device, where this house has the file: controlFor
+        // goes by the device's class without it.
         try {
-            // Only where config.js says the file exists: the bundle does not
-            // ship one, and asking anyway 404s on every room view elsewhere.
-            if ((window.INDIGO_CONFIG || {}).catalog === true &&
-                window.Capabilities && typeof Capabilities.load === "function") {
+            if ((window.INDIGO_CONFIG || {}).catalog === true && window.Capabilities && typeof Capabilities.load === "function") {
                 Capabilities.load("catalog.json");
             }
         } catch (e) { console.warn("capabilities load failed", e); }
-        indigo.observeAll(d => render(d), POLL_INTERVAL_MS, noReadingYet, () => { auth.ok(); markRefreshed(); });
+        indigo.observeAll(d => render(d), POLL_INTERVAL_MS, noReadingYet, () => { auth.ok(); markRefreshed(); roomsChanged(); });
+        document.addEventListener("visibilitychange", () => { if (!document.hidden && !_stopped) _shownAt = Date.now(); });
+        setInterval(() => { if (!document.hidden && isStopped() !== _stopped) render(window.__lastDevices); }, POLL_INTERVAL_MS);
     }
 
-    // The readings do not come and nothing has ever been drawn: say so, where
-    // "Reading the room…" would wait for ever. observeAll goes on asking.
+    // ── the rooms ─────────────────────────────────────────────────────────
+    async function readRooms() {
+        const stop = new AbortController(), late = setTimeout(() => stop.abort(), ROOMS_RETRY_MS);
+        try {
+            const r = await fetch("rooms.json?t=" + Date.now(), { cache: "no-store", signal: stop.signal });
+            if (!r.ok) throw new Error("rooms.json " + r.status);
+            return await r.json();
+        } finally { clearTimeout(late); }
+    }
+    // The gate's words each good poll say which list of rooms the plugin has
+    // now. Another than this page's: a sensor has joined the room, or a room
+    // has a new name (F-014).
+    let _mark = "", _markAt = 0;
+    async function roomsChanged() {
+        const mark = window.DashGate && DashGate.rooms ? DashGate.rooms() : "";
+        if (!mark || mark === _rooms.sig || (mark === _mark && Date.now() - _markAt < ROOMS_AGAIN_MS)) return;
+        _mark = mark;
+        _markAt = Date.now();
+        try { _rooms = await readRooms(); } catch (e) { return; }        // asked for again in a minute
+        showRooms();
+        render(window.__lastDevices);
+    }
+    function showRooms() {
+        const found = RoomView.pick(_rooms, _name);
+        if (found) _name = found.name;
+        nameThePage();
+        const names = RoomView.names(_rooms, found && found.name);
+        drawRooms(names);
+        try { sessionStorage.setItem("dash_rooms_row", JSON.stringify(names)); } catch (_) { /* a private window */ }
+        // A link to a renamed room once opened another room's live switches (F-114).
+        if (!found) say(names.length ? "There is no room called " + _name + "." : "No rooms are set up yet.",
+                        names.length ? "It may have been renamed." : "Rooms are your device folders in Indigo.");
+        if (found && (found.def.cameras || []).length) bootStills();
+    }
+    function nameThePage() {
+        document.title = (_name || "Room") + " · Dashboards";
+        box("over").textContent = _name || "Rooms";
+    }
+    function drawRooms(names) {
+        const row = box("rooms");
+        if (!DashUI.draw(row, names.map(n => `<a href="room.html?room=${encodeURIComponent(n)}"${n === _name ? ' aria-current="page"' : ""}>${esc(n)}</a>`).join(""))) return;
+        // On a phone the row scrolls: the room that is open stands in the middle, with a part of others at either side.
+        const at = row.querySelector("[aria-current]");
+        if (at && row.scrollWidth > row.clientWidth) row.scrollLeft = at.offsetLeft - row.offsetLeft - (row.clientWidth - at.offsetWidth) / 2;
+    }
+
+    // Which windows and doors Night check counts, as Home asks: another one, a
+    // bathroom door, may stand open and is not red. Without an answer all count.
+    const CHOICE_KEPT = "dash_night_choice";
+    async function askChoice() {
+        if (GUEST) return;
+        try { _choice = _choice || JSON.parse(localStorage.getItem(CHOICE_KEPT)); } catch (_) { /* a private window */ }
+        try {
+            const r = await DashUI.message("nightCheck", {});
+            if (!r || !r.ok) throw new Error("no answer");
+            _choice = { setup: r.setup };
+            render(window.__lastDevices);
+        } catch (_) { setTimeout(askChoice, 15000); }
+    }
+
+    // ── drawing ───────────────────────────────────────────────────────────
+    function say(title, line) {
+        DashUI.draw(box("ans-title"), esc(title));
+        DashUI.draw(box("ans-line"), line);
+        box("ans-line").hidden = false;
+        DashUI.draw(box("head-act"), "");
+        DashUI.draw(box("groups"), "");
+        DashUI.draw(box("across"), "");
+        _columns = "";
+    }
+    // Nothing has ever been drawn: say why. It is asked again meanwhile.
     function noReadingYet(err) {
-        if (window.__lastDevices || (err && err.fromCache)) return;
-        document.getElementById("content").innerHTML =
-            roomNote("<p>Cannot reach the house yet. Trying again.</p>");
+        if (_room || (err && err.fromCache) || (_rooms && !RoomView.pick(_rooms, _name))) return;
+        const words = /^(.*?\.)\s*(.*)$/.exec(DashUI.noReadingWords());
+        say(words[1], esc(words[2]));
     }
 
-    // The i of a details button: the set's own icon, once it has one.
-    function infoMark() { return (window.DashIcons && DashIcons.svg("info")) || "&#9432;"; }
-
-    function formatWhen(iso) { return DashUI.ago(iso); }   // v3.28.0: one wording, rounding down
-
-    function render(devices) {
-        window.__lastDevices = devices;  // camera-grid rebuilds and the modals read this
-        // Feed any in-flight door watch from the poll we already ran. observeAll
-        // only calls render on CHANGE, so DashAction's own timer is the backstop
-        // for the elapsed counter and the timeout.
-        try { DashAction.tick(devices); } catch (e) { console.warn("action watch", e); }
-        // A device switched off in Indigo was turned off on purpose, as a
-        // retired camera's sensors are, so it has no tile (F-123). The Floor
-        // plan leaves it out too.
-        const pick = (ids, section) => devices.filter(d => ids.has(d.id) && d.enabled !== false).sort(bySection(section));
-        const lights    = pick(LIGHT_IDS, "lights");
-        const tv        = pick(TV_IDS, "tv");
-        const plugs     = pick(PLUG_IDS, "plugs");
-        const fire      = pick(FIRE_IDS, "fire");
-        const switches  = pick(SWITCH_IDS, "switches");
-        const sensing   = pick(MOTION_IDS, "motion");
-        // A leak sensor does not see movement: it has a heading of its own (F-121).
-        const leaks     = sensing.filter(d => _motionWording(d).on === "Wet");
-        const motion    = sensing.filter(d => !leaks.includes(d));
-        const radiators = pick(RADIATOR_IDS, "radiators");
-        const windows   = pick(WINDOW_IDS, "windows");
-        const sensors   = pick(SENSOR_IDS, "sensors");
-
-        // A frozen device (disabled, in error, not answering) decides nothing.
-        const tvLive    = tv.filter(decides);
-        const tvOnCount = tvLive.filter(d => DashTile.isOn(d.onState)).length;
-
-        let html = "";
-
-        // The room's temperature (3.84.0): every room shows it first, from
-        // the best thing in it that measures the air (a temperature sensor,
-        // else presence sensors that sample, else the radiator valve), chosen
-        // exactly as the Floor plan chooses it. No card when nothing does.
-        html += renderRoomTemp(devices);
-
-        // NOTE: Cameras are rendered ONCE in _initRoomFromConfig into a
-        // separate sibling element (#cameras-section), not here, so a 5s poll
-        // never blanks them.
-
-        // Pulse-style doors (e.g. Garage Door). Status is derived from a
-        // contact sensor declared per door in DASHBOARDS_ROOM_EXTRAS; tap →
-        // briefly turns the wired relays on then off.
-        // Render-target depends on layout:
-        //   - If the room ALSO has a camera, door slots are placed inside
-        //     #cameras-section (set up once in _initRoomFromConfig), so the
-        //     camera and door tile sit side-by-side. We fill those slots
-        //     in-place each render — the camera frame stays untouched.
-        //   - If the room has no camera, the door renders as its own
-        //     section in #content like any other (old behaviour).
-        if (ROOM_DOORS.length) {
-            const doorSlots = document.querySelectorAll("#cameras-section .door-slot");
-            if (doorSlots.length) {
-                doorSlots.forEach((slot, i) => {
-                    const door = ROOM_DOORS[i];
-                    if (door) DashUI.draw(slot, renderDoorTile(door, devices, true));
-                });
-            } else {
-                html += renderSectionHeader(ROOM_DOORS.length > 1 ? "Doors" : "Door");
-                html += '<div class="grid">' +
-                        ROOM_DOORS.map(door => renderDoorTile(door, devices)).join("") +
-                        '</div>';
-            }
+    // When the list was read: the last page's says so itself, and in this one it is the last good answer.
+    const readAt = () => window.__lastDevices.readAt || _lastUpdate || Date.now();
+    function render(devices) { DashUI.drawing(() => renderNow(devices)); }
+    function renderNow(devices) {
+        if (!devices || !_rooms) return;
+        window.__lastDevices = devices;
+        const found = RoomView.pick(_rooms, _name), now = readAt();
+        if (!found) return;
+        _stopped = isStopped();
+        DashAction.tick(devices);
+        DashTile.reading({ now });
+        const r = _room = RoomView.read(found.name, found.def, devices, { now, notRoomTemp: HOUSE.notRoomTemp, setup: _choice && _choice.setup });
+        if (!r.groups.length) {
+            say("There is nothing to show in this room yet.", GUEST ? "" : `Choose its devices on the <a href="settings.html">Settings page</a>, under Rooms. If it is not a room, untick its folder there.`);
+            return;
         }
-
-        if (lights.length) {
-            // "All On / All Off" applies to every light except the main light.
-            const others      = lights.filter(d => !MAIN_LIGHT_IDS.has(d.id));
-            // An unreadable device must not decide the button. Left in, the
-            // fire's permanently-"off" belief meant this never once read
-            // "All Off" while the fire was lit from its handset — so the one
-            // press that would have turned it off was never on offer.
-            const readable    = others.filter(d => !OPEN_LOOP_IDS.has(d.id) && decides(d));
-            const allOthersOn = readable.length > 0 && readable.every(d => DashTile.isOn(d.onState));
-            const lbl = allOthersOn ? "All off" : "All on";
-            html += renderSectionHeader(
-                "Lights",
-                `<button class="section-action d-btn" data-dsh-act-key="room:lights" onclick="toggleLights()">${lbl}</button>`
-            );
-            html += '<div class="grid">' + lights.map(renderLight).join("") + '</div>';
-        }
-
-        if (tv.length) {
-            // Label states what the CLICK does: toggleTv turns everything OFF
-            // whenever anything is on (partial included), else everything on.
-            const someOn = tvOnCount > 0;
-            const lbl = someOn ? "All off" : "All on";
-            html += renderSectionHeader(
-                "TV",
-                `<button class="section-action d-btn" data-dsh-act-key="room:tv" onclick="toggleTv()">${lbl}</button>`
-            );
-            html += '<div class="grid">' + tv.map(renderLight).join("") + '</div>';
-        }
-
-        // Plugs & Sockets (v2.32.0): mains sockets pinned via roomExtras
-        // `plugs`. Same toggleable tile as Lights, own header, deliberately
-        // NO bulk All On/Off — blanket-switching sockets is riskier than
-        // lights (a freezer or router could be on one).
-        if (plugs.length) {
-            html += renderSectionHeader(plugs.length > 1 ? "Plugs and sockets" : "Plug");
-            html += '<div class="grid">' + plugs.map(renderLight).join("") + '</div>';
-        }
-
-        // Fire (v2.85.0): the living room fire, pinned via roomExtras `fire`.
-        // Same toggleable tile as Lights/TV/Plugs, own header, and no bulk
-        // control — there is one of them. Kept out of `lights` on purpose so a
-        // lit fire cannot read as "1 light on" on the hub tile.
-        // NB the fire is an RF relay. Since Broadlink RF 1.4.0 its state follows
-        // the plug it runs on, and fireSubtitle() says whether the heater is
-        // running; with no reading it falls back to the last command sent.
-        if (fire.length) {
-            html += renderSectionHeader("Fire");
-            html += '<div class="grid">' + fire.map(renderLight).join("") + '</div>';
-        }
-
-        // Switches (3.83.0): on/off devices that are not lights, such as a
-        // floor-heating switch, pinned via roomExtras `switches`. Same tile,
-        // own header, no bulk control, and never counted as a light.
-        if (switches.length) {
-            html += renderSectionHeader(switches.length > 1 ? "Switches" : "Switch");
-            html += '<div class="grid">' + switches.map(renderLight).join("") + '</div>';
-        }
-
-        if (motion.length) {
-            html += renderSectionHeader("Movement");
-            // d => renderMotion(d), never renderMotion itself: Array.map hands the
-            // INDEX on as the second argument, which renderMotion takes as its
-            // wording, so every motion tile after the first had no state word.
-            html += '<div class="grid">' + motion.map(d => renderMotion(d)).join("") + '</div>';
-        }
-
-        if (leaks.length) {
-            html += renderSectionHeader("Leaks");
-            html += '<div class="grid">' + leaks.map(d => renderMotion(d)).join("") + '</div>';
-        }
-
-        // Sensors get a row of their own only in a room with no window or
-        // door contacts; otherwise they sit on the windows row (3.73.2).
-        if (sensors.length && !windows.length) {
-            html += renderSectionHeader("Sensors");
-            html += '<div class="grid">' + sensors.map(renderEnvSensor).join("") + '</div>';
-        }
-
-        if (radiators.length) {
-            html += renderSectionHeader("Heating");
-            html += '<div class="grid">' + radiators.map(d => DashTile.zone.render(d, { name: _stripRoomPrefix(d.name).replace(/ Radiator$/, " radiator"), info: true })).join("") + '</div>';
-        }
-
-        // Appliances: read-only paired tiles for things like the washing
-        // machine and tumble dryer. Each entry pairs a Shelly power meter
-        // (live W) with an ApplianceMonitor cycle state. The pair lookup
-        // happens here against the live devices array.
-        if (ROOM_APPLIANCES.length) {
-            html += renderSectionHeader(ROOM_APPLIANCES.length > 1 ? "Appliances" : "Appliance");
-            html += '<div class="grid">' +
-                    ROOM_APPLIANCES.map(a => renderAppliance(a, devices)).join("") +
-                    '</div>';
-        }
-
-        // Windows & Doors: always render every contact in the room. Each
-        // tile shows live Open/Closed state via renderMotion (it uses the
-        // device's onState the same way motion sensors do). The section is
-        // suppressed only when the room has no contacts at all.
-        html += renderWindowsRow(windows, sensors);
-
-        if (!html && !document.querySelector("#cameras-section > *")) {
-            html = roomNote("<p>There is nothing to show in this room yet.</p>"
-                + "<p>You can choose its devices on the Settings page, under Rooms.</p>");
-        }
-
-        // A full rebuild severs a brightness slider mid-drag — skip this
-        // render and let the next poll repaint after release (v2.95.3).
-        if (window._sliderDragging) return;
-        DashUI.draw(document.getElementById("content"), html);
-        // Repaint any in-flight door takeover onto the buttons just rebuilt —
-        // a door watch outlives many of these 3 s renders.
+        const says = RoomView.answer(r, _stopped ? DashTile.words.at(now, Date.now()) : "", fit() === 1), all = RoomView.lights(r);
+        DashUI.draw(box("ans-title"), esc(says.title));
+        DashUI.draw(box("ans-line"), esc(says.line));
+        box("ans-line").hidden = !says.line;
+        const head = box("ans-title").parentNode;            // from 600 px its parts stand in the row themselves
+        (head.offsetHeight ? [head] : [box("ans-title"), box("ans-line")]).forEach(e => DashUI.steady(e, devices.kept));
+        DashUI.draw(box("head-act"), all ? DashTile.bulk(all) : "");
+        drawGroups(r);
+        if (box("details").open) fillDetails();
         DashAction.repaint();
     }
 
-    function renderSectionHeader(title, actionHtml) {
-        return `<div class="section-header${actionHtml ? " has-action" : ""}"><h2 class="section-title">${escapeHtml(title)}</h2>${actionHtml || ""}</div>`;
-    }
-
-    // Why a device cannot be read, in the heating tile's own words.
-    function whyWords(why) {
-        return why === "disabled" ? "Disabled in Indigo"
-             : why === "error" ? "The device reports an error"
-             : why.charAt(0).toUpperCase() + why.slice(1);
-    }
-
-    function renderLight(d) {
-        // Control type comes from the device capability catalog (declarative),
-        // falling back to the class-string regex only until the catalog loads.
-        const cap      = (window.Capabilities && Capabilities.loaded) ? Capabilities.controlFor(d) : null;
-        // A colour lamp is a dimmer too (v2.95.1). The catalog ranks "color"
-        // above "dimmer" as the PRIMARY control, and reading only that
-        // stripped the brightness slider off every Zigbee bulb in the house —
-        // the whole z2mLight profile is colour-capable — and labelled them
-        // "relay". Dimmability is a separate fact from which control leads.
-        const isDimmer = cap ? (cap.control === "dimmer" || cap.control === "color")
-                             : /Dimmer/.test(d.class || "");
-        // A disabled or errored device's state is frozen, not live:
-        // give the reason, and take the controls away — Indigo ignores a
-        // press on a disabled device, and a working-looking switch said
-        // nothing about why.
-        const why      = DashTile.unknownReason(d);
-        const onState  = !why && DashTile.isOn(d.onState);
-        const bri      = d.brightness != null ? parseInt(d.brightness) : (onState ? 100 : 0);
-        // The catalog knows which relays meter — surface live watts on those
-        // (e.g. Shelly PM plugs) instead of a bare "On".
-        const watts     = (d.states && d.states.powerWatts != null) ? Math.round(parseFloat(d.states.powerWatts)) : null;
-        const showPower = !!cap && cap.annotations.indexOf("power") >= 0 && watts != null && !isNaN(watts);
-        // Keyed on what the DEVICE publishes, not on which section it sits in:
-        // the living room fire is configured into Lights (so "All Off" reaches
-        // it), not into the Fire section, and a FIRE_IDS test never matched it.
-        const fireLine = fireSubtitle(d);
-        const subtitle = why ? whyWords(why) : fireLine ? fireLine.text : !onState ? "Off"
-            : isDimmer ? `On at ${bri}%` : showPower ? `On, using ${watts} W` : "On";
-        const stateCls = fireLine && fireLine.heater ? " heater-on" : "";
-
-        const sliderHtml = isDimmer && !why ? `
-            <div class="d-dimmer brightness-row" onclick="event.stopPropagation()">
-                <input type="range" class="brightness" min="0" max="100"
-                       aria-label="${escapeHtml(prettyLightName(d.name))} brightness"
-                       onpointerdown="window._sliderDragging = true"
-                       onpointerup="window._sliderDragging = false"
-                       onpointercancel="window._sliderDragging = false"
-                       value="${bri}" data-id="${d.id}"
-                       style="--v:${bri}%"
-                       oninput="DashTile.slide(this)"
-                       onchange="DashTile.slideCommit(this)">
-                <span class="pct" id="pct-${d.id}">${bri}%</span>
-            </div>` : "";
-
-        // Colour-capable lamps get preset chips, and a tap on the tile opens
-        // the colour picker. Detection is by capability flags, NOT by hardcoded
-        // device ID — so any new colour lamp gets these controls automatically.
-        // The tile is not itself a button to a screen reader, which would hide
-        // the controls inside it (F-120): More colours is.
-        const isColourLamp = !why && lightSupportsColour(d);
-        const currentColour = colorSwatchCss(d);
-        const chipsHtml = isColourLamp ? `
-            <div class="d-presets presets" onclick="event.stopPropagation()">
-                ${Object.entries(COLOUR_PRESETS).map(([key, p]) => `
-                    <button class="preset-chip d-btn" onclick="applyPreset('${key}', ${d.id})">
-                        <span class="preset-icon" data-icon="${escapeHtml(p.icon || "")}"></span>${escapeHtml(p.label)}
-                    </button>`).join("")}
-                <button class="preset-more preset-chip d-btn" data-id="${d.id}" onclick="openColorPicker(${d.id})">
-                    <span class="preset-swatch" style="background:${currentColour}"></span>More colours
-                </button>
-            </div>` : "";
-
-        const cardAttrs = isColourLamp ? `onclick="openColorPicker(${d.id})"` : "";
-
-        return `
-            <div class="light-card ${onState ? 'on' : ''} ${isColourLamp ? 'is-colour' : ''}${why ? ' unknown' : ''}" data-dsh-act-key="device:${d.id}" ${cardAttrs}>
-                <div class="light-head">
-                    <div class="head-text">
-                        <div class="light-name">${escapeHtml(prettyLightName(d.name))}</div>
-                        <div class="light-state${stateCls}">${escapeHtml(subtitle)}</div>
-                    </div>
-                    <button class="info-btn" aria-label="Details for ${escapeHtml(prettyLightName(d.name))}" data-details-id="${d.id}"
-                            onclick="event.stopPropagation(); openDeviceDetails(${d.id})">${infoMark()}</button>
-                    <label class="toggle" onclick="event.stopPropagation()">
-                        <input type="checkbox" data-id="${d.id}" aria-label="${escapeHtml(prettyLightName(d.name))}" ${onState ? 'checked' : ''}
-                               ${why ? `disabled aria-disabled="true" title="${whyWords(why)}"` : ""}
-                               onchange="DashTile.toggle(this)">
-                        <span class="slider"></span>
-                    </label>
-                </div>
-                ${sliderHtml}
-                ${chipsHtml}
-            </div>`;
-    }
-
-    // The fire's line under its name (v3.21.0). Broadlink RF 1.4.0 reads the
-    // fire's plug and publishes measuredState (on/off/unknown), measuredWatts,
-    // heavyLoad (the heater is running) and feedbackStatus. Returns null when
-    // the relay publishes none of that, so an older plugin keeps the ordinary
-    // relay wording. The v2 API can hand a custom boolean back as the string
-    // "True"/"False", so heavyLoad is compared as text, never by truthiness —
-    // the string "False" is truthy. Only a Broadlink RF relay with a meter
-    // publishes measuredState, and the only one is the fire, hence the words.
-    function fireSubtitle(d) {
-        const s = d.states || {};
-        const measured = String(s.measuredState == null ? "" : s.measuredState).toLowerCase();
-        if (!measured) return null;
-        const status = String(s.feedbackStatus || "");
-        const heavy  = String(s.heavyLoad).toLowerCase() === "true";
-        const w      = parseFloat(s.measuredWatts);
-        const watts  = isFinite(w) ? `${Math.round(w).toLocaleString("en-GB")} W` : "";
-        if (status.indexOf("Waiting for on") === 0)  return { text: "Turning on…",  heater: false };
-        if (status.indexOf("Waiting for off") === 0) return { text: "Turning off…", heater: false };
-        if (status.indexOf("Did not turn") === 0) {
-            return { text: `Did not respond, ${measured === "on" ? "still on" : "still off"}`, heater: heavy };
-        }
-        if (measured === "on") {
-            return heavy ? { text: `Heater on, using ${watts}`, heater: true }
-                         : { text: `Flame only, using ${watts}`, heater: false };
-        }
-        if (measured === "off") return { text: "Off", heater: false };
-        // "unknown": the plug cannot be read, so all we have is the last code sent.
-        return { text: DashTile.isOn(d.onState) ? "On, not confirmed" : "Off, not confirmed", heater: false };
-    }
-
-    function colorSwatchCss(d) {
-        const s = d.states || {};
-        const mode = s.colorMode || "";
-        if (mode.includes("temp")) {
-            // Approximate Kelvin to RGB for the swatch indicator.
-            const k = parseFloat(s.colorTemp || s.whiteTemperature || 3000);
-            return kelvinToCss(k);
-        }
-        // Default to RGB mode swatch from current redLevel/greenLevel/blueLevel.
-        const r = Math.round(parseFloat(d.redLevel   || s.redLevel   || 0) * 2.55);
-        const g = Math.round(parseFloat(d.greenLevel || s.greenLevel || 0) * 2.55);
-        const b = Math.round(parseFloat(d.blueLevel  || s.blueLevel  || 0) * 2.55);
-        if (r + g + b === 0) return "var(--off-color)";
-        return `rgb(${r},${g},${b})`;
-    }
-
-    function kelvinToCss(k) {
-        // Crude Kelvin -> RGB approximation, good enough for a swatch.
-        k = Math.max(1000, Math.min(40000, k)) / 100;
-        let r, g, b;
-        if (k <= 66) {
-            r = 255;
-            g = 99.4708025861 * Math.log(k) - 161.1195681661;
-        } else {
-            r = 329.698727446 * Math.pow(k - 60, -0.1332047592);
-            g = 288.1221695283 * Math.pow(k - 60, -0.0755148492);
-        }
-        if (k >= 66)      b = 255;
-        else if (k <= 19) b = 0;
-        else              b = 138.5177312231 * Math.log(k - 10) - 305.0447927307;
-        r = Math.max(0, Math.min(255, Math.round(r)));
-        g = Math.max(0, Math.min(255, Math.round(g)));
-        b = Math.max(0, Math.min(255, Math.round(b)));
-        return `rgb(${r},${g},${b})`;
-    }
-
-    // Pick the right on/off wording for a state-only sensor tile based on
-    // what the device is. Water/leak → Wet/Dry; a contact sensor → Open/Closed;
-    // a presence sensor, or a camera that has seen a person or a car → Movement/
-    // No movement. Anything else a room has been given, such as a doorbell or a
-    // smoke alarm, sees no movement: Set off/Clear.
-    // The floor plan's own rule (FloorPlanView.sensorKind), so the page and
-    // the plan agree: a name saying door is not enough, as "Front Door
-    // Motion" and the camera's "Front Door Person" see movement (review
-    // 16-12-2026).
-    function _motionWording(d) {
-        const fpv = typeof window !== "undefined" ? window.FloorPlanView : null;
-        const ncv = typeof window !== "undefined" ? window.NightCheckView : null;
-        const kind = fpv && fpv.sensorKind ? fpv.sensorKind(d)
-            : (/\b(water|leak)\b/i.test(d.name || "") ? "wet"
-               : (ncv ? ncv.isOpening(d) : DashTile.isContact(d)) ? "open" : "move");
-        if (kind === "wet")  return { on: "Wet",  off: "Dry"    };
-        if (kind === "open") return { on: "Open", off: "Closed" };
-        if (/\bdoorbell( (press(ed)?|button|ring))?$/i.test(d.name || "")) return { on: "Pressed", off: "Not pressed" };
-        return /motion|movement|presence|occupancy|\bpir\b|person|people|human|vehicle|\bcar\b|animal|\bpet\b/i
-                .test((d.name || "") + " " + (d.deviceTypeId || ""))
-            ? { on: "Movement", off: "No movement" } : { on: "Set off", off: "Clear" };
-    }
-
-    // The age a sensor tile shows. Indigo's lastChanged moves on ANY state
-    // write (a battery or link report, a bridge-wide refresh), so a window
-    // closed for days read "Closed · 3m ago". A device that says when it was
-    // last heard (Zigbee2MQTT's lastSeen) shows that instead, and says "heard";
-    // for any other, "updated" is all that time means.
-    function tileAge(d) {
-        const seen = (d.states || {}).lastSeen;
-        if (seen && isFinite(DashUI.serverTime(seen))) return "heard " + formatWhen(seen);
-        return "updated " + formatWhen(d.lastChanged);
-    }
-
-    // Three-valued (v2.95.3): true, false, or UNKNOWN. A window contact that
-    // never reported, is disabled for a battery change, or whose plugin has
-    // stopped used to paint a confident "Closed" — the None == False trap.
-    function renderMotion(d, wording) {
-        const on = DashTile.state(d.onState);
-        const why = DashTile.unknownReason(d, _lastUpdate) || (on === null ? "no reading" : "");
-        const active = !why && on === true;
-        const w = wording || _motionWording(d);
-        // An open window or door says for how long (3.74.0), from the
-        // plugin's own record of when it opened; plain "Open" when the
-        // plugin did not see it open.
-        const openMs = (active && w.on === "Open" && DashUI.openFor) ? DashUI.openFor(d.id) : null;
-        const stateTxt = why ? whyWords(why)
-            : (active ? (openMs != null ? `Open for ${DashUI.ago(openMs, { words: true })}` : w.on) : w.off);
-        // Open, or wet, wants a look: pale red. Movement is only on.
-        const bad = active && (w.on === "Open" || w.on === "Wet");
-        return `
-            <div class="motion-card ${active ? 'active' : ''}${bad ? ' is-bad' : ''}${why ? ' unknown' : ''}">
-                <div class="motion-info">
-                    <div class="motion-name">${escapeHtml(prettyMotionName(d.name))}</div>
-                    <div class="motion-state">${escapeHtml(stateTxt)}, ${escapeHtml(tileAge(d))}</div>
-                </div>
-                <button class="info-btn" aria-label="Details for ${escapeHtml(prettyMotionName(d.name))}" data-details-id="${d.id}"
-                        onclick="event.stopPropagation(); openDeviceDetails(${d.id})">${infoMark()}</button>
-            </div>`;
-    }
-
-    // Continuous-value environment sensor — temperature + humidity (+ battery
-    // if reported): the reading stands where the other tiles have their mark.
-    // The windows and doors row. A room's temperature and humidity sensors
-    // sit on the same row, after the contacts (3.73.2, CliveS: "put the temp
-    // and humidity sensor on the same line as the window sensor"). With no
-    // contacts this is empty and the sensors keep a Sensors row of their own.
-    function renderWindowsRow(windows, sensors) {
-        if (!windows.length) return "";
-        const shared = sensors.length > 0;
-        // The SECTION decides the wording, not the device name — a PIR
-        // called "Back Door Motion" read Open/Closed in the motion list.
-        return renderSectionHeader(shared ? "Windows, doors and sensors" : "Windows and doors")
-            + '<div class="grid">'
-            + windows.map(d => renderMotion(d, { on: "Open", off: "Closed" })).join("")
-            + (shared ? sensors.map(renderEnvSensor).join("") : "")
-            + '</div>';
-    }
-
-    // A battery reading worth showing, or null (3.73.1). 0 is not a reading:
-    // Zigbee2MQTT Bridge seeds the state to 0 until the sensor first reports
-    // (and labels a mains device's 0 "Mains"), so a new sensor read "0%".
-    function batteryPercent(s) {
-        const n = parseFloat((s || {}).battery);
-        return isFinite(n) && n > 0 ? Math.round(n) : null;
-    }
-
-    function renderRoomTemp(devices) {
-        if (!ROOM_DEF || !window.FloorPlanView || !FloorPlanView.roomTemp) return "";
-        const byId = {};
-        devices.forEach(d => { byId[d.id] = d; });
-        const cfgNow = window.INDIGO_CONFIG || {};
-        const rt = FloorPlanView.roomTemp(ROOM_DEF, byId, { notRoomTemp: cfgNow.notRoomTemp || [], room: window.__ROOM_NAME || ROOM_NAME, now: _lastUpdate || undefined });
-        if (!rt) return "";
-        // Two or more radiator valves are shown each by itself (3.85.0): they
-        // sit in different places, as the Hall's by the bedrooms and the kitchen.
-        if (rt.temp == null && rt.parts && rt.parts.length > 1) {
-            // A valve that cannot be read is shown as not reading beside the
-            // other, never left out so the other stands for the room.
-            return renderSectionHeader("Temperature") + '<div class="grid">' + rt.parts.map(p => `
-            <div class="env-card room-air${p.temp == null ? " unknown" : ""}">
-                ${p.temp == null ? "" : `<div class="env-temp ${FloorPlanView.tempBand(p.temp)}">${DashUI.deg(p.temp)}°C</div>`}
-                <div class="env-info">
-                    <div class="env-name">${escapeHtml(p.name)} radiator${p.heating ? ", heating" : ""}</div>
-                    <div class="env-meta room-temp-from">${p.temp == null ? "Not reading" : "From its valve, which often reads a degree or so low"}</div>
-                </div>
-            </div>`).join("") + '</div>';
-        }
-        if (rt.temp == null) return "";
-        // The figure, then what goes with it: no divider to be left behind
-        // when a line is full (F-122).
-        const beside = [rt.humidity != null ? `${rt.humidity}% humidity` : "", rt.heating ? "heating" : ""].filter(Boolean).join(", ");
-        const from = FloorPlanView.roomTempSource(rt);
-        return renderSectionHeader("Temperature") + `
-            <div class="grid"><div class="env-card room-air">
-                <div class="env-temp ${FloorPlanView.tempBand(rt.temp)}">${DashUI.deg(rt.temp)}°C</div>
-                <div class="env-info">
-                    ${beside ? `<div class="env-humidity">${beside.charAt(0).toUpperCase() + beside.slice(1)}</div>` : ""}
-                    <div class="env-meta room-temp-from">${escapeHtml(from.charAt(0).toUpperCase() + from.slice(1))}</div>
-                    ${rt.staleSensors ? `<div class="env-meta room-temp-stale">${rt.staleSensors === 1 ? "A temperature sensor here has" : "Temperature sensors here have"} not been heard from for over 3 hours, so ${rt.staleSensors === 1 ? "it is" : "they are"} left out.</div>` : ""}
-                </div>
-            </div></div>`;
-    }
-
-    function renderEnvSensor(d) {
-        const s = d.states || {};
-        const temp = parseFloat(s.temperature);
-        const hum  = parseFloat(s.humidity);
-        const batt = batteryPercent(s);
-        const volt = parseFloat(s.voltage);
-        const humStr  = isFinite(hum)  ? `${hum.toFixed(0)}%`   : null;
-        const battStr = batt != null && batt < 100 ? `battery ${batt}%` : null;
-        // Primary read-out: temperature for an environment sensor, or voltage
-        // for a voltage-only monitor (e.g. a Shelly UNI ADC watching a 12 V
-        // car battery — it reports `voltage` / `voltage.ui` and no temp+humidity).
-        let primaryStr = "—";
-        // Frozen, not current: a disabled sensor used to show a weeks-old
-        // temperature as though it were today's.
-        const why = DashTile.unknownReason(d, _lastUpdate);
-        if (why) {
-            primaryStr = "";
-        } else if (isFinite(temp)) {
-            primaryStr = `${DashUI.deg(temp)}°C`;
-        } else if (isFinite(volt)) {
-            primaryStr = s["voltage.ui"] || `${volt.toFixed(2)} V`;
-        }
-        const line = why ? whyWords(why) : [humStr ? `${humStr} humidity` : "", battStr].filter(Boolean).join(", ");
-        return `
-            <div class="env-card${why ? ' unknown' : ''}">
-                <div class="env-info">
-                    <div class="env-name">${escapeHtml(prettyMotionName(d.name))}</div>
-                    ${line ? `<div class="env-meta">${escapeHtml(line.charAt(0).toUpperCase() + line.slice(1))}</div>` : ""}
-                </div>
-                <button class="info-btn" aria-label="Details for ${escapeHtml(prettyMotionName(d.name))}" data-details-id="${d.id}"
-                        onclick="event.stopPropagation(); openDeviceDetails(${d.id})">${infoMark()}</button>
-                ${primaryStr ? `<div class="env-temp">${escapeHtml(primaryStr)}</div>` : ""}
-            </div>`;
-    }
-
-    // Read-only appliance tile. Flexible by device pairing:
-    //   - `monitorId` only (relay or plug): pill is On/Off from onState;
-    //     wattage shown if the device exposes powerWatts (Shelly PM); the
-    //     last-cycle meta line is suppressed when no cycleId is paired.
-    //     Used for things like the En Suite Floor Heating Switch — a status
-    //     indicator with no toggle.
-    //   - `cycleId` only (ApplianceMonitor virtual): pill is the cycle
-    //     state (Idle / Running / Door open) and the last-cycle meta line
-    //     shows duration / peak / kWh.
-    //   - Both paired (typical washer / dryer): pill = cycle state,
-    //     wattage = live W from the Shelly plug, meta = last-cycle stats.
-    // Wattage is bolded when ≥ 1 W (i.e. the device is actually drawing).
-    function renderAppliance(spec, devices) {
-        const mon   = devices.find(d => d.id === spec.monitorId);
-        const cyc   = devices.find(d => d.id === spec.cycleId);
-        const mst   = (mon || {}).states || {};
-        const cst   = (cyc || {}).states || {};
-
-        // A disabled or errored device's readings are frozen: a
-        // disabled plug read 'On' with its last watts, with no reason given.
-        const monWhy = (mon && DashTile.unknownReason(mon)) || "";
-        const cycWhy = (cyc && DashTile.unknownReason(cyc)) || "";
-        // A fridge's health device is put in error by Appliance Monitor for
-        // the whole of a meter fault (review 16-12-2026): its "Cannot read the
-        // meter" verdict is then the news, not a reason to hide it. Shown
-        // while the device is switched on; its plug's watts are still hidden.
-        const meterFault = !!cyc && cyc.enabled !== false
-            && (cst.health || "").toString() === "meterFault";
-        const why = meterFault ? "" : (monWhy || cycWhy);
-        // Pill — cycle state takes priority; falls back to monitor on/off.
-        const cycleState = why ? "" : (cst.cycleState || "").toString().toLowerCase();
-        // A fridge or freezer (Appliance Monitor's Fridge or Freezer Monitor,
-        // 1.15.0) has a health in place of a cycle: its own status words in
-        // the pill, red for a problem, and its sentence under the watts.
-        const health = why ? "" : (cst.health || "").toString();
-        const problem = ["meterFault", "plugOff", "runningLong", "notRunning",
-                         "workingHarder"].includes(health);
-        let pillCls = "", pillTxt = "—";
-        if (why) {
-            pillTxt = whyWords(why);
-        } else if (health) {
-            pillCls = problem ? "problem" : "";
-            pillTxt = (cst.status || health).toString();
-        } else if (cycleState) {
-            pillCls =
-                cycleState === "running"   ? "running" :
-                cycleState === "doorready" ? "ready"   : "";
-            pillTxt =
-                cycleState === "running"   ? "Running"   :
-                cycleState === "doorready" ? "Door open" :
-                cycleState === "idle"      ? "Idle"      :
-                cycleState.charAt(0).toUpperCase() + cycleState.slice(1);
-        } else if (mon && mon.onState != null) {
-            const on = DashTile.isOn(mon.onState);
-            pillCls  = on ? "running" : "";
-            pillTxt  = on ? "On" : "Off";
-        }
-
-        // Wattage — powerWatts (Shelly) or power (a Zigbee plug).
-        const watts = parseFloat(mst.powerWatts != null ? mst.powerWatts : mst.power);
-        const hasWatts = !why && !monWhy && isFinite(watts);
-        const wattsStr = hasWatts ? `${watts.toFixed(0)} W` : "";
-        const live     = hasWatts && watts >= 1.0;
-
-        // Last-cycle summary only if we have a cycle device.
-        const lastM    = parseFloat(cst.lastCycleMinutes);
-        const lastKwh  = parseFloat(cst.lastCycleEnergyKwh);
-        const lastPk   = parseFloat(cst.lastCyclePeakWatts);
-        // The cost in pence. The ".ui" text is made from the unrounded cost, so
-        // it wins over the number where the two agree; a dash there is unknown.
-        const costUi   = String(cst["lastCycleCostGbp.ui"] || "").trim();
-        const uiPounds = /^£\d+(\.\d+)?$/.test(costUi) ? Number(costUi.slice(1)) : NaN;
-        let lastCost   = costUi === "—" ? NaN : parseFloat(cst.lastCycleCostGbp);
-        if (Math.abs(uiPounds - lastCost) <= 0.0051) lastCost = uiPounds;
-        const lastPence = Math.round(lastCost * 100);
-        const lastParts = [];
-        if (isFinite(lastM)   && lastM   > 0) lastParts.push(`${lastM.toFixed(0)} min`);
-        if (isFinite(lastPk)  && lastPk  > 0) lastParts.push(`peak ${lastPk.toFixed(0)} W`);
-        if (isFinite(lastKwh) && lastKwh > 0) lastParts.push(`${lastKwh.toFixed(2)} kWh`);
-        if (lastPence > 0) lastParts.push(lastPence < 100 ? `${lastPence}p` : `£${(lastPence / 100).toFixed(2)}`);
-        const lastLine = lastParts.length ? `Last cycle: ${lastParts.join(", ")}` : "";
-
-        // A fridge says whether its compressor is running beside the watts.
-        const runWords = health && !why && !meterFault
-            ? (cst.runState === "running" ? "Compressor running"
-               : cst.runState === "resting" ? "Compressor resting" : "")
-            : "";
-        // Suppress the meta row entirely if there's nothing useful to show.
-        const hasMeta = hasWatts || lastLine || runWords;
-        const metaHtml = hasMeta
-            ? `<div class="appliance-meta">
-                   <span class="appliance-watts ${live ? "live" : ""}">${escapeHtml(wattsStr)}</span>
-                   <span>${escapeHtml(lastLine || runWords)}</span>
-               </div>`
-            : "";
-        const healthText = health && !why ? (cst.healthText || "").toString() : "";
-        const healthHtml = healthText
-            ? `<div class="appliance-health">${escapeHtml(healthText)}</div>` : "";
-
-        return `
-            <div class="appliance-card${why ? ' unknown' : ''}">
-                <div class="appliance-head">
-                    <div class="appliance-name">${escapeHtml(spec.label || "Appliance")}</div>
-                    <span class="appliance-pill ${pillCls}">${escapeHtml(pillTxt)}</span>
-                </div>
-                ${metaHtml}
-                ${healthHtml}
-            </div>`;
-    }
-
-
-    // Stills that cross-fade from frame to frame (v3.36.0). This page used to
-    // open a live MJPEG stream per camera wherever a bandwidth probe said the
-    // link could carry it — three at once on the Drive page. Live video is
-    // one tap away on the Cameras page, which is what the tile opens.
-    //
-    // Now the hub strip's rules, not a flat 3 s full-size poll on every
-    // link. Where the pictures are comes from DashUI.cameraStills (a private
-    // folder only a browser holding the key is told about); the thumbnail is
-    // used, falling back to the full picture; the interval follows the link
-    // (DashUI.stillPollMs: 2 s home, 3 s VPN, 15 s reflector); and on the
-    // reflector the pictures pause after ten idle minutes. When the location
-    // cannot be had the tile shows "No picture", never a guessed public name.
-    const _roomStillTimers = [];
-    let _roomStills = null;          // {imagePattern, thumbPattern} once known
-    let _roomStillsAsked = false;    // true once cameraStills has answered, either way
-    let _roomStillThumb = true;      // demoted for the page on a thumbnail failure
-    let _roomStillIdle = false;
-    let _roomStillGuard = null;
-    function _roomLink() {
-        const guess = window.DashUI ? DashUI.linkClass() : "home";
-        // An address that looks local is only a guess until measured; poll
-        // at the VPN rate until then, as the hub does.
-        return guess === "home" ? (window.__roomMeasuredLink || "vpn") : guess;
-    }
-    function _roomStillSrc(host) {
-        if (!_roomStills) return "";
-        const pat = _roomStillThumb ? _roomStills.thumbPattern : _roomStills.imagePattern;
-        return DashUI.stillUrl(pat, host);
-    }
-    function _roomNoPicture(img, none = true) {
-        const frame = img && img.closest(".camera-frame");
-        if (frame) frame.classList.toggle("no-picture", none);
-    }
-    function _startRoomStill(img) {
-        if (!img || img.dataset.polling === "1") return;
-        const card = img.closest("[data-cam-host]");
-        if (!card) return;
-        if (!_roomStills) { if (_roomStillsAsked) _roomNoPicture(img); return; }
-        img.dataset.polling = "1";
-        const host = card.dataset.camHost;
-        // Asked with If-Modified-Since (DashUI.refreshStill), as the Cameras
-        // page does, not with a ?_t= cache-buster: a picture that has not
-        // changed costs a 53-byte 304 instead of the whole file.
-        const swap = (first) => {
-            if ((document.hidden && !first) || !img.isConnected || _roomStillIdle) return;
-            const url = _roomStillSrc(host);
-            DashUI.refreshStill(img, url).then(came => {
-                if (came === true) _roomNoPicture(img, false);
-            }).catch(e => {
-                // No thumbnail on this server (404): the full picture for the page.
-                if (e && e.status === 404 && _roomStillThumb) { _roomStillThumb = false; swap(first); return; }
-                if (!img.naturalWidth) _roomNoPicture(img);
+    // Each group is drawn by itself, and moves only when the room has other
+    // groups or the window other columns.
+    const _sections = {}, wide = q => !!(window.matchMedia && window.matchMedia(q).matches);
+    const fit = () => (wide("(min-width: 1200px)") ? 3 : wide("(min-width: 700px)") ? 2 : 1);
+    let _columns = "", _fit = 0;
+    window.addEventListener("resize", () => { if (_columns && fit() !== _fit) render(window.__lastDevices); });      // an iPad was turned
+    function drawGroups(r) {
+        const n = _fit = fit(), across = RoomView.across(r.groups, n);
+        const columns = RoomView.columns(r.groups, n), now = JSON.stringify([columns, across]), all = box("groups");
+        r.groups.forEach(g => {
+            const s = _sections[g.key] || (_sections[g.key] = Object.assign(document.createElement("section"), { id: "g-" + g.key }));
+            DashUI.draw(s, group(r, g));
+        });
+        if (now !== _columns) {
+            const back = DashUI.placeOf(box("content"), document.activeElement);
+            _columns = now;
+            all.innerHTML = box("across").innerHTML = "";
+            all.setAttribute("data-n", columns.length);
+            columns.forEach(keys => {
+                const stack = document.createElement("div");
+                stack.className = "d-stack";
+                keys.forEach(k => stack.appendChild(_sections[k]));
+                all.appendChild(stack);
             });
-        };
-        const link = _roomLink();
-        if (link === "reflector" && !_roomStillGuard && DashUI.idleGuard) {
-            _roomStillGuard = DashUI.idleGuard(10 * 60 * 1000,
-                () => { _roomStillIdle = true; },
-                () => { _roomStillIdle = false; });
+            if (across) box("across").appendChild(_sections[across]);
+            const el = back && back();
+            if (el) el.focus({ preventScroll: true });
         }
-        swap(true);
-        _roomStillTimers.push(setInterval(swap, DashUI.stillPollMs(link)));
+        stills(true);
     }
-
-    // Once per room load: time the link (as the hub does, raced against a
-    // timeout so a hung probe cannot hold the pictures up), learn where the
-    // stills are, then start every tile.
-    async function _bootRoomStills() {
-        if (!ROOM_CAMERAS.length || !window.DashUI) return;
-        if (DashUI.measuredClass) {
-            try {
-                window.__roomMeasuredLink = await Promise.race([DashUI.measuredClass(),
-                    new Promise((_, no) => setTimeout(() => no(new Error("probe timeout")), 8000))]);
-            } catch (e) { /* stays on the VPN rate */ }
+    const foldWord = key => (_open[key] ? "Hide them" : "Show them");
+    function group(r, g) {
+        const tv = g.key === "tv" && RoomView.sound(r);
+        const right = tv ? DashTile.bulk(tv) : g.key === "heating" ? `<a class="d-more d-s" href="heating.html${HOUSE.heatingControls === true && g.items.length === 1 ? "?zone=" + Number(g.items[0].d.id) : ""}">${HOUSE.heatingControls === true ? "Timetable" : g.items.some(x => DashTile.zone.valve(x.d)) ? "All radiators" : "All heating"}${DashIcons.svg("next", 16)}</a>` : "";
+        const head = `<header><h2>${esc(g.title)}</h2>${right}</header>`;
+        if (g.key === "cameras") return head + `<div class="d-cams" data-n="${g.items.length}">${g.items.map(camera).join("")}</div>`;
+        if (g.key === "heating") return head + `<div class="d-card">${g.items.map(x => thing(r, x)).join("")}</div>`;
+        const f = RoomView.fold(g), rows = list => (list.length ? `<ul class="d-list">${list.map(x => thing(r, x)).join("")}</ul>` : "");
+        return head + `<div class="d-card">${rows(f.shown)}${!f.hidden.length ? "" : `<div class="r-more"><p>${esc(f.words)}</p>`
+            + `<details class="d-fold" data-fold="${g.key}"${_open[g.key] ? " open" : ""}><summary><span>${foldWord(g.key)}</span><span class="sr-only">: ${f.of}</span>`
+            + `${DashIcons.svg("next", 16)}</summary>${rows(f.hidden)}</details></div>`}</div>`;
+    }
+    function thing(r, x) {
+        const o = { name: x.name, icon: x.icon, also: x.also, since: x.since, info: true, byDesign: x.byDesign };
+        switch (x.draw) {
+            case "lamp":     return DashTile.lamp(x.d, o);
+            case "sensor":   return DashTile.sensor(x.d, { ...o, measures: x.gauge });
+            case "opening":  return DashTile.opening(x.d, { ...o, inner: !x.counts });
+            case "lock":     return DashTile.lock(x.d, o);
+            case "door":     return DashTile.door(x.cfg, r.byId, { ...o, room: r.name });
+            case "radiator": return DashTile.radiator(x.d, { ...o, history: true, inRoom: DashTile.inRoom(r.def, r.byId, r.now), notRoom: x.notRoom });
+            case "line":     return DashTile.line({ ...o, words: x.words, end: x.end, on: x.on, fault: x.fault && !x.later, later: x.fault && x.later, info: x.d && x.d.id, key: x.key });
+            default:         return DashTile.row(x.d, o);
         }
-        _roomStills = DashUI.cameraStills ? await DashUI.cameraStills() : null;
-        _roomStillsAsked = true;
-        // Not told where the pictures are, as while the plugin restarts: ask
-        // again in a minute, as Home and Cameras do (F-115).
-        if (!_roomStills) setTimeout(_bootRoomStills, 60000);
-        _roomStillTimers.forEach(clearInterval);
-        _roomStillTimers.length = 0;
-        document.querySelectorAll("#cameras-section .camera-frame img").forEach(img => {
-            img.dataset.polling = "";
-            _startRoomStill(img);
-        });
     }
 
-    function renderRoomCamera(cam) {
-        // No name/IP caption — tap target is the frame itself, which feels
-        // less cluttered and gives more vertical room for the picture.
-        // The `alt` attribute still carries the name for screen readers.
-        // Host/name travel as data attributes, never inside an inline JS
-        // string — a quote or backslash in a configured camera name would
-        // otherwise break out of the onclick string (escapeHtml guards HTML
-        // context only, not JS-in-attribute context).
-        return `
-            <div class="camera-card" data-cam-host="${escapeHtml(cam.host)}" role="button" tabindex="0"
-                 aria-label="Open ${escapeHtml(cam.name)} on the Cameras page"
-                 onclick="openRoomCamera(this.dataset.camHost)"
-                 onkeydown="roomCameraKey(event, this)">
-                <div class="camera-frame">
-                    <img crossorigin="anonymous" alt="${escapeHtml(cam.name)}">
-                </div>
-            </div>`;
+    // ── cameras ───────────────────────────────────────────────────────────
+    // A still of each, by the rules of Home's strip. Where the pictures are
+    // comes from DashUI.cameraStills (a private folder that only a browser with
+    // the key is told about); the small picture, or the full one where there is
+    // none; asked for with If-Modified-Since, as often as the link allows
+    // (DashUI.stillPollMs), and not on the reflector after ten idle minutes.
+    // Live video is one tap away, on the Cameras page. The address goes in a
+    // data attribute and never into script: a name may hold a quote.
+    let _stills = null, _stillsAsked = 0, _thumbs = true, _stillTimer = 0, _idle = false, _guard = null;
+    function camera(c) {
+        return `<a class="d-cam" href="cameras.html?focus=${encodeURIComponent(c.host)}" aria-label="Open ${esc(c.name)} on the Cameras page">`
+            + `<div class="home-cam-frame" data-cam-host="${esc(c.host)}"><img crossorigin="anonymous" alt=""></div><b>${esc(c.name)}</b><span class="d-last d-s"></span></a>`;
     }
-
-    // Build the camera + door grid, once per room load. The door SLOTS are
-    // re-filled in place by the 5 s render cycle.
-    function renderRoomCameras() {
-        const camEl = document.getElementById("cameras-section");
-        const hasCam  = ROOM_CAMERAS.length > 0;
-        const hasDoor = ROOM_DOORS.length > 0;
-        if (!camEl || !(hasCam || hasDoor)) return;
-        let cells = "";
-        if (hasCam)  cells += ROOM_CAMERAS.map(renderRoomCamera).join("");
-        if (hasDoor) cells += ROOM_DOORS
-            .map((d, i) => `<div class="door-slot" data-door-idx="${i}"></div>`)
-            .join("");
-        const header = hasCam && hasDoor
-            ? (ROOM_CAMERAS.length > 1 || ROOM_DOORS.length > 1
-                    ? "Cameras and doors" : "Camera and door")
-            : hasCam
-                ? "Camera" + (ROOM_CAMERAS.length > 1 ? "s" : "")
-                : "Door"   + (ROOM_DOORS.length   > 1 ? "s" : "");
-        camEl.innerHTML = renderSectionHeader(header) +
-            `<div class="grid camera-grid" data-cams="${ROOM_CAMERAS.length}">${cells}</div>`;
-        _roomStillTimers.forEach(clearInterval);
-        _roomStillTimers.length = 0;
-        camEl.querySelectorAll(".camera-frame img").forEach(_startRoomStill);
-        // The door slots are filled in place by the 5 s device render, which
-        // is also what knows the contact states — so a rebuild leaves them
-        // empty for at most one cycle rather than duplicating that logic here.
-        if (window.__lastDevices) { try { render(window.__lastDevices); } catch (e) { /* next tick */ } }
-    }
-
-    // Click handler — opens the cameras page focused on this cam. The cameras
-    // page already has all the focus / pause / snapshot machinery.
-    function openRoomCamera(host) {
-        location.href = `cameras.html?focus=${encodeURIComponent(host)}`;
-    }
-    // The same from the keyboard (3.46.0): the card is a button to a screen
-    // reader and takes Tab, so Enter and Space must do what a click does.
-    // It was a bare clickable div, which a keyboard could not reach at all.
-    function roomCameraKey(e, card) {
-        if (!e || e.target !== card) return;
-        if (e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
-        e.preventDefault();
-        openRoomCamera(card.dataset.camHost);
-    }
-
-    // Pulse-door tile. status text comes from the configured contact sensor:
-    //   contact onState === openWhenContactOnState  →  "Open"   else "Closed".
-    // Tile uses the existing light-card colour to indicate Open (warm) vs
-    // Closed (off), and a single big action button below.
-    // Pulse-door cooldown (v2.37.0): the room re-renders every 3s poll, which
-    // rebuilds the door button and would drop an in-flight disabled state +
-    // its cooldown timeout, letting the user re-trigger mid-pulse. Track the
-    // cooldown in a module-level set keyed by the door's relays so the button
-    // renders disabled across re-renders until the cooldown clears.
-    const _pulseCooldown = new Set();
-    function _doorBtn(relayJson, pulse, action, door, status) {
-        // No relay to pulse (v3.25.0): the button can do nothing, so it is
-        // disabled and says what is missing. Two rooms sat like this for
-        // weeks, showing "Press to Activate" over a press that did nothing.
-        if (relayJson === "[]") {
-            return `<button class="door-btn" disabled title="No opener relay is set for this door in Settings">Not set up</button>`;
-        }
-        const cooling = _pulseCooldown.has(relayJson);
-        // The door's own contact is what confirms the press worked, so carry
-        // enough of it on the button for pulseDoor to build a watch: which
-        // sensor, and which onState means open.
-        const cid  = (door && door.statusContactId) || 0;
-        const ows  = (door && door.openWhenContactOnState) ? 1 : 0;
-        return `<button class="door-btn" data-pulse="${pulse}" data-relays='${relayJson}'`
-            + ` data-contact="${cid}" data-open-on="${ows}" data-status="${escapeHtml(status || "")}"`
-            + ` data-dsh-act-key="door:${escapeHtml(relayJson)}"`
-            + (cooling ? " disabled" : "")
-            + ` onclick="pulseDoor(this)">${escapeHtml(cooling ? "Wait…" : action)}</button>`;
-    }
-
-    // State-driven door tile (v2.86.0) — used when the door config carries a
-    // `deviceId`. It reads the GarageDoor plugin's own doorState instead of
-    // re-deriving the answer from a relay and one contact sensor, which is the
-    // whole reason that plugin exists: it is the only thing that can say
-    // "moving" or "stuck", and two raw contacts cannot. The press fires the
-    // configured action group, and both plugin actions are idempotent, so a
-    // ≤3 s-stale tile can only ever no-op — never reverse the door.
-    function renderStateDoorTile(door, devices, compact) {
-        const did = Number(door.deviceId);
-        const d   = devices.find(x => x.id === did);
-        // A door device that is disabled, in error or missing holds a frozen
-        // state: the tile says why and offers nothing (3.73.4). It used to
-        // read "Closed, Press to Open" from whatever the device last said.
-        const why = DashTile.unknownReason(d);
-        const raw = (!why && d && d.states) ? d.states[door.state || "doorState"] : undefined;
-        let t = { key: "unknown", label: why ? why.charAt(0).toUpperCase() + why.slice(1) : "No reading", intent: null };
-        // One memory of each door's last settled state, shared with the hub
-        // (v3.41.0), so "moving" can be named Opening… or Closing….
-        const dirRaw = (d && d.states) ? d.states[door.directionState || "direction"] : undefined;
-        if (!why && window.DashAction && DashAction.doorTileRemembered) t = DashAction.doorTileRemembered(did, raw, dirRaw);
-        if (t.label === "—") t = { key: t.key, label: "No reading", intent: null };
-
-        const label  = door.label || (d && d.name) || "Door";
-        const action = t.intent === "open"  ? "Press to open"
-                     : t.intent === "close" ? "Press to close"
-                     :                        t.label;
-        const actId  = t.intent === "open" ? Number(door.openAction || 0)
-                     : t.intent === "close" ? Number(door.closeAction || 0)
-                     : 0;
-        // No intent, or no action group configured for it, means the button
-        // does nothing — so it is disabled rather than left looking live.
-        const dead = !t.intent || !actId;
-        const btn =
-            `<button class="door-btn" data-door-action="${actId}"` +
-            ` data-dsh-act-key="door:dev:${did}"` +
-            ` data-door-title="${escapeHtml(label)}"` +
-            (dead ? " disabled" : "") +
-            ` onclick="pressStateDoor(this)">${escapeHtml(action)}</button>`;
-
-        if (compact) {
-            return `
-                <div class="door-card-compact door-state-${t.key}">
-                    <div class="door-status-frame">
-                        <div class="door-label">${escapeHtml(label)}</div>
-                        <div class="door-status">${escapeHtml(t.label)}</div>
-                        ${btn}
-                    </div>
-                </div>`;
-        }
-        return `
-            <div class="light-card is-door door-state-${t.key}">
-                <div class="light-head">
-                    <div class="head-text">
-                        <div class="light-name">${escapeHtml(label)}</div>
-                        <div class="light-state">${escapeHtml(t.label)}</div>
-                    </div>
-                    ${btn}
-                </div>
-            </div>`;
-    }
-
-    async function pressStateDoor(btn) {
-        if (!btn || btn.disabled) return;
-        const actionId = Number(btn.dataset.doorAction || 0);
-        if (!actionId) return;
-        const key  = btn.dataset.dshActKey || ("door:" + actionId);
-        const spec = DashAction.watchSpec(actionId);
-        await DashAction.run({
-            api: indigo, key, actionId,
-            // Door theme: blue in-flight veil, and holdDone 0 clears it the
-            // moment travel confirms — the tile turning red or white IS the
-            // confirmation, so a lingering veil would only argue with it.
-            spec: spec ? Object.assign({}, spec, { theme: "door", holdDone: 0 }) : null,
-            title: btn.dataset.doorTitle || "Door"
-        });
-    }
-
-    function renderDoorTile(door, devices, compact) {
-        // A door backed by a real door DEVICE is state-driven; anything still
-        // configured the old way keeps the relay-pulse tile below.
-        if (door && door.deviceId) return renderStateDoorTile(door, devices, compact);
-        const contact = devices.find(d => d.id === door.statusContactId);
-        let status = "Unknown";
-        // A contact that cannot report leaves the door Unknown (v2.95.3).
-        if (contact && contact.enabled !== false && !(contact.errorState || "").trim()
-                && DashTile.state(contact.onState) !== null) {
-            const onState = DashTile.state(contact.onState);
-            const isOpen = onState === !!door.openWhenContactOnState;
-            status = isOpen ? "Open" : "Closed";
-        }
-        const isOpen = (status === "Open");
-        const action = status === "Closed" ? "Press to open"
-                     : status === "Open"   ? "Press to close"
-                     :                       "Press to open or close";
-        // Drop relays that no longer exist. A retired device left in the config
-        // fails its turnOff, which pulseDoor reads as a relay stuck ENERGISED —
-        // so a stale id cries wolf on every single press and buries the warning
-        // that matters. (Live case: the Gen1 Shelly retired 08-Jun-2026 sat in
-        // both the Garage and Hall door configs.)
-        const known = new Set(devices.map(d => d.id));
-        const allRelays = (door.relayIds || []);
-        const relays = allRelays.filter(id => known.has(id));
-        if (relays.length !== allRelays.length) {
-            console.warn("renderDoorTile: ignoring relay id(s) with no device —",
-                allRelays.filter(id => !known.has(id)), "on", door.label || "door");
-        }
-        const relayJson = JSON.stringify(relays);
-        const pulse     = parseInt(door.pulseMs || 1500, 10);
-        const label     = door.label || "Door";
-
-        // Compact form: lives next to a camera in #cameras-section, as tall as
-        // the picture beside it. Open is pale red, as on every other door tile.
-        if (compact) {
-            return `
-                <div class="door-card-compact ${isOpen ? 'door-state-open' : ''}">
-                    <div class="door-status-frame">
-                        <div class="door-label">${escapeHtml(label)}</div>
-                        <div class="door-status">${escapeHtml(status)}</div>
-                        ${_doorBtn(relayJson, pulse, action, door, status)}
-                    </div>
-                </div>`;
-        }
-        // Full-width form: rendered in #content when the room has no camera.
-        return `
-            <div class="light-card is-door ${isOpen ? 'door-state-open' : ''}">
-                <div class="light-head">
-                    <div class="head-text">
-                        <div class="light-name">${escapeHtml(label)}</div>
-                        <div class="light-state">${escapeHtml(status)}</div>
-                    </div>
-                    ${_doorBtn(relayJson, pulse, action, door, status)}
-                </div>
-            </div>`;
-    }
-
-    // Build a watch from the door's own configured contact: pulse, then wait
-    // for that sensor to reach the OPPOSITE of where it started. Returns null
-    // when the door has no contact configured or its state is unknown, in
-    // which case DashAction just reports the pulse was sent.
-    function _doorWatch(btn) {
-        const cid = parseInt(btn.dataset.contact || "0", 10);
-        const status = btn.dataset.status || "";
-        if (!cid || (status !== "Open" && status !== "Closed")) return null;
-        const openOn = btn.dataset.openOn === "1";
-        const wantOpen = (status === "Closed");          // pressing reverses it
-        return {
-            timeoutSec: 45,
-            workingText: wantOpen ? "Opening…" : "Closing…",
-            timeoutText: "No confirmation — check the door",
-            rules: [
-                { when: [{ id: cid, state: "onState", is: (wantOpen === openOn) }],
-                  phase: "done", text: wantOpen ? "Open" : "Closed" },
-                { when: [], phase: "working",
-                  text: wantOpen ? "Opening…" : "Closing…" }
-            ]
-        };
-    }
-
-    async function pulseDoor(btn) {
-        if (!btn || btn.disabled) return;
-        const key   = btn.dataset.relays || "[]";
-        const ids   = JSON.parse(key);
-        const pulse = parseInt(btn.dataset.pulse || "1500", 10);
-        if (!ids.length || _pulseCooldown.has(key)) return;
-        // Mark cooldown in the module-level set so it survives the 3s re-render
-        // (a rebuilt button reads this and renders disabled).
-        _pulseCooldown.add(key);
-        btn.disabled = true;
-
-        // The relay work is unchanged — DashAction only owns the reporting, so
-        // the safety-critical turnOff retry below still runs exactly as before.
-        const exec = async () => {
-            await Promise.allSettled(ids.map(id => indigo.turnOn(id).catch(() => {})));
-            await new Promise(r => setTimeout(r, pulse));
-            // The OFF half is the safety-critical one — a failed turnOff
-            // leaves a momentary door relay ENERGISED. Retry each failure
-            // once, and if any still fails, say so instead of pretending.
-            let failed = (await Promise.all(
-                ids.map(id => indigo.turnOff(id).then(() => null).catch(() => id))
-            )).filter(id => id != null);
-            if (failed.length) {
-                await new Promise(r => setTimeout(r, 1000));
-                failed = (await Promise.all(
-                    failed.map(id => indigo.turnOff(id).then(() => null).catch(() => id))
-                )).filter(id => id != null);
-            }
-            if (failed.length) {
-                console.error("pulseDoor: turnOff failed twice for", failed);
-                throw new Error("Relay stuck ON — check it!");
-            }
-        };
-
+    async function bootStills() {
+        if (_stillsAsked) return;
+        _stillsAsked = 1;
+        // An address that looks local is only a guess until it is timed.
+        let link = DashUI.linkClass();
         try {
-            await DashAction.run({
-                key, exec,
-                spec: _doorWatch(btn),
-                title: "Door",
-                sentText: "Pulsed"
-            });
-        } finally {
-            // Cooldown so the user can't re-trigger before contact sensors update.
-            // Clearing the set lets the next render restore the live button label.
-            setTimeout(() => { _pulseCooldown.delete(key); }, 1500);
-        }
+            link = await Promise.race([DashUI.measuredClass(), new Promise((_, no) => setTimeout(() => no(new Error("probe timeout")), 8000))]);
+        } catch (e) { if (link === "home") link = "vpn"; }
+        _stills = await DashUI.cameraStills();
+        _stillsAsked = 2;
+        stills(true);
+        // Not told where, as while the plugin restarts: ask again in a minute (F-115).
+        if (!_stills) { setTimeout(() => { _stillsAsked = 0; bootStills(); }, 60000); return; }
+        if (link === "reflector" && !_guard) _guard = DashUI.idleGuard(10 * 60 * 1000, () => { _idle = true; paused(); }, () => { _idle = false; paused(); });
+        clearInterval(_stillTimer);
+        _stillTimer = setInterval(() => stills(false), DashUI.stillPollMs(link));
+    }
+    function paused() { if (_sections.cameras) _sections.cameras.classList.toggle("cam-paused", _idle); }
+    // first: only those that have no picture yet.
+    function stills(first) {
+        document.querySelectorAll("#g-cameras img").forEach(img => { if (!first || !img._asked) still(img, first); });
+    }
+    function still(img, first) {
+        const frame = img.parentNode, says = frame.parentNode.querySelector(".d-last"), at = Date.now();
+        img._from = img._from || at;
+        // The last picture of a camera nobody was watching may be old: a new one is on its way.
+        const old = at - img._from < 10000 ? "" : RoomView.pictureWords(Date.parse(img._stillMod), at);
+        if (says.textContent !== old) says.textContent = old;
+        if (!_stills) { if (_stillsAsked === 2) frame.classList.add("cam-nopic"); return; }
+        if (!first && (document.hidden || _idle)) return;
+        img._asked = true;
+        DashUI.refreshStill(img, DashUI.stillUrl(_thumbs ? _stills.thumbPattern : _stills.imagePattern, frame.getAttribute("data-cam-host"))).then(came => {
+            if (came === true) frame.classList.remove("cam-nopic");
+        }).catch(e => {
+            // No small picture on this server (404): the full one, for the page.
+            if (e && e.status === 404 && _thumbs) { _thumbs = false; still(img, first); return; }
+            if (!img.naturalWidth) frame.classList.add("cam-nopic");
+        });
     }
 
-    // Strip the room-name prefix (set by _initRoomFromConfig) so e.g.
-    // "Garage Strip Lights" → "Strip Lights". Falls back to the original
-    // name if no prefix matches.
-    function _stripRoomPrefix(name) {
-        const room = window.__ROOM_NAME || "";
-        if (room && name.startsWith(room + " ")) {
-            return name.slice(room.length + 1);
-        }
-        return name;
+    // ── the two sheets ────────────────────────────────────────────────────
+    const device = id => (window.__lastDevices || []).find(d => d.id === Number(id));
+    let _from = null, _shown = 0, _colour = null;
+    // The keyboard goes back to where it was, though the row was drawn again.
+    function openSheet(id) {
+        _from = DashUI.placeOf(box("content"), document.activeElement);
+        if (!box(id).open) box(id).showModal();
     }
-    // Strip vendor/IP cruft so e.g. "Garage Strip Lights Shelly 1 192.168.1.99"
-    // → "Strip Lights". Order matters: kill the trailing IP first, then any
-    // remaining "Shelly N" / "Gen4" tail, then plain "Plug".
-    function prettyLightName(name) {
-        return _stripRoomPrefix(name)
-            .replace(/ \d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/, "")     // strip trailing IPv4
-            .replace(/ Shelly( \d+)?$/i, "")                          // strip " Shelly 1"
-            .replace(/ Gen\s*\d+$/i, "")                              // strip " Gen4"
-            .replace(/ Plug$/, "");                                    // strip " Plug"
-    }
-    function prettyMotionName(name) {
-        // Strip the room prefix and any trailing " Contact Sensor" / " Sensor".
-        // Works for "Kitchen Left Presence Sensor" → "Left Presence",
-        // "Kitchen Temperature And Humidity Sensor" → "Temperature And Humidity",
-        // "Kitchen Window Contact Sensor" → "Window".
-        // Also strip a trailing IPv4 and a " Shelly UNI" / " Shelly N" tail so a
-        // raw monitor name like "Qashqai Battery Shelly UNI 192.168.1.125"
-        // reads as "Qashqai Battery" on the tile.
-        return _stripRoomPrefix(name)
-            .replace(/ \d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/, "")
-            .replace(/ Shelly( UNI| \d+)?$/i, "")
-            .replace(/ Contact Sensor$/i, "")
-            .replace(/ Sensor$/i, "");
-    }
-
-    // ── the two dialogs ──────────────────────────────────────
-    // The browser's own dialog box keeps the keyboard inside it (F-119). The
-    // tiles are redrawn behind it, so on closing the same control is found
-    // again and given the place back.
-    let _openedFrom = null;
-    function _openSheet(id) {
-        _openedFrom = DashUI.placeOf(document.getElementById("content"), document.activeElement);
-        document.getElementById(id).showModal();
-    }
-    function _sheetClosed() {
-        const el = _openedFrom && _openedFrom();
-        _openedFrom = null;
+    function sheetClosed() {
+        const el = _from && _from();
+        _from = null;
         if (el) el.focus({ preventScroll: true });
     }
-
-    // ── Device details ───────────────────────────────────────
-    function openDeviceDetails(deviceId) {
-        const dev = (window.__lastDevices || []).find(d => d.id === deviceId);
-        if (!dev) return;
-        document.getElementById("details-modal-title").textContent = dev.name || "Device";
-        document.getElementById("details-curated").innerHTML = renderCuratedDetails(dev);
-        document.getElementById("details-raw").textContent = DashUI.recordText(dev);
-        document.getElementById("details-raw").hidden = true;
-        document.getElementById("raw-toggle-btn").textContent = "Show the full record";
-        _openSheet("details-modal");
-    }
-    function closeDeviceDetails() {
-        document.getElementById("details-modal").close();
-    }
-    function toggleRawDetails() {
-        const raw = document.getElementById("details-raw");
-        const btn = document.getElementById("raw-toggle-btn");
-        raw.hidden = !raw.hidden;
-        btn.textContent = raw.hidden ? "Show the full record" : "Hide the full record";
-    }
-    function _detailRow(k, v) {
-        const safeK = escapeHtml(String(k));
-        // A long id breaks at its dots, not in the middle of a word.
-        const safeV = escapeHtml(String(v == null || v === "" ? "—" : v)).replace(/\.(?=[a-z])/g, ".<wbr>");
-        return `<div class="d-kv"><span>${safeK}</span><span class="detail-val">${safeV}</span></div>`;
-    }
-    function _detailGroup(title) {
-        return `<h3 class="detail-group-title">${escapeHtml(title)}</h3>`;
-    }
-    function renderCuratedDetails(d) {
-        const cls = (d.class || "").replace("indigo.", "");
-        const s = d.states || {};
-        let out = "";
-        // Identity
-        out += _detailGroup("Identity");
-        out += _detailRow("Name", d.name);
-        out += _detailRow("Type", cls);
-        out += _detailRow("Model", d.model);
-        out += _detailRow("Device ID", d.id);
-        out += _detailRow("Plugin", (d.pluginId || "").replace(/^com\./, ""));
-        // Status & timing
-        out += _detailGroup("Status");
-        if (d.onState != null) out += _detailRow("State", d.onState ? "On" : "Off");
-        if (d.errorState)      out += _detailRow("Error", d.errorState);
-        out += _detailRow("Last changed", formatWhen(d.lastChanged));
-        if (s.availability)    out += _detailRow("Availability", s.availability);
-        // Type-specific
-        if (/Dimmer/.test(cls)) {
-            out += _detailGroup("Dimmer");
-            if (d.brightness != null) out += _detailRow("Brightness", d.brightness + "%");
-            if (s.colorMode)          out += _detailRow("Colour mode", s.colorMode);
-            if (s.colorTemp || s.whiteTemperature) {
-                out += _detailRow("Colour temperature", (s.colorTemp || s.whiteTemperature) + " K");
-            }
-            if (d.redLevel != null && (d.redLevel || d.greenLevel || d.blueLevel)) {
-                out += _detailRow("Red, green, blue", `${Math.round(d.redLevel)}, ${Math.round(d.greenLevel)}, ${Math.round(d.blueLevel)}`);
-            }
-            const caps = [];
-            if (d.supportsRGB) caps.push("colours");
-            if (d.supportsWhiteTemperature) caps.push("warm to cool white");
-            if (d.supportsOnState) caps.push("on and off");
-            if (caps.length) out += _detailRow("It can do", caps.join(", "));
-        } else if (/Relay/.test(cls)) {
-            const opt = (k, suffix) => { if (s[k] != null) out += _detailRow(k.replace(/([A-Z])/g, " $1").replace(/^./, c => c.toUpperCase()), s[k] + (suffix || "")); };
-            // Shelly plugs expose energy data — show when present.
-            out += _detailGroup("Power");
-            opt("powerWatts", " W");
-            opt("currentAmps", " A");
-            opt("voltage", " V");
-            opt("energyKwhToday", " kWh");
-            opt("energyKwhMonth", " kWh");
-            opt("deviceTempC", " °C");
-        } else if (/Thermostat/.test(cls)) {
-            out += _detailGroup("Thermostat");
-            const cur = (function() {
-                for (const v of [s.temperatureInput1, s.temperature, d.displayStateValRaw]) {
-                    const n = parseFloat(v);
-                    if (!isNaN(n) && n > -50 && n < 100) return n;
-                }
-                return null;
-            })();
-            if (cur != null) out += _detailRow("Temperature now", DashUI.deg(cur) + " °C");
-            if (DashUI.deg(d.setpointHeat) != null) out += _detailRow("Set to",
-                (Number.isInteger(Number(d.setpointHeat)) ? Number(d.setpointHeat) : DashUI.deg(d.setpointHeat)) + " °C");
-            if (s["valve-position"] != null) out += _detailRow("Valve position", s["valve-position"] + "%");
-            if (d.hvacMode) out += _detailRow("Mode", d.hvacMode.replace(/^indigo\.kHvacMode\./, ""));
-            if (d.hvacHeaterIsOn != null) out += _detailRow("Calling for heat", d.hvacHeaterIsOn ? "Yes" : "No");
-        } else if (/Sensor/.test(cls)) {
-            out += _detailGroup("Sensor");
-            if (batteryPercent(s) != null) out += _detailRow("Battery", batteryPercent(s) + "%");
-            if (d.batteryLevel != null) out += _detailRow("Battery level", d.batteryLevel + "%");
-            if (s.linkQuality != null) out += _detailRow("Link quality", s.linkQuality + " / 255");
-            if (DashUI.deg(s.temperature) != null) out += _detailRow("Temperature", DashUI.deg(s.temperature) + " °C");
-            if (s.humidity != null)    out += _detailRow("Humidity", s.humidity + "%");
-            if (s.illuminance != null) out += _detailRow("Light level", s.illuminance + " lux");
-        }
-        return out;
+    // A press on the dimmed page beside a sheet shuts it. Its own edge and the gaps between its parts are the sheet,
+    // and a press that begins in it is not one beside it: whoever marks words to copy may let go of them out there.
+    let _beside = false;
+    function beside(e) {
+        const sheet = e.currentTarget, b = sheet.getBoundingClientRect(), began = _beside;
+        _beside = e.target === sheet && (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom);
+        if (e.type === "click" && began && _beside) sheet.close();
     }
 
-    // ── Colour picker (modal) ─────────────────────────────────
-    // Remember the device the modal is editing + last-known UI state.
-    let _activeLampId   = null;
-    let _lastColourState = { mode: "white", ct: 3000, hex: "#ffaa55" };
-    let _pickerMode = "white";
-
-    // ONE request (v2.94.0). This used to be three ordered commands fired from
-    // here — turn on, brightness, colour — each swallowed by an empty catch. A
-    // phone that locked or lost signal between them left the lamp half-set and
-    // nothing said so. The plugin now runs the sequence and reports each step,
-    // so a failure arrives as a thrown error and can be shown.
-    async function applyPreset(key, deviceId) {
-        if (!key || !deviceId) return;
-        await setColour(deviceId, { preset: key });
+    function openDeviceDetails(id) {
+        const d = device(id);
+        if (!d) return;
+        _shown = d.id;
+        ["details-all", "details-record"].forEach(f => box(f).removeAttribute("open"));
+        box("details-raw").textContent = "";
+        box("details-title").textContent = RoomView.nameOf(_room, d);
+        fillDetails();
+        openSheet("details");
     }
-    // Red until the house has answered; a second press meanwhile does nothing.
-    function setColour(id, what) {
-        return DashAction.run({ key: "device:" + id, title: "Colour", sentText: "Sent",
-                                exec: () => indigo.applyColour(id, what) });
+    // A long name with dots in it breaks at a dot.
+    const breaks = v => esc(v).replace(/\.(?=[a-z])/g, ".<wbr>");
+    const pairs = list => list.map(p => `<div class="d-kv"><span>${esc(p[0])}</span><span>${breaks(p[1])}</span></div>`).join("");
+    function fillDetails() {
+        const d = device(_shown);
+        if (!d) return;
+        const says = RoomView.details(d, readAt());
+        DashUI.draw(box("details-now"), pairs(says.now));
+        DashUI.draw(box("details-about"), pairs(says.about));
+        DashUI.draw(box("details-readings"), pairs(RoomView.readings(DashUI.recordText(d))));
     }
-
-    function openColorPicker(deviceId) {
-        if (!deviceId) return;
-        _activeLampId = deviceId;
-        // Seed picker from the device's last known state.
-        const dev = (window.__lastDevices || []).find(d => d.id === deviceId);
-        if (!dev) return;
-        document.getElementById("color-modal-title").textContent = prettyLightName(dev.name);
-
-        const s   = dev.states || {};
-        const mode = (s.colorMode || "").includes("temp") ? "white" : "color";
-        const ct   = Math.round(parseFloat(s.colorTemp || s.whiteTemperature || 3000));
-        // Null-coalescing, not ||: a lamp showing pure blue has redLevel 0,
-        // which is falsy, and the picker opened magenta (v2.95.3).
-        const _lvl = (a, b, dflt) => { const v = a != null ? a : b; const n = parseFloat(v); return isFinite(n) ? n : dflt; };
-        const r    = Math.round(_lvl(dev.redLevel, s.redLevel, 0) * 2.55);
-        const g    = Math.round(_lvl(dev.greenLevel, s.greenLevel, 0) * 2.55);
-        const b    = Math.round(_lvl(dev.blueLevel,  s.blueLevel,  0) * 2.55);
-        const hex  = "#" + [r, g, b].map(v => v.toString(16).padStart(2, "0")).join("");
-        _lastColourState = { mode, ct: Math.max(2200, Math.min(6500, ct)), hex };
-
-        setMode(mode);
-        document.getElementById("ct-slider").value = _lastColourState.ct;
-        document.getElementById("ct-value").textContent = _lastColourState.ct + "K";
-        document.getElementById("rgb-picker").value = _lastColourState.hex;
-        updateRgbPreview(_lastColourState.hex);
-
-        _openSheet("color-modal");
+    function fullRecord() {
+        const d = device(_shown);
+        if (d && box("details-record").open) DashUI.wholeRecord(box("details-raw"), indigo, d);
     }
 
-    function closeColorPicker() {
-        document.getElementById("color-modal").close();
+    // White, from warm to cool, or a colour. The lamp's brightness stays as it is.
+    function openColorPicker(id) {
+        const d = device(id);
+        if (!d) return;
+        _colour = { id: d.id };
+        box("colour-title").textContent = RoomView.nameOf(_room, d);
+        box("colour-white").hidden = d.supportsWhiteTemperature === false;
+        box("colour-any").hidden = d.supportsRGB === false;
+        pickColour(RoomView.colourOf(d));
+        openSheet("colour");
     }
-
-    function setMode(mode) {
-        _pickerMode = mode;
-        document.getElementById("tab-white").setAttribute("aria-pressed", mode === "white");
-        document.getElementById("tab-color").setAttribute("aria-pressed", mode === "color");
-        document.getElementById("white-panel").hidden = mode !== "white";
-        document.getElementById("color-panel").hidden = mode !== "color";
+    function pickColour(what) {
+        const c = Object.assign(_colour, what), white = c.mode === "white", slider = box("ct-slider");
+        box("colour-white").setAttribute("aria-pressed", String(white));
+        box("colour-any").setAttribute("aria-pressed", String(!white));
+        box("white-panel").hidden = !white;
+        box("colour-panel").hidden = white;
+        slider.value = c.kelvin;
+        slider.style.setProperty("--v", (c.kelvin - RoomView.WARMEST) / (RoomView.COOLEST - RoomView.WARMEST) * 100 + "%");
+        box("ct-value").textContent = c.kelvin.toLocaleString("en-GB") + " K";
+        box("rgb-picker").value = c.hex;
     }
-
-    function onCtInput() {
-        const v = parseInt(document.getElementById("ct-slider").value);
-        document.getElementById("ct-value").textContent = v + "K";
+    // One request, whatever it takes to do it: what became of it is said in the lamp's row.
+    function applyColour() {
+        const id = _colour.id, what = RoomView.levels(_colour);
+        box("colour").close();
+        return DashTile.colour(id, what);
     }
-
-    function onRgbInput() {
-        const hex = document.getElementById("rgb-picker").value;
-        updateRgbPreview(hex);
-    }
-
-    function updateRgbPreview(hex) {
-        document.getElementById("rgb-swatch").style.background = hex;
-        document.getElementById("rgb-hex").textContent = hex.toUpperCase();
-    }
-
-    // The picker's own apply, likewise ONE request (v2.94.0): it was turn-on
-    // followed by set-colour, and the same interruption left a lamp switched on
-    // wearing the previous colour. No brightness is sent — the picker
-    // deliberately leaves brightness where the user had it.
-    async function applyColorSelection() {
-        const id = _activeLampId;
-        if (!id) { closeColorPicker(); return; }
-        let levels;
-        if (_pickerMode === "white") {
-            // whiteTemperature only. Hue handles the white/colour mode switch.
-            levels = { whiteTemperature: parseInt(document.getElementById("ct-slider").value) };
-        } else {
-            const hex = document.getElementById("rgb-picker").value;
-            // 0-255 -> 0-100 levels
-            levels = {
-                redLevel:   Math.round(parseInt(hex.slice(1, 3), 16) / 2.55),
-                greenLevel: Math.round(parseInt(hex.slice(3, 5), 16) / 2.55),
-                blueLevel:  Math.round(parseInt(hex.slice(5, 7), 16) / 2.55),
-            };
-        }
-        closeColorPicker();
-        await setColour(id, levels);
-    }
-
-    // May this device help decide an All On / All Off button? Not when its
-    // state is frozen: disabled, in error or not answering (3.73.4).
-    function decides(d) { return !!d && !DashTile.unknownReason(d); }
-
-    async function toggleLights() {
-        // Smart toggle: if every READABLE non-main light is on, turn ALL off.
-        // Otherwise turn ALL on. Decided from the rendered DOM so the action
-        // matches what the user is looking at — and it must use the same rule
-        // as the label above, or the button would say one thing and do another.
-        const ids = Array.from(LIGHT_IDS).filter(id => !MAIN_LIGHT_IDS.has(id));
-        const deciders = ids.filter(id => !OPEN_LOOP_IDS.has(id));
-        // Decide from the SAME population the label used (v2.95.3): the
-        // devices in the feed. The label read the feed and this read the DOM,
-        // so a configured light missing from the feed flipped "All Off" into
-        // turning everything on.
-        const feed = (typeof window !== "undefined" && Array.isArray(window.__lastDevices)) ? window.__lastDevices : null;
-        const present = feed ? deciders.map(id => feed.find(d => d.id === id)).filter(decides) : [];
-        const allOn = feed
-            ? (present.length > 0 && present.every(d => DashTile.isOn(d.onState)))
-            : (deciders.length > 0 && deciders.every(id => {      // no feed yet: the rendered toggles
-                const cb = document.querySelector(`.toggle input[data-id="${id}"]`);
-                return cb && cb.checked;
-            }));
-        const fn = allOn ? "turnOff" : "turnOn";
-        // Belt and braces: the command goes to EVERY id, including the ones
-        // already believed to be in that state and including the unreadable
-        // ones. Sending an off to something already off costs nothing, and it
-        // is the only way to be sure about a device that cannot be read.
-        await sendToAll("room:lights", ids, fn, present.map(d => d.id));
-    }
-
-    // The All On / All Off buttons' one sender. Each device's command either
-    // lands or is counted: the old inner .catch turned every rejection into a
-    // success, so half a room going through looked exactly like all of it.
-    // `look`: the ones to read back, so lamps that stay on are not left unsaid.
-    async function sendToAll(key, ids, fn, look = []) {
-        if (!ids.length) return;
-        await DashTile.hold(key, undefined, async () => {
-            const results = await Promise.allSettled(ids.map(id => indigo[fn](id)));
-            const bad = results.filter(r => r.status === "rejected").length;
-            if (bad) DashAction.note(key, "error",
-                bad === ids.length ? "Failed — no response" : `${bad} of ${ids.length} failed`);
-            if (bad < ids.length) await DashTile.allShown(indigo, key, look, fn === "turnOn", bad);
-        });
-    }
-
-    async function toggleTv() {
-        // Smart toggle: if any believable TV device is on, turn ALL off; else
-        // turn ALL on. Decided from the feed by the label's own rule (decides):
-        // read from the DOM, a disabled set drawn unchecked while frozen "on"
-        // made the button say All Off and switch everything on (3.73.4).
-        const ids = Array.from(TV_IDS);
-        const feed = (typeof window !== "undefined" && Array.isArray(window.__lastDevices)) ? window.__lastDevices : null;
-        const anyOn = feed
-            ? feed.some(d => TV_IDS.has(d.id) && decides(d) && DashTile.isOn(d.onState))
-            : ids.some(id => {
-                const cb = document.querySelector(`.toggle input[data-id="${id}"]`);
-                return cb && cb.checked;
-            });
-        const fn = anyOn ? "turnOff" : "turnOn";
-        await sendToAll("room:tv", ids, fn);
-    }
-
-    // A pointerup that lands outside the slider never reaches its own handler;
-    // without this a stuck flag would freeze every render for good.
-    window.addEventListener("pointerup", () => { window._sliderDragging = false; });
-    window.addEventListener("pointercancel", () => { window._sliderDragging = false; });
-
-    function escapeHtml(t) { return DashUI.esc(t); }   // v3.25.0: escapes quotes too
     </script>
-
-
-    <script>
-const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
-
-    </script>
-
 <script src="a11y.js"></script>
-
 <script src="standalone-nav.js"></script>
+<i id="whole" hidden></i>
 </body>
 </html>

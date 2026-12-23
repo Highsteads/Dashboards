@@ -69,7 +69,10 @@ def test_the_disabled_list_and_the_diary_go_through_the_scrub():
     from conftest import plugin_source
     src = plugin_source()
     assert 'disabled.append({"name": self._safe_automation_name(t.name), "kind": "trigger"})' in src
-    assert 'shown = self._line_shown(msg, cat == "lock")' in src       # every other line too since 3.109.1
+    # Every line of the Diary, a lock's with its code taken out as well. test_no_login_is_shown.py
+    # drives it with a line of each kind (house_diary.py makes the rows since 3.110.0).
+    assert "shown = lambda msg, lock: self._activity_clip(self._line_shown(msg, lock), self._ACTIVITY_MAX_MSG)" in src
+    assert "house_diary.entries(rows, day, shown, self._diary_doors)" in src
 
 
 # ---- second group -----------------------------------------------------------

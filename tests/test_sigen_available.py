@@ -114,6 +114,27 @@ def test_feature_flags_come_from_one_builder():
     assert set(flags["scripts"]) == {"presence", "laundry"}
 
 
+def test_a_page_is_told_whether_there_is_a_forecast_to_ask_for(monkeypatch):
+    """Without a weather key and a place none is written, and each page that
+    asked for it put a line in Indigo's log every ten minutes (3.110.0)."""
+    import plugin as mod
+    monkeypatch.setattr(mod, "OWM_API_KEY", "")
+    monkeypatch.setattr(mod, "LATITUDE", 0.0)
+    monkeypatch.setattr(mod, "LONGITUDE", 0.0)
+    wire_plugins(sem=(True, True))
+    p = bare_plugin()
+
+    def told(**prefs):
+        p.pluginPrefs = prefs
+        return p._feature_flags()["forecast"]
+    assert told() is False
+    assert told(owmApiKey="k") is False, "a key and no place"
+    assert told(siteLatitude="51.5", siteLongitude="-0.1") is False, "a place and no key"
+    assert told(owmApiKey="k", siteLatitude="51.5", siteLongitude="") is False
+    assert told(owmApiKey=" k ", siteLatitude="51.5", siteLongitude="-0.1") is True
+    assert told(owmApiKey=None, siteLatitude=None, siteLongitude=None) is False
+
+
 # ── config.js ────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("sem,expected", [((True, True), True), ((False, False), False)])

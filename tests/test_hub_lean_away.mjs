@@ -94,13 +94,14 @@ console.log("\nstill idempotent");
     const fn = extractFn(src, "startHeavyRefreshers");
     let n = 0;
     const ctx = {
-        _heavyStarted: false, _heavyTimers: [],
+        _heavyStarted: false, _heavyTimers: [], _firstTiles: Promise.resolve(),
         renderPeek: () => Promise.resolve(), _refreshInsights: () => {}, _refreshLogWatch: () => {}, _refreshCamHealth: () => {},
         renderCamerasOnce: () => { n++; return Promise.resolve(); }, setInterval: () => 0, console,
         window: { INDIGO_CONFIG: {} },   // 3.48.3: the solar timer asks whether Sigen is here
     };
     vm.createContext(ctx);
     vm.runInContext(fn + "\nstartHeavyRefreshers(); startHeavyRefreshers();", ctx);
+    for (let i = 0; i < 5; i++) await null;      // the strip waits for the first tiles
     check("calling it twice renders the strip once", n === 1);
 }
 

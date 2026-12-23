@@ -9,7 +9,7 @@
     <meta name="indigo-page-name" content="Heating">
     <meta name="indigo-page-icon" content="thermometer.medium">
     <meta name="indigo-page-description" content="Every radiator, its temperature and what it is set to">
-    
+
     <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -22,556 +22,339 @@
     <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
     <title>Heating · Dashboards</title>
     <link rel="stylesheet" href="dashboards-theme.css">
-<link rel="stylesheet" href="dashboards-blocks.css">
-    <link rel="stylesheet" href="dashboards-controls.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { min-height: 100vh; background: var(--bg); color: var(--text); font-family: var(--font-ui); -webkit-overflow-scrolling: touch; }
-        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-        .loading { line-height: 1.5; }
+        body { margin: 0; text-wrap: pretty; }
+        #heating h3 { font-size: inherit; }
+        /* Where there is no room beside, below: no word is broken in two. */
+        #heating :is(header, .d-step) { flex-wrap: wrap; }
+        #heating h2, .d-choice { flex: none; }
+        #heating .d-step > :first-child { flex: 1 1 66px; }
+        /* What is pressed for the whole house: words, buttons, rule. */
+        .h-act { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 8px; }
+        .h-act > :is(h3, p, div) { flex: 1 1 100%; }
+        .h-act > div { display: flex; gap: 8px; }
+        .h-act .d-btn { flex: 1; }
+        #s-more .d-card > * + * { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+        #s-next li > div > * + * { margin-top: 5px; }
+        :is(#s-next li, #z-about .d-kv):first-child { padding-top: 0; }
+        :is(#s-next li, #z-about .d-kv):last-child { padding-bottom: 0; }
+        :is(#s-floor, #z-now) .d-zones { grid-template-columns: minmax(0, 1fr); }
 
-        /* The boost and the summer override: a name, its buttons and a line of
-           words each. A button is blue only while its timer runs, and red while
-           the press is on its way. */
-        #evo-panel { margin-bottom: 12px; }
-        .evo-row { display: grid; grid-template: auto 1fr / minmax(0, 1fr) auto; gap: 4px 24px; align-items: start; }
-        .evo-row + .evo-row { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
-        .ctrl-group { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; grid-row: 1 / span 2; grid-column: 2; max-width: 400px; }
-        .ctrl-btn { padding-block: 6px; color: var(--text); font-variant-numeric: tabular-nums; cursor: pointer; }
-        .ctrl-btn[hidden] { display: none; }
-        .d-btn.ctrl-btn.d-waiting { border-color: var(--waiting); color: var(--on-waiting); opacity: 1; }
-        .ctrl-btn.status { padding: 0; border: 0; background: none; color: var(--accent-text); font-size: var(--t-small); }
-        #evo-panel p, .boost-rooms { font-size: var(--t-small); line-height: 1.5; color: var(--text-2); }
-        #evo-timer-status, .boost-rooms, .ctrl-toast:not(:empty) { margin-top: 12px; }
-        .ctrl-toast { font-size: var(--t-small); font-weight: 600; }
-        .ctrl-toast.ok  { color: var(--good); }
-        .ctrl-toast.err { color: var(--bad); }
-        .boost-rooms { list-style: none; }
-        .boost-rooms li.ok   { color: var(--text); }
-        .boost-rooms li.held { color: var(--warn); }
-        .boost-rooms li.all  { color: var(--good); font-weight: 600; }
+        /* A radiator's own page. On a phone what its device reads goes last. */
+        .z-side, .z-main { display: contents; }
+        #z-about { order: 1; }
+        .z-page .d-over { display: flex; align-items: center; justify-content: space-between; }
+        .z-page .d-pad > * + :not(.d-kv), #heat-events > * + :not(ul) { margin-top: 12px; }
+        .z-page h3 + .d-kv { border: 0; }
+        .z-many { flex-wrap: nowrap; overflow-x: auto; }
+        .z-canvas { height: min(340px, 74vw); }
 
-        /* The whole house in five figures. */
-        #content > .card { margin-bottom: 12px; }
-        .h-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.75rem, 1fr)); gap: 12px; }
-        .h-mval { font-size: var(--t-title); font-weight: 600; }
-        .h-mlab { font-size: var(--t-caption); line-height: 1.35; color: var(--text-2); }
-        .h-msub { display: block; }
-        .h-whose, .h-stale { margin-top: 12px; font-size: var(--t-small); line-height: 1.5; color: var(--text-2); }
-        .h-stale { color: var(--warn); font-weight: 600; }
-
-        /* A finger that just misses a radiator's button opens nothing (F-128). */
-        .zone .setpoint { position: relative; z-index: 1; }
-        @media (min-width: 700px) { .grid > .zone { gap: 8px; } }
-
-        /* One radiator's own page. */
-        #heat-now { font-size: var(--t-title); font-weight: 600; }
-        .heat-nav { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; margin: 14px 0; }
-        .heat-nav .ctrl-btn { min-height: 44px; padding: 0; }
-        .heat-nav .next .dsh-icon { transform: scaleX(-1); }
-        .heat-nav select { min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--edge); border-radius: var(--r-control); background: var(--card); color: var(--text); font-size: var(--t-body); }
-        @media (max-width: 699px), (pointer: coarse) { .heat-nav select { font-size: var(--t-title); } }      /* under 16 px an iPhone zooms the page in to choose (F-184) */
-        .heat-ranges { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-        .heat-ranges button { border: 0; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
-        .heat-ranges label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 6px; cursor: pointer; }
-        .heat-ranges input { width: 18px; height: 18px; accent-color: var(--accent); }
-        .heat-help, #heat-status, #heat-reason-status { font-size: var(--t-small); color: var(--text-2); line-height: 1.5; }
-        #heat-status { margin-top: 10px; }
-        .heat-chart { height: 340px; margin-top: 14px; }
-        .heat-strip-label { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 12px; font-size: var(--t-small); }
-        .heat-strip-label span { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
-        .heat-strip-label i { width: 12px; height: 12px; border-radius: 3px; }
-        .heat-call { position: relative; height: 22px; margin: 8px 0 14px; overflow: hidden; border-radius: 5px; }
-        .heat-call span { position: absolute; height: 100%; }
-        .calling { background: var(--c-3); }
-        .resting { background: var(--trough); }
-        .unknown-call { background: repeating-linear-gradient(45deg, var(--edge) 0 4px, transparent 4px 8px); }
-        #heat-summary { margin-bottom: 6px; }
-        .heat-detail details { margin-top: 18px; padding-top: 6px; border-top: 1px solid var(--line); }
-        .heat-detail .d-fold > summary { justify-content: space-between; color: var(--text); font-size: var(--t-title); font-weight: 600; }
-        .heat-detail .d-fold > summary .dsh-icon { transform: rotate(-90deg); }   /* the "back" chevron, turned down and up */
-        .heat-detail .d-fold[open] > summary .dsh-icon { transform: rotate(90deg); }
-        #heat-events h2 { margin-top: 16px; font-size: var(--t-body); }
-        #heat-events ul { list-style: none; }
-        #heat-events li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); line-height: 1.4; }
-        #heat-events time { color: var(--text-2); }
-        #heat-more { margin-top: 12px; }
-
-        @media (max-width: 799px) {
-            .evo-row { display: block; }
-            .ctrl-group { justify-content: flex-start; margin: 10px 0; }
+        /* A tablet: the short parts two by two, the buttons beside their words. */
+        @media (min-width: 700px) {
+            #heating, .z-side { display: grid; grid: auto-flow dense / repeat(2, minmax(0, 1fr)); gap: 28px 20px; align-items: start; }
+            #heating > :not(.h-half) { grid-column: 1 / -1; }
+            #z-plan { grid-row: span 2; }
+            .z-main { display: flex; }
         }
-        @media (max-width: 699px) {
-            .grid { grid-template-columns: 1fr; }        /* two across, larger text puts the minus button over the temperature */
-            .ctrl-btn > [data-icon] { display: none; }   /* the two boosts then stand on one line */
-            .heat-chart { height: 280px; }
+        @media (min-width: 700px) and (max-width: 1099px) {
+            .h-act > .d-state, .h-act > div, .h-act .d-btn { flex: none; }
+            .h-act > .d-state { margin-right: auto; }
+        }
+        /* A Mac: everything but the radiators in a column beside them. */
+        @media (min-width: 1100px) {
+            #heating.z-page { grid-template-columns: minmax(0, 1fr) 275px; }
+            #heating:not(.h-one) { grid-template: repeat(5, auto) 1fr / minmax(0, 1fr) min(275px, 29%); row-gap: 0; }
+            #heating:not(.h-one) > * { grid-area: auto / 2; margin-bottom: 28px; }
+            #heating:not(.h-one) > .d-answer { grid-column: 1 / -1; }
+            #heating:not(.h-one) > #s-rads { grid-area: 2 / 1 / -1; }
+            #heating > .z-main { grid-column: 1; }
+            #heating > .z-side { grid-column: 2; display: flex; align-items: stretch; }
         }
     </style>
-<link rel="stylesheet" href="dashboards-chrome.css">
-<link rel="stylesheet" href="dashboards-bridge.css">
+    <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
-<body class="dn-narrow">
+<body>
 <nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
 <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-icons.js"></script>
 <script src="dashboards-nav.js"></script>
-<header class="topbar">
-    <div class="hdr-left"><a class="dn-back" href="heating.html" hidden><span data-icon="back"></span>Heating</a></div>
-    <div class="hdr-center">
-        <h1>Heating</h1>
-        <span class="topbar-status" data-live></span>
-    </div>
-    <div class="hdr-right"></div>
-</header>
-    <div class="container">
-
-        <!-- EvoHome control panel: drawn only when EvoHomeControl is installed
-             (config.js heatingControls, v2.96.0) — every button is wired to
-             that plugin's action ids and answered 503 for everyone else. -->
-        <div class="card" id="evo-panel" hidden>
-            <div class="evo-row">
-                <h2>Timed boost</h2>
-                <div class="ctrl-group">
-                    <button id="evo-boost1" class="d-btn ctrl-btn" aria-pressed="false" onclick="callEvoAction('startTimedBoost1h', this)"><span data-icon="flame"></span><span class="btn-label">22°C for 1 hour</span></button>
-                    <button id="evo-boost2" class="d-btn ctrl-btn" aria-pressed="false" onclick="callEvoAction('startTimedBoost2h', this)"><span data-icon="flame"></span><span class="btn-label">22°C for 2 hours</span></button>
-                    <button id="evo-boost-cancel" class="d-btn ctrl-btn" hidden onclick="callEvoAction('cancelTimedBoost', this)">Cancel boost</button>
-                </div>
-                <p>Boost holds the boosted rooms at 22 degrees for the whole time. Only an open window or outside door, Away, or the Conservatory's sliding door being shut stops a room being boosted.</p>
+    <main class="d-page" id="content">
+        <!-- In a phone's order. A radiator's own page (?zone=) fills this box itself: heating-history.js. -->
+        <div class="d-wrap" id="heating">
+            <div class="d-answer">
+                <div class="d-over d-s">Heating <span class="d-phone h-live" data-live><span id="ts"></span><span data-dn-live></span></span></div>
+                <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
+                <p id="ans-line">Asking the house</p>
             </div>
-            <div class="evo-row">
-                <h2>Summer shut-off override</h2>
-                <div class="ctrl-group">
-                    <button id="evo-summer" class="d-btn ctrl-btn" aria-pressed="false" onclick="callEvoAction('forceHeatingOn24h', this)"><span data-icon="flame"></span><span class="btn-label">Bypass summer shut-off for 24 hours</span></button>
-                    <button id="evo-summer-cancel" class="d-btn ctrl-btn" hidden onclick="callEvoAction('cancelForcedHeating', this)">Cancel override</button>
-                    <button class="d-btn ctrl-btn status" onclick="callEvoAction('showSummerStatus', this)">Write status to the log</button>
-                </div>
-                <p>The summer override allows normal scheduled heating; it does not keep the radiators on.</p>
+            <div id="s-first" hidden></div>
+            <div id="s-boost" hidden></div>
+            <div id="s-rads" hidden></div>
+            <div id="s-next" class="h-half" hidden></div>
+            <div class="h-half d-stack">
+                <div id="s-floor" hidden></div>
+                <div id="s-more" hidden></div>
             </div>
-            <p id="evo-timer-status" role="status">Asking what is running…</p>
-            <ul id="evo-boost-rooms" class="boost-rooms" aria-live="polite" hidden></ul>
-            <div class="ctrl-toast" id="evo-toast" role="status"></div>
         </div>
-
-        <div id="content">
-            <div class="card loading">Reading the radiators…</div>
-        </div>
-    </div>
+    </main>
 
     <script src="dashboards-auth.js"></script>
-    <script src="dashboards-ui.js"></script>
     <script src="dashboards-gate.js"></script>
-    <script>
-        (function () {
-            if ((window.INDIGO_CONFIG || {}).heatingControls === true) {
-                var p = document.getElementById("evo-panel"); if (p) p.hidden = false;
-            }
-        })();
-    </script>
     <script src="dashboard.js"></script>
+    <script src="dashboards-ui.js"></script>
     <script src="dashboards-action.js"></script>
     <script src="dashboards-controls.js"></script>
-    <script src="chart.umd.min.js"></script>
+    <script src="nightcheck-view.js"></script>
+    <script src="floorplan-view.js"></script>
+    <script src="home-view.js"></script>
+    <script src="heating-view.js"></script>
     <script src="heating-history.js"></script>
     <script>
-    // Each good poll is marked. The frame says when (dashboards-nav.js), and
-    // says so across the page when the readings stop.
-    const POLL_INTERVAL_MS = 3000;
-    let _lastUpdate = 0;
-    function _pad(n) { return String(n).padStart(2, "0"); }
-    const _liveness = DashUI.liveness({ staleAfterMs: 15000 });
-    function markRefreshed() {
-        _lastUpdate = Date.now();
-        _liveness.mark();
-    }
-
-    // Heating zones come from rooms.json (the union of every room's
-    // `radiators` — curated by the server's classifier, so it works on any
-    // install), with a state-signature fallback when rooms.json is missing.
-    // The fourteen hardcoded device ids that sat here were this house's.
-    let ZONE_IDS = new Set();
-    let _zonesLoaded = false;
-    async function loadZoneIds() {
-        try {
-            const r = await fetch("rooms.json?t=" + Date.now(), { cache: "no-store", signal: DashUI.giveUp(8000) });
-            if (r.ok) {
-                const cfg = await r.json();
-                const ids = new Set();
-                Object.values(cfg.rooms || {}).forEach(room =>
-                    (room.radiators || []).forEach(id => ids.add(id)));
-                if (ids.size) ZONE_IDS = ids;
-            }
-        } catch (_) { /* signature fallback below */ }
-        _zonesLoaded = true;
-    }
-    loadZoneIds();
-    function isZone(d) {
-        if (ZONE_IDS.size) return ZONE_IDS.has(d.id);
-        const s = d.states || {};
-        return s.temperatureInput1 !== undefined
-            && (s.setpointHeat !== undefined || d.setpointHeat != null);
-    }
-
-    // Indigo's REST API requires setHeatSetpoint `value` to be an integer
-    // — half-degree values are rejected with HTTP 400. So step in 1°C.
-
-    let indigo = null;
-
-    if (!IndigoAPI.isConfigured()) {
-        location.href = "index.html";
-    } else {
-        start();
-    }
+    // The page reads and draws. Its words and sums are heating-view.js, every
+    // card and every press of minus and plus the shared controls
+    // (dashboards-controls.js), a radiator's own page heating-history.js.
+    const CFG = window.INDIGO_CONFIG || {}, V = HeatingView, esc = DashUI.esc;
+    const ZONE = new URLSearchParams(location.search).get("zone");
+    // The Boost and the summer shut-off are EvoHomeControl's: no other house has them, and a guest cannot press them.
+    const RUNS = CFG.heatingControls === true, MAY = RUNS && !CFG.guestToken;
+    const POLL_MS = 3000, STATUS_MS = 15000, STOPPED_MS = 30000, WAIT_MS = 2500, STILL_MS = 10000, FIRST_ROWS = 8;
+    const el = id => document.getElementById(id), opened = Date.now();
+    let indigo = null, DEVICES = null, ROOMS = null, STATUS = null;
+    let lastGood = 0, drawnAt = 0, backAt = opened, moreOpen = false, laterOpen = false;
 
     function start() {
         indigo = new IndigoAPI();
-        DashTile.bind(indigo);
-        // Three consecutive refusals, not one, before the key is forgotten;
-        // a reflector refusal is shown, never counted (DashUI.authStrikes).
-        const auth = DashUI.authStrikes();
+        DashTile.bind(indigo, () => draw());
+        if (ZONE !== null) HeatingHistory.open(el("heating"), indigo, Number(ZONE));
+        // Three refusals in a row, not one, before the key is forgotten; a
+        // reflector's refusal is shown, never counted (DashUI.authStrikes).
+        const auth = DashUI.authStrikes(), live = DashUI.liveness({ staleAfterMs: 15000 });
         indigo.onAuthFailure(auth.fail);
-        indigo.observeAll(d => render(d), POLL_INTERVAL_MS, noReadingYet, () => { auth.ok(); markRefreshed(); });
+        readRooms();
+        if (MAY) DashUI.poll(askStatus, STATUS_MS);
+        indigo.observeAll(list => { DEVICES = list; draw(); }, POLL_MS, noReading,
+            list => { auth.ok(); lastGood = Date.now(); live.mark(); DEVICES = list || DEVICES; roomsMoved(); });
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) backAt = Date.now(); });
+        setTimeout(draw, WAIT_MS);
+        // The time left, the ages and the changes to come move on by themselves.
+        setInterval(() => { if (Date.now() - drawnAt >= 5000) draw(); }, 1000);
     }
 
-    // The readings do not come and nothing has ever been drawn: say so, where
-    // "Reading the radiators…" would wait for ever. observeAll goes on asking.
-    let _drawn = false;
-    function noReadingYet(err) {
-        if (_drawn || (err && err.fromCache)) return;
-        document.getElementById("content").innerHTML = '<div class="card loading">Cannot reach the house yet. Trying again.</div>';
+    /* Nothing has come yet and nothing is drawn: said, and asked for again. */
+    function noReading(e) {
+        if (DEVICES || (e && e.fromCache)) return;
+        const said = /^(.*?\.)\s*(.*)$/.exec(DashUI.noReadingWords());         // as on the pages beside it
+        DashUI.draw(el("ans-title"), esc(said[1]));
+        DashUI.draw(el("ans-line"), esc(said[2]));
     }
 
-    // The zone tile and its helpers are shared with the room pages (v3.37.0).
-    const getCurrentTemp = DashTile.zone.currentTemp;
-    const getLastSeen    = DashTile.zone.lastSeen;
-    const TRV_STALE_MS   = DashTile.zone.TRV_STALE_MS;
-    function cleanZoneName(s) { return String(s || "").replace(/\s+(Radiator|Thermostat)$/i, ""); }
-
-    // Whole-house summary: zones calling for heat (the tile's rule: the
-    // radiator's own flag or heat demand), average house temp, coldest/warmest room, outside
-    // temp (Ecowitt), and a watchdog line for any TRV gone quiet on the radio.
-    function houseSummaryCard(zones, devices) {
-        // The headline figures come only from zones that are enabled, not in
-        // error and heard on the radio in the last 3 h. A TRV gone quiet keeps
-        // its last reading for ever, and averaging it in presented an hours-old
-        // (or months-old) temperature as the house now.
-        // Stale by when the TEMPERATURE last came in (DashTile.zone.stale), not
-        // by lastSeen, which a setpoint report keeps moving (3.73.5).
-        const isStale = d => DashTile.zone.stale(d);
-        const live = zones.filter(d => !DashTile.unknownReason(d) && !isStale(d));
-        // Counted over the live zones, by the tile's own rule, so the number
-        // matches the lit tiles. It used to count every zone's kept flag,
-        // disabled and silent ones included.
-        const calling = live.filter(d => DashTile.zone.heating(d)).length;
-        // A thermostat ticked in Settings as not measuring a room's air (an
-        // underfloor probe) keeps its tile and its call for heat, but is
-        // left out of the three figures about the rooms (3.74.0, CliveS):
-        // a tiled floor at 8 degrees was the house's "Coldest" every night
-        // and pulled the average down.
-        const cfgNow = (typeof window !== "undefined" && window.INDIGO_CONFIG) || {};
-        const notRoom = new Set((cfgNow.notRoomTemp || []).map(Number));
-        const air = live.filter(d => !notRoom.has(Number(d.id)));
-        const excluded = zones.length - live.length;
-        const temps = air.map(getCurrentTemp).filter(t => t != null);
-        const avg = temps.length ? temps.reduce((a, b) => a + b, 0) / temps.length : null;
-        let coldest = null, warmest = null;
-        for (const d of air) {
-            const t = getCurrentTemp(d); if (t == null) continue;
-            if (!coldest || t < coldest.t) coldest = { t, n: cleanZoneName(d.name) };
-            if (!warmest || t > warmest.t) warmest = { t, n: cleanZoneName(d.name) };
-        }
-        const out = devices.find(d => {
-            const st = d.states || {};
-            return st.temperature !== undefined && st.humidity !== undefined
-                && st.dewPoint !== undefined && !/indoor/i.test(d.name || "");
-        });   // outdoor weather sensor, found by state signature
-        // The same checks for the outdoor sensor: enabled, reachable, and
-        // written to in the last 3 h (Indigo stamps lastSuccessfulComm on
-        // every state write, so an old stamp means nothing new has arrived).
-        const outComm = out ? DashUI.serverTime(out.lastSuccessfulComm || out.lastChanged) : NaN;
-        const outLive = !!out && !DashTile.unknownReason(out) && DashTile.isReachable(out)
-            && !(isFinite(outComm) && Date.now() - outComm > TRV_STALE_MS);
-        const outT = outLive ? parseFloat((out.states || {}).temperature) : NaN;
-        const stale = zones.filter(isStale);
-        const metric = (lab, val, sub) =>
-            `<div class="h-metric"><div class="h-mval">${val}</div><div class="h-mlab">${escapeHtml(lab)}${sub ? `<span class="h-msub">${escapeHtml(sub)}</span>` : ""}</div></div>`;
-        const named = ds => ds.map(d => escapeHtml(cleanZoneName(d.name))).join(", ").replace(/, ([^,]*)$/, " and $1");
-        let html = `<div class="card"><div class="h-grid">`;
-        html += metric("Calling for heat", calling);
-        html += metric("House average", avg == null ? "No reading" : DashUI.deg(avg) + "°",
-                       excluded ? `${excluded} zone${excluded > 1 ? "s" : ""} not counted` : "");
-        if (coldest) html += metric("Coldest", `${DashUI.deg(coldest.t)}°`, coldest.n);
-        if (warmest) html += metric("Warmest", `${DashUI.deg(warmest.t)}°`, warmest.n);
-        if (!isNaN(outT)) html += metric("Outside", DashUI.deg(outT) + "°");
-        html += `</div>`;
-        // Whose readings these are, and which one is left out (F-130, F-132).
-        const floor = live.filter(d => notRoom.has(Number(d.id)));
-        if (temps.length) html += `<p class="h-whose">Read at the radiators, which can differ from the rooms.`
-            + (floor.length ? ` ${named(floor)} ${floor.length > 1 ? "do not measure a room, so they are" : "does not measure a room, so it is"} left out.` : "") + `</p>`;
-        if (stale.length) html += `<p class="h-stale">${I("warn")} ${stale.length} radiator${stale.length > 1 ? "s have" : " has"} not been heard from for over three hours: ${named(stale)}.</p>`;
-        html += `</div>`;
-        return html;
+    // ── which radiator is in which room ─────────────────────────
+    let roomsRead = false, roomsAsked = 0, roomsFor = "";
+    async function readRooms() {
+        roomsAsked = Date.now();
+        try {
+            const r = await fetch("rooms.json?t=" + Date.now(), { cache: "no-store", signal: DashUI.giveUp(8000) });
+            if (r.ok) ROOMS = await r.json();
+        } catch (_) { /* until it comes, every device that measures and can be set counts */ }
+        roomsRead = true;
+        draw();
+    }
+    /* A radiator added or moved shows without a reload (F-014): the plugin's
+       stamp carries the mark of the list it last wrote. Once for each mark, and
+       again after half a minute if the file is still the old one. */
+    function roomsMoved() {
+        const mark = window.DashGate && DashGate.rooms ? DashGate.rooms() : "";
+        if (!mark || (ROOMS && (!ROOMS.sig || ROOMS.sig === mark))) return;
+        if (mark === roomsFor && Date.now() - roomsAsked < 30000) return;
+        roomsFor = mark;
+        readRooms();
     }
 
-    // The zones on screen, for the boost buttons' PIN check (3.46.0).
-    let _zoneById = new Map();
-    const detailZone = Number(new URLSearchParams(location.search).get('zone'));
-    let _shownZoneIds = [];
-    function render(devices) {
-        _drawn = true;
-        const zones = devices
-            .filter(isZone)
-            .sort((a, b) => a.name.localeCompare(b.name));
-        _shownZoneIds = zones.map(d => d.id);
-        _zoneById = new Map(zones.map(d => [d.id, d]));
-        renderBoostRooms();
-        if (detailZone) {
-            const out = devices.find(d => { const st = d.states || {}; return st.temperature !== undefined && st.humidity !== undefined && st.dewPoint !== undefined && !/indoor/i.test(d.name || ''); });
-            HeatingHistory.setOutside(out ? out.id : null);
-            HeatingHistory.mount(indigo, detailZone, zones);
-            return;
-        }
-
-        if (zones.length === 0) {
-            document.getElementById("content").innerHTML = '<p class="card loading">There are no radiators to show. They are chosen on the Settings page, under Rooms.</p>';
-            return;
-        }
-
-        DashUI.draw(document.getElementById("content"),
-            houseSummaryCard(zones, devices) +
-            '<div class="grid">' +
-            zones.map(d => DashTile.zone.render(d, {history: true})).join("") +
-            '</div>');
+    // ── what the heating controller has running ─────────────────
+    let statusAt = 0, statusAsked = 0, statusRead = false;
+    async function askStatus() {
+        const mine = statusAsked = Date.now();
+        try {
+            const r = await DashUI.message("evoHomeStatus", {});
+            if (!r || r.ok !== true || !Number.isFinite(r.serverNow)) throw new Error("no status");
+            STATUS = r;
+            statusAt = Date.now();
+        } catch (_) { /* the last answer stands for forty seconds (HeatingView.timers) */ }
+        if (statusAsked === mine) statusAsked = 0;
+        statusRead = true;
+        draw();
     }
+    const timers = () => V.timers(STATUS, statusAt, Date.now(), statusAsked && Date.now() - statusAsked < 5000);
 
-    // The plugin's OWN allowlisted proxy (handleEvoHomeAction → EvoHomeControl
-    // executeAction). This page used to POST via the author's private Command
-    // Centre bundle, which no other install has — every button errored for
-    // every other user of this published plugin.
-    const EVO_LABELS = {
-        startTimedBoost1h:   "Boost started, for 1 hour",
-        startTimedBoost2h:   "Boost started, for 2 hours",
-        cancelTimedBoost:    "Boost cancelled",
-        forceHeatingOn24h:   "Summer shut-off bypass requested, for 24 hours",
-        cancelForcedHeating: "Summer shut-off bypass cancelled",
-        showSummerStatus:    "Written to Indigo's event log",
+    // ── pressed ─────────────────────────────────────────────────
+    const DAY = 24 * 3600000, NEW_MS = 90000;
+    const boostOf = h => t => !!t.boost && t.boost.hours === h && t.boost.leftMs > h * 3600000 - NEW_MS;
+    /* shown: the controller's own word that it did as it was asked. */
+    const ACTS = {
+        boost1:  { key: "heating:boost",  action: "startTimedBoost1h",   says: "Starting",   shown: boostOf(1) },
+        boost2:  { key: "heating:boost",  action: "startTimedBoost2h",   says: "Starting",   shown: boostOf(2) },
+        unboost: { key: "heating:boost",  action: "cancelTimedBoost",    says: "Cancelling", shown: t => t.known && !t.boost },
+        bypass:  { key: "heating:summer", action: "forceHeatingOn24h",   says: "Starting",   shown: t => !!t.bypass && t.bypass.leftMs > DAY - NEW_MS },
+        unpass:  { key: "heating:summer", action: "cancelForcedHeating", says: "Cancelling", shown: t => t.known && !t.bypass },
+        log:     { key: "heating:log",    action: "showSummerStatus",    says: "Writing",    done: "Written to Indigo's event log." },
     };
-    let _evoToastTimer = null;
-    // Timers come from the controller's saved expiry, never from the tap time.
-    let _evoTimers = null;
-    let _evoTimersAt = 0;
-    const EVO_TIMER_BUTTONS = [
-        ["boost1", "22°C for 1 hour", 1],
-        ["boost2", "22°C for 2 hours", 2],
-        ["summer", "Bypass summer shut-off for 24 hours", 24],
-    ];
-    function renderEvoTimers() {
-        const elapsed = (Date.now() - _evoTimersAt) / 1000;
-        const known = _evoTimers && elapsed < 15;
-        const now = known ? _evoTimers.serverNow + elapsed : 0;
-        for (const [key, label, hours] of EVO_TIMER_BUTTONS) {
-            const button = document.getElementById("evo-" + key);
-            if (!button) continue;
-            const expiry = known ? (key === "summer" ? _evoTimers.summerExpiry
-                : _evoTimers.boostHours === hours ? _evoTimers.boostExpiry : null) : null;
-            const left = expiry ? Math.max(0, Math.ceil(expiry - now)) : 0;
-            button.classList.toggle("timer-active", left > 0);
-            button.setAttribute("aria-pressed", String(left > 0));
-            const clock = `${Math.floor(left / 3600)}:${_pad(Math.floor(left / 60) % 60)}:${_pad(left % 60)}`;
-            // Only the words change (3.79.0): setting the button's own text
-            // threw away its flame icon for as long as the countdown ran.
-            const words = (button.querySelector && button.querySelector(".btn-label")) || button;
-            words.textContent = left ? `${label}, ${clock} left` : label;
-        }
-        // Something to cancel, or no word of whether there is (F-135).
-        const running = key => !!(known && _evoTimers[key] && _evoTimers[key] > now);
-        for (const [id, key] of [["evo-boost-cancel", "boostExpiry"], ["evo-summer-cancel", "summerExpiry"]]) {
-            const cancel = document.getElementById(id);
-            if (cancel) cancel.hidden = !!known && !running(key);
-        }
-        // Written only when it changes: this runs every second.
-        const status = document.getElementById("evo-timer-status");
-        const says = !known ? "Timer status unavailable. A boost or the override may still be running."
-            : running("boostExpiry") || running("summerExpiry") ? "Blue means the timer is running. Each radiator still works to its own setting."
-            : "Neither is running now. Each radiator works to its own setting.";
-        if (status && status.textContent !== says) status.textContent = says;
-        renderBoostRooms();
-    }
-    // Each boosted room in words (3.70.0): what the radiator is set to and until
-    // when, whether Evohome has confirmed it (the radiator's own setpoint, which
-    // RAMSES ESP sets only once the controller reports it back), or, for the few
-    // things that still stop a boost, that the room is not boosted and why. A room
-    // somebody set by hand during the boost shows the radiator's own setting, never
-    // the heating controller's last request, which is out of date by then (3.73.0).
-    // Shown only while a boost is running.
-    function _deg(v) {
-        const n = Number(v);
-        if (v == null || v === "" || !isFinite(n)) return "—";      // never throws: one bad entry stopped the page drawing
-        if (Number.isInteger(n)) return String(n);
-        // Halves go away from nought, as on the tiles (DashUI.deg).
-        return (typeof DashUI !== "undefined" && DashUI.deg) ? DashUI.deg(n) : n.toFixed(1);
-    }
-    function _clockWords(ms) {
-        // The house's clock, not this device's (F-198).
-        const d = (typeof DashUI !== "undefined" && DashUI.houseDate) ? DashUI.houseDate(ms) : new Date(ms);
-        const h = d.getHours(), m = d.getMinutes();
-        if (h === 0 && m === 0) return "midnight";
-        if (h === 12 && m === 0) return "noon";
-        return (h % 12 || 12) + (m ? ":" + _pad(m) : "") + (h < 12 ? "am" : "pm");
-    }
-    const _COUNT_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
-    function boostRoomLine(r, until) {
-        const name = escapeHtml(r.room);
-        const dev = _zoneById.get(r.id);
-        // The radiator's own setting counts only while the radiator can be
-        // heard (3.73.13): a disabled one, one in error or one behind a dead
-        // gateway keeps its last setting, and that was read as "confirmed".
-        const heard = !!dev && !DashTile.zone.notLive(dev);
-        const sp = heard ? DashTile.zone.setpoint(dev) : null;
-        const same = sp != null && r.requested != null && Math.abs(sp - r.requested) < 0.26;
-        if (r.byHand) {
-            const now = sp != null ? sp : r.requested;
-            const set = now == null ? "set by hand" : `set to ${_deg(now)} degrees by hand`;
-            // A hold that has run out is not quoted as still running.
-            if (r.holdEnded) return ["held", `${name}: ${set}. Its hold has ended, so the next heating check takes it back.`];
-            const end = r.until == null ? "until it is changed" : `until ${_clockWords(r.until * 1000)}`;
-            return ["held", `${name}: ${set}, so the boost leaves it alone ${end}.`];
-        }
-        if (r.held) {
-            if (r.requested == null) return ["held", `${name}: not boosted because ${escapeHtml(r.held)}.`];
-            // "set to" only when the radiator says so itself; until then it
-            // is what was sent, as on the lines below.
-            if (same) return ["held", `${name}: not boosted, set to ${_deg(r.requested)} degrees because ${escapeHtml(r.held)}.`];
-            return ["held", `${name}: not boosted. ${_deg(r.requested)} degrees sent because ${escapeHtml(r.held)}, `
-                + (dev && !heard ? "but the radiator cannot be heard, so it is not confirmed."
-                   : `waiting for Evohome to confirm${sp != null ? ` (the radiator still says ${_deg(sp)})` : ""}.`)];
-        }
-        if (r.requested == null) return ["wait", `${name}: waiting for the heating controller's next check.`];
-        if (same)
-            return ["ok", `${name}: set to ${_deg(r.requested)} degrees until ${until}, confirmed by Evohome.`];
-        if (dev && !heard)
-            return ["wait", `${name}: ${_deg(r.requested)} degrees sent, but the radiator cannot be heard, so it is not confirmed.`];
-        return ["wait", `${name}: ${_deg(r.requested)} degrees sent, waiting for Evohome to confirm.`];
-    }
-    /* How old the lines are (3.73.13). The heating plugin writes them at each
-       check, every five minutes. When the newest is more than twelve minutes
-       old its checks have stalled, and the lines are the position then, not
-       now. Returns '' or the sentence that says so. Pure. */
-    const BOOST_LINES_OLD_S = 12 * 60;
-    function boostLinesAge(rooms, nowS) {
-        const at = (rooms || []).map(r => Number(r.at)).filter(t => isFinite(t) && t > 0);
-        if (!at.length) return "";
-        const newest = Math.max.apply(null, at);
-        if (nowS - newest <= BOOST_LINES_OLD_S) return "";
-        return `As of the heating check at ${_clockWords(newest * 1000)}; there has been none since.`;
-    }
-    function renderBoostRooms() {
-        const list = document.getElementById("evo-boost-rooms");
-        if (!list) return;
-        const fresh = _evoTimers && (Date.now() - _evoTimersAt) / 1000 < 15;
-        const rooms = fresh && _evoTimers.boostExpiry ? (_evoTimers.boostRooms || []) : [];
-        const until = rooms.length ? _clockWords(_evoTimers.boostExpiry * 1000) : "";
-        const lines = rooms.map(r => boostRoomLine(r, until));
-        let html = lines.map(([cls, text]) => `<li class="${cls}">${text}</li>`).join("");
-        const aged = boostLinesAge(rooms, Date.now() / 1000);
-        if (aged) html = `<li class="wait">${escapeHtml(aged)}</li>` + html;
-        // The answer first, when it is the simple one: every room has its boost.
-        const target = rooms.length ? rooms[0].target : null;
-        if (!aged && rooms.length > 1 && lines.every(l => l[0] === "ok") && rooms.every(r => r.target === target && r.requested === target)) {
-            const count = _COUNT_WORDS[rooms.length] || String(rooms.length);
-            html = `<li class="ok all">All ${count} boosted rooms are set to ${_deg(target)} degrees until ${until}, confirmed by Evohome.</li>`
-                 + lines.map(([cls, text]) => `<li class="${cls}">${text}</li>`).join("");
-        }
-        // Runs every second with the countdown, so stale status hides the lines as it
-        // does the red buttons; the list is only rewritten when it changes, so a
-        // screen reader is not told the same thing every second.
-        list.hidden = rooms.length === 0;
-        if (list.innerHTML !== html) list.innerHTML = html;
-    }
-    // The same reply says which rooms are held by hand and until when (3.72.0);
-    // the tiles show it on their next draw. No reply, no holds shown.
-    function _setHolds(list) {
-        if (typeof DashTile !== "undefined" && DashTile.zone && DashTile.zone.setHolds) DashTile.zone.setHolds(list);
-    }
-    async function refreshEvoTimers() {
-        if ((window.INDIGO_CONFIG || {}).heatingControls !== true) return;
+    /* Red from the tap until the controller itself shows what was asked of it. */
+    async function heat(name) {
+        const a = ACTS[name];
+        let mine = false, unseen = false;
         try {
-            const status = await DashUI.message("evoHomeStatus", {});
-            if (!status || status.ok !== true || !Number.isFinite(status.serverNow)) throw new Error("No timer status");
-            _evoTimers = status;
-            _evoTimersAt = Date.now();
-            _setHolds(status.handHolds);
-        } catch (_) {
-            _evoTimers = null;
-            _setHolds([]);
-        }
-        renderEvoTimers();
-    }
-    DashUI.poll(refreshEvoTimers, 3000);
-    setInterval(renderEvoTimers, 1000);
-
-    async function callEvoAction(actionId, btn) {
-        const toast = document.getElementById("evo-toast");
-        // The same PIN guard every radiator's own buttons use (3.46.0): a boost
-        // or a forced 24 hours heats every zone, so it asks for the control
-        // PIN once per session if ANY zone on this page is on the PIN list.
-        // It used to go straight to the plugin, past the PIN, from any tablet.
-        try {
-            if (!indigo) throw new Error("not connected");
-            await indigo.gateAny(_shownZoneIds);
+            await DashTile.hold(a.key, undefined, async () => {
+                mine = true;
+                // One control PIN guards every radiator, and these move them all (3.46.0).
+                await indigo.gateAny(V.zones(DEVICES, ROOMS, []).map(z => z.id));
+                const r = await DashUI.message("evoHomeAction", { action_id: a.action }, { keepalive: true });
+                if (!r || r.ok !== true) throw new Error((r && r.error) || "no reply");
+                for (let n = 0; a.shown; n++) {
+                    await askStatus();
+                    if (a.shown(timers())) return;
+                    if (n >= 14) { unseen = true; return; }
+                    await new Promise(next => setTimeout(next, 1000));
+                }
+            }, { pick: name, says: a.says });
+            if (!mine) return;
+            if (unseen) DashAction.note(a.key, "timeout", "", { row: "It was sent, but the heating controller does not show it yet." });
+            else if (a.done) DashAction.note(a.key, "done", a.done, { row: a.done });
+            else DashAction.aloud(el("ans-title").textContent);
         } catch (e) {
-            toast.textContent = /cancelled/i.test(e.message) ? "Cancelled — the control PIN is needed"
-                : /Incorrect PIN/.test(e.message) ? "Incorrect PIN — nothing was sent"
-                : /read-only/.test(e.message) ? "This device has read-only guest access"
-                : "Not sent: " + e.message;
-            toast.className = "ctrl-toast err";
-            return;
-        }
-        // Disable all control buttons during the request to prevent double-fire.
-        const allBtns = document.querySelectorAll(".ctrl-btn");
-        allBtns.forEach(b => { b.disabled = true; });
-        if (btn) btn.classList.add("d-waiting");
-        toast.textContent = "Sending…";
-        toast.className = "ctrl-toast";
-        // Gate, key and timeout live in DashUI.message (v3.28.0).
-        try {
-            const data = await DashUI.message("evoHomeAction", { action_id: actionId });
-            if (data && data.ok) {
-                toast.textContent = EVO_LABELS[actionId] || "Done";
-                toast.className = "ctrl-toast ok";
-                refreshEvoTimers();
-            } else {
-                toast.textContent = "That did not work: " + ((data && data.error) || "no reply");
-                toast.className = "ctrl-toast err";
-            }
-        } catch (e) {
-            toast.textContent = e.status === 503
-                ? "The EvoHome Heating Controller plugin is not installed or not enabled on this system"
-                : e.status ? "That did not work: " + e.message
-                : /restarting/.test(e.message) ? "Dashboards is restarting. Try again in a moment."
+            const row = e.status === 503 ? "The heating controller is not running, so nothing was sent."
+                : e.status || e.sent === false || /PIN|guest/i.test(e.message) ? DashAction.inRow(e)
                 : "No answer from the house, so it may not have been done.";
-            toast.className = "ctrl-toast err";
-        } finally {
-            allBtns.forEach(b => { b.disabled = false; });
-            if (btn) btn.classList.remove("d-waiting");
-            if (_evoToastTimer) clearTimeout(_evoToastTimer);
-            _evoToastTimer = setTimeout(() => {
-                toast.textContent = "";
-                toast.className = "ctrl-toast";
-            }, 5000);
+            DashAction.note(a.key, "error", DashAction.why(e), { row });
         }
     }
+    window.heat = heat;
 
-    function escapeHtml(t) { return DashUI.esc(t); }   // v3.25.0: escapes quotes too
+    // ── drawing ─────────────────────────────────────────────────
+    function put(id, html) {
+        const box = el(id);
+        if (html || !box.hidden) DashUI.draw(box, html);
+        box.hidden = !html;
+    }
+    const say = parts => parts.map(p => (p.b ? `<b>${esc(p.t)}</b>` : esc(p.t))).join("");
+    const words = (cls, text) => (text ? `<p class="${cls}">${esc(text)}</p>` : "");
+    const button = (name, label, on) => `<button type="button" class="d-btn" data-pick="${name}" data-words="${esc(label)}"${on === undefined ? "" : ` aria-pressed="${on}"`} onclick="heat('${name}')">${esc(label)}</button>`;
+    const CHEVRON = '<svg class="dsh-icon d-go" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>';
+
+    // While a finger is at work on the cards they keep their places: one that
+    // begins to heat must not go to the front from under it.
+    let shown = [], touched = 0;
+    ["pointerdown", "keydown"].forEach(ev => el("s-rads") && el("s-rads").addEventListener(ev, () => { touched = Date.now(); }));
+
+    function draw() { DashUI.drawing(drawNow); }
+    function drawNow() {
+        if (!DEVICES || document.hidden) return;
+        // Everything the first picture needs, or the page would move under the reader.
+        if (!(roomsRead && (statusRead || !MAY)) && Date.now() - opened < WAIT_MS) return;
+        drawnAt = Date.now();
+        // Once the readings have stopped, what is drawn is judged as it was at the last of them.
+        const stopped = drawnAt - Math.max(lastGood, backAt) > STOPPED_MS;
+        const now = DEVICES.readAt || (stopped && lastGood) || drawnAt;
+        const status = timers(), byId = Object.fromEntries(DEVICES.map(d => [d.id, d]));
+        DashAction.tick(DEVICES);
+        DashTile.reading({ now });
+        DashTile.zone.setStatus(status.known ? STATUS : null);
+        const list = V.zones(DEVICES, ROOMS, CFG.notRoomTemp);
+        // What the rooms' own sensors read. Where no room has one, that is not said on every card.
+        const rooms = new Map(list.map(z => [z.id, ROOMS && z.def ? DashTile.inRoom(z.def, byId, now) : undefined]));
+        const any = [...rooms.values()].some(t => t !== undefined && t !== null), air = z => (any ? rooms.get(z.id) : undefined);
+        if (ZONE !== null) HeatingHistory.show({ list, now, air, devices: DEVICES, answer: stopped && V.stopped(now, drawnAt) });
+        else drawAll({ list, now, air, any, status, stopped });
+        DashAction.repaint();
+    }
+
+    function drawAll({ list, now, air, any, status, stopped }) {
+        const main = V.radiators(list), other = list.filter(z => !main.includes(z));
+        const boosted = status.boost && V.boostRooms(STATUS, list, now), summer = V.summer(list, now, RUNS && !status.bypass);
+        const outside = HomeView.weather(null, DEVICES, now, now);
+        const a = V.answer({ list, now, status, boosted, summer, stopped: stopped ? drawnAt : 0, outside: (outside && outside.tempText) || "",
+                             rooms: ROOMS ? HomeView.rooms(DEVICES, ROOMS, { nowMs: now, notRoomTemp: CFG.notRoomTemp || [] }) : [] });
+        DashUI.draw(el("ans-title"), esc(a.title));
+        DashUI.draw(el("ans-line"), say(a.line));
+        DashUI.steady(el("ans-title").parentNode, DEVICES.kept);
+
+        // Before everything: what is missing here, or the summer part while it matters. It is folded away with the rest while it does not.
+        const first = MAY && (summer || status.bypass);
+        const next = nextHtml(V.ahead(list, now, status.boost)), floor = floorHtml(other, now);
+        put("s-first", first ? `<section data-dsh-act-key="heating:summer"><header><h2 class="d-b">Summer shut-off</h2></header><div class="d-card d-pad h-act">${summerHtml(status, now)}</div></section>`
+            : !list.length && !CFG.guestToken ? '<a class="d-btn" href="settings.html">Open Settings</a>' : "");
+        put("s-boost", MAY ? boostHtml(status, boosted, now, list) : "");
+        put("s-rads", radsHtml(main, now, air, status));
+        put("s-next", next);
+        put("s-floor", floor);
+        put("s-more", moreHtml(main, now, status, first, any));
+        el("heating").classList.toggle("h-one", !(MAY || next || floor));
+    }
+
+    function boostHtml(t, b, now, list) {
+        const run = t.boost, on = b ? b.on : [];
+        const state = run ? `Until ${DashTile.words.until(run.endsMs, now)}, ${V.lasts(run.leftMs)} left`
+            : t.known ? "The chosen rooms to 22\u00b0 for" : statusRead ? "Cannot tell if a boost is running." : "Asking if a boost is running.";
+        return `<section data-dsh-act-key="heating:boost"><header><h2 class="d-b">Boost</h2></header><div class="d-card d-pad h-act">`
+            + `<p class="d-state${run ? " d-b" : ""}">${esc(state)}</p>`
+            + (run && on.length ? words("d-s", (b.target == null ? "On boost: " : `At ${DashTile.temp.whole(b.target)}: `) + V.listed(on) + ".") : "")
+            + (run ? b.lines.map(x => words("d-s", x.name + ": " + x.words + ".")).join("") + words("d-s d-dim", b.checked) : "")
+            + `<div role="group" aria-label="Boost the chosen rooms to 22 degrees for">${button("boost1", "1 hour", !!run && run.hours === 1)}${button("boost2", "2 hours", !!run && run.hours === 2)}</div>`
+            + (run || (!t.known && statusRead) ? button("unboost", "Cancel the boost") : "")
+            + words("d-s d-dim", V.boostRule(list))
+            + `<span class="d-s d-note"></span></div></section>`;
+    }
+
+    function summerHtml(t, now) {
+        const run = t.bypass;
+        const state = run ? `Bypassed until ${DashTile.words.until(run.endsMs, now)}, ${V.lasts(run.leftMs)} left`
+            : t.known ? "Bypass the summer shut-off for" : statusRead ? "Cannot tell if the summer shut-off is bypassed." : "Bypass the summer shut-off for";
+        return `<p class="d-state${run ? " d-b" : ""}">${esc(state)}</p><div>${button("bypass", "24 hours", !!run)}</div>`
+            + (run || (!t.known && statusRead) ? button("unpass", "Cancel the bypass") : "")
+            + `<p class="d-s d-dim">A bypass lets the normal timetable heat the house. It does not keep the radiators on.</p><span class="d-s d-note"></span>`;
+    }
+
+    function radsHtml(main, now, air, status) {
+        if (!main.length) return "";
+        shown = V.order(main, now, drawnAt - touched < STILL_MS ? shown : null).map(z => z.id);
+        const of = new Map(main.map(z => [z.id, z]));
+        const heats = main.length > 1 && main.some(z => V.standing(z.d, now) === "heating");
+        const held = RUNS && main.some(z => DashTile.zone.week(z.d)) ? V.holdWords(status.holdMin) : "";
+        return `<section><header><h2>${V.heading(main)}</h2><span class="d-s d-dim">${esc([heats && "Heating first", held].filter(Boolean).join(". "))}</span></header><div class="d-zones">`
+            + shown.map(id => of.get(id)).map(z => DashTile.radiator(z.d, { name: z.name, history: true, demand: false, now, notRoom: z.floor, inRoom: air(z) })).join("")
+            + `</div></section>`;
+    }
+
+    function nextHtml(rows) {
+        if (!rows.length) return "";
+        const line = r => `<li><span class="d-dim">${esc(r.time)}</span><div>${r.says.map(s => `<div>${esc(s)}</div>`).join("")}</div></li>`;
+        const later = rows.length > FIRST_ROWS + 2 ? rows.slice(FIRST_ROWS) : [], list = l => `<ul class="d-when d-s">${l.map(line).join("")}</ul>`;
+        return `<section><header><h2>Changes ahead</h2><span class="d-s d-dim">Next 12 hours</span></header><div class="d-card d-pad">${list(later.length ? rows.slice(0, FIRST_ROWS) : rows)}`
+            + (later.length ? `<details class="d-fold"${laterOpen ? " open" : ""}><summary class="d-s" onclick="laterOpen = !this.parentNode.open">${later.length} more${CHEVRON}</summary>${list(later)}</details>` : "") + `</div></section>`;
+    }
+
+    function floorHtml(other, now) {
+        if (!other.length) return "";
+        const name = other.every(z => /floor/i.test(z.name)) ? "Floor heating" : "Other thermostats";
+        return `<section><header><h2>${name}</h2></header><div class="d-zones">${other.map(z => DashTile.radiator(z.d, { name: z.name, history: true, notRoom: true, now })).join("")}</div></section>`;
+    }
+
+    function moreHtml(main, now, status, first, any) {
+        const valves = any && main.some(z => DashTile.zone.valve(z.d)), parts = [];
+        if (MAY && !first) parts.push(`<div class="h-act" data-dsh-act-key="heating:summer"><h3 class="d-b">Summer shut-off</h3>${summerHtml(status, now)}</div>`);
+        if (MAY) parts.push(`<div class="h-act" data-dsh-act-key="heating:log"><p class="d-state"><span class="d-b">Status</span></p><div>${button("log", "Write status to the log")}</div><span class="d-s d-note"></span></div>`);
+        const ends = V.extremes(main, now);
+        if (ends) parts.push(words("d-s", ends));
+        if (valves) parts.push(words("d-s d-dim", "In the room is what the room's own sensor reads, and the house's average is made of those. At radiator is what its valve reads, beside the pipe, so the two can differ by some degrees."));
+        // Not "More" alone: the bar at a phone's foot has a More of its own, right under it.
+        const called = MAY && !first ? "Summer shut-off and more" : MAY ? "Status and more" : "About these figures";
+        return !parts.length ? "" : `<details class="d-fold"${moreOpen ? " open" : ""}><summary onclick="moreOpen = !this.parentNode.open">${called}${CHEVRON}</summary><div class="d-card d-pad">${parts.join("")}</div></details>`;
+    }
+
+    if (!IndigoAPI.isConfigured()) location.href = "index.html";
+    else start();
     </script>
-
-
-    <script>
-const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
-
-    </script>
-
-<script src="a11y.js"></script>
-
-<script src="standalone-nav.js"></script>
+    <script src="a11y.js"></script>
+    <script src="standalone-nav.js"></script>
+<i id="whole" hidden></i>
 </body>
 </html>

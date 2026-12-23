@@ -10,9 +10,9 @@
 //              notification, a tab standing by while another polls, storage
 //              that throws, the old localStorage rules read for the move to
 //              the plugin, and no rule judged in the browser any more.
-// Author:      CliveS & Claude Opus 5.5; CliveS & Claude (2.0)
-// Date:        25-09-2026
-// Version:     2.0
+// Author:      CliveS & Claude Opus 5.5; CliveS & Claude (2.0); Claude Opus 5.6 (2.1)
+// Date:        23-12-2026
+// Version:     2.1 (3.110.0: where the watch starts by itself)
 //
 // Run: node tests/test_alerts_shared.mjs   (exit 0 = pass)
 
@@ -39,14 +39,14 @@ const throwingStorage = {
 };
 
 // One browser tab: its own module instance, a storage it may share.
-function tab(storage) {
+function tab(storage, extra = {}) {
     const shown = [];
     function Notification(title, opts) { shown.push({ title, body: opts.body, data: opts.data, n: this }); }
     Notification.permission = "granted";
     const win = { localStorage: storage, Notification, INDIGO_CONFIG: { siteName: "Home" },
                   setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {},
                   Map, JSON, Math, Date, Object, String, Array, Promise, isFinite,
-                  navigator: {}, location: { href: "" }, focus() {} };
+                  navigator: {}, location: { href: "" }, focus() {}, ...extra };
     win.window = win;
     vm.createContext(win);
     vm.runInContext(SRC, win, { filename: "dashboards-alerts.js" });
@@ -283,8 +283,45 @@ function server() {
     check("the watcher no longer reads device or variable lists", !/getDevices|getVariables/.test(SRC));
     check("nor the old rules to evaluate them", !/function load\(/.test(SRC) && !/function save\(/.test(SRC));
     check("it asks the plugin for firings", /ask\('alertRules', \{ firingsSince:/.test(SRC));
-    check("autoStart never runs for a guest",
-          /if \(!cfg\.apiKey\) return;/.test(SRC));
+}
+
+// ── a page starts the watch by itself only where an alert can be shown (F-217) ──
+{
+    // A page as it starts: `at` is what differs from a paired browser on a
+    // secure address that has the permission.
+    const page = async (at = {}, readyState = "loading") => {
+        const heard = {}, srv = server();
+        const { win } = tab(sharedStorage(), {
+            document: { readyState, hidden: false, addEventListener: (t, fn) => { (heard[t] = heard[t] || []).push(fn); } },
+            addEventListener: (t, fn) => { (heard[t] = heard[t] || []).push(fn); },
+            isSecureContext: true, IndigoAPI: Object.assign(function () {}, { isConfigured: () => true }),
+            INDIGO_CONFIG: { siteName: "Home", apiKey: "made-up" }, DashUI: { message: srv.message }, ...at });
+        const fires = async t => { (heard[t] || []).forEach(fn => fn()); await sleep(5); };
+        await fires("DOMContentLoaded");
+        await sleep(5);
+        return { win, srv, fires, stop: () => { const w = win.DashAlerts.watch({ autoTick: false }); w.stop(); } };
+    };
+    const allowed = p => Object.assign(function () {}, { permission: p });
+    const asks = async (at, state) => { const p = await page(at, state), n = p.srv.asked; p.stop(); return n; };
+    check("a paired browser on a secure address, with the permission, asks", await asks() === 1);
+    check("the same when the page had been read already", await asks({}, "complete") === 1);
+    check("not on a plain http address", await asks({ isSecureContext: false }) === 0);
+    check("nor before the browser was asked for the permission", await asks({ Notification: allowed("default") }) === 0);
+    check("nor when it was refused", await asks({ Notification: allowed("denied") }) === 0);
+    check("nor in a browser that has no notifications (an iPhone's tab)", await asks({ Notification: undefined }) === 0);
+    check("nor for a guest, who holds no key", await asks({ INDIGO_CONFIG: { siteName: "Home" } }) === 0);
+    for (const shown of ["visibilitychange", "pageshow"]) {
+        const p = await page({ Notification: allowed("default") });
+        await p.fires(shown);
+        const before = p.srv.asked;
+        p.win.Notification.permission = "granted";          // given on the Alerts page, in another tab
+        await p.fires(shown);
+        const then = p.srv.asked, running = p.win.DashAlerts.watch({});      // asked first: watch() would start it
+        await p.fires(shown);
+        check(`the permission given meanwhile: it starts when the page is shown again (${shown})`, before === 0 && then === 1, `${before}, ${then}`);
+        check("and only once", p.win.DashAlerts.watch({}) === running && p.srv.asked === 1);
+        p.stop();
+    }
 }
 
 // ── the pages ──

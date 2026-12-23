@@ -1,30 +1,40 @@
 /* Filename:    dashboards-controls.js
- * Description: One tile system for the device controls (v3.37.0). The room,
- *              Active and Heating pages each carried their own copy of the
- *              on/off test, the toggle and brightness handlers and the heating
- *              zone tile, and the copies had already drifted: the room page's
- *              zone read one of the two places a TRV reports that it is
- *              calling for heat, and never read a setpoint back to check it
- *              had landed. Everything here is shared; the pages call it.
+ * Description: The controls every page shares: what is drawn for a light, a
+ *              lamp, a radiator, a door, a window, a sensor, a lock and a thing
+ *              that must stay on, and what a press on it does (v3.37.0, one
+ *              tile system; 3.0, one row for each kind of thing).
  *
- *              Needs dashboards-action.js loaded first.
+ *              Needs dashboards-ui.js and dashboards-action.js loaded first, and
+ *              nightcheck-view.js on a page that draws a lock.
  *              DashTile.bind(indigo) once the page has its IndigoAPI, then:
  *                state(v) / isOn(v)          the one on/off rule (true / false / null)
- *                toggle(el) / slide(el) / slideCommit(el)   room + Active switches
- *                pressDevice(el, id, opts)                  a device tile (hub)
- *                zone.render(d, opts) / zone.bump(id, dir) and the helpers
- * Author:      CliveS & Claude Opus 5.5
- * Date:        23-09-2026
- * Version:     2.0 (a radiator's own flag or heat demand is believed, whatever the room reads; the tile shows the demand); 1.9 (3.106.1: the words that rule a contact sensor out are whole words in a name); 1.8 (a contact state on a device named window, door or contact makes it a contact sensor, so it is checked for silence; isContact exported); 1.7 (an 'unreachable' error reads 'not answering', not 'error'); 1.6 (a zone's temperature is as old as its last temperature report; seed zeros are
- *              no reading; no demand state, no "Not calling"; notes expire); 1.5 (one "cannot be believed" rule, not answering included; the zone tile uses it;
- *              server times read in the server's zone); 1.4 (a room held by hand says until when); 1.3 (a run of setpoint taps
- *              sends one command; a gateway that is offline is said at once); 1.2 (only the last setpoint press checks); 1.1 (pressDevice)
+ *                quiet(d, now)               why a thing cannot be read, in words
+ *                row, lamp, radiator, opening, sensor, lock, door, always, line
+ *                                            the HTML of one, for .d-list (dashboards-blocks.css)
+ *                bulk(o)                     one button for several things
+ *                temp, zone.meant            a temperature, and what a radiator is meant to be at
+ *                sees(d), air(d)             what a sensor says of itself, and what air it reads
+ *                words                       a time, a power, and a thing's name inside a sentence
+ *                flip, slide, slideCommit, preset, pressDoor, sendBulk, zone.bump
+ *                                            what a press on that HTML calls
+ *                pressDevice(el, id, opts)   a press on a favourite of Home's, which is a tile
+ *              A press is red until the device shows it, and what went wrong
+ *              stands in the row, under its words (dashboards-action.js).
+ *              docs/changelog.md has the history. tests/test_dash_tile.mjs,
+ *              tests/test_control_rows.mjs, tests/test_radiator_card.mjs and
+ *              tests/test_control_press.mjs hold it.
+ * Author:      CliveS & Claude Opus 5.5; Claude Opus 5.6 (3.0)
+ * Date:        23-12-2026
+ * Version:     3.0
  */
 (function (root) {
   'use strict';
 
-  var api = null;
-  function bind(indigoApi) { api = indigoApi; }
+  var api = null, after = null;
+  /* then: called a moment after a press has ended, for a page whose sentence
+     should follow it at once and not at the next reading. */
+  function bind(indigoApi, then) { api = indigoApi; after = typeof then === 'function' ? then : null; }
+  function ended() { if (after) root.setTimeout(after, 400); }
 
   function esc(s) {
     if (root.DashUI && root.DashUI.esc) return root.DashUI.esc(s);
@@ -109,8 +119,8 @@
      common ending (Leaks, Leaking, Waterleak, Motionsensor). A TYPE is
      camelCase (z2mWaterLeak, zwLeakSensorType), so there they are matched
      anywhere in it. Night check's NOT_OPENING_NAME follows the same shape. */
-  var NOT_CONTACT = /leak|water|motion|presence|occupancy/i;
-  var NOT_CONTACT_NAME = /(^|[^a-z])(leak|water|motion|presence|occupancy)(?:s|es|ed|ing|sensors?|detectors?|leaks?|leaking)?([^a-z]|$)/i;
+  var NOT_CONTACT = /leak|water|motion|movement|presence|occupancy/i;
+  var NOT_CONTACT_NAME = /(^|[^a-z])(leak|water|motion|movement|presence|occupancy)(?:s|es|ed|ing|sensors?|detectors?|leaks?|leaking)?([^a-z]|$)/i;
   function isContact(d) {
     if (!d) return false;
     var typ = String(d.deviceTypeId || ''), name = String(d.name || '');
@@ -141,18 +151,53 @@
      (3.109.0). Every page that draws calls DashAction.repaint(), which calls
      stillGoing(). */
   var CONFIRM_MS = 4000, LOOK_MS = 300;
-  var going = {};            // key -> { want }
+  var going = {};            // key -> { want, pick, says }
+  function busy(key) {
+    var a = root.DashAction;
+    return !!going[key] || !!(a && a.pending && a.pending(key));
+  }
   function mark(el, press) {
-    var input = el.querySelector && el.querySelector('.toggle input');
-    if (!input) { el.classList.add('busy'); return; }          // a tile
-    input.checked = press.want;
-    input.closest('.toggle').classList.add('waiting');
+    var find = function (s) { return el.querySelector ? el.querySelector(s) : null; };
+    var c = (press.pick != null && find('[data-pick="' + press.pick + '"]')) || find('.d-sw') || find('[data-act]');
+    if (c || find('.d-note')) { markRow(el, c, press); return; }     // a row, whether or not it still has a button
+    el.classList.add('busy');                                  // a tile of Home's
   }
   function unmark(el, on) {
-    var input = el.querySelector && el.querySelector('.toggle input');
-    if (!input) { el.classList.remove('busy'); if (on !== undefined) paintTile(el, on); return; }
-    if (on !== undefined) input.checked = on;
-    input.closest('.toggle').classList.remove('waiting');
+    if (el._was) { unmarkRow(el, on); return; }
+    el.classList.remove('busy');
+    if (on !== undefined) paintTile(el, on);
+  }
+  /* A row (3.0): the part that was pressed is red, and the row's own line says
+     what is being done. How it was drawn is kept on it, so a press that comes
+     to nothing puts it back as it stood. */
+  function markRow(el, c, press) {
+    var line = el.querySelector('.d-state');
+    if (!el._was) {
+      el._was = { c: c, on: c ? c.getAttribute('aria-checked') : null, cls: c ? c.className : '',
+                  line: line, words: line ? line.textContent : '', lineCls: line ? line.className : '' };
+    }
+    if (c) {
+      c.classList.add('d-waiting');
+      c.setAttribute('aria-busy', 'true');
+      if (press.want !== undefined && c.getAttribute('aria-checked') !== null) c.setAttribute('aria-checked', String(press.want));
+    }
+    if (line && press.says) { line.textContent = press.says; line.classList.add('d-wait-word'); }
+  }
+  function unmarkRow(el, on) {
+    var w = el._was;
+    el._was = null;
+    if (w.c) { w.c.className = w.cls; w.c.removeAttribute('aria-busy'); }
+    if (w.on !== null) w.c.setAttribute('aria-checked', w.on);
+    if (w.line) { w.line.className = w.lineCls; w.line.textContent = w.words; }
+    if (w.on !== null && on !== undefined && String(on) !== w.on) paintRow(el, on);
+  }
+  /* The row as its device now stands, until the next reading draws it whole. */
+  function paintRow(el, on, words) {
+    var sw = el.querySelector('.d-sw'), line = el.querySelector('.d-state');
+    var its = el.classList.contains('d-row') ? el : el.querySelector('.d-row');
+    if (sw) sw.setAttribute('aria-checked', String(on));
+    if (its) its.classList.toggle('d-on', on);
+    if (line) line.textContent = words || (on ? 'On' : 'Off');
   }
   function drawnAs(key, fn) {
     var all = root.document && root.document.querySelectorAll ? root.document.querySelectorAll('[data-dsh-act-key]') : [];
@@ -162,32 +207,108 @@
     Object.keys(going).forEach(function (key) { drawnAs(key, function (el) { mark(el, going[key]); }); });
   }
   /* Holds `key` red while work() runs. work says how the control stands when
-     it ends: true or false, or undefined for one that is painted elsewhere. */
-  function hold(key, want, work) {
+     it ends: true or false, or undefined for one that is painted elsewhere.
+     more, for a row: { pick: which of its buttons, says: what its line says }. */
+  function hold(key, want, work, more) {
     if (going[key]) return Promise.resolve();
     if (root.DashAction && root.DashAction.forget) root.DashAction.forget(key);
-    going[key] = { want: want };
+    delete doubts[key];
+    more = more || {};
+    going[key] = { want: want, pick: more.pick,
+                   says: more.says || (want === true ? 'Turning on' : want === false ? 'Turning off' : '') };
     stillGoing();
     function end(on) {
       delete going[key];
       drawnAs(key, function (el) { unmark(el, on); });
+      ended();
       return on;
     }
-    return Promise.resolve().then(work).then(end, function (e) { end(); throw e; });
+    return (going[key].over = Promise.resolve().then(work).then(end, function (e) { end(); throw e; }));
   }
-  function say(key, phase, text) {
-    try { if (root.DashAction) root.DashAction.note(key, phase, text); } catch (_) {}
+  /* What a press came to. row: the words for a row, which has room for them. */
+  function say(key, phase, text, row) {
+    try { if (root.DashAction) root.DashAction.note(key, phase, text, { row: row || '' }); } catch (_) {}
   }
   /* Every failure is said, or a dead network and a refused key look exactly
      like success. Not twice: a guest has had the alert (dashboard.js, _gate),
      and what the reflector may not do is on the page's own bar. */
   function sayFailed(key, e) {
     if (e && e.status === 403 && (/^Guest/.test(e.message || '') || (root.DashUI && root.DashUI.isReflectorRefusal && root.DashUI.isReflectorRefusal(e)))) return;
-    say(key, 'error', 'Failed — ' + (root.DashAction && root.DashAction.why ? root.DashAction.why(e || 'no answer') : 'no answer'));
+    var a = root.DashAction;
+    say(key, 'error', 'Failed — ' + (a && a.why ? a.why(e || 'no answer') : 'no answer'), a && a.inRow ? a.inRow(e || 'no answer') : '');
+  }
+  /* "No confirmation" is said of a device that has not shown in time what was
+     asked of it, and "Failed" when no answer came. When a later reading shows
+     it did as it was asked, the words are untrue, and go. */
+  var doubts = {};           // key -> { ids, asked(d), until }
+  function doubt(key, ids, asked, text) {
+    var a = root.DashAction;
+    if (text) say(key, 'timeout', text);
+    doubts[key] = { ids: ids, asked: asked, until: Date.now() + ((a && a.HOLD_MS && a.HOLD_MS.timeout) || 10000) };
+  }
+  function isAsked(want) { return function (d) { return !unknownReason(d) && state(d.onState) === want; }; }
+  /* The list a page has just read (DashAction.tick hands it on). */
+  function seen(devices) {
+    var keys = Object.keys(doubts), byId = {};
+    if (!keys.length) return;
+    (devices || []).forEach(function (d) { if (d) byId[d.id] = d; });
+    keys.forEach(function (key) {
+      var q = doubts[key];
+      var come = q.ids.every(function (id) { return byId[id] && q.asked(byId[id]); });
+      if (come && Date.now() < q.until && root.DashAction && root.DashAction.forget) root.DashAction.forget(key);
+      if (come || Date.now() >= q.until) delete doubts[key];
+    });
+  }
+  /* What a device was seen to do is kept a moment. A list that was already on
+     its way when the device answered is older than the answer, and would flick
+     the row back (Home has had the same rule since F-016). */
+  var KEEP_MS = 3500, kept = {};      // device id -> { on, level, until }
+  function keep(id, on, level, pick) {
+    kept[id] = { on: on, level: level, pick: pick, until: Date.now() + KEEP_MS };
+    // A lamp that went off meanwhile is drawn so then, and not at the next change in the house.
+    root.setTimeout(ended, KEEP_MS + 50);
+  }
+  function keptFor(d) {
+    var k = kept[d.id];
+    if (!k) return null;
+    if (Date.now() < k.until && (state(d.onState) !== k.on
+        || (k.level != null && Math.abs(levelOf(d) - k.level) > SLIDE_TOLERANCE) || (k.pick && standsAt(d, presets()) !== k.pick))) return k;
+    delete kept[d.id];
+    return null;
   }
 
-  /* ---- toggle and brightness ------------------------------------------ */
-  var debounce = {};
+  /* A device as a press was just seen to leave it, for a tile that is drawn from
+     a list that may be older than the press (Home's group tiles). */
+  function lately(d) {
+    var k = d && keptFor(d);
+    return k ? Object.assign({}, d, { onState: k.on }) : d;
+  }
+
+  /* ---- a change that waits a moment ------------------------------------ */
+  /* A run of taps, or a slider still being moved, settles before one command
+     goes. A page left within that moment lost the change, and a phone that was
+     locked sent it when it was next picked up, however much later (F-129). So
+     whatever waits is sent at once when the page is hidden or left, and one
+     that has waited over ten seconds all the same is not sent, and says so. */
+  var TOO_LATE_MS = 10000;
+  var soon = {};             // name -> { at, go, late }
+  function later(name, ms, go, late) {
+    var mine = soon[name] = { at: Date.now(), go: go, late: late };
+    root.setTimeout(function () { return soon[name] === mine ? goNow(name) : undefined; }, ms);
+  }
+  function goNow(name) {
+    var w = soon[name];
+    if (!w) return undefined;
+    delete soon[name];
+    return Date.now() - w.at > TOO_LATE_MS ? w.late() : w.go();
+  }
+  function sendAll() { Object.keys(soon).forEach(goNow); }
+  if (root.document && root.document.addEventListener) {
+    root.document.addEventListener('visibilitychange', function () { if (root.document.hidden) sendAll(); });
+  }
+  if (root.addEventListener) root.addEventListener('pagehide', sendAll);
+
+  /* ---- on, off and brightness ------------------------------------------ */
 
   /* Send the state the reader ASKED FOR, never a toggle. A toggle flips
      whatever the device is now, so a light a motion rule had just switched
@@ -200,15 +321,16 @@
   /* CONFIRMED from the device, not assumed (v2.95.3). A device whose
      communication is disabled, or whose plugin has stopped, swallows the
      command without an error, and the switch used to stay flipped for ever.
-     True once the device shows it, false when it has not after four seconds.
-     Null when no reading could be had, which is no verdict: the next poll
-     paints it. */
-  function shown(a, id, want) {
+     Asks until a reading is as `asked` wants it, for four seconds. True once it
+     is, false when it is not by then. Null when no reading could be had, which
+     is no verdict: the next poll paints it. `has` says whether a reading tells
+     anything, and `last` is handed each one. */
+  function watch(a, id, has, asked, last) {
     var looks = Math.ceil(CONFIRM_MS / LOOK_MS), until = Date.now() + CONFIRM_MS, heard = false;
     function look() {
       looks--;
       return Promise.resolve(a.getDevice(id)).then(function (d) {
-        if (d && typeof d.onState === 'boolean') { heard = true; if (d.onState === want) return true; }
+        if (d && has(d)) { heard = true; if (last) last(d); if (asked(d)) return true; }
         return again();
       }, again);
     }
@@ -218,14 +340,18 @@
     }
     return look();
   }
+  function shown(a, id, want) {
+    return watch(a, id, function (d) { return typeof d.onState === 'boolean'; }, function (d) { return d.onState === want; })
+      .then(function (did) { if (did) keep(id, want); return did; });
+  }
   /* One device sent one state. Ends with the state its control is to say. */
   function send(a, key, id, want) {
     return Promise.resolve().then(function () { return command(a, id, want); })
       .then(function () { return shown(a, id, want); })
       .then(function (did) {
-        if (did === false) say(key, 'timeout', 'No confirmation — check it');
+        if (did === false) doubt(key, [id], isAsked(want), 'No confirmation — check it');
         return did === false ? !want : want;
-      }, function (e) { sayFailed(key, e); return !want; });
+      }, function (e) { sayFailed(key, e); doubt(key, [id], isAsked(want)); return !want; });
   }
 
   /* Several devices behind one press (a group tile, a room's All Off): over
@@ -234,19 +360,25 @@
   function allShown(a, key, ids, want, bad) {
     return Promise.all(ids.map(function (id) { return shown(a, id, want); })).then(function (did) {
       var read = did.filter(function (x) { return x !== null; }), n = read.filter(Boolean).length;
-      if (!bad && n < read.length) say(key, 'timeout', n + ' of ' + read.length + (want ? ' came on' : ' went off'));
+      if (!bad && n < read.length) doubt(key, ids, isAsked(want), n + ' of ' + read.length + (want ? ' came on' : ' went off'));
     });
   }
 
-  function toggle(el) {
-    if (!api) return Promise.resolve();
-    var id = parseInt(el.dataset.id, 10), key = 'device:' + id, a = api, want = el.checked;
-    if (going[key]) { el.checked = going[key].want; return Promise.resolve(); }
+  /* A row's switch pressed. */
+  function keyOf(el) {
+    var its = el.closest ? el.closest('[data-dsh-act-key]') : null;
+    return its ? its.getAttribute('data-dsh-act-key') : '';
+  }
+  function flip(el) {
+    var id = Number(el.getAttribute('data-id')), key = keyOf(el);
+    if (!api || !id || !key || busy(key)) return Promise.resolve();
+    dropLevel(id, key);
+    var a = api, want = el.getAttribute('aria-checked') !== 'true';
     return hold(key, want, function () { return send(a, key, id, want); });
   }
 
   /* A device TILE pressed (the hub's favourites, v3.41.0): the same rules as
-     the switch on a room page. opts.api overrides the bound API (the hub makes
+     a row's switch. opts.api overrides the bound API (the hub makes
      one per press); opts.key is the DashAction key its tile carries. Ends with
      true when the device did as it was asked. */
   function paintTile(el, on) {
@@ -262,11 +394,33 @@
     return hold(key, want, function () { return send(a, key, id, want); }).then(function (on) { return on === want; });
   }
 
+  /* The figure beside a slider: red, with the row's line, while the lamp is on
+     its way to it. */
+  function figureOf(id) { return root.document ? root.document.getElementById('pct-' + id) : null; }
+  function redFigure(id, key, on) {
+    var f = figureOf(id);
+    if (f && f.classList) f.classList.toggle('d-waiting', on);
+    drawnAs(key, function (el) {
+      var line = el.querySelector && el.querySelector('.d-sw') && el.querySelector('.d-state');
+      if (!line) return;
+      if (on) { line.textContent = 'Changing'; line.classList.add('d-wait-word'); return; }
+      line.classList.remove('d-wait-word');
+      line.textContent = el.querySelector('.d-sw').getAttribute('aria-checked') === 'true' ? 'On' : 'Off';
+    });
+  }
   function slide(el) {
     var pct = parseInt(el.value, 10);
     el.style.setProperty('--v', pct + '%');       // how far it is lit (dashboards-blocks.css)
-    var lbl = root.document && root.document.getElementById('pct-' + el.dataset.id);
+    var lbl = figureOf(el.dataset.id);
     if (lbl) lbl.textContent = pct + '%';
+    keepStill(el);
+  }
+  /* Nothing is drawn under a finger (DashUI.draw), and a slow drag can be
+     longer than the ten seconds that allows for. */
+  function keepStill(el) {
+    for (var n = el; n; n = n.parentNode) {
+      if (n._dashDraw && n._dashDraw.held) { n._dashDraw.held = Math.max(n._dashDraw.held, Date.now() + TOO_LATE_MS); return; }
+    }
   }
 
   /* A brightness change is confirmed from the device too. It used to be
@@ -275,7 +429,15 @@
      commit per device reads back, so a drag that sends several levels is
      judged on the one it ended on. */
   var SLIDE_TOLERANCE = 2;   // percent: dimmers round, and some step in 2s
-  var slideSeq = {};         // device id -> commits so far
+  var LEVEL_DELAY_MS = 300;
+  var levels = {};           // device id -> { v } while the lamp is on its way to it
+  function levelOf(d) { return d && d.brightness != null ? parseInt(d.brightness, 10) : NaN; }
+  function dropLevel(id, key) {
+    if (!levels[id]) return;
+    delete soon['level:' + id];
+    delete levels[id];
+    redFigure(id, key, false);
+  }
   /* A finger that lands on a slider and then scrolls the page has asked for no
      level: a lamp that was off came on at half (3.109.0). The browser takes
      the finger over for the scroll and says so (pointercancel). */
@@ -296,36 +458,51 @@
   }
   function slideCommit(el) {
     if (el._scrolled) { el._scrolled = false; return; }
-    var id = parseInt(el.dataset.id, 10);
-    var value = parseInt(el.value, 10);
-    root.clearTimeout(debounce[id]);
-    debounce[id] = root.setTimeout(function () {
-      if (!api) return;
-      var a = api;
-      var seq = slideSeq[id] = (slideSeq[id] || 0) + 1;
-      // The knob goes where the lamp really is, unless a later change is out.
-      function level(d) { return d && d.brightness != null ? parseInt(d.brightness, 10) : NaN; }
-      function putBack(now) {
-        if (isNaN(now) || slideSeq[id] !== seq) return false;
-        el.value = String(now);
-        slide(el);
-        return true;
-      }
-      Promise.resolve(a.setBrightness(id, value)).then(function () {
-        root.setTimeout(function () {
-          if (slideSeq[id] !== seq) return;          // a later commit will judge
-          Promise.resolve(a.getDevice(id)).then(function (d) {
-            var actual = level(d);
-            if (Math.abs(actual - value) <= SLIDE_TOLERANCE || !putBack(actual)) return;
-            say('device:' + id, 'timeout', 'No confirmation — it is at ' + actual + '%');
-          }).catch(function () { /* the next poll repaints from the server anyway */ });
-        }, CONFIRM_MS);
-      }).catch(function (e) {
-        sayFailed('device:' + id, e);
-        Promise.resolve(a.getDevice(id)).then(function (d) { putBack(level(d)); }).catch(function () { /* as above */ });
+    var id = parseInt(el.dataset.id, 10), value = parseInt(el.value, 10), key = keyOf(el) || 'device:' + id;
+    if (!api) return;
+    var a = api, mine = levels[id] = { v: value }, at = NaN;
+    if (root.DashAction && root.DashAction.forget) root.DashAction.forget(key);
+    delete doubts[key];
+    redFigure(id, key, true);
+    function asked(d) { return Math.abs(levelOf(d) - value) <= SLIDE_TOLERANCE; }
+    /* Over, unless a later change has taken it up. The knob goes where the lamp
+       stands, and its row says so; where that is not known both are left. */
+    function over(stands) {
+      if (levels[id] !== mine) return false;
+      delete levels[id];
+      redFigure(id, key, false);
+      if (isNaN(stands)) return true;
+      el.value = String(stands);
+      slide(el);
+      drawnAs(key, function (its) {
+        if (its.querySelector && its.querySelector('.d-sw')) paintRow(its, stands > 0, stands > 0 ? 'On at ' + stands + '%' : 'Off');
       });
-    }, 300);
+      return true;
+    }
+    function whereItIs() { return Promise.resolve(a.getDevice(id)).then(levelOf).catch(function () { return NaN; }); }
+    later('level:' + id, LEVEL_DELAY_MS, function () {
+      Promise.resolve().then(function () { return a.setBrightness(id, value); }).then(function () {
+        return watch(a, id, function (d) { return !isNaN(levelOf(d)); },
+          function (d) { return levels[id] !== mine || asked(d); }, function (d) { at = levelOf(d); });
+      }).then(function (did) {
+        // No reading at all is no verdict: as asked, and the next poll paints it.
+        if (!over(did === false ? at : value)) return;
+        if (did) keep(id, value > 0, value);
+        if (did === false) doubt(key, [id], asked, 'No confirmation — it is at ' + at + '%');
+        ended();
+      }, function (e) {
+        if (levels[id] !== mine) return undefined;
+        sayFailed(key, e);
+        doubt(key, [id], asked);
+        return whereItIs().then(over);
+      });
+    }, function () {
+      say(key, 'error', 'Failed — not sent in time', NOT_SENT);
+      whereItIs().then(over);
+    });
   }
+  /* Said of a change that waited too long, in a page that was put to sleep. */
+  var NOT_SENT = 'Not sent';
 
   /* ---- heating zone ---------------------------------------------------- */
   var SETPOINT_MIN = 8;      // RAMSES TRVs clamp at 8°C — 5 was silently raised
@@ -336,8 +513,7 @@
   var TRV_STALE_MS = 3 * 3600 * 1000;   // flag a TRV unheard for more than 3 hours
   var pending = {};          // device id -> { v, t }
   var sentSp = {};           // device id -> a setting sent and not yet shown by the radiator
-  var notices = {};          // inline feedback, never an opaque tile overlay
-  var noticeAt = {};         // device id -> when its note was written
+  var notices = {};          // said in the card's own line, never laid over it
   var NOTE_KEEP_MS = 120000; // a settled note goes after this (3.73.5): "Confirmed at 21
                              // degrees" used to stay for good, long after the setting changed
   var presses = {};          // device id -> how many presses so far (see bump)
@@ -346,7 +522,7 @@
   /* Rooms the heating controller is leaving alone because somebody set them
      by hand (v3.72.0), from the evoHomeStatus reply's handHolds. The page
      hands the list over each time it has one; an empty or missing list
-     clears it, so a hold that was cancelled does not linger on the tile. */
+     clears it, so a hold that was cancelled does not linger on the card. */
   function setHolds(list) {
     var next = {};
     (Array.isArray(list) ? list : []).forEach(function (h) {
@@ -364,13 +540,6 @@
     if (h === 0 && m === 0) return 'midnight';
     if (h === 12 && m === 0) return 'noon';
     return (h % 12 || 12) + (m ? ':' + (m < 10 ? '0' : '') + m : '') + (h < 12 ? 'am' : 'pm');
-  }
-  function holdText(id) {
-    var h = holds[id];
-    if (!h) return '';
-    if (h.until === null) return 'set by hand, held until it is changed';
-    if (h.until <= Date.now()) return '';
-    return 'set by hand, held until ' + clockWords(h.until);
   }
 
   function currentTemp(d) {
@@ -402,7 +571,7 @@
   }
   /* Calling for heat = the valve is open, or the radiator's own call-for-heat
      flag is on, or its own heat demand is above nought. They are believed as
-     they are: the tile used to want the room 0.2 degrees under its setting
+     they are: a page used to want the room 0.2 degrees under its setting
      too, and hid a radiator that was asking. The flag is read from the states
      first and the device second: the room page's old copy read only the second
      and missed it on every RAMSES zone. A radiator that cannot be believed now
@@ -457,7 +626,7 @@
      exactly this. lastSeen also moves on setpoint and mode reports, so a
      valve whose sensor had died kept a frozen temperature looking fresh. */
   /* The radio gateway this zone is heard through has gone (RAMSES ESP's own
-     states). One rule for the tile and for anything else that asks whether
+     states). One rule for the card and for anything else that asks whether
      a zone's setpoint can be believed (3.73.13). */
   function gatewayOff(d) {
     var s = (d && d.states) || {};
@@ -488,97 +657,46 @@
     if (t == null || t === 0) return false;
     return ((now == null ? Date.now() : now) - t) > TRV_STALE_MS;
   }
-  function shownSetpoint(d) {
-    var p = pending[d.id];
-    if (p) {
-      if (Date.now() - p.t < PENDING_MS) return p.v;
-      delete pending[d.id];
-    }
-    return setpoint(d);
+  /* It answers, and has sent no temperature for hours: its last one is old, its
+     setting is not. Home, Heating and the room page tell it apart from one that
+     does not answer, by this one rule. */
+  function unmeasured(d, now) {
+    var heard = lastSeen(d);
+    if (now == null) now = Date.now();
+    return !notLiveReason(d) && stale(d, now) && !/^silent$/i.test((d.states || {}).trvStatus || '') && heard != null && now - heard <= TRV_STALE_MS;
   }
-
-  /* The zone tile. opts.name overrides the device name; opts.info adds the
-     details button (the page must define openDeviceDetails). */
-  function renderZone(d, opts) {
-    opts = opts || {};
-    var cur = currentTemp(d), actualSp = setpoint(d), sp = shownSetpoint(d);
-    var s = d.states || {};
-    // A zone that cannot be believed says so (3.73.4). Its last temperature
-    // stays, greyed, but it claims no call for heat: a disabled valve, one in
-    // error or one whose gateway has gone was drawn as live, flame and all.
-    var why = unknownReason(d);
-    var gwOff = !why && gatewayOff(d);
-    var notLive = !!why || gwOff;
-    var hot = heating(d);
-    var valve = parseFloat(s['valve-position'] || s.valvePosition || 0);
-    var humidity = parseFloat(s.humidityInput1);
-    // hvacMode is the system's heat/off setting, "Heat" on every RAMSES zone,
-    // so it is only worth saying when it is Off.
-    var status = why === 'disabled' ? 'Disabled in Indigo'
-               : why === 'error' ? 'The device reports an error'
-               : why ? 'Not answering'
-               : gwOff ? 'Heating gateway offline'
-               : /off/i.test(d.hvacMode || '') ? 'Off'
-               : stale(d) || !knowsDemand(d) ? ''
-               : !hot ? 'Not calling for heat'
-               : demand(d) > 0 ? 'Calling for heat, ' + Math.round(demand(d)) + '%'
-               : 'Calling for heat';
-    var meta = status ? [esc(status)] : [];
-    var held = holdText(d.id);
-    // On a Mac each of these stands on a line of its own, so each begins with a capital.
-    if (held) meta.push('<span class="zone-hold">' + esc(held.charAt(0).toUpperCase() + held.slice(1)) + '</span>');
-    if (isFinite(humidity)) meta.push(esc(humidity.toFixed(0) + '% humidity'));
-    if (!isNaN(valve) && valve > 0) meta.push(esc('Valve ' + valve.toFixed(0) + '%'));
-    var ls = tempSeen(d);
-    if (ls != null && ls > 0) {
-      var old = stale(d);
-      var ago = root.DashUI && root.DashUI.ago ? root.DashUI.ago(Date.now() - ls) : '';
-      // "Measured" where the zone says when its temperature came in, "Heard"
-      // where it only says when anything did.
-      meta.push('<span class="trv-age' + (old ? ' stale' : '') + '">' + (old ? icon('warn') + ' ' : '') +
-                (('temperatureSeenEpoch' in s) ? 'Measured ' : 'Heard ') + esc(ago) + '</span>');
-    } else if (stale(d)) {
-      meta.push('<span class="trv-age stale">' + icon('warn') + ' Valve silent</span>');
-    }
-    // A settled note goes once it is old: nothing else ever removed one.
-    if (notices[d.id] && !pending[d.id] && (Date.now() - (noticeAt[d.id] || 0)) > NOTE_KEEP_MS) {
+  /* A radiator by its name in a sentence: "the Study radiator", "the Hall
+     thermostat". One whose name says what it is needs no word more. */
+  function zoneNamed(d) {
+    var n = String(d.name || '').replace(/\s+(Radiator|Thermostat)$/i, '');
+    return 'the ' + n + (/heat|floor|rail|boiler|radiator|thermostat|\btrv\b/i.test(n) ? '' : isValve(d) ? ' radiator' : ' thermostat');
+  }
+  function shownPending(id) {
+    var p = pending[id];
+    if (p && Date.now() - p.t >= PENDING_MS) { delete pending[id]; p = null; }
+    return p ? p.v : null;
+  }
+  /* What was said of the last change to a radiator, while it still holds. A
+     settled note goes once it is old: nothing else ever removed one (3.73.5).
+     "Not confirmed" goes as soon as the radiator is found as asked. */
+  var noteOf = {};           // device id -> { at, kind: 'wait'|'ok'|'bad', want }
+  function noticeOf(d) {
+    var n = noteOf[d.id];
+    if (!notices[d.id] || pending[d.id]) return notices[d.id] || '';
+    var own = n && n.kind === 'bad' && n.want != null && !notLiveReason(d) ? setpoint(d) : null;
+    if (!n || Date.now() - n.at > NOTE_KEEP_MS || (own != null && Math.abs(own - n.want) < 0.5)) {
       delete notices[d.id];
-      delete noticeAt[d.id];
+      delete noteOf[d.id];
     }
-    // Buttons go for a zone Indigo will not command. Behind an offline
-    // gateway they stay: the press explains itself in a sentence (bump).
-    var dis = (sp == null || why) ? ' disabled' : '';
-    var name = esc(opts.name != null ? opts.name : d.name);
-    var info = opts.info
-      ? '<button class="info-btn" aria-label="Details for ' + name + '" onclick="event.stopPropagation(); openDeviceDetails(' + d.id + ')">' + (icon('info') || '&#9432;') + '</button>'
-      : '';
-    return '' +
-      '<div class="zone' + (hot ? ' heating' : '') + (notLive ? ' unknown' : '') + '" data-dsh-act-key="device:' + d.id + '">' +
-        '<div class="zone-head">' +
-          '<div class="name-row"><div class="zone-name">' + (opts.history ?
-            '<a class="zone-history-link" href="heating.html?zone=' + Number(d.id) + '">' + name + '</a>' : name) + '</div>' + info + '</div>' +
-          '<div class="zone-flame' + (hot ? ' on' : '') + '">' + icon('flame') + '</div>' +
-        '</div>' +
-        '<div class="temps"><div class="cur-temp ' + tempClass(cur) + '">' +
-          (cur == null ? '—' : root.DashUI.deg(cur)) + '<span class="cur-unit">°C</span></div></div>' +
-        '<div class="setpoint">' +
-          '<button class="setpoint-btn" onclick="DashTile.zone.bump(' + d.id + ', -1)" aria-label="Lower ' + name + ' setpoint"' + dis + '>−</button>' +
-          '<div><div class="setpoint-label">Set to</div>' +
-            '<div class="setpoint-val" id="sp-' + d.id + '" aria-live="polite" aria-atomic="true" data-sp="' + (actualSp == null ? '' : actualSp) +
-              '" data-gw="' + esc(String(s.gatewayStatus == null ? '' : s.gatewayStatus).toLowerCase()) + '">' +
-            (sp == null ? '—' : root.DashUI.deg(sp)) + '°</div></div>' +
-          '<button class="setpoint-btn" onclick="DashTile.zone.bump(' + d.id + ', 1)" aria-label="Raise ' + name + ' setpoint"' + dis + '>+</button>' +
-        '</div>' +
-        '<div class="zone-meta">' + meta.map(function (m) { return '<span>' + m + '</span>'; }).join('') + '</div>' +
-        '<div class="zone-notice" id="zone-note-' + d.id + '" role="status">' + esc(notices[d.id] || '') + '</div>' +
-      '</div>';
+    return notices[d.id] || '';
   }
 
   /* One step up or down. Integer steps only (the REST API rejects fractional
      setpoints), rounded in the direction of the tap, chained from any value
      still pending, and READ BACK: a stopped heating plugin swallows the
-     command without an error, and the tile used to show the new number as
-     if it had landed.
+     command without an error, and the page used to show the new number as
+     if it had landed. It starts from the figure the card shows, what the
+     room is meant to be at (data-from), and not from the valve's own setting.
 
      Only the LAST press on a radiator checks (v3.41.1). Every press used to
      check its own value 2.5 s later, so four quick taps from 8 to 12 had the
@@ -588,52 +706,75 @@
      Only the last press SENDS, too (v3.71.4). Each tap used to go out as its
      own command, so a climb from 12 to 22 put 13, 17, 21 and 22 on the
      heating radio one after another, each resent while unconfirmed. The
-     tile shows every tap at once, and one command leaves SEND_DELAY_MS
-     after the last of them.
+     card shows every tap at once, and one command leaves SEND_DELAY_MS
+     after the last of them, or at once when the page is left (later()).
 
      A zone whose gateway is offline is not sent to at all: the heating
-     plugin would refuse it, and the tile used to wait five minutes to say
+     plugin would refuse it, and the page used to wait five minutes to say
      so. gatewayStatus is RAMSES ESP's state; a zone without it is sent as
      before. */
   function bump(id, dir) {
     var el = root.document && root.document.getElementById('sp-' + id);
     if (!el || !api) return Promise.resolve(false);
-    var actual = parseFloat(el.dataset.sp);
+    var actual = parseFloat(el.dataset.from), low = parseFloat(el.dataset.min), high = parseFloat(el.dataset.max);
     if (isNaN(actual)) return Promise.resolve(false);
     var base = pending[id] ? pending[id].v : actual;
+    // Already at or past the end: set to 30 elsewhere, plus would have sent 28.
+    if (dir > 0 ? base >= high : base <= low) return Promise.resolve(false);
     var next = base % 1 === 0 ? base + dir : (dir > 0 ? Math.ceil(base) : Math.floor(base));
-    next = Math.max(SETPOINT_MIN, Math.min(SETPOINT_MAX, next));
+    next = Math.max(low, Math.min(high, next));
     if (next === base) return Promise.resolve(false);          // at the clamp: nothing to send
-    var mine = presses[id] = (presses[id] || 0) + 1;
-    function note(text) {
+    var mine = presses[id] = (presses[id] || 0) + 1, name = el.dataset.name || '';
+    function note(text, kind) {
       if (presses[id] !== mine) return;
       notices[id] = text;
-      noticeAt[id] = Date.now();
+      noteOf[id] = { at: Date.now(), kind: kind, want: next };
       var node = root.document.getElementById('zone-note-' + id);
-      if (node) node.textContent = text;
+      if (!node) return;                                       // its card has gone from the page
+      node.textContent = text || node.dataset.then || '';
+      node.classList.toggle('d-bad', kind === 'bad');
+      node.classList.toggle('d-dim', kind !== 'bad');
+      if (text && root.DashAction && root.DashAction.aloud) root.DashAction.aloud((name ? name + '. ' : '') + text);
+    }
+    /* The figure as it now stands, wherever the page has drawn it since. */
+    function figure(text, waiting) {
+      var live = root.document.getElementById('sp-' + id) || el;
+      live.textContent = text;
+      if (live.classList) live.classList.toggle('d-waiting', !!waiting);
+      return live;
+    }
+    function asItWas() {
+      var live = root.document.getElementById('sp-' + id) || el, v = parseFloat(live.dataset.from);
+      figure(temp.whole(isNaN(v) ? actual : v));
     }
     if (el.dataset.gw === 'offline') {
       delete pending[id];
-      el.textContent = root.DashUI.deg(actual) + '°';
+      asItWas();
       note('Not sent. The heating gateway is offline or cannot hear the heating controller, ' +
-           'so the radiator would not get it.');
+           'so the radiator would not get it.', 'bad');
       return Promise.resolve(false);
     }
     pending[id] = { v: next, t: Date.now() };
-    el.textContent = next.toFixed(0) + '°';
-    note('Waiting for ' + next.toFixed(0) + ' degrees to be confirmed.');
-    root.setTimeout(function () {
-      if (presses[id] !== mine) return;      // a later tap took over: it sends, not this one
-      // Plus then minus: back at what the radiator already has. Nothing to
-      // send, and nothing to wait for (3.73.9).
+    figure(next.toFixed(0) + '°', true);
+    note('Waiting for ' + next.toFixed(0) + ' degrees to be confirmed.', 'wait');
+    later('setpoint:' + id, SEND_DELAY_MS, function () {
+      if (presses[id] !== mine) return undefined;      // a later tap took over: it sends, not this one
+      // Plus then minus: back at what it was. Nothing to send, and nothing
+      // to wait for (3.73.9).
       var settled = root.document.getElementById('sp-' + id) || el;
-      if (parseFloat(settled.dataset.sp) === next && sentSp[id] == null) {
+      if (parseFloat(settled.dataset.from) === next && sentSp[id] == null) {
         delete pending[id];
+        figure(temp.whole(next));
         note('');
-        return;
+        return undefined;
       }
       return send();
-    }, SEND_DELAY_MS);
+    }, function () {
+      if (presses[id] !== mine) return;
+      delete pending[id];
+      asItWas();
+      note('Not sent. This device went to sleep before it could be.', 'bad');
+    });
     return Promise.resolve(true);
 
     function send() {
@@ -646,13 +787,14 @@
         return Promise.resolve(api.getDevice(id)).then(function (d) {
           if (presses[id] !== mine) return;
           var got = d ? setpoint(d) : null;
-          var live = root.document.getElementById('sp-' + id) || el;
           if (got != null && isFinite(got) && Math.abs(got - next) < 0.5) {
             delete pending[id];
             delete sentSp[id];
-            live.dataset.sp = String(got);
-            live.textContent = root.DashUI.deg(got) + '°';
-            note('Confirmed at ' + root.DashUI.deg(got, 0) + ' degrees.');
+            byHand[id] = { v: got, at: Date.now(), until: Date.now() + BY_HAND_MS };
+            try { root.sessionStorage.setItem(BY_HAND, JSON.stringify(byHand)); } catch (e) { /* only this page knows then */ }
+            figure(temp.whole(got)).dataset.from = String(got);
+            note('Confirmed at ' + root.DashUI.deg(got, 0) + ' degrees.', 'ok');
+            ended();
             return;
           }
           if (attempts < 60) {
@@ -661,15 +803,16 @@
           }
           delete pending[id];
           delete sentSp[id];
-          live.textContent = got == null || !isFinite(got) ? '—' : root.DashUI.deg(got) + '°';
+          asItWas();
           note('Not confirmed after five minutes.' + (got == null || !isFinite(got) ?
             ' The current target is unavailable.' : ' The controller still reports ' + root.DashUI.deg(got) + ' degrees.') +
-            ' The controller may not have received it, or a heating rule changed it.');
+            ' The controller may not have received it, or a heating rule changed it.', 'bad');
         }).catch(function () {
           if (presses[id] !== mine) return;
           if (attempts < 60) { root.setTimeout(check, READBACK_MS); return; }
           delete pending[id];
-          note('Cannot check the temperature change. The connection is unavailable.');
+          asItWas();
+          note('Cannot check the temperature change. The connection is unavailable.', 'bad');
         });
       }
       root.setTimeout(check, READBACK_MS);
@@ -677,13 +820,923 @@
     }).catch(function (error) {
       if (presses[id] !== mine) return false;
       delete pending[id];
-      var live = root.document.getElementById('sp-' + id) || el;
-      live.textContent = root.DashUI.deg(actual) + '°';
+      asItWas();
       var why = root.DashAction && root.DashAction.why ? root.DashAction.why(error || 'no answer') : 'no answer from the house';
-      note(/^no answer/.test(why) ? 'No answer from the house, so it may not have been set.' : 'Not sent: ' + why + '.');
+      note(/^no answer/.test(why) ? 'No answer from the house, so it may not have been set.' : 'Not sent: ' + why + '.', 'bad');
       return false;
     });
     }
+  }
+
+  /* ---- temperatures (3.0) ------------------------------------------------- */
+  /* One way of saying a temperature, and one place for its unit and limits, in
+     a house that reads Celsius or Fahrenheit. The valves take whole degrees. */
+  function unitOf(d) {
+    var set = String((root.INDIGO_CONFIG || {}).temperatureUnit || ''), s = (d && d.states) || {}, m, own;
+    if (set) return /^\W*f/i.test(set) ? 'F' : 'C';
+    ['setpointHeat.ui', 'temperatureInput1.ui', 'temperature.ui'].forEach(function (k) {
+      m = m || /\d\s*(?:\u00b0|deg(?:rees)?)?\s*([CF])\s*$/i.exec(String(s[k] == null ? '' : s[k]));
+    });
+    if (m) return m[1].toUpperCase();
+    own = d ? setpoint(d) : null;
+    return own != null && own > 40 ? 'F' : 'C';          // nobody sets a radiator to 40 degrees Celsius
+  }
+  var temp = {
+    unit: unitOf,
+    min: function (d) { return unitOf(d) === 'F' ? 46 : SETPOINT_MIN; },
+    max: function (d) { return unitOf(d) === 'F' ? 82 : SETPOINT_MAX; },
+    say: function (v) { var t = root.DashUI.deg(v); return t == null ? 'No reading' : t + '\u00b0'; },
+    whole: function (v) {
+      if (root.DashUI.deg(v) == null) return 'No reading';
+      return root.DashUI.deg(v, Math.abs(v - Math.round(v)) < 0.05 ? 0 : 1) + '\u00b0';
+    },
+    band: function (v, d) { return tempClass(v != null && unitOf(d) === 'F' ? (v - 32) / 1.8 : v); }
+  };
+
+  /* ---- what a radiator is meant to be at (F-127) ---------------------------- */
+  /* RAMSES ESP's timetableData: a week, Monday first ("0" to "6"), each day a
+     list of [minute of the day, degrees]. Null when there is none. */
+  function weekOf(d) {
+    var table = ((d && d.states) || {}).timetableData, any = false, week = [];
+    try { if (typeof table === 'string') table = JSON.parse(table); } catch (_) { return null; }
+    if (!table || typeof table !== 'object') return null;
+    for (var day = 0; day < 7; day++) {
+      week[day] = (Array.isArray(table[day]) ? table[day] : []).filter(function (p) {
+        return Array.isArray(p) && typeof p[0] === 'number' && typeof p[1] === 'number' && p[0] >= 0 && p[0] < 1440;
+      }).sort(function (a, b) { return a[0] - b[0]; });
+      any = any || week[day].length > 0;
+    }
+    return any ? week : null;
+  }
+  /* What the timetable wants at `ms`, and its next change to something else:
+     { temp, next: { atMs, temp } or null }. By the house's own clock. */
+  function planAt(week, ms) {
+    var at = root.DashUI.serverNow(ms), day = (new Date(dayOf(ms)).getUTCDay() + 6) % 7, want = null, n, list, i, p, ymd;
+    for (n = 0; n <= 7 && want === null; n++) {                  // the last one gone by, looking back a week
+      list = week[(day - n + 14) % 7];
+      for (i = list.length - 1; i >= 0 && want === null; i--) if (n > 0 || list[i][0] <= at.min) want = list[i][1];
+    }
+    for (n = 0; n <= 7; n++) {
+      list = week[(day + n) % 7];
+      for (i = 0; i < list.length; i++) {
+        p = list[i];
+        if (p[1] === want || (n === 0 && p[0] <= at.min) || (n === 7 && p[0] > at.min)) continue;
+        ymd = new Date(dayOf(ms) + n * DAY_MS).toISOString().slice(0, 10);
+        return { temp: want, next: { atMs: root.DashUI.serverTime(ymd + ' ' + two(Math.floor(p[0] / 60)) + ':' + two(p[0] % 60) + ':00', ms), temp: p[1] } };
+      }
+    }
+    return { temp: want, next: null };
+  }
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+
+  /* The heating controller's own reply (evoHomeStatus): the rooms it leaves
+     alone because somebody set them by hand, and while a Boost runs, what each
+     boosted room was sent. */
+  var boosts = {};           // device id -> { temp, untilMs, held: why not }
+  /* How long the controller leaves a change made by hand alone, in minutes:
+     its owner may choose another time than the usual hour, or none at all. */
+  var holdMin = 60;
+  function setStatus(r) {
+    var ends = r && r.ok ? Number(r.boostExpiry) * 1000 : 0, held = r && r.ok ? r.handHoldMinutes : null;
+    if (r && r.ok) holdMin = typeof held === 'number' && held >= 0 && held <= 1440 ? Math.round(held) : 60;
+    setHolds(r && r.ok ? r.handHolds : []);
+    boosts = {};
+    if (!(ends > 0)) return;
+    (Array.isArray(r.boostRooms) ? r.boostRooms : []).forEach(function (b) {
+      if (b && !b.byHand) boosts[Number(b.id)] = { temp: b.requested == null ? null : Number(b.requested), untilMs: ends, held: String(b.held || '') };
+    });
+  }
+  /* A change made here and shown by the radiator is one made by hand. The
+     controller's own list says so only after its next check. */
+  var BY_HAND_MS = 600000, OLD_LIST_MS = 10000;
+  function forHowLong() {
+    if (holdMin === 60) return 'For an hour';
+    if (holdMin === 0) return 'Change';
+    return 'For ' + (holdMin % 60 ? holdMin + ' minutes' : holdMin / 60 + ' hours');
+  }
+  var BY_HAND = 'dash_by_hand', byHand = {};       // device id -> { v, at, until }, kept for the next page of this tab
+  try { byHand = JSON.parse(root.sessionStorage.getItem(BY_HAND)) || {}; } catch (e) { byHand = {}; }
+
+  /* What it is meant to be at, and who says so. "Setpoint" is only the last
+     figure sent to the valve: a heating controller sends figures of its own,
+     and on nine radiators of twelve they were not what the room was meant to
+     have (22-12-2026).
+       hold    set by hand, and left alone until untilMs (null: until it is changed)
+       boost   a Boost runs, and the valve shows its figure
+       plan    the timetable
+       set     none of these: the valve's own setting
+     next is the change that comes after it: { atMs, temp }. */
+  function meant(d, now, o) {
+    if (!d) return null;
+    now = now || page.now || Date.now();
+    o = o || {};
+    if (cools(d)) return coolTo(d) == null ? null : { temp: coolTo(d), from: 'cool', next: null };
+    var id = d.id, own = setpoint(d), week = weekOf(d), runs = (root.INDIGO_CONFIG || {}).heatingControls === true;
+    var plan = week ? planAt(week, now) : null, near = function (v) { return own != null && v != null && Math.abs(own - v) < 0.26; };
+    function until(ms) { return ms == null ? null : { atMs: ms, temp: week ? planAt(week, ms).temp : null }; }
+
+    var h = o.hold !== undefined ? o.hold : holds[id] && { untilMs: holds[id].until }, mine = byHand[id];
+    // A list that was read before the radiator took it still has the old figure,
+    // which is no sign that somebody has changed it since: the card went back to
+    // the timetable's, and the next press started from there.
+    if (mine && own != null && !near(mine.v) && Date.now() - mine.at < OLD_LIST_MS) own = mine.v;
+    if (h && own != null && !(h.untilMs != null && h.untilMs <= now)) {
+      return { temp: own, from: 'hold', untilMs: h.untilMs == null ? null : h.untilMs, next: until(h.untilMs) };
+    }
+    // The next press's figure, in the list a moment before it is confirmed.
+    if (mine && !near(mine.v) && near(shownPending(id))) mine = { v: own, until: Infinity };
+    if (mine && (mine.until < Date.now() || !near(mine.v))) mine = byHand[id] = null;
+    if (mine && runs && week) return { temp: own, from: 'hold', untilMs: undefined, next: null };
+
+    var b = o.boost !== undefined ? o.boost : boosts[id];
+    if (b && !(b.untilMs <= now)) {
+      if (near(b.temp) && !b.held) return { temp: own, from: 'boost', untilMs: b.untilMs, next: until(b.untilMs) };
+      return { temp: own, from: 'set', asked: b.held ? null : b.temp, held: b.held || '', next: null };
+    }
+    /* An override that lasts is not the timetable: the summer hold, one made
+       at the heating's own controller. The controller here renews its figures
+       every hour or two, and they are only its way of keeping to the plan. */
+    var s = d.states || {}, mode = String(s.zoneMode || ''), ends = s.zoneOverrideUntil ? root.DashUI.serverTime(s.zoneOverrideUntil, now) : NaN;
+    var forced = /permanent/i.test(mode) || (/override/i.test(mode) && (!runs || ends - now > DAY_MS));
+    if (plan && !forced) return { temp: plan.temp, from: 'plan', next: plan.next };
+    if (own == null) return null;
+    return { temp: own, from: 'set', untilMs: forced && ends > now ? ends : null, next: forced && ends > now ? until(ends) : null, forced: forced };
+  }
+
+  /* The timetable's change after `ms`: { atMs, temp }, or null. */
+  function planAfter(d, ms) {
+    var week = weekOf(d);
+    return week ? planAt(week, ms).next : null;
+  }
+
+  /* The room's own temperature, for a radiator's card: a figure, false when its
+     sensor gives none just now, null when the room has no sensor. The Floor
+     plan's rule, so that the two agree (floorplan-view.js). */
+  function inRoom(def, byId, now) {
+    var fp = root.FloorPlanView, got;
+    if (!fp || !fp.airSources || !def) return null;
+    byId = byId || {};
+    got = fp.airSources(def, byId, { now: now || page.now || Date.now(), notRoomTemp: (root.INDIGO_CONFIG || {}).notRoomTemp || [] });
+    if (got.rt && got.rt.from !== 'radiator' && got.rt.from !== 'thermostat') return got.rt.temp;
+    // A presence sensor measures the air only where that is switched on.
+    var there = function (key, ask) {
+      return (def[key] || []).some(function (id) {
+        var d = byId[id], s = (d && d.states) || {};
+        return d && d.enabled !== false && 'temperature' in s && !airOff(s) && (!ask || 'tempAndHumiditySampling' in s);
+      });
+    };
+    return there('sensors') || there('motion', true) ? false : null;
+  }
+
+  /* A radiator or a thermostat: what the room reads, what the valve reads and
+     what it is meant to be at, each by name; minus and plus, which start from
+     that last figure; and what comes next. */
+  var FROM = { plan: 'Meant to be', hold: 'Set by hand', boost: 'Boosted to', set: 'Set to', cool: 'Cool to' };
+  var FLOOR = 'Floor temperature, not counted in the room figures.', APART = 'Not counted in the room figures.';
+  function underFloor(d) { return /\bfloor\b/i.test(d.name || ''); }
+  var SAID_MS = 10000;       // "Confirmed at 17 degrees." and then what comes next
+  function isValve(d) {
+    var s = d.states || {};
+    return s.trvStatus != null || s.trvBattery != null || s.valvePosition != null || s['valve-position'] != null || demand(d) != null || !!weekOf(d)
+        || /radiator|\btrv\b|valve/i.test(d.name || '');
+  }
+  /* One set to cool goes by its cooling figure. Plus and minus send the heating
+     one, so it has none. Set to do both, it is shown by its heating. */
+  function cools(d) { return /(^|\.)(program)?cool$/i.test(String(d.hvacMode || '').trim()); }
+  function cooling(d) {
+    var s = d.states || {};
+    return cools(d) && isOn(s.hvacCoolerIsOn !== undefined ? s.hvacCoolerIsOn : d.hvacCoolerIsOn);
+  }
+  function coolTo(d) {
+    var n = parseFloat(d.setpointCool != null ? d.setpointCool : (d.states || {}).setpointCool);
+    return isNaN(n) ? null : n;
+  }
+  function radiator(d, o) {
+    if (!d) return '';
+    o = o || {};
+    var now = at(o), id = Number(d.id), name = nameOf(d, o), s = d.states || {};
+    var q = quiet(d, now), gone = !q && gatewayOff(d), dead = !!q, off = q && q.why === 'disabled';
+    var m = meant(d, now, o), wanted = shownPending(id), cur = dead ? null : currentTemp(d), old = !dead && stale(d, now), hot = !dead && heating(d, now);
+    var runs = (root.INDIGO_CONFIG || {}).heatingControls === true && (weekOf(d) || holds[id]);
+    var cold = cools(d), running = !dead && cooling(d);
+    if (cold) hot = false;
+
+    var figs = [];
+    // A room without a sensor of its own opens with the figure it has.
+    if (o.inRoom != null) figs.push(figHtml(o.inRoom === false ? '' : temp.say(o.inRoom), 'In the room'));
+    figs.push(linkHtml(o, id, figHtml(cur == null ? '' : temp.say(cur), o.notRoom && underFloor(d) ? 'At the floor' : isValve(d) ? 'At radiator' : 'At thermostat', old || gone), name));
+    figs.push(figHtml(m && m.temp != null ? temp.whole(m.temp) : '', m ? FROM[m.from] : 'Set to'));
+
+    var room = typeof o.inRoom === 'number' ? o.inRoom : cur;
+    var says = q ? (off ? 'Disabled in Indigo' : q.why === 'error' ? 'Reports an error' : 'Not answering') : gone ? 'Gateway offline'
+             : hot ? 'Heating' + (o.demand !== false && demand(d) > 0 ? ', ' + Math.round(demand(d)) + '%' : '')
+             : /off/i.test(d.hvacMode || '') ? 'Off'
+             : cold ? (running ? 'Cooling' : 'Not cooling')
+             : old || !knowsDemand(d) || room == null || !m ? '' : room >= m.temp - 0.5 ? 'Warm enough' : 'Not heating';
+    var head = !says ? '' : hot ? '<span class="d-s d-flame">' + icon('flame') + esc(says) + '</span>'
+             : '<span class="d-s ' + ((q && !off) || gone ? 'd-bad' : 'd-dim') + '">' + says + '</span>';
+
+    var low = temp.min(d), high = temp.max(d), shows = wanted != null ? wanted : m ? m.temp : null;
+    var step = dead || cold || shows == null ? '' :
+      '<div class="d-step"><span class="d-s d-dim">' + (runs ? forHowLong() : 'Change') + '</span><span class="d-ctl">' +
+        stepHtml(id, -1, name, shows <= low) +
+        '<output class="d-b' + (wanted != null ? ' d-waiting' : '') + '" id="sp-' + id + '" aria-live="off" data-from="' + (m ? m.temp : '') +
+          '" data-min="' + low + '" data-max="' + high + '" data-name="' + esc(name) +
+          '" data-gw="' + esc(String(s.gatewayStatus == null ? '' : s.gatewayStatus).toLowerCase()) + '">' + temp.whole(shows) + '</output>' +
+        stepHtml(id, 1, name, shows >= high) + '</span></div>';
+
+    var then = q ? (q.sinceMs && !off ? 'No answer since ' + sinceWords(q.sinceMs, now) + '.' : '') : comesNext(m, now);
+    var said = noticeOf(d), n = noteOf[id] || {}, foot = [], b = battery(d);
+    if (n.kind === 'ok' && Date.now() - n.at > SAID_MS) said = '';
+    if (!dead && old) foot.push(['d-bad', tempSeen(d) > 0 ? 'Last measured ' + atWords(tempSeen(d), now) + '.' : 'The valve has gone silent.']);
+    if (!dead && m && m.from === 'plan' && room != null && setpoint(d) != null && room < m.temp - 0.5 && setpoint(d) < m.temp - 0.5) {
+      foot.push(['d-dim', 'Turned down to ' + temp.whole(setpoint(d)) + ' for now.']);
+    }
+    if (b != null && b <= LOW_BATTERY && !off) foot.push(['d-bad', 'Valve battery at ' + b + '%. Change it soon.']);
+    var apart = !o.notRoom ? '' : underFloor(d) ? FLOOR : APART;
+    if (apart) { if (then) foot.push(['d-dim', apart]); else then = apart; }
+
+    return '<div class="d-rad' + (hot ? ' d-heat' : '') + '" data-dsh-act-key="' + esc(keyFor(d, o)) + '">' +
+      '<div class="d-h"><span class="d-name">' + (o.history ? '<a class="d-b" href="heating.html?zone=' + id + '">' + esc(name) + icon('next') + '</a>' : '<span class="d-b">' + esc(name) + '</span>') +
+        (o.info ? infoHtml(id, name) : '') + '</span>' + head + '</div>' +
+      '<div class="d-figs' + (figs.length === 2 ? ' d-two' : '') + '">' + figs.join('') + '</div>' + step +
+      '<p class="d-s ' + (said && n.kind === 'bad' ? 'd-bad' : 'd-dim') + ' d-then" id="zone-note-' + id + '" data-then="' + esc(then) + '">' + esc(said || then) + '</p>' +
+      foot.map(function (f) { return '<p class="d-s ' + f[0] + ' d-foot">' + esc(f[1]) + '</p>'; }).join('') +
+      '<span class="d-s d-note"></span></div>';
+  }
+  /* One figure over its name. faint: it was read, but not lately. */
+  function figHtml(v, label, faint) {
+    return '<span><span class="' + (v ? 'd-big' : 'd-none') + (!v || faint ? ' d-dim' : '') + '">' + esc(v || 'No reading') +
+      '</span><span class="d-c d-dim">' + esc(label) + '</span></span>';
+  }
+  function linkHtml(o, id, html, name) {
+    return o.history ? '<a class="d-figlink" href="heating.html?zone=' + id + '">' + html + '<span class="sr-only">, ' + esc(name) + '</span></a>' : html;
+  }
+  function stepHtml(id, dir, name, end) {
+    return '<button type="button" class="d-btn"' + (end ? ' aria-disabled="true"' : '') + ' aria-label="' + esc(name) + (dir < 0 ? ', one degree cooler' : ', one degree warmer') +
+      '" onclick="DashTile.zone.bump(' + id + ',' + dir + ')">' + (dir < 0 ? MINUS : PLUS) + '</button>';
+  }
+  /* "Then 19 degrees at 3am tomorrow.", "Held until 2:05pm, then 16." */
+  function comesNext(m, now) {
+    if (!m) return '';
+    var to = m.next && m.next.temp != null ? temp.whole(m.next.temp) : '';
+    if (m.from === 'plan') return m.next ? 'Then ' + to + ' ' + (dayGap(m.next.atMs, now) < 7 ? 'at ' : 'on ') + untilWords(m.next.atMs, now) + '.' : 'No change planned.';
+    if (m.from === 'boost') return 'Until ' + untilWords(m.untilMs, now) + (to ? ', then ' + to : '') + '.';
+    if (m.from === 'hold') return m.untilMs === undefined ? 'Held for now.' : m.untilMs === null ? 'Held until it is changed.' : 'Held until ' + untilWords(m.untilMs, now) + (to ? ', then ' + to : '') + '.';
+    if (m.held) return 'Not boosted because ' + m.held.replace(/\.$/, '') + '.';
+    if (m.asked != null) return 'Boost to ' + temp.whole(m.asked) + ' asked for, not confirmed yet.';
+    if (m.untilMs) return 'Held until ' + untilWords(m.untilMs, now) + (to ? ', then ' + to : '') + '.';
+    return m.forced ? 'Held until it is changed.' : '';
+  }
+
+  /* ---- words for a time -------------------------------------------------- */
+  /* All by the house's own clock. dayGap: how many days `ms` lies after now. */
+  var DAY_MS = 86400000;
+  var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function dayOf(ms) { return Date.parse(root.DashUI.serverNow(ms).ymd + 'T00:00:00Z'); }
+  function dayGap(ms, now) { return Math.round((dayOf(ms) - dayOf(now)) / DAY_MS); }
+  function dateWords(ms, now) {
+    var d = new Date(dayOf(ms));
+    return d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()] + (d.getUTCFullYear() === new Date(dayOf(now)).getUTCFullYear() ? '' : ' ' + d.getUTCFullYear());
+  }
+  /* After "since": "4:56pm", "4:56pm yesterday", "Monday at 4:56pm",
+     "12 December". Home says it the same way (HomeView.sinceWords). */
+  function sinceWords(ms, now) {
+    var gap = dayGap(ms, now), clock = clockWords(ms);
+    return gap >= 0 ? clock : gap === -1 ? clock + ' yesterday' : gap > -7 ? DAYS[new Date(dayOf(ms)).getUTCDay()] + ' at ' + clock : dateWords(ms, now);
+  }
+  /* The same with a word of its own: "at 4:56pm yesterday", "on 12 December". */
+  function atWords(ms, now) { return (dayGap(ms, now) >= -1 ? 'at ' : 'on ') + sinceWords(ms, now); }
+  /* A time to come: "3am tomorrow", or with its "at": "at 7am on Saturday". */
+  function untilWords(ms, now) {
+    var gap = dayGap(ms, now), clock = clockWords(ms);
+    return gap <= 0 ? clock : gap === 1 ? clock + ' tomorrow' : gap < 7 ? clock + ' on ' + DAYS[new Date(dayOf(ms)).getUTCDay()] : dateWords(ms, now);
+  }
+  function agoWords(ms) {
+    if (!(ms >= 60000)) return 'just now';
+    if (ms < 120000) return 'a minute ago';
+    var hours = Math.floor(ms / 3600000);
+    if (hours >= 48) return Math.floor(hours / 24) + ' days ago';
+    return root.DashUI.ago(ms, { words: true }) + ' ago';
+  }
+  function cap(t) { t = String(t == null ? '' : t); return t.charAt(0).toUpperCase() + t.slice(1); }
+
+  /* ---- a row for each kind of thing (3.0) -------------------------------- */
+  /* One way of drawing a light, a lamp, a radiator, a door, a window, a
+     sensor, a lock, a thing that must stay on and one that cannot be read,
+     for every page. Each gives the HTML of one <li> for the page's own
+     <ul class="d-card d-list">, a radiator one <div>. The words, the red of a
+     press, what went wrong and who has no switch are settled here, once.
+     Everything from outside is made safe here (esc).
+
+     A page says once a drawing how old its list is: now, when it was read.
+     No door, window or lock is called shut, open or locked from a list kept
+     from before: dashboard.js marks each of them (d.checking), and a page may
+     say it of the whole list (checking). */
+  var page = { now: 0, checking: false };
+  function reading(o) { page = { now: Number(o && o.now) || 0, checking: !!(o && o.checking) }; }
+  function at(o) { return Number(o && o.now) || page.now || Date.now(); }
+  function unsure(o, d) { return o && o.checking !== undefined ? !!o.checking : page.checking || !!(d && d.checking); }
+  function nameOf(d, o) { return o && o.name != null ? o.name : (d && d.name) || ''; }
+
+  /* The icon for a thing, by its name, as Home's tiles choose theirs, then by
+     what it is. A list may say (o.icon): a relay called Ceiling is a light. */
+  var ICONS = [[/garage/, 'garage'], [/blanket|mattress/, 'bed'], [/fire|heat|radiator/, 'flame'], [/\bfan\b/, 'fan'],
+    [/purif|\bair\b/, 'purifier'], [/lamp|light|led|lantern/, 'bulb'], [/door/, 'door'], [/window/, 'window'],
+    [/plug|socket|kettle|charger/, 'plug'], [/tv|television|film/, 'film'], [/camera/, 'camera'], [/alarm/, 'shield']];
+  function iconFor(d, o) {
+    if (o && o.icon) return o.icon;
+    var n = String(nameOf(d, o)).toLowerCase() || '';
+    for (var i = 0; i < ICONS.length; i++) if (ICONS[i][0].test(n)) return ICONS[i][1];
+    return dims(d) ? 'bulb' : 'plug';
+  }
+
+  /* One row's HTML from what is to stand in it. words is the line a press
+     speaks in; note is where what went wrong is said (dashboards-action.js). */
+  function rowHtml(r) {
+    var cls = 'd-row' + (r.on ? ' d-on' : '') + (r.fault ? ' d-fault' : r.later ? ' d-later' : '');
+    var tag = r.tag || 'li', name = esc(r.name);
+    return '<' + tag + ' class="' + cls + '"' + (r.key && !r.tag ? ' data-dsh-act-key="' + esc(r.key) + '"' : '') + '>' +
+      '<span class="d-ico">' + icon(r.icon) + '</span>' +
+      '<span class="d-txt"><span class="d-b">' + name + '</span>' +
+        (r.words || r.low ? '<span class="d-s d-state' + (r.waiting ? ' d-wait-word' : r.bad ? ' d-bad' : r.lively ? '' : ' d-dim') + '">' + esc(r.words) +
+          (r.low ? (r.words ? '. ' : '') + '<span class="d-bad">' + esc(r.low) + '</span>' : '') + '</span>' : '') +
+        (r.also ? '<span class="d-s d-dim">' + esc(r.also) + '</span>' : '') +
+        '<span class="d-s d-note"></span></span>' +
+      endHtml(r.end) + (r.info ? infoHtml(r.info, r.name) : '') + (r.tail || '') + '</' + tag + '>';
+  }
+  /* At the right of a row: one thing small, or a figure over a small one. */
+  function endHtml(end) {
+    var two = Array.isArray(end) ? end : [null, end];
+    if (two[0] == null && (two[1] == null || two[1] === '')) return '';
+    return '<span class="d-end">' + (two[0] == null ? '' : '<span>' + esc(two[0]) + '</span>') +
+      (two[1] == null ? '' : '<span class="d-s d-dim">' + esc(two[1]) + '</span>') + '</span>';
+  }
+  function infoHtml(id, name) {
+    return '<button type="button" class="d-i" aria-label="Details for ' + esc(name) + '" data-details-id="' + Number(id) +
+      '" onclick="openDeviceDetails(' + Number(id) + ')">' + icon('info') + '</button>';
+  }
+  function switchHtml(d, name, on, waiting) {
+    return '<button type="button" class="d-sw' + (waiting ? ' d-waiting' : '') + '" role="switch" aria-checked="' + (on === true) +
+      '" aria-label="' + esc(name) + '" data-id="' + Number(d.id) + '" onclick="DashTile.flip(this)"><i></i></button>';
+  }
+  /* A row of a page's own making, an appliance say, with the same parts:
+     { name, words, also, end, icon, info: id, fault, later, on, key }. */
+  function line(o) {
+    return rowHtml({ name: o.name, words: o.words, also: o.also, end: o.end, icon: o.icon || 'plug', info: o.info,
+                     fault: o.fault, later: o.later, on: o.on, lively: o.on, key: o.key });
+  }
+
+  /* Why a thing cannot be read, in words, or null when it can. fault is false
+     for one switched off in Indigo, and for one that is not answering while its
+     own plugin counts that as no fault: some plugs are off with their machine
+     (Home's cards go by the same rule). later: a fault that can wait, because
+     the thing is only out of reach. It is amber, as it is on Home's list. */
+  function quiet(d, now) {
+    now = now || page.now || Date.now();
+    var why = unknownReason(d, now);
+    if (!why) return null;
+    var since = NaN, words;
+    if (why === 'not answering' && d && d.lastChanged) since = root.DashUI.serverTime(d.lastChanged, now);
+    if (why === 'not heard from') since = root.DashUI.serverTime((d.states || {}).lastSeen, now);
+    var when = isFinite(since) && since <= now + 60000 ? ' since ' + sinceWords(since, now) : '';
+    words = why === 'disabled' ? 'Disabled in Indigo'
+          : why === 'error' ? 'The device reports an error'
+          : why === 'no reading' ? 'Not in Indigo'
+          : why === 'not heard from' ? 'Not heard from' + when
+          : when ? 'No answer' + when : 'Not answering';
+    var away = why === 'not answering', said = !!String((d || {}).errorState || '').trim();
+    return { why: why, words: words, sinceMs: isFinite(since) ? since : null,
+             fault: why !== 'disabled' && !(away && !said), later: away && said };
+  }
+  /* A plug or a switch that does not answer, which its own plugin counts as no
+     fault, is off with its machine, and that is how it is meant to be. q is
+     what quiet() gave, must whether nobody may miss it: a lock, or a thing that
+     must stay on. That it is a plug is for the caller to know: a lamp that does
+     not answer is just that. */
+  function withMachine(q, must) { return !!q && !q.fault && q.why === 'not answering' && !must; }
+  /* A washing machine, a fridge: the plug it is on (monitorId), Appliance
+     Monitor's own device for it (cycleId), or both. A fridge's device is in
+     error for the whole of a meter fault, and "Cannot read the meter" is then
+     the news, not a reason to hide it. One that keeps food cold is never off
+     because its machine is: it is wrong for as long as nobody can tell. */
+  var TROUBLE = ['meterFault', 'plugOff', 'runningLong', 'notRunning', 'workingHarder'];
+  function keepsCold(name) { return /\b(freezer|fridge)\b/i.test(name || ''); }
+  // Of the things beside the TV, one that is there to be heard.
+  function makesSound(name) { return /sonos|sound|speaker|woofer|\bamp\b|amplifier|hi-?fi|stereo|radio|music|receiver/i.test(name || ''); }
+  function appliance(spec, byId, now) {
+    var plug = byId[Number(spec.monitorId)] || null, its = byId[Number(spec.cycleId)] || null, name = spec.label || 'Appliance';
+    var health = String(((its || {}).states || {}).health || ''), meter = !!its && its.enabled !== false && health === 'meterFault';
+    var plugQuiet = plug ? quiet(plug, now) : null, q = meter ? null : plugQuiet || (its || !plug ? quiet(its, now) : null);
+    var must = keepsCold(name) || (!!plug && mustStayOn(plug)) || (!!its && mustStayOn(its));
+    var checking = !q && !!((its && its.checking) || (plug && plug.checking));
+    if (q || checking) health = '';
+    var trouble = TROUBLE.indexOf(health) >= 0, stopped = !q && !checking && !!plug && mustStayOn(plug) && state(plug.onState) === false;
+    return { d: its || plug, plug: plug, its: its, name: name, quiet: q, plugQuiet: plugQuiet, meter: meter, checking: checking,
+             health: health, trouble: trouble, stopped: stopped, byDesign: withMachine(q, must),
+             running: !q && !checking && String(((its || {}).states || {}).cycleState || '').toLowerCase() === 'running',
+             fault: q ? (must ? q.why !== 'disabled' : q.fault) : trouble || stopped, later: !!q && !!q.later && !must };
+  }
+  /* o.byDesign: a plug whose machine is off at the wall and is meant to be.
+     o.grave: a lock, a thing that must stay on, or a window or door that
+     counts: red also when it is only out of reach, whether or not its plugin
+     calls that an error. Nobody can tell how it stands. */
+  function quietRow(d, o, q) {
+    var fault = q.fault && !(o.byDesign && q.why === 'not answering'), later = fault && q.later && !o.grave;
+    var words = !o.byDesign || q.why !== 'not answering' ? q.words
+      : 'Off' + (q.sinceMs ? ' since ' + sinceWords(q.sinceMs, at(o)) : '') + '. Normal when the machine is off.';
+    return rowHtml({ name: nameOf(d, o), words: words, also: o.also, icon: fault ? 'warn' : iconFor(d, o),
+                     fault: fault && !later, later: later, info: o.info && d ? d.id : 0, tag: o.tag, key: keyFor(d, o) });
+  }
+  function keyFor(d, o) { return (o && o.key) || (d ? 'device:' + d.id : ''); }
+
+  /* What it uses, in watts, or null. A plug says it in one of four ways, and a
+     meter in its one reading ("34 W"). */
+  var WATTS = ['powerWatts', 'power', 'curEnergyLevel', 'activePower'];
+  function watts(d) {
+    var s = (d && d.states) || {};
+    for (var i = 0; i < WATTS.length; i++) { var n = parseFloat(s[WATTS[i]]); if (isFinite(n)) return n; }
+    n = parseFloat(d && d.sensorValue != null ? d.sensorValue : s.sensorValue);
+    return isFinite(n) && /\dW$/.test(String(s['sensorValue.ui'] || '').replace(/\s+/g, '')) ? n : null;
+  }
+  function wattWords(w) {
+    var n = Math.round(w);
+    return w <= 0 ? 'nothing' : w < 1 ? 'almost nothing' : n >= 1000 ? (w / 1000).toFixed(2) + ' kW' : n + ' W';
+  }
+
+  /* A thing's name inside a sentence: "the left window", "Alex's lamp", "the
+     Samsung TV". These words take a small letter there. Any other is a person,
+     a make or a word this list has not got, and is left as the house wrote it. */
+  var PLAIN = Object.create(null);
+  ('a an and by for in of off on the to with room rooms kitchen hall hallway landing lounge living dining sitting family bathroom bedroom en suite ' +
+   'ensuite toilet cloakroom shower study office library conservatory sunroom utility laundry garage loft attic cellar basement porch garden patio ' +
+   'terrace deck drive driveway shed greenhouse workshop stairs upstairs downstairs corridor nursery playroom pantry larder cupboard cupboards ' +
+   'undercupboard wardrobe front back side rear left right middle centre top bottom upper lower inner outer corner inside outside indoor outdoor under ' +
+   'over behind beside above below near island worktop counter alcove step steps doorway doorways main small big large little old new spare guest master colour coloured white warm light lights lamp lamps ' +
+   'lantern lanterns bulb bulbs spot spots spotlight spotlights strip strips chandelier uplighter downlight downlights ceiling wall floor table desk ' +
+   'standard bedside headboard reading night picture display cabinet shelf mirror fairy tree string flood floodlight security path kettle toaster oven ' +
+   'hob cooker microwave fridge freezer dishwasher washing machine washer tumble dryer drier iron vacuum dehumidifier humidifier heater fire stove fan ' +
+   'purifier air conditioner boiler pump heating cooling radiator thermostat towel rail blanket electric water cooler coffee maker grinder blender slow ' +
+   'fryer extractor hood printer computer laptop monitor screen speaker speakers soundbar woofer subwoofer amplifier radio television router switch hub ' +
+   'bridge repeater network server storage charger battery car bike plug plugs socket sockets adapter power supply smart test virtual opener door doors ' +
+   'sliding gate window windows skylight blind blinds curtain curtains shutter shutters coat bell doorbell lock locks clock alarm camera sensor contact ' +
+   'motion movement presence person vehicle leak temperature humidity valve fish tank pond aquarium fountain bed chair sofa sink basin bath bar games media')
+    .split(' ').forEach(function (w) { PLAIN[w] = true; });
+  function said(name) {
+    var s = String(name || '').trim().replace(/[A-Za-z][A-Za-z'\u2019]*/g, function (w) { return PLAIN[w.toLowerCase()] ? w.toLowerCase() : w; });
+    return /^the\s/i.test(s) || /^\S+['\u2019]s\b/i.test(s) ? s : 'the ' + s;
+  }
+  function isAre(name) { return /[^su]s$/i.test(String(name || '').trim()) ? 'are' : 'is'; }
+  /* Dimming is a fact of its own: a colour lamp dims too (v2.95.1). */
+  function dims(d) {
+    var c = root.Capabilities && root.Capabilities.loaded ? root.Capabilities.controlFor(d) : null;
+    return c ? c.control === 'dimmer' || c.control === 'color' : /Dimmer/.test((d && d.class) || '');
+  }
+  function hasColours(d) {
+    return d.supportsRGB === true || d.supportsWhiteTemperature === true || d.supportsColor === true;
+  }
+  /* The fire's own line (v3.21.0). Broadlink RF 1.4.0 reads the fire's plug and
+     says whether it is on, whether the heater runs (heavyLoad) and how the last
+     press went (feedbackStatus). Null for every other relay, and for an older
+     plugin. heavyLoad may be the text "False", which is truthy. */
+  function fireWords(d) {
+    var s = d.states || {}, measured = String(s.measuredState == null ? '' : s.measuredState).toLowerCase();
+    if (!measured) return null;
+    var how = String(s.feedbackStatus || ''), w = parseFloat(s.measuredWatts);
+    var using = isFinite(w) ? ', using ' + Math.round(w).toLocaleString('en-GB') + ' W' : '';
+    if (how.indexOf('Waiting for on') === 0) return { words: 'Turning on', waiting: true };
+    if (how.indexOf('Waiting for off') === 0) return { words: 'Turning off', waiting: true };
+    if (how.indexOf('Did not turn') === 0) return { words: 'Did not respond, still ' + (measured === 'on' ? 'on' : 'off'), bad: true };
+    if (measured === 'on') return { words: (isOn(s.heavyLoad) ? 'Heater on' : 'Flame only') + using };
+    if (measured === 'off') return { words: 'Off' };
+    return { words: (isOn(d.onState) ? 'On' : 'Off') + ', not confirmed' };
+  }
+
+  /* "Kettle Plug" is said "Kettle", where that is no other thing's name. */
+  var PLUG_END = /\s+(smart\s+)?(plug|socket)(\s*\([^)]*\))?\s*$/i;
+  function plugless(name) { return String(name || '').replace(PLUG_END, '').trim(); }
+
+  /* Has it a switch at all? A meter and a sensor have an on and an off, or a
+     figure, and nothing to press; nor has a plugin's own status device. */
+  function switches(d) {
+    var c = root.Capabilities && root.Capabilities.loaded ? root.Capabilities.controlFor(d).control : '';
+    return c ? c === 'switch' || c === 'dimmer' || c === 'color'
+             : d.class ? /Relay|Dimmer|SpeedControl/.test(d.class) : typeof d.onState === 'boolean';
+  }
+  function onOff(d, o) {
+    var k = keptFor(d), on = k ? k.on : state(d.onState), pct = dims(d) ? (k && k.level != null ? k.level : levelOf(d)) : NaN;
+    var w = watts(d), fire = fireWords(d) || {};
+    // o.noWatts: the fire's figure is its plug's, and that has a row of its own beside it.
+    var words = o.say != null ? o.say : fire.words ? (o.noWatts ? fire.words.replace(/, using .*$/, '') : fire.words)
+      : on === null ? (w == null || switches(d) ? 'No reading' : 'Using ' + wattWords(w)) : !on ? 'Off'
+      : (pct > 0 ? 'On at ' + pct + '%' : 'On') + (w == null ? '' : ', using ' + wattWords(w));
+    // o.since: { on, at: '9:23pm' }, where the page knows since when it stands so. Not once a press has changed that.
+    var since = o.since && o.say == null && !fire.waiting && !fire.bad && o.since.on === on ? ' since ' + o.since.at : '';
+    if (!on) words += since;
+    return { d: d, on: on === true, name: nameOf(d, o), words: words, waiting: o.say == null && fire.waiting, bad: o.say == null && fire.bad,
+             also: o.also || (since && on ? 'On' + since + '.' : ''), end: o.end, icon: iconFor(d, o), info: o.info ? d.id : 0, key: keyFor(d, o), tag: o.tag,
+             tail: switches(d) ? switchHtml(d, nameOf(d, o), on, o.say == null && fire.waiting) : '' };
+  }
+  /* A light, a plug, a fan, a TV. One with no switch to offer is drawn as what
+     it is: a lock (F-141), a thing that must stay on (F-142), one that cannot
+     be read, one that nobody has looked at yet. */
+  function plainRow(d, o) {
+    if (isLock(d)) return lock(d, o);
+    if (mustStayOn(d)) return always(d, o);
+    var q = quiet(d, at(o));
+    return q ? quietRow(d, o, q) : d.checking ? checkingRow(d, o, iconFor(d, o)) : '';
+  }
+  function checkingRow(d, o, pic) {
+    return rowHtml({ name: nameOf(d, o), words: 'Checking', also: o.also, icon: pic, info: o.info ? d.id : 0, key: keyFor(d, o), tag: o.tag });
+  }
+  function row(d, o) {
+    if (!d) return '';
+    o = o || {};
+    return plainRow(d, o) || rowHtml(onOff(d, o));
+  }
+
+  /* A lamp that dims: its row, then its slider, then its colours. */
+  function lamp(d, o) {
+    if (!d) return '';
+    o = o || {};
+    if (!dims(d)) return row(d, o);
+    var plain = plainRow(d, o);
+    if (plain) return plain;
+    var m = onOff(d, o), id = Number(d.id), wanted = levels[id], k = keptFor(d);
+    var pct = wanted ? wanted.v : k && k.level != null ? k.level : m.on ? levelOf(d) : 0;
+    var blind = !wanted && !k && state(d.onState) === null;
+    if (isNaN(pct)) pct = m.on ? 100 : 0;
+    m.tag = 'div';
+    if (wanted && o.say == null) { m.words = 'Changing'; m.waiting = true; }
+    return '<li class="d-lamp" data-dsh-act-key="' + esc(m.key) + '">' + rowHtml(m) +
+      '<div class="d-dimmer"><input type="range" min="0" max="100" value="' + pct + '" data-id="' + id + '" style="--v:' + pct + '%"' +
+        ' aria-label="' + esc(m.name) + ' brightness" oninput="DashTile.slide(this)" onchange="DashTile.slideCommit(this)">' +
+        '<output class="d-s' + (wanted ? ' d-waiting' : ' d-dim') + '" id="pct-' + id + '" aria-live="off">' + (blind ? '\u2013' : pct + '%') + '</output></div>' +
+      (o.colours === false || (o.colours == null && !hasColours(d)) ? '' : presetsHtml(d, m)) + '</li>';
+  }
+  /* The colours come from the plugin (config.js), and a press sends the
+     colour's key, never its figures. The pair here is for a page beside an
+     older plugin. */
+  function presets() {
+    return (root.INDIGO_CONFIG || {}).colourPresets || {
+      warm: { label: 'Warm white', mode: 'white', whiteTemperature: 2700, brightness: 100 },
+      movie: { label: 'Movie', mode: 'color', redLevel: 100, greenLevel: 35, blueLevel: 8, brightness: 18 }
+    };
+  }
+  /* The end of a button's tag and its words, which it also keeps in bold for its width. */
+  function inBold(words) { return ' data-words="' + esc(words) + '">' + esc(words); }
+  function presetsHtml(d, m) {
+    var all = presets(), k = keptFor(d), chosen = m.on ? (k && k.pick) || standsAt(d, all) : '';
+    return '<div class="d-presets">' + Object.keys(all).map(function (key, i) {
+      return '<button type="button" class="d-btn d-s" aria-pressed="' + (key === chosen) + '" data-id="' + Number(d.id) + '" data-pick="' + i +
+        '" onclick="DashTile.preset(this, ' + i + ')"' + inBold(all[key].label || key) + '</button>';
+    }).join('') + '<button type="button" class="d-btn d-s" data-id="' + Number(d.id) + '" data-pick="more" onclick="openColorPicker(' + Number(d.id) + ')">More colours</button></div>';
+  }
+  /* The preset a lamp stands at, by its own brightness and colour, or ''. Its
+     figures come back a little rounded. */
+  function standsAt(d, all) {
+    var s = d.states || {}, near = function (name, want, by) {
+      var v = parseFloat(d[name] != null ? d[name] : s[name]);
+      return want == null || Math.abs(v - want) <= by;
+    };
+    var white = /temp|white/i.test(String(s.colorMode || (d.supportsRGB ? '' : 'white')));
+    return Object.keys(all).filter(function (key) {
+      var p = all[key];
+      if (p.brightness != null && !(Math.abs(levelOf(d) - p.brightness) <= SLIDE_TOLERANCE)) return false;
+      if (p.whiteTemperature != null) return white && near('whiteTemperature', p.whiteTemperature, 80);
+      return !white && p.redLevel != null && near('redLevel', p.redLevel, 6) && near('greenLevel', p.greenLevel, 6) && near('blueLevel', p.blueLevel, 6);
+    })[0] || '';
+  }
+  /* One request; the plugin does the steps in order and says how each went.
+     Red until the lamp is seen on, at the brightness and in the colour asked for.
+     One that is on and as bright, and has not shown the colour, may round it or
+     may have ignored it: it was sent, and the button is not blue for it. */
+  function preset(el, i) {
+    var all = presets(), name = Object.keys(all)[i], p = all[name], id = Number(el.getAttribute('data-id')), key = keyOf(el);
+    if (!api || !p || !id || !key || busy(key)) return Promise.resolve();
+    dropLevel(id, key);
+    var a = api, one = {}, last = null, asked = function (d) {
+      return state(d.onState) === true && (p.brightness == null || isNaN(levelOf(d)) || Math.abs(levelOf(d) - p.brightness) <= SLIDE_TOLERANCE);
+    };
+    one[name] = p;
+    function looks(d) { return asked(d) && (!tellsIt(d, p) || standsAt(d, one) === name); }
+    return hold(key, undefined, function () {
+      return Promise.resolve().then(function () { return a.applyColour(id, { preset: name }); }).then(function () {
+        return watch(a, id, function (d) { return typeof d.onState === 'boolean'; }, looks, function (d) { last = d; });
+      }).then(function (did) {
+        if (did) keep(id, true, p.brightness, name);
+        else if (did === false && last && asked(last)) { keep(id, true, p.brightness); say(key, 'done', 'Sent', 'Sent'); }
+        else if (did === false) doubt(key, [id], asked, 'No confirmation — check it');
+      }, function (e) { sayFailed(key, e); doubt(key, [id], asked); });
+    }, { pick: i, says: 'Changing' });
+  }
+  function tellsIt(d, p) { return p.whiteTemperature != null ? d.supportsWhiteTemperature : d.supportsRGB; }
+  /* A white or a colour of one's own, from the page's sheet: { whiteTemperature }
+     or the three levels. Its button is red until the lamp shows it; a lamp that
+     has not in four seconds was sent it, and that is all that can be said. */
+  function colour(id, what) {
+    var key = 'device:' + Number(id), a = api, last = null, name = 'colour:' + Number(id);
+    // The sheet hides the row, so nobody saw that a press is still on its way: this
+    // one goes after it, or at once when the page is left (F-129).
+    if (a && going[key] && going[key].over) {
+      var next = function () { return goNow(name); };
+      later(name, TOO_LATE_MS / 2, function () {
+        return going[key] ? a.applyColour(id, what).catch(function (e) { sayFailed(key, e); }) : colour(id, what);
+      }, function () { say(key, 'error', 'Failed \u2014 not sent in time', NOT_SENT); });
+      return going[key].over.then(next, next);
+    }
+    if (!a || !id || busy(key)) return Promise.resolve();
+    return hold(key, undefined, function () {
+      return Promise.resolve().then(function () { return a.applyColour(id, what); }).then(function () {
+        return watch(a, id, function () { return true; }, function (d) { return !!tellsIt(d, what) && standsAt(d, { own: what }) === 'own'; }, function (d) { last = d; });
+      }).then(function (did) {
+        // The page's own list may still have it at the preset it stood at before.
+        if (did && last) keep(id, state(last.onState), isNaN(levelOf(last)) ? undefined : levelOf(last), standsAt(last, presets()) || 'own');
+        else say(key, 'done', 'Sent', 'Sent');
+      }, function (e) { sayFailed(key, e); });
+    }, { pick: 'more', says: 'Changing' });
+  }
+
+  /* ---- things that must stay on ------------------------------------------ */
+  /* A freezer, a router: no switch in any list (F-142). The user chooses them
+     in Settings and config.js brings their ids. */
+  function mustStayOn(d) {
+    var id = Number(d && d.id != null ? d.id : d);
+    return ((root.INDIGO_CONFIG || {}).mustStayOn || []).map(Number).indexOf(id) >= 0;
+  }
+  function always(d, o) {
+    if (!d) return '';
+    o = o || {};
+    var q = quiet(d, at(o)), on = state(d.onState), w = watts(d);
+    if (q) { q.fault = q.why !== 'disabled'; return quietRow(d, { name: o.name, info: o.info, now: o.now, also: 'It must stay on.', icon: o.icon, key: o.key, grave: true }, q); }
+    var off = on === false;
+    return rowHtml({ name: nameOf(d, o), icon: off ? 'warn' : iconFor(d, o), fault: off, info: o.info ? d.id : 0, also: o.also, end: o.end, key: keyFor(d, o),
+      words: off ? 'Off. It must stay on.' : o.say != null ? o.say : 'Must stay on.' + (w == null ? '' : ' Using ' + wattWords(w) + (w <= 0 ? ' now' : '')) });
+  }
+
+  /* ---- locks, doors and windows ------------------------------------------ */
+  /* What counts as a lock: Night check's own rule (a test holds the two to the
+     same answers). lock() has its words from there too. One in a list kept from
+     before has the names of its states and no readings. */
+  function isLock(d) {
+    var typ = String((d && d.deviceTypeId) || ''), st = (d && d.states) || {}, blank = !!(d && d.checking);
+    var says = blank ? 'lockState' in st || 'jammed' in st : st.lockState != null || st.jammed != null;
+    var joined = /lock$/i.test(typ) && !/(?:^|[^a-z])[bc]lock$/i.test(typ);       // never a clock or a block
+    if (!/(?:^|[^A-Za-z])lock|[a-z0-9]Lock|^Lock/.test(typ) && !(joined && says)) return false;
+    return says || blank || typeof (d && d.onState) === 'boolean';
+  }
+  /* Locked or Unlocked, never a switch (F-141). A door that opens from Home has
+     its button there, and the row leads to it. */
+  function lock(d, o) {
+    if (!d) return '';
+    o = o || {};
+    var q = quiet(d, at(o)), name = nameOf(d, o);
+    if (q) { q.fault = q.why !== 'disabled'; return quietRow(d, { name: o.name, icon: 'lock', info: o.info, now: o.now, also: o.also, key: o.key, grave: true }, q); }
+    var r = unsure(o, d) ? { key: '', words: 'checking' } : root.NightCheckView.readLock(d, at(o));
+    var its = ((root.INDIGO_CONFIG || {}).favourites || []).filter(function (f) { return f && f.type === 'door' && Number(f.lockId) === Number(d.id); })[0];
+    return rowHtml({ name: name, words: o.say != null ? o.say : cap(r.words), also: o.also, end: o.end, icon: 'lock', info: o.info ? d.id : 0,
+      key: keyFor(d, o), fault: !!r.key && r.key !== 'locked',
+      tail: its ? '<a class="d-more d-s" href="index.html" aria-label="' + esc(name) + ': its door button is on Home">Door button' + CHEVRON + '</a>' : '' });
+  }
+  function mark24(path, cls) {
+    return '<svg class="dsh-icon' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="' + path + '"/></svg>';
+  }
+  var CHEVRON = mark24('M9.5 5.5L16 12l-6.5 6.5', 'd-go'), MINUS = mark24('M5 12h14'), PLUS = mark24('M5 12h14M12 5v14');
+
+  /* A battery reading worth showing, or null. Nought is none: Zigbee2MQTT
+     Bridge writes it until the sensor first reports. */
+  var LOW_BATTERY = 20;
+  function battery(d) {
+    var s = (d && d.states) || {}, n = parseFloat(s.battery != null ? s.battery : s.trvBattery != null ? s.trvBattery : s.batteryLevel);
+    return isFinite(n) && n > 0 ? Math.round(n) : null;
+  }
+  function nearlyFlat(b) { return 'Battery ' + b + '%. Change it soon.'; }
+  /* A window or a door. Open is a thing to see to, so it is pale red, with the
+     time it was opened where the plugin saw it happen. o.inner: one that Night
+     check does not count, a bathroom or cupboard door: open is said, not red. */
+  function opening(d, o) {
+    if (!d) return '';
+    o = o || {};
+    var now = at(o), q = quiet(d, now), b = battery(d), name = nameOf(d, o);
+    var pic = o.icon || (/window/i.test(name + ' ' + d.name) ? 'window' : 'door');
+    var low = o.end == null && b != null && b <= LOW_BATTERY, end = o.end != null ? o.end : b == null || low ? '' : 'Battery ' + b + '%';
+    if (q) { q.fault = q.fault || (!o.inner && q.why !== 'disabled'); return quietRow(d, { name: o.name, icon: pic, info: o.info, now: now, also: o.also, key: o.key, grave: !o.inner }, q); }
+    var open = state(d.onState), wait = unsure(o, d), words, since;
+    if (wait) words = 'Checking';
+    else if (open === null) words = 'No reading';
+    else if (open) {
+      since = root.DashUI.openFor ? root.DashUI.openFor(d.id, now) : null;
+      words = 'Open' + (since == null ? '' : ' since ' + sinceWords(now - since, now));
+    } else {
+      var heard = lastSeen(d);
+      words = 'Shut' + (heard ? '. Heard ' + agoWords(now - heard) : '');
+    }
+    return rowHtml({ name: name, words: o.say != null ? o.say : words, also: o.also, end: end, low: low ? nearlyFlat(b) : '', icon: pic, info: o.info ? d.id : 0,
+                     key: keyFor(d, o), fault: !wait && (open === null || open && !o.inner), lively: open });
+  }
+
+  /* ---- sensors ------------------------------------------------------------ */
+  /* What a sensor sees, in words. The Floor plan's own rule for its kind
+     (FloorPlanView.sensorKind), so that a page and the plan agree. */
+  function seesWords(d) {
+    var fp = root.FloorPlanView, what = (d.name || '') + ' ' + (d.deviceTypeId || '');
+    var kind = fp && fp.sensorKind ? fp.sensorKind(d) : /\b(water|leak)\b/i.test(d.name || '') ? 'wet' : isContact(d) ? 'open' : 'move';
+    if (kind === 'wet') return { on: 'Wet', off: 'Dry', bad: true, icon: 'drop' };
+    if (kind === 'open') return { opening: true };
+    if (/\bdoorbell( (press(ed)?|button|ring))?$/i.test(d.name || '')) return { on: 'Pressed', off: 'Not pressed', icon: 'bell' };
+    if (/motion|movement|presence|occupancy|\bpir\b|person|people|human|vehicle|\bcar\b|animal|\bpet\b/i.test(what)) {
+      return { on: 'Movement', off: 'No movement', icon: 'person', moves: true };
+    }
+    return { on: 'Set off', off: 'Clear', icon: 'bell' };
+  }
+  /* Its air: { t, h }, or null. Not from one whose measuring is switched off,
+     nor the 0 degrees and 0% the bridge writes before the first report. */
+  function airOff(s) { return 'tempAndHumiditySampling' in s && /^(false|off|none|null|)$/i.test(String(s.tempAndHumiditySampling)); }
+  function air(d) {
+    var s = d.states || {}, t = parseFloat(s.temperature), h = parseFloat(s.humidity);
+    if (airOff(s) || !isFinite(t) || (t === 0 && h === 0)) return null;
+    return { t: t, h: isFinite(h) ? h : null };
+  }
+  /* There for its figure alone, as a light meter is: it has no on and off, so
+     that it says neither is no fault. */
+  function gauge(d) { return typeof d.onState !== 'boolean' && d.supportsOnState === false; }
+  /* The same for one in a room's list of sensors, whether or not it says on or
+     off. Not so a leak sensor, or a window's or a door's own: those send a
+     temperature or their battery's voltage beside what they see. */
+  function forFigures(d) {
+    var s = d.states || {};
+    if (gauge(d)) return true;
+    if (!isFinite(parseFloat(s.temperature)) && !isFinite(parseFloat(s.voltage))) return false;
+    return typeof d.onState !== 'boolean' || !(isContact(d) || /\bleak\b/i.test(d.name || '') || /leak|flood|water/i.test(d.deviceTypeId || ''));
+  }
+  /* o.measures: a sensor that is there for what it measures, not for what it
+     sees: the list of a room's temperature sensors. Left out, one that has no
+     on and off, and has a temperature or a voltage, is one. */
+  function sensor(d, o) {
+    if (!d) return '';
+    o = o || {};
+    var now = at(o), q = quiet(d, now), sees = seesWords(d), s = d.states || {}, a = air(d), volt = parseFloat(s.voltage);
+    var measures = o.measures != null ? o.measures : !sees.opening && (a || isFinite(volt)) && typeof d.onState !== 'boolean'
+      && (d.supportsOnState === false || (!sees.moves && !sees.bad));
+    if (sees.opening && !measures) return opening(d, o);
+    var pic = o.icon || (!measures ? sees.icon : a || !isFinite(volt) ? 'thermo' : 'battery');
+    if (q) return quietRow(d, { name: o.name, icon: pic, info: o.info, now: now, also: o.also, key: o.key }, q);
+    if (d.checking) return checkingRow(d, o, pic);            // one named after a door
+    var on = state(d.onState), b = battery(d), heard = lastSeen(d), old = measures && heard != null && now - heard > TRV_STALE_MS;
+    var words = measures ? (old ? 'Not heard from since ' + sinceWords(heard, now) : '') : on === null ? 'No reading' : on ? sees.on : sees.off;
+    // One that is there for what it sees may have nothing to report for hours, so its silence is no fault. It is said, and its old air is not shown.
+    if (!measures && heard != null && now - heard > TRV_STALE_MS) { words += '. Heard ' + agoWords(now - heard); a = null; }
+    var bat = b == null ? '' : 'Battery ' + b + '%', low = b != null && b <= LOW_BATTERY;
+    if (bat && !low) words += (words ? '. ' : '') + bat;
+    var end = o.end != null ? o.end : a ? [temp.say(a.t), a.h == null ? null : Math.round(a.h) + '%']
+            : !measures ? '' : isFinite(volt) ? [s['voltage.ui'] || volt.toFixed(2) + ' V', null]
+            : gauge(d) && !old && (s['sensorValue.ui'] || d.displayStateValUi) ? [String(s['sensorValue.ui'] || d.displayStateValUi), null] : '';
+    return rowHtml({ name: nameOf(d, o), words: o.say != null ? o.say : words, also: o.also, end: end, icon: pic, info: o.info ? d.id : 0, key: keyFor(d, o),
+      low: o.say == null && low ? nearlyFlat(b) : '', fault: old || (!measures && ((on && sees.bad) || on === null)), lively: !measures && on === true });
+  }
+
+  /* ---- a door that opens from here --------------------------------------- */
+  /* cfg is the room's own entry (rooms.json), of either kind, or a door
+     favourite of Home's:
+     deviceId     a door with a device of its own, which says closed, opening,
+                  open or stuck, and an action for each way;
+     lockId       a front door: its contact, its lock, and one action that opens;
+     pulseRelay   a plain relay: one timed press made by the plugin (F-116). */
+  function readDoor(cfg, get, now) {
+    var A = root.DashAction;
+    var out = { state: '', intent: null, moving: false, bad: false }, q, t;
+    if (cfg.deviceId || cfg.lockId) {
+      var id = Number(cfg.deviceId || cfg.id), d = get(id), s = (d && d.states) || {};
+      q = quiet(d, now) || (cfg.lockId ? quiet(get(cfg.lockId), now) : null);
+      out.key = 'door:' + (cfg.lockId ? id : 'dev:' + id);
+      out.set = !!(cfg.openAction || cfg.closeAction);
+      if (q) { out.words = q.words; out.bad = q.why !== 'disabled'; return out; }
+      t = cfg.lockId ? A.lockTile(s[cfg.state || 'onOffState'], (get(cfg.lockId).states || {}).onOffState)
+                     : A.doorTileRemembered(id, s[cfg.state || 'doorState'], s[cfg.directionState || 'direction']);
+      out.intent = t.intent;
+      out.action = Number(t.intent === 'open' ? cfg.openAction : t.intent === 'close' ? cfg.closeAction : 0) || 0;
+      out.moving = /^(opening|closing|moving)$/.test(t.key);
+      out.bad = !out.moving && t.key !== 'closed';
+      out.words = t.key === 'unknown' ? 'No reading' : t.key === 'stuck' ? 'Stuck part way. Check it.' : t.label.replace(/…$/, '');
+      return out;
+    }
+    var c = get(cfg.statusContactId), on = c && !quiet(c, now) ? state(c.onState) : null, relay = Number(cfg.pulseRelay) || 0;
+    out.key = 'door:relay:' + (relay || Number(cfg.statusContactId) || 0);
+    out.set = !!relay;
+    out.relay = relay;
+    out.contact = on === null ? 0 : Number(cfg.statusContactId);
+    out.open = on === null ? null : on === !!cfg.openWhenContactOnState;
+    out.words = on !== null ? (out.open ? 'Open' : 'Shut') : c ? (quiet(c, now) || { words: 'No reading' }).words : 'No sensor says if it is open';
+    out.bad = out.open === true || (!!c && c.enabled !== false && on === null);
+    out.intent = on === null ? 'press' : out.open ? 'close' : 'open';
+    q = relay ? quiet(get(relay), now) : null;
+    if (q) { out.intent = null; out.also = 'Its opener: ' + q.words.charAt(0).toLowerCase() + q.words.slice(1) + '.'; }
+    return out;
+  }
+  function door(cfg, byId, o) {
+    o = o || {};
+    if (!cfg) return '';
+    var get = function (id) { return id && byId ? byId[id] || (typeof byId.get === 'function' && byId.get(Number(id))) || null : null; };
+    var now = at(o), r = readDoor(cfg, get, now), its = cfg.deviceId || cfg.lockId ? get(cfg.deviceId || cfg.id) : null;
+    var wait = unsure(o, its || get(cfg.statusContactId)) || !!cfg.lockId && unsure(o, get(cfg.lockId));
+    var name = o.name != null ? o.name : cfg.label || (its && its.name) || 'Door';
+    var does = r.intent === 'press' ? 'Open or close' : r.intent === 'close' || (r.moving && /clos/i.test(r.words)) ? 'Close' : 'Open';
+    var can = !wait && !r.moving && r.set && r.intent && (r.relay || r.action);
+    var button = !can && !r.moving ? '' : '<button type="button" class="d-btn' + (r.moving ? ' d-waiting" aria-busy="true" disabled' : '"') +
+      ' data-act data-title="' + esc(name) + '"' + (r.action ? ' data-action="' + r.action + '"' : '') +
+      (r.relay ? ' data-relay="' + r.relay + '" data-contact="' + (r.contact || 0) + '" data-open-on="' + (cfg.openWhenContactOnState ? 1 : 0) +
+                 '" data-open="' + (r.open === null ? '' : r.open ? 1 : 0) + '" data-room="' + esc(o.room || '') + '"' : '') +
+      ' aria-label="' + esc(does + ' ' + name) + '" onclick="DashTile.pressDoor(this)"' + inBold(does) + '</button>';
+    return rowHtml({ name: name, words: wait ? 'Checking' : r.words, waiting: !wait && r.moving, fault: !wait && r.bad,
+      also: o.also || r.also || (r.set ? '' : 'It cannot be opened from here: no opener is set up.'),
+      icon: o.icon || (/garage/i.test(name) ? 'garage' : cfg.lockId ? 'lock' : 'door'), info: o.info ? cfg.deviceId || cfg.statusContactId || cfg.id : 0, key: r.key, tail: button });
+  }
+  function pressDoor(el) {
+    var A = root.DashAction, key = keyOf(el), num = function (n) { return Number(el.getAttribute('data-' + n)) || 0; };
+    if (!api || !A || !key || busy(key)) return Promise.resolve(false);
+    var a = api, action = num('action'), relay = num('relay'), title = el.getAttribute('data-title') || 'Door', spec;
+    if (action) {
+      spec = A.watchSpec(action);
+      return A.run({ api: a, key: key, actionId: action, title: title, spec: spec ? Object.assign({}, spec, { theme: 'door', holdDone: 0 }) : null });
+    }
+    if (!relay) return Promise.resolve(false);
+    var contact = num('contact'), open = el.getAttribute('data-open'), reply = null, turned = null;
+    if (contact && open !== '') {
+      var opens = open !== '1', moves = opens ? 'Opening…' : 'Closing…';        // a press turns it about
+      turned = opens === (el.getAttribute('data-open-on') === '1');             // what its contact then says
+      spec = { timeoutSec: 45, holdDone: 0, theme: 'door', sendingText: moves, workingText: moves, timeoutText: 'No confirmation — check the door',
+        rules: [{ when: [{ id: contact, state: 'onState', is: turned }], phase: 'done', text: opens ? 'Open' : 'Shut' },
+                { when: [], phase: 'working', text: moves }] };
+    }
+    return A.run({ api: a, key: key, title: title, spec: spec, sentText: 'Pressed', exec: function () {
+      return Promise.resolve(a.gateAny ? a.gateAny([relay]) : null).then(function () {
+        return root.DashUI.message('pulseRelay', { deviceId: relay, room: el.getAttribute('data-room') || '' }, { keepalive: true });
+      }).then(function (r) { reply = r; }, function (e) {
+        // Only the answer may have been lost: then the gate moves all the same.
+        if (e && !e.status && e.sent !== false && !/PIN|^Guest/.test(e.message || '')) e.row = 'No answer from the house, so it may not have been done.';
+        throw e;
+      });
+    } }).then(function (sent) {
+      if (sent && reply) follow(key, relay, reply);
+      if (!sent && turned !== null) doubt(key, [contact], isAsked(turned));     // seen to move, it takes the words away
+      return sent;
+    });
+  }
+  /* The plugin times the press, so it alone knows whether the relay went on and
+     off again. Asked each second until it says; what went wrong stands for a
+     minute, since a relay left on is not to be missed. */
+  function follow(key, relay, press) {
+    var until = Date.now() + (Number(press.ms) || 1500) + TOO_LATE_MS;
+    function again() { if (Date.now() < until) root.setTimeout(ask, 1000); }
+    function ask() {
+      return root.DashUI.message('pulseState', { deviceId: relay }).then(function (r) {
+        if (!r || (press.press != null && r.press !== press.press)) return;       // a later press has its own
+        if (r.state === 'failed') root.DashAction.note(key, 'error', 'Failed — check the door', { row: r.error || 'Failed: check the door', over: true, ms: 60000 });
+        else if (r.state === 'working') again();
+      }, again);
+    }
+    again();
+  }
+
+  /* ---- one button for several things -------------------------------------- */
+  /* It says what it will do, and does what it said: "All off" while any of them
+     is on (F-112). send: every id the command goes to. look: the devices that
+     decide the words and are read back. openLoop: ids whose state is only what
+     was last sent, which decide nothing. want and label: for a button that
+     always does the one thing. off: its words for "All off". icon: a mark in
+     front of them. Nothing that must stay on is ever sent off. */
+  function bulk(o) {
+    var blind = (o.openLoop || []).map(Number), now = at(o);
+    var look = (o.look || []).filter(function (d) { return d && !quiet(d, now) && blind.indexOf(Number(d.id)) < 0; });
+    var want = o.want != null ? !!o.want : !look.some(function (d) { var k = keptFor(d); return k ? k.on : isOn(d.onState); });
+    var ids = (o.send || []).map(Number).filter(function (id) { return id && (want || !mustStayOn(id)); });
+    if (!ids.length) return '';
+    return '<span class="d-bulk" data-dsh-act-key="' + esc(o.key) + '"><span class="d-s d-note"></span>' +
+      '<button type="button" class="d-btn" data-act data-send="' + ids.join(',') + '" data-want="' + (want ? 1 : 0) + '" data-look="' +
+      look.map(function (d) { return Number(d.id); }).filter(function (id) { return ids.indexOf(id) >= 0; }).join(',') +
+      '" onclick="DashTile.sendBulk(this)"' + (o.icon ? '>' + icon(o.icon) + '<span' : '') + inBold(o.label || (want ? 'All on' : o.off || 'All off')) +
+      (o.icon ? '</span>' : '') + '</button></span>';
+  }
+  function sendBulk(el) {
+    var key = keyOf(el), want = el.getAttribute('data-want') === '1';
+    var list = function (n) { return (el.getAttribute('data-' + n) || '').split(',').map(Number).filter(Boolean); };
+    var ids = list('send'), look = list('look'), a = api;
+    if (!a || !key || !ids.length || busy(key)) return Promise.resolve();
+    return hold(key, undefined, function () {
+      // Asked once whether this browser may switch them: a guest is told once and the PIN is
+      // asked for once, not once a lamp, and a PIN that is not given sends nothing.
+      return Promise.resolve(a.gateAny ? a.gateAny(ids) : null).then(function () {
+        return Promise.all(ids.map(function (id) {
+          return Promise.resolve().then(function () { return command(a, id, want); }).then(function () { return null; }, function (e) { return e || 'no answer'; });
+        }));
+      }).then(function (went) {
+        var bad = went.filter(Boolean), n = bad.length;
+        if (n === ids.length) { sayFailed(key, bad[0]); return undefined; }
+        if (n) say(key, 'error', n + ' of ' + ids.length + ' failed');
+        return allShown(a, key, look.filter(function (id) { return !went[ids.indexOf(id)]; }), want, n);
+      }, function (e) { sayFailed(key, e); });
+    });
   }
 
   root.DashTile = {
@@ -694,18 +1747,54 @@
     unknownReason: unknownReason,
     silentHours: silentHours,
     isContact: isContact,
-    toggle: toggle,
     pressDevice: pressDevice,
     hold: hold,
     allShown: allShown,
+    lately: lately,
+    keep: keep,
     stillGoing: stillGoing,
     slide: slide,
     slideCommit: slideCommit,
+    reading: reading,
+    seen: seen,
+    quiet: quiet,
+    withMachine: withMachine,
+    appliance: appliance,
+    keepsCold: keepsCold,
+    makesSound: makesSound,
+    gauge: gauge,
+    forFigures: forFigures,
+    row: row,
+    lamp: lamp,
+    radiator: radiator,
+    inRoom: inRoom,
+    opening: opening,
+    sensor: sensor,
+    sees: seesWords,
+    air: air,
+    lock: lock,
+    isLock: isLock,
+    door: door,
+    always: always,
+    mustStayOn: mustStayOn,
+    line: line,
+    bulk: bulk,
+    flip: flip,
+    preset: preset,
+    colour: colour,
+    pressDoor: pressDoor,
+    sendBulk: sendBulk,
+    watts: watts,
+    battery: battery,
+    temp: temp,
+    words: { since: sinceWords, at: atWords, until: untilWords, ago: agoWords, clock: clockWords, watts: wattWords, said: said, isAre: isAre, plugless: plugless },
     zone: {
-      render: renderZone,
       bump: bump,
       setHolds: setHolds,
-      holdText: holdText,
+      setStatus: setStatus,
+      meant: meant, cools: cools, cooling: cooling,
+      after: planAfter,
+      calling: heating,
       clockWords: clockWords,
       currentTemp: currentTemp,
       setpoint: setpoint,
@@ -715,7 +1804,11 @@
       tempSeen: tempSeen,
       notLive: notLiveReason,
       stale: stale,
+      unmeasured: unmeasured,
+      named: zoneNamed,
       knowsDemand: knowsDemand,
+      week: weekOf,
+      valve: isValve,
       NOTE_KEEP_MS: NOTE_KEEP_MS,
       TRV_STALE_MS: TRV_STALE_MS,
       SETPOINT_MIN: SETPOINT_MIN,

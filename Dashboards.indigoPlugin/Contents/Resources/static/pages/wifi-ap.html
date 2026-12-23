@@ -288,20 +288,21 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             <pre class="raw-json" id="raw-json" hidden></pre>
         </div>`;
 
+        _ap = d;
         show(html, DashUI.recordText(d));
     }
     // Drawn again only when it differs; the raw view stays open, and the
     // keyboard keeps its place (F-203).
-    let _drawn = "";
+    let _drawn = "", _ap = null;
     function show(html, raw) {
         if (html + raw === _drawn) return;
         const at = document.activeElement, back = at && at.id === "raw-toggle-btn";
-        const wasOpen = !(document.getElementById("raw-json") || {hidden: true}).hidden;
+        const was = document.getElementById("raw-json"), wasOpen = !!was && !was.hidden;
         document.getElementById("content").innerHTML = html;
         _drawn = html + raw;
         const rawEl = document.getElementById("raw-json");
         if (!rawEl) return;
-        rawEl.textContent = raw;
+        rawEl.textContent = wasOpen ? was.textContent : raw;       // open, it is read again, and stands until then
         if (wasOpen) toggleRaw();
         if (back) document.getElementById("raw-toggle-btn").focus({ preventScroll: true });
     }
@@ -373,10 +374,12 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         raw.hidden = !raw.hidden;
         btn.textContent = raw.hidden ? "Show it as raw JSON" : "Hide the raw JSON";
         btn.setAttribute("aria-expanded", String(!raw.hidden));
+        if (!raw.hidden) DashUI.wholeRecord(raw, indigo, _ap);
     }
     </script>
 
 <script src="a11y.js"></script>
     <script src="standalone-nav.js"></script>
+<i id="whole" hidden></i>
 </body>
 </html>

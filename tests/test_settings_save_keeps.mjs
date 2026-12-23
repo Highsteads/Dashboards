@@ -25,11 +25,13 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { openRoom } from "./lib/room_house.mjs";
+import { relay, sensor } from "./lib/controls.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
 const src = fs.readFileSync(path.join(PAGES, "settings.html"), "utf8");
-const room = fs.readFileSync(path.join(PAGES, "room.html"), "utf8");
+const doors = fs.readFileSync(path.join(PAGES, "..", "..", "..", "Server Plugin", "doors_mixin.py"), "utf8");
 
 function extractFn(s, name) {
     const start = s.search(new RegExp("function\\s+" + name + "\\s*\\("));
@@ -55,10 +57,13 @@ const doorRow = (stored, f) => ({ dataset: { orig: JSON.stringify(stored) }, que
     ".d-label": { value: f.label }, ".d-relays": { value: f.relays }, ".d-pulse": { value: f.pulse },
     ".d-contact": { value: f.contact }, ".d-openon": { checked: f.openOn } }[sel] || null) });
 const BARE = { label: "Side Gate", relayIds: [11], statusContactId: 33 };
-check("the form shows the room page's own pulse default",
-      /door\.pulseMs \|\| 1500/.test(src) && /door\.pulseMs \|\| 1500/.test(room));
-check("and ticks 'on means open' only where it was stored so, as the room page reads it",
-      /door\.openWhenContactOnState === true \? "checked"/.test(src) && /!!door\.openWhenContactOnState/.test(room));
+// The plugin has timed the pulse since 3.110.0, and a door's row reads the sensor.
+check("the form shows the plugin's own pulse default",
+      /door\.pulseMs \|\| 1500/.test(src) && /^    PULSE_MS\s*=\s*1500\b/m.test(doors));
+const says = async (stored, on) => (await openRoom({ doors: [{ ...BARE, pulseRelay: 11, ...stored }] }, [relay(11, "Side Gate Opener", false), sensor(33, "Side Gate Sensor", on)])).one("#g-openings .d-state").words;
+check("and ticks 'on means open' only where it was stored so", /door\.openWhenContactOnState === true \? "checked"/.test(src));
+checkEq("as a room's page reads it", [await says({}, true), await says({}, false), await says({ openWhenContactOnState: true }, true), await says({ openWhenContactOnState: true }, false)],
+        ["Shut", "Open", "Open", "Shut"]);
 checkEq("an unchanged row saves the door as it was stored",
         run("doorFromRow(r)", { r: doorRow(BARE, { label: "Side Gate", relays: "11", pulse: "1500", contact: "33", openOn: false }) }), BARE);
 checkEq("a key this page has never heard of survives",

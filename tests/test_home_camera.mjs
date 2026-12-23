@@ -68,6 +68,32 @@ console.log("\nin its place on every width");
     checkEq("then Coming up, then Power now", column.slice(0, 3), ["peek", "s-coming", "s-power"]);
 }
 
+console.log("\nthe parts stand in the page in the order the eye meets them");
+{
+    // What the sheet draws on a phone and on a tablet (test_home_page.mjs reads its `order`), and the two columns.
+    const PHONE  = ["peek", "favourites", "card-battery", "card-money", "s-power", "s-coming", "s-rooms", "s-cams", "charger-row", "s-weather", "s-earlier"];
+    const TABLET = ["peek", "card-battery", "card-money", "favourites", "s-power", "s-coming", "s-rooms", "s-cams", "charger-row", "s-weather", "s-earlier"];
+    const WIDE   = ["card-battery", "card-money", "favourites", "s-rooms", "s-cams", "s-earlier", "peek", "s-coming", "s-power", "charger-row", "s-weather"];
+    const order = page => { const out = []; const walk = el => { for (const c of el.children) { if (WIDE.includes(c.id)) out.push(c.id); else walk(c); } }; walk(page.el("page")); return out; };
+    const at = {};
+    for (const width of [320, 390, 699, 700, 820, 959, 960, 1440, 2560]) at[width] = order(await home({ width })).join();
+    checkEq("a phone's order", [at[320], at[390], at[699]], Array(3).fill(PHONE.join()));
+    checkEq("a tablet's, held upright", [at[700], at[820], at[959]], Array(3).fill(TABLET.join()));
+    checkEq("two columns, one after the other", [at[960], at[1440], at[2560]], Array(3).fill(WIDE.join()));
+
+    // Turned over and over, each place is found again, and what is in its place is not touched.
+    const page = await home({ width: 390 });
+    const turned = [1024, 820, 390, 1440, 390, 820, 1024].map(w => { page.resize(w); return order(page).join() === (w < 700 ? PHONE : w < 960 ? TABLET : WIDE).join(); });
+    checkEq("turned again and again", turned, Array(7).fill(true));
+    let moves = 0;
+    const put = page.el("favourites").constructor.prototype.insertBefore;
+    page.el("favourites").constructor.prototype.insertBefore = function (...a) { moves++; return put.apply(this, a); };
+    page.run("placeParts(); placeParts()"); page.resize(1100); page.run("placeParts()");
+    page.el("favourites").constructor.prototype.insertBefore = put;
+    checkEq("a part in its place is left alone", moves, 0);
+    check("the cameras stay where they are, whatever is moved", (() => { const c = page.el("s-cams"), p = c.parentNode; page.resize(390); const same = c.parentNode === p; page.resize(1024); return same && c.parentNode === p; })());
+}
+
 // The page's own rules for the two places, by the width they hold at.
 const own = (pageSource().match(/<style>([\s\S]*?)<\/style>/) || [])[1].replace(/\/\*[\s\S]*?\*\//g, "");
 const blocks = pageSource("dashboards-blocks.css").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -107,11 +133,11 @@ console.log("\nwhole, and never in the way of the press");
     check("shown at every width", sizes.every(w => rules(own, "#peek", w).display === "block") && !/#peek[^{]*\{[^}]*display:\s*none/.test(own));
     checkEq("nothing in the box takes the press from the link", sizes.map(w => rules(own, kids, w)["pointer-events"]).filter(v => v !== "none"), []);
     check("two equal columns from 960 px", rules(own, "#home > .d-stack", 1024)["grid-column"] === "span 6" && rules(own, "#home > .d-stack", 959)["grid-column"] === undefined);
-    checkEq("favourites three across at every width", sizes.map(w => rules(own, "#home .d-tiles", w)["grid-template-columns"]).filter(v => v !== "repeat(3, minmax(0, 1fr))"), []);
+    checkEq("favourites three across at every width", sizes.map(w => rules(own, "#favourites .d-tiles", w)["grid-template-columns"]).filter(v => v !== "repeat(3, minmax(0, 1fr))"), []);
     checkEq("on a phone the two lists of them are as far apart as their rows", [390, 820].map(w => rules(own, ".d-tiles + .d-tiles", w).margin), ["0", undefined]);
     // The shared sheet hyphenates a tile's words on a phone, for a long name. Safari then wrote "18.7\u00b0, move-ment".
     checkEq("where only a long word of what a tile says may be hyphenated, in either engine",
-            [390, 320].map(w => { const r = rules(own, "#home .d-state", w); return [r["hyphenate-limit-chars"], r["-webkit-hyphenate-limit-before"]]; }), [["10", "7"], ["10", "7"]]);
+            [390, 320].map(w => { const r = rules(own, "#page .d-state", w); return [r["hyphenate-limit-chars"], r["-webkit-hyphenate-limit-before"]]; }), [["10", "7"], ["10", "7"]]);
     check("on a touch screen a line that opens is no taller than the others",
           /@media \(pointer: coarse\) \{[^@]*\.d-when details summary \{ padding: 13px 0; margin: -13px 0; \}/.test(own));
     checkEq("a last word is not left on a line alone, where the browser can help it; Safari gave the money card a fifth line for it",

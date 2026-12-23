@@ -4,12 +4,12 @@
 //              spec extensions that carry the design: theme:"door" (blue
 //              in-flight veil class) and holdDone:0 (a confirmed press clears
 //              its veil AT ONCE, because the tile's own colour turning red
-//              "Open" or white "Closed" IS the confirmation).
+//              "Open" or white "Shut" IS the confirmation).
 //
 //              THE RULES THAT MATTER MOST
 //              1. An absent or unrecognised doorState is UNKNOWN — the tile
 //                 shows a dash and refuses presses. A device missing from the
-//                 poll must never render as a confident "Closed" (the
+//                 poll must never render as a confident "Shut" (the
 //                 absent-state-is-never-a-match rule, pointed at a tile).
 //              2. Moving is display-only (intent null) — pulsing an opener
 //                 mid-travel stops or reverses it unpredictably.
@@ -155,7 +155,7 @@ const dt = (state, last, dir) => DA.doorTile(state, last, dir);
 
 console.log("\n== doorTile: the settled states ==");
 check("closed -> white tile, press opens",
-    dt("closed"), { key: "closed", label: "Closed", intent: "open" });
+    dt("closed"), { key: "closed", label: "Shut", intent: "open" });
 check("open -> red tile, press closes",
     dt("open"), { key: "open", label: "Open", intent: "close" });
 
@@ -185,7 +185,7 @@ check("direction none falls back to the memory",
 check("direction none and no memory -> neutral",
     dt("moving", undefined, "none"), { key: "moving", label: "Moving…", intent: null });
 check("a direction never changes a settled door",
-    dt("closed", undefined, "opening"), { key: "closed", label: "Closed", intent: "open" });
+    dt("closed", undefined, "opening"), { key: "closed", label: "Shut", intent: "open" });
 check("remembered form passes the direction through",
     DA.doorTileRemembered(991, "moving", "closing"), { key: "closing", label: "Closing…", intent: null });
 
@@ -207,7 +207,7 @@ check("an unrecognised value is never guessed at",
 
 console.log("\n== doorTile: v2-API string variance ==");
 check("case and whitespace tolerated",
-    dt("  Closed "), { key: "closed", label: "Closed", intent: "open" });
+    dt("  Closed "), { key: "closed", label: "Shut", intent: "open" });
 check("OPEN uppercase",
     dt("OPEN"), { key: "open", label: "Open", intent: "close" });
 

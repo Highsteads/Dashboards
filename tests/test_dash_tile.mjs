@@ -1,19 +1,25 @@
 // Filename:    test_dash_tile.mjs
-// Description: One tile system (v3.37.0). Runs the shipped dashboards-controls.js
-//              with the real dashboards-action.js reader and checks: one on/off
-//              rule, the toggle confirmed from the device, the heating zone
-//              tile (the room page's old copy missed the heater flag in the
-//              states and never read a setpoint back), and that the pages no
-//              longer carry their own copies of any of it.
-// Author:      CliveS & Claude Opus 5.5
-// Date:        23-09-2026
-// Version:     1.1 (v3.41.0: the hub's device press, one door memory, reading tiles)
+// Description: What the shared controls do behind what they draw. Runs the
+//              shipped dashboards-controls.js with the real dashboards-action.js
+//              reader and checks: one on/off rule; when a radiator is calling
+//              for heat (the room page's old copy missed the heater flag in the
+//              states), and that its new setting is read back from it; that a
+//              favourite of Home's and a slider are confirmed from the device;
+//              several devices behind one press; and that the pages carry no
+//              copies of any of it. What is drawn is held by
+//              test_control_rows.mjs and test_radiator_card.mjs, a row's switch
+//              by test_control_press.mjs.
+// Author:      CliveS & Claude Opus 5.6
+// Date:        23-12-2026
+// Version:     1.2 (a setting is pressed on the card the pages draw, in the
+//              stand-in page of lib/controls.mjs; the tile it was pressed on has gone)
 
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
-import { check, checkEq, done } from "./lib/check.mjs";
+import { check, checkEq, checkIs, done } from "./lib/check.mjs";
+import { MIN, openControls, radiator } from "./lib/controls.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -22,12 +28,11 @@ const read = f => fs.readFileSync(path.join(PAGES, f), "utf8");
 // the page's own rounding, taken from dashboards-ui.js
 const deg = vm.runInNewContext("(" + read("dashboards-ui.js").match(/  function deg\(v, places\) \{[\s\S]*?\n  \}/)[0] + ")");
 const timers = [];
-const els = {};
 const box = {
     console, Date, Promise, Math, JSON, String, Number, parseFloat, parseInt, isFinite, isNaN,
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
     clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
-    document: { getElementById: id => els[id] || null, createElement: () => ({ style: {}, setAttribute() {}, removeAttribute() {}, appendChild() {}, remove() {}, querySelector: () => null, classList: classes([]) }),
+    document: { getElementById: () => null, createElement: () => ({ style: {}, setAttribute() {}, removeAttribute() {}, appendChild() {}, remove() {}, querySelector: () => null, classList: classes([]) }),
                 head: { appendChild() {} }, querySelectorAll: () => drawn },
     DashUI: { esc: s => String(s == null ? "" : s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), ago: () => "5m", deg },
     DashIcons: { svg: n => `<svg data-n="${n}"></svg>` },
@@ -43,12 +48,6 @@ const host = (key, inner) => { const el = Object.assign({ getAttribute: a => (a 
     classList: classes([]), querySelector: () => null }, inner); drawn.push(el); return el; };
 function classes(list) { const cls = new Set(list); return { cls, contains: c => cls.has(c), add: (...c) => c.forEach(x => cls.add(x)), remove: (...c) => c.forEach(x => cls.delete(x)),
     toggle: (c, f) => { const on = f === undefined ? !cls.has(c) : f; if (on) cls.add(c); else cls.delete(c); return on; } }; }
-/* A switch in its row, as room.html and active.html draw one. */
-function mkSwitch(id, checked) {
-    const box = { classList: classes([]) }, el = { dataset: { id: String(id) }, checked, disabled: false, closest: () => box, box };
-    host("device:" + id, { querySelector: s => (s === ".toggle input" ? el : null) });
-    return el;
-}
 const mkTile = (id, on) => { const st = { textContent: on ? "On" : "Off" }, list = classes(on ? ["on"] : []);
     return host("device:" + id, { isConnected: true, st, cls: list.cls, classList: list, querySelector: s => (s === ".fav-state" ? st : null) }); };
 const T = box.DashTile;
@@ -65,66 +64,6 @@ checkEq("but state() says it cannot tell", T.state(undefined), null);
 checkEq("and says so for rubbish too", T.state("maybe"), null);
 checkEq("it is DashAction's reader, not a second copy", T.state("yes"), box.DashAction.truthy("yes"));
 
-console.log("\na toggle is confirmed from the device");
-{
-    const notes = [];
-    box.DashAction.note = (k, ph, txt) => notes.push([k, ph, txt]);
-    let deviceOn = false;
-    T.bind({ turnOn: async () => {}, turnOff: async () => {}, getDevice: async () => ({ onState: deviceOn }) });
-    const waiting = e => e.box.classList.contains("waiting");
-    const el = mkSwitch(7, true);
-    let p = T.toggle(el);
-    check("the switch is red while it sends", waiting(el) && el.checked === true);
-    check("and keeps the keyboard's place", el.disabled === false);
-    await flush(); await p;
-    check("the device did not follow, so the switch goes back", el.checked === false);
-    check("and says so on the tile", notes.some(n => n[0] === "device:7" && n[1] === "timeout"));
-    check("and is no longer red", !waiting(el));
-    notes.length = 0; deviceOn = true;
-    const el2 = mkSwitch(8, true);
-    p = T.toggle(el2); await flush(); await p;
-    check("a device that did follow is left alone", el2.checked === true && !waiting(el2) && !notes.length);
-    T.bind({ turnOn: async () => { throw new Error("no"); }, turnOff: async () => { throw new Error("no"); }, getDevice: async () => ({}) });
-    const el3 = mkSwitch(9, true);
-    p = T.toggle(el3); await settle();
-    check("a failed send puts the switch back at once", el3.checked === false && !waiting(el3) && timers.length === 0);
-    await p;
-    check("and says so", notes.some(n => n[0] === "device:9" && n[1] === "error"));
-}
-
-console.log("\na pressed switch is red until the device shows it, through a redraw and a second press (3.109.0)");
-{
-    const waiting = e => e.box.classList.contains("waiting"), sent = [];
-    let onNow = false;
-    T.bind({ turnOn: async id => { sent.push(["on", id]); }, turnOff: async id => { sent.push(["off", id]); }, getDevice: async () => ({ onState: onNow }) });
-    const row = mkSwitch(41, true);
-    const p = T.toggle(row);
-    await settle();
-    check("accepted, and still red: the lamp has not moved yet", waiting(row));
-    // The page draws itself again from a list that has the lamp off.
-    drawn.pop();
-    const fresh = mkSwitch(41, false);
-    box.DashAction.repaint();
-    check("the new row is red too, and says what was asked", waiting(fresh) && fresh.checked === true);
-    fresh.checked = false;                                       // a second press: the browser turns it over first
-    await T.toggle(fresh);
-    checkEq("pressed again meanwhile, nothing more is sent", [sent, fresh.checked], [[["on", 41]], true]);
-    onNow = true;
-    await flush(); await p;
-    check("red ends when the lamp shows it", !waiting(fresh) && fresh.checked === true);
-    const other = mkSwitch(42, false);
-    box.DashAction.repaint();
-    check("no other row is touched", !waiting(other));
-    const p2 = T.toggle(Object.assign(fresh, { checked: false })); onNow = false;
-    await flush(); await p2;
-    checkEq("and then it takes a press as before", [sent.length, fresh.checked], [2, false]);
-    let looks = 0;
-    T.bind({ turnOn: async () => {}, turnOff: async () => {}, getDevice: async () => { looks++; throw new Error("offline"); } });
-    const mute = mkSwitch(43, true), notes = []; box.DashAction.note = (k, ph) => notes.push(ph);
-    const p3 = T.toggle(mute); await flush(); await p3;
-    check("a reading that cannot be had is no verdict, and it is not asked for ever", mute.checked === true && !notes.length && looks >= 4 && looks <= 15, looks + " " + notes);
-}
-
 console.log("\nthe heating zone");
 {
     const Z = T.zone;
@@ -136,127 +75,113 @@ console.log("\nthe heating zone");
     check("an open valve is heating whatever the flag says", Z.heating(trv({ valvePosition: "40" })) === true);
     check("a radiator that says it is calling is believed, though the room is up to temperature",
           Z.heating(trv({ hvacHeaterIsOn: "True", temperature: "20" })) === true);
-    // heard a moment ago: an old reading is not calling, so a fixed date would not do
-    const t = new Date(), p2 = n => String(n).padStart(2, "0");
-    const justNow = `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())} ${p2(t.getHours())}:${p2(t.getMinutes())}:00`;
-    const html = Z.render(trv({ hvacHeaterIsOn: "True", humidityInput1: "55", valvePosition: "30",
-                                 lastSeen: justNow }), { name: "Hall", info: true });
-    check("heating class and flame", /class="zone heating"/.test(html) && /zone-flame on/.test(html));
-    check("the name the page asked for", /zone-name">Hall</.test(html));
-    check("the details button when asked", /openDeviceDetails\(5\)/.test(html));
-    check("humidity, valve and last heard in the meta line",
-          /55% humidity/.test(html) && /Valve 30%/.test(html) && /Heard 5m/.test(html));
-    check("the tile carries the key a note lands on", /data-dsh-act-key="device:5"/.test(html));
-    check("the buttons call the shared bump", /DashTile\.zone\.bump\(5, 1\)/.test(html));
-    check("no setpoint, no buttons", /setpoint-btn"[^>]*disabled/.test(Z.render(trv({}, { setpointHeat: null }))));
-    check("off says Off", /<span>Off<\/span>/.test(Z.render(trv({}, { hvacMode: "Off" }))));
 }
+
+/* One radiator's card on a page of its own. It has no timetable, so the figure
+   between minus and plus is the valve's own setting. */
+const heat = async (set, house = {}, states = {}) => {
+    const p = await openControls({ devices: [radiator(5, "Hall", 17, set, { timetableData: undefined, ...states })], draw: (T, by) => T.radiator(by[5]), house });
+    return Object.assign(p.draw(), {
+        tap: dir => p.press(p.row(5).querySelectorAll(".d-ctl button")[dir < 0 ? 0 : 1]),
+        // The figure, whether it is red, and the line under it with whether that is red.
+        now: () => [p.in(5, "output").words, p.in(5, "output").classList.contains("d-waiting"), p.in(5, ".d-then").words, p.in(5, ".d-then").classList.contains("d-bad")],
+    });
+};
+const deaf = { setHeatSetpoint: () => ({ success: true }) };       // it says yes, and the radiator keeps what it has
 
 console.log("\na setpoint step is read back");
 {
-    const notes = [];
-    box.DashAction.note = (k, ph, txt) => notes.push([k, ph, txt]);
-    let reported = 20, sent = [];
-    T.bind({ setHeatSetpoint: async (id, v) => { sent.push(v); }, getDevice: async () => ({ setpointHeat: reported }) });
-    els["sp-5"] = { dataset: { sp: "20" }, textContent: "20.0°" };
-    await T.zone.bump(5, 1);
-    checkEq("shows it at once", els["sp-5"].textContent, "21°");
-    checkEq("but nothing is sent while the taps may still be coming", sent.length, 0);
-    await T.zone.bump(5, 1);
-    checkEq("a second tap chains from the pending value", els["sp-5"].textContent, "22°");
-    await flush();
-    checkEq("v3.71.4: a run of taps sends one command, the last", JSON.stringify(sent), "[22]");
-    check("the plugin kept 20, so the tile says 20 again", els["sp-5"].textContent === "20.0°");
-    check("and says why", /Not confirmed/.test(T.zone._notices[5]) && notes.length === 0);
-    els["sp-6"] = { dataset: { sp: "28" }, textContent: "28.0°" };
-    checkEq("at the ceiling nothing is sent", await T.zone.bump(6, 1), false);
-    els["sp-7"] = { dataset: { sp: "17.5" }, textContent: "17.5°" };
-    sent.length = 0; await T.zone.bump(7, 1);
-    await flush();          // the send, and its read-back, fire here
-    checkEq("a half degree rounds in the direction tapped", sent[0], 18);
-
+    const p = await heat(20, deaf);
+    await p.tap(1);
+    checkEq("shows it at once, but nothing is sent while the taps may still be coming", [p.now()[0], p.sent()], ["21\u00b0", []]);
+    await p.tap(1);
+    checkIs("a second tap chains from the pending value", p.now()[0], "22\u00b0");
+    await p.pass(1500);
+    checkEq("v3.71.4: a run of taps sends one command, the last", p.sent(), ["setHeatSetpoint 5 22"]);
+    await p.pass(4 * MIN);
+    checkEq("the controller tries for five minutes, and so long it waits", p.now(), ["22\u00b0", true, "Waiting for 22 degrees to be confirmed.", false]);
+    await p.pass(2 * MIN);
+    checkEq("the controller kept 20, so the card says 20 again, and says why", p.now(), ["20\u00b0", false,
+        "Not confirmed after five minutes. The controller still reports 20.0 degrees. The controller may not have received it, or a heating rule changed it.", true]);
+    checkEq("once, in its own line, and not over the card as well", [p.wrong(5), p.has(".dsh-act-veil")], ["", false]);
+    await p.tap(1);
+    checkEq("and the next press goes on from the 20", p.now().slice(0, 2), ["21\u00b0", true]);
+}
+{
     // v3.41.1, found on an iPhone: four quick taps from 8 to 12 on a radiator
     // that took every one. The first tap's check used to find 12 where it
     // expected 9 and report the change as refused.
-    notes.length = 0;
-    let latest = 8;
-    const quick = [];
-    T.bind({ setHeatSetpoint: async (id, v) => { latest = v; quick.push(v); }, getDevice: async () => ({ setpointHeat: latest }) });
-    els["sp-11"] = { dataset: { sp: "8" }, textContent: "8.0°" };
-    for (let i = 0; i < 4; i++) await T.zone.bump(11, 1);
-    await flush();
-    checkEq("four quick taps from 8 send 12 and nothing else", JSON.stringify(quick), "[12]");
-    check("a radiator that took every tap draws no complaint", !notes.length, JSON.stringify(notes));
-    checkEq("and the tile keeps showing 12", els["sp-11"].textContent, "12.0°");
-    // One tap the radiator ignores still gets its message, in its own words.
-    notes.length = 0;
-    T.bind({ setHeatSetpoint: async () => {}, getDevice: async () => ({ setpointHeat: 8 }) });
-    els["sp-12"] = { dataset: { sp: "8" }, textContent: "8.0°" };
-    await T.zone.bump(12, 1); await flush();
-    check("an ignored change is still reported",
-          /still reports 8\.0 degrees/.test(T.zone._notices[12]) && notes.length === 0, JSON.stringify(notes));
-    check("and no longer blames the plugin", !notes.some(n => /plugin running/.test(n[2])));
+    const p = await heat(8);
+    for (let i = 0; i < 4; i++) await p.tap(1);
+    await p.pass(8000);
+    checkEq("four quick taps from 8 send 12 and nothing else", p.sent(), ["setHeatSetpoint 5 12"]);
+    checkEq("a radiator that took every tap draws no complaint, and keeps showing 12", p.now(), ["12\u00b0", false, "Confirmed at 12 degrees.", false]);
 }
 
 console.log("\na slow controller reply is not a refusal");
 {
-    let checks = 0;
-    T.bind({setHeatSetpoint:async()=>{},getDevice:async()=>({setpointHeat:++checks < 3 ? 15 : 11})});
-    els['sp-90']={dataset:{sp:'12'},textContent:'12.0°'};
-    await T.zone.bump(90,-1);
-    check("waiting is shown inline", /Waiting/.test(T.zone._notices[90]));
-    await flush();
-    checkEq("retries until the controller replies",checks,3);
-    check("delayed success is confirmed",/Confirmed at 11/.test(T.zone._notices[90]));
-    check("confirmed request no longer shadows the device",!T.zone._pending[90]);
+    let looks = 0;
+    const p = await heat(12, { ...deaf, getDevice: () => ({ setpointHeat: ++looks < 3 ? 15 : 11, states: {} }) });
+    await p.tap(-1);
+    checkEq("waiting is said in the card", p.now(), ["11\u00b0", true, "Waiting for 11 degrees to be confirmed.", false]);
+    await p.pass(30000);
+    checkIs("retries until the controller replies", looks, 3);
+    checkEq("delayed success is confirmed", p.now(), ["11\u00b0", false, "Confirmed at 11 degrees.", false]);
+    check("confirmed request no longer shadows the device", !p.T.zone._pending[5]);
+}
+{
     // A send that fails while a later tap is waiting must not erase the later target.
-    let rejectOld;
-    T.bind({setHeatSetpoint:()=>new Promise((resolve,reject)=>{rejectOld=reject;}),getDevice:async()=>({setpointHeat:14})});
-    els['sp-91']={dataset:{sp:'12'},textContent:'12.0°'};
-    await T.zone.bump(91,1);
-    const oldSend=timers.shift().fn();          // the first tap's command leaves and hangs
-    T.bind({setHeatSetpoint:async()=>{},getDevice:async()=>({setpointHeat:14})});
-    await T.zone.bump(91,1);
-    rejectOld(new Error('old request failed')); await oldSend;
-    checkEq("an old failure does not erase the newer target",T.zone._pending[91].v,14);
-    await flush();
-    check("and the newer target is the one confirmed",/Confirmed at 14/.test(T.zone._notices[91]));
-
+    let refuse;
+    const p = await heat(12, { setHeatSetpoint: () => new Promise((_, no) => { refuse = no; }) });
+    await p.tap(1);
+    await p.pass(1500);                                             // the first tap's command leaves and hangs
+    p.house.setHeatSetpoint = (id, v) => { p.by[id].states.setpointHeat = v; };
+    await p.tap(1);
+    refuse(new Error("old request failed"));
+    await p.pass(0);
+    checkEq("an old failure does not erase the newer target", p.now(), ["14\u00b0", true, "Waiting for 14 degrees to be confirmed.", false]);
+    await p.pass(8000);
+    checkEq("and the newer target is the one confirmed", p.now(), ["14\u00b0", false, "Confirmed at 14 degrees.", false]);
+}
+{
     // 22-12-2026: down one, then up one while the first is still on its way.
     // The page looked at what the radiator had, 20, and sent nothing: 19 stood.
-    const both=[];
-    T.bind({setHeatSetpoint:async(id,v)=>{both.push(v);},getDevice:async()=>({setpointHeat:20})});
-    els['sp-96']={dataset:{sp:'20'},textContent:'20.0°'};
-    await T.zone.bump(96,-1); await timers.shift().fn();          // 19 leaves
-    await T.zone.bump(96,1); await flush();
-    checkEq("down, then up while the first is on its way: both are sent",both,[19,20]);
-    await T.zone.bump(96,-1); await T.zone.bump(96,1); await flush();
-    checkEq("down and up again before anything has left: nothing is",both.length,2);
-    T.bind({setHeatSetpoint:async()=>{throw new Error('Network error: signal is aborted without reason');},getDevice:async()=>({setpointHeat:20})});
-    await T.zone.bump(96,-1); await flush();
-    checkEq("no answer is said in words",T.zone._notices[96],"No answer from the house, so it may not have been set.");
-
+    const p = await heat(20, deaf);
+    await p.tap(-1);
+    await p.pass(1500);                                             // 19 leaves
+    await p.tap(1);
+    await p.pass(8000);
+    checkEq("down, then up while the first is on its way: both are sent", p.sent(), ["setHeatSetpoint 5 19", "setHeatSetpoint 5 20"]);
+    await p.tap(-1);
+    await p.tap(1);
+    await p.pass(8000);
+    checkEq("down and up again before anything has left: nothing is, and nothing is said", [p.sent().length, ...p.now()], [2, "20\u00b0", false, "", false]);
+    p.house.setHeatSetpoint = () => { throw new Error("Network error: signal is aborted without reason"); };
+    await p.tap(-1);
+    await p.pass(1500);
+    checkEq("no answer is said in words, and the figure goes back", p.now(), ["20\u00b0", false, "No answer from the house, so it may not have been set.", true]);
+}
+{
     // v3.71.4: a zone whose gateway is offline is told so at once, and nothing is sent.
-    const gone=[];
-    T.bind({setHeatSetpoint:async(id,v)=>{gone.push(v);},getDevice:async()=>({setpointHeat:12})});
-    els['sp-92']={dataset:{sp:'12',gw:'offline'},textContent:'12.0°'};
-    checkEq("an offline gateway refuses the tap",await T.zone.bump(92,1),false);
-    await flush();
-    checkEq("nothing is sent through it",gone.length,0);
-    check("the tile says why, in a sentence",/^Not sent\. The heating gateway is offline or cannot hear/.test(T.zone._notices[92])&&/\.$/.test(T.zone._notices[92]));
-    checkEq("and still shows the real target",els['sp-92'].textContent,"12.0°");
-    check("no pending value is left to shadow the device",!T.zone._pending[92]);
-    const gwHtml=T.zone.render({id:93,name:'Hall',states:{temperatureInput1:18,setpointHeat:14,gatewayStatus:'offline'}});
-    check("the tile carries the gateway's status for the tap to read",/data-gw="offline"/.test(gwHtml));
-    check("a zone with no such state carries none",/data-gw=""/.test(T.zone.render({id:94,name:'Hall',states:{temperatureInput1:18,setpointHeat:14}})));
-    els['sp-95']={dataset:{sp:'12',gw:'online'},textContent:'12.0°'};
-    await T.zone.bump(95,1); await flush();
-    checkEq("an online gateway is sent to as before",JSON.stringify(gone),"[13]");
-    const html=T.zone.render({id:91,name:'Hall',states:{temperatureInput1:18,setpointHeat:14}},{history:true});
-    check("zone has a real keyboard-accessible history link",html.includes('href="heating.html?zone=91"'));
+    const p = await heat(12, {}, { gatewayStatus: "offline" });
+    await p.tap(1);
+    checkEq("an offline gateway refuses the tap: the real setting stays, and the card says why, in a sentence", p.now(),
+        ["12\u00b0", false, "Not sent. The heating gateway is offline or cannot hear the heating controller, so the radiator would not get it.", true]);
+    await p.pass(8000);
+    checkEq("nothing is sent through it, and no pending value is left to shadow the device", [p.sent().length, !!p.T.zone._pending[5]], [0, false]);
+    const other = await heat(12, {}, { gatewayStatus: undefined });
+    await other.tap(1);
+    await other.pass(1500);
+    checkEq("a radiator with no such state is sent to as before", other.sent(), ["setHeatSetpoint 5 13"]);
+}
+{
+    const p = await heat(20), draw = (d, o) => { p.one("#box").innerHTML = p.T.radiator({ ...p.by[5], ...d }, o); return p.row(5); };
+    check("the card has the name the page asked for", draw({}, { name: "Lounge" }).querySelector(".d-h").words === "Lounge Not heating" && p.all(".d-ctl button")[0].getAttribute("aria-label") === "Lounge, one degree cooler", p.row(5).words);
+    check("no setting, no buttons, and no figure for one", !draw({ states: { temperatureInput1: 17 } }).querySelector("button, output") && /No reading Set to$/.test(p.row(5).querySelector(".d-figs").words), p.row(5).words);
 }
 
-console.log("\na room held by hand says until when (v3.72.0)");
+// Where a hold is said is the radiator's card: test_radiator_card.mjs, "set by hand, a Boost, and what lasts".
+console.log("\na time as a person says it (v3.72.0)");
 {
     const Z = T.zone;
     const at = (h, m) => { const d = new Date(); d.setHours(h, m, 0, 0); return d.getTime(); };
@@ -264,19 +189,6 @@ console.log("\na room held by hand says until when (v3.72.0)");
     checkEq("on the hour", Z.clockWords(at(9, 0)), "9am");
     checkEq("noon and midnight by name", Z.clockWords(at(12, 0)) + " " + Z.clockWords(at(0, 0)), "noon midnight");
     checkEq("the small hours", Z.clockWords(at(0, 30)), "12:30am");
-    const soon = Date.now() + 40 * 60 * 1000;
-    Z.setHolds([{ id: 21, room: "En Suite", until: soon / 1000 }, { id: 22, room: "Bathroom", until: null },
-                { id: 23, room: "Over", until: (Date.now() - 1000) / 1000 }, { id: "x", until: 5 }, null]);
-    const zone = id => Z.render({ id, name: "Room", states: { temperatureInput1: 18, setpointHeat: 22 } });
-    check("the tile says until when", zone(21).includes('<span class="zone-hold">Set by hand, held until ' + Z.clockWords(soon) + '</span>'));
-    check("a permanent one says so without a time", zone(22).includes("Set by hand, held until it is changed"));
-    check("a hold that has run out says nothing", !/zone-hold/.test(zone(23)));
-    check("a room that is not held says nothing", !/zone-hold/.test(zone(24)));
-    check("no value dump", !/[|=]\s*\d/.test(Z.holdText(21)));
-    Z.setHolds([]);
-    check("an empty list clears every hold", !/zone-hold/.test(zone(21)) && !/zone-hold/.test(zone(22)));
-    Z.setHolds([{ id: 21, until: soon / 1000 }]); Z.setHolds(undefined);
-    check("and so does no list at all", Z.holdText(21) === "");
 }
 
 console.log("\na device tile pressed on the hub (v3.41.0)");
@@ -340,15 +252,14 @@ console.log("\na press sends the state asked for, never a toggle");
 {
     // A light a motion rule had just switched on went OFF when somebody tapped
     // it on: the page sent a toggle. The switch and the hub tile know the
-    // intent, so they send turnOn or turnOff.
+    // intent, so they send turnOn or turnOff. The switch is test_control_press.mjs's.
     const sent = [];
     const api = { turnOn: async id => { sent.push(["on", id]); }, turnOff: async id => { sent.push(["off", id]); },
                   toggle: async id => { sent.push(["toggle", id]); }, getDevice: async () => ({}) };
     T.bind(api);
-    const all = [T.toggle(mkSwitch(3, true)), T.toggle(mkSwitch(4, false)), T.pressDevice(mkTile(15, false), 5, { api }), T.pressDevice(mkTile(16, true), 6, { api })];
+    const all = [T.pressDevice(mkTile(15, false), 5, { api }), T.pressDevice(mkTile(16, true), 6, { api })];
     await flush(); await Promise.all(all);
-    checkEq("switch on -> turnOn, switch off -> turnOff, tile off -> turnOn, tile on -> turnOff",
-            sent, [["on", 3], ["off", 4], ["on", 5], ["off", 6]]);
+    checkEq("tile off -> turnOn, tile on -> turnOff", sent, [["on", 5], ["off", 6]]);
 }
 
 console.log("\nreachability and the unknown reason");
@@ -409,7 +320,7 @@ console.log("\none memory of each door (v3.41.0)");
 {
     const A = box.DashAction;
     A.reset();
-    checkEq("closed", A.doorTileRemembered(9, "closed").label, "Closed");
+    checkEq("closed", A.doorTileRemembered(9, "closed").label, "Shut");
     checkEq("then moving is Opening", A.doorTileRemembered(9, "moving").label, "Opening…");
     checkEq("open", A.doorTileRemembered(9, "open").label, "Open");
     checkEq("then moving is Closing", A.doorTileRemembered(9, "moving").label, "Closing…");
@@ -424,24 +335,27 @@ for (const page of ["room.html", "active.html", "heating.html"]) {
     check(`${page} loads the shared module`, src.includes('<script src="dashboards-controls.js"></script>'));
     check(`${page} has no toggle or zone copy of its own`,
           !/function (onToggle|_confirmToggle|onSliderCommit|renderZone|bumpSetpoint|isHeating|getSetpoint)\(/.test(src));
-    check(`${page} links the shared tile stylesheet`, src.includes('href="dashboards-controls.css"'));
+    check(`${page} links the sheet of what it draws`, src.includes('href="dashboards-blocks.css"') && !src.includes("dashboards-controls.css"));
 }
 {
-    const css = read("dashboards-controls.css");
-    for (const sel of [".light-card", ".toggle .slider", ".zone", ".setpoint-btn", ".cur-temp.cold"]) {
+    // What is left of the old sheet is for two pages that draw a control of
+    // their own: the round i of the Weather page and the switch of the Air page.
+    const css = read("dashboards-controls.css").replace(/\/\*[\s\S]*?\*\//g, "");
+    const chosen = css.match(/[^{}]+(?=\{)/g).flatMap(s => s.split(",")).map(s => s.trim());
+    checkEq("two pages link the old sheet", fs.readdirSync(PAGES).filter(f => /\.(html|js)$/.test(f) && read(f).includes('"dashboards-controls.css"')), ["ecowitt.html", "levoit.html"]);
+    check("it has what those two draw, and nothing else", chosen.every(s => /^\.(info-btn|toggle)(?![\w-])/.test(s)) && /class="info-btn"/.test(read("ecowitt.html")) && /<label class="toggle\$\{/.test(read("levoit.html")), chosen.join(" | "));
+    for (const sel of [".info-btn", ".toggle", ".toggle .slider", ".toggle input:checked + .slider", ".toggle.waiting input + .slider"]) {
         check(`the stylesheet has ${sel}`, css.includes(sel + " {"));
+    }
+    const blocks = read("dashboards-blocks.css");
+    for (const sel of [".d-row", ".d-sw", ".d-rad", ".d-figs", ".d-step"]) {
+        check(`the sheet of the blocks has ${sel}`, new RegExp("^\\" + sel + " ?\\{", "m").test(blocks));
     }
     for (const page of ["room.html", "heating.html", "active.html", "ecowitt.html"]) {
         const style = (read(page).match(/<style>([\s\S]*?)<\/style>/) || ["", ""])[1];
         check(`${page} no longer defines .toggle or .zone itself`, !/^\s*\.(toggle|zone) \{/m.test(style));
-        check(`${page} leaves a radiator's shape to the stylesheet`, !/\.(zone-flame|cur-temp|temps|setpoint-val)\b|\.zone > |\.setpoint \{[^}]*(background|padding|grid-column)/.test(style));
+        check(`${page} leaves a radiator's shape to the stylesheet`, !/\.(d-rad|d-figs|d-figlink|d-ctl|d-then|d-heat)\b|\.d-step \{[^}]*(background|padding|grid-column)/.test(style));
     }
-    // F-128: 5 px beside, above or below plus or minus opened the radiator's own page.
-    check("a press that just misses plus or minus lands on nothing: their row lies over the tile's link",
-          /\.zone \.setpoint, \.zone \.setpoint-btn, \.zone \.info-btn \{ position: relative; z-index: 1; \}/.test(css)
-          && /\.zone \.setpoint::before \{ content: ""; position: absolute; inset: -8px; \}/.test(css));
-    check("on a phone what it reads and what it is set to stand on one line",
-          /@media \(max-width: 699px\) \{[^@]*\.zone \{ display: grid;[^}]*\}[^@]*\.zone > \.temps \{ grid-column: 1; \}[^@]*\.zone > \.setpoint \{ grid-column: 2;/.test(css));
 }
 check("the room page's own three-state reader is gone", !/_threeState/.test(read("room.html")));
 {

@@ -495,34 +495,67 @@
   /* A script or a sheet that did not arrive leaves the page half made: grey
      bars for good, and nothing to say why (3.109.0). So the page says it and
      loads itself again, soon at first and then every two minutes. One with an
-     onerror of its own (config.js) has its own words. */
+     onerror of its own (config.js) has its own words. So does a page whose own
+     lines stopped half way (3.110.0): the last of them is the mark "whole". */
   var AGAIN_S = [4, 10, 30, 60, 120], TRIES = 'dash_part_tries';
   var missing = false;
-  function partMissing() {
+  function partMissing(cut) {
     if (missing) return;
     missing = true;
-    var tries = 0;
+    var tries = 0, said = null;
     try { tries = Number(root.sessionStorage.getItem(TRIES)) || 0; root.sessionStorage.setItem(TRIES, String(tries + 1)); } catch (e) { /* private window */ }
     var tell = function () {
-      var main = doc.querySelector('main') || doc.querySelector('.container'), p = main && doc.createElement('p');
-      if (!p) return;
+      var main = doc.querySelector('main') || doc.querySelector('.container') || (cut === true && doc.body), p = main && doc.createElement('p');
+      if (!p) return false;
       p.className = 'dn-missing';
       p.setAttribute('role', 'status');
       p.textContent = 'Part of this page did not arrive. Trying again.';
       main.insertBefore(p, main.firstChild);
+      said = p;
+      return true;
     };
-    if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', tell); else tell();
-    root.setTimeout(function () { root.location.reload(); }, AGAIN_S[Math.min(tries, AGAIN_S.length - 1)] * 1000);
+    if (!tell()) doc.addEventListener('DOMContentLoaded', tell);        // the page has no place for it yet
+    root.setTimeout(function () {
+      if (cut !== true || !doc.getElementById('whole')) { root.location.reload(); return; }
+      if (said) said.parentNode.removeChild(said);                       // the rest came after all
+      missing = false;
+      try { root.sessionStorage.removeItem(TRIES); } catch (e) { /* private window */ }
+    }, AGAIN_S[Math.min(tries, AGAIN_S.length - 1)] * 1000);
   }
   /* Chrome gives a sheet that did not arrive as one with no rules, or as one
      that will not show them. Safari gives none. */
   function arrived(link) { try { return link.sheet.cssRules.length > 0; } catch (e) { return false; } }
+  /* A line that breaks off in the middle of the page's own lines. Chrome then
+     says nothing for good, and nor does Safari: the page goes on "loading". So
+     its length is looked at each second until the mark is there, and one that
+     has not grown for ten is not coming. What grows is the number of parts, or
+     the last script's text. A script that the page waits for has an end of its
+     own, and on a slow line it may take longer. */
+  var CUT_MS = 10000;
+  function watchLength() {
+    var was = -1, since = Date.now();
+    (function look() {
+      if (missing || doc.getElementById('whole')) return;
+      var lines = doc.getElementsByTagName('script'), last = lines[lines.length - 1];
+      var n = doc.getElementsByTagName('*').length * 1e7 + ((last && last.textContent) || '').length;
+      if (n !== was || waited(last)) { was = n; since = Date.now(); }
+      else if (Date.now() - since >= CUT_MS) return partMissing(true);
+      root.setTimeout(look, 1000);
+    })();
+  }
+  function waited(e) {
+    var got = root.performance;
+    if (!e || !e.src || !got || !got.getEntriesByName) return false;
+    return !got.getEntriesByName(e.src).length;
+  }
   function watchParts() {
     if (!root.addEventListener) return;
+    if (doc.getElementsByTagName) watchLength();
     root.addEventListener('error', function (e) {
       var t = e && e.target, tag = t && t.tagName;
       if ((tag === 'SCRIPT' || (tag === 'LINK' && /stylesheet/.test(t.rel))) && !t.hasAttribute('onerror')) partMissing();
     }, true);
+    doc.addEventListener('DOMContentLoaded', function () { if (!doc.getElementById('whole')) partMissing(); });
     // Those that stand above this script had failed before anybody listened.
     root.addEventListener('load', function () {
       var sheets = doc.querySelectorAll('link');

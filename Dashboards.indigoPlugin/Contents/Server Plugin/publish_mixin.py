@@ -4,9 +4,11 @@
 # Description: Publishing the pages: copying them into Web Assets/public/dashboards,
 #              and writing config.js with the feature flags for optional plugins.
 #              Split out of plugin.py in v3.32.0; Plugin inherits it.
-# Author:      CliveS & Claude Opus 5.5
-# Date:        25-09-2026 (1.2: 27-09-2026)
-# Version:     1.2 (demo mode removed: clears the old demo-data folder instead of copying it)
+# Author:      CliveS & Claude Opus 5.6
+# Date:        23-12-2026
+# Version:     1.4 (3.110.0: the flow card's licence is published beside it)
+#              1.3 (3.110.0: config.js says which things must stay on)
+#              1.2 (demo mode removed: clears the old demo-data folder instead of copying it)
 
 try:
     import indigo
@@ -176,19 +178,22 @@ class PublishMixin:
             except Exception as exc:
                 log(f"Could not remove the old demo-data folder: {exc}", level="WARNING")
 
-        # Explicit one-off copy of manifest.json (PWA manifest for iOS
-        # standalone navigation). Not part of the general EXT sweep because we
-        # don't want the stale-file cleanup above to touch runtime-written
-        # JSON files (streams.json, rooms.json).
-        mf_src = os.path.join(src, "manifest.json")
-        mf_dst = os.path.join(dst, "manifest.json")
-        if os.path.isfile(mf_src):
+        # Copied by name: manifest.json (PWA manifest for iOS standalone
+        # navigation), and the Apache licence that Power flow links to, which
+        # belongs beside the card it covers (3.110.0: it was never published,
+        # so its link opened "undefined page"). Not part of the general EXT
+        # sweep because we don't want the stale-file cleanup above to touch
+        # runtime-written files (streams.json, rooms.json).
+        for name in ("manifest.json", "sigenergy-flow-card.LICENSE.txt"):
+            sp, dp = os.path.join(src, name), os.path.join(dst, name)
+            if not os.path.isfile(sp):
+                continue
             try:
-                if not os.path.exists(mf_dst) or not filecmp.cmp(mf_src, mf_dst, shallow=False):
-                    self._copy_atomic(mf_src, mf_dst)
-                    self._activity(f"Synced manifest.json to {dst}")
+                if not os.path.exists(dp) or not filecmp.cmp(sp, dp, shallow=False):
+                    self._copy_atomic(sp, dp)
+                    self._activity(f"Synced {name} to {dst}")
             except Exception as exc:
-                log(f"Manifest copy failed: {exc}", level="WARNING")
+                log(f"Copy failed for {name}: {exc}", level="WARNING")
 
         self._activity(f"Synced {copied} of {len(sources)} asset(s) to {dst}")
         return copied
@@ -232,12 +237,19 @@ class PublishMixin:
             # page asks for it only where it exists, rather than 404ing (which
             # IWS logs) on every room view of every other install.
             "catalog":         self._catalog_published(),
+            # 3.110.0: the same for the forecast, which Home, Night check and
+            # Energy flow ask for: only where a weather key and a place are set.
+            "forecast":        self._forecast_wanted(),
             # 3.73.4: Indigo's times carry no zone, and a page read them in
             # the browser's. The zone name where this Mac gives one, and the
             # offset now for a browser that cannot use it. Here, with the
             # flags, so the tick rewrites config.js when the clocks change.
             "serverTz":           self._server_zone()[0],
             "serverUtcOffsetMin": self._server_zone()[1],
+            # 3.110.0: the devices that must not be one tap from off (a fridge,
+            # this computer, a router). Ids only. Here, with the flags, so a
+            # new one, or one renamed, reaches the pages without a restart.
+            "mustStayOn":      self._must_stay_on(),
         }
 
     @staticmethod

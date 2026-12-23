@@ -87,6 +87,7 @@
 import argparse
 import http.server
 import ipaddress
+import json
 import os
 import re
 import shutil
@@ -362,6 +363,19 @@ def scheme_shim(scheme):
             "return _mm(q);};})();</script>" % wants_dark).encode()
 
 
+def plain_ask(path, payload):
+    """A page that says it can open a packed answer ("v": 2) is sent a long
+    list of devices as gzip inside the JSON, and no scrub can read that. Asked
+    without it, the plugin answers in plain text, as it does an older browser."""
+    if not path.split("?")[0].rstrip("/").endswith("/changedSince"):
+        return payload
+    try:
+        ask = json.loads(payload or b"{}")
+        return json.dumps({"since": ask.get("since") or 0}).encode()
+    except (AttributeError, ValueError):
+        return b'{"since": 0}'
+
+
 def make_handler(upstream, sanitiser, seen_lock, api_key=None, seen_paths=None,
                  leaks=None, sanitise=True, mask=True, scheme=None):
     class Proxy(http.server.BaseHTTPRequestHandler):
@@ -413,9 +427,11 @@ def make_handler(upstream, sanitiser, seen_lock, api_key=None, seen_paths=None,
             url = upstream + path
             length = int(self.headers.get("Content-Length") or 0)
             payload = self.rfile.read(length) if length else None
+            if sanitise:
+                payload = plain_ask(path, payload)
             req = urllib.request.Request(url, data=payload, method=method)
             for k, v in self.headers.items():
-                if k.lower() not in ("host", "accept-encoding", "connection"):
+                if k.lower() not in ("host", "accept-encoding", "connection", "content-length"):
                     req.add_header(k, v)
             try:
                 with urllib.request.urlopen(req, timeout=20) as res:
@@ -501,7 +517,6 @@ def fetch_api_key(host, port):
     try:
         with urllib.request.urlopen(
                 f"http://{host}:{port}/bootstrap", timeout=8) as res:
-            import json
             return (json.load(res) or {}).get("apiKey") or ""
     except Exception as e:
         print(f"warning: could not read the API key from {host}:{port} "

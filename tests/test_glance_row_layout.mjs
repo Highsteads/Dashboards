@@ -8,7 +8,7 @@
 //              style holds the order (2.1): each column closes up by itself.
 // Author:      CliveS & Claude Opus 5
 // Date:        04-09-2026
-// Version:     2.1 (22-12-2026: the picture at every width, favourites in the left column)
+// Version:     2.2 (23-12-2026: a part's place may stand beside other rules of its own)
 //
 // Run: node tests/test_glance_row_layout.mjs   (exit 0 = pass)
 
@@ -32,7 +32,7 @@ check("the right column: Coming up, Power now, the car charger, Weather",
 const phone = css.slice(css.lastIndexOf("@media", css.indexOf("body[data-page=home] #s-power")), css.indexOf("body[data-page=home] #s-power") + 80);
 check("there is a phone layout", /max-width:\s*699px/.test(phone));
 const at699 = own.slice(own.indexOf("@media (max-width: 699px) {\n            #home"), own.indexOf("@media (min-width: 560px)"));
-const place = id => Number((new RegExp(`#${id} \\{ order: (\\d) \\}`.replace("(\\d) ", "(\\d); ")).exec(at699) || [])[1]);
+const place = id => Number((new RegExp(`#${id} \\{ order: (\\d);`).exec(at699) || [])[1]);
 check("on a phone the favourites come before the two cards",
       place("favourites") === 1 && /\.d-top3>a\.d-card\{[^}]*order:2/.test(phone) && /#home, #home > \.d-stack \{ display: contents; \}/.test(at699), at699);
 check("the picture is shown at every width", /#peek \{ display: block;/.test(own) && !/#peek[^{]*\{[^}]*display: none/.test(own));

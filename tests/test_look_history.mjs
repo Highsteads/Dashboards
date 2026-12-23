@@ -282,14 +282,22 @@ console.log("\nDiary");
 {
     const lines = [{ time: "18:51", src: "Application", msg: "Started plugin", cat: "system", count: 1 }, { time: "Mon 14:01", src: "Locks", msg: "Front Lock [Node: 44]: unlocked", cat: "lock", count: 2 },
                    { time: "9:00", src: "Leaks", msg: "Leak under the sink", cat: "safety", count: 3 }];
-    let fail = false;
-    const d = view("diary", async () => { if (fail) throw new Error("HTTP 500"); return { diary: lines }; });
+    let fail = false, said = { diary: lines };
+    const d = view("diary", async () => { if (fail) throw new Error("HTTP 500"); return said; });
     const body = d.all[".d-body"];
     d.v.show(); await settle();
     check("times in words, with their day", /^6:51pm .* Mon 2:01pm .* 9am /.test(plain(body.innerHTML)), plain(body.innerHTML));
     check("how often, in words", /Locks, twice/.test(body.innerHTML) && /Leaks, 3 times/.test(body.innerHTML) && !/\u00d7/.test(body.innerHTML));
     check("no node number (F-145), and Indigo by its name", !/Node/.test(body.innerHTML) && />Indigo</.test(body.innerHTML) && !/Application/.test(body.innerHTML));
     checkEq("a drawn picture for each kind", [...body.innerHTML.matchAll(/<svg (\w+)>/g)].map(m => m[1]), ["gear", "lock", "drop"]);
+    check("the whole day: no word of how far back", !/Goes back/.test(body.innerHTML));
+    said = { diary: lines, diaryFrom: "Tue 21:20" }; await ui.last(); await settle();
+    check("else how far back it goes (F-165)", /Leaks, 3 times Goes back to Tue 9:20pm\.$/.test(plain(body.innerHTML)), plain(body.innerHTML));
+    said = { diary: [], diaryFrom: "18:51" }; await ui.last(); await settle();
+    const since = plain(body.innerHTML);
+    said = { diary: [], diaryFrom: "" }; await ui.last(); await settle();
+    check("nothing to list says over what time", /^Nothing since 6:51pm\. A lock,/.test(since) && /^Nothing today\. A lock,/.test(plain(body.innerHTML)), since);
+    said = { diary: lines }; await ui.last(); await settle();
     fail = true; await ui.last(); await settle();
     check("a refresh that fails keeps the lines and says they are old", /Front Lock/.test(body.innerHTML) && d.told.at(-1)[2] === true);
     const bad = view("diary", async () => { throw new Error("network error: down"); }); bad.v.show(); await settle();

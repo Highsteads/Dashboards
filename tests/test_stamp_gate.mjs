@@ -286,6 +286,28 @@ const tests = {
         assert.equal(FETCHES, 1, "back from the bfcache it fetches again");
     },
 
+    async "a press that waits for a look as its page is left goes by the last verdict"() {
+        const g = fresh();
+        RESPONDER = async () => mkResp(200, { v: 1, boot: 10, ts: 500, state: "run" });
+        await g.check();
+        NOW += C.FETCH_MS + 1;
+        let answer = null;
+        RESPONDER = () => new Promise(r => { answer = r; });      // a slow line
+        let went = "";
+        const press = g.check().then(v => { went = v; });
+        await new Promise(r => setImmediate(r));
+        assert.equal(went, "", "it waits for the look");
+        WINDOW_EVENTS.pagehide();
+        await press;
+        assert.equal(went, "ok", "and goes as the page does, instead of never");
+        WINDOW_EVENTS.pageshow();
+        answer(mkResp(200, { v: 1, boot: 10, ts: 501, state: "run" }));
+        await new Promise(r => setImmediate(r));
+        NOW += C.FETCH_MS + 1;
+        RESPONDER = async () => mkResp(200, { v: 1, boot: 10, ts: 502, state: "run" });
+        assert.equal(await g.check(), "ok", "the late answer upsets nothing");
+    },
+
     async "coming back from hidden is a first sight, not a missed heartbeat"() {
         const g = fresh();
         let ts = 500;
@@ -353,6 +375,22 @@ const tests = {
         await g.check();
         NOW += 3000; ts -= 40;               // NTP pulled the server back
         assert.equal(await g.check(), "ok");
+    },
+
+    async "the mark of the rooms' list is passed on (F-014)"() {
+        const g = fresh();
+        assert.equal(g.rooms(), "", "no stamp has been read");
+        RESPONDER = async () => mkResp(200, { v: 1, boot: 10, ts: 500, state: "run", rooms: "a1b2c3" });
+        await g.check();
+        assert.equal(g.rooms(), "a1b2c3");
+        NOW += 3000;
+        RESPONDER = async () => { throw new Error("no network"); };
+        await g.check();
+        assert.equal(g.rooms(), "a1b2c3", "a stamp that does not come says nothing about the rooms");
+        NOW += 5000;
+        RESPONDER = async () => mkResp(200, { v: 1, boot: 10, ts: 508, state: "run" });
+        await g.check();
+        assert.equal(g.rooms(), "", "a plugin that gives none");
     },
 };
 

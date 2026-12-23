@@ -468,13 +468,14 @@ def test_a_locks_own_line_is_searched_harder():
 def test_a_locks_error_shows_no_door_code_on_the_activity_or_the_alerts_page(monkeypatch, tmp_path):
     ind = sys.modules["indigo"]
     now = datetime.now().replace(microsecond=0)
-    row = lambda src, msg: {"TimeStamp": now, "TypeStr": src, "Message": msg, "TypeVal": 1}
+    row = lambda src, msg, value=1: {"TimeStamp": now, "TypeStr": src, "Message": msg, "TypeVal": value}
     monkeypatch.setattr(ind.server, "getEventLogList", lambda **kw: [
         row("Hall Lock Manager Error", "Setting PIN 4471 (Ann) in slot 3 failed"),
         row("Heating Error", "no answer from 01:4471 in 4471 ms"),
         # Written by something with no "lock" in its name.
         row("Schedule Error", 'could not run "Ann Front Door Unlock Code (3) 4471"'),
-        row("Trigger Error", "garage door PIN 4471 was refused, slot 3")], raising=False)
+        row("Trigger Error", "garage door PIN 4471 was refused, slot 3"),
+        row("Garage Doors", "Main Door: Garage door is open, by PIN 4471", 8)], raising=False)
     p = bare_plugin()
     p._refuse_reflector = lambda action: None
     alerts, diary = p._activity_events()[:2]
@@ -483,9 +484,11 @@ def test_a_locks_error_shows_no_door_code_on_the_activity_or_the_alerts_page(mon
         "Heating": "no answer from 01:4471 in 4471 ms",
         "Schedule": 'could not run "Ann Front Door Unlock Code (3) ****"',
         "Trigger": "garage door PIN **** was refused, slot 3"}
+    # The trigger's line says nothing of where the door is, so it is no row of
+    # the Diary now (F-169). A garage door's own line is, and hides a code too.
     assert {d["src"]: d["msg"] for d in diary} == {
         "Hall Lock Manager": "Setting PIN **** (Ann) in slot 3 failed",
-        "Trigger": "garage door PIN **** was refused, slot 3"}
+        "Garage Doors": "Main Door: Garage door is open, by PIN ****"}
     (tmp_path / "Python Scripts").mkdir()
     (tmp_path / "Python Scripts" / "log_error_watch_state.json").write_text(json.dumps({"feed": {"rows": [
         {"source": "Hall Lock Manager Error", "message": "Setting PIN 4471 failed"},

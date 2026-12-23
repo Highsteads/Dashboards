@@ -70,27 +70,15 @@ console.log("Every page, Every room, This screen");
 {
     const held = { indigo_config: "a key", dash_night_choice: "a choice", dash_look: "glass" };
     const ask = async says => { const p = await open("menu.html", { hash: "#screen", says, store: held }); await p.el("reset-connection").click(); return [p.asked, p.went, Object.keys(p.store).sort()]; };
-    checkEq("Reset connection asks first", await ask(false), [["Forget Indigo server credentials?"], [], ["dash_look", "dash_night_choice", "indigo_config"]]);
+    checkEq("Reset connection asks first", await ask(false), [["Forget Indigo server credentials?"], [], ["dash_careful", "dash_look", "dash_night_choice", "indigo_config"]]);
     checkEq("and then forgets the key and what was read with it, and starts again", await ask(true), [["Forget Indigo server credentials?"], ["reload"], ["dash_look"]]);
 }
 {
-    const rooms = { "rooms.json": { rooms: { Study: { lights: [1], motion: [], windows: [] }, Kitchen: { lights: [1, 2, 3], motion: [1], windows: [1] }, Loft: {}, Porch: { windows: [1, 2] }, Rack: { extras: [1, 2, 3], plugs: [4] } } } };
-    const p = await open("menu.html", { search: "?g=rooms", files: rooms });
+    // What Every room says and draws is held by test_every_room.mjs. Here: that it is one page with the other two.
+    const p = await open("menu.html", { search: "?g=rooms" });
     tidy(p, "every room");
-    checkEq("every room, by name, after the floor plan", [p.el("menu-title").textContent, words(p.html("grid"))],
-            ["Every room", "Floor plan Every room at a glance Kitchen 3 lights \u00b7 motion \u00b7 1 window or door Loft Nothing in it yet Porch 2 windows and doors Rack 4 devices Study 1 light"]);
-    const files = { "rooms.json": 503 }, bad = await open("menu.html", { search: "?g=rooms", files });
-    check("a list that did not arrive says so, with a way to ask again and no code", /The list of rooms did not arrive\. Try again/.test(words(bad.html("grid"))) && !/503/.test(bad.html("grid")));
-    check("the way to ask again is a button of a finger's size", bad.el("rooms-again").classList.contains("d-btn"));
-    await bad.el("rooms-again").click(); await settle();
-    check("refused again: the keyboard is on the new button", bad.doc.activeElement === bad.el("rooms-again"));
-    Object.assign(files, rooms);
-    await bad.el("rooms-again").click(); await settle();
-    check("and once the list comes it is drawn, the keyboard on its first door", /Kitchen 3 lights/.test(words(bad.html("grid"))) && bad.doc.activeElement === bad.one("#grid a") && !bad.el("rooms-again"));
-    const guest = await open("menu.html", { search: "?g=rooms", files: rooms, config: { apiKey: "" }, store: { dash_guest: "made-up" } });
-    check("a guest's list begins with the rooms: the floor plan would send it back to Home", /^Kitchen/.test(words(guest.html("grid"))) && !/floorplan/.test(guest.html("grid")), words(guest.html("grid")));
-    const none = await open("menu.html", { search: "?g=rooms", files: { "rooms.json": { rooms: {} } } });
-    check("a house with none is told where to choose them", /No rooms yet\. Choose the folders that are rooms in Settings/.test(words(none.html("grid"))));
+    checkEq("every room: its own part alone, under its own name", [p.doc.title, shown(p, "rooms-view"), shown(p, "grid"), shown(p, "screen-view")], ["Every room \u00b7 Dashboards", true, false, false]);
+    checkEq("the other two are without it", [shown(await open("menu.html", { cameras: CAMERAS, extra: RTC }), "rooms-view"), shown(await open("menu.html", { hash: "#screen", cameras: CAMERAS, extra: RTC }), "rooms-view")], [false, false]);
 }
 
 for (const f of ["menu.html", "alerts.html", "settings.html"]) {
@@ -148,11 +136,61 @@ const FEED = { ok: true, automation: { counts: { schedules: 3, triggers: 4, sche
     checkEq("a crash is red and a choice is not", [row("Fans"), row("Old")], [["off", "stopped"], ["", "disabled"]]);
     check("coming up, in a person's times", /Coming up Evening lamp 6:44pm \u00b7 in 11 min Morning Tuesday 2:00am/.test(a), a);
 }
+{   // F-173, F-174: the same day's silences as What's on tells them, and the devices marked not used
+    const says = async devices => {
+        const p = await open("system-health.html", { answers: { systemHealth: Object.assign({}, HEALTH, { devices: Object.assign({}, HEALTH.devices, { in_error: [], low_battery: [], by_plugin: [] }, devices) }), activityFeed: FEED } });
+        await p.poll();
+        return { p, t: words(p.html("content")), html: p.html("content") };
+    };
+    const at = (d, h, m) => Date.UTC(2026, 11, d, h, m) / 1000;
+    const list = [{ name: "Loft Lamp", plugin: "com.example.none", last: at(22, 6, 51) }, { name: "Porch Fan", plugin: "com.example.none", last: at(21, 16, 57) },
+                  { name: "Shed Plug", plugin: "com.example.none", last: null }, { name: "Washer Plug", plugin: "com.example.none", last: at(18, 9, 0), usual: "machine" },
+                  { name: "Car Sensor", plugin: "com.example.none", last: at(22, 8, 0), usual: "away" }, { name: "Shed Blind", plugin: "com.example.none", last: at(22, 8, 0), usual: "told" }];
+    const { p, t, html } = await says({ not_answering: list });
+    check("each that does not answer says since when", /Not answering 6 Loft Lamp com\.example\.none No answer since 6:51am Porch Fan com\.example\.none No answer since 4:57pm yesterday Shed Plug com\.example\.none Not answering/.test(t), t.slice(600, 1500));
+    check("one that is off with its machine is said to be as usual, in no colour", /Washer Plug com\.example\.none Off since Friday at 9am\. Normal when the machine is off\./.test(t) && /<span class="d-dim">Off since Friday/.test(html));
+    check("so is one that is out with somebody", /<span class="d-dim">Out of contact while someone is away<\/span>/.test(html));
+    check("and one whose plugin was told that it may be offline", /<span class="d-dim">No answer since 8am\. Its offline alerts are switched off\.<\/span>/.test(html), html.slice(html.indexOf("Shed Blind"), html.indexOf("Shed Blind") + 300));
+    check("the top counts the three that are not", /3 devices not answering/.test(t) && !/Devices OK/.test(t));
+    // The words for What's on: the shared row of a plug whose machine is off.
+    const T = p.win.DashTile, plug = { id: 1, name: "Washer Plug", class: "indigo.RelayDevice", enabled: true, errorState: "", states: { deviceOnline: false }, lastChanged: "2026-12-18T09:00:00" };
+    const shared = words(T.row(plug, { byDesign: true })), bare = words(T.row(Object.assign({}, plug, { lastChanged: "2026-12-21T16:57:00" })));
+    check("the words are What's on's own", /Off since Friday at 9am\. Normal when the machine is off\./.test(shared) && /No answer since 4:57pm yesterday/.test(bare), shared + " | " + bare);
+    tidy(p, "health, not answering");
+
+    const well = await says({ not_answering: [], known: 12 });
+    check("none: said as the other lists say it", /Not answering 0 Every device is answering\./.test(well.t) && /Devices OK/.test(well.t), well.t.slice(0, 300));
+    const usual = await says({ not_answering: list.slice(3) });
+    check("nothing but the usual is no mark against the house", /All systems healthy/.test(usual.t) && /Not answering 3/.test(usual.t) && !/badge warn/.test(usual.html));
+    const many = await says({ not_answering: Array.from({ length: 53 }, (_, i) => ({ name: "Lamp " + i, plugin: "x", last: null })) });
+    check("a long list ends in how many more there are", /53 devices not answering/.test(many.t) && /\u2026and 3 more\./.test(many.t) && /Lamp 49/.test(many.t) && !/Lamp 50/.test(many.t));
+
+    const pill = async d => (await says(d)).t.match(/Device health (.*?) In error/)[1];
+    checkEq("the devices marked not used are counted as that, and only what is left over is unconfigured",
+        [await pill({ total: 219, not_used: 7, known: 226, enabled: 214, disabled: 5 }), await pill({ total: 10, not_used: 1, known: 13, enabled: 10, disabled: 0 }), await pill({ total: 10, not_used: 0, known: null, enabled: 10, disabled: 0 })],
+        ["219 in use, 7 marked not used \u00b7 214 enabled \u00b7 5 off", "10 in use, 1 marked not used, 2 unconfigured \u00b7 10 enabled", "10 in use \u00b7 10 enabled"]);
+}
+{
+    let red = "";
+    const say = async services => {
+        const p = await open("system-health.html", { answers: { systemHealth: Object.assign({}, HEALTH, { services: Object.assign({}, HEALTH.services, services) }), activityFeed: FEED } });
+        await p.poll();
+        red = [...p.html("content").matchAll(/<b class="bad">([^<]*)<\/b>/g)].map(m => m[1]).join();
+        return words(p.html("content"));
+    };
+    const well = await say({}), up = await say({ go2rtc_failing: true }), down = await say({ go2rtc: false, go2rtc_failing: true }), once = await say({ go2rtc: false });
+    check("F-136 a camera service that keeps stopping is said, up at this moment or not", [up, down].every(t => /Camera video keeps stopping/.test(t)
+        && /go2rtc \(camera video\) keeps stopping It has not stayed up for ten minutes/.test(t) && !/Camera service down/.test(t)), up);
+    check("one that is only down says that, and one that is well says nothing", /Camera service down/.test(once) && /go2rtc \(camera video\) not running/.test(once)
+        && /go2rtc \(camera video\) running/.test(well) && !/keeps stopping/.test(once + well));
+    await say({ proxy: false });
+    check("a service that is down is in red words: the rows' own colour used to win", red === "down" && !/\.kv b\{[^}]*color|\.kv\{[^}]*[;{]color/.test(read("system-health.html")), red);
+}
 {
     const p = await open("system-health.html", { answers: { systemHealth: Object.assign({}, HEALTH, { mac: { error: "x" }, devices: { error: "x" }, services: { error: "x" }, storage: { error: "x" } }), activityFeed: FEED } });
     await p.poll();
     const t = words(p.html("content"));
-    check("a check that failed is not nought of anything", /The devices could not be checked\./.test(t) && !/No devices reporting|0 total|In error|Every battery/.test(t), t);
+    check("a check that failed is not nought of anything", /The devices could not be checked\./.test(t) && !/No devices reporting|0 in use|In error|Not answering|Every device|Every battery/.test(t), t);
     check("nor are the services idle because they could not be asked", /The dashboard services could not be checked\./.test(t) && !/No cameras/.test(t));
     check("and nothing is a row of dashes", /Its figures could not be read\./.test(t) && /The sizes could not be read\./.test(t) && !/\u2014 \/|\u2014%|\u2014 free/.test(t), t);
 }
@@ -310,6 +348,7 @@ function wifi(file, search = "") {
     raw.focus();
     p.run("toggleRaw()");
     p.give([HUB(), AP(5, "Shed", { band24Utilisation: 80 })]);
+    await p.poll();
     const again = p.el("raw-toggle-btn");
     check("the raw view stays open, and the keyboard on its button", again !== raw && !p.el("raw-json").hidden && again.getAttribute("aria-expanded") === "true" && p.doc.activeElement === again && /"band24Utilisation": 80/.test(p.el("raw-json").textContent));
     p.give([HUB()]);
@@ -447,7 +486,7 @@ const closes = p => { let asks = false; for (const f of p.win.listeners.beforeun
     check("and nothing is there to lose", await tap(p, "index.html") && !p.asked.length && !closes(p));
     p.answers.getDashboardsConfig = FORM();
     await p.el("reload-btn").click(); await settle();
-    checkEq("Reload brings the form", p.all("main > .card").length, 11);
+    checkEq("Reload brings the form", p.all("main > .card").length, 12);
 }
 {
     // the save: what it sends, how it looks on its way, what it says

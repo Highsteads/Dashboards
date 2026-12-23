@@ -32,7 +32,8 @@ body.dn-narrow { --page-w: 960px; }         /* lists and forms */
 @media (min-width: 1100px) {
     body.dn-narrow:has(> .dash-nav) > :is(main, .main, .container, .topbar) { margin-left: max(0px, calc((100% - 1160px) / 2 - var(--pad))); margin-right: auto; }
 }
-@media (max-width: 1099px) { html { --side: 76px; --pad: 24px; } }
+/* 76px at the usual letter size, and wider with larger letters, or the words run over. */
+@media (max-width: 1099px) { html { --side: max(76px, 4.75rem); --pad: 24px; } }
 @media (max-width: 699px) {
     html { --side: 0px; --pad: 16px; --foot: calc(63px + env(safe-area-inset-bottom, 0px)); }
 }
@@ -126,7 +127,7 @@ body:has(> .dash-nav) > :is(main, .main, .container):last-of-type { padding-bott
     .dash-nav { padding-left: calc(4px + env(safe-area-inset-left, 0px)); padding-right: 4px; align-items: center; }
     .dn-site { display: none; }
     .dn-list { align-items: center; }
-    .dn-sec { flex-direction: column; justify-content: center; gap: 2px; width: 68px; min-height: 54px; padding: 4px 2px; font-size: var(--t-caption); line-height: 1.17; text-align: center; }
+    .dn-sec { flex-direction: column; justify-content: center; gap: 2px; width: calc(var(--side) - 8px); min-height: 54px; padding: 4px 2px; font-size: var(--t-caption); line-height: 1.17; text-align: center; }
     .dn-sub { display: none; }
     .dn-live { flex-direction: column; gap: 4px; padding: 12px 0 0; font-size: var(--t-caption); text-align: center; }
 }
@@ -248,7 +249,7 @@ header.topbar {
     max-width: 100%; min-height: 44px; font: 400 var(--t-body) var(--font-ui); color: var(--text);
     background: var(--card); border: 1px solid var(--edge); border-radius: var(--r-control); padding: 0 10px;
 }
-.panel-controls select:disabled { opacity: 0.5; }
+.panel-controls select:disabled { color: var(--text-2); opacity: 1; }
 .panel-note { max-width: 320px; text-align: right; font-size: var(--t-small); color: var(--text-2); }
 .dash-night {
     position: fixed; inset: 0; z-index: 10000; background: var(--night-bg, black); box-sizing: border-box;

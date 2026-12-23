@@ -14,15 +14,26 @@
 // before touching /message/ — a request in flight there when the plugin
 // host stops wedges the whole IWS event loop for ~5 min (v2.70.0).
 //
-// How the delta cycle works:
-//   1. getDevices() first asks POST /message/.../changedSince/ {since: T}
-//      (T = the server clock value returned by the previous call).
-//   2. Plugin answers {now, changed: [ids], deleted: [ids]} from its
-//      subscribeToChanges ledger — or {now, full: true} when T is 0/stale
-//      or the change set is large.
-//   3. Changed devices are refetched individually and merged into the
-//      module-level cache; on "full" the whole list is refetched.
-//   4. A safety full refresh happens every 5 minutes regardless.
+// How the delta cycle works (3.110.0, F-190):
+//   1. getDevices() asks POST /message/.../changedSince/ {since: T, v: 2, of: C}
+//      (T = the server clock of the previous reply, C = the name of the
+//      plugin's copy of the list that it came from).
+//   2. The plugin answers with what changed: {v: 2, now, of, n, patch, whole,
+//      deleted}, or with the whole list ("all", devices) when it does not
+//      know C and T. A long answer comes packed, under "z". Clocks and signal
+//      strengths come once a minute (device_list.py).
+//   3. _putIntoList() puts that into the module-level cache. n is how many devices
+//      the plugin has: a list that does not add up is asked for whole.
+//   4. A safety full refresh happens every 15 minutes regardless.
+// The older way is still here, for a browser that cannot unpack an answer
+// (Safari before 16.4) and for when the plugin cannot vouch for its copy:
+// {now, changed: [ids], deleted: [ids]} or {now, full: true}, and the page
+// reads each changed device, or the whole list, for itself.
+//
+// The last list is kept in the tab (3.110.0, F-189), so that the next page
+// asks only for what changed since, and draws from it while it waits: see
+// "The list the tab keeps" below.
+//
 // The pages ship inside the plugin, so the endpoint is always there: a 404
 // is treated as the outage it would be, not as an older plugin (v3.26.0).
 
@@ -45,6 +56,10 @@ class IndigoAPIError extends Error {
 const _INDIGO_STORE = {
     devices:  null,   // Map id -> device object
     sinceTs:  0,      // server clock from the last changedSince reply
+    of:       "",     // the plugin's copy it came from; "" when this page read it for itself
+    doors:    [],     // the devices that are a door, a window or a lock, as far as anybody can tell
+    at:       0,      // Date.now() of the last answer that put it right
+    cannotUnpack: false,    // a packed answer would not open: this page goes the older way
     lastFull: 0,      // Date.now() of the last full list fetch
     // Bumped whenever the cached list changes: a full fetch, a device set
     // or a device deleted. observeAll re-renders when it differs from the
@@ -54,7 +69,12 @@ const _INDIGO_STORE = {
     // can absorb a change first; a per-call "changed" flag would lose it.
     gen:      0
 };
-const _FULL_REFRESH_MS = 300000;   // safety full resync every 5 min
+const _FULL_REFRESH_MS = 300000;   // safety full resync every 5 min, where the page reads each device itself
+const _WHOLE_MS = 900000;          // and every 15 where the plugin sends the changes
+// The plugin may answer "in a moment": it had nobody to read the list for, and
+// is reading it now (cold, some 0.2 s); or a change is being read at this very
+// instant (soon), and a page that asked because of a press wants to have it.
+const _COLD_MS = 200, _COLD_TRIES = 25, _SOON_MS = 80, _SOON_TRIES = 2;
 const _FETCH_TIMEOUT_MS = 10000;   // per-request cap — a hung socket must not hold a slot for the OS's minutes-long default
 // How long to keep asking a handler that says its answer is still being
 // built, and how often. The 30-day chart takes about six seconds to
@@ -63,6 +83,140 @@ const _FETCH_TIMEOUT_MS = 10000;   // per-request cap — a hung socket must not
 const _PENDING_POLL_MS    = 400;
 const _PENDING_TIMEOUT_MS = 30000;
 const _DELTA_PATH = "/message/com.clives.indigoplugin.dashboards/changedSince/";
+
+const _pauseFor = ms => new Promise(res => setTimeout(res, ms));
+
+// A long answer comes as gzip in base64: the web server packs nothing itself.
+const _CAN_UNPACK = typeof DecompressionStream === "function" && typeof Blob === "function"
+    && typeof Response === "function" && typeof atob === "function";
+function _unpackReply(z) {
+    const bytes = Uint8Array.from(atob(z), c => c.charCodeAt(0));
+    return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+}
+
+// Puts an answer into the list. A device is replaced, never changed, so a page
+// may keep the one it drew. False when it does not add up: then the next ask
+// is for the whole list.
+function _putIntoList(r) {
+    const s = _INDIGO_STORE;
+    if (r.all) { s.devices = new Map(); s.lastFull = Date.now(); }
+    else if (!s.devices && s.kept) { Object.assign(s, s.kept); s.gen++; }   // the tab's list is this page's now
+    s.kept = null;
+    if (!s.devices) { s.sinceTs = 0; s.of = ""; return false; }
+    let fits = true;
+    (r.deleted || []).forEach(id => s.devices.delete(id));
+    [...(r.devices || []), ...(r.whole || [])].forEach(d => s.devices.set(d.id, d));
+    (r.patch || []).forEach(p => {
+        const old = s.devices.get(p.id);
+        if (!old) { fits = false; return; }
+        const d = { ...old, ...p.top };
+        (p.gone || []).forEach(k => { delete d[k]; });
+        if (p.states || p.goneStates) {
+            d.states = { ...old.states, ...p.states };
+            (p.goneStates || []).forEach(k => { delete d.states[k]; });
+        }
+        s.devices.set(p.id, d);
+    });
+    if (r.all || r.whole || r.patch || r.deleted) s.gen++;
+    if (r.doors) s.doors = r.doors;
+    fits = fits && s.devices.size === r.n;
+    s.sinceTs = fits ? r.now : 0;
+    s.of = fits ? r.of : "";
+    if (fits) s.at = Date.now();
+    return fits;
+}
+
+// ── The list the tab keeps (3.110.0, F-189) ─────────────────────────────
+// A page leaves its last list in the tab's own storage. The next one draws
+// from it while it waits for the house, with its age said by the frame
+// ("Live, 7:54am", and "Checking" when it is more than a minute old), and
+// asks only for what changed since.
+//   - Such a list says so: list.kept is true and list.readAt is when it was
+//     read. Its doors, windows and locks have no reading and are marked
+//     `checking`: nobody has looked at them since.
+//   - It is thrown away when the day, the key or the guest, or the plugin's
+//     version is another; and when the key is refused or taken off.
+//   - Only a list from the plugin's copy is kept: that has no settings and
+//     no secrets in it, and says which devices are doors.
+const _Kept = {
+    ITEM: "dash_list",
+    HEAD_START_MS: 80,      // the house often answers within this: then nothing is drawn twice
+    LATE_MS: 10000,         // on the screen this long with no answer: the frame says it is out of date
+    LIVE_MS: 60000,         // older than this it is not called live: a page such as Cost, which reads no list, came between
+    // Night check is nothing but a verdict on the doors, and the floor plan names
+    // every sensor without a reading as one that has failed: a fresh list or none.
+    FRESH_ONLY: /\/(nightcheck|floorplan)(\.html)?$/,
+
+    // Whose list it is: a short mark made from the key, from which the key cannot be had.
+    mark(text) {
+        let a = 0xdeadbeef, b = 0x41c6ce57;
+        for (let i = 0; i < text.length; i++) {
+            a = Math.imul(a ^ text.charCodeAt(i), 2654435761);
+            b = Math.imul(b ^ text.charCodeAt(i), 1597334677);
+        }
+        return ((a ^ (a >>> 16)) >>> 0).toString(36) + ((b ^ (b >>> 13)) >>> 0).toString(36);
+    },
+    houseDay(ms) {
+        const ui = window.DashUI;
+        return ui && ui.serverNow ? ui.serverNow(ms).ymd : "";
+    },
+    drop() {
+        _INDIGO_STORE.kept = null;
+        _INDIGO_STORE.who = "";             // nor this page's own, until the next answer
+        try { sessionStorage.removeItem(this.ITEM); } catch (e) { /* no storage */ }
+    },
+    // Does this browser still hold the key that the list came with? "Reset
+    // connection", a setup link and a guest's pairing change it under a page,
+    // which goes on with the one it had.
+    held(who) {
+        try {
+            const key = (IndigoAPI.getStoredConfig() || {}).apiKey, guest = localStorage.getItem("dash_guest");
+            return (!!key && this.mark("key:" + key) === who) || (!!guest && this.mark("guest:" + guest) === who);
+        } catch (e) { return false; }
+    },
+    keep() {
+        const s = _INDIGO_STORE;
+        if (s.who && !this.held(s.who)) { this.drop(); return; }
+        const day = s.at ? this.houseDay(s.at) : "";
+        if (!s.devices || !s.of || !s.who || !day || s.keptAt === s.at) return;
+        s.keptAt = s.at;
+        try {
+            sessionStorage.setItem(this.ITEM, JSON.stringify({
+                v: 1, build: window.DASHBOARDS_BUILD || "", who: s.who, day,
+                at: s.at, full: s.lastFull, since: s.sinceTs, of: s.of, doors: s.doors,
+                devices: Array.from(s.devices.values()) }));
+        } catch (e) { this.drop(); }        // no room for it
+    },
+    // Read once a page, at the first ask. null: there is none, or it is not for this page.
+    forWho(who) {
+        const s = _INDIGO_STORE;
+        if (s.kept !== undefined) return s.kept;
+        s.kept = null;
+        let k = null;
+        try { k = JSON.parse(sessionStorage.getItem(this.ITEM) || "null"); } catch (e) { k = null; }
+        if (!k) return null;
+        const ok = k.v === 1 && k.who === who && k.build === (window.DASHBOARDS_BUILD || "") && k.of
+            && k.day && k.day === this.houseDay(Date.now()) && k.at <= Date.now() && Array.isArray(k.devices);
+        if (!ok) { this.drop(); return null; }
+        s.kept = { devices: new Map(k.devices.map(d => [d.id, d])), doors: k.doors || [],
+                   sinceTs: k.since, of: k.of, at: k.at, lastFull: k.full };
+        return s.kept;
+    },
+    // A door as a page may have it before the house has answered: no reading.
+    unanswered(d) {
+        const out = { ...d, checking: true, states: {} };
+        Object.keys(d.states || {}).forEach(k => { out.states[k] = null; });
+        ["onState", "sensorValue", "displayStateValRaw", "displayStateValUi"].forEach(k => {
+            if (k in out) out[k] = null;
+        });
+        return out;
+    }
+};
+if (window.addEventListener) {
+    window.addEventListener("pagehide", () => _Kept.keep());
+    // A phone may end a page in the background without a word.
+    document.addEventListener("visibilitychange", () => { if (document.hidden) _Kept.keep(); });
+}
 
 class IndigoAPI {
     constructor(config) {
@@ -89,8 +243,8 @@ class IndigoAPI {
         try { return JSON.parse(localStorage.getItem("indigo_config") || "null"); }
         catch { return null; }
     }
-    static saveConfig(cfg) { localStorage.setItem("indigo_config", JSON.stringify(cfg)); }
-    static clearConfig() { localStorage.removeItem("indigo_config"); }
+    static saveConfig(cfg) { localStorage.setItem("indigo_config", JSON.stringify(cfg)); _Kept.drop(); }
+    static clearConfig() { localStorage.removeItem("indigo_config"); _Kept.drop(); }
     onError(fn) { this._errH.push(fn); }
     onAuthFailure(fn) { this._authH.push(fn); }
     async _fetch(path, opts = {}, pendingUntil = 0) {
@@ -128,6 +282,7 @@ class IndigoAPI {
                 try { body = await r.clone().json(); } catch (e) { body = null; }
                 err.body = body;
                 err.reason = (body && typeof body === "object" && body.reason) || "";
+                if (!err.reason) _Kept.drop();
                 this._authH.forEach(h => h(err)); throw err;
             }
             if (r.status === 503) {
@@ -173,6 +328,7 @@ class IndigoAPI {
         }
         if (r.status === 401 || r.status === 403) {
             const err = new IndigoAPIError("Guest auth failed", r.status);
+            _Kept.drop();
             this._authH.forEach(h => h(err)); throw err;
         }
         if (!r.ok) {
@@ -234,6 +390,7 @@ class IndigoAPI {
         const res = await this._fetch(
             "/message/com.clives.indigoplugin.dashboards/applyColour/", {
                 method: "POST",
+                keepalive: true,        // as a command is sent
                 headers: { "Content-Type": "application/json", ...this._sender() },
                 body: JSON.stringify(Object.assign({ deviceId: objectId }, payload || {}))
             });
@@ -251,12 +408,52 @@ class IndigoAPI {
         if (parameters) body.parameters = parameters;
         return this._fetch("/v2/api/command", {
             method: "POST",
+            keepalive: true,        // sent as the page is left, it still goes (F-129)
             headers: { "Content-Type": "application/json", ...this._sender() },
             body: JSON.stringify(body)
         });
     }
 
     // ── Delta-aware device list ─────────────────────────────────────────
+    _who() { return _Kept.mark((this._guest ? "guest:" : "key:") + (this._guest || this._key || "")); }
+
+    // What has changed since this page has its list: since the last answer, or
+    // on a page's first ask since the list the tab kept.
+    async _askChanged() {
+        const s = _INDIGO_STORE;
+        const v2 = _CAN_UNPACK && !s.cannotUnpack;
+        const from = s.devices ? s : (v2 && _Kept.forWho(this._who())) || s;
+        const overdue = s.devices && s.of && Date.now() - s.lastFull > _WHOLE_MS;
+        const ask = { since: overdue ? 0 : from.sinceTs };
+        if (v2) { ask.v = 2; ask.of = overdue ? "" : from.of || ""; }
+        for (let n = 0; ; n++) {
+            const r = this._guest
+                ? await this._guestFetch("/guest/changedSince?since=" + encodeURIComponent(ask.since)
+                                         + (v2 ? "&v=2&of=" + encodeURIComponent(ask.of) : ""))
+                : await this._fetch(_DELTA_PATH, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(ask)
+                });
+            if (r && r.cold && n < _COLD_TRIES) { await _pauseFor(_COLD_MS); continue; }
+            if (!r || !r.z) return r;
+            try { return Object.assign(r, await _unpackReply(r.z)); }
+            catch (e) { s.cannotUnpack = true; s.sinceTs = 0; s.of = ""; s.kept = null; return this._askChanged(); }
+        }
+    }
+    // What rides on the answer besides the devices.
+    _heard(resp) {
+        // The server saw this poll arrive through the reflector (v2.96.1):
+        // tell DashUI.linkClass so every page slows its pictures down, even
+        // where the address bar shows a name the classifier does not know.
+        if (resp && resp.via === "reflector") window.__DASH_VIA = "reflector";
+        // 3.74.0: when each open window and door was opened, which only the
+        // plugin knows. It rides on this reply, so it costs no request.
+        if (resp && resp.ok && resp.openSince && window.DashUI && window.DashUI.noteOpenSince) {
+            window.DashUI.noteOpenSince(resp.openSince, resp.now);
+        }
+    }
+
     // `now` is the server clock the changedSince reply carried. It MUST be
     // recorded here as well as on the delta path: the cursor starts at 0, the
     // server answers `since <= 0` with {full:true}, and getDevices() returns
@@ -275,6 +472,8 @@ class IndigoAPI {
         // A device named NOT USED is on no page (3.84.0).
         const list = all.filter(d => !IndigoAPI.isNotUsed(d));
         _INDIGO_STORE.devices  = new Map(list.map(d => [d.id, d]));
+        _INDIGO_STORE.of       = "";       // its own reading, with every setting in it: not one to keep,
+        _Kept.drop();                       // and newer than the one the tab has
         _INDIGO_STORE.lastFull = Date.now();
         _INDIGO_STORE.gen++;
         // Fall back to the local clock only when the server did not give us
@@ -316,32 +515,26 @@ class IndigoAPI {
             }
             if (window.DashGate.bootChanged()) s.sinceTs = 0;
         }
-        let resp = null;
-        try {
-            resp = this._guest
-                ? await this._guestFetch("/guest/changedSince?since=" + encodeURIComponent(s.sinceTs))
-                : await this._fetch(_DELTA_PATH, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ since: s.sinceTs })
-                });
-        } catch (e) {
-            // An outage (network error, timeout, 5xx, auth) is rethrown rather
-            // than answered with a 685 kB full fetch every 3 s from every open
-            // tab. The "older plugin" 404/405 fallback went in v3.26.0: the
-            // pages ship inside the plugin, so the endpoint is always there.
-            throw e;
+        // An outage (network error, timeout, 5xx, auth) is thrown on rather
+        // than answered with a 685 kB full fetch every 3 s from every open
+        // tab. The "older plugin" 404/405 fallback went in v3.26.0: the
+        // pages ship inside the plugin, so the endpoint is always there.
+        let resp = await this._askChanged();
+        this._heard(resp);
+        for (let n = 0; resp && resp.ok && resp.v === 2; n++) {
+            if (_putIntoList(resp)) {
+                s.who = this._who();
+                if (!resp.soon || n >= _SOON_TRIES) return Array.from(s.devices.values());
+                await _pauseFor(_SOON_MS);
+            } else if (n > _SOON_TRIES) {
+                throw new IndigoAPIError("The device list did not arrive", 0);
+            }
+            resp = await this._askChanged();
+            this._heard(resp);
         }
-        // The server saw this poll arrive through the reflector (v2.96.1):
-        // tell DashUI.linkClass so every page slows its pictures down, even
-        // where the address bar shows a name the classifier does not know.
-        if (resp && resp.via === "reflector") window.__DASH_VIA = "reflector";
-        // 3.74.0: when each open window and door was opened, which only the
-        // plugin knows. It rides on this reply, so it costs no request.
-        if (resp && resp.ok && resp.openSince && window.DashUI && window.DashUI.noteOpenSince) {
-            window.DashUI.noteOpenSince(resp.openSince, resp.now);
-        }
-        const mustFull = !resp || !resp.ok || resp.full || !s.devices
+        // From here on the older way: the page reads the devices for itself. The
+        // two never mix, so a list that came from the plugin's copy is read again.
+        const mustFull = !resp || !resp.ok || resp.full || !s.devices || s.of
             || (Date.now() - s.lastFull > _FULL_REFRESH_MS);
         if (mustFull) return this._fullDeviceFetch(resp && resp.ok ? resp.now : 0);
 
@@ -370,6 +563,76 @@ class IndigoAPI {
         // did not have. One missed read is asked for again on the next poll.
         if (!allOk) list.incomplete = true;
         return list;
+    }
+
+    /* The list the tab kept, for a page to draw while it waits, or null. It is
+       marked: list.kept, list.readAt, and `checking` on a door, a window or a
+       lock. Only a page whose frame can say its age gets one. */
+    keptDevices() {
+        const s = _INDIGO_STORE;
+        const framed = document.getElementById && document.getElementById("dash-nav");
+        if (s.devices || !framed || !_CAN_UNPACK || _Kept.FRESH_ONLY.test(location.pathname)) return null;
+        const k = _Kept.forWho(this._who());
+        if (!k) return null;
+        const doors = new Set(k.doors);
+        const list = Array.from(k.devices.values(), d => doors.has(d.id) ? _Kept.unanswered(d) : d);
+        list.kept = true;
+        list.readAt = k.at;
+        return list;
+    }
+    /* Draws from it, once, when the house has not answered within a moment, and
+       has the frame say its age. observeAll does this by itself. A page with a
+       beat of its own calls it before its first ask, and then over() when an
+       answer is in and missed(e) when none came. */
+    firstFromKept(draw) {
+        const kept = this.keptDevices();
+        // `at`: when it was read, while it is what the page shows.
+        let at = 0, misses = 0, timer = 0, late = false, again = false;
+        const say = () => {
+            const nav = window.DashNav, g = window.DashGate;
+            if (nav && nav.live) nav.live("kept", at ? {
+                at, stale: late, waiting: !late && (again || Date.now() - at > _Kept.LIVE_MS),
+                why: g && g.reason && g.reason() === "unreachable" ? "unreachable" : "" } : null);
+        };
+        const rest = () => { if (timer) { clearTimeout(timer); timer = 0; } };
+        // Neither an answer nor an error for so long: out of date.
+        const watch = () => {
+            rest();
+            timer = setTimeout(() => { if (!document.hidden) { late = true; say(); } }, _Kept.LATE_MS);
+        };
+        // Looked at again, after an hour perhaps: "Checking", as the frame says
+        // of any reading then, and not at once out of date, unless it already was.
+        const back = () => {
+            if (document.hidden || late) return;
+            again = true;
+            say();
+            watch();
+        };
+        const over = () => {
+            rest();
+            if (!at) return;
+            at = 0;
+            document.removeEventListener("visibilitychange", back);
+            say();
+        };
+        if (kept) timer = setTimeout(() => {
+            if (document.hidden) return;
+            at = kept.readAt;
+            document.addEventListener("visibilitychange", back);
+            say();
+            watch();
+            try { draw(kept); } catch (e) { console.warn("[Pages] the kept list could not be drawn", e); }
+        }, _Kept.HEAD_START_MS);
+        return {
+            over,
+            // True while the kept list stays on the screen. A key that is
+            // refused is the end of it.
+            missed(e) {
+                if (e && (e.status === 401 || e.status === 403)) over();
+                if (at) { if (++misses > 1) late = true; say(); }
+                return !!at;
+            }
+        };
     }
 
     async getDevice(id) {
@@ -420,11 +683,15 @@ class IndigoAPI {
     observeAll(cb, ms = 3000, onErr, onOk) {
         let lastGen = -1;   // the store generation this observer last drew
         let busy = false;   // in-flight guard: a slow tick must not be overlapped by the next
+        const ui = window.DashUI, first = this.firstFromKept(cb);
+        // A finger on its way is not to meet another control: see DashUI.drawing.
+        const draw = list => (ui && ui.drawing ? ui.drawing(() => cb(list)) : cb(list));
         const tick = async () => {
             if (busy || document.hidden) return;
             busy = true;
             try {
                 const d = await this.getDevices();
+                first.over();
                 // onOk fires on EVERY successful poll (cb only on change) —
                 // it exists so a page's "Updated" clock can tell the truth
                 // instead of advancing on a blind timer through an outage.
@@ -448,8 +715,11 @@ class IndigoAPI {
                 // observer last drew — whoever's cycle moved it. Until
                 // 24-09-2026 this stringified the whole list every tick.
                 const g = _INDIGO_STORE.gen;
-                if (g !== lastGen) { lastGen = g; cb(d); }
+                if (g !== lastGen) { lastGen = g; draw(d); }
             } catch (e) {
+                // The kept list stays on the screen, with its age: as with a
+                // list from the cache, the page is told so and does not wipe it.
+                if (first.missed(e) && e) e.fromCache = true;
                 if (onErr) { try { onErr(e); } catch {} }
             } finally {
                 busy = false;
@@ -463,6 +733,7 @@ class IndigoAPI {
         document.addEventListener("visibilitychange", onVis);
         return { stop: () => {
             clearInterval(t);
+            first.over();
             document.removeEventListener("visibilitychange", onVis);
         } };
     }

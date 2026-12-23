@@ -124,6 +124,25 @@ def test_hand_holds_are_passed_on_checked(tmp_path, monkeypatch):
     assert p._read_evo_timers()["handHolds"] == [], "an older heating controller saves none"
 
 
+@pytest.mark.parametrize("minutes, sent", [
+    (120, 120), (0, 0), (1440, 1440), (45, 45),
+    (1441, None), (-1, None), ("120", None), (90.5, None), (True, None), (None, None), ([60], None),
+])
+def test_how_long_a_change_by_hand_is_kept_is_passed_on(tmp_path, monkeypatch, minutes, sent):
+    """3.110.0: "Change for 2 hours" on the radiator card. Only a whole number of
+    minutes from none to a day; anything else, and an older heating controller
+    that saves none, is left out, and the card takes the usual hour."""
+    p, path = saved(tmp_path, monkeypatch, timed_boost_active=False, summer_force_active=False,
+                    hand_hold_minutes=minutes)
+    monkeypatch.setattr(p, "_request_body", lambda action: ({}, None))
+    monkeypatch.setattr(p, "_offpath_get", lambda key, read, ttl, wait=0: ("fresh", read()))
+    status = json.loads(p.handleEvoHomeStatus(None)["content"])
+    assert status["ok"] is True and status.get("handHoldMinutes") == sent
+    assert ("handHoldMinutes" in status) is (sent is not None)
+    path.write_text(json.dumps({"timed_boost_active": False, "summer_force_active": False}))
+    assert "handHoldMinutes" not in p._read_evo_timers()
+
+
 def test_a_room_set_by_hand_during_a_boost_is_passed_on(tmp_path, monkeypatch):
     """3.73.0: EvoHomeControl 1.30.0 marks a room set by hand during the boost, with the
     radiator's own setting and when the hold ends. Only a real True and a real number

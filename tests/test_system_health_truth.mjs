@@ -6,9 +6,11 @@
 //              read neither, and printed four green "OK" chips.
 //              Also the Cost page's two halves of the saving, which were
 //              clamped so they did not add up to the headline.
-// Author:      CliveS & Claude Fable 5.2
-// Date:        26-11-2026
-// Version:     1.0
+//              A device that does not answer is worth a look, unless it is
+//              off with its machine or out with somebody (F-173).
+// Author:      CliveS & Claude Fable 5.2; Claude Opus 5.6
+// Date:        23-12-2026
+// Version:     1.1
 //
 // Run: node tests/test_system_health_truth.mjs   (exit 0 = pass)
 
@@ -63,6 +65,15 @@ const real = run({ ...GOOD, mac: { ...GOOD.mac, ram: { pressure: "high", used_pc
 checkEq("a real fault still outranks a missed check", [real.worst, real.verdict], ["bad", "Needs attention"]);
 check("the page draws its chips from this", /healthIssues\(d\)/.test(page) && !/Memory OK<\/span><span class="chip good">\$\{I\("gear"\)\} Load OK/.test(page));
 check("swap is no longer called the real pressure signal", !/the real pressure signal/.test(page));
+
+const silent = (...list) => run({ ...GOOD, devices: { ...GOOD.devices, not_answering: list } });
+const lamp = { name: "Lamp", usual: "" }, washer = { name: "Washer", usual: "machine" }, blind = { name: "Blind", usual: "told" }, car = { name: "Car", usual: "away" };
+const two = silent(lamp, { ...lamp, name: "Fan" }, washer, blind, car);
+checkEq("two that do not answer are worth a look, and the three that are as usual are not among them",
+        [two.worst, two.issues.length, labels(two)[0].trim(), two.okChecks.includes("Devices")], ["warn", 1, "2 devices not answering", false]);
+checkEq("one is one", labels(silent(lamp))[0].trim(), "1 device not answering");
+const usual = silent(washer, blind, car);
+checkEq("a machine off at the wall and a car that is out are no news", [usual.worst, usual.verdict, usual.okChecks.includes("Devices")], ["good", "All systems healthy", true]);
 
 console.log("\nsystem health: what the low-battery list may claim");
 vm.runInContext(extractFn(page, "lowBattWords"), ctx);

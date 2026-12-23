@@ -149,6 +149,12 @@ const notOpenings = [{ id: 21, name: "Bedroom 3 Motion Sensor", deviceTypeId: "z
                      { id: 23, name: "Drive Door Presence", deviceTypeId: "z2mOccupancySensor", onState: false, states: { contact: false } }];
 check(V.candidates(notOpenings).openings.length === 0, "motion, leak and presence sensors with a contact state are not windows or doors");
 check(V.readOpening(Object.assign({}, zs, { states: { contact: true, lastSeen: "2020-01-01 00:00:00" } })).key === "unknown", "and one not heard from is cannot tell");
+// Some makers say movement where others say motion (23-12-2026)
+const moves = [{ id: 24, name: "Front Door Movement", deviceTypeId: "genericSensor", onState: true, states: {} },
+               { id: 25, name: "Porch Door Movement Sensor", deviceTypeId: "z2mSensor", onState: true, states: { contact: false } },
+               { id: 26, name: "Back Door", deviceTypeId: "movementSensor", onState: true, states: { contact: false } }];
+check(V.candidates(moves).openings.length === 0, "a movement sensor beside a door is not a door: " + V.candidates(moves).openings.map(d => d.name).join());
+check(moves.every(d => !ctx.window.DashTile.isContact(d)), "and the shared rows do not read one as a door either");
 // Names lose a trailing "Contact Sensor"
 check(V.shortName("Kitchen Window Contact Sensor") === "Kitchen Window" && V.shortName("Front Door Contact") === "Front Door"
       && V.shortName("Sensor") === "Sensor" && V.shortName("Garage Door") === "Garage Door", "a trailing Contact Sensor is dropped from a name");

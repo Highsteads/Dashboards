@@ -111,7 +111,7 @@ Object.assign(Node.prototype, {
     remove() { if (this.parentNode) { this.parentNode.childNodes = this.parentNode.childNodes.filter(c => c !== this); this.parentNode = null; } },
     contains(n) { return this.all().includes(n); },
     closest(sel) { for (let n = this; n && n.tagName; n = n.parentNode) if (n.matches(sel)) return n; return null; },
-    removeEventListener() {}, scrollIntoView() {}, setSelectionRange() {}, blur() {}, select() {}, showModal() { this.open = true; }, close() { this.open = false; },
+    removeEventListener() {}, scrollIntoView() { this.scrolled = (this.scrolled || 0) + 1; }, setSelectionRange() {}, blur() {}, select() {}, showModal() { this.open = true; }, close() { this.open = false; },
     getBoundingClientRect() { return { top: 0, left: 0, width: 100, height: 20, bottom: 20, right: 100 }; },
     /* As the browser would: this element's own listeners, then its parents'. */
     fire(type, more) {
@@ -174,7 +174,7 @@ export async function open(file, { search = "", hash = "", answers = {}, files =
     // Only for a page that loads dashboard.js: one that does not has no IndigoAPI in a browser either.
     if (/<script src="dashboard\.js"/.test(html)) {
         win.IndigoAPI = class { static isConfigured() { return true; } static clearConfig() { went.push("cleared"); } };
-        Object.assign(win.IndigoAPI.prototype, { getDevices: async () => [], getVariables: async () => [] }, api);
+        Object.assign(win.IndigoAPI.prototype, { getDevices: async () => [], getDevice: async () => { throw new Error("no answer"); }, getVariables: async () => [] }, api);
     }
     const nav = win.DashNav.live;
     win.DashNav.live = (key, state) => { told.push(state); nav(key, state); };

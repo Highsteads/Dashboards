@@ -6,9 +6,9 @@
 //              changed.stamp file into /public (served by IWS itself — no
 //              plugin IPC, cannot wedge); this gate reads it and tells
 //              pollers whether it is safe to call /message/ right now.
-// Author:      CliveS & Claude Fable 5
-// Date:        31-07-2026
-// Version:     1.2
+// Author:      CliveS & Claude Fable 5; Claude Opus 5.6 (1.3)
+// Date:        23-12-2026
+// Version:     1.3
 //
 // Load order: config.js → dashboards-auth.js → dashboards-gate.js → the rest.
 //
@@ -19,6 +19,10 @@
 //   "nogate" — no stamp exists (older plugin, or a host that never had it):
 //              behave exactly as before this file existed. 404 must never
 //              read as "down" or a mixed-version deploy bricks every page.
+//
+// v1.3 (3.110.0, F-182): a page on which somebody may be typing is no longer
+// loaded again when the plugin has been updated. It says so, with a way to do
+// it. See tellUpdated.
 //
 // v1.2 (3.98.0): "down" now says WHY. A stamp that could not be fetched at
 // all (no connection, a timeout) is "unreachable"; one that answered but says
@@ -53,6 +57,7 @@
         backoffMs:    0,        // 0 = not backing off
         backoffUntil: 0,
         why:          "",       // when down: "unreachable" (no answer at all) or "stopped"
+        rooms:        "",       // the mark of the rooms' list, as the last stamp had it
         inflight:     null      // shared promise so concurrent callers coalesce
     };
 
@@ -83,7 +88,9 @@
     // no cache can answer with the old page.
     let _reloadPending = false;
     function maybeReloadForBuild(build) {
-        reloadOnce("build", window.DASHBOARDS_BUILD, build);
+        const mine = window.DASHBOARDS_BUILD;
+        if (!editing()) reloadOnce("build", mine, build);
+        else if (mine && build !== mine) tellUpdated(build);
     }
     // The camera list changed under an open page (3.79.0). A phone left on
     // the old list asked for a removed camera's stills about twice a second
@@ -91,9 +98,59 @@
     // new build, but never on a page where someone may be part-way through
     // an edit: those reload on their own next visit.
     const EDITING_PAGES = /(?:^|\/)(?:settings|setup|alerts)\.html$/;
+    // Any other page marks what somebody may be part-way through with
+    // data-editing, for as long as it is open: Night check's list of what is
+    // counted. Once it is put away the page loads itself again as ever.
+    const editing = () => EDITING_PAGES.test(location.pathname) || !!document.querySelector("[data-editing]");
     function maybeReloadForCams(cams) {
-        if (EDITING_PAGES.test(location.pathname)) return;
+        if (editing()) return;
         reloadOnce("cams", window.DASHBOARDS_CAMS, cams);
+    }
+    // A reload takes what somebody has typed with it: pressing Save loaded
+    // Settings again before it could say whether the save had worked (F-182).
+    // So these pages say it, under the title (DashPageLine, dashboards-auth.js),
+    // and the reader reloads when they have finished. The words go in once
+    // nobody has pressed or scrolled for half a second, and the page is
+    // scrolled on by the room they take, so that nothing in view moves and
+    // nothing is covered. The way to reload is a link: Settings asks before a
+    // link takes changes that are not saved, and an iPhone's home-screen app
+    // never asks of its own accord.
+    const QUIET_MS = 500;
+    let _line = null;
+    function tellUpdated(build) {
+        if (_line || !window.DashPageLine) return;
+        // Empty at first, so that a screen reader hears the words arrive.
+        _line = document.createElement("div");
+        _line.setAttribute("role", "status");
+        const above = window.DashPageLine(_line);
+        if (!above) return;
+        let last = Date.now(), held = false;
+        const touched = e => {
+            last = Date.now();
+            if (e.type !== "scroll") held = e.type === "pointerdown";
+        };
+        const TOUCHES = ["pointerdown", "pointerup", "pointercancel", "scroll"];
+        TOUCHES.forEach(t => window.addEventListener(t, touched, true));
+        const wait = setInterval(() => {
+            if (held || Date.now() - last < QUIET_MS) return;
+            clearInterval(wait);
+            TOUCHES.forEach(t => window.removeEventListener(t, touched, true));
+            const u = new URL(location.href);
+            u.searchParams.set("build", build);       // an address no cache can answer with the old page
+            u.hash = "";
+            const card = document.createElement("div"), words = document.createElement("p"), again = document.createElement("a");
+            card.className = "d-card d-row";
+            card.style.cssText = `margin:${above === _line ? "0 0 20px" : "12px 0 0"};min-height:0;padding:4px 4px 4px 20px`;      // no taller than the title it takes the place of
+            words.className = "d-txt";
+            words.textContent = "Dashboards has been updated. Reload when you have finished.";
+            again.className = "d-btn";
+            again.setAttribute("href", u.toString());
+            again.textContent = "Reload";
+            card.append(words, again);
+            const was = above.getBoundingClientRect().bottom;
+            _line.appendChild(card);
+            window.scrollBy(0, above.getBoundingClientRect().bottom - was);
+        }, 100);
     }
     function reloadOnce(kind, mine, theirs) {
         if (!mine || !theirs || theirs === mine || _reloadPending) return;
@@ -159,6 +216,7 @@
             }
             if (j.build) maybeReloadForBuild(String(j.build));
             if (j.cams) maybeReloadForCams(String(j.cams));
+            st.rooms = String(j.rooms || "");
             const firstSight = st.lastTs === 0;
             const prevTs = st.lastTs, prevLook = st.lastLookAt || 0, lookAt = Date.now();
             st.lastLookAt = lookAt;
@@ -215,7 +273,7 @@
     // that we went quiet, so the first look afterwards is treated as a first
     // sight (an old stamp reads down at once; a frozen young one within
     // STALE_MS) instead of judging a long silence as a missed heartbeat.
-    let _leaving = false, _skipped = false;
+    let _leaving = false, _skipped = false, _settle = null;
     function quiet() {
         return _leaving || (typeof document !== "undefined" && document.hidden === true);
     }
@@ -232,7 +290,8 @@
         }
     }
     if (typeof window.addEventListener === "function") {
-        window.addEventListener("pagehide", () => { _leaving = true; });
+        // A press that waits for this look as its page is left goes by the last verdict, or it would never go.
+        window.addEventListener("pagehide", () => { _leaving = true; if (_settle) _settle(st.lastVerdict); });
         window.addEventListener("pageshow", () => { _leaving = false; lookAgainSoon(); });
         window.addEventListener("online", lookAgainSoon);
     }
@@ -251,7 +310,8 @@
         if (now - st.lastFetchAt < windowMs && !st.inflight) return st.lastVerdict;
         if (!st.inflight) {
             st.lastFetchAt = now;
-            st.inflight = fetchStamp().finally(() => { st.inflight = null; });
+            st.inflight = new Promise(r => { _settle = r; fetchStamp().then(r, () => r(st.lastVerdict)); })
+                .finally(() => { st.inflight = _settle = null; });
         }
         return st.inflight;
     }
@@ -278,6 +338,11 @@
                 ? "the house is not answering: this device may have lost its connection, or the server may be down"
                 : "the Dashboards plugin is restarting";
         },
+        // The mark of rooms.json as the plugin last wrote it (3.110.0, F-014),
+        // or "" when the stamp has none. A page that has read rooms.json
+        // compares it with the file's own `sig`, and reads the file again when
+        // they differ: a device moved to another room then moves on the page.
+        rooms() { return st.rooms; },
         // Test hook: expose internals so the node suite can drive the clock.
         _state: st,
         _setSleep(fn) { _sleep = fn; },

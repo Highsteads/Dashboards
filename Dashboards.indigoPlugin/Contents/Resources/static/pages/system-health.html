@@ -9,9 +9,11 @@
                hero; services card; Indigo/API versions; boot date displayed;
                RAM now in binary GiB server-side; storage note matches its
                maths; countdown replaced by the live dot.
-  Author:      CliveS & Claude Fable 5
-  Date:        13-07-2026
-  Version:     2.0
+               F-173, F-174: what does not answer has a list of its own, and
+               devices marked not used are counted as that.
+  Author:      CliveS & Claude Fable 5; Claude Opus 5.6 (2.1)
+  Date:        23-12-2026
+  Version:     2.1
 -->
 <html lang="en">
 <head>
@@ -39,11 +41,10 @@ body{font-family:var(--font-ui)}
 .main > *{min-width:0}
 .sec-label{margin-top:12px}
 .card h2{margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px}
-.card h2 .pill{font-size:var(--t-small);font-weight:400;color:var(--text-2);font-variant-numeric:tabular-nums}
+.card h2 .pill,.card h3 .span{font-size:var(--t-small);font-weight:400;color:var(--text-2);font-variant-numeric:tabular-nums}
 .card h2.second{margin-top:16px}
-.card h3{font-size:var(--t-body);margin:16px 0 4px}
+.card h3{margin:16px 0 4px}
 .card h2 + h3{margin-top:0}
-.card h3 .span{font-size:var(--t-small);font-weight:400;color:var(--text-2)}
 .good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
 
 /* the verdict */
@@ -74,10 +75,9 @@ body{font-family:var(--font-ui)}
 .meter-head b,.kv b{font-variant-numeric:tabular-nums;text-align:right}
 .bar{height:8px;border-radius:5px;background:var(--track);overflow:hidden}
 .bar-fill{height:100%;border-radius:5px;transition:width .4s ease}
-.kv{display:flex;justify-content:space-between;color:var(--text-2);border-top:1px solid var(--line)}
+.kv{display:flex;justify-content:space-between;border-top:1px solid var(--line)}
 .kv:first-child{border-top:0}
-.kv span{flex:none;max-width:65%;overflow-wrap:anywhere}
-.kv b{color:var(--text)}
+.kv span{flex:none;max-width:65%;overflow-wrap:anywhere;color:var(--text-2)}
 .badge{display:inline-block;padding:2px 8px}
 .badge.good{background:var(--good-tint)}
 .badge.warn{background:var(--warn-tint)}
@@ -90,6 +90,7 @@ body{font-family:var(--font-ui)}
 .ditem .dn b{display:block;font-weight:400;overflow-wrap:anywhere}
 .ditem .dn span{font-size:var(--t-small);color:var(--text-2)}
 .ditem .dv{margin-left:auto;font-variant-numeric:tabular-nums;text-align:right;overflow-wrap:anywhere}
+@media (max-width:699px){.ditem.say .dv{flex:0 0 100%;text-align:left}}
 .empty,.note,.meter-note{font-size:var(--t-small);color:var(--text-2);line-height:1.45}
 .meter-note{margin-top:5px}
 .note{margin:4px 0 10px}
@@ -134,6 +135,8 @@ summary{cursor:pointer;padding:9px 0;line-height:20px;color:var(--accent-text)}
 <script src="dashboards-auth.js"></script>
     <script src="dashboards-ui.js"></script>
 <script src="dashboards-gate.js"></script>
+<script src="dashboards-action.js"></script>
+<script src="dashboards-controls.js"></script>   <!-- DashTile.words: since when -->
 <script>
 const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
 
@@ -249,8 +252,9 @@ function meter(label, valTxt, pct, cls, note) {
         ${note ? `<div class="meter-note">${note}</div>` : ""}
     </div>`;
 }
-function ditem(name, plugin, value) {
-    return `<div class="ditem"><div class="dn"><b>${esc(name)}</b>${plugin ? `<span>${esc(plugin)}</span>` : ""}</div><div class="dv">${value}</div></div>`;
+/* say: the value is a sentence, and starts under the name on a phone. */
+function ditem(name, plugin, value, say) {
+    return `<div class="ditem${say ? " say" : ""}"><div class="dn"><b>${esc(name)}</b>${plugin ? `<span>${esc(plugin)}</span>` : ""}</div><div class="dv">${value}</div></div>`;
 }
 
 /* What the low-battery list may claim. Two days are spoken for only when two
@@ -263,6 +267,16 @@ function lowBattWords(dev) {
     return { span: `${pct}% or less${past ? " in the last two days" : earlier ? "" : " now"}`,
              none: past ? `Every battery device has stayed above ${pct}% for the last two days.`
                         : `Every battery device is above ${pct}% now. The last two days could not be looked up.` };
+}
+
+/* A device that does not answer, as What's on says it (F-173). usual: why the
+   server takes that for no news (health_mixin.py, _usual_silence), or nothing. */
+function silentWords(d) {
+    const since = d.last ? " since " + DashTile.words.since(d.last * 1000, Date.now()) : "";
+    const none = since ? "No answer" + since : "Not answering";
+    return d.usual === "machine" ? "Off" + since + ". Normal when the machine is off."
+         : d.usual === "told"    ? none + ". Its offline alerts are switched off."
+         : d.usual === "away"    ? "Out of contact while someone is away" : none;
 }
 
 // The headline: what is wrong, what could not be checked, and the verdict.
@@ -280,6 +294,7 @@ function healthIssues(d) {
     const ramCls  = ram.pressure === "high" ? "bad" : ram.pressure === "elevated" ? "warn" : "";
     const loadCls = (l1 != null && cores) ? band(l1 / cores, 0.7, 1.0) : "";
     const errs = dev.in_error || [], lb = dev.low_battery || [], plugins = dev.by_plugin || [];
+    const silent = (dev.not_answering || []).filter(s => !s.usual).length;
     const crashed = plugins.filter(p => p.running === false && p.pluginEnabled !== false).length;
     const issues = [], okChecks = [];
     const missed = (icon, label) => issues.push(["warn", `${I(icon)} ${label}`, "missed"]);
@@ -300,14 +315,17 @@ function healthIssues(d) {
         missed("plug", "Devices could not be checked");
     } else {
         if (errs.length) issues.push(["bad", `${I("warn")} ${errs.length} device${errs.length===1?"":"s"} in error`, ""]);
+        if (silent)      issues.push(["warn", `${I("plug")} ${silent} device${silent===1?"":"s"} not answering`, ""]);
         if (lb.length)   issues.push(["warn", `${I("battery")} ${lb.length} low batter${lb.length===1?"y":"ies"}`, ""]);
         // A crashed plugin freezes every device it owns, so it belongs in the
         // headline, not only in the gauge further down. Disabled is a
         // choice and stays out.
         if (crashed)     issues.push(["bad", `${I("plug")} ${crashed} plugin${crashed===1?"":"s"} not running`, ""]);
-        if (!errs.length && !lb.length && !crashed) okChecks.push("Devices");
+        if (!errs.length && !silent && !lb.length && !crashed) okChecks.push("Devices");
     }
     if (svc.error) missed("camera", "The dashboard services could not be checked");
+    else if (svc.cameras && svc.go2rtc_failing)
+        issues.push(["warn", `${I("camera")} Camera video keeps stopping`, ""]);
     else if (svc.cameras && (!svc.go2rtc || !svc.proxy))
         issues.push(["warn", `${I("camera")} Camera service down`, ""]);
     const worst = issues.some(i => i[0] === "bad") ? "bad" : issues.length ? "warn" : "good";
@@ -330,6 +348,7 @@ function render(d) {
     const l1      = load.length ? load[0] : null;
     const loadCls = (l1 != null && cores) ? band(l1 / cores, 0.7, 1.0) : "";
     const errs    = dev.in_error || [];
+    const silent  = dev.not_answering || [];
     const lb      = dev.low_battery || [];
     const plugins = dev.by_plugin || [];
     const unchecked = !!dev.error || dev.total == null;
@@ -436,11 +455,12 @@ function render(d) {
     }
     html += `<h2 class="second">Dashboard services ${svc.plugin_version ? `<span class="pill">plugin v${esc(svc.plugin_version)}</span>` : ""}</h2>`;
     const svcRow = (label, ok, okTxt, badTxt) =>
-        `<div class="kv"><span>${label}</span><b class="${ok ? "good" : "bad"}">${ok ? okTxt : badTxt}</b></div>`;
+        `<div class="kv"><span>${label}</span><b${ok ? "" : ` class="bad"`}>${ok ? okTxt : badTxt}</b></div>`;
     if (svc.error) {
         html += `<div class="empty">The dashboard services could not be checked.</div>`;
     } else if (svc.cameras) {
-        html += svcRow("go2rtc (camera video)", svc.go2rtc, "running", "not running");
+        html += svcRow("go2rtc (camera video)", svc.go2rtc && !svc.go2rtc_failing, "running", svc.go2rtc_failing ? "keeps stopping" : "not running");
+        if (svc.go2rtc_failing) html += `<div class="note">It has not stayed up for ten minutes in any of its last few starts. The plugin tries again every ten minutes. Its line in Indigo's event log names the file that may say why.</div>`;
         html += svcRow("Camera proxy (:8177)", svc.proxy, "listening", "down");
         html += `<div class="kv"><span>Cameras configured</span><b>${svc.cameras}</b></div>`;
     } else {
@@ -457,13 +477,22 @@ function render(d) {
         paint(document.getElementById("content"), html + `<p class="card d-dim">The devices could not be checked.</p>`);
         return;
     }
+    // Indigo leaves a device that was never configured out of its list and in
+    // its count: what is still missing once those marked not used are counted.
+    const unused = dev.not_used || 0, unset = (dev.known || 0) - (dev.total || 0) - unused;
     html += `<section class="card"><h2>Device health
-        <span class="pill">${dev.total || 0} total${(dev.known > dev.total) ? ` (+${dev.known - dev.total} unconfigured)` : ""} · ${dev.enabled || 0} enabled${dev.disabled ? ` · ${dev.disabled} off` : ""}</span></h2>`;
+        <span class="pill">${dev.total || 0} in use${unused ? `, ${unused} marked not used` : ""}${unset > 0 ? `, ${unset} unconfigured` : ""} · ${dev.enabled || 0} enabled${dev.disabled ? ` · ${dev.disabled} off` : ""}</span></h2>`;
 
     html += `<h3>In error ${errs.length ? `<span class="badge bad">${errs.length}</span>` : `<span class="badge good">0</span>`}</h3>`;
     if (errs.length) {
-        for (const e of errs) html += ditem(e.name, owner(e.plugin), `<span class="bad">${esc(e.error)}</span>`);
+        for (const e of errs) html += ditem(e.name, owner(e.plugin), `<span class="bad">${esc(e.error)}</span>`, true);
     } else { html += `<div class="empty">No devices reporting an error.</div>`; }
+
+    html += `<h3>Not answering <span class="badge ${silent.some(d => !d.usual) ? "warn" : silent.length ? "" : "good"}">${silent.length}</span></h3>`;
+    if (silent.length) {
+        for (const d of silent.slice(0, 50)) html += ditem(d.name, owner(d.plugin), `<span class="${d.usual ? "d-dim" : "warn"}">${esc(silentWords(d))}</span>`, true);
+        if (silent.length > 50) html += `<div class="empty">…and ${silent.length - 50} more.</div>`;
+    } else { html += `<div class="empty">Every device is answering.</div>`; }
 
     html += `<h3>Low battery ${lb.length ? `<span class="badge warn">${lb.length}</span>` : `<span class="badge good">0</span>`}
         <span class="span">${lowBattWords(dev).span}</span></h3>`;
@@ -532,5 +561,6 @@ function paint(host, html) {
 </script>
 <script src="a11y.js"></script>
 <script src="standalone-nav.js"></script>
+<i id="whole" hidden></i>
 </body>
 </html>

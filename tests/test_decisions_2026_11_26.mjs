@@ -24,7 +24,11 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { openRoom } from "./lib/room_house.mjs";
+import { sensor } from "./lib/controls.mjs";
 import { houseContext } from "./lib/home.mjs";
+import { NOW as NOON } from "./lib/controls.mjs";
+import { openHeating } from "./lib/heating.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -97,33 +101,30 @@ console.log("\nan open window or door says for how long");
     checkEq("one the plugin did not see open", U.openFor(9, NOW), null);
     checkEq("in words", [U.openWords(6, NOW), U.openWords(5, NOW), U.openWords(9, NOW)],
             ["open for 10 minutes", "open for 1 hour", "open"]);
-    const hub = read("index.html") + "\n" + read("home-view.js"), room = read("room.html"), api = read("dashboard.js");
+    const hub = read("index.html") + "\n" + read("home-view.js"), api = read("dashboard.js");
     check("the change poll hands the times over", /window\.DashUI\.noteOpenSince\(resp\.openSince, resp\.now\);/.test(api));
     check("Home never passes off a device's last change as how long it has been open",
           !/relTime\(d\.lastChanged\)/.test(hub));
-    check("so does a room's window tile", /`Open for \$\{DashUI\.ago\(openMs, \{ words: true \}\)\}`/.test(room));
+    // The room's page itself, run whole (3.110.0): a window the plugin saw open, and one it did not.
+    const p = await openRoom({ windows: [5, 9] }, [5, 9].map(id => sensor(id, "Hall Window " + id, true, { contact: false })));
+    p.win.DashUI.noteOpenSince({ "5": 1000 }, 4600, p.clock.now());
+    await p.readings([5, 9].map(id => sensor(id, "Hall Window " + id, true, { contact: false }, { lastChanged: "2026-12-22 11:59:00" })));
+    checkEq("so does a room's window, and neither passes off its last change", p.all("#g-openings .d-state").map(e => e.words), ["Open since 11am", "Open"]);
 }
 
 console.log("\nHeating: a floor probe is not a room");
 {
-    const win = loadShared({ notRoomTemp: [9] });
-    const heat = read("heating.html");
-    const ctx = vm.createContext({ console, Math, String, parseFloat, isFinite, isNaN, JSON, Object, Number, Set, Date,
-        DashTile: win.DashTile, DashUI: win.DashUI, window: { INDIGO_CONFIG: { notRoomTemp: [9] } } });
-    vm.runInContext(`const getCurrentTemp = DashTile.zone.currentTemp; const TRV_STALE_MS = DashTile.zone.TRV_STALE_MS;
-        function cleanZoneName(s) { return String(s || ""); } function escapeHtml(s) { return String(s); } function I() { return ""; }
-        ${extractFn(heat, "houseSummaryCard")}
-        globalThis.H = houseSummaryCard;`, ctx);
-    const secs = Math.floor(Date.now() / 1000);
-    const zone = (id, name, t) => ({ id, name, enabled: true, errorState: "", pluginId: "uk.co.clives.ramses.esp",
+    // The page itself, run whole (3.110.0): its answer, and what stands under "More".
+    const secs = NOON / 1000, zone = (id, name, t) => ({ id, name, enabled: true, errorState: "", pluginId: "uk.co.clives.ramses.esp",
         states: { temperatureInput1: t, temperatureSeenEpoch: secs - 60, setpointHeat: 18 }, temperatures: [t] });
-    const zones = [zone(1, "Hall", 18), zone(2, "Kitchen", 20), zone(9, "En Suite Floor", 8)];
-    const withFloor = ctx.H(zones, zones);
-    check("the average is of the two rooms", /19\.0°<\/div><div class="h-mlab">House average/.test(withFloor), (/[\d.]+°<\/div><div class="h-mlab">House average/.exec(withFloor) || [])[0]);
-    check("the coldest is a room, not the floor", /Coldest<span class="h-msub">Hall/.test(withFloor) && !/En Suite Floor/.test(withFloor.split("Coldest")[1].split("</div>")[0]));
-    ctx.window.INDIGO_CONFIG.notRoomTemp = [];
-    const all = ctx.H(zones, zones);
-    check("unticked, the floor counts as before", /15\.3°<\/div><div class="h-mlab">House average/.test(all) && /Coldest<span class="h-msub">En Suite Floor/.test(all));
+    const says = async notRoomTemp => { const p = await openHeating([zone(1, "Hall", 18), zone(2, "Kitchen", 20), zone(9, "En Suite Floor", 8)], { rooms: 404, config: { heatingControls: false, notRoomTemp } });
+        await p.beat(); await p.pass(50); return [p.text("#ans-title") + " " + p.text("#ans-line"), p.text("#s-more"), p.cards("#s-floor")]; };
+    const [title, more, floor] = await says([9]);
+    check("the average is of the two rooms", /averages 19\.0\u00b0/.test(title), title);
+    check("the coldest is a room, not the floor", /the coldest is the Hall, 18\.0\u00b0/.test(more) && !/Floor, 8/.test(more), more);
+    check("the floor has its own card, and is no radiator", floor.length === 1 && floor[0] === 9, floor);
+    const all = await says([]);
+    check("unticked, the floor counts as before", /averages 15\.3\u00b0/.test(all[0]) && /the coldest is the En Suite Floor, 8\.0\u00b0/.test(all[1]) && !all[2].length, all.join(" | "));
 }
 
 console.log("\nwhat the Flux controller is doing");

@@ -6,127 +6,187 @@ nav_order: 10
 
 # Heating — `heating.html`
 
-![The Heating page as it was before 3.109.0](../screenshots/heating.png)
+![The Heating page as it was before 3.110.0](../screenshots/heating.png)
 
-*The picture shows the layout before 3.109.0.*
+*The picture shows the layout before 3.110.0.*
 
-Every radiator zone with its live temperature and a working setpoint control, plus the two
-timed controls where the heating plugin supports them.
+Which radiators are heating, how warm each room is, what it is meant to be at and what comes next, with minus
+and plus on every card. Where the EvoHomeControl plugin runs the heating, a change made here lasts for an hour,
+and there is a boost as well. The layout described here is new in 3.110.0.
 
 ## Down the page
 
-**Controls card.** Drawn only when the EvoHomeControl plugin is installed and enabled — the buttons
-are wired to that plugin's own actions. Two rows: *Timed boost* (22 °C for one hour, 22 °C for two
-hours, Cancel boost) and *Summer shut-off override* (bypass summer shut-off for 24 hours, Cancel override, and a link that
-writes the current heating state into the Indigo event log). Each of them asks for the control
-PIN, once per session, when any heating zone on the page is on the PIN list (Settings → Security),
-as the zones' own buttons do. Before 3.46.0 they skipped it.
+This is the order on a phone. A tablet has the radiators two by two. A Mac has them three across, with the
+rest in a column beside them. A part that your house does not have is left out.
 
-The button of a running timer is solid blue and shows the time left, counting down every second. Both a
-boost and the summer bypass can run together. These are the controller's saved timers, so they
-survive a page reload. The two cancel buttons are there while something is running, or while its status
-cannot be read, and then the page says so. A blue button means that the timer is running, not that a
-radiator must be heating. A button is red only while your press is on its way.
+**The sentence.** It says who is heating: "Two radiators are heating, in the Hall and the Study." More than
+three rooms are counted, not named: "Five of twelve radiators are heating." While a boost runs, or the
+heating is off for the summer, it says that instead. The line under it gives the house's average and the
+temperature outside. The average is Home's, of the rooms with a sensor of their own. Where no room has one, it
+is of the radiators, and the line says so. One or two radiators that do not answer, or that have sent no
+temperature for hours, are named here too. More than two are counted.
 
-While a boost runs, a line for each boosted room says what it is set to: set to 22 degrees until
-the time the boost ends and confirmed by Evohome, sent and waiting for Evohome to confirm, or
-waiting for the heating controller's next check (usually a second or two). Confirmed means the
-radiator's own setpoint now matches what was sent. When every room has its boost, one line at
-the top says so. A room you set by hand during the boost shows the radiator's own setting and
-when the boost will leave it alone until. A room that is not boosted says so and why: an open
-window or outside door, away mode, or the Conservatory's sliding door being shut. The lines
-need EvoHomeControl 1.26.0 or later, and 1.30.0 or later for a boost that holds every room at
-22 degrees for the whole time (3.73.0).
+**Boost.** See [below](#boost).
 
-**Summary strip.** Zones calling for heat, the house average, the coldest zone with its name, the
-warmest with its name, and the outside temperature. A thermostat ticked on the Settings page as not
-measuring a room's air (an underfloor probe) is left out of the average, coldest and warmest
-(3.74.0). A line underneath says that these are read at the radiators, which can differ from the rooms,
-and names what is left out. A radiator that has not been heard from is named there in amber.
+**Radiators.** A card for each, the ones that are heating first, then any that cannot be read, then by name, with
+any that are disabled in Indigo last. The cards keep their places for ten seconds after you touch one, so that
+nothing moves under your finger. Each has up to three figures:
 
-**Zone grid.** One card per zone: the name, the current temperature large, a setpoint stepper with
-minus and plus, the heat-demand status, and how long ago its temperature was measured (a zone that only says when it was last heard from shows that instead). A zone that is disabled in Indigo, in error, not answering or behind an offline heating gateway says so, greyed, and claims no call for heat. The temperature is coloured in the four bands that every
-page uses: blue under 16°, plain from 16° to 21°, amber from 21° to 24° and red from 24°.
+| Figure | What it is |
+|---|---|
+| In the room | What the room's own sensor reads. "No reading" means that the sensor gives none just now. In a room with no sensor the card is without it, and opens with the radiator's or the thermostat's own figure |
+| At radiator | What the valve reads, beside the pipe. It can differ from the room by some degrees. Where the reading is not a valve's it says "At thermostat" |
+| Meant to be | What the timetable has for this room now |
 
-**Calling for heat.** A radiator is calling when its own call-for-heat flag is on or its heat
-demand is above nought, and the tile gives the demand where there is one: "Calling for heat, 67%".
-The count at the top, Home, the floor plan and the room pages use the same rule. The room can
-already read at or above its setting while the radiator still calls. This is what the heating plugin
-reports for the valve, and after a setting is turned down it may go on saying it until the valve next
-reports, usually within minutes. A radiator whose reading is old, or whose valve is not answering, is
-not counted, and its card says neither "Calling" nor "Not calling". A thermostat that reports neither
-a flag nor a demand is not said to be calling or not calling either.
+The last one changes its name when something else decides it: "Set by hand", "Boosted to", "Cool to" on a
+thermostat that is set to cool, or "Set to", which is the valve's own setting. You see "Set to" on a thermostat
+with no timetable, while the heating is held down for the summer, where a boost has not reached, and after a
+change at the heating's own controller.
+
+Under the figures are minus and plus, then what comes next: "Then 21° at 7pm.", or what holds it now: "Held
+until 2:05pm, then 16°." A line is added where there is something to know:
+
+- **Turned down to 12° for now.** The room is colder than it is meant to be, and the heating controller has
+  its valve set lower than the timetable, perhaps for an open window.
+- **Valve battery at 20%. Change it soon.**
+- **Last measured at 4:51am**, or **The valve has gone silent.** It has sent no temperature for three hours or
+  more, and is one to go and look at.
+
+**Changes ahead.** The times in the next twelve hours at which something changes, and which rooms go to what.
+Rooms that change to the same figure at the same time share a line. The end of a boost, or of a change made by
+hand, is in the list as well. Of more than ten lines the first eight are shown and the rest are folded.
+
+**Floor heating**, or **Other thermostats.** The ones ticked on the [Settings](settings.md) page as not measuring
+a room's air, such as a probe under a floor. One with "floor" in its name has its figure called "At the floor".
+They are not counted in the average, nor in the coldest and the warmest.
+
+**Summer shut-off and more.** Folded, as you will seldom want it: the [summer shut-off](#the-summer-shut-off), a
+button that writes the state of the heating into Indigo's event log, the coldest and the warmest radiator, and
+what the two readings mean. It is called **Status and more** while the summer shut-off is at the top of the page,
+and **About these figures** on a guest's device and without EvoHomeControl.
+
+## A change for an hour
+
+Minus and plus go one whole degree from what the room is meant to be at, not from what its valve happens to be set
+to. With EvoHomeControl the change holds for an hour, or for as long as you have chosen there, and then the
+timetable has the room again. The line over the cards says so, "A change holds for an hour", and on a wider screen
+each card has "For an hour" beside minus and plus. Without EvoHomeControl, the change stays until something else
+changes it.
+
+The figure between minus and plus is red until the thermostat itself reports it. That can take a minute or two over the radio, and the
+page looks for up to five minutes. If the thermostat never reports it, the card says what the controller still
+has, and the figure goes back. A stopped heating plugin takes a command without any error, so a figure is never
+shown as set because it was sent. A radiator behind a gateway that is offline is not sent anything, and its card
+says why.
+
+"Held until" on a card needs EvoHomeControl 1.29.0 or later. If you have chosen another time than an hour there,
+the page knows of it from 1.35.10.
+
+## Boost
+
+**1 hour** or **2 hours** holds the rooms that you chose in EvoHomeControl at 22° for the whole of that time. It
+stops only for an open window or outside door, or if you are away. A room called Conservatory is also left out
+while its sliding door is shut, as EvoHomeControl does. The card says all of this, and ends "The rooms are chosen
+in EvoHomeControl." The button is red until the controller says that the boost runs, and then blue. If it has not
+said so after about fifteen seconds, the card says "It was sent, but the heating controller does not show it yet."
+
+While it runs, the card says until when and how much time is left. It names the rooms that show 22°, or counts them
+where there are more than nine, and gives the others a line with the reason: set by hand, not boosted because a
+window is open, sent and not confirmed yet, or no answer. A room counts as boosted when its own radiator reports the
+figure, never because it was sent.
+
+**Cancel the boost** is there only while one runs, or when the page cannot tell. It sets every radiator to 12
+degrees until its room's timetable next changes, and an open window still comes first. A boost that runs to its
+end goes straight back to the timetable.
+
+The list of rooms needs EvoHomeControl 1.26.0 or later. Holding every room for the whole time needs 1.30.0, and
+Cancel as described here 1.23.0.
+
+## The summer shut-off
+
+EvoHomeControl can hold every radiator down for the summer. While it does, the sentence at the top says so and
+until when, and the card **Summer shut-off** comes first on the page. Its button, **24 hours**, bypasses the
+shut-off: the normal timetable then heats the house for that long. It does not keep the radiators on. While the
+bypass runs, the card says until when, and has **Cancel the bypass**. For the rest of the year it is under
+**Summer shut-off and more**.
+
+A boost and a bypass can run together. Both are the controller's own timers, so they go on when you close the
+page.
+
+## A radiator's own page
+
+Press a radiator's name, which has a small arrow beside it, or its "At radiator" figure, here or on a room's page.
+The row at the top has every radiator, one press away, and the small **Heating** link goes back.
+
+- **Now** is the same card, with how hard the valve asks for heat: "Heating, 60%".
+- **Timetable** has today's changes, with the one that is in force now in bold. Days that differ are behind a
+  fold. It says when the timetable was last read from the heating's own controller.
+- **Temperature** is a chart of the last **6 hours**, **24 hours** or **7 days**. The hours under it read "noon",
+  "6pm" and "midnight", and over 7 days it has the days instead. The violet line is what the valve read, the
+  dashed amber line what it was set to, and each plum dot a change that the controller asked for.
+  **Outside temperature** adds the weather sensor. The strip under the chart is amber while it was heating, grey
+  while it was not, and striped where that is not known. A sentence says the same in words: how cold and how warm
+  it was, how long it heated, and what its valve has been set to since when.
+- **What changed** is a line for each change, the newest first, with the controller's reason: "Set to 12°. 1.5
+  degrees over its target." A change that was asked for and that the thermostat then reported is one line. One
+  that it has not reported says so. **Show all** adds the ones before the last twelve. The controller calls every
+  change without a reason of its own a step of the schedule. The page checks that against the timetable, as it is
+  now: "Its timetable went down", "Back to its timetable", or, when it asked for another figure, "Its timetable
+  says 20°". A mild day has many of those.
+- **Readings** is what the device last said of itself: when it measured, what its valve is set to and how far it
+  is open, the humidity and the battery, each only where it says so.
 
 ## Where the numbers come from
 
 | Part | Source |
 |---|---|
-| Zone temperatures, setpoints, heat demand, last heard | Indigo thermostat devices via `/v2/api`, through the shared delta cache |
-| Room membership and titles | `rooms.json` |
-| Timer status | `evoHomeStatus`, reading only the timer fields from EvoHomeControl's saved state |
-| Boost and summer bypass buttons | `evoHomeAction`, which passes the call through to the EvoHomeControl plugin |
+| Temperatures, settings, demand for heat, timetable, battery | Indigo's thermostat devices, in the device list that every page shares |
+| Which radiator and which sensor is in which room | `rooms.json` |
+| Boost, the bypass, changes made by hand and how long they hold | `evoHomeStatus`, which reads EvoHomeControl's saved state |
+| The buttons for the boost, the bypass and the log | `evoHomeAction`, which passes them to EvoHomeControl |
+| A radiator's history | `historyQuery`, from SQL Logger and the controller's log of its decisions |
 
-Zone temperatures and setpoints work with any Indigo thermostat device. Only the boost and
-summer bypass buttons are plugin-specific.
+The timetable is the one that the RAMSES ESP plugin reads. Temperatures and settings work with any thermostat
+in Indigo.
 
 ## Refresh
 
-Zone readings and timer status refresh every three seconds. The countdown ticks every second.
+The radiators are read every three seconds. The controller is asked about the boost and the bypass every fifteen
+seconds, and at once after a press and when you come back to the page. The history is read once a minute. A
+radiator that you add, or move to another room, appears without a reload.
+
+When no reading has come for half a minute, the sentence says "Cannot tell: the readings have stopped.", and the
+line under it says when the last ones came.
 
 ## What you can do here
 
-- Step any zone's setpoint up or down. Steps are whole degrees, because Indigo's REST setpoint call
-  is integer-only.
-- Boost the rooms configured in EvoHomeControl for one or two hours. With EvoHomeControl 1.23.0 or later, Cancel boost sets all radiators to 12 degrees until each room's next scheduled temperature change, and open-window protection still wins. A boost that runs to its end returns to the schedule.
-- Bypass summer shut-off for 24 hours, allowing normal scheduled heating, and cancel it.
-- Write the current heating status to the Indigo log.
+- Change any radiator, or any thermostat that heats, by a degree at a time.
+- Boost the rooms chosen in EvoHomeControl for one or two hours, and cancel it.
+- Bypass the summer shut-off for 24 hours, and cancel it.
+- Write the state of the heating to the Indigo log.
+- Open any radiator's own page.
+
+A radiator on the PIN list (Settings, then Security) asks for the control PIN once a session. While any radiator is
+on that list, so do the boost, the bypass and the log. A guest can read the temperatures and the timetable and change
+nothing, and has no boost, bypass or log.
 
 ## Worth knowing
 
-- A setpoint change is read back repeatedly after being sent. A stopped heating plugin swallows the command
-  without an error, so the tile would otherwise show the new number as if it had landed when
-  nothing moved.
-- "Measured" is the honest clock for a battery radiator valve: it is when the valve last reported a
-  temperature, which a change of setpoint does not move (from 3.73.5, before which it was when the valve
-  was last heard from at all). One that has not reported for hours
-  is a valve to go and look at, whatever its temperature reads.
-
-## A room's heating history
-
-Tap anywhere on a room tile apart from its temperature buttons to open its history. It starts
-with the last 24 hours. The room selector and arrows move between zones. Each radiator keeps
-its own graph, including rooms with two radiators. The small **Heating** link over the title returns to the
-overview.
-
-The line under the room's name gives the temperature and how long ago it was measured, such as
-"16.4°C, measured 3m ago". A reading more than three hours old says "Old reading", and a room that
-is disabled, in error, not answering or behind an offline heating gateway says which first. A
-temperature is rounded the same way on every page.
-
-- The violet line is the room temperature. The dashed amber line is its target.
-- The strip underneath is amber while the thermostat reports calling for heat, grey when it
-  reports no demand, and striped when the readings are unknown. A sentence under it adds the time up. It
-  does not measure radiator heat or prove the boiler is firing.
-- Select **Outside temperature** to add the weather sensor's recorded temperature, when available.
-- Choose **6 hours**, **24 hours** or **7 days**. The history refreshes once a minute.
-- Plum dots and **What changed** show EvoHomeControl's recorded requests and reasons, when
-  its decision logs are available, one line a change with the newest first. **Show all** adds the ones
-  before the last twelve. A change that the controller asked for and the thermostat then reported is one
-  line, and a request that the thermostat has not reported says so.
-  A requested target is not confirmation that it reached the thermostat.
-
-The graph needs SQL Logger history. The reader keeps individual target changes and short
-heating calls rather than averaging them. Readings more than three hours old are treated as
-unknown, using the temperature-report heartbeat where it is recorded. Missing history is
-left as a gap. An unusually busy history or decision log says when a read limit is reached.
-Repeated autumn-hour decision times cannot be placed reliably and are omitted with a note.
-The graph's elapsed time remains correct across the clock changes.
-
-## Temperature changes and confirmation
-
-The buttons show the requested temperature straight away, with **Waiting for confirmation**
-below them. The dashboard checks every five seconds for up to five minutes, allowing the radio
-controller time to report back. A confirmed temperature replaces the waiting message. If it
-cannot confirm, it says what the controller still reports, without hiding the room or its
-buttons. A schedule or window rule can still change the target, so an unconfirmed request alone
-does not prove a radio fault. PIN protection and read-only guest access still apply.
+- **Heating** means that the valve asks for heat. It does not measure the warmth that the radiator gives, and it
+  does not show that the boiler is firing. After a setting is turned down, a valve may go on asking for some
+  minutes, until it next reports. Home, the floor plan and the room pages use the same rule.
+- A radiator whose last reading is over three hours old, or that does not answer, is not said to be heating or not
+  heating. Nor is a thermostat that reports no demand of any kind.
+- The steps are whole degrees, because Indigo's own call takes nothing else, and they go from 8° to 28°. A house
+  in Fahrenheit has 46° to 82°. Plus sends nothing at the highest, and minus nothing at the lowest.
+- A thermostat that is set to cool says "Cooling" or "Not cooling", and its last figure is "Cool to". It has no
+  minus and plus, as those set what a room is heated to. One that is set to both heat and cool is shown by its
+  heating.
+- A house with one thermostat has one card. Without a timetable there is no list of changes. A house with no
+  thermostat has a button that opens Settings.
+- The chart needs the SQL Logger plugin. Without it the place of the chart says "No history is kept: the SQL
+  Logger plugin is not running in Indigo." Every change is kept, not averaged. A gap means that nothing usable was recorded, which
+  for a radio valve is three hours without a report. A device that records a reading only when it changes is drawn
+  as a level line in between, and the words under the chart say which kind it is.
+- If there is more history than can be read at once, or the controller's record is not complete, the page says so.
+  Reasons from the hour that the clocks go back over cannot be placed on the chart, and that is said as well.

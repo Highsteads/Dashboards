@@ -34,7 +34,7 @@ Open it with **Plugins → Dashboards → Configure…**. The fields, in the ord
 | Carbon Region | The region for looking up how clean the grid's electricity is. No page uses it at present, because the Energy page stopped showing it in 3.69.2, and nothing is looked up until a page asks. **Off** switches it off |
 | Auto-seed the API key to LAN browsers | Off for a new install (3.46.0). Ticked, any browser on your home network or Tailscale pairs itself on its first visit, which hands the full API key to any device that asks, a visitor's phone included, and makes guest links pointless. Unticked, you pair each device once with a setup link — see [Pairing a browser](getting-started.md#pairing-a-browser). Installs from before 3.46.0 keep the setting they had |
 | Extra trusted networks | Blank unless you fill it in (3.60.0). The plugin's port 8177, which does auto-seeding, guest pairing and live camera video, answers only the Indigo Mac, Tailscale and the network the Mac is plugged into. If your own phones and tablets are on another network, add it here, written like `192.168.2.0/24`, with commas between several. A mistyped entry is refused when you press Save. See [Which networks are trusted](getting-started.md#which-networks-are-trusted) |
-| OpenWeatherMap API key, Site latitude, Site longitude | Add the forecast to Home: a few words on the day, its high and low, sunrise and sunset, and the UV index where your weather station has none. Without them the Weather card still works from your Ecowitt weather station alone |
+| OpenWeatherMap API key, Site latitude, Site longitude | Add the forecast to Home: a few words on the day, its high and low, sunrise and sunset, and the UV index where your weather station has none. Without them the Weather card still works from your Ecowitt weather station alone. The forecast is fetched every hour, and again after 1, 2, 5 and 15 minutes when a fetch fails |
 | System Health: battery device quiet after (hours) | A battery device that has not changed for this many hours is listed as quiet on the [Health](pages/system-health.md) page. 48 unless you change it |
 | System Health: low-battery threshold (%) | Devices at or below this level are listed as low on battery. 20 unless you change it |
 | go2rtc binary path (optional) | Where go2rtc is, if it is not somewhere the plugin already looks. Leave it blank and the plugin tries the usual command path and then `~/bin/go2rtc` |
@@ -51,7 +51,7 @@ the dashboards' own Settings page.
 Everything the pages read from configuration, editable in the browser. [Settings](pages/settings.md) goes
 through the page part by part, and these are the parts that the keys further down belong to.
 
-- **Favourites.** One-tap tiles for Home, in the order given. A favourite is a control (toggle a
+- **Favourites.** One-tap tiles for Home, in the order given. A favourite is a control (switch a
   device or run a scene), a reading (show a device state, not tappable), a door tile (shows the
   door's state and acts on it), a room shortcut, a group, or a page link (opens another
   Dashboards page, such as Power flow or Savings). The Menu and Rooms tiles of earlier versions are not drawn
@@ -68,6 +68,8 @@ through the page part by part, and these are the parts that the keys further dow
   doors, 1 appliance" or "Nothing set".
 - **Scenes.** Every action group with a tick to hide it from the Scenes page, and a per-folder
   tick that hides the whole folder.
+- **Must stay on.** What has no switch in the pages' lists, such as a freezer or a router. See
+  [Must stay on](pages/settings.md#must-stay-on).
 - **Security.** The guest address and token, and the control PIN — asked once each time a browser is opened,
   before any command on the listed devices. It slows down a shared or family device. It is not a lock, and the
   page says so.
@@ -109,37 +111,44 @@ The same fields are on the Settings page's Cameras card, which is the easier way
 
 A device whose name has the words NOT USED in it, such as the spare second channel of a double wall
 switch, is left off every page: the rooms, the floor plan, Plugs, Mains, the battery list and the
-device counts. Rename it to bring it back.
+device counts. [System health](pages/system-health.md) says how many are marked so. Rename one to bring it back.
 
 ## Room extras
 
-Optional, per room. A room with nothing here still shows its lights, motion sensors and contact
-sensors automatically. The extras unlock the other tile types. Keyed by room name (the Indigo device
-folder). The Settings page's Rooms card edits most of this. `fire`, `openLoop`, `mainLight` and the
-`motion`, `radiators` and `extras` lists under `include` have no box of their own, so set them under **Raw
-JSON** at the foot of the page.
+Optional, per room. A room with nothing here still shows its lights, radiators, motion sensors and contact
+sensors automatically. The extras add the rest, such as a garage door, the appliances, the TV and the plugs.
+They are kept by room name, which is the name of the Indigo device folder. The Settings page's Rooms card
+edits most of this. `fire`, `openLoop`, `mainLight` and the `motion`, `radiators` and `extras` lists under
+`include` have no box of their own, so set them under **Raw JSON** at the foot of the page.
 
-- **`doors`** — a pulse-door tile. Each entry has a `label`, one or more `relayIds` to pulse
-  momentarily (garage openers, gate controllers), a `pulseMs` duration, and optionally a
+- **`doors`** — a garage door or a gate with a button on the room's page. Each entry has a `label`, one or
+  more `relayIds` that open it when they are on for a moment, the time to hold them (`pulseMs`), and optionally a
   `statusContactId` contact sensor and `openWhenContactOnState` (true if the contact being On means
   the door is open). Devices listed here are hidden from the room's other sections so they do not
-  appear twice.
-- **`appliances`** — a read-only tile pairing a power meter (`monitorId`, live watts) with an
+  appear twice. From 3.110.0 the plugin does the pressing itself: it turns the relay on, waits
+  `pulseMs` (1500 when none is set, five minutes at most) and turns it off, whatever becomes of the
+  phone or tablet that asked. If the relay may still be on afterwards, the page and the event log
+  say so. A lock is never pressed this way, because on and off would lock it and then unlock it.
+- **`appliances`** — a row with no switch, made from a power meter (`monitorId`, live watts) and an
   ApplianceMonitor cycle device (`cycleId`, Idle / Running / Door open and last-cycle stats). Either
-  can be omitted.
-- **`tv`** — device ids treated as a group, each with a toggle and one **All on** or **All off** button for the set.
-- **`plugs`** — device ids shown in their own Plugs and sockets section with a toggle each. They are
-  kept out of the "lights on" count and there is deliberately no bulk button: a freezer or a router
-  could be on one.
-- **`switches`** — device ids for on/off devices that are not lights, such as a floor-heating
-  switch or a fan (Settings: Other switches). Shown in their own Switches section with a toggle
-  each and no bulk button, and never counted as a light on Every room or the floor plan. A switch here
-  leaves Lights even if it is also under **Always under Lights**.
-- **`fire`** — device ids treated as a fire: an open-loop relay whose state is the last thing sent,
-  not a reading. Shown separately, and the night sweep re-asserts them off.
+  can be omitted. With both set, a plug that does not answer while its machine is not running is taken
+  to be switched off with it, so System health says that this is normal.
+- **`tv`** — device ids treated as a group, each with a switch, and with one **All on** or **All off** button where
+  there are two or more.
+- **`plugs`** — device ids shown in a Plugs group of their own with a switch each, except one that
+  [must stay on](pages/settings.md#must-stay-on), which has none. They are kept out of the "lights on" count
+  and there is deliberately no button for all of them: a freezer or a router could be on one.
+- **`switches`** — device ids for on/off devices that are not lights, such as a floor-heating switch or a fan
+  (Settings: Other switches). Shown with the plugs, with a switch each and no button for all of them, and
+  never counted as a light on Every room or the floor plan. A switch here leaves Lights even if it is also
+  under **Always under Lights**. A fan with speeds goes here by itself (3.110.0), unless you have put it in
+  another section or hidden it.
+- **`fire`** — device ids treated as a fire: a relay worked by radio, whose state is the last thing sent and
+  not a reading, unless Broadlink RF 1.4.0 or later measures it. Shown in a group of its own, and the night
+  sweep re-asserts them off.
 - **`openLoop`** — device ids whose state cannot be read back (RF relays, IR blasters). A group
   favourite commands them but never lets their believed state decide the group's label.
-- **`mainLight`** — the light or lights to leave out of the room's **All on** and **All off**.
+- **`mainLight`** — the light or lights that the room's one button for the lights leaves alone.
 - **`hideDeviceIds`** — device ids to keep off that room page altogether.
 - **`include`** — a section name to a list of device ids to force into that section whatever the
   classifier thinks: `lights`, `motion`, `radiators`, `windows`, `sensors` or `extras`.
@@ -160,12 +169,13 @@ cover can be set under **Raw JSON**.
 | `homePicture` | string | Which camera is at the top of Home. Empty or absent is the first one marked for Home, `"none"` is no picture, and a camera's address is that camera. Set on the Settings page under Cameras. Added in 3.109.0 |
 | `savings` | object | The Savings page's figures, all optional: `systemCost` (pounds), `installDate` (YYYY-MM-DD), `quoteAnnualSaving` (pounds), `quoteAnnualKwh`, `quotePaybackYears`, `exportLimitKw` (the most you can send to the grid, in kW, blank for no limit). Set on the Settings page under Savings |
 | `vehicles` | `[{"id": <device>, "label": "Car 12V"}]` | Kept from an earlier version. No page uses it now. To see a car's battery voltage, make its device a favourite and choose one of its readings |
-| `notRoomTemp` | list of device ids | Thermostats that do not measure a room's air, such as an underfloor probe. Each keeps its tile on the Heating page and is left out of the house average, coldest and warmest. Ticked on the Settings page under Heating and sensors. Added in 3.74.0 |
+| `notRoomTemp` | list of device ids | Thermostats that do not measure a room's air, such as an underfloor probe. Each has its card on the Heating page under Floor heating or Other thermostats, and is left out of the house average, coldest and warmest. Ticked on the Settings page under Heating and sensors. Added in 3.74.0 |
 | `deviceNames` | `["Sam's iPhone", "Kitchen tablet"]` | The names a browser is offered when it asks "Whose device is this?", 20 at most, 40 characters each. The one chosen goes with every command from that browser, and with what it asks the plugin, in an `X-Dashboards-Device` header, percent-encoded, for a server or proxy that keeps a record. Indigo itself does not show it. On the Settings page. Empty or absent, nothing is asked or sent. The public `config.js` says only whether there are any. Added in 3.100.0 |
-| `contactSilent` | `{"hours": 25, "byDevice": {"<id>": 4}}` | How long a window or door sensor may go unheard before its last state stops counting. Its tile then says "Not heard from", and Home says that it cannot tell whether the house is shut. `hours` is for every sensor (25 unless you change it, which is what Zigbee2MQTT itself waits, and 0 switches the check off) and is on the Settings page under Heating and sensors. `byDevice` gives one sensor a limit of its own and is raw JSON only. Only sensors that say when they were last heard are checked. Added in 3.74.0 |
+| `contactSilent` | `{"hours": 25, "byDevice": {"<id>": 4}}` | How long a window or door sensor may go unheard before its last state stops counting. Its row then says "Not heard from" and since when, and Home says that it cannot tell whether the house is shut. `hours` is for every sensor (25 unless you change it, which is what Zigbee2MQTT itself waits, and 0 switches the check off) and is on the Settings page under Heating and sensors. `byDevice` gives one sensor a limit of its own and is raw JSON only. Only sensors that say when they were last heard are checked. Added in 3.74.0 |
 | `floorPlan` | `{"width", "height", "rooms": [...], "shapes": [...]}` | The Floor plan page's drawing: the picture's size, then each room's folder name and corners as `[x, y]` points, with an optional size shown under its name (3.82.0) and optional fixtures. Raw JSON only. See [Floor plan](pages/floorplan.md) for an example. `{}` removes it. Added in 3.81.0 |
 | `nightCheck` | object | The doors, windows, locks and garage doors that count on [Night check](pages/nightcheck.md) and in the sentence at the top of Home. Chosen on Night check itself. Added in 3.99.0 |
 | `meterFedBy` | `{"<id>": <id>}` | A plug that gets its power through another plug: the first is the fed one, the second the one that feeds it, and a total then counts the energy once. On the Settings page under Meters fed by other meters. Added in 3.107.0 |
+| `mustStayOn` | `{"<id>": true, "<id>": false}` | What you have said must stay on (`true`), or need not (`false`). Only your own choices are kept here. A device that is not in it is judged by itself: a plug or switch whose name says fridge, freezer, server, Mac mini, NAS, network, router, modem, access point, repeater and the like, and a meter that has no switch, must stay on. The pages give such a device no switch in their lists, and only its device number goes into the public `config.js`. Set on the Settings page under [Must stay on](pages/settings.md#must-stay-on). Added in 3.110.0 |
 | `arrayKwp` | number | The rating of your solar panels in kW, for the Weather page's check of what the roof makes against the sunlight measured |
 | `actionWatch` | object | Per-action-group confirmation rules for scene buttons: which device states confirm which action, so no page carries device numbers |
 | `stillsIdleMinutes` | number, default 5 | How often, in minutes, a camera that no page is showing still gets a picture taken, 0 to 60. Those pictures let Home say that a camera has stopped answering, even when no page has been showing it. 0 takes none, so the warning only covers cameras on screen. Cameras a page is showing always get a picture every two seconds. Added in 3.48.0 |

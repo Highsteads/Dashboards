@@ -110,6 +110,11 @@ def test_two_weights_and_sentence_case():
     spaced = _find(r"letter-spacing\s*:(?!\s*(?:normal|0)\b)[^;\"'}]+", _blocks)
     found = weights + short + caps + spaced
     assert not found, "weights 400 and 600, and sentence case:\n" + "\n".join(found)
+    # <b> has a weight of its own in every browser, 700, so a block that uses one says 600.
+    rules = re.findall(r"([^{}]*[ >]b)\{([^}]*)\}", _bare((PAGES / "dashboards-blocks.css").read_text(encoding="utf-8")))
+    said = {sel.strip().split(".")[-1].split()[0] for sel, body in rules if "font-weight:600" in body}
+    unsaid = [sel.strip() for sel, body in rules if "font-weight:600" not in body and not any(f".{name}" in sel for name in said)]
+    assert rules and not unsaid, f"a bold element with the browser's own weight: {unsaid}"
 
 
 def _corner_ok(value):
@@ -165,7 +170,7 @@ def test_a_page_links_the_bridge_after_the_chrome_sheet():
     for name, s in pages.items():
         if 'href="dashboards-bridge.css"' in s:
             assert s.index("dashboards-bridge.css") > s.index("dashboards-chrome.css"), name
-        elif name not in ("index.html", "menu.html", "guest.html", "setup.html") \
+        elif name not in ("menu.html", "guest.html", "setup.html") and '<div class="d-answer">' not in s \
                 and 'href="dashboards-chrome.css"' in s:
             raise AssertionError(f"{name} does not link dashboards-bridge.css")
 
@@ -225,8 +230,42 @@ def test_a_room_slider_may_shrink_with_its_card():
     # the shared dimmer row lets it shrink, and the page's slider stands in one
     blocks = (PAGES / "dashboards-blocks.css").read_text(encoding="utf-8")
     assert ".d-dimmer input{flex:1;min-width:0;" in blocks
+    # a room draws the shared lamp since 3.110.0, which has the slider in that row
+    assert '<div class="d-dimmer"><input type="range"' in (PAGES / "dashboards-controls.js").read_text(encoding="utf-8")
     s = (PAGES / "room.html").read_text(encoding="utf-8")
-    assert re.search(r'class="d-dimmer brightness-row"[^>]*>\s*<input type="range" class="brightness"', s)
+    assert "DashTile.lamp(" in s and not re.search(r'type="range"(?![^>]*id="ct-slider")', s), "the page has no lamp's slider of its own"
+
+
+def test_a_sheet_over_a_page_has_the_pages_own_text():
+    # a <dialog> stands outside <main>, so it had the browser's sizes: 22 px bold for its
+    # name and 13.3 px Arial on its buttons, beside a page with six sizes and two weights
+    loose = []
+    for path in sorted(PAGES.glob("*.html")):
+        page = path.read_text(encoding="utf-8")
+        if '<main class="d-page' not in page:
+            continue
+        inside = "".join(re.findall(r"<main\b.*?</main>", page, re.S))
+        for tag in re.findall(r"<dialog\b[^>]*>", page):
+            if tag not in inside and not re.search(r'class="(?:[^"]* )?d-page[ "]', tag):
+                loose.append(f"{path.name}: {tag}")
+    assert not loose, "\n".join(loose)
+
+
+def test_a_camera_without_a_picture_is_one_plain_box():
+    """A browser draws a thin frame of its own round an image that has no picture: a light line on the dark page."""
+    css = (PAGES / "dashboards-blocks.css").read_text(encoding="utf-8")
+    assert re.search(r"\.home-cam-frame img:not\(\[src\]\)\{visibility:hidden\}", css)
+
+
+def test_a_narrow_column_of_a_room_breaks_no_name_in_two():
+    # "Battery 100%" beside a window's name left it 60 px at 700 wide: "Right Windo", "w". In rem, so a
+    # person's larger text counts: at 130% on a tablet a cupboard door's name stood in three lines.
+    style = "".join(re.findall(r"<style[^>]*>(.*?)</style>", (PAGES / "room.html").read_text(encoding="utf-8"), re.S))
+    assert re.search(r"\.d-stack > section \{[^}]*container-type: inline-size", style), "each group is measured by its own width"
+    narrow = re.search(r"@container \(max-width: ([\d.]+)rem\) \{(.*?)\n\}", style, re.S)
+    # 24 rem since the checks of 3.110.0: beside "Battery 65%" the one sentence broke, "Shut. Heard 19", "minutes ago".
+    assert narrow and 358 < float(narrow.group(1)) * 16 <= 400, "on a phone the battery stands under the sentence, which stays whole"
+    assert re.search(r"#g-openings \.d-row \{[^}]*flex-wrap: wrap", narrow.group(2)) and re.search(r"#g-openings \.d-end \{ order: 1; flex: 0 0 100%", narrow.group(2))
 
 
 def test_every_movement_names_a_timing_a_browser_knows():

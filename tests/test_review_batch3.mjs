@@ -94,7 +94,9 @@ console.log("\nWi-Fi: a controller that cannot be believed makes its access poin
 console.log("\nroom and Active pages say when they have stopped updating");
 for (const f of ["room.html", "active.html"]) {
     const s = read(f);
-    check(`${f}: the top status bar is a live bar`, /<span class="topbar-status" data-live><\/span>/.test(s) && !/id="cdwn|Next refresh/.test(s));
+    // A page that opens with its answer (3.110.0) has the mark in the small line above it, with the frame's words for a phone.
+    const bar = s.includes('<div class="d-answer">') ? /<div class="d-over d-s">.*<span class="d-phone h-live" data-live><span data-dn-live><\/span><\/span><\/div>/ : /<span class="topbar-status" data-live><\/span>/;
+    check(`${f}: the top status bar is a live bar`, bar.test(s) && !/id="cdwn|Next refresh/.test(s));
     check(`${f}: it is marked on each good poll, and only there`, /const _liveness = DashUI\.liveness\(\{ staleAfterMs: 15000 \}\);/.test(s)
           && (s.split("_liveness.mark()").length - 1) === 1 && /function markRefreshed\(\) \{\s*_lastUpdate = Date\.now\(\);\s*_liveness\.mark\(\);/.test(s));
 }

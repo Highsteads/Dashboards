@@ -5,9 +5,10 @@
 #              import of legacy settings, saving from the Settings page, and
 #              the guest token kept beside it.
 #              Split out of plugin.py in v3.32.0; Plugin inherits it.
-# Author:      CliveS & Claude Opus 5.5
-# Date:        25-09-2026
-# Version:     1.2 (3.47.0: the alert keys are the Alerts page's; a Settings save keeps them)
+# Author:      CliveS & Claude Opus 5.6
+# Date:        23-12-2026
+# Version:     1.3 (3.110.0: mustStayOn)
+#              1.2 (3.47.0: the alert keys are the Alerts page's; a Settings save keeps them)
 
 try:
     import indigo
@@ -37,6 +38,7 @@ from dash_common import (
 )
 from device_cost import clean_fed_by
 from savings_model import clean_savings_settings
+from stay_on import clean_choices as clean_stay_on
 
 _PA_ROOT = "/Library/Application Support/Perceptive Automation"
 # A page-link favourite (3.68.0) names a Dashboards page beside the hub,
@@ -559,6 +561,9 @@ class ConfigMixin:
                 "rev":          self._config_rev(),
                 "thermostats":  self._thermostats_for_settings(all_devs),
                 "meterDevices": self._meter_choices(),
+                # 3.110.0: what can be marked as having to stay on, and which
+                # of them say so by themselves.
+                "stayOnDevices": self._stay_on_choices(all_devs),
                 "devices":      sorted(devices, key=lambda x: x["name"].lower()),
                 "actionGroups": sorted(action_groups,
                                        key=lambda x: (x["folder"].lower(), x["name"].lower())),
@@ -836,6 +841,19 @@ class ConfigMixin:
                 clean.pop("meterFedBy", None)
             else:
                 clean["meterFedBy"] = fb
+        # 3.110.0: what the user has said must stay on, or need not. A save
+        # that says nothing of it changes nothing: a freezer does not get its
+        # switch back because a page did not know the setting.
+        if "mustStayOn" in cfg:
+            so, so_err = clean_stay_on(cfg.get("mustStayOn"))
+            if so_err:
+                return self._evo_reply({"ok": False, "error": so_err}, status=400)
+            if so is None:
+                clean.pop("mustStayOn", None)
+            else:
+                clean["mustStayOn"] = so
+        elif "mustStayOn" in _stored:
+            clean["mustStayOn"] = _stored["mustStayOn"]
         if cfg.get("contactSilent") is not None:
             silent, silent_err = clean_contact_silent(cfg.get("contactSilent"))
             if silent_err:

@@ -49,7 +49,8 @@ const wrong = titled.filter(p => {
     return !t || t[1] !== `${p.name} · Dashboards`;
 }).map(p => p.href);
 check("each page is titled with its name from the list", wrong.length === 0, wrong.join());
-const headed = titled.filter(p => !new RegExp(`<h1[^>]*>${p.name}</h1>`).test(read(p.href))).map(p => p.href);
+// A page that opens with its answer (3.110.0) has its name in the small line above it.
+const headed = titled.filter(p => !new RegExp(`<h1[^>]*>${p.name}</h1>|<div class="d-answer">\\s*<div class="d-over[^"]*">${p.name}[ <]`).test(read(p.href))).map(p => p.href);
 check("and headed with it", headed.length === 0, headed.join());
 
 console.log("\nwhich place is marked");
@@ -196,7 +197,7 @@ check("one has stopped: the strip, whatever another waits for", Nav.liveWords([{
     p.DashNav.live("page", { at: Date.now(), stale: false });
     const slots = () => p.all("[data-dn-live]");
     check("live is said at the foot of the list and in the head", slots().length === 2
-          && slots().every(e => /^Live, \d{1,2}:\d\d[ap]m$/.test(e.textContent) && !e.has("dn-old") && e.querySelector(".dn-dot")));
+          && slots().every(e => /^Live, \d{1,2}(:\d\d)?[ap]m$/.test(e.textContent) && !e.has("dn-old") && e.querySelector(".dn-dot")));
     p.DashNav.live("page", { at: Date.now() - 600000, stale: true });
     check("stopped: the strip says so and the dots turn", /^Out of date\. Last reading /.test(s.textContent) && slots().every(e => e.has("dn-old")));
     p.DashNav.live("page", { at: Date.now(), stale: false });
@@ -262,8 +263,45 @@ console.log("\na script or a sheet that did not arrive");
     }
     o = open({}); delete o.p.win.DashIcons; o.loaded([whole]);
     check("nor the icons, which every page loads before this script", o.said().length === 1);
+    // The line dropped while the page's own lines were on their way: its last is the mark, and it is not there.
+    const parsed = q => q.p.doc.listeners.DOMContentLoaded.forEach(f => f());
+    o = open({}); parsed(o);
+    check("nor the end of the page itself", o.said().length === 1);
+    o = open({}); { const mark = o.p.doc.createElement("i"); mark.id = "whole"; o.p.body.appendChild(mark); } parsed(o);
+    check("whole, and nothing is said", o.said().length === 0);
     o = open({}); o.p.main.className = "container"; o.p.main.tagName = o.p.main.localName = "div"; o.fail(part("SCRIPT"));
     check("a page with no <main> says it as well", o.said().length === 1);
+
+    // A line that breaks off in the middle of the page: it goes on "loading" for good, and no event says so.
+    const coming = (page = {}) => {
+        const c = { list: [{ tagName: "MAIN", textContent: "" }, { tagName: "SCRIPT", textContent: "const five = " }], got: [], t: 0, w: [], loads: 0 };
+        const p = frame({ url: "/public/dashboards/energy.html", config: ALL, coming: c, ...page });
+        c.second = (n, each) => { for (let i = 0; i < n; i++) { c.t += 1000; if (each) each(c.list[c.list.length - 1]); const due = c.w.filter(x => x.at <= c.t); c.w = c.w.filter(x => x.at > c.t); due.forEach(x => x.f()); } };
+        c.said = () => p.body.all().filter(n => n.has && n.has("dn-missing")).map(n => n.textContent); c.p = p; return c;
+    };
+    let c = coming(); c.second(9);
+    check("broken off half way: for nine seconds it may still be coming", c.said().length === 0);
+    c.second(1); check("then it is said, on a page that is still loading", same(c.said(), ["Part of this page did not arrive. Trying again."]) && c.p.main.children[0].has("dn-missing"));
+    c.second(3); const early = c.loads; c.second(1);
+    check("and it loads itself again in four seconds, once", early === 0 && c.loads === 1);
+    c.second(30); check("and says it once", c.said().length === 1 && c.loads === 1);
+    c = coming(); c.second(120, last => { last.textContent += "e"; });
+    check("a slow line that goes on, a letter a second, is left alone", c.said().length === 0 && c.loads === 0);
+    c = coming(); c.second(60, () => { c.list.push({ tagName: "P", textContent: "" }); });
+    check("and so is one that brings a part a second", c.said().length === 0);
+    c = coming(); c.list.push({ tagName: "SCRIPT", src: "chart.js", textContent: "" }); c.second(120);
+    check("a big script that the page waits for has an end of its own", c.said().length === 0);
+    c.got.push("chart.js"); c.second(9); const still = c.said().length; c.second(1);
+    check("once it has come, and nothing after it, the ten seconds begin", still === 0 && c.said().length === 1);
+    c = coming(); { const line = c.list[1]; c.list.push({ tagName: "DIV", textContent: "put at the end by a script" }); c.second(120, () => { line.textContent += "e"; }); }
+    check("nor is it hidden by what a script has put at the end of the page", c.said().length === 0);
+    const mark = q => { const m = q.p.doc.createElement("i"); m.id = "whole"; q.p.body.appendChild(m); };
+    c = coming(); c.second(12); const told = c.said().length; mark(c); c.second(60);
+    check("a line that went on after all: the words go, and nothing is loaded again", told === 1 && c.said().length === 0 && c.loads === 0);
+    c = coming(); c.second(5); mark(c); c.second(60);
+    check("a page that has come whole is not looked at again", c.said().length === 0 && c.w.length === 0);
+    c = coming(); c.p.body.children.splice(c.p.body.children.indexOf(c.p.main), 1); c.second(10);
+    check("broken off before the page has a place for it: said at the top of the page", c.said().length === 1 && c.p.body.children[0].has("dn-missing"));
 }
 
 console.log("\nif the script fails, the way home stays");

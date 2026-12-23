@@ -1,18 +1,21 @@
 /* Filename: heating-history.js
- * Description: Read-only room heating detail, sparse history and recorded decisions.
- * Author: CliveS & Codex GPT-6
- * Date: 26-10-2026
- * Version: 1.1 (22-12-2026: times and reasons as a person says them, one line a change)
+ * Description: A radiator's own page (heating.html?zone=): the frame it stands
+ *              in, its chart with one sentence of the same numbers, and what
+ *              changed and why. What it says of the radiator itself is
+ *              heating-view.js, its card the shared controls.
+ *              The chart library (205 KB) is fetched here and only here, so
+ *              the Heating page itself never loads it (F-051).
+ * Author: CliveS & Codex GPT-6, Claude Opus 5.6
+ * Date: 23-12-2026
+ * Version: 2.0 (the new look: the card with its buttons, the timetable, every radiator one press away)
  */
 (function (root) {
   'use strict';
   const number = v => v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v);
   /* Every time here is the house's, whatever clock the reader's phone keeps
-     (F-198), and said as "7:21pm" (F-200). Only the graph's scale has the
-     24-hour clock. */
+     (F-198), and said as "7:21pm" (F-200), on the graph's scale as well. */
   const house = t => root.DashUI && root.DashUI.houseDate ? root.DashUI.houseDate(t * 1000) : new Date(t * 1000);
   const pad = n => String(n).padStart(2, '0');
-  const clock = t => pad(house(t).getHours()) + ':' + pad(house(t).getMinutes());
   const said = t => {
     const d = house(t), h = d.getHours(), m = d.getMinutes();
     if (!m && h % 12 === 0) return h ? 'noon' : 'midnight';
@@ -20,16 +23,23 @@
   };
   const day = (t, weekday) => house(t).toLocaleDateString('en-GB', Object.assign({day:'numeric', month:'long'}, weekday ? {weekday:'long'} : {}));
   const stamp = t => said(t) + ' on ' + day(t);
+  const between = (a, b) => (day(a) === day(b) ? said(a) : stamp(a)) + ' to ' + stamp(b);
   const plural = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
   const lasting = minutes => [Math.floor(minutes / 60) && plural(Math.floor(minutes / 60), 'hour'), minutes % 60 && plural(minutes % 60, 'minute')]
     .filter(Boolean).join(' ') || 'no time';
 
   /* The controller's own words, as a person would say them (F-134). Whatever
-     it does not know is shown as it came. */
-  function sayReason(text) {
-    const r = String(text == null ? '' : text);
-    if (r === 'Schedule step up') return 'Its timetable went up';
-    if (r === 'Schedule step down') return 'Its timetable went down';
+     it does not know is shown as it came.
+     "Schedule step" is what it says of every change without a reason of its
+     own: seven in ten of a real week's were the end of a hold, or a degree
+     less in mild weather, and no step at all. The timetable stands beside
+     these words, so it is asked. plan: HeatingView.planned at that time, and
+     without one the controller's word is taken. */
+  function sayReason(text, target, plan) {
+    const r = String(text == null ? '' : text), step = /^Schedule step (up|down)$/.exec(r);
+    if (step && plan && Math.abs(plan.temp - target) > 0.25) return 'Its timetable says ' + root.DashTile.temp.whole(plan.temp);
+    if (step && plan && plan.temp === plan.was) return 'Back to its timetable';
+    if (step) return 'Its timetable went ' + (plan ? plan.temp > plan.was ? 'up' : 'down' : step[1]);
     if (r === 'Overheat prevention') return 'Turned down so that it does not get too warm';
     const gain = /^Solar\/passive gain \(\+?(\d+(?:\.\d+)?)degC\)$/.exec(r);
     if (gain) return 'The sun or other warmth has it ' + gain[1] + ' degrees over its target';
@@ -37,7 +47,9 @@
     if (over) return Number(over[1]) ? over[1] + ' degrees over its target' : 'It reached its target';
     const early = /^Still warming, turned down early (\d+(?:\.\d+)?)degC below target$/.exec(r);
     if (early) return 'Still warming, so turned down early' + (Number(early[1]) ? ', ' + early[1] + ' degrees under its target' : '');
-    return r.replace(/\s*\(\+?(\d+(?:\.\d+)?)degC\)/g, ', $1 degrees').replace(/\+?(\d+(?:\.\d+)?)degC/g, '$1 degrees');
+    // "Slide door closed", "Window/door closed": what is not open is shut, on every page.
+    return r.replace(/\s*\(\+?(\d+(?:\.\d+)?)degC\)/g, ', $1 degrees').replace(/\+?(\d+(?:\.\d+)?)degC/g, '$1 degrees')
+      .replace(/\bWindow\/door\b/, 'Window or door').replace(/\bclosed\b/g, 'shut');
   }
 
   /* One line a change (F-134). What the controller asked for and what the
@@ -58,8 +70,8 @@
     });
     return asked.concat(own).sort((a, b) => b.t - a.t);
   }
-  function sayChange(c, now) {
-    const deg = root.DashUI.deg(c.target) + '°C', why = sayReason(c.reason);
+  function sayChange(c, now, plan) {
+    const deg = root.DashTile.temp.whole(c.target), why = sayReason(c.reason, c.target, plan);
     if (c.asked && c.confirmed) return 'Set to ' + deg + (why ? '. ' + why : '') + '.';
     if (c.asked) return deg + ' was asked for' + (why ? '. ' + why : '') + (now - c.t < CONFIRM_S ? '. The thermostat has not reported it yet.' : '. The thermostat reported no change.');
     return 'The thermostat reports ' + deg + (why && why !== REPORTED ? '. ' + why : '') + '.';
@@ -132,88 +144,195 @@
       : 'This device records a reading only when it changes, so a steady reading is drawn as a level line. A gap means its gateway was offline or nothing had been recorded yet.';
   }
 
-  let api, deviceId, chart, deviceList = [], hours = 24, busy = false, generation = 0, mounted = false, outsideId = null, showAll = false;
-  let data = null, outside = null;
-  const READING = 'Reading what was recorded…', REQUEST = 'Controller request', TARGET = 'Target temperature', DASHES = [6, 4];
+  /* The chart in words, from the numbers that are drawn (F-206): how warm it
+     was, how long it heated and what it is set to. where: "at the radiator". */
+  function says(view, range, where, valve) {
+    const T = root.DashTile.temp, span = 'the last ' + (range === 168 ? 'seven days' : (range === 6 ? 'six' : range) + ' hours'), out = [];
+    const read = view.temperature.map(p => p.y).filter(y => y != null);
+    const low = T.say(read.reduce((a, b) => Math.min(a, b), Infinity)), high = T.say(read.reduce((a, b) => Math.max(a, b), -Infinity));
+    out.push(!read.length ? 'There are no usable readings from ' + span + '.'
+      : low === high ? 'It stayed at ' + low + ' ' + where + ' in ' + span + '.'
+      : 'It was between ' + low + ' and ' + high + ' ' + where + ' in ' + span + '.');
+    const minutes = Math.round(view.calling / 60), all = view.known / 3600 > range - 0.05;
+    const heard = all ? 'that time' : 'the ' + (view.known / 3600).toFixed(1) + ' hours it was heard from';
+    out.push(!view.known ? 'Whether it was heating is not known.'
+      : minutes ? 'It was heating for ' + lasting(minutes) + ' of ' + heard + '.' : 'It did not heat in ' + heard + '.');
+    const set = view.target, last = set[set.length - 1];
+    if (last && last.y != null) {
+      let i = set.length - 1;
+      while (i > 0 && set[i - 1].y === last.y) i--;
+      out.push((valve ? 'Its valve has been set to ' : 'It has been set to ') + T.whole(last.y)
+        + (i > 0 ? ' since ' + root.DashTile.words.since(set[i].x * 1000, last.x * 1000) : ' all that time') + '.');
+    }
+    return out.join(' ');
+  }
+
+  /* ---- the page --------------------------------------------------------- */
+  let api, deviceId, zone = null, chart = null, hours = 24, busy = false, generation = 0, asking = null;
+  let data = null, outside = null, outsideId = null, withOutside = false, showAll = false, otherDays = false;
+  const READING = 'Reading what was recorded…', REQUEST = 'Asked for', TARGET = 'Set to', DASHES = [6, 4];
+  /* The strip under the chart, and its key. */
+  const STRIP = { 'Heating': 'var(--c-3)', 'Not heating': 'var(--trough)', 'Not known': 'repeating-linear-gradient(45deg,var(--edge) 0 4px,transparent 4px 8px)' };
+  const NONE_KEPT = 'No history is kept: the SQL Logger plugin is not running in Indigo.';
+  /* Whether that was the last answer, kept for as long as the tab is open. */
+  function noneKept(is) {
+    try {
+      if (is === undefined) return root.sessionStorage.getItem('dash:no-history') === '1';
+      if (is) root.sessionStorage.setItem('dash:no-history', '1'); else root.sessionStorage.removeItem('dash:no-history');
+    } catch (_) { /* a private window: asked each time */ }
+    return false;
+  }
+  const CHEVRON = '<svg class="dsh-icon d-go" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>';
   const el = id => root.document.getElementById(id);
   const esc = text => root.DashUI.esc(text);
-  const roomName = d => String(d.name || '').replace(/\s+(Radiator|Thermostat)$/i, '');
-  function selectedZone() { return deviceList.find(d => Number(d.id) === deviceId); }
-  /* The line under the title. Never "now": the temperature with when it was
-     measured, led by the Heating tile's own reason when it is not live. */
-  const REASONS = {'disabled':'Disabled in Indigo', 'error':'The device reports an error', 'gateway offline':'Heating gateway offline'};
-  function summary(d) {
-    const z = root.DashTile.zone, deg = root.DashUI.deg;
-    const temp = z.currentTemp(d), sp = z.setpoint(d), why = z.notLive(d), seen = z.tempSeen(d);
-    const age = seen > 0 ? ', ' + ('temperatureSeenEpoch' in (d.states || {}) ? 'measured ' : 'heard ') + root.DashUI.ago(Date.now() - seen) : '';
-    const body = temp == null ? 'Temperature unavailable' : deg(temp) + '°C' + age;
-    const text = why ? (REASONS[why] || 'Not answering') + '. ' + (temp == null ? body : 'Last reading ' + body)
-      : (z.stale(d) ? 'Old reading: ' : '') + body;
-    return text + (sp == null ? '' : '. Set to ' + deg(sp) + '°C');
-  }
-  function mount(instance, id, devices) {
-    api = instance; deviceId = Number(id); deviceList = devices;
-    const d = selectedZone();
-    if (!d) { el('content').innerHTML = '<p class="card loading">That radiator is not here now. It may have been renamed or taken out. <a href="heating.html">Every radiator</a></p>'; return; }
-    if (mounted) { el('heat-now').textContent = summary(d); return; }
-    mounted = true;
-    root.document.querySelector('h1').textContent = roomName(d);
-    // The small way back over the title, shown only on a zone's own page.
-    const back = root.document.querySelector('.hdr-left a'); back.hidden = false;
-    el('evo-panel').hidden = true;
-    const chevron = root.DashIcons ? root.DashIcons.svg('back') : '';
-    el('content').innerHTML = '<section class="card heat-detail" aria-label="'+esc(d.name)+'"><p id="heat-now"></p>' +
-      '<div class="heat-nav"><button id="heat-prev" class="d-btn ctrl-btn" aria-label="Previous room">'+chevron+'</button>' +
-      '<select id="heat-room" aria-label="Room"></select><button id="heat-next" class="d-btn ctrl-btn next" aria-label="Next room">'+chevron+'</button></div>' +
-      '<div class="heat-ranges"><div class="d-choice" role="group" aria-label="How far back">' +
-      [6,24,168].map(h => '<button data-hours="'+h+'" aria-pressed="'+(h===24)+'">'+(h===168?'7 days':h+' hours')+'</button>').join('') + '</div>' +
-      (outsideId ? '<label><input type="checkbox" id="heat-outside"> Outside temperature</label>' : '') + '</div>' +
-      '<p id="heat-status" role="status">'+READING+'</p>' +
-      '<div class="heat-chart"><canvas id="heat-chart" role="img" aria-label="Room temperature, target and recorded heating changes"></canvas></div>' +
-      '<p class="heat-strip-label">Calling for heat <span><i class="calling"></i>Calling</span><span><i class="resting"></i>Not calling</span><span><i class="unknown-call"></i>Not known</span></p>' +
-      '<div id="heat-call" class="heat-call" role="img" aria-label="When it called for heat"></div>' +
-      '<p id="heat-summary"></p><p class="heat-help">Calling for heat is what the thermostat asks for, not a measurement of heat from the radiator. <span id="heat-gaps">Gaps mean readings were unavailable or over three hours old.</span></p>' +
-      '<details class="d-fold" open><summary>What changed'+chevron+'</summary><p id="heat-reason-status"></p><div id="heat-events"></div></details></section>';
-    el('heat-now').textContent = summary(d);
-    el('heat-room').innerHTML = devices.map(x => '<option value="'+Number(x.id)+'"'+(Number(x.id)===deviceId?' selected':'')+'>'+esc(roomName(x))+'</option>').join('');
-    el('heat-room').onchange = event => { root.location.href = 'heating.html?zone='+Number(event.target.value); };
-    function move(step) {
-      const i = devices.findIndex(x => Number(x.id)===deviceId);
-      root.location.href = 'heating.html?zone='+Number(devices[(i+step+devices.length)%devices.length].id);
-    }
-    el('heat-prev').onclick = () => move(-1); el('heat-next').onclick = () => move(1);
-    root.document.querySelectorAll('.heat-ranges button').forEach(button => { button.onclick = () => {
-      hours = Number(button.dataset.hours); generation++; busy = false;
-      el('heat-status').textContent = READING;
-      root.document.querySelectorAll('.heat-ranges button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.hours)===hours)));
-      refresh();
+  const isValve = () => !zone || root.DashTile.zone.valve(zone.d);
+  const planned = t => zone && root.HeatingView.planned(zone.d, t * 1000);
+  const where = () => zone && zone.floor ? 'at the floor' : isValve() ? 'at the radiator' : 'at the thermostat';
+
+  /* The frame of it, at once: everything the page will hold stands in its
+     place, and what was recorded is asked for without waiting for the rest. */
+  function open(host, instance, id) {
+    api = instance; deviceId = id;
+    host.className += ' h-one z-page';
+    host.innerHTML = '<div id="z-others"></div>' +
+      '<div class="d-answer"><div class="d-over d-s"><a class="dn-back" href="heating.html">' + (root.DashIcons ? root.DashIcons.svg('back') : '') + 'Heating</a>' +
+      ' <span class="d-phone h-live" data-live><span id="ts"></span><span data-dn-live></span></span></div>' +
+      '<h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1><p id="ans-line">Asking the house</p></div>' +
+      '<div class="d-stack z-side" id="z-side"><div id="z-now" hidden></div><div id="z-plan" hidden></div><div id="z-about" hidden></div></div>' +
+      '<div class="d-stack z-main" id="z-main"><section id="z-chart"><header><h2>Temperature</h2>' +
+      '<div class="d-choice d-s" role="group" aria-label="How far back">' + [6, 24, 168].map(h =>
+        '<button type="button" data-hours="' + h + '" aria-pressed="' + (h === hours) + '">' + (h === 168 ? '7 days' : h + ' hours') + '</button>').join('') + '</div></header>' +
+      '<div class="d-card d-pad"><div class="z-canvas"><canvas id="heat-chart" role="img" aria-label="Its temperature over time"></canvas></div>' +
+      '<div id="heat-call" class="d-split" style="gap:0" role="img" aria-label="When it was heating"></div>' +
+      '<div class="d-legend d-s">' + Object.keys(STRIP).map(k => '<span><i class="d-key" style="--k:' + STRIP[k] + '"></i>' + k + '</span>').join('') + '</div>' +
+      '<p id="heat-summary"></p><p id="heat-status" class="d-s d-dim">' + READING + '</p>' +
+      '<p id="heat-help" class="d-s d-dim"></p><button type="button" class="d-btn" id="heat-outside" aria-pressed="false" hidden>Outside temperature</button></div></section>' +
+      '<section id="z-changed" hidden><header><h2>What changed</h2></header><div class="d-card d-pad"><p id="heat-reason-status" class="d-s d-dim"></p><div id="heat-events"></div></div></section></div>';
+    root.document.querySelectorAll('#z-chart button[data-hours]').forEach(button => { button.onclick = () => {
+      hours = Number(button.getAttribute('data-hours'));
+      root.document.querySelectorAll('#z-chart button[data-hours]').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+      again();
     }; });
-    if (el('heat-outside')) el('heat-outside').onchange = () => { generation++; busy = false; refresh(); };
-    root.DashUI.poll(refresh, 60000);
+    el('heat-outside').onclick = () => {
+      withOutside = !withOutside;
+      el('heat-outside').setAttribute('aria-pressed', String(withOutside));
+      again();
+    };
+    // A house that keeps no history was asked before: the graph is not drawn to be folded away.
+    if (noneKept()) { el('z-chart').classList.add('z-none'); el('heat-status').textContent = NONE_KEPT; }
+    library();
+    if (deviceId > 0) asking = root.DashUI.poll(refresh, 60000);
   }
+  /* Asked for again at the next reading if it does not come. */
+  let fetching = false;
+  function library() {
+    if (root.Chart || fetching) return;
+    fetching = true;
+    const script = root.document.createElement('script');
+    script.src = 'chart.umd.min.js';
+    script.onload = () => { fetching = false; draw(); };
+    script.onerror = () => { fetching = false; if (data) draw(); };
+    root.document.head.appendChild(script);
+  }
+
+  function fill(id, html) {
+    const box = el(id), drawn = html || !box.hidden ? root.DashUI.draw(box, html) : false;
+    box.hidden = !html;
+    return drawn;
+  }
+  /* At every reading. o: { list (HeatingView.zones), now, air(zone), devices, answer: said instead of its own }. */
+  function show(o) {
+    const V = root.HeatingView, draws = root.DashUI.draw, same = () => where() + isValve() + !zone, was = same();
+    zone = o.list.find(z => z.id === deviceId) || null;
+    others(o.list);
+    const a = !zone ? { title: 'That radiator is not here now.', line: [{ t: 'It may have been renamed or taken out.' }] }
+      : o.answer || V.oneAnswer(zone, o.now, o.air(zone));
+    draws(el('ans-title'), esc(a.title));
+    draws(el('ans-line'), a.line.map(p => p.b ? '<b>' + esc(p.t) + '</b>' : esc(p.t)).join(''));
+    el('z-side').hidden = el('z-main').hidden = !zone;
+    if (!zone) { if (asking) asking.stop(); asking = null; return; }
+    if (!asking) asking = root.DashUI.poll(refresh, 60000);
+    root.document.title = zone.name + ' · Heating · Dashboards';
+    const d = zone.d, sensor = V.outsideSensor(o.devices, o.now);
+    outsideId = sensor ? Number(sensor.id) : null;
+    el('heat-outside').hidden = !outsideId && !withOutside;
+    fill('z-now', '<section><header><h2>Now</h2></header><div class="d-zones">' +
+      root.DashTile.radiator(d, { name: zone.name, notRoom: zone.floor, inRoom: o.air(zone), now: o.now }) + '</div></section>');
+    fill('z-plan', timetable(V.timetable(d, o.now), V.timetableRead(d, o.now)));
+    const fold = el('z-plan').querySelector('summary');
+    if (fold) fold.onclick = () => { otherDays = !otherDays; };
+    const about = V.about(d, o.now);
+    fill('z-about', about.length ? '<section><header><h2>Readings</h2></header><div class="d-card d-pad d-s">' +
+      about.map(r => '<div class="d-kv"><span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span></div>').join('') + '</div></section>' : '');
+    // Where the reading is taken and what its timetable has, only the device can say.
+    if (data && was !== same()) draw();
+  }
+  /* Every radiator, one press away, the one on the page in blue and in view. */
+  function others(list) {
+    const now = '" aria-current="page', many = list.length > 20 ? ' z-many' : '';
+    if (!fill('z-others', list.length < 2 && zone ? '' : list.length ? '<nav class="d-switcher' + many + '" aria-label="Every radiator">' +
+      list.map(z => '<a href="heating.html?zone=' + z.id + (z.id === deviceId ? now : '') + '">' + esc(z.name) + '</a>').join('') + '</nav>' : '')) return;
+    const row = el('z-others').querySelector('nav'), here = row && row.querySelector('[aria-current]');
+    if (!here || !here.getBoundingClientRect) return;
+    const a = here.getBoundingClientRect(), b = row.getBoundingClientRect();
+    row.scrollLeft += a.left + a.width / 2 - b.left - b.width / 2;
+  }
+  /* Today's changes, the one it is in now in bold, and the days that differ a press away. */
+  function timetable(week, read) {
+    if (!week.length) return '';
+    const day = g => (g === week[1] && !week[2] ? '' : '<h3 class="d-b">' + esc(g.days) + '</h3>') + g.times.map(t => '<div class="d-kv' + (t.now ? ' d-sum' : '') + '"><span>' +
+      (t.now ? 'Since ' : '') + esc(t.at) + '</span><span>' + esc(t.temp) + '</span></div>').join('');
+    const rest = week.slice(1), name = rest.length === 1 ? rest[0].days : 'The other days';
+    return '<section><header><h2>Timetable</h2></header><div class="d-card d-pad d-s">' + day(week[0]) +
+      (rest.length ? '<details class="d-fold"' + (otherDays ? ' open' : '') + '><summary>' + esc(name) + CHEVRON + '</summary>' + rest.map(day).join('') + '</details>' : '') +
+      (read ? '<p class="d-dim">' + esc(read) + '</p>' : '') + '</div></section>';
+  }
+
   async function request(id, range) {
     if (api._guest) return api._guestFetch('/guest/history?action=heating&deviceId='+id+'&hours='+range);
     return root.DashUI.message('historyQuery', {action:'heating',deviceId:id,hours:range});
   }
+  /* Another span, or with the outside: asked for at once, whatever is still on
+     its way, and what comes of it is said aloud. The minute's own are not. */
+  let tell = false;
+  function again() {
+    generation++; busy = false; tell = true;
+    el('heat-status').textContent = READING;
+    refresh();
+  }
+  function aloud(id) {
+    if (tell) root.DashAction.aloud(el(id).textContent);
+    tell = false;
+  }
   async function refresh() {
-    if (busy || !mounted) return;
+    if (busy) return;
     busy = true; const mine = ++generation, range = hours;
-    if (!data) el('heat-status').textContent = READING;
+    library();
     try {
       const result = await request(deviceId, range);
       if (mine !== generation) return;
-      data = result; outside = null;
-      if (outsideAsked() && outsideId) {
-        try { outside = await request(outsideId, range); }
-        catch (_) { outside = null; }
+      let other = null;
+      if (withOutside && outsideId) {
+        try { other = await request(outsideId, range); }
+        catch (_) { /* said under the chart */ }
       }
       if (mine !== generation) return;
+      data = result; outside = other;
+      noneKept(false);
+      el('z-chart').classList.remove('z-none');
       draw();
-    } catch (_) {
-      if (mine === generation) el('heat-status').textContent = 'The history cannot be read just now. ' + (data ? 'What is drawn below is the last that came. ' : '') + 'It is asked for again each minute.';
+      aloud('heat-summary');
+    } catch (e) {
+      if (mine !== generation) return;
+      // An empty graph a screen high over the reason for it says less than the reason alone.
+      const none = /SQL Logger/.test(e && e.message);
+      el('z-chart').classList.toggle('z-none', none && !data);
+      noneKept(none);
+      el('heat-status').textContent = none ? NONE_KEPT
+        : 'The history cannot be read just now. ' + (data ? 'What is drawn is the last that came. ' : '') + 'It is asked for again each minute.';
+      aloud('heat-status');
     } finally { if (mine === generation) busy = false; }
   }
-  function outsideAsked() { const box = el('heat-outside'); return !!(box && box.checked); }
   /* The graph's own list of its lines: the target dashed, as it is drawn, and a
      round dot for the requests, as the width that makes a line would stretch it. */
   function legendMarks(c) {
@@ -241,60 +360,75 @@
   /* A canvas cannot read a CSS name, so the colour is looked up first. */
   const ink = name => root.getComputedStyle(root.document.documentElement).getPropertyValue(name).trim();
   function draw() {
-    const view = plot(data), wantsOutside = outsideAsked();
-    if (el('heat-gaps')) el('heat-gaps').textContent = gapsHelp(view.heartbeat);
-    const points = view.temperature.filter(p => p.y != null);
-    const decisions = data.decisions || {items:[],available:false};
+    if (!data) return;
+    const view = plot(data), range = data.end - data.start > 90000 ? 168 : data.end - data.start > 25200 ? 24 : 6, decisions = data.decisions || {items:[],available:false};
+    const words = says(view, range, where(), isValve());
+    el('heat-summary').textContent = words;
+    el('heat-chart').setAttribute('aria-label', words);
+    el('heat-help').textContent = 'Heating is what the ' + (isValve() ? 'valve' : 'thermostat') + ' asks for, not a measurement of the warmth it gives. ' + gapsHelp(view.heartbeat);
+    el('heat-status').textContent = 'From ' + between(data.start, data.end) + '.' + (data.truncated ? ' There is more than can be shown, so part of this time is missing.' : '') +
+      (withOutside && !outside ? ' The outside temperature cannot be read just now.' : '') + (!root.Chart && !fetching ? ' The chart itself cannot be drawn just now.' : '');
+    const runs = [];
+    view.call.slice(0, -1).forEach((p, i) => {
+      const last = runs[runs.length-1], to = view.call[i+1].x, word = p.y == null ? 'Not known' : p.y === 1 ? 'Heating' : 'Not heating';
+      if (last && last.word === word) last.to = to; else runs.push({word, from:p.x, to});
+    });
+    el('heat-call').innerHTML = runs.map(r => '<i style="--k:'+STRIP[r.word]+';width:'+((r.to-r.from)/(data.end-data.start)*100)+'%" title="'+esc(between(r.from, r.to)+': '+r.word.toLowerCase())+'"></i>').join('');
+    const list = changes(decisions.items, view.events), dots = (decisions.items || []).length > 0;
+    const notes = !decisions.available ? (list.length ? 'The reasons are not recorded here, so these are the changes the thermostat reports.' : '') :
+      (dots ? 'Each dot on the chart is a change the heating controller asked for. ' : '') +
+      (decisions.ambiguous ? 'Some reasons fell in the hour the clocks went back, and cannot be placed on the chart. ' : '') +
+      (decisions.truncated ? 'The record of reasons is not complete.' : '');
+    el('heat-reason-status').textContent = notes;
+    el('heat-reason-status').hidden = !notes;
+    el('z-changed').hidden = false;
+    drawChanges(list, view.target.some(p => p.y != null));
+    if (root.Chart) drawChart(view, decisions, range);
+  }
+  function drawChart(view, decisions, range) {
+    const at = where(), colour = ink('--text-2'), line = ink('--line');
+    /* Round joins: a sharp one stands well past the reading it is drawn from. */
+    const drawn = {pointRadius:0,pointStyle:'line',spanGaps:false,borderJoinStyle:'round'};
+    const datasets = [Object.assign({label:at.charAt(0).toUpperCase()+at.slice(1),data:view.temperature,borderColor:ink('--c-1'),backgroundColor:ink('--c-1'),borderWidth:3}, drawn)];
+    if (view.target.some(p => p.y != null)) datasets.push(Object.assign({label:TARGET,data:view.target,borderColor:ink('--c-3'),borderWidth:2,borderDash:DASHES,stepped:'before'}, drawn));
     const markers = (decisions.items || []).map(e => ({x:e.t,y:e.target,reason:e.reason}));
-    const datasets = [
-      {label:'Room temperature',data:view.temperature,borderColor:ink('--c-1'),backgroundColor:ink('--c-1'),borderWidth:3,pointRadius:0,pointStyle:'line',spanGaps:false,tension:0},
-      {label:TARGET,data:view.target,borderColor:ink('--c-3'),borderWidth:2,borderDash:DASHES,pointRadius:0,pointStyle:'line',stepped:'before',spanGaps:false}
-    ];
     if (markers.length) datasets.push({label:REQUEST,data:markers,borderColor:ink('--c-4'),backgroundColor:ink('--c-4'),pointRadius:4,pointHoverRadius:7,showLine:false});
-    if (wantsOutside && outside) datasets.push({label:'Outside',data:plot(outside).temperature,borderColor:ink('--c-2'),borderWidth:2,pointRadius:0,pointStyle:'line',spanGaps:false});
+    if (withOutside && outside) datasets.push(Object.assign({label:'Outside',data:plot(outside).temperature,borderColor:ink('--c-2'),borderWidth:2}, drawn));
     if (chart) chart.destroy();
-    const colour = ink('--text-2');
-    if (root.DashUI && root.DashUI.chartType) root.DashUI.chartType(root.Chart);
-    chart = new root.Chart(el('heat-chart'), {type:'line',data:{datasets},options:{responsive:true,maintainAspectRatio:false,animation:false,parsing:false,onResize:() => { root.setTimeout(() => { if(chart && chart.chartArea && el('heat-call')) { el('heat-call').style.marginLeft=chart.chartArea.left+'px'; el('heat-call').style.marginRight=(chart.width-chart.chartArea.right)+'px'; } }, 100); },
+    root.DashUI.chartType(root.Chart);
+    chart = new root.Chart(el('heat-chart'), {type:'line',data:{datasets},options:{responsive:true,maintainAspectRatio:false,animation:false,parsing:false,onResize:() => root.setTimeout(under, 100),
       interaction:{mode:'nearest',intersect:false},plugins:{legend:{labels:{color:colour,usePointStyle:true,pointStyleWidth:22,padding:14,generateLabels:legendMarks}},tooltip:{callbacks:{title:items => items.length?stamp(items[0].parsed.x):'',
-        label:item => item.raw.reason ? item.parsed.y+'°C asked for: '+sayReason(item.raw.reason) : item.dataset.label+': '+root.DashUI.deg(item.parsed.y)+'°C'}}},
+        label:item => item.raw.reason ? root.DashTile.temp.whole(item.parsed.y)+' asked for: '+sayReason(item.raw.reason, item.parsed.y, planned(item.parsed.x)) : item.dataset.label+': '+root.DashTile.temp.say(item.parsed.y)}}},
       scales:{x:{type:'linear',min:data.start,max:data.end,afterBuildTicks:axis => { axis.ticks = hourMarks(data.start,data.end); },
-          grid:{color:ink('--line')},ticks:{color:colour,autoSkip:true,maxRotation:0,callback:t => hours>24?house(t).toLocaleDateString('en-GB',{weekday:'short',day:'numeric'}):clock(t)}},
-        y:{title:{display:true,text:'Temperature °C',color:colour},grid:{color:ink('--line')},ticks:{color:colour}}}}});
-    const span = data.end-data.start;
+          grid:{color:line},ticks:{color:colour,autoSkip:true,maxRotation:0,callback:t => range>24?house(t).toLocaleDateString('en-GB',{weekday:'short',day:'numeric'}):said(t)}},
+        y:{grid:{color:line},ticks:{color:colour,callback:v => Number(v.toFixed(1))+'\u00b0'}}}}});
+    under();
+  }
+  /* The strip stands exactly under the chart's own time. */
+  function under() {
+    if (!chart || !chart.chartArea || !el('heat-call')) return;
     el('heat-call').style.marginLeft = chart.chartArea.left + 'px';
     el('heat-call').style.marginRight = (chart.width - chart.chartArea.right) + 'px';
-    el('heat-call').innerHTML = view.call.slice(0,-1).map((p,i) => '<span class="'+(p.y==null?'unknown-call':p.y===1?'calling':'resting')+'" style="left:'+((p.x-data.start)/span*100)+'%;width:'+((view.call[i+1].x-p.x)/span*100)+'%" title="'+esc(stamp(p.x)+' to '+stamp(view.call[i+1].x)+': '+(p.y==null?'Not known':p.y===1?'Calling for heat':'Not calling for heat'))+'"></span>').join('');
-    const minutes = Math.round(view.calling/60), knownHours = view.known/3600, whole = knownHours > span/3600 - 0.05;
-    el('heat-summary').textContent = (points.length ? 'It read from '+root.DashUI.deg(Math.min(...points.map(p=>p.y)))+' to '+root.DashUI.deg(Math.max(...points.map(p=>p.y)))+'°C. ' : 'There are no usable readings in this time. ') +
-      (view.known ? 'It called for heat for '+lasting(minutes)+' of the '+(whole ? (hours === 168 ? 'seven days' : hours+' hours') : knownHours.toFixed(1)+' hours it was heard from')+'.' : 'Whether it called for heat is not known.');
-    el('heat-status').textContent = 'From '+stamp(data.start)+' to '+stamp(data.end)+'.' + (data.truncated?' There is more than can be shown, so part of this time is missing.':'') +
-      (wantsOutside && !outside?' The outside temperature cannot be read just now.':'');
-    el('heat-reason-status').textContent = !decisions.available ? 'The reasons are not recorded here, so these are the changes the thermostat reports.' :
-      (markers.length?'Each dot on the graph is a change the heating controller asked for. ':'') +
-      (decisions.ambiguous?'Some reasons fell in the hour the clocks went back, and cannot be placed on the graph. ': '') +
-      (decisions.truncated?'The record of reasons is not complete.':'');
-    drawChanges(changes(decisions.items, view.events));
   }
   /* The changes by day, the newest dozen first and the rest a press away. */
   const FIRST_SHOWN = 12;
-  function drawChanges(list) {
-    const box = el('heat-events'), now = Date.now()/1000, shown = showAll ? list : list.slice(0, FIRST_SHOWN);
+  function drawChanges(list, recorded) {
+    const now = data.end, shown = showAll ? list : list.slice(0, FIRST_SHOWN);
     let html = '', heading = '';
     shown.forEach(c => {
       const name = dayName(c.t, now);
-      if (name !== heading) { html += (heading ? '</ul>' : '')+'<h2>'+esc(name)+'</h2><ul>'; heading = name; }
-      html += '<li><time>'+esc(said(c.t))+'</time><span>'+esc(sayChange(c, now))+'</span></li>';
+      if (name !== heading) { html += (heading ? '</ul>' : '')+'<h3 class="d-b">'+esc(name)+'</h3><ul class="d-when d-s">'; heading = name; }
+      html += '<li><span class="d-dim">'+esc(said(c.t))+'</span><span>'+esc(sayChange(c, now, planned(c.t)))+'</span></li>';
     });
     if (heading) html += '</ul>';
-    if (!list.length) html = '<p>Nothing changed in this time.</p>';
-    if (shown.length < list.length) html += '<button id="heat-more" class="d-btn ctrl-btn">Show all '+list.length+'</button>';
-    if (box.innerHTML !== html) box.innerHTML = html;
+    if (!list.length) html = '<p>' + (recorded ? 'Nothing changed in this time.' : 'What it was set to is not recorded.') + '</p>';
+    if (shown.length < list.length) html += '<button type="button" id="heat-more" class="d-btn">Show all '+list.length+'</button>';
+    root.DashUI.draw(el('heat-events'), html);
     if (el('heat-more')) el('heat-more').onclick = () => { showAll = true; drawChanges(list); };
   }
   function dayName(t, now) {
     const key = x => house(x).toDateString();
     return key(t) === key(now) ? 'Today' : key(t) === key(now - 86400) ? 'Yesterday' : day(t, true);
   }
-  root.HeatingHistory = {plot,mount,summary,gapsHelp,sayReason,changes,sayChange,lasting,hourMarks,setOutside:id=>{outsideId=id;}};
+  root.HeatingHistory = {plot,open,show,says,gapsHelp,sayReason,changes,sayChange,lasting,hourMarks};
 })(typeof window !== 'undefined' ? window : globalThis);

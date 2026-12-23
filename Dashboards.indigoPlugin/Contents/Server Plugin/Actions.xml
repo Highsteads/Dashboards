@@ -306,6 +306,26 @@
         <CallbackMethod>handleLevoitControl</CallbackMethod>
     </Action>
 
+    <!-- POST /message/com.clives.indigoplugin.dashboards/pulseRelay/
+         Body: {"deviceId": the door's "pulseRelay" from rooms.json, "room": its room (optional)}
+         Presses a door that is a plain relay (3.110.0): on, the time set for that
+         door, off, all of it done by the plugin on a thread of its own. Answers at
+         once (202 started, 200 busy when one is under way), and takes only a relay
+         the settings name as such a door. The phone used to time it, so locking
+         the phone left the relay on. -->
+    <Action id="pulseRelay" uiPath="hidden">
+        <Name>Press a Door's Relay</Name>
+        <CallbackMethod>handlePulseRelay</CallbackMethod>
+    </Action>
+
+    <!-- POST /message/com.clives.indigoplugin.dashboards/pulseState/
+         Body: {"deviceId": N}. How that door's latest press went (3.110.0):
+         working, done, failed with the reason in words, or none. Reads only. -->
+    <Action id="pulseState" uiPath="hidden">
+        <Name>Ask How a Door's Press Went</Name>
+        <CallbackMethod>handlePulseState</CallbackMethod>
+    </Action>
+
     <!-- POST /message/com.clives.indigoplugin.dashboards/levoitEnergy/
          Body: {"deviceId": N} -> the purifier's plug, and its kWh and cost
          today and this week at Flux's cheap rate (3.63.0). Reads only. -->

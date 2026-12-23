@@ -1,87 +1,53 @@
 // Filename:    test_room_env_battery.mjs
-// Description: Contract test for the ROOM page's battery figure on a
-//              temperature and humidity sensor tile (3.73.1).
+// Description: Contract test for the battery figure of a sensor on a room's
+//              page (3.73.1), in its row and in its sheet.
 //
 //              THE RULE: a battery state of 0 is not a reading. Zigbee2MQTT
 //              Bridge seeds the state to 0 until the sensor first reports, so
-//              a newly paired sensor read "0%" on its tile and "Battery 0%"
-//              in its details. A figure shows only once one has been sent.
+//              a newly paired sensor once read "0%" in its row and "Battery 0%"
+//              in its details. A figure shows only once one has been sent, and
+//              a real one that is low says what to do.
 //
-//              Extracts batteryPercent and renderEnvSensor from the SHIPPED
-//              room.html and runs them in a vm.
-// Author:      CliveS & Claude Fable 5.2
-// Date:        25-11-2026
-// Version:     1.0
+//              3.110.0: read off the page that is drawn, row and sheet alike.
+// Author:      CliveS & Claude Opus 5.6
+// Date:        23-12-2026
+// Version:     2.0
 //
 // Run: node tests/test_room_env_battery.mjs   (exit 0 = pass)
 
-import fs from "node:fs";
-import path from "node:path";
-import vm from "node:vm";
-import { fileURLToPath } from "node:url";
-import { checkOk as check, done } from "./lib/check.mjs";
+import { check, checkEq, done } from "./lib/check.mjs";
+import { openRoom } from "./lib/room_house.mjs";
+import { sensor } from "./lib/controls.mjs";
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const PAGE = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
-                       "Resources", "static", "pages", "room.html");
-
-/** Pull one top-level `function NAME(...) { ... }` out by brace matching. */
-function extractFn(src, name) {
-    const start = src.indexOf("function " + name + "(");
-    if (start < 0) throw new Error("function not found: " + name);
-    let i = src.indexOf("{", start), depth = 0;
-    for (let j = i; j < src.length; j++) {
-        if (src[j] === "{") depth++;
-        else if (src[j] === "}") { depth--; if (depth === 0) return src.slice(start, j + 1); }
-    }
-    throw new Error("unbalanced braces in " + name);
+const p = await openRoom({ sensors: [1] }, []);
+/** The row of a temperature sensor with these states, and what its sheet says of the battery. */
+async function shown(states) {
+    await p.pass(16000);
+    await p.readings([sensor(1, "Hall Temperature And Humidity Sensor", null, states, { supportsOnState: false })]);
+    const row = p.one('[data-dsh-act-key="device:1"]');
+    await p.press(row.querySelector(".d-i"));
+    const kv = p.all("#details-now .d-kv").map(k => k.querySelectorAll("span").map(x => x.words)).filter(k => k[0] === "Battery");
+    await p.press(p.one("#details").querySelector("button"));
+    return { row: row.words, red: row.querySelectorAll(".d-bad").map(e => e.words).join(), sheet: kv.length ? kv[0][1] : "" };
 }
 
-const page = fs.readFileSync(PAGE, "utf8");
-const ctx = vm.createContext({ console });
-// the page's own rounding, taken from dashboards-ui.js
-vm.runInContext("var DashUI = {};\n" + fs.readFileSync(new URL("../Dashboards.indigoPlugin/Contents/Resources/static/pages/dashboards-ui.js", import.meta.url), "utf8")
-    .match(/  function deg\(v, places\) \{[\s\S]*?\n  \}/)[0] + "\nDashUI.deg = deg;", ctx);
-vm.runInContext("var escapeHtml = s => String(s == null ? '' : s);" +
-                "var prettyMotionName = s => s;" +
-                "var I = n => '[' + n + ']', infoMark = () => 'i';" +
-                "var _lastUpdate = 0, DashTile = { unknownReason: () => null };", ctx);
-vm.runInContext(extractFn(page, "batteryPercent"), ctx);
-vm.runInContext(extractFn(page, "renderEnvSensor"), ctx);
+console.log("the battery figure of a sensor");
 
-function pct(states) {
-    ctx.__s = states;
-    return vm.runInContext("batteryPercent(__s)", ctx);
+const fresh = await shown({ temperature: 20.0, humidity: 52.0, battery: 0, "battery.ui": "Mains" });
+check("the temperature and the humidity are shown", /20\.0\u00b0/.test(fresh.row) && /52%/.test(fresh.row), fresh.row);
+check("a sensor that has never reported its battery shows no figure for it", !/battery/i.test(fresh.row) && !/\b0%/.test(fresh.row), fresh.row);
+checkEq("nor does its sheet", fresh.sheet, "");
+for (const [what, states] of [["the string 0", { battery: "0" }], ["no battery state", {}], ["text", { battery: "abc" }]]) {
+    const s = await shown({ temperature: 20, humidity: 52, ...states });
+    check(`${what} is not a reading either`, !/battery/i.test(s.row) && s.sheet === "", s.row + " / " + s.sheet);
 }
-function tile(states) {
-    ctx.__d = { id: 1, name: "Temperature And Humidity", states };
-    return vm.runInContext("renderEnvSensor(__d)", ctx);
-}
-
-console.log("room page: battery figure on a sensor tile");
-
-check(pct({ battery: 0 }) === null, "0 is not a reading");
-check(pct({ battery: "0" }) === null, "the string 0 is not a reading either");
-check(pct({}) === null, "no battery state gives no figure");
-check(pct(undefined) === null, "no states at all gives no figure");
-check(pct({ battery: "abc" }) === null, "text gives no figure");
-check(pct({ battery: 1 }) === 1, "1% is a reading");
-check(pct({ battery: "87" }) === 87, "a string percentage is read");
-check(pct({ battery: 100 }) === 100, "100% is a reading");
-
-const fresh = tile({ temperature: 20.0, humidity: 52.0, battery: 0, "battery.ui": "Mains" });
-check(fresh.includes("20.0°C"), "the tile still shows the temperature");
-check(fresh.includes("52% humidity"), "the tile still shows the humidity");
-check(!/battery/i.test(fresh) && !fresh.includes("0%"),
-      "a sensor that has never reported its battery shows no battery figure");
-
-const low = tile({ temperature: 19.5, humidity: 60, battery: 14 });
-check(low.includes("60% humidity, battery 14%"), "a real reading is shown");
-
-const full = tile({ temperature: 19.5, humidity: 60, battery: 100 });
-check(!/battery/i.test(full), "a full battery is left off the tile, as before");
-
-check(/if \(batteryPercent\(s\) != null\) out \+= _detailRow\("Battery"/.test(page),
-      "the details panel uses the same rule");
+const full = await shown({ temperature: 19.5, humidity: 60, battery: 100 });
+check("a real one is shown, quietly", /Battery 100%/.test(full.row) && full.red === "", full.row);
+checkEq("in the sheet too", full.sheet, "100%");
+checkEq("a percentage sent as text is read", (await shown({ temperature: 19.5, humidity: 60, battery: "87" })).sheet, "87%");
+const low = await shown({ temperature: 19.5, humidity: 60, battery: 14 });
+check("a low one is in red, with what to do", /Battery 14%\. Change it soon\./.test(low.red), low.red);
+checkEq("in the sheet too", low.sheet, "14%. Change it soon");
+check("1% is a reading", /1%/.test((await shown({ temperature: 19.5, humidity: 60, battery: 1 })).red));
 
 done();

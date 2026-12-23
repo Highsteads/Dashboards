@@ -18,12 +18,11 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { openPage } from "./lib/page.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
 const read = f => fs.readFileSync(path.join(PAGES, f), "utf8");
-const esc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 function extractFn(s, name) {
     const start = s.search(new RegExp("(async\\s+)?function\\s+" + name + "\\s*\\("));
     if (start < 0) throw new Error("not found: " + name);
@@ -35,18 +34,14 @@ function extractFn(s, name) {
     throw new Error("unbalanced: " + name);
 }
 
-console.log("\n[88] Active: the switch and the slider say which device");
+console.log("\n[88] What's on: the switch and the slider say which device");
 {
-    const src = read("active.html");
-    const box = {
-        console, String, Number, parseInt, isFinite,
-        DashTile: { isReachable: () => true, isOn: v => v === true },
-        escapeHtml: esc, rowWords: () => "On", locks: new Map(),
-    };
-    vm.createContext(box);
-    vm.runInContext(extractFn(src, "renderRow") + "\nglobalThis.__r = renderRow;", box);
-    const h = box.__r({ id: 5, name: "Hall <Lamp>", class: "indigo.Dimmer", onState: true, brightness: 40 });
-    check("the switch is named after the device", /type="checkbox"[^>]*aria-label="Hall &lt;Lamp&gt;"/.test(h), h);
+    const p = await openPage("active.html");
+    await p.readings([{ id: 5, name: "Hall <Lamp>", class: "indigo.DimmerDevice", enabled: true, errorState: "", onState: true, brightness: 40, states: {} },
+                      { id: 6, name: "Desk <Fan> Plug", class: "indigo.RelayDevice", enabled: true, errorState: "", onState: true, states: { powerWatts: 20 } }]);
+    const h = p.one("#groups").innerHTML;
+    check("the switch is named after the device", /class="d-sw"[^>]*aria-label="Hall &lt;Lamp&gt;"/.test(h), h);
+    check("by its whole name, where the row leaves a word out", /class="d-sw"[^>]*aria-label="Desk &lt;Fan&gt; Plug"/.test(h) && /class="d-b">Desk &lt;Fan&gt;</.test(h));
     check("the slider says whose brightness", /type="range"[\s\S]*?aria-label="Hall &lt;Lamp&gt; brightness"/.test(h));
 }
 

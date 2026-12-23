@@ -11,7 +11,7 @@
 //                - the hub's energy diagram goes still when Sigen is not live;
 //                - the meter's 24-hour chart survives the next poll;
 //                - a crashed plugin reaches the System Health headline;
-//                - Active leaves unreachable plugs out of "drawn now";
+//                - What's on leaves unreachable plugs out of "using now";
 //                - no page forgets the key on the first refusal, and no page
 //                  builds a still's address from the old public name.
 // Author:      CliveS & Claude Opus 5.5
@@ -25,7 +25,10 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { openRoom } from "./lib/room_house.mjs";
+import { relay, sensor } from "./lib/controls.mjs";
 import { houseContext } from "./lib/home.mjs";
+import { openPage } from "./lib/page.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -88,38 +91,23 @@ console.log("\nTimeline chart: the newest request paints, whatever order replies
           /Latest <b>24\.0<\/b>/.test(stubs[".stats"].innerHTML), stubs[".stats"].innerHTML);
 }
 
-console.log("\nroom tiles: a disabled or errored device is not shown as live");
+console.log("\na room's page: a disabled or errored device is not shown as live");
 {
-    const src = read("room.html");
-    const box = {
-        console, Math, JSON, String, Number, parseFloat, parseInt, isFinite, isNaN, Object,
-        setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
-        document: { getElementById: () => null, createElement: () => ({ style: {} }), head: { appendChild() {} }, querySelectorAll: () => [] },
-        DashUI: { esc: s => String(s == null ? "" : s), ago: () => "5m" },
-        DashIcons: { svg: () => "" },
-        escapeHtml: s => String(s == null ? "" : s), prettyLightName: s => s, prettyMotionName: s => s, infoMark: () => "i",
-        fireSubtitle: () => null, lightSupportsColour: () => false, colorSwatchCss: () => "",
-        COLOUR_PRESETS: {}, I: () => "", formatWhen: () => "5m ago", _motionWording: () => ({ on: "Movement", off: "No movement" }),
-        _lastUpdate: 0,
-    };
-    box.window = box;
-    vm.createContext(box);
-    vm.runInContext(read("dashboards-action.js"), box);
-    vm.runInContext(read("dashboards-controls.js"), box);
-    vm.runInContext(["batteryPercent", "whyWords", "renderLight", "renderEnvSensor", "renderAppliance", "tileAge", "renderMotion"].map(n => extractFn(src, n)).join("\n")
-        + "\nglobalThis.__R = { renderLight, renderEnvSensor, renderAppliance, renderMotion };", box);
-    const R = box.__R;
-    const light = R.renderLight({ id: 3, name: "Lamp", class: "Relay", enabled: false, onState: true, states: {} });
-    check("a disabled light does not read On", !/light-card on/.test(light) && /Disabled in Indigo/.test(light));
-    check("and its switch cannot be pressed", /type="checkbox"[^>]*disabled/.test(light));
-    const live = R.renderLight({ id: 4, name: "Lamp", class: "Relay", enabled: true, onState: true, states: {} });
-    check("a live light still reads On with a working switch", /light-card on/.test(live) && !/type="checkbox"[^>]*disabled/.test(live));
-    const env = R.renderEnvSensor({ id: 5, name: "Hall", enabled: false, states: { temperature: "19.5", humidity: "50" } });
-    check("a disabled sensor shows no old temperature", !/19\.5/.test(env) && /Disabled in Indigo/.test(env) && / unknown/.test(env));
-    const envErr = R.renderEnvSensor({ id: 6, name: "Hall", errorState: "timeout", states: { temperature: "19.5" } });
-    check("nor does one in error", !/19\.5/.test(envErr) && /error/.test(envErr));
-    const app = R.renderAppliance({ label: "Washer", monitorId: 8 }, [{ id: 8, enabled: false, onState: true, states: { powerWatts: "450" } }]);
-    check("a disabled plug does not read On or its watts", !/>On</.test(app) && !/450/.test(app) && /Disabled in Indigo/.test(app));
+    // The page is run whole (3.110.0): what it says is read off what it draws.
+    const off = { enabled: false }, broken = { errorState: "timeout" };
+    const p = await openRoom({ lights: [3, 4, 5], sensors: [6, 7], appliances: [{ label: "Washer", monitorId: 8 }] }, [
+        relay(3, "Hall Lamp", true, {}, off), relay(4, "Hall Desk Lamp", true), relay(5, "Hall Shelf Lamp", true, {}, broken),
+        sensor(6, "Hall Sensor", null, { temperature: "19.5", humidity: "50" }, { supportsOnState: false, ...off }),
+        sensor(7, "Hall Loft Sensor", null, { temperature: "18.5" }, { supportsOnState: false, ...broken }),
+        relay(8, "Hall Washer Plug", true, { powerWatts: "450" }, off)]);
+    const row = id => p.one(`[data-dsh-act-key="device:${id}"]`), washer = p.one("#g-appliances .d-row").words;
+    check("a light that is switched off in Indigo is not on the page", !p.has('[data-dsh-act-key="device:3"]') && !p.has('[data-dsh-act-key="device:6"]'));
+    check("one in error does not read On", !row(5).classList.contains("d-on") && row(5).querySelector(".d-state").words === "The device reports an error", row(5).words);
+    check("and has no switch to press", !row(5).querySelector(".d-sw"));
+    check("a live light still reads On with a working switch", row(4).classList.contains("d-on") && row(4).querySelector(".d-sw").getAttribute("aria-checked") === "true" && !row(4).querySelector(".d-sw").disabled);
+    check("a sensor in error shows no old temperature", !/18\.5/.test(p.text("#content")) && /error/.test(row(7).words), row(7).words);
+    check("nor does a disabled one, anywhere on the page", !/19\.5/.test(p.text("#content")));
+    check("a disabled plug does not read On or its watts", !/\bOn\b|Running/.test(washer) && !/450/.test(washer) && /Disabled in Indigo/.test(washer), washer);
 }
 
 console.log("\nhub energy diagram: still when Sigen is not live");
@@ -176,12 +164,15 @@ console.log("\nSystem Health: a crashed plugin reaches the headline");
     check("crashed plugins are pushed to the issues as bad", /if \(crashed\)\s*issues\.push\(\["bad"/.test(c));
 }
 
-console.log("\nActive: an unreachable plug is not in 'drawn now'");
+console.log("\nWhat's on: an unreachable plug is not in 'using now'");
 {
-    const c = code("active.html");
-    check("the total sums reachable devices only", /liveOn\s*=\s*onDevices\.filter\(d => DashTile\.isReachable\(d\)\)/.test(c)
-          && /totalW\s*=\s*liveOn\.reduce/.test(c));
-    check("and a row says its watts are the last that were heard", /Not answering\.[\s\S]{0,160}when last heard/.test(c));
+    // The page draws what whatson-view.js works out (3.110.0), so it is asked, not read.
+    const plug = (id, w, up) => ({ id, name: "Plug " + id, class: "indigo.RelayDevice", enabled: true, errorState: "", onState: true, states: { powerWatts: w, deviceOnline: up }, lastChanged: "2026-12-22 11:30:00" });
+    const p = await openPage("active.html");
+    await p.readings([plug(1, 40, true), plug(2, 500, false)]);
+    checkEq("the total sums reachable devices only", p.text("#g-using header .d-dim"), "40 W on the one that measures it");
+    const gone = p.text('#g-silent [data-dsh-act-key="device:2"]');
+    check("and the watts it had are not shown as if they were now", /since 11:30am/.test(gone) && !/500 W/.test(p.text("main")), gone);
 }
 
 console.log("\nwiring: one auth counter, one stills location, one stale rule");

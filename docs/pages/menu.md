@@ -19,8 +19,9 @@ menu.html?g=rooms     Every room
 menu.html#screen      This screen
 ```
 
-None of them uses the API key or reads a device, which is deliberate, because each then costs one small
-request whether you are at home or on 5G. The old `?g=house` and `?g=tools` addresses open Every page.
+Every page and This screen read nothing from the house, which is deliberate, because each then costs one
+small request whether you are at home or on 5G. Every room is live, so it needs a browser that is paired, or
+a guest's. The old `?g=house` and `?g=tools` addresses open Every page.
 
 ## Every page
 
@@ -34,11 +35,32 @@ opens in a new tab.
 
 ## Every room
 
-Under **Rooms** in the list. The first line opens the [Floor plan](floorplan.md). Then come the rooms, the Living
-Room first and the rest from A to Z. Each room has a line
-that says what is in it, such as "5 lights · motion · 2 windows". The list comes from the folders that you
-have chosen as rooms on the Settings page, so a room added there appears by itself. If the list does not
-arrive the page says so and offers **Try again**.
+Under **Rooms** in the list: every room at once, live, in the tiles that Home has (3.110.0). At the top is
+one sentence, worked out from the readings: which rooms have lights on, and the doors and windows in the
+words that Home uses, such as "The Porch light is on, and everything is shut." Water found comes before all of that. The line under it says how
+warm the house is on average, with the coldest and the warmest room, and how many radiators are heating.
+
+Each tile has the room's name, its temperature, what is on, what is open and whether something is moving
+there. The last line says when somebody last moved there: "Quiet since 7:12am". A room is pale red, with red
+words, when water is found, when a device in it is in error, when a door is unlocked, when a window or a door
+that [Night check](nightcheck.md) counts is open, when an appliance needs a look, or when a thing that
+[must stay on](settings.md#must-stay-on) is off. It is red as well when such a window or door, a lock, a
+radiator, a fridge, a freezer or a thing that must stay on does not answer. An open door that does not count is
+only mentioned, "Inside door open", and so is a lamp, a plug or a sensor that is just out of reach. A grey
+temperature was read at the radiator and not in the room, as on Home. Tap a tile for the room's own page.
+
+The Living Room comes first and the rest from A to Z. A folder with nothing in it that Home would show
+comes last with the number of its devices, so that it can still be opened. The rooms are the folders that
+you have chosen on the Settings page, so a room added there appears by itself. The other pages of the
+section are in the list at the left on a Mac, and above the sentence on a tablet or a phone.
+
+If the house has not answered within three seconds, the rooms stand there by name, with "Checking" under
+them, and each still opens its page. If the list of rooms cannot be read, or the house does not answer at
+all, the page says so and tries again by itself. When the readings stop for half a minute, the sentence is
+withdrawn and the heading says when the tiles were read.
+
+A guest's device sees the rooms. It is not told which doors count, so the sentence leaves the doors out, and
+it is not given the record of the day, so a quiet room says "Quiet" without the time.
 
 ## This screen
 
@@ -88,12 +110,15 @@ a wall tablet is still on an old one after an upgrade.
 
 ## Where the numbers come from
 
-The sections are a fixed table that every page shares. Rooms come from `rooms.json`, the same file
-every other room-aware page reads.
+The sections are a fixed table that every page shares. The rooms come from `rooms.json`, the same file
+every other room-aware page reads, and their readings from Indigo's list of devices. When somebody last
+moved in a room comes from the record that [History](timeline.md) draws, today's and, where that leaves a
+room without a time, yesterday's. Once the page is open it also goes by what it sees itself.
 
 ## Refresh
 
-Never. These pages have no live data.
+Every room asks every 3 seconds, and the record of the day once. Every page and This screen never ask: they
+have no live data.
 
 ## Worth knowing
 

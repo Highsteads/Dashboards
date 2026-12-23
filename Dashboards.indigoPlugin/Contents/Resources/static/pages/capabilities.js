@@ -3,14 +3,9 @@
  * Loads the device capability catalog (catalog.json, generated from the live
  * estate by indigo-device-catalog) and decides which control a device should
  * render from its (pluginId, deviceTypeId) PROFILE — capabilities + states +
- * displayStateId — instead of regex-ing the device's class string inline.
- *
- * Today the room view infers control type ad-hoc, e.g.
- *     const isDimmer = /Dimmer/.test(d.class);
- *     ... d.supportsColor === true ...
- * scattered across room.html. This module makes that one
- * declarative source, and unlocks richer decisions (is there power/energy to
- * show? a battery? which state is primary?) that the scattered regex can't.
+ * displayStateId. The shared rows ask it (dims and switches in
+ * dashboards-controls.js); a room's page is the one that loads it, and only
+ * where config.js says that this house has the file (`catalog`).
  *
  * It DEGRADES GRACEFULLY: a device with no catalog profile yet falls back to
  * the same live-device inference the dashboard already uses, so nothing breaks
@@ -25,7 +20,9 @@ const Capabilities = (() => {
 
   async function load(url = "catalog.json") {
     try {
-      const res = await fetch(url, { cache: "no-store", signal: window.DashUI ? DashUI.giveUp(8000) : undefined });
+      // It changes when the catalogue is built again and at no other time, so the
+      // browser keeps its 40 KB and asks whether they are still right (F-125).
+      const res = await fetch(url, { cache: "no-cache", signal: window.DashUI ? DashUI.giveUp(8000) : undefined });
       if (!res.ok) throw new Error("HTTP " + res.status);
       CATALOG = await res.json();
       loaded = true;

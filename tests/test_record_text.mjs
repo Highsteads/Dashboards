@@ -43,27 +43,36 @@ check("an address keeps its place and loses its login", JSON.parse(recordText({ 
 check("and it is laid out to be read, two spaces a level", text.startsWith('{\n  "id": 7,\n'));
 
 console.log("\nthe pages that show one");
-const secret = { states: { passkey: "MADE-UP-1", temperature: 9 }, ownerProps: { serverPassword: "MADE-UP-2" } };
+// The list leaves the settings out (3.110.0), so the page reads the device itself.
+const listed = { states: { passkey: "MADE-UP-1", temperature: 9 } }, whole = { ...listed, ownerProps: { serverPassword: "MADE-UP-2", port: 25 } };
 const at = new Date(Date.UTC(2026, 11, 22, 11, 59)).toISOString();
 const dev = (id, name, o) => Object.assign({ id, name, class: "indigo.SensorDevice", enabled: true, errorState: "", onState: false, lastChanged: at, deviceTypeId: "" }, o);
 const PAGE = {
     "room.html": { search: "?room=Hall", box: "#details-raw", open: "openDeviceDetails(1)",
+        more: "{ const f = document.getElementById('details-record'); if (f.open) f.removeAttribute('open'); else f.setAttribute('open', ''); fullRecord(); }",
         answer: what => what === "rooms.json" ? { rooms: { Hall: { motion: [1] } } } : 503,
-        list: [dev(1, "Hall Presence Sensor", secret)] },
-    "ecowitt.html": { box: "#details-raw", open: "openDeviceDetails(1)", answer: () => 503,
-        list: [dev(1, "Garden Station", { ...secret, states: { ...secret.states, stationType: "Made_V1", model: "Made_V1" } })] },
-    "wifi-ap.html": { search: "?id=1", box: "#raw-json", open: "toggleRaw()", answer: () => 503,
-        list: [dev(1, "UniFi AP Shed", { ...secret, deviceTypeId: "unifiAP", onState: true })] },
+        dev: more => dev(1, "Hall Presence Sensor", more) },
+    "ecowitt.html": { box: "#details-raw", open: "openDeviceDetails(1)", more: "toggleRawDetails()", answer: () => 503,
+        dev: more => dev(1, "Garden Station", { ...more, states: { ...more.states, stationType: "Made_V1", model: "Made_V1" } }) },
+    "wifi-ap.html": { search: "?id=1", box: "#raw-json", open: "", more: "toggleRaw()", answer: () => 503,
+        dev: more => dev(1, "UniFi AP Shed", { ...more, deviceTypeId: "unifiAP", onState: true }) },
 };
 for (const [name, p] of Object.entries(PAGE)) {
     try {
-        const page = await openPage(name, { search: p.search || "", answer: p.answer });
-        await page.readings(p.list);
-        page.run(p.open);
-        const raw = page.one(p.box).textContent, got = JSON.parse(raw);
+        let there = true;
+        const page = await openPage(name, { search: p.search || "", answer: p.answer,
+            house: { getDevice: () => { if (!there) throw new Error("no answer"); return p.dev(whole); } } });
+        const show = async () => { page.run(p.open); page.run(p.more); await page.pass(20); return page.one(p.box).textContent; };
+        await page.readings([p.dev(listed)]);
+        const raw = await show(), got = JSON.parse(raw);
+        checkEq(`${name}: the device is read for its full record`, page.reads.filter(r => r[0] === "getDevice"), [["getDevice", 1]]);
         check(`${name}: the password and the key are named and not shown`, !/MADE-UP/.test(raw)
             && got.states.passkey === "not shown here" && got.ownerProps.serverPassword === "not shown here", raw);
-        checkEq(`${name}: the rest of the record is there`, [got.id, got.name, got.states.temperature], [1, p.list[0].name, 9]);
+        checkEq(`${name}: the rest of the record is there, its settings too`, [got.id, got.name, got.states.temperature, got.ownerProps.port], [1, p.dev(listed).name, 9, 25]);
+        there = false;
+        page.run(p.more);
+        const less = await show();
+        check(`${name}: with no answer, what the list has, and it says so`, /"temperature": 9/.test(less) && /without its settings/.test(less) && !/ownerProps|MADE-UP/.test(less), less);
     } catch (e) { check(`${name}: the part ran`, false, (e.stack || "").split("\n").slice(0, 3).join(" ")); }
 }
 // The settings box is the one other place a page lays a whole reply out: it is

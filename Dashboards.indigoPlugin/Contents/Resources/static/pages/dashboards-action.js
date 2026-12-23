@@ -55,9 +55,16 @@
  *              button had to learn the hard way — an unreadable device gets no
  *              vote, and every member is commanded regardless of what it is
  *              believed to be doing. tests/test_fav_group_tile.mjs.
- * Author:      CliveS & Claude Fable 5; Claude Opus 5 (1.3)
- * Date:        30-08-2026
- * Version:     1.3
+ *
+ *              v1.4 (23-12-2026): a row (dashboards-controls.js) has a place of
+ *              its own for these words, so nothing is laid over it. Tiles,
+ *              scene buttons and Home are as they were. note() may say it at
+ *              more length for a row and replace a press being watched, and
+ *              "No confirmation" goes as soon as the devices show what was
+ *              asked. tests/test_action_rows.mjs.
+ * Author:      CliveS & Claude Fable 5; Claude Opus 5 (1.3); Claude Opus 5.6 (1.4)
+ * Date:        23-12-2026
+ * Version:     1.4
  */
 
 (function (root) {
@@ -216,7 +223,7 @@
      missing from the poll must not render as a confident "Closed". */
   function doorTile(doorState, lastSettled, direction) {
     var s = (doorState == null) ? '' : String(doorState).trim().toLowerCase();
-    if (s === 'closed') return { key: 'closed', label: 'Closed', intent: 'open' };
+    if (s === 'closed') return { key: 'closed', label: 'Shut', intent: 'open' };
     if (s === 'open')   return { key: 'open', label: 'Open', intent: 'close' };
     // GarageDoor 1.10 publishes opening/closing as the state itself.
     if (s === 'opening') return { key: 'opening', label: 'Opening…', intent: null };
@@ -405,6 +412,7 @@
     '@keyframes dsh-act-sweep{0%{left:-40%}100%{left:100%}}',
     '@media(prefers-reduced-motion:reduce){',
     '.dsh-act-bar::after{animation:none;left:0;width:100%;opacity:.45}}',
+    '.dsh-act-told{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}',
   ].join('');
 
   function injectStyle() {
@@ -427,11 +435,87 @@
     return txt;
   }
 
+  /* ── a row: a place of its own for the words ────────────────────────── */
+
+  /* A row (dashboards-controls.js) keeps a line for what went wrong (.d-note),
+     so its words, its switch and its slider stay in sight and to hand (F-110,
+     F-113). A press on its way is said in the row's own line (.d-state) and
+     turns the row's own button (data-act) red. A tile has no such line, and
+     keeps the veil. */
+  function decorateRow(el, st, slot) {
+    var going = !!st && (st.phase === 'sending' || st.phase === 'working');
+    var line = el.querySelector('.d-state'), act = el.querySelector('[data-act]');
+    var says = !st ? '' : st.row || plain(st.text);
+    if (line) {
+      var put = going || (st && st.phase === 'done') ? says : '';
+      if (put && line._was === undefined) line._was = line.textContent;
+      if (line._was !== undefined) {
+        if (line.textContent !== (put || line._was)) line.textContent = put || line._was;
+        line.classList.toggle('d-wait-word', going);
+        if (!put) line._was = undefined;
+      }
+    }
+    if (act && (going || act._red)) {          // a door that says itself it is moving is drawn red, and stays so
+      act.classList.toggle('d-waiting', going);
+      if (going) act.setAttribute('aria-busy', 'true'); else act.removeAttribute('aria-busy');
+      act._red = going;
+    }
+    var failed = !!st && !going && st.phase !== 'done';
+    if (failed) {
+      if (slot.textContent !== says) slot.textContent = says;
+      slot.classList.toggle('d-bad', says !== CANCELLED);
+      slot._said = true;
+    } else if (slot._said) {
+      slot.textContent = '';
+      slot._said = false;
+    }
+    tell(failed ? st : null, el, says);
+  }
+  /* The same words without a tile's dashes and dots. */
+  function plain(text) {
+    return String(text || '').replace(/^Failed \u2014 /, 'Failed: ').replace(/ \u2014 /g, ', ').replace(/\u2026$/, '');
+  }
+  /* What a row says of a press that failed. It has room for a whole sentence,
+     which a tile has not: the server's own words stand as they are. */
+  var CANCELLED = 'Cancelled';
+  function inRow(e) {
+    if (e && e.row) return e.row;            // the control's own words for it
+    var m = errWords(e);
+    if (/^PIN entry cancelled/.test(m)) return CANCELLED;
+    if (/^Incorrect PIN/.test(m)) return 'Not sent: wrong PIN';
+    if (/^Guest/.test(m)) return 'Not sent: a guest can look, not switch';
+    if (/^[A-Z].* .*\.$/.test(m)) return m;
+    return (e && e.sent === false ? 'Not sent: ' : 'Failed: ') + m;
+  }
+  /* Told once to a screen reader, from one place for the whole page: a row is
+     built anew at every reading, and words in it would be read out each time. */
+  var _told = null;
+  function aloud(text) {
+    if (!doc || !doc.body || !doc.createElement) return;
+    if (!_told || !_told.isConnected) {
+      injectStyle();
+      _told = doc.createElement('span');
+      _told.className = 'dsh-act-told';
+      _told.setAttribute('role', 'status');
+      doc.body.appendChild(_told);
+    }
+    if (text) { _told.textContent = ''; _told.textContent = text; }     // the same words twice are told twice
+  }
+  function tell(st, el, says) {
+    aloud('');                                 // there before it is needed: words put in with it are not read out
+    if (!st || st.told) return;
+    st.told = true;
+    var name = el.querySelector('.d-b');
+    aloud((name ? name.textContent + '. ' : '') + says + (/\.$/.test(says) ? '' : '.'));
+  }
+
   /* Apply (or clear) a key's phase on one button. Safe to call on a node that
      has just been rebuilt from scratch — that is the whole point. */
   function decorate(el, key) {
     if (!el) return false;
     var st = _watches.get(key);
+    var slot = el.querySelector('.d-note');
+    if (slot) { decorateRow(el, st, slot); return !!st; }
     el.classList.remove('dsh-act', 'dsh-act-t-door');
     PHASES.forEach(function (p) { el.classList.remove('dsh-act-' + p); });
 
@@ -499,7 +583,7 @@
     return !!st && (st.phase === 'sending' || st.phase === 'working');
   }
 
-  function settle(key, phase, text) {
+  function settle(key, phase, text, row) {
     var st = _watches.get(key);
     if (!st) return;
     /* A spec may shorten how long a DONE veil holds (holdDone ms). At 0 the
@@ -518,17 +602,26 @@
     }
     st.phase = phase;
     st.text = text;
+    st.row = row || '';
     st.clearAt = now() + hold;
     repaint();
     ensureTimer();
   }
 
-  function shortErr(e) {
+  function errWords(e) {
     var m = (e && (e.message || e.toString())) || 'unknown error';
     m = String(m).replace(/\s+/g, ' ').trim();
-    if (/^Network error/.test(m)) return 'no answer from the house';
+    if (/^network error/i.test(m)) return 'no answer from the house';
     if (/^HTTP \d/.test(m)) return 'the house could not do it';      // it answered, with a number and no words
     if (/^Auth failed/.test(m)) return 'the house refused this browser’s key';
+    return m;
+  }
+  /* No answer came at all, so what was asked for may have been done. */
+  function noAnswer(e) {
+    return !!e && (!!e.row || (!e.status && e.sent !== false && /^network error/i.test(String(e.message || e).trim())));
+  }
+  function shortErr(e) {
+    var m = errWords(e);
     return m.length > 48 ? m.slice(0, 47) + '…' : m;
   }
 
@@ -553,6 +646,13 @@
   function advance(devices) {
     var changed = false;
     _watches.forEach(function (st, key) {
+      /* The clock ran out and "No confirmation" was said, or no answer came to
+         the press itself, and now the sensor shows it after all: the words have
+         come untrue, so they go. */
+      if ((st.phase === 'timeout' || st.lost) && st.spec && evaluate(st.spec, devices, 0).phase === 'done') {
+        _watches.delete(key);
+        changed = true;
+      }
       if (st.phase !== 'working') return;
       var elapsed = now() - st.startedAt;
       var res = evaluate(st.spec, devices, elapsed);
@@ -579,12 +679,15 @@
         changed = true;
       }
     });
+    if (root.DashTile && root.DashTile.seen) root.DashTile.seen(devices);     // the same for a switch's own "No confirmation"
     if (changed) repaint();
   }
 
   /* Fed by a page that already polls — costs nothing extra. */
+  var _fed = null;
   function tick(devices) {
     _lastFed = now();
+    _fed = devices;
     advance(devices);
   }
 
@@ -609,7 +712,7 @@
   function selfPoll() {
     if (_polling) return;
     var needs = false;
-    _watches.forEach(function (st) { if (st.phase === 'working') needs = true; });
+    _watches.forEach(function (st) { if (st.phase === 'working' || (st.lost && st.spec)) needs = true; });
     if (!needs) return;
     if (now() - _lastFed < FED_STALE_MS) return;
     if (now() - _lastPoll < POLL_MS) return;
@@ -625,7 +728,14 @@
     _lastPoll = now();
     _polling = true;
     a.getDevices()
-      .then(function (devs) { advance(devs); })
+      .then(function (devs) {
+        if (!_lastFed) { advance(devs); return; }
+        /* A page that reads for itself draws the door in the same moment as the
+           watch ends. Ended from here, its row said "Shut" beside a live "Open"
+           until its own next reading, and a press then worked the relay again
+           (3.110.0). So it has a beat and a half to read it first. */
+        setTimeout(function () { if (now() - _lastFed > FED_STALE_MS && Array.isArray(devs)) advance(devs); }, FED_STALE_MS);
+      })
       .catch(function () { /* the timeout is the backstop */ })
       .then(function () { _polling = false; });
   }
@@ -728,7 +838,14 @@
       return true;
     }).catch(function (e) {
       if (_watches.get(key) !== mine) return false;             /* superseded */
-      settle(key, 'error', 'Failed — ' + shortErr(e));
+      /* The page has seen it done while the answer was still awaited. */
+      if (noAnswer(e) && spec && _fed && _lastFed > mine.startedAt && evaluate(spec, _fed, 0).phase === 'done') {
+        _watches.delete(key);
+        repaint();
+        return true;
+      }
+      settle(key, 'error', 'Failed — ' + shortErr(e), inRow(e));
+      mine.lost = noAnswer(e);
       return false;
     });
   }
@@ -737,18 +854,24 @@
      state machine. This is for controls that stay optimistic — a light tile
      flips instantly and the poll corrects it — but whose FAILURES were
      previously swallowed in silence, which is the same complaint that started
-     all this, one rung down. */
-  function note(key, phase, text) {
+     all this, one rung down.
+     more: { row: the words for a row, where there is room for a sentence;
+             ms: how long they stand; over: true to end a press that is still
+             being watched, for something found out another way, as when the
+             plugin says a relay did not do it (F-116) } */
+  function note(key, phase, text, more) {
+    more = more || {};
     if (!key || PHASES.indexOf(phase) < 0) return;
-    if (pending(key)) return;                 // never overwrite a run() still in flight (v2.95.4)
+    if (pending(key) && !more.over) return;   // never overwrite a run() still in flight (v2.95.4)
     injectStyle();
     _watches.set(key, {
       key: key,
       title: '',
       phase: phase,
       text: text || '',
+      row: more.row || '',
       startedAt: now(),
-      clearAt: now() + (HOLD_MS[phase] || 4000),
+      clearAt: now() + (more.ms || HOLD_MS[phase] || 4000),
       spec: null
     });
     repaint();
@@ -767,7 +890,7 @@
     _watches.clear();
     _doorMemory = {};
     if (_timer) { clearInterval(_timer); _timer = null; }
-    _lastFed = 0; _lastPoll = 0; _polling = false;
+    _lastFed = 0; _fed = null; _lastPoll = 0; _polling = false;
   }
 
   var API = {
@@ -775,6 +898,8 @@
     note: note,
     forget: forget,
     why: shortErr,
+    inRow: inRow,
+    aloud: aloud,
     truthy: truthy,
     tick: tick,
     repaint: repaint,

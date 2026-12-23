@@ -22,71 +22,87 @@
     <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
     <title>What’s on · Dashboards</title>
     <link rel="stylesheet" href="dashboards-theme.css">
-<link rel="stylesheet" href="dashboards-blocks.css">
-    <link rel="stylesheet" href="dashboards-controls.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
+    <!-- Of two columns the second is what draws power; what is always on, idle or off stands under the first.
+         Headings side by side are of one height, so that the cards under them begin on one line. A narrow column
+         has the total under its heading, on one line or two. A row of "Using power now" is a name and its watts,
+         a bar under both, and the switch. -->
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: var(--font-ui); background: var(--page); color: var(--text); min-height: 100vh; }
+body { margin: 0; text-wrap: pretty; }
+#groups { grid-template: auto 1fr / repeat(auto-fit, minmax(min(290px, 100%), 1fr)); row-gap: inherit; }
+#groups > * { max-width: 570px; container-type: inline-size; }
+#g-using h2 { flex: none; }
+#g-using header > span { margin: -11px 0; text-align: right; }
+#g-using header span span { display: inline-block; }
+@media (pointer: coarse), (max-width: 1439px) { #groups section:nth-child(1 of :not([hidden])) > header { min-height: 44px; } }
+@container (max-width: 369px) {
+    @media (min-width: 700px) { #groups section:nth-child(1 of :not([hidden])) > header { min-height: 60px; padding-top: 16px; } }
+    #groups #g-using > header { display: grid; gap: 0; align-content: end; padding: 0; }
+    #g-using header > span { margin: 0; text-align: left; }
+}
+@media (max-width: 1189px) {
+    #groups > :nth-child(2) { grid-row: span 2; }
+    #groups > :not([hidden]) + :not([hidden]) + div > * > header:first-child { min-height: 0; padding: 0; }
+}
 
-        .filter-bar { margin-bottom: 12px; }
-        .filter-bar button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-        .active-total { margin-bottom: 12px; color: var(--text-2); }
-        .active-total b { color: var(--text); font-weight: 600; }
+.w-use { --k: var(--e-home); display: grid; grid-template-columns: minmax(0, 1fr) auto 52px; gap: 4px 14px; }
+.w-use > * { align-self: end; }
+.w-use .d-b { font-weight: 400; }
+.w-use .d-end { font-weight: 600; white-space: nowrap; }
+.w-use .d-sw { grid-area: 1 / 3 / span 2; align-self: center; }
+.w-use .d-meter { grid-area: 2 / 1 / auto / span 2; align-self: start; height: 4px; margin: 0; }
+.w-use > .d-ico, .w-use.d-on .d-state:not(.d-wait-word),
+.w-use:is(:not(.d-on), :has(.d-wait-word)) > :is(.d-meter, .d-end) { display: none; }
 
-        /* One card, a line a device. The words give way, so the sliders and
-           the switches stand in two straight columns. */
-        .card.device-list { padding-block: 4px; }
-        .device-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; }
-        .device-row + .device-row { border-top: 1px solid var(--line); }
-        .device-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-        .device-name { font-weight: 600; line-height: 1.3; }
-        .device-state { margin-top: 2px; font-size: var(--t-small); line-height: 1.385; color: var(--text-2); }
-        /* The shared slider, its lit part drawn to --v. DashTile.slide paints
-           the old bar behind it, so that is kept off. */
-        .device-row .d-dimmer { flex: none; width: 200px; padding: 0; }
-        .device-row .d-dimmer input { background: none !important; cursor: pointer; }
-        @media (max-width: 699px) { .device-row .d-dimmer { width: min(22vw, 84px); } }
-        /* A press that did not work says so over its line, pale and in words.
-           No fade: the list is drawn anew with each reading, and would blink. */
-        .device-list .dsh-act-timeout .dsh-act-veil { background: var(--warn-tint); color: var(--warn); animation: none; }
-        .device-list .dsh-act-error .dsh-act-veil { background: var(--bad-tint); color: var(--bad); animation: none; }
+.w-card { padding-top: 16px; }
+.w-card .d-pad { padding-block: 0; }
+.w-card div + .d-pad { padding-block: 8px 4px; }
+.w-card > :is(ul, div) { margin-top: 8px; }
+.w-card > :is(ul, div, div + p), ul + .w-card, .d-fold > :not(summary) { border-top: 1px solid var(--line); }
+h3 { margin-top: 14px; }
+#locks span { white-space: normal; }
     </style>
-<link rel="stylesheet" href="dashboards-chrome.css">
-<link rel="stylesheet" href="dashboards-bridge.css">
+    <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
-<body class="dn-narrow">
+<body>
 <nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
 <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-icons.js"></script>
 <script src="dashboards-nav.js"></script>
-<header class="topbar">
-    <div class="hdr-left"></div>
-    <div class="hdr-center">
-        <h1>What’s on</h1>
-        <span class="topbar-status" data-live></span>
-    </div>
-    <div class="hdr-right"></div>
-</header>
-    <div class="container">
-        <div class="filter-bar d-choice" id="filters" role="group" aria-label="Which to show">
-            <button data-filter="all" aria-pressed="true">All</button>
-            <button data-filter="lights" aria-pressed="false">Lights</button>
-            <button data-filter="switches" aria-pressed="false">Switches</button>
+    <main class="d-page" id="content">
+        <div class="d-wrap" id="whatson">
+            <div class="d-answer">
+                <div class="d-over d-s">What’s on <span class="d-phone h-live" data-live><span data-dn-live></span></span></div>
+                <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
+                <p id="ans-line"><span class="d-skel h-skel-line"></span></p>
+            </div>
+            <div class="d-cols" id="groups">
+                <div class="d-stack">
+                    <section id="g-down" hidden></section>
+                    <section id="g-lights" hidden></section>
+                    <section id="g-silent" hidden></section>
+                </div>
+                <div class="d-stack">
+                    <section id="g-using" hidden></section>
+                </div>
+                <div class="d-stack">
+                    <section id="g-always" hidden></section>
+                    <section id="g-idle" hidden></section>
+                    <section id="g-off" hidden></section>
+                </div>
+            </div>
+            <p id="locks" class="d-s d-dim" hidden></p>
         </div>
-
-        <div id="list"><p class="card">Reading the lights and switches…</p></div>
-    </div>
+    </main>
 
     <script src="dashboards-auth.js"></script>
     <script src="dashboards-ui.js"></script>
     <script src="dashboards-gate.js"></script>
     <script src="dashboard.js"></script>
-    <!-- v3.25.0: _confirmToggle reports "No confirmation" through DashAction,
-         which this page never loaded, so the message could not appear. -->
     <script src="dashboards-action.js"></script>
     <script src="dashboards-controls.js"></script>
-    <!-- Which devices are locks, and how each reads (F-141). -->
     <script src="nightcheck-view.js"></script>
+    <script src="whatson-view.js"></script>
     <script>
     // Each good poll is marked. The frame says when (dashboards-nav.js), and
     // says so across the page when the readings stop.
@@ -98,9 +114,23 @@
         _liveness.mark();
     }
 
+    const OLD_MS = 15000;            // as long without an answer, and the page speaks of the past
+    const QUIET_MS = 10000;          // so long with nobody at the page before a row moves to its group
+    const ROOMS_WAIT_MS = 2000;      // the first drawing waits this long for the rooms, so that nothing is sorted twice
+    const ROOMS_AGAIN_MS = 30000;    // a list of rooms that did not come, or has changed, is asked for this often
+    const GUEST = !!(window.INDIGO_CONFIG || {}).guestToken;
+
     let indigo = null;
-    let currentFilter = "all";
-    let lastDevices = [];
+    let _list = null, _readAt = 0;                   // the devices, and when they were read
+    let _rooms = null, _roomsAt = 0, _roomsAsked = false;
+    let _shownAt = Date.now(), _touchedAt = 0;       // the page was opened or looked at again; somebody was at it
+    let _placed = null, _held = false, _wasOld = false;
+    const _open = {};                                // the folds that are open, for this visit
+
+    const esc = DashUI.esc, box = id => document.getElementById(id);
+    const heardAt = () => Math.max(_lastUpdate, _readAt);
+    const isOld = () => Date.now() - Math.max(heardAt(), _shownAt) > OLD_MS;
+    const isHeld = () => Date.now() - _touchedAt < QUIET_MS;
 
     if (!IndigoAPI.isConfigured()) {
         location.href = "index.html";
@@ -110,184 +140,196 @@
 
     function start() {
         indigo = new IndigoAPI();
-        DashTile.bind(indigo);
+        // A press that is over: the sentence and the figures follow at once.
+        DashTile.bind(indigo, () => indigo.getDevices().then(d => { if (Array.isArray(d)) take(d); }).catch(() => {}));
         // Three consecutive refusals, not one, before the key is forgotten;
         // a reflector refusal is shown, never counted (DashUI.authStrikes).
         const auth = DashUI.authStrikes();
         indigo.onAuthFailure(auth.fail);
-        document.querySelectorAll("#filters button").forEach(b => {
-            b.addEventListener("click", () => setFilter(b.dataset.filter));
+
+        ["pointerdown", "pointermove", "pointerup", "touchmove", "wheel", "keydown", "click"].forEach(ev =>
+            document.addEventListener(ev, () => { _touchedAt = Date.now(); }, { capture: true, passive: true }));
+        document.addEventListener("toggle", e => {
+            const name = e.target.dataset && e.target.dataset.fold;
+            if (!name) return;
+            _open[name] = e.target.open;
+            e.target.querySelector("span").textContent = foldWord(name);
+        }, true);
+        // Looked at again: everything goes where it belongs, as when the page is opened.
+        document.addEventListener("visibilitychange", () => {
+            if (document.hidden) return;
+            _shownAt = Date.now();
+            _touchedAt = 0;
+            draw();
         });
-        indigo.observeAll(devices => { lastDevices = devices; _drawn = true; render(); }, POLL_INTERVAL_MS, noReadingYet, () => { auth.ok(); markRefreshed(); });
+        loadRooms();
+        setTimeout(draw, ROOMS_WAIT_MS);
+        indigo.observeAll(take, POLL_INTERVAL_MS, noReading, () => { auth.ok(); markRefreshed(); });
+        setInterval(beat, 1000);
     }
 
-    // The readings do not come and nothing has ever been drawn: say so, where
-    // the first line would wait for ever. observeAll goes on asking.
-    let _drawn = false;
-    function noReadingYet(err) {
-        if (_drawn || (err && err.fromCache)) return;
-        document.getElementById("list").innerHTML = '<p class="card">Cannot reach the house yet. Trying again.</p>';
+    // The rooms the plugin wrote: which things are lights, and where each is.
+    async function loadRooms() {
+        _roomsAt = Date.now();
+        try {
+            const r = await fetch("rooms.json?t=" + Date.now(), { cache: "no-store", signal: DashUI.giveUp(8000) });
+            if (r.ok) _rooms = await r.json();
+            else if (r.status === 404) _rooms = {};      // no rooms are set up: it is asked for again when there are
+        } catch (e) { /* asked again below; until then a light is known by its name */ }
+        _roomsAsked = true;
+        draw();
     }
 
-    function setFilter(f) {
-        currentFilter = f;
-        document.querySelectorAll("#filters button").forEach(b => {
-            b.setAttribute("aria-pressed", String(b.dataset.filter === f));
+    // Once a second: have ten quiet seconds passed (and has the house answered
+    // since: what a press asked for is not painted over with an older reading),
+    // have the readings stopped or come back, has a thing been moved to another
+    // room (F-014)?
+    function beat() {
+        if (document.hidden || !_list) return;
+        if (_held && !isHeld() && heardAt() > _touchedAt || isOld() !== _wasOld) draw();
+        const mark = window.DashGate && DashGate.rooms ? DashGate.rooms() : "";
+        if ((!_rooms || mark && mark !== _rooms.sig) && Date.now() - _roomsAt > ROOMS_AGAIN_MS) loadRooms();
+    }
+
+    function take(devices) {
+        _list = devices;
+        _readAt = devices.readAt || devices.fromCache && _readAt || Date.now();
+        draw();
+    }
+
+    // Nothing has ever been drawn: say why. observeAll goes on asking.
+    function noReading(err) {
+        if (_list || err && err.fromCache) return;
+        const words = /^(.*?\.)\s*(.*)$/.exec(DashUI.noReadingWords());
+        DashUI.draw(box("ans-title"), esc(words[1]));
+        DashUI.draw(box("ans-line"), esc(words[2]));
+    }
+
+    // ── drawing ─────────────────────────────────────────────────────────────
+    function draw() { DashUI.drawing(drawNow); }
+    function drawNow() {
+        if (!_list || !_roomsAsked && Date.now() - _roomsAt < ROOMS_WAIT_MS) return;
+        const now = _readAt, old = _wasOld = isOld(), was = old ? DashTile.words.at(heardAt(), Date.now()) : "";
+        _held = isHeld();
+        const things = WhatsOnView.read(_list, _rooms, now), g = _placed = WhatsOnView.place(things, _placed, _held);
+        const says = WhatsOnView.answer(things, was), locks = WhatsOnView.locks(g.locks, now, was);
+        DashTile.reading({ now });
+        DashAction.tick(_list);
+        keepPlace(() => {
+            put("ans-title", esc(says.title));
+            put("ans-line", says.line.map(p => p.b ? `<b class="d-nowrap">${esc(p.b)}</b>` : esc(p.t)).join(""));
+            DashUI.steady(box("ans-title").parentNode, _list.kept);
+            put("g-down", down(g.down));
+            put("g-lights", lights(g.lights));
+            put("g-silent", silent(g.silent));
+            put("g-using", using(g, WhatsOnView.drawn(things, WhatsOnView.house(_list, (window.INDIGO_CONFIG || {}).sigenDeviceId, now))));
+            put("g-always", always(g.always));
+            put("g-idle", idle(g.idle));
+            put("g-off", off(g.off));
+            put("locks", !g.locks.length ? "" : `<a class="d-more" href="index.html"><span>${locks.wrong.map(w => `<span class="d-bad">${esc(w)}</span> `).join("")}`
+                + `${esc(locks.right.join(" "))}</span>${DashIcons.svg("next", 16)}</a>`);
         });
-        render();
+        // A column with nothing in it gives its place to the others.
+        document.querySelectorAll("#groups > .d-stack").forEach(s => { s.hidden = !s.querySelector("section:not([hidden])"); });
+        DashAction.repaint();
+    }
+    // Nothing is drawn under a finger (DashUI.draw), so nothing goes from under one either.
+    function put(id, html) {
+        const el = box(id);
+        if (DashUI.draw(el, html)) el.hidden = !html;
+    }
+    // The keyboard stays with the thing it was at when its row moves to another
+    // group, or with that group's fold when it is shut.
+    function keepPlace(drawing) {
+        const el = document.activeElement, row = el && el.closest && el.closest("#groups [data-dsh-act-key]");
+        const key = row && row.getAttribute("data-dsh-act-key"), tag = el && el.tagName;
+        drawing();
+        if (!key || document.activeElement !== document.body) return;
+        const now = document.querySelector(`#groups [data-dsh-act-key="${key}"]`), shut = now && now.closest("details:not([open])");
+        const to = now && (shut ? shut.querySelector("summary") : now.querySelector(tag));
+        if (to) to.focus({ preventScroll: true });
     }
 
-    function classify(d) {
-        const cls = d.class || "";
-        const name = (d.name || "").toLowerCase();
-        // A plug is a Switch whatever its class — covers relay plugs whose name
-        // mentions the lamp they power, e.g. "Gold Lamp Plug".
-        if (/plug/.test(name)) return "switches";
-        if (/Dimmer/.test(cls)) return "lights";
-        if (/Relay/.test(cls)) {
-            if (/light|lamp|chandelier|sconce|bulb/.test(name)) return "lights";
-            return "switches";
-        }
-        return "other";
+    const heading = (title, right) => `<header><h2>${title}</h2>${right || ""}</header>`;
+    const card = rows => `<ul class="d-card d-list">${rows}</ul>`;
+    // One thing's row, as every page draws it. It is named whole to a screen reader where the row leaves its room out.
+    function row(t, o) {
+        const html = DashTile.lamp(t.d, { name: t.short, icon: t.light ? "bulb" : "", colours: false, byDesign: WhatsOnView.byDesign(t), ...o });
+        const name = o && o.name || t.short;
+        return name === t.name ? html : html.split(` aria-label="${esc(name)}`).join(` aria-label="${esc(t.name)}`);
+    }
+    const rows = (list, o) => list.map(t => row(t, o && o(t))).join("");
+    const foldWord = name => (_open[name] ? "Hide them" : "Show them");
+    function fold(name, inside, of) {
+        return `<details class="d-fold" data-fold="${name}"${_open[name] ? " open" : ""}><summary class="d-pad"><span>${foldWord(name)}</span>`
+            + `<span class="sr-only">: ${of}</span>${DashIcons.svg("next", 16)}</summary>${inside}</details>`;
+    }
+    // Its words, and its list: folded away when it is long.
+    const words = (says, name, list, inside, of) => `<div class="d-card w-card">${says}${WhatsOnView.folds(list) ? fold(name, inside, of) : inside}</div>`;
+    const says = text => `<p class="d-pad">${esc(text)}</p>`;
+    // A list as long as it takes, but for a very long one: its first twelve, and the rest in a fold.
+    function listed(name, list, draw, said) {
+        const { first, rest } = WhatsOnView.split(list);
+        if (!rest.length) return card(first.map(draw).join(""));
+        return `<div class="d-card"><ul class="d-list">${first.map(draw).join("")}</ul><div class="w-card">${says(said(rest))}`
+            + fold(name, `<ul class="d-list">${rest.map(draw).join("")}</ul>`, "the rest") + `</div></div>`;
     }
 
-    function describeState(d) {
-        // Three answers, not two (3.73.9): a device that gives no on/off
-        // reading is not "Off", and a dimmer that gives no brightness is not
-        // at "0%" beside a slider that says otherwise.
-        const on = DashTile.state(d.onState);
-        if (on === null) return "No reading";
-        if (!on) return "Off";
-        return /dimmer/i.test(d.class || "") && d.brightness != null ? `On at ${d.brightness}%` : "On";
+    function down(list) {
+        if (!list.length) return "";
+        const it = list.filter(t => t.switches && !WhatsOnView.isOn(t));
+        return heading("Should be on", DashTile.bulk({ key: "whatson:down", send: it.map(t => t.id), look: it.map(t => t.d), want: true,
+            label: it.length === 1 ? "Turn it on" : "Turn them on" }))
+            + card(rows(list));
     }
-
-    // v2.18.0 — live power draw for metered switches/plugs (Shelly powerWatts,
-    // Tasmota curEnergyLevel, ESPHome power). Lets the Active page double as a
-    // "what's actually drawing power" view.
-    function getWatts(d) {
-        const s = d.states || {};
-        for (const k of ["powerWatts", "power", "curEnergyLevel", "activePower"]) {
-            if (s[k] !== undefined) { const n = parseFloat(s[k]); if (!isNaN(n)) return n; }
-        }
-        return null;
+    function lights(list) {
+        if (!list.length) return "";
+        const on = list.filter(WhatsOnView.isOn);
+        return heading("Lights on", list.length < 2 ? "" : DashTile.bulk({ key: "whatson:lights", send: on.map(t => t.id), look: on.map(t => t.d), want: false,
+            label: on.length === 1 ? "Turn this one off" : `Turn these ${on.length} off` })) + listed("lights", list, t => row(t), rest => `And ${rest.length} more.`);
     }
-    function fmtW(w) {
-        const n = Math.round(w);
-        return Math.abs(n) >= 1000 ? (w / 1000).toFixed(2) + " kW" : n + " W";
+    function silent(list) {
+        return !list.length ? "" : heading("Not answering") + listed("silent", list, t => row(t, { name: t.name }), rest => `And ${rest.length} more.`);
     }
-
-    function render() {
-        if (!_drawn) return;
-        // Every switchable device (Relay/Dimmer class), on OR off, so anything
-        // you switched off can be switched back on. Skipped: disabled devices
-        // (they cannot be commanded) and anything with no switch of its own.
-        //
-        // That last test used to match the NAME — "athom-without-relay" — from
-        // when ESPHomeBridge presented relay-less power monitors as dimmer light
-        // nodes. It classifies them as sensors now, so the class test above
-        // already excludes them and the name test had become dead code: measured
-        // 08-09-2026, 68 devices pass the class test, none matches that name and
-        // none reports supportsOnState false. A guard shaped like a device name
-        // is a landmine — renaming the device silently disarms it — so it now
-        // asks the capability, which no rename can change.
-        const base = lastDevices.filter(d =>
-            /Dimmer|Relay/.test(d.class || "") &&
-            d.enabled !== false &&
-            d.supportsOnState !== false);
-        const filtered = currentFilter === "all" ? base : base.filter(d => classify(d) === currentFilter);
-
-        // Total live draw across every metered switchable device that's on — the
-        // house's switchable load right now (independent of the category filter).
-        // A plug its plugin has marked unreachable keeps its last watts and its
-        // last on-state (ShellyDirect changes only deviceOnline), so it is left
-        // out of the total rather than counted for as long as it stays away
-        // (DashTile.isReachable).
-        locks = new Map((window.NightCheckView ? NightCheckView.candidates(lastDevices).locks : [])
-            .map(d => [d.id, NightCheckView.readLock(d).words]));
-        // A locked lock is no more "on" than a shut door: its row says "Locked".
-        const onDevices = base.filter(d => DashTile.isOn(d.onState) && !locks.has(d.id));
-        const liveOn = onDevices.filter(d => DashTile.isReachable(d));
-        const totalW = liveOn.reduce((a, d) => a + (getWatts(d) || 0), 0);
-        const away = onDevices.length - liveOn.length;
-        // The watts are only of those that measure theirs, and it says how
-        // many that is: "575 W drawn now" read as the whole house (F-143).
-        const metered = liveOn.filter(d => getWatts(d) != null).length;
-        const header = `<p class="active-total">${liveOn.length} ${liveOn.length === 1 ? "thing is" : "things are"} on.`
-            + (metered ? ` The ${metered} that ${metered === 1 ? "measures its power is" : "measure their power are"} using <b>${fmtW(totalW)}</b>.` : "")
-            + (away ? ` ${away} more ${away === 1 ? "was on when last heard, and is" : "were on when last heard, and are"} not answering.` : "") + `</p>`;
-
-        const list = document.getElementById("list");
-        if (filtered.length === 0) {
-            list.innerHTML = (base.length ? header : "") + `<p class="card">There are no ${currentFilter === "all" ? "lights or switches" : currentFilter} to show.</p>`;
-        } else {
-            // A full rebuild severs a brightness slider mid-drag — skip
-            // this render and let the next poll repaint after release.
-            if (window._sliderDragging) return;
-            DashUI.draw(list, header + '<div class="card device-list">' +
-                filtered
-                    // Strict alphabetical so a device keeps its position when toggled
-                    // — no jumping between an "on" group and an "off" group.
-                    .sort((a, b) => a.name.localeCompare(b.name))
-                    .map(d => renderRow(d)).join("") +
-                '</div>');
-            // A note painted on a row survives the next rebuild (v3.25.0).
-            if (window.DashAction) DashAction.repaint();
-        }
+    function using(g, sum) {
+        if (!g.using.length) return "";
+        const top = Math.max(1, ...g.using.map(t => t.watts || 0)), also = WhatsOnView.alsoCounts(g);
+        const draw = t => {
+            if (t.fire || t.watts == null) return row(t, { noWatts: t.fire && t.watts == null });   // the fire's plug has a row of its own
+            const pct = t.watts > 0 ? Math.max(1, Math.round(t.watts / top * 100)) : 0;
+            return row(t, { end: [DashTile.words.watts(t.watts), null] }).replace("d-row", "d-row w-use")
+                .replace("</button>", `</button><span class="d-meter" aria-hidden="true"><i style="width:${pct}%"></i></span>`);
+        };
+        return heading("Using power now", sum ? `<span class="d-s d-dim"><span>${esc(sum.words)}${sum.house ? `,</span> <span>${esc(sum.house)}` : ""}</span></span>` : "")
+            + listed("using", g.using, draw, WhatsOnView.restWords) + (also ? `<p class="d-s d-dim">${also}</p>` : "");
     }
-
-    // What a row says. A lock is locked or not, never "On" (F-141). One that
-    // does not answer says that first, then the last it was heard to say.
-    let locks = new Map();
-    function rowWords(d, lock) {
-        const w = getWatts(d), reachable = DashTile.isReachable(d);
-        const says = (lock ? lock.charAt(0).toUpperCase() + lock.slice(1) : describeState(d))
-            + (!lock && DashTile.isOn(d.onState) && w != null && w >= 0.5 ? `, using ${fmtW(w)}` : "");
-        return reachable ? says : "Not answering." + (lock || says === "No reading" ? "" : ` It was ${says.charAt(0).toLowerCase()}${says.slice(1)} when last heard`);
+    function always(list) {
+        if (!list.length) return "";
+        const on = list.filter(WhatsOnView.isOn);
+        const figure = on.some(t => t.watts != null) ? `<span class="d-fig d-pad">${esc(WhatsOnView.sum(on) > 0 ? DashTile.words.watts(WhatsOnView.sum(on)) : "Nothing now")}</span>` : "";
+        const lines = list.map(t => `<div class="d-kv" role="listitem"><span>${esc(t.short)}</span><span>${esc(WhatsOnView.usesWords(t))}</span></div>`).join("");
+        const note = GUEST ? "" : `<p class="d-s d-dim d-pad">${esc(WhatsOnView.alwaysNote(list.length))}<br>`
+            + `<a class="d-more" href="settings.html#stay-on">Change this in Settings${DashIcons.svg("next", 16)}</a></p>`;
+        return heading("Always on") + words(`${figure}<p class="d-s d-dim d-pad">${esc(WhatsOnView.alwaysWords(list))}</p>`, "always", list,
+            `<div class="d-pad" role="list">${lines}</div>${note}`, "what is always on");
     }
-
-    function renderRow(d) {
-        // One that does not answer cannot be switched, as in its room.
-        const silent = !DashTile.isReachable(d), isDimmer = !silent && /Dimmer/.test(d.class || "");
-        const level = d.brightness != null ? d.brightness : 100, lit = d.brightness != null ? d.brightness : 0;
-        const slider = isDimmer ? `
-                <span class="d-dimmer"><input type="range" class="brightness" min="0" max="100"
-                   onpointerdown="window._sliderDragging = true"
-                   onpointerup="window._sliderDragging = false"
-                   onpointercancel="window._sliderDragging = false"
-                   value="${level}" style="--v:${lit}%"
-                   data-id="${d.id}" aria-label="${escapeHtml(d.name)} brightness"
-                   oninput="DashTile.slide(this)"
-                   onchange="DashTile.slideCommit(this)"></span>` : "";
-        return `
-            <div class="device-row" data-dsh-act-key="device:${d.id}">
-                <div class="device-info">
-                    <div class="device-name">${escapeHtml(d.name)}</div>
-                    <div class="device-state">${escapeHtml(rowWords(d, locks.get(d.id)))}</div>
-                </div>${slider}
-                <label class="toggle">
-                    <input type="checkbox" data-id="${d.id}" aria-label="${escapeHtml(d.name)}" ${silent ? 'disabled aria-disabled="true"' : DashTile.isOn(d.onState) ? "checked" : ""}
-                           onchange="DashTile.toggle(this)">
-                    <span class="slider"></span>
-                </label>
-            </div>`;
+    function idle(list) {
+        if (!list.length) return "";
+        const it = WhatsOnView.idleWords(list);
+        return heading(it.title) + words(says(it.words), "idle", list, `<ul class="d-list">${rows(list, t => ({ name: t.name }))}</ul>`, "what is on and using nothing");
     }
-
-    // A pointerup that lands outside the slider never reaches its own handler;
-    // without this a stuck flag would freeze every render for good.
-    window.addEventListener("pointerup", () => { window._sliderDragging = false; });
-    window.addEventListener("pointercancel", () => { window._sliderDragging = false; });
-
-    function escapeHtml(t) { return DashUI.esc(t); }   // v3.25.0: escapes quotes too
+    function off(list) {
+        if (!list.length) return "";
+        const inside = WhatsOnView.byRoom(list).map(r => {
+            const its = `<ul class="d-list">${r.rows.map(x => row(x.t, { name: x.name })).join("")}</ul>`;
+            return r.room ? `<div role="group" aria-label="${esc(r.room)}"><h3 class="d-s d-b d-dim d-pad">${esc(r.room)}</h3>${its}</div>` : its;
+        }).join("");
+        return heading("Off") + words(says(WhatsOnView.offWords(list)), "off", list, inside, "what is off");
+    }
     </script>
 
-
-    <script>
-const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
-
-    </script>
-
-<script src="a11y.js"></script>
-
-<script src="standalone-nav.js"></script>
+    <script src="a11y.js"></script>
+    <script src="standalone-nav.js"></script>
+<i id="whole" hidden></i>
 </body>
 </html>

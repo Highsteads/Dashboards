@@ -64,7 +64,13 @@ check("car tile", tile(v, "Car").val === "Unplugged" && tile(v, "Car").sub === "
 check("mode tile", tile(v, "Mode").val === "Eco+" && tile(v, "Mode").sub === "surplus only");
 check("not charging", tile(v, "Into the car").val === "Not charging");
 check("session", tile(v, "This session").val === "0.0 kWh");
-check("guard exporting, nothing to pause", tile(v, "Export guard").val === "Battery exporting");
+const battery = (o) => { const t = tile(C.chargerView(zappi(o), NOW), "House battery"); return t.val + ", " + t.sub; };
+check("the battery sells and no car is there", battery({}) === "Selling, no car to hold back", battery({}));
+check("the battery sells and the car is let be", battery({ plugState: "connected", mode: "fast" }) === "Selling, the car is not held back");
+check("the battery is not selling", battery({ guardState: "watching", plugState: "connected" }) === "Not selling, the car is not held back");
+check("the car is about to wait", battery({ guardState: "arming", plugState: "charging" }) === "Selling, the car is about to wait");
+check("the plugin's own word for it is on no tile", !["off", "unknown", "watching", "exporting", "arming", "paused"].some(g => /guard|watching|export|arming/i.test(battery({ guardState: g }))));
+check("a word the plugin adds later is shown, not lost", battery({ guardState: "resting" }).startsWith('"resting"'));
 
 // ── charging ──
 v = C.chargerView(zappi({ status: "Charging, Fast", plugState: "charging", chargeState: "charging",
@@ -78,11 +84,12 @@ check("charging state with no power is not 'charging at 0 W'",
 // ── the guard holding it ──
 v = C.chargerView(zappi({ status: "Paused while the battery exports", plugState: "connected", mode: "stopped",
                           guardState: "paused", guardPausedFrom: "ecoPlus" }), NOW);
-check("paused says what it goes back to", tile(v, "Export guard").sub === "back to Eco+ after the export");
-check("paused mode explains itself", tile(v, "Mode").val === "Stopped" && tile(v, "Mode").sub === "held by the export guard");
+check("held: what for, and what it goes back to", tile(v, "House battery").val === "Selling" && tile(v, "House battery").sub === "the car waits, then back to Eco+");
+check("held with no mode to go back to", battery({ guardState: "paused", guardPausedFrom: "" }) === "Selling, the car waits until that ends");
+check("a held charger's mode explains itself", tile(v, "Mode").val === "Stopped" && tile(v, "Mode").sub === "held while the battery sells");
 check("paused note + tone", v.tone === "warn" && /selling to the grid/.test(v.note));
-check("guard off", tile(C.chargerView(zappi({ guardState: "off" }), NOW), "Export guard").val === "Off");
-check("guard cannot read", tile(C.chargerView(zappi({ guardState: "unknown" }), NOW), "Export guard").cls === "warn");
+check("nobody has asked for the car to wait", battery({ guardState: "off" }) === "Not watched, a sale does not hold the car back");
+check("the battery cannot be read", tile(C.chargerView(zappi({ guardState: "unknown" }), NOW), "House battery").cls === "warn" && battery({ guardState: "unknown" }) === "No reading, it may be selling");
 
 // ── readings withheld ──
 v = C.chargerView(zappi({ online: false, plugState: "charging", chargeState: "charging", chargePowerW: 7000 }), NOW);
@@ -188,7 +195,8 @@ const card = els["charger-card"].innerHTML;
 check("hub: strip shown with a Zappi", els["charger-row"].style.display === "");
 check("hub: headline is the plugin's status", card.includes("Unplugged, Eco+"));
 check("hub: car and mode are not repeated as rows", !card.includes('class="key">Car<') && !card.includes('class="key">Mode<'));
-check("hub: guard row keeps its explanation", card.includes("Battery exporting, nothing to pause"));
+check("hub: the battery's row says what its sale means for the car", card.includes('class="key">House battery<') && card.includes("Selling, no car to hold back"));
+check("hub: a row whose caption only repeats its label has none", !card.includes("charging power") && !card.includes("charge added"));
 check("hub: other rows carry no tile caption", card.includes(">Not charging<") && !card.includes("charging power"));
 hubCtx.renderChargerCard([zappi({ online: false })]);
 check("hub: offline shows the reason and no rows",

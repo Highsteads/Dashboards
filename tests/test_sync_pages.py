@@ -8,12 +8,16 @@
 #              writes there itself (_RUNTIME_KEEP: config.js and go2rtc's two
 #              JS files). The plugin's own comment records the regression this
 #              guards: the sweep once deleted config.js and the go2rtc assets
-#              on EVERY sync. Nothing tested it.
-# Author:      CliveS & Claude Fable 5.1
-# Date:        02-09-2026
-# Version:     1.1 (demo mode removed in 3.53.0: the old demo-data folder is cleared)
+#              on EVERY sync. Nothing tested it. And every file that a
+#              published page links to is published (3.110.0).
+# Author:      CliveS & Claude Fable 5.1; Claude Opus 5.6 (1.2)
+# Date:        23-12-2026
+# Version:     1.2 (3.110.0: what is published is looked at, not the bundle's own folder)
+#              1.1 (demo mode removed in 3.53.0: the old demo-data folder is cleared)
 
 import os
+import re
+from pathlib import Path
 from conftest import bare_plugin, load_plugin_module
 
 
@@ -98,3 +102,44 @@ def test_the_bundle_ships_no_demo(tmp_path):
     real = os.path.join(SP, "..", "Resources", "static", "pages")
     assert not os.path.exists(os.path.join(real, "demo-data"))
     assert not os.path.exists(os.path.join(real, "demo.html"))
+
+
+# ── The bundle as it is, published (3.110.0) ─────────────────────────────────
+
+PAGES = Path(__file__).resolve().parents[1] / "Dashboards.indigoPlugin/Contents/Resources/static/pages"
+LICENCE = "sigenergy-flow-card.LICENSE.txt"
+
+
+def _publish(tmp_path, monkeypatch):
+    """The real pages, copied as a restart copies them."""
+    _, p, _, dst = _setup(tmp_path, monkeypatch)
+    import publish_mixin
+    monkeypatch.setattr(publish_mixin, "PAGES_SOURCE_DIR", str(PAGES))
+    p._sync_pages_to_public()
+    return p, dst
+
+
+def test_every_file_that_a_published_page_names_is_published(tmp_path, monkeypatch):
+    _, dst = _publish(tmp_path, monkeypatch)
+    gone, looked = set(), 0
+    for page in dst.glob("*.html"):
+        for name in re.findall(r"""(?:href|src)=["']([\w.-]+\.\w+)(?:[?#][^"']*)?["']""", page.read_text(encoding="utf-8")):
+            looked += 1
+            if not (dst / name).is_file():
+                gone.add((page.name, name))
+    assert not gone and looked > 300, (gone, looked)
+
+
+def test_the_power_flow_cards_licence_stands_beside_it(tmp_path, monkeypatch):
+    p, dst = _publish(tmp_path, monkeypatch)
+    assert (dst / LICENCE).read_bytes() == (PAGES / LICENCE).read_bytes()
+    assert (dst / "sigenergy-flow-card.js").is_file() and LICENCE in (dst / "flow.html").read_text(encoding="utf-8")
+    # As manifest.json: put right when it is not the bundle's, and only then.
+    copied = []
+    real = p._copy_atomic
+    monkeypatch.setattr(p, "_copy_atomic", lambda sp, dp: (copied.append(os.path.basename(dp)), real(sp, dp)))
+    p._sync_pages_to_public()
+    assert not copied
+    (dst / LICENCE).write_text("something else", encoding="utf-8")
+    p._sync_pages_to_public()
+    assert copied == [LICENCE] and (dst / LICENCE).read_bytes() == (PAGES / LICENCE).read_bytes()

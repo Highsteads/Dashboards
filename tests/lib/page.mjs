@@ -130,7 +130,7 @@ class El {
     }
     set value(v) { this._value = String(v); }
     get defaultChecked() { return this.hasAttribute("checked"); } get defaultValue() { return this.attrs.value ?? ""; }      // as it was drawn
-    get type() { return this.attrs.type || (this.localName === "input" ? "text" : ""); }
+    get type() { return this.attrs.type || (this.localName === "input" ? "text" : ""); } set type(v) { this.attrs.type = String(v); }
     get title() { return this.attrs.title || ""; } set title(v) { this.attrs.title = String(v); }
     get children() { return this.childNodes.filter(n => n.nodeType === 1); }
     get firstChild() { return this.childNodes[0] || null; }
@@ -223,6 +223,8 @@ function makeClock(start) {
 const STAND_INS = /^(config|dashboards-nav|dashboards-auth|dashboards-gate|dashboard|dashboards-alerts|a11y|standalone-nav|chart\.umd\.min)\.js$/;
 
 /* openPage("room.html", {...}) runs the page as far as its first question.
+     html     markup to run in place of the page's own file: the shared controls
+              belong to no one page
      search   the address after the page's name, "?room=Hall"
      config   what config.js would have said
      answer   (what, body, page) => the reply to a file ("rooms.json") or to a
@@ -231,9 +233,11 @@ const STAND_INS = /^(config|dashboards-nav|dashboards-auth|dashboards-gate|dashb
      house    { turnOn(id) {...} }: what a command to the house does; a call
               with nothing here succeeds
      at, media, width   the time it is, in ms; (query) => whether it holds;
-                        how wide the screen is */
-export async function openPage(name, { search = "", config = {}, answer = () => 404, house = {}, at = Date.UTC(2026, 11, 22, 12, 0, 0), media = () => false, width = 390 } = {}) {
-    const html = read(name), clock = makeClock(at), commands = [], asked = [], warnings = [];
+                        how wide the screen is
+     stored   what this browser has kept from an earlier visit (localStorage)
+     session  what this tab keeps from page to page, one store for them all */
+export async function openPage(name, { html: markup = "", search = "", config = {}, answer = () => 404, house = {}, at = Date.UTC(2026, 11, 22, 12, 0, 0), media = () => false, width = 390, stored = {}, session = null } = {}) {
+    const html = markup || read(name), clock = makeClock(at), commands = [], asked = [], warnings = [];
     const doc = { nodeType: 9, readyState: "complete", hidden: false, visibilityState: "visible", listeners: {}, title: "", cookie: "", width };
     doc.root = new El("#document", doc);
     parse(html, doc, doc.root);
@@ -265,7 +269,7 @@ export async function openPage(name, { search = "", config = {}, answer = () => 
         get href() { return page.went || this.origin + this.pathname + search; }, set href(v) { page.went = v; }, assign(v) { page.went = v; }, replace(v) { page.went = v; }, reload() { page.went = "reload"; } };
     const quiet = (...a) => { warnings.push(a.map(x => (x && x.message) || String(x)).join(" ")); };
     const win = {
-        document: doc, location: address, history: { replaceState() {}, pushState() {} }, navigator: { userAgent: "", language: "en-GB", clipboard: {} }, localStorage: store(), sessionStorage: store(),
+        document: doc, location: address, history: { replaceState() {}, pushState() {} }, navigator: { userAgent: "", language: "en-GB", clipboard: {} }, localStorage: store(), sessionStorage: session || store(),
         INDIGO_CONFIG: Object.assign({ baseURL: address.origin, apiKey: "test", serverTz: "Europe/London" }, config), listeners: {}, innerWidth: width, innerHeight: 844, devicePixelRatio: 1,
         console: { log() {}, info() {}, debug() {}, warn: quiet, error: quiet }, Date: PageDate, setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout, setInterval: clock.setInterval, clearInterval: clock.clearInterval,
         requestAnimationFrame: f => clock.setTimeout(() => f(clock.now()), 16), cancelAnimationFrame: clock.clearTimeout, performance: { now: () => clock.now() },
@@ -277,6 +281,7 @@ export async function openPage(name, { search = "", config = {}, answer = () => 
         IndigoAPI: class { constructor() { return api; } static isConfigured() { return true; } static isNotUsed(d) { return /\bnot\s+used\b/i.test(String((d && d.name) || "")); } },
         DashGate: { check: async () => "up", reason: () => "" }, DashNav: { live: (k, v) => page.live.push([k, v]), rooms() {} },
     };
+    Object.entries(stored).forEach(([k, v]) => win.localStorage.setItem(k, v));
     win.window = win; win.self = win; win.globalThis = win;
     vm.createContext(win);
     // The frame is a stand-in, but how it says a time is the shipped file's own.
@@ -322,13 +327,15 @@ export async function openPage(name, { search = "", config = {}, answer = () => 
         async press(el) { doc.press(typeof el === "string" ? page.one(el) : el); await settle(); },
         async key(el, k) { const e = doc.fire(typeof el === "string" ? page.one(el) : el, "keydown", { key: k }); await settle(); return e; },
         async set(el, v) { const x = typeof el === "string" ? page.one(el) : el; x.value = v; doc.fire(x, "input"); doc.fire(x, "change"); await settle(); },
-        async readings(d) { if (!page._draw) throw new Error(name + " has not asked for the devices"); if (page._good) page._good(); page._draw(structuredClone(d)); await settle(); },
+        async readings(d) { if (!page._draw) throw new Error(name + " has not asked for the devices"); const list = structuredClone(d); if (page._good) page._good(list); page._draw(list); await settle(); },
         async noAnswer(e = new Error("Network error: Failed to fetch")) { if (!page._bad) throw new Error(name + " has not asked for the devices"); page._bad(e); await settle(); },
         pass: ms => clock.pass(ms),
     });
-    // The page's own script tags, in the order they stand.
-    for (const s of doc.root.querySelectorAll("script")) {
-        const src = s.getAttribute("src");
+    // The page's own script tags, in the order they stand, and then those it has added to itself.
+    const ran = new Set();
+    for (let s; (s = doc.root.querySelectorAll("script").find(x => !ran.has(x)));) {
+        ran.add(s);
+        const src = s.getAttribute("src") || s.src;
         if (!src) run(s.textContent, name);
         else if (!STAND_INS.test(src)) run(read(src), src);
     }

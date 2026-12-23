@@ -11,8 +11,10 @@
 #              One rule for a low battery, shared by Home and System health: a
 #              low reading holds for two days unless the battery has since read
 #              80 or more, and a reading replaced within minutes is ignored.
-# Date:        22-12-2026
-# Version:     1.1
+#              What does not answer has a list of its own, and a device marked
+#              not used is counted as that (F-173, F-174).
+# Date:        23-12-2026
+# Version:     1.2
 import sqlite3
 import subprocess
 import time
@@ -23,11 +25,15 @@ import pytest
 from conftest import bare_plugin, load_plugin_module
 
 
-def _dev(i, enabled, **kw):
-    base = dict(id=i, name=f"Dev {i}", enabled=enabled, pluginId="x", errorState="",
-                batteryLevel=None, states={}, lastChanged=None)
+class RelayDevice(SimpleNamespace):
+    """A plug or a switch: the plugin goes by the name of the class."""
+
+
+def _dev(i, enabled, kind=SimpleNamespace, **kw):
+    base = dict(id=i, name=f"Dev {i}", enabled=enabled, pluginId="x", deviceTypeId="", errorState="",
+                batteryLevel=None, states={}, globalProps={}, lastChanged=None)
     base.update(kw)
-    return SimpleNamespace(**base)
+    return kind(**base)
 
 
 def test_disabled_devices_are_not_in_error_or_low_battery(monkeypatch):
@@ -43,6 +49,103 @@ def test_disabled_devices_are_not_in_error_or_low_battery(monkeypatch):
     assert [d["id"] for d in out["in_error"]] == [1]
     assert [d["id"] for d in out["low_battery"]] == [3]
     assert out["disabled"] == 3
+
+
+# ── what does not answer (F-173, F-174) ──────────────────────────────────────
+
+NOW = datetime(2026, 12, 23, 18, 0)
+
+
+class _Devices(list):
+    """Iterated as Indigo's list is, and asked for one device by its id."""
+
+    def __getitem__(self, i):
+        return next(d for d in self if d.id == i)
+
+
+@pytest.fixture
+def census(monkeypatch):
+    """census(devices, appliances=[(plug, its follower)]) -> the reply's devices part.
+    stay: what Settings says must stay on, or need not."""
+    load_plugin_module()
+    import health_mixin
+
+    def go(devs, appliances=(), gated=None, stay=None):
+        monkeypatch.setattr(health_mixin.indigo, "devices", _Devices(devs))
+        monkeypatch.setattr(health_mixin.indigo.server, "getTime", lambda: NOW, raising=False)
+        p = bare_plugin()
+        p.pluginPrefs = {}
+        p.cfg_store = {"mustStayOn": stay or {}}
+        p.room_extras = {"Utility": {"appliances": [{"label": "A machine", "monitorId": m, "cycleId": c} for m, c in appliances]}}
+        p._presence_gated_map = lambda: gated or {}
+        return p._device_health()
+    return go
+
+
+def _silent(i, enabled=True, **kw):
+    return _dev(i, enabled, **{"states": {"deviceOnline": False}, "lastChanged": datetime(2026, 12, 23, 6, 51), **kw})
+
+
+def test_a_device_its_plugin_cannot_reach_is_not_answering(census):
+    out = census([_silent(1), _silent(2, states={"availability": "offline"}, lastChanged=None),
+                  _silent(3, states={"connected": "False"}, lastChanged=datetime(2000, 1, 1)),   # Indigo's "never"
+                  _dev(4, True, states={"deviceOnline": True, "availability": "online"}),
+                  _silent(5, errorState="no answer"),              # said once, as an error
+                  _silent(6, enabled=False), _silent(7, name="Old lamp NOT USED"),
+                  _silent(8, states={}, errorState="Unreachable ")])      # and this error says no more than that
+    six51 = datetime(2026, 12, 23, 6, 51).timestamp()
+    assert [(d["id"], d["last"], d["usual"]) for d in out["not_answering"]] == [(1, six51, ""), (2, None, ""), (3, None, ""), (8, six51, "")]
+    assert [d["id"] for d in out["in_error"]] == [5]
+
+
+def test_a_plug_that_is_off_with_its_machine_is_no_news(census):
+    def one(states, enabled=True, pair=(1, 2)):
+        out = census([_silent(1), _dev(2, enabled, states=states)], [pair])
+        return out["not_answering"][0]["usual"]
+    assert one({"cycleState": "off"}) == one({"cycleState": "idle"}) == "machine"
+    assert not one({"cycleState": "running"})                      # in the middle of a wash it should answer
+    assert not one({"health": "ok"})                               # a fridge
+    assert not one({"cycleState": "off"}, enabled=False)           # nobody is following it
+    assert not one({"cycleState": "off"}, pair=(9, 2))             # another machine's plug
+    assert not one({"cycleState": "off"}, pair=(1, 99))            # its follower was deleted
+
+
+def test_a_device_whose_plugin_was_told_that_it_may_be_offline_is_no_news(census):
+    def one(kind=RelayDevice, told=True, by="x", states=None, stay=None, **kw):
+        devs = [_silent(1, kind=kind, globalProps={by: {"suppress_offline_alerts": told}}, **kw)]
+        if states:
+            devs.append(_dev(2, True, states=states))
+        return census(devs, [(1, 2)], stay=stay)["not_answering"][0]["usual"]
+    assert one(name="Kettle Plug") == one(name="Kettle Plug", told="true") == "machine"
+    assert not one(told=False) and not one(told="false") and not one(told=None)
+    assert not one(by="y")                                         # another plugin's setting
+    assert one(name="Loft Lamp") == one(kind=SimpleNamespace, name="Shed Blind") == "told"     # no machine to be off
+    assert not one(name="Kettle Plug", states={"cycleState": "running"})
+    # What must stay on is never as usual when it is silent, whatever was ticked.
+    assert not one(name="Freezer Plug") and not one(name="Pump Plug", stay={"1": True})
+    assert one(name="Freezer Plug", stay={"1": False}) == "machine"
+
+
+def test_a_bad_appliance_entry_costs_only_itself(census):
+    good = [_silent(1), _dev(2, True, states={"cycleState": "off"})]
+    assert census(good, [(None, None), ("x", 2), (1, 2)])["not_answering"][0]["usual"] == "machine"
+
+
+def test_what_needs_a_look_comes_before_what_is_as_usual(census):
+    out = census([_silent(1, name="A washer"), _dev(2, True, states={"cycleState": "off"}), _silent(3, name="Lamp"),
+                  _silent(4, name="Car"), _dev(5, True, states={"presence": "away"}), _silent(6, name="Fan")],
+                 [(1, 2)], gated={4: [5]})
+    assert [(d["name"], d["usual"]) for d in out["not_answering"]] == [("Fan", ""), ("Lamp", ""), ("A washer", "machine"), ("Car", "away")]
+
+
+def test_a_device_marked_not_used_is_counted_as_that(census, monkeypatch):
+    import health_mixin
+    devs = [_dev(1, True), _dev(2, False), _dev(3, True, name="Hall spare NOT USED"), _dev(4, False, name="not used 2")]
+    out = census(devs)
+    assert (out["total"], out["not_used"], out["enabled"], out["disabled"], out["known"]) == (2, 2, 1, 1, 4)
+    # one that was never configured is in Indigo's count and not in its list
+    monkeypatch.setattr(_Devices, "__len__", lambda self: 5)
+    assert health_mixin.indigo.devices is not None and census(devs)["known"] == 5
 
 
 def test_vitals_subprocess_output_is_decoded_as_utf8(monkeypatch):

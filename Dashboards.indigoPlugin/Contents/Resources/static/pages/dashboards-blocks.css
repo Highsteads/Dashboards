@@ -11,8 +11,8 @@
  *              the frame round the page is in dashboards-chrome.css. The glass
  *              look changes values only, so there is no rule for it here.
  * Author:      CliveS & Claude Opus 5.6
- * Date:        22-12-2026
- * Version:     1.0
+ * Date:        23-12-2026
+ * Version:     1.1
  */
 
 /* the page */
@@ -40,7 +40,14 @@
 /* the answer */
 .d-answer{display:flex;flex-direction:column;gap:6px;min-width:0}
 .d-answer>.d-over{color:var(--text-2)}
-.d-answer>p{color:var(--text-2);max-width:720px}
+.d-answer>p{color:var(--text-2);max-width:720px;text-wrap:balance}
+/* A room's head between a phone and three columns: its button beside the quiet line, and the headline as wide as the page. */
+@media (min-width:600px) and (max-width:1099px){
+  .d-page .r-head{gap:6px 16px}
+  .d-page .r-head>.d-answer{display:contents}
+  .r-head>.d-answer>.d-over,.r-head>.d-answer>h1{flex:0 0 100%}
+  .r-head>.d-answer>p{flex:1 1 320px;align-self:flex-start}
+}
 .d-answer>p b{color:var(--text);font-weight:600}
 .d-look{margin-top:4px}
 .d-look summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border-radius:var(--r-control);background:var(--bad-tint);color:var(--bad);border:1px solid var(--bad-line)}
@@ -60,6 +67,8 @@
 .d-more{color:var(--accent-text);display:inline-flex;align-items:center;gap:2px;min-height:32px;white-space:nowrap}
 .d-card{background:var(--card);border:1px solid var(--card-line);border-radius:var(--r-card);box-shadow:var(--card-lift);backdrop-filter:var(--card-blur);-webkit-backdrop-filter:var(--card-blur)}
 .d-pad{padding:18px 20px}
+/* a chart is 300 px wide until it is drawn, 13 more than the smallest phone has */
+.d-pad canvas{max-width:100%}
 .d-grow{flex:1}
 
 /* favourite tiles: a control has a ringed icon, a way through is quieter and has a chevron */
@@ -78,6 +87,9 @@
 .d-tile.d-on .d-state{color:var(--text);font-weight:600}
 .d-tile.d-fault{background:var(--bad-tint);border-color:var(--bad-line)}
 .d-tile.d-fault .d-state,.d-tile.d-fault .d-ring{color:var(--bad);border-color:var(--bad)}
+/* out of reach, which can wait: amber, as on Home's list */
+.d-tile.d-later{background:var(--warn-tint);border-color:var(--warn-line)}
+.d-tile.d-later .d-state,.d-tile.d-later .d-ring{color:var(--warn);border-color:var(--warn)}
 .d-tile.d-waiting{background:var(--waiting);border-color:var(--waiting)}
 .d-tile.d-waiting *{color:var(--on-waiting);border-color:var(--on-waiting)}
 
@@ -87,9 +99,15 @@
 .d-row:first-child{border-top:0}
 .d-row>.d-txt{flex:1;min-width:0}
 .d-row .d-txt>span{display:block}
+.d-row .d-txt>.d-s,.d-rad .d-then,.d-rad .d-foot,.d-step>span{text-wrap:balance}
 .d-row>.d-end{flex:none;text-align:right}
+.d-row>.d-end>span{display:block}
+.d-row>.d-sw{margin-right:-4px}
 .d-row.d-fault{background:var(--bad-tint)}
 .d-row.d-fault .d-state{color:var(--bad)}
+.d-row.d-later{background:var(--warn-tint)}
+.d-row.d-later .d-state,.d-later>.d-ico{color:var(--warn)}
+.d-row .d-state>.d-bad{display:inline-block}
 .d-ico{width:36px;height:36px;border-radius:50%;background:var(--inset);color:var(--text-2);display:grid;place-items:center;flex:none}
 .d-on>.d-ico{background:var(--accent);color:var(--on-accent)}
 .d-fault>.d-ico{color:var(--bad)}
@@ -101,12 +119,25 @@
 .d-sw.d-waiting i{background:var(--waiting);box-shadow:none}
 .d-sw.d-waiting i::after{left:13px}
 .d-wait-word{color:var(--bad)!important;font-weight:600}
+/* what a press came to has a line of its own; the round i is small to see and 44 px to touch */
+.d-page .d-note:empty{display:none}
+.d-i{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:0 -12px;border-radius:50%;color:var(--text-2)}
+.d-i:hover{color:var(--text)}
+.d-lamp{border-top:1px solid var(--line)}
+.d-lamp:first-child{border-top:0}
+/* a pale red row keeps the card's corners */
+.d-list>:first-child,.d-list>.d-lamp:first-child>.d-row{border-top-left-radius:calc(var(--r-card) - 1px);border-top-right-radius:calc(var(--r-card) - 1px)}
+.d-list>:last-child{border-bottom-left-radius:calc(var(--r-card) - 1px);border-bottom-right-radius:calc(var(--r-card) - 1px)}
 
 /* buttons and choices */
 .d-btn{min-height:36px;padding:0 14px;border:1px solid var(--edge);border-radius:var(--r-control);display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--card)}
 .d-btn .dsh-icon{width:18px;height:18px}
 .d-btn[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
 .d-btn.d-waiting{background:var(--waiting);border-color:var(--waiting);color:var(--on-waiting);font-weight:600}
+/* a button keeps the width of its words in bold, so nothing moves when a press turns it red */
+.d-btn[data-words],.d-btn>[data-words]{display:inline-flex;flex-direction:column;gap:0}
+.d-btn[data-words]::after,.d-btn>[data-words]::after{content:attr(data-words);height:0;overflow:hidden;visibility:hidden;font-weight:600}
+.d-bulk{display:inline-flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px 12px;margin:-2px 0;text-align:right}
 .d-choice{display:inline-flex;padding:2px;gap:2px;background:var(--inset);border-radius:11px}
 .d-choice button{min-height:28px;padding:0 14px;border:0;border-radius:var(--r-control);background:none}
 .d-choice button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);font-weight:600}
@@ -126,7 +157,7 @@
 .d-peek{display:none}
 
 /* rooms fill by rows, temperature large */
-.d-rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.d-rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(210px,9.9rem),1fr));gap:8px}
 .d-room{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:60px;padding:8px 14px;min-width:0}
 .d-room:hover{border-color:var(--edge)}
 .d-room>span:first-child{min-width:0}
@@ -140,16 +171,17 @@
 .d-cams{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 12px}
 .d-cam{min-width:0}
 .d-cam img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:var(--r-control);background:var(--inset)}
-.d-cam b{display:block;margin-top:6px}
+.d-cam b{display:block;margin-top:6px;font-weight:600}
 .d-cam .d-last{display:block;color:var(--text-2)}
 
 /* lists of time and sentence */
 .d-when{list-style:none;margin:0;padding:0}
-.d-when>li{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.d-when>li{display:grid;grid-template-columns:3.875rem minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 .d-when>li:first-child{border-top:0}
 .d-when details summary{list-style:none;cursor:pointer;min-height:32px;margin:-6px 0;padding:6px 0}
 .d-when details summary::-webkit-details-marker{display:none}
 .d-when details summary span{color:var(--accent-text)}
+.d-when details[open] .d-more-w,.d-when details:not([open]) .d-less-w{display:none}
 .d-when details div{margin-top:8px;color:var(--text-2)}
 
 /* figures */
@@ -164,6 +196,8 @@
 .d-split i{background:var(--k)}
 .d-figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .d-figs span{display:block}
+.d-figs.d-two>:first-child{grid-column:span 2}      /* what it is meant to be stands in the third place on every card */
+.d-figs .d-none{line-height:calc(var(--t-title)*1.412)}
 
 /* charts */
 svg.d-chart{display:block;width:100%;overflow:visible}
@@ -196,27 +230,40 @@ details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
 .d-dimmer input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-8px;border-radius:50%;background:#fff;border:1px solid var(--edge)}
 .d-dimmer input::-moz-range-track{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--accent) var(--v),var(--trough) var(--v))}
 .d-dimmer input::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:1px solid var(--edge)}
-.d-dimmer output{width:40px;text-align:right}
+.d-dimmer output{min-width:46px;margin-right:-6px;padding:4px 6px;text-align:right}
 .d-presets{display:flex;flex-wrap:wrap;gap:8px;padding:4px 20px 16px 70px}
+.d-presets .d-btn{padding:0 10px}
 .d-rad{padding:14px 20px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
 .d-rad:first-child{border-top:0}
-.d-rad .d-h{display:flex;justify-content:space-between;gap:12px}
-.d-rad .d-h>span:last-child{white-space:nowrap;flex:none}
+.d-rad .d-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.d-rad .d-h>span:last-child:not(.d-name){white-space:nowrap;flex:none}
+/* the ways to its own page: the name, with a mark that it is one, and the valve's figure. They are 44 px to touch and grow upwards, away from minus and plus (F-128) */
+.d-rad .d-name{display:flex;align-items:center;min-width:0;position:relative;z-index:1}
+.d-rad .d-name>a{margin:-11px -2px -11px -14px;padding:11px 2px 11px 14px}
+.d-rad .d-name>a .dsh-icon{width:16px;height:16px;margin-left:2px;vertical-align:-3px;color:var(--text-2)}
+.d-rad .d-name>.d-i{margin:-11px -12px -11px -2px}
+.d-rad .d-figlink{display:block;margin-top:-4px;padding-top:4px}
+.d-rad .d-name>a:hover,.d-rad .d-figlink:hover .d-big{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.d-rad .d-step+.d-then{min-height:1.385em}
+.d-rad .d-figs+.d-then:empty{display:none}
 .d-step{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .d-step .d-ctl{display:flex;align-items:center;gap:6px}
-.d-step .d-ctl .d-btn{width:44px;padding:0;flex:none}
+.d-step .d-ctl .d-btn{width:44px;min-height:44px;padding:0;flex:none}
 .d-step output{min-width:52px;text-align:center;border-radius:var(--r-control);padding:6px 4px}
 .d-step output.d-waiting,.d-dimmer output.d-waiting{background:var(--waiting);color:var(--on-waiting);border-radius:var(--r-control)}
-.d-btn:disabled:not(.d-waiting){border-color:var(--line);color:var(--text-2);opacity:.45;cursor:default}
+.d-btn:is(:disabled,[aria-disabled=true]):not(.d-waiting){border-color:var(--line);color:var(--text-2);background:transparent;cursor:default}
 .d-switcher{display:flex;flex-wrap:wrap;gap:8px}
 .d-switcher a{flex:none;display:flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r-control);background:var(--card)}
 .d-switcher a[aria-current]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
-.d-zones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.d-zones .d-rad{border:1px solid var(--card-line);justify-content:space-between}
+.d-zones{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(9.9rem,33.3% - 8px),1fr));gap:12px}
+.z-none .d-choice,.z-none .d-card>:not(#heat-status){display:none}
+.d-zones .d-rad{background:var(--card);border:1px solid var(--card-line);border-radius:var(--r-card);box-shadow:var(--card-lift);backdrop-filter:var(--card-blur);-webkit-backdrop-filter:var(--card-blur)}
 .d-zones .d-rad.d-heat{border-color:var(--text-2)}
 .d-zones .d-rad>.d-h{gap:8px}
 .d-flame{display:inline-flex;align-items:center;gap:5px;font-weight:600}
 .d-flame .dsh-icon{width:16px;height:16px}
+.d-rad .d-flame{display:block}
+.d-rad .d-flame .dsh-icon{margin-right:5px;vertical-align:-3px}
 
 /* wide: a third column carries the battery plan */
 .d-home{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--gap) 12px;align-items:start}
@@ -225,7 +272,6 @@ details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
 .d-energy{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--gap);align-items:start}
 .d-energy .d-doors{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 @media (min-width:1900px){
-  .d-wrap{max-width:2240px}
   .d-home.d-has-plan>.d-stack:first-child{grid-column:span 5}.d-home.d-has-plan>.d-stack:last-child{grid-column:span 3}
   .d-home>.d-plan{display:flex;grid-column:span 4;gap:8px}
   .d-home>.d-plan>section{margin-top:20px}
@@ -246,17 +292,23 @@ details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
   .d-home{display:flex;flex-direction:column;align-items:stretch;gap:20px}
   .d-home>.d-stack{display:contents}
   #s-coming{order:1}#s-rooms{order:2}#s-cams{order:3}#s-power{order:4}#charger-row{order:4}#s-weather{order:5}#s-earlier{order:6}
-  .d-cols,.d-zones{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .d-cols{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .d-zones{grid-template-columns:repeat(auto-fill,minmax(max(9.9rem,50% - 6px),1fr))}
 }
 @media (max-width:1099px){
-  .d-more{min-height:44px}
+  .d-more{min-height:44px;margin:-6px 0}
 }
 /* touch screens of any width get full-size targets */
 @media (pointer:coarse),(max-width:699px){
   .d-btn,.d-choice button,.d-look summary{min-height:44px}
   .d-more{min-height:44px;min-width:44px;justify-content:flex-end;margin:-6px 0}
+  .d-bulk{margin:0}
+  /* a link inside a sentence: as high as a finger, and the lines stand as they did */
+  .d-link{padding:14px 0}
   .d-when details summary{min-height:44px;margin:-8px 0 -8px;padding:8px 0}
 }
+/* a button in a heading is 44 px there: the headings beside it are as high, so the cards under them start on one line */
+@media (pointer:coarse) and (min-width:700px){.d-cols>.d-stack>section:first-child>header{min-height:44px}}
 .d-phone{display:none}
 @media (max-width:699px){
   :root{--gap:16px;--t-answer:1.75rem}
@@ -282,7 +334,7 @@ details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
   .d-peek img{display:block;width:100%;height:auto;aspect-ratio:5/2;object-fit:cover;object-position:50% 35%;border-radius:var(--r-card)}
   .d-peek span{display:flex;justify-content:space-between;gap:12px;margin-top:4px}
   body[data-page=home] #s-power{display:none}
-  .d-rooms{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .d-rooms{grid-template-columns:repeat(auto-fill,minmax(min(100%,max(9.9rem,50% - 5px)),1fr))}
   .d-room{padding:8px 10px;gap:6px}
   .d-cams{grid-template-columns:repeat(2,minmax(0,1fr))}
   .d-cols,.d-zones{grid-template-columns:minmax(0,1fr)}
@@ -295,8 +347,18 @@ details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
   .d-zones .d-rad>.d-step{grid-column:2;grid-row:3}
   .d-zones .d-rad>.d-step>span:not(.d-ctl){display:none}
   .d-zones .d-rad>p{grid-column:1;grid-row:3}
+  .d-zones .d-rad>.d-foot,.d-zones .d-rad>.d-note{grid-column:1/-1;grid-row:auto}
   .d-doors{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 }
+
+/* a room's tile: a thing said in it is not broken in two, and a list of every
+   room (d-all) has three across, or four, with what it adds on a line of its
+   own. Two across on a phone. A larger text has fewer: 9.9rem holds a name. */
+.d-room .d-dim>span{display:inline-block}
+.d-room>.d-also{grid-column:1/-1}
+.d-all>.d-room{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;align-items:start;gap:0 8px}
+@media (min-width:700px){.d-rooms.d-all{grid-template-columns:repeat(auto-fill,minmax(max(9.9rem,33.3% - 6px),1fr))}}
+@media (min-width:1100px){.d-rooms.d-all{grid-template-columns:repeat(auto-fill,minmax(max(9.9rem,25% - 7px),1fr))}}
 
 /* Home (3.109.0): the tiles' presses, the notice above the answer, quiet
    empty lines before the figures land, and the camera strip. */
@@ -329,6 +391,7 @@ details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
 .h-banner.h-bad,.h-banner.h-warn{background:var(--bad-tint);border-color:var(--bad-line);color:var(--bad)}
 .h-kvs{display:block}
 .h-kvs>.d-kv:first-child{border-top:0}
+.h-kvs>.d-kv>span:first-child,#charger-card .key{white-space:nowrap}
 .h-bar{display:block;min-width:0}
 #charger-card{display:block}
 #charger-card h3{font-size:var(--t-small);font-weight:400;color:var(--text-2);margin:0}
@@ -343,6 +406,8 @@ details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
 .home-cam-frame{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:var(--r-control);background:var(--inset)}
 .home-cam-frame img,.home-cam-frame video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .home-cam-frame img{aspect-ratio:auto;border-radius:0}
+/* before its first picture: the browser's own thin frame round an image without one was a light line on the dark page */
+.home-cam-frame img:not([src]){visibility:hidden}
 .home-cam-frame video{opacity:0;transition:opacity .25s}
 .home-cam-frame.is-live video{opacity:1}
 .home-cam-caption{display:block;margin-top:6px}

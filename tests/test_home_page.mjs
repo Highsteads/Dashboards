@@ -28,7 +28,7 @@ console.log("\nthe parts come in the drawing's order");
     // (the order itself: test_glance_row_layout.mjs).
     const phone = css.slice(css.indexOf("@media (max-width:699px){\n  :root{--gap"));
     const own = (html.match(/<style>([\s\S]*?)<\/style>/) || [])[1];
-    check("a phone puts favourites above the two cards", /#favourites \{ order: 1; \}/.test(own) && /\.d-top3>a\.d-card\{[^}]*order:2/.test(phone));
+    check("a phone puts favourites above the two cards", /#favourites \{ order: 1; grid-column: 1 \/ -1; /.test(own) && /\.d-top3>a\.d-card\{[^}]*order:2/.test(phone));
     check("a phone leaves Power now out", /body\[data-page=home\] #s-power\{display:none\}/.test(phone));
     const line = (css.match(/\n\s*#s-coming\{order:[^\n]*/) || [""])[0];
     const order = id => Number((line.match(new RegExp(`#${id}\\{order:(\\d+)\\}`)) || [0, 0])[1]);
@@ -37,7 +37,7 @@ console.log("\nthe parts come in the drawing's order");
     check("the plan's chart is a wall screen's alone",
           /\.d-home>\.d-plan\{display:none\}/.test(css) && /@media \(min-width:1900px\)\{[\s\S]{0,400}\.d-home>\.d-plan\{display:flex/.test(css));
     checkEq("favourites: three across, at every width", (own.match(/\.d-tiles[^{]*\{[^}]*grid-template[^}]*\}/g) || []).length, 1);
-    check("three", /#home \.d-tiles, #cameras-mosaic \{ grid-template-columns: repeat\(3, /.test(own));
+    check("three", /#favourites \.d-tiles, #cameras-mosaic \{ grid-template-columns: repeat\(3, /.test(own));
     // With 0.01 ms in place of none, Home measured its tiles at the old size, took the next drawing for a move, and
     // let no press through for half a second, though nothing had moved to the eye.
     check("no motion asked for is none, not a very short one", /@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{\s*transition: none !important;/.test(chrome) && !/transition-duration/.test(chrome));
@@ -87,7 +87,7 @@ console.log("\nthe sentence follows the house, not the press");
     check("and the sentence has not moved on the press alone", /unlocked/i.test(title()), title());
     read(true);
     check("the device's answer changes it", !/unlocked/i.test(title()) && /locked/i.test(title()), title());
-    check("only renderAnswer writes the sentence", (html.match(/getElementById\("ans-title"\)/g) || []).length === 1);
+    check("only renderAnswer writes the sentence", (html.match(/put\(document\.getElementById\("ans-title"\)/g) || []).length === 1 && (html.match(/getElementById\("ans-title"\)/g) || []).length === 2);
 }
 
 console.log("\nnothing is redrawn when nothing has changed");
@@ -329,13 +329,13 @@ console.log("\nreadings that have stopped say when they were read");
     const lines = () => page.el("favourites").querySelectorAll(".fav-tile").map(t => t.querySelector(".fav-state").textContent);
     const heading = () => page.el("s-rooms").querySelector("h2").textContent;
     page.draw(devices);
-    checkEq("while they come: as they are", lines(), ["Locked", "Closed", "On", "On", "12.6 V", "Disabled", "Not in Indigo", "Power flow", "18.0\u00b0"]);
+    checkEq("while they come: as they are", lines(), ["Locked", "Shut", "On", "On", "12.6 V", "Disabled", "Not in Indigo", "Power flow", "18.0\u00b0"]);
     checkEq("and the rooms", heading(), "Rooms");
     const asked = tiles => page.el("favourites").querySelectorAll(".fav-tile").map(t => [t.getAttribute("data-door-intent"), t.getAttribute("data-group-intent"), t.classList.contains("on")]);
     const before = asked();
     await page.advance(31000); page.run("renderAll()");
     checkEq("stopped: each says when, but for what is not a reading",
-            lines(), ["Locked at 6pm", "Closed at 6pm", "On at 6pm", "On at 6pm", "12.6 V at 6pm", "Disabled", "Not in Indigo", "Power flow", "18.0\u00b0 at 6pm"]);
+            lines(), ["Locked at 6pm", "Shut at 6pm", "On at 6pm", "On at 6pm", "12.6 V at 6pm", "Disabled", "Not in Indigo", "Power flow", "18.0\u00b0 at 6pm"]);
     checkEq("and the rooms", heading(), "Rooms at 6pm");
     checkEq("what a press would ask for is the same", asked(), before);
     await page.advance(24 * 3600 * 1000); page.run("renderAll()");
@@ -445,7 +445,7 @@ console.log("\nthe words as they are drawn");
     checkEq("with one mark at its front, and none beside a fault", rooms.map(r => r.querySelectorAll(".d-mark").length), [0, 0, 1, 1, 0]);
     check("each thing said is kept whole where the line turns, the mark with the first",
           rooms[2].innerHTML.includes('<span><i class="d-mark"></i>1\u00a0light\u00a0on,</span> <span>1\u00a0plug\u00a0on</span>')
-          && /\.d-room \.d-dim > span \{ display: inline-block; \}/.test(html), rooms[2].innerHTML);
+          && /\.d-room \.d-dim>span\{display:inline-block\}/.test(css), rooms[2].innerHTML);
     checkEq("a figure read at the radiator says so once, to who cannot see that it is grey too, and one read in the room does not",
             rooms.map(r => words(r.querySelector(".d-t"))), [null, "14.2\u00b0", "18.0\u00b0", "14.2\u00b0 at the radiator", null]);
     check("nor is the last word of two radiators' line left alone", rooms[4].innerHTML.includes("16.8\u00b0 at\u00a0radiators"), rooms[4].innerHTML);
@@ -485,7 +485,7 @@ console.log("\nwhich doors count is Night check's choice: until it is known noth
     page.draw(house);
     checkEq("not asked the question twice, and no answer yet", replies.map(r => r.name), ["nightCheck"]);
     check("the title waits rather than call a cupboard open", title() === "" && !!page.el("ans-title").querySelector(".d-skel"), title());
-    check("and its room is not red", !/d-fault/.test(page.el("s-rooms").innerHTML) && /Door open/.test(page.el("s-rooms").textContent), page.el("s-rooms").textContent);
+    check("and its room is not red", !/d-fault/.test(page.el("s-rooms").innerHTML) && /Inside door open/.test(page.el("s-rooms").textContent), page.el("s-rooms").textContent);
     replies[0].ok({ ok: true, setup: { openings: [81], locks: [], garages: [] } });
     await page.advance(0);
     checkEq("then it is the chosen ones it speaks of", title(), "Everything is shut.");
@@ -618,6 +618,39 @@ console.log("\na group tile is red until its lamps show it");
     checkEq("and says so when nothing comes of it", [red(1), said(1)], [false, "No confirmation — check it"]);
 }
 
+{
+    // F-016: the list asked for before the press comes after it, and is older than what the lamps were seen to do.
+    const page = homePage({ config: { favourites: [{ type: "group", label: "Lamps", devices: [{ id: 1 }, { id: 2 }, { id: 9, openLoop: true }] }, { type: "device", id: 1 }] } });
+    const lamps = { 1: false, 2: false, 9: false };
+    let refuse = null;
+    page.ctx.IndigoAPI = class { onAuthFailure() {}
+        async turnOn(id) { if (refuse) throw refuse; lamps[id] = true; } async turnOff(id) { if (refuse) throw refuse; lamps[id] = false; }
+        async getDevice(id) { return { id, onState: lamps[id] }; } };
+    const as = on => [1, 2, 9].map(id => ({ id, name: "Lamp " + id, class: "indigo.RelayDevice", deviceTypeId: "", enabled: true, errorState: "", onState: on, states: {} }));
+    page.ctx.loadSummary = async () => {};
+    page.run("setupFavourites()");
+    page.draw(as(false));
+    const tile = () => page.el("favourites").querySelector(".fav-tile"), words = () => tile().querySelector(".fav-state").textContent;
+    const press = () => page.el("favourites").listeners.click[0]({ target: tile() });
+    press(); await page.advance(700);
+    checkEq("the lamps have come on, the fire with them, and the tile says so before any new list", [tile().classList.contains("busy"), words()], [false, "On"]);
+    page.draw(as(false));
+    checkEq("a list from before the press does not flick it back", words(), "On");
+    await page.advance(3600); page.draw(as(false));
+    checkEq("a list that still says so three seconds later is believed", words(), "Off");
+    const one = () => page.el("favourites").querySelectorAll(".fav-tile")[1], says = () => one().querySelector(".fav-state").textContent;
+    page.el("favourites").listeners.click[0]({ target: one() }); await page.advance(700);
+    checkEq("a lamp of its own comes on", [one().classList.contains("busy"), says()], [false, "On"]);
+    page.draw(as(false));
+    checkEq("nor does an older list flick that back", says(), "On");
+    await page.advance(3600); page.draw(as(false));
+    checkEq("nor is that held for longer", says(), "Off");
+    refuse = Object.assign(new Error("HTTP 500"), { status: 500 });
+    press(); await page.advance(700);
+    const why = page.ctx.DashAction.why(refuse);
+    checkEq("every command refused: the tile says why, as one lamp's does", [tile().querySelector(".dsh-act-txt").textContent, why.length > 5], ["Failed \u2014 " + why, true]);
+}
+
 console.log("\na tile that has just moved, and one not read yet");
 {
     const page = homePage({ config: { favourites: [{ type: "device", id: 3 }, { type: "group", label: "Lamps", devices: [{ id: 3, name: "One" }] }] } });
@@ -705,10 +738,9 @@ console.log("\nHome from its first line: asked, answered, drawn, and asked again
         return { battery: { soc_pct: soc }, solar: { today_kwh: 8 }, grid: {}, home: {},
                  economics: { today: { solar_benefit_gbp: 3.05, import_cost_gbp: 1, export_revenue_gbp: 0, no_solar_cost_gbp: 4.05, battery_change_gbp: 0, battery_change_kwh: 0 } } };
     };
-    const sitting = { dash_config_tries: "3" };
+    const sitting = {};
     page.ctx.sessionStorage = { getItem: k => sitting[k] ?? null, setItem: (k, v) => { sitting[k] = String(v); }, removeItem: k => { delete sitting[k]; } };
     page.run("bootCommandCentre()");
-    check("the settings came, so the tries for them start again at none", !("dash_config_tries" in sitting));
     await page.advance(4000);
     const says = id => page.el(id).textContent.replace(/\s+/g, " ").trim();
     check("the battery's level is the energy plugin's own, not the device's older one", /54%/.test(says("card-battery")) && !/41%/.test(says("card-battery")), says("card-battery"));
@@ -724,6 +756,101 @@ console.log("\nHome from its first line: asked, answered, drawn, and asked again
     page.doc.hidden = true; asked = [];
     await page.advance(120000);
     checkEq("nobody is looking: nothing is asked", asked, []);
+}
+
+console.log("\nHome from the list that the tab kept, until the house has answered (F-189)");
+{
+    const page = homePage({ keep: ["loadSummary", "_refreshSigen"], config: { favourites: [{ type: "device", id: 3 }, { type: "door", id: 4, lockId: 5, label: "Front Door" }] } });
+    const lamp = { id: 3, name: "Desk Lamp", class: "indigo.RelayDevice", enabled: true, errorState: "", onState: true, states: {} };
+    const door = { id: 4, name: "Porch Contact", class: "indigo.SensorDevice", enabled: true, errorState: "", onState: false, lastChanged: "", states: { onOffState: false } };
+    const lock = { id: 5, name: "Porch Lock", class: "indigo.RelayDevice", enabled: true, errorState: "", onState: true, lastChanged: "", states: { onOffState: true } };
+    let draw = null, said = [], house = null;
+    page.ctx.IndigoAPI = class { static isConfigured() { return true; } onAuthFailure() {}
+        firstFromKept(d) { draw = d; return { over() { said.push("over"); }, missed() { said.push("missed"); return true; } }; }
+        getDevices() { return new Promise((ok, no) => { house = { ok, no }; }); } };
+    page.ctx.DashUI.message = async () => { throw new Error("not now"); };
+    page.run("bootCommandCentre()");
+    await page.advance(100);
+    const says = id => page.el(id).textContent.replace(/\s+/g, " ").trim(), asked = d => ({ ...d, checking: true, onState: null, states: { onOffState: null } });
+    draw(Object.assign([lamp, asked(door), asked(lock)], { kept: true, readAt: page.now - 60000 }));
+    check("the lamp stands as it was", /Desk Lamp ?On/.test(says("favourites")), says("favourites"));
+    check("the door is being checked: not shut, not locked, and not a fault", /Front Door ?Checking/.test(says("favourites")) && !/locked|shut|closed|open/i.test(says("favourites")) && !page.el("favourites").querySelector(".d-fault"), says("favourites"));
+    check("the sentence waits for a reading", !/shut|locked/i.test(says("ans-title")), says("ans-title"));
+    // A garage door is named in rooms.json itself. Its device is in the kept list, but not its reading.
+    page.run(`ROOMS = { rooms: { Shed: { lights: [3], doors: [{ deviceId: 6, label: "Shed Door", openAction: 1, closeAction: 2 }] } } }`);
+    draw(Object.assign([lamp, asked(door), asked(lock), asked({ id: 6, name: "Shed Door", class: "indigo.CustomDevice", enabled: true, errorState: "", states: {} })], { kept: true, readAt: page.now - 60000 }));
+    checkEq("nor is a room's garage door said to be out of reach before the house has answered", [/Shed ?1.light.on/.test(says("s-rooms")), /not answering/.test(says("s-rooms"))], [true, false]);
+    house.no(new TypeError("Load failed"));
+    await page.advance(1000);
+    checkEq("no answer: what was drawn stands, and the frame is told", [said.includes("missed"), /Desk Lamp ?On/.test(says("favourites"))], [true, true]);
+    await page.advance(12000);
+    house.ok([{ ...lamp, onState: false }, door, lock]);
+    await page.advance(1000);
+    check("the house has answered: the tiles are now, and the door is said", said.includes("over") && /Desk Lamp ?Off/.test(says("favourites")) && /Front Door ?Locked/.test(says("favourites")), says("favourites"));
+    // The door's own tile is red for what a person must not walk past, and for nothing else.
+    const red = l => { page.run("_lastDevices = null"); draw(Object.assign(l, { kept: false })); page.ctx.__l = l; page.run("_lastDevices = __l; renderAll()"); return [says("favourites").replace(/^.*Front Door ?/, ""), !!page.el("favourites").querySelector(".fav-door.d-fault")]; };
+    checkEq("shut and locked, unlocked, open", [red([lamp, door, lock]), red([lamp, door, { ...lock, onState: false, states: { onOffState: false } }]), red([lamp, { ...door, onState: true, states: { onOffState: true } }, { ...lock, onState: false, states: { onOffState: false } }])],
+        [["Locked", false], ["Unlocked", true], ["Open", true]]);
+}
+
+console.log("\nHome opened while the plugin is being restarted");
+{
+    const page = homePage({ keep: ["loadSummary"], nightRead: "own" });
+    let reason = "stopped", choice = { openings: [4], locks: [], garages: [] }, asked = 0;
+    page.ctx.DashGate = { check: async () => (reason ? "down" : "up"), reason: () => reason };
+    const door = (id, name, open) => ({ id, name, class: "indigo.SensorDevice", deviceTypeId: "z2mContactSensor", enabled: true, errorState: "", onState: open, lastChanged: "2026-12-22 17:59:00", states: { contact: !open, lastSeen: "2026-12-22 17:59:30" } });
+    page.ctx.IndigoAPI = class { static isConfigured() { return true; } onAuthFailure() {} async getDevices() { return [door(4, "Porch Door", false), door(5, "Cupboard Door", true)]; } };
+    page.ctx.DashUI.message = async name => { if (name === "nightCheck") asked++; if (reason || name !== "nightCheck") throw new Error("the Dashboards plugin is restarting"); return { ok: true, setup: choice }; };
+    page.run("bootCommandCentre()");
+    const title = () => page.el("ans-title").textContent + " " + page.el("ans-line").textContent;
+    const seen = [];
+    for (let s = 0; s < 12; s++) { await page.advance(1000); seen.push(title()); }
+    check("no door is called open while the choice of doors is only late", seen.every(t => !/open|counted/i.test(t)), seen.find(t => /open|counted/i.test(t)));
+    reason = "";
+    await page.advance(4000);
+    check("back again: the choice is asked for and the house is judged by it", /Everything is shut/.test(title()) && asked > 2, title());
+}
+{
+    const page = homePage({ keep: ["loadSummary"], nightRead: "own" });
+    page.ctx.DashGate = { check: async () => "down", reason: () => "stopped" };
+    const open = { id: 5, name: "Cupboard Door", class: "indigo.SensorDevice", deviceTypeId: "z2mContactSensor", enabled: true, errorState: "", onState: true, lastChanged: "", states: { contact: false } };
+    page.ctx.IndigoAPI = class { static isConfigured() { return true; } onAuthFailure() {} async getDevices() { return [{ ...open, states: { contact: false, lastSeen: "2026-12-22 18:0" + Math.min(9, Math.floor((page.now - Date.UTC(2026, 11, 22, 18)) / 60000)) + ":00" } }]; } };
+    page.ctx.DashUI.message = async () => { throw new Error("the Dashboards plugin is restarting"); };
+    page.run("bootCommandCentre(); setInterval(loadSummary, 3000)");
+    await page.advance(75000);
+    check("a plugin that stays away does not hide an open door for longer than a minute", /open/i.test(page.el("ans-title").textContent), page.el("ans-title").textContent);
+}
+
+console.log("\nwhat is asked first, and what only some houses are asked");
+{
+    // F-022: the twelve pictures that time the line wait for the first tiles.
+    const page = homePage({ keep: ["loadSummary"] });
+    let come = null, strip = 0;
+    page.ctx.IndigoAPI = class { static isConfigured() { return true; } onAuthFailure() {} getDevices() { return new Promise(ok => { come = come || ok; }); } };
+    page.ctx.DashUI.message = async () => { throw new Error("not now"); };
+    page.ctx.DashUI.measuredClass = async () => "vpn";
+    page.ctx.renderCamerasOnce = async () => { strip++; };
+    page.run("bootCommandCentre()");
+    await page.advance(3000);
+    checkEq("no list yet: the strip waits", strip, 0);
+    come([]); await page.advance(100);
+    checkEq("the list is in: the strip starts", strip, 1);
+    const slow = homePage({ keep: ["loadSummary"] });
+    slow.ctx.IndigoAPI = page.ctx.IndigoAPI; slow.ctx.DashUI.message = page.ctx.DashUI.message; slow.ctx.DashUI.measuredClass = page.ctx.DashUI.measuredClass;
+    slow.ctx.IndigoAPI = class { static isConfigured() { return true; } onAuthFailure() {} getDevices() { return new Promise(() => {}); } };
+    let late = 0; slow.ctx.renderCamerasOnce = async () => { late++; };
+    slow.run("bootCommandCentre()");
+    await slow.advance(7900); const before = late; await slow.advance(300);
+    checkEq("a list that never comes holds it up for eight seconds at most", [before, late], [0, 1]);
+}
+for (const [what, config, want] of [["a house with a heating controller: its holds and Boosts, each minute", { heatingControls: true }, 3], ["none: not asked", {}, 0], ["a guest: not asked", { heatingControls: true, guestToken: "made-up" }, 0]]) {
+    const page = homePage({ config }), asked = [], got = [];
+    page.ctx.IndigoAPI = class { static isConfigured() { return true; } onAuthFailure() {} async getDevices() { return []; } };
+    page.ctx.DashUI.message = async name => { asked.push(name); if (name === "evoHomeStatus") return { ok: true, handHolds: [] }; throw new Error("not now"); };
+    page.ctx.DashTile.zone.setStatus = r => got.push(r && r.ok);
+    page.run("bootCommandCentre()");
+    await page.advance(125000);
+    checkEq(what, [asked.filter(n => n === "evoHomeStatus").length, got.length], [want, want]);
 }
 
 console.log("\nfavourites before the first reading, and one that has gone");
