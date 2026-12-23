@@ -13,9 +13,11 @@
 #              written to catch exactly that at dawn, but it was attached to no
 #              trigger until 14-09-2026 and had never once run, so on 27-08 there
 #              was nothing downstream to stop it. This closes that gap.
-# Author:      CliveS & Claude Opus 5; Claude Opus 5.5 (2.0, 2.1, 2.2); Claude Opus 5.6 (2.3, 2.4)
-# Date:        23-12-2026 00:06
-# Version:     2.4
+# Author:      CliveS & Claude Opus 5; Claude Opus 5.5 (2.0, 2.1, 2.2); Claude Opus 5.6 (2.3 to 2.5)
+# Date:        23-12-2026 13:47
+# Version:     2.5
+# v2.5 (23-12-2026) - the living room override is gone, so the sweep asks no other file whether
+#   it may put a room out.
 # v2.4 (23-12-2026) - a lock file dated ahead of now, as after the clock is put back, no
 #   longer holds the sweep up until the clock has caught up with it.
 # v2.3 (22-12-2026) - an OFF the fire's radio could not send is tried again after ten minutes
@@ -189,29 +191,6 @@ import logging
 from datetime import datetime, timedelta
 
 import sys as _sys
-_INCLUDES = "/Library/Application Support/Perceptive Automation/Python3-includes"
-if _INCLUDES not in _sys.path:    # exec()ed every 2 min in one plugin host: never grow its path
-    _sys.path.insert(0, _INCLUDES)
-_override       = None     # fail towards sweeping, never towards a room left lit
-_override_fault = ""       # said by main(). A module that is simply not there is no fault.
-try:
-    import living_room_override as _override
-except Exception as e:     # v2.3: a slip in that file ended the sweep, lamps, fire and all
-    if getattr(e, "name", None) != "living_room_override":
-        _override_fault = (f"living_room_override.py could not be used ({type(e).__name__}: "
-                           f"{e}), so the living room override is not looked at.")
-
-# Script Ticker runs this (since 23-09-2026), and Dashboards does while Script
-# Ticker is stopped. Either plugin host keeps the shared rule module for its
-# whole life, so an edit to it would not be live here until that plugin
-# restarted. Reload it each tick: one small pure-Python file every two minutes.
-if _override is not None and "TICK_MEMORY" in globals():
-    try:
-        import importlib as _importlib
-        _override = _importlib.reload(_override)
-    except Exception as e:
-        _override_fault = (f"living_room_override.py has a fault ({type(e).__name__}: {e}), so "
-                           f"the sweep goes on with the copy it read before.")
 
 # Memory that survives between ticks when either plugin runs this (each
 # passes TICK_MEMORY in); an empty dict when run by hand, which means
@@ -650,33 +629,6 @@ def lamps_have_schedule():
         return str(indigo.variables[VARIABLE_IDS["lamp_schedule"]].value).strip().lower() == "true"
     except Exception:
         return False
-
-
-def override_holds(presence):
-    """True while the living room override is held. A check that fails is no hold (v2.3)."""
-    if _override is None:
-        return False
-    faults = []
-
-    def say(message, level="INFO"):
-        """The shared file's own lines: a change every time, a standing fault once."""
-        if _lvl(level) < logging.WARNING:
-            log(message, level=level)
-            return
-        faults.append(message)
-        warn_once("override:said", message, level=level)
-
-    try:
-        held = _override.holds(indigo, presence, log=say)
-    except Exception as e:
-        warn_once("override:check", f"living_room_override.py could not be used "
-                                    f"({type(e).__name__}: {e}), so the living room override "
-                                    f"is not looked at.", level="ERROR")
-        return False
-    clear_once("override:check")
-    if not faults:
-        clear_once("override:said")
-    return held
 
 
 # ======================================
@@ -1136,10 +1088,6 @@ def main():
         log(f"Skipped this run, because another one started less than "
             f"{DEBOUNCE_SECONDS} seconds ago.")
         return
-    if _override_fault:
-        warn_once("override:file", _override_fault, level="ERROR")
-    else:
-        clear_once("override:file")
 
     now = datetime.now()
     ok, why, deep = night_now(now)
@@ -1218,14 +1166,6 @@ def main():
     for zone_name, zone in ZONES.items():
         unoccupied = verdicts[zone_name]
 
-        # The living room override. Held only while the room reads occupied, so
-        # it lapses by itself — and holds() does the clearing when it does.
-        if zone_name == "living_room" and override_holds(not unoccupied):
-            for k in [k for k in streaks if k.startswith("living_room:")]:
-                streaks.pop(k, None)
-            state["living_room_quiet_since"] = None
-            living_room_quiet_since = None
-            continue
         for device_id in zone["lights"]:
             key = f"{zone_name}:{device_id}"
             is_on, dev, _why = read_light_on(device_id)
@@ -1270,8 +1210,6 @@ def main():
         elif zone_name == "living_room":
             state["living_room_quiet_since"] = None
 
-    # Not held back by the override: it lapses when the room empties, and a room that
-    # cannot be read never does (v2.3).
     assert_fire_off(now, state, living_room_quiet_since, quiet_needed,
                     unreadable="living_room" in _UNREADABLE_ZONES)
 

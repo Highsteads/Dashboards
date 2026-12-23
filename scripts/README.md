@@ -226,6 +226,5 @@ read on for an hour in such a room is put out. The plugin ticks it every two
 minutes.
 
 **Edit the room table before use** — it names this author's rooms, lights and
-presence sensors, the living-room override device, the fire and the variables it
-reads.
+presence sensors, the fire and the variables it reads.
 
