@@ -97,6 +97,14 @@ check(S("Lounge", { 33: { onState: true } }).wet === 1 && !S("Lounge", { 33: { o
       "a wet leak sensor is water found, never movement");
 check(V.words(S("Lounge", { 33: { onState: true } })).startsWith("water found"), "water found leads the words");
 check(S("Lounge", { 32: { onState: true } }).moving, "presence is movement");
+// a presence sensor sees somebody who sits still: the room is occupied, and one for movement says movement (3.110.1)
+check(/^occupied( |,|$)/.test(V.words(S("Lounge", { 32: { onState: true } }))) && S("Lounge", { 32: { onState: true } }).present, "with its own word: " + V.words(S("Lounge", { 32: { onState: true } })));
+check(!S("Kitchen", { 4: { onState: true } }).present && /movement/.test(V.words(S("Kitchen", { 4: { onState: true } }))), "a motion sensor says movement");
+{
+    const both = (a, b) => V.words(V.summarise({ motion: [4, 32] }, devices({ 4: { onState: a }, 32: { onState: b } }), {}));
+    check([both(true, true), both(false, true), both(true, false)].join("|") === "occupied|occupied|movement", "a room with both kinds: the one that is on, presence first: " + both(true, true));
+}
+check(!S("Lounge").moving && !S("Lounge").present, "and nobody there is neither");
 check(S("Lounge", { 32: { errorState: "lost" } }).unread === 1, "a motion sensor that cannot be read is counted as not reading");
 check(!S("Lounge", { 31: { errorState: "x", states: { measuredState: "on" } } }).fire && !S("Lounge", { 31: { enabled: false, states: { measuredState: "on" } } }).fire, "a fire that cannot be read is never counted on");
 check(V.words(S("Lounge", { 31: { name: "Patio Heater", states: { measuredState: "on" } } })).startsWith("Patio Heater on"),
@@ -511,6 +519,8 @@ check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-siz
   check(/fp-dev light on"/.test(draw(lamp(true), pir(false))), "a lamp that is on is filled");
   check(/fp-dev light"/.test(draw(lamp(false), pir(false))), "a lamp that is off is a ring");
   check(/fp-dev motion on"/.test(draw(lamp(false), pir(true))) && /Drive Left Motion: movement/.test(draw(lamp(false), pir(true))), "a sensor seeing movement is filled and says so");
+  const there = on => Object.assign(pir(on), { name: "Hall Presence" });
+  check(/Hall Presence: somebody there/.test(draw(lamp(false), there(true))) && /Hall Presence: nobody seen/.test(draw(lamp(false), there(false))) && /Hall Presence: not reading/.test(draw(lamp(false), there(null))), "and one that senses presence says who is there, not movement");
   check(/fp-dev motion unread"/.test(draw(lamp(false), pir(true, { errorState: "timeout" }))), "a sensor in error is not reading");
   check(!/fp-dev/.test(draw(lamp(true), pir(true, { enabled: false })).replace(/fp-dev light on/, "")), "a disabled device is not drawn");
   check(!/class="fp-mark/.test(draw(lamp(true), pir(true))), "placed devices never take the room text class");

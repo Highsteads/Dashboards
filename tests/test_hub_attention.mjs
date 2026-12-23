@@ -69,6 +69,15 @@ console.log("\neach source speaks in words");
             "Porch PIR and Loft PIR. 20% or under, or the device says so itself.");
     const one = items({ devices: { lowBatt: 1, lowNames: ["Porch PIR"] } });
     checkEq("one low battery is named", one[0].title, "The battery in Porch PIR is running low");
+    // With its figures it says how low, not the rule that put it on the list. battery: the lowest that stood in two days.
+    const low = (...list) => { const l = list.map(([name, battery, now]) => ({ name, battery, now })), [x] = items({ devices: { lowBatt: l.length, lowNames: l.map(i => i.name), lowItems: l } }); return x.detail; };
+    checkEq("how low it is", low(["Porch PIR", 20, 20]), "At 20%. Change it soon.");
+    checkEq("a little back up in the warm is still low", low(["Porch PIR", 14, 18]), "At 18%. Change it soon.");
+    checkEq("one that reads well now was low", low(["Porch PIR", 20, 35]), "It was down to 20% in the last two days, and reads 35% now. Change it soon.");
+    checkEq("no figure, only its own warning", low(["Porch PIR", null, null]), "The device says so itself. Change it soon.");
+    checkEq("nor is a good figure given for one that says it is low", low(["Porch PIR", null, 80]), "The device says so itself. Change it soon.");
+    checkEq("each with its own", low(["Porch PIR", 18, 18], ["Loft PIR", 20, 41], ["Shed PIR", null, null]), "Porch PIR 18%, Loft PIR down to 20% and Shed PIR by its own warning.");
+    checkEq("four are not listed", low(["a", 1, 1], ["b", 2, 2], ["c", 3, 3], ["d", 4, 4]), "20% or under in the last two days, or the device says so itself.");
     const many = items({ devices: { errors: 4, errNames: ["a", "b", "c", "d"] } });
     checkEq("four are counted, not listed", many[0].title, "4 devices are reporting an error");
     checkEq("names that do not match the count are not trusted",

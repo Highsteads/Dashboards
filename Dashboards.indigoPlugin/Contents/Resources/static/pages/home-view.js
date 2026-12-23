@@ -128,7 +128,8 @@
             const nm = named(dev.lowNames, lowBatt);
             out.push({ level: "warn", href: "system-health.html",
                 title: nm && lowBatt === 1 ? `The battery in ${nm[0]} is running low` : `${n(lowBatt, "battery is", "batteries are")} running low`,
-                detail: (nm && lowBatt > 1 ? andJoin(nm) + ". " : "")
+                detail: lowSaid(nm && dev.lowItems, dev.lowPct || 20)
+                    || (nm && lowBatt > 1 ? andJoin(nm) + ". " : "")
                     + `${dev.lowPct || 20}% or under${dev.lowPast === false ? "" : " in the last two days"}, or the device says so itself.` });
         }
         const ins = src.insights;
@@ -138,6 +139,18 @@
                 title: String(i.title || ""), detail: String(i.detail || "") });
         }
         return out;
+    }
+    /* How low, in place of the rule that put them on the list. battery is the
+       lowest figure that stood in the last two days, now the present one: both
+       may be missing where only the device's own warning is known. "" where no
+       figures were given. */
+    function lowSaid(items, under) {
+        if (!items) return "";
+        const pct = v => (finite(v) == null ? null : Math.round(finite(v)));
+        const list = items.map(x => ({ name: x.name, low: pct(x.battery), now: pct(x.now) })).map(x => Object.assign(x, { was: x.low != null && x.now > under, at: x.now == null ? x.low : x.now }));
+        if (list.length > 1) return joinAnd(list.map(x => x.name + (x.low == null ? " by its own warning" : x.was ? " down to " + x.low + "%" : " " + x.at + "%"))) + ".";
+        const x = list[0];
+        return (x.low == null ? "The device says so itself." : x.was ? "It was down to " + x.low + "% in the last two days, and reads " + x.now + "% now." : "At " + x.at + "%.") + " Change it soon.";
     }
     const asRead = (readAt, nowMs) => (readAt > 0 ? Math.min(readAt, nowMs) : nowMs);
     const listOld = (readAt, nowMs) => nowMs - asRead(readAt, nowMs) > LIST_AGE_MS;
@@ -244,13 +257,13 @@
     // Fire-heater chip (v3.22.0). Broadlink RF 1.4.0 reads the plug a fire runs
     // on and sets heavyLoad while the heater draws power. Shown ONLY while a
     // heater runs, like the VPP chip: an always-on "heater off" would be noise
-    // most of the year. heavyLoad goes through asBool because the v2 API can
-    // return the string "False", which is truthy. The link goes to the room
+    // most of the year. The rule for "heats" is the one its row has
+    // (DashTile.fireHeats). The link goes to the room
     // the device is filed under in rooms.json, or the heating page without one.
     function fireHeaterChip(devices, rooms) {
         const on = devices.filter(d => d.enabled !== false
             && String((d.states || {}).measuredState || "").toLowerCase() === "on"
-            && asBool((d.states || {}).heavyLoad));
+            && window.DashTile.fireHeats(d) === true);
         if (!on.length) return null;
         const roomOf = id => {
             for (const [name, r] of Object.entries((rooms && rooms.rooms) || {})) {
@@ -270,6 +283,25 @@
         return { href, text: `${label} heater on${watts}` };
     }
 
+    /* What one of the cameras' own sensors tells of, by its name: { kind:
+       "person", "vehicle" or "", bell: somebody pressed the button, camera }.
+       A tripwire at the doorbell is no press, and a bell may have another
+       name. The camera goes by the name it has here (config.js, by address);
+       a recorder has one address for many, and there each has its sensor's. */
+    const SEEN_KIND = /\s*\b(person|human|vehicle)\b.*$/i;
+    function sighting(devices, names) {
+        const own = d => String(d.name || "").replace(SEEN_KIND, "").trim(), at = {};
+        (devices || []).forEach(d => {
+            if (d && d.deviceTypeId === "dahuaDetection" && SEEN_KIND.test(d.name || "")) (at[d.address] = at[d.address] || new Set()).add(own(d).toLowerCase());
+        });
+        return d => {
+            const n = String(d.name || ""), k = (SEEN_KIND.exec(n) || [])[1], several = at[d.address] && at[d.address].size > 1;
+            return { kind: !k ? "" : /vehicle/i.test(k) ? "vehicle" : "person",
+                     bell: !k && (/\bpress(ed)?$/i.test(n.trim()) || (/doorbell/i.test(n) && !/\b(tripwire|intrusion)\b/i.test(n))),
+                     camera: ((!several && (names || {})[d.address]) || own(d) || "Camera").replace(/\s+camera$/i, "") };
+        };
+    }
+
     /* ── small words ───────────────────────────────────────────────── */
     const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
     const numberWord = n => (n >= 0 && n < WORDS.length ? WORDS[n] : String(n));
@@ -280,7 +312,8 @@
         const at = t.lastIndexOf(" ", most - 1);
         return t.slice(0, at > most / 2 ? at : most - 1).replace(/[\s,;:.'"(\u2013\u2014-]+$/, "") + "\u2026";
     }
-    const cap = s => { s = String(s || ""); return s.charAt(0).toUpperCase() + s.slice(1); };
+    // A name that begins with a small letter on purpose, "iMac", keeps it.
+    const cap = s => { s = String(s || ""); return /^[a-z][A-Z]/.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1); };
     const joinAnd = l => (l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " and " + l[l.length - 1]);
     const finite = v => (v == null || v === "" || typeof v === "boolean" || !isFinite(Number(v)) ? null : Number(v));
     const deg = (v, places) => window.DashUI.deg(v, places);
@@ -624,7 +657,8 @@
                        away: away.length, awayNames: away.map(d => String(d.name || "")), awayGrave: away.some(d => lost(d) || grave(d)),
                        lowBatt: low.length, lowPct: src.battery && src.battery.threshold,
                        lowPast: !(src.battery && src.battery.history === false),
-                       lowNames: low.map(x => String(x.name || "")) };
+                       lowNames: low.map(x => String(x.name || "")),
+                       lowItems: low.every(x => "battery" in x) ? low.map(x => ({ name: String(x.name || ""), battery: x.battery, now: x.now })) : null };
         }
         // F-009: an insights reply worked out long ago is neither listed nor
         // called checked; the page asks again.
@@ -663,7 +697,7 @@
         const notes = [];
         if (checked.length) notes.push((items.length ? "Checked " : "Nothing out of the ordinary in ") + joinAnd(checked) + ".");
         if (unchecked.length) notes.push("Not checked just now: " + joinAnd(unchecked.map(u => u.name)) + ".");
-        const quiet = quietWords((src.quiet || []).filter(d => !named.has(Number(d.id)) && !listed.has(Number(d.id))));
+        const quiet = quietWords((src.quiet || []).filter(d => !d.byDesign && !named.has(Number(d.id)) && !listed.has(Number(d.id))));
         if (quiet) notes.push(quiet);
         const n = items.length;
         const others = !n ? "" : n + (named.size ? " other" : "") + (n === 1 ? " thing" : " things") + " to look at";
@@ -674,15 +708,16 @@
                                      href: "nightcheck.html", level: "bad", kind: "open" }));
         return { items: rows.concat(items), count: n, pill, tone, notes, unchecked: unchecked.map(u => u.key), askAgain };
     }
-    /* A room's card says a device is not answering where its plugin raises no
-       error (told to say nothing when it is unplugged, say): not counted as a
-       thing to look at, but the list owns up to it. */
+    /* A device that does not answer, though its plugin raises no error (told to
+       say nothing when it is unplugged, say): not counted as a thing to look at,
+       but the list owns up to it. battery: the usual reason does not hold for
+       one that no switch on a wall can turn off. */
     function quietWords(quiet) {
         if (!quiet.length) return "";
-        const names = quiet.slice(0, OPEN_NAMED).map(d => inSentence(d.name));
+        const names = quiet.slice(0, OPEN_NAMED).map(d => inSentence(d.name)), many = quiet.length > 1 || window.DashTile.words.isAre(quiet[0].name) === "are";
         if (quiet.length > OPEN_NAMED) names.push(numberWord(quiet.length - OPEN_NAMED) + " more");
-        return cap(joinAnd(names)) + (quiet.length === 1 ? " is not answering, which its plugin does not count as a fault."
-                                                        : " are not answering, which their plugins do not count as faults.");
+        return cap(joinAnd(names)) + (many ? " are" : " is") + " not answering."
+            + (quiet.some(d => d.battery) ? "" : (many ? " They" : " It") + " may be switched off at the wall.");
     }
     function kindOf(i) {
         const byPage = { "system-health.html": /battery|batteries/i.test(i.title) ? "battery" : "error",
@@ -764,15 +799,16 @@
 
     /* ── today's money ─────────────────────────────────────────────── */
     /* opts: {statusAtMs, readAtMs, available}. The headline is the Energy page's figure.
-       Paid is import less export, as that page shows them; the standing
-       charge is the same either way and is in neither. */
+       Paid is import less export, as that page shows them, and once something
+       has been sold it is not called paid: two other pages use that word for the
+       import alone. The standing charge is the same either way and is in neither. */
     function money(status, nowMs, opts) {
         opts = opts || {};
         if (opts.available === false) return null;
         const st = fresh(status, opts.statusAtMs, nowMs);
         const econ = (st && st.economics && st.economics.today) || null;
         const out = { title: "Better off today", value: null, figure: "\u2014", good: false, paid: null, gridAlone: null,
-                      paidText: "", gridAloneText: "", bars: null, line: "", held: "", why: "", href: "cost.html" };
+                      paidText: "", paidLabel: "Paid", gridAloneText: "", bars: null, line: "", held: "", why: "", href: "cost.html" };
         if (!econ) {
             out.line = out.why = st ? "Today's figures are not ready yet."
                 : listOld(opts.readAtMs, nowMs) ? "No reading since " + sinceWords(opts.readAtMs, nowMs) + "." : cap(silentPlugin()) + ".";
@@ -798,9 +834,10 @@
             const max = Math.max(paid, alone, 0.01);
             out.bars = { paid: paid > 0 ? Math.max(2, Math.round(paid / max * 100)) : 0,
                          gridAlone: Math.max(0, Math.round(alone / max * 100)) };
-            out.line = Number(paid.toFixed(2)) < 0
-                ? out.paidText + " earned, where the grid alone would have cost " + out.gridAloneText + "."
-                : "Paid " + out.paidText + ". The grid alone would have cost " + out.gridAloneText + ".";
+            const earned = paid < 0, sold = exp >= 0.005;       // a penny's worth
+            out.paidLabel = earned ? "Earned" : sold ? "After sales" : "Paid";
+            out.line = earned ? out.paidText + " earned, where the grid alone would have cost " + out.gridAloneText + "."
+                : (sold ? out.paidText + " after what was sold" : "Paid " + out.paidText) + ". The grid alone would have cost " + out.gridAloneText + ".";
         }
         // The two bars differ from the headline by what the battery holds. The
         // Money page says it in full; here it is one short line: `why` beside
@@ -930,7 +967,7 @@
     }
 
     /* ── rooms ─────────────────────────────────────────────────────── */
-    const OUTDOOR = /\b(drive(way)?|garden|patio|yard|porch|outside|outdoors?|terrace|balcony|deck|lawn)\b/i;
+    const outdoor = name => window.DashTile.outdoor(name);
     const UNHEATED = /\b(garage|shed|loft|attic|workshop|greenhouse|cellar|outbuilding|car ?port)\b/i;
     const SECTIONS = ["lights", "motion", "radiators", "windows", "sensors", "switches", "fire", "doors",
                       "cameras", "plugs", "appliances", "tv"];
@@ -939,6 +976,7 @@
     const roomRank = n => { const i = FIRST_ROOMS.indexOf(String(n).toLowerCase()); return i < 0 ? FIRST_ROOMS.length : i; };
     const roomOrder = (a, b) => (roomRank(a) - roomRank(b)) || a.localeCompare(b);
 
+    const A_LAMP = /\b(light|lamp|lantern|bulb|spot|spotlight|floodlight|chandelier|strip|led)s?\b/i;
     function lightNames(def, byId, roomName) {
         const openLoop = new Set(def.openLoop || []);
         return (def.lights || []).filter(id => !openLoop.has(id)).map(id => byId[id])
@@ -952,8 +990,9 @@
     function lightsText(s, def, byId, name, outside) {
         const n = s.lightsOn;
         if (outside) {
-            const names = lightNames(def, byId, name);
-            if (names.length === n && n <= 2) return cap(joinAnd(names)) + (n === 1 ? " light on" : " lights on");
+            // "Porch and drive lights on", but "Lamp on": a name that says what it is needs no word for it.
+            const names = lightNames(def, byId, name), told = names.filter(x => A_LAMP.test(x)).length;
+            if (names.length === n && n <= 2) return cap(joinAnd(told && told < n ? names.map(x => (A_LAMP.test(x) ? x : x + " light")) : names)) + (told ? " on" : n === 1 ? " light on" : " lights on");
         }
         return n + (n === 1 ? " light on" : " lights on");
     }
@@ -969,20 +1008,61 @@
         const n = String(device || "").trim(), own = n.toLowerCase().startsWith(room.toLowerCase() + " ") ? n.slice(room.length + 1) : n;
         return cap(own.replace(/\s+plug$/i, "").trim() || own);
     }
+    /* The same in a line of words: "dehumidifier", "Samsung TV", "Alex's lamp". */
+    const inWords = (thing, room) => window.DashTile.words.said(bare(thing, room)).replace(/^the\s+/i, "");
+    /* A plug that is on is news only while its machine is at work. Most stand on
+       all day: a socket with nothing in it, a microwave showing its clock, a
+       freezer, a TV on standby. A lit lamp may take 4 watts, so a plug named for
+       one counts from a single watt. One that measures nothing can only say that
+       it is on, and one that its own setting holds on does not even say that
+       much. A minus figure is a plug that feeds power in: that is at work too. */
+    const PLUG_BUSY_W = 10, LAMP_LIT_W = 1;
+    function plugBusy(d, nowMs) {
+        const T = window.DashTile, w = T.watts(d);
+        if (T.isLock(d) || T.mustStayOn(d) || T.keepsCold(d.name)) return false;
+        return w == null ? !T.lockedOn(d) : Math.abs(w) >= (A_LAMP.test(d.name || "") ? LAMP_LIT_W : PLUG_BUSY_W) && T.playing([d], nowMs).length > 0;
+    }
+    /* "dehumidifier on", "2 plugs in use". Counted too where the name says only
+       that it is a plug, which one, or whose; where it stands is no name either:
+       "front left plug on", never "window on". */
+    const NO_NAME = /^((smart|multi|power|extension|plug|socket|no|number|[a-z]|\d+)s?([ -]|$))+$/i;
+    const WHERE = /^((left|right|front|back|rear|side|hand|middle|centre|top|bottom|upper|lower|main|spare|other|corner|wall|floor|window|door|desk|table|sofa|bed|bedside|shelf|worktop|counter|cupboard|wardrobe|loft|shed|garage|garden|patio|porch|drive|outside|outdoor)([ -]|$))+$|['\u2019]s$/i;
+    function plugsSaid(busy, room) {
+        const w = busy.map(d => window.DashTile.watts(d)), n = busy.length, uses = w.some(x => x != null) && !w.some(x => x < 0), name = inWords(busy[0].name, room);
+        if (n > 1) return n + (uses ? " plugs in use" : " plugs on");
+        if (!uses || NO_NAME.test(name)) return "1 plug on";
+        return name + (WHERE.test(name) ? " plug on" : " on");
+    }
+    /* The plugs of what the card says is on already, a fire or a lamp: it would
+       read "Fire on, fire on". Known by the thing's own settings (config.js
+       poweredBy), or by its name with "plug" after it. Of one known only by
+       what was last sent to it (openLoop) the card says nothing, and then its
+       plug is what tells that it is on. */
+    function saidAlready(def, byId, nowMs) {
+        const T = window.DashTile, by = (window.INDIGO_CONFIG || {}).poweredBy || {}, ids = new Set(), names = new Set(), sent = new Set((def.openLoop || []).map(Number));
+        (def.lights || []).concat(def.fire || []).map(id => byId[id]).forEach(d => {
+            if (!d || T.unknownReason(d, nowMs)) return;
+            const measured = String((d.states || {}).measuredState || "").toLowerCase();
+            if (measured ? measured !== "on" : sent.has(Number(d.id)) || T.state(d.onState) !== true) return;
+            if (by[d.id]) ids.add(Number(by[d.id]));
+            names.add(String(d.name || "").trim().toLowerCase());
+        });
+        return d => ids.has(Number(d.id)) || names.has(String(T.words.plugless(d.name) || "").toLowerCase());
+    }
     function roomOne(name, def, byId, opts) {
         const FP = window.FloorPlanView, T = window.DashTile;
         const o = { room: name, notRoomTemp: opts.notRoomTemp || [], now: opts.nowMs };
         const s = FP.summarise(def, byId, o);
         const airs = FP.airSources(def, byId, o), rt = airs.rt;
-        const outside = OUTDOOR.test(name);
+        const outside = outdoor(name);
         const radiators = (def.radiators || []).length > 0;
         const plugs = (def.plugs || []).map(id => byId[id]).filter(d => d && d.enabled !== false);
         const now = opts.nowMs, runs = d => !T.unknownReason(d, now) && T.state(d.onState) === true;
-        const plugsOn = plugs.filter(runs).length;
+        const already = saidAlready(def, byId, now), plugsBusy = plugs.filter(d => runs(d) && plugBusy(d, now) && !already(d));
         const fansOn = (def.lights || []).concat(def.switches || []).map(id => byId[id]).filter(d => d && d.enabled !== false && FP.isFan(d) && runs(d)).length;
         // What cannot be read. A plug that is off with its machine is as it is
         // meant to be: the room's own page says so, and it is no news here.
-        const deadPlugs = plugs.filter(d => T.unknownReason(d, now) && !T.isLock(d) && !T.withMachine(T.quiet(d, now), T.mustStayOn(d)) && !s.mute.some(x => x.d === d));
+        const deadPlugs = plugs.filter(d => T.unknownReason(d, now) && !T.isLock(d) && !T.withMachine(T.quiet(d, now), T.mustStayOn(d), d.name) && !s.mute.some(x => x.d === d));
         // One that answers and has sent no figure yet is not one of them.
         const blank = s.mute.filter(x => !x.sure && x.blank && !T.quiet(x.d, now));
         const mute = s.mute.filter(x => !blank.includes(x)).concat(deadPlugs.map(d => ({ d })));
@@ -1008,7 +1088,8 @@
         const counts = s.open.map((n, i) => doorOf(s.openIds[i]) || !inside(s.openIds[i]));
         const within = s.open.filter((n, i) => !counts[i]), outward = s.open.filter((n, i) => counts[i]);
         const states = [];
-        const add = (text, tone) => states.push({ text, tone: tone || "" });
+        // low: the same further on in a line, where a name keeps the capital it has.
+        const add = (text, tone, low) => states.push({ text, tone: tone || "", low: low || lower(text) });
         if (s.wet) add("Water found", "bad");
         if (outward.length) add(openText(outward), "bad");
         if (s.unlocked.length) add(s.unlocked.length === 1 ? "Door unlocked" : s.unlocked.length + " doors unlocked", "bad");
@@ -1022,27 +1103,30 @@
             : joinAnd(parts.map(p => p.text)) + " at radiators";
         const partDead = !!parts && s.parts.some(p => p.temp == null && !p.blank);
         if (partDead) add(cap(partsText), "bad");
-        if (s.fire) add(/fire/i.test(s.fire) ? "Fire on" : s.fire + " on", "on");
+        // Beside a temperature "fire on" reads as warmth: where the fire says whether its heater runs, so does the card.
+        if (s.fire) add(!/fire/i.test(s.fire) ? s.fire + " on" : s.fireHeats == null ? "Fire on" : s.fireHeats ? "Fire heater on" : "Flames on", "on");
         if (s.lightsOn) add(lightsText(s, def, byId, name, outside), "on");
         if (fansOn) add(fansOn === 1 ? "Fan on" : fansOn + " fans on", "on");
         if (mute.length && !loud) add(silentText);
         if (blank.length && !mute.length && !rt) add("No temperature reading");
         if (s.heating) add("Heating");
         if (s.cooling) add("Cooling");
-        if (s.moving) add("Movement");
+        if (s.moving) add(s.present ? "Occupied" : "Movement");
         if (within.length && !outward.length) add(openText(within, true));
-        if (plugsOn) add(plugsOn === 1 ? "1 plug on" : plugsOn + " plugs on", "on");
+        if (plugsBusy.length) { const said = plugsSaid(plugsBusy, name); add(cap(said), "on", said); }
         if (parts && !partDead) add(partsText);
         const sensed = (def.motion || []).length || (def.sensors || []).length || (def.windows || []).length;
         // Nothing else to say: what the grey of the figure beside it means, or
-        // what else is on. Only then that nothing is.
+        // what else is on. Only then that nothing is, and never "all off" over a
+        // plug that is on and does nothing.
         const from = s.temp != null && rt ? rt.from : "";
         const saysRadiator = !states.length && from === "radiator";
         const tv = s.playing.find(d => !T.makesSound(d.name));
-        const going = tv ? bare(tv.name, name) + " on" : s.playing.length ? "Sound on" : s.running.length ? cap(s.running[0]) + " running"
-            : s.switchesOn.length > 1 ? s.switchesOn.length + " switches on" : s.switchesOn.length ? cap(s.switchesOn[0]) + " on" : "";
+        const going = tv ? inWords(tv.name, name) + " on" : s.playing.length ? "sound on" : s.running.length ? inWords(s.running[0], "") + " running"
+            : s.switchesOn.length > 1 ? s.switchesOn.length + " switches on" : s.switchesOn.length ? s.switchesOn[0] + " on" : "";
         if (saysRadiator) add("At radiator");
-        else if (!states.length) add(going || (sensed && !outside ? "Quiet" : "All off"), going ? "on" : "");
+        else if (!states.length && going) add(cap(going), "on", going);
+        else if (!states.length) add((sensed && !outside) || plugs.some(runs) ? "Quiet" : "All off");
         // The first two, what is on before what is not, so that the mark at the
         // front of the line stands beside the thing it means.
         const rank = x => (x.tone === "bad" ? 0 : x.tone === "on" ? 1 : 2);
@@ -1052,26 +1136,28 @@
             temp: s.temp, tempText: s.temp == null ? "" : deg(s.temp) + "\u00b0", tempFrom: from,
             marked: from === "radiator", saysRadiator, atRadiators: parts, outside,
             unheated: UNHEATED.test(name) && !radiators, wet: !!s.wet,
-            states: shown.map((x, i) => ({ text: i ? lower(x.text) : x.text, tone: x.tone })), fault: states.some(x => x.tone === "bad"),
+            states: shown.map((x, i) => ({ text: i ? x.low : x.text, tone: x.tone, low: x.low })), fault: states.some(x => x.tone === "bad"),
             // Something is on, marked once at the front of the line; a fault
             // is the first thing said, in its own colour, and takes no mark.
             on: shown.some(x => x.tone === "on") && shown[0].tone !== "bad",
-            say: shown.map((x, i) => (i ? lower(x.text) : x.text)).join(", "),
-            quiet: quiet.map(d => ({ id: d.id, name: d.name, red: mute.some(x => x.d === d && !canWait(x)) })),
+            say: shown.map((x, i) => (i ? x.low : x.text)).join(", "),
+            // byDesign: a plug that is off with its machine, which is no news anywhere. Never a freezer's.
+            quiet: quiet.map(d => ({ id: d.id, name: d.name, red: mute.some(x => x.d === d && !canWait(x)), battery: T.isContact(d) || ["battery", "trvBattery", "batteryLevel", "batteryLow"].some(k => (d.states || {})[k] != null),
+                                     byDesign: plugs.includes(d) && T.withMachine(T.quiet(d, now), T.mustStayOn(d), d.name) })),
         };
     }
     const lower = s => (/^[A-Z][a-z]/.test(s) || /^A /.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 
     /* The line on a favourite that opens a room: how warm it is, then the
        first thing its own card says that is worth a word beside that. A count
-       of plugs left on, or that nothing is, is said only where there is no
+       of plugs, or that nothing is on, is said only where there is no
        temperature to give. */
     function roomLine(r) {
         if (!r) return { text: "", bad: false };
         if (r.saysRadiator) return { text: r.tempText + " at radiator", bad: false };
-        const news = r.states.find(x => !/^(quiet|all off|\d+ plugs? on)$/i.test(x.text));
+        const news = r.states.find(x => !/^(quiet|all off|\d+ plugs? on|\d+ plugs in use)$/i.test(x.text));
         const said = news || (r.tempText ? null : r.states[0]);
-        const words = !said ? "" : r.tempText ? lower(said.text) : cap(said.text);
+        const words = !said ? "" : r.tempText ? said.low || lower(said.text) : cap(said.text);
         return { text: [r.tempText, words].filter(Boolean).join(", "), bad: !!(news && news.tone === "bad") };
     }
 
@@ -1093,7 +1179,7 @@
        in, one link out. `also` is a quiet line under the rest, which only
        Every room has a place for. */
     // "Front door and garage lights on", "18° and 19° at radiators": the last word is not left on a line alone.
-    const keepOn = text => text.replace(/\b(\d+) (?=[a-z]+ on$)/, "$1\u00a0").replace(/ (on|radiators)$/, "\u00a0$1");
+    const keepOn = text => text.replace(/\b(\d+) (?=[a-z]+ (on|in use)$)/, "$1\u00a0").replace(/ in use$/, "\u00a0in\u00a0use").replace(/ (on|radiators)$/, "\u00a0$1");
     function roomTile(r, also) {
         const esc = window.DashUI.esc;
         // Each thing said is kept whole where the line turns, the dot with the first.
@@ -1176,31 +1262,23 @@
         return "";
     }
     /* One line for the next round of changes: those within four hours of the
-       first, so a morning's warm-up reads as one thing. What comes next in a
-       room is the shared radiator card's to say (DashTile.zone.meant). Home had
-       a rule of its own until 3.110.0, which passed over every change before a
-       radiator's override ends. The heating controller holds each radiator that
-       way for an hour or two at a time and changes it on the timetable all the
-       same, so at midday six rooms of twelve were given a later change.
-       A room can change twice within the four hours, at 7pm and at 10pm, so
-       every change counts and not only each room's first: the line gave 9pm as
-       the last while Heating listed two more at 10pm. */
+       first, so a morning's warm-up reads as one thing. Which they are is the
+       Heating page's own list (DashTile.zone.changes). Home had a rule of its
+       own until 3.110.0, which passed over every change before a radiator's
+       override ends, and a list of its own until 3.110.1. A room can change
+       twice within the four hours, at 7pm and at 10pm, so every change counts
+       and not only each room's first. */
     function heatingLine(devices, roomsJson, nowMs, add) {
         const Z = window.DashTile.zone;
-        const changes = [];
-        for (const d of heatingZones(devices, roomsJson)) {
-            if (Z.notLive(d) || Z.stale(d, nowMs)) continue;
-            const m = Z.meant(d, nowMs);
-            let c = m && m.next;
-            // A hold that ends on the figure it held changes nothing.
-            if (c && c.temp === m.temp) c = Z.after(d, c.atMs);
+        const changes = [], zones = heatingZones(devices, roomsJson);
+        let off = 0;
+        for (const d of zones) {
             const name = String(d.name || "").replace(/\s+(Radiator|Thermostat)$/i, ""), room = roomOfDevice(roomsJson, d.id) || name;
-            while (c && c.temp != null && isFinite(c.temp) && c.atMs > nowMs && c.atMs <= nowMs + 2 * DAY_MS) {
-                changes.push({ atMs: c.atMs, temp: c.temp, name, room });
-                const then = Z.after(d, c.atMs);
-                c = then && then.atMs > c.atMs ? then : null;
+            for (const c of Z.changes(d, nowMs, nowMs + 2 * DAY_MS)) {
+                if (c.off) off = c.atMs; else changes.push({ atMs: c.atMs, temp: c.temp, name, room });
             }
         }
+        if (off) add(off, "The heating goes off for the summer.", { href: "heating.html" });
         if (!changes.length) return;
         changes.sort((a, b) => a.atMs - b.atMs || a.name.localeCompare(b.name));
         const first = changes[0].atMs;
@@ -1211,6 +1289,9 @@
             when: clockAt(at), text: joinAnd(list.map(c => c.name + " " + deg(c.temp, Number.isInteger(c.temp) ? 0 : 1) + "\u00b0")) }));
         const names = new Set(group.map(c => c.room));
         const last = group[group.length - 1].atMs;
+        // On a mild day it goes for a degree or two less than its timetable says.
+        const note = Z.weatherNote(zones, nowMs, last);
+        if (note) detail.push({ when: "", text: note });
         const where = names.size === 1 ? "the " + [...names][0] : names.size + " rooms";
         add(first, "Heating changes in " + where + (last === first ? "" : " by " + clockAt(last)) + ".",
             { detail, href: "heating.html" });
@@ -1362,7 +1443,7 @@
 
     const API = {
         answer, waterFirst, over, things, battery, money, coming, rooms, roomLine, power, weather, event,
-        inRoom, roomOrder, roomTile, keepOn, unopened,
+        inRoom, roomOrder, roomTile, keepOn, unopened, outdoor, sighting,
         heatingZones, peopleAt, sinceWords, atWords,
         // moved from index.html
         attentionItems, attentionUnchecked, ATT_MAX_AGE_MS, ATT_NAMES, SIGEN_API_STALE_MS, SIGEN_DEVICE_STALE_MS,

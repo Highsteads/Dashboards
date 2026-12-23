@@ -28,22 +28,26 @@ left out.
 **The rooms.** A row of all the rooms, the one you are in solid blue. Press another to go to it. On a phone the
 row moves sideways under your finger. On a wider screen it wraps.
 
-**The sentence.** How warm the room is, then what is on: "18.6° in here. Two lights and the TV are on." When
-something needs you, that comes instead: "A window is open in here and it is 12.4°.", "Water found.", or "17.5°
-in here. Two things are not answering." A room that nothing measures starts with what is on.
+**The sentence.** How warm the room is, then what is on: "18.6° in here. Two lights and the TV are on." A TV
+counts as on when its plug says that it draws 20 watts or more, or measures nothing. When something needs you,
+that comes instead: "A window is open in here and it is 12.4°.", "Water found.", or "17.5° in here. Two things
+are not answering." A room that nothing measures starts with what is on.
 
-The line under it has the rest: the humidity, the heating while it is on, whether the windows and doors are shut,
-and whether anybody is moving. It ends with where the temperature came from, unless the line is long already. On
-a phone it leaves that out when a sensor of the room's own gave it and there is something else to say. The
-temperature is from the best thing in the room that measures the air: a temperature sensor, else a presence
-sensor that has its temperature sampling switched on, with the average where there are several, else the
-thermostat on the wall, or the radiator's valve, which often reads a degree or so low. Two or more of these are
-never averaged, as they sit in different places, so the line gives each of them. A device that is off, in error
-or not heard from is never used.
+The line under it has the rest: the humidity, the heating while it is on, whether the windows and doors are
+shut, and whether anybody is there. A presence sensor gives "somebody in the room" or "nobody seen", and a
+motion sensor or a camera gives "movement now" or "no movement". Where a room has both kinds, the one that sees
+something speaks, and the presence sensor first. The line ends with where the temperature came from, unless the
+line is long already. On a phone it leaves that out when a sensor of the room's own gave it and there is
+something else to say. The temperature is from the best thing in the room that measures the air: a temperature
+sensor, else a presence sensor that has its temperature sampling switched on, with the average where there are
+several, else the thermostat on the wall, or the radiator's valve, which often reads a degree or so low. Two or
+more of these are never averaged, as they sit in different places, so the line gives each of them. A device that
+is off, in error or not heard from is never used.
 
-**One button for the lights.** Where a room has two lights or more. It says **All lights off** when any is on and
-**All on** when none is. A fire among the lights goes with them, and then it says **All lamps and fire off**.
-With a fan among them it says **All off**. On a tablet the button stands beside the line under the sentence.
+**One button for the lights.** Where a room has two lights or more. It says **All lights off** when any is on
+and **All on** when none is. A fire among the lights goes with them, and then it says **All lamps and fire
+off**. A fan among the lights is left as it is, on or off, and has its own switch. On a tablet the button stands
+beside the line under the sentence.
 
 **Lights.** Each with what it is doing, "On at 40%" or "On, using 35 W", and its switch. One that dims has a
 slider under it. One that changes colour has **Warm white**, **Movie** and **More colours**, which opens the sheet
@@ -72,26 +76,34 @@ switch. If that door is one of your favourites, **Door button** goes to it on Ho
 never called shut. Once you have chosen on [Night check](nightcheck.md) which windows and doors count, one that
 does not count, such as a door between two rooms, may stand open without being red.
 
-**TV and sound.** Each with its switch and what it is using. Two or more have one button for all of them,
-**All off** or **All on**. If some of them do not do as they were told, it says so: "3 of 5 went off".
+**TV and sound.** Each with its switch and what it is using. A TV that draws less than 20 watts is "On standby":
+its plug is on, and the TV is not. A speaker draws much the same whether it plays or not, so while the TV is on
+standby or off, the sentence at the top does not say that the sound is on. Two or more have one button for all
+of them, **All off** or **All on**. If some of them do not do as they were told, it says so: "3 of 5 went off".
+A plug among the room's other plugs stands here as well when its name says that it is a TV's and it measures its
+power.
 
 **Appliances.** A washing machine or a dryer says "Running", "Door open" or "Idle", what it is using, and how
 its last cycle went. One that is switched off at the wall reads "Off since 2:04pm yesterday. Normal when the
 machine is off." A fridge or freezer watched by Appliance Monitor has its verdict instead, and a sentence that
 sets it beside its usual. If its plug does not answer it is in red, as nobody can then tell that it is cold.
 
-**Plugs**, and other switches such as one for floor heating. Each has its switch, with no button for all of them,
-as a freezer or a router could be on one. A fan with speeds is here as well, with its switch, unless you have put
-it elsewhere on the Settings page. What [must stay on](settings.md#must-stay-on), such as a freezer, says so and
-has no switch.
+**Plugs**, and other switches such as one for floor heating. Each has its switch, with no button for all of
+them, as a freezer or a router could be on one. A fan with speeds is here as well, with its switch, unless you
+have put it elsewhere on the Settings page. What [must stay on](settings.md#must-stay-on), such as a freezer,
+says so and has no switch. A plug that its own setting holds on, as a Zigbee plug in its metering-only mode is,
+says "Stays on" where its switch would be.
 
-**Sensors.** What each sees ("Movement", "No movement", "Dry", "Wet") and its battery, with its temperature and
-humidity at the right. A battery at 20% or less is in red with "Change it soon". A sensor that has been silent
-for more than three hours says when it was last heard, "No movement. Heard 5 hours ago", and its temperature is
-left out. That is no fault, as it may have had nothing to report. One that is there for its temperature is in red
-once it is that old: "Not heard from since 7am". With more than six sensors in a room, or more than six windows
-and doors, those that are well become one line, and **Show them** opens it. One that is open, not answering or
-low on battery stays in sight, and so does a door with a button.
+**Sensors.** What each sees and its battery, with its temperature and humidity at the right. A presence sensor
+sees somebody who sits still or sleeps, so it says "Somebody there" or "Nobody seen". A motion sensor and a
+camera say "Movement" or "No movement", and a leak sensor "Wet" or "Dry". A sensor counts as a presence sensor
+when its name in Indigo has the word presence or occupancy in it, and not motion, movement or PIR. A battery at
+20% or less is in red with "Change it soon". A sensor that has been silent for more than three hours says when
+it was last heard, "Nobody seen. Heard 5 hours ago", and its temperature is left out. That is no fault, as it
+may have had nothing to report. One that is there for its temperature is in red once it is that old: "Not heard
+from since 7am". With more than six sensors in a room, or more than six windows and doors, those that are well
+become one line, and **Show them** opens it. One that is open, not answering or low on battery stays in sight,
+and so does a door with a button.
 
 **Camera.** Every camera that names this room, as a still that fades into the next. Press one and the Cameras
 page opens with that camera large, and live when the connection allows it. Two or more stand side by side under
@@ -128,13 +140,13 @@ record** are folded under them. Press **Close**, or beside the sheet, to go back
 |---|---|
 | Which things are in the room | `rooms.json`, written by the plugin from Indigo's device folders and names, and each room's own settings on the Settings page |
 | What they are doing, and the radiators' timetable | the device list that every page shares |
-| A boost, and a change made by hand | the plugin's `evoHomeStatus`, where the EvoHomeControl plugin runs the heating |
+| A boost, a change made by hand and the reason for a setting | the plugin's `evoHomeStatus`, where the EvoHomeControl plugin runs the heating |
 | Which windows and doors count | your choice on Night check |
 | Warm white and Movie | `config.js`, written by the plugin |
 
 ## Refresh
 
-Every 3 seconds. A boost and a change made by hand are asked for every 15 seconds. A camera's picture is asked for
+Every 3 seconds. A boost, a change made by hand and the reasons are asked for every 15 seconds. A camera's picture is asked for
 every 2 seconds at home, every 3 away from it and every 15 through the Indigo reflector, and fetched only when it
 has changed. If you change what is in a room on the Settings page, a page that is open takes it over within a
 minute.

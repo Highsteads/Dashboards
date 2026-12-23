@@ -83,3 +83,34 @@ assert.equal(own(zone({temperatureInput1:17.45},{setpointHeat:null})),'The Hall 
 assert.equal(own({id:2,name:'Floor',enabled:true,errorState:'',setpointHeat:null,states:{temperature:14,setpointHeat:null}}),'The Floor reads 14.0°.','no time given: no age, not called old');
 
 console.log('Heating history: sparse transitions, missing values, outages, both clock changes and the sentence of the same numbers passed.');
+
+// A floor thermostat keeps no record of heating, but does of being switched on and
+// off (23-12-2026): "Whether it was heating is not known" stood beside a floor that
+// had been on from 6am until 9:19am.
+const mode=(...q)=>day({setpointheat:[p(start-60,14)],hvacheaterison:[],hvacoperationmode:q.map(([t,v])=>p(t,v))});
+const floorSays=(v,range=24)=>words(v,range,'at the floor',false).replace(/^.*? hours\. |^.*? days\. /,'');
+assert.equal(floorSays(mode([start-60,0],[end-6*3600,1],[end-2.75*3600,0])),'It was switched on from 6am to 9:15am.','what one that is off is set to warms nothing');
+assert.equal(floorSays(mode([start-60,0],[end-3600,1])),'It has been switched on since 11am. It has been set to 14° all that time.');
+assert.equal(floorSays(mode([start-60,1],[start+3600,0],[end-3600,1])),'It was switched on from noon to 1pm yesterday, and has been since 11am. It has been set to 14° all that time.');
+assert.equal(floorSays(mode([start-60,0])),'It was switched off all that time.');
+assert.equal(floorSays(mode([start-60,1])),'It was switched on all that time. It has been set to 14° all that time.');
+assert.equal(floorSays(mode([start-60,1],[start+3600,0],[end-3600,1],[end-1800,0])),'It was switched on from noon to 1pm yesterday and from 11am to 11:30am.');
+assert.equal(floorSays(mode([start-60,0],[start+3600,1],[start+7200,0],[start+10800,1],[start+14400,0],[start+18000,1],[start+21600,0])),'It was switched on 3 times, for 3 hours in all.');
+assert.equal(floorSays(mode()),'Whether it was heating is not known. It has been set to 14° all that time.','one that says neither');
+assert.equal(floorSays(mode([start+60,1],[start+3600,0])),'Whether it was heating is not known. It has been set to 14° all that time.','nor is a day of which only a part is known');
+assert.equal(words(day({hvacoperationmode:[p(start-60,1)]})),words(day()),'one that keeps a record of heating goes by that');
+assert.equal(JSON.stringify(H.strip([[10,20],[30,40]],0,40)),JSON.stringify([{word:'Off',from:0,to:10},{word:'On',from:10,to:20},{word:'Off',from:20,to:30},{word:'On',from:30,to:40}]),'the strip under its chart has no gap');
+assert.equal(JSON.stringify([H.strip([],0,40),H.strip([[0,40]],0,40)]),JSON.stringify([[{word:'Off',from:0,to:40}],[{word:'On',from:0,to:40}]]));
+{
+  const say=c=>H.sayChange(c,end,null);
+  assert.equal(say({t:end-6*3600,on:true}),'Switched on.'); assert.equal(say({t:end-3600,on:false}),'Switched off.');
+}
+// Two readings of on with nothing between them are one spell, and what goes on has no end yet.
+assert.equal(JSON.stringify(mode([start-60,0],[start+3600,1],[start+7200,1],[start+10800,0]).on),JSON.stringify([[start+3600,start+10800]]));
+assert.equal(JSON.stringify(H.switches([[start,start+60],[start+600,end]],start,end)),JSON.stringify([{t:start+60,on:false},{t:start+600,on:true}]),'one on from before is not switched on at the start, nor one that is still on switched off');
+// The controller gives any radiator that is still warm the name of the sun, at 10pm in December too.
+assert.equal(H.sayReason('Solar/passive gain (+4.5degC)',12,null),'Still 4.5 degrees over its target');
+assert.equal(H.sayReason('Passive warmth',12,null),'Still warm');
+assert.equal(H.sayReason('En Suite morning schedule active',22,null),'Its warm-up for the morning');
+assert.equal(H.sayReason('Both out mode active',13,null),'Everybody was out');
+assert.equal(H.sayReason('Away mode active',14,null),'Away mode was on');

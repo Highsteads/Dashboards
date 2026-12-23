@@ -42,12 +42,13 @@ export function loadHome(ctx) {
         cameraHealthTracker: () => ({ read: () => null }),
         authStrikes: () => ({ ok: () => {}, fail: () => {} }),
         serverNow: () => new Date(),
+        serverTime: () => NaN,
     });
     give("DashCalc", { fmtKw: n => String(n) });
     give("DashIcons", { has: () => false, svg: () => "" });
     give("DashNav", require(path.join(PAGES, "dashboards-nav.js")));
     if (ctx.window.DashAction) give("DashAction", ctx.window.DashAction);
-    give("DashTile", ctx.window.DashTile || { lately: d => d });
+    give("DashTile", ctx.window.DashTile || { lately: d => d, watts: () => null });
     give("setTimeout", () => 0);
     give("clearTimeout", () => {});
     give("setInterval", () => 0);

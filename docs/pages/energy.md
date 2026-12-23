@@ -45,13 +45,15 @@ so a battery that filled at noon and sold at 5pm is shown doing both. Just after
 record accounts for less than four fifths of the day's totals, it falls back to a best fit from the
 totals alone. The note under it says which, and neither is a metered figure.
 
-**Battery.** A ring for state of charge, what it is doing now in kW, and a 24 h sparkline with its
-low and high, the level now included. Then a grid of tiles: state of health, pack
-temperature with the cell spread, pack balance, grid frequency and voltage banded against the
-statutory range (the limit comes from the plugin, never hardcoded), inverter temperature, PV
-insulation resistance shown with no verdict because the manufacturer's threshold is not public,
-the inverter's own alarm state, cell voltage, and today's charge and discharge. A tile that cannot
-know does not appear. The dawn reserve is on the Manager card.
+**Battery.** A ring for state of charge, what it is doing now in kW, and a 24 h sparkline with its low and
+high, the level now included. Then a grid of tiles: state of health, pack temperature with the cell spread,
+pack balance, grid frequency and voltage banded against the statutory range (the limit comes from the
+plugin, never hardcoded), inverter temperature, PV insulation resistance shown with no verdict because the
+manufacturer's threshold is not public, the inverter's own alarm state, cell voltage, and today's charge
+and discharge. A tile that cannot know does not appear. A voltage up to 3 volts over the limit is amber.
+Selling to the grid lifts it by a few volts, and the inverter goes on selling. Further over it is red, because
+the inverter may then stop. The dawn
+reserve is on the Manager card.
 
 **Car charger** (from 3.55.0, only when Indigo has a myenergi Zappi from the Zappi plugin). The
 charger's own status line, then tiles for the car (unplugged, plugged in, charging, charge
@@ -88,21 +90,24 @@ Then the credits for free hours, what is coming up in the next eight days, and a
 the result, what was usual, what was counted and what was paid. It shows the latest eight, with a button for
 the rest. The card is there only when SigenEnergyManager has something to put in it.
 
-**Manager.** What the energy plugin is deciding and why: the current mode, whether the battery lasts
-until sunrise, how much should be in it then (with the time, and whether that is after the 2am charge)
-and the reasoning in the plugin's own words, with a link to the [battery plan](plan.md). The tariff, with
-tomorrow's rate and direction, or the next change of price on a tariff with bands. And the system card — whether the inverter is answering, grid events,
-the storm watch, whether selling is held off, and the last few power cuts, one line each with how long
-it lasted.
+**Manager.** What the energy plugin is deciding and why: the current mode, whether the battery lasts until
+sunrise, how much should be in it then (with the time, and whether that is after the 2am charge) and the
+reasoning, nearly all of it in the plugin's own words, with a link to the [battery plan](plan.md). The
+tariff, with tomorrow's rate and direction, or the next change of price on a tariff with bands. And the
+system card — whether the inverter is answering, grid events, the storm watch, whether selling is held off,
+and the last few power cuts, one line each with how long it lasted.
 
 The former Laundry and Grid Carbon card was removed in 3.69.2. Old Laundry and Carbon bookmarks open this page.
 
 **Environment.** Lifetime CO₂ avoided, expressed several ways.
 
-**History.** Energy per half-hour as a stacked chart above and below the axis — supplied above, used
-below — for the last 24 hours, 48 hours or 7 days. Where nothing was recorded for more than ten minutes the chart is left empty, and a line under it says for how long. To go back through one day,
-use the [History](timeline.md) page. Then daily totals for the last 30 days, then week on week against the previous week and the
-same week last year (the year-on-year column stays empty until a full year exists, and says so).
+**History.** Energy per half-hour as a stacked chart above and below the axis — supplied above, used below
+— for the last 24 hours, 48 hours or 7 days. Where nothing was recorded for more than ten minutes the chart
+is left empty, and a line under it says for how long. To go back through one day, use the
+[History](timeline.md) page. Then daily totals for the last 30 days, then week on week against the previous
+week and the same week last year (the year-on-year column stays empty until a full year exists, and says
+so). A week that bought more than the house used has no self-sufficiency figure: "None: the grid also
+charged the battery".
 
 **Through the day** (from 3.51.0). How much electricity the house uses in each hour of a typical
 day, for each kind of day: Monday, Tuesday to Friday, Saturday and Sunday, with a button for each.

@@ -176,7 +176,7 @@ ul + .r-more { border-top: 1px solid var(--line); }
         DashUI.poll(async () => {
             let status = null;
             try { status = await DashUI.message("evoHomeStatus", {}); } catch (_) { /* none */ }
-            DashTile.zone.setStatus(status && status.ok === true ? status : null);
+            DashTile.zone.setStatus(status, 15000);
         }, 15000);
         // Three consecutive refusals, not one, before the key is forgotten;
         // a reflector refusal is shown, never counted (DashUI.authStrikes).

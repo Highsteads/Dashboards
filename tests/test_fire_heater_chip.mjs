@@ -13,7 +13,8 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { checkEq as check, done } from "./lib/check.mjs";
-import { homeSources, homeView } from "./lib/home.mjs";
+import { homeSources } from "./lib/home.mjs";
+import { read } from "./lib/page.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGE = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
@@ -33,8 +34,10 @@ function extractFn(s, name) {
 
 // Moved to home-view.js with the new Home page: the same function, and the
 // sentence at the top (HomeView.answer) says what the hub chip used to.
-const HV = homeView();
-const chip = (devices, rooms = null) => HV.fireHeaterChip(devices, rooms);
+const ctx = { INDIGO_CONFIG: {}, console, setTimeout, clearTimeout };
+ctx.window = ctx; vm.createContext(ctx);
+["dashboards-ui", "dashboards-action", "dashboards-controls", "home-view"].forEach(f => vm.runInContext(read(f + ".js"), ctx, { filename: f }));
+const chip = (devices, rooms = null) => JSON.parse(JSON.stringify(ctx.HomeView.fireHeaterChip(devices, rooms)));
 
 const FIRE = 614164061;
 const ROOMS = { rooms: { "Living Room": { lights: [1, FIRE], openLoop: [FIRE] }, "Kitchen": { lights: [2] } } };

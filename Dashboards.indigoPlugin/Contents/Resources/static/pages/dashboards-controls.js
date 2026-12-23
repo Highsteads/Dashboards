@@ -892,16 +892,60 @@
   /* The heating controller's own reply (evoHomeStatus): the rooms it leaves
      alone because somebody set them by hand, and while a Boost runs, what each
      boosted room was sent. */
-  var boosts = {};           // device id -> { temp, untilMs, held: why not }
+  var boosts = {}, toBoost = {};           // device id -> { temp, untilMs, held: why not }, and of every room a boost is for { temp, untilMs }
   /* How long the controller leaves a change made by hand alone, in minutes:
      its owner may choose another time than the usual hour, or none at all. */
   var holdMin = 60;
-  function setStatus(r) {
-    var ends = r && r.ok ? Number(r.boostExpiry) * 1000 : 0, held = r && r.ok ? r.handHoldMinutes : null;
-    if (r && r.ok) holdMin = typeof held === 'number' && held >= 0 && held <= 1440 ? Math.round(held) : 60;
-    setHolds(r && r.ok ? r.handHolds : []);
-    boosts = {};
+  /* What the controller puts on every timetable for the weather, in degrees
+     Celsius: a degree or two less when it is mild outside, more when snow is
+     forecast. 0 when there is none, or nobody can say. */
+  var weatherBy = 0;
+  /* What the controller says of each radiator at its last check (EvoHomeControl
+     1.36.0): { why, temp, rule, firm, untilMs, guest }. why is the reason for
+     its setting (temp), and rule the one that stands behind it, which decides
+     the radiator once the window is shut, the room has cooled, or the change
+     made by hand or the boost is over. A page that took the timetable for what
+     comes next promised 18 at 5pm to a room held at 12 by its sliding door,
+     nearly every afternoon as that door was shut on a warm room (23-12-2026).
+     One radiator has a warm morning, and a floor its hours. bothOutBy: the
+     degrees off every timetable while everybody is out. turns: when the
+     heating next goes off for the summer, and when it comes back on. An older
+     controller sends none of it. */
+  var reasons = {}, checkedMs = 0, morning = null, floorRun = null, floorId = null, bothOutBy = 0, turns = { offMs: null, onMs: null };
+  function daily(x) {
+    var from = x ? Number(x.from) * 1000 : NaN, until = x ? Number(x.until) * 1000 : NaN;
+    return from > 0 && until > from && isFinite(Number(x.temp)) ? { id: Number(x.id), temp: Number(x.temp), fromMs: from, untilMs: until, on: x.on === true, waits: x.waits === true, window: x.window } : null;
+  }
+  function toMs(s) { return Number(s) > 0 ? Number(s) * 1000 : null; }
+  /* everyMs: how often the page asks. One answer that does not come says
+     nothing of the house, so what was said last stands for two rounds, and for
+     40 seconds at least. A page without it (Heating) keeps its own count. */
+  var saidAt = 0;
+  function setStatus(r, everyMs) {
+    r = r && r.ok ? r : null;
+    if (r) saidAt = Date.now();
+    else if (everyMs && Date.now() - saidAt < Math.max(40000, 2.2 * everyMs)) return;
+    var ends = r ? Number(r.boostExpiry) * 1000 : 0, held = r ? r.handHoldMinutes : null, off = (r && r.summer) || {};
+    reasons = {};
+    checkedMs = r ? Number(r.checkedAt) * 1000 || 0 : 0;
+    (r && Array.isArray(r.reasons) ? r.reasons : []).forEach(function (x) {
+      if (x && isFinite(Number(x.id)) && isFinite(parseFloat(x.temp))) {
+        reasons[Number(x.id)] = { why: String(x.why || ''), temp: Number(x.temp), rule: String(x.rule || ''), firm: x.firm === true,
+                                  untilMs: toMs(x.until), guest: typeof x.guest === 'number' ? x.guest : null };
+      }
+    });
+    morning = r ? daily(r.morning) : null;
+    floorRun = r ? daily(r.floor) : null;
+    floorId = r && Number(r.floorId) > 0 ? Number(r.floorId) : null;
+    bothOutBy = r && typeof r.bothOut === 'number' ? r.bothOut : 0;
+    turns = { offMs: toMs(off.off), onMs: toMs(off.on) };
+    weatherBy = r && typeof r.weatherOffset === 'number' && Math.abs(r.weatherOffset) <= 5 ? r.weatherOffset : 0;
+    if (r) holdMin = typeof held === 'number' && held >= 0 && held <= 1440 ? Math.round(held) : 60;
+    setHolds(r ? r.handHolds : []);
+    boosts = {}; toBoost = {};
     if (!(ends > 0)) return;
+    // One set by hand gets the boost when its hour is over, unless something keeps the boost from it.
+    (Array.isArray(r.boostFor) ? r.boostFor : []).forEach(function (b) { if (b) toBoost[Number(b.id)] = { temp: Number(b.temp), untilMs: ends }; });
     (Array.isArray(r.boostRooms) ? r.boostRooms : []).forEach(function (b) {
       if (b && !b.byHand) boosts[Number(b.id)] = { temp: b.requested == null ? null : Number(b.requested), untilMs: ends, held: String(b.held || '') };
     });
@@ -924,16 +968,27 @@
        hold    set by hand, and left alone until untilMs (null: until it is changed)
        boost   a Boost runs, and the valve shows its figure
        plan    the timetable
+       guest   the room's guest timetable, which only the controller knows
        set     none of these: the valve's own setting
-     next is the change that comes after it: { atMs, temp }. */
+     and by a rule of the controller's own, which it names itself (OWN below):
+       shut, away, morning, drying, cancelled, summer
+     next is the change that comes after it: { atMs, temp }, with temp null
+     where nobody here can say to what, and off: true where the heating goes
+     off for the summer. aim, with a timetable, is what the heating goes for
+     just now: temp, or some degrees from it in this weather. A valve set
+     higher than that is in the hands of another of the controller's rules, and
+     then it is temp too. why is the rule that keeps the valve from it:
+     "window", "mild". late: the timetable has stepped since the last check;
+     stuck: the last setting was not taken; kept: it does not follow its
+     timetable. */
   function meant(d, now, o) {
     if (!d) return null;
     now = now || page.now || Date.now();
     o = o || {};
     if (cools(d)) return coolTo(d) == null ? null : { temp: coolTo(d), from: 'cool', next: null };
     var id = d.id, own = setpoint(d), week = weekOf(d), runs = (root.INDIGO_CONFIG || {}).heatingControls === true;
-    var plan = week ? planAt(week, now) : null, near = function (v) { return own != null && v != null && Math.abs(own - v) < 0.26; };
-    function until(ms) { return ms == null ? null : { atMs: ms, temp: week ? planAt(week, ms).temp : null }; }
+    var near = function (v) { return own != null && v != null && Math.abs(own - v) < 0.26; };
+    var said = o.reason !== undefined ? o.reason : reasons[id], rule = (said && said.rule) || '', firmly = !!(said && said.firm);
 
     var h = o.hold !== undefined ? o.hold : holds[id] && { untilMs: holds[id].until }, mine = byHand[id];
     // A list that was read before the radiator took it still has the old figure,
@@ -941,33 +996,132 @@
     // the timetable's, and the next press started from there.
     if (mine && own != null && !near(mine.v) && Date.now() - mine.at < OLD_LIST_MS) own = mine.v;
     if (h && own != null && !(h.untilMs != null && h.untilMs <= now)) {
-      return { temp: own, from: 'hold', untilMs: h.untilMs == null ? null : h.untilMs, next: until(h.untilMs) };
+      return { temp: own, from: 'hold', untilMs: h.untilMs == null ? null : h.untilMs, next: h.untilMs == null ? null : goesTo(d, h.untilMs, said, toBoost[id]) };
     }
     // The next press's figure, in the list a moment before it is confirmed.
     if (mine && !near(mine.v) && near(shownPending(id))) mine = { v: own, until: Infinity };
     if (mine && (mine.until < Date.now() || !near(mine.v))) mine = byHand[id] = null;
     if (mine && runs && week) return { temp: own, from: 'hold', untilMs: undefined, next: null };
 
+    // The controller's own word for the setting, while the radiator still has that
+    // setting. A room over its plan, or one whose window has just been shut, is
+    // held by the rule behind that too, and it is the one that lasts.
+    var why = said && near(said.temp) ? said.why : null, by = why;
+    if (why !== null && rule && (/^(limit|warm)?$/.test(why) || (why === 'boost cancelled' && rule === 'sliding door'))) by = rule;
+
     var b = o.boost !== undefined ? o.boost : boosts[id];
-    if (b && !(b.untilMs <= now)) {
-      if (near(b.temp) && !b.held) return { temp: own, from: 'boost', untilMs: b.untilMs, next: until(b.untilMs) };
+    if (b && !(b.untilMs <= now) && !(b.held && by && (OWN[by] || RULE[by]))) {
+      if (near(b.temp) && !b.held) return { temp: own, from: 'boost', untilMs: b.untilMs, next: goesTo(d, b.untilMs, said) };
       return { temp: own, from: 'set', asked: b.held ? null : b.temp, held: b.held || '', next: null };
     }
-    /* An override that lasts is not the timetable: the summer hold, one made
-       at the heating's own controller. The controller here renews its figures
-       every hour or two, and they are only its way of keeping to the plan. */
-    var s = d.states || {}, mode = String(s.zoneMode || ''), ends = s.zoneOverrideUntil ? root.DashUI.serverTime(s.zoneOverrideUntil, now) : NaN;
-    var forced = /permanent/i.test(mode) || (/override/i.test(mode) && (!runs || ends - now > DAY_MS));
-    if (plan && !forced) return { temp: plan.temp, from: 'plan', next: plan.next };
+    if (by && OWN[by]) {
+      var ends = by === 'morning' ? morning && morning.untilMs : by === 'summer' ? turns.onMs : by === 'boost cancelled' ? said.untilMs : null;
+      return { temp: own, from: OWN[by], untilMs: ends || null, firm: firmly, soon: by === 'summer' && ends - now < DAY_MS,
+               next: by === 'summer' ? planAfter(d, now, said) : ends ? goesTo(d, ends, said) : null };
+    }
+    /* An override that lasts is not the timetable: the summer hold of an older
+       controller, one made at the heating's own controller. The controller here
+       renews its figures every hour or two, and they are only its way of
+       keeping to the plan. */
+    var s = d.states || {}, mode = String(s.zoneMode || ''), over = s.zoneOverrideUntil ? root.DashUI.serverTime(s.zoneOverrideUntil, now) : NaN;
+    var forced = /permanent/i.test(mode) || (/override/i.test(mode) && (!runs || over - now > DAY_MS));
+    var guest = said && said.guest != null, plan = guest ? said.guest : week ? wants(d, week, now) : null, from = guest ? 'guest' : 'plan';
+    if (!forced && by && RULE[by]) {
+      // Where another rule would have it once this one has passed, it is not meant to be at its timetable's figure either.
+      if (plan == null || (HOLDS[rule] && rule !== by)) return { temp: own, from: 'set', why: by, aim: own, next: planAfter(d, now, said), firm: firmly };
+      return { temp: plan, from: from, why: by, aim: own, next: planAfter(d, now, said), firm: firmly };
+    }
+    if (plan != null && !forced) {
+      var warm = !guest && !!morningAt(d, now), aim = weatherBy && unitOf(d) === 'C' && !warm ? plan + weatherBy : plan;
+      var late = !!checkedMs && !guest && wants(d, week, checkedMs) !== plan;
+      if (own != null && own > aim + 0.26) aim = plan;
+      // What it was sent at the last check is what it goes for, unless its timetable has moved on since.
+      if ((why === '' || why === 'limit') && checkedMs && !late) aim = own;
+      return { temp: plan, from: from, next: planAfter(d, now, said), aim: aim, late: late, firm: firmly, stuck: why === 'refused', kept: !!HOLDS[rule] };
+    }
     if (own == null) return null;
-    return { temp: own, from: 'set', untilMs: forced && ends > now ? ends : null, next: forced && ends > now ? until(ends) : null, forced: forced };
+    return { temp: own, from: 'set', untilMs: forced && over > now ? over : null, next: forced && over > now ? goesTo(d, over, said) : null, forced: forced, firm: firmly };
   }
 
-  /* The timetable's change after `ms`: { atMs, temp }, or null. */
-  function planAfter(d, ms) {
-    var week = weekOf(d);
-    return week ? planAt(week, ms).next : null;
+  /* Where one goes at `at`, when what holds it now is over: { atMs, temp }.
+     temp is null where the timetable's figure is not what it would get: with a
+     guest, or while everybody is out. Null where a rule holds it whatever its
+     timetable has, so nothing is known to come. boost: one that will have it. */
+  function goesTo(d, at, said, boost) {
+    var week = weekOf(d), r = said || {};
+    if (turns.offMs && at >= turns.offMs) return null;
+    if (boost && at < boost.untilMs && (!HOLDS[r.rule] || r.rule === 'mild')) return { atMs: at, temp: boost.temp, untilMs: boost.untilMs };
+    if (HOLDS[r.rule]) return null;
+    return { atMs: at, temp: week && !r.rule && r.guest == null ? wants(d, week, at) : null };
   }
+  /* The change after `at`, by the timetable with the warm morning laid over the
+     hours it has: { atMs, temp }, { atMs, off: true } where the heating goes
+     off for the summer, or null. Null too where the timetable is not what the
+     heating goes by, but for the warm morning, which comes on a mild day too. */
+  function planAfter(d, at, said) {
+    var week = weekOf(d), r = said || reasons[d.id] || {}, m = morningOf(d), off = turns.offMs, next;
+    if (!week || (off && at >= off)) return null;
+    if (r.rule === 'summer') {
+      if (!turns.onMs || r.firm) return null;                      // firm: its sliding door is shut, and that holds it when the summer is over
+      if (at < turns.onMs) return { atMs: turns.onMs, temp: wants(d, week, turns.onMs) };
+    } else if (r.guest != null || HOLDS[r.rule]) {
+      return r.rule === 'mild' && m && at < m.fromMs && !(off && m.fromMs >= off) ? { atMs: m.fromMs, temp: m.temp } : null;
+    }
+    next = planAt(week, at).next;
+    if (m && at < m.untilMs) {
+      if (at >= m.fromMs) next = { atMs: m.untilMs, temp: planAt(week, m.untilMs).temp };
+      else if (!next || next.atMs >= m.fromMs) next = { atMs: m.fromMs, temp: m.temp };
+    }
+    return off && (!next || next.atMs >= off) ? { atMs: off, temp: null, off: true } : next;
+  }
+  /* The changes to come in one radiator before `endMs`: [{ atMs, temp }], each to
+     another figure than the last, and { atMs, off: true } as above. boost: it is
+     the boost's end. One list for every page: Heating's changes ahead, and the
+     line of Home and Night check. Worked out on each, they gave one house two
+     lists while a boost ran. */
+  function changesOf(d, now, endMs) {
+    var m = notLiveReason(d) || !weekOf(d) ? null : meant(d, now), said = reasons[d.id], b = boosts[d.id], out = [], n = 0, was, next;
+    if (!m) return out;
+    var ends = (b || toBoost[d.id] || {}).untilMs;
+    was = m.temp; next = m.next;
+    // One that the boost leaves alone, or that has not taken it yet, goes on with its timetable when that ends.
+    if (m.from === 'set' && !m.why && b) next = b.held ? { atMs: ends, temp: null } : goesTo(d, ends, said);
+    for (; next && next.atMs < endMs && n < 200; n++) {
+      if (next.off) { if (next.atMs > now) out.push(next); break; }
+      if (next.atMs > now && next.temp !== was) {
+        was = next.temp;                                                     // null: to a figure that nobody here knows
+        if (was != null) out.push({ atMs: next.atMs, temp: was, boost: next.atMs === ends });
+      }
+      next = next.untilMs ? goesTo(d, next.untilMs, said) : planAfter(d, next.atMs, said);
+    }
+    return out;
+  }
+  /* The warm morning of this radiator, and the same while `at` is in its hours. Its hour
+     has come and its window is open: shut, it goes straight to the morning's figure. */
+  function morningOf(d) { return morning && morning.id === Number(d.id) ? morning : null; }
+  function morningAt(d, at) { var m = morningOf(d); return m && at >= m.fromMs && at < m.untilMs ? m : null; }
+  /* What its timetable has at `at`. */
+  function wants(d, week, at) { var m = morningAt(d, at); return m ? m.temp : planAt(week, at).temp; }
+
+  /* The controller's own rules, by the names it gives them. OWN: the setting is
+     the rule's, whatever the timetable has. RULE: the timetable stands, and the
+     rule keeps the valve from it for now: what is so, after "while". HOLDS: as
+     long as one of these stands, no change of the timetable comes. */
+  var OWN = { 'sliding door': 'shut', away: 'away', morning: 'morning', drying: 'drying', 'boost cancelled': 'cancelled', boost: 'boost', summer: 'summer' };
+  var RULE = { window: 'a window is open', door: 'an outside door is open', 'window and door': 'a window and an outside door are open',
+               'conservatory window': 'a conservatory window is open', 'conservatory door': "the conservatory's outside door is open",
+               'conservatory window and door': "a conservatory window and its outside door are open",
+               mild: 'it is this mild outside', 'both out': 'everybody is out' };
+  var HOLDS = { 'sliding door': true, away: true, mild: true, summer: true };
+  /* No change made by hand holds against these: the next check puts it back. */
+  function firm(m) { return !!m && (m.firm || m.from === 'shut' || /window|door/.test(m.why || '')); }
+  /* "Off while a window is open." */
+  function ruleWords(m, d) { return (m.aim > temp.min(d) ? 'Turned down to ' + temp.whole(m.aim) : 'Off') + ' while ' + RULE[m.why] + '.'; }
+  /* For a sentence, round the figure: "held at 12 degrees while the sliding door is shut". */
+  var AROUND = { plan: ['meant to be ', ''], hold: ['set by hand to ', ''], boost: ['boosted to ', ''], set: ['set to ', ''], cool: ['set to cool to ', ''],
+                 shut: ['held at ', ' while the sliding door is shut'], away: ['held at ', ' while you are away'], morning: ['warmed to ', ' for the morning'],
+                 drying: ['warmed to ', ' to dry the room'], guest: ['meant to be ', ' by the guest timetable'], cancelled: ['held at ', ' since the boost was cancelled'],
+                 summer: ['held at ', ' for the summer'] };
 
   /* The room's own temperature, for a radiator's card: a figure, false when its
      sensor gives none just now, null when the room has no sensor. The Floor
@@ -991,7 +1145,8 @@
   /* A radiator or a thermostat: what the room reads, what the valve reads and
      what it is meant to be at, each by name; minus and plus, which start from
      that last figure; and what comes next. */
-  var FROM = { plan: 'Meant to be', hold: 'Set by hand', boost: 'Boosted to', set: 'Set to', cool: 'Cool to' };
+  var FROM = { plan: 'Meant to be', hold: 'Set by hand', boost: 'Boosted to', set: 'Set to', cool: 'Cool to',
+               shut: 'Held at', away: 'Held at', cancelled: 'Held at', summer: 'Held at', morning: 'Warmed to', drying: 'Warmed to', guest: 'Meant to be' };
   var FLOOR = 'Floor temperature, not counted in the room figures.', APART = 'Not counted in the room figures.';
   function underFloor(d) { return /\bfloor\b/i.test(d.name || ''); }
   var SAID_MS = 10000;       // "Confirmed at 17 degrees." and then what comes next
@@ -1018,26 +1173,32 @@
     var q = quiet(d, now), gone = !q && gatewayOff(d), dead = !!q, off = q && q.why === 'disabled';
     var m = meant(d, now, o), wanted = shownPending(id), cur = dead ? null : currentTemp(d), old = !dead && stale(d, now), hot = !dead && heating(d, now);
     var runs = (root.INDIGO_CONFIG || {}).heatingControls === true && (weekOf(d) || holds[id]);
-    var cold = cools(d), running = !dead && cooling(d);
+    var cold = cools(d), running = !dead && cooling(d), isOff = /off/i.test(d.hvacMode || '');
     if (cold) hot = false;
+    // A floor that the controller switches on and off: what it is set to while it is off
+    // warms nothing, whether or not a run of it is to come (floor).
+    var floor = floorRun && floorRun.id === id ? floorRun : null, idle = !dead && isOff && (floor || floorId === id);
 
     var figs = [];
     // A room without a sensor of its own opens with the figure it has.
     if (o.inRoom != null) figs.push(figHtml(o.inRoom === false ? '' : temp.say(o.inRoom), 'In the room'));
     figs.push(linkHtml(o, id, figHtml(cur == null ? '' : temp.say(cur), o.notRoom && underFloor(d) ? 'At the floor' : isValve(d) ? 'At radiator' : 'At thermostat', old || gone), name));
-    figs.push(figHtml(m && m.temp != null ? temp.whole(m.temp) : '', m ? FROM[m.from] : 'Set to'));
+    if (!idle) figs.push(figHtml(m && m.temp != null ? temp.whole(m.temp) : '', m ? FROM[m.from] : 'Set to'));
+    else if (floor && !floor.waits && now < floor.fromMs) figs.push(figHtml(temp.whole(floor.temp), 'From ' + clockWords(floor.fromMs)));       // the line under it says tomorrow
 
     var room = typeof o.inRoom === 'number' ? o.inRoom : cur;
     var says = q ? (off ? 'Disabled in Indigo' : q.why === 'error' ? 'Reports an error' : 'Not answering') : gone ? 'Gateway offline'
              : hot ? 'Heating' + (o.demand !== false && demand(d) > 0 ? ', ' + Math.round(demand(d)) + '%' : '')
-             : /off/i.test(d.hvacMode || '') ? 'Off'
+             : isOff ? 'Off'
              : cold ? (running ? 'Cooling' : 'Not cooling')
-             : old || !knowsDemand(d) || room == null || !m ? '' : room >= m.temp - 0.5 ? 'Warm enough' : 'Not heating';
+             : m && (m.why || heldOff(m)) && knowsDemand(d) && !old ? 'Not heating'
+             : old || !knowsDemand(d) || room == null || !m ? '' : room >= (m.aim != null ? m.aim : m.temp) - 0.5 ? 'Warm enough' : 'Not heating';
     var head = !says ? '' : hot ? '<span class="d-s d-flame">' + icon('flame') + esc(says) + '</span>'
              : '<span class="d-s ' + ((q && !off) || gone ? 'd-bad' : 'd-dim') + '">' + says + '</span>';
 
     var low = temp.min(d), high = temp.max(d), shows = wanted != null ? wanted : m ? m.temp : null;
-    var step = dead || cold || shows == null ? '' :
+    // Where a change by hand would be put back at the next check, there is nothing to press.
+    var step = dead || cold || shows == null || firm(m) || idle || (floor && now >= floor.fromMs) ? '' :
       '<div class="d-step"><span class="d-s d-dim">' + (runs ? forHowLong() : 'Change') + '</span><span class="d-ctl">' +
         stepHtml(id, -1, name, shows <= low) +
         '<output class="d-b' + (wanted != null ? ' d-waiting' : '') + '" id="sp-' + id + '" aria-live="off" data-from="' + (m ? m.temp : '') +
@@ -1045,12 +1206,25 @@
           '" data-gw="' + esc(String(s.gatewayStatus == null ? '' : s.gatewayStatus).toLowerCase()) + '">' + temp.whole(shows) + '</output>' +
         stepHtml(id, 1, name, shows >= high) + '</span></div>';
 
-    var then = q ? (q.sinceMs && !off ? 'No answer since ' + sinceWords(q.sinceMs, now) + '.' : '') : comesNext(m, now);
+    var then = q ? (q.sinceMs && !off ? 'No answer since ' + sinceWords(q.sinceMs, now) + '.' : '')
+             : floor && (isOff || now >= floor.fromMs) ? floorNext(floor, isOff, now) : idle ? '' : comesNext(m, now);
     var said = noticeOf(d), n = noteOf[id] || {}, foot = [], b = battery(d);
     if (n.kind === 'ok' && Date.now() - n.at > SAID_MS) said = '';
     if (!dead && old) foot.push(['d-bad', tempSeen(d) > 0 ? 'Last measured ' + atWords(tempSeen(d), now) + '.' : 'The valve has gone silent.']);
-    if (!dead && m && m.from === 'plan' && room != null && setpoint(d) != null && room < m.temp - 0.5 && setpoint(d) < m.temp - 0.5) {
-      foot.push(['d-dim', 'Turned down to ' + temp.whole(setpoint(d)) + ' for now.']);
+    // Why it does not heat, or does, where the figures alone would puzzle: below
+    // what it goes for and turned down; below its timetable, and that is the weather.
+    if (!dead && m && m.why) foot.push(['d-dim', ruleWords(m, d)]);
+    else if (!dead && m && m.stuck) foot.push(['d-bad', 'It has not taken the last setting it was sent.']);
+    else if (!dead && m && m.late && setpoint(d) != null && setpoint(d) < m.aim - 0.5) foot.push(['d-dim', 'It is raised at the next check.']);
+    else if (!dead && m && /^(plan|guest)$/.test(m.from) && room != null && setpoint(d) != null) {
+      var aims = 'Aiming for ' + temp.whole(m.aim) + ' ' + weatherWords(m);
+      // The heating goes by the figure at the radiator, and never sees the room's own sensor.
+      var near = cur != null && cur >= m.aim - 1 && !old && !gone, apartFrom = near && !hot && typeof o.inRoom === 'number' && room < m.aim - 0.5;
+      if (apartFrom) foot.push(['d-dim', m.aim < m.temp && cur < m.temp - 0.5 ? aims + ', by the figure at the ' + (isValve(d) ? 'radiator' : 'thermostat') + '.'
+        : 'The heating goes by the ' + (isValve(d) ? 'radiator' : 'thermostat') + ', which is at ' + temp.say(cur) + ', so it has stopped for now.']);
+      else if (room < m.aim - 0.5 && setpoint(d) < m.aim - 0.5) {
+        foot.push(['d-dim', near ? 'Nearly warm enough, so it has ' + (hot ? 'been turned down.' : 'stopped for now.') : 'Turned down to ' + temp.whole(setpoint(d)) + ' for now.']);
+      } else if (m.aim < m.temp ? room < m.temp - 0.5 : m.aim > m.temp && hot && room >= m.temp - 0.5) foot.push(['d-dim', aims + '.']);
     }
     if (b != null && b <= LOW_BATTERY && !off) foot.push(['d-bad', 'Valve battery at ' + b + '%. Change it soon.']);
     var apart = !o.notRoom ? '' : underFloor(d) ? FLOOR : APART;
@@ -1064,6 +1238,8 @@
       foot.map(function (f) { return '<p class="d-s ' + f[0] + ' d-foot">' + esc(f[1]) + '</p>'; }).join('') +
       '<span class="d-s d-note"></span></div>';
   }
+  /* One that a rule holds at its own figure is never "warm enough". */
+  function heldOff(m) { return /^(shut|away|cancelled|summer)$/.test(m.from); }
   /* One figure over its name. faint: it was read, but not lately. */
   function figHtml(v, label, faint) {
     return '<span><span class="' + (v ? 'd-big' : 'd-none') + (!v || faint ? ' d-dim' : '') + '">' + esc(v || 'No reading') +
@@ -1076,16 +1252,65 @@
     return '<button type="button" class="d-btn"' + (end ? ' aria-disabled="true"' : '') + ' aria-label="' + esc(name) + (dir < 0 ? ', one degree cooler' : ', one degree warmer') +
       '" onclick="DashTile.zone.bump(' + id + ',' + dir + ')">' + (dir < 0 ? MINUS : PLUS) + '</button>';
   }
+  /* Why the heating goes for more or less than the timetable has. */
+  function weatherWords(m) {
+    return Math.abs(m.aim - m.temp - weatherBy) > 0.26 ? 'for now' : m.aim < m.temp ? 'while it is mild outside' : 'while snow is forecast';
+  }
+  /* What the weather does to every timetable just now: -2 on a mild day, 1 when
+     snow is forecast, 0 when no radiator of these is under it, and "off" where
+     it is so mild that the controller has turned the radiators off. */
+  function byWeather(list, now) {
+    var all = list.map(function (d) { return notLiveReason(d) ? null : meant(d, now); }).filter(function (m) { return m && /^(plan|guest)$/.test(m.from); });
+    if (all.some(function (m) { return m.why === 'mild'; })) return 'off';
+    return all.some(function (m) { return m.why === 'both out' || (!m.why && m.aim !== m.temp); }) ? weatherBy : 0;
+  }
+  /* The degrees that a house with nobody in takes off every timetable: -4, or 0. */
+  function whileOut(list) { return list.some(function (d) { return (reasons[d.id] || {}).rule === 'both out'; }) ? bothOutBy : 0; }
+  /* Beside a list of the changes to come before `untilMs`, whose figures are the
+     timetable's: what the weather, or a house with nobody in, takes off them. Nobody
+     knows at noon how mild it will be at seven. The warm morning is the one that is as
+     warm as it says, whatever the weather. On a day so mild that the rest is off,
+     it is the one line there is. */
+  function weatherNote(list, now, untilMs) {
+    var by = byWeather(list, now), due = morning && !morning.waits && morning.fromMs > now && morning.fromMs <= untilMs;
+    var warm = due ? list.filter(function (d) { return Number(d.id) === morning.id && !notLiveReason(d); })[0] : null;
+    var out = whileOut(list) ? temp.whole(-bothOutBy) + ' lower while everybody is out' : '';
+    if (by === 'off') return 'The rest of the heating is off while it is this mild outside.';
+    var weather = by ? temp.whole(Math.abs(by)) + (by < 0 ? ' lower' + (out ? ' again' : '') + ' while it is mild outside' : ' higher while snow is forecast') : '';
+    return out || weather ? "The figures are the timetable's. The heating aims " + [out, weather].filter(Boolean).join(', and ')
+           + (weather && !out && warm ? ', except for ' + zoneNamed(warm) + ' at ' + clockWords(morning.fromMs) : '') + '.' : '';
+  }
+  /* A floor's own hours: "Comes on at 6am tomorrow, until 10am or until the window opens." */
+  function floorNext(f, isOff, now) {
+    var ends = clockWords(f.untilMs) + ' or until the window opens.';
+    if (!isOff) return 'Until ' + ends;
+    if (now < f.fromMs) return 'Comes on at ' + untilWords(f.fromMs, now) + ', until ' + ends;
+    // Off in its own hours: its window is open, or says nothing, and then it stays off too.
+    if (f.window === 'unknown') return 'Off until its window sensor answers.';
+    return f.waits || f.window === 'open' ? 'Comes on once the window is shut, until ' + clockWords(f.untilMs) + '.' : 'Comes on at the next check, until ' + ends;
+  }
   /* "Then 19 degrees at 3am tomorrow.", "Held until 2:05pm, then 16." */
   function comesNext(m, now) {
     if (!m) return '';
-    var to = m.next && m.next.temp != null ? temp.whole(m.next.temp) : '';
-    if (m.from === 'plan') return m.next ? 'Then ' + to + ' ' + (dayGap(m.next.atMs, now) < 7 ? 'at ' : 'on ') + untilWords(m.next.atMs, now) + '.' : 'No change planned.';
-    if (m.from === 'boost') return 'Until ' + untilWords(m.untilMs, now) + (to ? ', then ' + to : '') + '.';
-    if (m.from === 'hold') return m.untilMs === undefined ? 'Held for now.' : m.untilMs === null ? 'Held until it is changed.' : 'Held until ' + untilWords(m.untilMs, now) + (to ? ', then ' + to : '') + '.';
+    var to = m.next && m.next.temp != null ? ', then ' + temp.whole(m.next.temp) : '';
+    if (m.from === 'shut') return 'While the sliding door is shut. A change by hand would not hold.';
+    if (m.from === 'away') return 'While you are away.';
+    if (m.from === 'drying') return 'To dry the room.';
+    if (m.from === 'guest') return 'By the guest timetable.';
+    if (m.from === 'summer') return 'Off for the summer' + (!m.untilMs ? '' : ' until ' + (m.soon ? untilWords(m.untilMs, now) + to : dayWords(m.untilMs, now))) + '.';
+    if (m.from === 'morning') return 'For the morning' + (m.untilMs ? ', until ' + untilWords(m.untilMs, now) + to : '') + '. An open window ends it sooner.';
+    if (m.from === 'cancelled') return 'Since the boost was cancelled' + (m.untilMs ? ', until ' + untilWords(m.untilMs, now) + to : '') + '.';
+    if (m.from === 'boost' && !m.untilMs) return 'Until the boost is switched off.';
+    // A room with one figure all year has nothing else to come, in December too.
+    if (m.next && m.next.off) return dayGap(m.next.atMs, now) < 7 ? 'Then off for the summer, from ' + untilWords(m.next.atMs, now) + '.' : 'No change planned.';
+    if (m.from === 'plan' || (m.from === 'set' && m.why)) {
+      return m.next ? 'Then ' + temp.whole(m.next.temp) + ' ' + (dayGap(m.next.atMs, now) < 7 ? 'at ' : 'on ') + untilWords(m.next.atMs, now) + '.' : m.why || m.kept ? '' : 'No change planned.';
+    }
+    if (m.from === 'boost') return 'Until ' + untilWords(m.untilMs, now) + to + '.';
+    if (m.from === 'hold') return m.untilMs === undefined ? 'Held for now.' : m.untilMs === null ? 'Held until it is changed.' : 'Held until ' + untilWords(m.untilMs, now) + to + '.';
     if (m.held) return 'Not boosted because ' + m.held.replace(/\.$/, '') + '.';
     if (m.asked != null) return 'Boost to ' + temp.whole(m.asked) + ' asked for, not confirmed yet.';
-    if (m.untilMs) return 'Held until ' + untilWords(m.untilMs, now) + (to ? ', then ' + to : '') + '.';
+    if (m.untilMs) return 'Held until ' + untilWords(m.untilMs, now) + to + '.';
     return m.forced ? 'Held until it is changed.' : '';
   }
 
@@ -1108,10 +1333,18 @@
   }
   /* The same with a word of its own: "at 4:56pm yesterday", "on 12 December". */
   function atWords(ms, now) { return (dayGap(ms, now) >= -1 ? 'at ' : 'on ') + sinceWords(ms, now); }
-  /* A time to come: "3am tomorrow", or with its "at": "at 7am on Saturday". */
+  /* A time to come: "3am tomorrow", or with its "at": "at 7am on Saturday".
+     Midnight belongs to the evening before it, as people say it: the one that
+     ends today is "midnight", and the one that ends Friday "midnight on Friday". */
   function untilWords(ms, now) {
-    var gap = dayGap(ms, now), clock = clockWords(ms);
-    return gap <= 0 ? clock : gap === 1 ? clock + ' tomorrow' : gap < 7 ? clock + ' on ' + DAYS[new Date(dayOf(ms)).getUTCDay()] : dateWords(ms, now);
+    var night = root.DashUI.serverNow(ms).min === 0 && dayGap(ms, now) > 0, day = night ? ms - 60000 : ms;
+    var gap = dayGap(day, now), clock = clockWords(ms);
+    return gap <= 0 ? clock : gap === 1 ? clock + ' tomorrow' : gap < 7 ? clock + ' on ' + DAYS[new Date(dayOf(day)).getUTCDay()] : dateWords(ms, now);
+  }
+  /* A day to come, by the midnight that begins it: "tomorrow", "Friday", "9 October". */
+  function dayWords(ms, now) {
+    var gap = dayGap(ms, now);
+    return gap === 1 ? 'tomorrow' : gap > 1 && gap < 7 ? DAYS[new Date(dayOf(ms)).getUTCDay()] : dateWords(ms, now);
   }
   function agoWords(ms) {
     if (!(ms >= 60000)) return 'just now';
@@ -1214,8 +1447,9 @@
      fault, is off with its machine, and that is how it is meant to be. q is
      what quiet() gave, must whether nobody may miss it: a lock, or a thing that
      must stay on. That it is a plug is for the caller to know: a lamp that does
-     not answer is just that. */
-  function withMachine(q, must) { return !!q && !q.fault && q.why === 'not answering' && !must; }
+     not answer is just that. name: a freezer's plug is never off with its
+     machine, whether or not somebody has said that it must stay on. */
+  function withMachine(q, must, name) { return !!q && !q.fault && q.why === 'not answering' && !must && !keepsCold(name); }
   /* A washing machine, a fridge: the plug it is on (monitorId), Appliance
      Monitor's own device for it (cycleId), or both. A fridge's device is in
      error for the whole of a meter fault, and "Cannot read the meter" is then
@@ -1225,6 +1459,37 @@
   function keepsCold(name) { return /\b(freezer|fridge)\b/i.test(name || ''); }
   // Of the things beside the TV, one that is there to be heard.
   function makesSound(name) { return /sonos|sound|speaker|woofer|\bamp\b|amplifier|hi-?fi|stereo|radio|music|receiver/i.test(name || ''); }
+  /* What is in a room's TV list is picked by hand, so it may be a box or a
+     projector: those go by their names, and only what is called a TV is one.
+     Its name ends in the word, but for a plug's own words after it: "Samsung
+     TV Plug" is, "TV Room Heater" and "TV Recorder" are not, and the button
+     for the TV would have switched both of them off. After it a model or a size
+     may stand too ("LG TV C2"), or, where the kind comes first, the room. */
+  var PLUG_TAIL = new RegExp('\\s(\\d{1,3}(\\.\\d{1,3}){3}|gen ?\\d+|shelly( [a-z0-9]+)*' +
+    '|((smart|wall|mains|energy|power) )*(plug|socket|outlet|switch|relay|meter|monitor)( \\d+| [a-z])?( \\([^)]*\\))?' +
+    '|\\((smart )?(plug|socket|outlet|switch|relay)\\)|mains|power|[a-z]?\\d+[a-z]?(["\u201d\u2033]| ?in(ch)?)?)$', 'i');
+  var TV_FIRST = /^(tv|television|telly)( -)? (\w+ rooms?|\w*bedroom|lounge|kitchen|den|study|office|hall|snug|conservatory)( \d+)?$/i;
+  function isTv(name) {
+    var n = String(name || '').trim(), was;
+    do { was = n; n = n.replace(PLUG_TAIL, '').trim(); } while (n !== was);
+    return !makesSound(name) && (TV_FIRST.test(n) || (/\b(tv|television|telly)s?$/i.test(n) && !/\b(apple|fire) ?tv$/i.test(n)));
+  }
+  /* A plug that is on does not mean that the TV is: on standby one still draws
+     some watts. Measured on one over the 30 days to 4 September 2026, 15,106
+     readings: 10 to 17 W on standby, 40 W and more when on. */
+  var TV_ON_W = 20;
+  function standby(d) { var w = isTv(d.name) ? watts(d) : null; return w != null && w < TV_ON_W && state(d.onState) === true; }
+  /* Which of the things in a room's TV list are at work, and not only switched
+     on. A speaker draws much the same whether it plays or not, so while every
+     TV that is measured is off or on standby, one that draws little is not
+     said to be on. */
+  function playing(list, now) {
+    var heard = list.filter(function (d) { return !quiet(d, now); }), tvs = heard.filter(function (d) { return isTv(d.name) && watts(d) != null; });
+    var rest = tvs.length > 0 && tvs.every(function (d) { return standby(d) || state(d.onState) === false; });
+    return heard.filter(function (d) {
+      return state(d.onState) === true && !standby(d) && !(rest && makesSound(d.name) && watts(d) != null && watts(d) < TV_ON_W);
+    });
+  }
   function appliance(spec, byId, now) {
     var plug = byId[Number(spec.monitorId)] || null, its = byId[Number(spec.cycleId)] || null, name = spec.label || 'Appliance';
     var health = String(((its || {}).states || {}).health || ''), meter = !!its && its.enabled !== false && health === 'meterFault';
@@ -1252,15 +1517,22 @@
   function keyFor(d, o) { return (o && o.key) || (d ? 'device:' + d.id : ''); }
 
   /* What it uses, in watts, or null. A plug says it in one of four ways, and a
-     meter in its one reading ("34 W"). */
+     meter in its one reading ("34 W"). A relay without a meter has the states
+     of one all the same, made as 0 and never written to: neither a voltage nor
+     any energy counted, and its 0 watts then say nothing. */
+  function noMeter(s) {
+    var has = ['voltage', 'accumEnergyTotal'].filter(function (k) { return k in s; });
+    return has.length > 0 && !has.some(function (k) { return parseFloat(s[k]) > 0; });
+  }
   var WATTS = ['powerWatts', 'power', 'curEnergyLevel', 'activePower'];
   function watts(d) {
     var s = (d && d.states) || {};
-    for (var i = 0; i < WATTS.length; i++) { var n = parseFloat(s[WATTS[i]]); if (isFinite(n)) return n; }
+    for (var i = 0; i < WATTS.length; i++) { var n = parseFloat(s[WATTS[i]]); if (isFinite(n)) return n === 0 && noMeter(s) ? null : n; }
     n = parseFloat(d && d.sensorValue != null ? d.sensorValue : s.sensorValue);
     return isFinite(n) && /\dW$/.test(String(s['sensorValue.ui'] || '').replace(/\s+/g, '')) ? n : null;
   }
   function wattWords(w) {
+    if (w <= -1) return '\u2212' + wattWords(-w);              // a plug that feeds power in: a panel on a balcony
     var n = Math.round(w);
     return w <= 0 ? 'nothing' : w < 1 ? 'almost nothing' : n >= 1000 ? (w / 1000).toFixed(2) + ' kW' : n + ' W';
   }
@@ -1287,7 +1559,20 @@
     var s = String(name || '').trim().replace(/[A-Za-z][A-Za-z'\u2019]*/g, function (w) { return PLAIN[w.toLowerCase()] ? w.toLowerCase() : w; });
     return /^the\s/i.test(s) || /^\S+['\u2019]s\b/i.test(s) ? s : 'the ' + s;
   }
-  function isAre(name) { return /[^su]s$/i.test(String(name || '').trim()) ? 'are' : 'is'; }
+  /* "The hall lights are", also the second set of them, and "the Sonos is". */
+  var ONE_IN_S = /(ss|us|is|\b(sonos|gas|canvas|christmas|atlas|lens|series|news))$/i;
+  function isAre(name) { var n = String(name || '').trim().replace(/\s+\d+$/, ''); return /s$/i.test(n) && !ONE_IN_S.test(n) ? 'are' : 'is'; }
+  /* A place outside, by its name: many a light there burns all night on
+     purpose. Of the words that say where, the last one tells: a "Garden Room"
+     is a room, and a "Bedroom Balcony" is outside. A kitchen is no such word,
+     for some are in the garden, and "house" may only say which side of it. */
+  var PLACE = /\b(?:(?:garden|yard|pool|summer) ?house\b(?! side)|(drive(?:way)?|gardens?|patio|(?:back|court|farm)?yards?|porch|terrace|balcony|deck(?:ing)?|lawn)|\w*rooms?|suite|lounge|office|studio|flat|annexe?|cabin)\b/gi;
+  function outdoor(name) {
+    var n = String(name || ''), last = false;
+    if (/\b(outside|outdoors?|exterior)\b/i.test(n)) return true;
+    n.replace(PLACE, function (word, open) { last = !!open; return word; });
+    return last;
+  }
   /* Dimming is a fact of its own: a colour lamp dims too (v2.95.1). */
   function dims(d) {
     var c = root.Capabilities && root.Capabilities.loaded ? root.Capabilities.controlFor(d) : null;
@@ -1296,10 +1581,21 @@
   function hasColours(d) {
     return d.supportsRGB === true || d.supportsWhiteTemperature === true || d.supportsColor === true;
   }
+  /* Whether a fire's heater runs, or only its flames: null where nobody can
+     say. heavyLoad is False whatever is drawn until somebody has told Broadlink
+     RF where the heater begins, and that is blank at first, so what it measures
+     is asked as well: flames alone take some tens of watts, and 500 is the
+     figure the plugin gives as its example. */
+  var HEATER_W = 500;
+  function fireHeats(d) {
+    var s = (d && d.states) || {}, heavy = s.heavyLoad == null || s.heavyLoad === '' ? null : state(s.heavyLoad);
+    return heavy === true || parseFloat(s.measuredWatts) >= HEATER_W ? true : heavy;
+  }
+  var A_FIRE = /\b(fire|fireplace|stove)s?\b/i;
   /* The fire's own line (v3.21.0). Broadlink RF 1.4.0 reads the fire's plug and
-     says whether it is on, whether the heater runs (heavyLoad) and how the last
-     press went (feedbackStatus). Null for every other relay, and for an older
-     plugin. heavyLoad may be the text "False", which is truthy. */
+     says whether it is on, whether the heater runs and how the last press went
+     (feedbackStatus). Null for every other relay, and for an older plugin. The
+     same plugin has lamps, and those have no flames. */
   function fireWords(d) {
     var s = d.states || {}, measured = String(s.measuredState == null ? '' : s.measuredState).toLowerCase();
     if (!measured) return null;
@@ -1308,7 +1604,8 @@
     if (how.indexOf('Waiting for on') === 0) return { words: 'Turning on', waiting: true };
     if (how.indexOf('Waiting for off') === 0) return { words: 'Turning off', waiting: true };
     if (how.indexOf('Did not turn') === 0) return { words: 'Did not respond, still ' + (measured === 'on' ? 'on' : 'off'), bad: true };
-    if (measured === 'on') return { words: (isOn(s.heavyLoad) ? 'Heater on' : 'Flame only') + using };
+    var heats = A_FIRE.test(d.name || '') ? fireHeats(d) : null;
+    if (measured === 'on') return { words: (heats === null ? 'On' : heats ? 'Heater on' : 'Flame only') + using };
     if (measured === 'off') return { words: 'Off' };
     return { words: (isOn(d.onState) ? 'On' : 'Off') + ', not confirmed' };
   }
@@ -1330,13 +1627,13 @@
     // o.noWatts: the fire's figure is its plug's, and that has a row of its own beside it.
     var words = o.say != null ? o.say : fire.words ? (o.noWatts ? fire.words.replace(/, using .*$/, '') : fire.words)
       : on === null ? (w == null || switches(d) ? 'No reading' : 'Using ' + wattWords(w)) : !on ? 'Off'
-      : (pct > 0 ? 'On at ' + pct + '%' : 'On') + (w == null ? '' : ', using ' + wattWords(w));
+      : (pct > 0 ? 'On at ' + pct + '%' : standby(d) ? 'On standby' : 'On') + (w == null ? '' : ', using ' + wattWords(w));
     // o.since: { on, at: '9:23pm' }, where the page knows since when it stands so. Not once a press has changed that.
     var since = o.since && o.say == null && !fire.waiting && !fire.bad && o.since.on === on ? ' since ' + o.since.at : '';
     if (!on) words += since;
     return { d: d, on: on === true, name: nameOf(d, o), words: words, waiting: o.say == null && fire.waiting, bad: o.say == null && fire.bad,
              also: o.also || (since && on ? 'On' + since + '.' : ''), end: o.end, icon: iconFor(d, o), info: o.info ? d.id : 0, key: keyFor(d, o), tag: o.tag,
-             tail: switches(d) ? switchHtml(d, nameOf(d, o), on, o.say == null && fire.waiting) : '' };
+             tail: lockedOn(d) ? endHtml('Stays on') : switches(d) ? switchHtml(d, nameOf(d, o), on, o.say == null && fire.waiting) : '' };
   }
   /* A light, a plug, a fan, a TV. One with no switch to offer is drawn as what
      it is: a lock (F-141), a thing that must stay on (F-142), one that cannot
@@ -1360,7 +1657,7 @@
   function lamp(d, o) {
     if (!d) return '';
     o = o || {};
-    if (!dims(d)) return row(d, o);
+    if (!dims(d) || lockedOn(d)) return row(d, o);
     var plain = plainRow(d, o);
     if (plain) return plain;
     var m = onOff(d, o), id = Number(d.id), wanted = levels[id], k = keptFor(d);
@@ -1465,6 +1762,10 @@
     var id = Number(d && d.id != null ? d.id : d);
     return ((root.INDIGO_CONFIG || {}).mustStayOn || []).map(Number).indexOf(id) >= 0;
   }
+  /* A plug that its own setting holds on, a Zigbee plug in its metering-only
+     mode say: neither its button nor Indigo can switch it off. Its row says
+     "Stays on" where the switch would be, and no button for several sends to it. */
+  function lockedOn(d) { return !!d && state((d.states || {}).meteringOnlyMode) === true && state(d.onState) === true; }
   function always(d, o) {
     if (!d) return '';
     o = o || {};
@@ -1545,11 +1846,15 @@
     if (kind === 'wet') return { on: 'Wet', off: 'Dry', bad: true, icon: 'drop' };
     if (kind === 'open') return { opening: true };
     if (/\bdoorbell( (press(ed)?|button|ring))?$/i.test(d.name || '')) return { on: 'Pressed', off: 'Not pressed', icon: 'bell' };
+    if (tellsPresence(d)) return { on: 'Somebody there', off: 'Nobody seen', icon: 'person', moves: true, there: true };
     if (/motion|movement|presence|occupancy|\bpir\b|person|people|human|vehicle|\bcar\b|animal|\bpet\b/i.test(what)) {
       return { on: 'Movement', off: 'No movement', icon: 'person', moves: true };
     }
     return { on: 'Set off', off: 'Clear', icon: 'bell' };
   }
+  /* One that says whether somebody is in the room, by its name: a presence
+     sensor sees two people asleep, and a movement sensor sees them walk by. */
+  function tellsPresence(d) { var n = (d && d.name) || ''; return /\b(presence|occupancy)\b/i.test(n) && !/motion|movement|\bpir\b/i.test(n); }
   /* Its air: { t, h }, or null. Not from one whose measuring is switched off,
      nor the 0 degrees and 0% the bridge writes before the first report. */
   function airOff(s) { return 'tempAndHumiditySampling' in s && /^(false|off|none|null|)$/i.test(String(s.tempAndHumiditySampling)); }
@@ -1705,12 +2010,14 @@
      decide the words and are read back. openLoop: ids whose state is only what
      was last sent, which decide nothing. want and label: for a button that
      always does the one thing. off: its words for "All off". icon: a mark in
-     front of them. Nothing that must stay on is ever sent off. */
+     front of them. Nothing that must stay on is ever sent off, so that one
+     which is on does not make the button say "off", and what its own setting
+     holds on is sent nothing and decides nothing. */
   function bulk(o) {
-    var blind = (o.openLoop || []).map(Number), now = at(o);
-    var look = (o.look || []).filter(function (d) { return d && !quiet(d, now) && blind.indexOf(Number(d.id)) < 0; });
-    var want = o.want != null ? !!o.want : !look.some(function (d) { var k = keptFor(d); return k ? k.on : isOn(d.onState); });
-    var ids = (o.send || []).map(Number).filter(function (id) { return id && (want || !mustStayOn(id)); });
+    var blind = (o.openLoop || []).map(Number), now = at(o), held = (o.look || []).filter(lockedOn).map(function (d) { return Number(d.id); });
+    var look = (o.look || []).filter(function (d) { return d && !quiet(d, now) && blind.concat(held).indexOf(Number(d.id)) < 0; });
+    var want = o.want != null ? !!o.want : !look.some(function (d) { var k = keptFor(d); return !mustStayOn(d) && (k ? k.on : isOn(d.onState)); });
+    var ids = (o.send || []).map(Number).filter(function (id) { return id && held.indexOf(id) < 0 && (want || !mustStayOn(id)); });
     if (!ids.length) return '';
     return '<span class="d-bulk" data-dsh-act-key="' + esc(o.key) + '"><span class="d-s d-note"></span>' +
       '<button type="button" class="d-btn" data-act data-send="' + ids.join(',') + '" data-want="' + (want ? 1 : 0) + '" data-look="' +
@@ -1761,7 +2068,7 @@
     withMachine: withMachine,
     appliance: appliance,
     keepsCold: keepsCold,
-    makesSound: makesSound,
+    makesSound: makesSound, isTv: isTv, playing: playing, fireHeats: fireHeats, isFire: function (name) { return A_FIRE.test(name || ''); }, outdoor: outdoor,
     gauge: gauge,
     forFigures: forFigures,
     row: row,
@@ -1776,7 +2083,7 @@
     isLock: isLock,
     door: door,
     always: always,
-    mustStayOn: mustStayOn,
+    mustStayOn: mustStayOn, lockedOn: lockedOn, tellsPresence: tellsPresence,
     line: line,
     bulk: bulk,
     flip: flip,
@@ -1787,13 +2094,15 @@
     watts: watts,
     battery: battery,
     temp: temp,
-    words: { since: sinceWords, at: atWords, until: untilWords, ago: agoWords, clock: clockWords, watts: wattWords, said: said, isAre: isAre, plugless: plugless },
+    words: { since: sinceWords, at: atWords, until: untilWords, day: dayWords, ago: agoWords, clock: clockWords, watts: wattWords, said: said, isAre: isAre, plugless: plugless },
     zone: {
       bump: bump,
       setHolds: setHolds,
       setStatus: setStatus,
-      meant: meant, cools: cools, cooling: cooling,
-      after: planAfter,
+      meant: meant, weatherWords: weatherWords, byWeather: byWeather, weatherNote: weatherNote, whileOut: whileOut, around: function (m) { return AROUND[m.from]; }, rule: function (m) { return RULE[m.why] || ''; },
+      floorNext: function (d, now) { return floorRun && floorRun.id === Number(d.id) ? floorNext(floorRun, /off/i.test(d.hvacMode || ''), now) : ''; },
+      cools: cools, cooling: cooling,
+      after: planAfter, changes: changesOf, heldOff: heldOff,
       calling: heating,
       clockWords: clockWords,
       currentTemp: currentTemp,

@@ -82,6 +82,13 @@ console.log("\nthe groups of a room");
     checkEq("a radio fire among the lights is drawn as the fire", names(room("Living Room"), "fire"), ["Fire"]);
     checkEq("one switch alone is Switches, one fan alone Fan",
         [made({ switches: [1] }, [relay(1, "Study Pump", true)]), made({ lights: [1] }, [relay(1, "Study Fan", true)])].map(x => x.groups[0].title), ["Switches", "Fan"]);
+    // A TV on a plug that measures it is a TV, whichever list its plug is in: the room said "Everything is off" while it was watched (3.110.1).
+    const telly = (w, on = true, more = [], def = {}) => made({ plugs: [1, 2], ...def }, [relay(1, "Study Samsung TV Plug", on, w == null ? {} : { curEnergyLevel: w }), relay(2, "Study Radio Plug", false, { curEnergyLevel: 0 }), ...more]);
+    checkEq("a plug called a TV that measures it stands under TV", telly(64).groups.map(g => [g.title, g.items.map(x => x.name).join()]), [["TV", "Samsung TV"], ["Plugs", "Radio"]]);
+    checkEq("at work, on standby, and switched off", [telly(64), telly(12), telly(0, false)].map(r => V.answer(r).title), ["The TV is on.", "The TV is on standby.", "The TV is off."]);
+    checkEq("one that measures nothing stays a plug", telly(null).groups.map(g => [g.title, g.items.map(x => x.name).join()]), [["Plugs", "Samsung TV,Radio"]]);
+    checkEq("a set-top box is no TV", made({ plugs: [1] }, [relay(1, "Study TV Box Plug", true, { curEnergyLevel: 8 })]).groups.map(g => g.title), ["Plugs"]);
+    checkEq("with the sound beside it, the button is for both", (V.sound(telly(64, true, [relay(3, "Study Soundbar Plug", true)], { tv: [3] })) || { send: [] }).send.sort(), [1, 3]);
     checkEq("a speaker with no TV is Sound", made({ tv: [1] }, [relay(1, "Study Bose Speaker Plug", true)]).groups[0].title, "Sound");
     check("a contact sensor in the movement list is a window or a door",
         items(made({ motion: [1] }, [sensor(1, "Study Window Contact Sensor", false, {}, { deviceTypeId: "z2mContactSensor" })]), "openings").length === 1);
@@ -91,14 +98,14 @@ console.log("\nthe groups of a room");
 console.log("\nthe sentence at the top");
 {
     const warm = "The temperature is the average of three presence sensors.";
-    checkIs("the temperature, then what is wrong", says(room("Living Room")), "17.5° in here. Two things are not answering. | 54% humidity, both windows shut and no movement. " + warm);
+    checkIs("the temperature, then what is wrong", says(room("Living Room")), "17.5° in here. Two things are not answering. | 54% humidity, both windows shut and nobody seen. " + warm);
     const well = { 201: { errorState: "" }, 210: { states: { trvStatus: "answering", temperatureSeenEpoch: (NOW - MIN) / 1000 } } };
-    checkIs("then what is on", says(room("Living Room", { ...well, 202: { onState: true }, 203: { onState: true } })), "17.5° in here. Two lights are on. | 54% humidity, both windows shut and no movement. " + warm);
+    checkIs("then what is on", says(room("Living Room", { ...well, 202: { onState: true }, 203: { onState: true } })), "17.5° in here. Two lights are on. | 54% humidity, both windows shut and nobody seen. " + warm);
     checkIs("with nothing on, what is off", V.answer(room("Living Room", well)).title, "17.5° in here. The lights, TV and sound are off.");
     checkIs("one light is named", V.answer(room("Living Room", { ...well, 202: { onState: true } })).title, "17.5° in here. The Stars are on.");
     checkIs("a fire counts by what its plug was measured to do", V.answer(room("Living Room", { ...well, 205: { onState: true, states: { measuredState: "on" } } })).title, "17.5° in here. The fire is on.");
     checkIs("and one that was only sent word is not called on", V.answer(room("Living Room", { ...well, 205: { onState: true, states: { measuredState: "" } } })).title, "17.5° in here. The lights, TV and sound are off.");
-    checkIs("more than four are counted", V.answer(room("Living Room", { ...well, 202: { onState: true }, 205: { states: { measuredState: "on" } }, 230: { onState: true }, 231: { onState: true } })).title,
+    checkIs("more than four are counted", V.answer(room("Living Room", { ...well, 202: { onState: true }, 205: { states: { measuredState: "on" } }, 230: { onState: true, states: { curEnergyLevel: 84 } }, 231: { onState: true } })).title,
         "17.5° in here. The Stars, the fire, the TV and sound are on.");
 
     // As many as there are: one of several by its name, more than one as a number.
@@ -152,19 +159,32 @@ console.log("\nthe sentence at the top");
     checkIs("nor is one that was last heard as long ago", V.answer(room("Living Room", { 201: { errorState: "" }, 210: { states: { ...cold, trvStatus: "answering", lastSeen: stamp(NOW - 7 * HOUR) } } })).title,
         "17.5° in here. The wall radiator is not answering.");
     checkIs("one that is only silent is said in the quiet line, and the title goes on", says(room("Living Room", { ...well, 201: { errorState: "", states: { availability: "offline" } } })),
-        "17.5° in here. The lights that answer, TV and sound are off. | The corner lamp is not answering. 54% humidity, both windows shut and no movement. " + warm);
+        "17.5° in here. The lights that answer, TV and sound are off. | The corner lamp is not answering. 54% humidity, both windows shut and nobody seen. " + warm);
     check("a plug that is off with its machine is not news", !V.answer(room("Kitchen")).line.includes("slow cooker"));
     checkIs("a window nobody can read", V.answer(room("Dining Room", { 501: { errorState: "no ack" } })).title, "12.4° in here. Cannot tell if the window is shut.");
     checkIs("nor a lock", V.answer(room("Hall", { 703: { errorState: "no ack" } })).title, "Cannot tell if the front door is locked.");
     checkIs("a window whose sensor is only silent is said too, never shut",
         says(room("Dining Room", { 501: { states: { availability: "offline" } } })).includes("Cannot tell if the window is shut."), true);
     checkIs("of two windows, one that cannot be read: the other is not said to be all of them", says(room("Living Room", { ...well, 220: { onState: null } })),
-        "17.5° in here. Cannot tell if the front window is shut. | 54% humidity and no movement. " + warm);
+        "17.5° in here. Cannot tell if the front window is shut. | 54% humidity and nobody seen. " + warm);
     checkIs("a TV that is switched off at the wall is not said to be off", V.answer(room("Living Room", { ...well, 230: { states: { availability: "offline" } } })).title, "17.5° in here. The lights and sound are off.");
     checkIs("one with no reading at all is not shut", V.answer(room("Dining Room", { 501: { onState: null } })).title, "12.4° in here. Cannot tell if the window is shut.");
 
-    checkIs("a room with one sensor", says(room("Bedroom 1")), "No movement in here.");
-    checkIs("and with movement", says(room("Bedroom 1", { 401: { onState: true } })), "Movement in here.");
+    checkIs("a room with one sensor", says(room("Bedroom 1")), "Nobody seen in here.");
+    checkIs("and with somebody there", says(room("Bedroom 1", { 401: { onState: true } })), "Somebody is in here.");
+    // A presence sensor sees two people asleep, so its room has somebody in it; one for movement sees them walk by (3.110.1).
+    const who = (more, states = [false, false], o = {}) => made({ motion: [1, 2], ...o.def }, [sensor(1, "Study Desk Presence Sensor", states[0], more), sensor(2, "Study Door Motion Sensor", states[1])].concat(o.extra || []), o);
+    checkEq("with both kinds the one that is on speaks, presence first", [[true, false], [true, true], [false, true], [false, false]].map(s => says(who({}, s))),
+        ["Somebody is in here.", "Somebody is in here.", "Movement in here.", "Nobody seen in here."]);
+    checkEq("one that cannot be read says nothing for the other", [[null, false], [null, true], [false, null], [true, null]].map(s => V.answer(who({}, s)).line),
+        ["No movement is seen.", "There is movement.", "Nobody is seen.", "Somebody is in the room."]);
+    checkIs("outside it is out here", says(who({}, [true, false], { name: "Herb Garden" })), "Somebody is out here.");
+    const lit = { def: { lights: [3] }, extra: [relay(3, "Study Lamp", true)] }, damp = { temperature: 18, humidity: 50, tempAndHumiditySampling: true, lastSeen: new Date(NOW - 6 * MIN).toISOString() };
+    checkEq("in the quiet line, where the title has something else to say", [[true, false], [false, true], [false, false]].map(s => V.answer(who({}, s, lit)).line),
+        ["Somebody is in the room.", "There is movement.", "Nobody is seen."]);
+    checkEq("and beside the humidity", [[true, false], [false, true], [false, false]].map(s => V.answer(who(damp, s, lit)).line.split(". ")[0]),
+        ["50% humidity and somebody in the room", "50% humidity and movement now", "50% humidity and nobody seen"]);
+    checkIs("and in the garden", V.answer(who({}, [true, false], { ...lit, name: "Herb Garden" })).line, "Somebody is out here.");
     checkIs("a room with nothing to say", says(room("Utility Room")), "Nothing to report in here.");
     checkIs("a room with one plug", says(made({ plugs: [1] }, [relay(1, "Study Router Plug", true, { curEnergyLevel: 4 })])), "The router is on. | It is using 4 W.");
     checkIs("and with two", says(made({ plugs: [1, 2] }, [relay(1, "Study Router Plug", true, { curEnergyLevel: 4 }), relay(2, "Study Radio Plug", true, { curEnergyLevel: 6 })])), "Two plugs are on. | Together they are using 10 W.");
@@ -205,11 +225,18 @@ console.log("\nthe two buttons for several things");
     checkIs("and it says so", b.off, "All lamps and fire off");
     checkEq("what is known only by the last thing sent decides nothing (F-112)", b.openLoop, [205]);
     checkIs("without a fire", V.lights(room("Garage")).off, "All lights off");
-    checkIs("with a fan among them", V.lights(room("Kitchen")).off, "All off");
+    // "All on" started the ceiling fan in winter: Night check sends a fan nothing, and neither does this (3.110.1).
+    checkEq("a fan among them is neither sent anything nor in the words", [V.lights(room("Kitchen")).send, V.lights(room("Kitchen")).off, V.lights(room("Kitchen")).look.some(d => d.id === 107)],
+        [[101, 102, 103, 104, 105, 106], "All lights off", false]);
+    checkIs("one light and a fan have their own switches and no button", V.lights(made({ lights: [1, 2] }, [relay(1, "Study Lamp", true), relay(2, "Study Fan", true)])), null);
+    const held = relay(3, "Study Shelf Lamp Plug", true, { meteringOnlyMode: true });
+    checkEq("nor is one that its own setting keeps on", [V.lights(made({ lights: [1, 2, 3] }, [relay(1, "Study Lamp", true), relay(2, "Study Light", true), held])).send, V.lights(made({ lights: [1, 3] }, [relay(1, "Study Lamp", true), held]))], [[1, 2], null]);
     check("a disabled light is not sent to", !V.lights(room("Kitchen", { 105: { enabled: false } })).send.includes(105));
     checkIs("one light has its own switch and no button", V.lights(room("Dining Room")), null);
     checkIs("nor has a room without lights", V.lights(room("Bedroom 1")), null);
     checkEq("the TV and the speakers", V.sound(room("Living Room")).send, [230, 231, 232, 233, 234]);
+    checkIs("a TV and a speaker that is kept on by its own setting: one switch, and no button",
+        V.sound(made({ tv: [1, 2] }, [relay(1, "Study TV", true), relay(2, "Study Speaker Plug", true, { meteringOnlyMode: true })])), null);
     checkIs("a TV by itself has none", V.sound(made({ tv: [1] }, [relay(1, "Study TV", true)])), null);
     const lock = made({ lights: [1, 2, 3] }, [relay(1, "Study Lamp", true), relay(2, "Study Light", true), { ...DEV[703], id: 3, name: "Study Door Lock" }]);
     checkEq("a lock is never among them", V.lights(lock).send, [1, 2]);
@@ -225,7 +252,11 @@ console.log("\na long list");
     checkIs("with none to show first", f("Kitchen", "openings", { 120: { onState: false }, 125: { onState: false }, 126: { states: { battery: 90 } } }).words, "All eight are shut.");
     checkIs("movement", sees.words, "Movement at one of the other seven: doorway motion.");
     checkIs("with none to show first", f("Kitchen", "sensors", { 164: { states: { battery: 90 } } }).words, "Movement at one of the eight: doorway motion.");
-    checkIs("none", f("Kitchen", "sensors", { 162: { onState: false } }).words, "No movement at the other seven.");
+    checkIs("none", f("Kitchen", "sensors", { 162: { onState: false } }).words, "Nobody seen by the other seven.");
+    checkIs("somebody, by a presence sensor", f("Kitchen", "sensors", { 162: { onState: false }, 160: { onState: true } }).words, "Somebody seen by one of the other seven: island presence.");
+    checkIs("and by both kinds", f("Kitchen", "sensors", { 160: { onState: true } }).words, "Somebody or movement seen by two of the other seven: island presence and doorway motion.");
+    const walkers = made({ motion: [1, 2, 3, 4, 5, 6, 7] }, [1, 2, 3, 4, 5, 6, 7].map(i => sensor(i, `Study Motion ${i}`, false)));
+    checkIs("none of a kind that sees only movement", V.fold(walkers.groups[0]).words, "No movement at any of the seven.");
     checkIs("the rest of them, for somebody who listens", sees.of, "seven sensors");
     checkEq("six are few enough", f("Kitchen", "sensors", {}, { motion: [160, 161, 162, 163, 164, 165] }).hidden, []);
     checkEq("lights are never folded", f("Kitchen", "lights").hidden, []);

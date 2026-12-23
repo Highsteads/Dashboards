@@ -48,20 +48,24 @@ house with thermostats and no radiators the line says whether the heating is run
 outside comes from your own weather station. While a fire's heater is on, the line says so and gives the
 watts (Broadlink RF 1.4.0 with a power meter).
 
-**Things to look at.** A button such as "2 things to look at" opens a list in place. When all is well it
-is not there. The list holds devices reporting an error or not answering, errors in the Indigo log,
-cameras that have stopped answering, batteries running low (the same list as [Health](system-health.md),
-taken over the last two days) and anything Home Insights finds out of the ordinary. Most lines open the
-page that has the detail. A room is out of the ordinary when it is 2.5 degrees or more from its usual
-temperature at this time of day, by the same sensor. It is not named when the heating was asked for the
-difference: while a Boost runs, while its radiator is held by hand, or while it is set to something
-other than its timetable's figure. When more than three things are open, all of them are here as well.
-The button is pale red when something in the list is open or has failed, or when a window or a door that
-counts, a lock, a radiator or a thing that must stay on does not answer. It is amber when it can all wait, as a
-low battery or a lamp out of reach can. The end of the list says what was checked and what could
-not be checked just now, and names a device that has only gone quiet, with no error from its plugin. A
-battery list more than ten minutes old is not counted as checked, and a new one is asked for. "Not
-everything checked" means that nothing was found, but one of the checks could not be made.
+**Things to look at.** A button such as "2 things to look at" opens a list in place. When all is well it is
+not there. The list holds devices reporting an error or not answering, errors in the Indigo log, cameras
+that have stopped answering, batteries running low (the same list as [Health](system-health.md), taken over
+the last two days) and anything Home Insights finds out of the ordinary. Most lines open the page that has
+the detail. A room is out of the ordinary when it is 2.5 degrees or more from its usual temperature at this
+time of day, by the same sensor. It is not named when the heating was asked for the difference: while a
+Boost runs, while its radiator is held by hand, or while it is set to something other than its timetable's
+figure. A battery is falling fast when it has lost 12 points or more in a week and is still going down, and is
+running down when it has slowed. The days left go by its last three days, or by the whole fall where it reports
+in steps of 5 or 10. One that has levelled off is not named, until it has lost another 12 points. When more than three things are
+open, all of them are here as well. The button is pale red when something in the list is open or has
+failed, or when a window or a door that counts, a lock, a radiator or a thing that must stay on does not
+answer. It is amber when it can all wait, as a low battery or a lamp out of reach can. A low battery is
+shown with how low it is. The end of the list says what was checked and what could not be checked just now,
+and names a device that has only gone quiet, with no error from its plugin, such as a lamp switched off at
+the wall. A plug that is off with its machine is not named. A battery list more than ten minutes old is not
+counted as checked, and a new one is asked for. "Not everything checked" means that nothing was found, but
+one of the checks could not be made.
 
 **The picture at the top.** One camera, live where the connection is fast enough. It is the first
 camera marked for Home, unless you choose another, or no picture, under **Picture at the top of Home**
@@ -77,7 +81,9 @@ row of their own underneath. A tile can be:
 - **a device, a scene or a group of devices**, which acts as soon as you press it. A device's tile is red
   while its command is on its way. A few seconds later the page checks with the device, and puts the tile
   right, with a note, if the command went nowhere. When the house refuses a press, the note says why. A
-  tile that is on is pale blue. A group says how many of its devices are on, such as "3 of 4 on",
+  tile that is on is pale blue. "On, idle" means that the plug is on and the thing on it draws less than
+  a watt, such as a heat blanket that its own control has turned off. For the first minute after it is
+  switched on the tile says "On", as does a switch that cannot measure. A group says how many of its devices are on, such as "3 of 4 on",
 - **a door or a lock**, which shows its state and works it in the direction that state calls for. It is
   pale red when it is open or unlocked, and takes no press while it is moving,
 - **a reading**, which shows one value of a device. It is a display, not a button,
@@ -90,11 +96,12 @@ row of their own underneath. A tile can be:
 line underneath says what comes next, such as "About 20% at 2am, then it charges." Press it for
 [Energy](energy.md).
 
-**Better off today.** What you have saved today against buying everything from the grid, which is the
-same figure as on Energy. Two bars, or one sentence on a phone, compare what you have paid with what
-the grid alone would have cost. What you have paid is import less export, and the standing charge is in
-neither. When the battery holds more or less than it did at midnight, the card says what that is worth.
-It reads "Behind the grid today" when the day has cost more so far. Press it for [Cost](cost.md).
+**Better off today.** What you have saved today against buying everything from the grid, which is the same
+figure as on Energy. Two bars, or one sentence on a phone, compare what you have paid with what the grid
+alone would have cost. Once something has been sold the bar reads "After sales": the import less what was
+sold. It reads "Earned" once the sales have come to more than the import. Cost and Energy show the import by itself. The standing charge is in neither bar. When the battery
+holds more or less than it did at midnight, the card says what that is worth. It reads "Behind the grid
+today" when the day has cost more so far. Press it for [Cost](cost.md).
 
 **Coming up.** The next twenty-four hours in up to six lines: when the battery charges, sells and is
 full, with the price a unit, the next heating changes, sunrise or sunset with the sun that is forecast,
@@ -108,13 +115,17 @@ changes when that is over. The washing machine's time needs a
 [companion script](../how-it-works.md#companion-scripts), the Appliance Monitor plugin and
 SigenEnergyManager's solar forecast.
 
-**Rooms.** A card for each room, the living room first and the rest from A to Z. It gives the
-temperature and up to two things worth saying, such as a light that is on, movement, heating, or a
-device that is not answering. With none of those it says what else is on, such as "TV on" or "Washing
-Machine running". "Quiet" and "All off" mean that there is nothing to say. A blue dot marks something
-that is on. A temperature in grey was read at the radiator and not in the room. A card turns pale red
-for water found, a device in error, an unlocked door, an open door or window that Night check counts, an
-appliance that needs a look, or a thing that must stay on and is off, and when such a window or door, a
+**Rooms.** A card for each room, the living room first and the rest from A to Z. It gives the temperature
+and up to two things worth saying, such as a light that is on, "Occupied", movement, heating, or a device that is not
+answering. A fire that tells its flames from its heater reads "Flames on" or "Fire heater on". A plug is
+named while the thing on it draws 10 watts or more, or one watt for a lamp, such as "Dehumidifier on", and
+two or more are counted: "2 plugs in use". A plug that measures nothing, or whose name says only that it is a
+plug, reads "1 plug on". The plug of a fire or a lamp that is on is not told again. One that must stay on, a fridge or a
+freezer, and a TV on standby are left out. With none of those the card says what else is on, such as "TV
+on" or "Washing machine running". "Quiet" and "All off" mean that there is nothing to say. A blue dot marks
+something that is on. A temperature in grey was read at the radiator and not in the room. A card turns pale
+red for water found, a device in error, an unlocked door, an open door or window that Night check counts,
+an appliance that needs a look, or a thing that must stay on and is off, and when such a window or door, a
 lock, a radiator, a fridge, a freezer or a thing that must stay on does not answer. An open door that does
 not count is only mentioned, "Inside door open", and so is a lamp, a plug or a sensor that is just out of
 reach.

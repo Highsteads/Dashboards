@@ -323,11 +323,13 @@
     // Supply quality
     var v = num(q.voltage_v), hz = num(q.frequency_hz), vmin = num(q.statutory_min_v), vmax = num(q.statutory_max_v);
     if (v !== null) {
-      var inside = vmin === null || vmax === null || (v >= vmin && v <= vmax);
-      var vt = 'The supply is at ' + Math.round(v) + ' volts';
-      if (vmin !== null && vmax !== null) vt += inside ? ', inside the legal ' + Math.round(vmin) + ' to ' + Math.round(vmax) : ', outside the legal ' + Math.round(vmin) + ' to ' + Math.round(vmax);
-      if (hz !== null) vt += ', at ' + round(hz, 2) + ' hertz' + (Math.abs(hz - 50) > 0.5 ? ', which is outside the normal 49.5 to 50.5' : '');
-      lines.push({ key: 'supply', tone: inside && (hz === null || Math.abs(hz - 50) <= 0.5) ? '' : 'bad', text: vt + '.' });
+      v = round(v, 1);
+      var inside = vmin === null || vmax === null || (v >= vmin && v <= vmax), said = root.DashCalc ? root.DashCalc.gridVoltageState(v, vmax, vmin) : null;
+      var little = !inside && !!said && said.tone === 'warn', hzOut = hz !== null && Math.abs(hz - 50) > 0.5;      // a volt or two over is no fault: Energy's rule
+      var vt = 'The supply is at ' + (inside ? Math.round(v) : v) + ' volts';
+      if (vmin !== null && vmax !== null) vt += little ? ', a little over the legal limit of ' + Math.round(vmax) : (inside ? ', inside' : ', outside') + ' the legal ' + Math.round(vmin) + ' to ' + Math.round(vmax);
+      if (hz !== null) vt += ', at ' + round(hz, 2) + ' hertz' + (hzOut ? ', which is outside the normal 49.5 to 50.5' : '');
+      lines.push({ key: 'supply', tone: hzOut || (!inside && !little) ? 'bad' : little ? 'warn' : '', text: vt + '.' });
     }
 
     // Octopus events, by the rule Home and Energy use (DashCalc). This list had

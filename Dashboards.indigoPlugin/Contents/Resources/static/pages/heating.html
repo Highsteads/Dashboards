@@ -269,7 +269,7 @@
 
     function drawAll({ list, now, air, any, status, stopped }) {
         const main = V.radiators(list), other = list.filter(z => !main.includes(z));
-        const boosted = status.boost && V.boostRooms(STATUS, list, now), summer = V.summer(list, now, RUNS && !status.bypass);
+        const boosted = status.boost && V.boostRooms(STATUS, list, now), summer = V.summer(list, now, RUNS && !status.bypass, status.summer);
         const outside = HomeView.weather(null, DEVICES, now, now);
         const a = V.answer({ list, now, status, boosted, summer, stopped: stopped ? drawnAt : 0, outside: (outside && outside.tempText) || "",
                              rooms: ROOMS ? HomeView.rooms(DEVICES, ROOMS, { nowMs: now, notRoomTemp: CFG.notRoomTemp || [] }) : [] });
@@ -279,10 +279,10 @@
 
         // Before everything: what is missing here, or the summer part while it matters. It is folded away with the rest while it does not.
         const first = MAY && (summer || status.bypass);
-        const next = nextHtml(V.ahead(list, now, status.boost)), floor = floorHtml(other, now);
+        const next = nextHtml(V.ahead(list, now, status.boost), V.weatherNote(main, now)), floor = floorHtml(other, now);
         put("s-first", first ? `<section data-dsh-act-key="heating:summer"><header><h2 class="d-b">Summer shut-off</h2></header><div class="d-card d-pad h-act">${summerHtml(status, now)}</div></section>`
             : !list.length && !CFG.guestToken ? '<a class="d-btn" href="settings.html">Open Settings</a>' : "");
-        put("s-boost", MAY ? boostHtml(status, boosted, now, list) : "");
+        put("s-boost", MAY ? boostHtml(status, boosted, now, list, summer) : "");
         put("s-rads", radsHtml(main, now, air, status));
         put("s-next", next);
         put("s-floor", floor);
@@ -290,22 +290,27 @@
         el("heating").classList.toggle("h-one", !(MAY || next || floor));
     }
 
-    function boostHtml(t, b, now, list) {
-        const run = t.boost, on = b ? b.on : [];
+    function boostHtml(t, b, now, list, summer) {
+        const run = t.boost, on = b ? b.on : [], rooms = V.boostNames(t.boostFor, list);
+        // The controller refuses one in the summer shut-off, so there is nothing to press.
+        if (summer && !run) return `<section data-dsh-act-key="heating:boost"><header><h2 class="d-b">Boost</h2></header><div class="d-card d-pad h-act">`
+            + `<p class="d-state">The heating is off for the summer, so a boost does nothing. Bypass the shut-off first.</p><span class="d-s d-note"></span></div></section>`;
         const state = run ? `Until ${DashTile.words.until(run.endsMs, now)}, ${V.lasts(run.leftMs)} left`
-            : t.known ? "The chosen rooms to 22\u00b0 for" : statusRead ? "Cannot tell if a boost is running." : "Asking if a boost is running.";
+            : t.known ? rooms + " for" : statusRead ? "Cannot tell if a boost is running." : "Asking if a boost is running.";
         return `<section data-dsh-act-key="heating:boost"><header><h2 class="d-b">Boost</h2></header><div class="d-card d-pad h-act">`
             + `<p class="d-state${run ? " d-b" : ""}">${esc(state)}</p>`
             + (run && on.length ? words("d-s", (b.target == null ? "On boost: " : `At ${DashTile.temp.whole(b.target)}: `) + V.listed(on) + ".") : "")
             + (run ? b.lines.map(x => words("d-s", x.name + ": " + x.words + ".")).join("") + words("d-s d-dim", b.checked) : "")
-            + `<div role="group" aria-label="Boost the chosen rooms to 22 degrees for">${button("boost1", "1 hour", !!run && run.hours === 1)}${button("boost2", "2 hours", !!run && run.hours === 2)}</div>`
+            + `<div role="group" aria-label="Boost. ${esc(rooms)} for">${button("boost1", "1 hour", !!run && run.hours === 1)}${button("boost2", "2 hours", !!run && run.hours === 2)}</div>`
             + (run || (!t.known && statusRead) ? button("unboost", "Cancel the boost") : "")
             + words("d-s d-dim", V.boostRule(list))
             + `<span class="d-s d-note"></span></div></section>`;
     }
 
     function summerHtml(t, now) {
-        const run = t.bypass;
+        const run = t.bypass, idle = V.outOfSeason(t);
+        // Nothing is shut off, so there is nothing to bypass.
+        if (idle) return `<p class="d-s">${esc(idle)}</p><span class="d-s d-note"></span>`;
         const state = run ? `Bypassed until ${DashTile.words.until(run.endsMs, now)}, ${V.lasts(run.leftMs)} left`
             : t.known ? "Bypass the summer shut-off for" : statusRead ? "Cannot tell if the summer shut-off is bypassed." : "Bypass the summer shut-off for";
         return `<p class="d-state${run ? " d-b" : ""}">${esc(state)}</p><div>${button("bypass", "24 hours", !!run)}</div>`
@@ -324,12 +329,12 @@
             + `</div></section>`;
     }
 
-    function nextHtml(rows) {
+    function nextHtml(rows, note) {
         if (!rows.length) return "";
         const line = r => `<li><span class="d-dim">${esc(r.time)}</span><div>${r.says.map(s => `<div>${esc(s)}</div>`).join("")}</div></li>`;
         const later = rows.length > FIRST_ROWS + 2 ? rows.slice(FIRST_ROWS) : [], list = l => `<ul class="d-when d-s">${l.map(line).join("")}</ul>`;
         return `<section><header><h2>Changes ahead</h2><span class="d-s d-dim">Next 12 hours</span></header><div class="d-card d-pad">${list(later.length ? rows.slice(0, FIRST_ROWS) : rows)}`
-            + (later.length ? `<details class="d-fold"${laterOpen ? " open" : ""}><summary class="d-s" onclick="laterOpen = !this.parentNode.open">${later.length} more${CHEVRON}</summary>${list(later)}</details>` : "") + `</div></section>`;
+            + (later.length ? `<details class="d-fold"${laterOpen ? " open" : ""}><summary class="d-s" onclick="laterOpen = !this.parentNode.open">${later.length} more${CHEVRON}</summary>${list(later)}</details>` : "") + words("d-s d-dim", note) + `</div></section>`;
     }
 
     function floorHtml(other, now) {
@@ -344,9 +349,9 @@
         if (MAY) parts.push(`<div class="h-act" data-dsh-act-key="heating:log"><p class="d-state"><span class="d-b">Status</span></p><div>${button("log", "Write status to the log")}</div><span class="d-s d-note"></span></div>`);
         const ends = V.extremes(main, now);
         if (ends) parts.push(words("d-s", ends));
-        if (valves) parts.push(words("d-s d-dim", "In the room is what the room's own sensor reads, and the house's average is made of those. At radiator is what its valve reads, beside the pipe, so the two can differ by some degrees."));
+        if (valves) parts.push(words("d-s d-dim", "In the room is what the room's own sensor reads, and the house's average is made of those. At radiator is what its valve reads, beside the pipe, so the two can differ by some degrees. The heating goes by the one at the radiator."));
         // Not "More" alone: the bar at a phone's foot has a More of its own, right under it.
-        const called = MAY && !first ? "Summer shut-off and more" : MAY ? "Status and more" : "About these figures";
+        const called = MAY && !first && !V.outOfSeason(status) ? "Summer shut-off and more" : MAY ? "Status and more" : "About these figures";
         return !parts.length ? "" : `<details class="d-fold"${moreOpen ? " open" : ""}><summary onclick="moreOpen = !this.parentNode.open">${called}${CHEVRON}</summary><div class="d-card d-pad">${parts.join("")}</div></details>`;
     }
 

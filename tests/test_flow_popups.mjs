@@ -161,6 +161,14 @@ checkEq(T.hoursWords(0.3), "about 20 minutes", "minutes of backup");
     checkEq(peak.lines.find(l => l.key === "supply").tone, "bad", "voltage over the limit is bad");
     check(/outside the legal 216 to 253/.test(text(peak).join(" ")), "says the voltage is outside the limit");
     check(/outside the normal 49\.5 to 50\.5/.test(text(peak).join(" ")), "says the frequency is outside normal");
+    // A volt or two over is amber here too, by Energy's rule, and stays red with the frequency out.
+    const supply = q => { const l = Q.gridView({ ...STATUS, grid_quality: { statutory_min_v: 216.2, statutory_max_v: 253, ...q } }, NOW).lines.find(x => x.key === "supply"); return [l.tone, l.text]; };
+    checkEq(supply({ voltage_v: 254, frequency_hz: 50.12 }), ["warn", "The supply is at 254 volts, a little over the legal limit of 253, at 50.12 hertz."], "a little over");
+    checkEq(supply({ voltage_v: 251.2, frequency_hz: 50 }), ["", "The supply is at 251 volts, inside the legal 216 to 253, at 50 hertz."], "close to it is inside");
+    checkEq(supply({ voltage_v: 253.04, frequency_hz: 50 }), ["", "The supply is at 253 volts, inside the legal 216 to 253, at 50 hertz."], "a few hundredths over is 253 as it is shown, and inside");
+    checkEq(supply({ voltage_v: 253.4, frequency_hz: 50 }), ["warn", "The supply is at 253.4 volts, a little over the legal limit of 253, at 50 hertz."], "with its tenths, so that 253 is not called over 253");
+    checkEq([supply({ voltage_v: 257, frequency_hz: 50 })[0], supply({ voltage_v: 210, frequency_hz: 50 })[0], supply({ voltage_v: 254, frequency_hz: 49.2 })[0], supply({ voltage_v: 240, frequency_hz: 50 })[0]],
+            ["bad", "bad", "bad", ""], "well over, under and a frequency that is out are red, and inside has no colour");
 
     const sell = P.gridView({ ...STATUS, grid: { power_w: -3200 }, today_summary: { ...STATUS.today_summary, export_kwh: 6 },
                               economics: { today: { import_cost_gbp: 1, export_revenue_gbp: 1.74 } } }, NOW);

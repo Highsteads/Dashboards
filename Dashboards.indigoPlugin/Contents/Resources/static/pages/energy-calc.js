@@ -455,6 +455,19 @@
     return { sum: sum, found: found };
   }
 
+  /* What was used and what was bought over a week, of the days on which both
+     are known: a day bought and not known to be used made a week look as if
+     more had been bought than used. */
+  function winShare(byDate, anchorMs, startBack) {
+    var used = 0, bought = 0, found = 0;
+    for (var i = 0; i < 7; i++) {
+      var rec = byDate.get(isoOffset(anchorMs, startBack + i));
+      if (!rec || rec.home_kwh == null || rec.grid_import_kwh == null || [].concat(rec.energy_unknown || []).indexOf('home') >= 0) continue;
+      used += rec.home_kwh; bought += rec.grid_import_kwh; found++;
+    }
+    return { used: used, bought: bought, found: found };
+  }
+
   /* Money over a 7-day window, valued at each day's own saved rates.
 
      `fallbackStandingP` matters more than it looks: 87 of the first 121 live
@@ -851,15 +864,21 @@
      ceiling an inverter must curtail or disconnect, so this is an export-
      revenue reading, not a curiosity — and the cause is the DNO's network.
      Limits come from the payload rather than being hardcoded here, since
-     they are not the same everywhere. */
+     they are not the same everywhere.
+     Up to 3 V over is amber and not red. In a fortnight of December 2026 it
+     went over on 13 days of 15, by 2.7 V at the most, at night with nothing
+     sold as well as in the evening sale, and the sale never fell for it. */
+  var OVER_A_LITTLE_V = 3;
   function gridVoltageState(v, maxV, minV) {
     var volts = num(v);
     if (volts === null || volts <= 0) return null;
+    volts = Math.round(volts * 10) / 10;            // as it is shown: 253.0 is never "over the 253 V limit"
     var hi = num(maxV), lo = num(minV);
     if (hi === null) hi = 253.0;
     if (lo === null) lo = 216.2;
     var tone = 'good', note = 'normal';
-    if (volts > hi) { tone = 'bad'; note = 'over the limit — export may cut'; }
+    if (volts > hi + OVER_A_LITTLE_V) { tone = 'bad'; note = 'well over the ' + hi.toFixed(0) + ' V limit, so selling may stop'; }
+    else if (volts > hi) { tone = 'warn'; note = 'a little over the ' + hi.toFixed(0) + ' V limit'; }
     else if (volts > hi - 3) { tone = 'warn'; note = 'close to the ' + hi.toFixed(0) + ' V limit'; }
     else if (volts < lo) { tone = 'bad'; note = 'below the statutory minimum'; }
     return { volts: volts, tone: tone, note: note,
@@ -1559,7 +1578,7 @@
     socSeries: socSeries,
     socRange: socRange,
     backupRuntime: backupRuntime,
-    isoOffset: isoOffset, winSum: winSum, winMoney: winMoney, dayAverages: dayAverages,
+    isoOffset: isoOffset, winSum: winSum, winShare: winShare, winMoney: winMoney, dayAverages: dayAverages,
     latestStandingP: latestStandingP, latestUnitP: latestUnitP, latestExportP: latestExportP, pctDelta: pctDelta,
     selfSufficiency: selfSufficiency,
     selfSuffReason: selfSuffReason,

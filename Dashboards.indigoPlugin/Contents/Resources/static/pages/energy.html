@@ -2083,14 +2083,14 @@ async function refreshWeekCompare() {
                  fmt(prev.found ? prev.sum : null) + m.unit, yr ? fmt(yr.sum) + m.unit : '&#8212;']);
     }
     // Self-sufficiency % — share of home use NOT imported.
-    const ss = (h, i) => (h && h.found && i) ? Math.max(0, (1 - i.sum / h.sum) * 100) : null;
-    const hCur = _winSum(byDate, anchorMs, 0, 'home_kwh'), iCur = _winSum(byDate, anchorMs, 0, 'grid_import_kwh');
-    const hPrev = _winSum(byDate, anchorMs, 7, 'home_kwh'), iPrev = _winSum(byDate, anchorMs, 7, 'grid_import_kwh');
-    const hYr = haveYear ? _winSum(byDate, anchorMs, 364, 'home_kwh') : null;
-    const iYr = haveYear ? _winSum(byDate, anchorMs, 364, 'grid_import_kwh') : null;
-    const ssCur = ss(hCur, iCur), ssPrev = ss(hPrev, iPrev), ssYr = hYr ? ss(hYr, iYr) : null;
-    const ssFmt = v => v == null ? '&#8212;' : v.toFixed(1) + '%';
-    rows.push(['Self-sufficiency', `<strong>${ssFmt(ssCur)}</strong> ${_deltaChip(ssCur, ssPrev, true)}`, ssFmt(ssPrev), ssFmt(ssYr)]);
+    const ss = w => (w && w.found && w.used > 0) ? Math.max(0, (1 - w.bought / w.used) * 100) : null;
+    const [cur, prev, yr] = [0, 7, 364].map(back => back < 364 || haveYear ? DashCalc.winShare(byDate, anchorMs, back) : null);
+    const ssCur = ss(cur), ssPrev = ss(prev);
+    // More bought than used is a battery filled from the grid: a nought says nothing of the sun, nor does a change from one.
+    const filled = w => !!w && w.found > 0 && w.bought - w.used >= 0.1;
+    const ssFmt = w => ss(w) == null ? '&#8212;' : filled(w) ? 'None: the grid also charged the battery' : ss(w).toFixed(1) + '%';
+    rows.push(['Self-sufficiency', filled(cur) ? ssFmt(cur) : `<strong>${ssFmt(cur)}</strong> ${filled(prev) ? '' : _deltaChip(ssCur, ssPrev, true)}`,
+               ssFmt(prev), ssFmt(yr)]);
     document.getElementById('wow-table').innerHTML = EnergyWords.table(heads, rows, true);
     const note = document.getElementById('wow-note');
     if (!haveYear) {

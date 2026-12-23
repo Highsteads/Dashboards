@@ -268,7 +268,7 @@
         .filter(function (d) { return d && !off(d); });
     };
     var pick = function (key) { return listed(key).filter(function (d) { return !isLock(d); }); };
-    var lit = 0, open = [], openIds = [], wet = 0, moving = false, fire = false;
+    var lit = 0, open = [], openIds = [], wet = 0, moving = false, present = false, fire = false, fireHeats = null;
     // One that stands in two of the room's lists is open once.
     var isOpen = function (name, id) { if (openIds.indexOf(Number(id)) < 0) { open.push(name); openIds.push(Number(id)); } };
     // What cannot be read, each thing by itself, so that one which can wait
@@ -286,9 +286,14 @@
     // a light that is on. The fire says so only when its plug was measured.
     var openLoop = {};
     (def.openLoop || []).forEach(function (id) { openLoop[id] = true; });
+    // Its heater, or only its flames: null where nobody can say.
+    var burns = function (d) {
+      fire = String(d.name || 'the fire');
+      fireHeats = t.fireHeats ? t.fireHeats(d) : null;
+    };
     var measuredOn = function (d) {
       var m = String(((d.states || {}).measuredState) || '').toLowerCase();
-      if (believed(d, now) && m === 'on' && !fire) fire = String(d.name || 'the fire');
+      if (believed(d, now) && m === 'on' && !fire) burns(d);
       else if (!believed(d, now)) dumb(d);
     };
     // Other switches (3.83.0) and a fan among the lights (3.110.0): named when
@@ -308,11 +313,11 @@
       if (openLoop[d.id] || 'measuredState' in (d.states || {})) { measuredOn(d); return; }
       var r = reading(d, now);
       if (r === null) dumb(d);
-      else if (r && !fire) fire = String(d.name || 'the fire');
+      else if (r && !fire) burns(d);
     });
     pick('switches').forEach(function (d) {
       var r = reading(d, now);
-      if (r === null) { if (!(t.withMachine && t.withMachine(t.quiet(d, now), t.mustStayOn(d)))) dumb(d); }
+      if (r === null) { if (!(t.withMachine && t.withMachine(t.quiet(d, now), t.mustStayOn(d), d.name))) dumb(d); }
       else if (r) switchesOn.push(switchWords(d.name, roomName));
     });
     var unlocked = [], jammed = [], stopped = [], locks = [];
@@ -327,10 +332,10 @@
     ['lights', 'switches', 'plugs', 'tv'].forEach(function (key) {
       pick(key).forEach(function (d) { if (t.mustStayOn && t.mustStayOn(d) && reading(d, now) === false && stopped.indexOf(d) < 0) stopped.push(d); });
     });
-    // The TV is off at the wall as often as not: only an error is said.
-    var playing = [], running = [];
+    // The TV is off at the wall as often as not: only an error is said. On standby it is not on (DashTile.playing).
+    var playing = [], running = [], work = t.playing ? t.playing(pick('tv'), now) : pick('tv');
     pick('tv').forEach(function (d) {
-      if (reading(d, now)) playing.push(d); else if (!believed(d, now) && (String(d.errorState || '').trim() || t.mustStayOn(d))) dumb(d);
+      if (reading(d, now)) { if (work.indexOf(d) >= 0) playing.push(d); } else if (!believed(d, now) && (String(d.errorState || '').trim() || t.mustStayOn(d))) dumb(d);
     });
     // A washing machine or a fridge, by the rule its row on the room's page has.
     var needsLook = [];
@@ -362,7 +367,7 @@
         if (!r) return;
         if (k === 'wet') wet++;
         else if (k === 'open') isOpen(d.name, d.id);
-        else moving = true;
+        else { moving = true; present = present || t.tellsPresence(d); }        // somebody is there, asleep or not
       });
     });
     // A radiator or a floor that does not measure the room can fail all the same,
@@ -415,7 +420,7 @@
       if (same) same.sure = same.sure || x.sure; else each.push(x);
     });
     return {
-      lightsOn: lit, switchesOn: switchesOn, open: open, openIds: openIds, seen: seen, wet: wet, moving: moving, fire: fire, unread: each.length, mute: each, needsLook: needsLook, unlocked: unlocked, jammed: jammed, stopped: stopped, playing: playing, running: running,
+      lightsOn: lit, switchesOn: switchesOn, open: open, openIds: openIds, seen: seen, wet: wet, moving: moving, present: present, fire: fire, fireHeats: fireHeats, unread: each.length, mute: each, needsLook: needsLook, unlocked: unlocked, jammed: jammed, stopped: stopped, playing: playing, running: running,
       temp: rt ? rt.temp : null,
       humidity: rt && rt.temp != null && rt.humidity != null ? rt.humidity : null,
       parts: rt && rt.temp == null && rt.parts && rt.parts.length > 1 ? rt.parts : null,
@@ -444,7 +449,7 @@
     if (s.lightsOn) bits.push(plural(s.lightsOn, 'light') + ' on');
     (s.switchesOn || []).forEach(function (n) { bits.push(n + ' on'); });
     if (s.open.length) bits.push(openWords(s.open));
-    if (s.moving) bits.push('movement');
+    if (s.moving) bits.push(s.present ? 'occupied' : 'movement');
     var w = (root.DashTile || {}).words;
     [[s.unlocked, 'a door unlocked', ' doors unlocked'], [s.jammed, 'a lock jammed', ' locks jammed']].forEach(function (l) {
       if (l[0] && l[0].length) bits.push(l[0].length === 1 ? l[1] : l[0].length + l[2]);
@@ -943,8 +948,8 @@
         var kind = m.kind || markKind(d);
         var r = d.missing ? null : reading(d, opts.now);
         var cls = 'fp-dev ' + kind + (r === true ? ' on' : r === false ? '' : ' unread');
-        var what = kind === 'light' ? (r === true ? ': on' : r === false ? ': off' : ': not reading')
-                                    : (r === true ? ': movement' : r === false ? ': no movement' : ': not reading');
+        var sees = kind === 'light' ? { on: 'on', off: 'off' } : sensorKind(d) === 'open' ? { on: 'open', off: 'shut' } : (tile().sees && tile().sees(d)) || { on: 'movement', off: 'no movement' };
+        var what = ': ' + (r == null ? 'not reading' : String(r ? sees.on : sees.off).toLowerCase());
         out.push('<circle class="' + cls + '" cx="' + f(m.at[0]) + '" cy="' + f(m.at[1]) + '" r="' + f(base * (kind === 'light' ? 0.42 : 0.3)) +
                  '" stroke-width="' + f(Math.max(base * 0.1, 1.5 / scale)) + '"><title>' + esc(String(d.name || 'Device') + what) + '</title></circle>');
       });

@@ -17,9 +17,9 @@
 #              browser for live tiles, and a small HTTP server on port 8177
 #              for the WebRTC signalling and the bootstrap routes. Tiles that
 #              are not live poll the snapshots.
-# Author:      CliveS & Claude Opus 5.6 (3.110.0); Claude Opus 5.6 (3.109.4); Claude Opus 5.6 (3.109.3); Claude Opus 5.6 (3.109.2); Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
+# Author:      CliveS & Claude Opus 5.6 (3.110.1); Claude Opus 5.6 (3.110.0); Claude Opus 5.6 (3.109.4); Claude Opus 5.6 (3.109.3); Claude Opus 5.6 (3.109.2); Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
 # Date:        23-12-2026
-# Version:     3.110.0
+# Version:     3.110.1
 #
 # Version history: docs/changelog.md (what each release does, for users) and
 # `git log` (why, for developers). The per-version engineering notes that sat
@@ -82,7 +82,7 @@ LONGITUDE = secret("LONGITUDE", None)
 # ============================================================
 
 PLUGIN_ID         = "com.clives.indigoplugin.dashboards"
-PLUGIN_VERSION = "3.110.0"
+PLUGIN_VERSION = "3.110.1"
 
 import logging
 from dash_common import (  # noqa: E402
@@ -144,6 +144,7 @@ from health_mixin import HealthMixin  # noqa: E402
 from history_mixin import HistoryMixin  # noqa: E402
 from insights_mixin import InsightsMixin  # noqa: E402
 import automation_lists  # noqa: E402
+import heating_record  # noqa: E402
 import house_diary  # noqa: E402
 import open_since  # noqa: E402
 from mains_mixin import MainsMixin  # noqa: E402
@@ -1477,6 +1478,16 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
         raw = json.dumps(pairs, separators=(",", ":")).encode("utf-8")
         return hashlib.sha256(raw).hexdigest()[:12]
 
+    @staticmethod
+    def _kept_sig(cfg):
+        """The same for what must stay on and for which thing is on which plug
+        (3.110.1): a page left open gave a freezer its switch until somebody
+        loaded it again. Of the config.js last written, so an open page is
+        told to load again only once there is something new to load."""
+        raw = json.dumps([cfg.get("mustStayOn") or [], cfg.get("poweredBy") or {}],
+                         separators=(",", ":"), sort_keys=True).encode("utf-8")
+        return hashlib.sha256(raw).hexdigest()[:12]
+
     def _write_stamp_locked(self, state):
         """Caller MUST hold self._stamp_lock."""
         # "build" (3.45.8): the running version, so an open page can tell it
@@ -1494,6 +1505,7 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
                    "hwm": self._ledger_hwm(), "state": state,
                    "build": str(getattr(self, "pluginVersion", "") or ""),
                    "cams": self._cameras_sig(),
+                   "kept": str(getattr(self, "_kept_now", "") or ""),
                    "rooms": str(getattr(self, "_rooms_sig", "") or "")}
         self._write_atomic(self._stamp_path(), json.dumps(payload).encode("utf-8"))
         self._stamp_last_write = time.time()
@@ -2122,9 +2134,9 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
         EvoHomeControl saves these atomically on start/cancel and restores them
         after restart. Do not infer a timer from a radiator's current setpoint.
         """
-        path = os.path.join(indigo.server.getInstallFolderPath(), "Preferences",
-                            "Plugins", self._EVO_PLUGIN_ID, "plugin_state.json")
-        with open(path, encoding="utf-8") as stream:
+        folder = os.path.join(indigo.server.getInstallFolderPath(), "Preferences",
+                              "Plugins", self._EVO_PLUGIN_ID)
+        with open(os.path.join(folder, "plugin_state.json"), encoding="utf-8") as stream:
             saved = json.load(stream)
         now = time.time()
 
@@ -2154,7 +2166,25 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
         minutes = saved.get("hand_hold_minutes")
         if isinstance(minutes, int) and not isinstance(minutes, bool) and 0 <= minutes <= 24 * 60:
             timers["handHoldMinutes"] = minutes
+        weather = self._evo_weather_offset()
+        if weather is not None:
+            timers["weatherOffset"] = weather
+        # Why each radiator is set as it is, and what the controller has coming (3.110.1).
+        timers.update(heating_record.read(folder, now))
         return timers
+
+    @staticmethod
+    def _evo_weather_offset():
+        """The degrees that the controller puts on every timetable for the weather
+        (3.110.1): -1 or -2 when it is mild outside, more when snow is forecast. It
+        writes them into this variable at every check. Without them a mild day had
+        half the radiators "turned down" with no reason (a quarter of the time, by
+        the variable's own history to 23-12-2026). None when there is no such figure."""
+        try:
+            degrees = float(str(indigo.variables["varTempOffset"].value).strip())
+        except (KeyError, AttributeError, TypeError, ValueError):
+            return None
+        return degrees if -5 <= degrees <= 5 else None
 
     @staticmethod
     def _evo_hand_holds(saved, now):
@@ -4016,12 +4046,8 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
         pur = indigo.devices[dev_id]
         if pur.pluginId != LEVOIT_PLUGIN_ID or pur.deviceTypeId != LEVOIT_DEVICE_TYPE:
             return self._evo_reply({"ok": False, "error": f"{pur.name} is not an air purifier"}, status=400)
-        # Another plugin's props: pluginProps reads empty from here, globalProps does not.
-        try:
-            plug_id = int(str((pur.globalProps.get(LEVOIT_PLUGIN_ID) or {}).get("powerPlug") or "0"))
-        except (TypeError, ValueError, AttributeError):
-            plug_id = 0
-        if not plug_id or plug_id not in indigo.devices:
+        plug_id = self._power_plug(pur)
+        if not plug_id:
             return self._evo_reply({"ok": True, "plug": None})
         state, result = self._plug_report()
         if state == "fresh":

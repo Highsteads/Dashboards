@@ -78,7 +78,7 @@ console.log("\nthe fire, in its plugin's own words");
     checkIs("and what is only believed is said to be", p.says(6), "On, not confirmed");
 }
 {
-    const fire = (id, on, more) => relay(id, "Fire", on, { measuredState: on ? "on" : "off", measuredWatts: 12, feedbackStatus: "", ...more });
+    const fire = (id, on, more) => relay(id, "Fire", on, { measuredState: on ? "on" : "off", measuredWatts: 12, heavyLoad: false, feedbackStatus: "", ...more });
     const since = { 1: { on: false, at: "9:23pm" }, 2: { on: true, at: "3:14pm" }, 3: { on: true, at: "3:14pm" }, 4: { on: false, at: "9:23pm" }, 5: { on: false, at: "9:23pm" } };
     const p = await openControls({ slowMs: 9000, devices: [fire(1, false), fire(2, true), fire(3, false), fire(4, false, { feedbackStatus: "Waiting for on" }), fire(5, false, { feedbackStatus: "Did not turn on" })],
         draw: (T, by) => list([1, 2, 3, 4, 5].map(i => T.row(by[i], { since: since[i] })).join("")) });
@@ -215,7 +215,7 @@ console.log("\na sensor");
         draw: (T, by) => list([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(i => T.sensor(by[i], { info: i === 1 })).join("")) });
     p.draw();
     check("what it sees, and its air at the right", p.says(1) === "No movement. Battery 100%" && p.row(1).querySelectorAll(".d-end span").map(e => e.words).join(" ") === "16.3° 57%");
-    check("one that sees somebody, and whose battery is low", p.says(2) === "Movement. Battery 15%. Change it soon." && p.in(2, ".d-state .d-bad").words === "Battery 15%. Change it soon." && !fault(p, 2));
+    check("one that sees somebody, and whose battery is low", p.says(2) === "Somebody there. Battery 15%. Change it soon." && p.in(2, ".d-state .d-bad").words === "Battery 15%. Change it soon." && !fault(p, 2));
     check("a page may ask what a sensor sees", p.T.sees(p.by[2]).moves === true && !p.T.sees(p.by[10]).moves && p.T.sees(p.by[3]).bad === true && p.T.sees(p.by[9]).opening === true);
     checkEq("and what air it reads: none where none was ever read, or the measuring is off", [1, 5, 7, 11].map(i => p.T.air(p.by[i])), [{ t: 16.3, h: 57.4 }, { t: 18.24, h: 48.6 }, null, null]);
     check("wet is a thing to see to, dry is not", p.says(3) === "Wet" && fault(p, 3) && p.says(4) === "Dry" && !fault(p, 4));
@@ -228,6 +228,11 @@ console.log("\na sensor");
     checkIs("a doorbell", p.says(10), "Not pressed");
     check("no reading is not all clear", p.says(12) === "No reading" && fault(p, 12));
     check("one named after a door, in a list kept from before, is Checking and not red", ["Front door movement", "Leak by the back door", "Window contact"].every(n => alone(p, p.T.sensor(unanswered(sensor(20, n, true, { battery: 80 })))) === "Checking"));
+    // A presence sensor sees somebody who sits still, and one for movement does not: each says what it can (3.110.1).
+    const sees = name => [true, false].map(on => alone(p, p.T.sensor(sensor(20, name, on))));
+    checkEq("a presence sensor says who is there, by its name", ["Hall presence", "Landing Occupancy Sensor"].map(sees), [["Somebody there", "Nobody seen"], ["Somebody there", "Nobody seen"]]);
+    checkEq("one for movement says movement, whatever else is in its name", ["Hall Motion Sensor", "Hall Presence Motion", "Hall PIR Presence", "Movement and presence", "Front Door Person"].map(sees), Array(5).fill(["Movement", "No movement"]));
+    checkEq("and a page may ask which it is", ["Hall presence", "Hall motion"].map(n => !!p.T.sees(sensor(20, n, true)).there), [true, false]);
 }
 
 console.log("\na door that opens from here");
@@ -310,6 +315,25 @@ console.log("\na row of the page's own, and a button for several");
     b = button({ want: false, look: [] });
     check("or say what it always does", b.getAttribute("data-want") === "0" && b.words === "All off");
     check("nothing to switch: no button", p.T.bulk({ key: "x:1", send: [3], want: false }) === "" && p.T.bulk({ key: "x:1", send: [] }) === "");
+}
+
+console.log("\na plug that its own setting holds on (3.110.1)");
+{
+    const mode = more => ({ meteringOnlyMode: true, ...more });
+    const p = await openControls({ config: { mustStayOn: [5] }, devices: [relay(1, "Boiler plug", true, mode({ powerWatts: 7.6 })), relay(2, "Chair plug", true, mode()), relay(3, "Spare plug", false, mode({ powerWatts: 0 })),
+        relay(4, "Iron plug", true, { meteringOnlyMode: false, powerWatts: 9 }), relay(5, "Router", true, mode({ powerWatts: 9 })), dimmer(6, "Hall lamp", true, mode(), { brightness: 40 }), relay(7, "Dryer plug", true, mode({ deviceOnline: false }))],
+        draw: (T, by) => list([1, 2, 3, 4, 5, 6, 7].map(i => T.lamp(by[i], { info: i === 1 })).join("") + T.row(by[1], { key: "other:1", end: ["8 W", null] })) });
+    p.draw();
+    const ends = i => p.row(i).querySelectorAll(".d-end").map(e => e.words);
+    checkEq("it has no switch, and says that it stays on where the switch would be", [1, 2].map(i => [has(p, i, ".d-sw"), p.says(i), ends(i)]), [[false, "On, using 8 W", ["Stays on"]], [false, "On", ["Stays on"]]]);
+    checkEq("nor has a lamp held on a slider or colours", [has(p, 6, ".d-sw"), has(p, 6, "input"), ends(6)], [false, false, ["Stays on"]]);
+    checkEq("beside whatever the page puts at the end of the row", ends("other:1"), ["8 W", "Stays on"]);
+    check("the words stand where the switch did, after the round i", /<\/button><span class="d-end"><span class="d-s d-dim">Stays on<\/span><\/span><\/li>$/.test(p.T.row(p.by[1], { info: true })));
+    checkEq("one that is off, or no longer held, has its switch; one that is silent has neither", [3, 4, 7].map(i => [has(p, i, ".d-sw"), ends(i).length]), [[true, 0], [true, 0], [false, 0]]);
+    checkEq("one that must stay on by Settings says so, as it did", [p.says(5), ends(5)], ["Must stay on. Using 9 W", []]);
+    const button = (send, more) => { p.one("#box").innerHTML = p.T.bulk({ key: "room:lights", send, look: send.map(i => p.by[i]), ...more }); const b = p.all("#box .d-btn")[0]; return b ? [b.words, b.getAttribute("data-send"), b.getAttribute("data-look")] : "none"; };
+    checkEq("a button for several sends it nothing, off or on, and does not go by it", [button([1, 2, 4]), (p.by[4].onState = false, button([1, 2, 4])), button([1, 2, 4], { want: true })], [["All off", "4", "4"], ["All on", "4", "4"], ["All on", "4", "4"]]);
+    checkIs("where nothing else is left there is no button", button([1, 2]), "none");
 }
 
 console.log("\nthe same answers as the pages that had the rule first");

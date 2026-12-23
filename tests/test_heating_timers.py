@@ -186,3 +186,20 @@ def test_a_boost_line_carries_when_it_was_written_and_a_hold_that_has_ended(tmp_
     assert rooms["Conservatory"]["at"] == 1_800_000_000.0
     assert (rooms["Hall"]["holdEnded"], rooms["Hall"]["until"]) == (False, now + 600)
     assert rooms["Hall"]["at"] is None, "a wall time with no zone is not guessed at"
+
+
+@pytest.mark.parametrize("value, sent", [("-2.0", -2.0), ("0.0", 0.0), (" 1.0 ", 1.0), ("", None), ("N/A", None), ("nan", None), ("-20", None)])
+def test_the_weather_offset_is_passed_on_when_it_is_a_likely_figure(tmp_path, monkeypatch, value, sent):
+    """What the controller puts on every timetable for the weather: the pages say so (3.110.1)."""
+    p, _ = saved(tmp_path, monkeypatch)
+    variable = type("Variable", (), {"value": value})()
+    monkeypatch.setattr(load_plugin_module().indigo, "variables", {"varTempOffset": variable})
+    timers = p._read_evo_timers()
+    assert timers.get("weatherOffset") == sent
+    assert ("weatherOffset" in timers) == (sent is not None)
+
+
+def test_no_such_variable_is_no_offset_and_no_error(tmp_path, monkeypatch):
+    p, _ = saved(tmp_path, monkeypatch)
+    monkeypatch.setattr(load_plugin_module().indigo, "variables", {})
+    assert "weatherOffset" not in p._read_evo_timers()

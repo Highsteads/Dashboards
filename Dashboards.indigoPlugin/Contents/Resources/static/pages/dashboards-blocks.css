@@ -102,6 +102,8 @@
 .d-row .d-txt>.d-s,.d-rad .d-then,.d-rad .d-foot,.d-step>span{text-wrap:balance}
 .d-row>.d-end{flex:none;text-align:right}
 .d-row>.d-end>span{display:block}
+/* a figure, and "Stays on" where the switch would be */
+.d-row>.d-end+.d-end{justify-self:end;font-weight:400}
 .d-row>.d-sw{margin-right:-4px}
 .d-row.d-fault{background:var(--bad-tint)}
 .d-row.d-fault .d-state{color:var(--bad)}
@@ -260,6 +262,7 @@ details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
 .d-zones .d-rad{background:var(--card);border:1px solid var(--card-line);border-radius:var(--r-card);box-shadow:var(--card-lift);backdrop-filter:var(--card-blur);-webkit-backdrop-filter:var(--card-blur)}
 .d-zones .d-rad.d-heat{border-color:var(--text-2)}
 .d-zones .d-rad>.d-h{gap:8px}
+@media (min-width:1190px){.d-zones .d-rad{padding-inline:18px}}
 .d-flame{display:inline-flex;align-items:center;gap:5px;font-weight:600}
 .d-flame .dsh-icon{width:16px;height:16px}
 .d-rad .d-flame{display:block}

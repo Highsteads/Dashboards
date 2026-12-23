@@ -60,10 +60,10 @@ async function open(devices, { rooms = ROOMS, config = {}, house = {}, ...rest }
 /* ── a house of an ordinary evening ──────────────────────────────── */
 {
     const p = await (await open(HOUSE())).beat();
-    eq("the answer names the lights, and the quiet line the biggest user", p.says(), ["Three lights are on: hall, kitchen ceiling and living room corner lamp.", "The biggest user is the kettle, at 1.85 kW."]);
+    eq("the answer names the lights, and the quiet line the biggest user", p.says(), ["Three lights are on: hall, kitchen ceiling and living room corner lamp.", "The biggest that is measured is the kettle, at 1.85 kW."]);
     eq("the small line says which page this is", p.text(".d-over").split(" ").slice(0, 2).join(" "), "What\u2019s on");
     eq("the groups that have something in them, in their order", p.shown(), ["lights", "silent", "using", "always", "idle", "off"]);
-    eq("their headings", p.shown().map(p.head), ["Lights on", "Not answering", "Using power now", "Always on", "On, using nothing", "Off"]);
+    eq("their headings", p.shown().map(p.head), ["Lights on", "Not answering", "Using power now", "Must stay on", "On, using nothing", "Off"]);
     eq("what stands in each", ["lights", "silent", "using", "idle", "off"].map(p.group), [[1, 3, 4], [33], [31, 32], [34, 35], [2, 5, 42]]);
     const all = p.all("#groups [data-dsh-act-key]").map(e => e.getAttribute("data-dsh-act-key"));
     eq("nothing stands in two groups", all.length, new Set(all).size);
@@ -86,18 +86,43 @@ async function open(devices, { rooms = ROOMS, config = {}, house = {}, ...rest }
         [both.group("using").map(id => both.row(id).querySelector(".d-b").words), /1[.,]5/.test(both.row(60).words), both.row(61).querySelector(".d-end").words, both.text("#g-using header .d-dim").split(",")[0]],
         [["Living Room Fire", "Living Room Fire Plug", "Kettle"], false, "1.50 kW", "2.00 kW on the 2 that measure it"]);
     const quiet = await (await open([plug(70, "Garage Freezer Plug", 0), relay(72, "Network Switch", true)])).beat();
-    eq("what must stay on and draws nothing just now adds up to nothing, in words", quiet.text("#g-always .d-fig"), "Nothing now");
+    eq("what must stay on and draws nothing just now adds up to nothing, in words", quiet.text("#g-always .w-card > p"), "Two things, using nothing now. One of them measures it.");
     eq("the total says how many it is of, with the house's own beside it (F-143)", p.text("#g-using header .d-dim"), "2.14 kW on the 6 that measure it, of the house\u2019s 2.50 kW");
-    eq("and what else is in it", p.all("#g-using > p").map(e => e.words), ["The total also counts what is always on."]);
+    eq("and what else is in it", p.all("#g-using > p").map(e => e.words), ["The total also counts what must stay on."]);
     eq("what does not answer says since when, and that it is meant to be so", [p.row(33).querySelector(".d-state").words, p.sw(33)], ["Off since 10:56am. Normal when the machine is off.", null]);
     check("no filter is left: the groups do their work", !p.has("#filters") && !p.has("[data-filter]"));
     eq("no warning in the console", p.warnings, []);
+}
+{
+    // An air purifier and the plug it names are one thing (3.110.1).
+    const devices = [relay(201, "Bedroom Air Cleaner", true), plug(202, "Air Cleaner Plug", 4.2), plug(31, "Kettle Plug", 40)], p = await (await open(devices, { config: { poweredBy: { 201: 202 } } })).beat();
+    eq("one row, called by the thing, with the plug's watts", [p.group("using"), p.group("idle"), p.row(201).querySelector(".d-b").words, p.row(201).querySelector(".d-end").words], [[31, 201], [], "Bedroom Air Cleaner", "4 W"]);
+    check("nothing on the page switches the plug under it", !p.has('[data-id="202"]'));
+    p.touch();
+    await p.press(p.sw(201));
+    await p.wait(5000);
+    eq("its switch is the thing's own, and then the plug has its row again", [p.sent(), p.group("using")], [["turnOff 201"], [31, 201, 202]]);
+}
+{
+    // The cooker has no meter: the biggest plug was called the biggest user (3.110.1).
+    const devices = HOUSE(), p = await open(devices), energy = devices.find(d => d.id === ENERGY);
+    Object.assign(energy, { states: { homePowerWatts: 6000 }, lastChanged: stamp(NOW) });
+    await p.beat();
+    eq("what the house uses beyond all that is measured is said, where it is more than the biggest", p.says()[1], "The biggest that is measured is the kettle, at 1.85 kW. About 3.9 kW is going to things that do not measure it.");
+    eq("both figures stand out alike", p.all("#ans-line b").map(b => b.words), ["1.85 kW", "3.9 kW"]);
+    p.by[31].onState = false; p.by[31].states.powerWatts = 0;
+    energy.states.homePowerWatts = 2000;
+    await p.beat();
+    eq("a kettle switched off a moment ago is still in the house's figure: it is not called a thing without a meter", p.says()[1], "The biggest that is measured is the fish tank, at 185 W.");
+    Object.assign(energy, { states: { homePowerWatts: 900 }, lastChanged: stamp(NOW + 20 * SEC) });
+    await p.wait(21 * SEC);
+    eq("and once the house has been read again the rest is said as it is", p.says()[1], "The biggest that is measured is the fish tank, at 185 W. About 610 W is going to things that do not measure it.");
 }
 
 /* ── what must stay on (F-142) ───────────────────────────────────── */
 {
     const p = await (await open(HOUSE())).beat();
-    eq("the total, and how many they are", [p.text("#g-always .d-fig"), p.text("#g-always .w-card > p")], ["103 W", "Four things that draw power every day. Three of them measure it."]);
+    eq("how many they are, and what they use now: once, and by the setting's own name (3.110.1)", [p.head("always"), p.text("#g-always .w-card > p"), p.has("#g-always .d-fig")], ["Must stay on", "Four things, using 103 W now. Three of them measure it.", false]);
     eq("folded away", p.one("#g-always details").getAttribute("open"), null);
     eq("each with what it uses", p.all("#g-always .d-kv").map(e => e.words), ["Garage Freezer 60 W", "Server Meter 34 W", "Hall Router 9 W", "Network Switch Not measured"]);
     eq("not one of them has a switch, here or anywhere", [70, 71, 72, 74].filter(id => p.has(`[data-id="${id}"]`)), []);
@@ -109,7 +134,7 @@ async function open(devices, { rooms = ROOMS, config = {}, house = {}, ...rest }
     p.touch();
     p.by[70].states.deviceOnline = false;
     await p.beat();
-    eq("one that has just stopped answering is not in the total", [p.text("#g-always .d-fig"), p.text("#g-always .d-kv")], ["43 W", "Garage Freezer Not answering"]);
+    eq("one that has just stopped answering is not in the total", [p.text("#g-always .w-card > p"), p.text("#g-always .d-kv")], ["Four things, using 43 W now. Two of them measure it.", "Garage Freezer Not answering"]);
 }
 {
     const p = await (await open(HOUSE(), { config: { guestToken: "guest" } })).beat();
@@ -118,7 +143,25 @@ async function open(devices, { rooms = ROOMS, config = {}, house = {}, ...rest }
 {
     const p = await (await open([plug(70, "Garage Freezer Plug", 60), relay(35, "Radio", false)])).beat();
     eq("one, two or three are not folded", [p.has("#g-always details"), p.all("#g-always .d-kv").map(e => e.words), p.all("#g-always .w-card > p").map(e => e.words.split(" ").slice(0, 4).join(" "))],
-        [false, ["Garage Freezer 60 W"], ["One thing that draws", "It has no switch"]]);
+        [false, ["Garage Freezer 60 W"], ["One thing, using 60", "It has no switch"]]);
+}
+{
+    // Zigbee plugs that their own setting holds on: each had a switch that could do nothing (3.110.1).
+    const held = (id, name, w) => relay(id, name, true, { powerWatts: w, meteringOnlyMode: true });
+    const p = await (await open([lamp(1, "Hall Light", 60), relay(3, "Kitchen Ceiling", true), held(4, "Living Room Corner Lamp", 5), held(61, "Boiler Plug", 7.6), held(62, "Bridge Plug", 0), held(63, "Chair Plug", 0), plug(31, "Kettle Plug", 40)])).beat();
+    eq("each stands where it belongs, and none under what is on and using nothing", [p.group("lights"), p.group("using"), p.has("#g-idle h2"), p.all("#g-always .d-kv").map(e => e.words)], [[1, 3, 4], [31, 61], false, ["Bridge Plug Nothing now", "Chair Plug Nothing now"]]);
+    eq("where the switch would be it says that it stays on, beside its watts", [61, 4].map(id => [!p.sw(id), p.row(id).querySelectorAll(".d-end").map(e => e.words)]), [[true, ["8 W", "Stays on"]], [true, ["Stays on"]]]);
+    eq("its bar is there like the others'", p.all("#g-using .d-meter > i").map(e => e.getAttribute("style")), ["width:100%", "width:19%"]);
+    eq("why they have no switch, and no way to Settings, where nobody chose them", [p.all("#g-always p").map(e => e.words).pop(), p.has('a[href="settings.html#stay-on"]')], ["None of them has a switch here: their own settings keep them on.", false]);
+    eq("the button for the lights says how many it turns off, and leaves that one alone", p.text("#g-lights .d-btn"), "Turn these 2 off");
+    p.touch();
+    await p.press(p.one("#g-lights .d-btn"));
+    await p.wait(5000);
+    eq("nothing is sent to it", p.sent().sort(), ["turnOff 1", "turnOff 3"]);
+}
+{
+    const p = await (await open([lamp(1, "Hall Light", 60), relay(4, "Living Room Corner Lamp", true, { meteringOnlyMode: true })])).beat();
+    eq("beside a lamp that is held on, one light is not several: no button", [p.group("lights"), p.has("#g-lights .d-btn"), !!p.sw(1)], [[1, 4], false, true]);
 }
 {
     const p = await open([relay(73, "Garage Freezer Plug", false, { powerWatts: 0 }), lamp(1, "Hall Light", 60)]);
@@ -230,6 +273,22 @@ async function open(devices, { rooms = ROOMS, config = {}, house = {}, ...rest }
     const p = await (await open([lamp(1, "Hall Light", 60), relay(70, "Freezer Light", true)], { rooms: 404 })).beat();
     eq("two lights have their button", (await (await open([lamp(1, "Hall Light", 60), relay(2, "Hall Lamp", true)], { rooms: 404 })).beat()).text("#g-lights .d-btn"), "Turn these 2 off");
     eq("a lone light has its switch and no button beside it; one that must stay on is no light to turn off", [p.group("lights"), p.has("#g-lights .d-btn"), p.has("#g-always")], [[1], false, true]);
+}
+
+/* ── the lights outside (3.110.1) ────────────────────────────────── */
+{
+    const rooms = { sig: "one", rooms: { ...ROOMS.rooms, Drive: { lights: [11, 12] }, Garden: { lights: [13] } } };
+    const p = await (await open([...HOUSE(), lamp(11, "Front Door Light", 100), relay(12, "Gate Light", true), lamp(13, "Back Door Light", 30)], { rooms })).beat();
+    eq("the lights that somebody left on are those indoors, and the others are named apart", [p.says(), p.shown().slice(0, 3), p.head("outside")],
+        [["Three lights are on: hall, kitchen ceiling and living room corner lamp.", "Three more are on outside. The biggest that is measured is the kettle, at 1.85 kW."], ["lights", "outside", "silent"], "Outside"]);
+    eq("each stands in one list, with its own switch", [p.group("lights"), p.group("outside"), p.all("#g-outside .d-sw").length], [[1, 3, 4], [13, 11, 12], 3]);
+    eq("no button puts out all that burn outside", p.all("#g-outside button").filter(b => !b.classList.contains("d-sw")).length, 0);
+    await p.press(p.button("Turn these 3 off"));
+    await p.wait(6000);
+    eq("the button for the lights reaches none of them", p.sent().sort(), ["turnOff 1", "turnOff 3", "turnOff 4"]);
+    eq("and then only those outside are on", p.says()[0], "Only the outside lights are on.");
+    await p.press(p.sw(12));
+    eq("one of them can be put out by its switch", p.sent().slice(3), ["turnOff 12"]);
 }
 
 /* ── the lock (F-141) ────────────────────────────────────────────── */

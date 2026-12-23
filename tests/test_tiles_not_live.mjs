@@ -149,7 +149,7 @@ console.log("\nroom page");
         sensor(7, "Hall Back Door", true, { contact: false }, { deviceTypeId: "z2mSensor" }),
     ]);
     const row = id => p.one(`[data-dsh-act-key="device:${id}"]`), says = id => row(id).querySelector(".d-state").words;
-    checkEq("every movement sensor says its state, not only the first", [1, 2, 3].map(says), ["No movement", "No movement", "Movement"]);
+    checkEq("every presence sensor says its state, not only the first", [1, 2, 3].map(says), ["Nobody seen", "Nobody seen", "Somebody there"]);
     check("a sensor that says when it was last heard shows that, not the record's last write", /^Shut\. Heard 23 minutes ago$/.test(says(4)), says(4));
     const sheet = async id => {
         await p.press(row(id).querySelector(".d-i"));

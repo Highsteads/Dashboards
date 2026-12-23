@@ -222,6 +222,92 @@ def test_a_new_one_reaches_the_pages_without_a_restart(house, tmp_path):
     assert p._refresh_feature_flags() is False
 
 
+# ---- a thing and the plug it is on (3.110.1) --------------------------------------------
+
+LEVOIT = "com.clives.indigoplugin.levoit"
+
+
+class Listed(list):
+    """Indigo's devices as this asks for them: one plugin's, or one by its id."""
+
+    def iter(self, plugin_id=""):
+        return [d for d in self if d.pluginId == plugin_id]
+
+    def __contains__(self, dev_id):
+        return any(d.id == dev_id for d in self)
+
+
+def purifier(dev_id, plug, type_id="levoitPurifier"):
+    d = dev("RelayDevice", dev_id, f"Air Cleaner {dev_id}", type_id, LEVOIT)
+    d.globalProps = {LEVOIT: {"powerPlug": plug}} if plug is not None else {}
+    return d
+
+
+@pytest.fixture
+def air(house, monkeypatch):
+    import plugs_mixin
+    p, devs = house
+    devs = Listed(devs + [purifier(60, "11")])
+    monkeypatch.setattr(plugs_mixin.indigo, "devices", devs, raising=False)
+    return p, devs
+
+
+def test_a_purifier_says_which_plug_it_is_on(air):
+    p, devs = air
+    assert p._powered_by() == {"60": 11}
+    # none named, an empty choice, one that is gone, itself, no number, and another kind of device
+    devs += [purifier(61, None), purifier(62, ""), purifier(63, "999"), purifier(64, "64"), purifier(65, "none"),
+             purifier(66, "11", type_id="levoitFan")]
+    assert p._powered_by() == {"60": 11}
+    assert [p._power_plug(d) for d in devs[-7:]] == [11, 0, 0, 0, 64, 0, 11]
+
+
+def test_a_fire_sent_by_radio_says_which_plug_measures_it(air):
+    p, devs = air
+    radio = "com.clives.indigoplugin.broadlinkrf"
+    fire = dev("RelayDevice", 70, "Den Fire", "rfRelay", radio)
+    fire.globalProps = {radio: {"feedbackDevice": "12", "hubDevice": "11"}}
+    lamp = dev("RelayDevice", 71, "Den Lamp", "rfRelay", radio)
+    lamp.globalProps = {radio: {"hubDevice": "11"}}
+    devs += [fire, lamp]
+    assert p._powered_by() == {"60": 11, "70": 12}
+    # a device of a plugin that names no plug anywhere
+    other = dev("RelayDevice", 72, "Den Fan", "relay", "a.b.c")
+    other.globalProps = {"a.b.c": {"powerPlug": "11", "feedbackDevice": "11"}}
+    assert p._power_plug(other) == 0
+    # one whose settings cannot be read at all
+    other.globalProps = None
+    assert p._power_plug(other) == 0
+    del other.globalProps
+    assert p._power_plug(other) == 0
+
+
+def test_while_the_devices_cannot_be_listed_the_last_plug_stands(air, monkeypatch):
+    import plugs_mixin
+    p, _ = air
+    assert p._powered_by() == {"60": 11}
+    monkeypatch.setattr(plugs_mixin.indigo, "devices", Broken(), raising=False)
+    assert p._powered_by() == {"60": 11}
+    assert bare_plugin()._powered_by() == {}
+
+
+def test_the_pages_get_the_plug_by_its_id_and_a_change_reaches_them(air, tmp_path):
+    _, devs = air
+    p = config_plugin(tmp_path)
+    p.cfg_store = {}
+    p._write_config_js()
+    assert _config(tmp_path)["poweredBy"] == {"60": 11}
+    # the stamp tells open pages of a new list, once there is a new file to load
+    before = p._kept_now
+    assert f'window.DASHBOARDS_KEPT = "{before}";' in (tmp_path / "config.js").read_text(encoding="utf-8")
+    assert "Air Cleaner" not in (tmp_path / "config.js").read_text(encoding="utf-8")
+    assert p._refresh_feature_flags() is False, "nothing has changed"
+    devs[-1] = purifier(60, "12")
+    assert p._refresh_feature_flags() is True
+    assert _config(tmp_path)["poweredBy"] == {"60": 12}
+    assert p._kept_now != before and p._kept_now in (tmp_path / "config.js").read_text(encoding="utf-8")
+
+
 # ---- Settings: load and save -----------------------------------------------------------
 
 def test_a_choice_is_saved_and_taking_the_last_one_back_removes_the_setting():

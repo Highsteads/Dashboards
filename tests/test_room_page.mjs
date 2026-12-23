@@ -189,7 +189,7 @@ await part("A long list", async () => {
     checkIs("open, its word is the other one", word(), "Hide them");
     await p.pass(16000);
     await p.readings(house({ 162: { onState: false } }));
-    checkEq("and it stays open when the list is drawn again", [fold().open, word(), p.text("#g-sensors .r-more p")], [true, "Hide them", "No movement at the other seven."]);
+    checkEq("and it stays open when the list is drawn again", [fold().open, word(), p.text("#g-sensors .r-more p")], [true, "Hide them", "Nobody seen by the other seven."]);
     turn(false);
     await p.pass(16000);
     await p.readings(house());
@@ -322,7 +322,7 @@ await part("A device's sheet", async () => {
     const i = p.one('.d-i[data-details-id="250"]');
     i.focus();
     await p.press(i);
-    checkEq("plain readings first", [p.text("#details-title"), pairs("#details-now")], ["Sofa Presence", { Now: "No movement", Temperature: "16.3°", Humidity: "57%", Battery: "100%", "Last heard from": "6 minutes ago", "Last changed": "40 minutes ago" }]);
+    checkEq("plain readings first", [p.text("#details-title"), pairs("#details-now")], ["Sofa Presence", { Now: "Nobody seen", Temperature: "16.3°", Humidity: "57%", Battery: "100%", "Last heard from": "6 minutes ago", "Last changed": "40 minutes ago" }]);
     check("then what it is", "Name in Indigo" in pairs("#details-about"));
     check("every reading is there, folded", !p.one("#details-all").open && Object.keys(pairs("#details-readings")).length > 4);
     check("the full record is asked for only when it is opened", !p.reads.some(r => r[0] === "getDevice"));

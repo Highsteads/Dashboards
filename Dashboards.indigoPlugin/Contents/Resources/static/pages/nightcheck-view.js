@@ -208,6 +208,8 @@
     return list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
   }
   function cap(t) { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); }
+  // "Neither of the two lights", "None of the six lights".
+  function noneOf(n, many) { return (n === 2 ? 'Neither' : 'None') + ' of the ' + count(n) + ' ' + many; }
   function things(n, one, many) { return count(n) + ' ' + (n === 1 ? one : many); }
 
   /* Each device read, and the answer.
@@ -301,6 +303,6 @@
   root.NightCheckView = {
     candidates: candidates, pick: pick, check: check, staleVerdict: staleVerdict, isOpening: isOpening,
     readOpening: readOpening, readLock: readLock, readGarage: readGarage, joinAnd: joinAnd, shortName: shortName,
-    count: count, cap: cap
+    count: count, noneOf: noneOf, cap: cap
   };
 })(typeof window !== 'undefined' ? window : this);

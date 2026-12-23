@@ -135,9 +135,9 @@ console.log("\nthe controller's timers");
     checkIs("an hour and one minute", V.lasts(61 * MIN), "1 hour 1 minute");
     checkEq("time left as a person says it", [20000, 60000, 61000, 48 * MIN, 60 * MIN, 80 * MIN, 120 * MIN, 23 * HOUR + 59 * MIN].map(V.lasts),
         ["less than a minute", "less than a minute", "2 minutes", "48 minutes", "1 hour", "1 hour 20 minutes", "2 hours", "23 hours 59 minutes"]);
-    const rule = "Stops only for an open window or outside door, or if you are away.", where = " The rooms are chosen in EvoHomeControl.";
+    const rule = "Stops only for an open window or outside door, or if you are away.";
     checkEq("what stops a Boost, and the one room with a rule of its own", [["Hall"], ["Hall", "Conservatory"]].map(l => V.boostRule(l.map(name => ({ name })))),
-        [rule + where, rule + " The Conservatory is left out while its sliding door is shut." + where]);
+        [rule, rule + " The Conservatory is left out while its sliding door is shut."]);
     checkEq("how long a change made by hand holds, and nothing is promised where the owner chose none", [60, 120, 90, 0].map(V.holdWords),
         ["A change holds for an hour", "A change holds for 2 hours", "A change holds for 90 minutes", ""]);
 }
@@ -264,7 +264,7 @@ console.log("\na radiator's own page");
         [["The Hall thermostat is heating.", "It is 19.4° at the thermostat, and it is set to 20°."], "It is 18.0° in the room, and the thermostat last read 19.4° at 11:51am."]);
     checkIs("one that measures nothing just now, and never says whether it heats", one(stat({ temperatureInput1: null }))[0], "The Hall thermostat gives no reading.");
     const floor = V.oneAnswer(list([{ ...stat({ hvacHeaterIsOn: false }, "Hall Floor Heating") }], HOUSE, [1])[0], NOW);
-    checkEq("a floor's", [floor.title, words(floor.line)], ["The Hall Floor Heating is not heating.", "It is 19.4° at the floor, and it is set to 20°."]);
+    checkEq("a floor's", [floor.title, words(floor.line)], ["The Hall Floor Heating is not heating.", "The floor is 19.4°. It is set to 20°."]);
     checkEq("nor is one that never sent any", one(hall({ temperatureInput1: 0, temperatureSeenEpoch: 0 })), ["The Hall radiator is not heating.", "It gives no temperature, and it is meant to be 17°."]);
 }
 {

@@ -52,9 +52,9 @@ export async function openHeating(devices = HOUSE(), { rooms = ROOMS(), history 
     let p = null;
     const now = () => p ? p.clock.now() : rest.at || NOW;
     const secs = ms => ms > now() ? Math.floor(ms / 1000) : null;
-    // hours, ends: the boost. bypass: when that of the summer ends. In ms.
-    const c = { hours: null, ends: 0, bypass: 0, rooms: [], holds: [], obeys: true, instead: null, refuses: null, ...controller,
-        reply: () => c.instead ?? { ok: true, serverNow: Math.floor(now() / 1000), boostHours: secs(c.ends) && c.hours, boostExpiry: secs(c.ends), summerExpiry: secs(c.bypass), boostRooms: secs(c.ends) ? c.rooms : [], handHolds: c.holds, handHoldMinutes: 60 },
+    // hours, ends: the boost. bypass: when that of the summer ends. In ms. says: what EvoHomeControl 1.36.0 adds.
+    const c = { hours: null, ends: 0, bypass: 0, rooms: [], holds: [], obeys: true, instead: null, refuses: null, says: {}, ...controller,
+        reply: () => c.instead ?? { ok: true, serverNow: Math.floor(now() / 1000), boostHours: secs(c.ends) && c.hours, boostExpiry: secs(c.ends), summerExpiry: secs(c.bypass), boostRooms: secs(c.ends) ? c.rooms : [], handHolds: c.holds, handHoldMinutes: 60, ...c.says },
         does(id) {
             if (c.refuses !== null) return c.refuses;
             const boost = /^startTimedBoost(\d)h$/.exec(id);

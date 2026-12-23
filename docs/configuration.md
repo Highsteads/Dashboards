@@ -134,7 +134,8 @@ edits most of this. `fire`, `openLoop`, `mainLight` and the `motion`, `radiators
   can be omitted. With both set, a plug that does not answer while its machine is not running is taken
   to be switched off with it, so System health says that this is normal.
 - **`tv`** — device ids treated as a group, each with a switch, and with one **All on** or **All off** button where
-  there are two or more.
+  there are two or more. A plug under `plugs` whose name says that it is a TV's, and that measures its power, joins
+  them on the room's page.
 - **`plugs`** — device ids shown in a Plugs group of their own with a switch each, except one that
   [must stay on](pages/settings.md#must-stay-on), which has none. They are kept out of the "lights on" count
   and there is deliberately no button for all of them: a freezer or a router could be on one.

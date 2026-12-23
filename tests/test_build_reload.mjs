@@ -26,10 +26,10 @@ const SRC = fs.readFileSync(path.join(PAGE_FILES, "dashboards-gate.js"), "utf8")
 // Where a line about the page stands: dashboards-auth.js's own function.
 const PLACE = /window\.DashPageLine = (function[\s\S]*?\n    \});\n/.exec(fs.readFileSync(path.join(PAGE_FILES, "dashboards-auth.js"), "utf8"))[1];
 
-function page({ mine = "3.45.7", hidden = false, hideDuringFetch = false, store = new Map(), cams = undefined, path = "/public/dashboards/index.html" } = {}) {
+function page({ mine = "3.45.7", hidden = false, hideDuringFetch = false, store = new Map(), cams = undefined, kept = undefined, path = "/public/dashboards/index.html" } = {}) {
     const calls = { reload: 0, replace: [] }, listeners = {};
     let now = 1_000_000;
-    const on = {}, win = { DASHBOARDS_BUILD: mine, DASHBOARDS_CAMS: cams,
+    const on = {}, win = { DASHBOARDS_BUILD: mine, DASHBOARDS_CAMS: cams, DASHBOARDS_KEPT: kept,
         addEventListener: (t, f) => { (on[t] = on[t] || []).push(f); },
         removeEventListener: (t, f) => { on[t] = (on[t] || []).filter(x => x !== f); } };
     const doc = { hidden, open: null, querySelector: s => (s === "[data-editing]" ? doc.open : null),
@@ -52,7 +52,7 @@ function page({ mine = "3.45.7", hidden = false, hideDuringFetch = false, store 
     const G = win.DashGate;
     return {
         calls, doc, listeners, store, win, on, ctx, clock: ms => { now += ms; },
-        async tick(build, cams) { stamp = Object.assign({}, stamp, { build, ts: stamp.ts + 1 }, cams === undefined ? {} : { cams }); now += 3000; return G.check(); },
+        async tick(build, cams, keeps) { stamp = Object.assign({}, stamp, { build, ts: stamp.ts + 1 }, cams === undefined ? {} : { cams }, keeps === undefined ? {} : { kept: keeps }); now += 3000; return G.check(); },
     };
 }
 
@@ -111,6 +111,20 @@ check("an older config.js without the list fingerprint never reloads for it", p.
 p = page({ cams: "aaaa" });
 await p.tick("3.45.7", undefined);
 check("an older stamp without it never reloads for it", p.calls.reload === 0);
+
+
+// ── 3.110.1: so does a change to what must stay on ─────────────────────
+// Until somebody loaded the page again, a wall tablet gave a freezer a switch.
+p = page({ kept: "aaaa" });
+await p.tick("3.45.7", undefined, "aaaa");
+await p.tick("3.45.7", undefined, undefined);
+check("the same list, or an older stamp without one: no reload", p.calls.reload === 0);
+await p.tick("3.45.7", undefined, "bbbb");
+await p.tick("3.45.7", undefined, "bbbb");
+check("a changed list of what must stay on reloads a visible page, once", p.calls.reload === 1);
+p = page({ kept: "aaaa", path: "/public/dashboards/settings.html" });
+await p.tick("3.45.7", undefined, "bbbb");
+check("but not Settings, where that very list is being ticked", p.calls.reload === 0 && !p.calls.replace.length);
 
 
 // Every page that shows cameras must load the gate, or it never hears that the

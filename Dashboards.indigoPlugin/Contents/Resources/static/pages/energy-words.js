@@ -141,10 +141,14 @@
 
   /* The battery manager's own reason, as a sentence. The words above it already
      say what it is doing, so its name for that ("supply house: ") goes, and
-     "cheap window - buying" reads "Cheap window: buying". */
+     "cheap window - buying" reads "Cheap window: buying". What it says for
+     most of the day is about which part of the program does what, so the page
+     has its own sentence for that: known by how it starts, as the rest may be
+     worded anew. */
   function reason(text) {
+    if (/^\W*(?:[a-z ]+: )?outside the flux windows/i.test(String(text == null ? '' : text))) return 'Outside the cheap hours and the peak, the battery and any sun run the house.';
     var t = times(text).trim().replace(/^(?:charge|export|hold|supply house): /, '')
-      .replace(/^([a-z][a-z ]{2,40}) - /i, '$1: ');
+      .replace(/^([a-z][a-z ]{2,40}) - /i, '$1: ').replace(/\bholding (\d+(?:\.\d+)?%) back\b/g, 'keeping $1 in the battery');
     return t && t.charAt(0).toUpperCase() + t.slice(1) + (/[.!?\u2026]$/.test(t) ? '' : '.');
   }
 

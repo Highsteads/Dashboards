@@ -154,7 +154,7 @@ console.log("\nHome's list names what a room is red for");
     const said = (devices, room, config = {}, setup = { openings: [1], locks: [], garages: [] }) => {
         const H = rules([], config).HomeView, [r] = H.rooms(devices, { rooms: { Hall: room } }, { nowMs: NOW, setup });
         const t = H.things({ devices, devicesAt: NOW, nowMs: NOW, quiet: r.quiet, battery: { items: [] }, batteryAt: NOW }, [], null);
-        return [r.fault, t.items.map(x => x.say), t.notes.some(n => /does not count as a fault/.test(n))];
+        return [r.fault, t.items.map(x => x.say), t.notes.some(n => /^The hall lamp is not answering\. It may be switched off at the wall\.$/.test(n))];
     };
     const fridge = { appliances: [{ label: "Fridge", monitorId: 1 }] };
     checkEq("a fridge's plug that does not answer, which its plugin calls no fault", said([mute(relay(1, "Hall Fridge Plug", true))], fridge), [true, ["Hall Fridge Plug is not answering"], false]);

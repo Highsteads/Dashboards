@@ -250,6 +250,9 @@ class PublishMixin:
             # this computer, a router). Ids only. Here, with the flags, so a
             # new one, or one renamed, reaches the pages without a restart.
             "mustStayOn":      self._must_stay_on(),
+            # 3.110.1: the plug an air purifier runs from, by its own settings,
+            # which the pages never get: What's on listed the one thing twice.
+            "poweredBy":       self._powered_by(),
         }
 
     @staticmethod
@@ -498,6 +501,8 @@ class PublishMixin:
             # 3.79.0: the camera list this page was loaded with; the stamp
             # carries the server's, and dashboards-gate.js reloads on a change.
             f"window.DASHBOARDS_CAMS = {json.dumps(self._cameras_sig())};\n"
+            # 3.110.1: the same for what must stay on and for the plugs things are on.
+            f"window.DASHBOARDS_KEPT = {json.dumps(self._kept_sig(cfg))};\n"
         )
         path = self._config_js_path()
         try:
@@ -513,6 +518,7 @@ class PublishMixin:
             # was set before the write, so a failed write read as published
             # and the 30 s tick, seeing no change, never tried again.
             self._config_js_flags = dict(flags)
+            self._kept_now = self._kept_sig(cfg)
         except Exception as e:
             log(f"Failed to write {path}: {e}", level="ERROR")
             self._config_js_flags = {self._CONFIG_JS_UNWRITTEN: True}   # the tick retries

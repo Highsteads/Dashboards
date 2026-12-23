@@ -95,14 +95,14 @@ await part("Room page: what the rows say", async () => {
     const p = await room();
     await p.readings(HALL());
     checkEq("a lamp says its level, a relay on or off", [says(p, 1), says(p, 2)], ["On at 40%", "Off"]);
-    checkEq("movement, a doorbell, an alarm and a leak each in its own words", [11, 12, 13, 14, 21].map(id => says(p, id)), ["Movement", "Not pressed", "Clear", "Wet", "Shut"]);
+    checkEq("presence, a doorbell, an alarm and a leak each in its own words", [11, 12, 13, 14, 21].map(id => says(p, id)), ["Somebody there", "Not pressed", "Clear", "Wet", "Shut"]);
     checkEq("each under its own heading", p.all("#groups section").map(s => s.querySelector("h2").words + ": " + s.querySelectorAll(".d-txt .d-b, .d-name .d-b").map(n => n.words).join(", ")).slice(0, 4),
         ["Lights: Lamp, Main Light", "Heating: Bedroom Radiator", "Windows: Window", "Sensors: Presence, Doorbell, Smoke Alarm, Boiler Leak"]);
-    check("water found is red, movement is not", row(p, 14).classList.contains("d-fault") && !row(p, 11).classList.contains("d-fault"));
+    check("water found is red, somebody there is not", row(p, 14).classList.contains("d-fault") && !row(p, 11).classList.contains("d-fault"));
     check("a device switched off in Indigo has no row (F-123)", !/Old Camera/.test(p.text("#content")));
     check("a radiator says that it is one, to a screen reader too", p.has('[aria-label="Details for Bedroom Radiator"]'));
     await p.readings(HALL().map(d => d.id === 12 || d.id === 13 ? { ...d, onState: true } : d.id === 14 || d.id === 11 ? { ...d, onState: false } : d));
-    checkEq("and the other way about", [11, 12, 13, 14].map(id => says(p, id)), ["No movement", "Pressed", "Set off", "Dry"]);
+    checkEq("and the other way about", [11, 12, 13, 14].map(id => says(p, id)), ["Nobody seen", "Pressed", "Set off", "Dry"]);
     checkEq("one answer, and every heading stands under it", [p.all("h1").length, p.all("#groups h2").length === p.all("#groups section").length], [1, true]);
 });
 
@@ -362,7 +362,7 @@ await part("A radiator's history: its reasons and times in words", async () => {
     checkEq("the controller's words as a person says them", ["Schedule step down", "Overheat +0.0degC above target", "Overheat +1.2degC above target", "Still warming, turned down early 0.4degC below target",
         "Window open (12degC)", "Something new", "Solar/passive gain (+2.4degC)", "Overheat prevention", "Slide door closed", "Window/door closed"].map(r => H.sayReason(r)),
         ["Its timetable went down", "It reached its target", "1.2 degrees over its target", "Still warming, so turned down early, 0.4 degrees under its target", "Window open, 12 degrees", "Something new",
-            "The sun or other warmth has it 2.4 degrees over its target", "Turned down so that it does not get too warm", "Slide door shut", "Window or door shut"]);
+            "Still 2.4 degrees over its target", "Turned down so that it does not get too warm", "Slide door shut", "Window or door shut"]);
     checkEq("how long", [0, 1, 60, 61, 135].map(H.lasting), ["no time", "1 minute", "1 hour", "1 hour 1 minute", "2 hours 15 minutes"]);
     const t = NOW / 1000, one = H.changes([{ t, target: 18, reason: "Schedule step up" }], [{ t: t + 599, target: 18, reason: "" }]), two = H.changes([{ t, target: 18, reason: "Schedule step up" }], [{ t: t + 601, target: 18, reason: "" }]);
     checkEq("a report within ten minutes is the same change, a later one is not", [one.length, two.length], [1, 2]);
@@ -380,10 +380,10 @@ await part("What's on: what it says", async () => {
         dev(4, "Freezer Plug", "Relay", { onState: true, states: { powerWatts: 5, deviceOnline: false } }), dev(5, "Porch Light", "Relay", { onState: null }),
         dev(6, "Back Door Lock", "Relay", { onState: true, deviceTypeId: "doorLock", states: { lockState: "locked" } }), dev(7, "Old Plug", "Relay", { enabled: false })];
     await p.readings(all);
-    checkEq("which lights are on, what is not answering and what uses most", answer(), "The desk lamp is on. The porch light is not answering. The biggest user is the kettle, at 40 W.");
+    checkEq("which lights are on, what is not answering and what uses most", answer(), "The desk lamp is on. The porch light is not answering. The biggest that is measured is the kettle, at 40 W.");
     checkEq("how much is measured, the plug that does not answer not among it", p.text("#g-using header .d-dim"), "40 W on the one that measures it");
     const lines = () => p.all("#groups [data-dsh-act-key]").filter(r => r.querySelector(".d-b")).map(r => r.querySelector(".d-b").words + ": " + r.querySelector(".d-state").words);
-    checkEq("a line a device, in words", lines(), ["Desk Lamp: On at 30%", "Porch Light: No reading", "Freezer Plug: Off since 11:58am. Normal when the machine is off.", "Kettle: On, using 40 W", "Hall Light: Off"]);
+    checkEq("a line a device, in words", lines(), ["Desk Lamp: On at 30%", "Porch Light: No reading", "Freezer Plug: No answer since 11:58am", "Kettle: On, using 40 W", "Hall Light: Off"]);
     checkEq("a locked door is a line at the foot, and no switch", [p.text("#locks"), p.has('[data-id="6"]')], ["The back door is locked.", false]);
     const tap = id => p.all(`.d-sw[data-id="${id}"]`)[0], on = id => (tap(id) ? tap(id).getAttribute("aria-checked") : "no switch");
     checkEq("a plug that is not answering is not drawn as on, and cannot be switched, as in its room", [2, 4, 5].map(on), ["true", "no switch", "false"]);
@@ -572,6 +572,7 @@ await part("Colours and sizes a picture cannot be asked about", async () => {
     check("on a larger screen no picture is under 220 px wide, and four stand two by two until they fit in one row",
         /\n#g-cameras \.d-cams \{ grid-template-columns: repeat\(auto-fit, minmax\(220px, 1fr\)\); \}/.test(css("room.html"))
         && /#g-cameras \.d-cams\[data-n="4"\] \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/.test(under(1199)));
+    check("the key of the plan has a word for each kind of sensor", read("floorplan.html").includes('<i class="move"></i>Occupied, or movement</span>'));
     check("movement on the plan is the blue of on, in the picture and in its key", /\.fp-move\{fill:var\(--accent\)/.test(css("floorplan.html")) && /\.legend i\.move\{background:var\(--accent\)/.test(css("floorplan.html"))
         && /\.fp-dev\.motion\.on\{fill:var\(--accent\)/.test(css("floorplan.html")));
     // A line of 16 px text is 18 px at the least: 13 px above and below it makes 44.

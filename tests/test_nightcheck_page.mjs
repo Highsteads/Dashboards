@@ -91,7 +91,7 @@ const ready = async o => (await open(o)).beat();
     eq("after two seconds it says what it is doing", p.says(), ["", "Asking the house"]);
     await p.beat();
     eq("all shut", p.says(), ["Everything is shut and locked.", ""]);
-    eq("nothing needs doing, so nothing is said to", [p.shown(), p.heads()], [["shut", "lights", "people", "seen", "choice"], ["Windows and doors", "Lights on", "Who is at home", "Last seen by the cameras today"]]);
+    eq("nothing needs doing, so nothing is said to", [p.shown(), p.heads()], [["shut", "lights", "people", "seen", "choice"], ["Windows and doors", "Lights on", "Who is at home", "Last seen by the cameras"]]);
     eq("how many, beside the heading", p.text("#n-shut header .d-dim"), "All 6 shut and locked");
     eq("the lock and the garage first, then every window and door with since when, and when it was heard from", p.rows("shut"),
         ["Front Door Lock Locked", "Garage Door Shut since 8pm", "Front Door Shut since 8:01pm. Heard 21 minutes ago", "Kitchen Window Shut since 3:11pm. Heard 21 minutes ago",
@@ -180,6 +180,13 @@ const ready = async o => (await open(o)).beat();
 
 /* ── the lights ──────────────────────────────────────────────────── */
 {
+    // A lamp that its own setting holds on cannot be turned off by anybody (3.110.1).
+    const devices = HOUSE({ lit: true });
+    devices.find(d => d.id === 34).states = { meteringOnlyMode: true };
+    const p = await ready({ devices });
+    eq("nor is a light that its own setting holds on: it says that it stays on", [p.text("#n-lights header button"), p.all("#n-lights .d-sw").length, p.all("#n-lights .d-end").map(e => e.words)], ["Turn these 2 off", 2, ["Stays on"]]);
+}
+{
     const p = await ready({ devices: HOUSE({ lit: true }), config: { mustStayOn: [34] } });
     eq("what must stay on is not in the button's count, and has no switch", [p.text("#n-lights header button"), p.all("#n-lights .d-sw").length], ["Turn these 2 off", 2]);
     const told = () => [p.rows("lights")[0], p.all("#n-lights .d-sw")[0].getAttribute("aria-busy")];
@@ -210,7 +217,7 @@ const ready = async o => (await open(o)).beat();
     await p.wait(3000);
     eq("the button turns off the three, and not the fire", p.sent().sort(), ["turnOff 31", "turnOff 32", "turnOff 34"]);
     await p.wait(15000);
-    check("and the group goes with the last of them", !p.shown().includes("lights"), p.shown());
+    eq("and the list goes with the last of them: none is on, and it says so", [p.shown().includes("lights"), p.text("#n-lights")], [true, "Lights No lights are on."]);
 }
 {
     const p = await ready({ devices: HOUSE({ lit: true }), house: { turnOff: id => { if (id === 32) throw new Error("Network error: Failed to fetch"); p.clock.setTimeout(() => Object.assign(p.by[id], { onState: false, brightness: 0 }), 200); return { success: true }; } } });
@@ -222,16 +229,36 @@ const ready = async o => (await open(o)).beat();
     eq("then the one that is on is left, with its own switch", [p.rows("lights"), p.all("#n-lights .d-sw").length, p.has("#n-lights header button")], [["Kitchen Light On at 80%"], 1, false]);
 }
 
+/* ── the lights outside (3.110.1) ────────────────────────────────── */
+{
+    // Most of them burn all night on purpose, and the button put them out with the others.
+    const rooms = { sig: "one", rooms: { ...ROOMS.rooms, Drive: { lights: [35, 36] }, Garden: { lights: [37] } } };
+    const devices = HOUSE({ lit: true }).concat(lamp(35, "Front Door Light", 100), relay(36, "Gate Light", true), lamp(37, "Back Door Light", 30));
+    const p = await ready({ devices, rooms });
+    eq("the lights to put out are those indoors, and those outside have a short list of their own", [p.shown().slice(0, 3), p.rows("lights").length, p.text("#n-lights header button"), p.text("#n-outside h2"), p.rows("outside")],
+        [["shut", "lights", "outside"], 3, "Turn these 3 off", "Outside", ["Front Door Light On at 100%", "Gate Light On", "Back Door Light On at 30%"]]);
+    eq("each with its own switch, and with no button for all of them", [p.all("#n-outside .d-sw").length, p.has("#n-outside header button")], [3, false]);
+    await p.press(p.button("Turn these 3 off"));
+    await p.wait(3000);
+    eq("the button reaches none of them", p.sent().sort(), ["turnOff 31", "turnOff 32", "turnOff 34"]);
+    await p.wait(15000);
+    eq("with none on indoors the page says so plainly, and lists the others still", [p.text("#n-lights"), p.rows("outside").length], ["Lights No lights are on indoors.", 3]);
+    await p.press(p.all("#n-outside .d-sw")[1]);
+    eq("one of them goes out by its own switch", p.sent().slice(3), ["turnOff 36"]);
+    await p.pass(36000);
+    eq("old readings are said of the past", [p.text("#n-lights"), p.text("#n-outside h2")], ["Lights at 9pm No lights were on indoors.", "Outside at 9pm"]);
+}
+
 /* ── the second column ───────────────────────────────────────────── */
 {
     const devices = HOUSE().concat(radiator(60, "Study Radiator", 18, 19, { timetableData: week([[360, 20], [1320, 16]]), temperatureSeenEpoch: (NOW - 5 * MIN) / 1000 }));
     let give = null;
     const p = await open({ devices, config: { heatingControls: true }, more: { evoHomeStatus: () => new Promise(r => { give = r; }), "weather.json": 404 } });
     await p.beat();
-    eq("the second column waits for what it asked, so that nothing in it moves", p.shown(), ["shut"]);
+    eq("the second column waits for what it asked, so that nothing in it moves", p.shown(), ["shut", "lights"]);
     await p.pass(4200);
-    eq("but not for ever", p.shown(), ["shut", "people", "tonight", "seen", "choice"]);
-    eq("tonight: what Home has as coming up, until 7am", [p.heads()[2], p.all("#n-tonight li").map(l => l.words)], ["Tonight", ["10pm Heating changes in the Study. Show all Hide 10pm Study 16\u00b0"]]);
+    eq("but not for ever", p.shown(), ["shut", "lights", "people", "tonight", "seen", "choice"]);
+    eq("tonight: what Home has as coming up, until 7am", [p.heads()[3], p.all("#n-tonight li").map(l => l.words)], ["Tonight", ["10pm Heating changes in the Study. Show all Hide 10pm Study 16\u00b0"]]);
     check("and the plan's link only where there is a plan", !p.has("#n-tonight a"));
     p.one("#n-tonight details").setAttribute("open", "");
     p.doc.fire(p.one("#n-tonight details"), "toggle");
@@ -249,6 +276,20 @@ const ready = async o => (await open(o)).beat();
     eq("at noon it does not call it tonight", p.heads().find(h => /7am|Tonight/.test(h)), "Until 7am tomorrow");
 }
 
+{
+    // At 3am the group was empty, or gone, though somebody had been on the drive at 11:48pm (3.110.1).
+    const three = Date.UTC(2026, 11, 23, 3, 0, 0), at = t => Object.assign(saw(50, "Drive Person", ""), { states: { lastDetection: t } });
+    const p = await open({ at: three, devices: HOUSE().filter(d => d.id < 50).concat(at("2026-12-22 23:48:56")) });
+    await p.beat();
+    await p.pass(100);
+    eq("after midnight the evening before is there still", p.all("#n-seen a").map(a => [a.words, a.getAttribute("href")]), [["11:48pm Drive: someone", "recordings.html?camera=192.0.2.7&date=2026-12-22&seen=23:48:56"]]);
+    p.at.none = HOUSE().filter(d => d.id < 50).concat(at("2026-12-20 10:00:00"));
+    await p.beat(p.at.none);
+    // Not that they have seen nobody: a camera plugin that stopped days ago leaves the very same readings behind.
+    eq("none for twelve hours: the part is left out", [p.text("#n-seen"), p.shown().includes("seen")], ["", false]);
+    await p.pass(36000);
+    check("but not of readings that have stopped", !p.shown().includes("seen"), p.shown());
+}
 {
     // Nobody has a door, a lock or a light that is on: only who is in, and what the cameras saw.
     const p = await open({ devices: HOUSE().filter(d => d.id >= 40), night: { ok: true, setup: null, rev: 1 }, more: { "weather.json": () => new Promise(() => {}) } });
@@ -371,7 +412,9 @@ for (const [what, answer, words] of [["the house does not answer", new Error("Ne
 
 /* ── nothing comes, or it stops ──────────────────────────────────── */
 {
-    const p = await open({ devices: HOUSE({ window: true, garage: "open", lit: true }) });
+    // The study lamp stands in for a freezer here: it is off, and must stay on.
+    const cold = HOUSE({ window: true, garage: "open", lit: true }); cold.find(d => d.id === 34).onState = false;
+    const p = await open({ devices: cold, config: { mustStayOn: [34] } });
     await p.noAnswer();
     eq("the house does not answer: the shared words", p.says(), ["Cannot reach the house yet.", "Trying again."]);
     p.win.DashGate.reason = () => "stopped";
@@ -379,10 +422,10 @@ for (const [what, answer, words] of [["the house does not answer", new Error("Ne
     eq("while the plugin starts again: its own", p.says(), ["The dashboard is restarting.", "This page will fill in by itself."]);
     p.win.DashGate.reason = () => "";
     await p.beat();
-    eq("and it fills in by itself", [p.says()[0], p.shown()[0]], ["Two things are open.", "first"]);
+    eq("and it fills in by itself", [p.says()[0], /^The study lamp is off, and must stay on\./.test(p.says()[1]), p.shown()[0]], ["Two things are open.", true, "first"]);
     await p.pass(36000);
-    eq("half a minute without a reading: no verdict, in Home's words", p.says()[0], "Cannot tell: the readings have stopped.");
-    eq("what was read stands, with when that was", p.heads(), ["What needed doing at 9pm", "Windows and doors at 9pm", "Lights on at 9pm", "Last seen by the cameras today"]);
+    eq("half a minute without a reading: no verdict, in Home's words, and nothing said of what must stay on", [p.says()[0], /must stay on/.test(p.says()[1])], ["Cannot tell: the readings have stopped.", false]);
+    eq("what was read stands, with when that was", p.heads(), ["What needed doing at 9pm", "Windows and doors at 9pm", "Lights on at 9pm", "Last seen by the cameras"]);
     eq("an old reading closes no door, and no age counts from the wrong moment", [p.all("#n-first button").length, p.rows("first"), p.rows("shut").some(r => /Heard/.test(r))], [0, ["Garage Door Open since 7:40pm", "Kitchen Window Open"], false]);
     await p.beat();
     eq("and all of it comes back", [p.says()[0], p.heads()[0], p.shown().includes("people"), p.button("Close").disabled], ["Two things are open.", "Do this first", true, false]);

@@ -95,6 +95,7 @@ body { margin: 0; text-wrap: pretty; }
                 <section id="n-first" hidden></section>
                 <section id="n-shut" hidden></section>
                 <section id="n-lights" hidden></section>
+                <section id="n-outside" hidden></section>
             </div>
             <div class="d-stack">
                 <section id="n-people" hidden></section>
@@ -182,7 +183,7 @@ function askTonight() {
     if (CFG.heatingControls === true) {
         ask("heating", 60000, async () => {
             let r = null;
-            try { r = await DashUI.message("evoHomeStatus", {}); } finally { DashTile.zone.setStatus(r); }
+            try { r = await DashUI.message("evoHomeStatus", {}); } finally { DashTile.zone.setStatus(r, 60000); }
         });
     }
 }
@@ -224,14 +225,18 @@ function shut(rows, then) {
     return part(title, `<div class="d-card"><p class="d-pad">${esc(says)}.</p><details class="d-fold" data-fold="shut"${folds.shut ? " open" : ""}><summary class="d-pad">`
         + `<span data-word>${foldWord("shut")}</span>${NEXT}</summary><div class="n-two">${list}</div></details></div>`);
 }
-function lights(devices, at, then) {
-    const order = house.roomList().map(r => r.name), now = Date.now();
-    const list = V.lightsOn(devices, house.rooms, order, at, id => now - (lit.get(id) || 0) < LIGHT_STAYS_MS);
-    if (!list.length) return "";
+function lamps(devices, at) {
+    const now = Date.now(), list = V.lightsOn(devices, house.rooms, house.roomList().map(r => r.name), at, id => now - (lit.get(id) || 0) < LIGHT_STAYS_MS);
     list.forEach(x => { if (x.on) lit.set(x.d.id, now); });
+    return list;
+}
+const lampRows = list => `<div class="d-card n-two"><ul class="d-list">${list.map(x => DashTile.row(x.d, { icon: "bulb", name: x.name })).join("")}</ul></div>`;
+// Those indoors, with the button for all of them, or that none is on.
+function lights(list, none, then) {
+    if (!list.length) return none && part("Lights" + then, `<p class="d-card d-pad">${esc(none)}</p>`);
     // One that has just gone off still counts: the button stays with its rows, and so do its words on one that did not go.
-    const can = list.filter(x => !DashTile.mustStayOn(x.d)), send = can.filter(x => x.on).map(x => x.d);
-    return part("Lights on" + then, `<div class="d-card n-two"><ul class="d-list">${list.map(x => DashTile.row(x.d, { icon: "bulb", name: x.name })).join("")}</ul></div>`,
+    const can = list.filter(x => !DashTile.mustStayOn(x.d) && !DashTile.lockedOn(x.d)), send = can.filter(x => x.on).map(x => x.d);
+    return part("Lights on" + then, lampRows(list),
         can.length < 2 ? "" : DashTile.bulk({ key: "night:lights", send: send.map(d => d.id), look: send, want: false,
             label: send.length === 1 ? "Turn this one off" : `Turn these ${send.length} off` }));
 }
@@ -248,9 +253,9 @@ function tonight(devices, now) {
     return part(t.title, `<div class="d-card d-pad"><ul class="d-when d-s">${items}</ul></div>`, got.plan ? `<a class="d-more d-s" href="plan.html">Battery plan${NEXT}</a>` : "");
 }
 function seen(devices, now) {
-    const list = V.seenToday(devices, now, (window.CAMERA_CONFIG || {}).names);
-    return list.length ? part("Last seen by the cameras today", `<ul class="d-card d-list">` + list.map(s =>
-        `<li class="d-row"><a href="${esc(s.href)}"><span class="d-s d-dim">${esc(s.when)}</span><span>${esc(s.name)}</span>${NEXT}</a></li>`).join("") + `</ul>`) : "";
+    const list = V.lastSeen(devices, now, (window.CAMERA_CONFIG || {}).names);
+    return !list.length ? "" : part("Last seen by the cameras", `<ul class="d-card d-list">` + list.map(s =>
+        `<li class="d-row"><a href="${esc(s.href)}"><span class="d-s d-dim">${esc(s.when)}</span><span>${esc(s.name)}</span>${NEXT}</a></li>`).join("") + `</ul>`);
 }
 // Which of them count, why all of them do when they do, and the way to change it.
 function choice(chosen) {
@@ -269,7 +274,7 @@ function render() {
     if (!devices || (!house.rooms && !house.roomsMissed && now - house.bootAt < ROOMS_WAIT_MS)) { house.say(null); return false; }
     const at = house.judgedAt(), weather = HomeView.weather(got.forecast, devices, now, house.lastGood());
     const a = house.answer(house.roomList(), { weather }), live = a.kind !== "stopped", then = house.then(a);
-    house.say(V.nightAnswer(a));
+    house.say(V.nightAnswer(a, live && a.kind !== "waiting" ? V.notRunning(devices, at) : ""));
     if (a.kind === "waiting") return false;
     DashAction.tick(devices);
     DashTile.reading({ now: at });
@@ -277,7 +282,9 @@ function render() {
     untimed = rows.rest.some(x => x.kind === "openings" && !x.sinceMs);
     put("n-first", first(rows, live, then));
     put("n-shut", shut(rows, then));
-    put("n-lights", lights(devices, at, then));
+    const all = lamps(devices, at), out = all.filter(x => x.outside);
+    put("n-lights", lights(all.filter(x => !x.outside), V.noLights(devices, house.rooms, at, out.some(x => x.on), !live), then));
+    put("n-outside", out.length ? part("Outside" + then, lampRows(out)) : "");      // a switch each, and no button for all: most of them are meant to burn
     if (!waits.size || now - house.bootAt > TONIGHT_WAIT_MS) {
         const people = live ? HomeView.over(now, devices).people : "";
         put("n-people", people && part("Who is at home", `<p class="d-card d-pad">${esc(people)}</p>`));

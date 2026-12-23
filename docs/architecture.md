@@ -40,7 +40,7 @@ The shared scripts. The first three load straight after `<body>`, so the frame i
 
 | File | What it holds |
 |---|---|
-| `config.js` | Written by the plugin at startup and whenever a feature flag changes: the API base URL, the site name, your favourites and links, the camera list, the colour presets, what must stay on (`mustStayOn`), and flags such as `heatingControls`, `sigenAvailable` and `forecast`. The last is false where no weather key and place are set, and then no page asks for `weather.json`, which is never written there (3.110.0). Never a credential |
+| `config.js` | Written by the plugin at startup and whenever a feature flag changes: the API base URL, the site name, your favourites and links, the camera list, the colour presets, what must stay on (`mustStayOn`), the plug an air purifier or a radio-controlled fire is on (`poweredBy`), and flags such as `heatingControls`, `sigenAvailable` and `forecast`. The last is false where no weather key and place are set, and then no page asks for `weather.json`, which is never written there (3.110.0). Never a credential |
 | `dashboards-icons.js` | The icon set |
 | `dashboards-nav.js` | `DashNav`: the one list of pages, and the frame built from it (3.109.0). Every page in the list has its section, its name, its purpose and the optional plugin it needs. Every page, the page favourites in Settings and the *Open this device on* list all read it. It also draws the "Live, 6:20pm" words and the strip for a page that is out of date. Driven by `tests/test_nav.mjs` |
 | `dashboards-auth.js` | Merges the browser's stored API key in, refuses the reflector when asked to, and publishes `DashFeatures`, which says whether SigenEnergyManager is present. Where `config.js` did not come it says so at the top of the page and asks for it again, on every page but Settings, and goes by the last lists it had of what asks for the PIN and what must stay on, which it keeps in the browser under `dash_careful` (3.110.0, `tests/test_settings_file_again.mjs`). Reset connection clears them with the key. `DashPageLine` says where such a line stands |
@@ -213,6 +213,7 @@ and `Actions.xml` still names the same callbacks:
 | `automation_lists.py` | The Automation page's variables, schedules and triggers, each said in plain words |
 | `doors_mixin.py`, `relay_pulse.py` | A door that is a plain relay: which doors are one, and one press of it, timed by the plugin on a thread of its own so that a phone locked in the middle cannot leave the relay on |
 | `heating_history.py` | A radiator's history and the heating controller's recorded decisions |
+| `heating_record.py` | What EvoHomeControl 1.36.0 or later writes after each of its checks: the reason for every setting, the rooms a boost warms, the summer dates and the warm morning. Each field is checked before a page is given it |
 | `open_since.py` | When each window and door was opened, which Indigo itself does not keep |
 | `device_list.py` | The plugin's copy of Indigo's device list, and what `changedSince` answers from it (3.110.0) |
 | `insights_mixin.py`, `room_air.py` | Home Insights: the devices not behaving as they usually do, which Home lists under the things to look at. The second says what measures a room and what its radiators are meant to be at, by the Floor plan's own rules (`tests/lib/room_air_cases.json` holds the two to the same answers) |

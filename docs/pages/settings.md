@@ -98,7 +98,7 @@ for a new freezer is ticked without you.
 A tick changes this on the other pages:
 
 - Its row says "Must stay on" and has no switch. If it is off, the row says so in red.
-- On [What's on](active.md) it stands under Always on. When it is off it is at the top, under Should be on, with a
+- On [What's on](active.md) it stands under Must stay on. When it is off it is at the top, under Should be on, with a
   button that turns it on.
 - No button for several things in those lists turns it off, such as **All off** in a room or the one for the lights on
   [Night check](nightcheck.md).

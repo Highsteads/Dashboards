@@ -144,6 +144,13 @@ console.log("\nthe manager's own reason, as a sentence");
     checkIs("a range of figures keeps its dash", W.reason("about 15 - 20 kWh is spare"), "About 15 - 20 kWh is spare.");
     checkIs("a whole sentence is left as it is", W.reason("Tomorrow is short by about 21 kWh. The battery fills from 2am."), "Tomorrow is short by about 21 kWh. The battery fills from 2am.");
     checkEq("no reason, no words", [W.reason(""), W.reason(null), W.reason(undefined)], ["", "", ""]);
+    // Two that tell how the program shares its work, as the manager really sent them.
+    const plan = JSON.stringify(JSON.parse(fs.readFileSync(path.join(HERE, "fixtures", "forward_plan_live.json"), "utf8"))), sent = [...plan.matchAll(/"reason":"([^"]*)"/g)].map(m => m[1]);
+    const rest = sent.filter(t => /^outside the Flux windows/.test(t)), sale = sent.find(t => /holding 51% back$/.test(t)), RUNS = "Outside the cheap hours and the peak, the battery and any sun run the house.";
+    checkEq("between the cheap hours and the peak", [rest.length, ...rest.map(W.reason)], [2, RUNS, RUNS]);
+    checkEq("with the manager's name for it before it, or worded anew after it", [W.reason("supply house: " + rest[0]), W.reason("Outside the Flux windows, the battery runs the house")], [RUNS, RUNS]);
+    checkIs("what a sale keeps back stays in the battery, a Saving Session's part of it too", W.reason(sale), "Peak window: about 7.5 kWh is spare above what the house needs before 2am, selling at 29.0p for a 10.6p margin after losses and wear, keeping 51% in the battery.");
+    checkIs("no other holding is touched", W.reason("holding for the sale at 16:00"), "Holding for the sale at 4pm.");
 }
 
 console.log("\nthe eight pages, as one");

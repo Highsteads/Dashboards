@@ -41,6 +41,7 @@ from datetime import date, datetime, timedelta, timezone
 import device_cost as C
 import history_db as _history_db
 import stay_on as S
+from dash_common import LEVOIT_DEVICE_TYPE, LEVOIT_PLUGIN_ID
 from dash_util import is_lock
 
 PLUGS_TTL = 300                 # the page asks every 5 minutes
@@ -327,6 +328,37 @@ class PlugsMixin:
         except Exception as exc:
             self.logger.warning(f"[Settings] could not list what must stay on ({exc})")
             return []
+
+    # ---- a thing and the plug it is on (3.110.1) ---------------------------
+
+    # Where each of these plugins' own settings name the plug a thing runs from:
+    # an air purifier's "Plug it is on", an RF fire's or lamp's "Power meter".
+    _PLUG_PROPS = {LEVOIT_PLUGIN_ID: "powerPlug", "com.clives.indigoplugin.broadlinkrf": "feedbackDevice"}
+
+    @staticmethod
+    def _power_plug(dev):
+        """The plug a thing says it runs from, or 0 where it names none or one
+        that is gone."""
+        # Another plugin's props: pluginProps reads empty from here, globalProps does not.
+        try:
+            props = dev.globalProps.get(dev.pluginId) or {}
+            plug_id = int(str(props.get(PlugsMixin._PLUG_PROPS[dev.pluginId]) or "0"))
+            return plug_id if plug_id and plug_id in indigo.devices else 0
+        except (KeyError, TypeError, ValueError, AttributeError):
+            return 0
+
+    def _powered_by(self):
+        """{"<device id>": plug id} for config.js, so that What's on shows such
+        a thing and its plug as the one thing they are. Ids only. Asked with the
+        list above, and like it never raises: while the devices cannot be
+        listed, what was said last stands."""
+        try:
+            pairs = ((dev, self._power_plug(dev)) for plugin_id in self._PLUG_PROPS for dev in indigo.devices.iter(plugin_id)
+                     if plugin_id != LEVOIT_PLUGIN_ID or dev.deviceTypeId == LEVOIT_DEVICE_TYPE)
+            self._powered_seen = {str(dev.id): plug_id for dev, plug_id in pairs if plug_id and plug_id != dev.id}
+        except Exception as exc:
+            self.logger.debug(f"[Config] which plug a thing is on: the devices could not be listed ({exc})")
+        return dict(getattr(self, "_powered_seen", None) or {})
 
     def _plug_room(self, dev):
         """The room a plug is in: its folder, where Settings says that the

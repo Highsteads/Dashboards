@@ -81,6 +81,24 @@ def test_stamp_carries_the_camera_list_fingerprint(tmp_path):
     assert len(p._cameras_sig()) == 12                    # nothing configured still signs
 
 
+def test_stamp_carries_what_must_stay_on(tmp_path):
+    """3.110.1: a page left open gave a freezer its switch until somebody loaded
+    it again. The stamp says which list the config.js now on disk holds."""
+    p = _stamp_plugin(tmp_path)
+    with p._stamp_lock:
+        p._write_stamp_locked("run")
+    assert _read(tmp_path)["kept"] == ""                  # nothing written yet: an open page is left alone
+    sig = p._kept_sig
+    first = sig({"mustStayOn": [2, 5], "poweredBy": {"60": 11}})
+    assert len(first) == 12 and first == sig({"poweredBy": {"60": 11}, "mustStayOn": [2, 5], "siteName": "x"})
+    assert sig({"poweredBy": {"60": 11, "7": 3}}) == sig({"poweredBy": {"7": 3, "60": 11}})
+    assert len({first, sig({"mustStayOn": [2], "poweredBy": {"60": 11}}), sig({"mustStayOn": [2, 5]}), sig({})}) == 4
+    p._kept_now = first
+    with p._stamp_lock:
+        p._write_stamp_locked("run")
+    assert _read(tmp_path)["kept"] == first
+
+
 def test_ledger_hwm_spans_both_dicts_and_empty_is_zero(tmp_path):
     p = _stamp_plugin(tmp_path)
     assert p._ledger_hwm() == 0.0

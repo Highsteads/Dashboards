@@ -15,6 +15,8 @@ described here is new in 3.110.0.
 **The answer.** The sentence that Home has, made from the same readings, so the two always agree:
 "Everything is shut and locked.", "The study window is open.", "Two things are open." Water that a leak sensor
 has found comes first. While a sensor cannot be read it says "Cannot tell if the house is shut.", and the line under it names the sensor.
+That line begins with anything that [must stay on](settings.md#must-stay-on) and is off or does not answer, "The
+kitchen freezer is off, and must stay on."
 
 **Do this first.** Only there when something is wrong. Each door, window, lock or garage door that is open,
 unlocked, jammed or cannot be read has a pale red row with its name, since when, and what can be done from
@@ -28,24 +30,34 @@ yesterday. Heard 21 minutes ago". The time comes from the record of today and ye
 nobody has used in that time has none. On a phone, four or more are folded behind **Show them**, and on a wider
 screen thirty-one or more.
 
-**Lights on.** Every light that is on in your rooms, with its switch, and with two or more one button that
-turns them all off. When one of them does not go, "1 of 3 failed" stands beside the button, and that light
+**Lights on.** Every light that is on indoors, with its switch, and with two or more one button that turns
+them all off. When none is on it says so, "No lights are on indoors.", and names one that is not answering.
+When one of them does not go, "1 of 3 failed" stands beside the button, and that light
 keeps its row with its switch. What [must stay on](settings.md#must-stay-on) has no switch here and is not in
-the button's number. A fan is not a light: it is not listed, and the button leaves it running. A lamp on a
+the button's number. Nor is a lamp on a plug that its own setting holds on, which says "Stays on" where its
+switch would be. A fan is not a light: it is not listed, and the button leaves it running. A lamp on a
 plug is called without the word "Plug", as on What's on.
 
-**Who is at home**, in the words of Home.
+**Outside.** The lights that are on in the garden, on the drive or in another place outside, each with its
+own switch. No button turns them all off, because many of them are meant to be on all night. Which places are
+outside goes by the name of the room, as on [What's on](active.md).
+
+**Who is at home**, in the words of Home. Somebody who has just gone out can still be shown as at home for up
+to about seven minutes.
 
 **Tonight.** What the house is going to do until 7am, as Home has it under Coming up, such as when the
 battery charges and when the heating changes. In the daytime it is headed "Until 7am tomorrow". The line
 about the heating counts the rooms that change and says by when, and **Show all** on it gives each change with its time. It
 reads **Hide** while they are shown. **Battery plan** opens [that page](plan.md).
 
-**Last seen by the cameras today.** The six newest sightings from DahuaEvents camera sensors, such as
-"Drive: a vehicle". Each is a link that plays the recording from just before.
+**Last seen by the cameras.** Who or what the DahuaEvents camera sensors last saw in the last 12 hours, the
+newest first and six at most, such as "11:48pm Drive: someone". Each is a link that plays the recording from
+just before. Cameras that saw the same kind of thing within a minute share one row, "4:30pm Drive and Porch:
+a vehicle". A press of the doorbell keeps its row, however many are newer. When there was none the part is left
+out.
 
-A group with nothing in it is left out. On a wide screen the first three are at the left and the rest at the
-right.
+A group with nothing in it is left out. On a wide screen what is open or shut and the lights are at the left,
+and the rest is at the right.
 
 ## When it cannot tell
 

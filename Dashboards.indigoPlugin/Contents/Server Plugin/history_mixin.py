@@ -313,7 +313,11 @@ class HistoryMixin:
             by_name = {c["name"]: c for c in cols}
 
             if q["action"] == "heating":
-                result = heating_history.read_history(self, hist, conn, dev_id, by_name, q["hours"])
+                try:
+                    states = {str(k).lower(): v for k, v in dict(indigo.devices[dev_id].states).items()}
+                except (KeyError, AttributeError, TypeError):
+                    states = None
+                result = heating_history.read_history(self, hist, conn, dev_id, by_name, q["hours"], states=states)
                 result["decisions"] = {"items": [], "available": False}
                 try:
                     device = indigo.devices[dev_id]

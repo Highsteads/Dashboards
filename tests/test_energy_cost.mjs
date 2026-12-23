@@ -661,12 +661,18 @@ test("grid voltage: the live reading sits just under the statutory ceiling", () 
     // close enough that the tile should say so rather than read as fine.
     const s = C.gridVoltageState(252.21, 253.0, 216.2);
     assert.equal(s.tone, "warn");
-    near(s.headroom, 0.79, 0.01);
+    near(s.headroom, 0.8, 0.001);              // of the 252.2 that is shown
 });
 
-test("grid voltage: over the ceiling is a curtailment risk, not a warning", () => {
-    assert.equal(C.gridVoltageState(254.0, 253.0, 216.2).tone, "bad");
-    assert.equal(C.gridVoltageState(215.0, 253.0, 216.2).tone, "bad");
+test("grid voltage: a volt or two over is amber; well over, or under, is red", () => {
+    const at = v => { const s = C.gridVoltageState(v, 253.0, 216.2); return [s.tone, s.note]; };
+    const little = ["warn", "a little over the 253 V limit"], well = ["bad", "well over the 253 V limit, so selling may stop"];
+    assert.deepEqual([at(253.1), at(254.0), at(256.0)], [little, little, little]);
+    assert.deepEqual([at(256.1), at(257.0)], [well, well]);
+    assert.deepEqual([at(253.0)[1], at(253.04)[1]], Array(2).fill("close to the 253 V limit"));      // 253.04 is shown as 253.0
+    assert.deepEqual([at(253.05), at(256.04)], [little, little]);
+    assert.equal(at(215.0)[0], "bad");
+    assert.deepEqual(C.gridVoltageState(262, 260, 216.2).note, "a little over the 260 V limit");      // another network's limit
 });
 
 test("grid voltage: a comfortable reading is good", () => {

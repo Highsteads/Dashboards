@@ -106,6 +106,12 @@
         if (editing()) return;
         reloadOnce("cams", window.DASHBOARDS_CAMS, cams);
     }
+    // The same for what must stay on: an open page gave a freezer its switch
+    // for as long as it stood open.
+    function maybeReloadForKept(kept) {
+        if (editing()) return;
+        reloadOnce("kept", window.DASHBOARDS_KEPT, kept);
+    }
     // A reload takes what somebody has typed with it: pressing Save loaded
     // Settings again before it could say whether the save had worked (F-182).
     // So these pages say it, under the title (DashPageLine, dashboards-auth.js),
@@ -216,6 +222,7 @@
             }
             if (j.build) maybeReloadForBuild(String(j.build));
             if (j.cams) maybeReloadForCams(String(j.cams));
+            if (j.kept) maybeReloadForKept(String(j.kept));
             st.rooms = String(j.rooms || "");
             const firstSight = st.lastTs === 0;
             const prevTs = st.lastTs, prevLook = st.lastLookAt || 0, lookAt = Date.now();

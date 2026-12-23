@@ -152,6 +152,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_heating_history.mjs` | Real heating plot transformations: sparse changes, unknowns and clocks. |
 | `test_heating_history.py` | Sparse heating history, query bounds and recorded reasons. |
 | `test_heating_page.mjs` | The Heating page (heating.html) and a radiator's own page |
+| `test_heating_record.py` | heating_record.py: what EvoHomeControl writes for the Heating page, checked |
 | `test_heating_timers.mjs` | The Boost and the bypass of the summer shut-off, each with its time left, on |
 | `test_heating_timers.py` | Heating timers use persisted, offset-aware expiries, never button press times.""" |
 | `test_heating_truth.mjs` | The radiators' cards and the summary say only what is measured |
@@ -286,6 +287,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_rooms_pages.mjs` | The rooms pages, each run whole in a stand-in page. |
 | `test_rotate_guest_stills.py` | Plugins > Dashboards > Rotate Guest Link and Camera-Stills |
 | `test_rtt_estimator.mjs` | Contract test for the estimator inside DashUI.probeRtt — which |
+| `test_said_in_each_case.mjs` | One case for each small change to the pages' words that no test |
 | `test_save_config.py` | Contract test for Plugin.handleSaveDashboardsConfig — the settings |
 | `test_saving_session_banner.mjs` | Contract test for the Octopus Saving Session banner on the |
 | `test_savings.py` | Contract test for the Savings page (3.71.0): what the solar and |
@@ -339,6 +341,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_timeline_nights.mjs` | What the Nights view says about a night: no Up time while the |
 | `test_timeline_on_time.mjs` | What the Chart says of an on/off state and of the latest |
 | `test_timeline_views.mjs` | Timeline as the one history page (v3.33.0): the four tabs, the |
+| `test_true_of_the_thing.mjs` | Lines that were true of a plug or a valve and told the reader |
 | `test_trusted_networks.py` | DB-R1 (audit 05-10-2026). The :8177 server hands out the full |
 | `test_verify_pin.py` | handleVerifyPin — the control-PIN speed bump. Had no tests at |
 | `test_version_consistency.py` | Fails when the version signals disagree — the bundle's |
@@ -346,5 +349,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_wall_panel.mjs` | Wall-panel mode (3.78.0, competitor review wave 3). Drives the |
 | `test_weather_thread_restart.py` | The weather thread: never two of them, and quicker tries after a failed fetch |
 | `test_webrtc_route.py` | Contract tests for the WHEP signalling forward (v2.68.0) — |
+| `test_what_a_thing_is.mjs` | The rules that say what a thing is and how it is told, which |
 | `test_whatson_page.mjs` | What's on (active.html), run whole in a made-up house: which |
 | `test_whatson_view.mjs` | Node contract test for WhatsOnView (whatson-view.js), the words |
+| `test_why_a_radiator.mjs` | What the heating controller says of its own settings (EvoHomeControl |

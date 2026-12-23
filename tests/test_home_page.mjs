@@ -871,6 +871,28 @@ console.log("\nfavourites before the first reading, and one that has gone");
     checkEq("while that is known", tiles()[3][1], "Power flow");
 }
 
+console.log("\na favourite that is on and has nothing at work on it");
+{
+    const favourites = [{ type: "device", id: 1 }], page = homePage({ config: { favourites } });
+    const line = (on, watts, more) => {
+        page.draw([{ id: 1, name: "Heat Blanket", class: "indigo.RelayDevice", enabled: true, errorState: "", deviceTypeId: "x", onState: on,
+            states: { onOffState: on, ...(watts == null ? {} : { powerWatts: watts }) }, lastChanged: "2026-12-22 17:59:30", ...more }]);
+        const tile = page.el("favourites").querySelector(".fav-tile");
+        return [tile.querySelector(".fav-state").textContent, tile.classList.contains("on")];
+    };
+    checkEq("when the page has only just opened, one that changed half a minute ago may have been switched on then", line(true, 0), ["On", true]);
+    await page.advance(31000);
+    checkEq("it draws nothing, or next to nothing, either way: that is said, and it stays blue as the switch is on", [line(true, 0), line(true, 0.4), line(true, -0.4)], Array(3).fill(["On, idle", true]));
+    checkEq("at work, or feeding power in, or with no meter, it is on", [line(true, 95), line(true, 1), line(true, -310), line(true, null)], Array(4).fill(["On", true]));
+    checkEq("the meter of a lamp with a brightness answers late, so it is not judged by it", line(true, 0, { brightness: 40 }), ["On", true]);
+    checkEq("off is off", line(false, 0), ["Off", false]);
+    checkEq("just switched on: its meter has not answered yet", line(true, 0), ["On", true]);
+    await page.advance(59000);
+    const soon = line(true, 0);
+    await page.advance(2000);
+    checkEq("and it has a minute to", [soon, line(true, 0)], [["On", true], ["On, idle", true]]);
+}
+
 console.log("\nno money figure is never a bare dash");
 {
     const page = homePage();
@@ -888,7 +910,10 @@ console.log("\nthe money adds up on a phone too, where there are no bars");
         export_revenue_gbp: 1.84, no_solar_cost_gbp: 4.64, battery_change_gbp: 1.64, battery_change_kwh: 10 } } })}`);
     page.draw([{ id: 900, name: "Plant", enabled: true, errorState: "", states: { batterySoc: "50" }, lastChanged: "2026-12-22 17:59:30" }]);
     const said = page.el("card-money").querySelectorAll(".d-phone").map(e => e.textContent);
-    checkEq("the line under the figure", said, ["Paid \u00a33.23. The grid alone would have cost \u00a34.64. The battery holds \u00a31.64 more."]);
+    checkEq("the line under the figure", said, ["\u00a33.23 after what was sold. The grid alone would have cost \u00a34.64. The battery holds \u00a31.64 more."]);
+    const bar = exported => { page.run(`window.__SIGEN_DATA.economics.today.export_revenue_gbp = ${exported}; window.__SIGEN_AT = Date.now(); renderMoneyCard(Date.now())`);
+        return page.el("card-money").querySelectorAll(".d-bars .d-dim").map(e => e.textContent); };
+    checkEq("beside the bars too, what was sold is taken off, and with nothing sold it is what was paid", [bar(1.84), bar(0)], [["After sales", "Grid alone"], ["Paid", "Grid alone"]]);
 }
 
 console.log("\nthe picture at the top of Home");
@@ -943,16 +968,19 @@ console.log("\nthe link timer asks for the small file (F-023)");
 console.log("\nwhat the cameras saw today, each in its own words");
 {
     const { h } = house();
-    h.ctx.window.CAMERA_CONFIG = { names: { "192.0.2.20": "Porch Camera" } };
+    h.ctx.window.CAMERA_CONFIG = { names: { "192.0.2.20": "Side Gate Camera" } };
     const seen = (id, name, address, at) => ({ id, name, address, deviceTypeId: "dahuaDetection", enabled: true, states: { lastDetection: at } });
     h.ctx.__d = [seen(1, "Porch Doorbell", "192.0.2.20", "2026-12-22 12:00:05"), seen(2, "Doorbell Person", "192.0.2.21", "2026-12-22 00:00:10"),
-                 seen(3, "Porch Vehicle", "192.0.2.20", "2026-12-22 16:05:00")];
+                 seen(3, "Porch Vehicle", "192.0.2.20", "2026-12-22 16:05:00"), seen(4, "Porch Tripwire", "192.0.2.20", "2026-12-22 17:00:00"), seen(5, "Drive Person", "192.0.2.22", "")];
     h.ctx.__now = NOW;
     checkEq("a bell is pressed by nobody's camera, and a doorbell's camera that saw somebody saw somebody",
             h.run("sightings(__d, __now).map(r => r.when + ': ' + r.say)"),
-            ["4:05pm: A vehicle was seen by the Porch camera.", "noon: The doorbell was pressed.", "midnight: Someone was seen by the Doorbell camera."]);
+            ["4:05pm: A vehicle was seen by the Side Gate camera.", "noon: The doorbell was pressed.", "midnight: Someone was seen by the Doorbell camera."]);
     checkEq("the same under the picture, at noon", h.run("lastSeenWords('192.0.2.20', __d.slice(0, 1), __now)"), "Doorbell pressed at noon");
     checkEq("and at midnight", h.run("lastSeenWords('192.0.2.21', __d, __now)"), "Person seen at midnight");
+    h.ctx.__d = [seen(6, "Drive Person", "192.0.2.22", ""), seen(7, "Yard Person", "192.0.2.23", "2026-12-21 23:59:00"), seen(8, "Gate Tripwire", "192.0.2.24", "2026-12-22 12:00:05")];
+    checkEq("one that has seen nobody yet, or nobody today, or that only tells of a line crossed, says nothing",
+            [h.run("['22', '23', '24'].map(n => lastSeenWords('192.0.2.' + n, __d, __now))"), h.run("sightings(__d, __now).length")], [["", "", ""], 0]);
 }
 
 done();

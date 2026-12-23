@@ -56,7 +56,6 @@
     const FIRST_ROOMS = ["living room"];
     const rank = n => { const i = FIRST_ROOMS.indexOf(String(n).toLowerCase()); return i < 0 ? FIRST_ROOMS.length : i; };
     const inOrder = (a, b) => (rank(a) - rank(b)) || a.localeCompare(b);
-    const OUTDOOR = /\b(drive(way)?|garden|patio|yard|porch|outside|outdoors?|terrace|balcony|deck|lawn)\b/i;
     const roomsOf = file => (file && file.rooms) || {};
 
     /* The row at the top. The room that is open is in it whatever it holds. */
@@ -98,7 +97,7 @@
         const T = window.DashTile, quiet = T.quiet(d, now), must = T.mustStayOn(d), on = quiet || d.checking ? null : T.state(d.onState);
         return { quiet, must, on, fault: quiet ? (must ? quiet.why !== "disabled" : quiet.fault) : must && on === false };
     }
-    const withMachine = x => window.DashTile.withMachine(x.quiet, x.must);
+    const withMachine = (x, name) => window.DashTile.withMachine(x.quiet, x.must, name);
     const offWords = (q, now) => "Off" + (q.sinceMs ? " since " + window.DashTile.words.since(q.sinceMs, now) : "") + ". Normal when the machine is off.";
     const WINDOW = /\b(window|skylight|velux)s?\b/i;
     /* counted: the windows and doors Night check counts. Another, a bathroom
@@ -144,7 +143,7 @@
     function sensorStand(d, now, gauge) {
         const T = window.DashTile, s = stand(d, now), sees = T.sees(d), heard = T.zone.lastSeen(d);
         const silent = heard != null && now - heard > T.zone.TRV_STALE_MS, old = gauge && silent;
-        return { quiet: s.quiet, gauge, wet: !gauge && !!sees.bad, moves: !gauge && !!sees.moves, silent, on: gauge ? null : s.on,
+        return { quiet: s.quiet, gauge, wet: !gauge && !!sees.bad, moves: !gauge && !!sees.moves, there: !gauge && !!sees.there, silent, on: gauge ? null : s.on,
                  fault: s.quiet ? s.quiet.fault : !d.checking && (gauge ? old : s.on === null || (s.on && !!sees.bad)) };
     }
     /* unmeasured: it answers, and has sent no temperature for hours (Heating's
@@ -224,16 +223,18 @@
         const take = (key, fits) => there(key).filter(d => !taken.has(d.id) && (!fits || fits(d)) && taken.add(d.id));
         const each = (list, draw, kind, more, plugged) => list.map(d => {
             const s = stand(d, now);
-            return Object.assign({ draw, d, name: label(d.name, name, kind), byDesign: !!plugged && withMachine(s) }, s, more && more(d));
+            return Object.assign({ draw, d, name: label(d.name, name, kind), byDesign: !!plugged && withMachine(s, d.name) }, s, more && more(d));
         });
 
         // A lock is a lock, whichever list it is in.
         const locks = each(["lights", "switches", "plugs", "windows", "motion", "sensors"].reduce((l, k) => l.concat(take(k, T.isLock)), []), "lock", "thing", d => lockStand(d, now));
         // A radio fire is among the room's lights: the button for the lights goes to it too, and it is drawn as a fire.
         const forAll = there("lights").filter(d => !T.isLock(d) && !main.has(Number(d.id)));
-        const burns = d => String((d.states || {}).measuredState || "").trim() !== "" || (openLoop.has(Number(d.id)) && /\bfire\b/i.test(d.name || ""));
+        const burns = d => T.isFire(d.name) && (String((d.states || {}).measuredState || "").trim() !== "" || openLoop.has(Number(d.id)));
         const fires = each(take("fire").concat(take("lights", burns)), "row", "fire", d => ({ icon: "flame", on: fireOn(d, openLoop, now), since: fireSince(d, now) }));
-        const lamps = each(take("lights"), "lamp", "thing", d => ({ fan: plan.isFan(d), icon: plan.isFan(d) ? "fan" : "bulb" }));
+        // A lamp known only by what was last sent to it decides nothing: no page says that it is on, nor that it does not answer.
+        const sent = d => openLoop.has(Number(d.id)) && !/^(on|off)$/i.test(String((d.states || {}).measuredState || "").trim());
+        const lamps = each(take("lights"), "lamp", "thing", d => Object.assign({ fan: plan.isFan(d), icon: plan.isFan(d) ? "fan" : "bulb" }, sent(d) ? { on: null, sent: true } : {}));
         const heat = each(take("radiators"), "radiator", "radiator", d => Object.assign(radiatorStand(d, now), { notRoom: notRoom.has(Number(d.id)) }));
         const doors = def.doors.filter(Boolean).map(cfg => {
             [cfg.deviceId, cfg.statusContactId].forEach(id => { if (byId[Number(id)]) taken.add(byId[Number(id)].id); });
@@ -242,7 +243,11 @@
         });
         const isOpening = d => plan.sensorKind(d) === "open";
         const openings = each(take("windows").concat(take("motion", isOpening), take("sensors", d => isOpening(d) && !T.forFigures(d))), "opening", "sensor", d => openingStand(d, now, counted));
-        const tv = each(take("tv"), "row", "thing", d => (T.makesSound(d.name) ? { sound: true } : { sound: false, icon: "film" }), true);
+        // idle: its plug is on, and it is not at work: a TV on standby, a speaker beside one. A plug among the
+        // others that is called a TV and says what it draws is the room's TV: its power tells whether anybody is watching.
+        const isSet = d => T.isTv(d.name) && T.watts(d) != null, atWork = T.playing(there("tv").concat(there("plugs").filter(isSet)), now);
+        const set = d => Object.assign({ idle: !atWork.includes(d) }, T.makesSound(d.name) ? { sound: true } : { sound: false, icon: "film" });
+        const tv = each(take("tv"), "row", "thing", set, true).concat(each(take("plugs", isSet), "row", "plug", set, true));
         const machines = def.appliances.filter(a => a && (a.monitorId || a.cycleId)).map(a => appliance(a, byId, now));
         const plugs = each(take("plugs"), "row", "plug", null, true), switches = each(take("switches"), "row", "thing", () => ({ other: true }), true);
         const sensors = each(take("motion"), "sensor", "sensor", d => sensorStand(d, now, T.gauge(d))).concat(each(take("sensors"), "sensor", "sensor", d => sensorStand(d, now, T.forFigures(d))));
@@ -266,7 +271,7 @@
         const found = plan.airSources(def, byId, { now, notRoomTemp: o.notRoomTemp || [], room: name }), rt = found.rt, one = !!rt && rt.temp != null;
         // A presence sensor that measures the air, and is not among those counted: silent, or its figure hours old.
         const mute = d => /^(true|on|1)$/i.test(String((d.states || {}).tempAndHumiditySampling)) && "temperature" in d.states;
-        return { name, now, byId, def, groups, outside: OUTDOOR.test(name), checking: ajar.some(x => x.checking),
+        return { name, now, byId, def, groups, outside: T.outdoor(name), checking: ajar.some(x => x.checking),
                  forAll: { lights: forAll, tv: tv.map(x => x.d), openLoop: def.openLoop, fire: fires.some(x => forAll.indexOf(x.d) >= 0) },
                  temp: one ? rt.temp : null, humidity: one ? rt.humidity : null, from: one ? plan.roomTempSource(rt) : "",
                  measured: one && /^(sensor|presence)$/.test(rt.from),
@@ -287,14 +292,16 @@
     /* ── the two buttons for several things (DashTile.bulk) ────────── */
     /* The one for the lights goes to every light but the room's main one, read
        or not, and to a fire among them; what is known only by the last thing
-       sent decides nothing (F-112). One light has its own switch, and no more. */
+       sent decides nothing (F-112). A fan among them has its own switch, as on
+       Night check: "All on" would start it in winter. What its own setting
+       keeps on has none. One light has its own switch, and no more. */
     function lights(r) {
-        const all = r.forAll.lights, fans = itemsOf(r, "lights").some(x => x.fan);
+        const all = r.forAll.lights.filter(d => !window.FloorPlanView.isFan(d) && !window.DashTile.lockedOn(d));
         return all.length < 2 ? null : { key: "room:lights", send: all.map(d => d.id), look: all, openLoop: r.forAll.openLoop, icon: "bulb",
-                                         off: r.forAll.fire ? "All lamps and fire off" : fans ? "All off" : "All lights off" };
+                                         off: r.forAll.fire ? "All lamps and fire off" : "All lights off" };
     }
     function sound(r) {
-        const all = r.forAll.tv;
+        const all = r.forAll.tv.filter(d => !window.DashTile.lockedOn(d));
         return all.length < 2 ? null : { key: "room:tv", send: all.map(d => d.id), look: all, openLoop: r.forAll.openLoop };
     }
 
@@ -394,14 +401,11 @@
             : cap(several(rest.length, (more ? "more " : "") + (only("lights") ? "light" : "thing"))) + " are not answering."].filter(Boolean).join(" ");
     }
 
-    /* What is in the TV list is picked by hand, so it may be a box or a projector:
-       those go by their names, and only what is called a TV is counted as one. */
-    const isTv = x => !x.sound && /\b(tv|television|telly)s?\b/i.test(x.name) && !/\b(apple|fire) ?tv\b|\btv (box|stick)\b/i.test(x.name);
-    const isBox = x => !x.sound && !isTv(x);
+    const isTv = x => !x.sound && window.DashTile.isTv(x.name), isBox = x => !x.sound && !isTv(x);
     /* "Three lights, the fire, the TV and sound are on.", "The washing machine
        is running.", or "" with nothing on: "The lights, TV and sound are off." */
     function nowOn(r) {
-        const all = itemsOf(r, "lights"), tv = itemsOf(r, "tv"), on = [], say = (words, many) => on.push({ words, many }), name = n => say(the(n), isAre(n) === "are");
+        const all = itemsOf(r, "lights"), tv = itemsOf(r, "tv").filter(x => !x.idle), on = [], say = (words, many) => on.push({ words, many }), name = n => say(the(n), isAre(n) === "are");
         // "the light", one of several by its name, "two lights"
         const some = (list, one) => {
             const lit = list.filter(x => x.on);
@@ -421,7 +425,7 @@
         return parts.length ? cap(parts.join(", and ")) + "." : "";
     }
     function allOff(r) {
-        const all = itemsOf(r, "lights"), lamps = all.filter(x => !x.fan), tv = itemsOf(r, "tv"), answer = lamps.filter(x => x.on !== null).length, off = [];
+        const all = itemsOf(r, "lights"), lamps = all.filter(x => !x.fan && !x.sent), tv = itemsOf(r, "tv"), answer = lamps.filter(x => x.on !== null).length, off = [];
         let many = answer > 1;
         const add = (list, one, more) => {
             if (!list.length || list.some(x => x.on === null)) return;
@@ -430,23 +434,28 @@
         };
         if (answer) off.push(answer === lamps.length ? (answer === 1 ? "light" : "lights") : answer === 1 ? "light that answers" : "lights that answer");
         add(all.filter(x => x.fan), "fan", "fans");
-        add(tv.filter(isTv), "TV", "TVs");
-        add(tv.filter(x => x.sound), "sound", "sound");
+        // On at the plug and not at work: a TV is on standby then, and of the sound nothing is said.
+        const rests = tv.filter(x => x.on && x.idle), asleep = rests.filter(isTv), one = tv.filter(isTv).length === 1;
+        add(tv.filter(x => isTv(x) && !rests.includes(x)), "TV", "TVs");
+        if (!rests.some(x => x.sound)) add(tv.filter(x => x.sound), "sound", "sound");
         if (!off.length) add(itemsOf(r, "fire"), "fire", "fires");
-        if (off.length) return "The " + joinAnd(off) + (many || off.length > 1 ? " are off." : " is off.");
+        const standby = !asleep.length ? "" : (one ? "the TV" : joinAnd(asleep.map(x => the(x.name)))) + (asleep.length > 1 ? " are" : " is") + " on standby.";
+        if (off.length) return "The " + joinAnd(off) + (many || off.length > 1 ? " are off" : " is off") + (standby ? ", and " + standby : ".");
+        if (standby) return cap(standby);
         const boxes = tv.filter(isBox);
         if (boxes.length && boxes.every(x => x.on === false)) return cap(joinAnd(boxes.map(x => the(x.name)))) + (boxes.length > 1 ? " are off." : " " + isAre(boxes[0].name) + " off.");
         const machines = itemsOf(r, "appliances");
         return machines.length && machines.every(x => x.known) ? "Nothing is running." : "";
     }
-    /* What can say whether somebody is there. One not heard from for hours cannot. */
-    const watching = r => itemsOf(r, "sensors").filter(x => x.moves && !x.silent);
+    /* What can say whether somebody is there. One not heard from for hours cannot,
+       but for one that says yes: nothing has changed for somebody asleep. */
+    const watching = r => itemsOf(r, "sensors").filter(x => x.moves && (!x.silent || x.on));
     /* A room with no thermometer and nothing to switch says what it has. used:
        what the quiet line then leaves out. */
     function thereIs(r, used) {
         const shut = shutThings(r), sees = watching(r), plugs = itemsOf(r, "plugs"), lit = plugs.filter(x => x.on), cameras = itemsOf(r, "cameras").length;
         if (shut.length) { used.shut = true; return cap(joinAnd(shut.map(x => x.who + (x.many ? " are " : " is ") + x.how))) + "."; }
-        if (sees.some(x => x.on !== null)) { used.moves = true; return cap(movement(sees)) + " " + here(r) + "."; }
+        if (sees.some(x => x.on !== null)) { used.moves = true; return (!byPresence(sees) ? cap(movement(sees)) : sees.some(x => x.on) ? "Somebody is" : "Nobody seen") + " " + here(r) + "."; }
         used.plugs = lit;
         if (lit.length === 1) return cap(the(lit[0].name)) + " " + isAre(lit[0].name) + " on.";
         if (lit.length) return cap(several(lit.length, "plug")) + " are on.";
@@ -454,6 +463,10 @@
         if (cameras) return cap(several(cameras, "camera")) + " " + here(r) + ".";
         return "Nothing to report " + here(r) + ".";
     }
+    /* A presence sensor says that somebody is there, asleep or not; one that
+       sees movement says no more than that. Where a room has both, the one that
+       is on speaks, and a presence sensor first. */
+    const byPresence = sees => { const up = sees.filter(x => x.on); return (up.length ? up : sees.filter(x => x.on === false)).some(x => x.there); };
     const movement = sees => (sees.some(x => x.on) ? "movement" : sees.some(x => x.on === null) ? "no movement seen" : "no movement");
 
     /* The windows, doors and locks, where every one that counts is shut and can
@@ -479,8 +492,9 @@
         if (!used.shut) shutThings(r).forEach(x => add(x.who + " " + x.how, x.who + (x.many ? " are " : " is ") + x.how));
         if (!r.checking) itemsOf(r, "openings").filter(x => x.open && !x.counts).forEach(x => add(subject(x) + " open", subject(x) + " is open"));
         if (sees.some(x => x.on !== null) && !used.moves) {
-            const m = movement(sees);
-            add(m === "movement" ? "movement now" : m, m === "no movement seen" ? "no movement is seen" : "there is " + m);
+            const m = movement(sees), on = m === "movement", where = r.outside ? "out here" : "in the room";
+            if (byPresence(sees)) add(on ? "somebody " + where : "nobody seen", on ? "somebody is " + where : "nobody is seen");
+            else add(on ? "movement now" : m, m === "no movement seen" ? "no movement is seen" : "there is " + m);
         }
         if (bits.length) how.push(cap(joinAnd(bits)) + ".");
         if (r.from) where.push("The temperature is " + r.from + ".");
@@ -511,11 +525,13 @@
         const shown = g.items.filter(x => x.fault || x.draw === "door" || low(x)), hidden = g.items.filter(x => shown.indexOf(x) < 0), n = hidden.length;
         if (n < 3) return whole;
         const doors = g.key === "openings", up = hidden.filter(x => (doors ? x.open : x.on)), them = shown.length ? "the other " : "";
-        const seen = up.every(x => x.moves) ? "Movement at " + numberWord(up.length) + " of " + (them || "the ") + numberWord(n) + ": " : "Set off: ";
+        const by = up.every(x => x.there) ? "Somebody seen by " : up.some(x => x.there) ? "Somebody or movement seen by " : "Movement at ";
+        const seen = up.every(x => x.moves) ? by + numberWord(up.length) + " of " + (them || "the ") + numberWord(n) + ": " : "Set off: ";
+        const none = (hidden.some(x => x.there) ? "Nobody seen by " : "No movement at ") + (them || "any of the ");
         return { shown, hidden, of: numberWord(n) + (doors ? " windows and doors" : " sensors"), words: hidden.some(x => x.checking) ? "Checking."
             : up.length ? (doors ? "Open: " : seen) + joinAnd(up.map(x => the(x.name).replace(/^the /, ""))) + "."
             : doors ? cap(them || "all ") + numberWord(n) + " are shut."
-            : (hidden.some(x => x.moves) && !hidden.some(x => x.moves && x.silent) ? "No movement at " + (them || "any of the ") : "Nothing to report from " + (them || "these ")) + numberWord(n) + "." };
+            : (hidden.some(x => x.moves) && !hidden.some(x => x.moves && x.silent) ? none : "Nothing to report from " + (them || "these ")) + numberWord(n) + "." };
     }
     /* About how tall a group stands, by what is in it and not by how it is, so
        that nothing changes column while somebody looks. */

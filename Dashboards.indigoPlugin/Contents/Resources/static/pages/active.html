@@ -23,7 +23,7 @@
     <title>What’s on · Dashboards</title>
     <link rel="stylesheet" href="dashboards-theme.css">
     <link rel="stylesheet" href="dashboards-blocks.css">
-    <!-- Of two columns the second is what draws power; what is always on, idle or off stands under the first.
+    <!-- Of two columns the second is what draws power; what must stay on, is idle or off stands under the first.
          Headings side by side are of one height, so that the cards under them begin on one line. A narrow column
          has the total under its heading, on one line or two. A row of "Using power now" is a name and its watts,
          a bar under both, and the switch. -->
@@ -45,13 +45,13 @@ body { margin: 0; text-wrap: pretty; }
     #groups > :not([hidden]) + :not([hidden]) + div > * > header:first-child { min-height: 0; padding: 0; }
 }
 
-.w-use { --k: var(--e-home); display: grid; grid-template-columns: minmax(0, 1fr) auto 52px; gap: 4px 14px; }
+.w-use { --k: var(--e-home); display: grid; grid: auto / minmax(0, 1fr) auto 52px; gap: 4px 14px; }
 .w-use > * { align-self: end; }
 .w-use .d-b { font-weight: 400; }
 .w-use .d-end { font-weight: 600; white-space: nowrap; }
-.w-use .d-sw { grid-area: 1 / 3 / span 2; align-self: center; }
-.w-use .d-meter { grid-area: 2 / 1 / auto / span 2; align-self: start; height: 4px; margin: 0; }
-.w-use > .d-ico, .w-use.d-on .d-state:not(.d-wait-word),
+.w-use :is(.d-sw, .d-end + .d-end) { grid-area: 1 / 3 / 3; align-self: center; }
+.w-use .d-meter { grid-area: 2 / 1 / 3 / 3; align-self: start; height: 4px; margin: 0; }
+.w-use .d-ico, .w-use.d-on .d-state:not(.d-wait-word),
 .w-use:is(:not(.d-on), :has(.d-wait-word)) > :is(.d-meter, .d-end) { display: none; }
 
 .w-card { padding-top: 16px; }
@@ -80,6 +80,7 @@ h3 { margin-top: 14px; }
                 <div class="d-stack">
                     <section id="g-down" hidden></section>
                     <section id="g-lights" hidden></section>
+                    <section id="g-outside" hidden></section>
                     <section id="g-silent" hidden></section>
                 </div>
                 <div class="d-stack">
@@ -126,6 +127,7 @@ h3 { margin-top: 14px; }
     let _shownAt = Date.now(), _touchedAt = 0;       // the page was opened or looked at again; somebody was at it
     let _placed = null, _held = false, _wasOld = false;
     const _open = {};                                // the folds that are open, for this visit
+    const _beyond = WhatsOnView.beyond();            // what the house uses that nothing here measures
 
     const esc = DashUI.esc, box = id => document.getElementById(id);
     const heardAt = () => Math.max(_lastUpdate, _readAt);
@@ -212,7 +214,8 @@ h3 { margin-top: 14px; }
         const now = _readAt, old = _wasOld = isOld(), was = old ? DashTile.words.at(heardAt(), Date.now()) : "";
         _held = isHeld();
         const things = WhatsOnView.read(_list, _rooms, now), g = _placed = WhatsOnView.place(things, _placed, _held);
-        const says = WhatsOnView.answer(things, was), locks = WhatsOnView.locks(g.locks, now, was);
+        const energy = (window.INDIGO_CONFIG || {}).sigenDeviceId;
+        const says = WhatsOnView.answer(things, was, _beyond(things, _list, energy, now)), locks = WhatsOnView.locks(g.locks, now, was);
         DashTile.reading({ now });
         DashAction.tick(_list);
         keepPlace(() => {
@@ -221,8 +224,9 @@ h3 { margin-top: 14px; }
             DashUI.steady(box("ans-title").parentNode, _list.kept);
             put("g-down", down(g.down));
             put("g-lights", lights(g.lights));
+            put("g-outside", outside(g.outside));
             put("g-silent", silent(g.silent));
-            put("g-using", using(g, WhatsOnView.drawn(things, WhatsOnView.house(_list, (window.INDIGO_CONFIG || {}).sigenDeviceId, now))));
+            put("g-using", using(g, WhatsOnView.drawn(things, WhatsOnView.house(_list, energy, now))));
             put("g-always", always(g.always));
             put("g-idle", idle(g.idle));
             put("g-off", off(g.off));
@@ -284,10 +288,12 @@ h3 { margin-top: 14px; }
     }
     function lights(list) {
         if (!list.length) return "";
-        const on = list.filter(WhatsOnView.isOn);
-        return heading("Lights on", list.length < 2 ? "" : DashTile.bulk({ key: "whatson:lights", send: on.map(t => t.id), look: on.map(t => t.d), want: false,
+        const can = list.filter(t => !t.locked), on = can.filter(WhatsOnView.isOn);       // one that its own setting holds on is not turned off from here
+        return heading("Lights on", can.length < 2 ? "" : DashTile.bulk({ key: "whatson:lights", send: on.map(t => t.id), look: on.map(t => t.d), want: false,
             label: on.length === 1 ? "Turn this one off" : `Turn these ${on.length} off` })) + listed("lights", list, t => row(t), rest => `And ${rest.length} more.`);
     }
+    // The ones outside: a switch each, and no button that puts them all out, for most of them are meant to burn.
+    const outside = list => (!list.length ? "" : heading("Outside") + listed("outside", list, t => row(t), rest => `And ${rest.length} more.`));
     function silent(list) {
         return !list.length ? "" : heading("Not answering") + listed("silent", list, t => row(t, { name: t.name }), rest => `And ${rest.length} more.`);
     }
@@ -298,20 +304,19 @@ h3 { margin-top: 14px; }
             if (t.fire || t.watts == null) return row(t, { noWatts: t.fire && t.watts == null });   // the fire's plug has a row of its own
             const pct = t.watts > 0 ? Math.max(1, Math.round(t.watts / top * 100)) : 0;
             return row(t, { end: [DashTile.words.watts(t.watts), null] }).replace("d-row", "d-row w-use")
-                .replace("</button>", `</button><span class="d-meter" aria-hidden="true"><i style="width:${pct}%"></i></span>`);
+                .replace(/<\/\w+>$/, end => `<span class="d-meter" aria-hidden="true"><i style="width:${pct}%"></i></span>${end}`);
         };
         return heading("Using power now", sum ? `<span class="d-s d-dim"><span>${esc(sum.words)}${sum.house ? `,</span> <span>${esc(sum.house)}` : ""}</span></span>` : "")
             + listed("using", g.using, draw, WhatsOnView.restWords) + (also ? `<p class="d-s d-dim">${also}</p>` : "");
     }
     function always(list) {
         if (!list.length) return "";
-        const on = list.filter(WhatsOnView.isOn);
-        const figure = on.some(t => t.watts != null) ? `<span class="d-fig d-pad">${esc(WhatsOnView.sum(on) > 0 ? DashTile.words.watts(WhatsOnView.sum(on)) : "Nothing now")}</span>` : "";
-        const lines = list.map(t => `<div class="d-kv" role="listitem"><span>${esc(t.short)}</span><span>${esc(WhatsOnView.usesWords(t))}</span></div>`).join("");
-        const note = GUEST ? "" : `<p class="d-s d-dim d-pad">${esc(WhatsOnView.alwaysNote(list.length))}<br>`
-            + `<a class="d-more" href="settings.html#stay-on">Change this in Settings${DashIcons.svg("next", 16)}</a></p>`;
-        return heading("Always on") + words(`${figure}<p class="d-s d-dim d-pad">${esc(WhatsOnView.alwaysWords(list))}</p>`, "always", list,
-            `<div class="d-pad" role="list">${lines}</div>${note}`, "what is always on");
+        // One held on by its own setting is called by its whole name: it is the plug that is meant.
+        const lines = list.map(t => `<div class="d-kv" role="listitem"><span>${esc(t.must ? t.short : t.name)}</span><span>${esc(WhatsOnView.usesWords(t))}</span></div>`).join("");
+        const link = !list.some(t => t.must) ? "" : `<br><a class="d-more" href="settings.html#stay-on">Change this in Settings${DashIcons.svg("next", 16)}</a>`;
+        const note = GUEST ? "" : `<p class="d-s d-dim d-pad">${esc(WhatsOnView.alwaysNote(list))}${link}</p>`;
+        return heading("Must stay on") + words(says(WhatsOnView.alwaysWords(list)), "always", list,
+            `<div class="d-pad" role="list">${lines}</div>${note}`, "what must stay on");
     }
     function idle(list) {
         if (!list.length) return "";

@@ -260,7 +260,7 @@ valve sits beside the hot pipe and often reads something other than the room doe
 |---|---|
 | In the room | What the room's own sensor reads. It is the one to go by for how warm it is. A radiator in a room with no sensor has a card without it |
 | At radiator | What the valve itself reads. It can differ from the room by some degrees. It is "At thermostat" where the reading is not a valve's, and "At the floor" for a probe under a floor |
-| Meant to be | What the timetable has for the room now. It reads "Set by hand", "Boosted to" or "Set to" when something else decides it, and "Cool to" on a thermostat that is set to cool |
+| Meant to be | What the timetable has for the room now. It reads "Set by hand", "Boosted to", "Warmed to", "Held at" or "Set to" when something else decides it, and "Cool to" on a thermostat that is set to cool |
 
 Minus and plus change the last one, a degree at a time. A thermostat that is set to cool has neither. On Home
 and on Every room, a temperature in grey was read at a radiator and not in the room.

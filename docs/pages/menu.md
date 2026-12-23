@@ -37,11 +37,14 @@ opens in a new tab.
 
 Under **Rooms** in the list: every room at once, live, in the tiles that Home has (3.110.0). At the top is
 one sentence, worked out from the readings: which rooms have lights on, and the doors and windows in the
-words that Home uses, such as "The Porch light is on, and everything is shut." Water found comes before all of that. The line under it says how
-warm the house is on average, with the coldest and the warmest room, and how many radiators are heating.
+words that Home uses, such as "The Hall light is on, and everything is shut." The garden, the drive and other
+places outside are not counted among the rooms with lights on. When nothing else is lit it says "Only the
+outside lights are on, and everything is shut." Water found comes before all of that. The line under it says
+how warm the house is on average, with the coldest and the warmest room, and how many radiators are heating.
 
-Each tile has the room's name, its temperature, what is on, what is open and whether something is moving
-there. The last line says when somebody last moved there: "Quiet since 7:12am". A room is pale red, with red
+Each tile has the room's name, its temperature, what is on, what is open and whether somebody is there. It
+says "Occupied" where a presence sensor sees somebody, and "Movement" where only a motion sensor or a camera
+does. The last line says when somebody was last seen there: "Quiet since 7:12am". A room is pale red, with red
 words, when water is found, when a device in it is in error, when a door is unlocked, when a window or a door
 that [Night check](nightcheck.md) counts is open, when an appliance needs a look, or when a thing that
 [must stay on](settings.md#must-stay-on) is off. It is red as well when such a window or door, a lock, a

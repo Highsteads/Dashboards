@@ -88,6 +88,8 @@ const known = ids => { const t = V.times(); t.look([], NOW); t.days([day(TODAY, 
     checkEq("one of them sees somebody now", m({ motion: [1, 2] }, [mover(1, "a", false), mover(2, "b", true)]), { now: true });
     checkEq("one that cannot be read, and nobody seen by the other: nothing is said", m({ motion: [1, 2] }, [mover(1, "a", false), mover(2, "b", false, { errorState: "offline" })]), null);
     checkEq("but movement is movement", m({ motion: [1, 2] }, [mover(1, "a", true), mover(2, "b", false, { errorState: "offline" })]), { now: true });
+    checkEq("a presence sensor says that somebody is there, beside one that sees movement or by itself", [[true, true], [false, true], [true, false]].map(on => m({ motion: [1, 2] }, [mover(1, "Study Motion", on[0]), mover(2, "Study Desk Presence", on[1])])),
+        [{ now: true, there: true }, { now: true, there: true }, { now: true }]);
     checkEq("one switched off in Indigo does not count", minute(m({ motion: [1, 2] }, [mover(1, "a", false), mover(2, "b", false, { enabled: false })]).atMs), 700);
     checkEq("quiet, and no time is known", m({ motion: [1] }, list, V.times()), { quiet: true, atMs: null });
     checkEq("no sensor", m({ lights: [9] }), null);
@@ -120,6 +122,11 @@ const roomsOf = (list, json = HOUSE) => H.rooms(list, json, { nowMs: NOW, setup:
 {
     const list = inHouse({ study: true, lit: true }), t = V.tiles(roomsOf(list), HOUSE, byIdOf(list), V.times(), NOW).find(x => x.room.name === "Study");
     checkEq("movement that Home's words already have is not said twice", [t.room.states.map(s => s.text), t.also], [["1 light on", "movement"], ""]);
+    // A presence sensor in the same place: the room is occupied, asleep or not (3.110.1).
+    const called = (name, o) => { const l = inHouse(o).map(d => (d.id === 1 ? { ...d, name } : d)), x = V.tiles(roomsOf(l), HOUSE, byIdOf(l), V.times(), NOW).find(y => y.room.name === "Study"); return [x.room.states.map(s => s.text), x.also]; };
+    checkEq("with a presence sensor it is occupied, and said once", called("Study Presence", { study: true, lit: true }), [["1 light on", "occupied"], ""]);
+    checkEq("on the line under it too", called("Study Presence", { study: true, lit: true, open: true }), [["Window open", "1 light on"], "Occupied"]);
+    checkEq("and nobody seen there is quiet, as before", called("Study Presence", { lit: true }), [["1 light on"], "Quiet"]);
     const red = inHouse({ study: true, lit: true, open: true }), u = V.tiles(roomsOf(red), HOUSE, byIdOf(red), V.times(), NOW).find(x => x.room.name === "Study");
     checkEq("what Home has no room for is said on the line under it", [u.room.states.map(s => s.text), u.also, u.room.fault], [["Window open", "1 light on"], "Movement", true]);
 }
@@ -142,11 +149,30 @@ checkEq("all shut, and no lights", sentence(inHouse())[0], "Everything is shut, 
 checkEq("nor does a fan that cannot be read keep that back", sentence(inHouse().map(d => (d.id === 12 ? { ...d, name: "Living Room Fan", errorState: "offline" } : d)))[0], "Everything is shut, and no lights are on.");
 checkEq("one light: its room", sentence(inHouse().map(d => (d.id === 10 ? lamp(10, "Study Light", true) : d)))[0], "The Study light is on, and everything is shut.");
 checkEq("two in one room", sentence(inHouse().map(d => (d.id === 11 || d.id === 12 ? lamp(d.id, d.name, true) : d)))[0], "Two lights are on in the Living Room, and everything is shut.");
+{
+    // The drive and the garden are lit all night on purpose: every night "two rooms have lights on" sent somebody looking for them (3.110.1).
+    const json = { rooms: { ...HOUSE.rooms, Drive: { lights: [70] }, Garden: { lights: [71] } } };
+    const list = (o, drive, garden, more) => inHouse(o).concat(lamp(70, "Porch Light", drive), lamp(71, "Garden Light", garden, more));
+    checkEq("only the lights outside are on, and that is what it says", sentence(list({}, true, true), { json })[0], "Only the outside lights are on, and everything is shut.");
+    checkEq("one of them", sentence(list({}, true, false), { json })[0], "Only an outside light is on, and everything is shut.");
+    checkEq("with lights on indoors the rooms are counted without the drive and the garden", sentence(list({ lit: true }, true, true), { json })[0], "Two rooms have lights on, and everything is shut.");
+    checkEq("and what is open goes first as ever", sentence(list({ open: true }, true, true), { json })[0], "The study window is open, and only the outside lights are on.");
+    checkEq("\u201conly\u201d is not said while a light cannot be read", [sentence(list({}, true, true).map(d => (d.id === 10 ? { ...d, errorState: "offline" } : d)), { json })[0],
+        sentence(list({}, true, null, { errorState: "offline" }), { json })[0]], ["The outside lights are on, and everything is shut.", "An outside light is on, and everything is shut."]);
+    checkEq("none on at all is said as before", sentence(list({}, false, false), { json })[0], "Everything is shut, and no lights are on.");
+}
 checkEq("a window open is said first, in Home's words", sentence(inHouse({ lit: true, open: true }))[0], "The study window is open, and two rooms have lights on.");
 checkEq("nothing to count: the lights alone", sentence(inHouse({ lit: true }), { night: { guest: true } })[0], "Two rooms have lights on.");
 checkEq("and for a guest, all dark and quiet", sentence(inHouse(), { night: { guest: true } })[0], "No lights are on.");
 checkEq("a light that cannot be read: not said to be off", sentence(inHouse().map(d => (d.id === 10 ? lamp(10, "Study Light", null, { errorState: "offline" }) : d)))[0], "Everything is shut.");
 checkEq("no lights in the house at all: who moves", sentence(inHouse({ study: true }).filter(d => ![10, 11, 12].includes(d.id)), { json: { rooms: { Study: { motion: [1], lights: [] } } }, night: { guest: true } })[0], "There is movement in the Study.");
+{
+    // Presence says that somebody is in the room, movement only that something moved.
+    const json = { rooms: { Study: { motion: [1], lights: [] }, "Living Room": { motion: [2] }, Attic: { motion: [3] }, Loft: { motion: [6] } } };
+    const said = (...on) => sentence([mover(1, "Study Presence", on[0]), mover(2, "Living Room Presence", on[1]), mover(3, "Attic Occupancy", on[2]), mover(6, "Loft Motion", on[3])], { json, night: { guest: true } })[0];
+    checkEq("a presence sensor says that somebody is there", [said(true), said(true, true, true), said(false, true, false, true), said(false, false, false, true), said(false, false, false, false)],
+        ["Somebody is in the Study.", "Somebody is in three rooms.", "Somebody is in the Living Room.", "There is movement in the Loft.", "Every room is quiet."]);
+}
 checkEq("nothing at all to say: how many rooms", sentence([], { json: { rooms: { Cellar: { plugs: [20] }, Study: { cameras: ["x"] } } }, setup: null, night: { guest: true } })[0], "Two rooms.");
 checkEq("water comes before everything", sentence(inHouse({ open: true }).concat(mover(3, "Study Leak Sensor", true, { states: { water_leak: true } })), { json: { rooms: { Study: { motion: [1, 3], windows: [4], lights: [10] } } } }),
     ["Water was found in the Study.", "The study window is open. Everything else is shut."]);
@@ -224,6 +250,17 @@ checkEq("the words over the rest", [rest(["locks", "garages", "openings"]), rest
         V.lightsOn([lamp(10, "Study Ceiling Fan", true), lamp(11, "Study Fan Light", true)], json, ["Study"], NOW).map(x => x.d.name), ["Study Fan Light"]);
 }
 {
+    const json = { rooms: { Study: { lights: [10, 11, 12, 13], openLoop: [12] }, Garden: { lights: [14] }, Drive: { lights: [15] } } };
+    const list = (o = {}) => [lamp(10, "Study Light", false), lamp(11, "Study Lamp Plug", false), lamp(12, "Fire Glow", true), lamp(13, "Study Fan", true), lamp(14, "Garden Light", false), lamp(15, "Porch Lights", false)].map(d => Object.assign(d, o[d.id]));
+    const offline = { errorState: "offline" }, none = (o, out = false, stopped = false) => V.noLights(list(o), json, NOW, out, stopped);
+    checkEq("each light on the list says whether it is outside", V.lightsOn(list({ 10: { onState: true }, 14: { onState: true }, 15: { onState: true } }), json, null, NOW).map(x => [x.name, x.outside]), [["Study Light", false], ["Garden Light", true], ["Porch Lights", true]]);
+    checkEq("none is on, and while some burn outside it is said of the rooms indoors alone", [none(), none({}, true), none({}, false, true)], ["No lights are on.", "No lights are on indoors.", "No lights were on."]);
+    checkEq("one that cannot be read is not said to be off", [none({ 11: offline }, true), none({ 11: offline, 10: { onState: null } }), none({ 15: offline }), none({ 15: offline }, true), none({ 11: offline }, true, true)],
+        ["No lights are on indoors, but the study lamp is not answering.", "No lights are on, but two are not answering.", "No lights are on, but the porch lights are not answering.", "No lights are on indoors.", "No lights were on indoors, but the study lamp was not answering."]);
+    checkEq("nor two, when they are all there are", [V.noLights(list({ 10: offline, 11: offline }), json, NOW, true, false), V.noLights([lamp(10, "Study Light", null)], json, NOW, true, false)], ["Neither of the two lights is answering.", "The study light is not answering."]);
+    checkEq("a house with no lights, or whose rooms are not known, says nothing of them", [V.noLights([], json, NOW, false, false), V.noLights(list(), null, NOW, false, false), V.noLights(list(), { rooms: { Garden: { lights: [14] } } }, NOW, true, false)], ["", "", ""]);
+}
+{
     const a = { kind: "site", title: "Home", line: [{ t: "19.0\u00b0", b: true }], verdict: { sub: "No window sensors were found." } };
     checkEq("a house with nothing to check says so, not its name", [V.nightAnswer(a).title, V.nightAnswer(a).line.map(s => s.t).join("")], ["There is nothing to check yet.", "No window sensors were found. 19.0\u00b0"]);
     const b = { kind: "shut", title: "Everything is shut.", line: [] };
@@ -239,13 +276,29 @@ checkEq("the words over the rest", [rest(["locks", "garages", "openings"]), rest
 }
 {
     const cam = (name, t, o) => Object.assign({ id: 1, name, enabled: true, deviceTypeId: "dahuaDetection", address: "192.0.2.7", states: { lastDetection: t } }, o);
-    const seen = V.seenToday([cam("Drive Person", "2026-12-22 08:05:09"), cam("Drive Vehicle", "2026-12-22 19:30:00"), cam("Old", "2026-12-21 23:00:00"), cam("Off", "2026-12-22 12:00:00", { enabled: false }), cam("Never", "")], NOW);
-    checkEq("what the cameras saw today, the newest first, each with its recording", seen.map(x => [x.name, x.when, x.href]), [
-        ["Drive: a vehicle", "7:30pm", "recordings.html?camera=192.0.2.7&date=2026-12-22&seen=19:30:00"], ["Drive: someone", "8:05am", "recordings.html?camera=192.0.2.7&date=2026-12-22&seen=08:05:09"]]);
-    const say = (name, names, address) => V.seenToday([cam(name, "2026-12-22 08:05:09", address ? { address } : {})], NOW, names)[0].name;
+    const seen = V.lastSeen([cam("Drive Person", "2026-12-22 09:05:09"), cam("Drive Vehicle", "2026-12-22 19:30:00"), cam("Old", "2026-12-21 23:00:00"), cam("Off", "2026-12-22 12:00:00", { enabled: false }), cam("Never", "")], NOW);
+    checkEq("what the cameras last saw, the newest first, each with its recording", seen.map(x => [x.name, x.when, x.href]), [
+        ["Drive: a vehicle", "7:30pm", "recordings.html?camera=192.0.2.7&date=2026-12-22&seen=19:30:00"], ["Drive: someone", "9:05am", "recordings.html?camera=192.0.2.7&date=2026-12-22&seen=09:05:09"]]);
+    const say = (name, names, address) => V.lastSeen([cam(name, "2026-12-22 18:05:09", address ? { address } : {})], NOW, names)[0].name;
     checkEq("in words, by the camera's own name where the house gives it one", [say("Drive Person", { "192.0.2.7": "Front gate camera" }), say("Porch Doorbell"), say("Porch human detection"), say("Vehicle"), say("Yard Tripwire"), say("Personal store Person")],
         ["Front gate: someone", "Porch Doorbell: pressed", "Porch: someone", "Camera: a vehicle", "Yard Tripwire", "Personal store: someone"]);
-    checkEq("six at most", V.seenToday(Array.from({ length: 9 }, (_, i) => cam("C" + i, `2026-12-22 1${i}:00:00`)), NOW).length, 6);
+    const nine = Array.from({ length: 9 }, (_, i) => cam("C" + i, `2026-12-22 1${i}:00:00`));
+    checkEq("six at most", V.lastSeen(nine, NOW).length, 6);
+
+    // By the calendar day the page forgot at midnight who was on the drive at 11:48pm (3.110.1).
+    const NIGHT = Date.UTC(2026, 11, 23, 3, 0, 0), when = (list, at) => V.lastSeen(list, at).map(x => x.when + " " + x.name);
+    checkEq("at 3am the evening before is there still, and its recording is of the right day", V.lastSeen([cam("Drive Person", "2026-12-22 23:48:56")], NIGHT).map(x => [x.when, x.name, /date=([^&]*)/.exec(x.href)[1]]), [["11:48pm", "Drive: someone", "2026-12-22"]]);
+    checkEq("twelve hours, and no longer", when([cam("Drive Person", "2026-12-22 15:00:00"), cam("Yard Person", "2026-12-22 14:59:59")], NIGHT), ["3pm Drive: someone"]);
+    checkEq("a wall screen whose clock is five minutes slow still shows who is there", when([cam("Drive Person", "2026-12-22 21:05:00")], NOW), ["9:05pm Drive: someone"]);
+    // One car on the drive took two of the six rows, or three.
+    checkEq("the same kind of thing within a minute is one row, with the newest's recording", V.lastSeen([cam("Porch Vehicle", "2026-12-22 16:29:20", { address: "192.0.2.8" }), cam("Drive Vehicle", "2026-12-22 16:30:09"), cam("Yard Vehicle", "2026-12-22 16:29:09")], NOW)
+        .map(x => [x.when, x.name, x.href]), [["4:30pm", "Drive, Porch and Yard: a vehicle", "recordings.html?camera=192.0.2.7&date=2026-12-22&seen=16:30:09"]]);
+    checkEq("61 seconds apart they are two, and so are a person and a vehicle", when([cam("Porch Vehicle", "2026-12-22 16:29:08"), cam("Drive Vehicle", "2026-12-22 16:30:09"), cam("Drive Person", "2026-12-22 16:30:09")], NOW),
+        ["4:30pm Drive: a vehicle", "4:30pm Drive: someone", "4:29pm Porch: a vehicle"]);
+    checkEq("two at the very same moment stand by name, and one camera is named once", when([cam("Porch Vehicle", "2026-12-22 16:30:09"), cam("Drive Vehicle", "2026-12-22 16:30:09"), cam("Drive vehicle rule 2", "2026-12-22 16:30:01")], NOW), ["4:30pm Drive and Porch: a vehicle"]);
+    checkEq("the doorbell keeps its row, in the place of the oldest, and is not said to be pressed twice", when(nine.concat(cam("Doorbell Pressed", "2026-12-22 09:52:11")), NOW),
+        ["6pm C8", "5pm C7", "4pm C6", "3pm C5", "2pm C4", "9:52am Doorbell: pressed"]);
+    checkEq("and takes nobody's place where it is among the newest", when(nine.slice(6).concat(cam("Doorbell Pressed", "2026-12-22 17:30:00")), NOW), ["6pm C8", "5:30pm Doorbell: pressed", "5pm C7", "4pm C6"]);
 }
 
 done("doors view");

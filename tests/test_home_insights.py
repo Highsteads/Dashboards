@@ -34,16 +34,16 @@ def _readings(*pairs):
 def test_battery_days_left_is_counted_from_the_day_the_fall_began(P):
     r = _readings((13, 100), (5, 99), (4, 95), (3, 88), (2, 79), (1, 74), (0, 69))
     t = P._battery_trend(r, NOW)
-    assert str(t["began"]) == "2026-03-25" and t["days_left"] == 11
+    assert str(t["began"]) == "2026-03-25" and t["days_left"] == 10            # 19 points in the last three days
     ins = P._insight_battery_trend("Hall Sensor", 7, r, NOW, r[-1][1])
     assert ins["kind"] == "battery" and ins["level"] == "warn"
-    assert ins["detail"] == "99% on 25 March, 69% now. About 11 days left at this rate."
+    assert ins["detail"] == "99% on 25 March, 69% now. About 10 days left at this rate."
 
 
 def test_now_is_what_the_device_reads_and_the_days_use_the_middles(P):
     r = _readings((13, 100), (5, 99), (4, 95), (3, 88), (2, 79), (1, 74), (0, 69))
     ins = P._insight_battery_trend("Window", 7, r, NOW, 74)
-    assert ins["detail"] == "99% on 25 March, 74% now. About 11 days left at this rate."
+    assert ins["detail"] == "99% on 25 March, 74% now. About 10 days left at this rate."
     # Back up to where the fall began: nothing to say about a fall.
     assert P._insight_battery_trend("Window", 7, r, NOW, 99) is None
 
@@ -83,7 +83,7 @@ def test_a_new_battery_starts_the_count_again(P):
     r = _readings((20, 40), (12, 40), (11, 100), (6, 96), (4, 92), (2, 88), (0, 84))
     t = P._battery_trend(r, NOW)
     assert t["began_pct"] == 100 and str(t["began"]) == "2026-03-23"
-    assert t["days_left"] == 36
+    assert t["days_left"] == 36                       # a step every other day: by the average
 
 
 def test_battery_slow_fall_is_ignored(P):
@@ -108,6 +108,102 @@ def test_a_quiet_day_holds_the_value_before_it(P):
     r = _readings((30, 100), (6, 92), (5, 87), (1, 80))
     t = P._battery_trend(r, NOW)
     assert str(t["began"]) == "2026-03-23" and t["now_pct"] == 80
+
+
+def _on_each_day(P, middles):
+    """The trend as it was told on each day of a fall, after a week at 100%."""
+    out = []
+    for n in range(1, len(middles) + 1):
+        r = [(NOW - d * 86400, 100) for d in range(n + 6, n - 1, -1)]
+        r += [(NOW - (n - 1 - i) * 86400, m) for i, m in enumerate(middles[:n])]
+        out.append(P._battery_trend(r, NOW))
+    return out
+
+
+def _told(P, middles):
+    return "".join("." if t is None else "x" for t in _on_each_day(P, middles))
+
+
+def test_a_fall_that_has_levelled_off_is_not_told(P):
+    # A real one: it fell for five days, then stood.
+    assert _told(P, [95, 88, 80, 74, 70, 70, 70, 71]) == "..xxx..."
+
+
+def test_a_steady_fall_and_one_that_speeds_up_are_told_on_every_day(P):
+    assert _told(P, [95, 90, 85, 80, 75, 70, 65, 60]) == "..xxxxxx"
+    assert _told(P, [99, 97, 94, 90, 85, 79, 72, 64]) == "....xxxx"
+
+
+def test_the_line_does_not_come_and_go(P):
+    # Slowing down by fits and starts: once it is gone it stays gone.
+    assert _told(P, [94, 87, 80, 75, 73.5, 71, 70, 68, 67, 65.5, 64.5]).count("x.") == 1
+    assert ".x" not in _told(P, [94, 87, 80, 75, 73.5, 71, 70, 68, 67, 65.5, 64.5]).lstrip(".")
+    # One that reports in steps of 8 stands still for two days after each.
+    assert _told(P, [92, 92, 92, 84, 84, 84, 76, 76, 76, 68, 68, 68]) == "...xxxxxxxxx"
+
+
+def test_a_fall_that_starts_again_is_told_again(P):
+    assert _told(P, [94, 88, 82, 76, 76, 76, 76, 70, 64, 58]) == "..xxx...xx"
+
+
+def test_one_that_goes_on_more_slowly_after_a_stop_is_told_again(P):
+    """It was silent for ever: only the old pace counted as a fall that had
+    begun again, and a cold week had set that pace."""
+    fell = [94, 88, 82, 76, 70, 70, 70, 70]
+    after = _told(P, fell + [67, 64, 61, 58, 55, 52])
+    assert after == "..xxxx.....xxx", after          # 70, less 12: as much as makes a fall here
+    # Standing still with a point up and down is no fall, however long.
+    assert "x" not in _told(P, fell + [69, 70, 68, 69, 68, 68, 67, 68])[6:]
+    # It stops again: what it lost before that is not counted a second time.
+    twice = _told(P, fell + [66, 62, 58, 54, 54, 54, 54, 54, 54, 54])
+    assert twice == "..xxxx...xxxxxxx..", twice      # and it goes quiet once it has stood for longer than before
+
+
+def test_a_battery_that_falls_in_steps_is_told_without_a_fault(P):
+    """Three flat days show no fall at all, so the days left go by the average
+    then, and nothing is divided by nought."""
+    steps = [100, 88, 88, 88, 88, 76, 76, 76, 76, 64, 64, 64, 64]
+    said = [t for t in _on_each_day(P, steps) if t]
+    assert said and all(t["days_left"] > 0 for t in said)
+    # A day after three flat ones: by the average, and not said to have slowed down.
+    assert [(t["changed"], t["days_left"]) for t in (_on_each_day(P, steps)[n] for n in (8, 12))] == [("", 25), ("", 21)]
+
+
+def test_the_days_left_of_one_that_reports_in_steps_do_not_jump(P):
+    """2.5 points a day, reported in steps of 5: three days hold one step or two,
+    and Home said 42 days, 19, 39 and 18 on days that followed each other."""
+    for step, pace in ((5, 2.5), (1, 2.5), (5, 4)):
+        days = range(1, 25)
+        told = _on_each_day(P, [max(0, 100 - step * (int(pace * n) // step)) for n in days])
+        near = [(t["days_left"], round((100 - pace * n) / pace)) for n, t in zip(days, told) if t]
+        assert len(near) > 12 and all(abs(said - true) <= max(3, true * 0.2) for said, true in near), (step, near)
+    # One that falls every day goes by the last three.
+    assert _on_each_day(P, [95, 90, 85, 80, 75, 68, 61, 54])[-1]["days_left"] == 7
+
+
+def test_a_slow_one_is_not_called_a_fast_fall(P):
+    said = lambda m: P._insight_battery_trend("Porch PIR", 1, [(NOW - (len(m) - 1 - i) * 86400, v) for i, v in enumerate(m)], NOW, m[-1])["title"]
+    assert said([100, 91, 82, 73, 64, 61, 58, 55]) == "Porch PIR battery running down"
+    assert said([100, 94, 88, 82, 76, 70, 64, 58]) == "Porch PIR battery falling fast"
+    assert said([100, 98, 96, 94, 92, 82, 72, 62]) == "Porch PIR battery falling fast"
+
+
+def test_the_pace_is_that_of_three_days_and_a_change_is_half_as_much_again(P):
+    t = lambda m: _on_each_day(P, m)[-1]
+    # 5 a day, then 7 a day for three: quicker, but not by half. The days left go by the 7.
+    near = t([95, 90, 85, 80, 75, 68, 61, 54])
+    assert near["changed"] == "" and near["days_left"] == 7
+    # The last two days alone would say 10 a day; the three say 8.
+    assert t([98, 96, 94, 92, 90, 86, 76, 66])["days_left"] == 8
+
+
+def test_days_left_go_by_the_present_pace_when_it_has_changed(P):
+    said = lambda m: P._insight_battery_trend("X", 1, [(NOW - (len(m) - 1 - i) * 86400, v) for i, v in enumerate(m)], NOW, m[-1])["detail"]
+    # By the average since the start this would be 14 days.
+    assert said([100, 98, 96, 94, 92, 82, 72, 62]).endswith("62% now. It is falling faster now: about 6 days left at this rate.")
+    assert said([100, 91, 82, 73, 64, 61, 58, 55]).endswith("55% now. It has slowed down: about 18 days left at this rate.")
+    assert said([100, 94, 88, 82, 76, 70, 64, 58]).endswith("58% now. About 9 days left at this rate.")
+    assert said([57, 55.5, 54, 52.5, 51, 37.5, 24, 10.5]).endswith("It is falling faster now: less than a day left at this rate.")
 
 
 def test_no_history_says_nothing(P):

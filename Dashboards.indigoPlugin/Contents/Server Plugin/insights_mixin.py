@@ -113,7 +113,7 @@ class InsightsMixin:
     @staticmethod
     def _battery_trend(readings, now):
         """How fast a battery is running down. None unless it has fallen
-        smoothly for three days or more."""
+        smoothly for three days or more, and still is."""
         mids = InsightsMixin._battery_middles(readings, now)
         if mids is None:
             return None
@@ -129,8 +129,44 @@ class InsightsMixin:
         span  = (today - began).days
         if span < 3:
             return None
+
+        def fell(days, day):
+            return mids[day - timedelta(days=days)] - mids[day]
+        # A fall that has levelled off is over, though its average still points
+        # at an empty battery. It stands still when two days went by at under
+        # half the average pace, the last of them with next to no fall, and
+        # until two days go by at the average again, or it has lost as much
+        # since it stopped as makes a fall here: after a long stop it may go on
+        # more slowly than before, and would never have been named again. Some
+        # batteries stop for a day or two on their way down: this one has
+        # levelled off once it has stood still for longer than it did before in
+        # this fall.
+        still, longest, stood = 0, 0, 0.0
+        for n in range(3, span + 1):
+            day  = began + timedelta(days=n)
+            pace = fell(n, day) / n
+            if fell(2, day) / 2 >= pace or (
+                    still and stood - mids[day] >= InsightsMixin._INS_BATT_WEEK_DROP):
+                longest, still = max(longest, still), 0
+            elif still or (fell(2, day) / 2 < pace / 2
+                           and fell(1, day) < pace / 4):
+                still += 1
+                if still == 1:
+                    stood = mids[day]
+        if still > longest:
+            return None
+        # The days left go by the last three days where the pace has changed,
+        # or where it fell on each of them. Two would swing with the weather.
+        # One that reports in steps of 5 or 10 has one step or two in three
+        # days, and its days left jumped between half and twice the truth: it
+        # goes by the average since the fall began.
+        lately  = fell(3, today) / 3
+        daily   = all(fell(1, today - timedelta(days=n)) > 0 for n in range(3))
+        changed = ("faster" if lately > pace * 1.5 else
+                   "slower" if 0 < lately < pace / 1.5 else "")
         return {"began": began, "began_pct": mids[began], "now_pct": now_pct,
-                "days_left": int(now_pct / ((mids[began] - now_pct) / span))}
+                "changed": changed,
+                "days_left": int(now_pct / (lately if changed or daily else pace))}
 
     @staticmethod
     def _insight_battery_trend(name, dev_id, readings, now, latest):
@@ -144,10 +180,14 @@ class InsightsMixin:
             return None
         left  = t["days_left"]
         level = "warn" if (left <= InsightsMixin._INS_BATT_WARN_DAYS or t["now_pct"] <= 20) else "note"
-        days  = ("Less than a day" if left < 1 else
-                 f"About {left} {'day' if left == 1 else 'days'}")
+        days  = ("less than a day" if left < 1 else
+                 f"about {left} {'day' if left == 1 else 'days'}")
+        days  = {"faster": f"It is falling faster now: {days}",
+                 "slower": f"It has slowed down: {days}"}.get(
+                     t["changed"], days[0].upper() + days[1:])
         return {"kind": "battery", "level": level, "icon": "battery",
-                "title": f"{name} battery falling fast",
+                "title": f"{name} battery "
+                         f"{'running down' if t['changed'] == 'slower' else 'falling fast'}",
                 "detail": f"{t['began_pct']:.0f}% on {t['began'].day} {t['began']:%B}, "
                           f"{latest:.0f}% now. {days} left at this rate.",
                 "deviceId": dev_id}

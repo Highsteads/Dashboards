@@ -26,6 +26,15 @@
     const known = v => typeof v === "number" && v > 0;
     /* A fan that a room lists among its lights is not one. */
     const isFan = d => window.FloorPlanView.isFan(d);
+    /* The lights of a room, without its fans, without a lock (switched off it
+       would be unlocked) and without what only says what was last sent to it,
+       which is neither on nor off. */
+    function lightsOf(def, byId) {
+        const sent = new Set((def.openLoop || []).map(Number));
+        return (def.lights || []).filter(id => !sent.has(Number(id))).map(id => byId[id]).filter(d => d && d.enabled !== false && !isFan(d) && !window.DashTile.isLock(d));
+    }
+    /* What a room indoors lists: a lamp that the garden lists as well is a light indoors. */
+    const insideIds = all => new Set(Object.keys(all).filter(n => !window.DashTile.outdoor(n)).flatMap(n => (all[n] || {}).lights || []).map(Number));
 
     /* The moment of a wall time in the house: its date and a minute of the day. */
     function momentOf(ymd, min, nowMs) {
@@ -90,18 +99,20 @@
     const heard = (ms, nowMs) => (known(ms) ? "Heard " + window.DashTile.words.ago(Math.max(0, nowMs - ms)) : "");
 
     /* ── movement in a room ────────────────────────────────────────── */
-    const movers = (def, byId) => (def.motion || []).map(id => byId[id])
+    // Also one that Settings has put among the room's sensors, as its own page reads it.
+    const movers = (def, byId) => [...new Set((def.motion || []).concat((def.sensors || []).filter(id => byId[id] && window.DashTile.sees(byId[id]).moves && !window.DashTile.forFigures(byId[id]))))].map(id => byId[id])
         .filter(d => d && d.enabled !== false && !/^(wet|open)$/.test(window.FloorPlanView.sensorKind(d)));
-    /* { now: true }, or { quiet: true, atMs } with atMs null where no time is
-       known. Null where nothing can be said: no sensor for it, or one that
-       cannot be read while none of the others sees anybody. */
+    /* { now: true }, with there: true where a presence sensor says so, or
+       { quiet: true, atMs } with atMs null where no time is known. Null where
+       nothing can be said: no sensor for it, or one that cannot be read while
+       none of the others sees anybody. */
     function movement(def, byId, when, nowMs) {
         const T = window.DashTile, list = movers(def || {}, byId);
         if (!list.length) return null;
         // Not heard for hours: its room's page says when it was, and no more.
         const lost = d => { const t = T.zone.lastSeen(d); return t != null && nowMs - t > T.zone.TRV_STALE_MS; };
         const read = list.map(d => (d.checking || T.unknownReason(d, nowMs) || (lost(d) && T.state(d.onState) !== true) ? null : T.state(d.onState)));
-        if (read.includes(true)) return { now: true };
+        if (read.includes(true)) return list.some((d, i) => read[i] && T.tellsPresence(d)) ? { now: true, there: true } : { now: true };
         if (read.includes(null)) return null;
         const last = Math.max(0, ...list.map(d => when.at(d.id) || 0));
         return { quiet: true, atMs: last || null };
@@ -122,7 +133,7 @@
         const drawn = rooms.map(r => {
             const m = movement(all[r.name], byId, when, nowMs);
             if (!m) return { room: r, also: "" };
-            if (m.now) return { room: r, also: r.states.some(s => /^movement$/i.test(s.text)) ? "" : "Movement" };
+            if (m.now) return { room: r, also: r.states.some(s => /^(movement|occupied)$/i.test(s.text)) ? "" : m.there ? "Occupied" : "Movement" };
             // The one word "Quiet" gives way to the same with its time.
             const states = r.states.filter(s => s.text !== "Quiet");
             return { room: Object.assign({}, r, { states }), untimed: !m.atMs,
@@ -142,17 +153,17 @@
     /* What is on and who is moving, room by room, for the sentence. */
     function house(rooms, roomsJson, byId, when, nowMs) {
         const T = window.DashTile, all = (roomsJson && roomsJson.rooms) || {};
-        const out = { rooms: rooms.length, lit: [], wet: [], moving: [], lights: 0, dark: 0, movers: 0, still: 0 };
+        const out = { rooms: rooms.length, lit: [], outside: 0, wet: [], moving: [], occupied: [], lights: 0, dark: 0, movers: 0, still: 0 };
         rooms.forEach(r => {
             const def = all[r.name] || {}, s = window.FloorPlanView.summarise(def, byId, { room: r.name, now: nowMs });
             if (s.wet) out.wet.push(r.name);
-            if (s.lightsOn) out.lit.push({ name: r.name, n: s.lightsOn });
-            const sent = new Set((def.openLoop || []).map(Number));         // only the last command sent: neither on nor off
-            const lights = (def.lights || []).filter(id => !sent.has(Number(id))).map(id => byId[id]).filter(d => d && d.enabled !== false && !isFan(d));
+            if (s.lightsOn && r.outside) out.outside += s.lightsOn;         // the drive and the garden are no rooms where somebody left a light on
+            else if (s.lightsOn) out.lit.push({ name: r.name, n: s.lightsOn });
+            const lights = lightsOf(def, byId);
             out.lights += lights.length;
             out.dark += lights.filter(d => !T.unknownReason(d, nowMs) && T.state(d.onState) === false).length;
             const m = movers(def, byId).length ? movement(def, byId, when, nowMs) : undefined;
-            if (m !== undefined) { out.movers++; if (m && m.now) out.moving.push(r.name); else if (m) out.still++; }
+            if (m !== undefined) { out.movers++; if (m && m.now) (m.there ? out.occupied : out.moving).push(r.name); else if (m) out.still++; }
         });
         return out;
     }
@@ -166,11 +177,15 @@
             if (r.n > 1) return NC.count(r.n) + " lights are on " + where;
             return /^(in|on) the /.test(where) || /\d$/.test(r.name) ? "the " + r.name + " light is on" : "a light is on " + where;
         }
-        // Off is said of all of them only when every one of them can be read.
-        return h.lights && h.dark === h.lights ? "no lights are on" : "";
+        // Off is said of all of them, or of all the others, only when every one of them can be read.
+        const rest = h.lights && h.dark + h.outside === h.lights;
+        if (h.outside) return (rest ? "only " : "") + (h.outside > 1 ? "the outside lights are on" : "an outside light is on");
+        return rest ? "no lights are on" : "";
     }
+    // Somebody, where a presence sensor says so. Movement in another room is then on its tile.
     function movementWords(h) {
         const NC = window.NightCheckView;
+        if (h.occupied.length) return "somebody is " + (h.occupied.length > 1 ? "in " + NC.count(h.occupied.length) + " rooms" : inRoom(h.occupied[0]));
         if (h.moving.length > 1) return "there is movement in " + NC.count(h.moving.length) + " rooms";
         if (h.moving.length) return "there is movement " + inRoom(h.moving[0]);
         return h.movers && h.still === h.movers ? "every room is quiet" : "";
@@ -198,17 +213,31 @@
             says = ["water was found " + NC.joinAnd(h.wet.map(inRoom))];
             if (a.kind === "open") line.unshift({ t: a.title + " " });
         } else if (a.kind === "open") says = [doors, lights];
-        else if (a.kind === "shut") says = h.lit.length ? [lights, lower(doors)] : [doors, lights];
+        else if (a.kind === "shut") says = h.lit.length || h.outside ? [lights, lower(doors)] : [doors, lights];
         else says = [lights || movementWords(h) || (a.kind === "unknown" ? doors : "")];
         const title = says.filter(Boolean).join(", and ") || NC.count(h.rooms) + (h.rooms === 1 ? " room" : " rooms");
         return { kind: a.kind, title: NC.cap(title) + ".", line };
     }
 
     /* ── Night check ───────────────────────────────────────────────── */
+    /* A freezer that must stay on (Settings) and is off, or does not answer:
+       this page is the last look before bed. '' when all is well. */
+    function notRunning(devices, nowMs) {
+        const T = window.DashTile, NC = window.NightCheckView, off = [], mute = [];
+        (devices || []).filter(d => d && d.enabled !== false && T.mustStayOn(d)).forEach(d => {
+            if (T.unknownReason(d, nowMs)) { if (!d.checking) mute.push(d); } else if (T.state(d.onState) === false) off.push(d);
+        });
+        const call = d => T.words.plugless(d.name) || d.name, be = (d, says) => NC.cap(T.words.said(call(d))) + (T.words.isAre(call(d)) === "are" ? " are " : " is ") + says;
+        return [off.length === 1 ? be(off[0], "off, and must stay on.") : off.length ? NC.cap(NC.count(off.length)) + " things that must stay on are off." : "",
+                mute.length === 1 ? be(mute[0], "not answering, and must stay on.") : mute.length ? NC.cap(NC.count(mute.length)) + " things that must stay on are not answering." : ""].filter(Boolean).join(" ");
+    }
     /* A house with nothing to count: Home greets by its name there, and this
-       page says what is the matter. */
-    function nightAnswer(a) {
-        if (a.kind !== "site") return a;
+       page says what is the matter. first: said before the rest of the line. */
+    function nightAnswer(a, first) {
+        const told = a.kind === "site" ? nothingToCheck(a) : a;
+        return !first ? told : Object.assign({}, told, { line: [{ t: first + (told.line.length ? " " : "") }].concat(told.line) });
+    }
+    function nothingToCheck(a) {
         const p = a.plain || a, why = p.verdict && p.verdict.sub, rest = p.line.length ? [{ t: " " }].concat(p.line) : [];
         const title = "There is nothing to check yet.", line = why ? [{ t: why }].concat(rest) : p.line;
         return Object.assign({}, a, a.plain ? { line: [{ t: title + " " }].concat(line) } : { title, line });
@@ -286,29 +315,47 @@
         return (n === 2 ? "Both " : "All " + n + " ") + as;
     }
 
+    /* A lamp's plug is called by the lamp, as What's on calls it, but where that
+       is another thing's name or a room's. */
+    const flat = s => String(s || "").trim().toLowerCase();
+    function caller(devices, rooms) {
+        const taken = new Set(Object.keys(rooms).map(flat).concat((devices || []).map(d => flat(d.name))));
+        return d => { const short = window.DashTile.words.plugless(d.name); return short && !taken.has(flat(short)) ? short : d.name; };
+    }
     /* The lights that are on, room by room, as Home counts them, but for a fan
        that a room lists among them: the button must not stop that for the night.
+       outside: it stands in the garden or on the drive, where many burn all
+       night on purpose, so it is listed apart and no button puts them all out.
        stays(id): one that went off a moment ago keeps its place, so that nothing
        moves under a finger. */
     function lightsOn(devices, roomsJson, order, nowMs, stays) {
-        const T = window.DashTile, all = (roomsJson && roomsJson.rooms) || {}, byId = {}, out = [], seen = new Set();
-        const lower = s => String(s || "").trim().toLowerCase(), taken = new Set(Object.keys(all).map(lower));
-        (devices || []).forEach(d => { byId[d.id] = d; taken.add(lower(d.name)); });
-        (order || Object.keys(all)).forEach(name => {
-            const def = all[name] || {}, sent = new Set((def.openLoop || []).map(Number));
-            (def.lights || []).forEach(id => {
-                const d = byId[id];
-                if (!d || isFan(d) || sent.has(Number(id)) || seen.has(d.id) || T.unknownReason(d, nowMs)) return;
-                const on = T.state(d.onState) === true;
-                if (!on && !(stays && stays(d.id))) return;
-                seen.add(d.id);
-                const short = T.words.plugless(d.name);
-                out.push({ d, on, name: short && !taken.has(lower(short)) ? short : d.name });      // as What's on calls it
-            });
-        });
-        const names = out.map(t => lower(t.name));          // two that would read the same keep their whole names
+        const T = window.DashTile, all = (roomsJson && roomsJson.rooms) || {}, byId = {}, out = [], seen = new Set(), called = caller(devices, all), inside = insideIds(all);
+        (devices || []).forEach(d => { byId[d.id] = d; });
+        (order || Object.keys(all)).forEach(name => lightsOf(all[name] || {}, byId).forEach(d => {
+            if (seen.has(d.id) || T.unknownReason(d, nowMs)) return;
+            const on = T.state(d.onState) === true;
+            if (!on && !(stays && stays(d.id))) return;
+            seen.add(d.id);
+            out.push({ d, on, name: called(d), outside: !inside.has(Number(d.id)) });
+        }));
+        const names = out.map(t => flat(t.name));           // two that would read the same keep their whole names
         out.forEach((t, i) => { if (names.indexOf(names[i]) !== names.lastIndexOf(names[i])) t.name = t.d.name; });
         return out;
+    }
+    /* What stands in the list's place where none indoors is on. One that gives
+       no reading is not said to be off. out: a light outside is on, so it is
+       said of the rooms indoors alone. stopped: the readings are old. '' where
+       the house lists no lights. */
+    function noLights(devices, roomsJson, nowMs, out, stopped) {
+        const T = window.DashTile, NC = window.NightCheckView, all = (roomsJson && roomsJson.rooms) || {}, byId = {};
+        (devices || []).forEach(d => { byId[d.id] = d; });
+        const list = [...new Set(Object.keys(all).filter(n => !out || !T.outdoor(n)).flatMap(n => lightsOf(all[n] || {}, byId)))];
+        const mute = list.filter(d => T.unknownReason(d, nowMs) || T.state(d.onState) === null), one = mute.length === 1 ? caller(devices, all)(mute[0]) : "";
+        if (!list.length) return "";
+        const is = stopped ? "was" : "is", are = stopped ? "were" : "are";
+        const silent = one && T.words.said(one) + " " + (T.words.isAre(one) === "are" ? are : is) + " not answering";
+        if (mute.length === list.length) return (silent ? NC.cap(silent) : NC.noneOf(list.length, "lights") + " " + is + " answering") + ".";
+        return "No lights " + are + " on" + (out ? " indoors" : "") + (mute.length ? ", but " + (silent || NC.count(mute.length) + " " + are + " not answering") : "") + ".";
     }
 
     /* What the house will do until 7am, of the lines Home has as Coming up. In
@@ -319,31 +366,37 @@
         return { title: late || at.min >= 17 * 60 ? "Tonight" : "Until 7am tomorrow", lines: (lines || []).filter(l => l.atMs <= until) };
     }
 
-    /* What the cameras last saw today by the house's clock, newest first, each
-       a way to its recording: "Drive: a vehicle". A detection is named after
-       its camera and the kind of thing; a name that has no kind is said as it
-       is. names: the cameras' own, by address (config.js), as Home has them. */
-    const SEEN_MOST = 6, KIND = /\s*\b(person|human|vehicle)\b.*$/i;
-    function sawWords(d, names) {
-        const kind = (KIND.exec(d.name || "") || [])[1], bell = /doorbell/i.test(d.name || "");
-        if (!kind) return bell ? d.name + ": pressed" : d.name;
-        const camera = (names || {})[d.address] || String(d.name).replace(KIND, "") || "Camera";
-        return camera.replace(/\s+camera$/i, "") + (/vehicle/i.test(kind) ? ": a vehicle" : ": someone");
-    }
-    function seenToday(devices, nowMs, names) {
-        const today = window.DashUI.serverNow(nowMs).ymd, out = [];
-        (devices || []).forEach(d => {
-            if (!d || d.enabled === false || d.deviceTypeId !== "dahuaDetection") return;
+    /* What the cameras saw in the last twelve hours, newest first, each a way to
+       its recording: "Drive: a vehicle". Not by the calendar day: after midnight
+       the evening's would be gone. Two cameras that saw the same kind of thing
+       within a minute have one row, for it was most likely one car, and the
+       doorbell always keeps its own. A detection is named after its camera and
+       the kind of thing; a name that has no kind is said as it is. names: the
+       cameras' own, by address (config.js), as Home has them. */
+    const SEEN_MOST = 6, SEEN_MS = DAY_MS / 2;
+    function lastSeen(devices, nowMs, names) {
+        const all = [], rows = [], tells = window.HomeView.sighting(devices, names);
+        (devices || []).filter(d => d && d.deviceTypeId === "dahuaDetection").forEach(d => {
             const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(String((d.states || {}).lastDetection || ""));
-            if (!m || m[1] !== today) return;
-            out.push({ name: sawWords(d, names), sort: m[2] + m[3] + m[4], when: window.PlanView.clock(Number(m[2]) * 60 + Number(m[3])),
-                       href: "recordings.html?" + (d.address ? "camera=" + encodeURIComponent(d.address) + "&" : "") + "date=" + m[1] + "&seen=" + m[2] + ":" + m[3] + ":" + m[4] });
+            const time = m && m[2] + ":" + m[3] + ":" + m[4], at = m ? window.DashUI.serverTime(m[1] + " " + time, nowMs) : NaN;
+            if (d.enabled === false || !(Math.abs(nowMs - at) <= SEEN_MS)) return;
+            const { kind, bell, camera } = tells(d);
+            all.push({ at, kind, bell, by: [kind ? camera : bell ? d.name.replace(/\s+press(ed)?$/i, "") + ": pressed" : d.name],
+                       when: window.PlanView.clock(Number(m[2]) * 60 + Number(m[3])),
+                       href: "recordings.html?" + (d.address ? "camera=" + encodeURIComponent(d.address) + "&" : "") + "date=" + m[1] + "&seen=" + time });
         });
-        return out.sort((a, b) => b.sort.localeCompare(a.sort)).slice(0, SEEN_MOST);
+        all.sort((a, b) => b.at - a.at || a.by[0].localeCompare(b.by[0])).forEach(x => {
+            const one = x.kind && rows.find(r => r.kind === x.kind && r.at - x.at <= MIN_MS);
+            if (!one) rows.push(x);
+            else if (!one.by.includes(x.by[0])) one.by.push(x.by[0]);
+        });
+        const bells = rows.filter(r => r.bell), rest = rows.filter(r => !r.bell).slice(0, Math.max(0, SEEN_MOST - bells.length));
+        return bells.concat(rest).sort((a, b) => b.at - a.at)
+            .map(r => ({ name: window.NightCheckView.joinAnd(r.by) + (!r.kind ? "" : r.kind === "vehicle" ? ": a vehicle" : ": someone"), when: r.when, href: r.href }));
     }
 
-    const API = { times, since, heard, movement, tiles, house, inRoom, roomsAnswer, nightAnswer, openerOf, nightRows, listTitle, restWords,
-                  lightsOn, tonight, seenToday, dayBefore, FOLD_FROM, FOLD_WIDE };
+    const API = { times, since, heard, movement, tiles, house, inRoom, roomsAnswer, notRunning, nightAnswer, openerOf, nightRows, listTitle, restWords,
+                  lightsOn, noLights, tonight, lastSeen, dayBefore, FOLD_FROM, FOLD_WIDE };
     root.DoorsView = API;
     if (typeof module !== "undefined" && module.exports) module.exports = API;
 })(typeof window !== "undefined" ? window : globalThis);

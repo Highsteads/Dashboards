@@ -8,6 +8,8 @@
  *              counted once:
  *                down    must stay on (Settings) and is off
  *                lights  a light that is on
+ *                outside a light outside that is on: many of them burn all night
+ *                        on purpose, so they are not among the lights left on
  *                silent  does not answer, or gives no reading
  *                using   on, and drawing a watt or more
  *                always  must stay on, and is on
@@ -24,7 +26,7 @@
     "use strict";
 
     const window = root;
-    const GROUPS = ["down", "lights", "silent", "using", "always", "idle", "off", "locks"];
+    const GROUPS = ["down", "lights", "outside", "silent", "using", "always", "idle", "off", "locks"];
     const USING_W = 1;                    // less than this is nothing, or almost nothing
     const HOUSE_STALE_MS = 15 * 60000;    // Home's rule for the energy device (home-view.js)
     const NAMED = 4;                      // more lights than this are counted, not named
@@ -52,17 +54,19 @@
 
     function roomsOf(json) {
         const all = (json && json.rooms) || {}, order = Object.keys(all).sort(roomOrder);
-        const lights = new Set(), blind = new Set(), doors = new Set(), of = new Map();
+        const lights = new Set(), inside = new Set(), blind = new Set(), doors = new Set(), of = new Map();
         order.forEach(name => {
             const def = all[name] || {};
             LISTS.forEach(k => (def[k] || []).forEach(id => { if (!of.has(Number(id))) of.set(Number(id), name); }));
             (def.lights || []).forEach(id => lights.add(Number(id)));
+            // One that a place outside and a room both list is a light indoors, on every page.
+            if (!window.DashTile.outdoor(name)) (def.lights || []).forEach(id => inside.add(Number(id)));
             // A thing whose state is only what was last sent to it is no light that is on.
             (def.openLoop || []).forEach(id => blind.add(Number(id)));
             // A door that a relay works has a button of its own, and one timed press (F-116).
             (def.doors || []).forEach(d => [].concat((d && d.relayIds) || [], (d && d.pulseRelay) || []).forEach(id => doors.add(Number(id))));
         });
-        return { order, lights, blind, doors, of };
+        return { order, lights, inside, blind, doors, of };
     }
     /* Its room: the one that lists it, or the one its name begins with. */
     function roomOf(d, R) {
@@ -91,25 +95,48 @@
        off, and whatever must stay on.
        Left out: what is disabled in Indigo (it cannot be commanded), what has no
        on and off of its own (asked of the device, never of its name), a door's
-       relay, and a virtual switch that opens a door or a gate, which looks like
-       any plug here and would open it unasked. now: when the list was read. */
+       relay, a virtual switch that opens a door or a gate, which looks like
+       any plug here and would open it unasked, and a geofence: that is somebody
+       at home, and a press would tell the house they had gone out. now: when
+       the list was read. */
     const OPENER = /\b(door|gate|garage)\b.*\bopener\b/i;
     function read(devices, roomsJson, now) {
         const T = window.DashTile, R = roomsOf(roomsJson), out = [];
         (devices || []).forEach(d => {
-            if (!d || d.enabled === false || R.doors.has(Number(d.id)) || OPENER.test(d.name || "")) return;
+            if (!d || d.enabled === false || d.deviceTypeId === "geofenceSwitch" || R.doors.has(Number(d.id)) || OPENER.test(d.name || "")) return;
             const must = T.mustStayOn(d), switches = /Dimmer|Relay|SpeedControl/.test(d.class || "") && d.supportsOnState !== false;
             const lock = switches && T.isLock(d);
             if (!(switches || must) || (d.checking && !lock)) return;
             // The fire's plug is measured, and says whether it is on.
             const s = d.states || {}, seen = lower(s.measuredState), fire = seen === "on" || seen === "off";
-            const heat = fire ? parseFloat(s.measuredWatts) : NaN, w = T.watts(d);
-            out.push({ d, id: Number(d.id), name: String(d.name || ""), room: roomOf(d, R), lock, must, switches, fire,
-                       light: !lock && isLight(d, R), quiet: T.quiet(d, now), on: fire ? seen === "on" : T.state(d.onState),
+            const heat = fire ? parseFloat(s.measuredWatts) : NaN, w = T.watts(d), room = roomOf(d, R), light = !lock && isLight(d, R);
+            out.push({ d, id: Number(d.id), name: String(d.name || ""), room, lock, must, locked: T.lockedOn(d), switches, fire,
+                       light, outside: light && T.outdoor(room) && !R.inside.has(Number(d.id)), quiet: T.quiet(d, now), on: fire ? seen === "on" : T.state(d.onState),
                        watts: w, size: isFinite(heat) ? heat : w || 0 });
         });
-        shorten(out, R);
-        return out;
+        const all = joined(out);
+        shorten(all, R);
+        return all;
+    }
+    /* A thing that names the plug it is on (config.js poweredBy: an air
+       purifier's own settings) is one thing with it, not two: its row, its
+       switch, and the plug's watts. Only while both are on and the plug says
+       what it draws. Otherwise each has a row of its own, as has a plug that
+       must stay on, or one that feeds more than one thing; so have two that
+       are both lights, which every page counts as two, and a fire whose own
+       figure is not its plug's: one of the two is old. */
+    const AGREE_W = 5;
+    const agree = (t, plug) => { const w = parseFloat((t.d.states || {}).measuredWatts); return !isFinite(w) || Math.abs(w - plug.watts) <= Math.max(AGREE_W, plug.watts / 20); };
+    function joined(things) {
+        const by = (window.INDIGO_CONFIG || {}).poweredBy || {}, plugs = Object.keys(by).map(id => Number(by[id])), gone = new Set();
+        const get = id => things.find(t => t.id === Number(id) && !t.quiet && t.on === true);
+        Object.keys(by).forEach(id => {
+            const t = get(id), plug = get(by[id]);
+            if (!t || !plug || t === plug || plug.must || plug.watts == null || plugs.filter(x => x === plug.id).length > 1 || (t.light && plug.light) || !agree(t, plug)) return;
+            t.watts = t.size = plug.watts;
+            gone.add(plug);
+        });
+        return things.filter(t => !gone.has(t));
     }
 
     /* "Kettle Plug" is said "Kettle". A plug keeps its name where the short one
@@ -137,11 +164,11 @@
         if (t.lock) return "locks";
         if (t.must && !t.quiet && t.on === false) return "down";
         if (t.quiet || (t.on === null && t.switches)) return "silent";
-        if (t.must) return "always";
+        if (t.must || (t.locked && !t.light && t.size < USING_W)) return "always";
         if (!t.on) return "off";
-        return t.light ? "lights" : t.size >= USING_W ? "using" : "idle";
+        return t.light ? (t.outside ? "outside" : "lights") : t.size >= USING_W ? "using" : "idle";
     }
-    const byDesign = t => !t.light && window.DashTile.withMachine(t.quiet, t.must);
+    const byDesign = t => !t.light && window.DashTile.withMachine(t.quiet, t.must, t.name);
     const isFault = t => (t.quiet ? t.quiet.fault || t.must : t.on === null && t.switches);
     // The worst first; what is only out of reach can wait.
     const rank = t => (isFault(t) ? (t.quiet && t.quiet.later && !t.must ? 1 : 0) : byDesign(t) ? 3 : 2);
@@ -197,6 +224,21 @@
         return isFinite(at) && now - at > HOUSE_STALE_MS ? null : w;
     }
     const watts = w => window.DashTile.words.watts(w);
+    /* What the house uses beyond what is measured here, or null where its own
+       figure cannot be believed. A plug tells within seconds that a heater went
+       off, and the house's figure still has it in, so for as long as that figure
+       is the older one the most that was measured since is taken. The page asks
+       at each drawing, with the devices as they were read. */
+    function beyond() {
+        let seen = [];
+        return (things, devices, id, now) => {
+            const w = house(devices, id, now), at = w == null ? NaN : window.DashUI.serverTime(devices.find(x => x && Number(x.id) === Number(id)).lastChanged);
+            seen = seen.filter(x => x.at >= at).concat({ at: now, w: sum(measured(things)) });
+            return w == null ? null : w - Math.max(...seen.map(x => x.w));
+        };
+    }
+    /* A sum that is not exact has two figures at most: "2.4 kW", "600 W". */
+    const roughly = w => { const n = Number(w.toPrecision(2)); return n < 1000 ? n + " W" : n / 1000 + " kW"; };
     /* "561 W on the 24 that measure it", "of the house's 1.18 kW" (F-143). The
        two are never set side by side when the part is more than the whole. */
     function drawn(things, houseW) {
@@ -207,20 +249,24 @@
     }
     /* Said under the list, which holds only some of what was counted. */
     function alsoCounts(groups) {
-        const has = [["lights", "the lights"], ["always", "what is always on"]].filter(([g]) => measured(groups[g]).some(t => t.watts >= USING_W));
-        return has.length ? "The total also counts " + joinAnd(has.map(x => x[1])) + "." : "";
+        const has = [["the lights", groups.lights.concat(groups.outside)], ["what must stay on", groups.always]].filter(x => measured(x[1]).some(t => t.watts >= USING_W));
+        return has.length ? "The total also counts " + joinAnd(has.map(x => x[0])) + "." : "";
     }
 
     /* ── the answer ────────────────────────────────────────────────── */
-    const lightName = t => plain(t.short.replace(/\s+light$/i, "")) || plain(t.short);
+    // "the hall lamp and porch", but "the night light": there the word is part of the name.
+    const NIGHT_LIGHT = /\b(night|fairy|rope|reading|security|flood|emergency)\s+light$/i;
+    const lightName = t => plain(NIGHT_LIGHT.test(t.short) ? t.short : t.short.replace(/\s+light$/i, "")) || plain(t.short);
     /* "the hall lamp is", "the hall lights are", and for old readings "was" and "were". */
     const be = (name, at) => (isAre(name) === "are" ? (at ? "were" : "are") : at ? "was" : "is");
     /* title, and line: the quiet line's parts, { t: words, b: in bold }. It is
        worked out from what each thing says now, held or not. at: "at 8:45am"
        once the house has stopped answering, when nothing here is known to be so
-       any more; "" while it answers. */
-    function answer(things, at) {
-        const all = things.filter(t => !t.lock), lamps = all.filter(t => t.light), on = lamps.filter(isOn).sort(byName);
+       any more; "" while it answers. The lights it counts and names are those
+       indoors: the ones outside are said apart. rest: beyond(). */
+    function answer(things, at, rest) {
+        const all = things.filter(t => !t.lock), lamps = all.filter(t => t.light), lit = lamps.filter(isOn).sort(byName);
+        const on = lit.filter(t => !t.outside), out = lit.length - on.length;
         const mute = lamps.filter(t => t.quiet || t.on === null).sort(byName), line = [];
         const are = at ? "were" : "are", is = at ? "was" : "is", then = at ? " " + at : "";
         const silent = mute.length === 1 ? said(mute[0].short) + " " + be(mute[0].short, at) + " not answering" : "";
@@ -236,17 +282,24 @@
         } else if (on.length > NAMED) title = cap(count(on.length)) + " lights " + are + " on" + then + ".";
         else if (on.length > 1) title = cap(count(on.length)) + " lights " + are + " on" + then + ": " + joinAnd(on.map(lightName)) + ".";
         else if (on.length) title = cap(said(on[0].short)) + " " + be(on[0].short, at) + " on" + then + ".";
+        // "Only" is said when every other light can be read as off.
+        else if (out) title = (mute.length ? "" : "Only ") + (out > 1 ? "the outside lights " + are : "an outside light " + is) + " on" + then + ".";
         else if (!mute.length) title = "No lights " + are + " on" + then + ".";
-        else if (mute.length === lamps.length) title = (silent ? cap(silent) : "None of the " + count(mute.length) + " lights " + is + " answering") + then + ".";
+        else if (mute.length === lamps.length) title = (silent ? cap(silent) : window.NightCheckView.noneOf(mute.length, "lights") + " " + is + " answering") + then + ".";
         else title = "No lights " + are + " on" + then + ", but " + (silent || count(mute.length) + " " + are + " not answering") + ".";
+        title = cap(title);
         if (at) return { title, line: [{ t: "The house has not answered since. Everything here is as it was then." }] };
-        if (on.length && mute.length) line.push({ t: (silent ? cap(silent) : cap(many(mute.length, "other light")) + " are not answering") + ". " });
-        return { title, line: line.concat(biggest(all, lamps.length > 0)) };
+        if (on.length && out) line.push({ t: cap(count(out)) + " more " + (out > 1 ? "are" : "is") + " on outside. " });
+        if (lit.length && mute.length) line.push({ t: (silent ? cap(silent) : cap(many(mute.length, "other light")) + " are not answering") + ". " });
+        return { title, line: line.concat(biggest(all, lamps.length > 0, rest)) };
     }
-    function biggest(all, hasLights) {
-        const list = measured(all), top = list.slice().sort((a, b) => b.watts - a.watts || byName(a, b))[0];
-        if (top && top.watts >= USING_W) return [{ t: "The biggest user is " + said(top.short) + ", at " }, { b: watts(top.watts) }, { t: "." }];
-        if (all.some(t => t.watts != null)) return [{ t: "Nothing that measures its power is using any." }];
+    /* The biggest of what is measured, which the kettle or the oven may not be:
+       when more than that goes to things without a meter, it says how much. */
+    function biggest(all, hasLights, rest) {
+        const list = measured(all), top = list.slice().sort((a, b) => b.watts - a.watts || byName(a, b))[0], uses = top && top.watts >= USING_W;
+        const more = rest >= USING_W && !(uses && rest <= top.watts) ? [{ t: " About " }, { b: roughly(rest) }, { t: " is going to things that do not measure it." }] : [];
+        if (uses) return [{ t: "The biggest that is measured is " + said(top.short) + ", at " }, { b: watts(top.watts) }, { t: "." }].concat(more);
+        if (all.some(t => t.watts != null)) return [{ t: "Nothing that measures its power is using any." }].concat(more);
         const others = all.filter(t => isOn(t) && !t.light).length;
         if (!hasLights) return [];
         return [{ t: others ? cap(many(others, "other thing")) + (others === 1 ? " is on." : " are on.") : "Nothing else is switched on." }];
@@ -254,14 +307,19 @@
 
     /* ── the words of each group ───────────────────────────────────── */
     function alwaysWords(list) {
-        const m = list.filter(t => !t.quiet && t.watts != null).length, n = list.length;
-        return !m ? cap(many(n, "thing")) + " that must stay on." : cap(many(n, "thing")) + (n === 1 ? " that draws" : " that draw") + " power every day."
-            + (m < n ? " " + cap(count(m)) + " of them " + (m === 1 ? "measures" : "measure") + " it." : "");
+        const its = measured(list), m = its.length, n = list.length;
+        return cap(many(n, "thing")) + (m ? ", using " + watts(sum(its)) + " now." : n === 1 ? ". It does not measure its power." : ". None of them measures its power.")
+            + (m && m < n ? " " + cap(count(m)) + " of them " + (m === 1 ? "measures" : "measure") + " it." : "");
     }
     const usesWords = t => (t.quiet ? "Not answering" : t.on === false ? "Off" : t.watts == null ? "Not measured" : t.watts <= 0 ? "Nothing now" : cap(watts(t.watts)));
-    /* As Settings says it; the page puts the way there under it. */
-    const alwaysNote = n => (n === 1 ? "It has no switch here, so that a stray tap cannot turn it off."
-        : "None of them has a switch here, so that a stray tap cannot turn one off.");
+    /* As Settings says it; the page puts the way there under it, where one of
+       them was chosen there. The others are held on by their own setting. */
+    function alwaysNote(list) {
+        const n = list.length, own = list.filter(t => !t.must).length;
+        if (own === n) return n === 1 ? "It has no switch here: its own setting keeps it on." : "None of them has a switch here: their own settings keep them on.";
+        return (n === 1 ? "It has no switch here, so that a stray tap cannot turn it off." : "None of them has a switch here, so that a stray tap cannot turn one off.")
+            + (own ? " " + cap(count(own)) + " of them " + (own === 1 ? "is kept on by its own setting." : "are kept on by their own settings.") : "");
+    }
     /* The rows as they now stand: one put out a moment ago is not counted. */
     function idleWords(list) {
         const on = list.filter(isOn), flat = on.filter(t => t.watts != null && t.watts < USING_W), blind = on.filter(t => t.watts == null);
@@ -302,7 +360,7 @@
             .concat(wait.length ? ["Checking " + joinAnd(wait) + "."] : []) };
     }
 
-    const API = { read, place, byRoom, folds, split, house, drawn, alsoCounts, answer, alwaysWords, idleWords, offWords, restWords, locks,
+    const API = { read, place, byRoom, folds, split, house, beyond, drawn, alsoCounts, answer, alwaysWords, idleWords, offWords, restWords, locks,
                   usesWords, alwaysNote, byDesign, isFault, isOn, sum, groupOf, plain, said, GROUPS, USING_W };
     root.WhatsOnView = API;
     if (typeof module !== "undefined" && module.exports) module.exports = API;

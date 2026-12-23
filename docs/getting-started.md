@@ -34,7 +34,7 @@ showing an empty chart:
 | **SQL Logger** plugin (ships with Indigo) | The History page (its Day, Nights and Chart views), the check on Home that finds a device not behaving as it usually does, the Mains page's trust figures, the Meter page's history and the chart on a radiator's own page |
 | **PostgreSQL** behind the SQL Logger | Supported as an alternative backend to SQLite. Reads go through the `psql` client, so Postgres.app or the `postgresql` client package must be installed. Use **Plugins → Dashboards → Test History Connection** before relying on it |
 | **SigenEnergyManager** plugin | The Energy, Battery plan, Power flow, Cost and Savings pages, and the battery and solar on Home. Without it the list of sections leaves those pages out, Home leaves out its battery and money cards, and a bookmark to Energy, Power flow or Cost opens Home instead. The Mains page still lists every meter, without the trust figures that are measured against the inverter |
-| **EvoHomeControl** plugin | A boost, a bypass of the summer shut-off and a change that lasts for an hour, on the Heating page. Temperatures and settings work with any thermostat |
+| **EvoHomeControl** plugin | A boost, a bypass of the summer shut-off and a change that lasts for an hour, on the Heating page. With version 1.36.0 or later the page also says why a radiator is set as it is. Temperatures and settings work with any thermostat |
 | **UniFiHealth** plugin (v0.2.0 or later) | The Wi-Fi pages |
 | **OpenWeatherMap** key | The day's forecast on Home, with sunrise and sunset |
 | A **Synology** running Surveillance Station, and a user of its own on it | The Recordings page: playing back what the cameras recorded (3.93.0). See [Recordings](pages/recordings.md) |

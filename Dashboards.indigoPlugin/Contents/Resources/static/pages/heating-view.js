@@ -101,7 +101,7 @@
        is good for 40 seconds, and a little longer when the page has just been
        shown again and has asked anew. */
     function timers(reply, atMs, nowMs, asking) {
-        const none = { known: false, boost: null, bypass: null, holdMin: 60 };
+        const none = { known: false, boost: null, bypass: null, holdMin: 60, summer: null, boostFor: [] };
         if (!reply || reply.ok !== true || !Number.isFinite(reply.serverNow)) return none;
         if (nowMs - atMs > KNOWN_MS && !asking) return none;
         const house = reply.serverNow * 1000 + Math.max(0, nowMs - atMs), held = reply.handHoldMinutes;
@@ -109,7 +109,27 @@
         const boost = until(reply.boostExpiry);
         if (boost) boost.hours = Number(reply.boostHours) || null;
         return { known: true, house, boost, bypass: until(reply.summerExpiry),
-                 holdMin: typeof held === "number" && held >= 0 && held <= 1440 ? Math.round(held) : 60 };
+                 holdMin: typeof held === "number" && held >= 0 && held <= 1440 ? Math.round(held) : 60,
+                 summer: reply.summer && Array.isArray(reply.summer.first) && Array.isArray(reply.summer.back) ? reply.summer : null,
+                 boostFor: Array.isArray(reply.boostFor) ? reply.boostFor.filter(Boolean) : [] };
+    }
+    /* The rooms a Boost warms, and to what: "Dining Room, Hall and Living Room to 22 degrees".
+       An older controller does not say which. */
+    function boostNames(boostFor, list) {
+        const of = new Map(list.map(z => [z.id, z])), who = (boostFor || []).map(b => of.get(Number(b.id))).filter(Boolean);
+        const to = unique((boostFor || []).map(b => Number(b.temp)));
+        return who.length && who.length === boostFor.length && to.length === 1 ? goes(who, list) + " to " + temp().whole(to[0]) : "The chosen rooms to " + temp().whole(22);
+    }
+    /* The summer shut-off's dates, while it is not in force: the words that stand
+       in place of its button, which would do nothing. "" when it is in force, or
+       the controller does not say. summer: { enabled, first: [month, day], back, now }. */
+    const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const dateOf = at => at[1] + " " + MONTHS[at[0] - 1];
+    function outOfSeason(t) {
+        const s = t.summer;
+        if (!t.known || t.bypass || !s) return "";
+        if (s.enabled === false) return "The summer shut-off is switched off, so the timetable runs all year.";
+        return s.now === false ? "The heating is not shut off. The summer shut-off runs from " + dateOf(s.first) + " until " + dateOf(s.back) + ", when the heating comes back on." : "";
     }
     /* "48 minutes", "1 hour 20 minutes", "less than a minute". */
     function lasts(ms) {
@@ -127,8 +147,7 @@
     /* What stops a Boost, by the controller's own rules (EvoHomeControl,
        boost_wins). The last of them is for one room, by name. */
     const boostRule = list => "Stops only for an open window or outside door, or if you are away."
-        + (list.some(z => /^conservatory$/i.test(z.name)) ? " The Conservatory is left out while its sliding door is shut." : "")
-        + " The rooms are chosen in EvoHomeControl.";
+        + (list.some(z => /^conservatory$/i.test(z.name)) ? " The Conservatory is left out while its sliding door is shut." : "");
 
     /* A Boost that runs, room by room: which show its figure, which do not
        yet, which do not answer, and which it does not touch and why. What is
@@ -173,15 +192,21 @@
         return out;
     }
 
-    /* The summer shut-off. The controller does not say that it is on, so it is
-       read from what it does: every radiator at its lowest setting, all of
-       them until the same midnight, hours or months from now. Away, its other
-       reason for the lowest setting, lasts two hours at a time. One may be out
-       of step (the bathroom drying its towels), and any set by hand. */
-    function summer(list, now, runs) {
+    /* The summer shut-off, while it is on. said: what the controller says of it
+       (timers().summer): whether it is on now, and when the heating is back. An
+       older one does not say, and it is read from what that does: every radiator
+       at its lowest setting, all of them until the same midnight, hours or
+       months from now. Away, its other reason for the lowest setting, lasts two
+       hours at a time. One may be out of step (the bathroom drying its towels),
+       and any set by hand. */
+    function summer(list, now, runs, said) {
         if (!runs) return null;
-        const live = list.filter(z => !z.floor && !zone().notLive(z.d)), ends = new Map();
-        const byHand = live.filter(z => { const m = zone().meant(z.d, now); return m && m.from === "hold"; });
+        const live = list.filter(z => !z.floor && !zone().notLive(z.d)), ends = new Map(), meant = new Map(live.map(z => [z, zone().meant(z.d, now) || {}]));
+        if (said && typeof said.now === "boolean") {
+            const off = live.filter(z => meant.get(z).from === "summer"), others = live.filter(z => !off.includes(z)).map(z => z.name);
+            return said.now ? { untilMs: Number(said.on) * 1000 || null, temp: off.length ? zone().setpoint(off[0].d) : null, others } : null;
+        }
+        const byHand = live.filter(z => meant.get(z).from === "hold");
         live.forEach(z => {
             const s = z.d.states || {}, set = zone().setpoint(z.d), until = s.zoneOverrideUntil ? root.DashUI.serverTime(s.zoneOverrideUntil, now) : NaN;
             if (!/override/i.test(String(s.zoneMode || "")) || set == null || set > temp().min(z.d) || !(until - now > 3 * HOUR_MS)) return;
@@ -192,9 +217,6 @@
         if (!held || held.length < Math.max(1, live.length - byHand.length - 1) || (live.length > 1 && held.length < 2)) return null;
         return { untilMs: until, temp: zone().setpoint(held[0].d), others: live.filter(z => !held.includes(z)).map(z => z.name) };
     }
-
-    /* The day that begins at that midnight: "30 September", "Friday", "tomorrow". */
-    const dayWord = (ms, now) => say().until(ms, now).replace(/^midnight (on )?/, "");
 
     /* ── the answer ────────────────────────────────────────────────── */
     /* The house's average is Home's: the rooms with a sensor of their own.
@@ -221,6 +243,9 @@
     /* The readings have stopped coming: nothing is said of now, on either page. */
     const stopped = (lastMs, nowMs) => ({ title: "Cannot tell: the readings have stopped.", line: [{ t: "What is below was read " + say().at(lastMs, nowMs) + "." }] });
 
+    /* What the weather does to the timetable, and the same beside its figures (DashTile.zone). */
+    const byWeather = (list, now) => zone().byWeather(list.map(z => z.d), now), weatherNote = (list, now) => zone().weatherNote(list.map(z => z.d), now, now + AHEAD_MS);
+
     /* o: { list (zones), now, status (timers), boosted (boostRooms), summer,
        rooms (HomeView.rooms), outside: "2.6°", stopped }. Gives { title, line },
        the line in parts, { t, b: a figure }. stopped: the time now, when the
@@ -234,7 +259,11 @@
         const cold = list.filter(z => !["silent", "off"].includes(how.get(z)) && zone().cooling(z.d));
         const count = list.length - are("off").length, valves = !list.length || list.some(z => zone().valve(z.d));
         const air = warmth(o.list, o.rooms, now), boost = o.status && o.status.boost;
-        let title = "", said = false;
+        // What the weather has the heating do with every timetable, said once, here.
+        let title = "", said = false, by = boost || o.summer ? 0 : byWeather(list, now);
+        const aim = t => "the heating aims " + temp().whole(Math.abs(t)) + (t < 0 ? " below" : " above") + " the timetable";
+        const aims = by === "off" ? (hot.length ? "the rest of the heating" : "the heating") + " is off for now" : aim(by);
+        const mild = by === "off" || by < 0, out = boost || o.summer || by === "off" ? 0 : zone().whileOut(list.map(z => z.d));
 
         if (boost) {
             const b = o.boosted || { count: 0, on: [], without: [] }, until = " until " + say().until(boost.endsMs, now), on = b.on.length, out = b.without;
@@ -249,10 +278,12 @@
             }
         } else if (o.summer) {
             title = "The heating is off for the summer.";
-            const all = !o.summer.others.length;
-            put(all ? "Every radiator is held at " : "The radiators are held at ");
-            put(temp().whole(o.summer.temp), true);
-            put(" until " + dayWord(o.summer.untilMs, now) + (all ? "" : ", all but " + theRooms(o.summer.others)) + ".");
+            const all = !o.summer.others.length, day = o.summer.untilMs ? say().day(o.summer.untilMs, now) : "";
+            if (o.summer.temp != null) {
+                put(all ? "Every radiator is held at " : "The radiators are held at ");
+                put(temp().whole(o.summer.temp), true);
+                put((day && " until " + day) + (all ? "" : ", all but " + theRooms(o.summer.others)) + ".");
+            } else if (day) put("It is back " + (day === "tomorrow" ? day : "on " + day) + ".");
         } else if (!count) {
             title = !list.length ? "There is no heating to show." : list.length === 1 ? cap(thing(list[0])) + " is disabled in Indigo." : "Every radiator is disabled in Indigo.";
             if (!list.length) return { title, line: [{ t: "Radiators and thermostats are chosen on the Settings page, under Rooms." }] };
@@ -287,8 +318,15 @@
                 put(o.outside, true);
                 put(" outside");
             }
+            if (mild && by && o.outside && !out) { put(", so " + aims); by = 0; }
             put(".");
         }
+        const away = boost || o.summer ? [] : list.map(z => (zone().notLive(z.d) ? null : zone().meant(z.d, now))).filter(m => m && m.from === "away").map(m => m.temp);
+        if (away.length) {
+            const low = Math.min(...away), high = Math.max(...away);
+            gap(); put("You are away, so the radiators are held at " + temp().whole(low) + (high > low ? " to " + temp().whole(high) : "") + ".");
+        } else if (out) { gap(); put("Everybody is out" + (by ? mild ? " and it is mild outside" : " and snow is forecast" : "") + ", so " + aim(out + by) + "."); }
+        else if (by) { gap(); put((mild ? "It is mild outside" : "Snow is forecast") + ", so " + aims + "."); }
         const what = valves ? " radiator" : " thermostat", old = silent.filter(z => unmeasured(z.d, now)), gone = silent.filter(z => !old.includes(z));
         const tell = (l, one, many, none) => {
             if (!l.length) return;
@@ -303,32 +341,24 @@
     }
 
     /* ── changes ahead ─────────────────────────────────────────────── */
-    /* What every radiator's timetable does in the next twelve hours, and what
-       holds one now coming to its end. Each entry is a minute with its lines:
-       the rooms that go to the same figure at that minute are one line. A hold
-       that ends on the figure it held changes nothing. A Boost's end is one
-       line, not one for each of its rooms, and the other rooms keep to their
-       timetable meanwhile. */
+    /* What comes to every radiator in the next twelve hours (DashTile.zone.changes).
+       Each entry is a minute with its lines: the rooms that go to the same figure
+       at that minute are one line. A Boost's end is one line, not one for each of
+       its rooms, and so is the day on which the heating goes off for the summer. */
     function ahead(list, now, boost) {
-        const at = new Map(), end = now + AHEAD_MS, Z = zone();
+        const at = new Map(), end = now + AHEAD_MS, ends = boost && boost.endsMs > now && boost.endsMs < end;
         // The minute as a clock shows it, so that a card and this list name the same one.
         const row = ms => { const k = Math.floor(ms / MIN_MS) * MIN_MS; if (!at.has(k)) at.set(k, { atMs: k, to: new Map(), says: [] }); return at.get(k); };
-        list.filter(z => !Z.notLive(z.d) && Z.week(z.d)).forEach(z => {
-            const m = Z.meant(z.d, now);
-            if (!m) return;
-            // With a timetable, only a Boost or a long override is neither that nor a hold (DashTile.zone.meant).
-            const boosted = m.from === "boost" || (m.from === "set" && !m.forced);
-            let was = m.temp, next = !boosted ? m.next : boost ? { atMs: boost.endsMs, temp: null } : null;
-            for (let n = 0; next && next.atMs < end && n < 60; n++, next = Z.after(z.d, next.atMs)) {
-                if (next.atMs <= now) continue;
-                if (next.temp == null) { was = null; continue; }        // the Boost's end: whatever its timetable has
-                if (next.temp === was) continue;
-                was = next.temp;
-                const to = row(next.atMs).to;
-                to.set(was, (to.get(was) || []).concat(z));
-            }
-        });
-        if (boost && boost.endsMs < end && boost.endsMs > now) row(boost.endsMs).says.push("The boost ends, and its rooms go back to their timetable");
+        const offAt = new Set();
+        let back = false;                     // on a mild day, or while you are away, they do not
+        list.forEach(z => zone().changes(z.d, now, end).forEach(c => {
+            if (c.off) return offAt.add(c.atMs);
+            if (c.boost && ends) return void (back = true);
+            const to = row(c.atMs).to;
+            to.set(c.temp, (to.get(c.temp) || []).concat(z));
+        }));
+        if (ends) row(boost.endsMs).says.push("The boost ends" + (back ? ", and its rooms go back to their timetable" : ""));
+        offAt.forEach(ms => row(ms).says.push("The heating goes off for the summer"));
         return [...at.values()].sort((a, b) => a.atMs - b.atMs).map(r => ({
             atMs: r.atMs, time: say().clock(r.atMs),
             says: r.says.concat([...r.to].sort((a, b) => b[0] - a[0]).map(([to, who]) => goes(who, list) + " to " + temp().whole(to))),
@@ -371,16 +401,26 @@
             : off ? it + " is off."
             : Z.cools(z.d) ? it + (Z.cooling(z.d) ? " is cooling." : " is not cooling.")
             : how === "heating" ? it + " is heating."
-            : how === "resting" ? (warm != null && m && warm >= m.temp - 0.5 ? it + " is not heating: it is warm enough." : it + " is not heating.")
+            : m && m.why ? it + (m.aim > T.min(z.d) ? " is turned down" : " is off") + " while " + Z.rule(m) + "."
+            : how === "resting" ? (warm != null && m && !Z.heldOff(m) && warm >= (m.aim != null ? m.aim : m.temp) - 0.5 ? it + " is not heating: it is warm enough." : it + " is not heating.")
             : warm != null ? it + " reads " + T.say(warm) + "." : it + " gives no reading.";
-        if (how !== "off" && how !== "silent") {
+        if (how !== "off" && how !== "silent" && z.floor && /\bfloor\b/i.test(z.d.name || "")) {
+            // The floor's own figure: the room's air is on its card, and is not the floor's.
+            const hours = Z.floorNext(z.d, now);
+            if (own == null) put("It gives no temperature."); else { put("The floor is "); put(T.say(own), true); put("."); }
+            if (hours) put(" " + hours.replace(/^Comes/, "It comes").replace(/^Until/, "It is on until").replace(/^Off/, "It stays off"));
+            else if (!off && m && m.temp != null) { put(" It is set to "); put(T.whole(m.temp), true); put("."); }
+        } else if (how !== "off" && how !== "silent") {
             if (typeof air === "number") { put("It is "); put(T.say(air), true); put(" in the room"); }
             else if (own != null && how !== "mute") { put("It is "); put(T.say(own), true); put(z.floor ? " at the floor" : Z.valve(z.d) ? " at the radiator" : " at the thermostat"); }
             else if (own == null && how !== "mute") put("It gives no temperature");
             if (m && m.temp != null) {
                 put(line.length ? ", and it is " : "It is ");
-                put({ plan: "meant to be ", hold: "set by hand to ", boost: "boosted to ", set: "set to ", cool: "set to cool to " }[m.from]);
+                const around = Z.around(m);
+                put(around[0]);
                 put(T.whole(m.temp), true);
+                if (around[1]) put(around[1]);
+                if (/^(plan|guest)$/.test(m.from) && !m.why && m.aim !== m.temp) { put(", or "); put(T.whole(m.aim), true); put(" " + Z.weatherWords(m)); }
             }
             if (line.length) put(".");
         } else {
@@ -403,7 +443,9 @@
         const h = Math.floor(min / 60), m = min % 60;
         return !m && h % 12 === 0 ? (h ? "noon" : "midnight") : (h % 12 || 12) + (m ? ":" + String(m).padStart(2, "0") : "") + (h < 12 ? "am" : "pm");
     };
-    /* The week as its days that are alike, today's first: { days, today, times: [{ at, temp, now }] }. */
+    /* The week as its days that are alike, today's first: { days, today, times: [{ at, temp, now }] }.
+       An entry that goes to the figure it has already is none: "11:50pm 16" after a
+       day at 16 had people ask what happens then. One figure all day is "All day". */
     function timetable(d, now) {
         const week = zone().week(d);
         if (!week) return [];
@@ -414,9 +456,10 @@
             groups.get(key).days.push(i);
         });
         return [...groups.values()].map(g => {
-            const today = g.days.includes(day), gone = today ? g.list.filter(p => p[0] <= at.min).length - 1 : -1;
+            const steps = g.list.filter((p, i) => !i || p[1] !== g.list[i - 1][1]), only = steps.length === 1 && steps[0][0] === 0;
+            const today = g.days.includes(day), gone = today ? steps.filter(p => p[0] <= at.min).length - 1 : -1;
             return { days: dayWords(g.days), today,
-                     times: g.list.map((p, i) => ({ at: minuteWords(p[0]), temp: temp().whole(p[1]), now: i === gone })) };
+                     times: steps.map((p, i) => ({ at: only ? "All day" : minuteWords(p[0]), temp: temp().whole(p[1]), now: i === gone })) };
         }).sort((a, b) => Number(b.today) - Number(a.today));
     }
     /* What its timetable has at a time, and what it had a quarter of an hour
@@ -464,7 +507,7 @@
         return d && !root.DashUI.wx.freshness(d, now).stale ? d : null;
     }
 
-    const API = { zones, standing, unmeasured, order, radiators, heading, timers, lasts, holdWords, boostRule, boostRooms, summer, answer, stopped, ahead, extremes, outsideSensor,
+    const API = { zones, standing, unmeasured, order, radiators, heading, timers, lasts, holdWords, boostRule, boostNames, boostRooms, summer, outOfSeason, weatherNote, answer, stopped, ahead, extremes, outsideSensor,
                   oneAnswer, timetable, planned, timetableRead, about, dayWords, theRoom, listed, clean, numberWord, cap, joinAnd, KNOWN_MS };
     root.HeatingView = API;
     if (typeof module !== "undefined" && module.exports) module.exports = API;

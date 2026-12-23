@@ -378,7 +378,7 @@
         if (((window.INDIGO_CONFIG || {}).scripts || {}).laundry) keepAsking("laundry", _refreshLaundry, 10);
         if ((window.INDIGO_CONFIG || {}).heatingControls === true && !GUEST) {
             _refreshHeating();
-            setInterval(_refreshHeating, 60 * 1000);
+            setInterval(_refreshHeating, HEATING_MS);
         }
         // Low batteries. Not one of the heavy refreshers: the lean hub away
         // from home needs it too.
@@ -472,11 +472,12 @@
     }
     // Which rooms somebody has set by hand, and whether a Boost runs: the next
     // change of a radiator waits for either to end. No answer: the timetable.
+    const HEATING_MS = 60000;
     async function _refreshHeating() {
         if (document.hidden) return;
         let r = null;
         try { r = await DashUI.message("evoHomeStatus", {}); } catch (_) { /* the timetable alone */ }
-        DashTile.zone.setStatus(r);
+        DashTile.zone.setStatus(r, HEATING_MS);
         renderAttention();
     }
     // Until the choice is known (for four seconds at most) no door is called
@@ -750,7 +751,7 @@
         if (!m) return fill("card-money", "");
         if (m.value == null && !window.__SIGEN_AT && nowMs - _bootAt < 20000) return;
         const bars = !m.bars ? "" : `<span class="d-bars d-s d-extra" aria-hidden="true">`
-            + `<span class="d-dim">Paid</span><span class="h-bar"><i class="d-paid" style="width:${m.bars.paid}%"></i></span><span class="d-b">${escapeAttr(m.paidText)}</span>`
+            + `<span class="d-dim">${escapeAttr(m.paidLabel)}</span><span class="h-bar"><i class="d-paid" style="width:${m.bars.paid}%"></i></span><span class="d-b">${escapeAttr(m.paidText)}</span>`
             + `<span class="d-dim">Grid alone</span><span class="h-bar"><i style="width:${m.bars.gridAlone}%"></i></span><span>${escapeAttr(m.gridAloneText)}</span></span>`
             + `<span class="sr-only d-extra">${escapeAttr(m.line)}</span>`;
         const why = m.why || (m.good ? "From solar, the battery and the cheap rate." : "");
@@ -820,19 +821,17 @@
     // line for each camera and kind of thing, newest first.
     function sightings(devices, nowMs) {
         const today = DashUI.serverNow(nowMs).ymd;
-        const names = (window.CAMERA_CONFIG || {}).names || {};
-        const out = [];
+        const tells = HomeView.sighting(devices, (window.CAMERA_CONFIG || {}).names), out = [];
         (devices || []).forEach(d => {
             if (d.deviceTypeId !== "dahuaDetection" || d.enabled === false) return;
             const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2}):?(\d{2})?/.exec(String((d.states || {}).lastDetection || ""));
-            const kind = (/person|vehicle/i.exec(d.name || "") || /doorbell/i.exec(d.name || "") || [])[0];
-            if (!m || m[1] !== today || !kind) return;
+            const { kind, bell, camera } = tells(d);
+            if (!m || m[1] !== today || !(kind || bell)) return;
             const h = +m[2], min = +m[3];
-            const camera = names[d.address] || String(d.name || "").replace(/\s*(person|vehicle).*$/i, "") || d.address;
-            const say = { person: "Someone was seen", vehicle: "A vehicle was seen", doorbell: "The doorbell was pressed" }[kind.toLowerCase()];
+            const say = bell ? "The doorbell was pressed" : kind === "vehicle" ? "A vehicle was seen" : "Someone was seen";
             out.push({ sort: m[2] + m[3] + (m[4] || "00"),
                        when: timeOfDay(h, min),
-                       say: say + (/doorbell/i.test(kind) ? "" : " by the " + camera.replace(/\s+camera$/i, "") + " camera") + "." });
+                       say: say + (bell ? "" : " by the " + camera + " camera") + "." });
         });
         return out.sort((a, b) => b.sort.localeCompare(a.sort)).slice(0, 3);
     }
@@ -1469,13 +1468,14 @@
     function lastSeenWords(host, devices, nowMs) {
         const today = DashUI.serverNow(nowMs).ymd;
         let best = null;
+        const tells = HomeView.sighting(devices);
         (devices || []).forEach(d => {
             if (d.deviceTypeId !== "dahuaDetection" || d.enabled === false || d.address !== host) return;
             const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/.exec(String((d.states || {}).lastDetection || ""));
-            const kind = (/person|vehicle/i.exec(d.name || "") || /doorbell/i.exec(d.name || "") || [])[0];
-            if (!m || m[1] !== today || !kind) return;
+            const { kind, bell } = tells(d);
+            if (!m || m[1] !== today || !(kind || bell)) return;
             const key = m[2] + m[3];
-            if (!best || key > best.key) best = { key, kind: kind.toLowerCase(), h: +m[2], min: +m[3] };
+            if (!best || key > best.key) best = { key, kind: bell ? "doorbell" : kind, h: +m[2], min: +m[3] };
         });
         if (!best) return "";
         const at = timeOfDay(best.h, best.min);
@@ -1681,6 +1681,20 @@
     // tiles are not drawn here. They stay in the user's settings.
     const NOT_DRAWN_HERE = new Set(["menu.html", "menu.html?g=rooms"]);
 
+    /* On at the switch and drawing nothing, as a heat blanket is that its own
+       control has turned off. In few enough letters for one line of the
+       narrowest tile: a second line there makes every tile taller, and a warm
+       blanket rests at 0 W every few minutes. Not said within a minute of
+       coming on, nor of what has a brightness: those meters answer late. When
+       the page has only just opened nobody has seen it come on, so one that
+       changed within that minute has its minute too. */
+    const _favOffAt = {};
+    function favIdle(d) {
+        const now = Date.now();
+        if (!(d.id in _favOffAt)) { const at = DashUI.serverTime(d.lastChanged, now); _favOffAt[d.id] = now - at < 60000 ? at : 0; }
+        const w = d.brightness == null && !(now - _favOffAt[d.id] < 60000) ? DashTile.watts(d) : null;
+        return w != null && Math.abs(w) < 1;
+    }
     function renderFavouritesCard(devices, rooms, then) {
         const host = document.getElementById("favourites");
         if (!host) return;
@@ -1820,8 +1834,9 @@
             const dead = !!dwhy;
             const st = (d && !dead) ? DashAction.truthy(DashTile.lately(d).onState) : null;
             const on = st === true;
+            if (d && DashAction.truthy(d.onState) === false) _favOffAt[d.id] = Date.now();
             const stateTxt = !d ? absent : dead ? dwhy
-                           : (st === true ? read("On") : st === false ? read("Off") : "\u2014");
+                           : (on ? read(favIdle(d) ? "On, idle" : "On") : st === false ? read("Off") : "\u2014");
             return favTile({ cls: `${on ? "on" : ""}${dead ? deadCls(d) : ""}`,
                 attrs: `data-fav-type="device" data-fav-id="${escapeAttr(f.id)}" data-fav-dead="${dead ? 1 : 0}" data-fav-why="${escapeAttr(dwhy)}" data-dsh-act-key="device:${escapeAttr(f.id)}"`,
                 icon: favIconSvg("device", name), name, state: stateTxt });

@@ -87,6 +87,41 @@ check("readings from before the inverter link dropped are not stamped as live",
       /const linkDown = !!\(d\.flags && d\.flags\.modbus_connected === false\);/.test(page) && /if \(!linkDown\) _liveness\.mark\(\);/.test(page));
 check("the Octopus card uses the shared words", /DashCalc\.owedWords\(sum\)/.test(page));
 
+console.log("\nweek on week, where the grid filled the battery");
+{
+    const from = page.indexOf("const _winSum = "), to = page.indexOf("document.querySelectorAll('#pm-tabs button')");
+    const els = {}, el = id => (els[id] = els[id] || { style: {}, innerHTML: "", textContent: "" });
+    const table = async week => {        // week: [home, import] for the last seven days, the seven before and the seven a year ago
+        const day = i => new Date(Date.parse("2030-06-30T12:00:00Z") - i * 86400000).toISOString().slice(0, 10), records = [];
+        for (let i = 370; i >= 0; i--) { const w = i < 7 ? 0 : i < 14 ? 1 : i >= 364 ? 2 : 1; records.push({ date: day(i), pv_kwh: 3, grid_export_kwh: 1, home_kwh: week[w][0] / 7, grid_import_kwh: week[w][1] / 7 }); }
+        const run = vm.createContext({ document: { hidden: false, getElementById: el }, DashCalc: C, Map, Date, Math, String, console,
+            EnergyWords: { table: (heads, rows) => JSON.stringify(rows) }, sigenFetch: async () => ({ ok: true, json: async () => ({ records }) }) });
+        vm.runInContext(page.slice(from, to), run);
+        await vm.runInContext("refreshWeekCompare()", run);
+        return JSON.parse(el("wow-table").innerHTML).find(r => r[0] === "Self-sufficiency").slice(1).map(c => c.trim());
+    };
+    const gaps = async (unknown, home) => {      // the newest day bought 60 kWh for the battery, and what the house used that day is not known
+        const day = i => new Date(Date.parse("2030-06-30T12:00:00Z") - i * 86400000).toISOString().slice(0, 10), records = [];
+        for (let i = 13; i >= 0; i--) records.push({ date: day(i), pv_kwh: 3, grid_export_kwh: 1, home_kwh: 20, grid_import_kwh: 10 });
+        Object.assign(records[13], { home_kwh: home, grid_import_kwh: 60, energy_unknown: unknown });
+        const run = vm.createContext({ document: { hidden: false, getElementById: el }, DashCalc: C, Map, Date, Math, String, console, EnergyWords: { table: (heads, rows) => JSON.stringify(rows) }, sigenFetch: async () => ({ ok: true, json: async () => ({ records }) }) });
+        vm.runInContext(page.slice(from, to), run); await vm.runInContext("refreshWeekCompare()", run);
+        return JSON.parse(el("wow-table").innerHTML).find(r => r[0] === "Self-sufficiency")[1].replace(/<[^>]+>/g, " ").trim().split(" ")[0];
+    };
+    checkEq("a day whose use is not known is left out of both sums", [await gaps([], null), await gaps(["home"], 0), await gaps(["home", "gridImport"], 0), await gaps([], 20)], ["50.0%", "50.0%", "50.0%", "14.3%"]);
+    const week = more => new Map(Array.from({ length: 7 }, (_, i) => ["2030-06-" + (24 + i), { home_kwh: 20, grid_import_kwh: 5, ...(i === 6 ? more : {}) }])), share = more => { const w = C.winShare(week(more), Date.parse("2030-06-30T12:00:00Z"), 0); return [w.used, w.bought, w.found]; };
+    checkEq("a day that bought nothing is a day like any other, and one whose buying is not known is not counted", [share({ grid_import_kwh: 0 }), share({ grid_import_kwh: null }), share({ home_kwh: null })], [[140, 30, 7], [120, 30, 6], [120, 30, 6]]);
+    checkEq("a week that used nothing has no share", (await table([[0, 0], [0, 0], [0, 0]])).map(c => c.replace(/<[^>]+>/g, "").trim()), ["&#8212;", "&#8212;", "&#8212;"]);
+    const words = "None: the grid also charged the battery", changed = '<span class="wow-delta';
+    checkEq("more was bought than used in both weeks: words and no nought, and no change from one", await table([[130, 210], [120, 200], [70, 35]]), [words, words, "50.0%"]);
+    const [now, before] = await table([[100, 40], [120, 200], [70, 35]]);
+    checkEq("nor a change from such a week to an ordinary one", [now, before], ["<strong>60.0%</strong>", words]);
+    const usual = await table([[100, 40], [100, 50], [70, 35]]);
+    check("two ordinary weeks are compared as before, and more of one's own is good", usual[0] === "<strong>60.0%</strong> " + changed + ' good">20% more</span>' && usual[1] === "50.0%", usual[0]);
+    checkEq("a week or a year ago with 3 kWh more bought than used", (await table([[100, 103], [100, 40], [70, 73]])).filter((_, i) => i !== 1), [words, words]);
+    checkEq("a house that bought all it used, with no battery to fill, reads nought", (await table([[100, 100], [100, 100], [70, 70]])).slice(1), ["0.0%", "0.0%"]);
+}
+
 /* ── the four figures of 22-12-2026 ─────────────────────────────────── */
 {
 const ok = checkOk;

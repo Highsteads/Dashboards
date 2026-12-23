@@ -331,7 +331,13 @@ const econ = o => status({ economics: { today: Object.assign({ solar_benefit_gbp
     no_solar_cost_gbp: 4.64, battery_change_gbp: 1.64, battery_change_kwh: 10 }, o) } });
 let m = H.money(econ(), NOW);
 eq([m.title, m.figure, m.good, m.paid, m.gridAlone], ["Better off today", "£3.05", true, 3.23, 4.64], "the Energy page's figure");
-eq(m.line, "Paid £3.23. The grid alone would have cost £4.64.", "the two bars in words");
+eq([m.line, m.paidLabel], ["£3.23 after what was sold. The grid alone would have cost £4.64.", "After sales"], "the two bars in words, and not as paid: Cost and Energy use that word for the import alone");
+{
+    const words = o => { const x = H.money(econ({ import_cost_gbp: 1, ...o }), NOW); return [x.paidLabel, x.line.split(". ")[0]]; };
+    eq([words({ export_revenue_gbp: 0 }), words({ export_revenue_gbp: 0.004 }), words({ export_revenue_gbp: 0.01 })],
+       [["Paid", "Paid £1.00"], ["Paid", "Paid £1.00"], ["After sales", "£0.99 after what was sold"]], "nothing sold, or not a penny's worth: it is what was paid");
+    eq(words({ export_revenue_gbp: 3 })[0], "Earned", "and once the sale is the larger the bar has its word too");
+}
 eq(m.why, "Counts £1.64 more in the battery.", "the headline differs from the bars: say why, in one line of the card");
 eq(m.held, "The battery holds £1.64 more.", "and after the sentence that stands in for the bars on a phone");
 // What is read on a phone adds up to the headline, to the penny or so that rounding takes.
@@ -350,6 +356,7 @@ eq([heldWords(0.78), heldWords(0.996), heldWords(1.2)], ["The battery holds 78p 
 check(Math.abs(sumOf(m) - m.value) < 0.015, "and that adds up too");
 eq(H.money(econ({ battery_change_gbp: 0, battery_change_kwh: 0, solar_benefit_gbp: 1.41 }), NOW).held, "", "a battery that is level adds nothing");
 eq(H.money(econ({ export_revenue_gbp: 6 }), NOW).line, "£0.93 earned, where the grid alone would have cost £4.64.", "a day that has earned");
+eq([H.money(econ({ import_cost_gbp: 5.067, export_revenue_gbp: 5.07 }), NOW)].map(x => [x.paidLabel, x.line]), [["After sales", "£0.00 after what was sold. The grid alone would have cost £4.64."]], "a third of a penny is not earned");
 m = H.money(econ({ solar_benefit_gbp: null, battery_change_gbp: null, battery_change_kwh: null }), NOW);
 eq([m.figure, m.value, m.why], ["—", null, "The change in the battery since midnight is not known, so there is no figure for the saving."], "not known yet");
 eq(H.money(econ({ solar_benefit_gbp: null, battery_change_gbp: undefined }), NOW).why, "Today's saving is not known yet.", "not known, no reason given");
@@ -489,6 +496,39 @@ eq(H.rooms([light(100, "Den Lamp", true), dev(105, "Den Plug", { onState: true }
 }
 /* A fan with speeds is filed with the switches, and its room is not called quiet. */
 eq(H.rooms([dev(180, "Den Ceiling Fan", { class: "indigo.SpeedControlDevice", onState: true, states: { speedIndex: 2 } })], { rooms: { Den: { switches: [180] } } }, { nowMs: NOW })[0].say, "Fan on", "a fan that runs is on");
+/* A plug that is on is news only while its machine is at work. */
+{
+    const plug = (id, name, watts, states, o) => dev(id, name, { class: "indigo.RelayDevice", onState: true, states: { onOffState: true, ...(watts == null ? {} : { power: watts }), ...states }, ...o });
+    const room = (plugs, more, others = []) => H.rooms([...plugs, ...others], { rooms: { Den: { plugs: plugs.map(d => d.id), ...more } } }, { nowMs: NOW })[0];
+    const say = (...a) => room(...a).say, locked = { meteringOnlyMode: true };
+    eq([say([plug(1, "Den Dehumidifier Plug", 180)]), say([plug(1, "Den Dehumidifier Plug", 10)]), say([plug(1, "Den Dehumidifier Plug", 9.9)])], ["Dehumidifier on", "Dehumidifier on", "Quiet"], "one that measures: what is on it, while it draws 10 W or more");
+    eq([say([plug(1, "Den Chair Plug", 0), plug(2, "Den Clock Plug", 4)]), room([plug(1, "Den Chair Plug", 0)]).on], ["Quiet", false], "a socket with nothing in it and a clock are no news, and nothing is marked as on");
+    eq([say([plug(1, "Den Chair Plug")]), say([plug(1, "Den Chair Plug"), plug(2, "Den Desk Plug")])], ["1 plug on", "2 plugs on"], "one that measures nothing is counted");
+    eq([say([plug(1, "Den Kettle Plug", 2000), plug(2, "Den Desk Plug", 60), plug(3, "Den Clock Plug", 4)]), say([plug(1, "Den Kettle Plug", 2000), plug(2, "Den Desk Plug")])], ["2 plugs in use", "2 plugs in use"], "several are counted, without the ones that do nothing");
+    eq([say([plug(1, "Den Freezer Plug", 90)]), say([plug(1, "Den Boiler Plug", 5, locked)]), say([plug(1, "Den Boiler Plug", null, locked)]), say([plug(1, "Den Boiler Plug", 60, locked)])], ["Quiet", "Quiet", "Quiet", "Boiler on"], "a freezer's is always on, and one that its own setting holds on is news by its watts alone");
+    ctx.INDIGO_CONFIG.mustStayOn = [1];
+    eq(say([plug(1, "Den Pump Plug", 90)]), "Quiet", "and so is one marked Must stay on");
+    delete ctx.INDIGO_CONFIG.mustStayOn;
+    eq([say([plug(1, "Den Sony TV Plug", 14)]), say([plug(1, "Den Sony TV Plug", 60)])], ["Quiet", "Sony TV on"], "a TV on standby is not on");
+    eq([say([plug(1, "Den Plug", 60)]), say([plug(1, "Den Left Plug", 60)])], ["1 plug on", "Left plug on"], "a name that says only that it is a plug, or which");
+    eq(say([plug(1, "Den Chair Plug", 0, null, { onState: false })]), "All off", "and all that is off is off");
+    const lit = [light(100, "Den Lamp", true)], warm = [thermo(104, "Den Sensor", "18")];
+    eq([say([plug(1, "Den Dehumidifier Plug", 180)], { lights: [100] }, lit), say([plug(1, "Den Sony TV Plug", 60)], { lights: [100] }, lit)], ["1 light on, dehumidifier on", "1 light on, Sony TV on"], "second in the line, a name keeps the capital it has");
+    const line = (...p) => H.roomLine(room(p, { sensors: [104] }, warm)).text;
+    eq([line(plug(1, "Den Sony TV Plug", 60)), line(plug(1, "Den Kettle Plug", 2000), plug(2, "Den Desk Plug", 60)), line(plug(1, "Den Clock Plug", 4))],
+       ["18.0\u00b0, Sony TV on", "18.0\u00b0", "18.0\u00b0"], "a favourite that opens the room names one, and passes over a count");
+    eq(H.keepOn("Sony TV on, 2 plugs in use"), "Sony TV on, 2\u00a0plugs\u00a0in\u00a0use", "and a count is not broken across two lines");
+}
+/* Beside a temperature "fire on" reads as warmth. */
+{
+    const card = heavyLoad => { const r = H.rooms([dev(1, "Den Fire", { onState: true, states: { measuredState: "on", ...(heavyLoad === undefined ? {} : { heavyLoad }) } }), thermo(104, "Den Sensor", "18")],
+        { rooms: { Den: { fire: [1], sensors: [104] } } }, { nowMs: NOW })[0]; return [r.say, H.roomLine(r).text]; };
+    eq([card("True"), card(true)], [["Fire heater on", "18.0\u00b0, fire heater on"], ["Fire heater on", "18.0\u00b0, fire heater on"]], "its heater runs");
+    eq([card("False"), card(false)], [["Flames on", "18.0\u00b0, flames on"], ["Flames on", "18.0\u00b0, flames on"]], "only its flames");
+    eq([card(undefined), card("")], [["Fire on", "18.0\u00b0, fire on"], ["Fire on", "18.0\u00b0, fire on"]], "a fire that does not say which");
+    const [r] = H.rooms([dev(1, "Den Stove", { onState: true, states: { measuredState: "on", heavyLoad: "False" } })], { rooms: { Den: { fire: [1] } } }, { nowMs: NOW });
+    eq(r.say, "Den Stove on", "one that is not called a fire keeps its name");
+}
 /* A wall thermostat beside a radiator is not called one. */
 {
     const wall = dev(191, "Den Thermostat", { class: "indigo.ThermostatDevice", states: { temperatureInput1: 19.5, setpointHeat: 18 }, temperatures: [19.5] }), rad = zone(190, "Den Radiator", { trvStatus: "ok" });
@@ -503,10 +543,24 @@ eq(H.rooms([dev(180, "Den Ceiling Fan", { class: "indigo.SpeedControlDevice", on
     eq([d.states[0].text, d.quiet.map(q => q.id)], ["2 devices not answering", [163, 160]], "one in error is the list's already, and a plug that is off with its machine is not counted");
     const t = H.things({ nowMs: NOW, devices: away, devicesAt: NOW, quiet: d.quiet }, [163]);
     eq([t.items.map(i => i.kind), t.count, t.notes.filter(n => /not answering/.test(n))],
-       [["error"], 1, ["The den plug is not answering, which its plugin does not count as a fault."]], "told, not counted, and not what the sentence has told of");
+       [["error"], 1, []], "a plug that is off with its machine is not in the list either, nor is what the sentence has told of");
     const [k] = H.rooms([dev(160, "Den Plug", { onState: true, states: { deviceOnline: false } }), light(100, "Den Lamp", true)],
                         { rooms: { Den: { plugs: [160], lights: [100] } } }, { nowMs: NOW });
-    eq([k.say, k.fault, k.on, k.states.map(s => s.tone), k.quiet.map(q => q.id)], ["1 light on", false, true, ["on"], [160]], "such a plug is no news on the card, as it is none on the room's own page, and the list says why");
+    eq([k.say, k.fault, k.on, k.states.map(s => s.tone), k.quiet.map(q => q.id)], ["1 light on", false, true, ["on"], [160]], "such a plug is no news on the card, as it is none on the room's own page");
+    {
+        // Any other that has gone quiet, with no error from its plugin: not counted, but the list says so, and how that comes about.
+        const off = { states: { onOffState: false, deviceOnline: false } }, said = (list, def, setup) => {
+            const [r] = H.rooms(list, { rooms: { Den: def } }, { nowMs: NOW, setup }), t = H.things({ nowMs: NOW, devices: list, devicesAt: NOW, quiet: r.quiet }, []);
+            return [t.count, t.notes.filter(n => /not answering/.test(n))];
+        };
+        eq(said([light(100, "Den Lamp", false, off)], { lights: [100] }), [0, ["The den lamp is not answering. It may be switched off at the wall."]], "a lamp");
+        eq(said([light(100, "Den Lamp", false, off), light(101, "Den Left Lights", false, off)], { lights: [100, 101] }), [0, ["The den lamp and the den left lights are not answering. They may be switched off at the wall."]], "two");
+        eq(said([light(101, "Den Left Lights", false, off)], { lights: [101] }), [0, ["The den left lights are not answering. They may be switched off at the wall."]], "one whose name is plural");
+        eq(said([contact(163, "Den Hatch", false, off)], { windows: [163] }, { openings: [1], locks: [], garages: [] }), [0, ["The den hatch is not answering."]], "a sensor on a battery has no switch on the wall");
+        const flat = H.things({ nowMs: NOW, devices: [], devicesAt: NOW, batteryAt: NOW, battery: { ok: true, history: true, threshold: 20, items: [{ name: "Porch PIR", battery: 20, now: 20, alarm: false }] } }, []);
+        eq(flat.items.map(i => i.detail), ["At 20%. Change it soon."], "a low battery's own figure comes through from the plugin's list");
+        eq(said([dev(1, "Den Freezer Plug", off)], { plugs: [1] })[1].length + said([dev(1, "Den Freezer Plug", off)], { plugs: [1] })[0], 1, "a freezer's plug is never passed over");
+    }
     // Out of reach is amber on the list, so the room is not red for it, unless nobody can tell how a window or a freezer stands.
     const room = (d, def) => H.rooms([].concat(d), { rooms: { Den: def } }, { nowMs: NOW })[0], off = (id, name) => dev(id, name, { onState: true, errorState: "unreachable" });
     const m = room([off(160, "Den Plug"), light(100, "Den Lamp", true)], { plugs: [160], lights: [100] });
@@ -518,7 +572,7 @@ eq(H.rooms([dev(180, "Den Ceiling Fan", { class: "indigo.SpeedControlDevice", on
     delete ctx.INDIGO_CONFIG.mustStayOn;
     const four = [1, 2, 3, 4, 5].map(i => ({ id: i, name: "Plug " + i }));
     eq(H.things({ nowMs: NOW, devices: [], devicesAt: NOW, quiet: four }, []).notes.pop(),
-       "The plug 1, the plug 2, the plug 3 and two more are not answering, which their plugins do not count as faults.", "three are named");
+       "The plug 1, the plug 2, the plug 3 and two more are not answering. They may be switched off at the wall.", "three are named");
 }
 {
     const [d] = H.rooms([zone(120, "Den Radiator", { temperatureInput1: 14, hvacHeaterIsOn: true }), dev(105, "Den Plug", { onState: true })],
@@ -557,6 +611,12 @@ eq(by("Study").tempText, "", "and no average");
 eq([by("Utility Room").states[0].text, by("Utility Room").fault], ["A plug is not answering", true], "a silent plug");
 eq(by("Bedroom").states.map(s => s.text), ["Quiet"], "quiet where there is a sensor");
 eq(by("Living Room").states.map(s => s.text), ["All off"], "all off where there is none");
+{
+    // A presence sensor sees somebody who sits still, so its room is occupied; one for movement says movement (3.110.1).
+    const who = (...l) => H.rooms([light(100, "Den Lamp", false)].concat(l), { rooms: { Den: { lights: [100], motion: l.map(d => d.id) } } }, { nowMs: NOW })[0].states.map(s => s.text).join();
+    const [seen, none, moved, still] = [["Den Presence", true], ["Den Presence", false], ["Den Motion", true], ["Den Motion", false]].map(([n, on]) => motion(/Motion/.test(n) ? 141 : 142, n, on));
+    eq([who(seen), who(moved), who(moved, seen), who(moved, none), who(still, seen), who(still, none)], ["Occupied", "Movement", "Occupied", "Movement", "Occupied", "Quiet"], "who is there, by the kind of sensor that says so");
+}
 eq(by("Lounge").href, "room.html?room=Lounge", "address");
 eq(by("Front Garden").href, "room.html?room=Front%20Garden", "address with a space");
 eq(H.rooms(null, roomsJson, {}), [], "nothing read yet");
@@ -634,7 +694,8 @@ eq(H.coming({ devices: [zt(50, "K Radiator", { zoneMode: "permanent override" })
     Z.setStatus({ ok: true, handHolds: [] }); delete ctx.INDIGO_CONFIG.heatingControls;
 }
 eq(H.coming({ devices: [zone(50, "K Radiator")] }, NOW), [], "no timetable: nothing invented");
-eq(H.coming({ devices: [zt(50, "K Radiator", { trvStatus: "silent" })] }, NOW), [], "a silent radiator's timetable is not quoted");
+eq(H.coming({ devices: [zt(50, "K Radiator", { trvStatus: "silent" })] }, NOW).map(c => c.say), ["Heating changes in the K."], "one that has sent no temperature for hours is set by its timetable all the same, and Heating lists it too");
+eq(H.coming({ devices: [{ ...zt(50, "K Radiator"), errorState: "timeout" }] }, NOW), [], "the timetable of one that does not answer is not quoted");
 c = H.coming({ forecast: fc, status: status({ solar: { remaining_kwh: 1.26 } }) }, at("2026-12-22T12:00:00Z"));
 eq(c.map(x => [x.when, x.say]), [["3:38pm", "Sunset. About 1.3 kWh of sun still to come."]], "only the next of sunrise and sunset");
 const oct = { upcoming: [{ id: 1, start: iso(NOW + 3600000), end: iso(NOW + 7200000), direction: "TURN_DOWN", joined: false, points: 100 },

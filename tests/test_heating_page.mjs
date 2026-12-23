@@ -79,7 +79,7 @@ await part("An ordinary day", async () => {
     check("and is said to be left out of the figures (F-132)", /Floor temperature, not counted in the room figures\./.test(p.card(5).words));
     check("the radiators come before every explanation (F-179)", (h => h.indexOf('id="s-rads"') < h.indexOf('id="s-more"'))(read("heating.html")) && !/beside the pipe/.test(p.text("#s-rads") + p.text("#s-boost")));
     checkEq("the rest is folded, and nothing of it is lost", [p.one("#s-more details").hasAttribute("open"), p.all("#s-more button").map(b => b.words)], [false, ["24 hours", "Write status to the log"]]);
-    check("where a boost's rooms are chosen stands beside its button, and once", /The rooms are chosen in EvoHomeControl\.$/.test(p.text("#s-boost").trim()) && !/chosen in/.test(p.text("#s-more")), p.text("#s-boost"));
+    checkIs("an older controller does not say which rooms a boost warms, and the button does not guess", p.text("#s-boost .d-state"), "The chosen rooms to 22° for");
     check("with what the two readings mean", /In the room is what the room's own sensor reads.*At radiator is what its valve reads/.test(p.text("#s-more")));
     checkEq("no chart is loaded for it (F-051)", p.all("script").filter(s => /chart/.test(s.getAttribute("src") || "")).length, 0);
     check("and the page's name for the frame", /^Heating/.test(p.text(".d-over")) && p.has("[data-live] [data-dn-live]"));
@@ -125,7 +125,7 @@ await part("What every drawing does", async () => {
 
 await part("Minus and plus", async () => {
     // Turned down to 12 for now, while its timetable says 17: plus asks for 18, not for 13 (F-127).
-    const low = HOUSE(); low[2].states.setpointHeat = 12;
+    const low = HOUSE(); Object.assign(low[2].states, { setpointHeat: 12, temperatureInput1: 15.2 });
     const p = await opened(low), plus = p.card(3).querySelectorAll("button")[1];
     checkIs("a card that is turned down for now says so, and shows what it is meant to be", p.card(3).words.replace(/^.*radiator , \S+ /, ""),
         "17° Meant to be For an hour 17° Then 16° at 9:30pm. Turned down to 12° for now.");
@@ -144,7 +144,7 @@ await part("A Boost", async () => {
     const p = await opened();
     const boost = () => p.one("#s-boost").words;
     checkEq("two lengths to choose from, neither chosen and nothing to cancel (F-135)", [p.all("#s-boost button").map(b => b.words), p.blue()], [["1 hour", "2 hours"], []]);
-    check("and what stops one, under them", /1 hour 2 hours Stops only for an open window or outside door, or if you are away\. The rooms are chosen in EvoHomeControl\.$/.test(boost()), boost());
+    check("and what stops one, under them", /1 hour 2 hours Stops only for an open window or outside door, or if you are away\.$/.test(boost()), boost());
     p.controller.rooms = [{ id: 1, room: "Hall", target: 22, requested: 22, held: "" }, { id: 2, room: "Kitchen", target: 22, requested: 22, held: "" }];
     p.house.gateAny = () => new Promise(r => { p.let = r; });
     await p.press(p.button("1 hour"));
@@ -254,6 +254,40 @@ await part("The summer shut-off", async () => {
     await p.pass(300);
     await p.beat();
     checkEq("cancelled: back in the fold", [p.sent().slice(-1), p.one("#s-first").hidden, p.has('#s-more [data-pick="bypass"]')], [["cancelForcedHeating"], true, true]);
+});
+
+await part("What the controller says of its own settings (EvoHomeControl 1.36.0)", async () => {
+    const secs = ms => ms / 1000, house = HOUSE();
+    house[0].states.setpointHeat = house[2].states.setpointHeat = 12;           // the Hall, held by its sliding door, and the Study, warm enough
+    const says = { checkedAt: secs(NOW - MIN), weatherOffset: -2,
+                   reasons: [{ id: 1, why: "sliding door", temp: 12, rule: "sliding door", firm: true }, { id: 2, why: "", temp: 19, rule: "" }, { id: 3, why: "warm", temp: 12, rule: "" }],
+                   boostFor: [{ id: 2, room: "Kitchen", temp: 22 }, { id: 3, room: "Study", temp: 22 }],
+                   summer: { enabled: true, now: false, first: [6, 1], back: [10, 9] },
+                   floor: { id: 5, temp: 14, from: secs(NOW + 18 * HOUR), until: secs(NOW + 22 * HOUR), on: false, waits: false } };
+    house.find(d => d.id === 5).hvacMode = "Off";
+    const p = await opened(house, { controller: { says } });
+    checkEq("the boost names its rooms, to the eye and to the ear", [p.text("#s-boost .d-state"), p.one("#s-boost [role=group]").getAttribute("aria-label")], ["Kitchen and Study to 22° for", "Boost. Kitchen and Study to 22° for"]);
+    check("a room held by its door says so, and has no buttons", /Not heating .*12° Held at While the sliding door is shut\. A change by hand would not hold\.$/.test(p.card(1).words) && !p.card(1).querySelectorAll("button").length, p.card(1).words);
+    check("the changes to come leave it out, and say whose figures they are", !/Hall/.test(p.text("#s-next ul")) && /The figures are the timetable's\. The heating aims 2° lower while it is mild outside\.$/.test(p.text("#s-next")), p.text("#s-next"));
+    check("the floor says when it comes on", /Off .*14° From 6am Comes on at 6am tomorrow, until 10am or until the window opens\. Floor temperature, not counted/.test(p.card(5).words), p.card(5).words);
+    checkEq("nothing is shut off, so there is no button to bypass it, and the fold is not named for it", [p.has('[data-pick="bypass"]'), p.text("#s-more summary"), /The heating is not shut off\. The summer shut-off runs from 1 June until 9 October, when the heating comes back on\./.test(p.text("#s-more"))], [false, "Status and more", true]);
+    const boostButtons = () => p.all("#s-boost button").length;
+    checkIs("and the boost has its buttons", boostButtons(), 2);
+    // Its season: every radiator held at 8, which is what the controller says of each of them.
+    [1, 2, 3, 4].forEach(id => { p.by[id].states.setpointHeat = 8; });
+    p.controller.says = { ...says, morning: null, floor: null, reasons: [1, 2, 3, 4].map(id => ({ id, why: "summer", temp: 8, rule: "summer", firm: true })),
+                          summer: { ...says.summer, now: true, on: secs(NOW + 40 * 24 * HOUR) } };
+    await p.wait(18000);
+    checkEq("in its season the button is back, before everything else", [p.has('#s-first [data-pick="bypass"]'), p.text("#ans-title"), p.text("#s-more summary")], [true, "The heating is off for the summer.", "Status and more"]);
+    check("each radiator says why, and none has buttons that would do nothing", [1, 2, 3, 4].every(id => /8° Held at Off for the summer until 31 January 2027\./.test(p.card(id).words) && !p.card(id).querySelectorAll("button").length), p.card(1).words);
+    checkEq("nor has the boost, which says what to do first", [boostButtons(), p.text("#s-boost .d-state")], [0, "The heating is off for the summer, so a boost does nothing. Bypass the shut-off first."]);
+    check("and no change is announced", !p.text("#s-next"), p.text("#s-next"));
+    p.controller.says = { ...says, summer: { ...says.summer, enabled: false } };
+    await p.wait(18000);
+    check("switched off for good", /The summer shut-off is switched off, so the timetable runs all year\./.test(p.text("#s-more")) && !p.has('[data-pick="bypass"]'), p.text("#s-more"));
+    p.controller.says = {};
+    await p.wait(18000);
+    check("a controller put back to an older version: the page as it was", p.text("#s-boost .d-state") === "The chosen rooms to 22° for" && p.has('[data-pick="bypass"]') && /17° Meant to be/.test(p.card(1).words), p.card(1).words);
 });
 
 await part("The status in the log", async () => {
@@ -527,6 +561,23 @@ await part("A history that is not whole, and what the chart says when it is touc
     refuse(new TypeError("Failed to fetch"));
     await p.pass(100);
     check("one that fails when it is no longer wanted is not spoken of", /^From noon on 21 December/.test(p.text("#heat-status")), p.text("#heat-status"));
+});
+
+await part("A floor that says when it is switched on, and not when it heats", async () => {
+    const at = h => NOW / 1000 - 86400 + h * 3600, kept = [{ t: at(0) - 60, v: 0 }, { t: at(18), v: 1 }, { t: at(21.25), v: 0 }];
+    const f = await own(5, { history: b => { const h = history(b, { reasons: false }); delete h.series.hvacheaterison; delete h.series.temperatureseenepoch; h.series.setpointheat = [{ t: at(0) - 60, v: 14 }]; h.series.hvacoperationmode = kept; return h; } });
+    check("the sentence", /It was switched on from 6am to 9:15am\.$/.test(f.text("#heat-summary")), f.text("#heat-summary"));
+    checkEq("the strip and its key", [f.all("#heat-call i").map(i => i.getAttribute("title").replace(/^.*: /, "")), f.all("#heat-key span").map(s => s.words), f.one("#heat-call").getAttribute("aria-label")], [["off", "on", "off"], ["On", "Off"], "When it was switched on"]);
+    checkEq("and each switching is a line of what changed", f.all("#heat-events > *").map(e => e.words), ["Today", "9:15am Switched off. 6am Switched on."]);
+    check("what the page says of it does not speak of heating asked for", /^It says when it is switched on, not when it is heating\. This device records a reading only when it changes/.test(f.text("#heat-help")), f.text("#heat-help"));
+    // A radiator says both, and goes by its heating: it is switched on all winter.
+    const both = await own(2, { history: b => { const h = history(b); h.series.hvacoperationmode = [{ t: at(0) - 60, v: 1 }]; return h; } }), alone = await own(2);
+    checkEq("a radiator that says both is shown by its heating", [both, alone].map(p => [p.text("#heat-key"), p.one("#heat-call").getAttribute("aria-label"), p.text("#heat-help"), p.text("#heat-events")]).map(String)[0], [alone].map(p => String([p.text("#heat-key"), p.one("#heat-call").getAttribute("aria-label"), p.text("#heat-help"), p.text("#heat-events")]))[0]);
+});
+
+await part("A timetable of one figure", async () => {
+    const one = HOUSE(); one.find(d => d.id === 1).states.timetableData = week([[0, 16]]);
+    checkIs("it is there all day, and not since then", (await own(1, { devices: one })).text("#z-plan"), "Timetable Every day All day 16°");
 });
 
 await part("Other radiators", async () => {

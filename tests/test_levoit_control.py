@@ -517,6 +517,13 @@ def test_energy_without_a_plug_is_not_an_error(monkeypatch):
     assert energy(p, {"deviceId": 4100}) == (200, {"ok": True, "plug": None})
 
 
+def test_energy_of_one_whose_plug_is_gone_is_not_an_error(monkeypatch):
+    for named in ("999999", "Air Purifier Plug", None):       # deleted, not a number, blank
+        p = energy_rig(monkeypatch)
+        load_plugin_module().indigo.devices[4100].globalProps = {LEVOIT: {"powerPlug": named}}
+        assert energy(p, {"deviceId": 4100}) == (200, {"ok": True, "plug": None}), named
+
+
 def test_energy_without_prices_gives_kwh_only(monkeypatch):
     p = energy_rig(monkeypatch, kwhs=[0.0705], rates=[None])
     _, body = energy(p, {"deviceId": 4100})
