@@ -4,13 +4,13 @@
 # Description: This repository is public. Nothing in it may carry a real
 #              address, hostname or e-mail from any one house: every 192.168
 #              address must be a documentation one (the .1 and .2 subnets),
-#              every *.indigodomo.net or *.ts.net host an obvious example, and
+#              every Tailscale address 100.64.x.x or 100.101.102.103, every *.indigodomo.net or *.ts.net host an obvious example, and
 #              every e-mail an example.com one. The test names no real value —
 #              it cannot, it is published too — so it refuses by SHAPE and
 #              reports file:line for anything it will not accept.
 # Author:      CliveS & Claude Fable 5.1
 # Date:        10-09-2026
-# Version:     1.1
+# Version:     1.2
 
 import re
 import subprocess
@@ -68,6 +68,17 @@ def test_every_192_168_address_is_a_documentation_one():
             if a == 192 and b == 168 and c not in (1, 2):
                 bad.append(f"{where}: {m.group(0)}")
     assert not bad, "real-looking LAN addresses (use 192.168.1.x / 192.168.2.x):\n" + "\n".join(bad)
+
+
+def test_every_tailscale_address_is_a_made_up_one():
+    # 100.64.0.0/10 is what Tailscale hands out, one to each machine for good.
+    bad = []
+    for where, line in lines():
+        for m in IPV4.finditer(line):
+            a, b = int(m.group(1)), int(m.group(2))
+            if a == 100 and 64 < b <= 127 and m.group(0) != "100.101.102.103":
+                bad.append(f"{where}: {m.group(0)}")
+    assert not bad, "addresses that a real tailnet may have handed out (use 100.64.0.x):\n" + "\n".join(bad)
 
 
 def test_every_reflector_and_tailscale_host_is_an_example():

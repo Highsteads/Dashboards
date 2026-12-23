@@ -1,6 +1,6 @@
 /*
  * Filename:    flow-popups.js
- * Description: What the Flow page's SigenStor and GRID pop-ups say (3.67.0).
+ * Description: What the Flow page's battery and grid windows say (3.67.0).
  *              Pure: SigenEnergyManager's status in, a list of plain-English
  *              lines out, so the node test can drive every sentence. The page
  *              (flow.html) only draws them.
@@ -14,8 +14,9 @@
  *              the battery at sunrise from the plan, and "not known yet" when
  *              only a sum without tonight's charge says it would run low);
  *              22-12-2026 (1.3, Octopus bookings by DashCalc.savingSessions,
- *              the rule Home and Energy use)
- * Version:     1.3
+ *              the rule Home and Energy use); 22-12-2026 (1.4, the packs by
+ *              the rule Energy uses, a grid event and a storm in its words)
+ * Version:     1.4
  */
 (function (root) {
   'use strict';
@@ -88,6 +89,8 @@
     return 'about ' + m + ' minutes';
   }
   function quoted(s) { return '"' + String(s) + '"'; }
+  /* "19:00-20:00" -> "7pm to 8pm", as the Energy page writes it. */
+  function eventTimes(s) { return root.EnergyWords ? root.EnergyWords.times(s) : String(s); }
   /* How far ahead the Grid pop-up lists Octopus events, as Energy's list does. */
   var EVENTS_AHEAD_MS = 8 * 24 * 3600 * 1000;
 
@@ -149,7 +152,7 @@
     return { key: 'dawn', tone: dec.dawn_viable === false ? 'warn' : '', text: text };
   }
 
-  /* ---- SigenStor ------------------------------------------------------ */
+  /* ---- the battery ---------------------------------------------------- */
   function batteryView(status, nowMs) {
     var s = status || {};
     var bat = s.battery || {}, dec = s.decision || {}, home = s.home || {}, day = s.today_summary || {};
@@ -192,15 +195,17 @@
     // Health
     var soh = num(bat.soh_pct), tmin = num(bat.temp_min_c), tmax = num(bat.temp_max_c);
     var bal = (bat.pack_balance || {}).verdict, packs = num(bat.pack_count);
-    var health = [];
+    var health = [], balTone = '';
     if (soh !== null) health.push('Health ' + Math.round(soh) + '%' + (soh >= 90 ? ', as good as new' : soh >= 80 ? ', normal wear' : ', worn'));
     if (tmin !== null && tmax !== null) {
       var t = 'cells between ' + Math.round(tmin) + ' and ' + Math.round(tmax) + ' degrees';
+      var said = bal && root.DashCalc ? root.DashCalc.packBalanceText(bat.pack_balance) : null;
       if (bal === 'even') t += (packs ? ', all ' + (packs === 4 ? 'four' : packs) + ' packs evenly matched' : ', packs evenly matched');
-      else if (bal) t += ', packs ' + quoted(bal);
+      else if (said) { t += ', one' + said.text.slice(3).replace('°C', ' degrees'); balTone = said.tone; }
+      else if (bal && bal !== 'one_hot' && bal !== 'one_cold') { t += ', packs ' + quoted(bal); balTone = 'warn'; }
       health.push(t);
     }
-    if (health.length) lines.push({ key: 'health', tone: bal && bal !== 'even' ? 'warn' : '', text: health.join('; ') + '.' });
+    if (health.length) lines.push({ key: 'health', tone: balTone, text: health.join('; ') + '.' });
 
     // Today
     var ch = num(day.battery_charge_kwh), dis = num(day.battery_discharge_kwh);
@@ -214,15 +219,15 @@
       // SigenEnergyManager: export resumes early at the SOC floor, or once
       // today's solar can refill that reserve on its own.
       lines.push({ key: 'lockout', tone: 'warn',
-                   text: 'After the recent power cut, export is held off for a while as a precaution' +
+                   text: 'After the recent power cut, selling is held off for a while as a precaution' +
                          (floor !== null ? ', until the battery reaches ' + Math.round(floor) + '% or the day\'s solar can refill it' : '') + '.' });
     }
-    if (vpp.active) lines.push({ key: 'vpp', text: 'Exporting for the VPP' + (vpp.event_str ? ': ' + vpp.event_str : '') + '.' });
+    if (vpp.active) lines.push({ key: 'vpp', text: 'A grid event is on, and Axle has the battery' + (vpp.event_str ? ', ' + eventTimes(vpp.event_str) : '') + '.' });
     if (storm.level && storm.level !== 'none' && storm.level !== 'clear') {
       var release = num(storm.export_release_pct);
       lines.push({ key: 'storm', tone: 'warn',
-                   text: 'Storm warning (' + quoted(storm.level) + '): charge is being kept back in case the power goes' +
-                         (storm.export_suppressed ? (release !== null ? ', with no export below ' + Math.round(release) + '%' : ', with export held off') : '') + '.' });
+                   text: 'Storm watch, ' + storm.level + ': charge is being kept back in case the power goes' +
+                         (storm.export_suppressed ? (release !== null ? ', and nothing is sold below ' + Math.round(release) + '%' : ', and nothing is sold') : '') + '.' });
     }
     return { title: headline, sub: sub, lines: lines,
              links: [{ href: 'energy.html', text: 'Battery and plan on the Energy page' }] };
@@ -280,7 +285,7 @@
     return h < 1.5 ? 'about an hour' : 'about ' + round(h, h < 10 ? 1 : 0) + ' hours';
   }
 
-  /* ---- GRID ----------------------------------------------------------- */
+  /* ---- the grid ------------------------------------------------------- */
   function gridView(status, nowMs) {
     var s = status || {};
     var grid = s.grid || {}, tariff = s.tariff || {}, econ = (s.economics || {}).today || {};

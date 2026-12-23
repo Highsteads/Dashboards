@@ -22,7 +22,7 @@
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <meta name="indigo-page-name" content="Recordings">
     <meta name="indigo-page-icon" content="camera">
     <meta name="indigo-page-description" content="Play back what the cameras recorded">
@@ -30,196 +30,109 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#5856d6">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
-    <title>Recordings &middot; Dashboards</title>
+    <title>Recordings · Dashboards</title>
 <link rel="stylesheet" href="dashboards-theme.css">
+<link rel="stylesheet" href="dashboards-blocks.css">
 <style>
-:root {
-    --hero-grad: linear-gradient(160deg, rgba(245,166,35,0.07), rgba(88,86,214,0.04) 55%, rgba(255,255,255,0));
-}
-@media (prefers-color-scheme: dark){
-  :root {
-    --hero-grad: linear-gradient(160deg, rgba(255,179,64,0.12), rgba(125,122,255,0.06) 55%, rgba(0,0,0,0));
-}
-}
 *{box-sizing:border-box;margin:0;padding:0}
+/* put() keeps the reader's place when a list grows */
+html{-webkit-text-size-adjust:100%;overflow-anchor:none}
 html,body{overflow-x:hidden;width:100%;max-width:100vw}
 body{
-  background:var(--bg);color:var(--text);
-  font-family:var(--font-ui);
-  font-size:14px;min-height:100vh;-webkit-overflow-scrolling:touch;
-  padding-top:max(80px, calc(72px + env(safe-area-inset-top)));
+  background:var(--bg);color:var(--text);font-family:var(--font-ui);font-size:var(--t-body);
+  min-height:100vh;-webkit-overflow-scrolling:touch;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
 }
-@keyframes live-pulse{0%,100%{opacity:1}50%{opacity:.35}}
 
-.main{padding:16px;display:flex;flex-direction:column;gap:12px;max-width:940px;margin:0 auto}
+/* --cx is the card's own padding at the sides, so a row can reach its edges */
+.main{display:flex;flex-direction:column;gap:12px;--cx:20px}
+@media (max-width:699px),(pointer:coarse){.main{--cx:16px}}
 .main > *{min-width:0}
-.sec-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--text-secondary);margin:14px 4px 0}
-.card{
-  background:var(--card-bg);border:1px solid var(--border-soft);
-  border-radius: var(--r-xl);padding:18px;box-shadow:var(--shadow);
-  animation:card-in .4s ease-out both;
-}
-@keyframes card-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-.card h2{font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.7px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.card h2 .pill{font-weight:500;text-transform:none;letter-spacing:0;color:var(--text-muted);font-variant-numeric:tabular-nums}
-.muted{color:var(--text-muted)}
-.good{color:var(--on-color)}.warn{color:var(--warn)}.bad{color:var(--bad)}
-
-/* verdict hero */
-.hero{background:var(--card-bg);background-image:var(--hero-grad)}
-.hero-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.hero-icon{font-size:34px;line-height:1}
-.hero-verdict{font-size:24px;font-weight:800;letter-spacing:-.02em}
-.hero-sub{font-size:12.5px;color:var(--text-secondary);margin-top:2px}
-.hero-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:6px 11px;border-radius: var(--r-md);
-  background:var(--card-bg-alt);border:1px solid var(--border-soft);color:var(--text);font-variant-numeric:tabular-nums}
-.chip.good{background:rgba(52,199,89,.14);border-color:rgba(52,199,89,.25);color:var(--on-color)}
-.chip.warn{background:rgba(255,149,0,.14);border-color:rgba(255,149,0,.25);color:var(--warn)}
-.chip.bad{background:rgba(255,69,58,.14);border-color:rgba(255,69,58,.25);color:var(--bad)}
-
-/* gauges */
-.strip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-@media(max-width:720px){.strip{grid-template-columns:repeat(2,1fr)}}
-.strip.strip-two{grid-template-columns:repeat(2,1fr)}
-.gauge{background:var(--card-bg);border:1px solid var(--border-soft);border-radius: var(--r-lg);padding:14px 16px;box-shadow:var(--shadow)}
-.gauge-lab{font-size:10.5px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.6px}
-.gauge-big{font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:4px;letter-spacing:-.02em}
-.gauge-sub{font-size:11.5px;color:var(--text-muted);margin-top:2px}
-.gauge .bar{margin-top:8px}
-.gauge.warn .gauge-big{color:var(--warn)}
-.gauge.bad .gauge-big{color:var(--bad)}
-
-/* meters / kv */
-.meter{margin-bottom:14px}
-.meter:last-child{margin-bottom:0}
-.bar{height:8px;border-radius:5px;background:var(--track);overflow:hidden}
-.bar-fill{height:100%;border-radius:5px;transition:width .4s ease}
-.kv{display:flex;justify-content:space-between;font-size:12.5px;padding:5px 0;color:var(--text-secondary);border-top:1px solid var(--border-soft)}
-.kv:first-child{border-top:0}
-.kv b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
-.badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius: var(--r-sm)}
-.badge.good{background:rgba(52,199,89,.16);color:var(--on-color)}
-.badge.warn{background:rgba(255,149,0,.16);color:var(--warn)}
-.badge.bad{background:rgba(255,69,58,.16);color:var(--bad)}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:720px){.grid2{grid-template-columns:1fr}}
-.empty{font-size:12.5px;color:var(--text-muted);padding:4px 0}
-
-table.ptable{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
-table.ptable th,table.ptable td{text-align:right;padding:7px 6px;border-bottom:1px solid var(--border-soft)}
-table.ptable th:first-child,table.ptable td:first-child{text-align:left}
-table.ptable th{font-size:11px;color:var(--text-secondary);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
-table.ptable tr:last-child td{border-bottom:none}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--off-color);margin-right:6px;vertical-align:middle}
-.dot.on{background:var(--on-color)}.dot.off{background:var(--bad)}
-
-details{margin-top:8px}
-summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent)}
-.note{font-size:11px;color:var(--text-muted);margin-top:10px;line-height:1.5}
-.loading{text-align:center;padding:60px 20px;color:var(--text-secondary)}
-.spinner{width:24px;height:24px;border:3px solid var(--off-color);border-top-color:var(--accent);
+#setup:empty,.daynav [hidden],.seen-filter:empty{display:none}
+.card h2{margin-bottom:12px;display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.card h2 .pill{font-size:var(--t-small);font-weight:400;color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.empty{color:var(--text-2);padding:4px 0}
+#look-again{margin-top:12px}
+.note{font-size:var(--t-small);color:var(--text-2);margin-top:12px;line-height:1.5}
+.loading{text-align:center;padding:48px 20px;color:var(--text-2)}
+.spinner{width:24px;height:24px;border:3px solid var(--trough);border-top-color:var(--accent);
   border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
 @keyframes spin{to{transform:rotate(360deg)}}
 
-/* Safari / a11y polish */
-html{-webkit-text-size-adjust:100%}
-body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
-@supports (min-height:100dvh){body{min-height:100dvh}}
-a,button,input,select,textarea{-webkit-tap-highlight-color:transparent}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media (prefers-reduced-motion: reduce){
-  *,*::before,*::after{transition-duration:.01ms !important;animation-duration:.01ms !important;scroll-behavior:auto !important}
-}
-@media(max-width:480px){
-  .main{padding:10px;gap:10px}
-  .card{padding:14px}
-  .gauge-big{font-size:22px}
-  .hero-verdict{font-size:20px}
-}
-
-h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;opacity:.85}
-
-/* ── the status line says when it has stopped ────────────────────────────────
-   A page that has rendered once could never report that it had stopped: the
-   error handler only speaks when #content is EMPTY, so a dead poll left
-   plausible-looking readings on screen with nothing but a quietly frozen clock
-   to say so. Neither CliveS nor I could settle it from what was visible. The
-   dot goes amber and stops pulsing, and the line says how long it has been. */
-.topbar-status.stale{color:var(--warn);font-weight:600}
-.topbar-status.stale .ts::before{color:var(--warn);animation:none}
-
-/* ── why this page does not flash ────────────────────────────────────────────
-   The house `.card` carries `animation:card-in .4s ease-out both` — a fade-up
-   meant as a FIRST-PAINT flourish. These pages replace the whole of #content on
-   every 30-second poll, which recreates every card and replays it, so the
-   entire page faded up from transparent twice a minute. That is the flashing.
-   It runs once now and never again. */
-.card{animation:none}
-#content.first-paint .card{animation:card-in .4s ease-out both}
-
-/* ── Recordings (3.93.0) ───────────────────────────────────────────────── */
-.cams{display:flex;flex-wrap:wrap;gap:8px}
-.cam-chip{font:inherit;font-size:13px;font-weight:600;padding:8px 12px;border-radius:var(--r-md);cursor:pointer;
-  background:var(--card-bg-alt);border:1px solid var(--border-soft);color:var(--text)}
-.cam-chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#fff)}
-.daynav{display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap}
-.daynav .day{font-size:16px;font-weight:700;flex:1;min-width:150px;text-align:center}
-.navb{font:inherit;font-size:13px;font-weight:600;padding:8px 12px;border-radius:var(--r-md);cursor:pointer;
-  background:var(--card-bg-alt);border:1px solid var(--border-soft);color:var(--text)}
-.navb:disabled{opacity:.35;cursor:default}
-.goto{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px;color:var(--text-secondary);flex-wrap:wrap}
-.goto input{font:inherit;font-size:14px;padding:6px 8px;border-radius:var(--r-sm);border:1px solid var(--border-soft);
-  background:var(--card-bg-alt);color:var(--text)}
-.goto-msg{font-size:12.5px}
-.player{display:none}
-.player.on{display:block}
-.player video{width:100%;max-height:70vh;background:#000;border-radius:var(--r-lg);display:block}
-.player .cap{font-size:13px;color:var(--text-secondary);margin-top:8px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
-.player .cap b{color:var(--text)}
-.player .perr{color:var(--bad);font-size:13px;margin-top:6px}
-.clips{display:flex;flex-direction:column;gap:6px}
-.clip{font:inherit;display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;
-  padding:11px 12px;border-radius:var(--r-md);cursor:pointer;background:var(--card-bg-alt);
-  border:1px solid var(--border-soft);color:var(--text);font-variant-numeric:tabular-nums}
-.clip.playing{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
-.clip-time{font-weight:700;font-size:14px}
-.clip-len{font-size:12.5px;color:var(--text-secondary);display:inline-flex;align-items:center;gap:6px}
-.rec-dot{width:8px;height:8px;border-radius:50%;background:var(--bad);animation:live-pulse 1.6s ease-in-out infinite}
-.gap{font-size:12.5px;color:var(--warn);padding:4px 12px}
-.clip-time{display:flex;flex-direction:column;gap:2px}
-.clip-seen{font-weight:500;font-size:12px;color:var(--text-secondary)}
-.seen-filter{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
-.seen-filter:empty{display:none}
-.seen{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow-y:auto}
-.seen-row{font:inherit;display:flex;align-items:center;gap:12px;width:100%;text-align:left;cursor:pointer;
-  padding:9px 12px;border-radius:var(--r-md);background:var(--card-bg-alt);border:1px solid var(--border-soft);color:var(--text)}
-.seen-row:disabled{cursor:default;opacity:.55}
-.seen-time{font-weight:700;font-size:14px;min-width:64px;font-variant-numeric:tabular-nums}
-.seen-what{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;flex:1;flex-wrap:wrap}
-.seen-more{font-size:12px;color:var(--text-secondary)}
-.seen-none{font-size:12px;color:var(--text-muted)}
+/* ── which camera, which day, which time ── */
+.cams,.seen-filter{display:flex;flex-wrap:wrap;gap:8px}
+.seen-filter{margin-bottom:12px}
+.cam-chip{font:inherit;padding:0 14px;cursor:pointer}
+.cam-chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.daynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.daynav .step{width:44px;padding:0;justify-content:center;flex:none}
+#next [data-icon]{transform:scaleX(-1)}
+.daynav .day{flex:1;min-width:0;padding-left:4px;font-weight:600;line-height:1.3;text-wrap:balance}
+.daynav button:disabled{color:var(--text-2);background:none;cursor:default}
+.goto{display:flex;align-items:center;gap:8px 12px;margin-top:16px;color:var(--text-2);flex-wrap:wrap}
+.goto input{font:inherit;padding:0 10px;border-radius:var(--r-control);border:1px solid var(--edge);background:var(--card);color:var(--text)}
+:where(.goto input){min-height:36px}
+.goto-msg{font-size:var(--t-small)}
 .goto[hidden]{display:none}
-.seen-cam{font-weight:600;font-size:13.5px;min-width:96px}
-@media(max-width:420px){.seen-cam{min-width:0}}
-.seen-from{font-size:12.5px;color:var(--warn);padding:2px 2px 4px}
-.seen-dot{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none}
-.kind-vehicle .seen-dot{background:var(--warn)}
-.kind-doorbell .seen-dot{background:var(--on-color)}
-@media (prefers-reduced-motion: reduce){.rec-dot{animation:none}}
+
+/* ── the player ── */
+.player{display:none;scroll-margin-top:calc(16px + env(safe-area-inset-top, 0px))}
+.player.on{display:block}
+.player video{width:100%;max-height:70vh;aspect-ratio:auto 16/9;background:var(--picture-bg);border-radius:var(--r-control);display:block}
+.player .cap{color:var(--text-2);margin-top:10px;display:flex;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.player .cap b{color:var(--text)}
+.player .perr{color:var(--bad)}
+.player .perr:not(:empty){margin-top:8px}
+
+/* ── the two lists: a row plays its recording, and the page scrolls (F-137) ── */
+.seen,.clips{margin:0 calc(-1 * var(--cx))}
+.seen > .empty,.clips > .empty{padding:4px var(--cx)}
+.seen-row,.clip{font:inherit;display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:8px var(--cx);
+  text-align:left;cursor:pointer;background:none;border:0;border-top:1px solid var(--line);color:var(--text);font-variant-numeric:tabular-nums}
+.seen-row:first-child,.clip:first-child{border-top:0}
+.seen-row:disabled{cursor:default;color:var(--text-2)}
+.clip.playing{background:var(--tint)}
+@media (hover:hover){.clip:not(.playing):hover,.seen-row:not(:disabled):hover{background:var(--inset)}}
+.seen-row:focus-visible,.clip:focus-visible{outline-offset:-2px}
+.seen-time{flex:none;width:68px}
+.seen-txt,.clip-time{flex:1;min-width:0}
+.seen-txt{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px}
+.seen-cam{font-weight:600;min-width:124px}
+.seen-what{display:inline-flex;flex-wrap:wrap;align-items:center;gap:0 8px}
+.seen-more,.seen-none,.clip-seen,.clip-len{font-size:var(--t-small);color:var(--text-2)}
+.seen-none,.clip-len{flex:none}
+.kind-icon,.go{flex:none;display:inline-flex;color:var(--text-2)}
+.kind-icon .dsh-icon{width:18px;height:18px}
+.go .dsh-icon{width:16px;height:16px;transform:scaleX(-1)}
+@media (max-width:699px),(pointer:coarse){.goto input{font-size:var(--t-title)}}      /* under 16 px an iPhone zooms the page in to type (F-184) */
+@media (max-width:699px){
+  .goto label{flex-basis:100%}
+  .seen-cam{min-width:0}
+  .seen-more{flex-basis:100%}
+  .seen-what:first-child + .seen-more{padding-left:26px}      /* under the word, not its icon */
+}
+.clip-time{font-weight:600}
+.clip-seen{display:block;font-weight:400}
+.clip-len{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.rec-dot{width:8px;height:8px;border-radius:50%;background:var(--good)}
+.gap,.seen-from{font-size:var(--t-small);color:var(--warn);padding:8px var(--cx);border-top:1px solid var(--line)}
+.seen-from{border-top:0}
+.seen-from + .seen-row{border-top:1px solid var(--line)}
 </style>
 <link rel="stylesheet" href="dashboards-chrome.css">
+<link rel="stylesheet" href="dashboards-bridge.css">
 </head>
-<body>
+<body class="dn-narrow">
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
 <header class="topbar">
-    <div class="hdr-left">
-        <a class="nav-btn" href="cameras.html" id="back">&larr; Cameras</a>
-    </div>
+    <div class="hdr-left"></div>
     <div class="hdr-center">
-        <h1><span data-icon="camera"></span> Recordings</h1>
-        <span class="topbar-status" id="freshness" data-live><span class="ts">Updated <span id="ts">&#8212;</span></span> <span class="live-cadence"></span></span>
+        <h1>Recordings</h1>
+        <span class="topbar-status" id="freshness" data-live></span>
     </div>
     <div class="hdr-right"></div>
 </header>
@@ -230,15 +143,15 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
     <h2>Camera</h2>
     <div class="cams" id="cams" role="group" aria-label="Camera"></div>
     <div class="daynav">
-      <button type="button" class="navb" id="prev" aria-label="The day before">&larr;</button>
+      <button type="button" class="nav-btn step" id="prev" aria-label="The day before"><span data-icon="back"></span></button>
+      <button type="button" class="nav-btn step" id="next" aria-label="The day after"><span data-icon="back"></span></button>
       <span class="day" id="day" aria-live="polite">&#8212;</span>
-      <button type="button" class="navb" id="next" aria-label="The day after">&rarr;</button>
-      <button type="button" class="navb" id="today">Today</button>
+      <button type="button" class="nav-btn" id="today" hidden>Today</button>
     </div>
     <form class="goto" id="goto">
       <label for="goto-time">Go to a time</label>
       <input type="time" id="goto-time" required>
-      <button type="submit" class="navb">Play from there</button>
+      <button type="submit" class="nav-btn">Play from there</button>
       <span class="goto-msg" id="goto-msg" aria-live="polite"></span>
     </form>
   </section>
@@ -260,7 +173,6 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
   </section>
 </main>
 
-<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-auth.js"></script>
 <script src="dashboards-ui.js"></script>
 <script src="dashboards-gate.js"></script>
@@ -320,30 +232,53 @@ function noteAnswer(r) {
 }
 function every() { return host === ALL; }
 function camName(h) { return (cameras.find(c => c.host === h) || {}).name || h; }
+/* Write a part of the page again: only when it has changed, and without moving
+   the reader. Today's lists are asked for every minute, so the button the
+   keyboard is on keeps it, and the row at the top of the screen stays there
+   when a new one arrives above it (Safari does neither by itself). With the
+   whole list above the screen, what is below it stays. */
+const written = {};
+const nameOf = b => JSON.stringify(Object.assign({}, b.dataset));       // camera and all
+function put(id, html) {
+    if (written[id] === html) return;
+    written[id] = html;
+    const box = $(id), before = box.getBoundingClientRect();
+    const find = name => name && [...box.querySelectorAll("button")].find(b => nameOf(b) === name);
+    const above = before.top < 0;
+    const row = above && [...box.querySelectorAll("button")].find(b => b.getBoundingClientRect().bottom > 0);
+    const top = row && nameOf(row), was = row ? row.getBoundingClientRect().top : before.bottom;
+    const key = box.contains(document.activeElement) && nameOf(document.activeElement);
+    box.innerHTML = html;
+    const held = find(key), same = find(top);
+    if (held) held.focus({ preventScroll: true });
+    if (above && (same || !row)) window.scrollBy(0, same ? same.getBoundingClientRect().top - was : box.getBoundingClientRect().bottom - was);
+}
+/* The frame's own "Live" and "Cameras" lead to the camera shown here. */
+function tieLive() {
+    const to = "cameras.html" + (host && !every() ? "?camera=" + encodeURIComponent(host) : "");
+    document.querySelectorAll('#dash-nav a[href^="cameras.html"], .dn-row a[href^="cameras.html"]')
+        .forEach(a => a.setAttribute("href", to));
+}
+document.addEventListener("DOMContentLoaded", tieLive);      // the row under the title is built then
 
 function today() { return RV.houseAt(nowMs()).ymd; }
-function setTs() {
-    // The house's clock, as every time on this page.
-    const now = nowMs(), a = RV.houseAt(now), p = n => String(n).padStart(2, "0");
-    $("ts").textContent = p(Math.floor(a.min / 60)) + ":" + p(a.min % 60) + ":" + p(Math.floor(now / 1000) % 60);
-}
 function keepAddress() {
     const q = new URLSearchParams();
     if (host) q.set("camera", host);
     if (dayYmd && dayYmd !== today()) q.set("date", dayYmd);
     history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : ""));
-    $("back").href = "cameras.html" + (host && !every() ? "?camera=" + encodeURIComponent(host) : "");
+    tieLive();
 }
 function setupCard(title, text) {
     $("setup").innerHTML = `<section class="card"><h2>${RV.esc(title)}</h2><div class="empty">${text}</div></section>`;
 }
 
 function drawCameras() {
-    $("cams").innerHTML = (allWorks
+    put("cams", (allWorks
         ? `<button type="button" class="cam-chip" data-host="${ALL}" aria-pressed="${every()}">All cameras</button>` : "") +
         cameras.map(c =>
         `<button type="button" class="cam-chip" data-host="${RV.esc(c.host)}" aria-pressed="${c.host === host}">${RV.esc(c.name)}</button>`
-    ).join("");
+    ).join(""));
 }
 let oldestByHost = {};               // the oldest recording kept, from each day's answer
 function oldestYmd() {
@@ -354,10 +289,14 @@ function drawDay() {
     const t = today(), old = oldestYmd();
     $("day").textContent = RV.dayWords(dayYmd, t);
     $("next").disabled = dayYmd >= t;
-    $("today").disabled = dayYmd === t;
+    // the button goes on today, so a keyboard on it moves to the one beside it
+    if (dayYmd === t && document.activeElement === $("today")) $("prev").focus();
+    $("today").hidden = dayYmd === t;
     $("prev").disabled = every()
         ? !!(day && day.all && day.detectionsFrom && day.detectionsFrom >= day.dayStart)
         : !!old && dayYmd <= old;
+    $("seen-title").textContent = every() ? "Seen by every camera" : "Seen by the camera";
+    $("seen-who").textContent = every() ? "Each camera's" : "The camera's";
 }
 function drawSeen() {
     // A read that failed is said (review 16-12-2026); only "nothing records
@@ -365,23 +304,8 @@ function drawSeen() {
     if (!day || (!day.detections && day.detectionsWhy !== "unreadable")) { $("seen-card").hidden = true; return; }
     if (seenKind !== "all" && !RV.kindsSeen(day.detections).includes(seenKind)) seenKind = "all";
     $("seen-card").hidden = false;
-    $("seen-title").textContent = every() ? "Seen by every camera" : "Seen by the camera";
-    $("seen-who").textContent = every() ? "Each camera's" : "The camera's";
-    $("seen-filter").innerHTML = RV.filterHtml(day, seenKind);
-    // A refresh keeps the reader's place: the row at the top of the view stays
-    // there even when a new sighting arrives above it.
-    const list = $("seen");
-    let anchor = null, delta = 0;
-    if (list.scrollTop > 0) {
-        anchor = [...list.querySelectorAll(".seen-row")].find(r => r.offsetTop + r.offsetHeight > list.scrollTop);
-        if (anchor) {
-            delta = anchor.offsetTop - list.scrollTop;
-            anchor = `.seen-row[data-at="${anchor.dataset.at}"]` + (anchor.dataset.host ? `[data-host="${CSS.escape(anchor.dataset.host)}"]` : "");
-        }
-    }
-    list.innerHTML = RV.seenHtml(day, seenKind, nowSec(), Object.fromEntries(cameras.map(c => [c.host, c.name])));
-    const again = anchor && list.querySelector(anchor);
-    list.scrollTop = again ? again.offsetTop - delta : 0;
+    put("seen-filter", RV.filterHtml(day, seenKind));
+    put("seen", RV.seenHtml(day, seenKind, nowSec(), Object.fromEntries(cameras.map(c => [c.host, c.name]))));
     $("seen-count").textContent = day.detections ? RV.seenCount(day, seenKind) : "";
 }
 function drawList() {
@@ -389,7 +313,7 @@ function drawList() {
     $("goto").hidden = every();          // a time needs one camera
     if (!day || every()) { $("list-card").hidden = true; return; }
     $("list-card").hidden = false;
-    $("clips").innerHTML = RV.listHtml(day, playing && playing.id, nowSec(), stale());
+    put("clips", RV.listHtml(day, playing && playing.id, nowSec(), stale()));
     const n = (day.clips || []).length;
     $("count").textContent = n === 1 ? "1 recording" : n + " recordings";
 }
@@ -405,15 +329,15 @@ async function loadDay(opts) {
     const mine = ++asking;
     lastAsked = Date.now();
     if (!opts.quiet) followToday = dayYmd === today();
-    if (!opts.quiet) { day = null; seenKind = "all"; $("seen").scrollTop = 0; $("seen-card").hidden = true; }
+    if (!opts.quiet) { day = null; seenKind = "all"; $("seen-card").hidden = true; }
     if (!opts.quiet && every()) { $("list-card").hidden = true; $("goto").hidden = true; }
-    if (!opts.quiet && !every()) { $("clips").innerHTML = '<div class="empty">Reading the Synology&#8230;</div>'; $("list-card").hidden = false; }
+    if (!opts.quiet && !every()) { put("clips", '<div class="empty">Reading the Synology&#8230;</div>'); $("count").textContent = ""; $("list-card").hidden = false; }
     drawCameras(); drawDay(); keepAddress();
     try {
         const r = await ask(every() ? { all: true, date: dayYmd } : { host, date: dayYmd }, () => {
             if (opts.quiet || mine !== asking) return;
-            if (every()) { $("seen-card").hidden = false; $("seen").innerHTML = '<div class="empty">Waiting for the history&#8230;</div>'; }
-            else $("clips").innerHTML = '<div class="empty">Waiting for the Synology to answer&#8230;</div>';
+            if (every()) { $("seen-card").hidden = false; put("seen", '<div class="empty">Waiting for the history&#8230; It can take up to 45 seconds.</div>'); }
+            else put("clips", '<div class="empty">Waiting for the Synology to answer&#8230; It can take up to 45 seconds.</div>');
         });
         if (mine !== asking) return;
         if (!r.ok) throw { body: r };
@@ -436,23 +360,23 @@ async function loadDay(opts) {
             day = r;
             drawDay();
             $("seen-card").hidden = false;
-            $("seen-title").textContent = "Seen by every camera";
-            $("seen-filter").innerHTML = "";
-            $("seen").innerHTML = '<div class="empty">The sightings could not be read just now. They will be tried again in a minute.</div>';
+            put("seen-filter", "");
+            put("seen", '<div class="empty">The sightings could not be read just now. They will be tried again in a minute.</div>');
             $("seen-count").textContent = "";
-            setTs();
             return;
         }
         day = r;
         if (r.oldest) oldestByHost[host] = r.oldest;
         drawDay();
         drawList();
-        setTs();
         if (opts.at != null) playAt(opts.at);
         if (opts.seenAt != null) {
             const hit = RV.detectionStart(day.clips, opts.seenAt, nowSec());
             if (hit) play(hit.clip, hit.offset);
-            else $("goto-msg").textContent = RV.nothingWords(day, camName(host), true);
+            else {
+                $("goto-msg").textContent = RV.nothingWords(day, camName(host), true);
+                $("goto").scrollIntoView({ block: "nearest" });      // the row pressed was far below it
+            }
         }
     } catch (e) {
         if (mine !== asking) return;
@@ -465,12 +389,13 @@ async function loadDay(opts) {
         console.error("[Recordings] list failed:", e);
         if (every()) {
             $("seen-card").hidden = false;
-            $("seen").innerHTML = `<div class="empty">${RV.esc(RV.failure(e))}</div>`;
+            put("seen-filter", "");
+            put("seen", `<div class="empty">${RV.esc(RV.failure(e))} It will be asked again in a minute.</div>`);
             $("seen-count").textContent = "";
             return;
         }
         $("list-card").hidden = false;
-        $("clips").innerHTML = `<div class="empty">${RV.esc(RV.failure(e))}</div>`;
+        put("clips", `<div class="empty">${RV.esc(RV.failure(e))} It will be asked again in a minute.</div>`);
         $("count").textContent = "";
     }
 }
@@ -497,7 +422,9 @@ function play(clip, offset, again) {
     video.src = RV.streamUrl(clip.src, location, CAMCFG);
     video.play().catch(() => {});        // a phone may want a tap first; the controls are there
     drawList();
-    if (!again) $("player").scrollIntoView({ behavior: "smooth", block: "start" });
+    // no glide for a reader who has asked for less motion (F-208)
+    const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!again) $("player").scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
 }
 function playAt(sec) {
     const hit = day && RV.clipAt(day.clips, sec, nowSec());
@@ -573,7 +500,6 @@ $("seen-filter").addEventListener("click", e => {
     const b = e.target.closest("[data-kind]");
     if (!b) return;
     seenKind = b.dataset.kind;
-    $("seen").scrollTop = 0;
     drawSeen();
 });
 $("prev").addEventListener("click", () => { dayYmd = RV.shiftDay(dayYmd, -1); stopPlayer(); loadDay(); });
@@ -597,7 +523,7 @@ function stopPlayer() {
    16-12-2026): a page opened from an alert link during a blip used to stay
    on "Not reading" for good. */
 function failedStart(text) {
-    setupCard("Not reading", RV.esc(text) + " Trying again in half a minute.");
+    setupCard("The recordings could not be read", RV.esc(text) + " Trying again in half a minute.");
     clearTimeout(retryTimer);
     retryTimer = setTimeout(() => start(), RETRY_MS);
 }
@@ -607,7 +533,7 @@ async function start(opts) {
     let r;
     try {
         r = await ask(opts.refresh ? { refresh: true } : {}, () => {
-            $("setup").innerHTML = '<div class="loading"><div class="spinner"></div><p>Waiting for the Synology to answer&#8230;</p></div>';
+            $("setup").innerHTML = '<div class="loading"><div class="spinner"></div><p>Waiting for the Synology to answer&#8230;<br>It can take up to 45 seconds.</p></div>';
         });
     } catch (e) {
         failedStart(RV.failure(e));
@@ -626,7 +552,7 @@ async function start(opts) {
     if (!cameras.length) {
         setupCard("No recordings", "The Synology has no recordings for any of the dashboards' cameras, or its user may not see them. " +
             "Check the user's privilege profile in Surveillance Station, then look again. " +
-            '<button type="button" class="navb" id="look-again">Look again</button>');
+            '<button type="button" class="nav-btn" id="look-again">Look again</button>');
         $("look-again").addEventListener("click", () => start({ refresh: true }));
         return;
     }
@@ -680,7 +606,6 @@ setInterval(() => {
 
 start();
 </script>
-<script src="dashboards-icons.js"></script>
 <script src="a11y.js"></script>
 <script src="standalone-nav.js"></script>
 </body>

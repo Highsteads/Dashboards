@@ -71,6 +71,9 @@ globalThis.DashIcons = { svg: ICON };
 const require_ = createRequire(import.meta.url);
 require_(path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
                    "Resources", "static", "pages", "energy-calc.js"));
+// The page says its times through EnergyWords, so the real one is loaded.
+require_(path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
+                   "Resources", "static", "pages", "energy-words.js"));
 // The page's esc() delegates to DashUI.esc (v3.25.0), so the real shared
 // module is loaded too, for the same reason.
 require_(path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
@@ -98,9 +101,15 @@ const HEALTHY = { flags: { modbus_connected: true, import_active: false } };
 reset();
 updateAlerts({ ...HEALTHY, vpp: { state: "announced", event_str: "19:00-20:00" } });
 check("VPP announced renders an <svg> ELEMENT", bar.innerHTML.includes("<svg"), bar.innerHTML.slice(0, 80));
+{
+    const announced = bar.innerHTML;
+    updateAlerts({ ...HEALTHY, vpp: { state: "pre_charging", event_str: "19:00-20:00" } });
+    check("the half hour before it starts keeps the same line", bar.innerHTML === announced, bar.innerHTML.slice(0, 120));
+    updateAlerts({ ...HEALTHY, vpp: { state: "announced", event_str: "19:00-20:00" } });
+}
 check("VPP announced does NOT escape the icon", !bar.innerHTML.includes("&lt;svg"), bar.innerHTML.slice(0, 80));
-check("VPP announced keeps its wording", bar.innerHTML.includes("VPP event announced"));
-check("VPP announced shows the window", bar.innerHTML.includes("19:00-20:00"));
+check("VPP announced says a grid event is coming", bar.innerHTML.includes("Grid event coming"));
+check("VPP announced shows the window as a person says it", bar.innerHTML.includes("7pm to 8pm") && !/\d\d:\d\d/.test(bar.innerHTML));
 check("bar is not written via textContent", bar.textContent === "", `textContent=${JSON.stringify(bar.textContent)}`);
 check("VPP alone is not styled as a warning", bar.className === "");
 
@@ -108,7 +117,7 @@ check("VPP alone is not styled as a warning", bar.className === "");
 reset();
 updateAlerts({ ...HEALTHY, vpp: { active: true, state: "active", event_str: "19:00-20:00" } });
 check("VPP active renders an <svg> ELEMENT", bar.innerHTML.includes("<svg"));
-check("VPP active keeps its wording", bar.innerHTML.includes("VPP EVENT ACTIVE"));
+check("VPP active says the event is on now", bar.innerHTML.includes("Grid event on now"));
 check("VPP active alone is amber, line and bar", bar.innerHTML.includes("ab-warn") && bar.className === "warn");
 
 // 3. Storm + Modbus still drive the warn class.
@@ -121,10 +130,10 @@ updateAlerts({ flags: { modbus_connected: false } });
 check("modbus loss tints the bar as a fault", bar.className === "bad");
 check("modbus loss line is red", bar.innerHTML.includes('class="ab-msg ab-bad"'));
 
-// 4. An icon-less message still renders (the grid-charging branch passes '').
+// 4. A line in the calm tone, with its icon.
 reset();
 updateAlerts({ flags: { modbus_connected: true, import_active: true } });
-check("icon-less message still renders", bar.innerHTML.includes("Charging from grid"));
+check("charging from the grid is said, calmly", bar.innerHTML.includes("Charging from the grid") && bar.className === "");
 
 // 5. INJECTION: API text must be escaped. event_str comes straight off the
 //    Axle payload, so it is not ours to trust.

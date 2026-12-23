@@ -51,10 +51,10 @@ ctx.LINK = "home";
 check("home", f("cam2", {}) === C.POLL_MS);
 check("a degraded tile is slow whatever the link", f("cam1", { autoDegraded: true }) === C.DEGRADED_POLL_MS);
 
-// Both the poller and the chip go through it: no second hand-written ladder.
+// Both the poller and the tile's words go through it: no second hand-written ladder.
 const ladders = (src.match(/LINK === "home" \? POLL_MS/g) || []).length;
 check("no second copy of the ladder (only stillPeriodFor and the footer's own)", ladders <= 2);
-check("the chip uses it", /const stillPeriod = stillPeriodFor\(host, st\)/.test(src));
+check("the words on a tile use it", /stillWords\(st, stillPeriodFor\(host, st\)\)/.test(src));
 check("the poller uses it", /const period = stillPeriodFor\(host, st\)/.test(src));
 
 done();

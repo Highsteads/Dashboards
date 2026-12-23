@@ -45,7 +45,7 @@ console.log("Flow: only meters that can be believed");
 console.log("\nFlow: the page says when it has stopped updating");
 {
     const flow = read("flow.html");
-    check("the status bar is a live bar", /<span class="topbar-status" data-live>Updated <span id="ts">—<\/span><span class="live-cadence"><\/span><\/span>/.test(flow));
+    check("the status bar is a live bar", /<span class="topbar-status" data-live><\/span>/.test(flow));
     check("it is marked only when a reading arrives", /const _liveness = DashUI\.liveness\(\{ staleAfterMs: 30000 \}\);/.test(flow)
           && (flow.split("_liveness.mark()").length - 1) === 1 && /say\(""\);\s*_liveness\.mark\(\);\s*feed\(\);/.test(flow));
     check("a reading that stops coming is said, not only the first failure", /No new reading from SigenEnergyManager/.test(flow));

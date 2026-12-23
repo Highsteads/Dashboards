@@ -27,8 +27,8 @@ const box = {
     console, Date, Promise, Math, JSON, String, Number, parseFloat, parseInt, isFinite, isNaN,
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
     clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
-    document: { getElementById: id => els[id] || null, createElement: () => ({ style: {} }),
-                head: { appendChild() {} }, querySelectorAll: () => [] },
+    document: { getElementById: id => els[id] || null, createElement: () => ({ style: {}, setAttribute() {}, removeAttribute() {}, appendChild() {}, remove() {}, querySelector: () => null, classList: classes([]) }),
+                head: { appendChild() {} }, querySelectorAll: () => drawn },
     DashUI: { esc: s => String(s == null ? "" : s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), ago: () => "5m", deg },
     DashIcons: { svg: n => `<svg data-n="${n}"></svg>` },
 };
@@ -36,8 +36,24 @@ box.window = box; box.globalThis = box;
 vm.createContext(box);
 vm.runInContext(read("dashboards-action.js"), box);
 vm.runInContext(read("dashboards-controls.js"), box);
+const NOTE = box.DashAction.note;          // the real one: the tests below put their own in its place
+/* A row or tile as the shared press finds it: by its key, in the document. */
+const drawn = [];
+const host = (key, inner) => { const el = Object.assign({ getAttribute: a => (a === "data-dsh-act-key" ? key : null), dataset: {}, style: {}, appendChild() {},
+    classList: classes([]), querySelector: () => null }, inner); drawn.push(el); return el; };
+function classes(list) { const cls = new Set(list); return { cls, contains: c => cls.has(c), add: (...c) => c.forEach(x => cls.add(x)), remove: (...c) => c.forEach(x => cls.delete(x)),
+    toggle: (c, f) => { const on = f === undefined ? !cls.has(c) : f; if (on) cls.add(c); else cls.delete(c); return on; } }; }
+/* A switch in its row, as room.html and active.html draw one. */
+function mkSwitch(id, checked) {
+    const box = { classList: classes([]) }, el = { dataset: { id: String(id) }, checked, disabled: false, closest: () => box, box };
+    host("device:" + id, { querySelector: s => (s === ".toggle input" ? el : null) });
+    return el;
+}
+const mkTile = (id, on) => { const st = { textContent: on ? "On" : "Off" }, list = classes(on ? ["on"] : []);
+    return host("device:" + id, { isConnected: true, st, cls: list.cls, classList: list, querySelector: s => (s === ".fav-state" ? st : null) }); };
 const T = box.DashTile;
-const flush = async () => { while (timers.length) { const t = timers.shift(); await t.fn(); } await new Promise(r => setImmediate(r)); };
+const settle = () => new Promise(r => setImmediate(r));
+const flush = async () => { await settle(); while (timers.length) { const t = timers.shift(); await t.fn(); await settle(); } };
 
 console.log("\none on/off rule");
 checkEq("true", T.isOn(true), true);
@@ -55,21 +71,58 @@ console.log("\na toggle is confirmed from the device");
     box.DashAction.note = (k, ph, txt) => notes.push([k, ph, txt]);
     let deviceOn = false;
     T.bind({ turnOn: async () => {}, turnOff: async () => {}, getDevice: async () => ({ onState: deviceOn }) });
-    const el = { dataset: { id: "7" }, checked: true, disabled: false };
-    await T.toggle(el);
-    check("the switch is held while it sends", el.disabled === true);
-    await flush();
+    const waiting = e => e.box.classList.contains("waiting");
+    const el = mkSwitch(7, true);
+    let p = T.toggle(el);
+    check("the switch is red while it sends", waiting(el) && el.checked === true);
+    check("and keeps the keyboard's place", el.disabled === false);
+    await flush(); await p;
     check("the device did not follow, so the switch goes back", el.checked === false);
     check("and says so on the tile", notes.some(n => n[0] === "device:7" && n[1] === "timeout"));
-    check("and is usable again", el.disabled === false);
+    check("and is no longer red", !waiting(el));
     notes.length = 0; deviceOn = true;
-    const el2 = { dataset: { id: "8" }, checked: true, disabled: false };
-    await T.toggle(el2); await flush();
-    check("a device that did follow is left alone", el2.checked === true && !notes.length);
+    const el2 = mkSwitch(8, true);
+    p = T.toggle(el2); await flush(); await p;
+    check("a device that did follow is left alone", el2.checked === true && !waiting(el2) && !notes.length);
     T.bind({ turnOn: async () => { throw new Error("no"); }, turnOff: async () => { throw new Error("no"); }, getDevice: async () => ({}) });
-    const el3 = { dataset: { id: "9" }, checked: true, disabled: false };
-    await T.toggle(el3); await flush();
-    check("a failed send puts the switch back at once", el3.checked === false);
+    const el3 = mkSwitch(9, true);
+    p = T.toggle(el3); await settle();
+    check("a failed send puts the switch back at once", el3.checked === false && !waiting(el3) && timers.length === 0);
+    await p;
+    check("and says so", notes.some(n => n[0] === "device:9" && n[1] === "error"));
+}
+
+console.log("\na pressed switch is red until the device shows it, through a redraw and a second press (3.109.0)");
+{
+    const waiting = e => e.box.classList.contains("waiting"), sent = [];
+    let onNow = false;
+    T.bind({ turnOn: async id => { sent.push(["on", id]); }, turnOff: async id => { sent.push(["off", id]); }, getDevice: async () => ({ onState: onNow }) });
+    const row = mkSwitch(41, true);
+    const p = T.toggle(row);
+    await settle();
+    check("accepted, and still red: the lamp has not moved yet", waiting(row));
+    // The page draws itself again from a list that has the lamp off.
+    drawn.pop();
+    const fresh = mkSwitch(41, false);
+    box.DashAction.repaint();
+    check("the new row is red too, and says what was asked", waiting(fresh) && fresh.checked === true);
+    fresh.checked = false;                                       // a second press: the browser turns it over first
+    await T.toggle(fresh);
+    checkEq("pressed again meanwhile, nothing more is sent", [sent, fresh.checked], [[["on", 41]], true]);
+    onNow = true;
+    await flush(); await p;
+    check("red ends when the lamp shows it", !waiting(fresh) && fresh.checked === true);
+    const other = mkSwitch(42, false);
+    box.DashAction.repaint();
+    check("no other row is touched", !waiting(other));
+    const p2 = T.toggle(Object.assign(fresh, { checked: false })); onNow = false;
+    await flush(); await p2;
+    checkEq("and then it takes a press as before", [sent.length, fresh.checked], [2, false]);
+    let looks = 0;
+    T.bind({ turnOn: async () => {}, turnOff: async () => {}, getDevice: async () => { looks++; throw new Error("offline"); } });
+    const mute = mkSwitch(43, true), notes = []; box.DashAction.note = (k, ph) => notes.push(ph);
+    const p3 = T.toggle(mute); await flush(); await p3;
+    check("a reading that cannot be had is no verdict, and it is not asked for ever", mute.checked === true && !notes.length && looks >= 4 && looks <= 15, looks + " " + notes);
 }
 
 console.log("\nthe heating zone");
@@ -92,7 +145,7 @@ console.log("\nthe heating zone");
     check("the name the page asked for", /zone-name">Hall</.test(html));
     check("the details button when asked", /openDeviceDetails\(5\)/.test(html));
     check("humidity, valve and last heard in the meta line",
-          /55% RH/.test(html) && /valve 30%/.test(html) && /heard 5m/.test(html));
+          /55% humidity/.test(html) && /Valve 30%/.test(html) && /Heard 5m/.test(html));
     check("the tile carries the key a note lands on", /data-dsh-act-key="device:5"/.test(html));
     check("the buttons call the shared bump", /DashTile\.zone\.bump\(5, 1\)/.test(html));
     check("no setpoint, no buttons", /setpoint-btn"[^>]*disabled/.test(Z.render(trv({}, { setpointHeat: null }))));
@@ -169,6 +222,20 @@ console.log("\na slow controller reply is not a refusal");
     await flush();
     check("and the newer target is the one confirmed",/Confirmed at 14/.test(T.zone._notices[91]));
 
+    // 22-12-2026: down one, then up one while the first is still on its way.
+    // The page looked at what the radiator had, 20, and sent nothing: 19 stood.
+    const both=[];
+    T.bind({setHeatSetpoint:async(id,v)=>{both.push(v);},getDevice:async()=>({setpointHeat:20})});
+    els['sp-96']={dataset:{sp:'20'},textContent:'20.0°'};
+    await T.zone.bump(96,-1); await timers.shift().fn();          // 19 leaves
+    await T.zone.bump(96,1); await flush();
+    checkEq("down, then up while the first is on its way: both are sent",both,[19,20]);
+    await T.zone.bump(96,-1); await T.zone.bump(96,1); await flush();
+    checkEq("down and up again before anything has left: nothing is",both.length,2);
+    T.bind({setHeatSetpoint:async()=>{throw new Error('Network error: signal is aborted without reason');},getDevice:async()=>({setpointHeat:20})});
+    await T.zone.bump(96,-1); await flush();
+    checkEq("no answer is said in words",T.zone._notices[96],"No answer from the house, so it may not have been set.");
+
     // v3.71.4: a zone whose gateway is offline is told so at once, and nothing is sent.
     const gone=[];
     T.bind({setHeatSetpoint:async(id,v)=>{gone.push(v);},getDevice:async()=>({setpointHeat:12})});
@@ -201,8 +268,8 @@ console.log("\na room held by hand says until when (v3.72.0)");
     Z.setHolds([{ id: 21, room: "En Suite", until: soon / 1000 }, { id: 22, room: "Bathroom", until: null },
                 { id: 23, room: "Over", until: (Date.now() - 1000) / 1000 }, { id: "x", until: 5 }, null]);
     const zone = id => Z.render({ id, name: "Room", states: { temperatureInput1: 18, setpointHeat: 22 } });
-    check("the tile says until when", zone(21).includes('<span class="zone-hold">set by hand, held until ' + Z.clockWords(soon) + '</span>'));
-    check("a permanent one says so without a time", zone(22).includes("set by hand, held until it is changed"));
+    check("the tile says until when", zone(21).includes('<span class="zone-hold">Set by hand, held until ' + Z.clockWords(soon) + '</span>'));
+    check("a permanent one says so without a time", zone(22).includes("Set by hand, held until it is changed"));
     check("a hold that has run out says nothing", !/zone-hold/.test(zone(23)));
     check("a room that is not held says nothing", !/zone-hold/.test(zone(24)));
     check("no value dump", !/[|=]\s*\d/.test(Z.holdText(21)));
@@ -216,34 +283,57 @@ console.log("\na device tile pressed on the hub (v3.41.0)");
 {
     const notes = [];
     box.DashAction.note = (k, ph, txt) => notes.push([k, ph, txt]);
-    const mkTile = on => { const st = { textContent: on ? "On" : "Off" }; const cls = new Set(on ? ["on"] : []);
-        return { isConnected: true, st, classList: { contains: c => cls.has(c), add: c => cls.add(c), remove: c => cls.delete(c),
-                 toggle: (c, f) => (f === undefined ? (cls.has(c) ? cls.delete(c) : cls.add(c)) : (f ? cls.add(c) : cls.delete(c))) },
-                 querySelector: () => st, cls }; };
     let reported = true;
     const api = { turnOn: async () => {}, turnOff: async () => {}, getDevice: async () => ({ onState: reported }) };
-    const t = mkTile(false);
+    const t = mkTile(5, false);
     const p = T.pressDevice(t, 5, { api, key: "device:5" });
     check("busy while it sends", t.cls.has("busy"));
-    await p;
-    check("flips at once", t.cls.has("on") && t.st.textContent === "On");
+    checkEq("and pressed again meanwhile it does nothing", await T.pressDevice(t, 5, { api, key: "device:5" }), false);
+    check("the lamp shows it: the tile turns", await p && t.cls.has("on") && t.st.textContent === "On");
     check("and is no longer busy", !t.cls.has("busy"));
     await flush();
     check("a device that followed is left alone", t.cls.has("on") && !notes.length, JSON.stringify(notes) + " " + [...t.cls]);
     reported = false;
-    const t2 = mkTile(false);
-    await T.pressDevice(t2, 6, { api, key: "device:6" });
+    const t2 = mkTile(6, false);
+    const p2 = T.pressDevice(t2, 6, { api, key: "device:6" });
+    await settle();
+    check("a lamp that has not moved yet is not said to be on", t2.cls.has("busy") && !t2.cls.has("on") && t2.st.textContent === "Off");
+    const again = Object.assign(mkTile(6, false), {});
+    box.DashAction.repaint();
+    check("a tile drawn again meanwhile is red as well", again.cls.has("busy"));
     await flush();
-    check("a device that did not follow is put back", !t2.cls.has("on") && t2.st.textContent === "Off");
+    checkEq("a device that did not follow is put back", [await p2, t2.cls.has("on"), t2.st.textContent, again.cls.has("busy")], [false, false, "Off", false]);
     check("and says so", notes.some(n => n[0] === "device:6" && n[1] === "timeout"));
     notes.length = 0;
-    const t3 = mkTile(true);
+    const t3 = mkTile(7, true);
     const ok = await T.pressDevice(t3, 7, { api: { turnOff: async () => { throw Object.assign(new Error("offline"), { status: 0 }); } }, key: "device:7" });
     check("a failed send changes nothing", ok === false && t3.cls.has("on"));
     check("and names the failure", notes.some(n => n[0] === "device:7" && n[1] === "error" && /offline/.test(n[2])));
     notes.length = 0;
-    await T.pressDevice(mkTile(true), 8, { api: { turnOff: async () => { throw Object.assign(new Error("x"), { status: 401 }); } } });
-    check("an auth failure is left to the page", !notes.length);
+    const turnedDown = async (id, message, more) => { notes.length = 0; await T.pressDevice(mkTile(id, true), id, { api: { turnOff: async () => { throw Object.assign(new Error(message), more); } } }); return notes.map(n => n[1]); };
+    checkEq("a key the house refuses is said, at every press", [await turnedDown(8, "Auth failed", { status: 401 }), await turnedDown(8, "Auth failed", { status: 403, body: { error: "read only" } })], [["error"], ["error"]]);
+    checkEq("a guest has had the alert, and is not told twice", await turnedDown(8, "Guest access is read-only", { status: 403 }), []);
+    box.DashUI = { isReflectorRefusal: e => e.reason === "reflector_blocked" };
+    checkEq("nor is what the reflector may not do, which the page's own bar says", await turnedDown(8, "Auth failed", { status: 403, reason: "reflector_blocked" }), []);
+    checkEq("but a wrong key is", await turnedDown(8, "Auth failed", { status: 401, reason: "" }), ["error"]);
+}
+
+console.log("\nwhy it failed, in words");
+{
+    const box = { console }; box.window = box; vm.createContext(box); vm.runInContext(read("dashboards-action.js"), box);
+    checkEq("no number that means nothing to the reader, and the house's own words where it gives them",
+            ["Network error: Failed to fetch", "HTTP 500", "Auth failed", "Incorrect PIN"].map(m => box.DashAction.why(new Error(m))),
+            ["no answer from the house", "the house could not do it", "the house refused this browser\u2019s key", "Incorrect PIN"]);
+}
+
+console.log("\nwhat was said of the last press is not in the way of the next");
+{
+    const act = read("dashboards-action.js"), blocks = read("dashboards-blocks.css");
+    check("'Set' and 'Sent' lie over a whole card and take no press meant for what is under them", act.includes("'.dsh-act-done .dsh-act-veil{pointer-events:none}'"));
+    check("the switch on a card stands above 'Failed' and 'No confirmation', and their words beside it (F-113, test_action_watch.mjs has the tap)",
+          act.includes("':is(.dsh-act-error,.dsh-act-timeout) .toggle{position:relative;z-index:3}'") && /:has\(\.toggle\) \.dsh-act-veil\{',\s*'justify-content:flex-start;padding:8px 80px 8px 16px/.test(act));
+    check("a tile that is on and pressed has its words in the pressed colour, not its own",
+          /\.d-tile\.on\.busy \.d-state,\.d-tile\.on\.busy \.d-ring\{color:var\(--on-waiting\)/.test(blocks));
 }
 
 console.log("\na press sends the state asked for, never a toggle");
@@ -255,14 +345,8 @@ console.log("\na press sends the state asked for, never a toggle");
     const api = { turnOn: async id => { sent.push(["on", id]); }, turnOff: async id => { sent.push(["off", id]); },
                   toggle: async id => { sent.push(["toggle", id]); }, getDevice: async () => ({}) };
     T.bind(api);
-    await T.toggle({ dataset: { id: "3" }, checked: true, disabled: false });
-    await T.toggle({ dataset: { id: "4" }, checked: false, disabled: false });
-    const mk = on => { const cls = new Set(on ? ["on"] : []);
-        return { isConnected: true, classList: { contains: c => cls.has(c), add: c => cls.add(c), remove: c => cls.delete(c),
-                 toggle: (c, f) => (f ? cls.add(c) : cls.delete(c)) }, querySelector: () => null }; };
-    await T.pressDevice(mk(false), 5, { api });
-    await T.pressDevice(mk(true), 6, { api });
-    await flush();
+    const all = [T.toggle(mkSwitch(3, true)), T.toggle(mkSwitch(4, false)), T.pressDevice(mkTile(15, false), 5, { api }), T.pressDevice(mkTile(16, true), 6, { api })];
+    await flush(); await Promise.all(all);
     checkEq("switch on -> turnOn, switch off -> turnOff, tile off -> turnOn, tile on -> turnOff",
             sent, [["on", 3], ["off", 4], ["on", 5], ["off", 6]]);
 }
@@ -280,6 +364,45 @@ console.log("\nreachability and the unknown reason");
     checkEq("disabled", T.unknownReason({ enabled: false }), "disabled");
     checkEq("error", T.unknownReason({ enabled: true, errorState: "comm" }), "error");
     checkEq("live", T.unknownReason({ enabled: true, errorState: "" }), "");
+}
+
+console.log("\nseveral devices behind one press, and the press itself (3.109.0)");
+{
+    const notes = [], A = box.DashAction, note = A.note, on = { 21: false, 22: true, 23: false };
+    A.note = (k, ph, txt) => notes.push([k, ph, txt]);
+    const api = { turnOn: async () => {}, turnOff: async () => {}, getDevice: async id => (id in on ? { onState: on[id] } : {}) };
+    const ask = async (ids, want, bad) => { notes.length = 0; const p = T.allShown(api, "room:lights", ids, want, bad); await flush(); await p; return notes.slice(); };
+    checkEq("all went off: nothing to say", await ask([21, 23], false, 0), []);
+    checkEq("one stayed on: how many went off", await ask([21, 22, 23], false, 0), [["room:lights", "timeout", "2 of 3 went off"]]);
+    checkEq("how many came on", await ask([21, 22], true, 0), [["room:lights", "timeout", "1 of 2 came on"]]);
+    checkEq("one that gave no reading is not counted", await ask([21, 99], false, 0), []);
+    checkEq("a failed send has been said already, and its words stay", await ask([21, 22], false, 1), []);
+
+    let sent = 0, go;
+    const first = T.hold("room:lights", undefined, () => { sent++; return new Promise(r => { go = r; }); });
+    await settle();
+    await T.hold("room:lights", undefined, () => { sent++; });
+    checkEq("All off pressed twice is sent once", sent, 1);
+    go(); await first;
+    await T.hold("room:lights", undefined, () => { sent++; });
+    checkEq("and when it has ended it goes again", sent, 2);
+
+    notes.length = 0;
+    const lamp = mkTile(99, false), p = T.pressDevice(lamp, 99, { api, key: "device:99" });
+    await flush();
+    checkEq("no reading is no verdict: the tile as asked for, and nothing said", [await p, lamp.cls.has("on"), notes.length], [true, true, 0]);
+
+    // What was said of the last press goes; what is still running does not.
+    A.note = NOTE; A.reset();
+    const said = host("device:31", {}), runs = host("device:32", {});
+    A.note("device:31", "error", "Failed");
+    let answer; A.run({ key: "device:32", spec: { sendingText: "Sending" }, exec: () => new Promise(r => { answer = r; }) });
+    await settle();
+    check("one failed and one is on its way", said.classList.contains("dsh-act-error") && runs.classList.contains("dsh-act-sending"), [...said.classList.cls, "|", ...runs.classList.cls].join(" "));
+    A.forget("device:31"); A.forget("device:32");
+    check("pressed again: the failure goes, the one on its way stays", !said.classList.contains("dsh-act-error") && runs.classList.contains("dsh-act-sending"), [...said.classList.cls, "|", ...runs.classList.cls].join(" "));
+    if (answer) answer({});
+    await settle(); A.reset(); A.note = note;
 }
 
 console.log("\none memory of each door (v3.41.0)");
@@ -311,7 +434,14 @@ for (const page of ["room.html", "active.html", "heating.html"]) {
     for (const page of ["room.html", "heating.html", "active.html", "ecowitt.html"]) {
         const style = (read(page).match(/<style>([\s\S]*?)<\/style>/) || ["", ""])[1];
         check(`${page} no longer defines .toggle or .zone itself`, !/^\s*\.(toggle|zone) \{/m.test(style));
+        check(`${page} leaves a radiator's shape to the stylesheet`, !/\.(zone-flame|cur-temp|temps|setpoint-val)\b|\.zone > |\.setpoint \{[^}]*(background|padding|grid-column)/.test(style));
     }
+    // F-128: 5 px beside, above or below plus or minus opened the radiator's own page.
+    check("a press that just misses plus or minus lands on nothing: their row lies over the tile's link",
+          /\.zone \.setpoint, \.zone \.setpoint-btn, \.zone \.info-btn \{ position: relative; z-index: 1; \}/.test(css)
+          && /\.zone \.setpoint::before \{ content: ""; position: absolute; inset: -8px; \}/.test(css));
+    check("on a phone what it reads and what it is set to stand on one line",
+          /@media \(max-width: 699px\) \{[^@]*\.zone \{ display: grid;[^}]*\}[^@]*\.zone > \.temps \{ grid-column: 1; \}[^@]*\.zone > \.setpoint \{ grid-column: 2;/.test(css));
 }
 check("the room page's own three-state reader is gone", !/_threeState/.test(read("room.html")));
 {
@@ -321,8 +451,9 @@ check("the room page's own three-state reader is gone", !/_threeState/.test(read
           && hub.includes('<script src="dashboards-controls.js">'));
     check("the hub's favourite press is the shared one", hub.includes("DashTile.pressDevice(tile, id,"));
     check("no page keeps its own door memory", !/_doorLast/.test(hub) && !/_doorLast/.test(read("room.html")));
-    check("a reading tile is not a button", /<div class="fav-tile fav-reading[^>]{0,60}role="group"/.test(hub)
-          && !/<button class="fav-tile fav-reading"/.test(hub));
+    // favTile() draws every tile (3.109.0): a reading is asked for as a div
+    // that is a group, never the default button.
+    check("a reading tile is not a button", /favTile\(\{ tag: "div",[^\n]*cls: `fav-reading[\s\S]{0,250}role="group"/.test(hub));
 }
 check("no page tests on/off with === true any more",
       ["room.html", "active.html"].every(p => !/onState === true/.test(read(p))));
@@ -335,14 +466,14 @@ console.log("\na brightness change is confirmed from the device");
     box.DashAction.note = (k, ph, txt) => notes.push([k, ph, txt]);
     let level = 40;
     T.bind({ setBrightness: async (id, v) => { level = v; }, getDevice: async () => ({ brightness: level }) });
-    const el = { dataset: { id: "21" }, value: "70", style: {} };
+    const el = { dataset: { id: "21" }, value: "70", style: { set: {}, setProperty(k, v) { this.set[k] = v; } } };
     T.slideCommit(el); await flush2();
     check("a lamp that follows is left alone", el.value === "70" && notes.length === 0, JSON.stringify(notes));
 
     T.bind({ setBrightness: async () => {}, getDevice: async () => ({ brightness: 40 }) });
     el.value = "80";
     T.slideCommit(el); await flush2();
-    check("a lamp that did not move puts the slider back", el.value === "40", el.value);
+    checkEq("a lamp that did not move puts the slider back, and its lit part with it", [el.value, el.style.set["--v"], "background" in el.style], ["40", "40%", false]);
     check("and says so", notes.length === 1 && notes[0][0] === "device:21" && /40%/.test(notes[0][2]), JSON.stringify(notes));
 
     notes.length = 0;
@@ -357,11 +488,32 @@ console.log("\na brightness change is confirmed from the device");
     check("a failed send is noted, not swallowed", notes.length === 1 && notes[0][1] === "error"
           && /network down/.test(notes[0][2]), JSON.stringify(notes));
 
+    checkEq("and the knob goes back to where the lamp is", [el.value, el.style.set["--v"]], ["0", "0%"]);
+
     notes.length = 0;
     const e401 = Object.assign(new Error("auth"), { status: 401 });
     T.bind({ setBrightness: async () => { throw e401; }, getDevice: async () => ({}) });
     T.slideCommit(el); await flush2();
-    check("an auth failure is left to the page", notes.length === 0);
+    checkEq("a refused key is said there too", notes.map(n => n[1]), ["error"]);
+}
+
+console.log("\na finger that lands on a slider and scrolls the page");
+{
+    const on = {}, sent = [];
+    const win = { document: { addEventListener: (t, f) => { on[t] = f; }, getElementById: () => null }, setTimeout: f => { f(); return 0; }, clearTimeout() {} };
+    win.window = win;
+    vm.createContext(win);
+    vm.runInContext(read("dashboards-controls.js"), win);
+    win.DashTile.bind({ setBrightness: async (id, v) => { sent.push([id, v]); }, getDevice: async () => ({ brightness: 60 }) });
+    const el = { type: "range", dataset: { id: "4" }, value: "0", style: { set: {}, setProperty(k, v) { this.set[k] = v; } } };
+    on.pointerdown({ target: el }); el.value = "48"; win.DashTile.slide(el);       // the browser moves the knob under the finger
+    on.pointercancel({ target: el });                                             // and then takes the finger for the scroll
+    win.DashTile.slideCommit(el); await flush();
+    checkEq("the lamp is sent nothing, and its knob is back", [sent, el.value, el.style.set["--v"]], [[], "0", "0%"]);
+    on.pointerdown({ target: el }); el.value = "60"; win.DashTile.slideCommit(el); await flush();
+    checkEq("the next press on it is sent", sent, [[4, 60]]);
+    on.pointerdown({ target: { type: "checkbox", dataset: { id: "4" } } }); on.pointercancel({}); win.DashTile.slideCommit(el); await flush();
+    checkEq("another thing's scroll does not lose it one", sent.length, 2);
 }
 
 done();

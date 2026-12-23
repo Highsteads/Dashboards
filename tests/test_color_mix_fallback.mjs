@@ -17,7 +17,7 @@ import { check, done } from "./lib/check.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
 
-for (const page of ["floorplan.html", "room.html", "cost.html", "plugs.html"]) {
+for (const page of ["floorplan.html", "room.html"]) {
     const src = fs.readFileSync(path.join(PAGES, page), "utf8");
     const re = /([a-z-]+)\s*:\s*color-mix\(/g;
     let m, n = 0;
@@ -30,7 +30,12 @@ for (const page of ["floorplan.html", "room.html", "cost.html", "plugs.html"]) {
 }
 {
     const src = fs.readFileSync(path.join(PAGES, "energy.html"), "utf8");
-    check("energy.html: the battery figure gets its plain colour before the mix",
-          /socPct\.style\.color = socCol;\s*socPct\.style\.color = 'color-mix\(/.test(src));
+    // Round two of the new look: the battery's figure is in the text colour, as
+    // every large figure is, so there is no mix there to fall back from.
+    check("energy.html: the battery figure keeps the text colour", !/socPct\.style\.color/.test(src) && !/color-mix\(/.test(src));
+    // Cost's prices are in the text colour too, and no longer a mix of blue.
+    check("cost.html: nor is there one on Cost", !/color-mix\(/.test(fs.readFileSync(path.join(PAGES, "cost.html"), "utf8")));
+    // On Plugs the column the list goes by is in heavier type, not in blue.
+    check("plugs.html: nor on Plugs", !/color-mix\(/.test(fs.readFileSync(path.join(PAGES, "plugs.html"), "utf8")));
 }
 done();

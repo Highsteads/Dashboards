@@ -6,6 +6,7 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { houseContext } from "./lib/home.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
@@ -72,17 +73,13 @@ test("the Energy headline tile and the chart's label use it too", () => {
     assert.match(html, />\$\{DashCalc\.fcKwh\(end\.kwh\)\} kWh expected<\/text>/);
 });
 
-test("the hub's card: forecast and tomorrow", () => {
-    const s = screen();
-    s.byId("solar-now");
-    new Function("window", "document", "DashCalc", "_sigen",
-        `const _ensureSolarShell = () => {};
-         ${fn(read("index.html"), "renderWeatherSolar")}
-         renderWeatherSolar();`)(
-        { DashCalc: C }, { getElementById: s.byId }, C,
-        () => ({ solar: { today_kwh: 1.59, tomorrow_kwh: 3.5 } }));
-    assert.equal(s.nodes["wx-sol-fc"].textContent, "1.6");
-    assert.equal(s.nodes["wx-sol-tmrw"].textContent, "3.5 kWh");
+// Home's forecast is on "Power now" (3.109.0); tomorrow's figure left Home
+// with the weather card (the Energy page and Battery plan carry it).
+test("Home's Power now: a small forecast is not rounded away", () => {
+    const h = houseContext(Date.now());
+    h.ctx.__ST = { solar: { today_kwh: 1.59, actual_today_kwh: 0.4 } };
+    const p = h.run("HomeView.power(__ST, null, Date.now(), { statusAtMs: Date.now() })");
+    assert.equal(p.today.forecastText, "1.6 kWh forecast");
 });
 
 console.log(`${passed} passed, ${failed} failed`);

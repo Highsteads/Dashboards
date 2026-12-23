@@ -21,8 +21,9 @@ def _rules():
         yield [x.strip() for x in sel.split(",")], body
 
 
-WANT = {"open": "--bad", "opening": "--accent", "closing": "--accent",
-        "moving": "--accent", "stuck": "--warn"}
+# Open is a pale red tile, on the move pale blue, stuck pale amber (22-12-2026).
+WANT = {"open": "--bad-tint", "opening": "--tint", "closing": "--tint",
+        "moving": "--tint", "stuck": "--warn-tint"}
 
 
 def test_every_coloured_state_paints_the_compact_frame():

@@ -17,9 +17,9 @@
 #              browser for live tiles, and a small HTTP server on port 8177
 #              for the WebRTC signalling and the bootstrap routes. Tiles that
 #              are not live poll the snapshots.
-# Author:      CliveS & Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
-# Date:        22-12-2026
-# Version:     3.108.3
+# Author:      CliveS & Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
+# Date:        23-12-2026
+# Version:     3.109.0
 #
 # Version history: docs/changelog.md (what each release does, for users) and
 # `git log` (why, for developers). The per-version engineering notes that sat
@@ -104,7 +104,7 @@ except ImportError:
 # ============================================================
 
 PLUGIN_ID         = "com.clives.indigoplugin.dashboards"
-PLUGIN_VERSION = "3.108.3"
+PLUGIN_VERSION = "3.109.0"
 
 import logging
 from dash_common import (  # noqa: E402
@@ -963,7 +963,7 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         self._owm_lon = _f(LONGITUDE) or _f(self.pluginPrefs.get("siteLongitude"))
         if not (self._owm_key and self._owm_lat is not None and self._owm_lon is not None):
             log("[Weather] Skipping — OWM key / latitude / longitude not set in "
-                "IndigoSecrets or PluginConfig; hub Weather card will use Ecowitt only.",
+                "IndigoSecrets or PluginConfig; Home's Weather card will use Ecowitt only.",
                 level="INFO")
             return
         # The thread is handed ITS OWN stop Event (v3.25.0). It used to re-read
@@ -1891,12 +1891,12 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         sem = self._sigen_available()
         chk("SigenEnergyManager", sem,
             "present — the Energy and Cost pages are shown" if sem
-            else "not installed — the Energy and Cost pages and the hub's energy cards are left out",
+            else "not installed — the Energy and Cost pages and Home's energy cards are left out",
             optional=True)
         db = self._history_db_path()
         chk("SQL Logger history", os.path.isfile(db),
             db if os.path.isfile(db)
-            else ("not found — the Timeline page, the hub's Home Insights check and the "
+            else ("not found — the History page, Home's check for anything unusual and the "
                   "Mains and Meter history need the SQL Logger plugin"),
             optional=True)
         runner, words = self._scripts_run_by()
@@ -3997,7 +3997,7 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
             f"the full value is in the Settings page's Security card)")
         log("[Guest]   Guest devices cannot switch anything: they hold no API key. They can "
             "READ every device's name and state (so who is home, and which doors are open, "
-            "are visible to them) and the camera pictures.")
+            "are visible to them) and watch the cameras live.")
         gids, gnames = self._guest_variable_allow(getattr(self, "cfg_store", None))
         if gids or gnames:
             log(f"[Guest]   Variables a guest can read: {len(gids) + len(gnames)} "

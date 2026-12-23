@@ -25,6 +25,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { houseContext } from "./lib/home.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -96,46 +97,51 @@ console.log("\nroom tiles: a disabled or errored device is not shown as live");
         document: { getElementById: () => null, createElement: () => ({ style: {} }), head: { appendChild() {} }, querySelectorAll: () => [] },
         DashUI: { esc: s => String(s == null ? "" : s), ago: () => "5m" },
         DashIcons: { svg: () => "" },
-        escapeHtml: s => String(s == null ? "" : s), prettyLightName: s => s, prettyMotionName: s => s,
+        escapeHtml: s => String(s == null ? "" : s), prettyLightName: s => s, prettyMotionName: s => s, infoMark: () => "i",
         fireSubtitle: () => null, lightSupportsColour: () => false, colorSwatchCss: () => "",
-        COLOUR_PRESETS: {}, I: () => "", formatWhen: () => "5m ago", _motionWording: () => ({ on: "Motion", off: "Clear" }),
+        COLOUR_PRESETS: {}, I: () => "", formatWhen: () => "5m ago", _motionWording: () => ({ on: "Movement", off: "No movement" }),
+        _lastUpdate: 0,
     };
     box.window = box;
     vm.createContext(box);
     vm.runInContext(read("dashboards-action.js"), box);
     vm.runInContext(read("dashboards-controls.js"), box);
-    vm.runInContext(["batteryPercent", "renderLight", "renderEnvSensor", "renderAppliance", "tileAge", "renderMotion"].map(n => extractFn(src, n)).join("\n")
+    vm.runInContext(["batteryPercent", "whyWords", "renderLight", "renderEnvSensor", "renderAppliance", "tileAge", "renderMotion"].map(n => extractFn(src, n)).join("\n")
         + "\nglobalThis.__R = { renderLight, renderEnvSensor, renderAppliance, renderMotion };", box);
     const R = box.__R;
     const light = R.renderLight({ id: 3, name: "Lamp", class: "Relay", enabled: false, onState: true, states: {} });
-    check("a disabled light does not read On", !/light-card on/.test(light) && /— · disabled/.test(light));
+    check("a disabled light does not read On", !/light-card on/.test(light) && /Disabled in Indigo/.test(light));
     check("and its switch cannot be pressed", /type="checkbox"[^>]*disabled/.test(light));
     const live = R.renderLight({ id: 4, name: "Lamp", class: "Relay", enabled: true, onState: true, states: {} });
     check("a live light still reads On with a working switch", /light-card on/.test(live) && !/type="checkbox"[^>]*disabled/.test(live));
     const env = R.renderEnvSensor({ id: 5, name: "Hall", enabled: false, states: { temperature: "19.5", humidity: "50" } });
-    check("a disabled sensor shows no old temperature", !/19\.5/.test(env) && /disabled/.test(env) && / unknown/.test(env));
+    check("a disabled sensor shows no old temperature", !/19\.5/.test(env) && /Disabled in Indigo/.test(env) && / unknown/.test(env));
     const envErr = R.renderEnvSensor({ id: 6, name: "Hall", errorState: "timeout", states: { temperature: "19.5" } });
     check("nor does one in error", !/19\.5/.test(envErr) && /error/.test(envErr));
     const app = R.renderAppliance({ label: "Washer", monitorId: 8 }, [{ id: 8, enabled: false, onState: true, states: { powerWatts: "450" } }]);
-    check("a disabled plug does not read On or its watts", !/>On</.test(app) && !/450/.test(app) && /disabled/.test(app));
+    check("a disabled plug does not read On or its watts", !/>On</.test(app) && !/450/.test(app) && /Disabled in Indigo/.test(app));
 }
 
 console.log("\nhub energy diagram: still when Sigen is not live");
 {
-    const ctx = { Date, String, isFinite, DashUI: { serverTime: v => Date.parse(v || "") } };
-    vm.createContext(ctx);
-    const src = read("index.html");
-    vm.runInContext("const SIGEN_API_STALE_MS = 120000; const SIGEN_DEVICE_STALE_MS = 15 * 60000;\n"
-        + extractFn(src, "energyFreshness") + "\nglobalThis.F = energyFreshness;", ctx);
-    const now = Date.parse("2026-09-24T12:00:00");
+    const now = Date.UTC(2026, 8, 24, 11, 0, 0);         // noon at the house, wherever this runs
+    const at = houseContext(now), ctx = { F: (dev, asked, nowMs) => { at.ctx.__d = dev; return at.run(`HomeView.energyFreshness(__d, ${asked}, ${nowMs})`); } };
     const recent = "2026-09-24 11:59:50";
     checkEq("live", ctx.F({ enabled: true, errorState: "", lastChanged: recent }, now - 5000, now), "");
     check("disabled", /disabled/.test(ctx.F({ enabled: false, lastChanged: recent }, now, now)));
     check("in error", /error/.test(ctx.F({ enabled: true, errorState: "comm", lastChanged: recent }, now, now)));
-    check("SEM not answering for over two minutes", /not answering/.test(ctx.F({ enabled: true, lastChanged: recent }, now - 180000, now)));
+    checkEq("SEM not answering for over two minutes", ctx.F({ enabled: true, lastChanged: recent }, now - 180000, now), "SigenEnergyManager is not answering");
+    // Its figures come through this plugin: when that has stopped, it is named.
+    at.ctx.window.DashGate = { reason: () => "stopped" };
+    checkEq("the Dashboards plugin stopped, and the other is not blamed", ctx.F({ enabled: true, lastChanged: recent }, now - 180000, now), "the Dashboards plugin is not answering");
+    at.ctx.window.DashGate = { reason: () => "" };
     check("readings unchanged for twenty minutes", /stopped/.test(ctx.F({ enabled: true, lastChanged: "2026-09-24 11:40:00" }, 0, now)));
-    const card = extractFn(src, "renderEnergyCard");
-    check("the diagram is fed zeros when not live", /const z = notLive \? 0 : 1/.test(card) && /pv: pv \* z/.test(card));
+    // Home's energy diagram went with the card (3.109.0); what is left says in
+    // words that its readings are not live.
+    const h = houseContext(now);
+    h.ctx.__dev = { enabled: false, lastChanged: recent, states: {} };
+    const stale = h.run("HomeView.battery(null, null, Date.now(), { device: __dev })");
+    check("Home's battery card says it is not live", stale.stale && /^Not live: .*disabled/.test(stale.line), stale.line);
 }
 
 console.log("\nmeter: the 24-hour chart survives the next poll");
@@ -160,7 +166,7 @@ console.log("\nmeter: the 24-hour chart survives the next poll");
     await box.__M.drawHistory({ meter: { sources: { watts: "power", volts: "voltage" } } });
     const again = box.__M.renderHistory(5, {});
     check("a later paint still carries the chart", /<svg data-n="3"><\/svg>/.test(again));
-    check("and the pill no longer says loading", !/loading/.test(again) && /from the logger/.test(again));
+    check("and the pill no longer says loading", !/loading/.test(again) && /from the house's records/.test(again));
     check("and the note still says what a gap in it means", /recorded\.<span id="hist-more"> A gap means/.test(again));
 }
 
@@ -175,7 +181,7 @@ console.log("\nActive: an unreachable plug is not in 'drawn now'");
     const c = code("active.html");
     check("the total sums reachable devices only", /liveOn\s*=\s*onDevices\.filter\(d => DashTile\.isReachable\(d\)\)/.test(c)
           && /totalW\s*=\s*liveOn\.reduce/.test(c));
-    check("and a row says its watts are the last it sent", /last sent/.test(c));
+    check("and a row says its watts are the last that were heard", /Not answering\.[\s\S]{0,160}when last heard/.test(c));
 }
 
 console.log("\nwiring: one auth counter, one stills location, one stale rule");
@@ -185,7 +191,7 @@ console.log("\nwiring: one auth counter, one stills location, one stale rule");
         check(`${page} no longer forgets the key on the first refusal`,
               !/onAuthFailure\(\(\)\s*=>/.test(c) && /DashUI\.authStrikes\(\)/.test(c) && /auth\.ok\(\)/.test(c));
     }
-    const hub = code("index.html");
+    const hub = code("index.html") + "\n" + code("home-view.js");
     check("the hub's counter is the shared one", /DashUI\.authStrikes\(/.test(hub) && !/_authFails/.test(hub));
     for (const page of ["index.html", "cameras.html", "room.html"]) {
         const c = code(page);

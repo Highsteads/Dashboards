@@ -102,7 +102,7 @@ class PublishMixin:
     def _sync_pages_to_public(self):
         """Mirror every .html file from the plugin bundle into
         Web Assets/public/dashboards/ so IWS serves them without auth.
-        Skips files whose mtime/size already match (cheap re-sync on startup).
+        Skips files that are the same byte for byte (cheap re-sync on startup).
         Removes stale .html files from the public dir that no longer exist in
         the bundle, so renaming a page also drops the old copy."""
         src = PAGES_SOURCE_DIR
@@ -183,9 +183,7 @@ class PublishMixin:
         mf_dst = os.path.join(dst, "manifest.json")
         if os.path.isfile(mf_src):
             try:
-                ss = os.stat(mf_src)
-                ds = os.stat(mf_dst) if os.path.exists(mf_dst) else None
-                if ds is None or ss.st_size != ds.st_size or ss.st_mtime > ds.st_mtime:
+                if not os.path.exists(mf_dst) or not filecmp.cmp(mf_src, mf_dst, shallow=False):
                     self._copy_atomic(mf_src, mf_dst)
                     self._activity(f"Synced manifest.json to {dst}")
             except Exception as exc:
@@ -459,6 +457,7 @@ class PublishMixin:
             "livePoolSize":   self._live_pool_size(store),
             "mainCameras":    list(self.main_cameras),     # ordered IPs for the index.html mosaic
             "swapOutHost":    self.swap_out_host,               # bumped to still when peeking a non-default cam
+            "homePicture":    str(store.get("homePicture") or ""),  # the picture at the top of Home: "" first main camera, "none", or a host
         }
 
         source = self._secrets_state()

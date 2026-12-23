@@ -133,12 +133,13 @@ const BACKENDS = {
     sigenergy2mqtt: { entities: SIGENERGY2MQTT_ENTITIES, homeBalance: true, pvString: (n, key) => `sensor.sigen_0_inverter_1_pv${n}_${key === 'accumulated_energy' ? 'lifetime_energy' : key}` },
 };
 // Today's energy tiles: [value element id, entities key, label, entities key whose energy adds to it].
+// Changed by Dashboards: the labels, in the words its pages use.
 const DAILY_TILES = [
-    ['dayPv', 'daily_pv_energy', 'Solar produced', 'third_party_pv_daily_energy'],
-    ['dayImport', 'daily_grid_import_energy', 'Grid imported'],
-    ['dayExport', 'daily_grid_export_energy', 'Grid exported'],
-    ['dayCharge', 'daily_battery_charge_energy', 'Battery charged'],
-    ['dayDischarge', 'daily_battery_discharge_energy', 'Battery discharged'],
+    ['dayPv', 'daily_pv_energy', 'Solar made', 'third_party_pv_daily_energy'],
+    ['dayImport', 'daily_grid_import_energy', 'Bought from the grid'],
+    ['dayExport', 'daily_grid_export_energy', 'Sold to the grid'],
+    ['dayCharge', 'daily_battery_charge_energy', 'Into the battery'],
+    ['dayDischarge', 'daily_battery_discharge_energy', 'Out of the battery'],
 ];
 
 // Lines end at each device's edge; SOLAR's and HOME's leaders join their flow lines on the house.
@@ -169,7 +170,8 @@ const LEADERS = ['M820 18 V200', 'M1110 18 V227', 'M712 498 V641', 'M1030 526 V6
 const READINGS = {
     pv: [832, 16, 'top'],
     home: [1122, 16, 'top'],
-    lower: { left: 724, columns: [724, 1030], bottom: 628, start: 563 },
+    // Changed by Dashboards: the grid's words stand as far from their line as the others' do (they began on it).
+    lower: { left: 724, columns: [724, 1042], bottom: 628, start: 563 },
     chargers: [170, 410],
 };
 
@@ -180,10 +182,12 @@ const READINGS = {
 const CHART_SERIES = [
     { key: 'pv_power', color: 'var(--c-solar)', name: 'Solar' },
     { key: 'battery_power', color: 'var(--c-battery)', name: 'Battery', negate: true },
-    { key: 'grid_import_power', color: 'var(--c-grid)', name: 'Grid' },
-    { key: 'grid_export_power', color: 'var(--c-grid)', name: 'Grid', negate: true },
-    { key: 'ac_charger_power', color: 'var(--c-ac)', name: 'EVAC', optional: true, negate: true },
-    { key: 'dc_charger_power', color: 'var(--c-dc)', name: 'EVDC', optional: true, negate: true },
+    // Changed by Dashboards: what is bought and what is sold have a colour and a place in the key each, and the
+    // chargers a name.
+    { key: 'grid_import_power', color: 'var(--c-grid)', name: 'Grid', legend: 'Bought' },
+    { key: 'grid_export_power', color: 'var(--c-sell, var(--c-grid))', name: 'Grid', legend: 'Sold', negate: true },
+    { key: 'ac_charger_power', color: 'var(--c-ac)', name: 'Car charger', optional: true, negate: true },
+    { key: 'dc_charger_power', color: 'var(--c-dc)', name: 'DC charger', optional: true, negate: true },
     { key: 'home_power', color: 'var(--c-home)', name: 'Home', negate: true },
 ];
 const PV_COLORS = [0, 1, 2, 3, 4, 5].map(i => `var(--pv${i})`);
@@ -218,18 +222,19 @@ const COMET_LAYERS = [1, .78, .56, .36, .18];
 
 // Energy statistics: sources feed consumers. A source's [extra] counter adds to its own (the third-party inverter's
 // energy to the Sigenergy solar).
+// Changed by Dashboards: the names and captions, and a colour of its own for what is sold.
 const STAT_SOURCES = [
-    { name: 'SOLAR', color: 'var(--c-solar)', key: 'stat_pv', extra: 'third_party_pv_lifetime_energy', caption: 'Solar' },
-    { name: 'BATTERY', color: 'var(--c-battery)', key: 'stat_battery_discharge', caption: 'Battery' },
-    { name: 'EVDC', color: 'var(--sk-evdc)', key: 'dc_charger_lifetime_discharged_energy', caption: 'EVDC' },
-    { name: 'GRID', color: 'var(--c-grid)', key: 'stat_grid_import', caption: 'Imported' },
+    { name: 'Solar', color: 'var(--c-solar)', key: 'stat_pv', extra: 'third_party_pv_lifetime_energy', caption: 'Solar' },
+    { name: 'Battery', color: 'var(--c-battery)', key: 'stat_battery_discharge', caption: 'Out of the battery' },
+    { name: 'Car', color: 'var(--sk-evdc)', key: 'dc_charger_lifetime_discharged_energy', caption: 'Out of the car' },
+    { name: 'Grid', color: 'var(--c-grid)', key: 'stat_grid_import', caption: 'Bought from the grid' },
 ];
 const STAT_SINKS = [
-    { name: 'BATTERY', color: 'var(--c-battery)', key: 'stat_battery_charge', caption: 'Charged' },
-    { name: 'EVDC', color: 'var(--sk-evdc)', key: 'dc_charger_lifetime_charged_energy', caption: 'EVDC Charged' },
-    { name: 'LOAD', color: 'var(--sk-load)', key: null, caption: 'Load' },
-    { name: 'EVAC', color: 'var(--sk-evac)', key: 'stat_evac_charge', caption: 'EVAC Charged' },
-    { name: 'GRID', color: 'var(--c-grid)', key: 'stat_grid_export', caption: 'Exported' },
+    { name: 'Battery', color: 'var(--c-battery)', key: 'stat_battery_charge', caption: 'Into the battery' },
+    { name: 'Car (DC)', color: 'var(--sk-evdc)', key: 'dc_charger_lifetime_charged_energy', caption: 'Into the car, DC charger' },
+    { name: 'Home', color: 'var(--sk-load)', key: null, caption: 'Used in the house' },
+    { name: 'Car', color: 'var(--sk-evac)', key: 'stat_evac_charge', caption: 'Into the car' },
+    { name: 'Grid', color: 'var(--c-sell, var(--c-grid))', key: 'stat_grid_export', caption: 'Sold to the grid' },
 ];
 // How readily each source (solar, battery, EVDC, grid) feeds each consumer (battery, EVDC, load, EVAC, export); zero
 // where a device would feed itself. Fitted so that the split reproduces the flows the Sigenergy app shows.
@@ -432,13 +437,28 @@ const statStep = (range, date, direction, zone) => {
     if (range === 'Month') return zoneDate(zone, y, m + direction, 1);
     return zoneDate(zone, y + direction, 0, 1);
 };
-const statLabel = (range, date, zone) => {
-    const [start, end] = statWindow(range, date, zone), day = d => d.toLocaleDateString('en-CA', { timeZone: zone });
-    if (range === 'Day') return day(start);
-    if (range === 'Week') return `${day(start)} – ${day(new Date(end - 1))}`;
-    if (range === 'Month') return day(start).slice(0, 7);
-    return range === 'Year' ? day(start).slice(0, 4) : 'Lifetime';
+// Changed by Dashboards: a time and a date as a person says them ("6:33pm", "Yesterday", "15 to 21 Dec", "October
+// 2025"), in place of 18:33 and 2026-12-22.
+// BEGIN PLAIN DATES
+const sayTime = (t, zone) => {
+    const { h, min } = zoneParts(t, zone);
+    if (!min && h % 12 === 0) return h ? 'noon' : 'midnight';
+    return `${h % 12 || 12}${min ? `:${String(min).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`;
 };
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const statLabel = (range, date, zone, nowMs = Date.now()) => {
+    if (range === 'Lifetime') return 'All time';
+    const [start, end] = statWindow(range, date, zone), now = zoneParts(nowMs, zone);
+    const a = zoneParts(start, zone), b = zoneParts(new Date(end - 1), zone);
+    const short = m => MONTHS[m].slice(0, 3), year = y => y === now.y ? '' : ` ${y}`;
+    if (range === 'Year') return String(a.y);
+    if (range === 'Month') return MONTHS[a.m] + year(a.y);
+    if (range === 'Week') return `${a.d}${a.m === b.m ? '' : ` ${short(a.m)}`} to ${b.d} ${short(b.m)}${year(b.y)}`;
+    const date0 = p => Date.UTC(p.y, p.m, p.d), ago = Math.round((date0(now) - date0(a)) / 864e5);
+    return ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : `${WEEKDAYS[new Date(date0(a)).getUTCDay()]} ${a.d} ${short(a.m)}${year(a.y)}`;
+};
+// END PLAIN DATES
 
 // Power given in kW, shown as W below 1 kW and MW from 1000 kW.
 const formatPower = kw => {
@@ -515,16 +535,18 @@ class SigenergyFlowCard extends HTMLElement {
     getCardSize() {
         return 12;
     }
+    // Changed by Dashboards: the words in this markup, in plain English. The chevrons (.go) and the cross are drawn,
+    // in the page's own look (flow-look.js), where there were characters. What opened Home Assistant's details window
+    // is no longer a button: there is no such window here.
     _build() {
         if (this._flowFrame) { cancelAnimationFrame(this._flowFrame); this._flowFrame = null; }
         if (!this.shadowRoot)
             this.attachShadow({
                 mode: 'open'
             });
-        const legend = [...new Map(CHART_SERIES.map(s => [s.name, s])).values()]
-            .map(s => `<span id="legend${s.name}"><i class="dot" style="background:${s.color}"></i>${s.name}</span>`).join('')
+        const legend = CHART_SERIES.map(s => `<span id="legend_${s.key}"><i class="dot" style="background:${s.color}"></i>${s.legend ?? s.name}</span>`).join('')
             + '<span id="legendForecast" hidden><i class="dash"></i>Forecast</span>';
-        const head = (id, title) => `<div class="dlg-head"><h2 id="${id}Title">${title}</h2><button title="Close" aria-label="Close">✕</button></div>`;
+        const head = (id, title) => `<div class="dlg-head"><h2 id="${id}Title">${title}</h2><button title="Close" aria-label="Close">${globalThis.DashIcons?.svg('cross', 20) ?? '✕'}</button></div>`;
         const comets = id => COMET_LAYERS.map(() => `<path class="comet" d="${FLOWS[id]}"/>`).join('');
         const flows = Object.keys(FLOWS).map(id => `<g class="flow" id="${id}"><path class="wire" d="${FLOWS[id]}"/><path class="glow" d="${FLOWS[id]}"/>${comets(id)}</g>`).join('');
         this.shadowRoot.innerHTML = `<style>
@@ -612,7 +634,7 @@ class SigenergyFlowCard extends HTMLElement {
     </style>
     <ha-card><div class="header"><div><div class="heading" id="heading"></div><div class="sub">Live power flow</div></div><div class="sub" id="stamp"></div></div>
       <div class="layout"><section class="scene" id="scene"><div class="plane" id="plane">
-        <svg viewBox="0 0 ${SCENE.width} ${SCENE.height}" preserveAspectRatio="none" aria-label="Energy flow between equipment">
+        <svg viewBox="0 0 ${SCENE.width} ${SCENE.height}" preserveAspectRatio="none" role="img" aria-label="A house with solar panels, a battery and the grid, and the power moving between them">
           <defs>
             <linearGradient id="fadeTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="fade" stop-opacity=".6"/><stop offset=".5" class="fade" stop-opacity=".35"/><stop offset="1" class="fade" stop-opacity="0"/></linearGradient>
             <linearGradient id="fadeBottom" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="fade" stop-opacity="0"/><stop offset=".45" class="fade" stop-opacity=".4"/><stop offset="1" class="fade" stop-opacity=".65"/></linearGradient>
@@ -626,57 +648,57 @@ class SigenergyFlowCard extends HTMLElement {
           ${LEADERS.map((d, i) => `<path class="leader${i >= 2 ? ' lowerLeader' : ''}" data-d="${d}" d="${d}"/>`).join('')}
           ${flows}
         </svg>
-        <div class="node weather" id="weather" hidden><button id="weatherButton" title="Show the weather forecast"><span id="weatherIcon"></span><strong id="weatherTemp"></strong></button></div>
-        <div class="node lead" style="${placeAt(READINGS.pv)}"><button id="pvButton" title="Show PV string details"><strong id="pv">—</strong><small>SOLAR ›</small></button></div>
+        <div class="node weather" id="weather" hidden><button id="weatherButton" title="Open the weather page"><span id="weatherIcon"></span><strong id="weatherTemp"></strong></button></div>
+        <div class="node lead" style="${placeAt(READINGS.pv)}"><button id="pvButton" title="Show each set of panels"><strong id="pv">—</strong><small>Solar<span class="go"></span></small></button></div>
         <div class="node lead" style="${placeAt(READINGS.home)}">${this.config.home_entities.length
-            ? `<button id="homeButton" title="Show home power usage"><strong id="home">—</strong><small>HOME ›</small></button>`
-            : `<strong id="home">—</strong><small>HOME</small>`}</div>
+            ? `<button id="homeButton" title="Show what is using power"><strong id="home">—</strong><small>Home<span class="go"></span></small></button>`
+            : `<strong id="home">—</strong><small>Home</small>`}</div>
         <div class="lower" style="${lowerStyle}">
-          <div class="node"><strong id="battery">—</strong><small>SigenStor · <button id="socButton" title="Show battery level history"><span id="soc">—</span></button></small><em id="battStatus"></em></div>
-          <div class="node"><strong id="grid">—</strong><small>GRID</small><em id="gridStatus"></em><em id="phaseMode"></em></div>
+          <div class="node"><strong id="battery">—</strong><small>Battery <button id="socButton" title="Show the battery level today"><span id="soc">—</span></button></small><em id="battStatus"></em></div>
+          <div class="node"><strong id="grid">—</strong><small>Grid</small><em id="gridStatus"></em><em id="phaseMode"></em></div>
         </div>
         <div class="sidecol" id="chargers">
-          <div class="node" id="acNode"><strong id="ac">—</strong><small>AC CHARGER</small><em id="acSoc"></em><em id="acTotal"></em></div>
-          <div class="node" id="dcNode"><button id="dcButton" title="Adjust DC charging power limit"><strong id="dc">—</strong><small>DC CHARGER<span id="dcGear"> ⚙</span></small><em id="dcSoc"></em><em id="dcLifetime" class="lifetime stack"></em></button></div>
+          <div class="node" id="acNode"><strong id="ac">—</strong><small>Charger</small><em id="acSoc"></em><em id="acTotal"></em></div>
+          <div class="node" id="dcNode"><button id="dcButton" title="Adjust DC charging power limit"><strong id="dc">—</strong><small>DC charger<span id="dcGear" class="go"></span></small><em id="dcSoc"></em><em id="dcLifetime" class="lifetime stack"></em></button></div>
         </div>
       </div></section><aside class="sidebar">
-        <section class="panel"><h3>Today's energy</h3><div class="stats">
-          ${DAILY_TILES.map(([id, , label]) => `<button class="stat"><small>${label}</small><b id="${id}">—</b></button>`).join('')}<button class="stat" id="socStat"><small>Battery SOC</small><b id="daySoc">—</b></button>
-        </div></section><section class="panel"><h3>Battery level</h3><button class="link" id="socLevel"><strong id="socLarge">—</strong><div class="socbar"><div class="socfill" id="socFill"></div></div></button><button class="link muted" id="capacity" title="Show stored energy today"><span id="capacityText"></span></button></section>
+        <section class="panel"><h3 aria-level="2">Today</h3><div class="stats">
+          ${DAILY_TILES.map(([id, , label]) => `<div class="stat"><small>${label}</small><b id="${id}">—</b></div>`).join('')}<div class="stat" id="socStat"><small>Battery level</small><b id="daySoc">—</b></div>
+        </div></section><section class="panel"><h3 aria-level="2">Battery level</h3><div class="link" id="socLevel"><strong id="socLarge">—</strong><div class="socbar"><div class="socfill" id="socFill"></div></div></div><button class="link muted" id="capacity" title="Show what the battery has held today"><span id="capacityText"></span><span class="go"></span></button></section>
       </aside></div>
-      <section class="panel chartpanel"><div class="charthead"><h3>Power metrics · Today</h3><span class="muted" id="chartStatus">Loading history…</span></div>
+      <section class="panel chartpanel"><div class="charthead"><h3 aria-level="2">Power today, in kW</h3><span class="muted" id="chartStatus">Reading the day’s record…</span></div>
       <div class="legend">${legend}</div>
-      <div class="chart-wrap"><svg id="chart"></svg><div class="tip" id="chartTip" hidden></div></div><div class="sun-times"><span id="sunrise">Sunrise —</span><span id="sunset">Sunset —</span></div></section>
-      <section class="panel statpanel" id="statPanel"${this.config.show_energy_statistics ? '' : ' hidden'}><div class="charthead"><h3>Energy statistics</h3><span class="muted" id="statStatus">Loading…</span></div>
-      <div class="statbar"><div class="statnav"><button id="statPrev" title="Previous" aria-label="Previous">‹</button><span id="statDate">—</span><button id="statNext" title="Next" aria-label="Next">›</button></div><select class="statrange" id="statRange" aria-label="Range">${STAT_RANGES.map(range => `<option>${range}</option>`).join('')}</select></div>
-      <svg id="statChart" role="group" aria-label="Energy flows, estimated"></svg><div class="statsum" id="statSummary" hidden></div><div class="statcards" id="statCards"></div><pre class="muted" id="statDebug" hidden></pre><div class="statdata" id="statData" hidden><button id="statCopy">Copy the recorded data</button><a id="statDownload" download="sigenergy-statistics.json">Download (JSON)</a><span class="muted" id="statCopied"></span></div></section>
+      <div class="chart-wrap"><svg id="chart" role="img" aria-label="Power today, half hour by half hour"></svg><div class="tip" id="chartTip" hidden></div></div><div class="sun-times"><span id="sunrise">Sunrise —</span><span id="sunset">Sunset —</span></div></section>
+      <section class="panel statpanel" id="statPanel"${this.config.show_energy_statistics ? '' : ' hidden'}><div class="charthead"><h3 aria-level="2">Where the energy went</h3><span class="muted" id="statStatus">Reading the records…</span></div>
+      <div class="statbar"><div class="statnav"><button id="statPrev" title="Earlier" aria-label="Earlier"><span class="go back"></span></button><span id="statDate">—</span><button id="statNext" title="Later" aria-label="Later"><span class="go"></span></button></div><select class="statrange" id="statRange" aria-label="How long">${STAT_RANGES.map(range => `<option value="${range}">${range === 'Lifetime' ? 'All time' : range}</option>`).join('')}</select></div>
+      <svg id="statChart" role="group" aria-label="Where the energy came from and where it went, an estimate"></svg><div class="statsum" id="statSummary" hidden></div><div class="statcards" id="statCards"></div><pre class="muted" id="statDebug" hidden></pre><div class="statdata" id="statData" hidden><button id="statCopy">Copy the recorded data</button><a id="statDownload" download="sigenergy-statistics.json">Download (JSON)</a><span class="muted" id="statCopied"></span></div></section>
     </ha-card>
     <dialog id="pvDialog" aria-labelledby="pvTitle"><div class="dlg">
-      ${head('pv', 'PV Strings')}
-      <section class="panel"><h3>PV real time info</h3><div class="pv-wrap"><table class="pv-table">
-        <thead><tr><th></th><th>Voltage<br>(V)</th><th>Current<br>(A)</th><th>Power<br>(kW)</th><th>Today<br>(kWh)</th><th>Lifetime<br>(kWh)</th></tr></thead>
+      ${head('pv', 'Solar, set by set')}
+      <section class="panel"><h3>Now</h3><div class="pv-wrap"><table class="pv-table">
+        <thead><tr><th></th><th>Volts</th><th>Amps</th><th>kW<br>now</th><th>kWh<br>today</th><th>kWh<br>ever</th></tr></thead>
         <tbody>${this._pv.map(({ name }, i) => `<tr id="pvRow${i}"><th scope="row"><i class="dot" style="background:${PV_COLORS[i % PV_COLORS.length]}"></i></th>${['voltage', 'current', 'power', 'daily_energy', 'accumulated_energy'].map(k => `<td id="pv${i}_${k}">—</td>`).join('')}</tr>`).join('')}</tbody>
-        <tfoot><tr id="pvThirdRow" hidden><th scope="row"><i class="dot" style="background:var(--pv-third)"></i>Third-party PV</th><td></td><td></td><td id="pvThird_power">—</td><td id="pvThird_daily_energy">—</td><td id="pvThird_accumulated_energy">—</td></tr><tr><th scope="row">Total</th><td></td><td></td><td id="pvTotal_power">—</td><td id="pvTotal_daily_energy">—</td><td id="pvTotal_accumulated_energy">—</td></tr></tfoot>
+        <tfoot><tr id="pvThirdRow" hidden><th scope="row"><i class="dot" style="background:var(--pv-third)"></i>Third-party PV</th><td></td><td></td><td id="pvThird_power">—</td><td id="pvThird_daily_energy">—</td><td id="pvThird_accumulated_energy">—</td></tr><tr><th scope="row">Total</th><td></td><td></td><td id="pvTotal_power">—</td><td id="pvTotal_daily_energy">—</td><td></td></tr><tr><th scope="row">Lifetime</th><td colspan="4" id="pvTotal_accumulated_energy">—</td></tr></tfoot>
       </table></div></section>
-      <section class="panel"><div class="charthead"><h3>PV power (kW) · Today</h3><span class="muted" id="pvChartStatus"></span></div>
+      <section class="panel"><div class="charthead"><h3>Today, in kW</h3><span class="muted" id="pvChartStatus"></span></div>
       <div class="legend">${this._pv.map(({ name }, i) => `<span id="pvLegend${i}"><i class="dot" style="background:${PV_COLORS[i % PV_COLORS.length]}"></i></span>`).join('')}<span id="pvLegendThird" hidden><i class="dot" style="background:var(--pv-third)"></i>Third-party PV</span></div>
       <div class="chart-wrap"><svg id="pvChart"></svg><div class="tip" id="pvChartTip" hidden></div></div></section>
     </div></dialog>
     <dialog id="energyDialog" aria-labelledby="energyTitle"><div class="dlg">
-      ${head('energy', 'Battery energy')}
+      ${head('energy', 'What the battery holds')}
       <section class="panel"><div class="home-total"><span>Stored now</span><b id="energyNow">—</b></div><div class="muted" id="energyOf"></div></section>
-      <section class="panel"><div class="charthead"><h3>Stored energy (kWh) · Today</h3><span class="muted" id="energyChartStatus"></span></div>
+      <section class="panel"><div class="charthead"><h3>Today, in kWh</h3><span class="muted" id="energyChartStatus"></span></div>
       <div class="chart-wrap"><svg id="energyChart"></svg><div class="tip" id="energyChartTip" hidden></div></div></section>
     </div></dialog>
     <dialog id="socDialog" aria-labelledby="socTitle"><div class="dlg">
       ${head('soc', 'Battery level')}
-      <section class="panel"><div class="home-total"><span>State of charge</span><b id="socNow">—</b></div></section>
-      <section class="panel"><div class="charthead"><h3>State of charge (%) · Today</h3><span class="muted" id="socChartStatus"></span></div>
+      <section class="panel"><div class="home-total"><span>Now</span><b id="socNow">—</b></div></section>
+      <section class="panel"><div class="charthead"><h3>Today, in %</h3><span class="muted" id="socChartStatus"></span></div>
       <div class="chart-wrap"><svg id="socChart"></svg><div class="tip" id="socChartTip" hidden></div></div></section>
     </div></dialog>
     <dialog id="homeDialog" aria-labelledby="homeTitle"><div class="dlg">
-      ${head('home', 'Home power usage')}
-      <section class="panel"><div class="home-total"><span>Home consumption</span><b id="homeTotal">—</b></div><div class="muted" id="homeMeasured"></div></section>
+      ${head('home', 'What is using power')}
+      <section class="panel"><div class="home-total"><span>The house now</span><b id="homeTotal">—</b></div><div class="muted" id="homeMeasured"></div></section>
       <section class="panel"><div class="loads" id="homeLoads"></div></section>
     </div></dialog>`;
         this.root = this.shadowRoot;
@@ -853,7 +875,7 @@ class SigenergyFlowCard extends HTMLElement {
         const unit = state?.attributes?.temperature_unit ?? this._hass.config?.unit_system?.temperature ?? '';
         const icon = weatherIcon(condition, this._isDay());
         this._id('weather').hidden = !icon && !Number.isFinite(temperature);
-        this._text('weatherTemp', Number.isFinite(temperature) ? `${Math.round(temperature)}\u00A0${unit}`.trim() : '');
+        this._text('weatherTemp', Number.isFinite(temperature) ? `${Math.round(temperature)}${unit}` : '');
         if (this._weatherKey === icon) return;
         this._weatherKey = icon;
         this._id('weatherIcon').innerHTML = icon;
@@ -936,22 +958,21 @@ class SigenergyFlowCard extends HTMLElement {
         const other = home === null ? null : home - measured;
         const drawing = loads.filter(l => l.kw !== null && l.kw >= .005);
         const rows = drawing.map(l => this._loadRow(l, l.entity, scale, home));
-        if (!drawing.length) rows.push(this._loadsEmpty ??= Object.assign(document.createElement('div'), { className: 'muted', textContent: 'No listed load is drawing power' }));
-        if (other !== null && other >= .005) rows.push(this._loadRow({ name: 'Other (unmeasured)', icon: '', kw: other }, null, scale, home));
+        if (!drawing.length) rows.push(this._loadsEmpty ??= Object.assign(document.createElement('div'), { className: 'muted', textContent: 'Nothing with a meter is using power' }));
+        if (other !== null && other >= .005) rows.push(this._loadRow({ name: 'Everything else, not metered', icon: '', kw: other }, null, scale, home));
         const list = this._id('homeLoads');
         if (rows.length !== list.children.length || rows.some((row, i) => row !== list.children[i])) list.replaceChildren(...rows);
         this._text('homeTotal', this._power(home));
-        this._text('homeMeasured', home === null || home <= 0 ? '' : `Measured ${formatPower(measured)} · ${Math.round(Math.min(measured / home, 1) * 100)}% of home consumption`);
+        this._text('homeMeasured', home === null || home <= 0 ? '' : `${formatPower(measured)} of it is metered, ${Math.round(Math.min(measured / home, 1) * 100)}%`);
     }
     // Rows are kept per entity and updated in place, so a click is not lost to a refresh.
     _loadRow(load, entity, scale, home) {
         const key = entity ?? '';
         let row = this._loadRows.get(key);
         if (!row) {
-            row = document.createElement('button');
+            // Changed by Dashboards: a row is not a button. A press closed this window and opened nothing.
+            row = document.createElement('div');
             row.className = entity ? 'load' : 'load other';
-            if (entity) Object.assign(row.dataset, { entity }), row.title = entity;
-            else row.tabIndex = -1;
             row.innerHTML = '<span class="name"><span></span></span><span></span><span class="pct"></span><span class="bar"><i></i></span>';
             this._loadRows.set(key, row);
         }
@@ -997,7 +1018,10 @@ class SigenergyFlowCard extends HTMLElement {
         };
         for (const [key, v] of Object.entries(own)) {
             const total = v === null ? null : v + (third[key] ?? 0);
-            this._text(`pvTotal_${key}`, total === null ? '—' : total.toFixed(2));
+            // Changed by Dashboards: what the sets have ever made is known for all of them together only, so it has a row
+            // of its own, with its unit, and no column.
+            this._text(`pvTotal_${key}`, total === null ? '—' : key === 'accumulated_energy'
+                ? `${total.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kWh` : total.toFixed(2));
             this._text(`pvThird_${key}`, third[key] === null ? '—' : third[key].toFixed(2));
         }
         const fitted = this._hasThirdPartyPv();
@@ -1014,20 +1038,20 @@ class SigenergyFlowCard extends HTMLElement {
         if (!this._hass || !this._id('energyDialog').open) return;
         const soc = this._num(this._socEntity), cap = this._scaled(this._ent('battery_capacity'));
         this._text('energyNow', soc === null || cap === null ? '—' : `${(soc * cap / 100).toFixed(1)} kWh`);
-        this._text('energyOf', cap === null ? '' : `of ${cap.toFixed(1)} kWh rated capacity${soc === null ? '' : ` · ${soc.toFixed(1)}%`}`);
+        this._text('energyOf', cap === null ? '' : `of ${cap.toFixed(1)} kWh${soc === null ? '' : `, ${soc.toFixed(1)}% full`}`);
     }
     async _loadEnergyHistory() {
         if (!this._hass) return;
         const cap = this._scaled(this._ent('battery_capacity'));
         if (cap === null) {
-            this._text('energyChartStatus', 'Rated capacity unavailable');
+            this._text('energyChartStatus', 'The battery has not said how much it holds');
             return;
         }
         if (!this._socEntity) {
-            this._text('energyChartStatus', 'Battery SOC not configured');
+            this._text('energyChartStatus', 'The battery has not said its level');
             return;
         }
-        await this._dialogChart('energyChart', 'energyChartStatus', 'No recorded battery history today', [this._socEntity],
+        await this._dialogChart('energyChart', 'energyChartStatus', 'Nothing recorded yet today', [this._socEntity],
             ([points]) => [{ points: points.map(p => ({ t: p.t, v: p.v * cap / 100 })), color: 'var(--c-battery)', name: 'Stored', unit: 'kWh' }], Math.ceil(cap / 2) * 2);
     }
     _updateSoc() {
@@ -1038,10 +1062,10 @@ class SigenergyFlowCard extends HTMLElement {
     async _loadSocHistory() {
         if (!this._hass) return;
         if (!this._socEntity) {
-            this._text('socChartStatus', 'Battery SOC not configured');
+            this._text('socChartStatus', 'The battery has not said its level');
             return;
         }
-        await this._dialogChart('socChart', 'socChartStatus', 'No recorded battery history today', [this._socEntity],
+        await this._dialogChart('socChart', 'socChartStatus', 'Nothing recorded yet today', [this._socEntity],
             ([points]) => [{ points, color: 'var(--c-battery)', name: 'SOC', unit: '%' }], 100);
     }
     async _loadPvHistory() {
@@ -1051,10 +1075,10 @@ class SigenergyFlowCard extends HTMLElement {
         if (this._has(third) && this._hasThirdPartyPv()) strings.push({ name: 'Third-party PV', power: third, color: 'var(--pv-third)' });
         const ids = strings.map(pv => pv.power);
         if (!ids.length) {
-            this._text('pvChartStatus', 'No PV power entities configured');
+            this._text('pvChartStatus', 'No panels to show');
             return;
         }
-        await this._dialogChart('pvChart', 'pvChartStatus', 'No recorded PV history today', ids, series => series.map((points, i) => {
+        await this._dialogChart('pvChart', 'pvChartStatus', 'Nothing recorded yet today', ids, series => series.map((points, i) => {
             const factor = this._factor(ids[i]);
             return { points: points.map(p => ({ t: p.t, v: p.v * factor })), color: strings[i].color, name: strings[i].name };
         }));
@@ -1067,13 +1091,13 @@ class SigenergyFlowCard extends HTMLElement {
     }
     // A dialog's chart of today's history and its status: [toSeries] turns each id's points into the chart's series.
     async _dialogChart(chart, status, empty, ids, toSeries, top) {
-        this._text(status, 'Loading history…');
+        this._text(status, 'Reading the day’s record…');
         try {
             const { start, data } = await this._todayHistory(ids);
             const hasData = this._showChart(this._id(chart), toSeries(this._series(data, ids)), start, false, top);
-            this._text(status, hasData ? 'Midnight → now' : empty);
+            this._text(status, hasData ? 'From midnight to now' : empty);
         } catch (e) {
-            this._text(status, 'Recorder history unavailable');
+            this._text(status, 'The day’s record did not come');
             this._id(chart).replaceChildren();
         }
     }
@@ -1081,7 +1105,7 @@ class SigenergyFlowCard extends HTMLElement {
         return v === null ? '—' : formatPower(v)
     }
     _kwh(v) {
-        return `${v.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}\u00A0kWh`;
+        return `${v.toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}\u00A0kWh`;
     }
     // Lifetime charged / discharged; discharged (V2G / V2H) is left out while it reads 0.
     _lifetime(charged, discharged) {
@@ -1227,8 +1251,8 @@ class SigenergyFlowCard extends HTMLElement {
         this._id('acNode').hidden = !hasAc;
         this._id('dcNode').hidden = !hasDc;
         this._id('chargerArt').setAttribute('display', hasAc || hasDc ? 'inline' : 'none');
-        this._id('legendEVAC').hidden = !hasAc;
-        this._id('legendEVDC').hidden = !hasDc;
+        this._id('legend_ac_charger_power').hidden = !hasAc;
+        this._id('legend_dc_charger_power').hidden = !hasDc;
         const grid = imp !== null && imp > 0 ? imp : exp !== null && exp > 0 ? -exp : imp ?? (exp === null ? null : -exp);
         this._text('pv', this._power(pv));
         this._text('home', this._power(home));
@@ -1295,7 +1319,7 @@ class SigenergyFlowCard extends HTMLElement {
             this._text('sunset', 'Sunset —');
             this._sunTimes = null;
         };
-        const fmt = t => t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: this._zone });
+        const fmt = t => sayTime(t, this._zone);
         const show = (rise, set) => {
             this._text('sunrise', `Sunrise ${fmt(rise)}`);
             this._text('sunset', `Sunset ${fmt(set)}`);
@@ -1392,7 +1416,7 @@ class SigenergyFlowCard extends HTMLElement {
         if (!this._hass || !stat || !this.config.show_energy_statistics) return;
         this._statControls();
         if (typeof this._hass.callWS !== 'function') {
-            this._text('statStatus', 'Statistics unavailable');
+            this._text('statStatus', 'These figures did not come');
             return;
         }
         // The load has no sensor: it is what the sources supply beyond the other consumers.
@@ -1406,11 +1430,11 @@ class SigenergyFlowCard extends HTMLElement {
         if (!ids.length) {
             stat.flows = null;
             this._drawStat();
-            this._text('statStatus', 'No energy statistics sensors');
+            this._text('statStatus', 'No figures to show');
             return;
         }
         const request = this._statRequest = (this._statRequest ?? 0) + 1;
-        this._text('statStatus', 'Loading…');
+        this._text('statStatus', 'Reading the records…');
         const [start, end] = statWindow(stat.range, stat.date, this._zone);
         const fetchStatistics = period => this._hass.callWS({ type: 'recorder/statistics_during_period', start_time: start.toISOString(), end_time: end.toISOString(), statistic_ids: ids, period, types: ['change'] });
         try {
@@ -1418,13 +1442,14 @@ class SigenergyFlowCard extends HTMLElement {
             // Changed by Dashboards: a day the half hours do not cover is answered by its daily record.
             if (period === '5minute' && !ids.some(id => result[id]?.length)) result = await fetchStatistics(period = 'day');
             if (request !== this._statRequest) return;
-            const buckets = new Map();
+            const buckets = new Map(), missed = new Set();   // Changed by Dashboards: the days its battery was not recorded
             for (const id of ids) {
                 const factor = this._factor(id);
                 for (const row of result[id] ?? []) {
                     const time = typeof row.start === 'number' ? row.start : Date.parse(row.start);
                     if (!buckets.has(time)) buckets.set(time, {});
                     buckets.get(time)[id] = Math.max(0, Number(row.change) * factor || 0);
+                    if (row.missed) missed.add(time);
                 }
             }
             const intervals = [], raw = {};
@@ -1448,14 +1473,18 @@ class SigenergyFlowCard extends HTMLElement {
                 this._statJson = JSON.stringify(data);
                 download.href = URL.createObjectURL(new Blob([this._statJson], { type: 'application/json' }));
             }
-            // Changed by Dashboards: the day's records here are half hours.
-            this._text('statStatus', buckets.size ? `Estimated split · ${{ '5minute': 'half-hour', hour: 'hourly', day: 'daily' }[period]} data` : 'No recorded energy in this range');
+            // Changed by Dashboards: the day's records here are half hours, and a longer
+            // time says on how many of its days the battery was not recorded, as they are in no total.
+            const short = !missed.size ? '' : buckets.size === 1 ? " The battery's energy was not recorded that day."
+                : ` The battery's energy was not recorded on ${missed.size} of these ${buckets.size} days, so its totals are short.`;
+            const lost = (result.gaps?.length && this._hass.unrecorded?.(', so the totals here are short.', result.gaps)) || '';
+            this._text('statStatus', buckets.size ? `Press a block to see its share of each. The split is an estimate, from ${{ '5minute': 'half-hour', hour: 'hourly', day: 'daily' }[period]} records.${short}${lost && ` ${lost}`}` : 'Nothing recorded for this time');
             this._drawStat();
         } catch (error) {
             if (request !== this._statRequest) return;
             stat.flows = null;
             this._drawStat();
-            this._text('statStatus', 'Statistics unavailable');
+            this._text('statStatus', 'These figures did not come');
         }
     }
     _drawStat() {
@@ -1475,8 +1504,10 @@ class SigenergyFlowCard extends HTMLElement {
         const sum = list => list.reduce((a, node) => a + node.total, 0);
         const most = Math.max(sum(left), sum(right));
         if (!(most > 0)) return clear();
-        const kWh = v => v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        const width = Math.max(280, svg.clientWidth || 600), compact = width < 520;
+        const kWh = v => v.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        // Changed by Dashboards: no word in this picture is under 12 px, it is drawn at its real width on a small phone, and a
+        // box has a line of its own colour round it (its words would not stand out on the colour itself).
+        const width = Math.max(230, svg.clientWidth || 600), compact = width < 520;
         const nodeWidth = compact ? 78 : 124, gap = 8, scale = ((compact ? 300 : 330) - gap * (Math.max(left.length, right.length) - 1)) / most;
         const place = list => {
             let y = 0;
@@ -1503,7 +1534,7 @@ class SigenergyFlowCard extends HTMLElement {
             ribbons.push({ a, b, value, heightA, heightB, y0, y1, related });
         }
         const labels = ribbons.filter(r => r.related).map(r => ({ r, y: selection.side === 'src' ? r.y0 + r.heightA / 2 : r.y1 + r.heightB / 2 })).sort((p, q) => p.y - q.y);
-        labels.forEach((label, i) => { if (i) label.y = Math.max(label.y, labels[i - 1].y + 13); });
+        labels.forEach((label, i) => { if (i) label.y = Math.max(label.y, labels[i - 1].y + 15); });
         const touched = new Set(ribbons.filter(r => r.related).flatMap(r => [r.a, r.b]));
         const picked = selection && (selection.side === 'src' ? left : right).find(node => node.i === selection.index);
         const column = (list, side, x) => list.map(node => {
@@ -1511,11 +1542,11 @@ class SigenergyFlowCard extends HTMLElement {
             const dim = selection && !chosen && !touched.has(node) ? ' dim' : '';
             // Opposite the selected node, a connected node shows just what it exchanged with the selection.
             const exchanged = selection && selection.side !== side && touched.has(node) ? (side === 'snk' ? flows[selection.index][node.i] : flows[node.i][selection.index]) : null;
-            const value = kWh(exchanged ?? node.total), size = Math.min(15, (nodeWidth - 14) / (value.length * .6));
+            const value = kWh(exchanged ?? node.total), size = Math.max(12, Math.min(15, (nodeWidth - 14) / (value.length * .6)));
             const text = (exchanged ?? node.total) > 0
-                ? `<text class="sktext" x="${x + 8}" y="${node.y + 15}" font-size="11" font-weight="700">${node.name}</text><text class="sktext" x="${x + 8}" y="${node.y + 32}" font-size="${size.toFixed(1)}" font-weight="700">${value}</text><text class="sktext" x="${x + 8}" y="${node.y + 45}" font-size="11">kWh</text>${selection || node.h < 76 ? '' : `<text class="sktext" x="${x + 8}" y="${node.y + node.h - 8}" font-size="11">${(node.total / sum(list) * 100).toFixed(2)}%</text>`}`
-                : `<text class="sktext" x="${x + 8}" y="${node.y + 15}" font-size="${compact ? 10 : 11}" font-weight="700">${node.name} 0 kWh</text>`;
-            return `<g class="skn${dim}" data-side="${side}" data-index="${node.i}" tabindex="0" role="button" aria-pressed="${chosen}" aria-label="${node.name} ${value} kWh"><rect class="skbox" x="${x}" y="${node.y}" width="${nodeWidth}" height="${node.h}" rx="6" fill="${node.color}"${chosen ? ' stroke="var(--fg)" stroke-width="2"' : ''}/>${text}</g>`;
+                ? `<text class="sktext" x="${x + 8}" y="${node.y + 16}" font-size="12" font-weight="600">${node.name}</text><text class="sktext" x="${x + 8}" y="${node.y + 32}" font-size="${size.toFixed(1)}" font-weight="600">${value}</text><text class="sktext" x="${x + 8}" y="${node.y + 46}" font-size="12">kWh</text>${selection || node.h < 76 ? '' : `<text class="sktext" x="${x + 8}" y="${node.y + node.h - 8}" font-size="12">${(node.total / sum(list) * 100).toFixed(2)}%</text>`}`
+                : `<text class="sktext" x="${x + 8}" y="${node.y + 15}" font-size="12" font-weight="600">${node.name} 0${compact ? '' : ' kWh'}</text>`;
+            return `<g class="skn${dim}" data-side="${side}" data-index="${node.i}" tabindex="0" role="button" aria-pressed="${chosen}" aria-label="${node.caption}, ${value} kWh"><rect class="skbox" x="${x}" y="${node.y}" width="${nodeWidth}" height="${node.h}" rx="6" fill="${node.color}" stroke="${chosen ? 'var(--fg)' : node.color}" stroke-width="${chosen ? 2 : 1}"/>${text}</g>`;
         }).join('');
         svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
         svg.style.height = `${height}px`;
@@ -1550,7 +1581,7 @@ class SigenergyFlowCard extends HTMLElement {
             const { start, data } = await this._todayHistory(specs.map(s => s.id));
             this._renderChart(data, specs, start);
         } catch (e) {
-            this._text('chartStatus', 'Recorder history unavailable');
+            this._text('chartStatus', 'The day’s record did not come');
             this._id('chart').replaceChildren();
         } finally {
             this._loading = false;
@@ -1566,8 +1597,8 @@ class SigenergyFlowCard extends HTMLElement {
     _renderChart(data, specs, start) {
         const notes = {
             Battery: v => v > .005 ? 'discharging' : v < -.005 ? 'charging' : '',
-            Grid: v => v > .005 ? 'import' : v < -.005 ? 'export' : '',
-            EVDC: v => v > .005 ? 'discharging' : v < -.005 ? 'charging' : '',
+            Grid: v => v > .005 ? 'bought' : v < -.005 ? 'sold' : '',
+            'DC charger': v => v > .005 ? 'discharging' : v < -.005 ? 'charging' : '',
         };
         const series = this._series(data, specs.map(s => s.id)).map((points, i) => {
             // Scale W/MW to kW, flip the consumers' sign, and apply battery_power_invert to the battery series.
@@ -1589,7 +1620,7 @@ class SigenergyFlowCard extends HTMLElement {
         }
         this._chartLive = { specs, series, start, home };
         if (this._showPowerChart()) this._chartStatus();
-        else this._text('chartStatus', 'No recorded power history today');
+        else this._text('chartStatus', 'Nothing recorded yet today');
     }
     // The power metrics chart: today's recorded series, then the forecast for the rest of the day.
     _showPowerChart() {
@@ -1601,7 +1632,9 @@ class SigenergyFlowCard extends HTMLElement {
     }
     _chartStatus() {
         const source = this._chartForecast?.source;
-        this._text('chartStatus', `Midnight → now${source ? ` · forecast from ${source}` : ''}`);
+        // Changed by Dashboards: says what above and below the line mean, and what of the day was not recorded.
+        const lost = this._hass?.unrecorded?.(', and the lines run level there.') ?? '';
+        this._text('chartStatus', `Above the line is where power came from, below it where it went.${source ? ` The dashes are a forecast, from ${source}.` : ''}${lost && ` ${lost}`}`);
     }
     // Forecast for the rest of today, drawn dashed as in Sigenergy's app. Solar comes from Home Assistant's solar forecast
     // (Forecast.Solar, Open-Meteo, Solcast… as set up in the Energy dashboard) when there is one; otherwise, like the
@@ -1731,10 +1764,12 @@ class SigenergyFlowCard extends HTMLElement {
         const y = signed ? v => 78 - 65 * v / max : v => 143 - 130 * v / max;
         for (const v of signed ? [-max, 0, max] : [0, max / 2, max]) {
             add('line', { x1: left, y1: y(v), x2: right, y2: y(v), stroke: 'var(--grid)', 'stroke-dasharray': '3 5' });
-            add('text', { x: 2, y: y(v) + 4, fill: 'var(--axis)', 'font-size': 10 }, v.toFixed(max < 10 && v % 1 ? 1 : 0));
+            // Changed by Dashboards: words of 12 px, a true minus, and hours as a person says them.
+            add('text', { x: 2, y: y(v) + 4, fill: 'var(--axis)', 'font-size': 12 }, v.toFixed(max < 10 && v % 1 ? 1 : 0).replace('-', '−'));
         }
+        // Changed by Dashboards: on a narrow chart "midnight" moves left, clear of "4am".
         for (let h = 0; h < 24; h += 4)
-            add('text', { x: x(hour(h)), y: 162, fill: 'var(--axis)', 'font-size': 10, 'text-anchor': 'middle' }, `${String(h).padStart(2, '0')}:00`);
+            add('text', { x: h ? x(hour(h)) : Math.max(26, Math.min(x(hour(0)), x(hour(4)) - 44)), y: 162, fill: 'var(--axis)', 'font-size': 12, 'text-anchor': 'middle' }, sayTime(hour(h), this._zone));
         for (const { points, color, forecast } of series) {
             if (points.length < 2)
                 continue;
@@ -1791,10 +1826,11 @@ class SigenergyFlowCard extends HTMLElement {
             chart.dots[i].setAttribute('cy', chart.y(v));
             const row = rows.get(s.name) ?? { ...s, v: 0 };
             row.v += v;
+            if (Math.abs(v) > .005) row.color = s.color;
             rows.set(s.name, row);
         });
         chart.cursor.setAttribute('display', 'inline');
-        const time = new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: this._zone });
+        const time = sayTime(t, this._zone);
         // Series names can be PV string names from the card config, so the rows are built as text, not HTML.
         const lines = [...rows.values()].map(r => {
             const note = r.note?.(r.v);
@@ -1806,7 +1842,7 @@ class SigenergyFlowCard extends HTMLElement {
             line.append(Object.assign(document.createElement('span'), { textContent: r.unit ? `${Math.abs(r.v).toFixed(2)} ${r.unit}` : formatPower(r.v) }));
             return line;
         });
-        tip.replaceChildren(Object.assign(document.createElement('b'), { textContent: ahead ? `${time} · forecast` : time }), ...(lines.length ? lines : [Object.assign(document.createElement('em'), { textContent: 'No data' })]));
+        tip.replaceChildren(Object.assign(document.createElement('b'), { textContent: ahead ? `${time}, forecast` : time }), ...(lines.length ? lines : [Object.assign(document.createElement('em'), { textContent: 'No data' })]));
         tip.hidden = false;
         const scale = svg.getBoundingClientRect().width / chart.width;
         const cssX = px * scale;

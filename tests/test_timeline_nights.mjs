@@ -62,16 +62,16 @@ async function draw(n, extra = {}) {
 console.log("\na finished night");
 {
     const { tiles, html } = await draw(night());
-    checkEq("Up is the time the file gives, past the end of the watch", tiles.Up, "09:39");
+    checkEq("Up is the time the file gives, past the end of the watch", tiles.Up, "9:39am");
     checkEq("In bed has no qualifier once Up is known", tiles["In bed"], "12h 29m");
-    checkEq("Last clear has no time when the watch ended first", tiles["Last clear"], "after 08:00");
+    checkEq("Last clear has no time when the watch ended first", tiles["Last clear"], "after 8am");
     checkEq("a whole night's share is not 'so far'", tiles.Occupied, "11h · 96%");
     checkEq("the rule is said on the page, shortly",
             (html.match(/<div class="hint">([^<]*)<\/div>/) || [])[1],
             "Settled is the start of the first stay of half an hour or more. Up is when the room was left for the day. " +
             "A short trip out and back does not end the night.");
     const clear = await draw(night({}, {}, { openAtEnd: false, lastClearMin: 660 }));
-    checkEq("a room left before the end keeps its time", clear.tiles["Last clear"], "07:30");
+    checkEq("a room left before the end keeps its time", clear.tiles["Last clear"], "7:30am");
 }
 
 console.log("\ntime out of the room, under In bed");
@@ -90,13 +90,13 @@ console.log("\ntime out of the room, under In bed");
     checkEq("In bed itself is still Up less Settled", tiles["In bed"], "12h 29m");
 }
 
-console.log("\nboth sensors agreed");
+console.log("\nneither sensor dropped out");
 {
     const two = { bothPresent: true, reportingCount: 2, sensorCount: 2, disagreeMin: 0 };
-    const words = async n => ((await draw(n)).html.match(/Both sensors agreed[^<]*/) || [""])[0];
-    checkEq("a finished night", await words(night({}, {}, two)), "Both sensors agreed all night, with no dropouts.");
+    const words = async n => ((await draw(n)).html.match(/Neither sensor[^<]*/) || [""])[0];
+    checkEq("a finished night", await words(night({}, {}, two)), "Neither sensor dropped out for two minutes or more.");
     checkEq("a running night", await words(night({ live: true, nowMin: 147 }, {}, two)),
-            "Both sensors agreed all night so far, with no dropouts.");
+            "Neither sensor dropped out for two minutes or more so far.");
 }
 
 console.log("\na running night");
@@ -127,11 +127,11 @@ console.log("\nstill there at noon");
 
 console.log("\neach hour mark stands at its own time");
 {
-    const marks = html => [...html.match(/<div class="axis">(.*?)<\/div>/)[1].matchAll(/<span style="left:([\d.]+)%;transform:translateX\((-?\d+%?)\)">([^<]*)<\/span>/g)]
+    const marks = html => [...html.match(/<div class="axis">(.*?)<\/div>/)[1].matchAll(/<span(?: class="x")? style="left:([\d.]+)%;transform:translateX\((-?\d+%?)\)">([^<]*)<\/span>/g)]
         .map(m => `${m[3]} ${m[1]} ${m[2]}`);
     const long = await draw(night());
     checkEq("690 minutes: 06:30 is too near the end to show", marks(long.html),
-        ["20:30 0.00 0", "22:30 17.39 -50%", "00:30 34.78 -50%", "02:30 52.17 -50%", "04:30 69.57 -50%", "08:00 100.00 -100%"]);
+        ["8:30pm 0.00 0", "10:30pm 17.39 -50%", "12:30am 34.78 -50%", "2:30am 52.17 -50%", "4:30am 69.57 -50%", "8am 100.00 -100%"]);
     const short = await draw(night({ spanMin: 300 }, { upMin: 300, inBedMin: 200 }, { lastClearMin: 300 }));
     checkEq("300 minutes: hourly, 20% apart", marks(short.html).map(m => m.split(" ")[1]),
         ["0.00", "20.00", "40.00", "60.00", "80.00", "100.00"]);
@@ -145,20 +145,20 @@ console.log("\nthe clock-change nights (real minutes in, clock times out)");
     // 24 October 2026: an hour is repeated at minute 330.
     const back = await draw(night({ spanMin: 750, clock: { changeMin: 330, shiftMin: -60 } },
         { settledMin: 30, upMin: 750, inBedMin: 720 }, { firstSeenMin: 30, openAtEnd: false, lastClearMin: 750 }));
-    checkEq("before the change the clock is unshifted", back.tiles.Settled, "21:00");
-    checkEq("after it, an hour earlier", back.tiles.Up, "08:00");
-    checkEq("Last clear too", back.tiles["Last clear"], "08:00");
+    checkEq("before the change the clock is unshifted", back.tiles.Settled, "9pm");
+    checkEq("after it, an hour earlier", back.tiles.Up, "8am");
+    checkEq("Last clear too", back.tiles["Last clear"], "8am");
     check("the track is drawn over the night's own length", back.html.includes('left:4.00%;width:88.00%'), back.html.slice(0, 600));
-    check("the axis ends at 08:00", /<span style="left:100\.00%;transform:translateX\(-100%\)">08:00<\/span><\/div>/.test(back.html));
+    check("the axis ends at 8am", /<span style="left:100\.00%;transform:translateX\(-100%\)">8am<\/span><\/div>/.test(back.html));
     // 27 March 2027: an hour is skipped at minute 270.
     const fwd = await draw(night({ spanMin: 630, clock: { changeMin: 270, shiftMin: 60 } },
         { settledMin: 30, upMin: 630, inBedMin: 600 }, { openAtEnd: false, lastClearMin: 630 }));
-    checkEq("forward: Up is still 08:00", fwd.tiles.Up, "08:00");
-    checkEq("forward: Settled is unshifted", fwd.tiles.Settled, "21:00");
+    checkEq("forward: Up is still 8am", fwd.tiles.Up, "8am");
+    checkEq("forward: Settled is unshifted", fwd.tiles.Settled, "9pm");
     // The minute the clocks change is already on the new time.
     const at = await draw(night({ spanMin: 750, clock: { changeMin: 330, shiftMin: -60 } },
         { settledMin: 330, upMin: 750, inBedMin: 420 }, { openAtEnd: false, lastClearMin: 750 }));
-    checkEq("the minute of the change is shifted", at.tiles.Settled, "01:00");
+    checkEq("the minute of the change is shifted", at.tiles.Settled, "1am");
 }
 
 console.log("\na file from an older Presence_Watch.py");
@@ -168,9 +168,9 @@ console.log("\na file from an older Presence_Watch.py");
     delete n.sleep.outMin;
     n.sleep.upMin = 690; n.sleep.inBedMin = 650;
     const { tiles, html } = await draw(n);
-    checkEq("Up as before", tiles.Up, "08:00");
+    checkEq("Up as before", tiles.Up, "8am");
     checkEq("In bed as before", tiles["In bed"], "10h 50m");
-    checkEq("Last clear as before", tiles["Last clear"], "08:00");
+    checkEq("Last clear as before", tiles["Last clear"], "8am");
     checkEq("Occupied as before", tiles.Occupied, "11h · 96%");
     check("no rule it does not follow", !html.includes("Settled is the start") && !html.includes("out of the room"));
     check("the track still draws", html.includes('left:4.35%'), html.slice(0, 600));

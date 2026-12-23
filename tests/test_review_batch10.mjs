@@ -45,7 +45,7 @@ console.log("hub strip: a video the browser has paused");
 check("the tile stops saying Live and takes a fresh still",
       /onBlocked: \(\) => \{\s*if \(s\.rtc !== rtc\) return;\s*_hubNote\(HUB_TAP_NOTE\);\s*frame\.classList\.remove\("is-live"\);[\s\S]{0,160}window\._hubSwapIn\(img, true\);/.test(hub));
 check("the tap that starts it again puts Live back, only if it had been live",
-      /onUnblocked: \(\) => \{ if \(s\.rtc === rtc && s\.wasLive\) frame\.classList\.add\("is-live"\); \}/.test(hub)
+      /onUnblocked: \(\) => \{\s*if \(s\.rtc === rtc && s\.wasLive\) frame\.classList\.add\("is-live"\);\s*_hubNote\(_hubVerdictNote\(_hubVerdict\)\);/.test(hub)
       && /s\.wasLive = true;\s*frame\.classList\.add\("is-live"\);/.test(hub));
 check("the video helper tells the page when the tap worked",
       /h\._onUnblocked = opts\.onUnblocked \|\| null;/.test(rtc) && /if \(h\._onUnblocked\) \{ try \{ h\._onUnblocked\(\); \}/.test(rtc));
@@ -76,7 +76,7 @@ console.log("\ncamera health: the first read of the file");
     checkEq("a healthy file seen by a wrong clock waits one read", S.feed(file(300), now).state, "checking");
     checkEq("then is believed when the file has been written again", S.feed(file(296), now + 4000).state, "ok");
     check("the hub reads again in four seconds", /if \(v\.state === "checking" && !_camRecheck\) \{\s*_camRecheck = setTimeout\(/.test(hub));
-    check("so does the Cameras page", /if \(v\.state === "checking"\) \{[\s\S]{0,260}el\.textContent = "health checking";[\s\S]{0,80}_healthLastFetch = Date\.now\(\) - 30000 \+ 4000;/.test(cams));
+    check("so does the Cameras page", /if \(v\.state === "checking"\) \{[\s\S]{0,260}el\.textContent = "checking";[\s\S]{0,80}_healthLastFetch = Date\.now\(\) - 30000 \+ 4000;/.test(cams));
 }
 
 console.log("\ncamera health: never checked is not healthy");
@@ -84,13 +84,14 @@ console.log("\ncamera health: never checked is not healthy");
     const c = { console };
     vm.createContext(c);
     vm.runInContext(extractFn(cams, "cameraHealthWords") + "\nglobalThis.W = cameraHealthWords;", c);
-    checkEq("all checked and well", c.W(0, 0, 0), "health OK");
+    checkEq("all checked and well", c.W(0, 0, 0), "all answering");
     checkEq("three never checked", c.W(0, 0, 3), "3 not checked");
     checkEq("offline still comes first", c.W(1, 2, 3), "1 camera offline");
     checkEq("then retrying", c.W(0, 2, 3), "2 cameras retrying");
     check("the page counts them", /const unchecked = rows\.filter\(x => !x \|\| x\.state === "unknown"\)\.length;/.test(cams));
     check("the hub lists the cameras as checked only when every one has an answer",
-          /!Object\.values\(CAMHEALTH\)\.some\(x => !x \|\| x\.state === "unknown"\)\) checked\.push\(ATT_NAMES\.cams\);/.test(hub));
+          /!Object\.values\(src\.cams\)\.some\(x => !x \|\| x\.state === "unknown"\)\) checked\.push\(ATT_NAMES\.cams\);/.test(
+              fs.readFileSync(path.join(PAGES, "home-view.js"), "utf8")));
 }
 
 console.log("\nCameras page: a still is dated when it is shown");
@@ -110,7 +111,7 @@ console.log("\nCameras page: data rates");
     checkEq("a late tick: 400 kB over two seconds is still 200 kB/s", c.W(c.R(1_000_000, 1000, 1_409_600, 3000)), "200 kB/s");
     checkEq("megabytes", c.W(2048), "2.0 MB/s");
     checkEq("a counter that went backwards (a new connection) gives no figure", c.R(9_000_000, 1000, 100, 2000), null);
-    check("both totals start at a dash", /<span id="total-bw">—<\/span>/.test(cams) && /<span id="total-bw-bot">—<\/span>/.test(cams));
+    check("the total does not start with a figure", /<span id="total-bw-bot">—<\/span>/.test(cams));
     check("the total waits for two samples", /_setBw\(rateWords\(hadSample \? ownKBs : null\)\);/.test(cams));
     check("a new stream starts with no earlier reading", /st\.lastRtcAt      = 0;/.test(cams));
 }

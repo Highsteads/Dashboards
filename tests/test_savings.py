@@ -559,7 +559,7 @@ def test_page_action_menu_and_settings_agree():
     assert action.get("uiPath") == "hidden" and action.find("CallbackMethod").text == "handleSavingsReport"
     html = open(os.path.join(PAGES, "savings.html"), encoding="utf-8").read()
     assert 'DashUI.message("savingsReport"' in html and 'src="savings-view.js"' in html
-    assert '["savings.html",' in open(os.path.join(PAGES, "menu.html"), encoding="utf-8").read()
+    assert "href: 'savings.html'" in open(os.path.join(PAGES, "dashboards-nav.js"), encoding="utf-8").read()
     assert 'href="savings.html"' in open(os.path.join(PAGES, "cost.html"), encoding="utf-8").read()
     settings = open(os.path.join(PAGES, "settings.html"), encoding="utf-8").read()
     M, _ = mods()

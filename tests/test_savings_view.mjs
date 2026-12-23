@@ -86,7 +86,17 @@ checkEq((svg.match(/data-step="/g) || []).length, 6, "six bars");
 check(svg.includes('aria-pressed="true"'), "the chosen bar is marked pressed");
 check(svg.includes("−£1,321"), "the solar bar shows what it took off");
 check(/>Credit</.test(svg) && !svg.includes("credit</text>"), "a negative bill is labelled Credit under the bar");
-check(T.waterfall(reply.periods.all, "nokit", true).includes('viewBox="0 0 380 '), "a phone gets the narrower canvas");
+// Drawn at the card's own width, so 13 px is 13 px on a phone and on a Mac.
+const steps326 = T.waterfall(reply.periods.all, "nokit", 326);
+check(steps326.includes('viewBox="0 0 326 ') && steps326.includes('font-size="13"'), "the steps are drawn at the width they are given");
+check(T.waterfall(reply.periods.all, "nokit", 256).includes('font-size="12"'), "and never below 12 px");
+// Two figures never meet: each is as wide as its words at 13 px, about 7.4 px a letter.
+const labels = [...steps326.matchAll(/class="wf-val" x="([\d.]+)" y="([\d.]+)" text-anchor="middle">([^<]*)</g)]
+  .map(m => ({ x: +m[1], y: +m[2], w: m[3].length * 7.4, s: m[3] }));
+const meet = labels.flatMap((a, i) => labels.slice(i + 1).filter(b => Math.abs(a.y - b.y) < 13 && Math.abs(a.x - b.x) < (a.w + b.w) / 2).map(b => a.s + " and " + b.s));
+checkEq(meet.join("; "), "", "no two of the steps' figures meet");
+checkEq((steps326.match(/class="wf-hit"[^>]*width="54\.3" height="270"/g) || []).length, 6, "each bar can be pressed from top to foot, 54 px wide");
+check(!/opacity|--accent\)/.test(steps326), "nothing is dimmed, and no bar is in the colour of a chosen button");
 
 // ── the whole page, every period and step ──────────────────────────────────
 for (const key of ["1m", "all"]) {
@@ -97,6 +107,10 @@ for (const key of ["1m", "all"]) {
 }
 const html = V.page(reply, "all", "paid", true);
 check(html.includes("On course for"), "the quote is compared");
+check(/>£2,496<span class="avg good">ahead</.test(html), "the figure is in the text colour, with a word for which way it went");
+checkEq((html.match(/data-period="/g) || []).length, 2, "the periods are one chooser");
+check(html.includes('data-period="all" aria-pressed="true">All<'), "and it says which one is chosen");
+check(!/class="card-title"/.test(html) && (html.match(/<h2>/g) || []).length >= 6, "the cards' titles are headings");
 check(html.includes("not counted, not earned by the kit"), "a referral is listed but not counted");
 check(html.includes("Gas is not counted") || html.includes("gas is not counted"), "the notes say gas is left out");
 check(html.includes("Battery wear is not counted"), "the notes say battery wear is left out");
@@ -211,13 +225,63 @@ check(older2.includes("Used straight away <b class=\"num\">2,557 kWh") && !older
 const refunded = V.page(Object.assign({}, reply, { periods: { all: period({
   best: { date: "2026-12-13", saved: 7.39, pv: 3.8, ownCredit: 6.14 },
   worst: { date: "2026-12-20", saved: 1.13, pv: 2.0, ownCredit: 0.5 } }) } }), "all", "nokit", false);
-check(refunded.includes("The best day was 13 December, £7.39 saved, including £6.14 back for free electricity and before any other grid payments, with 4 kWh of solar."), "the best day says its refund");
-check(refunded.includes("The poorest was 20 December, £1.13, including 50p back for free electricity and before other grid payments, with 2 kWh."), "and so does the poorest");
+check(refunded.includes("The best day was 13 December, £7.39 saved, including £6.14 back for its free hour and before any other grid payments, with 4 kWh of solar."), "the best day says its refund");
+check(refunded.includes("The poorest was 20 December, £1.13, including 50p back for its free hour and before other grid payments, with 2 kWh."), "and so does the poorest");
+
+const twoHours = V.page(Object.assign({}, reply, { periods: { all: period({
+  best: { date: "2026-12-13", saved: 7.39, pv: 3.8, ownCredit: 6.14 },
+  extrasList: ["2026-12-13", "2026-12-13", "2026-12-18"].map(date => ({ date, paid: "2026-12-16", kind: "free_hour", gbp: 3.07, kwh: null, counted: true })) }) } }), "all", "nokit", false);
+check(twoHours.includes("including £6.14 back for its free hours and before any other grid payments"), "a day with two free hours says free hours");
+
+// ── nothing paid on top, as on the first days of a year ─────────────────
+const newYear = Object.assign({}, reply, { periods: { all: period({ events: 0, credits: 0, extrasList: [],
+  steps: { nokit: 2.1, solar: 0, tariff: 0, battery: 0.62, extras: 0, paid: 1.48 } }) } });
+const said = step => V.page(newYear, "all", step, false).replace(/<[^>]+>/g, "|");
+check(!/[−+]0p|\b0p off|\b0p more/.test(["nokit", "solar", "tariff", "battery", "extras"].map(said).join("")) && /\|0p\|/.test(said("nokit")), "a step that came to nothing has no sign in the drawing");
+check(/£2\.10/.test(T.waterfall(newYear.periods.all, "nokit", 300)) && !/£[\d,]+\.\d\d</.test(T.waterfall(period({}), "nokit", 300)), "a few pounds keep their pence on a phone, and thousands do not");
+check(said("extras").includes("nothing off") && /Nothing has been paid on top .*\. This step is for money paid for helping the grid/.test(said("extras")) && !said("extras").includes("0p from Axle"), "nothing paid on top is said in words");
+check(said("tariff").includes("That on its own made no difference.") && said("battery").includes("The battery took 62p off."), "and so is a tariff that made no difference");
+
+// ── what was paid on top, each part named (F-093) ───────────────────────
+const top = (list, events, credits) => T.extraWords({ _key: "all", first: "2026-03-27", last: "2026-11-20", events, credits,
+  extrasList: list.map(x => Object.assign({ counted: true, kwh: null }, x)) });
+const ev = { kind: "grid_event", gbp: 4, kwh: 4 };
+checkEq(top([ev, ev, Object.assign({}, ev, { gbp: 0, kwh: 0 }), { kind: "grid_event", gbp: 1 }, { kind: "top_up", gbp: 20 }, { kind: "top_up", gbp: 6.5 },
+  { kind: "free_hour", gbp: 3 }], 35.5, 3),
+  "£35.50 from Axle (two paid grid events, £26.50 of monthly top-ups and a credit) and £3.00 back for Octopus free hours, since 27 March.",
+  "an event that paid nothing is not a paid one, and the top-ups are named");
+checkEq(top([{ kind: "free_hour", gbp: 3 }], 0, 3), "£3.00 back for Octopus free hours, since 27 March.", "a house with no Axle is not told of it");
+checkEq(top([], 0, 0), "Nothing paid on top, since 27 March.", "and nothing paid says so");
+
+// ── a week that lost money (F-094) ──────────────────────────────────────
+function weekChart(weeks) {
+  let made = null;
+  const css = { "--text-2": "#555", "--e-solar": "#d80", "--line": "#eee" };
+  ctx.DashUI = { chartRender: (_c, config) => { made = config; } };
+  ctx.document = { documentElement: {} };
+  ctx.getComputedStyle = () => ({ getPropertyValue: n => css[n] || "" });
+  V.drawWeeks({}, { weeks });
+  return made;
+}
+const lost = weekChart([{ week: "2026-11-09", days: 7, saved: 20, pv: 40 }, { week: "2026-11-16", days: 7, saved: -4, pv: 10 }]);
+const ax = lost.options.scales;
+check(ax.y.min < -4 && ax.y2.min < 0, "the axis goes below nought for it");
+check(Math.abs(ax.y.min / ax.y.max - ax.y2.min / ax.y2.max) < 1e-9, "and the two noughts stay on one line");
+const tip = i => lost.options.plugins.tooltip.callbacks.label({ dataIndex: i, dataset: { label: "Saved" } });
+checkEq([tip(0), tip(1)].join("; "), "£20.00 saved; £4.00 more spent", "and its own figure says which way it went");
+check(weekChart([{ week: "2026-11-16", days: 7, saved: 4, pv: 10 }]).options.scales.y.min === 0, "a year with no such week starts at nought");
+checkEq([40, 0, -5, 0.5].map(T.axisMoney).join(" "), "£40 £0 −£5 50p", "the axis goes in round sums");
 
 // ── why a day is estimated ──────────────────────────────────────────────
 const est = (n) => T.notesCard(reply, period({ estimatedDays: n }));
 check(est(36).includes("36 days in this period have less than 20 hours of half hours, so") && !est(36).includes("daily totals, so how"), "estimated days are those with too few half hours");
 check(est(1).includes("One day in this period has less than 20 hours of half hours, so how much solar the house used as it was made is estimated for it"), "and one reads as one");
+
+// F-083: the settled days are SigenEnergyManager's own sum, not a bill from Octopus.
+const settled = T.notesCard(reply, period({}));
+check(settled.includes("On the 168 days Octopus has settled, SigenEnergyManager's sum for the settled day is used. It is not Octopus's own statement."), "the settled days say whose sum they are");
+check(settled.includes("those days come to £137 in credit against £143 in credit, £6.49 apart") && T.notesCard(reply, period({ billedDays: 1 })).includes("that day comes to"), "with both sums, and one day read as one");
+check(!/its own bill|has billed|not billed/.test(fs.readFileSync(path.join(PAGES, "savings-view.js"), "utf8").replace(/^\s*\/\/.*$/gm, "")), "nothing says Octopus's own bill was used");
 
 const np = T.notesCard(reply, period({ unpricedDays: 2 }));
 check(np.includes("could not be priced, because no price was on record for them, and are left out of the figures above."), "unpriced days are left out, not counted as nothing");
@@ -233,7 +297,7 @@ for (const narrow of [false, true]) {
   check(/\+/.test(barWords(fiveSteps({ tariff: -1, paid: 5 }), "tariff", narrow)), "and a step that costs keeps its plus");
 }
 const erasHtml = T.erasCard(period({ eras: [{ name: "flux", days: 4, first: "2026-11-01", last: "2026-11-04", saved: 8, pv: 12 }] }));
-check(erasHtml.includes('<th class="hide-narrow">Solar a day</th>') && erasHtml.includes('<span class="hide-narrow">: the solar a day says'),
-  "where a phone leaves out the solar a day, its note leaves it out too");
+check(erasHtml.includes('<td data-l="Solar a day">3 kWh</td>') && erasHtml.includes("the solar a day says"),
+  "the note names the solar a day, and a phone's rows have it too, under its own name");
 
 done();

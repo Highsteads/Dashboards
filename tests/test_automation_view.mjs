@@ -8,7 +8,8 @@
 //              page asks the read-only message and is on the Menu.
 // Author:      CliveS & Claude Opus 5.5
 // Date:        15-12-2026
-// Version:     1.3 (3.103.1: Run now goes at once; the switches still ask)
+// Version:     1.4 (F-180: a moment stored as a bare number)
+//              1.3 (3.103.1: Run now goes at once; the switches still ask)
 //              1.2 (3.103.0: the Run now and Switch buttons, asked first, the PIN)
 //              1.1 (the review: midnight tonight, the year 1, unread items)
 //
@@ -69,6 +70,14 @@ check("a zero is a value", V.valueWords({ value: "0" }).text === "0");
 check("counts", V.countWords(82, 82, "variables") === "82 variables" && V.countWords(1, 1, "triggers") === "1 trigger"
       && V.countWords(3, 32, "schedules") === "3 of 32 schedules" && V.countWords(0, 1, "schedules") === "0 of 1 schedule");
 
+// ── a moment stored as a number (F-180) ──
+const T0 = Date.UTC(2026, 11, 22, 18, 21), timeOf = (value, name = "light_on_time") => V.storedTime({ name, value }, T0);
+check("seconds since 1970 in a variable named for a time", timeOf("1797930000") === 1797930000000 && timeOf("1797930000.5", "x") === 1797930000500);
+check("a whole number in any other variable may be an id", timeOf("1797930000", "Lamp_Device") === null);
+check("nor is a moment years away, a short number or a word", timeOf("1234567890") === null && timeOf("2147483647") === null && timeOf("34.2") === null && timeOf("false") === null && timeOf(null) === null);
+check("said on the house's clock", V.momentWords({ ymd: "2026-12-21", min: 21 * 60 + 5 }, "2026-12-22") === "yesterday at 9:05pm"
+      && V.momentWords({ ymd: "2026-12-22", min: 0 }, "2026-12-22") === "today at midnight" && V.momentWords({ ymd: "2025-07-04", min: 605 }, "2026-12-22") === "Friday 4 July 2025 at 10:05am");
+
 // ── the page ──
 check("the page says when items could not be read", /LISTS\.unread/.test(PAGE));
 check("the page asks the lists message", /DashUI\.message\("automationLists", \{\}\)/.test(PAGE));
@@ -103,7 +112,8 @@ check("variables get no buttons", /if \(kind !== "variables"\) \{\s*const st = S
 check("what the plugin says goes through esc", /esc\(st\.text\)/.test(PAGE));
 check("the plugin checks the PIN, the page only passes it", /pin: PIN \|\| ""/.test(PAGE) && !/verifyPin/.test(PAGE));
 check("names and words go through esc", /esc\(r\.name\)/.test(PAGE) && /esc\(r\.when\)/.test(PAGE) && /esc\(v\.text\)/.test(PAGE) && /esc\(r\.description\)/.test(PAGE));
-check("it is on the Menu", /\["automation\.html", "Automation"/.test(MENU));
+check("it is in the list of pages, which Every page is built from",
+      /href: 'automation\.html', key: true, name: 'Automation'/.test(fs.readFileSync(path.join(PAGES, "dashboards-nav.js"), "utf8")) && /DashNav\.sections\(\)/.test(MENU));
 check("and can be a screen's own page", /'automation\.html'/.test(HOME));
 
 done();

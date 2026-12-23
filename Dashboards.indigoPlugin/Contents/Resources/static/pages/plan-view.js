@@ -18,9 +18,11 @@
  *                  read a kWh away from the manager's own sentence;
  *                - a plan that has stopped being refreshed says how old it is,
  *                  and a missing or older manager says what is needed.
- * Author:      CliveS & Claude Opus 5.5
- * Date:        14-12-2026
- * Version:     1.1 (review 16-12-2026: a missing figure is missing, never 0, and the
+ * Author:      CliveS & Claude Opus 5.6
+ * Date:        22-12-2026
+ * Version:     1.2 (drawn at its real width, so its words are 12 px on every screen;
+ *              the two labels keep off the line; no web server's words in an error)
+ *              1.1 (review 16-12-2026: a missing figure is missing, never 0, and the
  *              chart leaves a gap for it; a plan that could not be refreshed says so)
  *              1.0
  */
@@ -171,10 +173,16 @@
   }
 
   /* ── the chips under the headline ──────────────────────────────────── */
+  /* "now" only while the plan is fresh. One left on screen says the time it
+     was made instead (F-054). */
+  function nowWords(plan, nowMs) {
+    var made = ms(plan.madeAt);
+    return made == null || nowMs - made <= FRESH_MS ? 'now' : 'at ' + when(made, nowMs);
+  }
   function chips(plan, nowMs) {
-    var s = plan.summary || {}, out = [];
-    out.push({ text: 'Battery ' + pct(s.socNowPct) + ' now', cls: '' });
-    if (s.fullNow) out.push({ text: 'Full now', cls: 'good' });
+    var s = plan.summary || {}, out = [], now = nowWords(plan, nowMs);
+    out.push({ text: 'Battery ' + pct(s.socNowPct) + ' ' + now, cls: '' });
+    if (s.fullNow) out.push({ text: 'Full ' + now, cls: 'good' });
     else if (s.fullAt) out.push({ text: 'About full by ' + when(ms(s.fullAt), nowMs), cls: 'good' });
     else out.push({ text: 'Does not fill', cls: '' });
     /* The low point, read as forward_plan.summary means it: lowestPct is where
@@ -191,7 +199,7 @@
     } else if (low != null && isNow && endsLower) {
       out.push({ text: 'Ends lower, at ' + pct(end) + ' and still falling', cls: near(min) });
     } else if (low != null) {
-      out.push({ text: 'Lowest ' + pct(low) + (isNow ? ' now' : ' at ' + when(ms(s.lowestAt), nowMs)), cls: near(low) });
+      out.push({ text: 'Lowest ' + pct(low) + ' ' + (isNow ? now : 'at ' + when(ms(s.lowestAt), nowMs)), cls: near(low) });
       if (endsLower) out.push({ text: 'Then ' + pct(end) + ' and still falling at the end', cls: near(end) });
     }
     if (num(s.exportKwh) >= NOTHING_KWH) out.push({ text: 'Sells ' + about(s.exportKwh), cls: '' });
@@ -228,10 +236,38 @@
   }
 
   /* ── the picture ───────────────────────────────────────────────────── */
-  /* Drawn at roughly the size it is shown, so its letters stay readable: a
-     640-wide picture squeezed onto a phone made 12px labels about 6px. On a
-     narrow screen (opts.narrow) it is 360 wide with a label every six hours. */
-  var PL = 36, PR = 10, PT = 12, PB = 26;
+  /* Drawn at the size it is shown (opts.width, in pixels), so its letters
+     stay the size the theme gives them on every screen. Without a width it is
+     640 wide, or 360 on a narrow screen (opts.narrow). Under 520 there is a
+     label every six hours, not three. */
+  var PL = 42, PR = 10, PT = 12, PB = 26;
+  /* Where a label goes: the first of the places offered that is inside the
+     picture and clear of the line and of the labels already there; failing
+     that, clear of the labels; failing that, inside. Letters are taken as 7
+     wide, a shade over what they are. */
+  function placeLabel(text, places, pts, taken, W, H) {
+    var w = text.length * 7;
+    var box = function (p) { var x0 = p[2] === 'start' ? p[0] : p[2] === 'end' ? p[0] - w : p[0] - w / 2; return [x0, p[1] - 11, x0 + w, p[1] + 3]; };
+    var hitsLine = function (b) {
+      for (var i = 1; i < pts.length; i++) {
+        var a = pts[i - 1], c = pts[i];
+        if (!a || !c || c[0] < b[0] || a[0] > b[2]) continue;
+        // the line's height over the part of it that runs through the box
+        var at = function (x) { return c[0] === a[0] ? c[1] : a[1] + (c[1] - a[1]) * (x - a[0]) / (c[0] - a[0]); };
+        var y0 = at(Math.max(a[0], b[0])), y1 = at(Math.min(c[0], b[2]));
+        if (Math.max(y0, y1) >= b[1] - 2 && Math.min(y0, y1) <= b[3] + 2) return true;
+      }
+      return false;
+    };
+    var inside = places.filter(function (p) { var b = box(p); return b[0] >= PL && b[2] <= W - PR && b[1] >= PT - 2 && b[3] <= H - PB + 2; });
+    var apart = inside.filter(function (p) {
+      var b = box(p);
+      return !taken.some(function (t) { return b[0] < t[2] + 4 && b[2] > t[0] - 4 && b[1] < t[3] + 2 && b[3] > t[1] - 2; });
+    });
+    var best = apart.filter(function (p) { return !hitsLine(box(p)); })[0] || apart[0] || inside[0] || places[0];
+    taken.push(box(best));
+    return best;
+  }
   /* The house-clock minute count since an epoch, for finding where the hour
      boundaries fall: a label goes where the count crosses a multiple of
      `every`, so a house whose clock sits at :45 past UTC (Nepal) still gets
@@ -241,8 +277,8 @@
     return Date.UTC(h.y, h.m, h.d) / 60000 + h.min;
   }
   function chart(plan, nowMs, opts) {
-    var narrow = !!(opts && opts.narrow);
-    var W = narrow ? 360 : 640, H = narrow ? 200 : 220, EVERY = narrow ? 360 : 180;
+    var narrow = !!(opts && opts.narrow), given = opts && opts.width > 0 ? Math.max(240, Math.round(opts.width)) : 0;
+    var W = given || (narrow ? 360 : 640), H = W < 520 ? 200 : given ? 240 : 220, EVERY = W < 520 ? 360 : 180;
     var slots = (plan.slots || []).filter(function (s) { return ms(s.start) != null && ms(s.end) != null; });
     if (!slots.length) return '';
     var t0 = ms(slots[0].start), t1 = ms(slots[slots.length - 1].end);
@@ -258,8 +294,9 @@
     for (var i = 0; i < levels.length; i++) if (levels[i] != null && (lo < 0 || levels[i] < levels[lo])) lo = i;
     if (lo < 0) return '';
     var out = [];
-    var label = 'The battery level through the plan: ' + pct(levels[0]) + ' now, lowest ' + pct(levels[lo]) +
-                (lo === 0 ? ' now' : ' at ' + when(ms(slots[lo - 1].end), nowMs)) + ', ' +
+    var now = nowWords(plan, nowMs);
+    var label = 'The battery level through the plan: ' + pct(levels[0]) + ' ' + now + ', lowest ' + pct(levels[lo]) + ' ' +
+                (lo === 0 ? now : 'at ' + when(ms(slots[lo - 1].end), nowMs)) + ', ' +
                 pct(levels[levels.length - 1]) + ' at the end' +
                 (reserve != null ? ', against a reserve of ' + pct(reserve) : '') + '.';
     out.push('<svg class="plan-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(label) + '">');
@@ -287,15 +324,35 @@
       out.push('<text class="xlab" x="' + f(px) + '" y="' + (H - 8) + '" text-anchor="' + anchorAt(px, 22) + '">' +
                esc(clock(((mark % 1440) + 1440) % 1440)) + '</text>');
     }
+    var pts = levels.map(function (v, j) { return v == null ? null : [x(edges[j]), y(v)]; });
+    var first = cap(now === 'now' ? now : clock(houseAt(ms(plan.madeAt)).min));   // the word in the top-left corner
+    var taken = [[PL, PT, PL + Math.max(30, 2 + first.length * 7), PT + 15]];
+    // Where the two labels go. The lowest point first: above it, beside it,
+    // under the reserve line, or the nearest place that is clear; then the
+    // reserve's own words, on the left where they can be.
+    var lx = pts[lo][0], ly = pts[lo][1], ltext = 'Lowest ' + pct(levels[lo]);
+    var ry = reserve == null ? null : y(reserve), rtext = 'Reserve ' + pct(reserve);
+    var spots = [[0, -9], [10, 4], [-10, 4], [0, 18]], rest = [];
+    if (ry != null) {
+      var drop = Math.max(18, ry + 14 - ly);
+      spots.push([0, drop], [4, drop], [-4, drop]);
+      taken.push([PL, ry, W - PR, ry]);
+    }
+    for (var dy = -60; dy <= 72; dy += 6) for (var dx = 4; dx <= 64; dx += 12) rest.push([dx, dy], [-dx, dy]);
+    rest.sort(function (a, b) { return Math.abs(a[0]) + Math.abs(a[1] - 4) - Math.abs(b[0]) - Math.abs(b[1] - 4); });
+    var lp = placeLabel(ltext, spots.concat(rest).map(function (s) {
+      return [lx + s[0], ly + s[1], s[0] > 0 ? 'start' : s[0] < 0 ? 'end' : 'middle'];
+    }), pts, taken, W, H);
     // the reserve
-    if (reserve != null) {
-      out.push('<line class="reserve" x1="' + PL + '" x2="' + (W - PR) + '" y1="' + f(y(reserve)) + '" y2="' + f(y(reserve)) + '"/>');
-      // On the left, under "now": the right-hand end is where the lowest point
-      // usually sits, and the two labels landed on top of each other there.
-      out.push('<text class="rlab" x="' + (PL + 4) + '" y="' + f(y(reserve) + 14) + '">reserve ' + pct(reserve) + '</text>');
+    if (ry != null) {
+      taken.splice(1, 1);                                  // its own line is no obstacle to its words
+      var rspots = [[PL + 4, ry + 14, 'start'], [W - PR - 4, ry + 14, 'end'], [W - PR - 4, ry - 5, 'end'], [PL + 4, ry - 5, 'start']];
+      for (var q = 1; q < 8; q++) [14, -5].forEach(function (d) { rspots.push([PL + (W - PL - PR) * q / 8, ry + d, 'middle']); });
+      var rp = placeLabel(rtext, rspots, pts, taken, W, H);
+      out.push('<line class="reserve" x1="' + PL + '" x2="' + (W - PR) + '" y1="' + f(ry) + '" y2="' + f(ry) + '"/>');
+      out.push('<text class="rlab" x="' + f(rp[0]) + '" y="' + f(rp[1]) + '" text-anchor="' + rp[2] + '">' + rtext + '</text>');
     }
     // the battery level
-    var pts = levels.map(function (v, j) { return v == null ? null : [x(edges[j]), y(v)]; });
     var run = [];
     var flush = function () {
       if (run.length > 1)
@@ -304,18 +361,10 @@
     };
     pts.forEach(function (q) { if (q) run.push(q); else flush(); });
     flush();
-    // its lowest point: the label above it, or below when that would leave the
-    // picture or sit on "now" in the top-left corner
-    var lx = pts[lo][0], ly = pts[lo][1];
-    // Below the point when above it would leave the picture or sit on "now";
-    // and never closer than 20px under "now" in the top-left corner.
-    var below = ly - 9 < PT + 12 || (lx < PL + 60 && ly < PT + 30);
-    var labelY = below ? ly + 18 : ly - 9;
-    if (lx < PL + 60 && labelY < PT + 12 + 20) labelY = PT + 12 + 20;
+    // its lowest point
     out.push('<circle class="lowest" cx="' + f(lx) + '" cy="' + f(ly) + '" r="4"/>');
-    out.push('<text class="lolab" x="' + f(lx) + '" y="' + f(labelY) + '" text-anchor="' +
-             anchorAt(lx, 50) + '">lowest ' + pct(levels[lo]) + '</text>');
-    out.push('<text class="nowlab" x="' + (PL + 2) + '" y="' + (PT + 12) + '">now</text>');
+    out.push('<text class="lolab" x="' + f(lp[0]) + '" y="' + f(lp[1]) + '" text-anchor="' + lp[2] + '">' + ltext + '</text>');
+    out.push('<text class="nowlab" x="' + (PL + 2) + '" y="' + (PT + 12) + '">' + esc(first) + '</text>');
     out.push('</svg>');
     return out.join('');
   }
@@ -331,11 +380,13 @@
   /* ── totals and small print ────────────────────────────────────────── */
   function totals(plan) {
     var s = plan.summary || {};
+    // A total that did not come is a dash: "nothing" is a true nought (F-055).
+    var said = function (v) { return num(v) == null ? '\u2014' : about(v); };
     return [
-      ['The house uses', about(s.houseKwh)],
-      ['Sun forecast', about(s.pvKwh)],
-      ['Bought from the grid', about(s.importKwh)],
-      ['Sold to the grid', about(s.exportKwh)]
+      ['The house uses', said(s.houseKwh)],
+      ['Sun forecast', said(s.pvKwh)],
+      ['Bought from the grid', said(s.importKwh)],
+      ['Sold to the grid', said(s.exportKwh)]
     ];
   }
   function smallPrint(plan, nowMs) {
@@ -353,6 +404,15 @@
     return out;
   }
 
+  /* The manager's own sentence. Its "tomorrow" is counted from the day it was
+     said, so read on another day it carries when that was (F-054). */
+  function headline(plan, nowMs) {
+    var said = String(plan.headline || '').trim(), made = ms(plan.madeAt);
+    if (!said) return 'The plan ahead';
+    if (made == null || dayDiff(made, nowMs) === 0) return said;
+    return 'At ' + when(made, nowMs) + ': ' + said.charAt(0).toLowerCase() + said.slice(1);
+  }
+
   /* ── the whole page body ───────────────────────────────────────────── */
   function render(plan, nowMs, opts) {
     var v = verdict(plan, nowMs);
@@ -363,13 +423,13 @@
     var h = [];
     var failed = opts && opts.refreshFailed ? String(opts.refreshFailed) : '';
     h.push('<section class="card hero' + (v.state === 'old' ? ' old' : '') + '">');
-    h.push('<div class="hero-verdict">' + esc(plan.headline || 'The plan ahead') + '</div>');
+    h.push('<div class="hero-verdict">' + esc(headline(plan, nowMs)) + '</div>');
     if (v.text) h.push('<p class="hero-note' + (v.state === 'old' ? ' warn' : '') + '">' + esc(v.text) + '</p>');
     if (failed) h.push('<p class="hero-note warn">This plan could not be refreshed: ' + esc(failed) + '</p>');
     h.push('<div class="hero-chips">' + chips(plan, nowMs).map(function (c) {
       return '<span class="chip' + (c.cls ? ' ' + c.cls : '') + '">' + esc(c.text) + '</span>';
     }).join('') + '</div></section>');
-    h.push('<section class="card"><h2>Battery level <span class="pill">made ' +
+    h.push('<section class="card"><h2>Battery level <span class="h2sub">plan made ' +
            esc(when(ms(plan.madeAt), nowMs)) + '</span></h2>' + chart(plan, nowMs, opts) +
            '<div class="legend">' + legend(plan) + '</div></section>');
     h.push('<section class="card"><h2>Step by step</h2><ol class="steps">');
@@ -378,7 +438,7 @@
              '<div class="step-top"><span class="step-when">' + esc(cap(r.range)) + '</span>' +
              '<span class="step-soc">' + esc(r.soc) + '</span></div>' +
              '<div class="step-what">' + esc(r.what) + (r.figure ? ', ' + esc(r.figure) : '') + '</div>' +
-             (r.reason ? '<details id="why-' + esc(r.key || i) + '"><summary>Why</summary><p>' + esc(r.reason) + '</p></details>' : '') +
+             (r.reason ? '<details class="fold" id="why-' + esc(r.key || i) + '"><summary>Why<span class="go"></span></summary><p>' + esc(root.EnergyWords ? root.EnergyWords.reason(r.reason) : r.reason) + '</p></details>' : '') +
              '</li>');
     });
     h.push('</ol></section>');
@@ -404,7 +464,7 @@
       return 'SigenEnergyManager is not answering. Trying again shortly.';
     if (status === 503)
       return 'Still asking SigenEnergyManager for its plan.';
-    return (err && err.message ? String(err.message) : 'Could not read the plan') + '. Trying again shortly.';
+    return (root.EnergyWords ? root.EnergyWords.whySentence(err) : 'The house is not answering.') + ' Trying again shortly.';
   }
 
   root.PlanView = {

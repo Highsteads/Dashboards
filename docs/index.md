@@ -11,11 +11,12 @@ Browser dashboards for [Indigo Domotics](https://www.indigodomo.com/), built for
 in your pocket and a laptop on the desk. No app to install, no cloud account, nothing
 leaving the house.
 
-<img src="screenshots/index.png" width="860" alt="The hub — who is home, the heating, the battery, and a strip of live cameras">
+<img src="screenshots/index.png" width="860" alt="Home as it was before 3.109.0 — who is home, the heating, the battery, and a strip of live cameras">
 
-*Earlier layout shown above. Camera names, picture ages and the new view controls were added in 3.65.0.*
+*The picture shows the layout before 3.109.0.*
 
-The video tour and its downloadable stills show the earlier layout. The current camera controls are described in [the camera guide](pages/cameras.md).
+The video tour and its downloadable stills also show the layout before 3.109.0. How the pages look now, and how
+to get about them, is in [Using the dashboards](using.md).
 
 ## Watch a five-minute tour
 
@@ -26,7 +27,7 @@ The video tour and its downloadable stills show the earlier layout. The current 
 
 A real house, filmed live with every press real: the garage door opening and closing with its
 tile changing colour, the cameras, the kitchen and living room lights, the heating, the energy page
-and the rest of the menu, ending on a wall of every page. Turn the sound on for the commentary, or use the captions.
+and the other pages, ending on a wall of every page. Turn the sound on for the commentary, or use the captions.
 
 **Download:** [the video (MP4, 18 MB)](video/tour.mp4) · [captions (VTT)](video/tour.vtt) · [the poster picture](video/tour-poster.jpg) · [every page as a still picture (ZIP, 19 PNGs, 6 MB)](video/dashboards-screenshots.zip)
 
@@ -71,38 +72,47 @@ The source is on [GitHub](https://github.com/Highsteads/Dashboards).
 
 ## A look around
 
-Every one of these is a real house, captured from a live server. Addresses are rewritten to
-documentation ranges on the way to the browser, so the pictures are honest without being an
-inventory of the network.
+Every one of these is a real house, captured from a live server. The addresses in them were changed to
+examples on the way to the browser, so the pictures do not give the network away.
 
-<img src="screenshots/living-room.png" width="49%" alt="A room page"> <img src="screenshots/garage.png" width="49%" alt="The garage, with the door tile">
+<img src="screenshots/living-room.png" width="49%" alt="A room page as it was before 3.109.0"> <img src="screenshots/garage.png" width="49%" alt="The garage as it was before 3.109.0, with the door tile">
 
-**A room, end to end.** Lights and sockets with real controls, the blinds, its own sensors and
-its own cameras. The Garage carries the door itself — press Open and the button takes over, counts
-the seconds and holds until the contact sensors confirm the door has actually moved.
+*The pictures show the layout before 3.109.0.*
 
-<img src="screenshots/energy.png" width="860" alt="The Energy page">
+**A room, end to end.** Lights and sockets with real controls, its own sensors and
+its own cameras. The Garage has the door itself — press Open and the button turns red, counts
+the seconds and holds until the contact sensors show that the door has really moved.
 
-**The whole solar and battery picture.** The power flow at the top really flows — streams of dots
+<img src="screenshots/energy.png" width="860" alt="The Energy page as it was before 3.109.0">
+
+*The picture shows the layout before 3.109.0.*
+
+**The whole solar and battery picture.** The power flow at the top really flows — dots
 run between the sun, the battery, the house and the grid in the direction the energy is going, and
-reverse when the battery turns round. Below it: battery state, tariff, forecast, per-array
-generation against a dashed forecast line, and the day's totals.
+turn round when the battery does. Below it are the solar panels against their forecast, where the day's energy
+went, the battery, the tariff and the day's totals.
 
-<img src="screenshots/cost.png" width="860" alt="The Cost page">
+<img src="screenshots/cost.png" width="860" alt="The Cost page as it was before 3.109.0">
+
+*The picture shows the layout before 3.109.0.*
 
 **What it costs.** Daily electricity and gas, standing
 charges, export earnings and week-on-week comparisons.
 
-<img src="screenshots/timeline.png" width="860" alt="The Timeline page">
+<img src="screenshots/timeline.png" width="860" alt="The History page, then called Timeline, as it was before 3.109.0">
 
-**Any day, replayed.** Presence, lights, doors and heating on their own lanes with a battery and
-solar trace underneath. Drag anywhere on it and the house rebuilds itself at that moment.
+*The picture shows the layout before 3.109.0.*
 
-<img src="screenshots/cameras.png" width="49%" alt="The Cameras page"> <img src="screenshots/system-health.png" width="49%" alt="The System health page">
+**Any day, replayed.** Presence, lights, doors and heating, a row each, with a battery and
+solar chart underneath. Drag anywhere along them and the page says what the house was doing at that moment.
 
-**Live streams, and the server's own vitals.** The cameras are real video, not stills, and slow
-themselves right down on a link that is paying by the byte. System health is disk, memory and swap
-pressure, load, uptime, the history database's size, and a census of every device that is in error,
+<img src="screenshots/cameras.png" width="49%" alt="The Cameras page as it was before 3.65.0"> <img src="screenshots/system-health.png" width="49%" alt="The System health page as it was before 3.109.0">
+
+*The pictures show the layout before 3.109.0.*
+
+**Live video, and the server's own health.** The cameras are real video where the connection is fast enough, and
+still pictures where it is not. System health is disk, memory and swap,
+load, how long the server has been up, the history database's size, and every device that is in error,
 low on battery or has gone quiet.
 
 The rest are on their own pages under [Every page](pages/index.md).

@@ -14,7 +14,10 @@
  *              repaints on a 3-second poll without tearing down animations.
  * Author:      CliveS & Claude Opus 5 (v1.0); Claude Fable 5 (v1.1); Claude Opus 5.5 (v1.2)
  * Date:        10-12-2026
- * Version:     1.12 (3.106.1: liveness takes a limit that may change); 1.11 (a wall panel goes back to the page this screen opens on);
+ * Version:     1.13 (3.109.0: the frame is dashboards-nav.js's, so the glass
+ *              tab bar, the header's Menu and the fixed bar's growth are gone,
+ *              and liveness tells the frame how the readings stand);
+ *              1.12 (3.106.1: liveness takes a limit that may change); 1.11 (a wall panel goes back to the page this screen opens on);
  *              1.10 (whose device is this: the question and the Menu page's row);
  *              1.9 (wall-panel mode: wake lock, back to Home when idle, night clock);
  *              1.8 (the header's Menu: one slim row on a phone);
@@ -38,7 +41,15 @@
   function cssVar(name, fallback) {
     if (!doc) return fallback;
     var v = getComputedStyle(doc.documentElement).getPropertyValue(name).trim();
-    return v || fallback;
+    return v || fallback || '';
+  }
+
+  /* The battery keeps its own colour at every level, both ways. It turns to
+     the fault colour only near or under its reserve: within three points of it,
+     the Battery plan's own rule. A house that has not said is taken as 20. */
+  function batteryColourName(socPct, reservePct) {
+    var reserve = (reservePct == null || isNaN(Number(reservePct))) ? 20 : Number(reservePct);
+    return Number(socPct) <= reserve + 3 ? '--bad' : '--e-battery';
   }
 
   /* HTML-escape for text AND attributes (v3.25.0). Pages each carried their
@@ -48,6 +59,25 @@
   var ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   function esc(t) {
     return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return ESC_MAP[c]; });
+  }
+
+  /* A name whose value would let somebody in: a password, a key, a token, a
+     pairing code, or Indigo's own wording of one (passkey.ui). The plugin holds
+     the same rule for the lists it sends (mains_mixin._mains_is_secret), and the
+     tests read both over the one list in tests/lib/secret_names.json. */
+  var SECRET_NAME = /key(\.ui)?$|password|passwd|passphrase|passcode|secret|token|credential|cookie|authorization|api_?key|private_?key|pin_?code|qr_?code/i;
+  function isSecretName(name) { return SECRET_NAME.test(String(name)); }
+
+  /* A whole record as text, for the pages' full record. A plugin may keep a
+     password in a device's settings or its readings, and a page is a thing
+     people hold up, photograph and paste into a forum. Such a field is named,
+     so the reader knows it is set, and its value is not shown. An empty one, or
+     a plain yes or no, gives nothing away and stays. */
+  function recordText(record) {
+    return JSON.stringify(record, function (name, value) {
+      var bare = value == null || value === '' || typeof value === 'boolean';
+      return !bare && isSecretName(name) ? 'not shown here' : value;
+    }, 2);
   }
 
   /* A time from the Indigo server, as epoch milliseconds (3.73.4). Indigo
@@ -138,6 +168,83 @@
     if (!p.known) return real;
     var y = p.ymd.split('-').map(Number);
     return new Date(y[0], y[1] - 1, y[2], Math.floor(p.min / 60), p.min % 60, real.getSeconds());
+  }
+
+  /* What a fetch is given so that it ends by itself after `ms`: a request that
+     is never answered would otherwise be waited for without end (F-010). */
+  function giveUp(ms) {
+    return typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined;
+  }
+
+  /* ---- a page that draws itself anew at every reading ------------------- */
+  /* draw(box, html) puts `html` in `box`. True when it did.
+     - The same words again make no new parts. Eight changes elsewhere in the
+       house built What's on, of 600 parts, more than twice over (F-202).
+     - Unless a switch or a slider no longer stands as it was drawn, or a press
+       was made since: what a press painted has to give way to what the house
+       says, however late the house says it.
+     - Nothing is drawn under a finger or a held mouse button: the part that
+       was pressed had gone before it was let go, and the press with it.
+     - The keyboard keeps its place (F-203). */
+  var DRAW_HELD_MS = 10000, DRAW_CLICK_MS = 300, DRAW_AFTER_MS = 15000;
+  function draw(box, html) {
+    var d = box._dashDraw || (box._dashDraw = drawWatch(box)), now = Date.now();
+    if (now < d.held) return false;
+    if (html === d.html && box.firstChild === d.first && !d.pressed && asDrawn(box)) return false;
+    var back = placeOf(box, box.ownerDocument && box.ownerDocument.activeElement);
+    box.innerHTML = html;
+    d.html = html;
+    d.first = box.firstChild;
+    if (now - d.pressed > DRAW_AFTER_MS) d.pressed = 0;
+    var el = back && back();
+    if (el) el.focus({ preventScroll: true });
+    return true;
+  }
+  function asDrawn(box) {
+    var all = box.querySelectorAll('input');
+    for (var i = 0; i < all.length; i++) {
+      var e = all[i];
+      if (/^(checkbox|radio)$/.test(e.type) ? e.checked !== e.defaultChecked : e.value !== e.defaultValue) return false;
+    }
+    return true;
+  }
+  function drawWatch(box) {
+    var d = { html: null, first: null, held: 0, pressed: 0 };
+    if (!box.addEventListener || !box.ownerDocument) return d;
+    box.addEventListener('pointerdown', function () { d.held = Date.now() + DRAW_HELD_MS; }, true);
+    // Let go anywhere on the page. The click itself comes a moment later.
+    ['pointerup', 'pointercancel'].forEach(function (ev) {
+      box.ownerDocument.addEventListener(ev, function () {
+        if (d.held) { d.pressed = Date.now(); d.held = d.pressed + DRAW_CLICK_MS; }
+      }, true);
+    });
+    ['click', 'input', 'change'].forEach(function (ev) {
+      box.addEventListener(ev, function () { d.pressed = Date.now(); if (ev === 'click') d.held = 0; }, true);
+    });
+    return d;
+  }
+  /* A function that finds the same control in `box` once it has been drawn
+     again. By what the control does, since its words change with the device. */
+  var PLACES = 'a[href],button,input,select,textarea,summary,[tabindex]';
+  var PLACE_BY = ['type', 'id', 'data-id', 'data-details-id', 'data-dsh-act-key', 'href', 'onclick'];
+  function placeOf(box, el) {
+    if (!el || el === box || !box.contains || !box.contains(el)) return null;
+    function all() { return Array.prototype.slice.call(box.querySelectorAll(PLACES)); }
+    function does(e) { return e.tagName + PLACE_BY.map(function (a) { return '\n' + (e.getAttribute(a) || ''); }).join(''); }
+    var at = all().indexOf(el), same = does(el);
+    return function () {
+      var now = all();
+      return now[at] && does(now[at]) === same ? now[at] : now.filter(function (e) { return does(e) === same; })[0] || null;
+    };
+  }
+
+  /* When the figures on a page were worked out, by the house's clock: "4:38pm",
+     with its day when that is not today, and its year when it is another one. */
+  function asAt(ms) {
+    var d = houseDate(ms), h = d.getHours();
+    return (d.toDateString() === houseDate(Date.now()).toDateString() ? ''
+      : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + yearTail(d.getFullYear()) + ' ') +
+      ((h % 12) || 12) + ':' + ('0' + d.getMinutes()).slice(-2) + (h < 12 ? 'am' : 'pm');
   }
 
   /* ' 2026' when that year is not the house's current one, else ''. For a
@@ -328,11 +435,19 @@
   function chartAnimation() {
     return reducedMotion() ? false : { duration: CHART_MS, easing: 'easeOutQuart' };
   }
+  /* Every chart writes in the page's own type, at the smallest of the six sizes. */
+  function chartType(C) {
+    if (!C.defaults || !C.defaults.font) return;
+    C.defaults.font.size = 12;
+    C.defaults.font.family = cssVar('--font-ui', 'system-ui, sans-serif');
+    C.defaults.color = cssVar('--text-2');
+  }
   function chartRender(canvas, config) {
     var C = root.Chart;
     if (!C || !canvas || !config) return null;
     config.options = config.options || {};
     if (config.options.animation === undefined) config.options.animation = chartAnimation();
+    chartType(C);
     var old = C.getChart ? C.getChart(canvas) : null;
     var ds = (config.data && config.data.datasets) || [];
     if (old && old.config.type === config.type && old.data.datasets.length === ds.length) {
@@ -498,21 +613,21 @@
     'stroke-linecap:round;stroke-linejoin:round}',
     '.fdg-compact use{stroke-width:2.1}',
     '.fdg text{text-anchor:middle;dominant-baseline:auto}',
-    '.fdg-panel{fill:var(--card-bg-alt,#f5f5f8);stroke:var(--border-soft,#e8e8ed);stroke-width:.7}',
-    '.fdg-disc{fill:var(--card-bg,#fff);stroke:var(--border-soft,#e8e8ed);stroke-width:1}',
-    '.fdg-lab{font-size:10px;font-weight:600;letter-spacing:.6px;',
-    'text-transform:uppercase;fill:var(--text-secondary,#86868b)}',
-    '.fdg-val{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;',
-    'letter-spacing:-.01em;fill:currentColor}',
-    '.fdg-sub{font-size:10px;fill:var(--text-muted,#98989d)}',
-    '.fdg-compact .fdg-val{font-size:15px}',
-    '.fdg-compact .fdg-lab{font-size:9px;letter-spacing:.5px}',
-    '.fdg-compact .fdg-sub{font-size:9px}',
-    '.fdg-hub{color:var(--text-muted,#98989d)}',
-    '.fdg-hub-ring{fill:none;stroke:var(--border-soft,#e8e8ed);stroke-width:1.5}',
-    '.fdg-ring-bg{fill:none;stroke:var(--off-color,#d2d2d7);stroke-width:3}',
+    '.fdg-panel{fill:var(--card-bg-alt);stroke:var(--border-soft);stroke-width:.7}',
+    '.fdg-disc{fill:var(--card-bg);stroke:var(--border-soft);stroke-width:1}',
+    '.fdg-lab{font-size:var(--t-caption);font-weight:600;letter-spacing:normal;',
+    'text-transform:none;fill:var(--text-secondary)}',
+    '.fdg-val{font-size:var(--t-title);font-weight:600;font-variant-numeric:tabular-nums;',
+    'letter-spacing:normal;fill:currentColor}',
+    '.fdg-sub{font-size:var(--t-caption);fill:var(--text-muted)}',
+    '.fdg-compact .fdg-val{font-size:var(--t-body)}',
+    '.fdg-compact .fdg-lab{font-size:var(--t-caption);letter-spacing:normal}',
+    '.fdg-compact .fdg-sub{font-size:var(--t-caption)}',
+    '.fdg-hub{color:var(--text-muted)}',
+    '.fdg-hub-ring{fill:none;stroke:var(--border-soft);stroke-width:1.5}',
+    '.fdg-ring-bg{fill:none;stroke:var(--off-color);stroke-width:3}',
     '.fdg-ring{fill:none;stroke-width:3;stroke-linecap:round;transition:stroke .4s}',
-    '.fdg-track{fill:none;stroke:var(--off-color,#d2d2d7);stroke-width:2;opacity:.5}',
+    '.fdg-track{fill:none;stroke:var(--off-color);stroke-width:2;opacity:.5}',
     /* Round dots rather than dashes, moved frame by frame (see the motion
        loop in flowDiagram) so a change of power eases the speed instead of
        jumping the dots, and a reversal slows through a stop. */
@@ -520,12 +635,12 @@
     'transition:stroke-width .6s ease,opacity .6s ease,stroke .6s ease}',
     /* Bigger type on a phone: the SVG scales down with the viewport, so the
        17 px value would land around 10 px on a 380 px screen. */
-    '@media(max-width:560px){.fdg-val{font-size:23px}.fdg-lab{font-size:13px}',
-    '.fdg-sub{font-size:13px}.fdg use{stroke-width:1.4}}',
+    '@media(max-width:560px){.fdg-val{font-size:var(--t-figure)}.fdg-lab{font-size:var(--t-small)}',
+    '.fdg-sub{font-size:var(--t-small)}.fdg use{stroke-width:1.4}}',
     '@media(prefers-reduced-motion:reduce){.fdg-flow{stroke-dasharray:none}}',
-    '.fcb-lab{fill:var(--text-muted,#98989d)}',
-    '.fcb-empty{fill:var(--text-secondary,#86868b);font-size:13px}',
-    '.fcb-axis{stroke:var(--border-soft,#e8e8ed);stroke-width:1}',
+    '.fcb-lab{fill:var(--text-muted)}',
+    '.fcb-empty{fill:var(--text-secondary);font-size:var(--t-small)}',
+    '.fcb-axis{stroke:var(--border-soft);stroke-width:1}',
   ].join('');
 
   function injectStyle() {
@@ -573,7 +688,7 @@
       }
       var s = G.iconSize;
       var g = '<g class="fdg-node" id="' + p + '-node-' + k + '" transform="translate(' + n.x + ',' + n.y + ')">';
-      if (opts.compact) g += '<rect class="fdg-panel" x="-58" y="' + (n.out < 0 ? -77 : -27) + '" width="116" height="110" rx="12"/>';
+      if (opts.compact) g += '<rect class="fdg-panel" x="-58" y="' + (n.out < 0 ? -77 : -27) + '" width="116" height="110" rx="14"/>';
       g += '<rect class="fdg-disc" x="' + (-G.discR) + '" y="' + (-G.discR) + '" width="' + (G.discR * 2) + '" height="' + (G.discR * 2) + '" rx="9"/>';
       if (k === 'bat') {
         var c = 2 * Math.PI * G.ringR;
@@ -598,9 +713,9 @@
 
     var hub = '';
     if(opts.compact) {
-      hub='<g class="fdg-hub" transform="translate(220,170)"><rect class="fdg-core" x="-30" y="-24" width="60" height="48" rx="12"/>'+
+      hub='<g class="fdg-hub" transform="translate(220,170)"><rect class="fdg-core" x="-30" y="-24" width="60" height="48" rx="14"/>'+
         '<use href="#'+p+'-i-inv" x="-13" y="-13" width="26" height="26"/></g>'+
-        '<text class="fdg-core-label" x="220" y="211">INVERTER</text>';
+        '<text class="fdg-core-label" x="220" y="211">Inverter</text>';
     } else if (G.showHub) {
       hub = '<g class="fdg-hub" transform="translate(' + G.hub.x + ',' + G.hub.y + ')">' +
             '<circle class="fdg-hub-ring" r="' + G.hub.r + '"/>' +
@@ -632,13 +747,13 @@
        load and the dots stayed on the light palette in dark mode. */
     function palette() {
       return {
-        pv:      cssVar('--solar',     '#d98e04'),
-        home:    cssVar('--home-load', '#b8409e'),
-        gridImp: cssVar('--grid-imp',  '#e5352b'),
-        gridExp: cssVar('--grid-exp',  '#0a6fe0'),
-        batChg:  cssVar('--bat-chg',   '#0a6fe0'),
-        batDis:  cssVar('--bat-dis',   '#e5352b'),
-        idle:    cssVar('--text-muted', '#98989d'),
+        pv:      cssVar('--solar'),
+        home:    cssVar('--home-load'),
+        gridImp: cssVar('--grid-imp'),
+        gridExp: cssVar('--grid-exp'),
+        batChg:  cssVar('--bat-chg'),
+        batDis:  cssVar('--bat-dis'),
+        idle:    cssVar('--text-muted'),
       };
     }
 
@@ -721,7 +836,7 @@
       el.node_pv.style.color   = C.pv;
       el.node_home.style.color = C.home;
       el.node_grid.style.color = Math.abs(gridW) >= DEADBAND_W ? gridCol : C.gridExp;
-      el.node_bat.style.color  = cssVar('--bat', '#1f8a5c');
+      el.node_bat.style.color  = cssVar('--bat');
 
       /* legs — paths run node -> hub, so `inward` true means power arriving */
       setLeg('pv',   pvW,   C.pv,    true);
@@ -752,9 +867,7 @@
       if (el.ring && soc != null && !isNaN(soc)) {
         var circ = 2 * Math.PI * G.ringR;
         var pct = Math.max(0, Math.min(100, soc));
-        el.ring.style.stroke = pct >= 60 ? cssVar('--on-color', '#34c759')
-                             : pct >= 30 ? cssVar('--solar', '#d98e04')
-                                         : cssVar('--bad', '#ff3b30');
+        el.ring.style.stroke = cssVar(batteryColourName(pct, st.reserve));
         tweenNumber(el.ring, pct, {
           apply: function (e, v) {
             e.setAttribute('stroke-dashoffset', r1(circ * (1 - v / 100)));
@@ -794,7 +907,7 @@
      Stack order is biggest string first (bottom) so the shape stays stable
      as the day turns. Beat/miss is GEOMETRY — the stack topping or missing
      its tick — never colour alone, so it survives colour-blindness. */
-  var STRING_COLOURS = ['#369b91', '#5596c9', '#5266a8', '#b58a58'];  /* W E S G */
+  var STRING_COLOURS = ['var(--roof-west)', 'var(--roof-east)', 'var(--roof-south)', 'var(--roof-garage)'];  /* W E S G */
   var STRING_STACK_ORDER = [2, 1, 0, 3];                              /* S E W G */
 
   function solarHoursChart(el, model, opts) {
@@ -817,13 +930,13 @@
     var barW = colW * 0.7;
     var y = function (k) { return H - padB - (k / maxY) * (H - padT - padB); };
 
-    var solar = cssVar('--solar', '#d98e04');
-    var grid = cssVar('--border-soft', '#e5e5ea');
-    var muted = cssVar('--text-secondary', '#86868b');
-    var ink = cssVar('--text', '#1d1d1f');
-    var out = '<text x="' + padL + '" y="12" font-size="10" fill="' + muted + '">kWh</text>';
+    var solar = cssVar('--solar');
+    var grid = cssVar('--line');
+    var muted = cssVar('--text-2');
+    var ink = cssVar('--text');
+    var out = '<text x="' + padL + '" y="12" font-size="12" fill="' + muted + '">kWh</text>';
     out += '<line x1="' + (W-116) + '" y1="9" x2="' + (W-98) + '" y2="9" stroke="' + muted + '" stroke-dasharray="3 3"/>' +
-           '<text x="' + (W-91) + '" y="12" font-size="10" fill="' + muted + '">Forecast</text>';
+           '<text x="' + (W-91) + '" y="12" font-size="12" fill="' + muted + '">Forecast</text>';
     var current = model.rows.find(function(r){return r.mode === 'current';});
     if(current) {
       var nx = padL + (current.h + 1) * colW;
@@ -841,7 +954,7 @@
              '" y2="' + r1(y(gv)) + '" stroke="' + grid + '" stroke-width="1"/>';
       {
         out += '<text x="' + (padL - 4) + '" y="' + r1(y(gv) + 3) +
-               '" text-anchor="end" font-size="9.5" fill="' + muted + '">' +
+               '" text-anchor="end" font-size="12" fill="' + muted + '">' +
                (gv >= 10 ? Math.round(gv) : gv.toFixed(1)) + '</text>';
       }
     }
@@ -863,7 +976,7 @@
           if (v <= 0.001) return;
           out += '<rect x="' + r1(x0) + '" y="' + r1(y(base + v)) + '" width="' + r1(barW) +
                  '" height="' + r1(Math.max(0.8, y(base) - y(base + v))) +
-                 '" fill="' + STRING_COLOURS[idx] + '"/>';
+                 '" style="fill:' + STRING_COLOURS[idx] + '"/>';
           base += v;
           // Labels are admin-set names: escape them, and name a missing one.
           tip += (tip ? ' · ' : '') + esc(labels[idx] != null ? labels[idx] : 'String ' + (idx + 1)) + ' ' + v.toFixed(2);
@@ -883,8 +996,8 @@
       var every = compact ? 6 : 2;
       if (r.h % every === 0) {
         out += '<text x="' + r1(x0 + barW / 2) + '" y="' + (H - (compact ? 3 : 6)) +
-               '" text-anchor="middle" font-size="' + (compact ? 10 : 10) + '" fill="' + muted +
-               '"' + (r.mode === 'current' ? ' font-weight="700"' : '') + '>' + String(r.h).padStart(2, '0') + '</text>';
+               '" text-anchor="middle" font-size="12" fill="' + muted +
+               '"' + (r.mode === 'current' ? ' font-weight="600"' : '') + '>' + String(r.h).padStart(2, '0') + '</text>';
       }
       if (opts.hitTargets) {
         out += '<rect x="' + r1(padL + r.h * colW) + '" y="0" width="' + r1(colW) +
@@ -908,11 +1021,11 @@
                      '" text-anchor="middle" class="fcb-empty">No forecast yet</text>';
       return;
     }
-    var pastCol = cssVar('--solar', '#d98e04');
-    var nowCol  = cssVar('--accent', '#5856d6');
+    var pastCol = cssVar('--solar');
+    var nowCol  = cssVar('--accent');
     var maxK = Math.max.apply(null, entries.map(function (e) { return Number(e[1]) || 0; }).concat([0.1]));
     var curHr = opts.hour == null ? Math.floor(serverNow().min / 60) : opts.hour;
-    var lblH = opts.labels === false ? 0 : (opts.labelSize || 9) + 5;
+    var lblH = opts.labels === false ? 0 : (opts.labelSize || 12) + 5;
     var chartH = H - lblH - 2;
     var pad = 6, n = entries.length;
     var step = (W - pad * 2) / n;
@@ -933,7 +1046,7 @@
              '<title>' + (hr < 10 ? '0' + hr : hr) + ':00 — ' + kwh.toFixed(2) + ' kWh</title></g>';
       if (lblH && hr % every === 0) {
         out += '<text x="' + r1(x + bw / 2) + '" y="' + (H - 2) +
-               '" text-anchor="middle" class="fcb-lab" font-size="' + (opts.labelSize || 9) + '">' + hr + '</text>';
+               '" text-anchor="middle" class="fcb-lab" font-size="' + (opts.labelSize || 12) + '">' + hr + '</text>';
       }
     });
     out += '<line x1="' + pad + '" y1="' + chartH + '" x2="' + (W - pad) + '" y2="' + chartH +
@@ -1082,13 +1195,15 @@
   function probeRtt() {
     var cached = _cachedRtt();
     if (cached !== null) return Promise.resolve(cached);
-    var url = 'config.js';
+    // The plugin's liveness stamp, about 150 bytes, not the 5 KB settings
+    // file (F-023). Three samples still, and the best of them counts.
+    var url = 'changed.stamp';
     var runs = [];
     var chain = Promise.resolve();
     for (var i = 0; i < 3; i++) {
       chain = chain.then(function () {
         var t0 = _now();
-        return fetch(url + '?rtt=' + Date.now() + Math.random(), { cache: 'no-store' })
+        return fetch(url + '?rtt=' + Date.now() + Math.random(), { cache: 'no-store', signal: giveUp(4000) })
           .then(function () {
             var t1 = _now();
             runs.push(t1 - t0);
@@ -1200,8 +1315,8 @@
     st.textContent =
       'html{-webkit-tap-highlight-color:transparent}' +
       '.dash-pressed{transform:scale(.96)!important;' +
-      'box-shadow:0 0 0 2px var(--accent,#4da3ff) inset,0 2px 10px rgba(0,0,0,.25)!important;' +
-      'filter:brightness(1.12);transition:transform .06s ease-out,box-shadow .06s ease-out!important}' +
+      '' +
+      'filter:brightness(1.12);transition:transform .06s ease-out!important}' +
       '@media (hover: none){' + TOUCH_TILE_SEL.split(', ').map(function (s) {
         return s + ':active';
       }).join(',') + '{transform:none!important;filter:none!important;opacity:1!important}}' +
@@ -1429,20 +1544,31 @@
      most over the reflector. poll(fn, ms) runs fn now and every ms, but
      skips a tick while the tab is hidden or while the last run (a promise)
      has not settled, and runs at once when the tab comes back. Returns
-     {stop, run}. Pass {immediate: false} to wait for the first tick. */
+     {stop, run}. Pass {immediate: false} to wait for the first tick, and
+     {backAfterMs: n} for a long answer that a tab shown again within n ms of
+     the last one need not fetch anew. */
+  var AGAIN_MS = 30000;
   function poll(fn, ms, opts) {
     var o = opts || {};
     var doc = root.document;
-    var busy = false, stopped = false;
+    var busy = false, stopped = false, soon = 0, answered = 0;
     function run() {
       if (stopped || busy || (doc && doc.hidden)) return;
       busy = true;
       var p;
       try { p = fn(); } catch (e) { busy = false; return; }
       Promise.resolve(p).catch(function () { /* the page reports its own */ })
-        .then(function () { busy = false; });
+        .then(function (got) {
+          busy = false;
+          answered = got === false ? 0 : Date.now();
+          // false: nothing came. Asked again in half a minute, not at the next
+          // round: Savings, opened while the plugin restarted, said so for a
+          // quarter of an hour after it was back (3.109.0).
+          clearTimeout(soon);
+          if (got === false && ms > AGAIN_MS) soon = setTimeout(run, AGAIN_MS);
+        });
     }
-    function onVisible() { if (doc && !doc.hidden) run(); }
+    function onVisible() { if (doc && !doc.hidden && !(Date.now() - answered < (o.backAfterMs || 0))) run(); }
     if (o.immediate !== false) run();
     var timer = setInterval(run, ms);
     if (doc && typeof doc.addEventListener === 'function') {
@@ -1453,6 +1579,7 @@
       stop: function () {
         stopped = true;
         clearInterval(timer);
+        clearTimeout(soon);
         if (doc && typeof doc.removeEventListener === 'function') {
           doc.removeEventListener('visibilitychange', onVisible);
         }
@@ -1494,8 +1621,8 @@
     var el = d.createElement('div');
     el.id = 'dash-refusal';
     el.setAttribute('role', 'alert');
-    el.style.cssText = 'margin:8px auto;max-width:900px;padding:10px 14px;border-radius:10px;' +
-      'background:var(--warn-bg,#fff4e0);color:var(--text,#222);font-size:14px;line-height:1.45';
+    el.style.cssText = 'margin:8px auto;max-width:900px;padding:10px 14px;border-radius:var(--r-control);' +
+      'background:var(--warn-tint);color:var(--text);font-size:var(--t-body);line-height:1.45';
     el.innerHTML = 'This server does not answer the dashboards over the Indigo reflector, ' +
       'so what is shown here will not update.' +
       (lan ? ' At home, or with the VPN connected, use <a href="' + esc(lan) + '">' + esc(lan) + '</a>.' : '');
@@ -1517,6 +1644,7 @@
       /* global IndigoAPI */
       var C = (typeof IndigoAPI === 'function') ? IndigoAPI : root.IndigoAPI;
       try { if (C && typeof C.clearConfig === 'function') C.clearConfig(); } catch (e) { /* storage blocked */ }
+      try { root.sessionStorage.setItem('dash_key_refused', '1'); } catch (e) { /* storage blocked: the form says nothing of it */ }
       if (root.location) root.location.href = 'index.html';
     }
     return {
@@ -1856,6 +1984,7 @@
     if (!(ageMs >= 0) || !(staleAfterMs > 0)) return { stale: false };
     return { stale: ageMs > staleAfterMs };
   }
+  var livenessCount = 0;
   function liveness(opts) {
     var o = opts || {};
     var d = root.document;
@@ -1868,6 +1997,18 @@
     var now = typeof o.now === 'function' ? o.now : function () { return Date.now(); };
     var last = 0, resumed = 0, born = now(), staleShown = false;
     var bars = [];
+    // Each watcher tells the frame how it stands (dashboards-nav.js), which
+    // shows "Live, 10:57pm" or the strip that says the page is out of date.
+    var key = 'liveness' + (++livenessCount);
+    function tell(stale) {
+      var nav = root.DashNav;
+      if (!nav || (!last && !stale)) return;
+      var g = root.DashGate;
+      var away = g && typeof g.reason === 'function' && g.reason() === 'unreachable';
+      // Shown again after a night asleep: asked, and not answered yet.
+      nav.live(key, { at: last, stale: stale, why: stale && away ? 'unreachable' : '',
+                      waiting: !stale && now() - last > staleAfterOf() });
+    }
     function collect() {
       var list = o.bars || (d && d.querySelectorAll ? d.querySelectorAll('[data-live]') : []);
       bars = [];
@@ -1883,6 +2024,7 @@
       if (!bars.length) collect();
       var st = livenessState(now() - Math.max(last || born, resumed), staleAfterOf());
       staleShown = st.stale;
+      tell(st.stale);
       bars.forEach(function (b) {
         if (b.bar.classList) b.bar.classList.toggle('stale', st.stale);
         if (b.cad) {
@@ -1918,6 +2060,7 @@
       paint: paint,
       stop: function () {
         clearInterval(timer);
+        if (root.DashNav) root.DashNav.live(key, null);
         if (d && typeof d.removeEventListener === 'function') d.removeEventListener('visibilitychange', onVisible);
       }
     };
@@ -1938,8 +2081,8 @@
   }
 
   /* ── the look: current or glass (3.75.0, CliveS 02-12-2026) ──
-     "glass" puts data-look="glass" on <html>, which turns on
-     dashboards-glass.css (pulled in by dashboards-chrome.css): frosted panels
+     "glass" puts data-look="glass" on <html>, which turns on the glass
+     colours of dashboards-theme.css: frosted panels
      over a soft coloured background and a floating tab bar along the bottom.
      It is this browser's own choice, kept in localStorage under
      dashboards_look, so the wall tablet and a phone can differ. A browser
@@ -1948,58 +2091,11 @@
   var LOOK_KEY = 'dashboards_look';
   var LOOKS = ['current', 'glass'];
   var LOOK_WORDS = { current: 'Current', glass: 'Glass' };
-  var TABS = [
-    { href: 'index.html', label: 'Home', icon: '⌂', match: /(^|\/)(index\.html)?$/ },
-    { href: 'menu.html?g=rooms', label: 'Rooms', icon: '◯', match: /(^|\/)room\.html$/, rooms: true },
-    { href: 'energy.html', label: 'Energy', icon: '⚡', match: /(^|\/)energy\.html$/ },
-    { href: 'heating.html', label: 'Heating', icon: '♨', match: /(^|\/)heating\.html$/ },
-    { href: 'menu.html', label: 'Menu', icon: '☰', match: /(^|\/)menu\.html$/ },
-  ];
-
   function storedLook() {
     try {
       var v = root.localStorage && root.localStorage.getItem(LOOK_KEY);
       return LOOKS.indexOf(v) >= 0 ? v : 'current';
     } catch (e) { return 'current'; }
-  }
-
-  /* Which tab a page belongs to: by file name, and the Menu page's Rooms
-     list (menu.html?g=rooms) to Rooms, not Menu. -1 for a page none names. */
-  function tabFor(path, search) {
-    var file = String(path || '').replace(/^.*\//, '');
-    var rooms = /(^|[?&])g=rooms(&|$)/.test(String(search || ''));
-    for (var i = 0; i < TABS.length; i++) {
-      if (file === 'menu.html') {
-        if (rooms && TABS[i].rooms) return i;
-        if (!rooms && TABS[i].label === 'Menu') return i;
-        continue;
-      }
-      if (TABS[i].match.test(file)) return i;
-    }
-    return -1;
-  }
-
-  function buildTabbar() {
-    if (!doc || !doc.body || doc.getElementById('dash-tabbar')) return;
-    if (!doc.querySelector('body > header.topbar')) return;   // guest, setup: no frame
-    var nav = doc.createElement('nav');
-    nav.id = 'dash-tabbar';
-    nav.className = 'dash-tabbar';
-    nav.setAttribute('aria-label', 'Sections');
-    var here = tabFor(root.location && root.location.pathname, root.location && root.location.search);
-    TABS.forEach(function (t, i) {
-      var a = doc.createElement('a');
-      a.href = t.href;
-      if (i === here) a.setAttribute('aria-current', 'page');
-      var ic = doc.createElement('span');
-      ic.className = 'dash-tab-icon';
-      ic.setAttribute('aria-hidden', 'true');
-      ic.textContent = t.icon;
-      a.appendChild(ic);
-      a.appendChild(doc.createTextNode(t.label));
-      nav.appendChild(a);
-    });
-    doc.body.appendChild(nav);
   }
 
   function applyLook(look) {
@@ -2008,15 +2104,9 @@
 
   function applyLookNow(look) {
     if (!doc || !doc.documentElement) return;
-    if (look === 'glass') {
-      doc.documentElement.setAttribute('data-look', 'glass');
-      if (doc.body) buildTabbar();
-      else doc.addEventListener('DOMContentLoaded', buildTabbar);
-    } else {
-      doc.documentElement.removeAttribute('data-look');
-      var bar = doc.getElementById('dash-tabbar');
-      if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
-    }
+    // Glass changes values only (the theme): the frame is the same in both.
+    if (look === 'glass') doc.documentElement.setAttribute('data-look', 'glass');
+    else doc.documentElement.removeAttribute('data-look');
   }
 
   var lookPainters = [];   // every Look switch on the page, so they all agree
@@ -2038,7 +2128,7 @@
   /* A two-part switch, Current | Glass, the chosen one blue. */
   function lookSwitch() {
     var wrap = doc.createElement('div');
-    wrap.className = 'look-switch';
+    wrap.className = 'look-switch d-choice';
     wrap.setAttribute('role', 'group');
     wrap.setAttribute('aria-label', 'Look');
     function paint() {
@@ -2068,7 +2158,7 @@
      For a tablet fixed to a wall. Switched per browser, like the look, and
      kept in localStorage under dashboards_panel as {on, idle, night}:
        - the screen is asked to stay awake (the Screen Wake Lock API, which a
-         browser offers only on an https address; the Menu page says which);
+         browser offers only on an https address; This screen says which);
        - after `idle` minutes with no touch it goes back to the hub, scrolled
          to the top, and the hub reloads itself if it has been open six hours
          (a fresh copy after an update). Settings, Setup and Alerts are left
@@ -2076,7 +2166,7 @@
        - between the `night` times ("22:00-07:00", or '' for none) an idle
          screen shows a dim clock, moved a little each minute so it does not
          mark the screen. A touch takes it away.
-     Pages with no top bar (guest, setup) are left alone. Nothing here runs
+     Pages with no frame (guest, setup) are left alone. Nothing here runs
      until a browser turns it on. */
   var PANEL_KEY = 'dashboards_panel';
   var PANEL_IDLE_CHOICES = [0, 2, 5, 10, 15, 30];
@@ -2308,8 +2398,7 @@
     if (plan.go === 'top') {
       panel.returned = true;
       try { root.scrollTo(0, 0); } catch (e) { /* ignore */ }
-      var open = doc && doc.getElementById('dash-menu');
-      if (open) open.setAttribute('data-open', 'false');
+      if (root.DashNav) root.DashNav.close();   // More, left open
     }
     panelClock(plan.clock);
     return plan;
@@ -2329,7 +2418,7 @@
     if (typeof root.fetch !== 'function') { go(); return; }
     panel.going = true;
     try {
-      root.fetch(where === 'reload' ? root.location.href : 'index.html', { cache: 'no-store' }).then(function (r) {
+      root.fetch(where === 'reload' ? root.location.href : 'index.html', { cache: 'no-store', signal: giveUp(8000) }).then(function (r) {
         if (r && r.ok) go(); else panel.going = false;
       }, function () { panel.going = false; });
     } catch (e) { panel.going = false; }
@@ -2338,7 +2427,7 @@
   function applyPanelNow() {
     if (!doc || !doc.documentElement) return;
     var s = storedPanel();
-    var framed = Boolean(doc.querySelector && doc.querySelector('body > header.topbar'));
+    var framed = Boolean(doc.querySelector && doc.querySelector('body > header.topbar, body > .dash-nav'));
     if (!s.on || !framed) {
       doc.documentElement.removeAttribute('data-panel');
       if (panel.timer) { clearInterval(panel.timer); panel.timer = 0; }
@@ -2403,13 +2492,13 @@
     return 'Night clock ' + words(w.from) + ' to ' + words(w.to);
   }
 
-  /* The Menu page's controls: an Off | On switch, the idle return, the night
+  /* The controls on This screen: an Off | On switch, the idle return, the night
      clock and a line saying whether the screen can be kept awake. */
   function panelControls() {
     var box = doc.createElement('div');
     box.className = 'panel-controls';
     var sw = doc.createElement('div');
-    sw.className = 'look-switch';
+    sw.className = 'look-switch d-choice';
     sw.setAttribute('role', 'group');
     sw.setAttribute('aria-label', 'Wall panel');
     [['off', 'Off'], ['on', 'On']].forEach(function (pair) {
@@ -2469,7 +2558,7 @@
      plugin (dashboards-auth.js, DashDevice), so a server that keeps a record
      can say whose phone it was. "Not now" and Escape ask again in a week.
      Never asked of a guest, of a wall panel (which nobody may be standing at;
-     the Menu page can still set it), of a browser that says a program is
+     This screen can still set it), of a browser that says a program is
      driving it, or over a hidden page. A tap in the first half second is not
      an answer: the question can arrive under a finger already on its way to
      a tile. */
@@ -2495,7 +2584,7 @@
     h.textContent = 'Whose device is this?';
     var p = doc.createElement('p');
     p.textContent = 'The name goes with every command sent from this browser. '
-      + 'You can change it at the foot of the Menu page.';
+      + 'You can change it on This screen, under More or System.';
     box.appendChild(h);
     box.appendChild(p);
     // A name taken out of Settings since it was chosen (review 16-12-2026)
@@ -2573,7 +2662,7 @@
     } catch (e) { /* the question must never stop a page loading */ }
   }
 
-  /* The Menu page's row: the name this browser goes by, and Change. */
+  /* The row on This screen: the name this browser goes by, and Change. */
   function deviceControls() {
     var box = doc.createElement('div');
     box.className = 'device-controls';
@@ -2591,7 +2680,8 @@
       askDevice().then(function (shown) {
         if (!shown) name.textContent = 'No names to choose from. Add some on the Settings page.';
       }, function (e) {
-        name.textContent = 'Could not get the names: ' + ((e && e.message) || 'no answer');
+        var said = (e && e.message) || '';
+        name.textContent = 'Could not get the names: ' + (!said || /^(HTTP |network error|no answer)/i.test(said) ? 'the house did not answer.' : said);
       }).then(function () { b.disabled = false; });
     });
     box.appendChild(name);
@@ -2612,170 +2702,21 @@
 
   maybeAskDevice();
 
-  /* ── the header's Menu (3.76.0, CliveS 03-12-2026) ──
-     The same idea as Woad's: on a phone the top bar is one slim row, the
-     back button, the title and a Menu button, and Menu opens a panel holding
-     the page's own header buttons (Top, "Energy ->" and the like), links to
-     the main pages and the Current/Glass switch. The page's buttons are moved,
-     not copied, so their ids and handlers keep working. On a wide screen the
-     Menu button is not shown and the page's buttons sit in the bar as before
-     (dashboards-chrome.css). Pages with no top bar (guest, setup) are left
-     alone. */
-  var GO_LINKS = [
-    { href: 'index.html', label: 'Home', file: 'index.html' },
-    { href: 'menu.html?g=rooms', label: 'Rooms', file: 'menu.html', rooms: true },
-    { href: 'energy.html', label: 'Energy', file: 'energy.html' },
-    { href: 'heating.html', label: 'Heating', file: 'heating.html' },
-    { href: 'cameras.html', label: 'Cameras', file: 'cameras.html' },
-    { href: 'menu.html', label: 'Every page', file: 'menu.html' },
-  ];
-
-  /* The quick links for a page: all but the page itself. */
-  function goLinksFor(path, search) {
-    var file = String(path || '').replace(/^.*\//, '') || 'index.html';
-    var rooms = /(^|[?&])g=rooms(&|$)/.test(String(search || ''));
-    return GO_LINKS.filter(function (g) {
-      if (g.file !== file) return true;
-      if (file === 'menu.html') return Boolean(g.rooms) !== rooms;
-      return false;
-    });
-  }
-
-  function buildHeaderMenu() {
-    try {
-      if (!doc || !doc.body || doc.getElementById('dash-menu')) return null;
-      var header = doc.querySelector('body > header.topbar');
-      if (!header) return null;
-      var right = header.querySelector('.hdr-right');
-      if (!right) {
-        right = doc.createElement('div');
-        right.className = 'hdr-right';
-        header.appendChild(right);
-      }
-      var panel = doc.createElement('div');
-      panel.id = 'dash-menu';
-      panel.className = 'dash-menu';
-      panel.setAttribute('data-open', 'false');
-      var own = doc.createElement('div');
-      own.className = 'dash-menu-own';
-      while (right.firstChild) own.appendChild(right.firstChild);
-      panel.appendChild(own);
-      var go = doc.createElement('nav');
-      go.className = 'dash-menu-go';
-      go.setAttribute('aria-label', 'Go to');
-      goLinksFor(root.location && root.location.pathname, root.location && root.location.search)
-        .forEach(function (g) {
-          var a = doc.createElement('a');
-          a.href = g.href;
-          a.textContent = g.label;
-          go.appendChild(a);
-        });
-      panel.appendChild(go);
-      var look = doc.createElement('div');
-      look.className = 'dash-menu-look';
-      var lookLabel = doc.createElement('span');
-      lookLabel.id = 'dash-menu-look-label';
-      lookLabel.textContent = 'Look';
-      var sw = lookSwitch();
-      sw.setAttribute('aria-labelledby', 'dash-menu-look-label');
-      look.appendChild(lookLabel);
-      look.appendChild(sw);
-      panel.appendChild(look);
-
-      var btn = doc.createElement('button');
-      btn.type = 'button';
-      btn.className = 'nav-btn dash-menu-btn';
-      btn.setAttribute('aria-expanded', 'false');
-      btn.setAttribute('aria-controls', 'dash-menu');
-      var ic = doc.createElement('span');
-      ic.setAttribute('aria-hidden', 'true');
-      ic.textContent = '☰';
-      btn.appendChild(ic);
-      btn.appendChild(doc.createTextNode(' Menu'));
-      right.appendChild(btn);
-      right.appendChild(panel);
-
-      var open = false;
-      function set(v) {
-        open = Boolean(v);
-        panel.setAttribute('data-open', open ? 'true' : 'false');
-        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      }
-      btn.addEventListener('click', function () { set(!open); });
-      // A link or a page button shuts it; the Look switch leaves it open so the change shows.
-      panel.addEventListener('click', function (ev) {
-        var pressed = false;
-        for (var t = ev.target; t && t !== panel; t = t.parentNode) {
-          if (t.classList && t.classList.contains('look-switch')) return;
-          if (t.tagName === 'A' || t.tagName === 'BUTTON') pressed = true;
-        }
-        if (pressed) set(false);
-      });
-      doc.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Escape' && open) { set(false); if (btn.focus) btn.focus(); }
-      });
-      doc.addEventListener('click', function (ev) {
-        if (open && header.contains && !header.contains(ev.target)) set(false);
-      });
-      return { button: btn, panel: panel, set: set, isOpen: function () { return open; } };
-    } catch (e) {
-      return null;   // the menu must never stop a page loading
-    }
-  }
-
-  try {
-    if (doc) {
-      if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', buildHeaderMenu);
-      else buildHeaderMenu();
-    }
-  } catch (e) { /* never stop a page loading */ }
-
-  /* The header's status line may wrap to a second line on a narrow phone
-     (3.79.0). It used to stay on one line and clip: Heating lost 60 pixels of
-     it and Cameras 70 on a 325-pixel screen. The header is fixed, so when the
-     line wraps the page below must move down by the same amount: this sets
-     --topbar-grow to the height added beyond one line, and the chrome adds it
-     to the page's top padding. */
-  function trackTopbarStatus() {
-    try {
-      var st = doc.querySelector('header.topbar .topbar-status');
-      if (!st || typeof ResizeObserver === 'undefined' || !root.getComputedStyle) return;
-      var rootStyle = doc.documentElement.style;
-      var header = st.closest ? st.closest('header.topbar') : null;
-      var measure = function () {
-        var lh = parseFloat(root.getComputedStyle(st).lineHeight) || 13;
-        var grow = Math.max(0, Math.round(st.offsetHeight - lh));
-        // Only what the HEADER grew by: on a phone its min-height often has
-        // room for the second line already, and moving the page then left a
-        // gap and made it jump as the text crossed the wrap point.
-        if (header) {
-          var minH = parseFloat(root.getComputedStyle(header).minHeight) || 0;
-          grow = Math.min(grow, Math.max(0, Math.round(header.offsetHeight - minH)));
-        }
-        rootStyle.setProperty('--topbar-grow', (grow > 2 ? grow : 0) + 'px');
-      };
-      var ro = new ResizeObserver(measure);
-      ro.observe(st);
-      if (header) ro.observe(header);
-      measure();
-    } catch (e) { /* layout help only: never stop a page loading */ }
-  }
-  try {
-    if (doc) {
-      if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', trackTopbarStatus);
-      else trackTopbarStatus();
-    }
-  } catch (e) { /* never stop a page loading */ }
-
-
   var API = {
     cssVar: cssVar,
+    batteryColourName: batteryColourName,
     esc: esc,
+    isSecretName: isSecretName,
+    recordText: recordText,
     ago: ago,
     deg: deg,
     serverTime: serverTime,
     serverNow: serverNow,
     houseDate: houseDate,
+    giveUp: giveUp,
+    draw: draw,
+    placeOf: placeOf,
+    asAt: asAt,
     yearTail: yearTail,
     fluxDoing: fluxDoing,
     noteOpenSince: noteOpenSince,
@@ -2787,6 +2728,7 @@
     swapImage: swapImage,
     chartAnimation: chartAnimation,
     chartRender: chartRender,
+    chartType: chartType,
     flowDiagram: flowDiagram,
     forecastBars: forecastBars,
     solarHoursChart: solarHoursChart,
@@ -2823,9 +2765,6 @@
     storedLook: storedLook,
     setLook: setLook,
     lookSwitch: lookSwitch,
-    tabFor: tabFor,
-    goLinksFor: goLinksFor,
-    buildHeaderMenu: buildHeaderMenu,
     LOOK_KEY: LOOK_KEY,
     storedPanel: storedPanel,
     setPanel: setPanel,

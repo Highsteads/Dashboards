@@ -330,7 +330,7 @@ class ConfigMixin:
             host = text if text in by_host else by_name.get(text.lower())
             if host is None:
                 log(f"[Config] DASHBOARDS_MAIN_CAMERAS entry {text!r} is neither a camera "
-                    f"host nor a camera name, so it was left out of the hub mosaic",
+                    f"host nor a camera name, so it was left out of the cameras on Home",
                     level="WARNING")
             elif host not in out:
                 out.append(host)
@@ -722,6 +722,17 @@ class ConfigMixin:
             self.logger.info(f"[Config] swap-out host {swap_in} is not one of the cameras "
                              f"any more — cleared (the last camera in the list is used)")
             swap_in = ""
+        # Home's picture (3.109.0): "" is the first main camera, "none" is no
+        # picture, else a camera's host. A camera since removed reads as "".
+        picture = cfg.get("homePicture")
+        if picture is not None and not isinstance(picture, str):
+            errors.append("homePicture must be a camera host, \"none\" or empty")
+            picture = ""
+        picture = (picture or "").strip()
+        if picture not in ("", "none") and picture not in cam_hosts:
+            self.logger.info(f"[Config] the Home picture camera {picture} is not one of the "
+                             f"cameras any more - cleared (the first main camera is used)")
+            picture = ""
         if errors:
             return self._evo_reply({"ok": False, "error": "; ".join(errors)}, status=400)
 
@@ -765,6 +776,12 @@ class ConfigMixin:
             "controlPin":   self._resolve_pin_save(str(cfg.get("controlPin") or "").strip()),
             "pinRequired":  _safe_int_list(pin_req),
         })
+        # A Settings page from before the setting posts no key: the stored
+        # choice is kept, not wiped.
+        if "homePicture" in cfg:
+            clean["homePicture"] = picture
+        elif "homePicture" in _stored:
+            clean["homePicture"] = _stored["homePicture"]
         # v2.96.0 keys. Each passes through the unknown-key round trip above;
         # here they are CLEANED so a bad value cannot reach the pages.
         rf = cfg.get("roomFolders")

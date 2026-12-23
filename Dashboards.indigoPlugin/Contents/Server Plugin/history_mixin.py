@@ -1174,7 +1174,7 @@ class HistoryMixin:
             return self._evo_reply({"ok": False, "error": payload}, status=500)
         return self._evo_reply(
             {"ok": False, "pending": True,
-             "error": "the timeline is still being built — try again shortly"},
+             "error": "the history is still being put together — try again shortly"},
             status=503)
 
     def _pk_window(self, hist, conn, table, start_utc, end_utc=None):

@@ -41,7 +41,7 @@ console.log("\n[88] Active: the switch and the slider say which device");
     const box = {
         console, String, Number, parseInt, isFinite,
         DashTile: { isReachable: () => true, isOn: v => v === true },
-        escapeHtml: esc, getWatts: () => null, fmtW: String, describeState: () => "On",
+        escapeHtml: esc, rowWords: () => "On", locks: new Map(),
     };
     vm.createContext(box);
     vm.runInContext(extractFn(src, "renderRow") + "\nglobalThis.__r = renderRow;", box);
@@ -54,12 +54,16 @@ console.log("\n[89] Cameras: a tile is a named button that works from the keyboa
 {
     const src = read("cameras.html");
     const grid = extractFn(src, "buildGrid");
-    check("the frame is a focusable button", /class="cam-frame" role="button" tabindex="0"/.test(grid));
-    check("named for its camera", /aria-label="Show \$\{escAttr\(name\)\} large"/.test(grid));
+    // 22-12-2026 (F-120): the picture is a button of its own. The frame was
+    // one with the Full screen, Snapshot and Recordings buttons inside it,
+    // which a screen reader may leave out.
+    check("the picture is a button", /<button type="button" class="cam-pick"/.test(grid));
+    check("named for its camera", /class="cam-pick" aria-label="Show \$\{escAttr\(name\)\} large"><\/button>/.test(grid));
+    check("and the frame round it is not a button too", !/class="cam-frame"[^>]*(role|tabindex)=/.test(grid));
     check("the caption shows the camera's name", /<span class="name"><span class="dot"><\/span>\$\{escAttr\(name\)\}<\/span>/.test(grid));
-    check("Enter and Space choose it", /addEventListener\("keydown"[\s\S]*?"Enter"[\s\S]*?" "[\s\S]*?focusTile\(host\)/.test(grid));
-    check("a key pressed on the Snapshot button is left to that button", /e\.target !== frame\) return/.test(grid));
-    check("and the focus is visible", /\.cam-frame:focus-visible\s*\{[^}]*outline/.test(src));
+    check("a press on it, by mouse, finger or key, shows that camera large",
+          /frame\.addEventListener\("click", \(e\) => \{\s*if \(e\.target\.closest\("\.cam-btn"\)\) return;\s*focusTile\(host\);/.test(grid));
+    check("and the focus is visible", /\.cam-pick:focus-visible\s*\{[^}]*outline/.test(src));
 }
 
 console.log("\n[90] Settings: the control PIN is a password field with its own remove box");

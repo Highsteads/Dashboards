@@ -55,6 +55,30 @@ check(chips.includes("Falls to 20% by the end"), "falling all the way: no low po
 check(chips.includes("Sells about 7 kWh") && !chips.some(c => /^Buys/.test(c)),
       "sells, and buys nothing so no buy chip");
 
+// F-054: "now" was still said six hours on, beside "Full by 5am".
+{
+    const HOUR = 3600e3, old = P.chips(LIVE, MADE + 6 * HOUR).map(c => c.text);
+    check(old[0] === "Battery 90% at 7:57am", "a plan left on screen says when that was: " + old[0]);
+    check(P.chips(LIVE, MADE + 15 * 60000)[0].text === "Battery 90% now" && P.chips(LIVE, MADE + 16 * 60000)[0].text !== "Battery 90% now", "after a quarter of an hour");
+    const full = P.chips({ ...LIVE, summary: { ...LIVE.summary, fullNow: true } }, MADE + 6 * HOUR).map(c => c.text);
+    check(full.includes("Full at 7:57am"), "so does a full battery: " + full.join(" | "));
+    const said = svg => [/aria-label="([^"]*)"/.exec(svg)[1].split(",")[0], /class="nowlab"[^>]*>([^<]*)</.exec(svg)[1]].join(" / ");
+    check(said(P.chart(LIVE, NOW)) === "The battery level through the plan: 90% now / Now", "the picture says now while it is: " + said(P.chart(LIVE, NOW)));
+    check(said(P.chart(LIVE, MADE + 6 * HOUR)) === "The battery level through the plan: 90% at 7:57am / 7:57am", "and the time when it is not: " + said(P.chart(LIVE, MADE + 6 * HOUR)));
+    const top = at => /class="hero-verdict">(.*?)<\/div>/.exec(P.render(LIVE, at))[1];
+    check(top(NOW) === LIVE.headline, "the manager's sentence stands as it came: " + top(NOW));
+    check(top(MADE + 17 * HOUR).startsWith("At 7:57am yesterday: " + LIVE.headline[0].toLowerCase() + LIVE.headline.slice(1, 20)),
+          "read the next day, its 'tomorrow' is said to be yesterday's: " + top(MADE + 17 * HOUR));
+    check(said(P.chart(LIVE, MADE + 17 * HOUR)).endsWith(": 90% at 7:57am yesterday / 7:57am"), "the corner has the clock alone, whatever the day: " + said(P.chart(LIVE, MADE + 17 * HOUR)));
+    const { madeAt, ...undated } = LIVE;
+    check(P.chips(undated, NOW)[0].text === "Battery 90% now", "a plan with no time of its own is taken as it comes");
+}
+// F-055: a total that did not come was "nothing", the same as a true nought.
+{
+    const s = P.totals({ summary: { houseKwh: null, pvKwh: "", importKwh: 0 } }).map(kv => kv[1]);
+    check(s.join(" | ") === "\u2014 | \u2014 | nothing | \u2014", "a missing total is a dash, and nought is still nothing: " + s.join(" | "));
+}
+
 const tot = P.totals(LIVE);
 check(tot[0][1] === "about 19 kWh" && tot[2][1] === "nothing" && tot[3][1] === "about 7 kWh",
       "totals in words: " + JSON.stringify(tot));
@@ -96,8 +120,8 @@ check(P.kwh(6.0) === "6 kWh" && P.kwh(0.44) === "0.4 kWh" && P.about(0.01) === "
 const svg = P.chart(LIVE, NOW);
 check(/<svg class="plan-chart"/.test(svg) && (svg.match(/<rect class="band/g) || []).length === 4,
       "one band per run");
-check(/reserve 15%/.test(svg), "the reserve is drawn and labelled");
-check(/lowest 20%/.test(svg), "the lowest point is marked");
+check(/>Reserve 15%</.test(svg), "the reserve is drawn and labelled");
+check(/>Lowest 20%</.test(svg), "the lowest point is marked");
 check(/>9am</.test(svg) && />noon</.test(svg) && />6pm</.test(svg) && />midnight</.test(svg) && !/>4pm</.test(svg), "hour labels every three hours, in house time");
 check(!/NaN/.test(svg), "no NaN anywhere in the picture");
 const pts = svg.match(/points="([^"]+)"/)[1].split(" ");
@@ -107,6 +131,35 @@ check(pts.length === LIVE.slots.length + 1, "a point at the start and the end of
     check(/viewBox="0 0 360 200"/.test(n), "a narrow screen gets a narrow picture");
     check(/>noon</.test(n) && /><?6pm</.test(n) && !/>9am</.test(n) && !/>3pm</.test(n), "and a label every six hours");
     check(/viewBox="0 0 640 220"/.test(P.chart(LIVE, NOW)), "and a wide one goes back to wide");
+}
+/* Round two of the new look: drawn at the width it is shown at, so a word in
+   it is the theme's 12 px on a phone and on a Mac; the scale fits "100%"; and
+   neither the line nor the reserve runs through a label. */
+{
+    check(/viewBox="0 0 326 200"/.test(P.chart(LIVE, NOW, { width: 326.4, narrow: true })), "given its real width it is drawn that wide");
+    check(/viewBox="0 0 890 240"/.test(P.chart(LIVE, NOW, { width: 890 })), "on a Mac too");
+    check(!/>9am</.test(P.chart(LIVE, NOW, { width: 326 })) && />9am</.test(P.chart(LIVE, NOW, { width: 890 })), "and the hours it names go by that width");
+    const text = (s, cls) => { const m = new RegExp(`<text class="${cls}" x="([^"]+)" y="([^"]+)"(?: text-anchor="([^"]+)")?>([^<]+)<`).exec(s);
+        const w = m[4].length * 6.4, x = Number(m[1]), y = Number(m[2]), a = m[3] || (cls === "ylab" ? "end" : "start");
+        const x0 = a === "end" ? x - w : a === "middle" ? x - w / 2 : x; return { x0, x1: x0 + w, y0: y - 9, y1: y + 2, words: m[4] }; };
+    const crosses = (s, b) => { const q = s.match(/<polyline class="soc" points="([^"]+)"/)[1].split(" ").map(v => v.split(",").map(Number));
+        for (let i = 1; i < q.length; i++) for (let k = 0; k <= 40; k++) { const x = q[i - 1][0] + (q[i][0] - q[i - 1][0]) * k / 40, y = q[i - 1][1] + (q[i][1] - q[i - 1][1]) * k / 40;
+            if (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1) return true; }
+        return false; };
+    // A battery that runs down to 19% and is charged straight up again: the
+    // words used to be written across the line.
+    const v = clone(LIVE), n = v.slots.length, turn = Math.floor(n / 3);
+    v.slots.forEach((s, i) => { s.socStartPct = i <= turn ? 44 - 25 * i / (turn + 1) : Math.min(100, 19 + 40 * (i - turn - 1));
+                                s.socEndPct = i < turn ? 44 - 25 * (i + 1) / (turn + 1) : Math.min(100, 19 + 40 * (i - turn)); });
+    for (const width of [246, 326, 376, 754, 890, 1000]) {
+        const s = P.chart(v, NOW, { width }), low = text(s, "lolab"), res = text(s, "rlab");
+        const ry = Number(s.match(/<line class="reserve"[^>]* y1="([^"]+)"/)[1]);
+        check(low.words === "Lowest 19%" && !crosses(s, low) && !crosses(s, res), `at ${width} wide the line runs through neither label`, JSON.stringify([low, res]));
+        check(!(ry > low.y0 && ry < low.y1), `nor does the reserve through the lowest`, JSON.stringify([ry, low]));
+        check(low.x0 >= 0 && low.x1 <= width && (low.x1 < res.x0 || low.x0 > res.x1 || low.y1 < res.y0 || low.y0 > res.y1), "and they are inside it and apart", JSON.stringify([low, res]));
+    }
+    const top = [...svg.matchAll(/class="ylab" x="([^"]+)"[^>]*>100%</g)][0];
+    check(Number(top[1]) >= 32, "the scale leaves room for the 1 of 100%");
 }
 check(P.legend(LIVE).includes("Selling") && P.legend(LIVE).includes("Running on its own"), "legend names the actions shown");
 
@@ -164,6 +217,10 @@ check(/5\.152\.0 or later/.test(P.failure({ status: 502, body: { error: "Sigener
       "an older manager (its 404, as the proxy passes it on) says what version is needed");
 check(/not installed/.test(P.failure({ status: 503, body: { reason: "sem_absent" } })), "no manager: said plainly");
 check(/not answering/.test(P.failure({ status: 502, body: {} })), "manager down: said plainly");
+for (const e of [Object.assign(new Error("HTTP 500"), { status: 500 }), new Error("Failed to fetch"), null]) {
+    check(P.failure(e) === "The house is not answering. Trying again shortly.", "no web server's words: " + P.failure(e));
+}
+check(/<details class="fold"[^>]*><summary>Why<span class="go"><\/span><\/summary>/.test(P.render(LIVE, NOW)), "Why folds as every other fold does");
 
 // ── escaping: the manager's text can never become markup ──────────────────
 {

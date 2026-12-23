@@ -48,7 +48,7 @@ function extractFn(s, name) {
 
 console.log("hub side pollers — auth refusal and hidden-tab gates");
 
-const POLLERS = ["_refreshSigen", "_refreshStringHours",
+const POLLERS = ["_refreshSigen", "_refreshPlan",
                  "_refreshInsights", "_refreshLogWatch"];
 
 // ── rule 1: every poller stands down in a background tab ────────────────

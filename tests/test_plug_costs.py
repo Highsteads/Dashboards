@@ -302,8 +302,7 @@ def test_page_action_and_menu_agree():
     # Every span the report carries per plug has a column in the list (yesterday added 3.69.1).
     periods = re.search(r"const PERIODS = (\[.*?\]);", html).group(1)
     assert [k for k in ("today", "yesterday", "week", "month") if f'["{k}",' in periods] == ["today", "yesterday", "week", "month"]
-    menu = open(os.path.join(PAGES, "menu.html"), encoding="utf-8").read()
-    assert '["plugs.html",' in menu
+    assert "href: 'plugs.html'" in open(os.path.join(PAGES, "dashboards-nav.js"), encoding="utf-8").read()
     assert 'href="plugs.html"' in open(os.path.join(PAGES, "cost.html"), encoding="utf-8").read()
 
 

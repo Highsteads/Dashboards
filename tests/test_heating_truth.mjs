@@ -27,6 +27,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { houseContext } from "./lib/home.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -63,15 +64,15 @@ const ramses = (st = {}, extra = {}) => Object.assign({ id: 7, name: "En Suite R
 
 console.log("a valve's temperature is as old as its last temperature report");
 const fresh = Z.render(ramses());
-check("a live valve says when it was measured", /measured 1m ago/.test(fresh) && !/trv-age stale/.test(fresh), (/trv-age[^<]*<?[^<]*/.exec(fresh) || [])[0]);
+check("a live valve says when it was measured", /Measured 1m ago/.test(fresh) && !/trv-age stale/.test(fresh), (/trv-age[^<]*<?[^<]*/.exec(fresh) || [])[0]);
 const dead = ramses({ temperatureSeenEpoch: secs(NOW) - 4 * 3600 });       // lastSeen is still a minute old
 check("one whose sensor stopped four hours ago is stale, though it was heard a minute ago", Z.stale(dead) === true);
 const deadTile = Z.render(dead);
-check("and its tile says so", /trv-age stale/.test(deadTile) && /measured 4h ago/.test(deadTile));
+check("and its tile says so", /trv-age stale/.test(deadTile) && /Measured 4h ago/.test(deadTile));
 check("a valve the heating plugin calls silent is stale whatever its times", Z.stale(ramses({ trvStatus: "silent" })) === true);
 check("a live one is not", Z.stale(ramses()) === false);
 const old = { id: 8, name: "Old", states: { temperatureInput1: 19, lastSeen: "2026-11-25 19:00:00" } };
-check("a zone with only lastSeen is judged by that", Z.stale(old) === true && /heard 4h ago/.test(Z.render(old)));
+check("a zone with only lastSeen is judged by that", Z.stale(old) === true && /Heard 4h ago/.test(Z.render(old)));
 check("a zone that reports neither is never called stale", Z.stale({ id: 9, states: { temperatureInput1: 19 } }) === false);
 
 console.log("\na zone never measured shows no reading");
@@ -122,8 +123,8 @@ const heat = read("heating.html");
                    z(4, "Loft", { temperatureInput1: 9.0, temperatureSeenEpoch: secs(NOW) - 5 * 3600 }),
                    z(5, "Study", { temperatureInput1: 22.0, setpointHeat: 18, hvacHeaterIsOn: true })];   // calling, though already warm
     const h = ctx.__h(zones, zones);
-    check("every live zone that is calling is counted, the warm one too", /<div class="h-mval warn">2<\/div><div class="h-mlab">Calling for heat/.test(h), (/h-mval[^>]*>[^<]*<\/div><div class="h-mlab">Calling/.exec(h) || [])[0]);
-    check("the average leaves out the disabled and the stale", /20\.0°<\/div><div class="h-mlab">House avg<span class="h-msub">2 zones not counted/.test(h));
+    check("every live zone that is calling is counted, the warm one too", /<div class="h-mval">2<\/div><div class="h-mlab">Calling for heat/.test(h), (/h-mval[^>]*>[^<]*<\/div><div class="h-mlab">Calling/.exec(h) || [])[0]);
+    check("the average leaves out the disabled and the stale", /20\.0°<\/div><div class="h-mlab">House average<span class="h-msub">2 zones not counted/.test(h));
     check("a zone stale by its temperature is named in the warning", /Loft/.test(h) && /h-stale/.test(h));
     let line;
     try { line = ctx.__b({ id: 9, room: "Hall", held: "a window is open", requested: null }, "3pm"); } catch (e) { line = ["threw", String(e)]; }
@@ -221,18 +222,13 @@ console.log("\na radiator's own flag or heat demand is believed (F-126)");
     const rt = box.FloorPlanView.roomTemp({ radiators: [50] }, { 50: warm({ hvacHeaterIsOn: true, heatDemand: 30 }, { id: 50 }) }, { now: NOW });
     checkEq("the floor plan and the room page call a warm calling radiator 'heating'", rt && rt.heating, true);
 
-    // the hub's chip, counted by the same rule
-    const hub = read("index.html");
-    const pulse = { innerHTML: "" };
-    const ctx = vm.createContext({ console, Date, Math, JSON, String, Number, Object, Set, Map, DashTile: T,
-        DashIcons: box.DashIcons, document: { getElementById: id => id === "pulse-row" ? pulse : null },
-        escapeAttr: s => String(s), DashAction: box.DashAction, ROOMS: null,
-        fireHeaterChip: () => null, savingSessionChip: () => null, _sigen: () => null, renderAttention() {} });
-    vm.runInContext("Date.now = function () { return " + NOW + "; };", ctx);
-    vm.runInContext((hub.match(/const asBool = [^\n]+\n/) || [""])[0] + "let DEVCOUNTS = null;\n"
-        + extractFn(hub, "favNotLive") + "\n" + extractFn(hub, "renderHousePulse") + "\nglobalThis.__p = renderHousePulse;", ctx);
+    // Home's line under the answer, counted by the same rule (3.109.0: it
+    // says what the hub's chip did)
+    const h = houseContext(NOW);
+    const ctx = { __p: list => { h.ctx.__D = list; return h.run("HomeView.answer({ devices: __D, setup: null, lastGoodMs: Date.now(), "
+        + "fromCache: false, down: false, nowMs: Date.now() }, { devices: __D, rooms: [], roomsJson: null })"); } };
     const id = (n, d) => Object.assign(d, { id: n });
-    ctx.__p([
+    const said = ctx.__p([
         id(1, warm({ hvacHeaterIsOn: true, heatDemand: 67 })),                       // counts
         id(2, warm({ hvacHeaterIsOn: false, heatDemand: 40 })),                      // counts
         id(3, only(25)),                                                             // counts
@@ -242,8 +238,9 @@ console.log("\na radiator's own flag or heat demand is believed (F-126)");
         id(7, gone),
         relay,
     ]);
-    check("the hub counts the three that are calling and can be believed, and not the boiler relay",
-          /pc-num">3<\/span> zones heating/.test(pulse.innerHTML), (/pc-num">\d+<\/span> \w+ heating/.exec(pulse.innerHTML) || [pulse.innerHTML])[0]);
+    const line = said.line.map(x => x.t).join("");
+    check("Home counts the three that are calling and can be believed, and not the boiler relay",
+          said.calling === 3 && /Three radiators are heating\./.test(line), said.calling + " " + line);
 }
 
 done();

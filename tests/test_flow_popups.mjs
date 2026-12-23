@@ -1,13 +1,13 @@
 // Filename:    test_flow_popups.mjs
 // Description: Node contract test for FlowPopups (flow-popups.js), the Flow
-//              page's SigenStor and GRID pop-ups (3.67.0). The status fixture
+//              page's battery and grid windows (3.67.0). The status fixture
 //              is shaped as SigenEnergyManager's /api/status returned it on
 //              29-10-2026. Every sentence is checked against the estate's
 //              plain-English rules: full stops, no "key: value" pipes or
 //              equals signs, times as a person says them.
 // Author:      CliveS & Claude Opus 5.5
 // Date:        29-10-2026
-// Version:     1.2 (22-12-2026, Octopus bookings by the shared rule)
+// Version:     1.3 (22-12-2026, the packs, a grid event and a storm in the Energy page's words); 1.2 (Octopus bookings by the shared rule)
 //
 // Run: node tests/test_flow_popups.mjs   (exit 0 = pass)
 
@@ -23,6 +23,11 @@ const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Reso
 const ctx = { window: {}, console, Date, Math, JSON };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(PAGES, "flow-popups.js"), "utf8"), ctx);
+// And as the page loads it, with the shared sums and words there first.
+const page = { window: {}, console, Date, Math, JSON };
+vm.createContext(page);
+for (const f of ["energy-calc.js", "energy-words.js", "flow-popups.js"]) vm.runInContext(fs.readFileSync(path.join(PAGES, f), "utf8"), page);
+const Q = page.window.FlowPopups;
 const P = ctx.window.FlowPopups;
 const T = P._t;
 const PAGE = fs.readFileSync(path.join(PAGES, "flow.html"), "utf8");
@@ -105,17 +110,24 @@ checkEq(T.hoursWords(0.3), "about 20 minutes", "minutes of backup");
     checkEq(short.lines.find(l => l.key === "dawn").tone, "warn", "running low before dawn is a warning");
     checkEq(short.lines.find(l => l.key === "backup").tone, "warn", "under two hours of backup is a warning");
     check(text(short).some(t => /packs "uneven"/.test(t)), "an unknown pack verdict is quoted, not dropped");
+    // One pack warmer than the rest: the rule and the words Energy has (DashCalc.packBalanceText), amber only from 6 degrees.
+    const packs = gap => Q.batteryView({ ...STATUS, battery: { ...STATUS.battery, pack_balance: { verdict: "one_hot", hot_gap_c: gap } } }, NOW)
+        .lines.find(l => l.key === "health");
+    const warm = packs(3.2), hot = packs(7.5);
+    check(warm.text.endsWith("cells between 14 and 19 degrees, one pack 3.2 degrees above the others.") && warm.tone === "", "one pack a little warmer is said, and is no warning");
+    checkEq([hot.tone, /one pack 7\.5 degrees above/.test(hot.text)].join(), "warn,true", "from 6 degrees it is one");
+    checkEq(packs(null).text, "Health 100%, as good as new; cells between 14 and 19 degrees.", "with no figure nothing is said of the packs, and never the code");
 
     const odd = P.batteryView({ ...STATUS, decision: { action: "brand_new_mode" } }, NOW);
     check(text(odd)[0].startsWith('The manager says "brand_new_mode"'), "an unknown mode is shown in quotes");
 
-    const alerts = P.batteryView({ ...STATUS, power_cut: { ...STATUS.power_cut, lockout_active: true },
-                                   vpp: { active: true, event_str: "until 7pm" },
+    const alerts = Q.batteryView({ ...STATUS, power_cut: { ...STATUS.power_cut, lockout_active: true },
+                                   vpp: { active: true, event_str: "19:00-20:00" },
                                    storm: { level: "amber", export_suppressed: true, export_release_pct: 85 } }, NOW);
     prose(alerts, "battery alerts");
-    check(text(alerts).some(t => /export is held off for a while as a precaution, until the battery reaches 85% or the day's solar can refill it/.test(t)), "lockout names both release rules");
-    check(text(alerts).includes("Exporting for the VPP: until 7pm."), "VPP");
-    check(text(alerts).some(t => /^Storm warning \("amber"\).*no export below 85%\.$/.test(t)), "storm");
+    check(text(alerts).some(t => /selling is held off for a while as a precaution, until the battery reaches 85% or the day's solar can refill it/.test(t)), "lockout names both release rules");
+    check(text(alerts).includes("A grid event is on, and Axle has the battery, 7pm to 8pm."), "a grid event, in the Energy page's words");
+    check(text(alerts).includes("Storm watch, amber: charge is being kept back in case the power goes, and nothing is sold below 85%."), "a storm, likewise");
     const cut = P.batteryView({ ...STATUS, power_cut: { ongoing: true } }, NOW);
     checkEq(cut.lines.find(l => l.key === "cut").tone, "bad", "a power cut now is bad news");
 

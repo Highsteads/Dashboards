@@ -48,7 +48,8 @@ function drive(page, escName) {
         render() { rendered++; },
         [escName]: s => String(s).replace(/</g, "&lt;"),
     });
-    vm.runInContext("var _lastUpdate = 0, indigo = null, _ids = '';\n" + fn(src, "function start()") + "\nstart();", ctx);
+    const why = src.includes("function whyNot(") ? fn(src, "function whyNot(") : "";
+    vm.runInContext("var _lastUpdate = 0, indigo = null, _ids = '';\n" + why + fn(src, "function start()") + "\nstart();", ctx);
     return { hooks, content, ctx, rendered: () => rendered };
 }
 
@@ -56,8 +57,11 @@ for (const [page, esc] of [["wifi.html", "escapeHtml"], ["wifi-ap.html", "escape
     const t = drive(page, esc);
     check(page + ": it passes an error handler", typeof t.hooks.onErr === "function");
     t.hooks.onErr(new IndigoAPIError("Network error: offline"));
-    check(page + ": a first poll that fails says so", /No reading yet\./.test(t.content.innerHTML) && /Network error: offline/.test(t.content.innerHTML)
-          && !/Connecting/.test(t.content.innerHTML));
+    // 3.109.0: in a person's words, and the plugin's own where it gave some.
+    check(page + ": a first poll that fails says so", /No reading yet\. The house did not answer\. This page asks again/.test(t.content.innerHTML)
+          && !/Network error|Connecting/.test(t.content.innerHTML), t.content.innerHTML);
+    t.hooks.onErr(new IndigoAPIError("The Dashboards plugin is restarting"));
+    check(page + ": or that the plugin is restarting", /The Dashboards plugin is restarting\. This page asks again/.test(t.content.innerHTML), t.content.innerHTML);
     t.hooks.onOk({});
     check(page + ": the next good poll draws the page", t.rendered() === 1);
 }

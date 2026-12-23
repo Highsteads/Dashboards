@@ -156,7 +156,7 @@ def test_numbers_minutes_and_clock_as_a_person_says_them():
     assert [am.minutes_words(m) for m in (1, 10, 60, 61, 150)] == \
         ["1 minute", "10 minutes", "1 hour", "1 hour and 1 minute", "2 hours and 30 minutes"]
     assert [am.clock_words(t) for t in ("22:00", "06:30", "00:00", "12:00", "12:05", "bad")] == \
-        ["10pm", "6:30am", "midnight", "midday", "12:05pm", "bad"]
+        ["10pm", "6:30am", "midnight", "noon", "12:05pm", "bad"]
     assert am.hours_words({"mode": "only", "from": "22:00", "to": "07:00"}) == \
         "only between 10pm and 7am"
 

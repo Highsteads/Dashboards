@@ -27,6 +27,7 @@ import vm from "node:vm";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { loadHome } from "./lib/home.mjs";
 
 // The viewer is in Sydney for every check below; the server is in London.
 process.env.TZ = "Australia/Sydney";
@@ -108,7 +109,7 @@ const realNow = Date.now;
 vm.runInContext("Date.now = function () { return " + Date.UTC(2026, 10, 25, 23, 15, 0) + "; };", box);
 const live = T.zone.render(zone({}));
 check("a live zone calls for heat", /Calling for heat/.test(live) && /class="zone heating"/.test(live));
-check("and was heard five minutes ago, even from Sydney", /heard 5m ago/.test(live) && !/trv-age stale/.test(live), live.match(/heard[^<]*/));
+check("and was heard five minutes ago, even from Sydney", /Heard 5m ago/.test(live) && !/trv-age stale/.test(live), live.match(/Heard[^<]*/));
 const off = T.zone.render(zone({ enabled: false }));
 check("a disabled zone says so", /Disabled in Indigo/.test(off), off.match(/zone-meta.*/));
 check("claims no heat", !/Calling for heat/.test(off) && !/class="zone heating/.test(off) && !/zone-flame on/.test(off));
@@ -133,11 +134,12 @@ checkEq("one believed, two unknown", [g.on, g.total, g.unknown], [1, 1, 2]);
 console.log("\nroom page");
 const room = read("room.html");
 {
-    const ctx = vm.createContext({ console, DashTile: T, DashUI: UI,
+    const ctx = vm.createContext({ console, DashTile: T, DashUI: UI, _lastUpdate: 0,
         escapeHtml: s => String(s == null ? "" : s), prettyMotionName: n => n,
         formatWhen: () => "3m ago" });
     vm.runInContext(extractFn(room, "_motionWording"), ctx);
     vm.runInContext(extractFn(room, "tileAge"), ctx);
+    vm.runInContext("function infoMark() { return 'i'; }", ctx);
     vm.runInContext(extractFn(room, "renderMotion"), ctx);
     // The page's own call, lifted from its Motion section.
     const call = /html \+= '<div class="grid">' \+ (motion\.map\([^;]*\))\.join\(""\)/.exec(room);
@@ -146,22 +148,22 @@ const room = read("room.html");
                   { id: 2, name: "Right Presence", onState: false, lastChanged: "x", states: {} },
                   { id: 3, name: "Twigs Presence", onState: true, lastChanged: "x", states: {} }];
     const tiles = call ? vm.runInContext(call[1], ctx) : [];
-    const word = h => (/motion-state">\s*([^·<]*)·/.exec(h) || [])[1].trim();
-    checkEq("every motion tile says its state, not only the first", tiles.map(word), ["Clear", "Clear", "Motion"]);
+    const word = h => (/motion-state">\s*([^,<]*),/.exec(h) || [])[1].trim();
+    checkEq("every motion tile says its state, not only the first", tiles.map(word), ["No movement", "No movement", "Movement"]);
     ctx.d = { id: 4, name: "Left Window", onState: false, lastChanged: "2026-11-25T23:12:32",
               states: { lastSeen: "2026-11-25 22:36:04" } };
     ctx.formatWhen = v => "<" + v + ">";
     const win = vm.runInContext('renderMotion(d, { on: "Open", off: "Closed" })', ctx);
     check("a sensor that says when it was last heard shows that, not the record's last write",
-          /Closed · heard <2026-11-25 22:36:04>/.test(win), (/motion-state">([^<]*)/.exec(win) || [])[1]);
+          /Closed, heard <2026-11-25 22:36:04>/.test(win), (/motion-state">([^<]*)/.exec(win) || [])[1]);
     ctx.d = { id: 5, name: "Rear Garage Person", onState: false, lastChanged: "2026-11-25T23:12:32", states: {} };
     const plain = vm.runInContext("renderMotion(d)", ctx);
-    check("one that does not keeps the record's time", /Clear · <2026-11-25T23:12:32>/.test(plain), (/motion-state">([^<]*)/.exec(plain) || [])[1]);
+    check("one that does not keeps the record's time", /No movement, updated <2026-11-25T23:12:32>/.test(plain), (/motion-state">([^<]*)/.exec(plain) || [])[1]);
     // review 16-12-2026 (8): a motion or camera sensor named door sees movement, it is not a door
     ctx.d = { id: 6, name: "Front Door Person", deviceTypeId: "dahuaDetection", enabled: true, errorState: "", onState: true, lastChanged: "x", states: {} };
-    check("a camera's Front Door Person reads Motion, not Open", /motion-state">\s*Motion ·/.test(vm.runInContext("renderMotion(d)", ctx)));
+    check("a camera's Front Door Person reads Movement, not Open", /motion-state">\s*Movement,/.test(vm.runInContext("renderMotion(d)", ctx)));
     ctx.d = { id: 7, name: "Back Door", deviceTypeId: "z2mSensor", enabled: true, errorState: "", onState: true, lastChanged: "x", states: { contact: false } };
-    check("a contact sensor named door still reads Open", /motion-state">\s*Open ·/.test(vm.runInContext("renderMotion(d)", ctx)));
+    check("a contact sensor named door still reads Open", /motion-state">\s*Open,/.test(vm.runInContext("renderMotion(d)", ctx)));
 }
 {
     // The door tile that follows a door device.
@@ -171,7 +173,7 @@ const room = read("room.html");
     ctx.door = { label: "Garage Door", deviceId: 9, openAction: 11, closeAction: 12 };
     ctx.devs = [{ id: 9, name: "Garage Door", enabled: true, errorState: "", states: { doorState: "closed" } }];
     const ok = vm.runInContext("renderStateDoorTile(door, devs, true)", ctx);
-    check("a live closed door offers Press to Open", />Press to Open</.test(ok) && !/disabled/.test(ok));
+    check("a live closed door offers Press to open", />Press to open</.test(ok) && !/disabled/.test(ok));
     ctx.devs = [{ id: 9, name: "Garage Door", enabled: false, errorState: "", states: { doorState: "closed" } }];
     const dead = vm.runInContext("renderStateDoorTile(door, devs, true)", ctx);
     check("a disabled door device is not called Closed", !/>Closed</.test(dead) && /Disabled/.test(dead), (/door-status">([^<]*)/.exec(dead) || [])[1]);
@@ -203,10 +205,7 @@ const hub = read("index.html");
         window: { INDIGO_CONFIG: { favourites: [] }, DashAction: box.DashAction },
         escapeAttr: s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"),
         DashAction: box.DashAction, DashTile: T, DashIcons: { has: () => false, svg: () => "" } });
-    vm.runInContext(extractFn(hub, "spokenWhen"), ctx);
-    vm.runInContext(extractFn(hub, "hidePinnedNavCards"), ctx);
-    vm.runInContext(extractFn(hub, "favNotLive"), ctx);
-    vm.runInContext(extractFn(hub, "renderFavouritesCard"), ctx);
+    loadHome(ctx);
     const render = (favs, devices) => {
         ctx.window.INDIGO_CONFIG.favourites = favs; ctx.__d = devices;
         vm.runInContext("renderFavouritesCard(__d)", ctx);
@@ -221,7 +220,7 @@ const hub = read("index.html");
     const home = render(reading, [Object.assign({}, car, { errorState: "" })]);
     check("a live reading still shows, with its band", /12\.12 V/.test(home) && /fav-val-warn/.test(home));
     const blank = render(reading, [Object.assign({}, car, { errorState: "", states: { voltage: "" } })]);
-    check("an empty reading gets a dash and no colour", /fav-state val">—</.test(blank), (/fav-state[^>]*>[^<]*/.exec(blank) || [])[0]);
+    check("an empty reading gets a dash and no colour", /fav-state d-state d-s val">—</.test(blank), (/fav-state[^>]*>[^<]*/.exec(blank) || [])[0]);
     const sw = render([{ type: "device", id: 6 }], [{ id: 6, name: "Twigs", onState: true, enabled: true, errorState: "", states: { deviceOnline: false } }]);
     check("a switch that is not answering does not read On", !/>On</.test(sw) && /Not answering/.test(sw) && /data-fav-dead="1"/.test(sw));
     const lock = [{ type: "door", id: 7, lockId: 8, openAction: 1, label: "Front Door" }];
@@ -230,20 +229,21 @@ const hub = read("index.html");
     check("a live locked door reads Locked", />Locked</.test(locked));
     const silent = render(lock, [{ id: 7, enabled: true, errorState: "", states: { onOffState: false } },
                                  { id: 8, enabled: true, errorState: "no ack", states: { onOffState: true } }]);
-    check("a lock in error is not called Locked", !/>Locked</.test(silent) && /data-door-intent=""/.test(silent), (/fav-state">([^<]*)/.exec(silent) || [])[1]);
+    check("a lock in error is not called Locked", !/>Locked</.test(silent) && /data-door-intent=""/.test(silent), (/fav-state[^>]*>([^<]*)/.exec(silent) || [])[1]);
     const garage = [{ type: "door", id: 9, openAction: 1, closeAction: 2, label: "Garage" }];
     const gone = render(garage, [{ id: 9, enabled: false, errorState: "", states: { doorState: "closed" } }]);
-    check("a disabled door device is not called Closed", !/>Closed</.test(gone) && /data-door-intent=""/.test(gone), (/fav-state">([^<]*)/.exec(gone) || [])[1]);
+    check("a disabled door device is not called Closed", !/>Closed</.test(gone) && /data-door-intent=""/.test(gone), (/fav-state[^>]*>([^<]*)/.exec(gone) || [])[1]);
 }
 check("the hub's Not live row no longer says 'ago ago'", !/DashUI\.ago\(sigen\.lastChanged\)\) \+ " ago"/.test(hub));
-check("the hub reads the Sigen device's time in the server's zone", /DashUI\.serverTime\(sigen\.lastChanged\)/.test(hub));
+check("the hub reads the Sigen device's time in the server's zone", /DashUI\.serverTime\(sigen\.lastChanged\)/.test(read("home-view.js")));
 
 // ── nothing parses a server time in the browser's zone any more ──────────
 console.log("\nno page reads a zone-less server time with Date.parse");
 check("dashboards-controls.js", /root\.DashUI\.serverTime\(v\)/.test(read("dashboards-controls.js")));
 for (const [file, bad] of [["heating.html", /Date\.parse\(String\(out\.lastSuccessfulComm/],
                            ["ecowitt.html", /Date\.parse\(String\(dev\.lastSuccessfulComm/],
-                           ["index.html", /Date\.parse\((sigen|a|b)\.lastChanged/]]) {
+                           ["index.html", /Date\.parse\((sigen|a|b)\.lastChanged/],
+                           ["home-view.js", /Date\.parse\([a-z]+\.lastChanged/]]) {
     check(file, !bad.test(read(file)));
 }
 {

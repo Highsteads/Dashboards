@@ -14,6 +14,7 @@ import vm from "node:vm";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
+import { homeSources, houseContext } from "./lib/home.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -62,7 +63,7 @@ check("stale: other states are kept", stale.batterySoc === "62");
 check("stale: the input is not changed", six.pvDailyKwh === "3.2");
 
 console.log("the pages consume it");
-const hub = fs.readFileSync(path.join(PAGES, "index.html"), "utf8");
+const hub = homeSources();
 const energy = fs.readFileSync(path.join(PAGES, "energy.html"), "utf8");
 function extractFn(s, name) {
     const start = s.indexOf("function " + name + "(");
@@ -73,17 +74,19 @@ function extractFn(s, name) {
     }
     throw new Error("not found: " + name);
 }
+// Home's "Power now" (3.109.0): the same rule, run for real.
 {
-    const c = { console, parseFloat, isFinite };
-    vm.createContext(c);
-    vm.runInContext(extractFn(hub, "energyWords") + "\nglobalThis.W = energyWords;", c);
-    const W = c.W(stale, 35.04, false);
-    check("hub card: stale totals read as no reading, not a number",
-          W.subs.pv === "no reading" && W.pv === "—" && W.imp === "—" && W.exp === "—" && W.home === "—");
+    const at = Date.now();
+    const shown = date => {
+        const h = houseContext(at);
+        h.ctx.__D = [{ id: 900, deviceTypeId: "sigenergySolar", lastChanged: "", states: Object.assign({ dailyFiguresDate: date,
+                       pvPowerWatts: "100", homePowerWatts: "400", batterySoc: "50" }, six) }];
+        h.run("renderPower(__D, Date.now())");
+        return h.el("s-power").innerHTML;
+    };
+    check("Home: today's figure is shown", /Solar today[\s\S]*?3\.2 kWh/.test(shown(C.londonDate(new Date(at)))));
+    check("Home: yesterday's is not shown as today's", !/3\.2 kWh/.test(shown("2000-01-01")) && /Solar today/.test(shown("2000-01-01")));
 }
-check("hub reads the six through DashCalc.dailyStates", /DashCalc\.dailyStates\(/.test(hub));
-check("hub takes s from dailyStates before any daily read",
-      hub.indexOf("DashCalc.dailyStates(sigen.states)") > 0 && hub.indexOf("DashCalc.dailyStates(sigen.states)") < hub.indexOf("parseFloat(s.pvDailyKwh"));
 check("energy page reads battery daily figures through dailyStates",
       (energy.match(/DashCalc\.dailyStates\(/g) || []).length >= 2
       && extractFn(energy, "redrawSankey").includes("DashCalc.dailyStates(inv.states)")

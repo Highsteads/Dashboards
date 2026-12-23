@@ -49,7 +49,7 @@ console.log("Air page: what the purifier's tile believes");
     const zero = V.view(dev({ filterLife: 0 }));
     checkEq("a filter read as 0 after a real reading is 0", [zero.filter, zero.filterLow], [0, true]);
     const page = read("levoit.html");
-    check("the page draws a dash for no figure, and no warning", /v\.filter === null \? "—" : v\.filter \+ "%"/.test(page));
+    check("the page says so when there is no figure, and gives no warning", /v\.filter === null \? "Not read yet" : v\.filter \+ "%"/.test(page));
     check("the 5-second timer leaves a connection error alone", /if \(!_errShown && window\.__lastDevices\) render\(window\.__lastDevices\);/.test(page));
     check("a slower reply for another range is dropped", /if \(mine !== _histReq\[id\] \|\| hours !== \(_hours\[id\] \|\| 24\)\) return;/.test(page));
     check("a chart that could not be loaded says so", /Could not load the chart/.test(page));
@@ -94,7 +94,7 @@ console.log("\nWi-Fi: a controller that cannot be believed makes its access poin
 console.log("\nroom and Active pages say when they have stopped updating");
 for (const f of ["room.html", "active.html"]) {
     const s = read(f);
-    check(`${f}: the top status bar is a live bar`, /<span class="topbar-status" data-live>Updated <span id="ts">—<\/span> <span class="live-cadence">· Next refresh <span id="cdwn">—<\/span>s<\/span><\/span>/.test(s));
+    check(`${f}: the top status bar is a live bar`, /<span class="topbar-status" data-live><\/span>/.test(s) && !/id="cdwn|Next refresh/.test(s));
     check(`${f}: it is marked on each good poll, and only there`, /const _liveness = DashUI\.liveness\(\{ staleAfterMs: 15000 \}\);/.test(s)
           && (s.split("_liveness.mark()").length - 1) === 1 && /function markRefreshed\(\) \{\s*_lastUpdate = Date\.now\(\);\s*_liveness\.mark\(\);/.test(s));
 }

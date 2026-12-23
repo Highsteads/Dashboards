@@ -21,7 +21,7 @@
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <meta name="indigo-page-name" content="Automation">
     <meta name="indigo-page-icon" content="list.bullet">
     <meta name="indigo-page-description" content="Every variable, schedule and trigger, in plain words">
@@ -29,188 +29,71 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#5856d6">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
     <title>Automation · Dashboards</title>
 <link rel="stylesheet" href="dashboards-theme.css">
+<link rel="stylesheet" href="dashboards-blocks.css">
 <style>
-:root {
-    --hero-grad: linear-gradient(160deg, rgba(245,166,35,0.07), rgba(88,86,214,0.04) 55%, rgba(255,255,255,0));
-}
-@media (prefers-color-scheme: dark){
-  :root {
-    --hero-grad: linear-gradient(160deg, rgba(255,179,64,0.12), rgba(125,122,255,0.06) 55%, rgba(0,0,0,0));
-}
-}
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{overflow-x:hidden;width:100%;max-width:100vw}
-body{
-  background:var(--bg);color:var(--text);
-  font-family:var(--font-ui);
-  font-size:14px;min-height:100vh;-webkit-overflow-scrolling:touch;
-  padding-top:max(80px, calc(72px + env(safe-area-inset-top)));
-}
-@keyframes live-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+body{font-family:var(--font-ui)}
+main{display:flex;flex-direction:column;gap:12px}
+main > *{min-width:0}
+button,input{font:inherit;color:inherit;box-sizing:border-box;margin:0}
+button{cursor:pointer}
+.d-choice{align-self:flex-start;max-width:100%}
+.d-choice button{border:0;background:none}
+.n{font-weight:400;font-variant-numeric:tabular-nums}
+#search{width:100%;min-height:36px;padding:0 12px;border:1px solid var(--edge);border-radius:var(--r-control);background:var(--card)}
+::placeholder{color:var(--text-2);opacity:1}
+.count,.note{margin:0;color:var(--text-2);font-size:var(--t-small);line-height:1.45}
+.count:empty{margin-top:-12px}
+.card h2{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0}
+.card h2 .n{color:var(--text-2);font-size:var(--t-small)}
 
-.main{padding:16px;display:flex;flex-direction:column;gap:12px;max-width:940px;margin:0 auto}
-.main > *{min-width:0}
-.sec-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--text-secondary);margin:14px 4px 0}
-.card{
-  background:var(--card-bg);border:1px solid var(--border-soft);
-  border-radius: var(--r-xl);padding:18px;box-shadow:var(--shadow);
-  animation:card-in .4s ease-out both;
-}
-@keyframes card-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-.card h2{font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.7px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.card h2 .pill{font-weight:500;text-transform:none;letter-spacing:0;color:var(--text-muted);font-variant-numeric:tabular-nums}
-.muted{color:var(--text-muted)}
-.good{color:var(--on-color)}.warn{color:var(--warn)}.bad{color:var(--bad)}
-
-/* verdict hero */
-.hero{background:var(--card-bg);background-image:var(--hero-grad)}
-.hero-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.hero-icon{font-size:34px;line-height:1}
-.hero-verdict{font-size:24px;font-weight:800;letter-spacing:-.02em}
-.hero-sub{font-size:12.5px;color:var(--text-secondary);margin-top:2px}
-.hero-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:6px 11px;border-radius: var(--r-md);
-  background:var(--card-bg-alt);border:1px solid var(--border-soft);color:var(--text);font-variant-numeric:tabular-nums}
-.chip.good{background:rgba(52,199,89,.14);border-color:rgba(52,199,89,.25);color:var(--on-color)}
-.chip.warn{background:rgba(255,149,0,.14);border-color:rgba(255,149,0,.25);color:var(--warn)}
-.chip.bad{background:rgba(255,69,58,.14);border-color:rgba(255,69,58,.25);color:var(--bad)}
-
-/* gauges */
-.strip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-@media(max-width:720px){.strip{grid-template-columns:repeat(2,1fr)}}
-.strip.strip-two{grid-template-columns:repeat(2,1fr)}
-.gauge{background:var(--card-bg);border:1px solid var(--border-soft);border-radius: var(--r-lg);padding:14px 16px;box-shadow:var(--shadow)}
-.gauge-lab{font-size:10.5px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.6px}
-.gauge-big{font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:4px;letter-spacing:-.02em}
-.gauge-sub{font-size:11.5px;color:var(--text-muted);margin-top:2px}
-.gauge .bar{margin-top:8px}
-.gauge.warn .gauge-big{color:var(--warn)}
-.gauge.bad .gauge-big{color:var(--bad)}
-
-/* meters / kv */
-.meter{margin-bottom:14px}
-.meter:last-child{margin-bottom:0}
-.bar{height:8px;border-radius:5px;background:var(--track);overflow:hidden}
-.bar-fill{height:100%;border-radius:5px;transition:width .4s ease}
-.kv{display:flex;justify-content:space-between;font-size:12.5px;padding:5px 0;color:var(--text-secondary);border-top:1px solid var(--border-soft)}
-.kv:first-child{border-top:0}
-.kv b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
-.badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius: var(--r-sm)}
-.badge.good{background:rgba(52,199,89,.16);color:var(--on-color)}
-.badge.warn{background:rgba(255,149,0,.16);color:var(--warn)}
-.badge.bad{background:rgba(255,69,58,.16);color:var(--bad)}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:720px){.grid2{grid-template-columns:1fr}}
-.empty{font-size:12.5px;color:var(--text-muted);padding:4px 0}
-
-table.ptable{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
-table.ptable th,table.ptable td{text-align:right;padding:7px 6px;border-bottom:1px solid var(--border-soft)}
-table.ptable th:first-child,table.ptable td:first-child{text-align:left}
-table.ptable th{font-size:11px;color:var(--text-secondary);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
-table.ptable tr:last-child td{border-bottom:none}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--off-color);margin-right:6px;vertical-align:middle}
-.dot.on{background:var(--on-color)}.dot.off{background:var(--bad)}
-
-details{margin-top:8px}
-summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent)}
-.note{font-size:11px;color:var(--text-muted);margin-top:10px;line-height:1.5}
-.loading{text-align:center;padding:60px 20px;color:var(--text-secondary)}
-.spinner{width:24px;height:24px;border:3px solid var(--off-color);border-top-color:var(--accent);
-  border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
-@keyframes spin{to{transform:rotate(360deg)}}
-
-/* Safari / a11y polish */
-html{-webkit-text-size-adjust:100%}
-body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
-@supports (min-height:100dvh){body{min-height:100dvh}}
-a,button,input,select,textarea{-webkit-tap-highlight-color:transparent}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media (prefers-reduced-motion: reduce){
-  *,*::before,*::after{transition-duration:.01ms !important;animation-duration:.01ms !important;scroll-behavior:auto !important}
-}
-@media(max-width:480px){
-  .main{padding:10px;gap:10px}
-  .card{padding:14px}
-  .gauge-big{font-size:22px}
-  .hero-verdict{font-size:20px}
-}
-
-h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;opacity:.85}
-
-/* ── the status line says when it has stopped ────────────────────────────────
-   A page that has rendered once could never report that it had stopped: the
-   error handler only speaks when #content is EMPTY, so a dead poll left
-   plausible-looking readings on screen with nothing but a quietly frozen clock
-   to say so. Neither CliveS nor I could settle it from what was visible. The
-   dot goes amber and stops pulsing, and the line says how long it has been. */
-.topbar-status.stale{color:var(--warn);font-weight:600}
-.topbar-status.stale .ts::before{color:var(--warn);animation:none}
-
-/* ── why this page does not flash ────────────────────────────────────────────
-   The house `.card` carries `animation:card-in .4s ease-out both` — a fade-up
-   meant as a FIRST-PAINT flourish. These pages replace the whole of #content on
-   every 30-second poll, which recreates every card and replays it, so the
-   entire page faded up from transparent twice a minute. That is the flashing.
-   It runs once now and never again. */
-.card{animation:none}
-#content.first-paint .card{animation:card-in .4s ease-out both}
-
-/* ── Automation (3.102.0) ─────────────────────────────────────────────── */
-.tabs{display:flex;gap:6px;flex-wrap:wrap}
-.tab{font:inherit;font-size:14px;font-weight:600;padding:9px 14px;border-radius:var(--r-md);border:1px solid var(--border-soft);
-  background:var(--card-bg);color:var(--text);cursor:pointer;font-variant-numeric:tabular-nums}
-.tab.selected{background:var(--accent);border-color:var(--accent);color:var(--on-accent, #fff)}
-.tab .n{font-weight:500;opacity:.8;margin-left:4px}
-.search{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radius:var(--r-md);border:1px solid var(--border-soft);
-  background:var(--card-bg);color:var(--text)}
-.count{font-size:12.5px;color:var(--text-secondary);margin:2px 4px 0}
-.rows{list-style:none}
-.row{padding:10px 2px;border-top:1px solid var(--border-soft)}
-.row:first-child{border-top:0}
-.row-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.row-name{font-size:14.5px;font-weight:600;word-break:break-word}
-.row-when{font-size:13px;color:var(--text);margin-top:3px;line-height:1.4}
-.row-next{font-size:12.5px;color:var(--text-secondary);margin-top:2px}
-.row-desc{font-size:12px;color:var(--text-muted);margin-top:3px}
-.row-val{font-size:13.5px;margin-top:3px;font-variant-numeric:tabular-nums;white-space:pre-wrap;word-break:break-word}
-.row-val.empty{color:var(--text-muted);font-style:italic}
-.row.off .row-name,.row.off .row-when{color:var(--text-secondary)}
-.row-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-.act{font:inherit;font-size:13px;font-weight:600;padding:7px 12px;min-height:34px;border-radius:var(--r-md);
-  border:1px solid var(--border-soft);background:var(--card-bg);color:var(--accent);cursor:pointer}
-.act[disabled]{opacity:.55;cursor:default}
-.row-said{font-size:12.5px;margin-top:6px;color:var(--text-secondary)}
+/* one variable, schedule or trigger */
+.rows{list-style:none;margin:0;padding:0}
+.row{padding:12px 0;border-top:1px solid var(--line);font-size:var(--t-small);line-height:1.45;overflow-wrap:anywhere}
+.row:first-child{border-top:0;padding-top:8px}
+.row:last-child{padding-bottom:0}
+.row-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.row-name{font-size:var(--t-body);font-weight:600}
+.row-next,.row-desc,.row-val.empty,.off .row-name,.off .row-when{color:var(--text-2)}
+.row-val{white-space:pre-wrap;font-variant-numeric:tabular-nums}
+.badge{flex:none;padding:1px 9px;border-radius:var(--r-pill);background:var(--inset);color:var(--text-2);font-size:var(--t-caption);font-weight:600}
+.row-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:var(--t-body)}
+.d-btn:disabled{opacity:1}
+.row-said{margin-top:8px}
 .row-said.bad{color:var(--bad)}
+
+@media (max-width:699px),(pointer:coarse){#search{min-height:44px;font-size:var(--t-title)}}
+@media (max-width:699px){.d-choice{display:flex;align-self:stretch}.d-choice button{flex:auto;padding:0 6px;white-space:nowrap}}
+@media (max-width:359px){.d-choice button{font-size:var(--t-small)}}
 </style>
 <link rel="stylesheet" href="dashboards-chrome.css">
+<link rel="stylesheet" href="dashboards-bridge.css">
 </head>
-<body>
+<body class="dn-narrow">
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
 <header class="topbar">
-    <div class="hdr-left">
-        <a class="nav-btn" href="menu.html">&larr; Menu</a>
-    </div>
+    <div class="hdr-left"></div>
     <div class="hdr-center">
-        <h1><span data-icon="clipboard"></span> Automation</h1>
-        <span class="topbar-status" id="freshness"><span class="ts">Updated <span id="ts">&#8212;</span></span> <span id="cadence">&middot; every 30 seconds</span></span>
+        <h1>Automation</h1>
+        <span class="topbar-status" id="freshness"></span>
     </div>
-    <div class="hdr-right">
-        <a class="nav-btn" href="index.html">Home &rarr;</a>
-    </div>
+    <div class="hdr-right"></div>
 </header>
 
 <main class="main">
-  <div class="tabs" id="tabs" role="group" aria-label="What to list"></div>
-  <input class="search" id="search" type="search" placeholder="Search" aria-label="Search the list" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="d-choice" id="tabs" role="group" aria-label="What to list"></div>
+  <input id="search" type="search" placeholder="Search" aria-label="Search the list" autocomplete="off" autocapitalize="off" spellcheck="false">
   <div class="count" id="count" aria-live="polite"></div>
-  <div id="content"><div class="loading"><div class="spinner"></div><p>Connecting&#8230;</p></div></div>
-  <p class="note">Each schedule and trigger is said from what Indigo tells a plugin about it, which leaves out its conditions, its actions, the days a schedule keeps to and how long a repeating timer waits. Run now goes at once and keeps its conditions, so it may do nothing. Switch off and Switch on ask first. Each asks for the control PIN when one is set. Variables are read only. Anything set not to show in remote clients is left out.</p>
+  <div id="content" class="bridge-stack"><p class="card d-dim" role="status">Waiting for the lists.</p></div>
+  <p class="note" id="note"></p>
 </main>
 
-<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-auth.js"></script>
 <script src="dashboards-ui.js"></script>
 <script src="dashboards-gate.js"></script>
@@ -227,21 +110,15 @@ function esc(t) { return DashUI.esc(t); }
 
 let _lastGood = 0;
 function setTs() {
-    const p = n => String(n).padStart(2, "0"), d = new Date();
-    const el = document.getElementById("ts");
-    if (el) el.textContent = p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
     _lastGood = Date.now();
     markFreshness();
 }
 function markFreshness() {
-    const bar = document.getElementById("freshness"), cad = document.getElementById("cadence");
-    if (!bar || !cad || !_lastGood) return;
-    const age = Date.now() - _lastGood, stale = age > STALE_AFTER_MS;
-    bar.classList.toggle("stale", stale);
+    if (!_lastGood) return;
+    const stale = Date.now() - _lastGood > STALE_AFTER_MS;
     const down = window.DashGate && DashGate.reason && DashGate.reason() === "unreachable";
-    cad.innerHTML = !stale ? "&middot; every 30 seconds"
-        : down ? "&middot; can&rsquo;t reach the house"
-        : "&middot; not updating for " + DashUI.ago(age, { words: true });
+    // The frame says it: "Live, 10:57pm", or the strip when readings stop.
+    if (window.DashNav) DashNav.live("page", { at: _lastGood, stale: stale, why: stale && down ? "unreachable" : "" });
 }
 setInterval(markFreshness, 5000);
 
@@ -251,6 +128,24 @@ let LISTS = null, ERR = "";
 const STATUS = new Map();                 // "schedules:<id>" -> {busy, text, bad, t}
 const SAID_FOR_MS = 60000;                // a result line is forgotten after a minute
 let PIN = null;                           // asked once a visit, only when one is set
+
+/* Why a question got no answer, in words: the gate's own, or the plugin's own,
+   or that nobody answered. Never a bare "HTTP 503". */
+function why(e) {
+    if (e.auth) return "the house refused this device's key";
+    return e.sent === false || (e.status && !/^HTTP /.test(e.message)) ? e.message.replace(/\.$/, "") : "the house did not answer";
+}
+const capital = t => t.charAt(0).toUpperCase() + t.slice(1);
+
+/* What the list in view cannot show, and what its buttons do. */
+function noteWords() {
+    if (SHOW === "variables") return "Variables can be read here, not changed. Any set not to show in remote clients is left out.";
+    const one = SHOW.slice(0, -1);
+    return `Indigo does not tell a plugin a ${one}'s conditions or its actions${SHOW === "schedules" ? ", the days it keeps to or how long a repeating timer waits" : ""}, so they are not here. `
+        + "Run now goes at once and keeps the conditions, so it may do nothing. Switch off and Switch on ask first."
+        + (LISTS && LISTS.pin ? " Each asks for the control PIN." : "")
+        + ` Any ${one} set not to show in remote clients is left out.`;
+}
 
 function today() {
     if (DashUI.serverNow) { try { return DashUI.serverNow(Date.now()).ymd; } catch (_) {} }
@@ -272,13 +167,12 @@ function paintTabs() {
     const box = document.getElementById("tabs");
     if (!box.querySelector("button[data-kind]")) {
         box.innerHTML = V.KINDS.map(k =>
-            `<button type="button" class="tab" data-kind="${k}" aria-pressed="false">${LABELS[k]}<span class="n"></span></button>`).join("");
+            `<button type="button" data-kind="${k}" aria-pressed="false">${LABELS[k]} <span class="n"></span></button>`).join("");
     }
     V.KINDS.forEach(k => {
         const b = box.querySelector(`button[data-kind="${k}"]`);
         if (!b) return;
         const on = k === SHOW, n = LISTS ? String((LISTS[k] || []).length) : "";
-        b.classList.toggle("selected", on);
         if (b.getAttribute("aria-pressed") !== String(on)) b.setAttribute("aria-pressed", String(on));
         const span = b.querySelector(".n");
         if (span && span.textContent !== n) span.textContent = n;
@@ -288,13 +182,15 @@ function paintTabs() {
 function rowHtml(r, kind, day) {
     const off = kind !== "variables" && !r.enabled;
     let top = `<div class="row-top"><span class="row-name">${esc(r.name)}</span>`;
-    if (off) top += `<span class="badge warn">Off</span>`;
+    if (off) top += `<span class="badge">Off</span>`;
     if (kind === "variables" && r.readOnly) top += `<span class="badge">Read only</span>`;
     top += "</div>";
     let more = "";
     if (kind === "variables") {
-        const v = V.valueWords(r);
-        more += `<div class="row-val${v.empty ? " empty" : ""}">${esc(v.text)}</div>`;
+        const v = V.valueWords(r), t = V.storedTime(r, Date.now());
+        // A moment a script stored as a bare number (F-180): when it was, and the number.
+        if (t != null) more += `<div class="row-val">${esc(capital(V.momentWords(DashUI.serverNow(t), day.ymd)))}</div><div class="row-desc">Stored as ${esc(v.text)}</div>`;
+        else more += `<div class="row-val${v.empty ? " empty" : ""}">${esc(v.text)}</div>`;
         if (v.cut) more += `<div class="row-desc">Only the start of a long value is shown.</div>`;
     } else {
         more += `<div class="row-when">${esc(r.when)}</div>`;
@@ -305,11 +201,14 @@ function rowHtml(r, kind, day) {
     if (r.description) more += `<div class="row-desc">${esc(r.description)}</div>`;
     if (kind !== "variables") {
         const st = STATUS.get(kind + ":" + r.id) || {};
-        const dis = st.busy ? " disabled" : "";
         const flip = r.enabled ? "off" : "on";
-        more += `<div class="row-acts">`
-            + `<button type="button" class="act" data-op="run" data-id="${r.id}"${dis}>Run now</button>`
-            + `<button type="button" class="act" data-op="${flip}" data-id="${r.id}"${dis}>Switch ${flip}</button></div>`;
+        // The one that was pressed is red until the plugin answers.
+        const btn = (op, words) => {
+            const sent = st.busy && st.op === op;
+            return `<button type="button" class="d-btn${sent ? " d-waiting" : ""}" data-op="${op}" data-id="${r.id}" aria-label="${words}, ${esc(r.name)}"`
+                + `${sent ? ' aria-disabled="true"' : st.busy ? " disabled" : ""}>${words}</button>`;
+        };
+        more += `<div class="row-acts">${btn("run", "Run now")}${btn(flip, "Switch " + flip)}</div>`;
         if (st.busy) more += `<div class="row-said" role="status">Sending&#8230;</div>`;
         else if (st.text) more += `<div class="row-said${st.bad ? " bad" : ""}" role="status">${esc(st.text)}</div>`;
     }
@@ -321,20 +220,21 @@ function render() {
     paintTabs();
     const content = document.getElementById("content"), count = document.getElementById("count");
     if (!LISTS) {
-        if (ERR) content.innerHTML = `<div class="card"><p class="bad">The lists could not be read: ${esc(ERR)}</p></div>`;
+        if (ERR) content.innerHTML = `<p class="card d-dim" role="status">${esc(capital(ERR))}, so there are no lists to show. This page asks again every 30 seconds.</p>`;
         return;
     }
+    document.getElementById("note").textContent = noteWords();
     const q = document.getElementById("search").value;
     const all = LISTS[SHOW] || [], rows = V.filter(all, SHOW, q);
     count.textContent = V.countWords(rows.length, all.length, SHOW)
         + (LISTS.hidden ? ". " + LISTS.hidden + (LISTS.hidden === 1 ? " item is" : " items are") + " set not to show in remote clients and left out" : "")
         + (LISTS.unread ? ". " + LISTS.unread + (LISTS.unread === 1 ? " item" : " items") + " could not be read and " + (LISTS.unread === 1 ? "is" : "are") + " left out" : "")
-        + (ERR ? ". The last read failed (" + ERR + "), so this may be out of date." : "");
+        + (ERR ? ". The last read failed, so this may be out of date: " + ERR + "." : "");
     const day = now();
     const html = rows.length
-        ? V.groups(rows).map(g => `<section class="card"><h2>${esc(g.folder || "No folder")}<span class="pill">${g.rows.length}</span></h2>`
+        ? V.groups(rows).map(g => `<section class="card"><h2>${esc(g.folder || "No folder")} <span class="n">${g.rows.length}</span></h2>`
             + `<ul class="rows">${g.rows.map(r => rowHtml(r, SHOW, day)).join("")}</ul></section>`).join("")
-        : `<div class="card"><p class="empty">${all.length ? "Nothing matches that search." : "There are none."}</p></div>`;
+        : `<p class="card d-dim">${all.length ? "Nothing matches that search." : "There are no " + SHOW + "."}</p>`;
     if (html === _lastHtml) return;
     // Text being selected in the list is left alone until it is let go
     // (review 16-12-2026): a value changing elsewhere replaced the whole list
@@ -348,7 +248,7 @@ function render() {
     content.innerHTML = html; _lastHtml = html;
     if (keep) {
         const b = content.querySelector(`button[data-id="${keep.id}"][data-op="${keep.op}"]`)
-            || content.querySelector(`button[data-id="${keep.id}"]`);
+            || content.querySelector(`button[data-id="${keep.id}"]${keep.op === "run" ? "" : ':not([data-op="run"])'}`);
         if (b) b.focus();
     }
 }
@@ -381,7 +281,7 @@ document.getElementById("content").addEventListener("click", async e => {
         if (p == null) return;
         PIN = p;
     }
-    STATUS.set(key, { busy: true });
+    STATUS.set(key, { busy: true, op });
     render();
     let reply;
     try {
@@ -396,7 +296,7 @@ document.getElementById("content").addEventListener("click", async e => {
         reply = V.notSent(err, down)
             ? { ok: false, error: "Not sent: " + ((err && err.message) || "no connection") + ". Nothing happened, so it is safe to press again." }
             : err && err.status === 0 ? { ok: false, unsure: true }
-            : { ok: false, error: (err && err.message) || "No answer from the house." };
+            : { ok: false, error: capital(why(err || {})) + "." };
     }
     if (reply && reply.pinWrong) PIN = null;
     if (reply && typeof reply.enabled === "boolean") row.enabled = reply.enabled;
@@ -410,19 +310,18 @@ document.getElementById("content").addEventListener("click", async e => {
 async function load() {
     try {
         const r = await DashUI.message("automationLists", {});
-        if (!r || r.ok !== true) throw new Error((r && r.error) || "no answer");
+        if (!r || r.ok !== true) throw Object.assign(new Error((r && r.error) || "the house did not answer"), { sent: false });
         LISTS = r; ERR = "";
         const now = Date.now();
         for (const [k, st] of STATUS) if (!st.busy && now - (st.t || 0) > SAID_FOR_MS) STATUS.delete(k);
         setTs();
     } catch (e) {
-        ERR = (e && e.message) || "no answer";
+        ERR = why(e || {});
     }
     render();
 }
 DashUI.poll(load, EVERY_MS);
 </script>
-<script src="dashboards-icons.js"></script>
 <script src="a11y.js"></script>
 <script src="standalone-nav.js"></script>
 </body>

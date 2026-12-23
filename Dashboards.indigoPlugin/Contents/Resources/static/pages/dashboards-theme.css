@@ -1,58 +1,70 @@
 /* Filename:    dashboards-theme.css
- * Description: The one place the dashboard's colours, type and shape live.
+ * Description: The one sheet of values: every colour, size, corner and gap the
+ *              dashboards use has its name here and nowhere else. Loaded with
+ *              a <link> before each page's own <style>.
  *
- *              Every page used to declare the whole palette itself, light and
- *              dark, in its own inline <style>. Twenty-three copies drift, and
- *              they had: the page background was #f5f5f7 on eighteen pages and
- *              #f2f2f7 on five, so it visibly changed as you navigated;
- *              fourteen pages used #ff453a for errors, which is the DARK-mode
- *              red, in light mode; there were three different card shadows,
- *              two different secondary greys and three different track greys.
- *              None of that was a decision anyone made.
+ *              v2.0 (3.109.0), the new look. Until then the same names were
+ *              set in five sheets and some pages, each over the last, so old
+ *              and new greys mixed and links were purple on one page and blue
+ *              on the next. Now this file sets them once, light and dark, and
+ *              the glass look, set at the foot of this file, changes values only.
  *
- *              Canonical values are taken from the five most recently
- *              redesigned pages (energy, cost, index, system-health, timeline)
- *              rather than by majority, because those are the ones that were
- *              deliberately chosen.
- *
- *              Loaded with a <link> BEFORE each page's own <style>, so a page
- *              can still override anything it genuinely needs to. The hero and
- *              money gradients are page-specific by design and are left that
- *              way — the defaults here are only a starting point.
- * Author:      CliveS & Claude Opus 5
- * Date:        28-07-2026
- * Version:     1.0
+ *              The rules the names carry:
+ *                --accent    chosen, or switched on. The only blue on a control.
+ *                --waiting   a press on its way, until the device answers.
+ *                            Nothing else is filled red.
+ *                --bad       a fault, or something open: words, or a pale tile.
+ *                --good      a word or a dot that says all is well. Never "on".
+ *                --e-*       the five energy colours, one meaning each.
+ *              A page never types a colour. tests/test_one_look.py holds it.
+ * Author:      CliveS & Claude Opus 5; Claude Opus 5.6 (v2.0)
+ * Date:        22-12-2026
+ * Version:     2.0
  */
 
 :root {
-    /* ── surfaces ── */
-    --bg:             #f2f2f7;
-    --card-bg:        #ffffff;
-    --card-bg-alt:    #f5f5f8;
+    color-scheme: light dark;
 
-    /* ── text ── */
-    --text:           #1d1d1f;
-    --text-secondary: #86868b;
-    --text-muted:     #98989d;
+    /* surfaces: the page, a card on it, a quieter panel in a card, the bars */
+    --page:       #f5f5f7;
+    --card:       #ffffff;
+    --bar:        #ffffff;
+    --inset:      #ececef;
 
-    /* ── lines and separators ── */
-    --border:         #d2d2d7;
-    --border-soft:    #e8e8ed;
-    --track:          #e5e5ea;   /* progress-bar trough */
+    /* lines: a divider, a card's edge, the edge of a field or a switch that is
+       off (3:1 or better), the empty part of a bar */
+    --line:       #e1e1e6;
+    --card-line:  #e1e1e6;
+    --edge:       #84878f;
+    --trough:     #e2e2e7;
 
-    /* ── states ── */
-    --accent:         #5856d6;
-    --on-accent:      #fff;        /* text on an accent fill (3.79.0) */
-    --on-color:       #34c759;
-    --on-good:        #0b2a17;     /* text on that green: white is 2.2:1 (3.79.0) */
-    --off-color:      #d2d2d7;
-    --warn:           #ff9500;
-    --bad:            #ff3b30;
+    /* words */
+    --text:       #17181b;
+    --text-2:     #565a63;
 
-    --shadow:         0 1px 2px rgba(0,0,0,0.05), 0 4px 14px rgba(0,0,0,0.05);
-    --shadow-hover:   0 8px 24px rgba(0,0,0,0.10);
+    /* chosen or on; links; the pale tile of something that is on */
+    --accent:     #0a5fca;
+    --on-accent:  #ffffff;
+    --accent-text:#0a58bd;
+    --tint:       #e7f0fd;
+    --tint-line:  #a9c8f2;
 
-    /* ── semantic energy colours ──
+    /* a press on its way */
+    --waiting:    #c9271e;
+    --on-waiting: #ffffff;
+
+    /* a fault or something open; needs a look; all is well */
+    --bad:        #a3221c;
+    --bad-tint:   #fdeceb;
+    --bad-line:   #f2bcb8;
+    --warn:       #8f5300;
+    --warn-tint:  #fdf0d9;
+    --warn-line:  #ecd0a0;
+    --good:       #1f6f43;
+    --good-tint:  #e4f2ea;
+    --good-line:  #b5d9c4;
+
+    /* ── the energy colours ──
        Change these here and every chart, ribbon and flow leg follows.
 
        Re-stepped in 3.42.0 so all five can be told apart by a colour-blind
@@ -76,107 +88,207 @@
        purple home (nudged towards magenta so it parts from blue). The status
        colours (--on-color, --bad, --warn) are separate on purpose and are
        never reused for a series. */
-    --solar:          #d98e04;
-    --solar-text:     #956000;   /* solar figures and labels, readable on white */
-    --bat:            #1f8a5c;
-    --bat-in:         #0d4f33;   /* charging — darker than --bat so the charge
-                                    and discharge bars read apart */
-    --bat-chg:        #0a6fe0;   /* flow-diagram battery leg, charging */
-    --bat-dis:        #e5352b;   /* flow-diagram battery leg, discharging */
-    --grid-imp:       #e5352b;
-    --grid-exp:       #0a6fe0;
-    --home-load:      #b8409e;
-    --chart-bill:     #ba7517;
-    --chart-export:   #34c759;
-    --move:           #34a0d6;   /* timeline: movement lane */
-    --now:            #ff3b30;   /* timeline: the playhead */
+    --e-solar:      #d98e04;
+    --e-battery:    #1f8a5c;
+    --e-buy:        #e5352b;
+    --e-sell:       #0a6fe0;
+    --e-home:       #b8409e;
+    --solar-text:   #956000;   /* solar figures and labels, readable on white */
+    --bat-in:       #0d4f33;   /* charging, darker than --e-battery so the charge
+                                  and discharge bars read apart */
 
-    /* ── gradients (pages override these; these are the neutral defaults) ── */
-    --hero-grad:  linear-gradient(160deg, rgba(88,86,214,0.05), rgba(10,132,255,0.04) 45%, rgba(52,199,89,0.05));
-    --money-grad: linear-gradient(160deg, rgba(52,199,89,0.06), rgba(255,255,255,0) 60%);
+    /* charts that are not about energy, in this order; the four roofs; kinds in
+       order, light to dark (Wi-Fi 4 to 7). Never mix the first four with the
+       energy colours in one chart. */
+    --c-1: #5856d6;  --c-2: #0d8f7a;  --c-3: #a8641a;  --c-4: #8e1d5e;
+    --c-rest: #7f8b99;
+    --roof-south: #4348bd;  --roof-east: #29a0cb;  --roof-west: #136839;  --roof-garage: #cc834c;
+    --step-1: #84b9f3;  --step-2: #519ced;  --step-3: #257de0;  --step-4: #1757ac;  --step-5: #0e3d7e;
 
-    /* ── type ──
-       Fourteen pages declared the stack without 'Segoe UI', so on Windows and
-       Android most of the dashboard fell back to generic sans while a handful
-       did not. One stack now, and pages should use var(--font-ui). */
-    --font-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+    /* type: six sizes, two weights (400 and 600). In rem, so a person's own
+       larger text setting works. Nothing smaller than --t-caption. */
+    --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+    --t-caption: .75rem;     /* 12: chart words and picture captions */
+    --t-small:   .8125rem;   /* 13: second lines, names of figures */
+    --t-body:    .9375rem;   /* 15: everything else */
+    --t-title:   1.0625rem;  /* 17: the title of a section */
+    --t-figure:  1.75rem;    /* 28: the number in a card */
+    --t-answer:  2.25rem;    /* 36, 28 on a phone: the sentence at the top */
 
-    /* ── shape ──
-       Seventeen different border-radius values were in use with no scale
-       behind them — 43 declarations at 10px sitting beside 16 at 12px and 24
-       at 14px, which is what makes a UI feel slightly off without your being
-       able to name why. 162 of them now read from this scale.
-       What is deliberately NOT on it: anything at 5px or below. Those are bar
-       and dot radii tuned to the element's own height (5px on a 10px-tall bar
-       is a fully round end), so snapping them to a scale would be wrong. */
-    --r-xs:   4px;    /* tiny chips */
-    --r-sm:   8px;    /* badges, chips, inputs, small buttons */
-    --r-md:  12px;    /* nav buttons, inner tiles */
-    --r-lg:  16px;    /* cards */
-    --r-xl:  18px;    /* hero cards */
-    --r-pill: 999px;  /* pills and toggles */
+    /* shape: two corners and round. Gaps: 4 8 12 16 20 28 40. */
+    --r-control: 9px;
+    --r-card:    14px;
+    --r-pill:    999px;
+    --gap:       20px;
 
-    /* ── aliases ──
-       Five names ended up meaning the same colour (--good/--green/--soc/
-       --chart-export/--on-color were all #34c759; --err/--red/--now/--bad all
-       the same red; --amber and --warn the same). Kept as aliases so existing
-       page CSS carries on working unchanged rather than needing 23 rewrites.
-       Prefer the canonical name in new work. */
-    --good:  var(--on-color);
-    --green: var(--on-color);
-    --soc:   var(--on-color);
-    --err:   var(--bad);
-    --red:   var(--bad);
-    --amber: var(--warn);
+    /* a switch's knob; what stands behind a dialog; the only two shadows, for a
+       menu and a dialog; a camera picture's ground, and words and shade laid
+       over a picture, which are the same by day and by night */
+    --knob:        #ffffff;
+    --scrim:       rgba(0, 0, 0, .45);
+    --lift-menu:   0 8px 24px rgba(0, 0, 0, .14);
+    --lift-dialog: 0 16px 48px rgba(0, 0, 0, .24);
+    --picture-bg:    #111111;
+    --night-bg:      #000000;     /* a wall panel's clock at night: a dark room */
+    --picture-text:  #ffffff;
+    --picture-shade: rgba(0, 0, 0, .6);
+
+    /* the glass look sets these three; the plain look has none of them */
+    --card-blur: none;
+    --card-lift: 0 0 0 transparent;
+    --wall:      none;
+
+    /* ── old names ──
+       What pages not yet rebuilt still say. Each is one of the names above; no
+       new work uses them, and they go when the last page has moved. */
+    --bg:             var(--page);
+    --card-bg:        var(--card);
+    --card-bg-alt:    var(--inset);
+    --border:         var(--line);
+    --border-soft:    var(--line);
+    --track:          var(--trough);
+    --off-color:      var(--edge);
+    --text-secondary: var(--text-2);
+    --text-muted:     var(--text-2);
+    --on-color:       var(--good);
+    --on-good:        #ffffff;
+    --ok:             var(--good);
+    --green:          var(--good);
+    --soc:            var(--e-battery);
+    --err:            var(--bad);
+    --red:            var(--bad);
+    --amber:          var(--warn);
+    --now:            var(--bad);
+    --sel-blue:       var(--accent);
+    --wait-red:       var(--waiting);
+    --solar:          var(--e-solar);
+    --bat:            var(--e-battery);
+    --bat-chg:        var(--e-battery);
+    --bat-dis:        var(--e-battery);
+    --grid-imp:       var(--e-buy);
+    --grid-exp:       var(--e-sell);
+    --home-load:      var(--e-home);
+    --chart-export:   var(--e-sell);
+    --chart-bill:     var(--c-rest);
+    --move:           var(--c-2);
+    --shadow:         none;
+    --shadow-hover:   none;
+    --hero-grad:      none;
+    --money-grad:     none;
+    --r-xs: 4px;  --r-sm: var(--r-control);  --r-md: var(--r-control);
+    --r-lg: var(--r-card);  --r-xl: var(--r-card);
 }
 
 @media (prefers-color-scheme: dark) {
     :root {
-        --bg:             #000000;
-        --card-bg:        #1c1c1e;
-        --card-bg-alt:    #26262a;
+        --page:       #0e0f11;
+        --card:       #18191d;
+        --bar:        #18191d;
+        --inset:      #24262b;
 
-        --text:           #f5f5f7;
-        --text-secondary: #98989d;
-        --text-muted:     #6e6e72;
+        --line:       #2c2e35;
+        --card-line:  #2c2e35;
+        --edge:       #7b808b;
+        --trough:     #343741;
 
-        --border:         #38383a;
-        --border-soft:    #2c2c2e;
-        --track:          #2c2c2e;
+        --text:       #eef0f3;
+        --text-2:     #a9aeb8;
 
-        --accent:         #7d7aff;
-        --on-accent:      #15142e;     /* white on #7d7aff is 3.4:1; this is 5.2:1 */
-        --on-good:        #0b2a17;     /* text on the dark-mode green */
-        --on-color:       #30d158;
-        --off-color:      #48484a;
-        --warn:           #ff9f0a;
-        --bad:            #ff453a;
+        --accent:     #1f6fe5;
+        --accent-text:#8fbcff;
+        --tint:       #172845;
+        --tint-line:  #2d4c7e;
 
-        --shadow:         0 1px 3px rgba(0,0,0,0.4);
-        --shadow-hover:   0 8px 24px rgba(0,0,0,0.55);
+        --waiting:    #cc3129;
 
-        --solar:          #c77912;
-        --solar-text:     #ffca70;
-        --bat:            #27a36c;
-        --bat-in:         #7fd3a6;   /* charging — lighter than --bat on dark */
-        --bat-chg:        #2f8cff;
-        --bat-dis:        #d02c30;
-        --grid-imp:       #d02c30;
-        --grid-exp:       #2f8cff;
-        --home-load:      #d25bc0;
-        --chart-bill:     #d4622e;
-        --chart-export:   #30d158;
-        --move:           #64d2ff;
-        --now:            #ff453a;
+        --bad:        #ff9c94;
+        --bad-tint:   #341b1b;
+        --bad-line:   #6b302d;
+        --warn:       #ffc378;
+        --warn-tint:  #3a2d15;
+        --warn-line:  #6b5223;
+        --good:       #81d5a5;
+        --good-tint:  #16301f;
+        --good-line:  #2c5a3e;
 
-        --hero-grad:  linear-gradient(160deg, rgba(125,122,255,0.10), rgba(10,132,255,0.06) 45%, rgba(48,209,88,0.08));
-        --money-grad: linear-gradient(160deg, rgba(48,209,88,0.10), rgba(0,0,0,0) 60%);
+        --e-solar:      #c77912;
+        --e-battery:    #27a36c;
+        --e-buy:        #d02c30;
+        --e-sell:       #2f8cff;
+        --e-home:       #d25bc0;
+        --solar-text:   #ffca70;
+        --bat-in:       #7fd3a6;   /* charging, lighter than --e-battery on dark */
+
+        --c-1: #8380f5;  --c-2: #23a094;  --c-3: #c98a2b;  --c-4: #b04672;
+        --c-rest: #93a1b0;
+        --roof-south: #5462de;  --roof-east: #11a8da;  --roof-west: #098041;  --roof-garage: #c58f48;
+        --step-1: #1757ac;  --step-2: #2370cd;  --step-3: #338ced;  --step-4: #6aabf1;  --step-5: #9dc8f7;
+
+        --on-good:    #0b2a17;
     }
 }
 
+/* One rule, for both looks: the glass look's coloured wall sits behind the
+   page. In the plain look --wall is none and this does nothing. */
+:root body { background-image: var(--wall); background-attachment: fixed; }
+
+/* ── the glass look (3.75.0): values only ──
+   Frosted cards over a soft coloured wall, chosen on each device. Words go a
+   shade deeper in light and paler in dark, as they sit on see-through cards or
+   straight on the wall; tests/test_look_contrast.py works each one out. */
+:root[data-look="glass"] {
+    --wall: radial-gradient(60% 45% at 8% 4%, #9cc8ff, transparent 70%), radial-gradient(55% 40% at 96% 30%, #cdbcff, transparent 70%), radial-gradient(60% 45% at 18% 96%, #ffdcb0, transparent 70%);
+    --card:        rgba(255, 255, 255, .64);
+    --bar:         rgba(255, 255, 255, .82);
+    --inset:       rgba(63, 75, 92, .09);
+    --card-line:   rgba(255, 255, 255, .8);
+    --line:        rgba(63, 75, 92, .18);
+    --edge:        #5f6b79;
+    --trough:      rgba(63, 75, 92, .16);
+    --card-blur:   saturate(180%) blur(22px);
+    --card-lift:   0 10px 30px rgba(30, 40, 80, .12), 0 1px 2px rgba(30, 40, 80, .07);
+    --text-2:      #3e4a5a;
+    --accent-text: #0a489c;
+    --good:        #1b5532;
+    --warn:        #6b3e00;
+    --bad:         #8c211c;
+    --solar-text:  #6b4600;
+}
+@media (prefers-color-scheme: dark) {
+    :root[data-look="glass"] {
+        --wall: radial-gradient(60% 45% at 8% 4%, #1d4686, transparent 70%), radial-gradient(55% 40% at 96% 30%, #452a74, transparent 70%), radial-gradient(60% 45% at 18% 96%, #5e341b, transparent 70%);
+        --card:        rgba(30, 36, 45, .64);
+        --bar:         rgba(24, 29, 37, .82);
+        --inset:       rgba(44, 52, 64, .55);
+        --card-line:   rgba(255, 255, 255, .14);
+        --line:        rgba(255, 255, 255, .13);
+        --edge:        #93a1b0;
+        --trough:      rgba(255, 255, 255, .18);
+        --card-lift:   0 12px 34px rgba(0, 0, 0, .45);
+        --text-2:      #cdd5df;
+        --accent-text: #a9ccff;
+        --good:        #a3e6bf;
+        --warn:        #ffd59e;
+        --bad:         #ff9a92;
+        --solar-text:  #ffca70;
+    }
+}
+/* iPhone: Settings, Accessibility, Display and Text Size, Reduce Transparency. */
+@media (prefers-reduced-transparency: reduce) {
+    :root[data-look="glass"] { --card: #ffffff; --bar: #ffffff; --inset: #ececef; --card-blur: none; --wall: none; }
+}
+@media (prefers-reduced-transparency: reduce) and (prefers-color-scheme: dark) {
+    :root[data-look="glass"] { --card: #1b222b; --bar: #1b222b; --inset: #242e39; }
+}
+
+/* a phone: less room between blocks, and the big words come down a size */
+@media (max-width: 699px) {
+    :root { --gap: 16px; --t-answer: 1.75rem; }
+}
+
 /* Camera page: the connection-policy / build line in the footer. Deliberately
-   quiet — it is diagnostic, not chrome — but always present, because two
-   rounds of "the cameras still stop" were spent not knowing which policy the
-   device had chosen or whether it had the current page at all. */
-.link-policy { opacity: .65; font-size: .82em; letter-spacing: .2px; }
+   quiet, as it is diagnostic, but always present, because two rounds of "the
+   cameras still stop" were spent not knowing which policy the device had
+   chosen or whether it had the current page at all. */
+.link-policy { opacity: .75; font-size: var(--t-caption); }

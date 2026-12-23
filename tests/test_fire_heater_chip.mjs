@@ -13,11 +13,12 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { checkEq as check, done } from "./lib/check.mjs";
+import { homeSources, homeView } from "./lib/home.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGE = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
                        "Resources", "static", "pages", "index.html");
-const src = fs.readFileSync(PAGE, "utf8");
+const src = homeSources();
 
 function extractFn(s, name) {
     const start = s.search(new RegExp("(async\\s+)?function\\s+" + name + "\\s*\\("));
@@ -30,12 +31,10 @@ function extractFn(s, name) {
     throw new Error("unbalanced: " + name);
 }
 
-const asBoolSrc = (src.match(/const asBool = [^\n]+/) || [])[0];
-if (!asBoolSrc) throw new Error("asBool not found");
-const ctx = vm.createContext({ console });
-vm.runInContext(asBoolSrc + "\n" + extractFn(src, "fireHeaterChip"), ctx);
-const chip = (devices, rooms = null) =>
-    vm.runInContext(`fireHeaterChip(${JSON.stringify(devices)}, ${JSON.stringify(rooms)})`, ctx);
+// Moved to home-view.js with the new Home page: the same function, and the
+// sentence at the top (HomeView.answer) says what the hub chip used to.
+const HV = homeView();
+const chip = (devices, rooms = null) => HV.fireHeaterChip(devices, rooms);
 
 const FIRE = 614164061;
 const ROOMS = { rooms: { "Living Room": { lights: [1, FIRE], openLoop: [FIRE] }, "Kitchen": { lights: [2] } } };
@@ -70,7 +69,7 @@ check("two heaters: counted",
       chip([fire({ measuredState: "on", heavyLoad: true }),
             { id: 9, name: "Garage Heater", enabled: true, states: { measuredState: "on", heavyLoad: true } }],
            ROOMS).text, "2 heaters on");
-check("renderHousePulse pushes the chip after the heating zones",
-      /fireHeaterChip\(devices, ROOMS\)/.test(extractFn(src, "renderHousePulse")), true);
+check("the sentence at the top says it, after the heating",
+      /heatingWords\([\s\S]*fireHeaterChip\(night\.devices, parts\.roomsJson\)/.test(extractFn(src, "answer")), true);
 
 done();

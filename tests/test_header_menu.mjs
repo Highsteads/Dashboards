@@ -1,177 +1,82 @@
 // Filename:    test_header_menu.mjs
-// Description: The header's Menu (3.76.0). Drives the shipped dashboards-ui.js
-//              against a small fake page: the page's own right-hand buttons
-//              are MOVED into the panel (same node, so its id and handler
-//              still work), a Menu button takes their place, the quick links
-//              leave out the page you are on (Rooms on the Rooms list, Every
-//              page on the Menu), the panel opens and shuts on Menu, shuts on
-//              a link or a page button, on Escape (focus back to Menu) and on
-//              a tap outside the bar, and stays open for the Look switch; a
-//              page with no top bar gets no menu; it is built once. And the
-//              sheet: on a wide screen the button is hidden and the page's
-//              buttons stay in the bar.
-// Author:      CliveS & Claude Opus 5.5
-// Date:        03-12-2026
-// Version:     1.0
+// Description: More, the way to everything a phone's bar has no room for. It
+//              took the place of the header's Menu button (3.76.0) in 3.109.0:
+//              the panel opens and shuts on More, shuts on a choice, on Escape
+//              (focus back to More) and on a press outside it. Drives the
+//              shipped dashboards-nav.js against a small fake page. And the
+//              sheet: the panel and the button exist only under 700 px.
+// Author:      CliveS & Claude Sonnet 5.6
+// Date:        22-12-2026
+// Version:     2.0
 //
 // Run: node tests/test_header_menu.mjs   (exit 0 = pass)
 
-import fs from "node:fs";
-import path from "node:path";
-import vm from "node:vm";
-import { fileURLToPath } from "node:url";
 import { check, done } from "./lib/check.mjs";
+import { frame, read } from "./lib/navpage.mjs";
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
-const SRC = fs.readFileSync(path.join(PAGES, "dashboards-ui.js"), "utf8");
-const CHROME = fs.readFileSync(path.join(PAGES, "dashboards-chrome.css"), "utf8");
+const CHROME = read("dashboards-chrome.css");
+const EVERYTHING = { recordings: true };
 
-class Node {
-    constructor(tag) {
-        this.tagName = tag.toUpperCase(); this.attrs = {}; this.childNodes = []; this.parentNode = null;
-        this.listeners = {}; this.textContent = "";
-        const self = this;
-        this.classList = {
-            contains: (c) => (self.attrs.class || "").split(/\s+/).includes(c),
-            toggle: (c, on) => {
-                const set = new Set((self.attrs.class || "").split(/\s+/).filter(Boolean));
-                on ? set.add(c) : set.delete(c); self.attrs.class = [...set].join(" ");
-            },
-        };
-    }
-    get firstChild() { return this.childNodes[0] || null; }
-    get children() { return this.childNodes.filter((n) => n.tagName); }
-    set className(v) { this.attrs.class = v; } get className() { return this.attrs.class || ""; }
-    set id(v) { this.attrs.id = v; } get id() { return this.attrs.id; }
-    set href(v) { this.attrs.href = v; } get href() { return this.attrs.href; }
-    set type(v) { this.attrs.type = v; }
-    setAttribute(k, v) { this.attrs[k] = String(v); }
-    getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
-    removeAttribute(k) { delete this.attrs[k]; }
-    hasAttribute(k) { return k in this.attrs; }
-    appendChild(c) {
-        if (c.parentNode) c.parentNode.childNodes = c.parentNode.childNodes.filter((x) => x !== c);
-        c.parentNode = this; this.childNodes.push(c); return c;
-    }
-    contains(n) { while (n) { if (n === this) return true; n = n.parentNode; } return false; }
-    addEventListener(t, f) { (this.listeners[t] ||= []).push(f); }
-    dispatch(ev) {
-        ev.target ||= this;
-        for (let n = this; n; n = n.parentNode || (n === page.body ? page.doc : null)) {
-            (n.listeners[ev.type] || []).forEach((f) => f(ev));
-            if (n === page.doc) break;
-        }
-    }
-    click() { this.dispatch({ type: "click" }); }
-    focus() { page.doc.activeElement = this; }
-    all() { const out = []; const walk = (n) => { out.push(n); n.childNodes.forEach(walk); }; walk(this); return out; }
-    querySelector(sel) {
-        const cls = sel.startsWith(".") ? sel.slice(1) : null;
-        return this.all().find((n) => n !== this && n.tagName && cls && n.classList.contains(cls)) || null;
-    }
+const p = frame({ url: "/public/dashboards/room.html", config: EVERYTHING });
+const more = p.one(".dn-more"), panel = p.doc.getElementById("dash-more");
+const isOpen = () => panel.hidden === false && more.getAttribute("aria-expanded") === "true";
+check("More is a real button that names its panel",
+      more.tagName === "BUTTON" && more.getAttribute("aria-controls") === "dash-more" && more.textContent === "More");
+check("shut at first", !isOpen() && panel.hidden === true);
+p.press(more); check("More opens it", isOpen());
+p.press(more); check("More again shuts it", !isOpen());
+const words = panel.children.map(a => a.textContent);
+check("it holds the sections the bar has not, then Every page and This screen",
+      words.join() === "Money,Heating,What’s on,History,System,Every page,This screen", words.join());
+check("each with an icon", panel.children.every(a => a.querySelector(".dn-ico")));
+p.press(more); p.press(panel.children[0]);
+check("a choice shuts it", !isOpen());
+p.press(more); p.press(panel.children[0].querySelector(".dn-name"));
+check("and so does a press on the words of one", !isOpen());
+p.press(more); p.press(panel);
+check("a press on the panel itself leaves it open", isOpen());
+p.press(p.main);
+check("a press outside shuts it", !isOpen() && p.doc.activeElement !== more);
+// 22-12-2026: the tap that shut the sheet also pressed what lay under it, and
+// on a phone's Home that is the garage door and the front door's lock.
+{
+    const door = p.doc.createElement("button"); let opened = 0;
+    door.addEventListener("click", () => { opened++; });
+    p.main.appendChild(door);
+    p.press(more); p.press(door);
+    check("the press that shuts it does nothing else, whatever is under it", !isOpen() && opened === 0, opened);
+    p.press(door);
+    check("and the next one works as ever", opened === 1);
+    p.press(more); p.say("pointerdown", p.main); p.say("pointercancel", p.main);
+    check("a finger that scrolls the page instead leaves no press waiting to be lost", p.click(door) && opened === 2);
+    p.press(more); p.say("pointerdown", p.main); p.key("Tab");
+    check("nor does a press let go elsewhere, once a key is used", p.click(door) && opened === 3);
+    p.press(more);
+    check("the bar's own links still work under one press", p.press(p.all(".dn-list > a")[1]) && !isOpen());
+}
+p.press(more); p.key("Escape");
+check("Escape shuts it and hands focus to More", !isOpen() && p.doc.activeElement === more);
+p.doc.activeElement = null; p.key("Escape");
+check("Escape on a shut panel takes no focus", p.doc.activeElement === null);
+p.press(more); p.DashNav.close();
+check("the wall panel's way home can shut it", !isOpen());
+
+// Which of the bar's five is the chosen one.
+check("on a page the bar holds, More is not chosen", !p.one(".dn-more").hasAttribute("data-current"));
+for (const url of ["cost.html", "heating.html", "settings.html", "menu.html", "menu.html#screen"]) {
+    const q = frame({ url: "/public/dashboards/" + url, config: EVERYTHING });
+    check(`${url}: More is chosen`, q.one(".dn-more").getAttribute("data-current") === "true");
 }
 
-let page;
-function makePage({ topbar = true, rightButtons = ["Top"] } = {}) {
-    const body = new Node("body");
-    const html = new Node("html");
-    const doc = {
-        readyState: "complete", documentElement: html, body, listeners: {}, activeElement: null,
-        createElement: (t) => new Node(t),
-        createTextNode: (t) => Object.assign(new Node("#text"), { tagName: undefined, textContent: t }),
-        getElementById: (id) => body.all().find((n) => n.id === id) || null,
-        querySelector: (sel) => (sel === "body > header.topbar"
-            ? body.childNodes.find((n) => n.tagName === "HEADER") || null : null),
-        addEventListener(t, f) { (this.listeners[t] ||= []).push(f); },
-        removeEventListener() {},
-    };
-    let header = null; const pageButtons = [];
-    if (topbar) {
-        header = new Node("header"); header.className = "topbar";
-        const left = new Node("div"); left.className = "hdr-left";
-        const centre = new Node("div"); centre.className = "hdr-center";
-        const right = new Node("div"); right.className = "hdr-right";
-        for (const word of rightButtons) {
-            const b = new Node("a"); b.className = "nav-btn"; b.id = `btn-${word}`; b.textContent = word;
-            b.clicks = 0; b.addEventListener("click", () => { b.clicks += 1; });
-            right.appendChild(b); pageButtons.push(b);
-        }
-        header.appendChild(left); header.appendChild(centre); header.appendChild(right);
-        body.appendChild(header);
-    }
-    const main = new Node("main"); body.appendChild(main);
-    page = { doc, body, header, main, pageButtons };
-    return page;
-}
-function load(p, where = "/public/dashboards/room.html", search = "") {
-    const win = { document: p.doc, localStorage: null, location: { pathname: where, search },
-                  addEventListener() {}, removeEventListener() {}, setTimeout, clearTimeout,
-                  navigator: { userAgent: "test" } };
-    win.window = win;
-    vm.runInContext(SRC, vm.createContext(win));
-    return win.DashUI;
-}
-const linkWords = (menu) => menu.querySelector(".dash-menu-go").children.map((a) => a.textContent);
+// No page without the frame's own place gets one.
+const bare = frame({ header: false, url: "/public/dashboards/room.html" });
+check("a page with no head gets no row of section pages", !bare.one("[data-dn-row]"));
 
-// The page's buttons move into the panel; Menu takes their place.
-let p = makePage({ rightButtons: ["Top"] });
-const ui = load(p);
-const right = p.header.querySelector(".hdr-right");
-const panel = p.doc.getElementById("dash-menu");
-const btn = right.querySelector(".dash-menu-btn");
-check("the Menu button is in the bar", !!btn && btn.getAttribute("aria-controls") === "dash-menu");
-check("the page's button moved into the panel, the same node",
-      panel.querySelector(".dash-menu-own").children[0] === p.pageButtons[0]
-      && p.doc.getElementById("btn-Top") === p.pageButtons[0]);
-check("the bar keeps only Menu and its panel", right.children.length === 2);
-check("the room page's links leave nothing out but itself",
-      linkWords(panel).join() === "Home,Rooms,Energy,Heating,Cameras,Every page");
-check("the panel carries the Look switch", !!panel.querySelector(".look-switch"));
-check("the menu is built once", ui.buildHeaderMenu() === null
-      && p.body.all().filter((n) => n.id === "dash-menu").length === 1);
-
-// Open and shut.
-const isOpen = () => panel.getAttribute("data-open") === "true" && btn.getAttribute("aria-expanded") === "true";
-check("shut at first", !isOpen());
-btn.click(); check("Menu opens it", isOpen());
-btn.click(); check("Menu again shuts it", !isOpen());
-btn.click(); p.pageButtons[0].click();
-check("a page button shuts it, and still does its own job", !isOpen() && p.pageButtons[0].clicks === 1);
-btn.click(); panel.querySelector(".dash-menu-go").children[0].click();
-check("a link shuts it", !isOpen());
-btn.click(); panel.querySelector(".look-switch").children[1].click();
-check("the Look switch leaves it open", isOpen());
-const second = ui.lookSwitch();
-ui.setLook("current");
-check("every Look switch on the page shows the look chosen anywhere",
-      second.children[0].classList.contains("selected")
-      && panel.querySelector(".look-switch").children[0].classList.contains("selected"));
-(p.doc.listeners.keydown || []).forEach((f) => f({ key: "Escape" }));
-check("Escape shuts it and hands focus to Menu", !isOpen() && p.doc.activeElement === btn);
-btn.click(); p.main.click();
-check("a tap outside the bar shuts it", !isOpen());
-
-// Pages.
-check("the hub leaves out Home", load(makePage()).goLinksFor("/public/dashboards/", "")
-      .map((g) => g.label).join() === "Rooms,Energy,Heating,Cameras,Every page");
-check("the Rooms list leaves out Rooms", ui.goLinksFor("/x/menu.html", "?g=rooms")
-      .map((g) => g.label).join() === "Home,Energy,Heating,Cameras,Every page");
-check("the Menu leaves out Every page", ui.goLinksFor("/x/menu.html", "")
-      .map((g) => g.label).join() === "Home,Rooms,Energy,Heating,Cameras");
-p = makePage({ rightButtons: [] }); load(p, "/x/settings.html");
-check("a page with an empty right side still gets Menu", !!p.doc.getElementById("dash-menu"));
-p = makePage({ topbar: false }); load(p, "/x/guest.html");
-check("a page with no top bar gets no menu", !p.doc.getElementById("dash-menu"));
-
-// The sheet: wide screens keep the bar as it was.
-const wide = CHROME.split("@media (max-width: 600px)")[0];
-check("on a wide screen the Menu button is hidden", /\.dash-menu-btn \{ display: none; \}/.test(wide));
-check("on a wide screen the page's buttons stay in the bar",
-      /\.dash-menu, \.dash-menu-own \{ display: contents; \}/.test(wide));
-check("the open menu button is blue", /\.dash-menu-btn\[aria-expanded="true"\] \{\s*background: var\(--accent\)/.test(CHROME));
-const GLASS = fs.readFileSync(path.join(PAGES, "dashboards-glass.css"), "utf8");
-check("and blue in glass, which recolours every bar button",
-      /:root\[data-look="glass"\] \.dash-menu-btn\[aria-expanded="true"\] \{\s*background: var\(--accent\)/.test(GLASS));
-
+// The sheet: the button and the panel belong to the bar.
+const wide = CHROME.replace(/@media \(max-width: 699px\)[\s\S]*?\n\}\n/g, "");
+check("from 700 px there is no More", /\.dn-more \{ display: none; \}/.test(wide)
+      && /@media \(min-width: 700px\) \{ \.dn-panel \{ display: none; \} \}/.test(CHROME));
+check("the sections the bar has no room for are left out of it",
+      /\.dn-list > \.dn-rest \{ display: none; \}/.test(CHROME));
+check("More is blue when it is the chosen one", /\.dn-more\[data-current\] \{ background: var\(--accent\)/.test(CHROME));
 done();

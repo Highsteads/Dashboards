@@ -48,7 +48,7 @@ function row(windows, sensors) {
 console.log("room page: sensors share the windows row");
 
 const both = row([{ id: 1 }], [{ id: 9 }]);
-checkOk(both === '<h>Windows, Doors & Sensors</h><div class="grid"><win 1 Open/Closed><env 9></div>',
+checkOk(both === '<h>Windows, doors and sensors</h><div class="grid"><win 1 Open/Closed><env 9></div>',
         "one grid holds the window then the sensor", both);
 checkOk((both.match(/class="grid"/g) || []).length === 1, "there is one row, not two");
 
@@ -57,7 +57,7 @@ checkOk(many.indexOf("<win 2") < many.indexOf("<env 8") && many.indexOf("<env 8"
         "contacts come first, then the sensors in their order");
 
 const winOnly = row([{ id: 1 }], []);
-checkOk(winOnly === '<h>Windows & Doors</h><div class="grid"><win 1 Open/Closed></div>',
+checkOk(winOnly === '<h>Windows and doors</h><div class="grid"><win 1 Open/Closed></div>',
         "a room with no sensors keeps the plain heading", winOnly);
 
 checkOk(row([], [{ id: 9 }]) === "", "a room with no contacts draws no windows row");

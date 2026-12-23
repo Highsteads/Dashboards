@@ -188,15 +188,17 @@ const card = els["charger-card"].innerHTML;
 check("hub: strip shown with a Zappi", els["charger-row"].style.display === "");
 check("hub: headline is the plugin's status", card.includes("Unplugged, Eco+"));
 check("hub: car and mode are not repeated as rows", !card.includes('class="key">Car<') && !card.includes('class="key">Mode<'));
-check("hub: guard row keeps its explanation", card.includes("Battery exporting · nothing to pause"));
+check("hub: guard row keeps its explanation", card.includes("Battery exporting, nothing to pause"));
 check("hub: other rows carry no tile caption", card.includes(">Not charging<") && !card.includes("charging power"));
 hubCtx.renderChargerCard([zappi({ online: false })]);
 check("hub: offline shows the reason and no rows",
       els["charger-card"].innerHTML.includes("Not reachable through myenergi") && !els["charger-card"].innerHTML.includes('class="row"'));
 hubCtx.renderChargerCard([zappi({ status: "<b>x</b>" })]);
 check("hub: the status text is escaped", els["charger-card"].innerHTML.includes("&lt;b&gt;x&lt;/b&gt;"));
-check("hub: drawn on the device poll", /renderChargerCard\(devices\)/.test(hub));
-check("hub: links to the Energy page's card", /id="charger-card" class="dash-card" href="energy\.html#ev-card"/.test(hub));
+hubCtx.renderChargerCard([zappi({ lastReport: stamp(5000) })], " at 6pm");
+check("hub: once the readings have stopped, the heading says when it was read", els["charger-card"].innerHTML.includes("<h3>Car charger at 6pm</h3>") && card.includes("<h3>Car charger</h3>"));
+check("hub: drawn on the device poll", /renderChargerCard\(devices, then, _lastUpdate\)/.test(hub));
+check("hub: links to the Energy page's card", /id="charger-card" class="d-card d-pad" href="energy\.html#ev-card"/.test(hub));
 check("energy: scrolls to the card when linked to it", /location\.hash === '#ev-card'/.test(html));
 
 // ── the control PIN (review 02-10-2026) ──

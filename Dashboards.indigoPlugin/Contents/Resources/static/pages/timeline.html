@@ -15,225 +15,221 @@
 <html lang="en-GB">
 <head>
 <meta charset="UTF-8">
-    <meta name="indigo-page-name" content="Timeline">
+    <meta name="indigo-page-name" content="History">
     <meta name="indigo-page-icon" content="clock.arrow.circlepath">
     <meta name="indigo-page-description" content="The house's recorded history: replay a day, presence night by night, chart any state, and the house diary">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#5856d6">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-<title>Timeline · Dashboards</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+<title>History · Dashboards</title>
 <link rel="stylesheet" href="dashboards-theme.css">
+<link rel="stylesheet" href="dashboards-blocks.css">
 <style>
-
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{overflow-x:hidden;width:100%;max-width:100vw}
-body{background:var(--bg);color:var(--text);font-family:var(--font-ui);
-  font-size:14px;min-height:100vh;-webkit-overflow-scrolling:touch;padding-top:max(80px,calc(72px + env(safe-area-inset-top)))}
-.main{padding:16px;display:flex;flex-direction:column;gap:12px;max-width:1000px;margin:0 auto}
-.card{background:var(--card-bg);border:1px solid var(--border-soft);border-radius: var(--r-xl);padding:16px 18px;box-shadow:var(--shadow)}
-.muted{color:var(--text-secondary)}
-
-/* view tabs */
-.tl-tabs{display:flex;gap:4px;padding:4px;background:var(--card-bg-alt);border:1px solid var(--border-soft);
-  border-radius:var(--r-lg);max-width:968px;margin:0 auto;width:calc(100% - 32px);position:relative}
-.tl-tab{flex:1;min-height:36px;border:0;background:transparent;color:var(--text-secondary);font:inherit;
-  font-size:13.5px;font-weight:600;border-radius:var(--r-md);cursor:pointer;position:relative;z-index:1;
-  transition:color .2s ease}
-.tl-tab[aria-selected="true"]{color:var(--text)}
-.tl-tab[hidden]{display:none}
-.tl-tab-ink{position:absolute;top:4px;bottom:4px;left:4px;border-radius:var(--r-md);background:var(--card-bg);
-  box-shadow:0 1px 3px rgba(0,0,0,.12);transition:transform .28s cubic-bezier(.2,.8,.2,1),width .28s cubic-bezier(.2,.8,.2,1)}
-.tl-view[hidden]{display:none}
-.tl-view{display:flex;flex-direction:column;gap:12px;animation:tl-in .22s ease-out}
-@keyframes tl-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-
-/* ── Day ── */
-.datebar{display:flex;align-items:center;justify-content:center;gap:14px}
-.datebar button{background:var(--card-bg-alt);border:1px solid var(--border-soft);color:var(--accent);width:40px;height:40px;
-  border-radius: var(--r-md);font-size:20px;cursor:pointer;font-family:inherit;line-height:1}
-.datebar button:disabled{opacity:.3;cursor:default}
-.datebar .dlab{font-size:17px;font-weight:700;min-width:180px;text-align:center}
-.datebar .today-btn{width:auto;padding:0 14px;font-size:13px;font-weight:600}
-.now-time{font-size:34px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1}
-.now-sub{font-size:12px;color:var(--text-secondary);margin-top:2px}
-.now-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.nchip{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:13px;font-weight:600;padding:6px 11px;border-radius: var(--r-md);
-  background:var(--card-bg-alt);border:1px solid var(--border-soft);color:var(--text)}
-.nchip.dim{color:var(--text-muted)}
-.nchip .nc-list{font-weight:400;color:var(--text-secondary)}
-.nchip .nc-dev{font:inherit;font-weight:400;color:var(--text-secondary);background:none;border:0;padding:0;cursor:pointer;
-  text-decoration:underline dotted;text-underline-offset:3px}
-.nchip .nc-dev:hover{color:var(--accent)}
-.tl-wrap{position:relative;user-select:none;touch-action:pan-y}
-.lane{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:10px;margin:9px 0}
-.lane-lab{font-size:12px;font-weight:600;color:var(--text-secondary);text-align:right;line-height:1.2}
-.lane-lab .lane-n{display:block;font-size:10.5px;color:var(--text-muted);font-weight:400}
-.lane-track{position:relative;height:26px;background:var(--track);border-radius: var(--r-sm);overflow:hidden}
-#view-day .seg{position:absolute;top:3px;bottom:3px;border-radius:4px;opacity:.9}
-/* On since more than a week before the day shown: hatched, as a doubt. */
-#view-day .seg.old{opacity:.55;background-image:repeating-linear-gradient(135deg,transparent 0 5px,rgba(0,0,0,.35) 5px 8px)}
-.energy-lane .lane-track{height:64px;background:var(--card-bg-alt)}
-#energy-svg{position:absolute;inset:0;width:100%;height:100%}
-.tl-axis{display:grid;grid-template-columns:96px 1fr;gap:10px;margin-top:4px}
-.axis-marks{position:relative;height:16px;font-size:10px;color:var(--text-muted)}
-.axis-marks span{position:absolute;transform:translateX(-50%);font-variant-numeric:tabular-nums}
-.tl-lanes{position:relative}
-.scrubline{position:absolute;top:0;bottom:16px;width:2px;background:var(--accent);z-index:6;pointer-events:none;
-  left:96px;margin-left:10px}
-.hint{font-size:11px;color:var(--text-muted);margin-top:10px;text-align:center}
-.empty{font-size:12.5px;color:var(--text-muted);padding:8px 0}
-.loading{text-align:center;padding:60px 20px;color:var(--text-secondary)}
-.spinner{width:24px;height:24px;border:3px solid var(--track);border-top-color:var(--accent);border-radius:50%;
+body{background:var(--bg);color:var(--text);font-family:var(--font-ui);font-size:var(--t-body);min-height:100vh;-webkit-overflow-scrolling:touch}
+.main,.tl-view,.n-rooms{display:flex;flex-direction:column;gap:12px}
+.main [hidden],.n-rooms:empty{display:none}
+.muted,.empty,.hint,.note{color:var(--text-2);text-wrap:pretty}
+.hint,.note{font-size:var(--t-small);line-height:1.5;margin-top:12px}
+.loading{display:grid;place-content:center;min-height:290px;text-align:center;text-wrap:balance;color:var(--text-2)}
+.spinner{width:24px;height:24px;border:3px solid var(--trough);border-top-color:var(--accent);border-radius:50%;
   animation:spin .8s linear infinite;margin:0 auto 12px}
 @keyframes spin{to{transform:rotate(360deg)}}
-.legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;font-size:11px;color:var(--text-secondary)}
-.legend span{display:inline-flex;align-items:center;gap:5px}
-.sw{width:11px;height:11px;border-radius:3px;flex:none}
 
-/* ── Nights ── */
-#view-nights .datepick{display:flex;align-items:center;justify-content:center;gap:14px}
-#view-nights .datepick button{background:var(--card-bg-alt);border:1px solid var(--border-soft);color:var(--accent);width:40px;height:40px;
-  border-radius:var(--r-md);font-size:20px;cursor:pointer;font-family:inherit;line-height:1}
-#view-nights .datepick button:disabled{opacity:.3;cursor:default}
-#view-nights .datepick .lab{font-size:17px;font-weight:700;min-width:130px;text-align:center}
-#view-nights .datepick .sub{font-size:11px;color:var(--text-secondary);text-align:center;margin-top:2px}
-#view-nights .legend{justify-content:center}
-#view-nights .n-rooms{display:flex;flex-direction:column;gap:12px}
-#view-nights .roomhead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}
-#view-nights .roomhead h2{font-size:17px;font-weight:700}
-#view-nights .roomhead .win{font-size:12px;color:var(--text-secondary)}
-#view-nights .trow{display:flex;align-items:center;gap:8px;margin:7px 0}
-#view-nights .trow .rlab{width:58px;font-size:12px;color:var(--text-secondary);text-align:right;flex:none}
-#view-nights .trow .rlab.bold{color:var(--text);font-weight:600}
-#view-nights .trk{position:relative;flex:1;height:18px;border-radius:5px;background:var(--track);overflow:hidden}
-#view-nights .trk.big{height:22px}
-#view-nights .seg{position:absolute;top:0;bottom:0;border-radius:3px}
-#view-nights .nowline{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--now);z-index:3}
-#view-nights .future{position:absolute;top:0;bottom:0;right:0;background:var(--card-bg);opacity:.55;z-index:2}
-#view-nights .actstrip{position:relative;flex:1;height:20px}
-#view-nights .abar{position:absolute;bottom:0;background:var(--move);opacity:.5;border-radius:1px}
-#view-nights .axis{position:relative;height:13px;font-size:10px;color:var(--text-secondary);margin-left:66px;margin-top:2px}
-#view-nights .axis span{position:absolute;white-space:nowrap}
-#view-nights .mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
-#view-nights .mc{background:var(--card-bg-alt);border-radius:var(--r-sm);padding:8px 10px}
-#view-nights .mc .l{font-size:11px;color:var(--text-secondary)}
-#view-nights .mc .v{font-size:17px;font-weight:600;margin-top:1px;font-variant-numeric:tabular-nums}
-#view-nights .mc .s{font-size:11px;color:var(--text-secondary);margin-top:1px}
-#view-nights .sens{font-size:12px;color:var(--text-secondary);margin-top:10px;line-height:1.6;font-variant-numeric:tabular-nums}
-#view-nights .sens b{color:var(--text);font-weight:600}
-#view-nights .callout{display:flex;gap:8px;align-items:flex-start;margin-top:10px;padding:9px 11px;border-radius:var(--r-sm);font-size:12.5px;line-height:1.4}
-#view-nights .callout.warn{background:rgba(255,149,0,.14);color:var(--amber)}
-#view-nights .callout.ok{background:rgba(52,199,89,.12);color:var(--on-color)}
-#view-nights .callout.info{background:rgba(120,120,128,.14);color:var(--text-secondary)}
-#view-nights .striplab{font-size:12px;font-weight:600;color:var(--text-secondary);margin:16px 0 6px}
-#view-nights .srow{display:flex;align-items:center;gap:8px;margin:3px 0;cursor:pointer}
-#view-nights .srow .d{width:58px;font-size:11px;color:var(--text-secondary);text-align:right;flex:none}
-#view-nights .srow.sel .d{color:var(--accent);font-weight:700}
-#view-nights .mini{position:relative;flex:1;height:9px;border-radius:3px;background:var(--track);overflow:hidden}
-#view-nights .empty{text-align:center;padding:28px 12px}
-
-/* ── Chart ── */
-#view-chart .pickers{display:grid;grid-template-columns:2fr 1fr;gap:10px}
-#view-chart label{display:block;font-size:12px;font-weight:600;margin-bottom:4px}
-#view-chart input[type=text],#view-chart select{width:100%;padding:9px 11px;border-radius:var(--r-sm);border:1px solid var(--border);
-  background:var(--card-bg-alt);color:var(--text);font-family:inherit;font-size:14px}
-#view-chart .ranges{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-#view-chart .range-chip{background:var(--card-bg-alt);border:1px solid var(--border);color:var(--text);padding:7px 14px;
-  border-radius:var(--r-xl);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;transition:background .2s,border-color .2s,color .2s}
-#view-chart .range-chip.on{background:var(--accent);border-color:var(--accent);color: var(--on-accent, #fff)}
-#view-chart .chart-wrap{position:relative;height:46vh;min-height:280px}
-#view-chart .stats{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--text-secondary);font-variant-numeric:tabular-nums}
-#view-chart .stats b{color:var(--text)}
-#view-chart .empty{text-align:center;padding:40px 12px}
-
-/* ── Diary ── */
-#view-diary .card-title{font-size:13px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-#view-diary .card-title .pill{font-size:11px;font-weight:600;color:var(--text-secondary)}
-#view-diary .row{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-top:1px solid var(--border);font-size:13px}
-#view-diary .row:first-child{border-top:0}
-#view-diary .row .ic{flex:0 0 18px;text-align:center;font-size:14px;line-height:1.4}
-#view-diary .row .bd{flex:1;min-width:0}
-#view-diary .row .bd .m{line-height:1.35;word-break:break-word}
-#view-diary .row .bd .s{font-size:11.5px;color:var(--text-secondary);margin-top:1px}
-#view-diary .row .rt{flex:0 0 auto;font-size:11.5px;color:var(--text-secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
-#view-diary .cnt{display:inline-block;font-size:11px;font-weight:700;padding:0 6px;border-radius:var(--r-sm);margin-left:6px;background:var(--track);color:var(--text-secondary)}
-
-html{-webkit-text-size-adjust:100%}
-@supports (min-height:100dvh){body{min-height:100dvh}}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation-duration:.01ms!important}}
-#view-chart .c-extra{grid-template-columns:2fr 1fr auto;margin-top:10px;align-items:end}
-#view-chart .c-rm-wrap{display:flex;align-items:flex-end}
-#view-chart .range-chip[disabled]{opacity:.5;cursor:default}
-#view-chart .stats .bad{color:var(--bad)}
-@media (max-width:600px){#view-chart .pickers{grid-template-columns:1fr}}
-@media (max-width:520px){.main{padding:10px}.now-time{font-size:28px}
-  .lane{grid-template-columns:72px 1fr}.lane-lab{font-size:11px}.scrubline{left:72px}
-  .tl-axis{grid-template-columns:72px 1fr}.tl-tabs{width:calc(100% - 20px)}
-  #view-nights .mgrid{grid-template-columns:repeat(2,1fr)}
+/* the four views: beside the title, and under it on a phone */
+.d-choice button{background:none;border:0;color:inherit;font:inherit;white-space:nowrap;cursor:pointer}
+@media (max-width:699px){
+  #tl-head{grid-template-areas:"back back" "title title" "own own"}
+  #tl-head .hdr-right{justify-self:stretch;margin-top:12px}
+  #tl-head .topbar-status{min-height:18px}      /* so nothing moves when its words come */
+  .d-choice{display:flex;flex:1}
+  .d-choice button{flex:1;padding:0 4px}
 }
 
-h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;opacity:.85}
+/* which day, or which night */
+.daynav{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.daynav .step{width:44px;padding:0;justify-content:center;flex:none}
+.daynav .after .dsh-icon{transform:scaleX(-1)}
+.daynav .day{flex:1 1 112px;min-width:0;padding-left:4px;font-weight:600;line-height:1.3;text-wrap:balance}
+.daynav .day small{display:block;font-size:var(--t-small);font-weight:400;color:var(--text-2)}
+.daynav [hidden] + small{font-size:inherit;font-weight:inherit;color:inherit}
+.daynav button:disabled{color:var(--text-2);background:none;cursor:default}
+
+/* ── Day ── */
+.tl-view{--lab:116px}
+.now-time{font-size:var(--t-answer);font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.now-sub{font-size:var(--t-small);color:var(--text-2);margin-top:2px}
+#now-chips{margin-top:12px;font-variant-numeric:tabular-nums}
+.now-row{display:grid;grid-template-columns:18px 128px 56px minmax(0,1fr);gap:0 10px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)}
+.now-row .dsh-icon{width:18px;height:18px;position:relative;top:4px;color:var(--text-2)}     /* on its name's own line */
+.now-who{color:var(--text-2)}
+#now-chips .nc-dev{font:inherit;color:var(--text);background:none;border:0;padding:0;cursor:pointer;text-align:left;
+  text-decoration:underline;text-decoration-color:var(--edge);text-underline-offset:4px}
+#now-chips .nc-dev:hover{color:var(--accent-text)}
+.tl-wrap{position:relative;user-select:none;-webkit-user-select:none;touch-action:pan-y;cursor:pointer}
+.tl-lanes{display:grid;gap:12px}
+.lane,.tl-axis{display:grid;grid-template-columns:var(--lab) minmax(0,1fr);gap:12px;align-items:center}
+.lane-lab{font-size:var(--t-small);font-weight:600;line-height:1.3}
+.lane-n{display:block;font-size:var(--t-caption);font-weight:400;color:var(--text-2)}
+.lane-key{display:flex;align-items:center;gap:6px}
+.lane-key i{width:10px;height:10px;border-radius:3px;background:var(--e-solar)}
+.lane-key i.line{height:3px;background:var(--e-battery)}
+.lane-track{position:relative;height:28px;background:var(--inset);border-radius:var(--r-xs);overflow:hidden}
+.lane-track .empty{padding-left:10px;font-size:var(--t-small);line-height:28px}
+.energy-lane .lane-track{height:64px}
+#view-day .seg{position:absolute;top:3px;bottom:3px;border-radius:3px;opacity:.9}
+/* On since more than a week before the day shown: hatched, as a doubt. */
+#view-day .seg.old{opacity:.75;background-image:repeating-linear-gradient(135deg,transparent 0 5px,var(--scrim) 5px 8px)}
+#energy-svg{position:absolute;inset:0;width:100%;height:100%}
+.tl-axis{margin-top:6px}
+.axis-marks{position:relative;height:18px;font-size:var(--t-caption);color:var(--text-2);white-space:nowrap}
+.axis-marks span{position:absolute;transform:translateX(-50%)}
+.axis-marks span:first-child{transform:none}
+.axis-marks span:last-child{transform:translateX(-100%)}
+.scrubline{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--accent);z-index:1}
+.scrubline::before{content:"";position:absolute;top:-6px;left:-4px;width:10px;height:10px;border-radius:50%;background:inherit}
+.stale-db{color:var(--warn);margin-bottom:16px}
+
+/* ── Nights ── */
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:var(--t-small);color:var(--text-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:12px;height:12px;border-radius:3px}
+#view-nights .roomhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}
+#view-nights .win{font-size:var(--t-small);color:var(--text-2)}
+#view-nights .trow,#view-nights .srow{display:flex;align-items:center;gap:12px}
+#view-nights .trow{margin:8px 0}
+#view-nights .rlab{width:var(--lab);flex:none;font-size:var(--t-small);color:var(--text-2);line-height:1.3;overflow-wrap:anywhere}
+#view-nights .rlab.bold{color:var(--text);font-weight:600}
+#view-nights .trk,#view-nights .mini{position:relative;flex:1;height:18px;border-radius:var(--r-xs);background:var(--trough);overflow:hidden}
+#view-nights .trk.big{height:24px}
+#view-nights .seg{position:absolute;top:0;bottom:0;border-radius:3px}
+#view-nights .nowline{position:absolute;top:0;bottom:0;width:2px;background:var(--text);z-index:3}
+#view-nights .future{position:absolute;top:0;bottom:0;right:0;background:var(--card);opacity:.55;z-index:2}
+#view-nights .actstrip{position:relative;flex:1;height:20px}
+#view-nights .abar{position:absolute;bottom:0;background:var(--c-rest);border-radius:1px}
+#view-nights .axis{position:relative;height:18px;font-size:var(--t-caption);color:var(--text-2);margin-left:calc(var(--lab) + 12px);white-space:nowrap}
+#view-nights .axis span{position:absolute}
+#view-nights .mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 16px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+#view-nights :is(.l,.s){font-size:var(--t-small);color:var(--text-2)}
+#view-nights .v{font-size:var(--t-title);font-weight:600;font-variant-numeric:tabular-nums;text-wrap:balance}
+#view-nights .sens{font-size:var(--t-small);color:var(--text-2);margin-top:12px;line-height:1.6;font-variant-numeric:tabular-nums}
+#view-nights .sens b,.note b{color:var(--text)}
+.nb{white-space:nowrap}
+.note:is(.ok,.warn){padding-left:24px}
+.note .dsh-icon{width:16px;height:16px;vertical-align:-3px;margin:0 8px 0 -24px}
+.note.warn .dsh-icon{color:var(--warn)}
+.note.ok .dsh-icon{color:var(--good)}
+#view-nights .striplab{font-size:var(--t-small);margin:16px 0 4px}
+#view-nights .srow{font:inherit;width:100%;min-height:32px;background:none;border:0;border-top:1px solid var(--line);text-align:left;cursor:pointer}
+#view-nights .srow[aria-pressed="true"] .rlab{color:var(--accent-text);font-weight:600}
+#view-nights .mini{height:10px}
+
+/* ── Chart ── */
+#view-chart .pickers{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+#view-chart label{display:block;font-size:var(--t-small);color:var(--text-2);margin-bottom:4px}
+#view-chart :is(input,select){width:100%;padding:0 10px;font:inherit;color:var(--text);background:var(--card);border:1px solid var(--edge);border-radius:var(--r-control)}
+#view-chart :is(input,select):disabled{color:var(--text-2);background:none}
+:where(#view-chart) :where(input){min-height:36px}
+#view-chart select{height:36px}      /* Safari takes no notice of min-height here */
+#view-chart .ranges{display:flex;width:fit-content;margin-top:12px}
+#view-chart .c-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#view-chart .range-chip{padding:0 14px;cursor:pointer}
+#view-chart .range-chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+#view-chart .range-chip:disabled{color:var(--text-2);background:none;cursor:default}
+#view-chart .c-extra{grid-template-columns:2fr 1fr auto;margin-top:12px;align-items:end}
+#view-chart .chart-wrap{position:relative;height:46vh;min-height:280px}
+#view-chart .stats{display:flex;gap:4px 20px;flex-wrap:wrap;color:var(--text-2);font-variant-numeric:tabular-nums}
+#view-chart .stats:not(:empty){margin-top:12px}
+#view-chart .stats b{color:var(--text)}
+#view-chart .stats .bad{color:var(--bad)}
+
+/* ── Diary ── */
+#view-diary h2{margin-bottom:8px}
+#view-diary h2 small{display:block;font-size:var(--t-small);font-weight:400;color:var(--text-2)}
+#view-diary .row{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+#view-diary .rt{flex:none;width:68px;color:var(--text-2);font-variant-numeric:tabular-nums}
+#view-diary .dsh-icon{flex:none;width:18px;height:18px;margin-top:2px;color:var(--text-2)}
+#view-diary .bd{flex:1;min-width:0;overflow-wrap:anywhere}
+#view-diary .s{font-size:var(--t-small);color:var(--text-2)}
+
+@media (max-width:899px){.axis-marks :is(:nth-child(2),:nth-last-child(2)){display:none}}      /* 3am and 9pm would touch midnight */
+@media (max-width:699px),(pointer:coarse){
+  #now-chips .nc-dev{padding-block:13px;margin-block:-4px}      /* 44 px to touch, in a line of words */
+  #view-nights .srow{min-height:44px}
+  #view-chart select{height:44px}
+  #view-chart :is(input,select){font-size:var(--t-title)}      /* under 16 px an iPhone zooms the page in to type (F-184) */
+}
+@media (max-width:699px){
+  .tl-view{--lab:92px}
+  #view-nights{--lab:78px}
+  .now-row{grid-template-columns:18px minmax(0,1fr) auto}
+  .now-who{grid-column:2 / -1}
+  .axis-marks .x,#view-nights .axis .x{display:none}
+  #view-nights .mgrid{grid-template-columns:repeat(2,1fr)}
+  #view-chart :is(.pickers,.c-extra){grid-template-columns:1fr}
+  #view-chart .ranges{width:auto}
+}
+@media (max-width:360px){
+  #view-chart .ranges{font-size:var(--t-small)}
+  #view-chart .ranges button{flex:auto}      /* "24 hours" is longer than "7 days" */
+  #view-nights .axis span:not(:first-child,:last-child){display:none}
+}
 </style>
 <link rel="stylesheet" href="dashboards-chrome.css">
+<link rel="stylesheet" href="dashboards-bridge.css">
 </head>
 <body>
-<header class="topbar">
-    <div class="hdr-left">
-        <a class="nav-btn" href="index.html">&larr; Home</a>
-    </div>
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
+<header class="topbar" id="tl-head">
+    <div class="hdr-left"></div>
     <div class="hdr-center">
-        <h1><span data-icon="clock"></span> Timeline</h1>
-        <span class="topbar-status" id="status">Loading&#8230;</span>
+        <h1>History</h1>
+        <span class="topbar-status"><span id="status"></span></span>
     </div>
     <div class="hdr-right">
-        <a class="nav-btn" href="system-health.html">System &rarr;</a>
+        <div class="tl-tabs d-choice" role="group" aria-label="Views of the history">
+            <button type="button" class="tl-tab" data-view="day" aria-pressed="true">Day</button>
+            <button type="button" class="tl-tab" data-view="nights" aria-pressed="false">Nights</button>
+            <button type="button" class="tl-tab" data-view="chart" aria-pressed="false">Chart</button>
+            <button type="button" class="tl-tab" data-view="diary" aria-pressed="false">Diary</button>
+        </div>
     </div>
 </header>
 
-<nav class="tl-tabs" role="tablist" aria-label="Timeline views">
-    <span class="tl-tab-ink" aria-hidden="true"></span>
-    <button class="tl-tab" role="tab" data-view="day" aria-selected="true">Day</button>
-    <button class="tl-tab" role="tab" data-view="nights" aria-selected="false">Nights</button>
-    <button class="tl-tab" role="tab" data-view="chart" aria-selected="false">Chart</button>
-    <button class="tl-tab" role="tab" data-view="diary" aria-selected="false">Diary</button>
-</nav>
-
 <main class="main">
-  <div class="tl-view" id="view-day" role="tabpanel">
-    <section class="card">
-      <div class="datebar">
-        <button id="prev" aria-label="Previous day">&#8249;</button>
-        <div class="dlab" id="dlab">&#8212;</div>
-        <button id="next" aria-label="Next day">&#8250;</button>
-        <button class="today-btn nav-btn" id="today" style="min-height:32px">Today</button>
-      </div>
+  <div class="tl-view" id="view-day">
+    <section class="card daynav" aria-label="Which day">
+      <button type="button" class="nav-btn step" id="prev" aria-label="The day before"><span data-icon="back"></span></button>
+      <button type="button" class="nav-btn step after" id="next" aria-label="The day after"><span data-icon="back"></span></button>
+      <span class="day" aria-live="polite"><span id="dlab">&#8212;</span><small id="dsub"></small></span>
+      <button type="button" class="nav-btn" id="today" hidden>Today</button>
     </section>
 
-    <section class="card">
+    <section class="card" id="now-card" aria-label="The moment shown" hidden>
       <div class="now-time" id="now-time">&#8212;</div>
-      <div class="now-sub" id="now-sub">Drag across the timeline to replay the day</div>
-      <div class="now-chips" id="now-chips"></div>
+      <div class="now-sub" id="now-sub"></div>
+      <div id="now-chips"></div>
     </section>
 
-    <section class="card">
-      <div id="tl-body">
-        <div class="loading"><div class="spinner"></div><p>Building the day&#8230;</p></div>
-      </div>
+    <section class="card" id="tl-body" aria-label="The whole day">
+      <div class="loading"><div class="spinner"></div><p>Reading the day&#8230;</p></div>
     </section>
   </div>
-  <div class="tl-view" id="view-nights" role="tabpanel" hidden></div>
-  <div class="tl-view" id="view-chart" role="tabpanel" hidden></div>
-  <div class="tl-view" id="view-diary" role="tabpanel" hidden></div>
+  <div class="tl-view" id="view-nights" hidden></div>
+  <div class="tl-view" id="view-chart" hidden></div>
+  <div class="tl-view" id="view-diary" hidden></div>
 </main>
 
 <script src="chart.umd.min.js"></script>
-<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-auth.js"></script>
     <script src="dashboards-ui.js"></script>
 <script src="dashboards-gate.js"></script>
@@ -244,7 +240,17 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
 <script src="timeline-views.js"></script>
 <script>
 const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
-const setStatus = (t) => { document.getElementById("status").textContent = t; };
+/* The quiet line's own words, and for the frame the reading on screen, which it
+   dates ("Live, 6:48pm") or, once an ask has failed, calls out of date.
+   read.builtAt is in seconds. A day that has ended is never out of date. */
+function setStatus(words, read, failed){
+  document.getElementById("status").textContent = words;
+  if (!window.DashNav || !DashNav.live) return;
+  const gate = window.DashGate;
+  const away = failed && gate && typeof gate.reason === "function" && gate.reason() === "unreachable";
+  const dated = read && read.builtAt > 0 && !(read.builtMin >= 1440);
+  DashNav.live("history", dated ? { at: read.builtAt * 1000, stale: !!failed, why: away ? "unreachable" : "" } : null);
+}
 
 // ── Day ────────────────────────────────────────────────────────────────
 // The server builds a day on a worker (plugin 3.19.0), so the first ask for a
@@ -255,13 +261,21 @@ const setStatus = (t) => { document.getElementById("status").textContent = t; };
 function fetchDay(date, quiet) {
   return DashUI.message("timelineDay", { date }, { pendingMs: 20000, onWait: () => {
     if (quiet) return;
-    const b = document.getElementById("tl-body");
-    if (b) b.innerHTML = '<p class="muted">Building this day…</p>';
+    // Not yet built: the last day's moment must not stand under this one's name.
+    document.getElementById("now-card").hidden = true;
+    document.getElementById("tl-body").innerHTML =
+      '<div class="loading"><div class="spinner"></div><p>Reading the day… It can take up to 20 seconds.</p></div>';
   } });
 }
 function esc(s){ return DashUI.esc(s); }
 function pad(n){ return String(n).padStart(2,"0"); }
-function hm(min){ const m=Math.round(Math.max(0,Math.min(1440,min))); return pad(Math.floor(m/60))+":"+pad(m%60); }   // round FIRST — 59.6 used to print "00:60"
+/* A minute of the day as a person says it: "6:48pm", "noon", "midnight". */
+function hm(min){
+  const m = Math.round(Math.max(0, Math.min(1440, min)));      // round first: 59.6 used to print "00:60"
+  const h = Math.floor(m/60) % 24, mm = m % 60;
+  if (!mm && h % 12 === 0) return h ? "noon" : "midnight";
+  return ((h % 12) || 12) + (mm ? ":" + pad(mm) : "") + (h < 12 ? "am" : "pm");
+}
 function ymd(d){ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
 
 // The house's date and minute, not this device's (3.73.13): see DashUI.serverNow.
@@ -274,6 +288,10 @@ function houseNow(){
 function houseToday(){ const p = houseNow().ymd.split("-").map(Number); return new Date(p[0], p[1]-1, p[2], 12); }
 let selDate = houseToday();
 let DAY = null;          // last fetched payload
+// The server sends each lane a typed colour; the page draws it from the theme's
+// own set, so a lane follows light, dark and Glass like every other chart.
+const LANE_COLOURS = {presence:"var(--c-2)", lights:"var(--c-1)", doors:"var(--c-4)", heating:"var(--c-3)"};
+function laneColour(l){ return LANE_COLOURS[l.key] || l.colour; }
 let playMin = null;      // current playhead minute (null = end/now)
 
 function dayLabel(d){
@@ -305,11 +323,27 @@ function historyStaleWords(ageS){
   return `The history database was last written to ${days} day${days === 1 ? "" : "s"} ago, so nothing after that is shown. The SQL Logger may be recording somewhere else.`;
 }
 
+// Beside each lane: how many were used at some time that day, not now (F-166).
+const LANE_USED = {presence:"seen", lights:"used", doors:"opened", heating:"heated"};
+function laneCount(l){
+  return l.devices.length ? l.devices.length + " " + (LANE_USED[l.key] || "used") + (ymd(selDate) === houseNow().ymd ? " today" : "") : "";
+}
+
+/* The day being asked for is named at once, not when its answer comes. */
+function nameDay(){
+  const today = houseNow().ymd, on = ymd(selDate);
+  const [date, word] = dayLabel(selDate).split(" \u00b7 ");      // "Today" over its date; any other day by its date alone
+  document.getElementById("dlab").textContent = word || date;
+  document.getElementById("dsub").textContent = word ? date : "";
+  document.getElementById("next").disabled = on >= today;
+  document.getElementById("today").hidden = on === today;
+}
+
 function render(){
-  document.getElementById("dlab").textContent = dayLabel(selDate);
-  document.getElementById("next").disabled = ymd(selDate) >= houseNow().ymd;
+  nameDay();
   const body = document.getElementById("tl-body");
-  if (!DAY || !DAY.ok){ body.innerHTML = '<div class="empty">No data for this day.</div>'; return; }
+  document.getElementById("now-card").hidden = !DAY || !DAY.ok;
+  if (!DAY || !DAY.ok){ body.innerHTML = '<p class="empty">No data for this day.</p>'; return; }
 
   const lanes = (DAY.lanes||[]).filter(l => l.devices.length || l.key==="heating");
   const limit = limitMin();
@@ -318,7 +352,7 @@ function render(){
     : new Date(selDate.getFullYear(), selDate.getMonth(), selDate.getDate()).getTime()) / 1000;
 
   const staleDb = historyStaleWords(DAY.historyAgeSeconds);
-  let h = (staleDb ? `<div class="empty" role="status" style="color:var(--warn)">${esc(staleDb)}</div>` : "")
+  let h = (staleDb ? `<p class="stale-db" role="status">${esc(staleDb)}</p>` : "")
         + '<div class="tl-wrap" id="tlwrap"><div class="tl-lanes" id="tllanes">';
   for (const lane of lanes){
     let segs = "";
@@ -334,32 +368,32 @@ function render(){
         // is more than a week back, when "on all day" most likely means the
         // device stopped being recorded while it was on (3.73.13).
         const since = carriedSince(dev, s, dayStartS);
-        segs += `<div class="seg${since.old ? " old" : ""}" style="left:${x}%;width:${w}%;background:${lane.colour}" title="${esc(dev.name)} ${hm(s[0])}–${s[1] > limit && limit < 1440 ? "now" : hm(s[1])}${since.words ? esc(since.words) : ""}"></div>`;
+        segs += `<div class="seg${since.old ? " old" : ""}" style="left:${x}%;width:${w}%;background:${laneColour(lane)}" title="${esc(dev.name)}, ${hm(s[0])} to ${s[1] > limit && limit < 1440 ? "now" : hm(s[1])}${since.words ? esc(since.words) : ""}"></div>`;
       }
     }
-    if (!lane.devices.length) segs = `<div class="empty" style="padding-left:8px;line-height:20px">none today</div>`;
+    if (!lane.devices.length) segs = `<div class="empty">None ${ymd(selDate) === houseNow().ymd ? "today" : "that day"}</div>`;
     h += `<div class="lane">
-      <div class="lane-lab">${esc(lane.label)}<span class="lane-n">${lane.devices.length? lane.devices.length+" active":""}</span></div>
+      <div class="lane-lab">${esc(lane.label)}<span class="lane-n">${laneCount(lane)}</span></div>
       <div class="lane-track">${segs}</div></div>`;
   }
   if (DAY.energy && DAY.energy.points.length){
     h += `<div class="lane energy-lane">
-      <div class="lane-lab">Battery &amp; solar<span class="lane-n">SOC / kW</span></div>
-      <div class="lane-track"><svg id="energy-svg" viewBox="0 0 1000 64" preserveAspectRatio="none"></svg></div></div>`;
+      <div class="lane-lab"><span class="lane-key"><i class="line"></i>Battery</span><span class="lane-key"><i></i>Solar</span></div>
+      <div class="lane-track"><svg id="energy-svg" role="img" aria-label="The battery's level and the sun's power through the day" viewBox="0 0 1000 64" preserveAspectRatio="none"></svg></div></div>`;
   }
-  h += `</div><div class="scrubline" id="scrub" style="display:none"></div></div>`;
+  h += `</div><div class="scrubline" id="scrub" role="slider" tabindex="0" aria-label="Time of day" aria-valuemin="0" hidden></div></div>`;
   h += '<div class="tl-axis"><div></div><div class="axis-marks">';
-  for (let hh=0; hh<=24; hh+=3) h += `<span style="left:${hh/24*100}%">${pad(hh)}</span>`;
+  // A phone has room for 6am, noon and 6pm.
+  for (let hh=0; hh<=24; hh+=3) h += `<span${hh % 6 || hh % 24 === 0 ? ' class="x"' : ""} style="left:${hh/24*100}%">${hm(hh*60)}</span>`;
   h += '</div></div>';
-  h += '<div class="legend">' + lanes.map(l=>`<span><span class="sw" style="background:${l.colour}"></span>${esc(l.label)}</span>`).join("")
-     + (DAY.energy&&DAY.energy.points.length?`<span><span class="sw" style="background:var(--soc)"></span>Battery SOC</span><span><span class="sw" style="background:var(--solar)"></span>Solar</span>`:"")
-     + '</div>';
-  h += '<div class="hint">Tap or drag anywhere on the timeline to scrub · tap a name above to chart it</div>';
+  h += '<p class="hint">Drag along the bars to see any moment of the day. A name above opens its chart.</p>';
+  const held = document.activeElement && document.activeElement.id === "scrub";
   body.innerHTML = h;
 
   drawEnergy();
   wireScrub();
   setPlayhead(playMin == null ? limit : playMin);
+  if (held) document.getElementById("scrub").focus({ preventScroll: true });
 }
 
 /* The Battery & solar lane and its chips are Sigenergy data (3.48.6). Without
@@ -378,16 +412,16 @@ function drawEnergy(){
   const X = m => (m/1440*1000);
   const socY = v => 62 - (Math.max(0,Math.min(100,v))/100)*60;
   const pvY  = v => 62 - (Math.max(0,v)/maxPv)*60;
-  let solar = "", socline = "";
+  let solar = "", sunline = "", socline = "";
   pts.forEach(p=>{ if (p.pv!=null){ solar += (solar?"L":"M") + X(p.m).toFixed(1) + " " + pvY(p.pv).toFixed(1) + " "; } });
+  sunline = solar;
   if (solar){ const last = pts.filter(p=>p.pv!=null).slice(-1)[0]; const first=pts.filter(p=>p.pv!=null)[0];
     solar = "M"+X(first.m).toFixed(1)+" 62 " + solar.replace(/^M/,"L") + "L"+X(last.m).toFixed(1)+" 62 Z"; }
   pts.forEach(p=>{ if(p.soc!=null){ socline += (socline?"L":"M") + X(p.m).toFixed(1) + " " + socY(p.soc).toFixed(1) + " "; }});
-  const sol = getComputedStyle(document.documentElement).getPropertyValue("--solar").trim()||"#d98e04";
-  const soc = getComputedStyle(document.documentElement).getPropertyValue("--soc").trim()||"#34c759";
   svg.innerHTML =
-    (solar?`<path d="${solar}" fill="${sol}" fill-opacity="0.28"/>`:"") +
-    (socline?`<path d="${socline}" fill="none" stroke="${soc}" stroke-width="2" vector-effect="non-scaling-stroke"/>`:"");
+    (solar?`<path d="${solar}" style="fill:var(--e-solar);fill-opacity:.4"/>
+      <path d="${sunline}" style="fill:none;stroke:var(--e-solar);stroke-width:1.5" vector-effect="non-scaling-stroke"/>`:"") +
+    (socline?`<path d="${socline}" style="fill:none;stroke:var(--e-battery);stroke-width:2" vector-effect="non-scaling-stroke"/>`:"");
 }
 
 // How far the day shown is known: the minute it was built. An older plugin
@@ -417,41 +451,48 @@ function energyAt(min){
 }
 
 function setPlayhead(min){
-  const limit = limitMin();                    // the playhead cannot go past what was read
+  const read = limitMin();                     // the playhead cannot go past what was read
+  const limit = Math.min(read, 1439);          // by midnight everything has ended: a past day opens a minute before (F-160)
   playMin = Math.max(0, Math.min(limit, min));
   const scrub = document.getElementById("scrub");
   const lanes = document.getElementById("tllanes");
   if (scrub && lanes && lanes.querySelector(".lane")){
     const pct = playMin/1440;
-    scrub.style.display = "block";
+    scrub.hidden = false;
     const trackEl = lanes.querySelector(".lane .lane-track");
     const wrap = document.getElementById("tlwrap").getBoundingClientRect();
     const tr = trackEl.getBoundingClientRect();
     scrub.style.left = (tr.left - wrap.left + pct*tr.width) + "px";
-    scrub.style.marginLeft = "0";
+    scrub.setAttribute("aria-valuemax", limit);
+    scrub.setAttribute("aria-valuenow", Math.round(playMin));
+    scrub.setAttribute("aria-valuetext", hm(playMin));
   }
   document.getElementById("now-time").textContent = hm(playMin);
   const hn = houseNow();
   const isToday = ymd(selDate)===hn.ymd;
   document.getElementById("now-sub").textContent =
-    replayDay(selDate) + asAtWords(isToday, hn.min, limit);
+    replayDay(selDate) + asAtWords(isToday, hn.min, read);
   const chips = [];
   for (const lane of (DAY.lanes||[])){
     const active = lane.devices.filter(d => d.spans.some(s => playMin>=s[0] && playMin<s[1]));
     if (active.length){
       // Each name opens that device on the Chart view (v3.33.0).
       const names = active.slice(0,4).map(d => `<button class="nc-dev" data-dev="${esc(d.id)}">${esc(shortName(d.name))}</button>`).join(", ")
-                  + (active.length>4?` +${active.length-4}`:"");
-      chips.push(`<span class="nchip" style="border-color:${lane.colour}66"><b style="color:color-mix(in srgb, ${lane.colour} 50%, var(--text))">${laneIcon(lane.key)} ${active.length}</b> <span class="nc-list">${names}</span></span>`);
+                  + (active.length>4?` and ${active.length-4} more`:"");
+      chips.push(nowRow(laneIcon(lane.key), esc(lane.label), active.length, names));
     }
   }
   const e = energyAt(playMin);
   if (e){
-    if (e.soc!=null) chips.push(`<span class="nchip"><b style="color:var(--soc)">${I("battery")} ${e.soc}%</b></span>`);
-    if (e.pv!=null)  chips.push(`<span class="nchip"><b style="color:var(--solar-text)">${I("sun")} ${e.pv>=1000?(e.pv/1000).toFixed(1)+" kW":e.pv+" W"}</b></span>`);
+    if (e.soc!=null) chips.push(nowRow(I("battery"), "Battery", e.soc + "%"));
+    if (e.pv!=null)  chips.push(nowRow(I("sun"), "Solar", e.pv>=1000?(e.pv/1000).toFixed(1)+" kW":e.pv+" W"));
   }
-  if (!chips.length) chips.push('<span class="nchip dim">Quiet, nothing active</span>');
+  if (!chips.length) chips.push('<p class="muted">Quiet: nothing was on, open or in use.</p>');
   document.getElementById("now-chips").innerHTML = chips.join("");
+}
+/* One thing at the moment shown: its icon, name, count or figure, and who. */
+function nowRow(icon, name, figure, who){
+  return `<div class="now-row">${icon} <span>${name}</span> <b>${figure}</b>${who ? ` <span class="now-who">${who}</span>` : ""}</div>`;
 }
 // " · now" only at the end of a day read in the last few minutes. At the end
 // of an older reading, say when that was.
@@ -466,7 +507,7 @@ function asAtWords(isToday, houseMin, limit){
   if (isToday && (!built || houseMin - DAY.builtMin <= 6)) return " · now";
   return built && limit < 1440 ? " · as at " + hm(limit) : "";
 }
-function laneIcon(k){ return I(k==="presence"?"walk":k==="lights"?"bulb":k==="doors"?"window":k==="heating"?"flame":"") || "●"; }
+function laneIcon(k){ return I(k==="presence"?"walk":k==="lights"?"bulb":k==="doors"?"window":k==="heating"?"flame":"") || I("clock"); }
 function shortName(n){ return String(n).replace(/\s+(Presence Sensor|Motion Sensor|Contact Sensor|Sensor|Radiator|Light|Lights|Plug)$/i,"").trim() || n; }
 
 function wireScrub(){
@@ -486,8 +527,15 @@ function wireScrub(){
   wrap.addEventListener("pointermove", e => { if (dragging) onMove(e.clientX); });
   wrap.addEventListener("pointerup",   () => { dragging=scrubbing=false; });
   wrap.addEventListener("pointercancel", () => { dragging=scrubbing=false; });
+  // The same from the keyboard: five minutes a press, an hour with Page Up and Down.
+  const STEP = {ArrowLeft:-5, ArrowDown:-5, ArrowRight:5, ArrowUp:5, PageDown:-60, PageUp:60, Home:-1440, End:1440};
+  document.getElementById("scrub").addEventListener("keydown", e => {
+    if (!STEP[e.key]) return;
+    e.preventDefault();
+    setPlayhead(playMin + STEP[e.key]);
+  });
   if (!window._tlResizeWired && (window._tlResizeWired = true))
-    window.addEventListener("resize", () => setPlayhead(playMin==null?0:playMin));
+    window.addEventListener("resize", () => { if (DAY) setPlayhead(playMin==null?0:playMin); });
 }
 
 let dayLoaded = false;
@@ -499,8 +547,8 @@ let _loadSeq = 0;
 async function load(){
   const want = ymd(selDate), token = ++_loadSeq;
   const current = () => token === _loadSeq && want === ymd(selDate);
-  setStatus("Loading…");
-  document.getElementById("tl-body").innerHTML = '<div class="loading"><div class="spinner"></div><p>Building the day…</p></div>';
+  setStatus("");
+  document.getElementById("tl-body").innerHTML = '<div class="loading"><div class="spinner"></div><p>Reading the day…</p></div>';
   try {
     const day = await fetchDay(want);
     if (!current()) return;
@@ -508,11 +556,13 @@ async function load(){
     playMin = null;
     render();
     dayLoaded = true;
-    if (currentView === "day") setStatus("Scrub to replay");
+    if (currentView === "day") setStatus("", DAY);
   } catch(e){
     if (!current()) return;
-    document.getElementById("tl-body").innerHTML = `<div class="empty">Couldn't load the day: ${esc(e.message)}</div>`;
-    if (currentView === "day") setStatus("Error");
+    // Nothing is known of this day: opening the tab again asks again.
+    DAY = null; dayLoaded = false;
+    document.getElementById("now-card").hidden = true;
+    document.getElementById("tl-body").innerHTML = `<p class="empty">Couldn't load the day: ${esc(TimelineViews.why(e))}.</p>`;
   }
 }
 
@@ -540,19 +590,24 @@ async function refreshDay(){
     DAY = dayForThisHouse(day);
     if (follow) playMin = null;
     render();
-    if (currentView === "day") setStatus("Scrub to replay");
+    if (currentView === "day") setStatus("", DAY);
   } catch(e){
     if (token !== _loadSeq) return;
     // What is drawn has only grown older: the card must stop saying "now",
     // and after midnight the date is no longer "Today".
     if (!scrubbing) render();
-    if (currentView === "day") setStatus("Could not update. Showing " + hm(DAY.builtMin));
+    if (currentView === "day") setStatus("", DAY, true);
   } finally { _refreshing = false; }
 }
 
-document.getElementById("prev").addEventListener("click", ()=>{ selDate.setDate(selDate.getDate()-1); load(); });
-document.getElementById("next").addEventListener("click", ()=>{ if (ymd(selDate) < houseNow().ymd){ selDate.setDate(selDate.getDate()+1); load(); } });
-document.getElementById("today").addEventListener("click", ()=>{ selDate = houseToday(); load(); });
+function openDay(){ nameDay(); load(); }
+document.getElementById("prev").addEventListener("click", ()=>{ selDate.setDate(selDate.getDate()-1); openDay(); });
+document.getElementById("next").addEventListener("click", ()=>{ if (ymd(selDate) < houseNow().ymd){ selDate.setDate(selDate.getDate()+1); openDay(); } });
+document.getElementById("today").addEventListener("click", ()=>{
+  const prev = document.getElementById("prev");
+  if (document.activeElement === document.getElementById("today")) prev.focus();      // the button goes with the press
+  selDate = houseToday(); openDay();
+});
 document.getElementById("now-chips").addEventListener("click", e => {
   const b = e.target.closest(".nc-dev");
   if (b) openChart(parseInt(b.dataset.dev, 10));
@@ -565,8 +620,8 @@ let currentView = null;
 // and are built the first time their tab opens.
 const mounted = {
   day: { show(){
-    if (!dayLoaded) return load();
-    setStatus("Scrub to replay");
+    if (!dayLoaded) return openDay();
+    setStatus("", DAY);
     if (DAY && Date.now()/1000 - DAY.builtAt > 300) refreshDay();
   }, hide(){} },
 };
@@ -579,17 +634,9 @@ function viewAvailable(v){
   return s.presence !== false;
 }
 
-function moveInk(){
-  const tab = document.querySelector('.tl-tab[aria-selected="true"]');
-  const ink = document.querySelector(".tl-tab-ink");
-  if (!tab || !ink) return;
-  ink.style.width = tab.offsetWidth + "px";
-  ink.style.transform = `translateX(${tab.offsetLeft - 4}px)`;
-}
-
 function view(name){
-  return mounted[name] || (mounted[name] = TimelineViews[name](document.getElementById("view-" + name), t => {
-    if (currentView === name) setStatus(t);
+  return mounted[name] || (mounted[name] = TimelineViews[name](document.getElementById("view-" + name), (words, read, failed) => {
+    if (currentView === name) setStatus(words, read, failed);
   }));
 }
 
@@ -599,12 +646,11 @@ function show(name, keepUrl){
   currentView = name;
   for (const v of VIEWS){
     document.getElementById("view-" + v).hidden = (v !== name);
-    const tab = document.querySelector(`.tl-tab[data-view="${v}"]`);
-    tab.setAttribute("aria-selected", v === name ? "true" : "false");
+    document.querySelector(`.tl-tab[data-view="${v}"]`).setAttribute("aria-pressed", String(v === name));
   }
-  moveInk();
+  setStatus("");
   try { view(name).show(); }
-  catch (e) { setStatus("This view could not start: " + e.message); console.error(e); }
+  catch (e) { setStatus("This view could not start."); console.error(e); }
   if (!keepUrl){
     const u = new URL(location.href);
     u.search = name === "day" ? "" : "?view=" + name;
@@ -620,14 +666,13 @@ function openChart(deviceId, state){
   u.search = "?view=chart&device=" + deviceId + (state ? "&state=" + encodeURIComponent(state) : "");
   history.replaceState(null, "", u);
   try { view("chart").open(deviceId, state); }
-  catch (e) { setStatus("The chart could not start: " + e.message); console.error(e); }
+  catch (e) { setStatus("The chart could not start."); console.error(e); }
 }
 
 document.querySelector(".tl-tabs").addEventListener("click", e => {
   const t = e.target.closest(".tl-tab");
   if (t) show(t.dataset.view);
 });
-window.addEventListener("resize", moveInk);
 
 if (!window.INDIGO_CONFIG || !window.INDIGO_CONFIG.apiKey) location.href = "index.html";
 else {
@@ -640,7 +685,6 @@ else {
   DashUI.poll(refreshDay, 300000, { immediate: false });
 }
 </script>
-<script src="dashboards-icons.js"></script>
 <script src="a11y.js"></script>
 <script src="standalone-nav.js"></script>
 </body>

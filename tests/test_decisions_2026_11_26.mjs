@@ -24,6 +24,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { houseContext } from "./lib/home.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -68,23 +69,21 @@ console.log("a window or door sensor that has gone quiet");
     vm.runInContext("Date.now = () => " + NOW + ";", win);
     checkEq("every tile then calls it unknown", T.unknownReason(contact(1, 20)), "not heard from");
     checkEq("and a healthy one is not", T.unknownReason(contact(1, 5)), "");
+    checkEq("a page whose readings stopped ten hours ago hands that time over, and the sensor is not blamed",
+            [T.unknownReason(contact(1, 20), NOW - 10 * 3600000), T.unknownReason(contact(1, 20), NOW - 6 * 3600000)], ["", "not heard from"]);
+    checkEq("no reading yet (0) is judged by now", T.unknownReason(contact(1, 20), 0), "not heard from");
     Date.now = real;
     const off = loadShared({ contactSilent: { hours: 0, byDevice: {} } });
     checkEq("0 hours switches the check off", off.DashTile.silentHours(contact(1, 500), NOW), 0);
     checkEq("an older plugin that sends no limit judges nothing", loadShared({}).DashTile.silentHours(contact(1, 500), NOW), 0);
 
-    const hub = read("index.html");
-    const c = vm.createContext({ console, DashTile: T, Math });
-    vm.runInContext(extractFn(hub, "contactsNote") + "\nglobalThis.N = contactsNote;", c);
-    const a = contact(1, 5), b = contact(2, 20, { name: "Kitchen Window" }), d = contact(3, 1, { enabled: false });
-    checkEq("every sensor counted: no note", c.N([a], [a], NOW), "");
-    checkEq("one silent sensor is named, with how long",
-            c.N([a, b], [a], NOW), "Kitchen Window has not been heard from for 20 hours. Not counted above.");
-    checkEq("a silent one and an unreadable one",
-            c.N([a, b, d], [a], NOW), "Kitchen Window has not been heard from for 20 hours, and 1 sensor cannot be read. Not counted above.");
-    checkEq("two silent", c.N([a, b, contact(4, 30)], [a], NOW), "2 sensors have not been heard from. Not counted above.");
-    check("the hub shows it under an all-closed line and under an open list",
-          (hub.match(/note \? `<div class="row"><span class="warn">\$\{escapeAttr\(note\)\}<\/span><\/div>` : ""/g) || []).length === 2);
+    // Home's Doors & Windows card gave way to the sentence (3.109.0), which
+    // names a sensor that cannot be read rather than counting it shut.
+    const h = houseContext(NOW);
+    h.ctx.__D = [{ id: 1, name: "Kitchen Window", deviceTypeId: "zwContactSensor", enabled: true, onState: null, errorState: "no ack", states: {} }];
+    const said = h.run("HomeView.answer({ devices: __D, setup: { windows: [1] }, lastGoodMs: Date.now(), nowMs: Date.now() }, { devices: __D })");
+    check("the sentence never counts a silent window as shut",
+          !/shut\./i.test(said.title) || /Cannot tell/.test(said.title), said.title);
 }
 
 console.log("\nan open window or door says for how long");
@@ -98,10 +97,10 @@ console.log("\nan open window or door says for how long");
     checkEq("one the plugin did not see open", U.openFor(9, NOW), null);
     checkEq("in words", [U.openWords(6, NOW), U.openWords(5, NOW), U.openWords(9, NOW)],
             ["open for 10 minutes", "open for 1 hour", "open"]);
-    const hub = read("index.html"), room = read("room.html"), api = read("dashboard.js");
+    const hub = read("index.html") + "\n" + read("home-view.js"), room = read("room.html"), api = read("dashboard.js");
     check("the change poll hands the times over", /window\.DashUI\.noteOpenSince\(resp\.openSince, resp\.now\);/.test(api));
-    check("the hub's list uses them, not the device's last change",
-          /DashUI\.openWords\(d\.id\)/.test(hub) && !/class="when warn">\$\{escapeAttr\(relTime\(d\.lastChanged\)\)\}/.test(hub));
+    check("Home never passes off a device's last change as how long it has been open",
+          !/relTime\(d\.lastChanged\)/.test(hub));
     check("so does a room's window tile", /`Open for \$\{DashUI\.ago\(openMs, \{ words: true \}\)\}`/.test(room));
 }
 
@@ -120,11 +119,11 @@ console.log("\nHeating: a floor probe is not a room");
         states: { temperatureInput1: t, temperatureSeenEpoch: secs - 60, setpointHeat: 18 }, temperatures: [t] });
     const zones = [zone(1, "Hall", 18), zone(2, "Kitchen", 20), zone(9, "En Suite Floor", 8)];
     const withFloor = ctx.H(zones, zones);
-    check("the average is of the two rooms", /19\.0°<\/div><div class="h-mlab">House avg/.test(withFloor), (/[\d.]+°<\/div><div class="h-mlab">House avg/.exec(withFloor) || [])[0]);
+    check("the average is of the two rooms", /19\.0°<\/div><div class="h-mlab">House average/.test(withFloor), (/[\d.]+°<\/div><div class="h-mlab">House average/.exec(withFloor) || [])[0]);
     check("the coldest is a room, not the floor", /Coldest<span class="h-msub">Hall/.test(withFloor) && !/En Suite Floor/.test(withFloor.split("Coldest")[1].split("</div>")[0]));
     ctx.window.INDIGO_CONFIG.notRoomTemp = [];
     const all = ctx.H(zones, zones);
-    check("unticked, the floor counts as before", /15\.3°<\/div><div class="h-mlab">House avg/.test(all) && /Coldest<span class="h-msub">En Suite Floor/.test(all));
+    check("unticked, the floor counts as before", /15\.3°<\/div><div class="h-mlab">House average/.test(all) && /Coldest<span class="h-msub">En Suite Floor/.test(all));
 }
 
 console.log("\nwhat the Flux controller is doing");
@@ -150,16 +149,16 @@ console.log("\nwhat the Flux controller is doing");
     const energy = read("energy.html"), hub = read("index.html");
     check("the Energy page's chip, badge, reason and flow line ask the same question",
           (energy.match(/DashUI\.fluxDoing/g) || []).length >= 4);
-    check("so does the hub's Now row", /const fxHub = \(window\.DashUI && DashUI\.fluxDoing\) \? DashUI\.fluxDoing\(_sigen\(\)\) : null;/.test(hub));
+    check("Home says what the battery is doing from the plan, not from its own guess",
+          /planLine\(plan, pct, nowMs\)/.test(read("home-view.js")) && !/Charging from solar/.test(hub));
 }
 
 console.log("\nsmall wording");
 {
-    const hub = read("index.html");
-    const c = vm.createContext({ console, Number });
-    vm.runInContext(extractFn(hub, "vppEarningsRow") + "\nglobalThis.V = vppEarningsRow;", c);
-    check("the VPP row says its figure is the month's", />VPP earned this month</.test(c.V({ earnings: { month_to_date_gbp: 16.02, lifetime_gbp: 135.48 } })));
-    check("with only a lifetime figure it does not claim a month", />VPP earned</.test(c.V({ earnings: { lifetime_gbp: 135.48 } })));
+    // The VPP rows left Home (3.109.0); the Cost page's Grid events card has them.
+    const cost = read("cost.html");
+    check("the month's grid event figure is not claimed when nothing has settled", /if \(d\.month_to_date_gbp == null\)/.test(cost)
+          && /set\('v-life', _vppMoney\(d\.lifetime_gbp\)/.test(cost));
     const wifi = read("wifi.html");
     const w = vm.createContext({ console, String, num: v => (v == null || v === "" ? null : Number(v)), fmtNum: v => String(v) });
     vm.runInContext(extractFn(wifi, "speedTestWords") + "\nglobalThis.S = speedTestWords;", w);

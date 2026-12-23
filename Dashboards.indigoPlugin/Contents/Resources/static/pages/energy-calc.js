@@ -68,9 +68,10 @@
     if (v === null || v === undefined || isNaN(Number(v))) return '—';
     var n = Number(v);
     var a = Math.abs(n).toFixed(2);
-    /* The sign is chosen after rounding: nought never carries one (F-071). */
+    /* The sign is chosen after rounding: nought never carries one (F-071).
+       A comma in the thousands, as every page writes money (F-075). */
     var sign = a === '0.00' ? '' : (n < 0 ? '−' : (opts.signed ? '+' : ''));
-    return sign + '£' + a;
+    return sign + '£' + a.replace(/\B(?=(\d{3})+\.)/g, ',');
   }
 
   function fmtPct(v, dp) {
@@ -330,6 +331,10 @@
                 home: [], batteryIn: [], gridOut: [] };
     (slots || []).forEach(function (s) {
       s = s || {};                                 // a missing slot contributes zeros
+      if (s.missing) {                             // an empty place (withGaps) is no reading
+        Object.keys(out).forEach(function (k) { out[k].push(null); });
+        return;
+      }
       var chg = num(s.charge_kwh), dis = num(s.discharge_kwh);
       if (chg === null || dis === null) {
         var bat = 0;
@@ -347,6 +352,28 @@
       out.gridOut.push(-(s.export_kwh || 0));
     });
     return out;
+  }
+
+  /* ── half hours nothing was written for (F-039) ──
+     A record runs from `start` to `t`. Where the next one starts more than ten
+     minutes after the last one ended, what was used in between is in no bar:
+     the chart gets an empty place for each half hour of it, and `gaps` says
+     how long it was. An older plugin sends no start, and then a record is
+     taken as half an hour. `at` reads a record's time as milliseconds. */
+  var HALF_HOUR_MS = 1800000, GAP_MS = 600000;
+  function withGaps(slots, at) {
+    var out = [], gaps = [], last = null;
+    (slots || []).forEach(function (s) {
+      var end = s ? at(s.t) : NaN, start = s && s.start ? at(s.start) : end - HALF_HOUR_MS;
+      if (last && start - last.end > GAP_MS) {
+        var ms = start - last.end;
+        gaps.push({ after: last.t, minutes: Math.round(ms / 60000) });
+        for (var n = Math.max(1, Math.round(ms / HALF_HOUR_MS)); n > 0; n--) out.push({ missing: true });
+      }
+      out.push(s);
+      if (isFinite(end)) last = { t: s.t, end: end };
+    });
+    return { slots: out, gaps: gaps };
   }
 
   /* ── SOC sparkline ──
@@ -393,11 +420,23 @@
     var label;
     if (hours >= 240)     label = '10+ days';
     else if (hours >= 48) label = (hours / 24).toFixed(1) + ' days';
-    else if (hours >= 10) label = Math.round(hours) + 'h';
-    else if (hours >= 1)  label = hours.toFixed(1) + 'h';
-    else                  label = Math.max(5, Math.round(hours * 60 / 5) * 5) + 'm';
+    else if (hours >= 10) label = Math.round(hours) + ' hours';
+    else if (hours >= 1)  label = hours.toFixed(1) + ' hours';
+    else                  label = Math.max(5, Math.round(hours * 60 / 5) * 5) + ' minutes';
     return { hours: hours, label: label,
              state: hours >= 8 ? 'ok' : (hours >= 2 ? '' : 'warn') };
+  }
+
+  /* The day's average prices, in words: what each unit cost and earned, over
+     the units that moved (F-074). Until something has been bought or sold there
+     is no average: the manager sends its price bands averaged by the hour, and
+     "average earned 11.82p" stood beside £0.00. */
+  function dayAverages(t) {
+    var moved = function (v) { return v != null && Math.abs(Number(v)) >= 0.005; };
+    var parts = [];
+    if (t && t.import_rate_p != null && moved(t.import_cost_gbp)) parts.push('verage paid today ' + fmtPence(t.import_rate_p) + 'p');
+    if (t && t.export_rate_p != null && moved(t.export_revenue_gbp)) parts.push('verage earned ' + (parts.length ? '' : 'today ') + fmtPence(t.export_rate_p) + 'p');
+    return parts.length ? 'A' + parts.join(', a') : '';
   }
 
   /* ── rolling windows ── */
@@ -429,6 +468,9 @@
       var rec = byDate.get(isoOffset(anchorMs, startBack + i));
       if (!rec) continue;
       found++;
+      // A day that Octopus has settled carries its own cost and standing charge,
+      // and the Totals use those too (F-064): the same week had two bills.
+      var settled = rec.elec_unit_cost_gbp != null && !isNaN(Number(rec.elec_unit_cost_gbp));
       // A day missing its saved unit rate must not bill its import at £0 —
       // the same fault class the standing-charge fallback below already
       // fixed. Fall back to the latest known rate rather than pricing real
@@ -448,7 +490,7 @@
       } else {
         standingKnown++;
       }
-      bill += unit + Number(stP) / 100;
+      bill += settled ? Number(rec.elec_unit_cost_gbp) + (Number(rec.elec_standing_gbp) || 0) : unit + Number(stP) / 100;
       // Export gets the same fallback the import rate has: a day missing its
       // export rate used to be valued at zero, silently (v2.95.4).
       var exP = rec.export_rate_p;
@@ -904,14 +946,14 @@
       return dayH + houseHm(hs) + '-' + houseHm(he);
     }
     function t(ms) {
-      return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
     }
     var sameDay = new Date(startMs).toDateString() === new Date(nowMs).toDateString();
     var a = new Date(startMs), b = new Date(nowMs);
     var far = Math.round((new Date(a.getFullYear(), a.getMonth(), a.getDate())
       - new Date(b.getFullYear(), b.getMonth(), b.getDate())) / 86400000) >= DATE_FROM_DAYS;
     var day = sameDay ? ''
-      : new Date(startMs).toLocaleDateString([], far ? { weekday: 'short', day: 'numeric', month: 'short' }
+      : new Date(startMs).toLocaleDateString('en-GB', far ? { weekday: 'short', day: 'numeric', month: 'short' }
                                                      : { weekday: 'short' }) + ' ';
     return day + t(startMs) + '-' + t(endMs);
   }
@@ -919,7 +961,7 @@
   function sessionEndTime(endMs) {
     var he = houseClock(endMs);
     if (he) return houseHm(he);
-    return new Date(endMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return new Date(endMs).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   }
 
   function savingSessions(oct, nowMs, lookaheadMs) {
@@ -1086,11 +1128,11 @@
     };
   }
 
-  /* "2pm", "midday", "midnight" — an hour as a person says it. */
+  /* "2pm", "noon", "midnight" — an hour as a person says it. */
   function hourWords(h) {
     h = ((Number(h) % 24) + 24) % 24;
     if (h === 0) return 'midnight';
-    if (h === 12) return 'midday';
+    if (h === 12) return 'noon';
     return (h % 12) + (h < 12 ? 'am' : 'pm');
   }
 
@@ -1106,12 +1148,12 @@
     var noun = many ? 'of those days' : group.label;
     var total = kwhWords(p.total);
     if (!group.own_pattern) {
-      return group.label + ' use about ' + total + ' a day, planned from the everyday ' +
+      return group.label + ' are planned at about ' + total + ' a day, from the everyday ' +
              'pattern for now: ' + (group.days_used || 0) + ' whole ' + noun +
              ' recorded, ' + (group.min_days || 6) + ' needed for their own.';
     }
     var weeks = Math.round((num(payload && payload.window_days) || 126) / 7);
-    var text = group.label + ' use about ' + total + ' a day.';
+    var text = group.label + ' are planned at about ' + total + ' a day.';
     var span = function (b) { return 'between ' + hourWords(b.from) + ' and ' + hourWords(b.to); };
     if (p.more && p.less) {
       text += ' Compared with the everyday pattern, more of it goes ' + span(p.more) +
@@ -1123,7 +1165,7 @@
     } else {
       text += ' It runs much like the everyday pattern.';
     }
-    return text + ' Measured from ' + group.days_used + ' ' + noun +
+    return text + ' Worked out from ' + group.days_used + ' ' + noun +
            ' over the last ' + weeks + ' weeks.';
   }
 
@@ -1136,11 +1178,11 @@
   }
 
   function dayWords(ms, nowMs) {
-    return houseDate(ms).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }) + yearTail(ms, nowMs);
+    return houseDate(ms).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + yearTail(ms, nowMs);
   }
 
   function clock(ms) {
-    return houseDate(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return houseDate(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   }
 
   function sessionKind(direction) {
@@ -1165,11 +1207,11 @@
       else { result = 'Being scored'; }
       var scored = Date.parse(r.results_set_at);
       out.push({
-        when: houseDate(start).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }) + yearTail(start, nowMs)
+        when: houseDate(start).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + yearTail(start, nowMs)
               + ' ' + clock(start) + '-' + clock(end),
         kind: sessionKind(r.direction),
         result: result, cls: cls,
-        scored: isFinite(scored) ? 'scored ' + houseDate(scored).toLocaleDateString([], { day: 'numeric', month: 'short' }) + yearTail(scored, nowMs) : '',
+        scored: isFinite(scored) ? 'scored ' + houseDate(scored).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + yearTail(scored, nowMs) : '',
         usual: free ? '' : netKwhWords(r.baseline_kwh),
         actual: free ? '' : netKwhWords(r.consumption_kwh),
         counted: free ? '' : (num(r.energy_delta_kwh) == null ? '\u2014' : kwhWords(r.energy_delta_kwh)),
@@ -1261,7 +1303,7 @@
       }
       var others = (c.other_credits || []).map(function (o) {
         var t = Date.parse(o.posted);
-        return penceWords(o.amount_p) + (isFinite(t) ? ' on ' + houseDate(t).toLocaleDateString([], { day: 'numeric', month: 'long' }) + yearTail(t, nowMs) : '')
+        return penceWords(o.amount_p) + (isFinite(t) ? ' on ' + houseDate(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) + yearTail(t, nowMs) : '')
              + (o.title ? ' (' + o.title + ')' : '');
       });
       out.push({ head: head, text: text, cls: cls, state: c.state,
@@ -1274,7 +1316,7 @@
   /* Tomorrow's unit price and its change from today, for the Energy and Cost
      tariff rows. Octopus publishes tomorrow's price late in the afternoon, so
      tomorrow_p is null for most of every day: that must read "not published
-     yet" (the old rows printed "TBDp") and must CLEAR yesterday's arrow, which
+     yet" (the old rows printed "TBDp") and must CLEAR yesterday's change, which
      used to stay on screen overnight beside a price that did not exist. */
   function tomorrowPrice(todayP, tomorrowP) {
     var t = num(tomorrowP), d = num(todayP);
@@ -1283,8 +1325,8 @@
     if (d == null) return out;
     var diff = t - d;
     if (Math.abs(diff) < 0.05) return out;
-    if (diff > 0) { out.delta = '\u25B2 +' + diff.toFixed(1) + 'p'; out.cls = 'tmrw-up'; }
-    else { out.delta = '\u25BC ' + diff.toFixed(1) + 'p'; out.cls = 'tmrw-down'; }
+    if (diff > 0) { out.delta = 'up ' + diff.toFixed(1) + 'p'; out.cls = 'tmrw-up'; }
+    else { out.delta = 'down ' + (-diff).toFixed(1) + 'p'; out.cls = 'tmrw-down'; }
     return out;
   }
 
@@ -1509,11 +1551,11 @@
     tomorrowPrice: tomorrowPrice,
     computeFlows: computeFlows, computeDayFlows: computeDayFlows,
     batteryPart: batteryPart,
-    buildBalanceSeries: buildBalanceSeries,
+    buildBalanceSeries: buildBalanceSeries, withGaps: withGaps,
     socSeries: socSeries,
     socRange: socRange,
     backupRuntime: backupRuntime,
-    isoOffset: isoOffset, winSum: winSum, winMoney: winMoney,
+    isoOffset: isoOffset, winSum: winSum, winMoney: winMoney, dayAverages: dayAverages,
     latestStandingP: latestStandingP, latestUnitP: latestUnitP, latestExportP: latestExportP, pctDelta: pctDelta,
     selfSufficiency: selfSufficiency,
     selfSuffReason: selfSuffReason,

@@ -51,12 +51,14 @@ function fn(name) {
 const require_ = createRequire(import.meta.url);
 require_(path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
                    "Resources", "static", "pages", "energy-calc.js"));
-const DashCalc = globalThis.DashCalc;
+require_(path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
+                   "Resources", "static", "pages", "energy-words.js"));
+const DashCalc = globalThis.DashCalc, EnergyWords = globalThis.EnergyWords;
 if (!DashCalc || typeof DashCalc.savingSessions !== "function") {
     throw new Error("energy-calc.js did not export DashCalc.savingSessions");
 }
 
-const ctx = { Date, Math, isFinite, Object, DashCalc,
+const ctx = { Date, Math, isFinite, Object, DashCalc, EnergyWords,
               I: (n) => `<svg data-icon="${n}">` };
 vm.createContext(ctx);
 vm.runInContext([fn("savingSessionAlerts"),
@@ -76,20 +78,20 @@ console.log("Saving Session banner");
 
 // ── the reason this exists ─────────────────────────────────────
 let m = one(row({ joined: false }));
-check(m.length === 1 && /NOT OPTED IN/.test(m[0].text),
-      "an un-joined session says NOT OPTED IN", JSON.stringify(m[0] && m[0].text));
+check(m.length === 1 && /not opted in/.test(m[0].text),
+      "an un-joined session says not opted in", JSON.stringify(m[0] && m[0].text));
 check(m.length === 1 && m[0].warn === true,
       "and it carries the warn flag");
 
 m = one(row({ joined: true }));
-check(m.length === 1 && /opted in/.test(m[0].text) && !/NOT OPTED IN/.test(m[0].text),
+check(m.length === 1 && /, opted in/.test(m[0].text) && !/not opted in/.test(m[0].text),
       "a joined session says opted in", JSON.stringify(m[0] && m[0].text));
 check(m.length === 1 && m[0].warn === false,
       "and does not warn");
 
 // ── live vs announced ──────────────────────────────────────────
 m = one(row(at(-0.5)));
-check(m.length === 1 && /ACTIVE/.test(m[0].text), "a live session says ACTIVE",
+check(m.length === 1 && /on now, selling until /.test(m[0].text), "a live session says it is on now",
       JSON.stringify(m[0] && m[0].text));
 check(alerts({ upcoming: [row(at(-3))] }, NOW).length === 0,
       "a finished session is dropped");
@@ -119,22 +121,23 @@ const apart = DashCalc.savingSessions({ upcoming: [2, 5].map((h, i) => row(Objec
 check(apart.length === 2 && apart.every((r) => r.hours === 1),
       "hours with a gap between them stay separate", JSON.stringify(apart));
 m = one(row({ direction: "TURN_UP" }));
-check(m.length === 1 && /Power Up/.test(m[0].text) && /not driven/.test(m[0].text),
-      "a Power Up says the battery is not driven", JSON.stringify(m[0] && m[0].text));
+check(m.length === 1 && /Power Up/.test(m[0].text) && /the battery is left alone/.test(m[0].text),
+      "a Power Up says the battery is left alone", JSON.stringify(m[0] && m[0].text));
 m = one(row({ direction: "SOMETHING_NEW" }));
 check(m.length === 1 && /SOMETHING_NEW/.test(m[0].text),
       "an unknown direction is quoted, not dropped", JSON.stringify(m[0] && m[0].text));
 
 // ── the money ──────────────────────────────────────────────────
 m = one(row({ joined: false, points: 72 }));
-check(/9p\/kWh/.test(m[0].text), "72 points renders as 9p/kWh", JSON.stringify(m[0].text));
+check(/9p a kWh extra/.test(m[0].text), "72 points renders as 9p a kWh extra", JSON.stringify(m[0].text));
 m = one(row({ joined: false, points: 0 }));
-check(!/p\/kWh/.test(m[0].text), "zero points quotes no rate at all");
+check(!/a kWh/.test(m[0].text), "zero points quotes no rate at all");
 
 // ── the degraded path ──────────────────────────────────────────
 m = alerts({ windows: [row()] }, NOW);           // no `upcoming` key at all
-check(m.length === 1 && !/NOT OPTED IN/.test(m[0].text),
-      "an older plugin's windows-only payload never claims NOT OPTED IN");
+check(m.length === 1 && !/not opted in/.test(m[0].text),
+      "an older plugin's windows-only payload never claims not opted in");
+check(!/\d\d:\d\d/.test(m[0].text) && /\d(am|pm)/.test(m[0].text), "times are said as a person says them", m[0].text);
 check(alerts(null, NOW).length === 0, "a missing payload is silent, not a crash");
 check(alerts({ upcoming: [Object.assign(row(), { start: "nonsense" })] }, NOW).length === 0,
       "an unparseable time is skipped rather than rendered as Invalid Date");

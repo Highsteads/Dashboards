@@ -23,11 +23,12 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { checkIs as check, done } from "./lib/check.mjs";
+import { homeSources } from "./lib/home.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGE = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
                        "Resources", "static", "pages", "index.html");
-const src = fs.readFileSync(PAGE, "utf8");
+const src = homeSources();
 
 function extractFn(s, name) {
     const start = s.search(new RegExp("(async\\s+)?function\\s+" + name + "\\s*\\("));

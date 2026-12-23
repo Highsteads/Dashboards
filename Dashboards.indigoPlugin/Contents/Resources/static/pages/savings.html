@@ -5,167 +5,99 @@
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <meta name="indigo-page-name" content="Savings">
     <meta name="indigo-page-icon" content="money">
-    <meta name="indigo-page-description" content="Savings — what the solar and battery have saved, step by step, and how far they have paid for themselves">
+    <meta name="indigo-page-description" content="What the solar and battery have saved, step by step">
 
     <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#5856d6">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
     <link rel="apple-touch-icon" sizes="167x167" href="/public/dashboards/apple-touch-icon-167.png">
     <link rel="apple-touch-icon" sizes="152x152" href="/public/dashboards/apple-touch-icon-152.png">
     <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
-    <title>Savings</title>
+    <title>Savings · Dashboards</title>
     <link rel="stylesheet" href="dashboards-theme.css">
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        :root { --sel-blue: #0a6cd6; }
-        body {
-            font-family: var(--font-ui);
-            background: var(--bg); color: var(--text);
-            padding: max(80px, calc(72px + env(safe-area-inset-top))) 0 max(32px, env(safe-area-inset-bottom));
-            min-height: 100vh; -webkit-overflow-scrolling: touch;
-        }
-        .bottombar {
-            position: sticky; bottom: 0; z-index: 10;
-            background: var(--card-bg);
-            border-top: 1px solid var(--border);
-            box-shadow: 0 -1px 3px rgba(0,0,0,0.08);
-            padding: 8px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
-            padding-bottom: max(8px, env(safe-area-inset-bottom));
-            margin-top: 16px;
-        }
-        .bottombar-inner {
-            text-align: center; max-width: 900px; margin: 0 auto;
-            font-size: 13px; color: var(--text-secondary); line-height: 1.4;
-        }
-        .container {
-            max-width: 900px; margin: 0 auto;
-            padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
-        }
-        .loading { text-align: center; padding: 60px 20px; color: var(--text-secondary); }
-        .spinner {
-            width: 24px; height: 24px; border: 3px solid var(--off-color);
-            border-top-color: var(--accent); border-radius: 50%;
-            animation: spin 0.8s linear infinite; margin: 0 auto 12px;
-        }
-        @keyframes spin { to { transform: rotate(360deg); } }
-        .card {
-            background: var(--card-bg); border-radius: var(--r-lg); box-shadow: var(--shadow);
-            padding: 14px 16px; margin-top: 16px;
-        }
-        .empty { line-height: 1.5; color: var(--text-secondary); }
-        .empty strong { color: var(--text); }
-        .card-title { font-size: 15px; font-weight: 600; }
-        .note { font-size: 12px; color: var(--text-secondary); margin-top: 8px; line-height: 1.45; }
-        .num { font-variant-numeric: tabular-nums; }
+<link rel="stylesheet" href="dashboards-blocks.css">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: var(--font-ui); background: var(--page); color: var(--text); min-height: 100vh; }
+.num { font-variant-numeric: tabular-nums; }
+.good { color: var(--good); }
+.note a { color: var(--accent-text); }
 
-        .chips { display: flex; gap: 6px; flex-wrap: wrap; }
-        .chip {
-            border: 1px solid var(--border); background: var(--card-bg-alt); color: var(--text);
-            border-radius: var(--r-pill); padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer;
-        }
-        .chip.on { background: var(--sel-blue); border-color: var(--sel-blue); color: #fff; }
-        .chip:focus-visible, .wf-bar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* ── the headline: what was saved, and how much was the house's own sun ── */
+.saved-top { display: grid; gap: 16px 24px; margin-top: 14px; }
+@media (min-width: 700px) { .saved-top { grid-template-columns: 1.3fr 1fr; align-items: end; } }
+.saved-big { font-size: var(--t-answer); font-weight: 600; line-height: 1.15; }
+.saved-side { font-size: var(--t-title); font-weight: 600; }
+.saved-top p { margin-top: 4px; color: var(--text-2); font-size: var(--t-small); line-height: 1.45; }
 
-        /* ── the headline ── */
-        .hero { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; align-items: end; margin-top: 12px; }
-        .hero-big { font-size: 52px; font-weight: 800; line-height: 1; color: var(--good); letter-spacing: -1px; }
-        .hero-sub { font-size: 14px; color: var(--text-secondary); margin-top: 6px; line-height: 1.4; }
-        .ring-wrap { display: flex; align-items: center; gap: 12px; }
-        .ring-text { font-size: 13px; color: var(--text-secondary); line-height: 1.4; }
-        .ring-text b { color: var(--text); font-size: 22px; display: block; }
-        @media (max-width: 600px) {
-            .hero { grid-template-columns: 1fr; }
-            .hero-big { font-size: 44px; }
-        }
+/* ── the steps: drawn at the card's real width, so 13 px is 13 px ── */
+.wf { display: block; width: 100%; height: auto; overflow: visible; }
+.wf-bar { cursor: pointer; }
+.wf-hit { fill: none; pointer-events: all; }
+.wf-label { fill: var(--text-2); }
+.wf-bar[aria-pressed=true] .wf-label { fill: var(--accent-text); font-weight: 600; }
+.wf-val { fill: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.wf-explain { margin-top: 12px; padding: 12px 14px; border-radius: var(--r-control); background: var(--inset); line-height: 1.5; }
+.wf-explain .head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px; font-weight: 600; }
 
-        /* ── the five steps ── */
-        .wf { width: 100%; height: auto; max-height: 320px; margin-top: 10px; display: block; overflow: visible; }
-        .wf-bar { cursor: pointer; }
-        .wf-bar rect { transition: opacity .15s; }
-        .wf-bar.dim rect { opacity: .45; }
-        .wf-label { font-size: 17px; fill: var(--text-secondary); }
-        .wf.narrow .wf-val { font-size: 15px; }
-        .wf-val { font-size: 17px; font-weight: 700; fill: var(--text); font-variant-numeric: tabular-nums; }
-        .wf-explain {
-            margin-top: 10px; background: var(--card-bg-alt); border-radius: var(--r-md); padding: 12px;
-            font-size: 14px; line-height: 1.5; min-height: 72px;
-        }
-        .wf-explain .head { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; margin-bottom: 4px; }
+/* ── three figures, a card each ── */
+.tiles { display: grid; gap: 12px; }
+@media (min-width: 700px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.tile-k, .tile-s { color: var(--text-2); font-size: var(--t-small); line-height: 1.45; }
+.tile-v { font-size: var(--t-figure); font-weight: 600; font-variant-numeric: tabular-nums; }
+.tile-s { margin-top: 8px; }
 
-        /* ── tiles ── */
-        .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
-        .tile { background: var(--card-bg); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 14px; min-width: 0; }
-        .tile-k { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-secondary); }
-        .tile-v { font-size: 28px; font-weight: 800; margin-top: 6px; font-variant-numeric: tabular-nums; }
-        .tile-s { font-size: 12px; color: var(--text-secondary); margin-top: 6px; line-height: 1.4; }
-        .bar2 { height: 6px; background: var(--track); border-radius: 3px; margin-top: 8px; overflow: hidden; }
-        .bar2 > i { display: block; height: 100%; border-radius: 3px; }
-        @media (max-width: 640px) { .tiles { grid-template-columns: 1fr; } }
+.pay-line { margin: 10px 0 6px; line-height: 1.5; }
 
-        /* ── payback ── */
-        .pay-track { position: relative; height: 14px; background: var(--track); border-radius: 7px; margin: 12px 0 6px; overflow: hidden; }
-        .pay-fill { position: absolute; inset: 0 auto 0 0; background: var(--good); border-radius: 7px; }
-        .pay-line { font-size: 14px; line-height: 1.5; }
-        .vs { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
-        .vs th, .vs td { padding: 7px 4px; border-bottom: 1px solid var(--border-soft); text-align: right; }
-        .vs th:first-child, .vs td:first-child { text-align: left; }
-        .vs th { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-secondary); font-weight: 600; }
-        .better { color: var(--good); }
-        .worse { color: var(--bad); }
+/* ── where the energy came from and went ── */
+.sub-head { display: flex; justify-content: space-between; gap: 2px 16px; flex-wrap: wrap; margin-top: 16px; font-weight: 600; }
+.sub-head span:last-child { color: var(--text-2); font-weight: 400; font-variant-numeric: tabular-nums; }
+.stack { display: flex; gap: 2px; height: 16px; margin-top: 8px; border-radius: 5px; background: var(--trough); overflow: hidden; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; color: var(--text-2); font-size: var(--t-small); }
+.legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; }
+.legend b { color: var(--text); }
+.chart-box { position: relative; height: 220px; margin-top: 10px; }
 
-        /* ── stacked energy bars ── */
-        .stack { display: flex; height: 22px; border-radius: 6px; overflow: hidden; margin-top: 8px; background: var(--track); }
-        .stack > i { display: block; height: 100%; }
-        .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: 13px; }
-        .legend span { display: inline-flex; align-items: center; gap: 6px; }
-        .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
-        .sub-head { display: flex; justify-content: space-between; margin-top: 14px; font-size: 14px; font-weight: 600; }
-        .sub-head span:last-child { font-weight: 400; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-
-        .chart-box { position: relative; height: 220px; margin-top: 10px; }
-
-        /* ── tables ── */
-        .tbl { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
-        .tbl th, .tbl td { padding: 7px 4px; border-bottom: 1px solid var(--border-soft); text-align: right; font-variant-numeric: tabular-nums; }
-        .tbl th:first-child, .tbl td:first-child { text-align: left; }
-        .tbl th { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-secondary); font-weight: 600; }
-        .tbl td.muted { color: var(--text-secondary); }
-        .more { margin-top: 8px; }
-        @media (max-width: 560px) { .hide-narrow { display: none; } }
-    </style>
-    <link rel="stylesheet" href="dashboards-chrome.css">
+.period-table .what { text-align: left; }
+.period-table td:first-child:has(+ .what), .period-table:not(:has(.what)) td + td { white-space: nowrap; }
+@media (max-width: 699px) { .hide-narrow { display: none; } }
+@media (min-width: 700px) { .only-narrow { display: none !important; } }
+</style>
+<link rel="stylesheet" href="energy-pages.css">
+<link rel="stylesheet" href="dashboards-chrome.css">
+<link rel="stylesheet" href="dashboards-bridge.css">
 </head>
 <body>
-    <header class="topbar">
-        <div class="hdr-left">
-            <a class="nav-btn" href="index.html">&larr; Home</a>
-        </div>
-        <div class="hdr-center">
-            <h1>Savings</h1>
-            <span class="topbar-status" data-live>Updated <span id="ts">—</span><span class="live-cadence"></span></span>
-        </div>
-        <div class="hdr-right">
-            <a class="nav-btn" href="cost.html">Cost &rarr;</a>
-        </div>
-    </header>
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
+<header class="topbar">
+    <div class="hdr-left"></div>
+    <div class="hdr-center">
+        <h1>Savings</h1>
+        <span class="topbar-status" data-live><span id="ts"></span></span>
+    </div>
+    <div class="hdr-right"></div>
+</header>
     <div class="container">
-        <div id="content">
-            <div class="loading"><div class="spinner"></div><p>Adding up what the solar and battery have saved…</p></div>
+        <div id="content" class="bridge-stack">
+            <div class="card muted">Adding up what the solar and battery have saved…</div>
         </div>
     </div>
-    <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
     <script src="dashboards-auth.js"></script>
     <script src="dashboards-ui.js"></script>
     <script src="dashboards-gate.js"></script>
     <script src="dashboard.js"></script>
     <script src="chart.umd.min.js"></script>
+    <script src="energy-words.js"></script>
     <script src="savings-view.js"></script>
     <script>
     "use strict";
@@ -177,7 +109,8 @@
     let period = "all";
     let step = "nokit";
     let showAllExtras = false;
-    function pad(n) { return String(n).padStart(2, "0"); }
+    let stepsWidth = 0;                       // the step drawing's width, in CSS px
+    const boxWidth = () => Math.round((document.querySelector("#content .wf-box") || {}).clientWidth || 0);
 
     if (!IndigoAPI.isConfigured()) {
         location.href = "index.html";
@@ -195,14 +128,14 @@
         } catch (e) {
             if (!data) {
                 document.getElementById("content").innerHTML =
-                    `<div class="card empty"><strong>Could not work out the savings</strong><br>${DashUI.esc((e && e.message) || String(e))}</div>`;
+                    `<section class="card"><h2>Nothing to show yet</h2><p class="muted">${DashUI.esc(EnergyWords.whySentence(e))}</p></section>`;
             }
-            return;                           // keep the last figures; the next round asks again
+            return false;                     // keep the last figures, and ask again soon
         }
-        const d = new Date((data.at || Date.now() / 1000) * 1000);
-        // The time, and the day too when the figures are not today's (3.73.11).
-        document.getElementById("ts").textContent = (d.toDateString() === new Date().toDateString() ? ""
-            : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) + " ") + pad(d.getHours()) + ":" + pad(d.getMinutes());
+        // Said only when the figures are behind the reading: the frame's own
+        // "Live" line gives the time of a good one.
+        const at = (data.at || Date.now() / 1000) * 1000;
+        document.getElementById("ts").textContent = Date.now() - at < 5 * 60000 ? "" : "Figures as at " + DashUI.asAt(at);
         _liveness.mark();
         render();
     }
@@ -210,12 +143,17 @@
     function render() {
         const content = document.getElementById("content");
         if (data && data.empty) {
-            content.innerHTML = `<div class="card empty"><strong>Nothing to add up yet.</strong><br>${DashUI.esc(data.reason || "")}</div>`;
+            content.innerHTML = `<section class="card"><h2>Nothing to add up yet</h2><p class="muted">${DashUI.esc(data.reason || "")}</p></section>`;
             return;
         }
         const periods = (data && data.periods) || {};
         if (!periods[period]) period = periods.all ? "all" : Object.keys(periods)[0];
-        content.innerHTML = SavingsView.page(data, period, step, showAllExtras, content.clientWidth < 520);
+        const draw = () => { content.innerHTML = SavingsView.page(data, period, step, showAllExtras, stepsWidth); };
+        EnergyWords.keepFocus(content, () => {
+            draw();
+            const w = boxWidth();             // the card's real width is known once it is drawn
+            if (w && w !== stepsWidth) { stepsWidth = w; draw(); }
+        });
         SavingsView.drawWeeks(document.getElementById("weeks-chart"), periods[period]);
     }
 
@@ -231,23 +169,15 @@
         if (s) { step = s.dataset.step; render(); return; }
         if (ev.target.closest("[data-all-extras]")) { showAllExtras = !showAllExtras; render(); }
     });
-    // Crossing the phone/desktop width redraws, so the step chart picks its canvas again.
-    let wasNarrow = null;
     window.addEventListener("resize", () => {
-        const n = document.getElementById("content").clientWidth < 520;
-        if (data && wasNarrow !== null && n !== wasNarrow) render();
-        wasNarrow = n;
+        const w = boxWidth();
+        if (data && w && w !== stepsWidth) render();
     });
     document.getElementById("content").addEventListener("keydown", ev => {
         const s = ev.target.closest("[data-step]");
         if (s && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); step = s.dataset.step; render(); }
     });
     </script>
-    <footer class="bottombar">
-        <div class="bottombar-inner">
-            Against the same house with no solar and no battery, on the standard capped tariff.
-        </div>
-    </footer>
 <script src="a11y.js"></script>
 <script src="standalone-nav.js"></script>
 </body>

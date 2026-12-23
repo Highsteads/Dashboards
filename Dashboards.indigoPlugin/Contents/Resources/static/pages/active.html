@@ -5,125 +5,78 @@
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-    <meta name="indigo-page-name" content="Active">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta name="indigo-page-name" content="What’s on">
     <meta name="indigo-page-icon" content="bolt.fill">
-    <meta name="indigo-page-description" content="Devices on or off with toggle controls">
+    <meta name="indigo-page-description" content="Everything that is on, with its switch">
 
     <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#5856d6">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
     <link rel="apple-touch-icon" sizes="167x167" href="/public/dashboards/apple-touch-icon-167.png">
     <link rel="apple-touch-icon" sizes="152x152" href="/public/dashboards/apple-touch-icon-152.png">
     <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
-    <title>Active Devices</title>
+    <title>What’s on · Dashboards</title>
     <link rel="stylesheet" href="dashboards-theme.css">
+<link rel="stylesheet" href="dashboards-blocks.css">
     <link rel="stylesheet" href="dashboards-controls.css">
     <style>
-        
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: var(--font-ui);
-            background: var(--bg); color: var(--text);
-            padding: max(80px, calc(72px + env(safe-area-inset-top))) 0 max(32px, env(safe-area-inset-bottom));
-            min-height: 100vh; -webkit-overflow-scrolling: touch;
-        }
-        /* ── 3-column topbar (Back · Title + Updated · Top) ── */
-        .bottombar {
-            position: sticky; bottom: 0; z-index: 10;
-            background: var(--card-bg);
-            border-top: 1px solid var(--border);
-            box-shadow: 0 -1px 3px rgba(0,0,0,0.08);
-            padding: 8px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
-            padding-bottom: max(8px, env(safe-area-inset-bottom));
-            margin-top: 16px;
-        }
-        .bottombar-inner {
-            text-align: center;
-            max-width: 900px; margin: 0 auto;
-            font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums;
-            line-height: 1.4;
-        }
-        .container {
-            max-width: 700px; margin: 0 auto;
-            padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
-        }
-        .filter-bar {
-            display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px;
-        }
-        .filter-pill {
-            border: 1px solid var(--border); border-radius: var(--r-lg);
-            padding: 6px 14px; font-size: 13px; cursor: pointer;
-            background: var(--card-bg); color: var(--text);
-            min-height: 32px;
-        }
-        .filter-pill.active { background: var(--accent); color: var(--on-accent, #fff); border-color: var(--accent); }
-        .active-total { background: var(--card-bg); border-radius: var(--r-md); padding: 10px 16px;
-            margin-bottom: 12px; box-shadow: var(--shadow); font-size: 14px;
-            color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-        .active-total b { color: var(--text); font-size: 16px; }
-        .device-list { display: flex; flex-direction: column; gap: 8px; }
-        .device-row {
-            background: var(--card-bg); border-radius: var(--r-md); padding: 14px 16px;
-            display: flex; align-items: center; justify-content: space-between;
-            box-shadow: var(--shadow); gap: 12px;
-        }
-        .device-info { flex: 1; min-width: 0; }
-        .device-name { font-size: 16px; font-weight: 500; }
-        .device-state { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
-        .device-controls { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-        .brightness {
-            width: 80px; height: 32px; -webkit-appearance: none; appearance: none;
-            background: linear-gradient(to right, var(--accent) 0%, var(--off-color) 0%);
-            border-radius: var(--r-lg); outline: none;
-        }
-        .brightness::-webkit-slider-thumb {
-            -webkit-appearance: none; appearance: none;
-            width: 26px; height: 26px; border-radius: 50%;
-            background: white; box-shadow: 0 1px 3px rgba(0,0,0,0.25);
-            cursor: pointer;
-        }
-        .empty { text-align: center; padding: 40px 20px; color: var(--text-secondary); }
-        .loading { text-align: center; padding: 60px 20px; color: var(--text-secondary); }
-        .spinner {
-            width: 24px; height: 24px; border: 3px solid var(--off-color);
-            border-top-color: var(--accent); border-radius: 50%;
-            animation: spin 0.8s linear infinite; margin: 0 auto 12px;
-        }
-        @keyframes spin { to { transform: rotate(360deg); } }
+        body { font-family: var(--font-ui); background: var(--page); color: var(--text); min-height: 100vh; }
 
+        .filter-bar { margin-bottom: 12px; }
+        .filter-bar button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+        .active-total { margin-bottom: 12px; color: var(--text-2); }
+        .active-total b { color: var(--text); font-weight: 600; }
+
+        /* One card, a line a device. The words give way, so the sliders and
+           the switches stand in two straight columns. */
+        .card.device-list { padding-block: 4px; }
+        .device-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; }
+        .device-row + .device-row { border-top: 1px solid var(--line); }
+        .device-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+        .device-name { font-weight: 600; line-height: 1.3; }
+        .device-state { margin-top: 2px; font-size: var(--t-small); line-height: 1.385; color: var(--text-2); }
+        /* The shared slider, its lit part drawn to --v. DashTile.slide paints
+           the old bar behind it, so that is kept off. */
+        .device-row .d-dimmer { flex: none; width: 200px; padding: 0; }
+        .device-row .d-dimmer input { background: none !important; cursor: pointer; }
+        @media (max-width: 699px) { .device-row .d-dimmer { width: min(22vw, 84px); } }
+        /* A press that did not work says so over its line, pale and in words.
+           No fade: the list is drawn anew with each reading, and would blink. */
+        .device-list .dsh-act-timeout .dsh-act-veil { background: var(--warn-tint); color: var(--warn); animation: none; }
+        .device-list .dsh-act-error .dsh-act-veil { background: var(--bad-tint); color: var(--bad); animation: none; }
     </style>
-    <link rel="stylesheet" href="dashboards-chrome.css">
+<link rel="stylesheet" href="dashboards-chrome.css">
+<link rel="stylesheet" href="dashboards-bridge.css">
 </head>
-<body>
-    <header class="topbar">
-        <div class="hdr-left">
-            <a class="nav-btn" href="index.html">&larr; Home</a>
-        </div>
-        <div class="hdr-center">
-            <h1>Active</h1>
-            <span class="topbar-status" data-live>Updated <span id="ts">—</span> <span class="live-cadence">· Next refresh <span id="cdwn">—</span>s</span></span>
-        </div>
-        <div class="hdr-right">
-            <button class="nav-btn" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Back to top">↑ Top</button>
-        </div>
-    </header>
+<body class="dn-narrow">
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
+<header class="topbar">
+    <div class="hdr-left"></div>
+    <div class="hdr-center">
+        <h1>What’s on</h1>
+        <span class="topbar-status" data-live></span>
+    </div>
+    <div class="hdr-right"></div>
+</header>
     <div class="container">
-        <div class="filter-bar" id="filters">
-            <button class="filter-pill active" data-filter="all">All</button>
-            <button class="filter-pill" data-filter="lights">Lights</button>
-            <button class="filter-pill" data-filter="switches">Switches</button>
-            <button class="filter-pill" data-filter="other">Other</button>
+        <div class="filter-bar d-choice" id="filters" role="group" aria-label="Which to show">
+            <button data-filter="all" aria-pressed="true">All</button>
+            <button data-filter="lights" aria-pressed="false">Lights</button>
+            <button data-filter="switches" aria-pressed="false">Switches</button>
         </div>
 
-        <div id="list"><div class="loading"><div class="spinner"></div><p>Connecting…</p></div></div>
+        <div id="list"><p class="card">Reading the lights and switches…</p></div>
     </div>
 
-    <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
     <script src="dashboards-auth.js"></script>
     <script src="dashboards-ui.js"></script>
     <script src="dashboards-gate.js"></script>
@@ -132,41 +85,18 @@
          which this page never loaded, so the message could not appear. -->
     <script src="dashboards-action.js"></script>
     <script src="dashboards-controls.js"></script>
+    <!-- Which devices are locks, and how each reads (F-141). -->
+    <script src="nightcheck-view.js"></script>
     <script>
-    // ── Refresh status: drives Updated / Next refresh in both top + bottom bar.
+    // Each good poll is marked. The frame says when (dashboards-nav.js), and
+    // says so across the page when the readings stop.
     const POLL_INTERVAL_MS = 3000;
     let _lastUpdate = 0;
-    function _pad(n) { return String(n).padStart(2, "0"); }
-    // The top bar says when the page has stopped updating (3.73.6): with no
-    // good poll for 15 seconds it turns amber and says so, where it used to
-    // sit at "Next refresh 0s" over states that were no longer being read.
     const _liveness = DashUI.liveness({ staleAfterMs: 15000 });
     function markRefreshed() {
         _lastUpdate = Date.now();
         _liveness.mark();
-        tickRefreshStatus();
     }
-    function tickRefreshStatus() {
-        let tsStr = "—";
-        if (_lastUpdate) {
-            const d = new Date(_lastUpdate);
-            tsStr = _pad(d.getHours()) + ":" + _pad(d.getMinutes()) + ":" + _pad(d.getSeconds());
-        }
-        const elapsedS = _lastUpdate ? (Date.now() - _lastUpdate) / 1000 : 0;
-        const cdwn = Math.max(0, Math.round((POLL_INTERVAL_MS / 1000) - elapsedS));
-        for (const id of ["ts", "ts-bot"]) {
-            const el = document.getElementById(id);
-            if (el) el.textContent = tsStr;
-        }
-        for (const id of ["cdwn", "cdwn-bot"]) {
-            const el = document.getElementById(id);
-            if (el) el.textContent = String(cdwn);
-        }
-    }
-    // "Updated" is stamped by observeAll's onOk hook — every SUCCESSFUL
-    // poll, changed or not — never by a blind timer (the v2.67.0 lesson).
-    // Tick the display every second so the countdown actually counts down.
-    setInterval(tickRefreshStatus, 1000);
 
     let indigo = null;
     let currentFilter = "all";
@@ -185,16 +115,24 @@
         // a reflector refusal is shown, never counted (DashUI.authStrikes).
         const auth = DashUI.authStrikes();
         indigo.onAuthFailure(auth.fail);
-        document.querySelectorAll("#filters .filter-pill").forEach(b => {
+        document.querySelectorAll("#filters button").forEach(b => {
             b.addEventListener("click", () => setFilter(b.dataset.filter));
         });
-        indigo.observeAll(devices => { lastDevices = devices; render(); }, POLL_INTERVAL_MS, undefined, () => { auth.ok(); markRefreshed(); });
+        indigo.observeAll(devices => { lastDevices = devices; _drawn = true; render(); }, POLL_INTERVAL_MS, noReadingYet, () => { auth.ok(); markRefreshed(); });
+    }
+
+    // The readings do not come and nothing has ever been drawn: say so, where
+    // the first line would wait for ever. observeAll goes on asking.
+    let _drawn = false;
+    function noReadingYet(err) {
+        if (_drawn || (err && err.fromCache)) return;
+        document.getElementById("list").innerHTML = '<p class="card">Cannot reach the house yet. Trying again.</p>';
     }
 
     function setFilter(f) {
         currentFilter = f;
-        document.querySelectorAll("#filters .filter-pill").forEach(b => {
-            b.classList.toggle("active", b.dataset.filter === f);
+        document.querySelectorAll("#filters button").forEach(b => {
+            b.setAttribute("aria-pressed", String(b.dataset.filter === f));
         });
         render();
     }
@@ -220,9 +158,7 @@
         const on = DashTile.state(d.onState);
         if (on === null) return "No reading";
         if (!on) return "Off";
-        const cls = (d.class || "").toLowerCase();
-        if (cls.includes("dimmer")) return `${d.brightness != null ? d.brightness + "%" : "On"} · ${classify(d)}`;
-        return classify(d) === "lights" ? "Light on" : "On";
+        return /dimmer/i.test(d.class || "") && d.brightness != null ? `On at ${d.brightness}%` : "On";
     }
 
     // v2.18.0 — live power draw for metered switches/plugs (Shelly powerWatts,
@@ -241,7 +177,7 @@
     }
 
     function render() {
-        if (!lastDevices.length) return;
+        if (!_drawn) return;
         // Every switchable device (Relay/Dimmer class), on OR off, so anything
         // you switched off can be switched back on. Skipped: disabled devices
         // (they cannot be commanded) and anything with no switch of its own.
@@ -266,63 +202,73 @@
         // last on-state (ShellyDirect changes only deviceOnline), so it is left
         // out of the total rather than counted for as long as it stays away
         // (DashTile.isReachable).
-        const onDevices = base.filter(d => DashTile.isOn(d.onState));
+        locks = new Map((window.NightCheckView ? NightCheckView.candidates(lastDevices).locks : [])
+            .map(d => [d.id, NightCheckView.readLock(d).words]));
+        // A locked lock is no more "on" than a shut door: its row says "Locked".
+        const onDevices = base.filter(d => DashTile.isOn(d.onState) && !locks.has(d.id));
         const liveOn = onDevices.filter(d => DashTile.isReachable(d));
         const totalW = liveOn.reduce((a, d) => a + (getWatts(d) || 0), 0);
         const away = onDevices.length - liveOn.length;
-        const header = `<div class="active-total">${I("bolt")} <b>${fmtW(totalW)}</b> drawn now · ${liveOn.length} on`
-            + (away ? ` · ${away} not answering` : "") + `</div>`;
+        // The watts are only of those that measure theirs, and it says how
+        // many that is: "575 W drawn now" read as the whole house (F-143).
+        const metered = liveOn.filter(d => getWatts(d) != null).length;
+        const header = `<p class="active-total">${liveOn.length} ${liveOn.length === 1 ? "thing is" : "things are"} on.`
+            + (metered ? ` The ${metered} that ${metered === 1 ? "measures its power is" : "measure their power are"} using <b>${fmtW(totalW)}</b>.` : "")
+            + (away ? ` ${away} more ${away === 1 ? "was on when last heard, and is" : "were on when last heard, and are"} not answering.` : "") + `</p>`;
 
         const list = document.getElementById("list");
         if (filtered.length === 0) {
-            list.innerHTML = header + '<p class="empty">Nothing to show in this category.</p>';
+            list.innerHTML = (base.length ? header : "") + `<p class="card">There are no ${currentFilter === "all" ? "lights or switches" : currentFilter} to show.</p>`;
         } else {
             // A full rebuild severs a brightness slider mid-drag — skip
             // this render and let the next poll repaint after release.
             if (window._sliderDragging) return;
-            list.innerHTML = header + '<div class="device-list">' +
+            DashUI.draw(list, header + '<div class="card device-list">' +
                 filtered
                     // Strict alphabetical so a device keeps its position when toggled
                     // — no jumping between an "on" group and an "off" group.
                     .sort((a, b) => a.name.localeCompare(b.name))
                     .map(d => renderRow(d)).join("") +
-                '</div>';
+                '</div>');
             // A note painted on a row survives the next rebuild (v3.25.0).
             if (window.DashAction) DashAction.repaint();
         }
+    }
 
+    // What a row says. A lock is locked or not, never "On" (F-141). One that
+    // does not answer says that first, then the last it was heard to say.
+    let locks = new Map();
+    function rowWords(d, lock) {
+        const w = getWatts(d), reachable = DashTile.isReachable(d);
+        const says = (lock ? lock.charAt(0).toUpperCase() + lock.slice(1) : describeState(d))
+            + (!lock && DashTile.isOn(d.onState) && w != null && w >= 0.5 ? `, using ${fmtW(w)}` : "");
+        return reachable ? says : "Not answering." + (lock || says === "No reading" ? "" : ` It was ${says.charAt(0).toLowerCase()}${says.slice(1)} when last heard`);
     }
 
     function renderRow(d) {
-        const isDimmer = /Dimmer/.test(d.class || "");
-        const w = getWatts(d);
-        const reachable = DashTile.isReachable(d);
-        const wStr = (DashTile.isOn(d.onState) && w != null && w >= 0.5)
-            ? (reachable ? ` · ${fmtW(w)}` : ` · ${fmtW(w)} last sent, not answering`)
-            : (reachable ? "" : " · not answering");
+        // One that does not answer cannot be switched, as in its room.
+        const silent = !DashTile.isReachable(d), isDimmer = !silent && /Dimmer/.test(d.class || "");
+        const level = d.brightness != null ? d.brightness : 100, lit = d.brightness != null ? d.brightness : 0;
         const slider = isDimmer ? `
-            <input type="range" class="brightness" min="0" max="100"
+                <span class="d-dimmer"><input type="range" class="brightness" min="0" max="100"
                    onpointerdown="window._sliderDragging = true"
                    onpointerup="window._sliderDragging = false"
                    onpointercancel="window._sliderDragging = false"
-                   value="${d.brightness != null ? d.brightness : 100}"
+                   value="${level}" style="--v:${lit}%"
                    data-id="${d.id}" aria-label="${escapeHtml(d.name)} brightness"
                    oninput="DashTile.slide(this)"
-                   onchange="DashTile.slideCommit(this)">` : "";
+                   onchange="DashTile.slideCommit(this)"></span>` : "";
         return `
             <div class="device-row" data-dsh-act-key="device:${d.id}">
                 <div class="device-info">
                     <div class="device-name">${escapeHtml(d.name)}</div>
-                    <div class="device-state">${escapeHtml(describeState(d))}${wStr}</div>
-                </div>
-                <div class="device-controls">
-                    ${slider}
-                    <label class="toggle">
-                        <input type="checkbox" data-id="${d.id}" aria-label="${escapeHtml(d.name)}" ${DashTile.isOn(d.onState) ? "checked" : ""}
-                               onchange="DashTile.toggle(this)">
-                        <span class="slider"></span>
-                    </label>
-                </div>
+                    <div class="device-state">${escapeHtml(rowWords(d, locks.get(d.id)))}</div>
+                </div>${slider}
+                <label class="toggle">
+                    <input type="checkbox" data-id="${d.id}" aria-label="${escapeHtml(d.name)}" ${silent ? 'disabled aria-disabled="true"' : DashTile.isOn(d.onState) ? "checked" : ""}
+                           onchange="DashTile.toggle(this)">
+                    <span class="slider"></span>
+                </label>
             </div>`;
     }
 
@@ -334,18 +280,12 @@
     function escapeHtml(t) { return DashUI.esc(t); }   // v3.25.0: escapes quotes too
     </script>
 
-    <footer class="bottombar">
-        <div class="bottombar-inner">
-            Updated <span id="ts-bot">—</span> · Next refresh <span id="cdwn-bot">—</span>s
-        </div>
-    </footer>
 
     <script>
 const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
 
     </script>
 
-<script src="dashboards-icons.js"></script>
 <script src="a11y.js"></script>
 
 <script src="standalone-nav.js"></script>

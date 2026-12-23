@@ -19,157 +19,118 @@
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-    <meta name="indigo-page-name" content="System">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta name="indigo-page-name" content="Health">
     <meta name="indigo-page-icon" content="stethoscope">
-    <meta name="indigo-page-description" content="Mac vitals, storage, services and device health">
+    <meta name="indigo-page-description" content="The server, its plugins and devices, and what needs a look">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#8e8e93">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
-    <title>System · Dashboards</title>
+    <title>Health · Dashboards</title>
 <link rel="stylesheet" href="dashboards-theme.css">
+<link rel="stylesheet" href="dashboards-blocks.css">
 <style>
-:root {
-    --hero-grad: linear-gradient(160deg, rgba(142,142,147,0.08), rgba(255,255,255,0) 60%);
-}
-@media (prefers-color-scheme: dark){
-  :root {
-    --hero-grad: linear-gradient(160deg, rgba(142,142,147,0.14), rgba(0,0,0,0) 60%);
-}
-}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{overflow-x:hidden;width:100%;max-width:100vw}
-body{
-  background:var(--bg);color:var(--text);
-  font-family:var(--font-ui);
-  font-size:14px;min-height:100vh;-webkit-overflow-scrolling:touch;
-  padding-top:max(80px, calc(72px + env(safe-area-inset-top)));
-}
-@keyframes live-pulse{0%,100%{opacity:1}50%{opacity:.35}}
-
-.main{padding:16px;display:flex;flex-direction:column;gap:12px;max-width:940px;margin:0 auto}
+body{font-family:var(--font-ui)}
+.main,#automation{display:flex;flex-direction:column;gap:12px}
 .main > *{min-width:0}
-.sec-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--text-secondary);margin:14px 4px 0}
-.card{
-  background:var(--card-bg);border:1px solid var(--border-soft);
-  border-radius: var(--r-xl);padding:18px;box-shadow:var(--shadow);
-  animation:card-in .4s ease-out both;
-}
-@keyframes card-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-.card h2{font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.7px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.card h2 .pill{font-weight:500;text-transform:none;letter-spacing:0;color:var(--text-muted);font-variant-numeric:tabular-nums}
-.muted{color:var(--text-muted)}
-.good{color:var(--on-color)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.sec-label{margin-top:12px}
+.card h2{margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px}
+.card h2 .pill{font-size:var(--t-small);font-weight:400;color:var(--text-2);font-variant-numeric:tabular-nums}
+.card h2.second{margin-top:16px}
+.card h3{font-size:var(--t-body);margin:16px 0 4px}
+.card h2 + h3{margin-top:0}
+.card h3 .span{font-size:var(--t-small);font-weight:400;color:var(--text-2)}
+.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
 
-/* verdict hero */
-.hero{background:var(--card-bg);background-image:var(--hero-grad)}
-.hero-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.hero-icon{font-size:34px;line-height:1}
-.hero-verdict{font-size:24px;font-weight:800;letter-spacing:-.02em}
-.hero-sub{font-size:12.5px;color:var(--text-secondary);margin-top:2px}
+/* the verdict */
+.hero-top{display:flex;align-items:center;gap:14px}
+.hero-icon{font-size:var(--t-answer);line-height:1}
+.hero-verdict{font-size:var(--t-figure);font-weight:600}
+.hero-sub{font-size:var(--t-small);color:var(--text-2);margin-top:2px}
 .hero-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:6px 11px;border-radius: var(--r-md);
-  background:var(--card-bg-alt);border:1px solid var(--border-soft);color:var(--text);font-variant-numeric:tabular-nums}
-.chip.good{background:rgba(52,199,89,.14);border-color:rgba(52,199,89,.25);color:var(--on-color)}
-.chip.warn{background:rgba(255,149,0,.14);border-color:rgba(255,149,0,.25);color:var(--warn)}
-.chip.bad{background:rgba(255,69,58,.14);border-color:rgba(255,69,58,.25);color:var(--bad)}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:var(--t-small);padding:6px 11px;border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.chip.good{background:var(--good-tint);border-color:var(--good-line)}
+.chip.warn{background:var(--warn-tint);border-color:var(--warn-line)}
+.chip.bad{background:var(--bad-tint);border-color:var(--bad-line)}
 
-/* gauges */
-.strip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-@media(max-width:720px){.strip{grid-template-columns:repeat(2,1fr)}}
-.gauge{background:var(--card-bg);border:1px solid var(--border-soft);border-radius: var(--r-lg);padding:14px 16px;box-shadow:var(--shadow)}
-.gauge-lab{font-size:10.5px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.6px}
-.gauge-big{font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:4px;letter-spacing:-.02em}
-.gauge-sub{font-size:11.5px;color:var(--text-muted);margin-top:2px}
-.gauge .bar{margin-top:8px}
+/* the four figures */
+.strip{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.gauge{display:flex;flex-direction:column}
+.gauge-lab{font-size:var(--t-small);font-weight:600;color:var(--text-2)}
+.gauge-big{font-size:var(--t-figure);font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:4px}
+.gauge-big span{font-size:var(--t-body);color:var(--text-2)}
+.gauge-sub{font-size:var(--t-small);color:var(--text-2);margin:2px 0 8px}
+.gauge .bar{margin-top:auto}
 .gauge.warn .gauge-big{color:var(--warn)}
 .gauge.bad .gauge-big{color:var(--bad)}
 
-/* meters / kv */
+/* bars and rows */
 .meter{margin-bottom:14px}
-.meter:last-child{margin-bottom:0}
-.meter-head{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;margin-bottom:6px}
-.meter-head b{font-variant-numeric:tabular-nums}
+.meter-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:6px}
+.meter-head b,.kv b{font-variant-numeric:tabular-nums;text-align:right}
 .bar{height:8px;border-radius:5px;background:var(--track);overflow:hidden}
 .bar-fill{height:100%;border-radius:5px;transition:width .4s ease}
-.meter-note{font-size:11px;color:var(--text-muted);margin-top:5px;line-height:1.45}
-.kv{display:flex;justify-content:space-between;font-size:12.5px;padding:5px 0;color:var(--text-secondary);border-top:1px solid var(--border-soft)}
+.kv{display:flex;justify-content:space-between;color:var(--text-2);border-top:1px solid var(--line)}
 .kv:first-child{border-top:0}
-.kv b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
-.badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius: var(--r-sm)}
-.badge.good{background:rgba(52,199,89,.16);color:var(--on-color)}
-.badge.warn{background:rgba(255,149,0,.16);color:var(--warn)}
-.badge.bad{background:rgba(255,69,58,.16);color:var(--bad)}
+.kv span{flex:none;max-width:65%;overflow-wrap:anywhere}
+.kv b{color:var(--text)}
+.badge{display:inline-block;padding:2px 8px}
+.badge.good{background:var(--good-tint)}
+.badge.warn{background:var(--warn-tint)}
+.badge.bad{background:var(--bad-tint)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:720px){.grid2{grid-template-columns:1fr}}
 
-.ditem{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border-soft);font-size:13px}
-.ditem:first-child{border-top:0}
-.ditem .dn{flex:1;min-width:0}
-.ditem .dn b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ditem .dn span{font-size:11.5px;color:var(--text-secondary)}
-.ditem .dv{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
-.empty{font-size:12.5px;color:var(--text-muted);padding:4px 0}
+.ditem{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;padding:10px 0;border-top:1px solid var(--line)}
+.ditem:first-child,h3 + .ditem,.empty + .ditem{border-top:0}
+.ditem .dn{flex:1 1 120px;min-width:0}
+.ditem .dn b{display:block;font-weight:400;overflow-wrap:anywhere}
+.ditem .dn span{font-size:var(--t-small);color:var(--text-2)}
+.ditem .dv{margin-left:auto;font-variant-numeric:tabular-nums;text-align:right;overflow-wrap:anywhere}
+.empty,.note,.meter-note{font-size:var(--t-small);color:var(--text-2);line-height:1.45}
+.meter-note{margin-top:5px}
+.note{margin:4px 0 10px}
 
-table.ptable{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
-table.ptable th,table.ptable td{text-align:right;padding:7px 6px;border-bottom:1px solid var(--border-soft)}
-table.ptable th:first-child,table.ptable td:first-child{text-align:left}
-table.ptable th{font-size:11px;color:var(--text-secondary);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
-table.ptable tr:last-child td{border-bottom:none}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--off-color);margin-right:6px;vertical-align:middle}
-.dot.on{background:var(--on-color)}.dot.off{background:var(--bad)}
+table.ptable{width:100%;font-size:var(--t-small);font-variant-numeric:tabular-nums}
+.ptable th,.ptable td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--line)}
+.ptable th:first-child,.ptable td:first-child{text-align:left;padding-left:0}
+.ptable th:last-child,.ptable td:last-child{padding-right:0}
+.ptable td:first-child{overflow-wrap:anywhere}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--text-2);margin-right:6px}
+.dot.on{background:var(--good)}.dot.off{background:var(--bad)}
 
-details{margin-top:8px}
-summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent)}
-.note{font-size:11px;color:var(--text-muted);margin-top:10px;line-height:1.5}
-.loading{text-align:center;padding:60px 20px;color:var(--text-secondary)}
-.spinner{width:24px;height:24px;border:3px solid var(--off-color);border-top-color:var(--accent);
-  border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
-@keyframes spin{to{transform:rotate(360deg)}}
-
-/* Safari / a11y polish */
-html{-webkit-text-size-adjust:100%}
-body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
-@supports (min-height:100dvh){body{min-height:100dvh}}
-a,button,input,select,textarea{-webkit-tap-highlight-color:transparent}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media (prefers-reduced-motion: reduce){
-  *,*::before,*::after{transition-duration:.01ms !important;animation-duration:.01ms !important;scroll-behavior:auto !important}
-}
-@media(max-width:480px){
-  .main{padding:10px;gap:10px}
-  .card{padding:14px}
-  .gauge-big{font-size:22px}
-  .hero-verdict{font-size:20px}
-}
-
-h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;opacity:.85}
+details{border-top:1px solid var(--line)}
+summary{cursor:pointer;padding:9px 0;line-height:20px;color:var(--accent-text)}
+@media (max-width:699px),(pointer:coarse){summary{padding:12px 0}}
+@media (max-width:720px){.strip{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}}
+@media (max-width:480px){.gauge-big,.hero-verdict{font-size:var(--t-title)}}
+@media (max-width:359px){.ptable th,.ptable td{padding-left:3px;padding-right:3px}}
 </style>
 <link rel="stylesheet" href="dashboards-chrome.css">
+<link rel="stylesheet" href="dashboards-bridge.css">
 </head>
-<body>
+<body class="dn-narrow">
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
 <header class="topbar">
-    <div class="hdr-left">
-        <a class="nav-btn" href="index.html">&larr; Home</a>
-    </div>
+    <div class="hdr-left"></div>
     <div class="hdr-center">
-        <h1><span data-icon="health"></span> System</h1>
-        <span class="topbar-status" data-live><span class="ts">Updated <span id="ts">&#8212;</span></span> <span class="live-cadence">&middot; every 30s</span></span>
+        <h1>Health</h1>
+        <span class="topbar-status" data-live></span>
     </div>
-    <div class="hdr-right">
-        <a class="nav-btn" href="settings.html">Settings &rarr;</a>
-    </div>
+    <div class="hdr-right"></div>
 </header>
 
 <main class="main">
-  <div id="content"><div class="loading"><div class="spinner"></div><p>Connecting&#8230;</p></div></div>
+  <div id="content" class="bridge-stack"><p class="card d-dim" role="status">Waiting for the first reading.</p></div>
   <div id="automation"></div>
 </main>
 
-<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-auth.js"></script>
     <script src="dashboards-ui.js"></script>
 <script src="dashboards-gate.js"></script>
@@ -185,23 +146,29 @@ function esc(t) { return DashUI.esc(t); }   // v3.25.0: escapes quotes too
 function num(v, dp) { return (v === null || v === undefined || isNaN(Number(v))) ? "—" : Number(v).toFixed(dp == null ? 1 : dp); }
 function gb(v) { return (v === null || v === undefined || isNaN(Number(v))) ? "—" : Number(v).toFixed(Number(v) < 10 ? 2 : 1) + " GB"; }
 function band(v, warnAt, badAt) { if (v >= badAt) return "bad"; if (v >= warnAt) return "warn"; return ""; }
-function barColour(cls) { return cls === "bad" ? "var(--bad)" : cls === "warn" ? "var(--warn)" : "var(--on-color)"; }
-/* "Wed 30 Dec, 09:12" on the house's clock. A year that is not this one goes
+function barColour(cls) { return cls === "bad" ? "var(--bad)" : cls === "warn" ? "var(--warn)" : "var(--good)"; }
+/* "Wed 30 Dec, 9:12am" on the house's clock. A year that is not this one goes
    after the date and before the time (F-199). */
 function bootWords(epochS) {
-    const d = DashUI.houseDate(epochS * 1000);
+    const ms = epochS * 1000, d = DashUI.houseDate(ms);
     return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })
         + (DashUI.yearTail ? DashUI.yearTail(d.getFullYear()) : "")
-        + ", " + d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+        + ", " + DashNav.clockWords(ms, ms);
+}
+/* How long the Mac has been up: its own line, "2 days,  7:09", as 7h 9m. */
+function upWords(t) {
+    return String(t || "").replace(/\s+/g, " ").replace(/(\d+):(\d\d)/, (m, h, mm) => `${+h}h\u00a0${+mm}m`);
+}
+const capital = t => { t = String(t || ""); return t.charAt(0).toUpperCase() + t.slice(1); };
+/* Why a question failed, in words: never "HTTP 503". */
+function noAnswer(e) {
+    if (e && e.sent === false) return capital(e.message) + ".";
+    return e && (e.status === 401 || e.status === 403) ? "The house refused this device's key." : "The house did not answer.";
 }
 function setTs() {
-    const d = new Date();
-    const p = n => String(n).padStart(2, "0");
-    const el = document.getElementById("ts");
-    if (el) el.textContent = p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
     _liveness.mark();
 }
-// 3.46.0: "· every 30s" turns amber and says "out of date" after three missed
+// 3.46.0: the page says it is out of date after three missed
 // polls, as Mains does (DashUI.liveness). Only setTs, on real data, marks it.
 const _liveness = DashUI.liveness({ staleAfterMs: 90000 });
 
@@ -226,26 +193,30 @@ async function loadAutomation() {
     const box = document.getElementById("automation");
     let d;
     try { d = await DashUI.message("activityFeed"); }
-    catch (e) { paint(box, ""); return; }
+    catch (e) {
+        // A list already on show stays; with none, the page says so.
+        if (!box.querySelector(".ditem")) paint(box, `<div class="sec-label">Automation</div><p class="card d-dim">${esc(noAnswer(e))} The schedules are asked for again every minute.</p>`);
+        return;
+    }
     const au = (d && d.automation) || {}, c = au.counts || {};
     const off = (c.schedules_off || 0) + (c.triggers_off || 0);
     let html = `<div class="sec-label">Automation</div><section class="card"><h2>Schedules and triggers
         <span class="pill">${c.schedules || 0} schedules · ${c.triggers || 0} triggers${off ? ` · ${off} off` : ""}</span></h2>`;
     const nxt = au.next || [];
     html += nxt.length
-        ? nxt.map(s => ditem(s.name, "coming up", `${esc(s.when)} · ${esc(inWords(s.in_min))}`)).join("")
-        : `<div class="empty">No timed schedules armed.</div>`;
+        ? `<h3>Coming up</h3>` + nxt.map(s => ditem(s.name, "", `${esc(s.epoch ? DashNav.clockWords(s.epoch * 1000, null, true) : s.when)} · ${esc(inWords(s.in_min))}`)).join("")
+        : `<div class="empty">No schedule has a time to run.</div>`;
     const w = au.watchers || [];
     if (w.length) {
         html += `<details id="sh-watchers"><summary>Watching for problems · ${w.length}</summary>` +
             w.map(x => ditem(x.name, "trigger", "")).join("") +
-            `<div class="note">Triggers that act when a particular error appears in the log: your safety net.</div></details>`;
+            `<div class="note">Each of these acts when a particular error appears in the log.</div></details>`;
     }
     const dis = au.disabled || [];
     if (dis.length) {
         html += `<details id="sh-switched-off"><summary>Switched off · ${dis.length}</summary>` +
             dis.map(o => ditem(o.name, o.kind, "off")).join("") +
-            `<div class="note">Disabled schedules and triggers. Some will be off on purpose; this list is here so nothing stays off by accident.</div></details>`;
+            `<div class="note">Some will be off on purpose. This list is here so that nothing stays off by accident.</div></details>`;
     }
     const codes = au.codes || [];
     if (codes.length) {
@@ -254,7 +225,7 @@ async function loadAutomation() {
                 const lbl = (k.label && /[a-z]/i.test(k.label)) ? k.label : "";   // never show a numeric (PIN) label
                 return ditem(lbl && lbl !== k.person ? `${k.person} · ${lbl}` : k.person, "keypad code", "#" + esc(k.slot));
             }).join("") +
-            `<div class="note">Who holds a front-door keypad code. When a code is used it shows in the diary on the Timeline page.</div></details>`;
+            `<div class="note">Who holds a front-door keypad code. When a code is used, the diary under History says so.</div></details>`;
     }
     paint(box, html + `</section>`);
 }
@@ -266,7 +237,7 @@ async function load() {
         render(d);
     } catch (e) {
         paint(document.getElementById("content"),
-            `<div class="loading"><p>Couldn't reach the system-health data.<br><small>${esc(e.message)}</small></p></div>`);
+            `<p class="card d-dim" role="status">${esc(noAnswer(e))} This page asks again every 30 seconds.</p>`);
     }
 }
 
@@ -279,7 +250,7 @@ function meter(label, valTxt, pct, cls, note) {
     </div>`;
 }
 function ditem(name, plugin, value) {
-    return `<div class="ditem"><div class="dn"><b>${esc(name)}</b><span>${esc(plugin)}</span></div><div class="dv">${value}</div></div>`;
+    return `<div class="ditem"><div class="dn"><b>${esc(name)}</b>${plugin ? `<span>${esc(plugin)}</span>` : ""}</div><div class="dv">${value}</div></div>`;
 }
 
 /* What the low-battery list may claim. Two days are spoken for only when two
@@ -289,7 +260,7 @@ function lowBattWords(dev) {
     // One battery's history may have been read and another's not: a reading
     // that is listed from earlier is not one of "now".
     const earlier = (dev.low_battery || []).some(b => typeof b.now === "number" && b.now > pct);
-    return { span: `≤ ${pct}%${past ? " in the last two days" : earlier ? "" : " now"}`,
+    return { span: `${pct}% or less${past ? " in the last two days" : earlier ? "" : " now"}`,
              none: past ? `Every battery device has stayed above ${pct}% for the last two days.`
                         : `Every battery device is above ${pct}% now. The last two days could not be looked up.` };
 }
@@ -361,6 +332,9 @@ function render(d) {
     const errs    = dev.in_error || [];
     const lb      = dev.low_battery || [];
     const plugins = dev.by_plugin || [];
+    const unchecked = !!dev.error || dev.total == null;
+    // A device's plugin by its name, not its bundle id, where the list has it.
+    const owner = id => (plugins.find(p => p.plugin === id) || {}).name || id;
     // running is isRunning() from 2.95.1 (it was isEnabled(), so a crashed
     // plugin read as healthy). pluginEnabled tells the two apart: enabled
     // and not running is a CRASH and deserves red; disabled is a choice.
@@ -374,7 +348,7 @@ function render(d) {
             <div class="hero-icon">${heroIcon}</div>
             <div>
                 <div class="hero-verdict ${worst === "good" ? "good" : worst}">${verdict}</div>
-                <div class="hero-sub">${esc(mac.hostname || "Indigo server")} · Indigo ${esc(mac.indigo || "—")} · up ${esc(mac.uptime_text || "—")}</div>
+                <div class="hero-sub">${[mac.hostname || "Indigo server", mac.indigo && "Indigo " + mac.indigo, mac.uptime_text && "up " + upWords(mac.uptime_text)].filter(Boolean).map(esc).join(" · ")}</div>
             </div>
         </div>
         <div class="hero-chips">${
@@ -388,27 +362,27 @@ function render(d) {
     html += `<div class="strip">
         <div class="gauge ${diskCls}">
             <div class="gauge-lab">Disk</div>
-            <div class="gauge-big">${num(disk.used_pct,0)}%</div>
-            <div class="gauge-sub">${gb(disk.free_gb)} free of ${gb(disk.total_gb)}</div>
+            <div class="gauge-big">${disk.used_pct == null ? "—" : num(disk.used_pct,0) + "%"}</div>
+            <div class="gauge-sub">${disk.free_gb == null ? "Not measured" : `${gb(disk.free_gb)} free of ${gb(disk.total_gb)}`}</div>
             <div class="bar"><div class="bar-fill" style="width:${Math.min(100, disk.used_pct||0)}%;background:${barColour(diskCls)}"></div></div>
         </div>
         <div class="gauge ${ramCls}">
             <div class="gauge-lab">Memory</div>
-            <div class="gauge-big" style="text-transform:capitalize">${esc(ram.pressure || "—")}</div>
-            <div class="gauge-sub">${num(ram.used_gb)} / ${num(ram.total_gb)} GB${ram.swap_used_mb != null ? ` · swap ${num(ram.swap_used_mb/1024,1)} GB` : ""}</div>
+            <div class="gauge-big">${esc(capital(ram.pressure) || "—")}</div>
+            <div class="gauge-sub">${ram.used_gb == null ? "Not measured" : `${num(ram.used_gb)} of ${num(ram.total_gb)} GB`}${ram.swap_used_mb == null ? "" : ram.swap_used_mb ? ` · swap ${num(ram.swap_used_mb/1024,1)} GB` : " · no swap in use"}</div>
             <div class="bar"><div class="bar-fill" style="width:${Math.min(100, ram.used_pct||0)}%;background:${barColour(ramCls)}"></div></div>
         </div>
         <div class="gauge ${loadCls}">
-            <div class="gauge-lab">Load (1m)</div>
+            <div class="gauge-lab">Load, last minute</div>
             <div class="gauge-big">${l1 != null ? num(l1,2) : "—"}</div>
-            <div class="gauge-sub">${cores ? cores + " cores · " : ""}${load.length ? load.map(x => num(x,2)).join(" / ") : "—"}</div>
+            <div class="gauge-sub">${cores ? cores + " cores · " : ""}${load.length ? load.map(x => num(x,2)).join(" / ") : "Not measured"}</div>
             <div class="bar"><div class="bar-fill" style="width:${(l1 != null && cores) ? Math.min(100, l1/cores*100) : 0}%;background:${barColour(loadCls)}"></div></div>
         </div>
         <div class="gauge ${crashed ? "bad" : (disabled ? "warn" : "")}">
             <div class="gauge-lab">Plugins</div>
-            <div class="gauge-big">${plugins.filter(p => p.running === true).length}<span style="font-size:15px;color:var(--text-muted)"> / ${plugins.length}</span></div>
-            <div class="gauge-sub">${crashed ? crashed + " with devices but NOT RUNNING" + (disabled ? ", " + disabled + " disabled" : "")
-                                   : (disabled ? disabled + " with devices but disabled" : "all device-owning plugins running")}</div>
+            <div class="gauge-big">${unchecked ? "—" : `${plugins.filter(p => p.running === true).length}<span> of ${plugins.length}</span>`}</div>
+            <div class="gauge-sub">${unchecked ? "Not checked" : crashed ? crashed + " with devices but not running" + (disabled ? ", " + disabled + " disabled" : "")
+                                   : (disabled ? disabled + " with devices but disabled" : "Every plugin with devices is running")}</div>
         </div>
     </div>`;
 
@@ -416,111 +390,125 @@ function render(d) {
     html += `<div class="sec-label">Server</div>`;
     html += `<div class="grid2">`;
 
-    html += `<section class="card"><h2>Mac mini <span class="pill">${esc(mac.hostname || "")}</span></h2>`;
+    html += `<section class="card"><h2>The Mac <span class="pill">${esc(mac.hostname || "")}</span></h2>`;
+    if (mac.error) html += `<div class="empty">Its figures could not be read.</div></section>`;
+    else {
     html += meter("Disk", `${num(disk.used_gb)} / ${gb(disk.total_gb)} · ${num(disk.used_pct,0)}%`,
         disk.used_pct, diskCls, `${gb(disk.free_gb)} free`);
-    let ramNote = "App + wired + compressed memory.";
+    let ramNote = "Apps, the system and compressed memory together.";
     const macGb = num(ram.total_gb, 0);        // not a literal "8 GB" — this page is published
     if (ram.swap_used_mb != null) {
         // Coloured by the verdict the server gives (macOS's own where it has
         // one), not by figures chosen for an 8 GB Mac.
         const swCls = ramCls || "good";
-        ramNote += ` Swap <b class="${swCls}">${num(ram.swap_used_mb/1024,2)} GB</b> of ${num((ram.swap_total_mb||0)/1024,1)} GB in use on a ${macGb} GB Mac.`;
+        ramNote += ram.swap_used_mb
+            ? ` Swap <b class="${swCls}">${num(ram.swap_used_mb/1024,2)} GB</b> of ${num((ram.swap_total_mb||0)/1024,1)} GB in use on a ${macGb} GB Mac.`
+            : " Swap: none in use.";
     }
     html += meter("Memory", `${num(ram.used_gb)} / ${num(ram.total_gb)} GB · ${num(ram.used_pct,0)}%`,
         ram.used_pct, ramCls, ramNote);
     const bootTxt = mac.boot_epoch ? bootWords(mac.boot_epoch) : null;
-    html += `<div style="margin-top:6px">`;
-    html += `<div class="kv"><span>Load average</span><b>${load.length ? load.map(x => num(x,2)).join("  /  ") : "—"}</b></div>`;
-    html += `<div class="kv"><span>Up since</span><b>${bootTxt ? esc(bootTxt) : esc(mac.uptime_text || "—")}${bootTxt ? ` · ${esc(mac.uptime_text || "")}` : ""}</b></div>`;
+    html += `<div>`;
+    html += `<div class="kv"><span>Load average</span><b>${load.length ? load.map(x => num(x,2)).join(" / ") : "—"}</b></div>`;
+    html += `<div class="kv"><span>Up since</span><b>${bootTxt ? esc(bootTxt) : esc(upWords(mac.uptime_text) || "—")}${bootTxt ? ` · ${esc(upWords(mac.uptime_text)).replace(/ /g, "&nbsp;")}` : ""}</b></div>`;
     html += `<div class="kv"><span>Indigo</span><b>${esc(mac.indigo || "—")}${mac.api ? " · API " + esc(mac.api) : ""}</b></div>`;
     html += `<div class="kv"><span>macOS</span><b>${esc(mac.macos || "—")} · ${esc(mac.arch || "")}</b></div>`;
     html += `<div class="kv"><span>Python</span><b>${esc(mac.python || "—")}</b></div>`;
     html += `</div></section>`;
+    }
 
     // ── Storage + services ─────────────────────────────────────────────
-    html += `<section class="card"><h2>Storage <span class="pill">Logs ${gb(st.logs_total_gb)}</span></h2>`;
+    html += `<section class="card"><h2>Storage ${st.logs_total_gb == null ? "" : `<span class="pill">Logs ${gb(st.logs_total_gb)}</span>`}</h2>`;
     // Share of free space: pruning the DB would grow free space by this much.
     const sqlVsFree = (disk.free_gb && st.sql_history_gb) ? (st.sql_history_gb / disk.free_gb * 100) : 0;
-    html += `<div class="meter">
+    if (st.error) html += `<div class="empty">The sizes could not be read.</div>`;
+    else html += `<div class="meter">
         <div class="meter-head"><span>SQL history database</span><b>${gb(st.sql_history_gb)}</b></div>
-        <div class="bar"><div class="bar-fill" style="width:${Math.min(100, sqlVsFree).toFixed(1)}%;background:var(--warn)"></div></div>
-        <div class="meter-note">indigo_history.sqlite — equivalent to ${num(sqlVsFree,0)}% of the current ${gb(disk.free_gb)} free. Pruning old device history reclaims disk.</div>
+        <div class="bar"><div class="bar-fill" style="width:${Math.min(100, sqlVsFree).toFixed(1)}%;background:var(--text-2)"></div></div>
+        <div class="meter-note">${sqlVsFree ? `Its size is ${sqlVsFree < 1 ? "less than 1" : num(sqlVsFree,0)}% of the ${gb(disk.free_gb)} free. ` : ""}Clearing out old device history gives the space back.</div>
     </div>`;
     if ((st.top_items || []).length) {
-        html += `<div style="margin-top:4px">`;
+        html += `<div>`;
         for (const it of st.top_items) {
             html += `<div class="kv"><span>${it.dir ? I("folder") + " " : I("file") + " "}${esc(it.name)}</span><b>${gb(it.gb)}</b></div>`;
         }
         html += `</div>`;
     }
-    html += `<h2 style="margin-top:16px">Dashboard services <span class="pill">plugin v${esc(svc.plugin_version || "—")}</span></h2>`;
+    html += `<h2 class="second">Dashboard services ${svc.plugin_version ? `<span class="pill">plugin v${esc(svc.plugin_version)}</span>` : ""}</h2>`;
     const svcRow = (label, ok, okTxt, badTxt) =>
         `<div class="kv"><span>${label}</span><b class="${ok ? "good" : "bad"}">${ok ? okTxt : badTxt}</b></div>`;
-    if (svc.cameras) {
+    if (svc.error) {
+        html += `<div class="empty">The dashboard services could not be checked.</div>`;
+    } else if (svc.cameras) {
         html += svcRow("go2rtc (camera video)", svc.go2rtc, "running", "not running");
         html += svcRow("Camera proxy (:8177)", svc.proxy, "listening", "down");
         html += `<div class="kv"><span>Cameras configured</span><b>${svc.cameras}</b></div>`;
     } else {
-        html += `<div class="empty">No cameras configured — camera services idle by design.</div>`;
+        html += `<div class="empty">No cameras are set up, so there is nothing here to run.</div>`;
     }
     html += `</section>`;
     html += `</div>`;   // grid2
 
     // ── Devices section ────────────────────────────────────────────────
     html += `<div class="sec-label">Devices</div>`;
+    // A check that failed has no counts: "0 in error" would be a green word
+    // over a check that never ran.
+    if (unchecked) {
+        paint(document.getElementById("content"), html + `<p class="card d-dim">The devices could not be checked.</p>`);
+        return;
+    }
     html += `<section class="card"><h2>Device health
         <span class="pill">${dev.total || 0} total${(dev.known > dev.total) ? ` (+${dev.known - dev.total} unconfigured)` : ""} · ${dev.enabled || 0} enabled${dev.disabled ? ` · ${dev.disabled} off` : ""}</span></h2>`;
 
-    html += `<div style="margin-bottom:4px"><b style="font-size:12.5px">In error ${errs.length ? `<span class="badge bad">${errs.length}</span>` : `<span class="badge good">0</span>`}</b></div>`;
+    html += `<h3>In error ${errs.length ? `<span class="badge bad">${errs.length}</span>` : `<span class="badge good">0</span>`}</h3>`;
     if (errs.length) {
-        for (const e of errs) html += ditem(e.name, e.plugin, `<span class="bad">${esc(e.error)}</span>`);
+        for (const e of errs) html += ditem(e.name, owner(e.plugin), `<span class="bad">${esc(e.error)}</span>`);
     } else { html += `<div class="empty">No devices reporting an error.</div>`; }
 
-    html += `<div style="margin:12px 0 4px"><b style="font-size:12.5px">Low battery ${lb.length ? `<span class="badge warn">${lb.length}</span>` : `<span class="badge good">0</span>`}</b>
-        <span style="font-size:11px;color:var(--text-secondary)"> ${lowBattWords(dev).span}</span></div>`;
+    html += `<h3>Low battery ${lb.length ? `<span class="badge warn">${lb.length}</span>` : `<span class="badge good">0</span>`}
+        <span class="span">${lowBattWords(dev).span}</span></h3>`;
     if (lb.length) {
         for (const b of lb) {
             const v = (b.battery == null)
-                ? `<span class="bad">LOW</span>`
+                ? `<span class="bad">low</span>`
                 : `<span class="${b.battery <= 10 ? "bad" : "warn"}">${b.battery}%</span>`
                   // The list holds the lowest reading of the last two days.
                   + (typeof b.now === "number" && b.now !== b.battery ? ` (reads ${b.now}% now)` : "");
-            html += ditem(b.name, b.plugin, v);
+            html += ditem(b.name, owner(b.plugin), v);
         }
     } else { html += `<div class="empty">${lowBattWords(dev).none}</div>`; }
 
     const stale = dev.stale || [];
     if ((dev.stale_count || 0) > 0) {
-        html += `<details id="sh-quiet"><summary>Quiet battery devices · ${dev.stale_count} (no report in ${dev.stale_hours || 48}h+)</summary>`;
+        html += `<details id="sh-quiet"><summary>Quiet battery devices · ${dev.stale_count} (nothing heard for ${dev.stale_hours || 48} hours or more)</summary>`;
         for (const s of stale) {
             const days = s.age_hours / 24;
             const ageTxt = days >= 2 ? `${num(days,0)}d ago` : `${num(s.age_hours,0)}h ago`;
             const batTxt = s.battery != null ? `<span class="${s.battery <= 20 ? 'bad' : ''}">${s.battery}%</span> · `
-                         : (s.alarm ? `<span class="bad">LOW</span> · ` : "");
-            html += ditem(s.name, s.plugin, `${batTxt}${ageTxt}`);
+                         : (s.alarm ? `<span class="bad">low</span> · ` : "");
+            html += ditem(s.name, owner(s.plugin), `${batTxt}${ageTxt}`);
         }
         if (dev.stale_count > stale.length) html += `<div class="empty">…and ${dev.stale_count - stale.length} more.</div>`;
-        html += `<div class="note">Battery sensors that haven't reported recently — possibly a flat battery or a dropped mesh link. A rarely-triggered contact can show here legitimately, so cross-check the battery %. Mains devices are excluded (their silence is normal).</div></details>`;
+        html += `<div class="note">Battery sensors that have not reported lately: a flat battery, perhaps, or a lost radio link. A door or window that is seldom opened can be here with nothing wrong, so look at its battery too. Mains devices are left out, as their silence is normal.</div></details>`;
     }
 
     if (plugins.length) {
         // A crash and a choice are counted apart: the table calls a crash
-        // STOPPED, and the summary called both "disabled".
+        // stopped, and the summary called both "disabled".
         const census = [crashed ? `<span class="bad">${crashed} stopped</span>` : "",
                         disabled ? `<span class="warn">${disabled} disabled</span>` : ""].filter(Boolean).join(" · ");
-        html += `<details id="sh-census" style="margin-top:10px"><summary>Per-plugin census · ${plugins.length} plugins${census ? " · " + census : ""}</summary>
-            <table class="ptable" style="margin-top:8px">
+        html += `<details id="sh-census"><summary>Plugin by plugin · ${plugins.length} plugins${census ? " · " + census : ""}</summary>
+            <table class="ptable">
             <thead><tr><th>Plugin</th><th>Devices</th><th>Enabled</th><th>State</th></tr></thead><tbody>`;
         for (const p of plugins) {
-            const dotCls = p.running === true ? "on" : p.running === false ? "off" : "";
+            const dotCls = p.running === true ? "on" : p.running === false && p.pluginEnabled !== false ? "off" : "";
             const state  = p.running === true ? "running"
-                         : p.running === false ? (p.pluginEnabled === false ? "disabled" : "STOPPED")
+                         : p.running === false ? (p.pluginEnabled === false ? "disabled" : "stopped")
                          : "—";
             html += `<tr><td><span class="dot ${dotCls}"></span>${esc(p.name)}</td><td>${p.count}</td><td>${p.enabled}</td><td>${state}</td></tr>`;
         }
         html += `</tbody></table>
-            <div class="note">Green dot = plugin running. Red = not running: STOPPED means enabled but dead (a crash), disabled means switched off on purpose. Counts are devices owned by each plugin.</div></details>`;
+            <div class="note">Stopped, with a red dot, means that a plugin should be running and is not (a crash). Disabled, with a grey dot, means that it was switched off on purpose. The counts are of each plugin's own devices.</div></details>`;
     }
     html += `</section>`;
 
@@ -542,7 +530,6 @@ function paint(host, html) {
     }
 }
 </script>
-<script src="dashboards-icons.js"></script>
 <script src="a11y.js"></script>
 <script src="standalone-nav.js"></script>
 </body>

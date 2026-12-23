@@ -9,7 +9,7 @@
   "tools": [
     {
       "name": "get_status",
-      "description": "What the Dashboards plugin is running right now: version, the hub URL, where its configuration comes from, which room folders it is using and how many of them exist in Indigo, the camera pipeline state (including which cameras a page is showing, the only ones given a still every two seconds), the history backend and which optional companion scripts are present. Read-only. Call this first when asked anything about the dashboards.",
+      "description": "What the Dashboards plugin is running right now: version, the address of Home, where its configuration comes from, which room folders it is using and how many of them exist in Indigo, the camera pipeline state (including which cameras a page is showing, the only ones given a still every two seconds), the history backend and which optional companion scripts are present. Read-only. Call this first when asked anything about the dashboards.",
       "write": false,
       "timeout_seconds": 15,
       "inputSchema": {"type": "object", "properties": {}, "required": []}
@@ -48,7 +48,7 @@
     },
     {
       "name": "list_cameras",
-      "description": "The cameras the dashboards are configured with (host, name, vendor, stream, rooms), which of them make up the hub mosaic, the swap-out host, whether camera credentials are set, and whether go2rtc and the :8177 camera proxy (guest pages and WebRTC signalling) are running. Also says whether the saved camera list differs from the one currently streaming, which means a plugin restart is pending. Read-only. Never returns credentials.",
+      "description": "The cameras the dashboards are configured with (host, name, vendor, stream, rooms), which of them Home shows, the swap-out host, whether camera credentials are set, and whether go2rtc and the :8177 camera proxy (guest pages and WebRTC signalling) are running. Also says whether the saved camera list differs from the one currently streaming, which means a plugin restart is pending. Read-only. Never returns credentials.",
       "write": false,
       "timeout_seconds": 15,
       "inputSchema": {"type": "object", "properties": {}, "required": []}
@@ -67,14 +67,14 @@
           "stream": {"type": "string", "enum": ["sub2", "main"], "description": "Which of the make's standard streams to use: sub2 (the default, the smaller stream) or main. Ignored when rtsp is set."},
           "rtsp": {"type": "string", "description": "The camera's own RTSP address, e.g. rtsp://192.168.1.50:554/stream1. Needed for an \"other\" camera; for any other make it replaces the standard address, for a model that differs. It must point at the camera's host and must not carry a user name or password; the login comes from Configure on the Indigo Mac. Changing vendor without giving rtsp drops a previously typed address."},
           "rooms": {"type": "array", "items": {"type": "string"}, "description": "Room folder names whose room pages should show this camera. An empty list keeps the camera off every room page."},
-          "main": {"type": "boolean", "description": "true puts the camera in the hub's mosaic, false takes it out. Omit to leave that as it is."}
+          "main": {"type": "boolean", "description": "true shows the camera on Home, false takes it off. Omit to leave that as it is."}
         },
         "required": ["host"]
       }
     },
     {
       "name": "remove_camera",
-      "description": "Remove the camera with the given host from the configuration, and from the hub mosaic if it was in it. Saves dashboards_config.json through the same validation as the Settings page. The streaming pipeline drops it after the Dashboards plugin is restarted; the reply says whether a restart is needed.",
+      "description": "Remove the camera with the given host from the configuration, and from Home if it was shown there. Saves dashboards_config.json through the same validation as the Settings page. The streaming pipeline drops it after the Dashboards plugin is restarted; the reply says whether a restart is needed.",
       "write": true,
       "timeout_seconds": 30,
       "inputSchema": {

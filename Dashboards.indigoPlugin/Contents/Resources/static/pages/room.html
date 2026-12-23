@@ -5,546 +5,312 @@
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <meta name="indigo-page-name" content="Room">
     <meta name="indigo-page-icon" content="house.fill">
-    <meta name="indigo-page-description" content="Shared room template — Lights, Motion, Radiators, Windows">
+    <meta name="indigo-page-description" content="One room: its lights, sensors, radiators and windows">
     
     <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#5856d6">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
     <link rel="apple-touch-icon" sizes="167x167" href="/public/dashboards/apple-touch-icon-167.png">
     <link rel="apple-touch-icon" sizes="152x152" href="/public/dashboards/apple-touch-icon-152.png">
     <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
     <title>Room · Dashboards</title>
     <link rel="stylesheet" href="dashboards-theme.css">
+<link rel="stylesheet" href="dashboards-blocks.css">
     <link rel="stylesheet" href="dashboards-controls.css">
     <style>
-        
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: var(--font-ui);
-            background: var(--bg); color: var(--text);
-            padding: max(80px, calc(72px + env(safe-area-inset-top))) 0 max(32px, env(safe-area-inset-bottom));
-            min-height: 100vh; -webkit-overflow-scrolling: touch;
-        }
-        /* ── 3-column topbar ── */
-        .bottombar {
-            position: sticky; bottom: 0; z-index: 10;
-            background: var(--card-bg);
-            border-top: 1px solid var(--border);
-            box-shadow: 0 -1px 3px rgba(0,0,0,0.08);
-            padding: 8px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
-            padding-bottom: max(8px, env(safe-area-inset-bottom));
-            margin-top: 16px;
-        }
-        .bottombar-inner {
-            text-align: center;
-            max-width: 900px; margin: 0 auto;
-            font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums;
-            line-height: 1.4;
-        }
-        .container {
-            max-width: 900px; margin: 0 auto;
-            padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
-        }
+        body { font-family: var(--font-ui); background: var(--page); color: var(--text); min-height: 100vh; }
 
+        /* A section: its title, the one button for all of it, its tiles. */
         .section-header {
-            display: flex; align-items: center; justify-content: space-between;
-            gap: 12px; margin: 16px 4px 8px;
-        }
-        .section-title {
-            font-size: 13px; color: var(--text-secondary);
-            text-transform: uppercase; letter-spacing: 0.5px;
-        }
-        .section-action {
-            font-size: 12px; font-weight: 600;
-            color: var(--accent);
-            background: transparent;
-            border: 1px solid var(--accent);
-            border-radius: var(--r-pill);
-            padding: 5px 14px;
-            cursor: pointer;
-            min-height: 28px;
-            font-family: inherit;
-            transition: background .15s, color .15s;
-        }
-        .section-action:hover { background: rgba(88,86,214,0.10); }
-        .section-action.is-on  { background: var(--accent); color: var(--on-accent, #fff); }
-        .section-action:disabled { opacity: 0.5; cursor: default; }
-        .section-action.busy { opacity: 0.6; cursor: progress; }
-        @media (prefers-color-scheme: dark) {
-            .section-action:hover { background: rgba(125,122,255,0.18); }
-        }
-        .detail-row {
-            display: flex; justify-content: space-between; align-items: baseline;
-            gap: 12px;
-            padding: 8px 0;
-            border-bottom: 1px solid var(--border);
-            font-size: 13px;
-        }
-        .detail-row:last-child { border-bottom: none; }
-        .detail-key { color: var(--text-secondary); flex-shrink: 0; }
-        .detail-val { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; word-break: break-word; }
-        .detail-group-title {
-            font-size: 11px; color: var(--text-secondary);
-            text-transform: uppercase; letter-spacing: 0.5px;
-            margin: 12px 0 6px;
-        }
-        .raw-toggle {
-            background: transparent;
-            border: 1px solid var(--border);
-            color: var(--accent);
-            padding: 8px 14px;
-            border-radius: var(--r-md);
-            font-size: 13px; font-weight: 500;
-            cursor: pointer;
-            margin-top: 14px;
-            font-family: inherit;
-        }
-        .raw-toggle:hover { background: var(--bg); }
-        .raw-json {
-            max-height: 320px; overflow: auto;
-            background: var(--bg);
-            border: 1px solid var(--border);
-            border-radius: var(--r-sm);
-            padding: 10px 12px;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-            font-size: 11px; line-height: 1.45;
-            margin-top: 10px;
-            white-space: pre;
-        }
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-            gap: 12px;
-        }
-        .light-head {
-            display: flex; align-items: center; justify-content: space-between; gap: 8px;
-        }
-        .light-name { font-size: 15px; font-weight: 600; flex: 1; min-width: 0; }
-        .light-state { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
-        .light-state.heater-on { color: var(--amber); font-weight: 600; }
-
-        .brightness-row {
-            display: flex; align-items: center; gap: 10px;
-        }
-
-        /* State-driven door tile (v2.86.0). Same colour language as the hub's
-           garage favourite: red standing open, blue in travel, amber stuck,
-           quiet default when closed. A door that cannot be read stays quiet
-           and shows an em dash — an unknown door must never paint as a
-           confident "Closed". */
-        .door-state-open   { background: var(--bad);    border-color: var(--bad);    color: #fff; }
-        .door-state-opening,
-        .door-state-closing,
-        .door-state-moving { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
-        .door-state-stuck  { background: var(--warn);   border-color: var(--warn);   color: #fff; }
-        .door-state-open .light-name,   .door-state-open .light-state,
-        .door-state-opening .light-name, .door-state-opening .light-state,
-        .door-state-closing .light-name, .door-state-closing .light-state,
-        .door-state-moving .light-name,  .door-state-moving .light-state,
-        .door-state-stuck .light-name,   .door-state-stuck .light-state,
-        .door-state-open .door-label,   .door-state-open .door-status,
-        .door-state-opening .door-label, .door-state-opening .door-status,
-        .door-state-closing .door-label, .door-state-closing .door-status,
-        .door-state-moving .door-label,  .door-state-moving .door-status,
-        .door-state-stuck .door-label,   .door-state-stuck .door-status { color: #fff; }
-        .door-btn[disabled] { opacity: .55; cursor: default; }
-        .presets {
-            display: flex; gap: 6px; flex-wrap: wrap;
-            margin-top: 2px;
-        }
-        .preset-chip {
-            display: inline-flex; align-items: center; gap: 6px;
-            background: var(--bg); color: var(--text);
-            border: 1px solid var(--border);
-            border-radius: var(--r-pill);
-            padding: 5px 10px; font-size: 12px; font-weight: 500;
-            cursor: pointer; font-family: inherit;
-            min-height: 28px;
-            transition: background .15s, border-color .15s;
-        }
-        .preset-chip:hover { background: var(--card-bg); border-color: var(--accent); }
-        .preset-icon { font-size: 14px; }
-        .preset-swatch {
-            display: inline-block; width: 14px; height: 14px; border-radius: 50%;
-            border: 1px solid var(--border);
-        }
-        .preset-more { color: var(--accent); }
-
-        /* Modal */
-        .modal[hidden] { display: none !important; }
-        .modal {
-            position: fixed; inset: 0; z-index: 100;
-            display: flex; align-items: center; justify-content: center;
-            padding: 16px;
-        }
-        .modal-backdrop {
-            position: absolute; inset: 0;
-            background: rgba(0,0,0,0.5);
-            backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-        }
-        .modal-card {
-            position: relative; z-index: 1;
-            background: var(--card-bg); color: var(--text);
-            border-radius: var(--r-lg); box-shadow: 0 20px 60px rgba(0,0,0,0.35);
-            width: 100%; max-width: 380px;
-            display: flex; flex-direction: column;
-            overflow: hidden;
-        }
-        .modal-head {
-            display: flex; align-items: center; justify-content: space-between;
-            padding: 14px 16px;
-            border-bottom: 1px solid var(--border);
-        }
-        .modal-head h2 { margin: 0; font-size: 17px; font-weight: 600; }
-        .modal-close {
-            background: transparent; border: none; cursor: pointer;
-            font-size: 22px; line-height: 1; color: var(--text-secondary);
-            width: 32px; height: 32px; border-radius: var(--r-sm);
-            font-family: inherit;
-        }
-        .modal-close:hover { background: var(--bg); color: var(--text); }
-        .modal-body { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
-        .mode-tabs {
-            display: flex; gap: 6px;
-            background: var(--bg); border-radius: var(--r-md); padding: 4px;
-        }
-        .mode-tab {
-            flex: 1; background: transparent; border: none; cursor: pointer;
-            padding: 8px 12px; font-size: 14px; font-weight: 500;
-            color: var(--text-secondary); border-radius: var(--r-sm); font-family: inherit;
-            min-height: 36px;
-        }
-        .mode-tab.is-active {
-            background: var(--card-bg); color: var(--text);
-            box-shadow: 0 1px 2px rgba(0,0,0,0.08);
-        }
-        .modal-label {
-            display: flex; flex-direction: column; gap: 8px;
-            font-size: 13px; color: var(--text-secondary);
-        }
-        #ct-slider { width: 100%; height: 36px; }
-        .ct-display {
-            display: flex; justify-content: space-between; align-items: center;
-            font-size: 12px; color: var(--text-secondary);
-            font-variant-numeric: tabular-nums;
-        }
-        .ct-current { font-size: 16px; font-weight: 600; color: var(--text); }
-        #rgb-picker {
-            width: 100%; height: 56px; padding: 0; border: 1px solid var(--border);
-            border-radius: var(--r-md); background: var(--bg); cursor: pointer;
-        }
-        .rgb-preview {
-            display: flex; align-items: center; gap: 10px;
-            font-size: 13px; color: var(--text-secondary);
-        }
-        .rgb-preview-swatch {
-            width: 28px; height: 28px; border-radius: 50%;
-            border: 1px solid var(--border);
-        }
-        .modal-actions {
-            padding: 12px 16px;
-            border-top: 1px solid var(--border);
-            display: flex; gap: 10px; justify-content: flex-end;
-        }
-        .modal-btn {
-            padding: 8px 18px; border-radius: var(--r-md); cursor: pointer;
-            font-size: 14px; font-weight: 600; font-family: inherit;
-            min-height: 36px;
-            border: 1px solid var(--border);
-            background: var(--card-bg); color: var(--text);
-        }
-        .modal-btn:hover { background: var(--bg); }
-        .modal-btn-primary {
-            background: var(--accent); color: var(--on-accent, #fff); border-color: var(--accent);
-        }
-        .modal-btn-primary:hover { background: var(--accent); opacity: 0.9; }
-        .brightness-row .pct {
-            font-size: 12px; color: var(--text-secondary);
-            min-width: 36px; text-align: right; font-variant-numeric: tabular-nums;
-        }
-        input[type="range"].brightness {
-            flex: 1; height: 32px; -webkit-appearance: none; appearance: none;
-            background: linear-gradient(to right, var(--accent) 0%, var(--off-color) 0%);
-            border-radius: var(--r-lg); outline: none;
-        }
-        input[type="range"].brightness::-webkit-slider-thumb {
-            -webkit-appearance: none; appearance: none;
-            width: 26px; height: 26px; border-radius: 50%;
-            background: white; box-shadow: 0 1px 3px rgba(0,0,0,0.25);
-            cursor: pointer;
-        }
-
-        /* ── Motion cards ── */
-        /* Pulse-door action button (Garage Door etc.). Lifted unchanged from
-           garage.html so the visual stays identical. */
-        .door-btn {
-            width: 100%;
-            padding: 14px;
-            border-radius: var(--r-md);
-            border: none;
-            background: var(--accent); color: var(--on-accent, #fff);
-            font-size: 16px; font-weight: 600;
-            cursor: pointer; font-family: inherit;
-            min-height: 48px;
-            transition: opacity .15s, background .15s;
-        }
-        .door-btn:hover { opacity: 0.9; }
-        .door-btn:active { background: var(--accent); opacity: 0.7; }
-        .door-btn:disabled { opacity: 0.5; cursor: default; }
-
-        /* Camera tile for the optional per-room cam (e.g. Inside Garage on
-           the Garage page). 16:9 stills, click to open the main cameras page.
-           Sizing rule:
-             - On phones (~390px viewport): cells shrink to ~33% so 3 fit
-               across when a room has 3 cameras (e.g. Garden has Back Garden
-               + Patio + Back Door). For 2-cell rooms (camera + door) they
-               just take 50% each, which is plenty wide.
-             - On desktops: the 220px cap kicks in so cells stay at a
-               sensible size and the grid wraps as needed for more tiles.
-           `auto-fit` packs cells without leaving empty slots. */
-        .camera-grid { grid-template-columns: repeat(auto-fit, minmax(min(33%, 220px), 1fr)); }
-        /* Door-in-camera-grid: door tile renders inside the same grid as the
-           camera so they appear at the same width side-by-side. Height
-           matches the camera frame's 16:9 aspect for visual parity. */
-        .door-card-compact {
-            background: var(--card-bg); border-radius: var(--r-md); overflow: hidden;
-            box-shadow: var(--shadow);
-            display: flex; flex-direction: column;
-        }
-        .door-card-compact.is-open .door-status { color: var(--accent); font-weight: 600; }
-        .door-card-compact .door-status-frame {
-            aspect-ratio: 16 / 9; background: var(--card-bg);
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
-            gap: 6px; padding: 12px;
-        }
-        .door-card-compact .door-label  { font-size: 14px; color: var(--text-secondary); }
-        .door-card-compact .door-status { font-size: 28px; }
-        .door-card-compact .door-btn    { border-radius: 0; margin: 0; }
-        /* 3.54.1: two white layers hid the state colour here — the card's own
-           background (it comes after .door-state-* above, so it wins) and the
-           frame's on top of it — so an open, moving or stuck door drew white
-           words on white. The Garage tile, beside its cameras, never showed
-           "Open" or "Closing…". The colour goes on the frame itself. */
-        .door-card-compact.door-state-open    .door-status-frame { background: var(--bad); }
-        .door-card-compact.door-state-opening .door-status-frame,
-        .door-card-compact.door-state-closing .door-status-frame,
-        .door-card-compact.door-state-moving  .door-status-frame { background: var(--accent); }
-        .door-card-compact.door-state-stuck   .door-status-frame { background: var(--warn); }
-        .door-card-compact.door-state-open    .door-label,
-        .door-card-compact.door-state-opening .door-label,
-        .door-card-compact.door-state-closing .door-label,
-        .door-card-compact.door-state-moving  .door-label,
-        .door-card-compact.door-state-stuck   .door-label { color: rgba(255, 255, 255, .85); }
-        /* Dark mode's red, amber and blue are pale, so their words are dark (3.97.0). */
-        @media (prefers-color-scheme: dark) {
-            :is(.door-state-open, .door-state-stuck) :is(.light-name, .light-state, .door-label, .door-status) { color: #11151b; }
-            :is(.door-state-opening, .door-state-closing, .door-state-moving) :is(.light-name, .light-state, .door-label, .door-status) { color: var(--on-accent, #15142e); }
-            .door-card-compact:is(.door-state-open, .door-state-stuck) .door-label { color: rgba(17, 21, 27, .85); }
-            .door-card-compact:is(.door-state-opening, .door-state-closing, .door-state-moving) .door-label { color: var(--on-accent, #15142e); }
-        }
-
-        /* Read-only "Appliances" tile — live wattage + cycle state pill.
-           Visual style matches the motion-card to fit alongside in mobile
-           grids, but with a small pill in place of the dot. */
-        .appliance-card {
-            background: var(--card-bg); border-radius: var(--r-md);
-            padding: 14px 16px; box-shadow: var(--shadow);
-            display: flex; flex-direction: column; gap: 6px;
-        }
-        .appliance-head {
             display: flex; align-items: center; justify-content: space-between; gap: 12px;
+            min-height: 36px; margin: 20px 0 8px;
         }
-        .appliance-name { font-size: 15px; font-weight: 600; }
-        .appliance-pill {
-            font-size: 12px; padding: 3px 10px; border-radius: var(--r-pill);
-            background: var(--off-color); color: var(--text-secondary);
+        #cameras-section > .section-header,
+        #cameras-section:empty + #content > .section-header:first-child { margin-top: 0; }
+        .d-btn { font: inherit; color: inherit; cursor: pointer; }
+        .section-action { flex: none; }
+        .section-action.busy { background: var(--waiting); border-color: var(--waiting); color: var(--on-waiting); }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+
+        /* A tile: its name and state, the i, then the switch or the mark. The
+           words give way, so nothing on the right ever leaves the tile (F-117). */
+        .light-card { justify-content: center; }
+        .light-head, .motion-card, .env-card, .appliance-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .head-text, .motion-info, .env-info, .appliance-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+        .light-name, .motion-name, .env-name, .appliance-name { font-weight: 600; line-height: 1.3; }
+        .light-state, .motion-state, .env-meta, .appliance-meta, .appliance-health {
+            margin-top: 2px; font-size: var(--t-small); line-height: 1.385; color: var(--text-2); text-wrap: balance;
         }
-        .appliance-pill.running { background: var(--accent); color: var(--on-accent, #fff); }
-        .appliance-pill.ready   { background: #ff9f0a; color: #fff; }
-        /* A fridge or freezer with a problem (Appliance Monitor 1.15.0):
-           the house's warning chip, tinted with the words in the red. */
-        .appliance-pill.problem { background: rgba(255,59,48,.14); color: var(--bad); font-weight: 600; }
-        .appliance-health { font-size: 12px; color: var(--text-secondary); }
-        .appliance-meta {
-            display: flex; justify-content: space-between;
-            font-size: 12px; color: var(--text-secondary);
+        .light-state.heater-on { color: var(--warn); font-weight: 600; }
+        .info-btn { flex: none; font-size: var(--t-title); }
+
+        /* The brightness slider is the shared one, its lit part drawn to --v. */
+        .light-card .d-dimmer { padding: 0; }
+        .light-card .d-dimmer input { height: 32px; cursor: pointer; }
+        .brightness-row .pct { min-width: 38px; text-align: right; font-size: var(--t-small); color: var(--text-2); }
+        .light-card .d-presets { padding: 0; }
+        .d-presets .preset-chip { padding: 0 12px; font-size: var(--t-small); }
+        .preset-swatch { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--edge); }
+
+        /* Movement, windows, doors and leaks: words alone at rest, a dot before
+           them when there is something to say, and red for a window open or
+           water found. */
+        .motion-card.active .motion-state::before {
+            content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--accent);
         }
-        .appliance-watts { font-size: 13px; }
+        .motion-card.is-bad { background-color: var(--bad-tint); border-color: var(--bad-line); }
+        .motion-card.is-bad .motion-state { color: var(--bad); font-weight: 600; }
+        .motion-card.is-bad .motion-state::before { background: var(--bad); }
+
+        /* Temperature sensors, and the room's own temperature, which comes
+           first and is large, in the radiator tiles' four bands (3.86.0):
+           16 to 21 is the plain text colour. */
+        .env-temp { flex: none; font-size: var(--t-title); font-weight: 600; }
+        .room-air { gap: 14px; }
+        .room-air .env-temp { font-size: var(--t-figure); line-height: 1.214; font-variant-numeric: tabular-nums; }
+        .env-temp.t-cold { color: var(--accent-text); color: color-mix(in srgb, var(--accent-text) 80%, var(--text)); }
+        .env-temp.t-warm { color: var(--warn); color: color-mix(in srgb, var(--warn) 70%, var(--text)); }
+        .env-temp.t-hot  { color: var(--bad); color: color-mix(in srgb, var(--bad) 80%, var(--text)); }
+
+        /* Appliances: only looked at, so a word in place of a switch. */
+        .appliance-card { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+        .appliance-pill { flex: none; padding: 2px 10px; border-radius: var(--r-pill); background: var(--inset); color: var(--text-2); font-size: var(--t-small); }
+        .appliance-pill.running { background: var(--tint); color: var(--accent-text); }
+        .appliance-pill.ready   { background: var(--good-tint); color: var(--good); }
+        .appliance-pill.problem { background: var(--bad-tint); color: var(--bad); font-weight: 600; }
+        .appliance-meta { display: flex; flex-wrap: wrap; gap: 0 10px; }
+        .appliance-watts:empty { display: none; }
         .appliance-watts.live { color: var(--text); font-weight: 600; }
-        .camera-card {
-            background: var(--card-bg); border-radius: var(--r-md); overflow: hidden;
-            box-shadow: var(--shadow); cursor: pointer;
-            display: flex; flex-direction: column;
-        }
+
+        /* The room's cameras, a tap away from the Cameras page, and its door:
+           as many across as leaves each 220 px. */
+        .camera-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+        .camera-card { overflow: hidden; cursor: pointer; }
         /* 3.46.0: the card takes keyboard focus; show where it is. overflow is
            hidden, so the ring sits inside the edge rather than outside it. */
         .camera-card:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
-        .camera-frame {
-            position: relative; background: #000; aspect-ratio: 16 / 9; overflow: hidden;
-        }
-        .camera-frame img {
-            width: 100%; height: 100%; object-fit: cover; display: block;
-            pointer-events: none;
-        }
+        .camera-frame { position: relative; background: var(--picture-bg); aspect-ratio: 16 / 9; overflow: hidden; }
+        .camera-frame img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
         .camera-frame.no-picture::after {
             content: "No picture"; position: absolute; inset: 0; display: flex;
-            align-items: center; justify-content: center; color: #aaa; font-size: 13px;
+            align-items: center; justify-content: center; color: var(--picture-text); font-size: var(--t-small);
         }
 
-        .motion-card {
-            background: var(--card-bg); border-radius: var(--r-md); padding: 14px 16px;
-            box-shadow: var(--shadow);
-            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        /* State-driven door tile (v2.86.0): pale red standing open, pale blue in
+           travel, amber when it is stuck, quiet when shut. A door that cannot be
+           read stays quiet and says so: an unknown door must never look like a
+           confident "Closed". :root, or the card's own white would hide it. */
+        :root .door-state-open    { background: var(--bad-tint);  border-color: var(--bad-line); }
+        :root :is(.door-state-opening, .door-state-closing, .door-state-moving) { background: var(--tint); border-color: var(--tint-line); }
+        :root .door-state-stuck   { background: var(--warn-tint); border-color: var(--warn-line); }
+        .door-state-open    :is(.light-name, .light-state, .door-label, .door-status) { color: var(--bad); }
+        .door-state-stuck   :is(.light-name, .light-state, .door-label, .door-status) { color: var(--warn); }
+        :is(.door-state-opening, .door-state-closing, .door-state-moving) :is(.light-name, .light-state, .door-label, .door-status) { color: var(--accent-text); }
+        .door-btn {
+            min-height: 44px; padding: 0 16px; border: 1px solid var(--edge); border-radius: var(--r-control);
+            background: var(--card); color: var(--text); font: 600 var(--t-body) var(--font-ui); cursor: pointer;
         }
-        .motion-card.active { border-left: 3px solid var(--warn); }
-        .motion-info { flex: 1; min-width: 0; }
-        .motion-name { font-size: 14px; font-weight: 600; }
-        .motion-state { font-size: 12px; color: var(--text-secondary); margin-top: 2px; font-variant-numeric: tabular-nums; }
-        /* Environment sensor tile — continuous values (temperature + humidity). */
-        .env-card {
-            background: var(--card-bg); border-radius: var(--r-md); padding: 14px 16px;
-            box-shadow: var(--shadow);
+        .door-btn[disabled] { border-color: var(--line); color: var(--text-2); cursor: default; }
+        /* Beside a camera: as tall as the picture, the button under its words.
+           The colour is on the frame itself (3.54.1): the card's own white hid
+           it, so an open or moving door drew pale words on white. */
+        .door-slot { display: flex; }
+        .door-card-compact { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+        .door-card-compact .door-status-frame {
+            flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 12px;
         }
-        .env-info { min-width: 0; }
-        .env-name { font-size: 14px; font-weight: 600; }
-        .env-readouts {
-            margin-top: 4px;
-            font-size: 14px;
-            font-variant-numeric: tabular-nums;
-            color: var(--text);
-            display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px;
+        .door-card-compact .door-label  { color: var(--text-2); }
+        .door-card-compact .door-status { font-size: var(--t-figure); font-weight: 600; line-height: 1.214; }
+        .door-card-compact .door-btn    { margin-top: 10px; }
+        .door-card-compact.door-state-open    .door-status-frame { background: var(--bad-tint); }
+        .door-card-compact.door-state-opening .door-status-frame,
+        .door-card-compact.door-state-closing .door-status-frame,
+        .door-card-compact.door-state-moving  .door-status-frame { background: var(--tint); }
+        .door-card-compact.door-state-stuck   .door-status-frame { background: var(--warn-tint); }
+
+        /* A press that did not work: pale, and in words. A button has no room
+           for them, so they stand beside "All on", and over the whole of a
+           door's tile. No fade: every tile is drawn anew with each reading,
+           and would blink. */
+        .container .dsh-act-veil { animation: none; }
+        .container .dsh-act-timeout .dsh-act-veil { background: var(--warn-tint); color: var(--warn); }
+        .container .dsh-act-error .dsh-act-veil { background: var(--bad-tint); color: var(--bad); }
+        .section-header .section-action .dsh-act-veil {
+            inset: 0 calc(100% + 10px) 0 auto; width: max-content; max-width: calc(100vw - 230px); padding: 0;
+            text-align: right; background: none; color: var(--bad);
         }
-        .env-temp { font-size: 22px; font-weight: 700; color: var(--accent); }
-        .env-humidity { color: var(--text-secondary); }
-        .env-sep { color: var(--text-secondary); }
-        .env-meta { color: var(--text-secondary); font-size: 12px; margin-left: 4px; }
-        .room-temp-from { display: block; margin: 4px 0 0; }
-        /* 3.86.0: the room temperature in the radiator tiles' four bands;
-           16 to 21 is the plain text colour, as on those tiles. */
-        .room-air .env-temp { color: var(--text); }
-        .room-air .env-temp.t-cold { color: #007aff; color: color-mix(in srgb, #007aff 80%, var(--text)); }
-        .room-air .env-temp.t-warm { color: var(--warn); color: color-mix(in srgb, var(--warn) 70%, var(--text)); }
-        .room-air .env-temp.t-hot  { color: var(--bad); color: color-mix(in srgb, var(--bad) 80%, var(--text)); }
-        .motion-dot {
-            width: 14px; height: 14px; border-radius: 50%;
-            background: var(--off-color);
-            flex-shrink: 0;
+        :is(.door-card-compact, .is-door) { position: relative; }
+        :is(.door-card-compact, .is-door) :is(.dsh-act-error, .dsh-act-timeout) { position: static; }
+        :is(.door-card-compact, .is-door) :is(.dsh-act-error, .dsh-act-timeout) .dsh-act-veil { border-radius: var(--r-card); }
+
+        /* Radiators: the i is at the right, as on every other tile. */
+        .zone .name-row { flex: 1; justify-content: space-between; }
+
+        @media (min-width: 700px) {
+            /* The colour lamp is two tiles wide and two deep, so that its small
+               neighbours stay small; the room's temperature is two wide. */
+            .grid > .is-colour { grid-row: span 2; }
+            .grid > .room-air { grid-column: span 2; }
         }
-        .motion-card.active .motion-dot {
-            background: var(--warn);
-            box-shadow: 0 0 0 4px rgba(255,149,0,0.18);
-            animation: motion-pulse 1.6s ease-in-out infinite;
+        @media (max-width: 1199px) {
+            /* four pictures stand two by two until they fit in one row */
+            .camera-grid[data-cams="4"]:not(:has(.door-slot)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
-        @keyframes motion-pulse {
-            0%, 100% { opacity: 1; }
-            50%      { opacity: 0.55; }
+        @media (max-width: 699px), (pointer: coarse) {
+            /* the button is 44 px under a finger, and keeps clear of the card */
+            .section-header.has-action { min-height: 44px; margin-top: 12px; }
+        }
+        @media (max-width: 699px) {
+            /* A phone: one card to a section, a row across it for each device. */
+            .grid:not(.camera-grid) {
+                grid-template-columns: minmax(0, 1fr); gap: 0; overflow: hidden;
+                background: var(--card); border: 1px solid var(--card-line); border-radius: var(--r-card);
+                box-shadow: var(--card-lift); -webkit-backdrop-filter: var(--card-blur); backdrop-filter: var(--card-blur);
+            }
+            .grid:not(.camera-grid) > * {
+                grid-column: auto; min-height: 60px; padding: 10px 16px; border: 0; border-radius: 0; box-shadow: none;
+                -webkit-backdrop-filter: none; backdrop-filter: none;
+            }
+            .grid:not(.camera-grid) > * + * { border-top: 1px solid var(--line); }
+            .grid:not(.camera-grid) > :not(.is-bad, [class*="door-state-"]) { background: none; }
+            .d-presets .preset-icon { display: none; }   /* the three then stand on one line */
+        }
+        @media (max-width: 807px) {
+            /* pictures stand two across, and of one, three or five the first
+               takes the width; the door is a row under them */
+            .camera-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .camera-grid:is([data-cams="1"], [data-cams="3"], [data-cams="5"]) > :first-child, .door-slot { grid-column: 1 / -1; }
+            .door-card-compact .door-status-frame { display: grid; grid-template-columns: minmax(0, 1fr) auto; justify-items: start; gap: 0 12px; padding: 12px 16px; }
+            .door-card-compact .door-status { font-size: var(--t-title); }
+            .door-card-compact .door-btn { grid-column: 2; grid-row: 1 / span 2; margin: 0; align-self: center; }
         }
 
-        .loading { text-align: center; padding: 60px 20px; color: var(--text-secondary); }
-        .spinner {
-            width: 24px; height: 24px; border: 3px solid var(--off-color);
-            border-top-color: var(--accent); border-radius: 50%;
-            animation: spin 0.8s linear infinite; margin: 0 auto 12px;
+        /* The details of a device, and a lamp's colour: the browser's own
+           dialog, which keeps the keyboard inside it (F-119). */
+        .sheet {
+            width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 32px); margin: auto; overflow: hidden;
+            border: 1px solid var(--card-line); border-radius: var(--r-card); background: var(--card); color: var(--text);
+            -webkit-backdrop-filter: var(--card-blur); backdrop-filter: var(--card-blur);
         }
-        @keyframes spin { to { transform: rotate(360deg); } }
+        .sheet::backdrop { background: var(--scrim); }
+        .sheet[open] { display: flex; flex-direction: column; }
+        .modal-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 20px; border-bottom: 1px solid var(--line); }
+        .modal-head h2 { font-size: var(--t-title); overflow-wrap: anywhere; }
+        .modal-close { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: var(--r-control); background: none; color: var(--text-2); cursor: pointer; }
+        .modal-close:hover { background: var(--inset); }
+        .modal-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px; display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
+        .modal-actions { flex: none; display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); }
+        .modal-ok { font-weight: 600; }
+        .detail-group-title { margin: 16px 0 2px; }
+        .detail-group-title:first-child { margin-top: 0; }
+        .detail-val { overflow-wrap: anywhere; }
+        .sheet .d-kv > :first-child { flex: none; }
+        .raw-toggle { align-self: flex-start; }
+        .raw-json {
+            flex: none; max-height: 320px; overflow: auto; padding: 10px 12px; border-radius: var(--r-control); background: var(--inset);
+            font: 400 var(--t-small)/1.45 var(--font-mono); white-space: pre;
+        }
+        .modal-label { display: flex; flex-direction: column; gap: 6px; color: var(--text-2); font-size: var(--t-small); }
+        .mode-tabs button { flex: 1; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+        .modal-label.d-dimmer { padding: 0; align-items: stretch; }
+        .ct-display, .rgb-preview { display: flex; align-items: center; gap: 10px; color: var(--text-2); font-size: var(--t-small); }
+        .ct-display { justify-content: space-between; }
+        .ct-current { color: var(--text); font-size: var(--t-body); font-weight: 600; }
+        #rgb-picker { width: 100%; height: 56px; border: 1px solid var(--edge); border-radius: var(--r-control); background: none; cursor: pointer; }
+        .rgb-preview { margin-top: 10px; }
+        .rgb-preview-swatch { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--edge); }
 
-    /* The bottom line turns amber with the top bar when readings stop (review 16-12-2026). */
-    .bottombar [data-live].stale { color: var(--warn); font-weight: 600; }
+        /* before the first reading, and when there is nothing to show */
+        .room-note p + p, .room-note nav { margin-top: 10px; }
+        .room-note nav { flex-wrap: wrap; margin-inline: 0; padding: 0; }
+        .room-note a { color: inherit; text-decoration: none; }
     </style>
-    <link rel="stylesheet" href="dashboards-chrome.css">
+<link rel="stylesheet" href="dashboards-chrome.css">
+<link rel="stylesheet" href="dashboards-bridge.css">
 </head>
-<body>
-    <!-- Colour picker modal — shared by the chip "More…" and the card-body tap. -->
-    <div id="color-modal" class="modal" hidden>
-        <div class="modal-backdrop" onclick="closeColorPicker()"></div>
-        <div class="modal-card" role="dialog" aria-labelledby="color-modal-title">
-            <header class="modal-head">
-                <h2 id="color-modal-title">Colour Lamp</h2>
-                <button class="modal-close" aria-label="Close" onclick="closeColorPicker()">×</button>
-            </header>
-            <div class="modal-body">
-                <div class="mode-tabs">
-                    <button class="mode-tab" id="tab-white" onclick="setMode('white')">White</button>
-                    <button class="mode-tab" id="tab-color" onclick="setMode('color')">Colour</button>
-                </div>
-                <div id="white-panel" class="mode-panel">
-                    <label class="modal-label">
-                        Temperature
-                        <input type="range" id="ct-slider" min="2200" max="6500" step="100" oninput="onCtInput()">
-                    </label>
-                    <div class="ct-display">
-                        <span>2200K · warm</span>
-                        <span class="ct-current" id="ct-value">3000K</span>
-                        <span>6500K · cool</span>
-                    </div>
-                </div>
-                <div id="color-panel" class="mode-panel" hidden>
-                    <label class="modal-label">
-                        Pick a colour
-                        <input type="color" id="rgb-picker" oninput="onRgbInput()">
-                    </label>
-                    <div class="rgb-preview">
-                        <span class="rgb-preview-swatch" id="rgb-swatch"></span>
-                        <span id="rgb-hex">#ffffff</span>
-                    </div>
+<body class="dn-narrow">
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
+    <!-- A lamp's colour: opened by More colours, or by a tap on the lamp's tile. -->
+    <dialog id="color-modal" class="sheet" aria-labelledby="color-modal-title" onclose="_sheetClosed()" onclick="if(event.target===this)closeColorPicker()">
+        <div class="modal-head">
+            <h2 id="color-modal-title">Colour lamp</h2>
+            <button class="modal-close" aria-label="Close" onclick="closeColorPicker()"><span data-icon="cross"></span></button>
+        </div>
+        <div class="modal-body">
+            <div class="d-choice mode-tabs">
+                <button id="tab-white" onclick="setMode('white')">White</button>
+                <button id="tab-color" onclick="setMode('color')">Colour</button>
+            </div>
+            <div id="white-panel">
+                <label class="modal-label d-dimmer">
+                    How warm the white is
+                    <input type="range" id="ct-slider" min="2200" max="6500" step="100" oninput="onCtInput()">
+                </label>
+                <div class="ct-display">
+                    <span>Warm, 2200K</span>
+                    <span class="ct-current" id="ct-value">3000K</span>
+                    <span>Cool, 6500K</span>
                 </div>
             </div>
-            <footer class="modal-actions">
-                <button class="modal-btn" onclick="closeColorPicker()">Cancel</button>
-                <button class="modal-btn modal-btn-primary" onclick="applyColorSelection()">Apply</button>
-            </footer>
-        </div>
-    </div>
-
-    <!-- Device details modal — opened from the ⓘ button on any tile. -->
-    <div id="details-modal" class="modal" hidden>
-        <div class="modal-backdrop" onclick="closeDeviceDetails()"></div>
-        <div class="modal-card" role="dialog" aria-labelledby="details-modal-title">
-            <header class="modal-head">
-                <h2 id="details-modal-title">Device</h2>
-                <button class="modal-close" aria-label="Close" onclick="closeDeviceDetails()">×</button>
-            </header>
-            <div class="modal-body">
-                <div id="details-curated"></div>
-                <button class="raw-toggle" onclick="toggleRawDetails()" id="raw-toggle-btn">Show raw JSON</button>
-                <pre class="raw-json" id="details-raw" hidden></pre>
+            <div id="color-panel" hidden>
+                <label class="modal-label">
+                    Pick a colour
+                    <input type="color" id="rgb-picker" oninput="onRgbInput()">
+                </label>
+                <div class="rgb-preview">
+                    <span class="rgb-preview-swatch" id="rgb-swatch"></span>
+                    <span id="rgb-hex">#ffffff</span>
+                </div>
             </div>
-            <footer class="modal-actions">
-                <button class="modal-btn" onclick="closeDeviceDetails()">Close</button>
-            </footer>
         </div>
-    </div>
+        <div class="modal-actions">
+            <button class="d-btn" onclick="closeColorPicker()">Cancel</button>
+            <button class="d-btn modal-ok" onclick="applyColorSelection()">Apply</button>
+        </div>
+    </dialog>
 
-    <header class="topbar">
-        <div class="hdr-left">
-            <a class="nav-btn" href="index.html">&larr; Home</a>
+    <!-- The details of one device: opened by the i on its tile. -->
+    <dialog id="details-modal" class="sheet" aria-labelledby="details-modal-title" onclose="_sheetClosed()" onclick="if(event.target===this)closeDeviceDetails()">
+        <div class="modal-head">
+            <h2 id="details-modal-title">Device</h2>
+            <button class="modal-close" aria-label="Close" onclick="closeDeviceDetails()"><span data-icon="cross"></span></button>
         </div>
-        <div class="hdr-center">
-            <h1>Room</h1>
-            <span class="topbar-status" data-live>Updated <span id="ts">—</span> <span class="live-cadence">· Next refresh <span id="cdwn">—</span>s</span></span>
+        <div class="modal-body">
+            <div id="details-curated"></div>
+            <button class="d-btn raw-toggle" onclick="toggleRawDetails()" id="raw-toggle-btn">Show the full record</button>
+            <pre class="raw-json" id="details-raw" hidden></pre>
         </div>
-        <div class="hdr-right">
-            <button class="nav-btn" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Back to top">↑ Top</button>
-        </div>
-    </header>
+    </dialog>
+
+<header class="topbar">
+    <div class="hdr-left"><a class="dn-back" href="menu.html?g=rooms"><span data-icon="back"></span>Rooms</a></div>
+    <div class="hdr-center">
+        <h1>Room</h1>
+        <span class="topbar-status" data-live></span>
+    </div>
+    <div class="hdr-right"></div>
+</header>
     <div class="container">
         <!-- Cameras render ONCE into this sibling so the 5s device-state poll
              (which wholesale-replaces #content) does not restart their
              picture timers every cycle. -->
         <div id="cameras-section"></div>
         <div id="content">
-            <div class="loading"><div class="spinner"></div><p>Connecting…</p></div>
+            <div class="card room-note"><p>Reading the room…</p></div>
         </div>
     </div>
 
-    <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
     <script src="dashboards-auth.js"></script>
     <script src="dashboards-ui.js"></script>
     <script src="dashboards-gate.js"></script>
@@ -556,41 +322,16 @@
     <script src="nightcheck-view.js"></script>   <!-- 3.106.1: the opening rule a door sensor is read by -->
     <script src="floorplan-view.js"></script>   <!-- 3.84.0: the room temperature, chosen as the floor plan chooses it -->
     <script>
-    // ── Refresh status: drives Updated / Next refresh in both top + bottom bar.
+    // Each good poll is marked. The frame says when (dashboards-nav.js), and
+    // says so across the page when the readings stop.
     const POLL_INTERVAL_MS = 3000;
+    const ROOMS_RETRY_MS = 10000;   // how long the room list may take, and how long until it is asked again
     let _lastUpdate = 0;
-    function _pad(n) { return String(n).padStart(2, "0"); }
-    // The top bar says when the page has stopped updating (3.73.6): with no
-    // good poll for 15 seconds it turns amber and says so, where it used to
-    // sit at "Next refresh 0s" over states that were no longer being read.
     const _liveness = DashUI.liveness({ staleAfterMs: 15000 });
     function markRefreshed() {
         _lastUpdate = Date.now();
         _liveness.mark();
-        tickRefreshStatus();
     }
-    function tickRefreshStatus() {
-        let tsStr = "—";
-        if (_lastUpdate) {
-            const d = new Date(_lastUpdate);
-            tsStr = _pad(d.getHours()) + ":" + _pad(d.getMinutes()) + ":" + _pad(d.getSeconds());
-        }
-        const elapsedS = _lastUpdate ? (Date.now() - _lastUpdate) / 1000 : 0;
-        const cdwn = Math.max(0, Math.round((POLL_INTERVAL_MS / 1000) - elapsedS));
-        for (const id of ["ts", "ts-bot"]) {
-            const el = document.getElementById(id);
-            if (el) el.textContent = tsStr;
-        }
-        for (const id of ["cdwn", "cdwn-bot"]) {
-            const el = document.getElementById(id);
-            if (el) el.textContent = String(cdwn);
-        }
-    }
-    // "Updated" is stamped by observeAll's onOk hook — every SUCCESSFUL
-    // poll, changed or not — never by a blind timer that keeps counting
-    // through a total outage (the v2.67.0 cameras lesson).
-    // Tick the display every second so the countdown actually counts down.
-    setInterval(tickRefreshStatus, 1000);
 
     // ── Shared room template ───────────────────────────────────
     // Which room this page is showing is decided by the ?room= URL parameter
@@ -599,7 +340,6 @@
     // first render() call.
     const ROOM_NAME    = new URLSearchParams(location.search).get("room") || "";
     let   LIGHT_IDS    = new Set();
-    const SECTION_BUSY = new Set();   // All On / All Off keys with commands in flight
     let   MOTION_IDS   = new Set();
     let   RADIATOR_IDS = new Set();
     let   WINDOW_IDS   = new Set();
@@ -660,13 +400,19 @@
     // Fetch the rooms.json (same-origin, written by the plugin) and populate
     // the device-ID Sets for the current room before the first render() call.
     async function _initRoomFromConfig() {
-        const r = await fetch("rooms.json?t=" + Date.now(), { cache: "no-store" });
-        if (!r.ok) throw new Error("rooms.json " + r.status);
-        const cfg = await r.json();
-        let room = ROOM_NAME;
-        if (!cfg.rooms[room]) {
-            room = Object.keys(cfg.rooms).sort()[0];
-        }
+        const stop = new AbortController();
+        const late = setTimeout(() => stop.abort(), ROOMS_RETRY_MS);
+        let cfg;
+        try {
+            const r = await fetch("rooms.json?t=" + Date.now(), { cache: "no-store", signal: stop.signal });
+            if (!r.ok) throw new Error("rooms.json " + r.status);
+            cfg = await r.json();
+        } finally { clearTimeout(late); }
+        const names = Object.keys(cfg.rooms).sort();
+        // A room that is not there is said, with the rooms that are: a link to
+        // a renamed room used to open another room's live switches (F-114).
+        if (ROOM_NAME && !cfg.rooms[ROOM_NAME]) { _noSuchRoom(names); return null; }
+        const room = ROOM_NAME || names[0];
         const r0 = cfg.rooms[room] || {};
         ROOM_DEF = r0;
         // Every section normalised — a room entry missing (say) `lights`
@@ -700,9 +446,7 @@
         // (ApplianceMonitor virtual for idle/running cycle state) }. Pair
         // lookup happens at render time against the live device list.
         ROOM_APPLIANCES = Array.isArray(r0.appliances) ? r0.appliances : [];
-        document.title = `${room} · Dashboards`;
-        const h1 = document.querySelector(".topbar h1");
-        if (h1) h1.textContent = room;
+        nameThePage(room);
         window.__ROOM_NAME = room;
         // Render the cameras (and any pulse-door tiles) ONCE into the same
         // grid — cameras have no device-state dependence so the 5s render()
@@ -712,6 +456,22 @@
         renderRoomCameras();
         _bootRoomStills();
         return room;
+    }
+
+    function nameThePage(room) {
+        document.title = `${room} · Dashboards`;
+        const h1 = document.querySelector(".topbar h1");
+        if (h1) h1.textContent = room;
+    }
+
+    // One card of words in place of the tiles: no room list yet, no such room,
+    // or a room with nothing in it.
+    function roomNote(html) { return `<div class="card room-note">${html}</div>`; }
+    function _noSuchRoom(names) {
+        document.getElementById("content").innerHTML = roomNote(
+            `<p>There is no room called ${escapeHtml(ROOM_NAME)}. It may have been renamed. The rooms are:</p>
+             <nav class="d-switcher" aria-label="Rooms">${names.map(n =>
+                `<a href="room.html?room=${encodeURIComponent(n)}">${escapeHtml(n)}</a>`).join("")}</nav>`);
     }
 
     // Indigo's REST API requires setHeatSetpoint `value` to be an integer
@@ -726,6 +486,7 @@
     }
 
     async function start() {
+        if (ROOM_NAME) nameThePage(ROOM_NAME);   // the address says which, before the room list does
         indigo = new IndigoAPI();
         DashTile.bind(indigo);
         // Rooms held by hand, and until when, for the radiator tiles (3.72.0). The
@@ -744,15 +505,19 @@
         indigo.onAuthFailure(auth.fail);
         // Load rooms.json BEFORE we start polling devices — otherwise the
         // first render() runs with empty Sets and shows an empty page until
-        // the second poll arrives.
-        try {
-            await _initRoomFromConfig();
-        } catch (e) {
-            document.getElementById("content").innerHTML =
-                `<div class="loading"><p style="color:var(--bad)">
-                Could not load rooms.json — is the Dashboards plugin running?<br>
-                <small>${String(e)}</small></p></div>`;
-            return;
+        // the second poll arrives. A page opened while the plugin restarts
+        // keeps trying, as the Floor plan does (F-111): one opened from the
+        // Home Screen has no reload button.
+        for (;;) {
+            try {
+                if (!await _initRoomFromConfig()) return;
+                break;
+            } catch (e) {
+                console.warn("room list", e);
+                document.getElementById("content").innerHTML =
+                    roomNote("<p>Cannot reach the house yet. Trying again every ten seconds.</p>");
+                await new Promise(r => setTimeout(r, ROOMS_RETRY_MS));
+            }
         }
         // Load the device capability catalog (non-blocking) — controlFor uses it
         // to pick the right control per device; falls back to live class inference
@@ -767,8 +532,19 @@
                 Capabilities.load("catalog.json");
             }
         } catch (e) { console.warn("capabilities load failed", e); }
-        indigo.observeAll(d => render(d), POLL_INTERVAL_MS, undefined, () => { auth.ok(); markRefreshed(); });
+        indigo.observeAll(d => render(d), POLL_INTERVAL_MS, noReadingYet, () => { auth.ok(); markRefreshed(); });
     }
+
+    // The readings do not come and nothing has ever been drawn: say so, where
+    // "Reading the room…" would wait for ever. observeAll goes on asking.
+    function noReadingYet(err) {
+        if (window.__lastDevices || (err && err.fromCache)) return;
+        document.getElementById("content").innerHTML =
+            roomNote("<p>Cannot reach the house yet. Trying again.</p>");
+    }
+
+    // The i of a details button: the set's own icon, once it has one.
+    function infoMark() { return (window.DashIcons && DashIcons.svg("info")) || "&#9432;"; }
 
     function formatWhen(iso) { return DashUI.ago(iso); }   // v3.28.0: one wording, rounding down
 
@@ -778,20 +554,26 @@
         // only calls render on CHANGE, so DashAction's own timer is the backstop
         // for the elapsed counter and the timeout.
         try { DashAction.tick(devices); } catch (e) { console.warn("action watch", e); }
-        const lights    = devices.filter(d => LIGHT_IDS.has(d.id)).sort(bySection("lights"));
-        const tv        = devices.filter(d => TV_IDS.has(d.id)).sort(bySection("tv"));
-        const plugs     = devices.filter(d => PLUG_IDS.has(d.id)).sort(bySection("plugs"));
-        const fire      = devices.filter(d => FIRE_IDS.has(d.id)).sort(bySection("fire"));
-        const switches  = devices.filter(d => SWITCH_IDS.has(d.id)).sort(bySection("switches"));
-        const motion    = devices.filter(d => MOTION_IDS.has(d.id)).sort(bySection("motion"));
-        const radiators = devices.filter(d => RADIATOR_IDS.has(d.id)).sort(bySection("radiators"));
-        const windows   = devices.filter(d => WINDOW_IDS.has(d.id)).sort(bySection("windows"));
-        const sensors   = devices.filter(d => SENSOR_IDS.has(d.id)).sort(bySection("sensors"));
+        // A device switched off in Indigo was turned off on purpose, as a
+        // retired camera's sensors are, so it has no tile (F-123). The Floor
+        // plan leaves it out too.
+        const pick = (ids, section) => devices.filter(d => ids.has(d.id) && d.enabled !== false).sort(bySection(section));
+        const lights    = pick(LIGHT_IDS, "lights");
+        const tv        = pick(TV_IDS, "tv");
+        const plugs     = pick(PLUG_IDS, "plugs");
+        const fire      = pick(FIRE_IDS, "fire");
+        const switches  = pick(SWITCH_IDS, "switches");
+        const sensing   = pick(MOTION_IDS, "motion");
+        // A leak sensor does not see movement: it has a heading of its own (F-121).
+        const leaks     = sensing.filter(d => _motionWording(d).on === "Wet");
+        const motion    = sensing.filter(d => !leaks.includes(d));
+        const radiators = pick(RADIATOR_IDS, "radiators");
+        const windows   = pick(WINDOW_IDS, "windows");
+        const sensors   = pick(SENSOR_IDS, "sensors");
 
         // A frozen device (disabled, in error, not answering) decides nothing.
         const tvLive    = tv.filter(decides);
         const tvOnCount = tvLive.filter(d => DashTile.isOn(d.onState)).length;
-        const tvAllOn   = tvLive.length > 0 && tvOnCount === tvLive.length;
 
         let html = "";
 
@@ -820,7 +602,7 @@
             if (doorSlots.length) {
                 doorSlots.forEach((slot, i) => {
                     const door = ROOM_DOORS[i];
-                    if (door) slot.innerHTML = renderDoorTile(door, devices, true);
+                    if (door) DashUI.draw(slot, renderDoorTile(door, devices, true));
                 });
             } else {
                 html += renderSectionHeader(ROOM_DOORS.length > 1 ? "Doors" : "Door");
@@ -839,10 +621,10 @@
             // press that would have turned it off was never on offer.
             const readable    = others.filter(d => !OPEN_LOOP_IDS.has(d.id) && decides(d));
             const allOthersOn = readable.length > 0 && readable.every(d => DashTile.isOn(d.onState));
-            const lbl = allOthersOn ? "All Off" : "All On";
+            const lbl = allOthersOn ? "All off" : "All on";
             html += renderSectionHeader(
                 "Lights",
-                `<button class="section-action${allOthersOn ? ' is-on' : ''}${SECTION_BUSY.has("room:lights") ? ' busy' : ''}" data-dsh-act-key="room:lights" onclick="toggleLights()">${lbl}</button>`
+                `<button class="section-action d-btn" data-dsh-act-key="room:lights" onclick="toggleLights()">${lbl}</button>`
             );
             html += '<div class="grid">' + lights.map(renderLight).join("") + '</div>';
         }
@@ -851,11 +633,10 @@
             // Label states what the CLICK does: toggleTv turns everything OFF
             // whenever anything is on (partial included), else everything on.
             const someOn = tvOnCount > 0;
-            const lbl = someOn ? "All Off" : "All On";
-            const cls = tvAllOn ? "is-on" : "";
+            const lbl = someOn ? "All off" : "All on";
             html += renderSectionHeader(
                 "TV",
-                `<button class="section-action ${cls}${SECTION_BUSY.has("room:tv") ? ' busy' : ''}" data-dsh-act-key="room:tv" onclick="toggleTv()">${lbl}</button>`
+                `<button class="section-action d-btn" data-dsh-act-key="room:tv" onclick="toggleTv()">${lbl}</button>`
             );
             html += '<div class="grid">' + tv.map(renderLight).join("") + '</div>';
         }
@@ -865,7 +646,7 @@
         // NO bulk All On/Off — blanket-switching sockets is riskier than
         // lights (a freezer or router could be on one).
         if (plugs.length) {
-            html += renderSectionHeader(plugs.length > 1 ? "Plugs & Sockets" : "Plug");
+            html += renderSectionHeader(plugs.length > 1 ? "Plugs and sockets" : "Plug");
             html += '<div class="grid">' + plugs.map(renderLight).join("") + '</div>';
         }
 
@@ -890,11 +671,16 @@
         }
 
         if (motion.length) {
-            html += renderSectionHeader("Motion");
+            html += renderSectionHeader("Movement");
             // d => renderMotion(d), never renderMotion itself: Array.map hands the
             // INDEX on as the second argument, which renderMotion takes as its
             // wording, so every motion tile after the first had no state word.
             html += '<div class="grid">' + motion.map(d => renderMotion(d)).join("") + '</div>';
+        }
+
+        if (leaks.length) {
+            html += renderSectionHeader("Leaks");
+            html += '<div class="grid">' + leaks.map(d => renderMotion(d)).join("") + '</div>';
         }
 
         // Sensors get a row of their own only in a room with no window or
@@ -906,7 +692,7 @@
 
         if (radiators.length) {
             html += renderSectionHeader("Heating");
-            html += '<div class="grid">' + radiators.map(d => DashTile.zone.render(d, { name: _stripRoomPrefix(d.name).replace(/ Radiator$/, ""), info: true })).join("") + '</div>';
+            html += '<div class="grid">' + radiators.map(d => DashTile.zone.render(d, { name: _stripRoomPrefix(d.name).replace(/ Radiator$/, " radiator"), info: true })).join("") + '</div>';
         }
 
         // Appliances: read-only paired tiles for things like the washing
@@ -926,44 +712,29 @@
         // suppressed only when the room has no contacts at all.
         html += renderWindowsRow(windows, sensors);
 
+        if (!html && !document.querySelector("#cameras-section > *")) {
+            html = roomNote("<p>There is nothing to show in this room yet.</p>"
+                + "<p>You can choose its devices on the Settings page, under Rooms.</p>");
+        }
+
         // A full rebuild severs a brightness slider mid-drag — skip this
         // render and let the next poll repaint after release (v2.95.3).
         if (window._sliderDragging) return;
-        // Keep keyboard focus across the rebuild: a 3 s poll replacing the
-        // content threw a keyboard or VoiceOver user back to the top.
-        const content = document.getElementById("content");
-        const was = document.activeElement;
-        const fsel = (was && was !== content && content.contains(was)) ? focusSelector(was) : null;
-        content.innerHTML = html;
-        if (fsel) {
-            const again = content.querySelector(fsel);
-            if (again && typeof again.focus === "function") {
-                try { again.focus({ preventScroll: true }); } catch (_) { again.focus(); }
-            }
-        }
+        DashUI.draw(document.getElementById("content"), html);
         // Repaint any in-flight door takeover onto the buttons just rebuilt —
         // a door watch outlives many of these 3 s renders.
         DashAction.repaint();
     }
 
-    // A selector that finds "the same control" in rebuilt markup: its tag,
-    // its first class, and the id attribute that names its device or action.
-    function focusSelector(el) {
-        if (!el || !el.getAttribute) return null;
-        for (const a of ["data-id", "data-details-id", "data-dsh-act-key"]) {
-            const v = el.getAttribute(a);
-            if (v != null && /^[\w:.-]+$/.test(v)) {
-                const tag = String(el.tagName || "").toLowerCase();
-                const c = (el.classList && el.classList[0]) ? "." + el.classList[0] : "";
-                const t = (tag === "input" && /^\w+$/.test(el.type || "")) ? `[type="${el.type}"]` : "";
-                return `${tag}${c}${t}[${a}="${v}"]`;
-            }
-        }
-        return null;
+    function renderSectionHeader(title, actionHtml) {
+        return `<div class="section-header${actionHtml ? " has-action" : ""}"><h2 class="section-title">${escapeHtml(title)}</h2>${actionHtml || ""}</div>`;
     }
 
-    function renderSectionHeader(title, actionHtml) {
-        return `<div class="section-header"><span class="section-title">${escapeHtml(title)}</span>${actionHtml || ""}</div>`;
+    // Why a device cannot be read, in the heating tile's own words.
+    function whyWords(why) {
+        return why === "disabled" ? "Disabled in Indigo"
+             : why === "error" ? "The device reports an error"
+             : why.charAt(0).toUpperCase() + why.slice(1);
     }
 
     function renderLight(d) {
@@ -978,76 +749,70 @@
         const isDimmer = cap ? (cap.control === "dimmer" || cap.control === "color")
                              : /Dimmer/.test(d.class || "");
         // A disabled or errored device's state is frozen, not live:
-        // show a dash and the reason, and take the controls away — Indigo
-        // ignores a press on a disabled device, and a working-looking switch
-        // said nothing about why.
+        // give the reason, and take the controls away — Indigo ignores a
+        // press on a disabled device, and a working-looking switch said
+        // nothing about why.
         const why      = DashTile.unknownReason(d);
         const onState  = !why && DashTile.isOn(d.onState);
         const bri      = d.brightness != null ? parseInt(d.brightness) : (onState ? 100 : 0);
-        const fillPct  = isDimmer ? bri : (onState ? 100 : 0);
-        const sliderBg = `linear-gradient(to right, var(--accent) ${fillPct}%, var(--off-color) ${fillPct}%)`;
         // The catalog knows which relays meter — surface live watts on those
-        // (e.g. Shelly PM plugs) instead of a bare "On · relay".
+        // (e.g. Shelly PM plugs) instead of a bare "On".
         const watts     = (d.states && d.states.powerWatts != null) ? Math.round(parseFloat(d.states.powerWatts)) : null;
         const showPower = !!cap && cap.annotations.indexOf("power") >= 0 && watts != null && !isNaN(watts);
         // Keyed on what the DEVICE publishes, not on which section it sits in:
         // the living room fire is configured into Lights (so "All Off" reaches
         // it), not into the Fire section, and a FIRE_IDS test never matched it.
         const fireLine = fireSubtitle(d);
-        const subtitle = why ? `— · ${why}` : fireLine ? fireLine.text : isDimmer
-            ? (onState ? `${bri}% · dimmer` : "Off · dimmer")
-            : (onState ? (showPower ? `On · ${watts} W` : "On · relay") : "Off · relay");
+        const subtitle = why ? whyWords(why) : fireLine ? fireLine.text : !onState ? "Off"
+            : isDimmer ? `On at ${bri}%` : showPower ? `On, using ${watts} W` : "On";
         const stateCls = fireLine && fireLine.heater ? " heater-on" : "";
 
         const sliderHtml = isDimmer && !why ? `
-            <div class="brightness-row" onclick="event.stopPropagation()">
+            <div class="d-dimmer brightness-row" onclick="event.stopPropagation()">
                 <input type="range" class="brightness" min="0" max="100"
                        aria-label="${escapeHtml(prettyLightName(d.name))} brightness"
                        onpointerdown="window._sliderDragging = true"
                        onpointerup="window._sliderDragging = false"
                        onpointercancel="window._sliderDragging = false"
                        value="${bri}" data-id="${d.id}"
-                       style="${sliderBg.replace(/"/g,'&quot;')}"
+                       style="--v:${bri}%"
                        oninput="DashTile.slide(this)"
                        onchange="DashTile.slideCommit(this)">
                 <span class="pct" id="pct-${d.id}">${bri}%</span>
             </div>` : "";
 
-        // Colour-capable lamps get preset chips and a card-level click handler
-        // that opens the full colour picker modal. Detection is by capability
-        // flags, NOT by hardcoded device ID — so any new colour lamp gets
-        // these controls automatically.
+        // Colour-capable lamps get preset chips, and a tap on the tile opens
+        // the colour picker. Detection is by capability flags, NOT by hardcoded
+        // device ID — so any new colour lamp gets these controls automatically.
+        // The tile is not itself a button to a screen reader, which would hide
+        // the controls inside it (F-120): More colours is.
         const isColourLamp = !why && lightSupportsColour(d);
         const currentColour = colorSwatchCss(d);
         const chipsHtml = isColourLamp ? `
-            <div class="presets" onclick="event.stopPropagation()">
+            <div class="d-presets presets" onclick="event.stopPropagation()">
                 ${Object.entries(COLOUR_PRESETS).map(([key, p]) => `
-                    <button class="preset-chip" onclick="applyPreset('${key}', ${d.id})">
+                    <button class="preset-chip d-btn" onclick="applyPreset('${key}', ${d.id})">
                         <span class="preset-icon" data-icon="${escapeHtml(p.icon || "")}"></span>${escapeHtml(p.label)}
                     </button>`).join("")}
-                <button class="preset-chip preset-more" onclick="openColorPicker(${d.id})">
-                    <span class="preset-swatch" style="background:${currentColour}"></span>More…
+                <button class="preset-more preset-chip d-btn" data-id="${d.id}" onclick="openColorPicker(${d.id})">
+                    <span class="preset-swatch" style="background:${currentColour}"></span>More colours
                 </button>
             </div>` : "";
 
-        const cardAttrs = isColourLamp
-            ? `role="button" tabindex="0" onclick="openColorPicker(${d.id})" onkeydown="if(event.target!==this)return;if(event.key==='Enter'||event.key===' '){event.preventDefault();openColorPicker(${d.id})}"`
-            : "";
+        const cardAttrs = isColourLamp ? `onclick="openColorPicker(${d.id})"` : "";
 
         return `
             <div class="light-card ${onState ? 'on' : ''} ${isColourLamp ? 'is-colour' : ''}${why ? ' unknown' : ''}" data-dsh-act-key="device:${d.id}" ${cardAttrs}>
                 <div class="light-head">
                     <div class="head-text">
-                        <div class="name-row">
-                            <div class="light-name">${escapeHtml(prettyLightName(d.name))}</div>
-                            <button class="info-btn" aria-label="Details for ${escapeHtml(prettyLightName(d.name))}" data-details-id="${d.id}"
-                                    onclick="event.stopPropagation(); openDeviceDetails(${d.id})">&#9432;</button>
-                        </div>
+                        <div class="light-name">${escapeHtml(prettyLightName(d.name))}</div>
                         <div class="light-state${stateCls}">${escapeHtml(subtitle)}</div>
                     </div>
+                    <button class="info-btn" aria-label="Details for ${escapeHtml(prettyLightName(d.name))}" data-details-id="${d.id}"
+                            onclick="event.stopPropagation(); openDeviceDetails(${d.id})">${infoMark()}</button>
                     <label class="toggle" onclick="event.stopPropagation()">
                         <input type="checkbox" data-id="${d.id}" aria-label="${escapeHtml(prettyLightName(d.name))}" ${onState ? 'checked' : ''}
-                               ${why ? `disabled aria-disabled="true" title="${why === "disabled" ? "Disabled in Indigo" : why === "error" ? "The device reports an error" : "The device is not answering"}"` : ""}
+                               ${why ? `disabled aria-disabled="true" title="${whyWords(why)}"` : ""}
                                onchange="DashTile.toggle(this)">
                         <span class="slider"></span>
                     </label>
@@ -1076,15 +841,15 @@
         if (status.indexOf("Waiting for on") === 0)  return { text: "Turning on…",  heater: false };
         if (status.indexOf("Waiting for off") === 0) return { text: "Turning off…", heater: false };
         if (status.indexOf("Did not turn") === 0) {
-            return { text: `Did not respond · ${measured === "on" ? "still on" : "still off"}`, heater: heavy };
+            return { text: `Did not respond, ${measured === "on" ? "still on" : "still off"}`, heater: heavy };
         }
         if (measured === "on") {
-            return heavy ? { text: `Heater on · ${watts}`, heater: true }
-                         : { text: `Flame only · ${watts}`, heater: false };
+            return heavy ? { text: `Heater on, using ${watts}`, heater: true }
+                         : { text: `Flame only, using ${watts}`, heater: false };
         }
         if (measured === "off") return { text: "Off", heater: false };
         // "unknown": the plug cannot be read, so all we have is the last code sent.
-        return { text: DashTile.isOn(d.onState) ? "On · not confirmed" : "Off · not confirmed", heater: false };
+        return { text: DashTile.isOn(d.onState) ? "On, not confirmed" : "Off, not confirmed", heater: false };
     }
 
     function colorSwatchCss(d) {
@@ -1125,7 +890,9 @@
 
     // Pick the right on/off wording for a state-only sensor tile based on
     // what the device is. Water/leak → Wet/Dry; a contact sensor → Open/Closed;
-    // everything else → Motion/Clear (presence sensors, generic z2mSensors etc.).
+    // a presence sensor, or a camera that has seen a person or a car → Movement/
+    // No movement. Anything else a room has been given, such as a doorbell or a
+    // smoke alarm, sees no movement: Set off/Clear.
     // The floor plan's own rule (FloorPlanView.sensorKind), so the page and
     // the plan agree: a name saying door is not enough, as "Front Door
     // Motion" and the camera's "Front Door Person" see movement (review
@@ -1138,17 +905,21 @@
                : (ncv ? ncv.isOpening(d) : DashTile.isContact(d)) ? "open" : "move");
         if (kind === "wet")  return { on: "Wet",  off: "Dry"    };
         if (kind === "open") return { on: "Open", off: "Closed" };
-        return { on: "Motion", off: "Clear" };
+        if (/\bdoorbell( (press(ed)?|button|ring))?$/i.test(d.name || "")) return { on: "Pressed", off: "Not pressed" };
+        return /motion|movement|presence|occupancy|\bpir\b|person|people|human|vehicle|\bcar\b|animal|\bpet\b/i
+                .test((d.name || "") + " " + (d.deviceTypeId || ""))
+            ? { on: "Movement", off: "No movement" } : { on: "Set off", off: "Clear" };
     }
 
     // The age a sensor tile shows. Indigo's lastChanged moves on ANY state
     // write (a battery or link report, a bridge-wide refresh), so a window
     // closed for days read "Closed · 3m ago". A device that says when it was
-    // last heard (Zigbee2MQTT's lastSeen) shows that instead, and says "heard".
+    // last heard (Zigbee2MQTT's lastSeen) shows that instead, and says "heard";
+    // for any other, "updated" is all that time means.
     function tileAge(d) {
         const seen = (d.states || {}).lastSeen;
         if (seen && isFinite(DashUI.serverTime(seen))) return "heard " + formatWhen(seen);
-        return formatWhen(d.lastChanged);
+        return "updated " + formatWhen(d.lastChanged);
     }
 
     // Three-valued (v2.95.3): true, false, or UNKNOWN. A window contact that
@@ -1156,34 +927,30 @@
     // stopped used to paint a confident "Closed" — the None == False trap.
     function renderMotion(d, wording) {
         const on = DashTile.state(d.onState);
-        const why = DashTile.unknownReason(d) || (on === null ? "no reading" : "");
+        const why = DashTile.unknownReason(d, _lastUpdate) || (on === null ? "no reading" : "");
         const active = !why && on === true;
         const w = wording || _motionWording(d);
         // An open window or door says for how long (3.74.0), from the
         // plugin's own record of when it opened; plain "Open" when the
         // plugin did not see it open.
         const openMs = (active && w.on === "Open" && DashUI.openFor) ? DashUI.openFor(d.id) : null;
-        const stateTxt = why ? `— · ${why}`
+        const stateTxt = why ? whyWords(why)
             : (active ? (openMs != null ? `Open for ${DashUI.ago(openMs, { words: true })}` : w.on) : w.off);
+        // Open, or wet, wants a look: pale red. Movement is only on.
+        const bad = active && (w.on === "Open" || w.on === "Wet");
         return `
-            <div class="motion-card ${active ? 'active' : ''}${why ? ' unknown' : ''}">
+            <div class="motion-card ${active ? 'active' : ''}${bad ? ' is-bad' : ''}${why ? ' unknown' : ''}">
                 <div class="motion-info">
-                    <div class="name-row">
-                        <div class="motion-name">${escapeHtml(prettyMotionName(d.name))}</div>
-                        <button class="info-btn" aria-label="Details for ${escapeHtml(prettyMotionName(d.name))}" data-details-id="${d.id}"
-                                onclick="event.stopPropagation(); openDeviceDetails(${d.id})">&#9432;</button>
-                    </div>
-                    <div class="motion-state">
-                        ${escapeHtml(stateTxt)} · ${escapeHtml(tileAge(d))}
-                    </div>
+                    <div class="motion-name">${escapeHtml(prettyMotionName(d.name))}</div>
+                    <div class="motion-state">${escapeHtml(stateTxt)}, ${escapeHtml(tileAge(d))}</div>
                 </div>
-                <div class="motion-dot"></div>
+                <button class="info-btn" aria-label="Details for ${escapeHtml(prettyMotionName(d.name))}" data-details-id="${d.id}"
+                        onclick="event.stopPropagation(); openDeviceDetails(${d.id})">${infoMark()}</button>
             </div>`;
     }
 
     // Continuous-value environment sensor — temperature + humidity (+ battery
-    // if reported). Different shape from the binary motion tile; uses a small
-    // two-line read-out with the values prominently shown.
+    // if reported): the reading stands where the other tiles have their mark.
     // The windows and doors row. A room's temperature and humidity sensors
     // sit on the same row, after the contacts (3.73.2, CliveS: "put the temp
     // and humidity sensor on the same line as the window sensor"). With no
@@ -1193,7 +960,7 @@
         const shared = sensors.length > 0;
         // The SECTION decides the wording, not the device name — a PIR
         // called "Back Door Motion" read Open/Closed in the motion list.
-        return renderSectionHeader(shared ? "Windows, Doors & Sensors" : "Windows & Doors")
+        return renderSectionHeader(shared ? "Windows, doors and sensors" : "Windows and doors")
             + '<div class="grid">'
             + windows.map(d => renderMotion(d, { on: "Open", off: "Closed" })).join("")
             + (shared ? sensors.map(renderEnvSensor).join("") : "")
@@ -1213,7 +980,7 @@
         const byId = {};
         devices.forEach(d => { byId[d.id] = d; });
         const cfgNow = window.INDIGO_CONFIG || {};
-        const rt = FloorPlanView.roomTemp(ROOM_DEF, byId, { notRoomTemp: cfgNow.notRoomTemp || [], room: window.__ROOM_NAME || ROOM_NAME });
+        const rt = FloorPlanView.roomTemp(ROOM_DEF, byId, { notRoomTemp: cfgNow.notRoomTemp || [], room: window.__ROOM_NAME || ROOM_NAME, now: _lastUpdate || undefined });
         if (!rt) return "";
         // Two or more radiator valves are shown each by itself (3.85.0): they
         // sit in different places, as the Hall's by the bedrooms and the kitchen.
@@ -1222,27 +989,24 @@
             // other, never left out so the other stands for the room.
             return renderSectionHeader("Temperature") + '<div class="grid">' + rt.parts.map(p => `
             <div class="env-card room-air${p.temp == null ? " unknown" : ""}">
+                ${p.temp == null ? "" : `<div class="env-temp ${FloorPlanView.tempBand(p.temp)}">${DashUI.deg(p.temp)}°C</div>`}
                 <div class="env-info">
-                    <div class="name-row"><div class="env-name">${escapeHtml(p.name)} radiator</div></div>
-                    <div class="env-readouts">
-                        ${p.temp == null ? `<span class="env-meta">— · not reading</span>`
-                          : `<span class="env-temp ${FloorPlanView.tempBand(p.temp)}">${DashUI.deg(p.temp)}°C</span>${p.heating ? `<span class="env-sep">·</span><span class="env-meta">heating</span>` : ""}`}
-                    </div>
-                    <div class="env-meta room-temp-from">from its valve, which often reads a degree or so low</div>
+                    <div class="env-name">${escapeHtml(p.name)} radiator${p.heating ? ", heating" : ""}</div>
+                    <div class="env-meta room-temp-from">${p.temp == null ? "Not reading" : "From its valve, which often reads a degree or so low"}</div>
                 </div>
             </div>`).join("") + '</div>';
         }
         if (rt.temp == null) return "";
-        const hum = rt.humidity != null ? `<span class="env-sep">·</span><span class="env-humidity">${rt.humidity}% humidity</span>` : "";
-        const heat = rt.heating ? `<span class="env-sep">·</span><span class="env-meta">heating</span>` : "";
+        // The figure, then what goes with it: no divider to be left behind
+        // when a line is full (F-122).
+        const beside = [rt.humidity != null ? `${rt.humidity}% humidity` : "", rt.heating ? "heating" : ""].filter(Boolean).join(", ");
+        const from = FloorPlanView.roomTempSource(rt);
         return renderSectionHeader("Temperature") + `
             <div class="grid"><div class="env-card room-air">
+                <div class="env-temp ${FloorPlanView.tempBand(rt.temp)}">${DashUI.deg(rt.temp)}°C</div>
                 <div class="env-info">
-                    <div class="name-row"><div class="env-name">Room</div></div>
-                    <div class="env-readouts">
-                        <span class="env-temp ${FloorPlanView.tempBand(rt.temp)}">${DashUI.deg(rt.temp)}°C</span>${hum}${heat}
-                    </div>
-                    <div class="env-meta room-temp-from">${escapeHtml(FloorPlanView.roomTempSource(rt))}</div>
+                    ${beside ? `<div class="env-humidity">${beside.charAt(0).toUpperCase() + beside.slice(1)}</div>` : ""}
+                    <div class="env-meta room-temp-from">${escapeHtml(from.charAt(0).toUpperCase() + from.slice(1))}</div>
                     ${rt.staleSensors ? `<div class="env-meta room-temp-stale">${rt.staleSensors === 1 ? "A temperature sensor here has" : "Temperature sensors here have"} not been heard from for over 3 hours, so ${rt.staleSensors === 1 ? "it is" : "they are"} left out.</div>` : ""}
                 </div>
             </div></div>`;
@@ -1255,35 +1019,31 @@
         const batt = batteryPercent(s);
         const volt = parseFloat(s.voltage);
         const humStr  = isFinite(hum)  ? `${hum.toFixed(0)}%`   : null;
-        const battStr = batt != null && batt < 100 ? `· ${I("battery")} ${batt}%` : "";
+        const battStr = batt != null && batt < 100 ? `battery ${batt}%` : null;
         // Primary read-out: temperature for an environment sensor, or voltage
         // for a voltage-only monitor (e.g. a Shelly UNI ADC watching a 12 V
         // car battery — it reports `voltage` / `voltage.ui` and no temp+humidity).
         let primaryStr = "—";
-        const why = DashTile.unknownReason(d);
+        // Frozen, not current: a disabled sensor used to show a weeks-old
+        // temperature as though it were today's.
+        const why = DashTile.unknownReason(d, _lastUpdate);
         if (why) {
-            // Frozen, not current: a disabled sensor used to show a
-            // weeks-old temperature as though it were today's.
-            primaryStr = `— · ${why}`;
+            primaryStr = "";
         } else if (isFinite(temp)) {
             primaryStr = `${DashUI.deg(temp)}°C`;
         } else if (isFinite(volt)) {
             primaryStr = s["voltage.ui"] || `${volt.toFixed(2)} V`;
         }
+        const line = why ? whyWords(why) : [humStr ? `${humStr} humidity` : "", battStr].filter(Boolean).join(", ");
         return `
             <div class="env-card${why ? ' unknown' : ''}">
                 <div class="env-info">
-                    <div class="name-row">
-                        <div class="env-name">${escapeHtml(prettyMotionName(d.name))}</div>
-                        <button class="info-btn" aria-label="Details for ${escapeHtml(prettyMotionName(d.name))}" data-details-id="${d.id}"
-                                onclick="event.stopPropagation(); openDeviceDetails(${d.id})">&#9432;</button>
-                    </div>
-                    <div class="env-readouts">
-                        <span class="env-temp">${escapeHtml(primaryStr)}</span>
-                        ${humStr && !why ? `<span class="env-sep">·</span><span class="env-humidity">${humStr} humidity</span>` : ""}
-                        ${battStr && !why ? `<span class="env-meta">${battStr}</span>` : ""}
-                    </div>
+                    <div class="env-name">${escapeHtml(prettyMotionName(d.name))}</div>
+                    ${line ? `<div class="env-meta">${escapeHtml(line.charAt(0).toUpperCase() + line.slice(1))}</div>` : ""}
                 </div>
+                <button class="info-btn" aria-label="Details for ${escapeHtml(prettyMotionName(d.name))}" data-details-id="${d.id}"
+                        onclick="event.stopPropagation(); openDeviceDetails(${d.id})">${infoMark()}</button>
+                ${primaryStr ? `<div class="env-temp">${escapeHtml(primaryStr)}</div>` : ""}
             </div>`;
     }
 
@@ -1326,7 +1086,7 @@
                          "workingHarder"].includes(health);
         let pillCls = "", pillTxt = "—";
         if (why) {
-            pillTxt = `— · ${why}`;
+            pillTxt = whyWords(why);
         } else if (health) {
             pillCls = problem ? "problem" : "";
             pillTxt = (cst.status || health).toString();
@@ -1367,7 +1127,7 @@
         if (isFinite(lastPk)  && lastPk  > 0) lastParts.push(`peak ${lastPk.toFixed(0)} W`);
         if (isFinite(lastKwh) && lastKwh > 0) lastParts.push(`${lastKwh.toFixed(2)} kWh`);
         if (lastPence > 0) lastParts.push(lastPence < 100 ? `${lastPence}p` : `£${(lastPence / 100).toFixed(2)}`);
-        const lastLine = lastParts.length ? `Last cycle · ${lastParts.join(" · ")}` : "";
+        const lastLine = lastParts.length ? `Last cycle: ${lastParts.join(", ")}` : "";
 
         // A fridge says whether its compressor is running beside the watts.
         const runWords = health && !why && !meterFault
@@ -1427,9 +1187,9 @@
         const pat = _roomStillThumb ? _roomStills.thumbPattern : _roomStills.imagePattern;
         return DashUI.stillUrl(pat, host);
     }
-    function _roomNoPicture(img) {
+    function _roomNoPicture(img, none = true) {
         const frame = img && img.closest(".camera-frame");
-        if (frame) frame.classList.add("no-picture");
+        if (frame) frame.classList.toggle("no-picture", none);
     }
     function _startRoomStill(img) {
         if (!img || img.dataset.polling === "1") return;
@@ -1444,9 +1204,12 @@
         const swap = (first) => {
             if ((document.hidden && !first) || !img.isConnected || _roomStillIdle) return;
             const url = _roomStillSrc(host);
-            DashUI.refreshStill(img, url).catch(e => {
+            DashUI.refreshStill(img, url).then(came => {
+                if (came === true) _roomNoPicture(img, false);
+            }).catch(e => {
                 // No thumbnail on this server (404): the full picture for the page.
-                if (e && e.status === 404 && _roomStillThumb) { _roomStillThumb = false; swap(first); }
+                if (e && e.status === 404 && _roomStillThumb) { _roomStillThumb = false; swap(first); return; }
+                if (!img.naturalWidth) _roomNoPicture(img);
             });
         };
         const link = _roomLink();
@@ -1472,6 +1235,9 @@
         }
         _roomStills = DashUI.cameraStills ? await DashUI.cameraStills() : null;
         _roomStillsAsked = true;
+        // Not told where the pictures are, as while the plugin restarts: ask
+        // again in a minute, as Home and Cameras do (F-115).
+        if (!_roomStills) setTimeout(_bootRoomStills, 60000);
         _roomStillTimers.forEach(clearInterval);
         _roomStillTimers.length = 0;
         document.querySelectorAll("#cameras-section .camera-frame img").forEach(img => {
@@ -1513,12 +1279,12 @@
             .join("");
         const header = hasCam && hasDoor
             ? (ROOM_CAMERAS.length > 1 || ROOM_DOORS.length > 1
-                    ? "Cameras & Doors" : "Camera & Door")
+                    ? "Cameras and doors" : "Camera and door")
             : hasCam
                 ? "Camera" + (ROOM_CAMERAS.length > 1 ? "s" : "")
                 : "Door"   + (ROOM_DOORS.length   > 1 ? "s" : "");
         camEl.innerHTML = renderSectionHeader(header) +
-            '<div class="grid camera-grid">' + cells + '</div>';
+            `<div class="grid camera-grid" data-cams="${ROOM_CAMERAS.length}">${cells}</div>`;
         _roomStillTimers.forEach(clearInterval);
         _roomStillTimers.length = 0;
         camEl.querySelectorAll(".camera-frame img").forEach(_startRoomStill);
@@ -1588,15 +1354,16 @@
         // read "Closed, Press to Open" from whatever the device last said.
         const why = DashTile.unknownReason(d);
         const raw = (!why && d && d.states) ? d.states[door.state || "doorState"] : undefined;
-        let t = { key: "unknown", label: why ? why.charAt(0).toUpperCase() + why.slice(1) : "—", intent: null };
+        let t = { key: "unknown", label: why ? why.charAt(0).toUpperCase() + why.slice(1) : "No reading", intent: null };
         // One memory of each door's last settled state, shared with the hub
         // (v3.41.0), so "moving" can be named Opening… or Closing….
         const dirRaw = (d && d.states) ? d.states[door.directionState || "direction"] : undefined;
         if (!why && window.DashAction && DashAction.doorTileRemembered) t = DashAction.doorTileRemembered(did, raw, dirRaw);
+        if (t.label === "—") t = { key: t.key, label: "No reading", intent: null };
 
         const label  = door.label || (d && d.name) || "Door";
-        const action = t.intent === "open"  ? "Press to Open"
-                     : t.intent === "close" ? "Press to Close"
+        const action = t.intent === "open"  ? "Press to open"
+                     : t.intent === "close" ? "Press to close"
                      :                        t.label;
         const actId  = t.intent === "open" ? Number(door.openAction || 0)
                      : t.intent === "close" ? Number(door.closeAction || 0)
@@ -1617,21 +1384,19 @@
                     <div class="door-status-frame">
                         <div class="door-label">${escapeHtml(label)}</div>
                         <div class="door-status">${escapeHtml(t.label)}</div>
+                        ${btn}
                     </div>
-                    ${btn}
                 </div>`;
         }
         return `
-            <div class="light-card is-colour door-state-${t.key}">
+            <div class="light-card is-door door-state-${t.key}">
                 <div class="light-head">
                     <div class="head-text">
-                        <div class="name-row">
-                            <div class="light-name">${escapeHtml(label)}</div>
-                        </div>
+                        <div class="light-name">${escapeHtml(label)}</div>
                         <div class="light-state">${escapeHtml(t.label)}</div>
                     </div>
+                    ${btn}
                 </div>
-                ${btn}
             </div>`;
     }
 
@@ -1665,9 +1430,9 @@
             status = isOpen ? "Open" : "Closed";
         }
         const isOpen = (status === "Open");
-        const action = status === "Closed" ? "Press to Open"
-                     : status === "Open"   ? "Press to Close"
-                     :                       "Press to Activate";
+        const action = status === "Closed" ? "Press to open"
+                     : status === "Open"   ? "Press to close"
+                     :                       "Press to open or close";
         // Drop relays that no longer exist. A retired device left in the config
         // fails its turnOff, which pulseDoor reads as a relay stuck ENERGISED —
         // so a stale id cries wolf on every single press and buries the warning
@@ -1684,30 +1449,28 @@
         const pulse     = parseInt(door.pulseMs || 1500, 10);
         const label     = door.label || "Door";
 
-        // Compact form: lives next to a camera in #cameras-section. Uses
-        // 16:9 aspect ratio so its height matches the adjacent camera tile.
+        // Compact form: lives next to a camera in #cameras-section, as tall as
+        // the picture beside it. Open is pale red, as on every other door tile.
         if (compact) {
             return `
-                <div class="door-card-compact ${isOpen ? 'is-open' : ''}">
+                <div class="door-card-compact ${isOpen ? 'door-state-open' : ''}">
                     <div class="door-status-frame">
                         <div class="door-label">${escapeHtml(label)}</div>
                         <div class="door-status">${escapeHtml(status)}</div>
+                        ${_doorBtn(relayJson, pulse, action, door, status)}
                     </div>
-                    ${_doorBtn(relayJson, pulse, action, door, status)}
                 </div>`;
         }
         // Full-width form: rendered in #content when the room has no camera.
         return `
-            <div class="light-card is-colour ${isOpen ? 'on' : ''}">
+            <div class="light-card is-door ${isOpen ? 'door-state-open' : ''}">
                 <div class="light-head">
                     <div class="head-text">
-                        <div class="name-row">
-                            <div class="light-name">${escapeHtml(label)}</div>
-                        </div>
+                        <div class="light-name">${escapeHtml(label)}</div>
                         <div class="light-state">${escapeHtml(status)}</div>
                     </div>
+                    ${_doorBtn(relayJson, pulse, action, door, status)}
                 </div>
-                ${_doorBtn(relayJson, pulse, action, door, status)}
             </div>`;
     }
 
@@ -1817,38 +1580,49 @@
             .replace(/ Sensor$/i, "");
     }
 
-    // ── Device details modal ─────────────────────────────────
+    // ── the two dialogs ──────────────────────────────────────
+    // The browser's own dialog box keeps the keyboard inside it (F-119). The
+    // tiles are redrawn behind it, so on closing the same control is found
+    // again and given the place back.
+    let _openedFrom = null;
+    function _openSheet(id) {
+        _openedFrom = DashUI.placeOf(document.getElementById("content"), document.activeElement);
+        document.getElementById(id).showModal();
+    }
+    function _sheetClosed() {
+        const el = _openedFrom && _openedFrom();
+        _openedFrom = null;
+        if (el) el.focus({ preventScroll: true });
+    }
+
+    // ── Device details ───────────────────────────────────────
     function openDeviceDetails(deviceId) {
         const dev = (window.__lastDevices || []).find(d => d.id === deviceId);
         if (!dev) return;
         document.getElementById("details-modal-title").textContent = dev.name || "Device";
         document.getElementById("details-curated").innerHTML = renderCuratedDetails(dev);
-        document.getElementById("details-raw").textContent = JSON.stringify(dev, null, 2);
+        document.getElementById("details-raw").textContent = DashUI.recordText(dev);
         document.getElementById("details-raw").hidden = true;
-        document.getElementById("raw-toggle-btn").textContent = "Show raw JSON";
-        document.getElementById("details-modal").hidden = false;
-        document.addEventListener("keydown", _onDetailsKey);
+        document.getElementById("raw-toggle-btn").textContent = "Show the full record";
+        _openSheet("details-modal");
     }
     function closeDeviceDetails() {
-        document.getElementById("details-modal").hidden = true;
-        document.removeEventListener("keydown", _onDetailsKey);
-    }
-    function _onDetailsKey(e) {
-        if (e.key === "Escape") closeDeviceDetails();
+        document.getElementById("details-modal").close();
     }
     function toggleRawDetails() {
         const raw = document.getElementById("details-raw");
         const btn = document.getElementById("raw-toggle-btn");
         raw.hidden = !raw.hidden;
-        btn.textContent = raw.hidden ? "Show raw JSON" : "Hide raw JSON";
+        btn.textContent = raw.hidden ? "Show the full record" : "Hide the full record";
     }
     function _detailRow(k, v) {
         const safeK = escapeHtml(String(k));
-        const safeV = escapeHtml(String(v == null || v === "" ? "—" : v));
-        return `<div class="detail-row"><span class="detail-key">${safeK}</span><span class="detail-val">${safeV}</span></div>`;
+        // A long id breaks at its dots, not in the middle of a word.
+        const safeV = escapeHtml(String(v == null || v === "" ? "—" : v)).replace(/\.(?=[a-z])/g, ".<wbr>");
+        return `<div class="d-kv"><span>${safeK}</span><span class="detail-val">${safeV}</span></div>`;
     }
     function _detailGroup(title) {
-        return `<div class="detail-group-title">${escapeHtml(title)}</div>`;
+        return `<h3 class="detail-group-title">${escapeHtml(title)}</h3>`;
     }
     function renderCuratedDetails(d) {
         const cls = (d.class || "").replace("indigo.", "");
@@ -1863,7 +1637,7 @@
         out += _detailRow("Plugin", (d.pluginId || "").replace(/^com\./, ""));
         // Status & timing
         out += _detailGroup("Status");
-        if (d.onState != null) out += _detailRow("On state", d.onState ? "On" : "Off");
+        if (d.onState != null) out += _detailRow("State", d.onState ? "On" : "Off");
         if (d.errorState)      out += _detailRow("Error", d.errorState);
         out += _detailRow("Last changed", formatWhen(d.lastChanged));
         if (s.availability)    out += _detailRow("Availability", s.availability);
@@ -1873,16 +1647,16 @@
             if (d.brightness != null) out += _detailRow("Brightness", d.brightness + "%");
             if (s.colorMode)          out += _detailRow("Colour mode", s.colorMode);
             if (s.colorTemp || s.whiteTemperature) {
-                out += _detailRow("Colour temp", (s.colorTemp || s.whiteTemperature) + " K");
+                out += _detailRow("Colour temperature", (s.colorTemp || s.whiteTemperature) + " K");
             }
             if (d.redLevel != null && (d.redLevel || d.greenLevel || d.blueLevel)) {
-                out += _detailRow("RGB level", `${Math.round(d.redLevel)}/${Math.round(d.greenLevel)}/${Math.round(d.blueLevel)}`);
+                out += _detailRow("Red, green, blue", `${Math.round(d.redLevel)}, ${Math.round(d.greenLevel)}, ${Math.round(d.blueLevel)}`);
             }
             const caps = [];
-            if (d.supportsRGB) caps.push("RGB");
-            if (d.supportsWhiteTemperature) caps.push("Colour temp");
-            if (d.supportsOnState) caps.push("On/off");
-            if (caps.length) out += _detailRow("Capabilities", caps.join(", "));
+            if (d.supportsRGB) caps.push("colours");
+            if (d.supportsWhiteTemperature) caps.push("warm to cool white");
+            if (d.supportsOnState) caps.push("on and off");
+            if (caps.length) out += _detailRow("It can do", caps.join(", "));
         } else if (/Relay/.test(cls)) {
             const opt = (k, suffix) => { if (s[k] != null) out += _detailRow(k.replace(/([A-Z])/g, " $1").replace(/^./, c => c.toUpperCase()), s[k] + (suffix || "")); };
             // Shelly plugs expose energy data — show when present.
@@ -1902,12 +1676,12 @@
                 }
                 return null;
             })();
-            if (cur != null) out += _detailRow("Current temp", DashUI.deg(cur) + " °C");
-            if (DashUI.deg(d.setpointHeat) != null) out += _detailRow("Setpoint (heat)",
+            if (cur != null) out += _detailRow("Temperature now", DashUI.deg(cur) + " °C");
+            if (DashUI.deg(d.setpointHeat) != null) out += _detailRow("Set to",
                 (Number.isInteger(Number(d.setpointHeat)) ? Number(d.setpointHeat) : DashUI.deg(d.setpointHeat)) + " °C");
             if (s["valve-position"] != null) out += _detailRow("Valve position", s["valve-position"] + "%");
-            if (d.hvacMode) out += _detailRow("HVAC mode", d.hvacMode.replace(/^indigo\.kHvacMode\./, ""));
-            if (d.hvacHeaterIsOn != null) out += _detailRow("Heater on", d.hvacHeaterIsOn ? "Yes" : "No");
+            if (d.hvacMode) out += _detailRow("Mode", d.hvacMode.replace(/^indigo\.kHvacMode\./, ""));
+            if (d.hvacHeaterIsOn != null) out += _detailRow("Calling for heat", d.hvacHeaterIsOn ? "Yes" : "No");
         } else if (/Sensor/.test(cls)) {
             out += _detailGroup("Sensor");
             if (batteryPercent(s) != null) out += _detailRow("Battery", batteryPercent(s) + "%");
@@ -1915,7 +1689,7 @@
             if (s.linkQuality != null) out += _detailRow("Link quality", s.linkQuality + " / 255");
             if (DashUI.deg(s.temperature) != null) out += _detailRow("Temperature", DashUI.deg(s.temperature) + " °C");
             if (s.humidity != null)    out += _detailRow("Humidity", s.humidity + "%");
-            if (s.illuminance != null) out += _detailRow("Illuminance", s.illuminance + " lux");
+            if (s.illuminance != null) out += _detailRow("Light level", s.illuminance + " lux");
         }
         return out;
     }
@@ -1933,13 +1707,12 @@
     // so a failure arrives as a thrown error and can be shown.
     async function applyPreset(key, deviceId) {
         if (!key || !deviceId) return;
-        try {
-            await indigo.applyColour(deviceId, { preset: key });
-        } catch (e) {
-            console.error("colour preset failed", e);
-            DashAction.note("device:" + deviceId, "error",
-                            "Failed — " + ((e && e.message) || "no response"));
-        }
+        await setColour(deviceId, { preset: key });
+    }
+    // Red until the house has answered; a second press meanwhile does nothing.
+    function setColour(id, what) {
+        return DashAction.run({ key: "device:" + id, title: "Colour", sentText: "Sent",
+                                exec: () => indigo.applyColour(id, what) });
     }
 
     function openColorPicker(deviceId) {
@@ -1968,25 +1741,17 @@
         document.getElementById("rgb-picker").value = _lastColourState.hex;
         updateRgbPreview(_lastColourState.hex);
 
-        const modal = document.getElementById("color-modal");
-        modal.hidden = false;
-        // Trap Escape to close
-        document.addEventListener("keydown", _onModalKey);
+        _openSheet("color-modal");
     }
 
     function closeColorPicker() {
-        document.getElementById("color-modal").hidden = true;
-        document.removeEventListener("keydown", _onModalKey);
-    }
-
-    function _onModalKey(e) {
-        if (e.key === "Escape") closeColorPicker();
+        document.getElementById("color-modal").close();
     }
 
     function setMode(mode) {
         _pickerMode = mode;
-        document.getElementById("tab-white").classList.toggle("is-active", mode === "white");
-        document.getElementById("tab-color").classList.toggle("is-active", mode === "color");
+        document.getElementById("tab-white").setAttribute("aria-pressed", mode === "white");
+        document.getElementById("tab-color").setAttribute("aria-pressed", mode === "color");
         document.getElementById("white-panel").hidden = mode !== "white";
         document.getElementById("color-panel").hidden = mode !== "color";
     }
@@ -2026,17 +1791,8 @@
                 blueLevel:  Math.round(parseInt(hex.slice(5, 7), 16) / 2.55),
             };
         }
-        try {
-            await indigo.applyColour(id, levels);
-        } catch (e) {
-            // A failed command used to strand the modal open with an
-            // unhandled rejection — close it and say so instead.
-            console.error("colour command failed", e);
-            DashAction.note("device:" + id, "error",
-                            "Failed — " + ((e && e.message) || "no response"));
-        } finally {
-            closeColorPicker();
-        }
+        closeColorPicker();
+        await setColour(id, levels);
     }
 
     // May this device help decide an All On / All Off button? Not when its
@@ -2067,27 +1823,22 @@
         // already believed to be in that state and including the unreadable
         // ones. Sending an off to something already off costs nothing, and it
         // is the only way to be sure about a device that cannot be read.
-        await sendToAll("room:lights", ids, fn);
+        await sendToAll("room:lights", ids, fn, present.map(d => d.id));
     }
 
     // The All On / All Off buttons' one sender. Each device's command either
     // lands or is counted: the old inner .catch turned every rejection into a
     // success, so half a room going through looked exactly like all of it.
-    async function sendToAll(key, ids, fn) {
-        if (!ids.length || SECTION_BUSY.has(key)) return;
-        SECTION_BUSY.add(key);
-        const btn = document.querySelector(`[data-dsh-act-key="${key}"]`);
-        if (btn) btn.classList.add("busy");
-        try {
+    // `look`: the ones to read back, so lamps that stay on are not left unsaid.
+    async function sendToAll(key, ids, fn, look = []) {
+        if (!ids.length) return;
+        await DashTile.hold(key, undefined, async () => {
             const results = await Promise.allSettled(ids.map(id => indigo[fn](id)));
             const bad = results.filter(r => r.status === "rejected").length;
             if (bad) DashAction.note(key, "error",
                 bad === ids.length ? "Failed — no response" : `${bad} of ${ids.length} failed`);
-        } finally {
-            SECTION_BUSY.delete(key);
-            const now = document.querySelector(`[data-dsh-act-key="${key}"]`);
-            if (now) now.classList.remove("busy");
-        }
+            if (bad < ids.length) await DashTile.allShown(indigo, key, look, fn === "turnOn", bad);
+        });
     }
 
     async function toggleTv() {
@@ -2115,18 +1866,12 @@
     function escapeHtml(t) { return DashUI.esc(t); }   // v3.25.0: escapes quotes too
     </script>
 
-    <footer class="bottombar">
-        <div class="bottombar-inner">
-            <span data-live>Updated <span id="ts-bot">—</span> <span class="live-cadence">· Next refresh <span id="cdwn-bot">—</span>s</span></span>
-        </div>
-    </footer>
 
     <script>
 const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
 
     </script>
 
-<script src="dashboards-icons.js"></script>
 <script src="a11y.js"></script>
 
 <script src="standalone-nav.js"></script>

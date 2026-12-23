@@ -63,12 +63,14 @@ console.log("\nauthStrikes — three in a row, and a reflector refusal is not a 
     check("a plain 403 is not a reflector refusal", !win.DashUI.isReflectorRefusal({ status: 403, body: { error: "x" } }));
     // The default trip forgets the key and goes to the hub.
     let cleared = 0;
-    const win2 = loadUi({ IndigoAPI: { clearConfig: () => { cleared++; } }, location: { href: "room.html" } });
+    const kept = {};
+    const win2 = loadUi({ IndigoAPI: { clearConfig: () => { cleared++; } }, location: { href: "room.html" }, sessionStorage: { setItem: (k, v) => { kept[k] = v; } } });
     const b = win2.DashUI.authStrikes({ now: tick });
     b.fail(bad); b.fail(bad);
     check("default: nothing forgotten after two", cleared === 0 && win2.location.href === "room.html");
     b.fail(bad);
     check("default: the third forgets the key and goes to the hub", cleared === 1 && win2.location.href === "index.html");
+    checkEq("which is told that the house refused it, as when Home itself is refused", kept, { dash_key_refused: "1" });
 }
 
 console.log("\nIndigoAPI hands the refusal's reason to the auth handler");

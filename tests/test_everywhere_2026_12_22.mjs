@@ -15,6 +15,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, done } from "./lib/check.mjs";
+import { frame } from "./lib/navpage.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = process.env.PAGES
@@ -74,8 +75,10 @@ function world(cfg, files, extra) {
     check("F-147 weather page shows the absolute figure when it is all there is",
           row({ pressureAbsolute: "967", pressureRelative: "" }) === "Pressure at the house: 967 hPa");
     check("F-147 no pressure, no row", row({ pressureAbsolute: "", pressureRelative: "" }) === "");
-    check("F-147 the home page uses the same words",
-          read("index.html").includes("${escapeAttr(WX.pressLabel(i))}"));
+    // Home's small weather card shows no pressure (3.109.0): it is on the
+    // Weather page, under these words.
+    check("F-147 the home page shows no pressure of its own",
+          !/pressure(Absolute|Relative)[^\n]*hPa/.test(read("index.html") + read("home-view.js")));
 }
 
 // ── the Wi-Fi page ─────────────────────────────────────────────────────
@@ -114,20 +117,47 @@ function wifi() {
     check("F-177 the 2.4 GHz card counts its own bars", html.includes(">92 networks nearby<"));
 }
 
+// ── F-010: a list of rooms that is never answered is not waited for without end ──
+{
+    const readers = fs.readdirSync(PAGES).filter(f => /\.html$/.test(f)).flatMap(f => (read(f).match(/fetch\("rooms\.json[^;]*;/g) || []).map(c => [f, c]));
+    // Nor is any other request. Three hand theirs on: the video link's is given
+    // by its caller, and the power picture's own two are not requests.
+    const open = fs.readdirSync(PAGES).filter(f => /\.(html|js)$/.test(f) && !/\.min\.js$|^dashboards-webrtc\.js$|^sigenergy-flow-card\.js$/.test(f)).flatMap(f => {
+        const s = read(f), out = [];
+        for (const m of s.matchAll(/(?<![\w.])(?:window\.|root\.)?fetch\(/g)) {
+            let i = m.index + m[0].length, d = 1;
+            for (; d && i < s.length; i++) d += s[i] === "(" ? 1 : s[i] === ")" ? -1 : 0;
+            if (!/\bsignal\b/.test(s.slice(m.index, i))) out.push(f + ":" + s.slice(0, m.index).split("\n").length);
+        }
+        return out;
+    });
+    check("F-010 no page waits without end for an answer", open.length === 0, open.join(" "));
+    check("F-010 every page that reads the rooms gives up on them in the end",
+          readers.length >= 6 && readers.every(([, c]) => /signal: (DashUI\.giveUp\(8000\)|stop\.signal)/.test(c)));
+    const gave = [], w = world({}, null, { AbortSignal: { timeout: ms => (gave.push(ms), "a signal") } });
+    check("F-010 after the time given", w.DashUI.giveUp(8000) === "a signal" && gave[0] === 8000);
+    check("F-010 and a browser without that waits, as before", world({}, null, { AbortSignal: undefined }).DashUI.giveUp(8000) === undefined);
+}
+
 // ── F-198: the house's clock, wherever the reader is ───────────────────
 const LONDON = { serverTz: "Europe/London" };
 const at17 = Date.UTC(2026, 11, 21, 17, 0), now22 = Date.UTC(2026, 11, 22, 12, 0);
+const iso = (...a) => new Date(Date.UTC(...a)).toISOString();
 const HOME_TZ = process.env.TZ;
 for (const zone of ["America/New_York", "Australia/Perth", "Europe/London"]) {
     process.env.TZ = zone;
     const t = s => "F-198 " + zone + ": " + s;
     const w = world(LONDON, ["energy-calc.js", "dashboards-ui.js", "sigen-flow-bridge.js",
-                             "when-to-run.js", "levoit-view.js", "dashboards-controls.js", "savings-view.js"]);
+                             "levoit-view.js", "dashboards-controls.js", "savings-view.js"]);
     const ui = w.DashUI, hd = ui.houseDate || (() => new Date(NaN));
     check(t("houseDate reads the house's hour and day"),
           hd(at17).getHours() === 17 && hd(at17).getDate() === 21 && hd(Date.UTC(2026, 11, 21, 23, 59)).getDate() === 21);
     check(t("houseDate in summer is British Summer Time"), hd(Date.UTC(2026, 6, 1, 11, 0)).getHours() === 12);
     check(t("houseDate of nothing is no date"), isNaN(hd(NaN)));
+    const asAt = (ms, now) => { const D = vm.runInContext("Date", w), was = D.now; D.now = () => now; try { return ui.asAt(ms); } finally { D.now = was; } };
+    check(t("when figures were worked out is said by the house's clock"), asAt(at17, at17 + 3600000) === "5pm" || asAt(at17, at17 + 3600000) === "5:00pm");
+    check(t("with the day when it is not today, and the year when it is another"),
+          /^Mon,? 21 Dec 5:00pm$/.test(asAt(at17, now22)) && /^Mon,? 21 Dec 2026 5:00pm$/.test(asAt(at17, Date.UTC(2027, 0, 4, 12, 0))));
     const row = w.DashCalc.sessionHistoryRows([{ start: "2026-12-21T17:00:00+00:00", end: "2026-12-21T18:00:00+00:00",
         direction: "TURN_UP", results: "SUCCESS", results_set_at: "2026-12-22T23:30:00+00:00" }], now22)[0];
     check(t("session history gives the house's hours"), /21/.test(row.when) && /17:00.*18:00|05:00.*06:00 pm/i.test(row.when));
@@ -145,12 +175,6 @@ for (const zone of ["America/New_York", "Australia/Perth", "Europe/London"]) {
           Object.keys(sig.solarForecast({ "13:00": 1 }, now22).sigenergy_manager.wh_hours)[0] === "2026-12-22T13:00:00.000Z");
     const B = new w.SigenFlowBridge.Bridge({ wx: {}, message: null, ymdOf: null });
     check(t("the card is told the house's zone"), B.hass({}).config.time_zone === "Europe/London");
-    const wtr = w.WhenToRun._t;
-    check(t("a run time is the house's"), wtr.clock("2026-12-22T13:30:00+00:00") === "1:30pm");
-    check(t("a run time written without a zone is the house's too"), wtr.clock("2026-12-22T13:30:00") === "1:30pm");
-    check(t("the lit finish-by chip is the house's"),
-          wtr.chipsFor({ key: "w", deadline: "2026-12-22T16:00:00+00:00" })
-             .includes('data-v="16:00" aria-pressed="true"'));
     check(t("an age is counted from the server's clock"),
           w.LevoitView.updatedWords("2026-12-22 11:50:00", now22) === "10 minutes ago");
     w.DashTile.zone.setHolds([{ id: 5, until: Date.UTC(2099, 0, 2, 14, 5) / 1000 }]);
@@ -159,20 +183,19 @@ for (const zone of ["America/New_York", "Australia/Perth", "Europe/London"]) {
     vm.runInContext("function _pad(n){return String(n).padStart(2,'0')}" + fn(read("heating.html"), "_clockWords"), heat);
     check(t("a heating boost ends at the house's time"), heat._clockWords(at17) === "5pm");
     const met = world(LONDON);
-    vm.runInContext(fn(read("meter.html"), "hhmm"), met);
-    check(t("a meter chart's end is the house's time"), met.hhmm(at17 / 1000, false) === "17:00");
-    const hub = world(LONDON);
-    vm.runInContext(fn(read("index.html"), "spokenWhen"), hub);
+    vm.runInContext(read("energy-words.js") + fn(read("meter.html"), "hhmm"), met);
+    check(t("a meter chart's end is the house's time"), met.hhmm(at17 / 1000, false) === "5pm" && met.hhmm(at17 / 1000, true) === "Mon 5pm");
+    const hub = world(LONDON, ["energy-calc.js", "dashboards-ui.js", "plan-view.js"]);
+    vm.runInContext(read("home-view.js"), hub);
+    // Booked for 3pm to 4pm today and 11pm to midnight, read at 9am in the house.
+    const free = (h) => ({ start: iso(2026, 11, 22, h), end: iso(2026, 11, 22, h + 1), direction: "WEEKEND_HAPPY_HOUR", joined: true, points: 0 });
+    const nine = Date.UTC(2026, 11, 22, 9, 0);
+    const told = hub.HomeView.coming({ statusAtMs: nine, status: { octopus_sessions: { upcoming: [free(15), free(23)] } } }, nine);
+    check(t("Home's Coming up gives a free hour at the house's time"),
+          told.map(x => x.when + " " + x.say).join("|") === "3pm Free electricity today until 4pm and from 11pm to midnight.", told.map(x => x.when + " " + x.say).join("|"));
     check(t("Home says today by the house's day"),
           vm.runInContext("DashUI.houseDate = (f => ms => f(" + Date.UTC(2026, 11, 22, 23, 30) + "))(DashUI.houseDate);"
-              + "spokenWhen('2026-12-22 20:00:00')", hub) === "8pm today");
-    const sv = world(LONDON, ["dashboards-ui.js"]);
-    sv.DashCalc = { sessionRange: () => "x", sessionEndTime: () => "x",
-                    savingSessions: () => [{ startMs: at17, endMs: at17 + 3600e3, isTurnDown: false,
-                                             isHappyHour: false, direction: "TURN_UP" }] };
-    vm.runInContext("function escapeAttr(s){return s}" + fn(read("index.html"), "savingSessionChip"), sv);
-    check(t("the hub chip says tonight by the house's clock"),
-          / tonight/.test(JSON.stringify(sv.savingSessionChip({}, Date.UTC(2026, 11, 21, 9, 0)))));
+              + "HomeView.spokenWhen('2026-12-22 20:00:00')", hub) === "8pm today");
     check(t("the highlighted solar hour is the house's"),
           read("dashboards-ui.js").includes("Math.floor(serverNow().min / 60)"));
 }
@@ -189,7 +212,7 @@ process.env.TZ = HOME_TZ || "Europe/London";
 {
     const want = { "alerts.html": 2, "energy.html": 1, "system-health.html": 1, "meter.html": 3, "timeline.html": 1,
                    "cost.html": 1, "index.html": 3, "savings-view.js": 1, "heating.html": 1 };
-    const short = Object.keys(want).filter(f => (read(f).match(/houseDate\(/g) || []).length < want[f]);
+    const short = Object.keys(want).filter(f => ((read(f) + (f === "index.html" ? read("home-view.js") : "")).match(/houseDate\(/g) || []).length < want[f]);
     check("F-198 every listed page reads moments on the house's clock " + short.join(" "), !short.length);
     check("F-198 the Timeline measures from the house's midnight",
           read("timeline.html").includes('DashUI.serverTime(ymd(selDate) + " 00:00")'));
@@ -232,10 +255,11 @@ process.env.TZ = HOME_TZ || "Europe/London";
     vm.runInContext(fn(read("alerts.html"), "alertWhen"), al);
     const when = (d, n) => String(al.alertWhen(d, n));
     const today = new Date(2026, 11, 22, 9, 0);
-    check("F-199 an alert five days old: the weekday", when(new Date(2026, 11, 17, 16, 27), today) === "Thu 16:27");
-    check("F-199 six days old: the date as well", when(new Date(2026, 11, 16, 16, 27), today) === "Wed 16 Dec 16:27");
-    check("F-199 a week old", when(new Date(2026, 11, 15, 16, 27), today) === "Tue 15 Dec 16:27");
-    check("F-199 last year's", when(new Date(2026, 11, 31, 8, 5), new Date(2027, 0, 1, 9, 0)) === "Thu 31 Dec 2026 08:05");
+    check("F-199 an alert five days old: the weekday", when(new Date(2026, 11, 17, 16, 27), today) === "Thu 4:27pm");
+    check("F-199 six days old: the date as well", when(new Date(2026, 11, 16, 16, 27), today) === "Wed 16 Dec 4:27pm");
+    check("F-199 a week old", when(new Date(2026, 11, 15, 16, 27), today) === "Tue 15 Dec 4:27pm");
+    check("F-199 last year's", when(new Date(2026, 11, 31, 8, 5), new Date(2027, 0, 1, 9, 0)) === "Thu 31 Dec 2026 8:05am");
+    check("F-200 today's: the time alone, as a person says it", when(new Date(2026, 11, 22, 0, 5), today) === "12:05am" && when(new Date(2026, 11, 22, 12, 30), today) === "12:30pm");
     check("F-199 both alert lists use it", (read("alerts.html").match(/alertWhen\(/g) || []).length === 3);
 
     // The one-line makers of a date, run against a house clock a year on.
@@ -246,7 +270,8 @@ process.env.TZ = HOME_TZ || "Europe/London";
         + fn(read("cost.html"), "fmtDate") + fn(read("plugs.html"), "dayWords") + fn(read("meter.html"), "usedLabel")
         + fn(read("meter.html"), "totalLabel") + fn(read("mains.html"), "todayWords")
         + "function houseToday(){return new Date(2027,0,2,12)}" + fn(read("timeline.html"), "dayLabel")
-        + fn(read("timeline.html"), "carriedSince") + fn(read("timeline-views.js"), "presenceAge").replace("PRESENCE_OLD_S", "0"), later);
+        + fn(read("timeline.html"), "carriedSince") + ["clockWords", "timeWords"].map(n => fn(read("timeline-views.js"), n)).join("")
+        + fn(read("timeline-views.js"), "presenceAge").replace("PRESENCE_OLD_S", "0"), later);
     check("F-199 Cost", /2026/.test(later.fmtDate("2026-12-20")) && !/2027/.test(later.fmtDate("2027-01-01")));
     check("F-199 Plugs", /2026/.test(later.dayWords("2026-12-20")));
     check("F-199 a meter's day", /20 December 2026$/.test(later.usedLabel({ todayOf: "2026-12-20" })));
@@ -274,15 +299,15 @@ process.env.TZ = HOME_TZ || "Europe/London";
     const rows = (s, d) => {
         room.s = s; room.d = d;
         return vm.runInContext("(function(){ var out=''; var _detailRow=(k,v)=>k+'='+v+';';"
-            + "var cur=null;" + branch('if (cur != null) out += _detailRow("Current temp"', 'if (s["valve-position"]')
+            + "var cur=null;" + branch('if (cur != null) out += _detailRow("Temperature now"', 'if (s["valve-position"]')
             + branch('if (DashUI.deg(s.temperature)', 'if (s.humidity != null)')
             + branch('if (s.temperature != null) out += _detailRow("Temperature"', 'if (s.humidity != null)')
             + "return out; })()", room);
     };
     const got = rows({ temperature: "17.45" }, { setpointHeat: 16.25 });
     check("the details panel rounds a temperature as the tiles do", got.includes("Temperature=17.5 °C;"));
-    check("and a target", got.includes("Setpoint (heat)=16.3 °C;"));
-    check("a whole target stays whole", rows({}, { setpointHeat: 21 }).includes("Setpoint (heat)=21 °C;"));
+    check("and a target", got.includes("Set to=16.3 °C;"));
+    check("a whole target stays whole", rows({}, { setpointHeat: 21 }).includes("Set to=21 °C;"));
     check("no temperature, no row", !rows({ temperature: "" }, {}).includes("Temperature="));
 }
 
@@ -305,14 +330,17 @@ process.env.TZ = HOME_TZ || "Europe/London";
 {
     process.env.TZ = "America/New_York";
     const w = world(LONDON);
+    const f = frame({ config: LONDON });
+    f.win.DashUI = w.DashUI;
+    w.DashNav = f.DashNav;
     vm.runInContext(fn(read("system-health.html"), "bootWords"), w);
     const epoch = Date.UTC(2026, 11, 30, 9, 12) / 1000;
     const tail = w.DashUI.yearTail;
     w.DashUI.yearTail = () => " 2026";
     check("boot line: year before the time, on the house's clock",
-          /^Wed,? 30 Dec 2026, 09:12$/.test(String(w.bootWords(epoch))));
+          /^Wed,? 30 Dec 2026, 9:12am$/.test(String(w.bootWords(epoch))));
     w.DashUI.yearTail = () => "";
-    check("boot line: no year for this year", /^Wed,? 30 Dec, 09:12$/.test(String(w.bootWords(epoch))));
+    check("boot line: no year for this year", /^Wed,? 30 Dec, 9:12am$/.test(String(w.bootWords(epoch))));
     w.DashUI.yearTail = tail;
     check("boot line is what the page shows", read("system-health.html").includes("? bootWords(mac.boot_epoch) : null"));
     process.env.TZ = HOME_TZ || "Europe/London";
@@ -361,16 +389,14 @@ process.env.TZ = HOME_TZ || "Europe/London";
     w.DashUI.houseDate = real;
     process.env.TZ = HOME_TZ || "Europe/London";
 }
-// Home: a second free hour drops its weekday only on the same day.
+// A key the house does not know is a refusal, on every page, not a house that is away.
 {
-    const w = world(LONDON);
-    w.DashCalc = { sessionRange: s => (new Date(s).getUTCDate() === 22 ? "Tue" : "Wed") + " 12:00-13:00" };
-    vm.runInContext(fn(read("index.html"), "freeHourRanges"), w);
-    const free = (d, h) => ({ isHappyHour: true, startMs: Date.UTC(2026, 11, d, h), endMs: Date.UTC(2026, 11, d, h + 1) });
-    check("two free hours on two days keep both weekdays",
-          w.freeHourRanges([free(22, 12), free(23, 12)], 0).join("|") === "Tue 12:00-13:00|Wed 12:00-13:00");
-    check("two on one day name it once",
-          w.freeHourRanges([free(22, 12), free(22, 14)], 0).join("|") === "Tue 12:00-13:00|12:00-13:00");
+    const w = world(LONDON, ["energy-calc.js", "dashboards-ui.js", "timeline-views.js"]);
+    const no = Object.assign(new Error("Unauthorized Access"), { status: 401 }), away = new Error("HTTP 503");
+    vm.runInContext(fn(read("nightcheck.html"), "sayWhy"), w);
+    check("History says a key is refused", w.TimelineViews.why(no) === "the house refused this device's key", w.TimelineViews.why(no));
+    check("and only then", w.TimelineViews.why(away) === "the Dashboards plugin could not answer", w.TimelineViews.why(away));
+    check("Night check says it too", w.sayWhy(no) === "the house refused this device's key" && w.sayWhy(away) === "no answer from the house", w.sayWhy(no));
 }
 // Nights, once the watch has stopped: the night is named by its date and year.
 {

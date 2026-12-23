@@ -12,7 +12,10 @@
                mains.html, as every page declares its own layout.
   Author:      CliveS & Claude Opus 5.5
   Date:        14-12-2026
-  Version:     1.2 (3.106.1: loads Night check's opening rule)
+  Version:     1.3 (the new look: the list beside the plan on a wide window,
+               words that fit their rooms, the whole colour scale named, the
+               room list read once at the start)
+               1.2 (3.106.1: loads Night check's opening rule)
                1.1 (review 16-12-2026: a window or door not reading drawn in the
                warning colour, with its name on hover; a device the plan names
                that is gone, and a silent temperature sensor, said under the plan;
@@ -25,7 +28,7 @@
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <meta name="indigo-page-name" content="Floor plan">
     <meta name="indigo-page-icon" content="house">
     <meta name="indigo-page-description" content="The house from above, each room coloured by what is happening in it">
@@ -33,221 +36,100 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#5856d6">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
     <title>Floor plan · Dashboards</title>
 <link rel="stylesheet" href="dashboards-theme.css">
+<link rel="stylesheet" href="dashboards-blocks.css">
 <style>
-:root {
-    --hero-grad: linear-gradient(160deg, rgba(245,166,35,0.07), rgba(88,86,214,0.04) 55%, rgba(255,255,255,0));
-}
-@media (prefers-color-scheme: dark){
-  :root {
-    --hero-grad: linear-gradient(160deg, rgba(255,179,64,0.12), rgba(125,122,255,0.06) 55%, rgba(0,0,0,0));
-}
-}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{overflow-x:hidden;width:100%;max-width:100vw}
-body{
-  background:var(--bg);color:var(--text);
-  font-family:var(--font-ui);
-  font-size:14px;min-height:100vh;-webkit-overflow-scrolling:touch;
-  padding-top:max(80px, calc(72px + env(safe-area-inset-top)));
-}
-@keyframes live-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+body{background:var(--page);color:var(--text);font-family:var(--font-ui);min-height:100vh}
+.card h2{margin-bottom:12px}
+@media(min-width:1280px){#content.bridge-stack.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 
-.main{padding:16px;display:flex;flex-direction:column;gap:12px;max-width:940px;margin:0 auto}
-.main > *{min-width:0}
-.sec-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--text-secondary);margin:14px 4px 0}
-.card{
-  background:var(--card-bg);border:1px solid var(--border-soft);
-  border-radius: var(--r-xl);padding:18px;box-shadow:var(--shadow);
-  animation:card-in .4s ease-out both;
-}
-@keyframes card-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-.card h2{font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.7px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.card h2 .pill{font-weight:500;text-transform:none;letter-spacing:0;color:var(--text-muted);font-variant-numeric:tabular-nums}
-.muted{color:var(--text-muted)}
-.good{color:var(--on-color)}.warn{color:var(--warn)}.bad{color:var(--bad)}
-
-/* verdict hero */
-.hero{background:var(--card-bg);background-image:var(--hero-grad)}
-.hero-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.hero-icon{font-size:34px;line-height:1}
-.hero-verdict{font-size:24px;font-weight:800;letter-spacing:-.02em}
-.hero-sub{font-size:12.5px;color:var(--text-secondary);margin-top:2px}
-.hero-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:6px 11px;border-radius: var(--r-md);
-  background:var(--card-bg-alt);border:1px solid var(--border-soft);color:var(--text);font-variant-numeric:tabular-nums}
-.chip.good{background:rgba(52,199,89,.14);border-color:rgba(52,199,89,.25);color:var(--on-color)}
-.chip.warn{background:rgba(255,149,0,.14);border-color:rgba(255,149,0,.25);color:var(--warn)}
-.chip.bad{background:rgba(255,69,58,.14);border-color:rgba(255,69,58,.25);color:var(--bad)}
-
-/* gauges */
-.strip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-@media(max-width:720px){.strip{grid-template-columns:repeat(2,1fr)}}
-.strip.strip-two{grid-template-columns:repeat(2,1fr)}
-.gauge{background:var(--card-bg);border:1px solid var(--border-soft);border-radius: var(--r-lg);padding:14px 16px;box-shadow:var(--shadow)}
-.gauge-lab{font-size:10.5px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.6px}
-.gauge-big{font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:4px;letter-spacing:-.02em}
-.gauge-sub{font-size:11.5px;color:var(--text-muted);margin-top:2px}
-.gauge .bar{margin-top:8px}
-.gauge.warn .gauge-big{color:var(--warn)}
-.gauge.bad .gauge-big{color:var(--bad)}
-
-/* meters / kv */
-.meter{margin-bottom:14px}
-.meter:last-child{margin-bottom:0}
-.bar{height:8px;border-radius:5px;background:var(--track);overflow:hidden}
-.bar-fill{height:100%;border-radius:5px;transition:width .4s ease}
-.kv{display:flex;justify-content:space-between;font-size:12.5px;padding:5px 0;color:var(--text-secondary);border-top:1px solid var(--border-soft)}
-.kv:first-child{border-top:0}
-.kv b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
-.badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius: var(--r-sm)}
-.badge.good{background:rgba(52,199,89,.16);color:var(--on-color)}
-.badge.warn{background:rgba(255,149,0,.16);color:var(--warn)}
-.badge.bad{background:rgba(255,69,58,.16);color:var(--bad)}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:720px){.grid2{grid-template-columns:1fr}}
-.empty{font-size:12.5px;color:var(--text-muted);padding:4px 0}
-
-table.ptable{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
-table.ptable th,table.ptable td{text-align:right;padding:7px 6px;border-bottom:1px solid var(--border-soft)}
-table.ptable th:first-child,table.ptable td:first-child{text-align:left}
-table.ptable th{font-size:11px;color:var(--text-secondary);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
-table.ptable tr:last-child td{border-bottom:none}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--off-color);margin-right:6px;vertical-align:middle}
-.dot.on{background:var(--on-color)}.dot.off{background:var(--bad)}
-
-details{margin-top:8px}
-summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent)}
-.note{font-size:11px;color:var(--text-muted);margin-top:10px;line-height:1.5}
-.loading{text-align:center;padding:60px 20px;color:var(--text-secondary)}
-.spinner{width:24px;height:24px;border:3px solid var(--off-color);border-top-color:var(--accent);
-  border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
-@keyframes spin{to{transform:rotate(360deg)}}
-
-/* Safari / a11y polish */
-html{-webkit-text-size-adjust:100%}
-body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
-@supports (min-height:100dvh){body{min-height:100dvh}}
-a,button,input,select,textarea{-webkit-tap-highlight-color:transparent}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media (prefers-reduced-motion: reduce){
-  *,*::before,*::after{transition-duration:.01ms !important;animation-duration:.01ms !important;scroll-behavior:auto !important}
-}
-@media(max-width:480px){
-  .main{padding:10px;gap:10px}
-  .card{padding:14px}
-  .gauge-big{font-size:22px}
-  .hero-verdict{font-size:20px}
-}
-
-h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;opacity:.85}
-
-/* ── the status line says when it has stopped ────────────────────────────────
-   A page that has rendered once could never report that it had stopped: the
-   error handler only speaks when #content is EMPTY, so a dead poll left
-   plausible-looking readings on screen with nothing but a quietly frozen clock
-   to say so. Neither CliveS nor I could settle it from what was visible. The
-   dot goes amber and stops pulsing, and the line says how long it has been. */
-.topbar-status.stale{color:var(--warn);font-weight:600}
-.topbar-status.stale .ts::before{color:var(--warn);animation:none}
-
-/* ── why this page does not flash ────────────────────────────────────────────
-   The house `.card` carries `animation:card-in .4s ease-out both` — a fade-up
-   meant as a FIRST-PAINT flourish. These pages replace the whole of #content on
-   every 30-second poll, which recreates every card and replays it, so the
-   entire page faded up from transparent twice a minute. That is the flashing.
-   It runs once now and never again. */
-.card{animation:none}
-#content.first-paint .card{animation:card-in .4s ease-out both}
-
-/* ── Floor plan (3.81.0) ───────────────────────────────────────────────── */
-.fp{width:100%;height:auto;display:block;max-height:78vh}
-.fp-room{fill:var(--card-bg-alt);stroke:var(--text-secondary);stroke-width:3;stroke-linejoin:round;transition:fill .3s}
-.fp-room.lit{fill:var(--solar);fill:color-mix(in srgb, var(--solar) 48%, var(--card-bg))}
-.fp-room.open{stroke:var(--bad);stroke-width:7}
-.fp-room.wet{fill:var(--grid-exp);fill:color-mix(in srgb, var(--grid-exp) 40%, var(--card-bg))}
+/* the picture */
+.fp{width:100%;height:auto;display:block;max-height:max(78vh,560px)}      /* a phone on its side would shrink the words away */
+.fp-room{fill:var(--inset);stroke:var(--text-2);stroke-width:3;stroke-linejoin:round}
+.fp-room.lit{fill:var(--solar);fill:color-mix(in srgb, var(--solar) 36%, var(--card))}
+.fp-room.open,.fp-room.wet{stroke:var(--bad);stroke-width:7}
+.fp-room.wet{fill:var(--bad-tint)}
 .fp-room.unread{stroke-dasharray:14 9}
-.fp-fixture{fill:var(--card-bg);stroke:var(--border);stroke-width:2}
-.fp-fixlab{fill:var(--text-secondary);text-anchor:middle}
+.fp-fixture{fill:var(--card);stroke:var(--line);stroke-width:2}
 .fp-link{cursor:pointer;outline:none}
 .fp-link:hover .fp-room,.fp-link:focus-visible .fp-room{stroke:var(--accent);stroke-width:6}
-.fp text{text-anchor:middle;pointer-events:none}
-.fp-name{font-weight:700;fill:var(--text)}
-.fp-temp{fill:var(--text);font-variant-numeric:tabular-nums}
-.fp-size{fill:var(--text);font-style:italic;font-variant-numeric:tabular-nums}
-.fp-temp.heat{font-weight:700}
+.fp text{text-anchor:middle;text-rendering:geometricPrecision;pointer-events:none;fill:var(--text)}
+.fp :is(.fp-name,.fp-mark,.heat){font-weight:600}
+.fp-temp,.fp-size{font-variant-numeric:tabular-nums}
+.fp :is(.fp-fixlab,.fp-size,.fp-hum){fill:var(--text-2);font-weight:400}
 /* 3.86.0: the radiator tiles' four bands, mixed toward the text colour so a
    small number stays readable on a white, dark or amber (lit) room. */
-.fp .fp-hum{fill:var(--text-secondary);font-weight:400}
-.fp .t-cold{fill:#007aff;fill:color-mix(in srgb, #007aff 70%, var(--text))}
-.fp .t-warm{fill:var(--warn);fill:color-mix(in srgb, var(--warn) 60%, var(--text))}
-.fp .t-hot{fill:var(--bad);fill:color-mix(in srgb, var(--bad) 70%, var(--text))}
-.fp .fp-temp.t-cold,.fp .fp-temp.t-warm,.fp .fp-temp.t-hot,.fp tspan.t-cold,.fp tspan.t-warm,.fp tspan.t-hot{font-weight:700}
-.fp-mark{fill:var(--text);font-weight:600}
-.fp-move{fill:var(--move);stroke:var(--card-bg);stroke-width:3}
+.fp .t-cold{fill:var(--accent-text);fill:color-mix(in srgb, var(--accent-text) 70%, var(--text));font-weight:600}
+.fp .t-warm{fill:var(--warn);fill:color-mix(in srgb, var(--warn) 60%, var(--text));font-weight:600}
+.fp .t-hot{fill:var(--bad);fill:color-mix(in srgb, var(--bad) 70%, var(--text));font-weight:600}
+.fp-move{fill:var(--accent);stroke:var(--card);stroke-width:3}
 /* Each window or door gives its name and state on hover (review 16-12-2026):
    only its drawn lines take the pointer, so a room behind still opens. */
 .fp-opening{pointer-events:visibleStroke}
-    .fp-dev{fill:var(--card-bg);stroke:var(--text-secondary);pointer-events:auto}
-    .fp-dev.light.on{fill:var(--solar);stroke:var(--text)}
-    .fp-dev.motion.on{fill:var(--move);stroke:var(--text)}
-    .fp-dev.unread{stroke-dasharray:3 3}
-    .fp-line{stroke:var(--text-secondary);pointer-events:none;opacity:.7}
-.fp-opening .fp-glass{stroke:var(--card-bg)}
+.fp-dev{fill:var(--card);stroke:var(--text-2);pointer-events:auto}
+.fp-dev.light.on{fill:var(--solar);stroke:var(--text)}
+.fp-dev.motion.on{fill:var(--accent);stroke:var(--text)}
+.fp-dev.unread{stroke-dasharray:3 3}
+.fp-line{stroke:var(--text-2);pointer-events:none;opacity:.7}
+.fp-opening .fp-glass,.fp-opening .fp-gap{stroke:var(--card)}
 .fp-opening.unread .fp-glass{stroke:var(--warn);stroke-dasharray:6 6}
+.fp-opening .fp-jamb{stroke:var(--text-2)}
 .fp-opening.unread .fp-jamb{stroke:var(--warn)}
-.fp-opening .fp-jamb{stroke:var(--text-secondary)}
-.fp-opening .fp-gap{stroke:var(--card-bg)}
 .fp-opening .fp-leaf{stroke:var(--text);stroke-linecap:round}
-.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12px;color:var(--text-secondary)}
-.legend .key{display:inline-flex;align-items:center;gap:6px}
-.legend i{display:inline-block;width:14px;height:14px;border-radius:3px}
-.legend i.lit{background:var(--solar);background:color-mix(in srgb, var(--solar) 48%, var(--card-bg));border:1px solid var(--text-secondary)}
-.legend i.wet{background:var(--grid-exp);background:color-mix(in srgb, var(--grid-exp) 40%, var(--card-bg));border:1px solid var(--text-secondary)}
-.legend i.unread{background:var(--card-bg-alt);border:2px dashed var(--text-secondary)}
-.legend i.open{background:var(--card-bg-alt);border:3px solid var(--bad)}
-.legend i.mark{background:var(--card-bg);border:2px solid var(--text-secondary);border-radius:50%}
-.legend i.move{background:var(--move);border-radius:50%}
-.legend i.opening{height:4px;border-radius:0;background:var(--card-bg);box-shadow:0 0 0 2px var(--text-secondary)}
-.legend i.opening-unread{height:0;border-radius:0;border-top:3px dashed var(--warn)}
-.legend .key.tkey{display:inline}
-.legend .tk.t-cold{color:#007aff;color:color-mix(in srgb, #007aff 70%, var(--text))}
-.legend .tk.t-warm{color:var(--warn);color:color-mix(in srgb, var(--warn) 60%, var(--text))}
-.legend .tk.t-hot{color:var(--bad);color:color-mix(in srgb, var(--bad) 70%, var(--text))}
-.rooms{list-style:none;display:flex;flex-direction:column}
-.rooms li a{display:flex;justify-content:space-between;gap:12px;padding:9px 2px;border-bottom:1px solid var(--border-soft);color:var(--text);text-decoration:none;font-size:14px}
-.rooms li:last-child a{border-bottom:0}
-.rooms .rname{font-weight:600}
-.rooms .rtext{color:var(--text-secondary);text-align:right}
-.rooms li.busy .rtext{color:var(--text)}
-.rooms h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);margin:14px 0 2px}
-.note{font-size:12.5px;color:var(--text-secondary);line-height:1.5}
-.note code{font-family:var(--font-mono);font-size:12px}
+
+/* what its colours and marks mean */
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:var(--t-caption);color:var(--text-2)}
+.legend .key{display:flex;gap:6px}
+.legend i{flex:none;width:14px;height:14px;margin-top:1px;border:1px solid var(--text-2);border-radius:3px}
+.legend i.lit{background:var(--solar);background:color-mix(in srgb, var(--solar) 36%, var(--card))}
+.legend i.wet{background:var(--bad-tint);border-color:var(--bad)}
+.legend i.unread{border-width:2px;border-style:dashed}
+.legend i.open{border:3px solid var(--bad)}
+.legend i.mark{border-width:2px;border-radius:50%}
+.legend i.move{background:var(--accent);border:0;border-radius:50%}
+.legend i.opening{height:8px;margin-top:4px;border-width:2px;border-radius:0}
+.legend i.opening-unread{height:0;margin-top:7px;border:0;border-top:3px dashed var(--warn);border-radius:0}
+.legend .key.tkey{display:block}
+.legend .t-cold{color:var(--accent-text)}.legend .t-warm{color:var(--warn)}.legend .t-hot{color:var(--bad)}
+
+/* every room in words */
+.rooms{list-style:none}
+.rooms:last-child{margin-bottom:-8px}
+.rooms li+li{border-top:1px solid var(--line)}
+.rooms a{display:flex;justify-content:space-between;gap:16px;padding:10px 0;color:inherit;text-decoration:none}
+.rooms .rname{flex:none;max-width:50%;font-weight:600}
+.rooms .rtext{text-align:right;text-wrap:balance;color:var(--text-2)}
+.rooms .busy .rtext{color:var(--text)}
+.main .card h3{margin:20px 0 2px;font-size:var(--t-small);color:var(--text-2)}
+.note{max-width:720px;margin-top:8px;color:var(--text-2)}
+.note code{font-family:var(--font-mono);font-size:var(--t-small)}
+@media (max-width:699px),(pointer:coarse){.rooms a{padding:13px 0}}
 </style>
 <link rel="stylesheet" href="dashboards-chrome.css">
+<link rel="stylesheet" href="dashboards-bridge.css">
 </head>
 <body>
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
 <header class="topbar">
-    <div class="hdr-left">
-        <a class="nav-btn" href="menu.html?g=rooms">&larr; Rooms</a>
-    </div>
+    <div class="hdr-left"></div>
     <div class="hdr-center">
-        <h1><span data-icon="house"></span> Floor plan</h1>
-        <span class="topbar-status" id="freshness"><span class="ts">Updated <span id="ts">&#8212;</span></span> <span id="cadence">&middot; every few seconds</span></span>
+        <h1>Floor plan</h1>
+        <span class="topbar-status" id="freshness"></span>
     </div>
-    <div class="hdr-right">
-        <a class="nav-btn" href="index.html">Home &rarr;</a>
-    </div>
+    <div class="hdr-right"></div>
 </header>
 
 <main class="main">
-  <div id="content"><div class="loading"><div class="spinner"></div><p>Connecting&#8230;</p></div></div>
+  <div id="content" class="bridge-stack"><p class="card">Reading the rooms&hellip;</p></div>
 </main>
 
-<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-auth.js"></script>
 <script src="dashboards-ui.js"></script>
 <script src="dashboards-gate.js"></script>
@@ -269,25 +151,22 @@ function joinAnd(list) { return list.length < 2 ? list.join("") : list.slice(0, 
 const STALE_AFTER_MS = 30000;             // six missed polls
 let _lastGood = 0;
 function setTs() {
-    const d = new Date(), p = n => String(n).padStart(2, "0");
-    const el = document.getElementById("ts");
-    if (el) el.textContent = p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
     _lastGood = Date.now();
     markFreshness();
 }
 function markFreshness() {
-    const bar = document.getElementById("freshness"), cad = document.getElementById("cadence");
-    if (!bar || !cad || !_lastGood) return;
-    const age = Date.now() - _lastGood, stale = age > STALE_AFTER_MS;
-    bar.classList.toggle("stale", stale);
-    cad.innerHTML = stale ? "&middot; not updating for " + DashUI.ago(age, { words: true }) : "&middot; every few seconds";
+    if (!_lastGood) return;
+    const stale = Date.now() - _lastGood > STALE_AFTER_MS;
+    const down = window.DashGate && DashGate.reason && DashGate.reason() === "unreachable";
+    // The frame says it: "Live, 10:57pm", or the strip when readings stop.
+    if (window.DashNav) DashNav.live("page", { at: _lastGood, stale: stale, why: stale && down ? "unreachable" : "" });
 }
 setInterval(markFreshness, 5000);
 
-let ROOMS = null, PLAN = null, PLAN_ERR = "", DEVICES = null;
+let ROOMS = null, PLAN = null, PLAN_ERR = "", PLAN_LOST = false, DEVICES = null, DOWN = false;
 async function loadRooms() {
-    const r = await fetch("rooms.json?t=" + Date.now(), { cache: "no-store" });
-    if (!r.ok) throw new Error("the room list: the server answered " + r.status);
+    const r = await fetch("rooms.json?t=" + Date.now(), { cache: "no-store", signal: DashUI.giveUp(8000) });
+    if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
     ROOMS = j.rooms || {};
     // The drawing comes behind the API key, not from /public with the rooms.
@@ -296,13 +175,12 @@ async function loadRooms() {
         const p = await DashUI.message("floorPlan", {});
         PLAN = (p && p.plan) || null;
         PLAN_ERR = (p && p.error) || "";
-    } catch (e) {
-        if (!PLAN) PLAN_ERR = "the plan could not be read (" + ((e && e.message) || "no answer") + ")";
-    }
+        PLAN_LOST = false;
+    } catch (_) { PLAN_LOST = !PLAN; }
 }
 
 /* One writer: identical output touches nothing, so focus on a room survives. */
-let _painted = false, _lastHtml = "";
+let _lastHtml = "";
 function paint(html) {
     const host = document.getElementById("content");
     if (!host || html === _lastHtml) return;
@@ -311,13 +189,27 @@ function paint(html) {
     const focused = document.activeElement && document.activeElement.getAttribute
         ? document.activeElement.getAttribute("data-fp") : null;
     _lastHtml = html;
-    if (!_painted) host.classList.add("first-paint");
+    host.classList.toggle("two", !!PLAN);
     host.innerHTML = html;
     if (focused) {
         const again = Array.from(host.querySelectorAll("a[data-fp]")).find(a => a.getAttribute("data-fp") === focused);
         if (again) again.focus({ preventScroll: true });
     }
-    if (!_painted) { _painted = true; setTimeout(() => host.classList.remove("first-paint"), 600); }
+}
+
+/* Screen pixels to one plan unit, so the words on the picture come out at the
+   sizes they ask for: as wide as its card's inside, or as tall as .fp may be. */
+function planScale() {
+    const wide = document.getElementById("content").clientWidth, is = q => window.matchMedia(q).matches;
+    const room = (is("(min-width:1280px)") ? (wide - 12) / 2 : wide) - (is("(max-width:699px)") ? 34 : 42);
+    return Math.max(0.1, Math.min(room, Math.max(window.innerHeight * 0.78, 560) * PLAN.width / PLAN.height) / PLAN.width);
+}
+/* How wide a word is on the screen. Figures are all as wide as a nought. */
+const _pen = document.createElement("canvas").getContext("2d");
+_pen.textRendering = "geometricPrecision";   // as .fp text is drawn: letters at their exact places on any screen
+function measure(text, px, bold) {
+    _pen.font = (bold ? "600 " : "400 ") + px + "px " + getComputedStyle(document.body).fontFamily;
+    return _pen.measureText(text.replace(/\d/g, "0")).width;
 }
 
 function render() {
@@ -325,46 +217,43 @@ function render() {
     const byId = {};
     (DEVICES || []).forEach(d => { byId[d.id] = d; });
     const states = {};
-    const opts = { notRoomTemp: (window.INDIGO_CONFIG || {}).notRoomTemp || [] };
+    // Every device is judged as it was read, however long ago that is.
+    const opts = { notRoomTemp: (window.INDIGO_CONFIG || {}).notRoomTemp || [], now: _lastGood || undefined };
     if (DEVICES) Object.keys(ROOMS).forEach(n => { states[n] = FloorPlanView.summarise(ROOMS[n], byId, Object.assign({ room: n }, opts)); });
     let html = "";
     if (PLAN) {
         const missing = FloorPlanView.unknownRooms(PLAN, ROOMS);
-        const placed = DEVICES ? FloorPlanView.placedProblems(PLAN, byId, states) : { unread: [], missing: [] };
+        const placed = DEVICES ? FloorPlanView.placedProblems(PLAN, byId, states, opts.now) : { unread: [], missing: [] };
         const silentAir = DEVICES ? Object.keys(ROOMS).filter(n => {
             const a = FloorPlanView.airSources(ROOMS[n], byId, Object.assign({ room: n }, opts));
             return a.staleSensors > 0;
         }) : [];
         const hasOpenings = !!(PLAN.openings && PLAN.openings.length), hasMarks = !!(PLAN.marks && PLAN.marks.length);
-        // Screen pixels to one plan unit, so the words keep a readable size.
-        const host = document.getElementById("content");
-        const shown = Math.min((host && host.clientWidth ? host.clientWidth - 40 : 700),
-                               window.innerHeight * 0.78 * PLAN.width / PLAN.height);
-        const scale = Math.max(0.1, shown / PLAN.width);
-        html += `<section class="card"><h2>The house</h2>${FloorPlanView.svg(PLAN, DEVICES ? states : null, { scale, byId: DEVICES ? byId : null })}
+        html += `<section class="card"><h2>The house</h2>${FloorPlanView.svg(PLAN, DEVICES ? states : null, { scale: planScale(), measure, byId: DEVICES ? byId : null, now: opts.now })}
+            ${DOWN && !DEVICES ? `<p class="note">Cannot reach the house yet. Trying again.</p>` : ""}
             <div class="legend"><span class="key"><i class="lit"></i>Lights on</span>
             <span class="key"><i class="open"></i>A window or door open</span>
-            ${hasOpenings ? `<span class="key"><i class="opening"></i>A window or door; open, it swings out or a sliding door leaves a gap</span>
+            ${hasOpenings ? `<span class="key"><i class="opening"></i>A window or door. Open, it swings out, or a sliding door leaves a gap</span>
             <span class="key"><i class="opening-unread"></i>A window or door not reading</span>` : ""}
             <span class="key"><i class="move"></i>Movement</span>
             ${hasMarks ? `<span class="key"><i class="mark"></i>A lamp or sensor where it is, filled when on</span>` : ""}
             <span class="key"><i class="wet"></i>Water found</span>
             <span class="key"><i class="unread"></i>A device not reading</span>
-            <span class="key tkey"><b class="tk t-cold">Blue</b> under 16°, <b class="tk t-warm">amber</b> 21° to 24°, <b class="tk t-hot">red</b> 24° and over</span>
+            <span class="key tkey"><b class="t-cold">Blue</b> under 16°, plain 16° to 21°, <b class="t-warm">amber</b> 21° to 24°, <b class="t-hot">red</b> 24° and over</span>
             <span class="key">The % beside it is humidity</span>
             <span class="key">Tap a room to open it</span></div>
-            ${missing.length ? `<p class="note" style="margin-top:8px">The plan names ${missing.length === 1 ? "a room" : "rooms"} with no device folder: ${missing.map(esc).join(", ")}. Check the name in Settings.</p>` : ""}
-            ${placed.missing.length ? `<p class="note" style="margin-top:8px">The plan names ${placed.missing.length === 1 ? "a device that is" : "devices that are"} not in Indigo: ${placed.missing.map(esc).join(", ")}. ${placed.missing.length === 1 ? "It is" : "They are"} drawn as not reading. Check the ${placed.missing.length === 1 ? "id" : "ids"} in Settings.</p>` : ""}
-            ${placed.unread.length ? `<p class="note" style="margin-top:8px">Not reading: ${esc(joinAnd(placed.unread))}.</p>` : ""}
-            ${silentAir.length ? `<p class="note" style="margin-top:8px">A temperature sensor not heard from for over 3 hours is left out of its room's temperature and counted as not reading: ${esc(joinAnd(silentAir))}.</p>` : ""}
+            ${missing.length ? `<p class="note">The plan names ${missing.length === 1 ? "a room" : "rooms"} with no device folder: ${missing.map(esc).join(", ")}. Check the name in Settings.</p>` : ""}
+            ${placed.missing.length ? `<p class="note">The plan names ${placed.missing.length === 1 ? "a device that is" : "devices that are"} not in Indigo: ${placed.missing.map(esc).join(", ")}. ${placed.missing.length === 1 ? "It is" : "They are"} drawn as not reading. Check the ${placed.missing.length === 1 ? "id" : "ids"} in Settings.</p>` : ""}
+            ${placed.unread.length ? `<p class="note">Not reading: ${esc(joinAnd(placed.unread))}.</p>` : ""}
+            ${silentAir.length ? `<p class="note">A temperature sensor not heard from for over 3 hours is left out of its room's temperature and counted as not reading: ${esc(joinAnd(silentAir))}.</p>` : ""}
             </section>`;
-    } else if (PLAN_ERR) {
+    } else if (PLAN_ERR || PLAN_LOST) {
         // A plan that could not be read is not a plan never drawn.
         html += `<section class="card"><h2>The plan could not be shown</h2>
-            <p class="note">${esc(cap(PLAN_ERR))}. Every room is listed below.</p></section>`;
+            <p class="note">${PLAN_ERR ? `There is a mistake in the plan on the Settings page: <code>${esc(PLAN_ERR)}</code>.` : "The house did not send it. This page goes on asking."} Every room is listed below.</p></section>`;
     } else {
         html += `<section class="card"><h2>No plan drawn yet</h2>
-            <p class="note">The floor plan is drawn from a list of room outlines in Settings: open Settings, then Raw JSON, and add a <code>floorPlan</code> with the picture's <code>width</code> and <code>height</code> and, for each room, its folder name and its corners as <code>[x, y]</code> points. The guide shows an example. Until then, every room is listed below.</p></section>`;
+            <p class="note">The picture is drawn from the outline of each room. To add one, open the Settings page, then Raw JSON, and add a <code>floorPlan</code> with the picture's <code>width</code> and <code>height</code> and, for each room, its folder name and its corners as <code>[x, y]</code> points. The guide shows an example. Until then, every room is listed below.</p></section>`;
     }
     const rows = FloorPlanView.list(PLAN, ROOMS, states);
     const block = (where, title) => {
@@ -372,7 +261,7 @@ function render() {
         if (!r.length) return "";
         return (title ? `<h3>${esc(title)}</h3>` : "") + `<ul class="rooms">` + r.map(x =>
             `<li class="${x.busy ? "busy" : ""}"><a data-fp="list:${esc(x.room)}" href="room.html?room=${encodeURIComponent(x.room)}">
-               <span class="rname">${esc(x.room)}</span><span class="rtext">${esc(x.text)}</span></a></li>`).join("") + `</ul>`;
+               <span class="rname">${esc(x.room)}</span><span class="rtext">${esc(cap(x.text))}</span></a></li>`).join("") + `</ul>`;
     };
     html += `<section class="card"><h2>Room by room</h2>${block("plan", "")}${block("elsewhere", PLAN ? "Not on the plan" : "")}</section>`;
     paint(html);
@@ -384,24 +273,24 @@ async function start() {
     // 16-12-2026), so a wall panel left on it recovers by itself.
     for (;;) {
         try { await loadRooms(); break; }
-        catch (e) {
-            paint(`<section class="card"><h2>Not reading</h2><div class="empty">Could not load ${esc(e.message || "the room list")}. Is the Dashboards plugin running? This page tries again every 10 seconds.</div></section>`);
+        catch (_) {
+            paint('<p class="card">Cannot reach the house yet. Trying again.</p>');
             await new Promise(res => setTimeout(res, FIRST_RETRY_MS));
         }
     }
     render();
-    DashUI.poll(async () => { try { await loadRooms(); render(); } catch (_) {} }, ROOMS_EVERY_MS);
+    DashUI.poll(async () => { try { await loadRooms(); render(); } catch (_) {} }, ROOMS_EVERY_MS, { immediate: false });
     const indigo = new IndigoAPI();
     DashTile.bind(indigo);
     const auth = DashUI.authStrikes();
     indigo.onAuthFailure(auth.fail);
-    indigo.observeAll(d => { DEVICES = d; render(); }, POLL_INTERVAL_MS, undefined, () => { auth.ok(); setTs(); });
+    const failed = () => { if (!DEVICES && !DOWN) { DOWN = true; render(); } };
+    indigo.observeAll(d => { DEVICES = d; render(); }, POLL_INTERVAL_MS, failed, () => { auth.ok(); setTs(); });
 }
 let _resizeT = 0;
 window.addEventListener("resize", () => { clearTimeout(_resizeT); _resizeT = setTimeout(render, 200); });
 start();
 </script>
-<script src="dashboards-icons.js"></script>
 <script src="a11y.js"></script>
 <script src="standalone-nav.js"></script>
 </body>

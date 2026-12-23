@@ -7,7 +7,7 @@
                  Diary  — locks, doors, leaks and restarts (was Activity's diary)
                Each view is mounted once, the first time its tab is opened,
                and polls only while it is on screen. timeline.html owns the
-               tabs, the Day view and the status line.
+               switch between them, the Day view and the status line.
   Author:      CliveS & Claude Opus 5.5
   Date:        23-09-2026
   Version:     1.2 (22-12-2026: Chart gives an on/off state by time on and how
@@ -24,6 +24,30 @@
     const I = (n) => (root.DashIcons ? root.DashIcons.svg(n) : "");
     const esc = (s) => root.DashUI.esc(s);
     const pad = (n) => String(n).padStart(2, "0");
+
+    /* Pure: a time as a person says it: "6:48pm", "4pm", "noon", "midnight". */
+    function clockWords(h, m) {
+        if (!m && h % 12 === 0) return h ? "noon" : "midnight";
+        return ((h % 12) || 12) + (m ? ":" + pad(m) : "") + (h < 12 ? "am" : "pm");
+    }
+    /* Pure: the same for a time the server wrote, its day kept: "Mon 14:01" is "Mon 2:01pm". */
+    function timeWords(s) {
+        return String(s == null ? "" : s).replace(/(\d{1,2}):(\d\d)/, (all, h, m) => clockWords(+h, +m));
+    }
+    /* Pure: why a question went unanswered, for the end of a sentence. */
+    function why(e) {
+        const m = String((e && e.message) || "");
+        if (e && (e.status === 401 || e.status === 403)) return "the house refused this device's key";
+        if (/timed out|abort/i.test(m)) return "the Dashboards plugin did not answer in time";
+        if (/^network error/i.test(m)) return "there is no answer from the house";
+        if (!m || /^HTTP \d+$/.test(m)) return "the Dashboards plugin could not answer";
+        return m.replace(/\.$/, "");
+    }
+
+    /* Pure: the plugin's own reason for refusing a history, or "". */
+    function refusal(e) { return String((e && e.body && e.body.error) || ""); }
+    /* Pure: the history could not be read, as against nothing having been recorded for the device. */
+    function unread(e) { return !!e && e.status !== undefined && !/^no history recorded/.test(refusal(e)); }
 
     function joinLabels(names) {
         if (names.length <= 1) return names[0] || "";
@@ -45,32 +69,38 @@
         const g = String((data && data.generatedLocal) || "");
         const d = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(g) ? new Date(g.slice(0, 16).replace(" ", "T")) : null;
         const when = d && !isNaN(d) ? d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })
-            + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(d.getFullYear()) : "") + " at " + g.slice(11, 16) : "";
+            + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(d.getFullYear()) : "") + " at " + timeWords(g.slice(11, 16)) : "";
         return { old: true, words: "Last built " + (when || "some time ago") + "; the presence watch has stopped" };
+    }
+    /* When the file was written, in seconds; 0 when it does not say. */
+    function writtenAt(data) {
+        if (data.ageSeconds != null && Number(data.ageSeconds) >= 0) return Date.now() / 1000 - Number(data.ageSeconds);
+        return (root.DashUI.serverTime && root.DashUI.serverTime(data.generatedLocal) / 1000) || 0;
     }
 
     function Nights(el, setStatus) {
         let STALE = false;
-        let DATA = null, selDate = null, poller = null;
+        let DATA = null, READ = null, selDate = null, poller = null;
         el.innerHTML = `
-            <section class="card">
-                <div class="datepick">
-                    <button class="n-prev" aria-label="Older night">&lsaquo;</button>
-                    <div><div class="lab n-dlabel">&mdash;</div><div class="sub n-dsub"></div></div>
-                    <button class="n-next" aria-label="Newer night">&rsaquo;</button>
+            <section class="card n-wait"><div class="loading"><div class="spinner"></div><p>Reading the nights&hellip;</p></div></section>
+            <section class="card n-top" hidden>
+                <div class="daynav">
+                    <button type="button" class="nav-btn step n-prev" aria-label="The night before">${I("back")}</button>
+                    <button type="button" class="nav-btn step after n-next" aria-label="The night after">${I("back")}</button>
+                    <span class="day" aria-live="polite"><span class="n-dlabel"></span><small class="n-dsub"></small></span>
                 </div>
                 <div class="legend">
-                    <span><span class="sw" style="background:var(--on-color)"></span>all detected</span>
-                    <span><span class="sw" style="background:var(--amber)"></span>one dropped</span>
-                    <span><span class="sw" style="background:var(--track)"></span>clear</span>
-                    <span><span class="sw" style="background:var(--move);opacity:0.6"></span>movement</span>
+                    <span><i class="sw" style="background:var(--c-2)"></i>Somebody seen</span>
+                    <span><i class="sw" style="background:var(--warn)"></i>Not by every sensor</span>
+                    <span><i class="sw" style="background:var(--trough)"></i>Nobody seen</span>
+                    <span><i class="sw" style="background:var(--c-rest)"></i>Movement</span>
                 </div>
             </section>
             <div class="n-rooms"></div>
-            <div class="empty n-empty" hidden></div>`;
+            <section class="card empty n-empty" hidden></section>`;
         const $ = (sel) => el.querySelector(sel);
 
-        const clock = (m) => { m = ((Math.round(m) % 1440) + 1440) % 1440; return pad(Math.floor(m / 60)) + ":" + pad(m % 60); };
+        const clock = (m) => { m = ((Math.round(m) % 1440) + 1440) % 1440; return clockWords(Math.floor(m / 60), m % 60); };
         // The file counts real minutes from the start of the window. On the
         // two nights the clocks change it says where, and by how much.
         const minToClock = (room, m, night) => {
@@ -98,7 +128,7 @@
         function lastClearWords(room, night) {
             const s = night.summary;
             if (s.openAtEnd) {
-                if (!night.live) return "after " + esc(room.window.end);
+                if (!night.live) return "after " + esc(timeWords(room.window.end));
                 return STALE ? "&mdash;" : "still there";
             }
             return s.lastClearMin != null ? minToClock(room, s.lastClearMin, night) : "&mdash;";
@@ -107,8 +137,8 @@
         const pct = (v, span) => 100 * v / span;
         const seg = (l, w, colour, z) => `<span class="seg" style="left:${l.toFixed(2)}%;width:${Math.max(w, 0.3).toFixed(2)}%;background:${colour}${z ? ";z-index:2" : ""}"></span>`;
         const segHtml = (segs, span, colour) => segs.map(s => seg(pct(s[0], span), pct(s[1] - s[0], span), colour)).join("");
-        const bothHtml = (both, span) => segHtml(both.green || [], span, "var(--on-color)") +
-            (both.amber || []).map(s => seg(pct(s[0], span), pct(s[1] - s[0], span), "var(--amber)", true)).join("");
+        const bothHtml = (both, span) => segHtml(both.green || [], span, "var(--c-2)") +
+            (both.amber || []).map(s => seg(pct(s[0], span), pct(s[1] - s[0], span), "var(--warn)", true)).join("");
         function activityHtml(act, span) {
             if (!act || !act.points || !act.points.length) return "";
             const bw = pct(act.bucketMin, span);
@@ -120,9 +150,15 @@
             // run into the end label on a phone, so it is left out.
             for (let o = 0; o <= span - step; o += step) ticks.push(o);
             ticks.push(span);
+            const words = ticks.map(o => minToClock(room, o, night));
+            // On a phone a mark close to the end goes, and every other one
+            // where the words are long ("10:30pm") and would touch.
+            const long = words.some(w => w.length > 4);
             return `<div class="axis">` + ticks.map((o, i) => {
-                const shift = i === 0 ? "0" : i === ticks.length - 1 ? "-100%" : "-50%";
-                return `<span style="left:${pct(o, span).toFixed(2)}%;transform:translateX(${shift})">${minToClock(room, o, night)}</span>`;
+                const last = i === ticks.length - 1;
+                const shift = i === 0 ? "0" : last ? "-100%" : "-50%";
+                const x = !last && (o > span * 0.75 || (long && i % 2)) ? ' class="x"' : "";
+                return `<span${x} style="left:${pct(o, span).toFixed(2)}%;transform:translateX(${shift})">${words[i]}</span>`;
             }).join("") + `</div>`;
         }
         function nowFutureHtml(night, span) {
@@ -135,36 +171,35 @@
             `<div class="trow"><span class="rlab ${bold ? "bold" : ""}">${label}</span><div class="trk ${big ? "big" : ""}">${segs}${nowFutureHtml(night, span)}</div></div>`;
         const mc = (label, val, sub) => `<div class="mc"><div class="l">${label}</div><div class="v">${val}</div>` +
             (sub ? `<div class="s">${sub}</div>` : "") + `</div>`;
-        function shortLabel(d) {
-            const lab = DATA.labels[d] || d;
-            if (lab === "Tonight") return "Tonight";
-            if (lab === "Last night") return "Last";
-            return lab.replace(/^(\w\w)\w*\s/, "$1 ");
-        }
+        // The script's own word for a night ("Tonight", "Sun 20 Dec"). Once it
+        // has stopped, "Tonight" is wrong, so every night is named by its date.
+        const nightName = (d) => STALE
+            ? new Date(d + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })
+            : DATA.labels[d] || d;
         function stripHtml(room) {
             const dates = DATA.dates.filter(d => room.byDate[d]).slice(0, 7);
             if (dates.length < 2) return "";
-            return `<div class="striplab">Last ${dates.length} nights</div>` + dates.map(d =>
-                `<div class="srow ${d === selDate ? "sel" : ""}" data-date="${esc(d)}"><span class="d">${esc(shortLabel(d))}</span>` +
-                `<div class="mini">${bothHtml(room.byDate[d].both, nightSpan(room, room.byDate[d]))}</div></div>`).join("");
+            return `<h3 class="striplab">Last ${dates.length} nights</h3>` + dates.map(d =>
+                `<button type="button" class="srow" aria-pressed="${d === selDate}" data-date="${esc(d)}"><span class="rlab">${esc(nightName(d))}</span>` +
+                `<span class="mini">${bothHtml(room.byDate[d].both, nightSpan(room, room.byDate[d]))}</span></button>`).join("");
         }
         function renderRoom(room) {
             const night = room.byDate[selDate];
-            const span = nightSpan(room, night);
+            const span = nightSpan(room, night), watched = timeWords(room.window.start) + " to " + timeWords(room.window.end);
             let html = `<section class="card"><div class="roomhead"><h2>${esc(room.title)}</h2>` +
-                       `<span class="win">${esc(room.window.start)}&ndash;${esc(room.window.end)}</span></div>`;
+                       `<span class="win">${esc(watched)}</span></div>`;
             if (!night) {
-                return html + `<div class="empty">No data for this night yet: the ${esc(room.window.start)}&ndash;${esc(room.window.end)} window has not run.</div>` +
+                return html + `<p class="empty">Nothing yet for this night. This room is watched from ${esc(watched)}.</p>` +
                        stripHtml(room) + `</section>`;
             }
             const order = room.sensorOrder, labels = room.sensorLabels, status = room.sensorStatus || {};
             order.forEach(sid => {
                 const st = night.stats[sid] || {};
-                const why = status[sid] && status[sid] !== "ok" ? ` <span class="muted">(${esc(status[sid])})</span>` : "";
-                html += trackRow(esc(labels[sid]) + why, st.hasData ? segHtml(night.tracks[sid] || [], span, "var(--on-color)") : "", night, span);
+                const wrong = status[sid] && status[sid] !== "ok" ? ` (${esc(status[sid])})` : "";
+                html += trackRow(esc(labels[sid]) + wrong, st.hasData ? segHtml(night.tracks[sid] || [], span, "var(--c-2)") : "", night, span);
             });
             html += trackRow(order.length > 2 ? `All ${order.length}` : "Both", bothHtml(night.both, span), night, span, true, true);
-            if (night.activity) html += `<div class="trow"><span class="rlab">moves</span><div class="actstrip">${activityHtml(night.activity, span)}</div></div>`;
+            if (night.activity) html += `<div class="trow"><span class="rlab">Movement</span><div class="actstrip">${activityHtml(night.activity, span)}</div></div>`;
             html += axisHtml(room, night);
             const s = night.summary;
             const soFar = s.pctSoFar ? " so far" : "";
@@ -178,7 +213,7 @@
             order.forEach(sid => {
                 const st = night.stats[sid] || {};
                 html += st.hasData
-                    ? `<div><b>${esc(labels[sid])}</b> &middot; ${dur(st.occMin)} (${st.occPct}%${soFar}) &middot; ${st.transitions} changes &middot; longest ${dur(st.longestHold)}</div>`
+                    ? `<div><b>${esc(labels[sid])}</b> &middot; ${dur(st.occMin)} (${st.occPct}%${soFar}) &middot; ${st.transitions} change${st.transitions === 1 ? "" : "s"} &middot; <span class="nb">longest ${dur(st.longestHold)}</span></div>`
                     : `<div><b>${esc(labels[sid])}</b> &middot; no data yet</div>`;
             });
             html += `</div>`;
@@ -191,26 +226,36 @@
                             `was left for the day. A short trip out and back does not end the night.</div>`;
                 }
             }
-            (night.dropouts || []).forEach(d => {
-                html += `<div class="callout warn"><span>${I("warn")}</span><span><b>${esc(d.dropped)}</b> dropped ` +
-                        `${minToClock(room, d.startMin, night)}&ndash;${minToClock(room, d.endMin, night)} (${d.mins}m) while <b>${esc(d.held)}</b> held.</span></div>`;
+            // The script lists a dropout from two minutes, and only the three
+            // longest, so the words say no more than that (F-167).
+            const drops = night.dropouts || [];
+            drops.forEach(d => {
+                html += `<p class="note warn">${I("warn")}<b>${esc(d.dropped)}</b> dropped out from ${minToClock(room, d.startMin, night)} ` +
+                        `to ${minToClock(room, d.endMin, night)} (${d.mins}m) while <b>${esc(d.held)}</b> still saw somebody.</p>`;
             });
+            if (drops.length > 2) html += `<p class="note">Only the three longest dropouts of a night are listed.</p>`;
             const missing = order.filter(sid => !(night.stats[sid] || {}).hasData);
-            if (s.bothPresent && !(night.dropouts || []).length) {
-                html += `<div class="callout ok"><span>${I("check")}</span><span>${order.length > 2 ? `All ${order.length} sensors` : "Both sensors"} agreed all night${night.live ? " so far" : ""}, with no dropouts.</span></div>`;
+            if (s.bothPresent && !drops.length) {
+                html += `<p class="note ok">${I("check")}${order.length > 2 ? `None of the ${order.length} sensors` : "Neither sensor"} dropped out for two minutes or more${night.live && !STALE ? " so far" : ""}.</p>`;
             }
             if (missing.length) {
-                html += `<div class="callout info"><span>&#9432;</span><span>${order.length - missing.length} of ${order.length} sensors reporting: ` +
-                        `<b>${esc(joinLabels(missing.map(sid => labels[sid])))}</b> ${missing.length === 1 ? "has" : "have"} no data for this night yet.</span></div>`;
+                html += `<p class="note">${order.length - missing.length} of ${order.length} sensors reporting: ` +
+                        `<b>${esc(joinLabels(missing.map(sid => labels[sid])))}</b> ${missing.length === 1 ? "has" : "have"} no data for this night yet.</p>`;
             }
             return html + stripHtml(room) + `</section>`;
         }
-        function render() {
+        /* One of three stands on the page: the wait, a sentence, or the nights. */
+        function say(words) {
+            $(".n-wait").hidden = true;
+            $(".n-top").hidden = !!words;
             const empty = $(".n-empty");
-            if (!DATA || !DATA.dates || !DATA.dates.length) {
-                empty.hidden = false; empty.textContent = "No presence data yet."; return;
-            }
-            empty.hidden = true;
+            empty.hidden = !words;
+            empty.textContent = words;
+        }
+        const rows = () => Array.from(el.querySelectorAll(".srow"));
+        function render() {
+            if (!DATA || !DATA.dates || !DATA.dates.length) return say("There are no nights to show yet.");
+            say("");
             if (!selDate || DATA.dates.indexOf(selDate) < 0) selDate = DATA.dates[0];
             const idx = DATA.dates.indexOf(selDate);
             // The labels ("Tonight", "Last night") are written by the script
@@ -218,6 +263,8 @@
             // is named by its date (3.73.13).
             const age = presenceAge(DATA);
             STALE = age.old;
+            // "Sun 20 Dec" over "Sunday 20 December" says it twice: the short one is for Tonight and Last night.
+            $(".n-dlabel").hidden = !/night$/i.test(nightName(selDate));
             $(".n-dlabel").textContent = STALE
                 ? new Date(selDate + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(selDate.slice(0, 4)) : "")
                 : (DATA.labels[selDate] || selDate);
@@ -227,23 +274,28 @@
             $(".n-prev").disabled = idx >= DATA.dates.length - 1;
             // Every room the script watches, in the order it wrote them. The
             // old page named two rooms of one house and drew nothing else.
+            const held = rows().indexOf(document.activeElement);       // a redraw keeps the keyboard's place
             $(".n-rooms").innerHTML = Object.keys(DATA.rooms || {}).map(k => renderRoom(DATA.rooms[k])).join("");
-            el.querySelectorAll(".srow").forEach(r => r.addEventListener("click", () => { selDate = r.dataset.date; render(); }));
-            setStatus(STALE ? age.words : "Updated " + (DATA.generatedLocal ? DATA.generatedLocal.slice(11, 16) : ""));
+            rows().forEach(r => r.addEventListener("click", () => { selDate = r.dataset.date; render(); }));
+            if (held >= 0 && rows()[held]) rows()[held].focus({ preventScroll: true });
+            setStatus(STALE ? age.words : "", STALE ? null : READ);
         }
         $(".n-prev").addEventListener("click", () => { const i = DATA.dates.indexOf(selDate); if (i < DATA.dates.length - 1) { selDate = DATA.dates[i + 1]; render(); } });
         $(".n-next").addEventListener("click", () => { const i = DATA.dates.indexOf(selDate); if (i > 0) { selDate = DATA.dates[i - 1]; render(); } });
         async function load() {
             try {
                 const d = await root.DashUI.message("presenceData");
-                if (!d || d.ok === false) throw new Error(d && d.error ? d.error : "no data");
+                if (!d || d.ok === false) throw new Error((d && d.error) || "");
                 DATA = d;
+                READ = { builtAt: writtenAt(d) };
                 render();
             } catch (e) {
-                setStatus("No data");
-                const empty = $(".n-empty");
-                empty.hidden = false;
-                empty.textContent = "Couldn't load the nights: the Presence_Watch.py script may not have run yet.";
+                const none = /not built/.test(e.message);
+                // Nights already drawn stay, and the page says they are out of date.
+                if (DATA) setStatus(STALE ? presenceAge(DATA).words : "", STALE ? null : READ, true);
+                else say(none ? "There are no nights to show yet: the Presence_Watch.py script has not run."
+                    : "The nights could not be read: " + why(e) + ".");
+                return none;            // false is asked again in half a minute
             }
         }
         return {
@@ -384,6 +436,9 @@
         }
         return known ? on / known : null;
     }
+    /* Pure: a moment on the chart, in this device's clock: "6pm", "19 Dec". */
+    const clock = (d) => clockWords(d.getHours(), d.getMinutes());
+    const dayOf = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
     /* Pure: tick positions (ms) on round clock times for a range. */
     function timeTicks(startMs, endMs) {
         const span = (endMs - startMs) / 3600000, out = [];
@@ -512,6 +567,10 @@
         const shown = (d.states && d.states["sensorValue.ui"]) || (d.displayStateId === "sensorValue" ? d.displayStateValUi : "");
         return /(°|\bdeg ?)[CF]\b/.test(String(shown || ""));
     }
+    /* Pure: the states worth offering. The logger keeps a text copy of some
+       ("batterysoc_ui") beside the figure, and a copy draws nothing (F-145).
+       One a link asked for is offered all the same. */
+    const offered = (states, asked) => (states || []).filter(s => s === asked || !(/_ui$/.test(s) && states.includes(s.slice(0, -3))));
     /* Pure: a reading as the Chart writes it. A temperature is rounded as on
        every other page (DashUI.deg), anything else to one place. */
     function figure(v, temp) {
@@ -519,7 +578,7 @@
         return temp ? root.DashUI.deg(v) : v.toFixed(1);
     }
 
-    function Chart_(el, setStatus) {
+    function Chart_(el) {
         el.innerHTML = `
             <section class="card">
                 <div class="pickers">
@@ -529,23 +588,23 @@
                     <div><label for="c-state">Recorded state</label>
                         <select id="c-state" disabled><option>&mdash;</option></select></div>
                 </div>
-                <div class="ranges">
-                    <button class="range-chip" data-h="6">6 h</button>
-                    <button class="range-chip on" data-h="24">24 h</button>
-                    <button class="range-chip" data-h="168">7 days</button>
-                    <button class="range-chip" data-h="720">30 days</button>
+                <div class="ranges d-choice" role="group" aria-label="How far back">
+                    <button type="button" data-h="6" aria-pressed="false">6 hours</button>
+                    <button type="button" data-h="24" aria-pressed="true">24 hours</button>
+                    <button type="button" data-h="168" aria-pressed="false">7 days</button>
+                    <button type="button" data-h="720" aria-pressed="false">30 days</button>
                 </div>
                 <div class="c-extras"></div>
-                <div class="ranges c-tools">
+                <div class="c-tools">
                     <button type="button" class="range-chip c-cmp" aria-pressed="false">Compare with the day before</button>
                     <button type="button" class="range-chip c-add">Add a reading</button>
                     <button type="button" class="range-chip c-dl" disabled>Download</button>
                 </div>
             </section>
             <section class="card">
-                <div class="chart-wrap"><canvas></canvas></div>
-                <div class="stats"></div>
-                <div class="empty c-empty">Choose a device above. Anything the SQL&nbsp;Logger records can be charted, going back months.</div>
+                <div class="chart-wrap" hidden><canvas role="img" aria-label="Readings of the chosen devices over the chosen time"></canvas></div>
+                <div class="stats" aria-live="polite" hidden></div>
+                <p class="empty c-empty">Choose a device above. Anything the SQL&nbsp;Logger records can be charted, going back months.</p>
             </section>`;
         const $ = (sel) => el.querySelector(sel);
         // dashboard.js declares IndigoAPI as a top-level class, which is shared
@@ -564,23 +623,37 @@
         // 24 h chip, or one device's states under another device's name.
         // Every request takes a ticket; only the newest may paint.
         let drawSeq = 0, pickSeq = 0;
+        const READING = "Reading the history\u2026";
 
-        function prettyState(s) {
-            const dev = DEVICES.find(d => d.id === current.id);
-            const m = dev && dev.states && Object.keys(dev.states).find(k => k.toLowerCase().replace(/[^a-z0-9_]/g, "") === s);
-            return m || s;
-        }
+        const prettyState = (s) => prettyFor(current.id, s);
         async function loadDevices() {
             DEVICES = (await api.getDevices()).slice().sort((a, b) => a.name.localeCompare(b.name));
             byName = {};
             $("#c-devlist").innerHTML = DEVICES.map(d => { byName[d.name] = d.id; return `<option value="${esc(d.name)}">`; }).join("");
         }
+        /* The second card holds a chart with its figures, or one sentence. */
+        function drawing(on) {
+            $(".chart-wrap").hidden = $(".stats").hidden = !on;
+            $(".c-empty").hidden = on;
+        }
         function noChart(msg) {
-            const e = $(".c-empty"); e.hidden = false; e.textContent = msg;
+            $(".c-empty").textContent = msg;
+            drawing(false);
             if (chart) { chart.destroy(); chart = null; }
             chartMode = "";
             $(".stats").innerHTML = "";
             setExport(null);
+        }
+        /* While an answer is awaited: under the chart already drawn, else in its place. */
+        function waiting() {
+            if (chart) $(".stats").textContent = READING;
+            else noChart(READING);
+        }
+        /* The figures under the chart, and the same in words for a screen reader (F-206). */
+        function setFigures(hours, parts) {
+            $(".stats").innerHTML = parts.join("");
+            const said = Array.from($(".stats").children || []).map(s => s.textContent);
+            $("canvas").ariaLabel = `${devName(current.id)}, the last ${hours <= 48 ? hours + " hours" : hours / 24 + " days"}. ${said.join(". ")}.`;
         }
         function setExport(x) {
             lastExport = x;
@@ -604,11 +677,12 @@
             current.state = "";
             const sel = $("#c-state");
             sel.disabled = true;
-            sel.innerHTML = "<option>Loading&hellip;</option>";
+            sel.innerHTML = "<option>Reading&hellip;</option>";
+            waiting();
             try {
                 const res = await api.getHistoryStates(id);
                 if (seq !== pickSeq) return;            // a later pick owns the picker
-                const states = res.states || [];
+                const states = offered(res.states, wantState);
                 current.types = res.types || {};
                 if (!states.length) throw new Error("nothing recorded");
                 sel.innerHTML = states.map(s => `<option value="${esc(s)}">${esc(prettyState(s))}</option>`).join("");
@@ -622,9 +696,9 @@
             } catch (e) {
                 if (seq !== pickSeq) return;
                 sel.innerHTML = "<option>&mdash;</option>";
-                const noDb = String((e && e.message) || "").indexOf("SQL Logger") !== -1;
-                setStatus(noDb ? "SQL Logger not running" : "Nothing recorded for that device");
-                noChart(noDb ? "Charts need Indigo's SQL Logger plugin (it ships with Indigo; enable it from the Plugins menu). Everything else works without it."
+                noChart(/SQL Logger/.test(refusal(e)) ? "Charts need Indigo's SQL Logger plugin (it ships with Indigo; enable it from the Plugins menu). Everything else works without it."
+                             // Nothing is known about the device until its history has been read.
+                             : unread(e) ? `The history could not be read: ${why(e)}.`
                              : "Nothing recorded for that device: the SQL Logger may exclude it.");
             }
         }
@@ -634,7 +708,7 @@
             // What THIS request asked for, so the axis labels describe what is
             // drawn, not whatever the chips say by the time it paints.
             const hours = current.hours;
-            setStatus("Loading\u2026");
+            waiting();
             // 3.104.0: the compare and any other readings come in alongside;
             // one of them failing never costs the main chart.
             const want = wanted();
@@ -647,25 +721,26 @@
                         .catch(e => ({ __err: (e && e.message) || "no answer" })))));
                 res = all[0]; more = all.slice(1);
             }
-            catch (e) { if (seq === drawSeq) setStatus("Query failed: " + e.message); return; }
+            catch (e) {
+                if (seq !== drawSeq) return;
+                noChart(`The history could not be read: ${why(e)}.`);
+                return;
+            }
             if (seq !== drawSeq) return;
             // To scale, and from the left edge to now (3.73.13). See chartSeries.
             const S = chartSeries(res, Date.now() / 1000);
             const pts = S.pts;
             if (!pts.length && !want.some(w => w.kind === "x")) {
-                setStatus((DEVICES.find(d => d.id === current.id) || {}).name || "");
                 noChart("Nothing recorded in this range. Try a longer one.");
                 return;
             }
-            $(".c-empty").hidden = true;
+            drawing(true);                              // on show before it is drawn: a hidden chart has no size
             if (want.length && (pts.length || want.some(w => w.kind === "x"))) { drawMulti(res, S, want, more, hours); return; }
             if (chart && chartMode !== "single") { chart.destroy(); chart = null; }
             chartMode = "single";
             const xy = k => pts.map(p => ({ x: p.t * 1000, y: p[k] }));
             const avg = pts.map(p => p.avg), mins = pts.map(p => p.min), maxs = pts.map(p => p.max);
             const tickAt = timeTicks(S.start * 1000, S.end * 1000);
-            const clock = d => pad(d.getHours()) + ":" + pad(d.getMinutes());
-            const dayOf = d => d.getDate() + "/" + (d.getMonth() + 1);
             const css = getComputedStyle(document.documentElement);
             const accent = css.getPropertyValue("--accent").trim();
             const muted = css.getPropertyValue("--text-secondary");
@@ -708,7 +783,7 @@
                         x: { type: "linear", min: S.start * 1000, max: S.end * 1000,
                              grid: { display: false },
                              afterBuildTicks: axis => { axis.ticks = tickAt.map(v => ({ value: v })); },
-                             ticks: { color: muted, autoSkip: true, maxRotation: 0,
+                             ticks: { color: muted, autoSkip: true, autoSkipPadding: 12, maxRotation: 0,
                                       callback: v => { const d = new Date(v); return hours <= 48 ? clock(d) : dayOf(d); } } },
                         y: isBool ? { min: 0, max: 1, ticks: { stepSize: 1, color: muted, callback: v => scaleWords([opening])[v ? "on" : "off"] }, grid: { color: grid } }
                                   : { ticks: { color: muted }, grid: { color: grid } },
@@ -731,11 +806,11 @@
                     const word = levelWords(opening)[1];
                     did = `${word.charAt(0).toUpperCase() + word.slice(1)} for <b>${share == null ? "&mdash;" : Math.round(share * 100) + "%"}</b> of the range`;
                 }
-                $(".stats").innerHTML = `<span>Last <b>${last == null ? "&mdash;" : stateWord(last, opening)}</b>${sinceTxt}</span>` +
-                    `<span>${did}</span>`;
+                setFigures(hours, [`<span>Last <b>${last == null ? "&mdash;" : stateWord(last, opening)}</b>${sinceTxt}</span>`,
+                    `<span>${did}</span>`]);
             } else {
                 const f = v => figure(v, temp);
-                $(".stats").innerHTML = `<span>Latest <b>${f(last)}</b>${sinceTxt}</span><span>Lowest <b>${f(lo)}</b></span><span>Highest <b>${f(hi)}</b></span>`;
+                setFigures(hours, [`<span>Latest <b>${f(last)}</b>${sinceTxt}</span>`, `<span>Lowest <b>${f(lo)}</b></span>`, `<span>Highest <b>${f(hi)}</b></span>`]);
             }
             // Download (3.104.0): what is drawn, the carried-in start and the
             // carried-on end included (a lamp on all week has no row today).
@@ -748,7 +823,6 @@
                     : csvText([TIME_HEAD, "Time (UTC)", label + " average", "Lowest", "Highest"],
                               pts.map(p => [localStamp(p.t), utcStamp(p.t), p.avg, p.min, p.max])),
             });
-            setStatus((DEVICES.find(d => d.id === current.id) || {}).name || "");
         }
         function wanted() {
             const w = [];
@@ -762,11 +836,9 @@
         function drawMulti(res, S, want, more, hours) {
             const css = getComputedStyle(document.documentElement);
             const cv = k => css.getPropertyValue(k).trim();
-            const palette = [cv("--accent"), cv("--solar"), cv("--bat")];
+            const palette = [cv("--accent"), cv("--c-3"), cv("--c-4")];
             const muted = css.getPropertyValue("--text-secondary");
             const gridC = css.getPropertyValue("--border");
-            const clock = d => pad(d.getHours()) + ":" + pad(d.getMinutes());
-            const dayOf = d => d.getDate() + "/" + (d.getMonth() + 1);
             const step = Number(res.bucketSeconds) || Math.max(60, Math.round(hours * 3600 / 240));
             // A setting's changes are drawn where they happened, so each is a
             // moment of its own: a short boost must not fall between two.
@@ -793,7 +865,7 @@
                 const r = more[i];
                 const label = w.kind === "cmp" ? mainLabel + ", " + compareLabel(hours) : readingLabel(w.x.id, w.x.state);
                 if (!r || r.__err || r.ok === false) {
-                    failed.push(label + (r && r.__err ? " (" + r.__err + ")" : ""));
+                    failed.push(label + (r && r.__err ? " (" + why({ message: r.__err }) + ")" : ""));
                     return;
                 }
                 const S2 = read[i];
@@ -811,7 +883,7 @@
             const axes = axisIds(series);
             const datasets = series.map((s, i) => ({
                 label: s.label, data: s.grid.map(g => ({ x: g.t * 1000, y: s.bool && g.v != null ? drawnShare(g.v) : g.v })),
-                borderColor: s.cmp ? s.colour + "99" : s.colour, backgroundColor: s.colour,
+                borderColor: s.cmp ? s.colour + "dd" : s.colour, backgroundColor: s.colour,
                 borderWidth: 2, borderDash: s.cmp ? [6, 4] : [], pointRadius: 0, fill: false,
                 stepped: s.bool || s.held ? "before" : false, tension: s.bool || s.held ? 0 : 0.25, spanGaps: false,
                 yAxisID: axes[i],
@@ -819,7 +891,7 @@
             const scales = {
                 x: { type: "linear", min: S.start * 1000, max: S.end * 1000, grid: { display: false },
                      afterBuildTicks: axis => { axis.ticks = timeTicks(S.start * 1000, S.end * 1000).map(v => ({ value: v })); },
-                     ticks: { color: muted, autoSkip: true, maxRotation: 0,
+                     ticks: { color: muted, autoSkip: true, autoSkipPadding: 12, maxRotation: 0,
                               callback: v => { const d = new Date(v); return hours <= 48 ? clock(d) : dayOf(d); } } },
             };
             axes.forEach((id, i) => {
@@ -869,18 +941,17 @@
                 return `<span>${esc(s.label)}: ${what}${now}</span>`;
             });
             if (failed.length) parts.push(`<span class="bad">Could not read ${esc(joinLabels(failed))}</span>`);
-            $(".stats").innerHTML = parts.join("");
+            setFigures(hours, parts);
             setExport({
                 name: fileName(mainLabel, S.end),
                 text: csvText([TIME_HEAD, "Time (UTC)"].concat(series.map(s => s.label + (s.bool ? " (share of the time on, 0 to 1)" : ""))),
                               times.map((t, j) => [localStamp(t), utcStamp(t)].concat(series.map(s => s.grid[j].v)))),
             });
-            setStatus(devName(current.id));
         }
         function prettyFor(id, s) {
             const dev = DEVICES.find(d => d.id === id);
             const m = dev && dev.states && Object.keys(dev.states).find(k => k.toLowerCase().replace(/[^a-z0-9_]/g, "") === s);
-            return m || s;
+            return (m || s).replace(/_/g, " ");
         }
         function paintExtras() {
             // A redraw keeps what is being typed and where (review): the
@@ -895,7 +966,7 @@
                     <div><label for="c-xstate${i}">Recorded state</label>
                         <select class="c-xstate" id="c-xstate${i}"${x.states.length ? "" : " disabled"}>${x.states.length
                             ? x.states.map(s => `<option value="${esc(s)}"${s === x.state ? " selected" : ""}>${esc(prettyFor(x.id, s))}</option>`).join("")
-                            : `<option>${x.loading ? "Loading&hellip;" : x.note ? esc(x.note) : "&mdash;"}</option>`}</select></div>
+                            : `<option>${x.loading ? "Reading&hellip;" : x.note ? esc(x.note) : "&mdash;"}</option>`}</select></div>
                     <div class="c-rm-wrap"><button type="button" class="range-chip c-rm" aria-label="Remove this reading">Remove</button></div>
                 </div>`).join("");
             $(".c-add").disabled = extras.length >= MAX_EXTRAS;
@@ -906,13 +977,13 @@
             x.typed = devName(id);
             x.id = id; x.states = []; x.state = ""; x.types = {}; x.note = ""; x.loading = true;
             paintExtras();
-            let res;
+            let res = null, note = "Nothing recorded";
             try { res = await api.getHistoryStates(id); }
-            catch (e) { res = null; }
+            catch (e) { if (unread(e)) note = "No answer"; }
             if (!extras.includes(x) || x.id !== id) return;      // removed or changed while it loaded
             x.loading = false;
-            const states = (res && res.states) || [];
-            if (!states.length) { x.note = "Nothing recorded"; paintExtras(); draw(); return; }
+            const states = offered(res && res.states);
+            if (!states.length) { x.note = note; paintExtras(); draw(); return; }
             x.states = states; x.types = res.types || {};
             x.state = states.includes(current.state) ? current.state
                     : states.find(s => /onoffstate|temperature|batterysoc|power|humidity|lux/.test(s)) || states[0];
@@ -931,16 +1002,15 @@
         $("#c-dev").addEventListener("change", () => { const id = byName[$("#c-dev").value]; if (id) pickDevice(id); });
         $("#c-state").addEventListener("change", () => { current.state = $("#c-state").value; draw(); });
         el.querySelector(".ranges").addEventListener("click", e => {
-            const chip = e.target.closest(".range-chip");
+            const chip = e.target.closest("button");
             if (!chip) return;
-            el.querySelectorAll(".ranges:not(.c-tools) .range-chip").forEach(c => c.classList.toggle("on", c === chip));
+            el.querySelectorAll(".ranges button").forEach(c => c.setAttribute("aria-pressed", String(c === chip)));
             current.hours = parseFloat(chip.dataset.h);
             $(".c-cmp").textContent = "Compare with " + compareLabel(current.hours);
             draw();
         });
         $(".c-cmp").addEventListener("click", () => {
             compareOn = !compareOn;
-            $(".c-cmp").classList.toggle("on", compareOn);
             $(".c-cmp").setAttribute("aria-pressed", String(compareOn));
             draw();
         });
@@ -980,19 +1050,29 @@
             $(".c-add").focus();                 // the row and its button are gone (review)
             if (had) draw();
         });
+        const FIRST = $(".c-empty").textContent;
+        let again = null, linked = null, lost = false;         // asking again, for which device, and whether the list has failed
+        const enough = () => { if (again) again.stop(); again = null; };
         return {
+            /* A list that did not come is asked for again while the chart is
+               open: it used to stay lost until the reader left and came back. */
             show() {
-                if (!ready) ready = loadDevices().catch(e => setStatus("Couldn't load the device list: " + ((e && e.message) || e)));
-                else if (current.id) setStatus((DEVICES.find(d => d.id === current.id) || {}).name || "");
-                else setStatus("Pick a device");
+                if (ready) return;
+                ready = loadDevices().then(() => { if (lost) { lost = false; enough(); noChart(FIRST); } }, e => {
+                    ready = null; lost = true;
+                    noChart(`The device list could not be read: ${why(e)}. Trying again.`);
+                    if (!again) again = root.DashUI.poll(() => (linked ? this.open(...linked) : this.show()), 30000, { immediate: false });
+                });
             },
-            hide() {},
+            hide() { enough(); },
             /** Open with a device (and optionally a state) already chosen. */
             async open(deviceId, state) {
+                linked = [deviceId, state];
                 this.show();
                 await ready;
                 const d = DEVICES.find(x => x.id === deviceId);
-                if (!d) { setStatus("That device is not in the list"); return; }
+                if (!d) { if (DEVICES.length) noChart("That device is not in the list. Choose another above."); return; }
+                linked = null;
                 wantState = String(state || "").toLowerCase().replace(/[^a-z0-9_]/g, "") || null;
                 $("#c-dev").value = d.name;
                 pickDevice(deviceId);
@@ -1003,38 +1083,47 @@
     // ── Diary ──────────────────────────────────────────────────────────
     // The notable lines from the event log: locks and door codes, doors,
     // leaks, plugin restarts. Errors live on the System page, not here.
+    /* Pure: a log line without the node number only Z-Wave needs (F-145). */
+    const diaryWords = (msg) => String(msg == null ? "" : msg).replace(/\s*\[Node:? \d+\]/gi, "");
+    /* Pure: the picture for a line's kind. */
+    function diaryIcon(e) {
+        const m = String(e.msg || "");
+        if (e.cat === "lock") return /garage door/i.test(m) ? "garage" : "lock";
+        if (e.cat === "safety") return /leak|flood|water/i.test(m) ? "drop" : /power ?cut/i.test(m) ? "bolt" : "alert";
+        return e.cat === "system" ? "gear" : "clock";
+    }
     function Diary(el, setStatus) {
-        let poller = null;
-        const catIcon = (cat) => ({ lock: I("lock"), safety: I("drop"), system: I("gear") }[cat] || "&bull;");
-        el.innerHTML = `<section class="card"><div class="card-title"><span>House diary</span>
-            <span class="pill">doors &middot; locks &middot; leaks &middot; restarts</span></div>
-            <div class="d-body"><div class="loading"><div class="spinner"></div><p>Reading the log&hellip;</p></div></div></section>`;
+        let poller = null, read = null;
+        el.innerHTML = `<section class="card">
+            <h2>House diary<small>Locks, the garage door, leaks and alarms, and plugin restarts. Newest first.</small></h2>
+            <div class="d-body"><div class="loading"><div class="spinner"></div><p>Reading the diary&hellip;</p></div></div></section>`;
         const body = el.querySelector(".d-body");
+        const times = (n) => (n > 2 ? `, ${n} times` : n === 2 ? ", twice" : "");
         async function load() {
             try {
                 const d = await root.DashUI.message("activityFeed");
                 const diary = (d && d.diary) || [];
-                body.innerHTML = diary.length ? diary.map(e => `<div class="row">
-                        <div class="ic">${catIcon(e.cat)}</div>
-                        <div class="bd"><div class="m">${esc(e.msg)}${e.count > 1 ? `<span class="cnt">&times;${e.count}</span>` : ""}</div><div class="s">${esc(e.src)}</div></div>
-                        <div class="rt">${esc(e.time)}</div></div>`).join("")
-                    : `<div class="empty">Nothing notable in the recent log. Locks, doors, leaks and plugin restarts show here; a script talking to itself does not.</div>`;
-                const t = new Date();
-                setStatus("Updated " + pad(t.getHours()) + ":" + pad(t.getMinutes()));
+                body.innerHTML = diary.length ? diary.map(e => `<div class="row"><span class="rt">${esc(timeWords(e.time))}</span>${I(diaryIcon(e))}
+                        <div class="bd">${esc(diaryWords(e.msg))}<div class="s">${esc(e.src === "Application" ? "Indigo" : e.src)}${times(e.count)}</div></div></div>`).join("")
+                    : `<p class="empty">Nothing in the recent log. A lock, the garage door, a leak, an alarm or a plugin restart shows here.</p>`;
+                read = { builtAt: Date.now() / 1000 };
+                setStatus("", read);
             } catch (e) {
-                body.innerHTML = `<div class="empty">Couldn't read the diary: ${esc(e.message)}</div>`;
-                setStatus("No data");
+                // Lines already read stay, and the page says they are out of date.
+                if (read) return setStatus("", read, true);
+                body.innerHTML = `<p class="empty">The diary could not be read: ${esc(why(e))}.</p>`;
             }
         }
         return {
-            show() { if (!poller) poller = root.DashUI.poll(load, 30000); },
+            show() { if (read) setStatus("", read); if (!poller) poller = root.DashUI.poll(load, 30000); },
             hide() { if (poller) { poller.stop(); poller = null; } },
         };
     }
 
     // chartSeries is shared with the Meter page: one rule for what a reading holds.
-    root.TimelineViews = { nights: Nights, chart: Chart_, diary: Diary, chartSeries,
+    root.TimelineViews = { nights: Nights, chart: Chart_, diary: Diary, chartSeries, why,
                            _t: { presenceAge, isTemperature, chartSeries, onShare, timeTicks, compareLabel, compareShift, gridTimes,
                                  onGrid, timeMean, axisIds, csvCell, csvText, localStamp, utcStamp, fileName,
-                                 spanWords, isOpening, onWords, scaleWords } };
+                                 spanWords, isOpening, onWords, scaleWords,
+                                 clockWords, timeWords, offered, diaryWords, diaryIcon } };
 })(typeof window !== "undefined" ? window : globalThis);

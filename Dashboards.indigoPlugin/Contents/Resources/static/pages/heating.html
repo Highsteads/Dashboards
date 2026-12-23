@@ -5,211 +5,158 @@
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <meta name="indigo-page-name" content="Heating">
     <meta name="indigo-page-icon" content="thermometer.medium">
-    <meta name="indigo-page-description" content="Evohome heating zones with setpoint control">
+    <meta name="indigo-page-description" content="Every radiator, its temperature and what it is set to">
     
     <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#5856d6">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
     <link rel="apple-touch-icon" sizes="167x167" href="/public/dashboards/apple-touch-icon-167.png">
     <link rel="apple-touch-icon" sizes="152x152" href="/public/dashboards/apple-touch-icon-152.png">
     <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
-    <title>Heating</title>
+    <title>Heating · Dashboards</title>
     <link rel="stylesheet" href="dashboards-theme.css">
+<link rel="stylesheet" href="dashboards-blocks.css">
     <link rel="stylesheet" href="dashboards-controls.css">
     <style>
-        
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: var(--font-ui);
-            background: var(--bg); color: var(--text);
-            padding: max(80px, calc(72px + env(safe-area-inset-top))) 0 max(32px, env(safe-area-inset-bottom));
-            min-height: 100vh; -webkit-overflow-scrolling: touch;
-        }
-        /* ── 3-column topbar (Back · Title + Updated · Top) ── */
-        .bottombar {
-            position: sticky; bottom: 0; z-index: 10;
-            background: var(--card-bg);
-            border-top: 1px solid var(--border);
-            box-shadow: 0 -1px 3px rgba(0,0,0,0.08);
-            padding: 8px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
-            padding-bottom: max(8px, env(safe-area-inset-bottom));
-            margin-top: 16px;
-        }
-        .bottombar-inner {
-            text-align: center;
-            max-width: 900px; margin: 0 auto;
-            font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums;
-            line-height: 1.4;
-        }
-        .container {
-            max-width: 900px; margin: 0 auto;
-            padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
-        }
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-            gap: 12px;
-        }
-        .loading { text-align: center; padding: 60px 20px; color: var(--text-secondary); }
+        body { min-height: 100vh; background: var(--bg); color: var(--text); font-family: var(--font-ui); -webkit-overflow-scrolling: touch; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+        .loading { line-height: 1.5; }
 
-        /* v2.18.0 — whole-house heating summary */
-        .h-summary { background: var(--card-bg); border-radius: var(--r-lg); padding: 14px 16px;
-            margin-bottom: 14px; box-shadow: var(--shadow);
-            border-left: 3px solid var(--on-color); }
-        .h-summary.heating { border-left-color: var(--warn); }
-        .h-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
-            gap: 10px; align-items: start; }
-        .h-metric { text-align: center; display: flex; flex-direction: column; }
-        .h-mval { font-size: 20px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
-        .h-mval.warn { color: var(--warn); }
-        .h-msub { display: block; color: var(--text-muted); font-size: 10.5px;
-            margin-top: 1px; line-height: 1.25; }
-        .h-mlab { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
-        .h-stale { margin-top: 10px; color: var(--warn); font-size: 13px; font-weight: 600; }
-        .spinner {
-            width: 24px; height: 24px; border: 3px solid var(--off-color);
-            border-top-color: var(--accent); border-radius: 50%;
-            animation: spin 0.8s linear infinite; margin: 0 auto 12px;
-        }
-        @keyframes spin { to { transform: rotate(360deg); } }
-
-        /* ── EvoHome control panel ── */
-        .control-card {
-            background: var(--card-bg); border-radius: var(--r-lg); padding: 14px 16px;
-            box-shadow: var(--shadow); margin-bottom: 16px;
-        }
-        .control-card h2 {
-            font-size: 13px; font-weight: 600; color: var(--text-secondary);
-            text-transform: uppercase; letter-spacing: 0.04em;
-            margin: 0 0 10px;
-        }
-        .ctrl-group { align-items: center;
-            display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;
-        }
-        .ctrl-group:last-child { margin-bottom: 0; }
-        .ctrl-btn {
-            flex: 0 0 auto; max-width: 100%;
-            background: var(--bg); border: 1px solid var(--border);
-            color: var(--text); border-radius: var(--r-sm);
-            padding: 8px 14px; font-size: 13px; font-weight: 550;
-            font-family: inherit; cursor: pointer; text-align: center;
-            transition: background .12s, border-color .12s, color .12s, transform .08s;
-            user-select: none; -webkit-tap-highlight-color: transparent;
-        }
-        .ctrl-btn:hover  { background: var(--card-bg); border-color: var(--accent); color: var(--accent); }
-        .ctrl-btn:active { transform: scale(0.96); background: var(--accent); color: var(--on-accent, #fff); border-color: var(--accent); }
-        .ctrl-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-        /* The thing you came to do. */
-        .ctrl-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
-        .ctrl-btn.primary:hover  { filter: brightness(1.08); color: var(--on-accent, #fff); }
-        .ctrl-btn.primary:active { filter: brightness(0.94); }
-        .ctrl-btn.primary .dsh-icon { width: 15px; height: 15px; margin-right: 5px; vertical-align: -.16em; }
-        /* Undoing it is destructive but secondary — it should not compete for
-           attention with a border as loud as the action's own. */
-        .ctrl-btn.cancel { background: transparent; border-color: transparent; color: var(--bad); }
-        .ctrl-btn.cancel:hover  { background: rgba(255,59,48,.10); border-color: transparent; color: var(--bad); }
-        .ctrl-btn.cancel:active { background: var(--bad); color: #fff; }
-        @media (prefers-color-scheme: dark) { .ctrl-btn.cancel:active { color: #11151b; } }
-        /* A diagnostic, not a control. Pushed to the end of the row. */
-        .ctrl-btn.status { margin-left: auto; background: transparent; border-color: transparent;
-            color: var(--text-secondary); font-size: 12px; }
-        .ctrl-btn.status:hover { background: var(--bg); color: var(--accent); border-color: transparent; }
-        .ctrl-toast {
-            font-size: 12px; color: var(--text-secondary); margin-top: 6px;
-            min-height: 16px; text-align: center; transition: color .2s;
-        }
-        .ctrl-toast.ok  { color: var(--on-color); }
+        /* The boost and the summer override: a name, its buttons and a line of
+           words each. A button is blue only while its timer runs, and red while
+           the press is on its way. */
+        #evo-panel { margin-bottom: 12px; }
+        .evo-row { display: grid; grid-template: auto 1fr / minmax(0, 1fr) auto; gap: 4px 24px; align-items: start; }
+        .evo-row + .evo-row { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+        .ctrl-group { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; grid-row: 1 / span 2; grid-column: 2; max-width: 400px; }
+        .ctrl-btn { padding-block: 6px; color: var(--text); font-variant-numeric: tabular-nums; cursor: pointer; }
+        .ctrl-btn[hidden] { display: none; }
+        .d-btn.ctrl-btn.d-waiting { border-color: var(--waiting); color: var(--on-waiting); opacity: 1; }
+        .ctrl-btn.status { padding: 0; border: 0; background: none; color: var(--accent-text); font-size: var(--t-small); }
+        #evo-panel p, .boost-rooms { font-size: var(--t-small); line-height: 1.5; color: var(--text-2); }
+        #evo-timer-status, .boost-rooms, .ctrl-toast:not(:empty) { margin-top: 12px; }
+        .ctrl-toast { font-size: var(--t-small); font-weight: 600; }
+        .ctrl-toast.ok  { color: var(--good); }
         .ctrl-toast.err { color: var(--bad); }
-    
-        .boost-rooms { list-style: none; margin: 8px 0 0; padding: 0; font-size: 13px; line-height: 1.6; }
-        .boost-rooms li.ok   { color: var(--on-color); }
-        .boost-rooms li.wait { color: var(--text-secondary); }
+        .boost-rooms { list-style: none; }
+        .boost-rooms li.ok   { color: var(--text); }
         .boost-rooms li.held { color: var(--warn); }
-        .boost-rooms li.all  { font-weight: 600; }
-        .control-card p { font-size: 12px; line-height: 1.5; color: var(--text-secondary); margin-top: 8px; }
-        .control-card .ctrl-h2 { margin-top: 14px; }
-        .ctrl-btn.primary.timer-active { background: #b42318; border-color: #b42318; color: #fff; }
-        .ctrl-btn.primary.timer-active:hover { background: #912018; }
-        .heat-detail { margin-top:16px; background:var(--card-bg); border-radius:var(--r-lg); padding:18px; }
-        .heat-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:16px 0; }
-        .heat-toolbar select { max-width:100%; padding:10px; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:8px; }
-        .heat-detail h2 { font-size:18px; margin-bottom:8px; }
-        .heat-nav { display:grid; grid-template-columns:40px minmax(0,1fr) 40px; }
-        .heat-nav select { display:block; width:100%; }
-        .heat-nav button { padding:10px; }
-        .heat-toolbar label { min-width:0; font-size:14px; }
-        .heat-range[aria-pressed="true"] { background:var(--accent); color:var(--on-accent, #fff); }
-        .heat-chart { height:340px; margin-top:16px; }
-        #heat-status,.heat-help,#heat-reason-status { font-size:13px; color:var(--text-secondary); line-height:1.5; }
-        .heat-call { position:relative; height:26px; margin:8px 0 16px; overflow:hidden; border-radius:5px; }
-        .heat-call span { position:absolute; height:100%; }
-        .heat-call .calling { background:#ed9b33; }
-        .heat-call .resting { background:#687681; }
-        .heat-call .unknown { background:repeating-linear-gradient(45deg,#58616b 0 4px,transparent 4px 8px); }
-        .heat-strip-label { font-size:13px; margin-top:10px; }
-        .heat-strip-label span { color:var(--text-secondary); }
-        #heat-summary { line-height:1.6; margin:12px 0; }
-        .heat-detail details { margin-top:22px; }
-        .heat-detail summary { cursor:pointer; font-weight:600; padding:10px 0; }
-        #heat-events { padding-left:22px; max-height:340px; overflow:auto; }
-        #heat-events li { padding:8px 0; font-size:14px; line-height:1.5; }
-        #heat-events time { color:var(--text-secondary); display:block; font-size:12px; }
-        @media(max-width:500px) { .heat-detail { padding:12px; } .heat-chart { height:280px; } }
-    /* The bottom line turns amber with the top bar when readings stop (review 16-12-2026). */
-    .bottombar [data-live].stale { color: var(--warn); font-weight: 600; }
-</style>
-    <link rel="stylesheet" href="dashboards-chrome.css">
+        .boost-rooms li.all  { color: var(--good); font-weight: 600; }
+
+        /* The whole house in five figures. */
+        #content > .card { margin-bottom: 12px; }
+        .h-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.75rem, 1fr)); gap: 12px; }
+        .h-mval { font-size: var(--t-title); font-weight: 600; }
+        .h-mlab { font-size: var(--t-caption); line-height: 1.35; color: var(--text-2); }
+        .h-msub { display: block; }
+        .h-whose, .h-stale { margin-top: 12px; font-size: var(--t-small); line-height: 1.5; color: var(--text-2); }
+        .h-stale { color: var(--warn); font-weight: 600; }
+
+        /* A finger that just misses a radiator's button opens nothing (F-128). */
+        .zone .setpoint { position: relative; z-index: 1; }
+        @media (min-width: 700px) { .grid > .zone { gap: 8px; } }
+
+        /* One radiator's own page. */
+        #heat-now { font-size: var(--t-title); font-weight: 600; }
+        .heat-nav { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; margin: 14px 0; }
+        .heat-nav .ctrl-btn { min-height: 44px; padding: 0; }
+        .heat-nav .next .dsh-icon { transform: scaleX(-1); }
+        .heat-nav select { min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--edge); border-radius: var(--r-control); background: var(--card); color: var(--text); font-size: var(--t-body); }
+        @media (max-width: 699px), (pointer: coarse) { .heat-nav select { font-size: var(--t-title); } }      /* under 16 px an iPhone zooms the page in to choose (F-184) */
+        .heat-ranges { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+        .heat-ranges button { border: 0; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
+        .heat-ranges label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 6px; cursor: pointer; }
+        .heat-ranges input { width: 18px; height: 18px; accent-color: var(--accent); }
+        .heat-help, #heat-status, #heat-reason-status { font-size: var(--t-small); color: var(--text-2); line-height: 1.5; }
+        #heat-status { margin-top: 10px; }
+        .heat-chart { height: 340px; margin-top: 14px; }
+        .heat-strip-label { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 12px; font-size: var(--t-small); }
+        .heat-strip-label span { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
+        .heat-strip-label i { width: 12px; height: 12px; border-radius: 3px; }
+        .heat-call { position: relative; height: 22px; margin: 8px 0 14px; overflow: hidden; border-radius: 5px; }
+        .heat-call span { position: absolute; height: 100%; }
+        .calling { background: var(--c-3); }
+        .resting { background: var(--trough); }
+        .unknown-call { background: repeating-linear-gradient(45deg, var(--edge) 0 4px, transparent 4px 8px); }
+        #heat-summary { margin-bottom: 6px; }
+        .heat-detail details { margin-top: 18px; padding-top: 6px; border-top: 1px solid var(--line); }
+        .heat-detail .d-fold > summary { justify-content: space-between; color: var(--text); font-size: var(--t-title); font-weight: 600; }
+        .heat-detail .d-fold > summary .dsh-icon { transform: rotate(-90deg); }   /* the "back" chevron, turned down and up */
+        .heat-detail .d-fold[open] > summary .dsh-icon { transform: rotate(90deg); }
+        #heat-events h2 { margin-top: 16px; font-size: var(--t-body); }
+        #heat-events ul { list-style: none; }
+        #heat-events li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); line-height: 1.4; }
+        #heat-events time { color: var(--text-2); }
+        #heat-more { margin-top: 12px; }
+
+        @media (max-width: 799px) {
+            .evo-row { display: block; }
+            .ctrl-group { justify-content: flex-start; margin: 10px 0; }
+        }
+        @media (max-width: 699px) {
+            .grid { grid-template-columns: 1fr; }        /* two across, larger text puts the minus button over the temperature */
+            .ctrl-btn > [data-icon] { display: none; }   /* the two boosts then stand on one line */
+            .heat-chart { height: 280px; }
+        }
+    </style>
+<link rel="stylesheet" href="dashboards-chrome.css">
+<link rel="stylesheet" href="dashboards-bridge.css">
 </head>
-<body>
-    <header class="topbar">
-        <div class="hdr-left">
-            <a class="nav-btn" href="index.html">&larr; Home</a>
-        </div>
-        <div class="hdr-center">
-            <h1>Heating</h1>
-            <span class="topbar-status" data-live>Updated <span id="ts">—</span> <span class="live-cadence">· Next refresh <span id="cdwn">—</span>s</span></span>
-        </div>
-        <div class="hdr-right">
-            <button class="nav-btn" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Back to top">↑ Top</button>
-        </div>
-    </header>
+<body class="dn-narrow">
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
+<header class="topbar">
+    <div class="hdr-left"><a class="dn-back" href="heating.html" hidden><span data-icon="back"></span>Heating</a></div>
+    <div class="hdr-center">
+        <h1>Heating</h1>
+        <span class="topbar-status" data-live></span>
+    </div>
+    <div class="hdr-right"></div>
+</header>
     <div class="container">
 
         <!-- EvoHome control panel: drawn only when EvoHomeControl is installed
              (config.js heatingControls, v2.96.0) — every button is wired to
              that plugin's action ids and answered 503 for everyone else. -->
-        <div class="control-card" style="margin-top:16px" id="evo-panel" hidden>
-            <h2>Timed boost</h2>
-            <div class="ctrl-group">
-                <button id="evo-boost1" class="ctrl-btn primary" aria-pressed="false" onclick="callEvoAction('startTimedBoost1h', this)"><span data-icon="flame"></span><span class="btn-label">22°C for 1 hour</span></button>
-                <button id="evo-boost2" class="ctrl-btn primary" aria-pressed="false" onclick="callEvoAction('startTimedBoost2h', this)"><span data-icon="flame"></span><span class="btn-label">22°C for 2 hours</span></button>
-                <button class="ctrl-btn cancel" onclick="callEvoAction('cancelTimedBoost', this)">Cancel Boost</button>
+        <div class="card" id="evo-panel" hidden>
+            <div class="evo-row">
+                <h2>Timed boost</h2>
+                <div class="ctrl-group">
+                    <button id="evo-boost1" class="d-btn ctrl-btn" aria-pressed="false" onclick="callEvoAction('startTimedBoost1h', this)"><span data-icon="flame"></span><span class="btn-label">22°C for 1 hour</span></button>
+                    <button id="evo-boost2" class="d-btn ctrl-btn" aria-pressed="false" onclick="callEvoAction('startTimedBoost2h', this)"><span data-icon="flame"></span><span class="btn-label">22°C for 2 hours</span></button>
+                    <button id="evo-boost-cancel" class="d-btn ctrl-btn" hidden onclick="callEvoAction('cancelTimedBoost', this)">Cancel boost</button>
+                </div>
+                <p>Boost holds the boosted rooms at 22 degrees for the whole time. Only an open window or outside door, Away, or the Conservatory's sliding door being shut stops a room being boosted.</p>
             </div>
-            <h2 class="ctrl-h2">Summer shut-off override</h2>
-            <div class="ctrl-group">
-                <button id="evo-summer" class="ctrl-btn primary" aria-pressed="false" onclick="callEvoAction('forceHeatingOn24h', this)"><span data-icon="flame"></span><span class="btn-label">Bypass summer shut-off for 24 hours</span></button>
-                <button class="ctrl-btn cancel" onclick="callEvoAction('cancelForcedHeating', this)">Cancel override</button>
-                <button class="ctrl-btn status" onclick="callEvoAction('showSummerStatus', this)">Write status to the log</button>
+            <div class="evo-row">
+                <h2>Summer shut-off override</h2>
+                <div class="ctrl-group">
+                    <button id="evo-summer" class="d-btn ctrl-btn" aria-pressed="false" onclick="callEvoAction('forceHeatingOn24h', this)"><span data-icon="flame"></span><span class="btn-label">Bypass summer shut-off for 24 hours</span></button>
+                    <button id="evo-summer-cancel" class="d-btn ctrl-btn" hidden onclick="callEvoAction('cancelForcedHeating', this)">Cancel override</button>
+                    <button class="d-btn ctrl-btn status" onclick="callEvoAction('showSummerStatus', this)">Write status to the log</button>
+                </div>
+                <p>The summer override allows normal scheduled heating; it does not keep the radiators on.</p>
             </div>
-            <p>Boost holds the boosted rooms at 22 degrees for the whole time. Only an open window or outside door, Away, or the Conservatory's sliding door being shut stops a room being boosted. The summer override allows normal scheduled heating; it does not keep the radiators on.</p>
-            <p id="evo-timer-status" role="status">Checking active timers...</p>
+            <p id="evo-timer-status" role="status">Asking what is running…</p>
             <ul id="evo-boost-rooms" class="boost-rooms" aria-live="polite" hidden></ul>
-            <div class="ctrl-toast" id="evo-toast"></div>
+            <div class="ctrl-toast" id="evo-toast" role="status"></div>
         </div>
 
         <div id="content">
-            <div class="loading"><div class="spinner"></div><p>Connecting…</p></div>
+            <div class="card loading">Reading the radiators…</div>
         </div>
     </div>
 
-    <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
     <script src="dashboards-auth.js"></script>
     <script src="dashboards-ui.js"></script>
     <script src="dashboards-gate.js"></script>
@@ -226,40 +173,16 @@
     <script src="chart.umd.min.js"></script>
     <script src="heating-history.js"></script>
     <script>
-    // ── Refresh status: drives Updated / Next refresh in both top + bottom bar.
+    // Each good poll is marked. The frame says when (dashboards-nav.js), and
+    // says so across the page when the readings stop.
     const POLL_INTERVAL_MS = 3000;
     let _lastUpdate = 0;
     function _pad(n) { return String(n).padStart(2, "0"); }
-    // The top bar says when the page has stopped updating (3.73.9), as the
-    // room and Active pages do.
     const _liveness = DashUI.liveness({ staleAfterMs: 15000 });
     function markRefreshed() {
         _lastUpdate = Date.now();
         _liveness.mark();
-        tickRefreshStatus();
     }
-    function tickRefreshStatus() {
-        let tsStr = "—";
-        if (_lastUpdate) {
-            const d = new Date(_lastUpdate);
-            tsStr = _pad(d.getHours()) + ":" + _pad(d.getMinutes()) + ":" + _pad(d.getSeconds());
-        }
-        const elapsedS = _lastUpdate ? (Date.now() - _lastUpdate) / 1000 : 0;
-        const cdwn = Math.max(0, Math.round((POLL_INTERVAL_MS / 1000) - elapsedS));
-        for (const id of ["ts", "ts-bot"]) {
-            const el = document.getElementById(id);
-            if (el) el.textContent = tsStr;
-        }
-        for (const id of ["cdwn", "cdwn-bot"]) {
-            const el = document.getElementById(id);
-            if (el) el.textContent = String(cdwn);
-        }
-    }
-    // "Updated" is stamped by observeAll's onOk hook — every SUCCESSFUL
-    // poll, changed or not — never by a blind timer, which kept the clock
-    // advancing through a total outage (the v2.67.0 cameras lesson).
-    // Tick the display every second so the countdown actually counts down.
-    setInterval(tickRefreshStatus, 1000);
 
     // Heating zones come from rooms.json (the union of every room's
     // `radiators` — curated by the server's classifier, so it works on any
@@ -269,7 +192,7 @@
     let _zonesLoaded = false;
     async function loadZoneIds() {
         try {
-            const r = await fetch("rooms.json?t=" + Date.now(), { cache: "no-store" });
+            const r = await fetch("rooms.json?t=" + Date.now(), { cache: "no-store", signal: DashUI.giveUp(8000) });
             if (r.ok) {
                 const cfg = await r.json();
                 const ids = new Set();
@@ -306,7 +229,15 @@
         // a reflector refusal is shown, never counted (DashUI.authStrikes).
         const auth = DashUI.authStrikes();
         indigo.onAuthFailure(auth.fail);
-        indigo.observeAll(d => render(d), POLL_INTERVAL_MS, undefined, () => { auth.ok(); markRefreshed(); });
+        indigo.observeAll(d => render(d), POLL_INTERVAL_MS, noReadingYet, () => { auth.ok(); markRefreshed(); });
+    }
+
+    // The readings do not come and nothing has ever been drawn: say so, where
+    // "Reading the radiators…" would wait for ever. observeAll goes on asking.
+    let _drawn = false;
+    function noReadingYet(err) {
+        if (_drawn || (err && err.fromCache)) return;
+        document.getElementById("content").innerHTML = '<div class="card loading">Cannot reach the house yet. Trying again.</div>';
     }
 
     // The zone tile and its helpers are shared with the room pages (v3.37.0).
@@ -361,17 +292,22 @@
             && !(isFinite(outComm) && Date.now() - outComm > TRV_STALE_MS);
         const outT = outLive ? parseFloat((out.states || {}).temperature) : NaN;
         const stale = zones.filter(isStale);
-        const metric = (lab, val, warn, sub) =>
-            `<div class="h-metric"><div class="h-mval${warn ? ' warn' : ''}">${val}</div><div class="h-mlab">${escapeHtml(lab)}${sub ? `<span class="h-msub">${escapeHtml(sub)}</span>` : ""}</div></div>`;
-        let html = `<div class="h-summary${calling ? ' heating' : ''}"><div class="h-grid">`;
-        html += metric("Calling for heat", calling, calling > 0);
-        html += metric("House avg", avg == null ? "—" : DashUI.deg(avg) + "°", false,
+        const metric = (lab, val, sub) =>
+            `<div class="h-metric"><div class="h-mval">${val}</div><div class="h-mlab">${escapeHtml(lab)}${sub ? `<span class="h-msub">${escapeHtml(sub)}</span>` : ""}</div></div>`;
+        const named = ds => ds.map(d => escapeHtml(cleanZoneName(d.name))).join(", ").replace(/, ([^,]*)$/, " and $1");
+        let html = `<div class="card"><div class="h-grid">`;
+        html += metric("Calling for heat", calling);
+        html += metric("House average", avg == null ? "No reading" : DashUI.deg(avg) + "°",
                        excluded ? `${excluded} zone${excluded > 1 ? "s" : ""} not counted` : "");
-        if (coldest) html += metric("Coldest", `${DashUI.deg(coldest.t)}°`, false, coldest.n);
-        if (warmest) html += metric("Warmest", `${DashUI.deg(warmest.t)}°`, false, warmest.n);
+        if (coldest) html += metric("Coldest", `${DashUI.deg(coldest.t)}°`, coldest.n);
+        if (warmest) html += metric("Warmest", `${DashUI.deg(warmest.t)}°`, warmest.n);
         if (!isNaN(outT)) html += metric("Outside", DashUI.deg(outT) + "°");
         html += `</div>`;
-        if (stale.length) html += `<div class="h-stale">${I("warn")} ${stale.length} TRV${stale.length > 1 ? 's' : ''} not heard on the radio for 3h+: ${stale.map(d => escapeHtml(cleanZoneName(d.name))).join(", ")}</div>`;
+        // Whose readings these are, and which one is left out (F-130, F-132).
+        const floor = live.filter(d => notRoom.has(Number(d.id)));
+        if (temps.length) html += `<p class="h-whose">Read at the radiators, which can differ from the rooms.`
+            + (floor.length ? ` ${named(floor)} ${floor.length > 1 ? "do not measure a room, so they are" : "does not measure a room, so it is"} left out.` : "") + `</p>`;
+        if (stale.length) html += `<p class="h-stale">${I("warn")} ${stale.length} radiator${stale.length > 1 ? "s have" : " has"} not been heard from for over three hours: ${named(stale)}.</p>`;
         html += `</div>`;
         return html;
     }
@@ -381,6 +317,7 @@
     const detailZone = Number(new URLSearchParams(location.search).get('zone'));
     let _shownZoneIds = [];
     function render(devices) {
+        _drawn = true;
         const zones = devices
             .filter(isZone)
             .sort((a, b) => a.name.localeCompare(b.name));
@@ -395,15 +332,15 @@
         }
 
         if (zones.length === 0) {
-            document.getElementById("content").innerHTML = '<p class="loading">No heating zones returned by the API.</p>';
+            document.getElementById("content").innerHTML = '<p class="card loading">There are no radiators to show. They are chosen on the Settings page, under Rooms.</p>';
             return;
         }
 
-        document.getElementById("content").innerHTML =
+        DashUI.draw(document.getElementById("content"),
             houseSummaryCard(zones, devices) +
             '<div class="grid">' +
             zones.map(d => DashTile.zone.render(d, {history: true})).join("") +
-            '</div>';
+            '</div>');
     }
 
     // The plugin's OWN allowlisted proxy (handleEvoHomeAction → EvoHomeControl
@@ -411,12 +348,12 @@
     // Centre bundle, which no other install has — every button errored for
     // every other user of this published plugin.
     const EVO_LABELS = {
-        startTimedBoost1h:   "Boost started (1 hour)",
-        startTimedBoost2h:   "Boost started (2 hours)",
+        startTimedBoost1h:   "Boost started, for 1 hour",
+        startTimedBoost2h:   "Boost started, for 2 hours",
         cancelTimedBoost:    "Boost cancelled",
-        forceHeatingOn24h:   "Summer shut-off bypass requested (24 hours)",
+        forceHeatingOn24h:   "Summer shut-off bypass requested, for 24 hours",
         cancelForcedHeating: "Summer shut-off bypass cancelled",
-        showSummerStatus:    "Status logged — check Indigo event log",
+        showSummerStatus:    "Written to Indigo's event log",
     };
     let _evoToastTimer = null;
     // Timers come from the controller's saved expiry, never from the tap time.
@@ -443,12 +380,20 @@
             // Only the words change (3.79.0): setting the button's own text
             // threw away its flame icon for as long as the countdown ran.
             const words = (button.querySelector && button.querySelector(".btn-label")) || button;
-            words.textContent = left ? `${label} · ${clock} left` : label;
+            words.textContent = left ? `${label}, ${clock} left` : label;
         }
+        // Something to cancel, or no word of whether there is (F-135).
+        const running = key => !!(known && _evoTimers[key] && _evoTimers[key] > now);
+        for (const [id, key] of [["evo-boost-cancel", "boostExpiry"], ["evo-summer-cancel", "summerExpiry"]]) {
+            const cancel = document.getElementById(id);
+            if (cancel) cancel.hidden = !!known && !running(key);
+        }
+        // Written only when it changes: this runs every second.
         const status = document.getElementById("evo-timer-status");
-        if (status) status.textContent = known
-            ? "Red means the timer is active. Each radiator still works to its own setting."
-            : "Timer status unavailable. Active overrides may still be running.";
+        const says = !known ? "Timer status unavailable. A boost or the override may still be running."
+            : running("boostExpiry") || running("summerExpiry") ? "Blue means the timer is running. Each radiator still works to its own setting."
+            : "Neither is running now. Each radiator works to its own setting.";
+        if (status && status.textContent !== says) status.textContent = says;
         renderBoostRooms();
     }
     // Each boosted room in words (3.70.0): what the radiator is set to and until
@@ -584,6 +529,7 @@
         // Disable all control buttons during the request to prevent double-fire.
         const allBtns = document.querySelectorAll(".ctrl-btn");
         allBtns.forEach(b => { b.disabled = true; });
+        if (btn) btn.classList.add("d-waiting");
         toast.textContent = "Sending…";
         toast.className = "ctrl-toast";
         // Gate, key and timeout live in DashUI.message (v3.28.0).
@@ -594,18 +540,19 @@
                 toast.className = "ctrl-toast ok";
                 refreshEvoTimers();
             } else {
-                toast.textContent = "Error: " + ((data && data.error) || "no reply");
+                toast.textContent = "That did not work: " + ((data && data.error) || "no reply");
                 toast.className = "ctrl-toast err";
             }
         } catch (e) {
             toast.textContent = e.status === 503
                 ? "The EvoHome Heating Controller plugin is not installed or not enabled on this system"
-                : e.status ? "Error: " + e.message
-                : /restarting/.test(e.message) ? "Dashboards is restarting — try again in a moment"
-                : "Request failed — check connection";
+                : e.status ? "That did not work: " + e.message
+                : /restarting/.test(e.message) ? "Dashboards is restarting. Try again in a moment."
+                : "No answer from the house, so it may not have been done.";
             toast.className = "ctrl-toast err";
         } finally {
             allBtns.forEach(b => { b.disabled = false; });
+            if (btn) btn.classList.remove("d-waiting");
             if (_evoToastTimer) clearTimeout(_evoToastTimer);
             _evoToastTimer = setTimeout(() => {
                 toast.textContent = "";
@@ -617,18 +564,12 @@
     function escapeHtml(t) { return DashUI.esc(t); }   // v3.25.0: escapes quotes too
     </script>
 
-    <footer class="bottombar">
-        <div class="bottombar-inner">
-            <span data-live>Updated <span id="ts-bot">—</span> <span class="live-cadence">· Next refresh <span id="cdwn-bot">—</span>s</span></span>
-        </div>
-    </footer>
 
     <script>
 const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
 
     </script>
 
-<script src="dashboards-icons.js"></script>
 <script src="a11y.js"></script>
 
 <script src="standalone-nav.js"></script>

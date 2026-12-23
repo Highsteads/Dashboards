@@ -1,14 +1,16 @@
 #! /usr/bin/env python
 # -*- coding: utf-8 -*-
 # Filename:    test_page_frame.py
-# Description: Every page's top bar matches the Energy page (v3.29.0): one
+# Description: Every page's head matches the Energy page's (v3.29.0): one
 #              header markup, the shared dashboards-chrome.css linked after the
 #              page's own <style>, and no page carrying its own top-bar,
 #              header or nav-button rules. The pages had drifted into five to
 #              nine versions of each; this keeps them from drifting again.
 # Author:      CliveS & Claude Opus 5.5
+#              3.109.0: the bar is gone and the frame is shared, so the same
+#              file holds every page to the frame's scripts and widths.
 # Date:        23-09-2026
-# Version:     1.0
+# Version:     2.0
 import re
 from pathlib import Path
 
@@ -33,7 +35,8 @@ def test_the_frame_list_is_not_vacuous():
     assert len(FRAME) >= 17, FRAME
 
 
-@pytest.mark.parametrize("name", FRAME)
+# Home (3.109.0) has no header: its answer is the top of the page.
+@pytest.mark.parametrize("name", [n for n in FRAME if n != "index.html"])
 def test_the_header_uses_the_one_markup(name):
     s, body = _body(name)
     m = HEADER_RE.search(body)
@@ -65,3 +68,102 @@ def test_no_page_keeps_its_own_frame_rules(name):
             continue          # page state and page content stay with the page
         hits.append(" ".join(sel.strip(" },").split()))
     assert not hits, f"{name} still styles the frame itself: {hits[:5]}"
+
+
+# ── 3.109.0: one frame, built from one list of pages ─────────────────────────
+# Home's head is its answer, not a bar with a name in it.
+HEADED = [n for n in FRAME if n != "index.html"]
+NAV = ('<nav id="dash-nav" class="dash-nav" aria-label="Sections">'
+       '<a class="dn-fallback" href="index.html">Home</a></nav>\n'
+       '<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>\n'
+       '<script src="dashboards-icons.js"></script>\n'
+       '<script src="dashboards-nav.js"></script>\n')
+
+
+def _styles(s):
+    css = "".join(re.findall(r"<style[^>]*>(.*?)</style>", s, re.S))
+    return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+
+
+@pytest.mark.parametrize("name", FRAME)
+def test_the_frame_is_built_straight_after_body(name):
+    s, body = _body(name)
+    after = body[body.index(">") + 1:].lstrip("\n")
+    assert after.startswith(NAV), f"{name}: the frame and its three scripts must open the body"
+    for src in ("config.js", "dashboards-icons.js", "dashboards-nav.js"):
+        assert s.count(f'<script src="{src}"') == 1, f"{name} loads {src} twice"
+
+
+@pytest.mark.parametrize("name", HEADED)
+def test_no_page_has_its_own_way_round_in_its_head(name):
+    _, body = _body(name)
+    head = HEADER_RE.search(body).group(2)
+    assert "nav-btn" not in head and not re.search(r">\s*(&larr;|←)?\s*(Home|Menu|Top)\b|↑|&uarr;", head), \
+        f"{name}: {head.strip()[:200]}"
+    for href in re.findall(r'href="([^"]+)"', head):
+        assert 'class="dn-back"' in head, f"{name}: a link in the head that is not the way back: {href}"
+
+
+@pytest.mark.parametrize("name", FRAME)
+def test_no_page_has_a_fixed_footer_or_types_its_own_width(name):
+    s, _ = _body(name)
+    assert 'class="bottombar' not in s, f"{name} still has a fixed footer"
+    bad = []
+    for sel, rules in re.findall(r"([^{}@]+)\{([^{}]*)\}", _styles(s)):
+        parts = {p.strip() for p in sel.split(",")}
+        if parts & {"body", "html,body", "body.energy-page", ".container", ".main", "main"}:
+            bad += [d.strip() for d in rules.split(";")
+                    if d.split(":")[0].strip() in ("max-width", "padding", "padding-top", "padding-left", "padding-right")
+                    and d.split(":", 1)[1].strip() not in ("100vw", "100%")]
+    assert not bad, f"{name} sizes the page itself: {bad}"
+    for old in ("74px, calc", "max(80px", "94px", "scroll-margin-top: 88px", "scroll-margin-top:124px"):
+        assert old not in _styles(s), f"{name} still makes room for a fixed top bar ({old})"
+
+
+@pytest.mark.parametrize("name", FRAME)
+def test_the_sheets_come_in_one_order(name):
+    s, _ = _body(name)
+    links = re.findall(r'<link rel="stylesheet" href="([^"]+)"', s[:s.index("</head>")])
+    assert links[:2] == ["dashboards-theme.css", "dashboards-blocks.css"], f"{name}: {links}"
+    tail = ["dashboards-chrome.css"] if name in ("menu.html", "index.html") else ["dashboards-chrome.css", "dashboards-bridge.css"]
+    assert links[-len(tail):] == tail, f"{name}: {links}"
+
+
+@pytest.mark.parametrize("name", FRAME)
+def test_a_browser_with_no_key_is_told_where_to_pair(name):
+    s, _ = _body(name)
+    if name in ("index.html", "menu.html"):
+        return                    # the form is on Home; Every page is a list
+    if name == "cameras.html":    # live video needs no key at home, so it stays
+        assert 'id="unpaired" hidden' in s and 'href="index.html">Pair it on Home</a>' in s
+        return
+    assert re.search(r"(isConfigured\(\)|\.apiKey)\)\s*\{?\s*location\.href = [\"']index\.html[\"']", s), f"{name} shows an empty page instead"
+
+
+@pytest.mark.parametrize("name", FRAME)
+def test_every_page_asks_for_the_whole_of_an_iphones_screen(name):
+    s, _ = _body(name)
+    assert ('<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">') in s, \
+        f"{name}: the frame's rules for the edges do nothing without it, and the bar at the foot moves between pages"
+
+
+def test_the_frame_sheet_sets_no_value_of_the_theme_and_imports_nothing():
+    css = re.sub(r"/\*.*?\*/", "", (PAGES / "dashboards-chrome.css").read_text(encoding="utf-8"), flags=re.S)
+    assert "@import" not in css
+    assert ":root" not in css, "values belong to dashboards-theme.css"
+
+
+def test_fixed_things_at_the_foot_clear_the_bar():
+    for name, rule in (("scenes.html", "bottom: calc(var(--foot) + 24px)"), ("settings.html", "bottom: var(--foot)")):
+        assert rule in _styles((PAGES / name).read_text(encoding="utf-8")), name
+    css = (PAGES / "dashboards-chrome.css").read_text(encoding="utf-8")
+    assert "--foot: calc(63px + env(safe-area-inset-bottom" in css
+
+
+def test_this_screens_row_rules_stay_on_this_screen():
+    # .device-name is also the name on a device's tile: a bare rule in the
+    # shared sheet pushed those names to the right on every list of devices.
+    css = re.sub(r"/\*.*?\*/", "", (PAGES / "dashboards-chrome.css").read_text(encoding="utf-8"), flags=re.S)
+    for sel in re.findall(r"([^{}]+)\{", css):
+        for part in sel.split(","):
+            assert not re.match(r"\.device-(name|controls)\b", part.strip()), part

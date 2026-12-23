@@ -49,16 +49,16 @@ check("an older plugin with no reading keeps the ordinary relay wording",
       line({ onOffState: true }, true), null);
 check("heater running is called out, with the watts",
       line({ measuredState: "on", measuredWatts: 1512.4, heavyLoad: true, feedbackStatus: "On (measured)" }, true),
-      { text: "Heater on · 1,512 W", heater: true });
+      { text: "Heater on, using 1,512 W", heater: true });
 check("the v2 API's string \"True\" counts as the heater running",
       line({ measuredState: "on", measuredWatts: 1512, heavyLoad: "True" }, true),
-      { text: "Heater on · 1,512 W", heater: true });
+      { text: "Heater on, using 1,512 W", heater: true });
 check("the string \"False\" is NOT the heater running (it is truthy)",
       line({ measuredState: "on", measuredWatts: 38, heavyLoad: "False" }, true),
-      { text: "Flame only · 38 W", heater: false });
+      { text: "Flame only, using 38 W", heater: false });
 check("flame without heater",
       line({ measuredState: "on", measuredWatts: 37.6, heavyLoad: false }, true),
-      { text: "Flame only · 38 W", heater: false });
+      { text: "Flame only, using 38 W", heater: false });
 check("off is just off — no standby watts",
       line({ measuredState: "off", measuredWatts: 0.4, heavyLoad: false }),
       { text: "Off", heater: false });
@@ -70,13 +70,13 @@ check("waiting for the plug to confirm an OFF",
       { text: "Turning off…", heater: false });
 check("an ignored OFF says so, and still shows a running heater",
       line({ measuredState: "on", feedbackStatus: "Did not turn off", heavyLoad: true }, true),
-      { text: "Did not respond · still on", heater: true });
+      { text: "Did not respond, still on", heater: true });
 check("no reading says the state is not confirmed",
       line({ measuredState: "unknown", feedbackStatus: "No reading" }, true),
-      { text: "On · not confirmed", heater: false });
+      { text: "On, not confirmed", heater: false });
 check("…in both directions",
       line({ measuredState: "unknown" }, false),
-      { text: "Off · not confirmed", heater: false });
+      { text: "Off, not confirmed", heater: false });
 
 // The line is only used for the fire, and the heater class reaches the markup.
 // The fire lives in LIGHTS in the real config, so the line must not depend on

@@ -5,7 +5,8 @@
 //              it. The plan and devices are made up.
 // Author:      CliveS & Claude Opus 5.5
 // Date:        14-12-2026
-// Version:     1.1 (14-12-2026, after review: doors, fire, leak sensors, not reading, dot placement, sizes)
+// Version:     1.2 (22-12-2026: words at the theme's sizes, inside the real walls, least needed first)
+//              1.1 (14-12-2026, after review: doors, fire, leak sensors, not reading, dot placement, sizes)
 //
 // Run: node tests/test_floorplan_view.mjs   (exit 0 = pass)
 
@@ -221,9 +222,123 @@ for (const scale of [1, 0.36, 0.28, 0.2]) {
     });
     check(!onName.length, "at scale " + scale + " no movement dot covers a room's name: " + onName.join(", "));
     const named = [...out.matchAll(/class="fp-name"[^>]*font-size="([^"]+)"/g)].map(m => Number(m[1]) * scale);
-    check(named.length && named.every(px => px >= 9.95), "at scale " + scale + " no room name is under 10px: " + named.map(n => n.toFixed(1)).join(","));
-    const subs = [...out.matchAll(/class="fp-(?:temp|mark)[^"]*"[^>]*font-size="([^"]+)"/g)].map(m => Number(m[1]) * scale);
-    check(subs.every(px => px >= 8.95), "at scale " + scale + " no smaller line is under 9px");
+    const subs = [...out.matchAll(/class="fp-(?:temp|mark|size)[^"]*"[^>]*font-size="([^"]+)"/g)].map(m => Number(m[1]) * scale);
+    // the theme's own sizes on the screen, never under its smallest
+    const theme = (px) => [12, 13, 15, 17].some(t => px >= t && px < t + 0.11 * scale);
+    check(named.concat(subs).length && named.concat(subs).every(theme), "at scale " + scale + " every word is one of the theme's sizes: " +
+          named.concat(subs).map(n => n.toFixed(2)).join(","));
+}
+
+// Every line of every room, whatever it says, stands inside that room's walls
+// and clear of the movement dot (F-138). The box of a line is its letters'
+// height and the width it was fitted by.
+{
+    const say = (o) => Object.assign({ lightsOn: 0, open: [], wet: 0, moving: false, fire: false, unread: 0, temp: null, heating: false }, o);
+    const KINDS = { quiet: say({ temp: 18.8, humidity: 55, heating: true }), lit: say({ temp: 20.5, lightsOn: 3, moving: true, open: ["Left Window"] }),
+                    hall: say({ lightsOn: 1, parts: [{ id: 1, name: "A", temp: 18.5, heating: true }, { id: 2, name: "B", temp: 15.2 }] }),
+                    leak: say({ temp: 19.9, humidity: 49, wet: 1, open: ["Bathroom Door"], moving: true }) };
+    for (const [kind, st] of Object.entries(KINDS)) {
+        for (const scale of [1, 0.6, 0.447, 0.36, 0.28]) {
+            const plan = JSON.parse(JSON.stringify(HOUSE)), all = {};
+            plan.rooms.forEach(r => { r.size = "4.4m x 3.4m"; all[r.room] = st; });
+            const out = [], links = V.svg(plan, all, { scale }).split('<a class="fp-link"').slice(1);
+            let lines = 0;
+            links.forEach((chunk, i) => {
+                const pts = plan.rooms[i].points, m = chunk.match(/<circle class="fp-move" cx="([^"]+)" cy="([^"]+)" r="([^"]+)"/);
+                for (const t of chunk.matchAll(/<text class="([^"]+)" x="([^"]+)" y="([^"]+)" font-size="([^"]+)">(.*?)<\/text>/g)) {
+                    const x = Number(t[2]), y = Number(t[3]), fs = Number(t[4]), half = t[5].replace(/<[^>]+>/g, "").length * (fs - 0.1) * 0.58 / 2;
+                    lines++;
+                    for (const px of [x - half, x, x + half]) for (const py of [y - fs * 0.75, y - fs * 0.3, y + fs * 0.2]) {
+                        if (!inside([px, py], pts)) { out.push(plan.rooms[i].room + " " + t[1]); break; }
+                    }
+                    if (m && Math.abs(Number(m[2]) - y + fs * 0.3) < fs * 0.5 && Math.abs(Number(m[1]) - x) < half + Number(m[3])) out.push(plan.rooms[i].room + " dot on " + t[1]);
+                }
+            });
+            check(lines > 4 && !out.length, kind + " at scale " + scale + ": every line is inside its walls (" + lines + " lines): " + [...new Set(out)].join(", "));
+        }
+    }
+}
+// Somebody walking in costs a room nothing it was saying: the dot stands before
+// the first line, or where there is no room for it there, in a clear place.
+{
+    const say = (o) => Object.assign({ lightsOn: 0, open: [], wet: 0, moving: false, fire: false, unread: 0, temp: null, heating: false }, o);
+    const texts = (chunk) => [...chunk.matchAll(/<text class="([^"]+)" x="([^"]+)" y="([^"]+)" font-size="([^"]+)">(.*?)<\/text>/g)]
+        .map(m => ({ x: Number(m[2]), y: Number(m[3]), size: Number(m[4]), t: m[5].replace(/<[^>]+>/g, "") }));
+    const wide = (n) => n.t.length * (n.size - 0.1) * 0.58 / 2;
+    const dotOf = (chunk) => { const m = chunk.match(/<circle class="fp-move" cx="([^"]+)" cy="([^"]+)" r="([^"]+)"/); return m && { x: Number(m[1]), y: Number(m[2]), r: Number(m[3]) }; };
+    const onWords = (d, list) => list.filter(n => Math.abs(d.x - n.x) < wide(n) + d.r && d.y + d.r > n.y - n.size * 0.75 && d.y - d.r < n.y + n.size * 0.2).map(n => n.t);
+    const both = (plan, st, scale, extra) => [false, true].map(moving => {
+        const all = {};
+        plan.rooms.forEach(r => { all[r.room] = say(Object.assign({}, st, { moving })); });
+        return V.svg(plan, all, Object.assign({ scale }, extra)).split('<a class="fp-link"').slice(1);
+    });
+    let moved = 0;
+    for (const [kind, st] of Object.entries({ plain: { temp: 18.6 }, damp: { temp: 18.6, humidity: 55 }, lit: { temp: 18.6, humidity: 55, lightsOn: 1 } })) {
+        for (const scale of [1, 0.586, 0.447, 0.41, 0.355]) {
+            const plan = JSON.parse(JSON.stringify(HOUSE));
+            plan.rooms.forEach(r => { r.size = "4.4m x 3.4m"; });
+            const [still, busy] = both(plan, st, scale), lost = [], hit = [];
+            busy.forEach((chunk, i) => {
+                const a = texts(still[i]), b = texts(chunk), d = dotOf(chunk);
+                if (!a.length) return;
+                if (a.map(n => n.t + n.size).join() !== b.map(n => n.t + n.size).join()) lost.push(plan.rooms[i].room + ": " + a.map(n => n.t).join(" / ") + " -> " + b.map(n => n.t).join(" / "));
+                if (!d) { lost.push(plan.rooms[i].room + " has no dot"); return; }
+                if (onWords(d, b).length || !inside([d.x - d.r, d.y], plan.rooms[i].points) || !inside([d.x + d.r, d.y], plan.rooms[i].points)) hit.push(plan.rooms[i].room);
+                if (b.length && (Math.abs(d.y - b[0].y + b[0].size * 0.35) > 1 || d.x > b[0].x)) moved++;
+            });
+            check(!lost.length && !hit.length, kind + " at scale " + scale + ": movement costs no room a word or a size: " + lost.concat(hit.map(h => h + " dot in the way")).join(", "));
+        }
+    }
+    check(moved > 0, "somewhere in that house the dot had to stand elsewhere (" + moved + " times)");
+    const one = (w, h, more) => Object.assign({ width: 400, height: 300, rooms: [{ room: "Kitchen", points: [[0, 0], [w, 0], [w, h], [0, h]] }] }, more);
+    const seen = (plan, st) => both(plan, st, 1).map(l => texts(l[0]).map(n => n.t).join(" / ") + (dotOf(l[0]) ? " *" : ""));
+    check(JSON.stringify(seen(one(70, 60), { temp: 18.6 })) === JSON.stringify(["Kitchen / 18.6\u00b0", "Kitchen / 18.6\u00b0 *"]), "a name with no room for the dot beside it stays: " + seen(one(70, 60), { temp: 18.6 }));
+    check(JSON.stringify(seen(one(46, 24), { temp: 18.6 })) === JSON.stringify(["18.6\u00b0", " *"]), "only a room with no clear place at all gives its words up for the dot: " + seen(one(46, 24), { temp: 18.6 }));
+    check(JSON.stringify(seen(one(8, 8), { temp: 18.6 })) === JSON.stringify(["", ""]), "a room too small for the smallest dot has none: " + seen(one(8, 8), { temp: 18.6 }));
+    const roomy = both(one(88, 60, { width: 800, height: 600 }), { temp: 18.6 }, 1).map(l => texts(l[0]).map(n => n.size).join());
+    check(roomy[0] === "17,15" && roomy[1] === roomy[0], "nor are its words made smaller for the dot: " + roomy.join(" then "));
+    // a reading at its own place on the plan is a word too
+    const placed = { room: "Kitchen", points: [[0, 0], [90, 0], [90, 60], [0, 60]], label: "", readings: [{ id: 8, at: [45, 34] }] };
+    const own = V.svg({ width: 400, height: 300, rooms: [placed] }, { Kitchen: say({ moving: true, parts: [{ id: 8, name: "A", temp: 18.5 }] }) }, { scale: 1 });
+    check(dotOf(own) !== null, "a room with no name still shows movement");
+    const named = V.svg({ width: 400, height: 300, rooms: [Object.assign({}, placed, { label: "Hall", at: [20, 14], points: [[0, 0], [40, 0], [40, 60], [0, 60]], readings: [{ id: 8, at: [20, 32] }] })] },
+                        { Kitchen: say({ moving: true, parts: [{ id: 8, name: "A", temp: 18.5 }] }) }, { scale: 1 });
+    check(texts(named).length === 2 && !onWords(dotOf(named), texts(named)).length, "the dot keeps clear of a reading at its own place: " + JSON.stringify([dotOf(named), texts(named)]));
+    // words that had to move over for the dot do not come to stand on a drawn line
+    const ridge = one(200, 120, { lines: [{ from: [77, 0], to: [77, 120] }] });
+    ridge.rooms[0].at = [38, 60];
+    const [, over] = both(ridge, { temp: 18.6, lightsOn: 1 }, 1), right = Math.max(...texts(over[0]).map(n => n.x + wide(n)));
+    check(dotOf(over[0]) && right < 77, "the words stay off a line the plan draws, such as a roof ridge: they end at " + right.toFixed(0));
+}
+// What a room leaves out when it is small: its size first, then the humidity,
+// what is on, the word heating, its name, and the temperature last of these;
+// water found is never left out for any of them.
+{
+    const words = (w, h, st, label, extra) => {
+        const plan = Object.assign({ width: 400, height: 300, rooms: [Object.assign({ room: "Kitchen", label: label || "Kitchen", size: "4.4m x 3.4m",
+                       points: [[0, 0], [w, 0], [w, h], [0, h]] }, extra)] });
+        return [...V.svg(plan, { Kitchen: Object.assign({ lightsOn: 0, open: [], wet: 0, moving: false, fire: false, unread: 0, temp: null, heating: false }, st) }, { scale: 1 })
+                 .matchAll(/<text class="fp-(\w+)[^"]*"[^>]*>(.*?)<\/text>/g)].map(m => m[2].replace(/<[^>]+>/g, "")).join(" / ");
+    };
+    const full = { temp: 18.6, humidity: 57, heating: true, lightsOn: 1 };
+    const seen = [[200, 100], [160, 54], [112, 54], [100, 38], [70, 38], [70, 24], [46, 24], [30, 24]].map(([w, h]) => words(w, h, full));
+    check(JSON.stringify(seen) === JSON.stringify(["Kitchen / 4.4m x 3.4m / 18.6° · 57% heating / 1 light on", "Kitchen / 18.6° · 57% heating / 1 light on",
+          "Kitchen / 18.6° heating / 1 light on", "Kitchen / 18.6° heating", "Kitchen / 18.6°", "18.6°", "18.6°", ""]),
+          "a smaller and smaller room gives up its least needed words first: " + JSON.stringify(seen));
+    check(words(110, 60, { lightsOn: 3, fire: "Fire" }) === "Kitchen / 3 lights on / the fire on", "what is on takes two lines where one is too wide: " +
+          words(110, 60, { lightsOn: 3, fire: "Fire" }));
+    check(words(90, 38, { temp: 18.6, humidity: 57, wet: 1, open: ["Window"] }) === "18.6° · 57% / water found", "a leak is said before the name of the room: " +
+          words(90, 38, { temp: 18.6, humidity: 57, wet: 1, open: ["Window"] }));
+    check(words(200, 60, { temp: null }) === "Kitchen / 4.4m x 3.4m", "a room that measures nothing keeps its name and size: " + words(200, 60, {}));
+    // a reading with no room at its own place on the plan is said under the name
+    const parts = { parts: [{ id: 8, name: "Bedroom", temp: 18.5 }, { id: 9, name: "Kitchen", temp: 18.2 }] };
+    const hall = (w) => words(0, 0, parts, "Hall", { points: [[0, 0], [w, 0], [w, 200], [100, 200], [100, 60], [0, 60]], readings: [{ id: 8, at: [w - 14, 180] }, { id: 9, at: [w - 14, 120] }] });
+    check(hall(140) === "Hall / 4.4m x 3.4m / 18.5° / 18.2°", "placed readings stand at their places: " + hall(140));
+    check(hall(128) === "Hall / 4.4m x 3.4m / 18.5° · 18.2°", "with no room there they join the line under the name: " + hall(128));
+    // the page's own measure of a word is used where it gives one
+    const plan = { width: 400, height: 300, rooms: [{ room: "Conservatory", points: [[0, 0], [70, 0], [70, 40], [0, 40]] }] };
+    check(!/fp-name/.test(V.svg(plan, null, { scale: 1 })) && /fp-name[^>]*>Conservatory</.test(V.svg(plan, null, { scale: 1, measure: (t, px) => t.length * px * 0.4 })),
+          "a name is fitted by the page's measure of it");
 }
 const evil = JSON.parse(JSON.stringify(PLAN));
 evil.rooms[0].room = '"><script>x()</script>'; evil.rooms[0].label = "<b>K</b>"; evil.shapes[0].label = "<i>c</i>";
@@ -240,15 +355,15 @@ check(/>4\.4m x 3\.4m</.test(kitchen) && order.indexOf("fp-size") === 1, "the si
 check(order.indexOf("fp-temp") > order.indexOf("fp-size"), "the temperature comes after the size");
 check(/>4\.4m x 3\.4m</.test(V.svg(sized, null, { scale: 2 })), "the size is shown before the first poll");
 const tight = JSON.parse(JSON.stringify(sized));
-tight.rooms[0].points = [[0, 0], [200, 0], [200, 46], [0, 46]];
+tight.rooms[0].points = [[0, 0], [200, 0], [200, 36], [0, 36]];
 const tk = V.svg(tight, states, { scale: 2 }).split('data-fp="plan:0"')[1].split("</a>")[0];
 check(/fp-temp/.test(tk) && !/fp-size/.test(tk), "in a short room the temperature is kept before the size: " + tk.replace(/<[^>]+>/g, " "));
 const evilSize = JSON.parse(JSON.stringify(sized)); evilSize.rooms[0].size = "<b>x</b>";
 check(!/<b>x/.test(V.svg(evilSize, states, { scale: 2 })) && /&lt;b&gt;x&lt;\/b&gt;/.test(V.svg(evilSize, states, { scale: 2 })), "the size is escaped, not dropped");
 // a small room with someone moving: the size gives way before the temperature and marks
-const small = { width: 400, height: 300, rooms: [{ room: "Kitchen", size: "4.4m x 3.4m", points: [[0, 0], [64, 0], [64, 54], [0, 54]] }], shapes: [] };
+const small = { width: 400, height: 300, rooms: [{ room: "Kitchen", size: "4.4m x 3.4m", points: [[0, 0], [84, 0], [84, 54], [0, 54]] }], shapes: [] };
 const busyK = { Kitchen: { lightsOn: 1, open: [], wet: 0, moving: true, fire: false, unread: 0, temp: 19.5, heating: false } };
-const sm = V.svg(small, busyK, { scale: 2 });
+const sm = V.svg(small, busyK, { scale: 1 });
 check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-size/.test(sm),
       "with movement in a small room the size gives way first: " + sm.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "));
 
@@ -310,7 +425,7 @@ check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-siz
   const out = V.svg(plan, { Den: q({ temp: 15.2, humidity: 61 }), Slot: q({ temp: 18, humidity: 55 }) }, { scale: 0.42 });
   check(/<tspan class="t-cold">15\.2°<\/tspan><tspan class="fp-hum"> · 61%<\/tspan>/.test(out), "humidity beside the temperature, the number in its band");
   check(V.words(q({ temp: 18, humidity: 55 })) === "all quiet, 18.0° and 55% humidity", "and in words: " + V.words(q({ temp: 18, humidity: 55 })));
-  const narrow = { width: 913, height: 1000, rooms: [{ room: "Slot", label: "WC", points: [[0, 0], [70, 0], [70, 200], [0, 200]] }] };
+  const narrow = { width: 913, height: 1000, rooms: [{ room: "Slot", label: "WC", points: [[0, 0], [100, 0], [100, 200], [0, 200]] }] };
   const n = V.svg(narrow, { Slot: q({ temp: 18, humidity: 55 }) }, { scale: 0.42 });
   const drawn = (n.match(/<text[^]*?<\/text>/g) || []).join("");
   check(/>18\.0°</.test(drawn) && !/55%/.test(drawn), "a room too narrow for both keeps the temperature: " + drawn.replace(/<[^>]+>/g, " ").trim());
@@ -462,10 +577,10 @@ check(/fp-temp/.test(sm) && /fp-mark/.test(sm) && /fp-move/.test(sm) && !/fp-siz
 
 // a fixture with room for its name keeps it on a phone
 const porch = { width: 913, height: 1000, rooms: [{ room: "Kitchen", points: [[0, 0], [400, 0], [400, 300], [0, 300]] }],
-                shapes: [{ label: "Porch", points: [[772, 322], [852, 322], [852, 455], [772, 455]] }] };
+                shapes: [{ label: "Porch", points: [[752, 322], [852, 322], [852, 455], [752, 455]] }] };
 const pk = V.svg(porch, {}, { scale: 0.42 });
 const pm = pk.match(/class="fp-fixlab"[^>]*font-size="([^"]+)">Porch</);
-check(pm && Number(pm[1]) * 0.42 >= 8.95, "a porch name is drawn at a readable size on a phone: " + (pm ? (pm[1] * 0.42).toFixed(1) + "px" : "missing"));
+check(pm && Number(pm[1]) * 0.42 >= 12, "a porch name is drawn at a readable size on a phone: " + (pm ? (pm[1] * 0.42).toFixed(1) + "px" : "missing"));
 const tiny = { width: 913, height: 1000, rooms: porch.rooms, shapes: [{ label: "Wardrobe", points: [[0, 900], [40, 900], [40, 930], [0, 930]] }] };
 check(!/>Wardrobe</.test(V.svg(tiny, {}, { scale: 0.42 })), "a fixture too small for its name at a readable size shows none");
 
@@ -499,6 +614,24 @@ check(/\$\{hasMarks \? `<span class="key"><i class="mark">/.test(page), "the lam
 check(/<h2>The plan could not be shown<\/h2>/.test(page), "a plan that could not be read is not headed No plan drawn yet");
 check(/for \(;;\) \{\s*try \{ await loadRooms\(\); break; \}/.test(page) && /setTimeout\(res, FIRST_RETRY_MS\)/.test(page),
       "a first load that fails is tried again, not left on the error card");
+
+// the new look (22-12-2026): the whole colour scale is named (F-180), the room
+// list is read once at the start (F-139), and the plan takes half of a wide window
+check(/Blue<\/b> under 16°, plain 16° to 21°, <b class="t-warm">amber<\/b> 21° to 24°, <b class="t-hot">red<\/b> 24° and over/.test(page), "every part of the temperature scale has its words");
+check(/DashUI\.poll\([^\n]*ROOMS_EVERY_MS, \{ immediate: false \}\)/.test(page), "the one-minute repeat waits its minute: start() has just read the same two answers");
+check(/scale: planScale\(\), measure,/.test(page), "the picture is given its real scale and the page's measure of a word");
+{
+    // A phone on its side is 340 px high: held to 78% of that, small rooms had no
+    // space for their temperature (F-138). The words are measured for the size drawn.
+    const drawn = Number((/\.fp\{[^}]*max-height:max\(78vh,(\d+)px\)\}/.exec(page) || [])[1]);
+    const scale = (high, wide) => vm.runInNewContext(page.match(/function planScale\(\) \{[\s\S]*?\n\}/)[0] + "; planScale()",
+        { document: { getElementById: () => ({ clientWidth: wide }) }, window: { innerHeight: high, matchMedia: () => ({ matches: false }) }, PLAN: { width: 1000, height: 1000 } });
+    check(drawn >= 500 && Math.abs(scale(340, 844) - drawn / 1000) < 1e-9, "a phone on its side gets a plan of a useful height, and words measured for it", drawn + " " + scale(340, 844));
+    check(Math.abs(scale(1000, 844) - 0.78) < 1e-9 && Math.abs(scale(340, 442) - 0.4) < 1e-9, "a tall window still keeps it to 78%, a narrow one to its width");
+}
+check(V.words({ lightsOn: 1, open: [], wet: 0, moving: false, fire: false, unread: 0, temp: null, heating: false,
+                parts: [{ id: 1, name: "Bedroom", temp: 18, heating: false }, { id: 2, name: "Kitchen", temp: 19, heating: false }] })
+      === "1 light on, bedroom radiator 18.0° and kitchen radiator 19.0°", "one and in a sentence");
 
 // one rounding for a temperature, on the tile and on the plan (21-12 review)
 const UI = ctx.window.DashUI;

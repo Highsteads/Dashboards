@@ -96,7 +96,7 @@ function makeSandbox(samples) {
 }
 
 const CODE = ["var _now = function () { return Date.now(); };",   // the shared clock guard probeRtt uses (v2.99.0)
-              grab("_cachedRtt"),
+              grab("_cachedRtt"), grab("giveUp"),
               PROBE.replace("root.performance && performance.now()", "false"),
               grab("measuredClass"), grab("linkClass")].join("\n");
 

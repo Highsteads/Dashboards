@@ -58,9 +58,9 @@ const slots = [{ soc_end: 99 }, { soc_end: 40 }, { soc_end: null }, { soc_end: 2
 test("caption from the half hours, then with the live level", () => {
     const p = page();
     p.api.draw(slots);
-    assert.equal(p.cap(), "last 24h  low 29%   high 99%   (1 slot missing)");
+    assert.equal(p.cap(), "Last 24 hours: lowest 29%, highest 99% (1 half hour missing)");
     p.api.status({ battery: { soc_pct: 28.1 } });
-    assert.equal(p.cap(), "last 24h  low 28%   high 99%   (1 slot missing)");
+    assert.equal(p.cap(), "Last 24 hours: lowest 28%, highest 99% (1 half hour missing)");
 });
 
 test("a level read before the history counts when the history lands", () => {
@@ -68,7 +68,7 @@ test("a level read before the history counts when the history lands", () => {
     p.api.status({ battery: { soc_pct: 28.1 } });
     assert.equal(p.cap(), undefined);
     p.api.draw(slots);
-    assert.match(p.cap(), /low 28%/);
+    assert.match(p.cap(), /lowest 28%/);
 });
 
 test("no readings stays no readings, whatever the level", () => {
@@ -78,7 +78,7 @@ test("no readings stays no readings, whatever the level", () => {
     assert.equal(p.cap(), "no readings");
     p.api.draw([]);
     p.api.status({ battery: { soc_pct: 50 } });
-    assert.equal(p.cap(), "\u2014");
+    assert.equal(p.cap(), "", "no records at all: no line, and no lone dash");
 });
 
 test("each status reading rewrites the caption", () => {

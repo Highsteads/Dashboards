@@ -23,6 +23,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { houseContext, homeView } from "./lib/home.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -73,70 +74,44 @@ console.log("device poll: a device that could not be read again");
     await timers[0]();
     await new Promise(r => setTimeout(r, 20));
     checkEq("the next poll reads it and the clock moves again", oks, 1);
-    const hub = read("index.html");
+    const hub = read("index.html") + "\n" + read("home-view.js");
     check("the hub's own poll keeps its clock still too", /if \(!devices\.fromCache && !devices\.incomplete\) markRefreshed\(\);/.test(hub));
 }
 
-const hub = read("index.html");
+const hub = read("index.html") + "\n" + read("home-view.js");
 
-console.log("\nhub: All well only when the sources have answered");
+console.log("\nhub: nothing is vouched for until its source has answered");
 {
-    const c = { console };
-    vm.createContext(c);
-    vm.runInContext(`const ATT_MAX_AGE_MS = { devices: 30000, log: 660000, insights: 660000, cams: 180000 };
-        const ATT_NAMES = { devices: "devices and batteries", log: "the Indigo log", cams: "the cameras", insights: "usual behaviour" };
-        ${extractFn(hub, "attentionUnchecked")}
-        ${extractFn(hub, "attentionChip")}
-        globalThis.U = attentionUnchecked; globalThis.C = attentionChip;`, c);
+    // The rules moved to home-view.js; the chip is now the pill and its list,
+    // and nothing says "All well" (3.109.0).
+    const H = homeView();
     const now = 10_000_000;
     const all = ["devices", "log", "insights", "cams"];
     const fresh = { devices: now - 2000, log: now - 60000, insights: now - 60000, cams: now - 30000 };
-    checkEq("everything answered lately: nothing unchecked", c.U(fresh, now, all).length, 0);
-    checkEq("green", c.C([], []), { cls: "good", icon: "check", text: "All well" });
-    const start = c.U({ devices: now - 1000, log: 0, insights: 0, cams: 0 }, now, all);
-    checkEq("just opened: three sources have not answered yet", Array.from(start, u => u.key), ["log", "insights", "cams"]);
-    checkEq("so the chip is not green", c.C([], start), { cls: "", icon: "", text: "Checking" });
-    const stopped = c.U(Object.assign({}, fresh, { log: now - 20 * 60000 }), now, all);
-    checkEq("the log watch last answered 20 minutes ago", Array.from(stopped, u => [u.key, u.never]), [["log", false]]);
-    checkEq("the chip says so", c.C([], stopped).text, "Not all checked");
+    checkEq("everything answered lately: nothing unchecked", H.attentionUnchecked(fresh, now, all).length, 0);
+    const start = H.attentionUnchecked({ devices: now - 1000, log: 0, insights: 0, cams: 0 }, now, all);
+    checkEq("just opened: three sources have not answered yet", start.map(u => u.key), ["log", "insights", "cams"]);
+    const stopped = H.attentionUnchecked(Object.assign({}, fresh, { log: now - 20 * 60000 }), now, all);
+    checkEq("the log watch last answered 20 minutes ago", stopped.map(u => [u.key, u.never]), [["log", false]]);
     checkEq("just back from a hidden tab, an old answer counts for a few seconds",
-            c.U(Object.assign({}, fresh, { log: now - 20 * 60000 }), now, all, true).length, 0);
-    checkEq("but one that never answered does not", c.U({ devices: now }, now, ["devices", "log"], true).length, 1);
-    checkEq("something that needs a look still wins", c.C([{ level: "bad" }], stopped).cls, "bad");
+            H.attentionUnchecked(Object.assign({}, fresh, { log: now - 20 * 60000 }), now, all, true).length, 0);
+    checkEq("but one that never answered does not", H.attentionUnchecked({ devices: now }, now, ["devices", "log"], true).length, 1);
     checkEq("the device poll stopping is noticed after half a minute",
-            Array.from(c.U(Object.assign({}, fresh, { devices: now - 45000 }), now, all), u => u.key), ["devices"]);
+            H.attentionUnchecked(Object.assign({}, fresh, { devices: now - 45000 }), now, all).map(u => u.key), ["devices"]);
+    check("no words of the pill claim all is well", !/All well/.test(hub));
     check("a reply that the log could not be read is not a clean log",
           /if \(d\.ok === false\) \{ LOGFEED = null; renderAttention\(\); return; \}/.test(hub));
     check("an install with no SQL Logger is not kept waiting for insights",
-          /if \(!\(INSIGHTS && INSIGHTS\.ok === false\)\) expect\.push\("insights"\);/.test(hub));
-    check("the chip is looked at on a timer, for when every source stops",
-          /setInterval\(\(\) => \{ if \(!document\.hidden\) \{ try \{ renderAttention\(\); \}/.test(hub));
-    check("no chip before the devices have been read",
-          /if \(!items\.length && !\(_lastUpdate > 0\)\) \{/.test(hub));
+          /if \(!\(ins && ins\.ok === false\)\) expect\.push\("insights"\);/.test(hub));
+    check("the page is looked at on a timer, for when every source stops",
+          /setInterval\(\(\) => \{ if \(!document\.hidden\) \{ try \{ renderAll\(\); \}/.test(hub));
 }
 
 console.log("\nhub: the energy card's words");
 {
-    const c = { console, parseFloat, isFinite };
-    vm.createContext(c);
-    vm.runInContext(extractFn(hub, "energyWords") + "\nglobalThis.W = energyWords;", c);
-    const s = { batterySoc: "62.4", pvDailyKwh: "3.25", homeDailyKwh: "11", gridDailyExportKwh: "0", gridDailyImportKwh: "7.126" };
-    const live = c.W(s, 35.04, false);
-    checkEq("live: today's totals", [live.subs.pv, live.subs.home, live.heading, live.solarKey],
-            ["today 3.3 kWh", "today 11.0 kWh", "Today", "Solar today"]);
-    checkEq("live: the battery line", live.subs.bat, "62.4% · 21.9 kWh");
-    checkEq("imported to one place, like the figure beside it", live.imp, "7.1 kWh");
-    const frozen = c.W(s, 35.04, true);
-    checkEq("not live: the totals are the last known, not today's",
-            [frozen.subs.pv, frozen.heading, frozen.solarKey, frozen.subs.bat],
-            ["last known 3.3 kWh", "Last known totals", "Solar, last known", "last known 62.4% · 21.9 kWh"]);
-    const empty = c.W({}, 35.04, false);
-    checkEq("a state never filled is not 0.0", [empty.subs.pv, empty.subs.bat, empty.pv, empty.imp],
-            ["no reading", "no reading", "—", "—"]);
-    checkEq("a real nought is still a nought", c.W({ gridDailyExportKwh: 0 }, 0, false).exp, "0.0 kWh");
-    const card = extractFn(hub, "renderEnergyCard");
-    check("the card uses them", /subs: W\.subs/.test(card) && /\$\{W\.heading\}/.test(card) && /\$\{W\.solarKey\}/.test(card)
-          && !/pvToday\.toFixed/.test(card));
+    const card = extractFn(hub, "renderPower");
+    check("Home's Power now takes its figures and its not-live note from the shared rules",
+          /HomeView\.power\(/.test(card) && /p\.note/.test(card));
 }
 
 console.log("\nweather station: one rule for the hub and the Ecowitt page");
@@ -157,8 +132,11 @@ console.log("\nweather station: one rule for the hub and the Ecowitt page");
     checkEq("disabled in Indigo", F(dev({ lastUpdate: "2026-11-26 11:59:00" }, { enabled: false }), now).why, "disabled");
     checkEq("in error", F(dev({ lastUpdate: "2026-11-26 11:59:00" }, { errorState: "timeout" }), now).why, "error");
     checkEq("a station with no time of its own is not called stale", F(dev({}), now).stale, false);
-    const card = extractFn(hub, "renderWeatherCard");
-    check("the hub asks before it prints", /const wxLive = WX\.freshness\(outdoor, Date\.now\(\)\);\s*if \(wxLive\.stale\) \{[\s\S]{0,600}Not live[\s\S]{0,300}Last reading[\s\S]{0,200}return;/.test(card));
+    const h = houseContext(now);
+    h.ctx.__D = [{ id: 5, deviceTypeId: "ecowittOutdoor", name: "Outdoor", enabled: true, errorState: "",
+                   states: { temperature: 3.1, humidity: 80, dewPoint: 1, deviceOnline: true, lastUpdate: "2026-11-26 07:00:00" } }];
+    const said = h.run("HomeView.weather(null, __D, Date.now())");
+    check("Home asks before it prints", said && said.temp === null && /not live/.test(said.stale), JSON.stringify(said));
     check("the Ecowitt page uses the same rule", /const fr = DashUI\.wx\.freshness\(dev, Date\.now\(\)\);\s*const stale = fr\.stale;/.test(read("ecowitt.html")));
 }
 
@@ -182,7 +160,7 @@ console.log("\nWi-Fi: an access point that has dropped, a controller that is not
     check("and it says the speeds are from the last test", /last test/.test(stale) && /Not live: the controller is not answering/.test(stale));
     const ap = extractFn(src, "renderAP");
     check("an offline AP's bands are left out", /const off = !stale && !online;\s*if \(off\) bands = "";/.test(ap));
-    check("and its clients and uptime", /\$\{off \? `<span class="warn">not answering/.test(ap));
+    check("and its clients and uptime", /concat\(off \? \[\] : \[count\(s\.numClients/.test(ap) && /\$\{off \? `<div class="ap-meta warn">\$\{formatWhen\(d\.lastChanged\) \? "Stopped answering "/.test(ap));
     check("no wireless or wired count is invented", /\$\{wireless \?\? "—"\} wireless · \$\{wired \?\? "—"\} wired/.test(src));
     const one = read("wifi-ap.html");
     check("the AP's own page: dashes for an AP that has dropped", /\$\{off \? '—' : \(s\.numClients \?\? '—'\)\}/.test(one)

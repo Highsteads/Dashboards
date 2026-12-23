@@ -47,8 +47,8 @@ const FROM_NOWHERE = [[0, 14.75, 0, 0.01], [14.9, 0, 0, 0, 0]];
 
 {
     const s = splitIntervals([ORDINARY]);
-    checkEq(["SOLAR", "BATTERY", "GRID"].map(n => r2(from(s, n).total)).join(), "10,5,7", "an ordinary day: what came in");
-    checkEq(["BATTERY", "LOAD", "GRID"].map(n => r2(into(s, n).total)).join(), "8,13,1", "an ordinary day: where it went");
+    checkEq(["Solar", "Battery", "Grid"].map(n => r2(from(s, n).total)).join(), "10,5,7", "an ordinary day: what came in");
+    checkEq(["Battery", "Home", "Grid"].map(n => r2(into(s, n).total)).join(), "8,13,1", "an ordinary day: where it went");
     check([...statNodes(STAT_SOURCES, ALL, s), ...statNodes(STAT_SINKS, ALL, s)].every(n => Math.abs(n.total - n.split) < 0.02),
           "on a day that adds up the split gives each box its own total");
     check([...statNodes(STAT_SOURCES, ALL, s), ...statNodes(STAT_SINKS, ALL, s)].every(n => statUnexplained(n) === 0),
@@ -56,18 +56,18 @@ const FROM_NOWHERE = [[0, 14.75, 0, 0.01], [14.9, 0, 0, 0, 0]];
 }
 {
     const s = splitIntervals([FROM_NOWHERE]);
-    checkEq(r2(from(s, "GRID").total), 0.01, "a day that does not add up: bought is what the meter said");
-    checkEq(r2(from(s, "BATTERY").total), 14.75, "and what the battery gave out is still on its box");
-    checkEq(r2(into(s, "BATTERY").total), 14.9, "and what it took in is not scaled down");
+    checkEq(r2(from(s, "Grid").total), 0.01, "a day that does not add up: bought is what the meter said");
+    checkEq(r2(from(s, "Battery").total), 14.75, "and what the battery gave out is still on its box");
+    checkEq(r2(into(s, "Battery").total), 14.9, "and what it took in is not scaled down");
     checkEq(r2(s.flows[3][0]), 0.01, "the grid gives the battery what was bought and no more (the split had made it 14.76)");
-    checkEq(r2(statUnexplained(into(s, "BATTERY"))), 14.89, "the rest of the charge is not accounted for");
-    checkEq(r2(statUnexplained(from(s, "BATTERY"))), 14.75, "nor is what the battery gave out");
-    checkEq(statUnexplained(from(s, "GRID")), 0, "every unit bought is");
+    checkEq(r2(statUnexplained(into(s, "Battery"))), 14.89, "the rest of the charge is not accounted for");
+    checkEq(r2(statUnexplained(from(s, "Battery"))), 14.75, "nor is what the battery gave out");
+    checkEq(statUnexplained(from(s, "Grid")), 0, "every unit bought is");
 }
 {
     const s = splitIntervals([ORDINARY, FROM_NOWHERE]);
-    checkEq(r2(from(s, "GRID").total), 7.01, "over a longer spell the bad day adds only what it recorded");
-    checkEq(r2(into(s, "BATTERY").total), 22.9, "and both days' charge is on the battery's box");
+    checkEq(r2(from(s, "Grid").total), 7.01, "over a longer spell the bad day adds only what it recorded");
+    checkEq(r2(into(s, "Battery").total), 22.9, "and both days' charge is on the battery's box");
     for (const [list, side] of [[STAT_SOURCES, "src"], [STAT_SINKS, "snk"]]) {
         for (const n of statNodes(list, ALL, s)) {
             const parts = side === "src" ? s.flows[n.i] : s.flows.map(row => row[n.i]);
@@ -78,7 +78,7 @@ const FROM_NOWHERE = [[0, 14.75, 0, 0.01], [14.9, 0, 0, 0, 0]];
         }
     }
 }
-checkEq(statNodes(STAT_SOURCES, [1, 1, null, 1], splitIntervals([ORDINARY])).map(n => n.name).join(), "SOLAR,BATTERY,GRID",
+checkEq(statNodes(STAT_SOURCES, [1, 1, null, 1], splitIntervals([ORDINARY])).map(n => n.name).join(), "Solar,Battery,Grid",
         "a source this house has not got is left out");
 checkEq(statNodes(STAT_SOURCES, ALL, splitIntervals([])).map(n => n.total).join(), "0,0,0,0", "no records: noughts, nothing made up");
 const missing = s => Math.max(...statNodes(STAT_SOURCES, ALL, s).map(statUnexplained), ...statNodes(STAT_SINKS, ALL, s).map(statUnexplained));
@@ -130,7 +130,7 @@ function tap(stat, side, index, clientWidth = 600) {
     card._drawStat();
     const n = s => Number(String(s).replace(/,/g, ""));
     const boxes = {};
-    for (const m of els.statChart.innerHTML.matchAll(/<g class="skn[^"]*" data-side="(\w+)" data-index="(\d)"[^>]*aria-label="\w+ ([\d.,]+) kWh"><rect class="skbox"[^>]* y="([\d.]+)"[^>]* height="([\d.]+)"/g)) {
+    for (const m of els.statChart.innerHTML.matchAll(/<g class="skn[^"]*" data-side="(\w+)" data-index="(\d)"[^>]*aria-label="[^"]*?, ([\d.,]+) kWh"><rect class="skbox"[^>]* y="([\d.]+)"[^>]* height="([\d.]+)"/g)) {
         boxes[m[1] + m[2]] = { value: n(m[3]), y: Number(m[4]), h: Number(m[5]) };
     }
     const cards = [...els.statCards.innerHTML.matchAll(/<b>([\d.]+)%<\/b><span>([^<]*)<\/span><span>([\d.,]+) kWh<\/span>/g)]
@@ -186,6 +186,6 @@ for (const [name, days] of [["a day that adds up", [ORDINARY]], ["a day that doe
     }
     checkEq(bad.join("; "), "", name + ": the ribbons are as deep as what is explained, and the rest of the box is bare");
 }
-checkEq(tap(splitIntervals([[[0, 0, 0, 5], [5.3, 0, 0, 0, 0]]]), "snk", 0).cards.map(c => c.caption + " " + c.value).join(), "Imported 5,Not accounted for 0.3",
+checkEq(tap(splitIntervals([[[0, 0, 0, 5], [5.3, 0, 0, 0, 0]]]), "snk", 0).cards.map(c => c.caption + " " + c.value).join(), "Bought from the grid 5,Not accounted for 0.3",
         "a third of a unit the records cannot explain is said");
 done("flow split totals");

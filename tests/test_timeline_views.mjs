@@ -77,12 +77,14 @@ console.log("\nNights draws every room the script watches");
     ctx.window = ctx; ctx.globalThis = ctx;
     vm.createContext(ctx);
     vm.runInContext(read("timeline-views.js"), ctx);
-    const view = ctx.TimelineViews.nights(el, t => statuses.push(t));
+    ctx.DashUI.serverTime = s => Date.parse(String(s).replace(" ", "T") + "Z");
+    const view = ctx.TimelineViews.nights(el, (words, read) => statuses.push([words, read && read.builtAt]));
     view.show();
     await new Promise(r => setTimeout(r, 20));
     const rooms = stubs[".n-rooms"].innerHTML;
     check("all three rooms are drawn", ["Study", "Bedroom 2", "Lounge"].every(t => rooms.includes(t)), rooms.slice(0, 120));
-    check("the status line says when it was updated", statuses.includes("Updated 07:00"), JSON.stringify(statuses));
+    check("the frame is told when the file was written, and the page adds no words",
+          JSON.stringify(statuses.at(-1)) === JSON.stringify(["", Date.parse("2026-09-23T07:00:00Z") / 1000]), JSON.stringify(statuses));
     check("no hard-coded room names are left", !/living_room|bedroom_1/.test(read("timeline-views.js")));
 }
 
@@ -120,7 +122,7 @@ console.log("\nChart opens a device from a deep link");
     await new Promise(r => setTimeout(r, 20));
     check("it asks for the device's states and its history", calls.includes("states:7") && calls.includes("history:7:temperature:24"), JSON.stringify(calls));
     check("the stats line shows the latest value", /Latest <b>20\.3<\/b>/.test(stubs[".stats"].innerHTML), stubs[".stats"].innerHTML);
-    check("the status names the device", statuses.includes("Hall Temp"), JSON.stringify(statuses));
+    check("the box names the device, not the line under the title", stubs["#c-dev"].value === "Hall Temp" && !statuses.length, JSON.stringify(statuses));
 }
 
 console.log("\nChart: a temperature is rounded as on every other page");
@@ -200,7 +202,7 @@ console.log("\nChart: a compared setting keeps its own moments, moved on a day")
 // ── Day: a page left open, and the battery figure (21-12 review) ────────────
 // The page's own script, whole, over a made-up day and a clock we set.
 async function dayPage(payload, house) {
-    const els = {}, seen = { polls: [], status: [], asked: [], on: {} };
+    const els = {}, seen = { polls: [], live: [], asked: [], on: {} };
     const track = { getBoundingClientRect: () => ({ left: 0, width: 1440 }) };
     const el = id => els[id] || (els[id] = {
         id, innerHTML: "", textContent: "", style: {}, dataset: {}, hidden: false, disabled: false,
@@ -214,6 +216,7 @@ async function dayPage(payload, house) {
         location: { search: "", href: "https://example.invalid/timeline.html" }, history: { replaceState() {} },
         requestAnimationFrame: fn => fn(), addEventListener() {},
         INDIGO_CONFIG: { apiKey: "made-up" },
+        DashNav: { live: (id, read) => { seen.live.push(read); } },
         DashUI: {
             esc: s => String(s == null ? "" : s), serverNow: () => house,
             poll: (fn, ms, o) => { seen.polls.push({ fn, ms, o }); },
@@ -242,8 +245,8 @@ console.log("\nDay: nothing is claimed past what was read");
     check("at the end of a fresh day it says now", /· now$/.test(p.el("now-sub").textContent), p.el("now-sub").textContent);
     house.min = 1377;                                  // left open until 22:57
     p.run("setPlayhead(1377)");
-    check("the slider stops where the day was read to", p.el("now-time").textContent === "16:40", p.el("now-time").textContent);
-    check("and says when that was, not now", /· as at 16:40$/.test(p.el("now-sub").textContent), p.el("now-sub").textContent);
+    check("the slider stops where the day was read to", p.el("now-time").textContent === "4:40pm", p.el("now-time").textContent);
+    check("and says when that was, not now", /· as at 4:40pm$/.test(p.el("now-sub").textContent), p.el("now-sub").textContent);
     p.run("render()");
     const bar = /left:([\d.]+)%;width:([\d.]+)%/.exec(p.el("tl-body").innerHTML);
     check("a bar ends where the day was read to", bar && Math.abs(+bar[1] + +bar[2] - 1000 / 1440 * 100) < 0.001, String(bar && bar[0]));
@@ -252,14 +255,14 @@ console.log("\nDay: nothing is claimed past what was read");
 
     fail = true; await p.refresh();
     check("a failed refresh keeps the day and says so",
-          p.el("status").textContent === "Could not update. Showing 16:40" && /seg/.test(p.el("tl-body").innerHTML), p.el("status").textContent);
+          p.seen.live.at(-1).stale === true && p.seen.live.at(-1).at === reply.builtAt * 1000 && /seg/.test(p.el("tl-body").innerHTML), JSON.stringify(p.seen.live.at(-1)));
     fail = false; reply = made(today, 1377, [[960, 1100]]); await p.refresh();
-    check("a playhead at the end follows the new reading", p.el("now-time").textContent === "22:57" && /· now$/.test(p.el("now-sub").textContent),
+    check("a playhead at the end follows the new reading", p.el("now-time").textContent === "10:57pm" && p.seen.live.at(-1).stale === false && /· now$/.test(p.el("now-sub").textContent),
           p.el("now-time").textContent);
     check("and the lamp that went off is no longer counted", !/Hall Lamp/.test(p.chips()), p.chips());
 
     p.run("setPlayhead(1000)"); reply = made(today, 1382, [[960, 1100]]); house.min = 1382; await p.refresh();
-    check("a playhead put somewhere is left there", p.el("now-time").textContent === "16:40", p.el("now-time").textContent);
+    check("a playhead put somewhere is left there", p.el("now-time").textContent === "4:40pm", p.el("now-time").textContent);
     p.run("scrubbing = true"); reply = made(today, 1387, []); const before = p.el("tl-body").innerHTML; await p.refresh();
     check("nothing is redrawn under a finger", p.el("tl-body").innerHTML === before);
     p.run("scrubbing = false");
@@ -281,12 +284,12 @@ console.log("\nDay: after a refresh that fails the card stops saying now");
     const p = await dayPage(date => { if (fail) throw new Error("down"); return made(date, 1000, [[960, 1440]]); }, house);
     fail = true; house.min = 1240;                      // 20:40, read at 16:40
     await p.refresh();
-    check("the card says when the day was read", p.el("now-time").textContent === "16:40" && /· as at 16:40$/.test(p.el("now-sub").textContent),
+    check("the card says when the day was read", p.el("now-time").textContent === "4:40pm" && /· as at 4:40pm$/.test(p.el("now-sub").textContent),
           p.el("now-sub").textContent);
     house.ymd = "2026-12-22"; house.min = 5;
     await p.refresh();
-    check("after midnight too", /21 Dec · as at 16:40$/.test(p.el("now-sub").textContent), p.el("now-sub").textContent);
-    check("and the day is no longer called Today", !/Today/.test(p.el("dlab").textContent) && /Yesterday/.test(p.el("dlab").textContent),
+    check("after midnight too", /21 Dec · as at 4:40pm$/.test(p.el("now-sub").textContent), p.el("now-sub").textContent);
+    check("and the day is no longer called Today", p.el("dlab").textContent === "Yesterday" && p.el("dsub").textContent === "Monday 21 December",
           p.el("dlab").textContent);
 }
 {
@@ -305,16 +308,15 @@ console.log("\nDay: after a refresh that fails the card stops saying now");
     await new Promise(r => setTimeout(r, 0));
     await p.run("selDate.setDate(selDate.getDate() - 1); load()");
     drop(); await slow;
-    check("a failure that arrives after another day was picked says nothing", p.el("status").textContent === "Scrub to replay",
-          p.el("status").textContent);
+    check("a failure that arrives after another day was picked says nothing", p.seen.live.at(-1) === null, JSON.stringify(p.seen.live.at(-1)));
 }
 {
     const house = { ymd: today, min: 1435 };
     const p = await dayPage(date => date === today ? made(today, 1435, [[960, 1440]]) : made(date, 4, []), house);
     house.ymd = "2026-12-22"; house.min = 4; await p.refresh();
     check("after midnight a following page moves to the new day",
-          p.seen.asked.at(-1) === "2026-12-22" && p.el("now-time").textContent === "00:04", p.seen.asked.at(-1) + " " + p.el("now-time").textContent);
-    check("and it is headed with the new date, as today", /22 December · Today/.test(p.el("dlab").textContent)
+          p.seen.asked.at(-1) === "2026-12-22" && p.el("now-time").textContent === "12:04am", p.seen.asked.at(-1) + " " + p.el("now-time").textContent);
+    check("and it is headed with the new date, as today", p.el("dlab").textContent === "Today" && p.el("dsub").textContent === "Tuesday 22 December"
           && /22 Dec · now$/.test(p.el("now-sub").textContent), p.el("dlab").textContent + " | " + p.el("now-sub").textContent);
 }
 
@@ -328,7 +330,7 @@ console.log("\nDay: a slow refresh, a playhead just short of the end, coming bac
     }, house);
 
     p.run("setPlayhead(999)"); builtMin = 1005; house.min = 1005; await p.refresh();
-    check("a minute short of the end still follows", p.el("now-time").textContent === "16:45", p.el("now-time").textContent);
+    check("a minute short of the end still follows", p.el("now-time").textContent === "4:45pm", p.el("now-time").textContent);
 
     hold = today;
     const slow = p.refresh();
@@ -336,7 +338,7 @@ console.log("\nDay: a slow refresh, a playhead just short of the end, coming bac
     await p.run("selDate.setDate(selDate.getDate() - 1); load()");
     release(); await slow;
     check("a slow refresh does not draw over a day picked meanwhile",
-          /Yesterday/.test(p.el("dlab").textContent) && p.run("DAY.date") === "2026-12-20", p.el("dlab").textContent + " " + p.run("DAY.date"));
+          p.el("dlab").textContent === "Yesterday" && p.run("DAY.date") === "2026-12-20", p.el("dlab").textContent + " " + p.run("DAY.date"));
 
     builtAgo = 400; await p.run("selDate = houseToday(); load()");
     let n = p.seen.asked.length;

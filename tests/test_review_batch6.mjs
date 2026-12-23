@@ -39,9 +39,9 @@ console.log("Active page: no reading is not Off, and no brightness is not 0%");
     checkEq("a lamp that is off", ctx.f({ onState: false, class: "indigo.DimmerDevice", brightness: 0 }), "Off");
     checkEq("a device that gives no on/off reading", ctx.f({ onState: null, class: "indigo.RelayDevice" }), "No reading");
     checkEq("and one with none at all", ctx.f({ class: "indigo.RelayDevice" }), "No reading");
-    checkEq("a dimmer at 40%", ctx.f({ onState: true, class: "indigo.DimmerDevice", brightness: 40 }), "40% · lights");
-    checkEq("a dimmer that is on with no brightness reading", ctx.f({ onState: true, class: "indigo.DimmerDevice" }), "On · lights");
-    checkEq("a relay that is on", ctx.f({ onState: true, class: "indigo.RelayDevice" }), "Light on");
+    checkEq("a dimmer at 40%", ctx.f({ onState: true, class: "indigo.DimmerDevice", brightness: 40 }), "On at 40%");
+    checkEq("a dimmer that is on with no brightness reading", ctx.f({ onState: true, class: "indigo.DimmerDevice" }), "On");
+    checkEq("a relay that is on", ctx.f({ onState: true, class: "indigo.RelayDevice" }), "On");
 }
 
 console.log("\nSettings: a save whose page rebuild failed says so");
@@ -53,7 +53,7 @@ console.log("\nSettings: a save whose page rebuild failed says so");
 console.log("\nHeating: the top bar is a live bar too");
 {
     const h = read("heating.html");
-    check("a live bar, marked on each good poll", /<span class="topbar-status" data-live>/.test(h) && /class="live-cadence"/.test(h)
+    check("a live bar, marked on each good poll", /<span class="topbar-status" data-live><\/span>/.test(h)
           && (h.split("_liveness.mark()").length - 1) === 1 && /const _liveness = DashUI\.liveness\(\{ staleAfterMs: 15000 \}\);/.test(h));
 }
 

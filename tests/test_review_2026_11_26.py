@@ -199,3 +199,41 @@ def test_a_cursor_from_before_this_run_gets_a_full_refetch():
     assert p._changed_since_payload(990.0, now=1010.0).get("full") is True        # from the run before
     later = p._changed_since_payload(1005.0, now=1010.0)
     assert later.get("full") is None and later["changed"] == [] and later["deleted"] == []
+
+
+def test_a_published_file_is_dated_when_it_was_published(tmp_path):
+    """3.109.0: a browser asks "anything newer than my copy?", and the web
+    server goes by the file's date. Copied with the bundle's own date, an older
+    version put back read as nothing new, and every browser went on with a
+    mixture of the two."""
+    import os
+    import time
+    load_plugin_module()
+    src, dst = tmp_path / "a.js", tmp_path / "out.js"
+    src.write_text("// the older version", encoding="utf-8")
+    dst.write_text("// the newer version", encoding="utf-8")
+    os.utime(src, (1_000_000_000, 1_000_000_000))
+    before = time.time() - 2
+    bare_plugin()._copy_atomic(str(src), str(dst))
+    assert dst.read_text(encoding="utf-8") == "// the older version"
+    assert os.stat(dst).st_mtime >= before
+    assert sorted(os.listdir(tmp_path)) == ["a.js", "out.js"]
+
+
+def test_an_older_manifest_is_put_back_too(tmp_path, monkeypatch):
+    """By content, as the pages are: the same size with an older date was left."""
+    import os
+    load_plugin_module()
+    import publish_mixin
+    pages, public = tmp_path / "pages", tmp_path / "public"
+    pages.mkdir()
+    public.mkdir()
+    (pages / "manifest.json").write_text('{"a":1}', encoding="utf-8")
+    (public / "manifest.json").write_text('{"a":2}', encoding="utf-8")
+    os.utime(pages / "manifest.json", (1000, 1000))
+    p = bare_plugin()
+    monkeypatch.setattr(publish_mixin, "PAGES_SOURCE_DIR", str(pages))
+    monkeypatch.setattr(p, "_public_dashboards_dir", lambda: str(public), raising=False)
+    monkeypatch.setattr(p, "_activity", lambda *a, **k: None, raising=False)
+    p._sync_pages_to_public()
+    assert (public / "manifest.json").read_text(encoding="utf-8") == '{"a":1}'

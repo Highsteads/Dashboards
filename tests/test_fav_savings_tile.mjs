@@ -24,6 +24,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, done } from "./lib/check.mjs";
+import { loadHome } from "./lib/home.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -68,10 +69,7 @@ const ctx = vm.createContext({
     _msg: async (name) => { asked++; return name === "savingsReport" ? reply : null; },
     setTimeout: (fn, ms) => { timers.push(ms); },
 });
-vm.runInContext(extract(src, "FAV_PAGE_NOTES", "const"), ctx);
-for (const fn of ["spokenWhen", "savingsTileNote", "savingsPaidOff", "_refreshSavingsTile", "renderFavouritesCard"]) {
-    vm.runInContext(extract(src, fn), ctx);
-}
+loadHome(ctx);
 
 // 1, 2: the words
 const note = r => vm.runInContext("savingsTileNote", ctx)(r);
@@ -100,7 +98,8 @@ for (const p of [0, 0.4, 6.98, 99.4, 99.9, 100, 113.3]) {
 
 // 3: before any figure the tile reads as usual
 vm.runInContext("renderFavouritesCard([])", ctx);
-check("before a figure the tile says Open page", host.innerHTML.includes(">Open page<"));
+check("before a figure the tile has its name and no second line",
+      host.innerHTML.includes(">Savings<") && !host.innerHTML.includes("fav-state") && !host.innerHTML.includes("title="));
 
 await vm.runInContext("_refreshSavingsTile()", ctx);
 check("asked once", asked === 1);
@@ -120,8 +119,11 @@ reply = { periods: { all: { saved: 1848.4 } }, payback: { pct: 6.98 } };
 await vm.runInContext("_refreshSavingsTile()", ctx);
 vm.runInContext("renderFavouritesCard([])", ctx);
 check("and back to plain if it stops being true", !tileClasses.has("fav-paidoff") && !host.innerHTML.includes("fav-paidoff"));
-check("the green is one fixed colour with white words",
-      /\.fav-tile\.fav-paidoff\s*\{\s*background:\s*#267347;/.test(src) && /\.fav-tile\.fav-paidoff \.fav-state\s*\{\s*color:\s*#fff/.test(src));
+// Solid fills are only blue (on) and red (a press on its way), so "paid off"
+// is green words, on the tile's own ground.
+const blocks = fs.readFileSync(path.join(PAGES, "dashboards-blocks.css"), "utf8");
+check("paid off is said in green words, not a filled tile",
+      /\.d-tile\.fav-paidoff \.d-state\{color:var\(--good\)/.test(blocks) && !/fav-paidoff[^{]*\{[^}]*background/.test(blocks));
 
 // no figure yet: try again in a minute
 reply = null;
@@ -137,11 +139,10 @@ check("not pinned, not asked", asked === 0);
 
 // 4: started only with SigenEnergyManager present
 const boot = extract(src, "bootCommandCentre");
-const call = boot.indexOf("_refreshSavingsTile();");
+const call = boot.indexOf('keepAsking("savings", _refreshSavingsTile, 15);');      // now, every 15 minutes, and when shown again
 const opens = boot.lastIndexOf("if (", call);
 const sigenBlock = call > 0 && boot.slice(opens, opens + 17) === "if (!_sigenOff) {"
     ? boot.slice(opens, boot.indexOf("}", call)) : "";
-check("the poll starts inside the SigenEnergyManager-present block", sigenBlock.includes("_refreshSavingsTile();")
-      && sigenBlock.includes("setInterval(_refreshSavingsTile, 15 * 60 * 1000)"));
+check("the poll starts inside the SigenEnergyManager-present block", sigenBlock.includes("_refreshSavingsTile"));
 
 done();

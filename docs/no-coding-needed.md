@@ -112,8 +112,8 @@ will tell you the plugin needs an Indigo API key, and where that comes from: the
 You make the key, you paste it into **Plugins → Dashboards → Configure**. Then pair each device
 you will use once: **Plugins → Dashboards → Generate One-Time Setup Link (+QR)** writes a link and a
 QR code into the Indigo log, open the link, or point the phone's camera at the QR, and that device
-is paired with nothing to type. (A browser that is not paired shows a Connect form that says the
-same.) Open `http://<your-indigo-mac>:8176/public/dashboards/index.html` and there is your hub.
+is paired with nothing to type. (A browser that is not paired shows a form, **Connect to Indigo**, that
+says the same.) Open `http://<your-indigo-mac>:8176/public/dashboards/index.html` and there is your own Home page.
 
 ### 3. Tell it about your rooms
 
@@ -134,7 +134,7 @@ lets Claude ask Indigo those questions.
 
 | | Claude Code alone | Claude Code with an Indigo MCP server |
 |---|---|---|
-| "Make the kitchen light a favourite on the hub" | You have to find the device's id number in Indigo and tell it | It finds the device itself, by name |
+| "Make the kitchen light a favourite on Home" | You have to find the device's id number in Indigo and tell it | It finds the device itself, by name |
 | "Why is the garden camera not streaming?" | It can read the plugin's log file | It can read the log, the event log, the camera device's state, and run the plugin's own setup check |
 | "Which of my sensors have gone quiet?" | It cannot know | It asks Indigo |
 | "Restart the plugin" | It tells you where the menu is | It does it |
@@ -197,9 +197,9 @@ This is the part that matters. Everything above is the plumbing. This is why you
 >
 > *"I do not have solar. Hide everything to do with energy."*
 >
-> *"The hub should show the garage door first, then the front door, then the cameras."*
+> *"Home should show the garage door first, then the front door, then the kitchen lights."*
 >
-> *"Make the whole thing blue instead of purple."*
+> *"Make the whole thing green instead of blue."*
 >
 > *"I want a page that shows the fish tank temperature and warns me if the filter stops."*
 >

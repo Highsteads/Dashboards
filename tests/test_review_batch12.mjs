@@ -53,13 +53,13 @@ console.log("\nEnergy: a day only partly counted says so");
     const els = { "flow-sub": { textContent: "", style: {} }, "saved-sub": { textContent: "", style: {} } };
     const c = vm.createContext({ console, document: { getElementById: id => els[id] || null } });
     vm.runInContext(grab(energy, "partialDayWords") + grab(energy, "notePartialDay") + "\nglobalThis.W = partialDayWords; globalThis.N = notePartialDay;", c);
-    checkEq("a whole day reads as before", [c.W(false).flow, c.W(false).saved], ["— since midnight", "solar & battery"]);
+    checkEq("a whole day reads as before", [c.W(false).flow, c.W(false).saved], ["since midnight", "solar, battery and the cheap rate"]);
     c.N(true);
     check("a part day is said on the flow heading", /part of today only: the count started after midnight/.test(els["flow-sub"].textContent)
           && els["flow-sub"].style.color === "var(--warn)");
     checkEq("and on the saving", els["saved-sub"].textContent, "part of today only");
     c.N(false);
-    checkEq("and taken off again the next day", [els["flow-sub"].textContent, els["flow-sub"].style.color], ["— since midnight", ""]);
+    checkEq("and taken off again the next day", [els["flow-sub"].textContent, els["flow-sub"].style.color], ["since midnight", ""]);
     check("the page reads the flag", /notePartialDay\(!!s\.partial\);/.test(energy));
     check("the hero tiles carry it", /s\.partial \? 'part of today' : 'today'/.test(energy) && /s\.partial \? 'kWh, part day' : 'kWh'/.test(energy));
     check("both headings can be found", /id="flow-sub"/.test(energy) && /id="saved-sub"/.test(energy));

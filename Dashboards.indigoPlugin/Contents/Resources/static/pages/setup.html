@@ -4,7 +4,7 @@
   Description: One-time setup link redeemer. Opened as setup.html#<token>,
                it fetches the matching setup-<token>.json payload, stores the
                API key in this browser's localStorage, asks the plugin to burn
-               the token (single use), then heads to the hub.
+               the token (single use), then opens Home.
   Author:      CliveS & Claude Fable 5
   Date:        11-06-2026
   Version:     1.0
@@ -13,74 +13,66 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Dashboards — Setup</title>
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
+    <title>Setup · Dashboards</title>
     <link rel="stylesheet" href="dashboards-theme.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
     <style>
-        
         body {
-            margin: 0; background: var(--bg); color: var(--text);
-            font-family: var(--font-ui);
-            display: flex; align-items: center; justify-content: center;
-            min-height: 100vh;
+            margin: 0; min-height: 100vh; display: grid; place-items: center;
+            background: var(--page); color: var(--text); font-family: var(--font-ui);
         }
-        .card {
-            background: var(--card-bg); border-radius: var(--r-lg); padding: 32px 28px;
-            max-width: 380px; margin: 16px; text-align: center;
-            box-shadow: 0 4px 24px rgba(0,0,0,.08);
-        }
-        h1 { font-size: 1.3rem; margin: 0 0 12px; }
-        p  { color: var(--text-secondary); font-size: .95rem; line-height: 1.45; }
-        .spinner {
-            width: 28px; height: 28px; margin: 0 auto 16px;
-            border: 3px solid var(--bg); border-top-color: var(--accent);
-            border-radius: 50%; animation: spin .8s linear infinite;
-        }
-        @keyframes spin { to { transform: rotate(360deg); } }
-        .error h1 { color: var(--err); }
-        a { color: var(--accent); }
-    
-
+        .d-page { box-sizing: border-box; width: min(468px, 100%); }
+        .d-card h1 { font-size: var(--t-title); line-height: 1.412; }
+        .d-card p { margin-top: 8px; }
+        .d-card .d-link { text-decoration: underline; }
+        .error h1 { color: var(--bad); }
     </style>
     <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
 <body>
-    <div class="card" id="card">
-        <div class="spinner"></div>
-        <h1>Setting up…</h1>
-        <p>Pairing this browser with your Indigo server.</p>
-    </div>
+    <main class="d-page"><div class="d-card d-pad" id="card" aria-live="polite">
+        <h1>Pairing this browser with the house</h1>
+        <p>One moment.</p>
+    </div></main>
     <script src="dashboards-gate.js"></script>
 <script>
         "use strict";
         const card = document.getElementById("card");
 
-        function fail(msg, title) {
+        function fail(msg, title, again) {
             card.classList.add("error");
-            card.innerHTML = `<h1>${title || "Setup link not valid"}</h1>
+            card.innerHTML = `<h1>${title || "This setup link did not work"}</h1>
                 <p>${msg}</p>
-                <p>Generate a fresh link from
-                   <b>Plugins&nbsp;&rarr;&nbsp;Dashboards&nbsp;&rarr;&nbsp;Generate One-Time Setup Link</b>
-                   and try again, or enter the API key by hand on the
-                   <a href="index.html">hub page</a>.</p>`;
+                ${again ? '<p><button type="button" class="d-btn" onclick="location.reload()">Try again</button></p>' : ""}
+                <p>To make a new link, choose Generate One-Time Setup Link in Indigo's Plugins menu, under
+                   Dashboards. Or open <a class="d-link" href="index.html">Home</a> and type the key in by hand.</p>`;
         }
 
         async function run() {
             const token = (location.hash || "").replace(/^#/, "").trim();
             if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) {
-                fail("No setup token found in the link.");
+                fail("There is no setup code in this link. Part of it may have been lost when it was copied.");
                 return;
             }
-            let payload;
+            // No answer is not a used link: the same one may work in a minute.
+            let res = null, payload;
+            try { res = await fetch(`setup-${token}.json`, { cache: "no-store", signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined }); } catch (e) { console.error("setup link:", e); }
+            if (!res || res.status >= 500) {
+                fail("The house did not answer. A link works once, for 10 minutes after it was made.",
+                     "This browser is not paired yet", true);
+                return;
+            }
             try {
-                const res = await fetch(`setup-${token}.json`, { cache: "no-store" });
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 payload = await res.json();
             } catch (e) {
-                fail("This link has already been used or has expired (links live for 10 minutes).");
+                fail("It has already been used, or it is more than 10 minutes old.");
                 return;
             }
             if (!payload || !payload.apiKey) {
-                fail("The setup payload was incomplete.");
+                fail("The link opened, but there was no key in it.");
                 return;
             }
 
@@ -105,6 +97,7 @@
                 if (window.DashGate && await window.DashGate.check() === "down") throw new Error("plugin restarting");
                 await fetch(`${location.origin}/message/com.clives.indigoplugin.dashboards/burnSetupToken/`, {
                     method: "POST",
+                    signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined,
                     headers: {
                         "Content-Type": "application/json",
                         "Authorization": "Bearer " + payload.apiKey
@@ -124,12 +117,14 @@
                 return;
             }
 
-            card.innerHTML = `<h1>All paired</h1>
-                <p>This browser is now connected. Taking you to the dashboard&hellip;</p>`;
+            card.innerHTML = `<h1>This browser is paired</h1>
+                <p>Opening Home.</p>`;
             setTimeout(() => { location.href = "index.html"; }, 900);
         }
-        run().catch(e => fail("Something went wrong while pairing: " + String((e && e.message) || e)
-            .replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]) + "."));
+        run().catch(e => {
+            console.error("setup link:", e);                // the browser's own words are for a browser's log
+            fail("Something went wrong on the way.", "This browser is not paired yet", true);
+        });
     </script>
     <script src="a11y.js"></script>
 </body>

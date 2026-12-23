@@ -62,15 +62,24 @@ for (const bad of ["", "index.html", "setup.html", "guest.html", "gone.html", "r
     check(`${JSON.stringify(bad)} cannot be chosen`, !H.valid(bad));
 }
 
-// ── the page list is the real pages, and covers every tile on the Menu ──
+// ── the page list is the real pages, and covers every page in the list of pages ──
 const files = fs.readdirSync(PAGES).filter(f => f.endsWith(".html"));
 check("every page in the list exists", H.PAGES.every(f => files.includes(f)), H.PAGES.filter(f => !files.includes(f)).join());
 const notPages = ["index.html", "setup.html", "guest.html"];
 check("every other page file is in the list", files.filter(f => !notPages.includes(f)).every(f => H.PAGES.includes(f)),
       files.filter(f => !notPages.includes(f) && !H.PAGES.includes(f)).join());
-const tileFiles = [...MENU.matchAll(/\["([a-z0-9-]+\.html)",\s+"/g)].map(m => m[1]);
-check("the Menu's tiles were found", tileFiles.length >= 20, String(tileFiles.length));
-check("every Menu tile can be chosen", tileFiles.every(f => H.valid(f)), tileFiles.filter(f => !H.valid(f)).join());
+// The list of pages (dashboards-nav.js) and this safety list are held together:
+// Open this device on offers the first and the second decides what it may open.
+const DashNav = (await import("node:module")).createRequire(import.meta.url)(path.join(PAGES, "dashboards-nav.js"));
+const EVERYTHING = { sigenAvailable: true, levoitAvailable: true, recordings: true };
+const listed = DashNav.pages(EVERYTHING).map(p => p.href);
+check("the list of pages was read", listed.length >= 20, String(listed.length));
+const plain = listed.filter(h => !/[?#]/.test(h) && h !== "index.html");
+check("every page in the list can be chosen", plain.every(h => H.valid(h)), plain.filter(h => !H.valid(h)).join());
+const named = new Set(listed.map(h => h.replace(/[?#].*$/, "")).concat(Object.keys(DashNav.DETAILS), "menu.html", "index.html"));
+const stubs = files.filter(f => /http-equiv="refresh"/.test(fs.readFileSync(path.join(PAGES, f), "utf8")));
+check("and every page that can be chosen is in the list, opens from one in it, or only sends you on",
+      H.PAGES.every(p => named.has(p) || stubs.includes(p)), H.PAGES.filter(p => !named.has(p) && !stubs.includes(p)).join());
 check("a room with an apostrophe can be chosen", H.valid("room.html?room=" + encodeURIComponent("Jane's Room")));
 
 // ── set and get ──
@@ -145,7 +154,7 @@ function ui({ store, file, search = "", withHome = false }) {
     const went = [];
     const doc = { readyState: "complete", documentElement: new El("html"), body: new El("body"), hidden: false,
                   activeElement: null, createElement: t => new El(t), getElementById: () => null,
-                  querySelector: s => (s === "body > header.topbar" ? {} : null), querySelectorAll: () => [],
+                  querySelector: s => (s === "body > header.topbar, body > .dash-nav" ? {} : null), querySelectorAll: () => [],
                   addEventListener() {}, removeEventListener() {} };
     const win = { document: doc, localStorage: store, isSecureContext: true, navigator: { userAgent: "test" },
                   location: { pathname: "/public/dashboards/" + file, search, href: BASE + file + search,

@@ -57,7 +57,7 @@ console.log("plugs page: a meter that disagrees with its watts");
 vm.runInContext(extractFn(src, "disagreeWords") + "\n" + extractFn(src, "disagreeNote") + "\n" + extractFn(src, "listWords"), ctx);
 ctx.p = { meterDisagrees: { days: 7, kwh: 12.3, wattsKwh: 6 } };
 checkEq("the row says both figures", vm.runInContext("disagreeWords(p)", ctx),
-    "its meter and its watts disagree: 12.3 kWh on the meter, about 6.0 kWh by its watts, over 7 days");
+    "Its meter and its watts disagree: 12.3 kWh on the meter, about 6.0 kWh by its watts, over 7 days");
 checkEq("an agreeing plug says nothing", vm.runInContext("disagreeWords({})", ctx), "");
 ctx.plugs = [{ name: "Boiler", meterDisagrees: { days: 7, kwh: 2, wattsKwh: 1 } }, { name: "Kettle" },
              { name: "Lamp", meterDisagrees: { days: 7, kwh: 2, wattsKwh: 1 } }];
@@ -71,7 +71,7 @@ checkEq("a plug counted in another is not in the totals to be named",
     "The totals include Boiler, whose meter and watts disagree.");
 checkEq("and no note when that is the only one",
     vm.runInContext("disagreeNote([{name:'Lamp', meterDisagrees:{}, countedIn:'Strip'}])", ctx), "");
-check("the row and the card use them", /plug-sub bad">\$\{esc\(disagreeWords\(p\)\)/.test(src) && /esc\(disagreeNote\(plugs\)\)/.test(src));
+check("the row and the card use them", /plug-sub warn">\$\{esc\(disagreeWords\(p\)\)/.test(src) && /esc\(disagreeNote\(plugs\)\)/.test(src));
 
 console.log("plugs page: a day with nothing recorded is said");
 vm.runInContext(extractFn(src, "missingWords"), ctx);
@@ -81,5 +81,37 @@ checkEq("none", vm.runInContext("missingWords({ kwh: 1, missing: 0 })", ctx), ""
 checkEq("the installed server sends no count", vm.runInContext("missingWords({ kwh: 1 })", ctx), "");
 checkEq("nothing at all already says so", vm.runInContext("missingWords({ kwh: null, missing: 1 })", ctx), "");
 check("the totals cells use it", /esc\(kwh\(s && s\.kwh\) \+ missingWords\(s\)\)/.test(src));
+
+console.log("plugs page: the list as it is drawn");
+{
+    const content = { innerHTML: "" };
+    const esc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const page = vm.createContext({ console, esc, chosen: null, sortBy: "month", drawChart: () => {}, document: { getElementById: () => content } });
+    vm.runInContext("var PERIODS = " + /const PERIODS = (\[.*?\]);/.exec(src)[1], page);
+    for (const fn of ["money", "axisMoney", "kwh", "listWords", "splitPlugs", "cellWords", "missingWords", "disagreeWords", "disagreeNote", "sumCell", "render"]) vm.runInContext(extractFn(src, fn), page);
+    const span = (kwh, pence) => ({ kwh, pence, unpriced: pence === null });
+    const plug = (id, name, today, month, more) => Object.assign({ id, name, room: "Study", answering: true, removed: false, since: null,
+        countedIn: "", today, yesterday: span(1, 15), week: span(7, 105), month }, more);
+    const draw = plugs => {
+        page.data = { plugs, totals: { today: span(1, 15), yesterday: span(1, 15), week: span(7, 105), month: span(30, 450) }, days: [], daily: [], rate: null };
+        vm.runInContext("render()", page);
+        return content.innerHTML;
+    };
+    const order = html => [...html.matchAll(/class="plug-name">([^<]*)</g)].map(m => m[1]);
+    // Ten units bought dear cost more than twelve bought cheap (F-102).
+    const three = [plug(1, "Cheap", span(3, 20), span(12, 180)), plug(2, "Dear", span(1, 9), span(10, 250)), plug(3, "Unpriced", span(2, null), span(99, null))];
+    checkEq("dearest first goes by the money, and energy settles the rest", order(draw(three)), ["Dear", "Cheap", "Unpriced"]);
+    vm.runInContext('sortBy = "today"', page);
+    checkEq("for the days that were chosen", order(draw(three)), ["Cheap", "Dear", "Unpriced"]);
+    const html = draw([plug(1, "Kettle", span(1, 15), span(30, 450), { answering: false, since: "Monday 2 March" })]);
+    check("only the words that are bad news are red", html.includes('Study · <span class="bad">not answering</span> · records from Monday 2 March</div>'), html);
+    checkEq("the four spans of time are one chooser, each word whole", [...html.matchAll(/data-sort="(\w+)" aria-pressed="(\w+)">([^<]*)</g)].map(m => m.slice(1).join(" ")),
+        ["today true Today", "yesterday false Yesterday", "week false 7 days", "month false 30 days"]);
+    check("and each figure says its own to a screen reader", (html.match(/class="unseen">(Today|Yesterday|7 days|30 days)</g) || []).length === 4);
+    check("one plug is not 'all the plug'", html.includes("<h2>The plug</h2>") && draw(three).includes("<h2>All the plugs together</h2>"));
+    checkEq("the axis goes in round sums", [0, 20, 100, 150, 300].map(p => vm.runInContext("axisMoney(" + p + ")", page)), ["0p", "20p", "£1", "£1.50", "£3"]);
+}
+check("a refusal is said in words, not as the browser put it", /EnergyWords\.whySentence\(e\)/.test(src) && !/e\.message/.test(src));
+check("the page does not glide for whoever asked for no motion (F-208)", /still \? "auto" : "smooth"/.test(src) && /prefers-reduced-motion: reduce/.test(src));
 
 done();

@@ -376,14 +376,14 @@ def minutes_words(minutes):
 
 def clock_words(hhmm):
     """"22:00" -> "10pm", "06:30" -> "6:30am", "00:00" -> "midnight",
-    "12:00" -> "midday". Anything else is returned as it came."""
+    "12:00" -> "noon". Anything else is returned as it came."""
     if not isinstance(hhmm, str) or not ALERT_HHMM_RE.match(hhmm):
         return str(hhmm)
     h, m = int(hhmm[:2]), int(hhmm[3:])
     if m == 0 and h == 0:
         return "midnight"
     if m == 0 and h == 12:
-        return "midday"
+        return "noon"
     h12 = h % 12 or 12
     tail = "am" if h < 12 else "pm"
     return f"{h12}{tail}" if m == 0 else f"{h12}:{m:02d}{tail}"

@@ -40,15 +40,16 @@ Indigo's whole web server for about five minutes.
 ## Rooms come from your folders
 
 The room pages are built from Indigo's device folders. You tick the folders that are rooms on the
-Settings page, and the plugin sorts each device in them into lights, sensors, blinds, radiators and
+Settings page, and the plugin sorts each device in them into lights, sensors, windows, radiators and
 so on from what kind of device it is and what it is called. When it guesses wrong, the Settings page
 lets you move a device, hide it or put it first, room by room.
 
 ## Controls that check the result
 
-When you press a button, the page sends the command and then watches the device until it really has
-changed. A device whose plugin has stopped can accept a command and do nothing at all, so the page
-checks again a few seconds later and puts the button back, with a warning, if the device disagrees.
+When you press a button it turns red while the command is on its way. A device whose plugin has stopped can
+accept a command and do nothing at all, so the page checks with the device a few seconds later and puts the
+button back, with a warning, if the device disagrees. A door's button stays red until the door's own sensors show
+that it has moved.
 
 ## Cameras
 
@@ -61,7 +62,7 @@ streams. The pictures sit in a hidden folder whose name only a paired browser is
 
 ## History
 
-The Timeline, the charts and the history on the Meter page all read the SQL Logger's database, which
+The History page, the Meter page and the past days on the Plugs page all read the SQL Logger's database, which
 comes with Indigo and records every change of every device you log. The plugin only ever reads it,
 and reads it in small pieces, because that database can be several gigabytes.
 
@@ -70,14 +71,14 @@ and reads it in small pieces, because that database can be several gigabytes.
 The alert rules you set on the Alerts page are kept and watched by the plugin on the Indigo Mac, so
 they work with no dashboard open. When a device or variable changes the way a rule says, the plugin
 sends the message by Pushover or email. A rule can also raise a browser notification on a device that
-has the hub, a room page, the Energy page or the Alerts page open, as long as that page was opened
+has Home, a room page, the Energy page or the Alerts page open, as long as that page was opened
 by a secure `https://` address.
 
 ## Companion scripts
 
 A few optional Python scripts in the `scripts` folder of the download add things the pages can
-show: the night-by-night presence view on the Timeline, the hourly check of Indigo's log for errors,
-and the laundry advice on the Energy page, among others. Copy the ones you want into Indigo's
+show: the night-by-night presence view on the History page, the hourly check of Indigo's log for errors,
+and the best time to start the washing machine, which is under Coming up on Home, among others. Copy the ones you want into Indigo's
 `Python Scripts` folder, and the plugin runs them for you on its own timer, with nothing to set up in
 Indigo. If you also run my Script Ticker plugin, it runs them instead and Dashboards leaves them
 alone.

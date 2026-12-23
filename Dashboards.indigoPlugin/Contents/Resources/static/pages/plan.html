@@ -7,9 +7,9 @@
                proxy; plan-view.js says it in the house's words and draws it.
                The base styles are copied from mains.html, as every page
                declares its own layout (see mains.html's header for why).
-  Author:      CliveS & Claude Opus 5.5
-  Date:        14-12-2026
-  Version:     1.1
+  Author:      CliveS & Claude Opus 5.6
+  Date:        22-12-2026
+  Version:     1.2
 -->
 <html lang="en">
 <head>
@@ -17,7 +17,7 @@
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <meta name="indigo-page-name" content="Battery plan">
     <meta name="indigo-page-icon" content="bolt">
     <meta name="indigo-page-description" content="What the battery is planned to do over the next day">
@@ -25,188 +25,84 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#5856d6">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
-    <title>Battery plan &middot; Dashboards</title>
+    <title>Battery plan · Dashboards</title>
 <link rel="stylesheet" href="dashboards-theme.css">
+<link rel="stylesheet" href="dashboards-blocks.css">
 <style>
-:root {
-    --hero-grad: linear-gradient(160deg, rgba(245,166,35,0.07), rgba(88,86,214,0.04) 55%, rgba(255,255,255,0));
-}
-@media (prefers-color-scheme: dark){
-  :root {
-    --hero-grad: linear-gradient(160deg, rgba(255,179,64,0.12), rgba(125,122,255,0.06) 55%, rgba(0,0,0,0));
-}
-}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{overflow-x:hidden;width:100%;max-width:100vw}
-body{
-  background:var(--bg);color:var(--text);
-  font-family:var(--font-ui);
-  font-size:14px;min-height:100vh;-webkit-overflow-scrolling:touch;
-  padding-top:max(80px, calc(72px + env(safe-area-inset-top)));
-}
-@keyframes live-pulse{0%,100%{opacity:1}50%{opacity:.35}}
-
-.main{padding:16px;display:flex;flex-direction:column;gap:12px;max-width:940px;margin:0 auto}
+body{background:var(--page);color:var(--text);font-family:var(--font-ui);font-size:var(--t-body);min-height:100vh}
+.main{display:flex;flex-direction:column}
 .main > *{min-width:0}
-.sec-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--text-secondary);margin:14px 4px 0}
-.card{
-  background:var(--card-bg);border:1px solid var(--border-soft);
-  border-radius: var(--r-xl);padding:18px;box-shadow:var(--shadow);
-  animation:card-in .4s ease-out both;
-}
-@keyframes card-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-.card h2{font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.7px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.card h2 .pill{font-weight:500;text-transform:none;letter-spacing:0;color:var(--text-muted);font-variant-numeric:tabular-nums}
-.muted{color:var(--text-muted)}
-.good{color:var(--on-color)}.warn{color:var(--warn)}.bad{color:var(--bad)}
 
-/* verdict hero */
-.hero{background:var(--card-bg);background-image:var(--hero-grad)}
-.hero-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.hero-icon{font-size:34px;line-height:1}
-.hero-verdict{font-size:24px;font-weight:800;letter-spacing:-.02em}
-.hero-sub{font-size:12.5px;color:var(--text-secondary);margin-top:2px}
-.hero-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:6px 11px;border-radius: var(--r-md);
-  background:var(--card-bg-alt);border:1px solid var(--border-soft);color:var(--text);font-variant-numeric:tabular-nums}
-.chip.good{background:rgba(52,199,89,.14);border-color:rgba(52,199,89,.25);color:var(--on-color)}
-.chip.warn{background:rgba(255,149,0,.14);border-color:rgba(255,149,0,.25);color:var(--warn)}
-.chip.bad{background:rgba(255,69,58,.14);border-color:rgba(255,69,58,.25);color:var(--bad)}
-
-/* gauges */
-.strip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-@media(max-width:720px){.strip{grid-template-columns:repeat(2,1fr)}}
-.strip.strip-two{grid-template-columns:repeat(2,1fr)}
-.gauge{background:var(--card-bg);border:1px solid var(--border-soft);border-radius: var(--r-lg);padding:14px 16px;box-shadow:var(--shadow)}
-.gauge-lab{font-size:10.5px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.6px}
-.gauge-big{font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:4px;letter-spacing:-.02em}
-.gauge-sub{font-size:11.5px;color:var(--text-muted);margin-top:2px}
-.gauge .bar{margin-top:8px}
-.gauge.warn .gauge-big{color:var(--warn)}
-.gauge.bad .gauge-big{color:var(--bad)}
-
-/* meters / kv */
-.meter{margin-bottom:14px}
-.meter:last-child{margin-bottom:0}
-.bar{height:8px;border-radius:5px;background:var(--track);overflow:hidden}
-.bar-fill{height:100%;border-radius:5px;transition:width .4s ease}
-.kv{display:flex;justify-content:space-between;font-size:12.5px;padding:5px 0;color:var(--text-secondary);border-top:1px solid var(--border-soft)}
-.kv:first-child{border-top:0}
-.kv b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
-.badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius: var(--r-sm)}
-.badge.good{background:rgba(52,199,89,.16);color:var(--on-color)}
-.badge.warn{background:rgba(255,149,0,.16);color:var(--warn)}
-.badge.bad{background:rgba(255,69,58,.16);color:var(--bad)}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:720px){.grid2{grid-template-columns:1fr}}
-.empty{font-size:12.5px;color:var(--text-muted);padding:4px 0}
-
-table.ptable{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
-table.ptable th,table.ptable td{text-align:right;padding:7px 6px;border-bottom:1px solid var(--border-soft)}
-table.ptable th:first-child,table.ptable td:first-child{text-align:left}
-table.ptable th{font-size:11px;color:var(--text-secondary);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
-table.ptable tr:last-child td{border-bottom:none}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--off-color);margin-right:6px;vertical-align:middle}
-.dot.on{background:var(--on-color)}.dot.off{background:var(--bad)}
-
-details{margin-top:8px}
-summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent)}
-.note{font-size:11px;color:var(--text-muted);margin-top:10px;line-height:1.5}
-.loading{text-align:center;padding:60px 20px;color:var(--text-secondary)}
-.spinner{width:24px;height:24px;border:3px solid var(--off-color);border-top-color:var(--accent);
-  border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
-@keyframes spin{to{transform:rotate(360deg)}}
-
-/* Safari / a11y polish */
-html{-webkit-text-size-adjust:100%}
-body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
-@supports (min-height:100dvh){body{min-height:100dvh}}
-a,button,input,select,textarea{-webkit-tap-highlight-color:transparent}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media (prefers-reduced-motion: reduce){
-  *,*::before,*::after{transition-duration:.01ms !important;animation-duration:.01ms !important;scroll-behavior:auto !important}
-}
-@media(max-width:480px){
-  .main{padding:10px;gap:10px}
-  .card{padding:14px}
-  .gauge-big{font-size:22px}
-  .hero-verdict{font-size:20px}
-}
-
-h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;opacity:.85}
-
-/* ── the status line says when it has stopped ────────────────────────────────
-   A page that has rendered once could never report that it had stopped: the
-   error handler only speaks when #content is EMPTY, so a dead poll left
-   plausible-looking readings on screen with nothing but a quietly frozen clock
-   to say so. Neither CliveS nor I could settle it from what was visible. The
-   dot goes amber and stops pulsing, and the line says how long it has been. */
-.topbar-status.stale{color:var(--warn);font-weight:600}
-.topbar-status.stale .ts::before{color:var(--warn);animation:none}
-
-/* ── why this page does not flash ────────────────────────────────────────────
-   The house `.card` carries `animation:card-in .4s ease-out both` — a fade-up
-   meant as a FIRST-PAINT flourish. These pages replace the whole of #content on
-   every 30-second poll, which recreates every card and replays it, so the
-   entire page faded up from transparent twice a minute. That is the flashing.
-   It runs once now and never again. */
-.card{animation:none}
-#content.first-paint .card{animation:card-in .4s ease-out both}
-
-/* ── Battery plan (3.80.0) ─────────────────────────────────────────────── */
-.hero-verdict{font-size:20px;line-height:1.3}
-.hero-note{font-size:12.5px;color:var(--text-secondary);margin-top:8px;line-height:1.45}
+/* ── the verdict, and the plan in a few words under it ── */
+.hero-verdict{font-size:var(--t-title);font-weight:600;line-height:1.3}
+.hero-sub,.hero-note{margin-top:8px;color:var(--text-2);font-size:var(--t-small);line-height:1.45}
 .hero-note.warn{color:var(--warn);font-weight:600}
-.hero.old{border-color:rgba(255,149,0,.45)}
+.hero.old{border-color:var(--warn-line)}
+.hero-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+
+/* ── the picture: drawn at its real width, so 12 px is 12 px ── */
 .plan-chart{width:100%;height:auto;display:block}
+.plan-chart text{font-size:var(--t-caption);fill:var(--text-2);font-variant-numeric:tabular-nums}
 .plan-chart .band{opacity:.26}
-.plan-chart .grid{stroke:var(--border-soft);stroke-width:1}
-.plan-chart .ylab{font-size:12px;fill:var(--text-muted);text-anchor:end;font-variant-numeric:tabular-nums}
-.plan-chart .xlab{font-size:12px;fill:var(--text-muted)}
-.plan-chart .reserve{stroke:var(--warn);stroke-width:1.2;stroke-dasharray:4 4}
-.plan-chart .rlab{font-size:12px;fill:var(--warn);text-anchor:start}
+.plan-chart .grid{stroke:var(--line);stroke-width:1}
+.plan-chart .ylab{text-anchor:end}
+.plan-chart .reserve{stroke:var(--text-2);stroke-width:1.2;stroke-dasharray:2 4}
 .plan-chart .soc{fill:none;stroke:var(--text);stroke-width:2.2;stroke-linejoin:round}
-.plan-chart .lowest{fill:var(--card-bg);stroke:var(--text);stroke-width:2}
-.plan-chart .lolab{font-size:12.5px;font-weight:700;fill:var(--text)}
-.plan-chart .nowlab{font-size:12px;fill:var(--text-muted)}
-/* The two labels that sit on the coloured bands get a halo in the page colour (3.97.0). */
-.plan-chart .rlab,.plan-chart .nowlab{paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
-.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12px;color:var(--text-secondary)}
+.plan-chart .lowest{fill:var(--card);stroke:var(--text);stroke-width:2}
+.plan-chart .lolab{font-weight:600;fill:var(--text)}
+/* The words that sit on the coloured bands get a halo in the page colour (3.97.0). */
+.plan-chart .rlab,.plan-chart .nowlab{paint-order:stroke;stroke:var(--page);stroke-width:3px;stroke-linejoin:round}
+.plan-chart .lolab{paint-order:stroke;stroke:var(--page);stroke-width:2px;stroke-linejoin:round}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;color:var(--text-2);font-size:var(--t-small)}
 .legend .key{display:inline-flex;align-items:center;gap:6px}
-.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;opacity:.8}
-.steps{list-style:none;display:flex;flex-direction:column;gap:10px}
-.step{border-left:4px solid var(--step,var(--border));padding:4px 0 4px 12px}
-.step-top{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--text-secondary);font-variant-numeric:tabular-nums}
-.step-when{font-weight:700;color:var(--text)}
-.step-what{font-size:14px;margin-top:2px;line-height:1.4}
-.step details p{font-size:12.5px;color:var(--text-secondary);margin-top:4px;line-height:1.45}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px}
+
+/* ── step by step: the edge is the colour of its band above ── */
+.steps{list-style:none;display:flex;flex-direction:column;gap:12px}
+.step{border-left:4px solid var(--step,var(--line));padding:2px 0 2px 12px}
+.step-top{display:flex;justify-content:space-between;gap:10px;color:var(--text-2);font-size:var(--t-small);font-variant-numeric:tabular-nums}
+.step-when{font-weight:600;color:var(--text)}
+.step-top :last-child{white-space:nowrap}
+.step-what{margin-top:2px;line-height:1.4}
+.step .fold{margin-top:2px}
+.step .fold p{color:var(--text-2);font-size:var(--t-small);line-height:1.45}
+
+.kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);color:var(--text-2)}
+.kv:first-of-type{border-top:0;padding-top:0}
+.kv:last-child{padding-bottom:0}
+.kv b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.empty{color:var(--text-2);font-size:var(--t-small)}
 </style>
+<link rel="stylesheet" href="energy-pages.css">
 <link rel="stylesheet" href="dashboards-chrome.css">
+<link rel="stylesheet" href="dashboards-bridge.css">
 </head>
-<body>
+<body class="dn-narrow">
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
 <header class="topbar">
-    <div class="hdr-left">
-        <a class="nav-btn" href="energy.html">&larr; Energy</a>
-    </div>
+    <div class="hdr-left"></div>
     <div class="hdr-center">
-        <h1><span data-icon="bolt"></span> Battery plan</h1>
-        <span class="topbar-status" id="freshness"><span class="ts">Updated <span id="ts">&#8212;</span></span> <span id="cadence">&middot; every minute</span></span>
+        <h1>Battery plan</h1>
+        <span class="topbar-status" id="freshness"></span>
     </div>
-    <div class="hdr-right">
-        <a class="nav-btn" href="flow.html">Flow &rarr;</a>
-    </div>
+    <div class="hdr-right"></div>
 </header>
 
 <main class="main">
-  <div id="content"><div class="loading"><div class="spinner"></div><p>Connecting&#8230;</p></div></div>
+  <div id="content" class="bridge-stack"><div class="card muted">Reading the plan&#8230;</div></div>
 </main>
 
-<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-auth.js"></script>
 <script src="dashboards-ui.js"></script>
 <script src="dashboards-gate.js"></script>
+<script src="energy-words.js"></script>
 <script src="plan-view.js"></script>
 <script>
 const POLL_INTERVAL_MS = 60000;      // the manager makes a new plan every five minutes
@@ -215,46 +111,36 @@ if (!window.INDIGO_CONFIG || !window.INDIGO_CONFIG.apiKey) { location.href = "in
 
 function esc(t) { return DashUI.esc(t); }
 function setTs() {
-    const d = new Date(), p = n => String(n).padStart(2, "0");
-    const el = document.getElementById("ts");
-    if (el) el.textContent = p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
     _lastGood = Date.now();
     markFreshness();
 }
 
-/* The status line says when it has stopped, on its own timer (as mains.html). */
+/* The page says when it has stopped, on its own timer (as mains.html). */
 const STALE_AFTER_MS = 180000;          // three missed one-minute polls
 let _lastGood = 0;
 function freshness(ageMs) {
-    if (!(ageMs >= 0) || ageMs <= STALE_AFTER_MS) return { stale: false, text: "&middot; every minute" };
-    return { stale: true, text: "&middot; not updating for " + DashUI.ago(ageMs, { words: true }) };
+    return { stale: ageMs > STALE_AFTER_MS };
 }
 function markFreshness() {
-    const bar = document.getElementById("freshness");
-    const cad = document.getElementById("cadence");
-    if (!bar || !cad || !_lastGood) return;
-    const f = freshness(Date.now() - _lastGood);
-    bar.classList.toggle("stale", f.stale);
-    cad.innerHTML = f.text;
+    if (!_lastGood) return;
+    const stale = freshness(Date.now() - _lastGood).stale;
+    const down = window.DashGate && DashGate.reason && DashGate.reason() === "unreachable";
+    // The frame says it: "Live, 10:57pm", or the strip when readings stop.
+    if (window.DashNav) DashNav.live("page", { at: _lastGood, stale: stale, why: stale && down ? "unreachable" : "" });
 }
 setInterval(markFreshness, 5000);
 
 /* One writer: identical output touches nothing, and an opened "Why" stays open. */
-let _painted = false, _lastHtml = "";
+let _lastHtml = "";
 function paint(html) {
     const host = document.getElementById("content");
     if (!host || html === _lastHtml) return;
     _lastHtml = html;
     const opened = Array.from(host.querySelectorAll("details[open]")).map(d => d.id).filter(Boolean);
-    if (!_painted) host.classList.add("first-paint");
     host.innerHTML = html;
     for (const id of opened) {
         const d = host.querySelector("#" + id);
         if (d) d.open = true;
-    }
-    if (!_painted) {
-        _painted = true;
-        setTimeout(() => host.classList.remove("first-paint"), 600);
     }
 }
 
@@ -276,11 +162,18 @@ async function fetchPlan() {
 /* The last plan read, kept so a failed read can draw it again against the
    clock (review 16-12-2026): its age words and the "now" step move on, and a
    line says it could not be refreshed, instead of a frozen plan. */
-let LAST_PLAN = null, LAST_FAIL = "";
+let LAST_PLAN = null, LAST_FAIL = "", _chartW = 0;
 function redraw() {
     if (!LAST_PLAN) return;
-    paint(PlanView.render(LAST_PLAN, Date.now(), { narrow: window.innerWidth < 600, refreshFailed: LAST_FAIL }));
+    const draw = () => paint(PlanView.render(LAST_PLAN, Date.now(),
+        { width: _chartW, narrow: window.innerWidth < 600, refreshFailed: LAST_FAIL }));
+    draw();
+    // The picture is drawn at the width its card gives it, known once it is there.
+    const svg = document.querySelector("#content .plan-chart");
+    const w = svg ? Math.round(svg.getBoundingClientRect().width) : 0;
+    if (w && w !== _chartW) { _chartW = w; draw(); }
 }
+window.addEventListener("resize", redraw);
 async function tick() {
     try {
         const plan = await fetchPlan();
@@ -294,7 +187,7 @@ async function tick() {
         // No plan yet: the error card, repainted with each new reason. It has
         // its own class so it never counts as a plan on screen (review
         // 16-12-2026: the first reason used to stay for good).
-        paint(`<section class="card plan-error"><h2>Not reading</h2>
+        paint(`<section class="card plan-error"><h2>No plan yet</h2>
             <div class="empty">${esc(LAST_FAIL)}</div></section>`);
     }
 }
@@ -302,7 +195,6 @@ async function tick() {
 setInterval(redraw, 60000);
 DashUI.poll(tick, POLL_INTERVAL_MS);
 </script>
-<script src="dashboards-icons.js"></script>
 <script src="a11y.js"></script>
 <script src="standalone-nav.js"></script>
 </body>

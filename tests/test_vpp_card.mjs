@@ -50,6 +50,7 @@ function run(payload, { fetchOk = true } = {}) {
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"),
   };
   vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(path.dirname(PAGE), "energy-words.js"), "utf8"), ctx);
   vm.runInContext(extract("function _vppMoney"), ctx);
   vm.runInContext(extract("async function refreshVpp"), ctx);
   return ctx.refreshVpp().then(() => ({
@@ -103,7 +104,7 @@ section("headline figures");
   ok("lifetime", r.get("v-life").includes("87.60"));
   ok("settled count", r.get("v-life-sub").includes("12 settled"));
   ok("month to date", r.get("v-month").includes("19.30"));
-  ok("names the pending event", r.get("v-month-sub").includes("1 awaiting"));
+  ok("names the pending event", r.get("v-month-sub") === "1 not settled yet");
 }
 
 section("grid earnings are kept apart from the rest");
@@ -121,7 +122,7 @@ section("an unsettled event is PENDING, never zero");
   const r = await run(clone(REAL));
   const row = r.row(0);
   ok("the newest row is the unsettled one", row[0].startsWith("16 Aug"));
-  ok("its money cell reads pending", row[1].toLowerCase() === "pending");
+  ok("its money cell says so", row[1] === "not settled yet");
   ok("its money cell carries no amount at all", !row[1].includes("£"));
   ok("its paid kWh is a dash, not 0.000", row[2] === "—");
 }
@@ -132,7 +133,7 @@ section("an event genuinely settled at zero is DIFFERENT");
   const row = r.row(3);
   ok("20 Apr is the zero-settled row", row[0].startsWith("20 Apr"));
   ok("it shows a real £0.00", row[1] === "£0.00");
-  ok("and is not labelled pending", !row[1].toLowerCase().includes("pending"));
+  ok("and is not said to be waiting", !/pending|not settled/i.test(row[1]));
   ok("its paid kWh is a real 0.000", row[2] === "0.000");
 }
 
@@ -166,22 +167,37 @@ section("a month with nothing settled is not a month of no earnings");
 section("the next window, or its honest absence");
 {
   const r = await run(clone(REAL));
-  ok("says no window is announced", r.get("vpp-sub").includes("no window announced"));
+  ok("says no window is announced", r.get("vpp-sub") === "none announced");
 
   const p = clone(REAL);
   p.next_event = { start_local: "19 Aug 20:00", end_local: "21:00",
                    seconds_until_start: 7200, seconds_until_end: 10800 };
   const r2 = await run(p);
-  ok("names the window", r2.get("vpp-sub").includes("19 Aug 20:00"));
-  ok("and how long until it opens", r2.get("vpp-sub").includes("2.0 h"));
+  ok("names the window", r2.get("vpp-sub").includes("19 Aug, 8pm to 9pm"));
+  ok("and how long until it opens", r2.get("vpp-sub").includes("in 2 hours"));
 
   p.next_event.seconds_until_start = 1500;
   const r3 = await run(p);
-  ok("under an hour counts in minutes", r3.get("vpp-sub").includes("25 min"));
+  ok("under an hour counts in minutes", r3.get("vpp-sub").includes("in 25 minutes"));
 
   p.next_event.seconds_until_start = -60;
   const r4 = await run(p);
-  ok("a window already open says so", r4.get("vpp-sub").includes("running now"));
+  ok("a window already open says so", r4.get("vpp-sub") === "on now, until 9pm");
+}
+
+section("the rows, as a person says them");
+{
+  const p = clone(REAL);
+  p.events = [{ start_local: "17 Aug 2026 10:49", end_local: "", settled: true, paid_gbp: 1, paid_kwh: null },
+              ...p.events];
+  p.events_total = 31;
+  const r = await run(p);
+  ok("a window is a day and two times", /^14 Aug( 2026)?, 8pm to 9pm$/.test(r.row(2)[0]));
+  ok("a credit has no dangling dash, and says what it is (F-073)", /^17 Aug( 2026)?, 10:49am a credit$/.test(r.row(0)[0]));
+  ok("the note says how many of them are shown", r.get("vpp-note").startsWith("The latest 5 of 31."));
+  const all = clone(REAL);
+  all.events_total = all.events.length;
+  ok("and says nothing when they all are", !(await run(all)).get("vpp-note").includes("The latest"));
 }
 
 section("stale Axle figures are declared");

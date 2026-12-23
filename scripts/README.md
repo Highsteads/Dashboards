@@ -14,7 +14,7 @@ are lighting automations for one house that you may not want at all.
 
 If a plugin called Script Ticker (`com.clives.indigoplugin.scriptticker`, the
 one this house uses) is running on the same server, Dashboards leaves all seven
-to it and runs them itself again within half a minute of it stopping, so a
+to it and runs them itself again a minute or so after it stops, so a
 script is never skipped and never run by both.
 
 `Appliance_Scheduler.py` is the one exception to "copy one file": it needs

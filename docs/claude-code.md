@@ -35,7 +35,7 @@ To give a flavour of the kind of thing you can ask:
 - *"Create a room page for the conservatory showing its lights, the patio contact sensor, and the
   camera on 192.168.1.55"*
 - *"Install ffmpeg and go2rtc on my Mac so the camera grid works"*
-- *"The weather card on the hub is not updating — have a look at the event log and tell me what is
+- *"The weather on Home is not updating — have a look at the event log and tell me what is
   going on"*
 
 Claude Code can read the plugin source, check the Indigo event log through whichever Indigo MCP
@@ -60,13 +60,13 @@ either side:
 
 | Tool | What it does |
 |---|---|
-| `dashboards_get_status` | Version, hub URL, where the configuration comes from, room folders and how many exist, the camera pipeline, the history backend, which companion scripts are present, and the feature flags |
+| `dashboards_get_status` | Version, the address of the dashboards, where the configuration comes from, room folders and how many exist, the camera pipeline, the history backend, which companion scripts are present, and the feature flags |
 | `dashboards_run_setup_check` | The Test Dashboards Setup sweep, returned as data: every check with its verdict and detail |
 | `dashboards_list_room_folders` | The folders that become rooms, whether they are the built-in defaults, every folder Indigo has, and any configured name that does not exist |
 | `dashboards_set_room_folders` | Replace the room folders. Unknown names are refused and the real ones listed back. Live at once |
-| `dashboards_list_cameras` | The saved cameras, the hub strip, whether credentials are set and the streams are running, and whether a restart is pending |
+| `dashboards_list_cameras` | The saved cameras, which of them are on Home, whether credentials are set and the streams are running, and whether a restart is pending |
 | `dashboards_set_camera` | Add a camera, or change the one with that host. Says whether a restart is needed, and whether the address still needs approving for the camera login (only the owner can, by pressing Save in Configure) |
-| `dashboards_remove_camera` | Remove a camera, and take it out of the hub strip |
+| `dashboards_remove_camera` | Remove a camera, and take it off Home |
 | `dashboards_read_log` | The last lines of the plugin's own log, optionally filtered to a phrase |
 | `dashboards_list_alerts` | The alert rules the plugin watches (3.47.0), each with its channels and whether its device or variable still exists, which channels are ready, and the recent firings with what each channel did. Read-only |
 

@@ -21,11 +21,12 @@ const read = f => fs.readFileSync(path.join(PAGES, f), "utf8");
 console.log("Plugs and Savings say when they have stopped updating");
 for (const f of ["plugs.html", "savings.html"]) {
     const s = read(f);
-    check(`${f}: the status bar is a live bar`, /<span class="topbar-status" data-live>Updated <span id="ts">—<\/span><span class="live-cadence"><\/span><\/span>/.test(s));
+    check(`${f}: the status bar is a live bar`, /<span class="topbar-status" data-live><span id="ts"><\/span><\/span>/.test(s));
     check(`${f}: marked once, on a good reply, after the time is written`,
           (s.split("_liveness.mark()").length - 1) === 1 && /const _liveness = DashUI\.liveness\(\{ staleAfterMs: 3 \* POLL_MS \+ 30000 \}\);/.test(s)
           && s.indexOf("_liveness.mark()") > s.indexOf("return;                           // keep the last figures"));
-    check(`${f}: the day is shown when the figures are not today's`, /d\.toDateString\(\) === new Date\(\)\.toDateString\(\) \? ""/.test(s));
+    // DashUI.asAt adds the day when it is not today's (test_everywhere_2026_12_22.mjs).
+    check(`${f}: the day is shown when the figures are not today's`, /"Figures as at " \+ DashUI\.asAt\(at\)/.test(s));
 }
 
 console.log("\nwording that had gone out of date");

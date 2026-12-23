@@ -383,28 +383,27 @@
     '.dsh-act-veil{position:absolute;inset:0;border-radius:inherit;',
     'display:flex;align-items:center;justify-content:center;',
     'padding:8px 10px;text-align:center;overflow:hidden;z-index:2;',
-    'font-family:inherit;font-size:13px;font-weight:700;line-height:1.25;',
-    'letter-spacing:-.01em;color:var(--on-accent,#fff);background:var(--accent,#5856d6);',
-    'animation:dsh-act-in .16s ease-out}',
-    '@keyframes dsh-act-in{from{opacity:0}to{opacity:1}}',
-    '.dsh-act-done .dsh-act-veil{background:var(--on-color,#34c759);color:var(--on-good,#fff)}',
-    '.dsh-act-timeout .dsh-act-veil{background:var(--warn,#ff9500)}',
-    '.dsh-act-error .dsh-act-veil{background:var(--bad,#ff3b30)}',
-    /* Door theme: the in-flight veil is BLUE to match the tile's own moving
-       colour (and the hall lamp convention) — same value in both schemes,
-       as the palette's other blues are. Result veils keep their colours. */
-    '.dsh-act-t-door.dsh-act-sending .dsh-act-veil,',
-    '.dsh-act-t-door.dsh-act-working .dsh-act-veil{background:#0a84ff;color:#fff}',
+    'font-family:inherit;font-size:var(--t-small);font-weight:600;line-height:1.25;',
+    'letter-spacing:normal;color:var(--on-waiting);background:var(--waiting)}',
+    '.dsh-act-done .dsh-act-veil{background:var(--good-tint);color:var(--good)}',
+    '.dsh-act-timeout .dsh-act-veil{background:var(--warn-tint);color:var(--warn)}',
+    '.dsh-act-error .dsh-act-veil{background:var(--bad-tint);color:var(--bad)}',
+    /* A good word lies over the whole card, and is in the way of nothing. */
+    '.dsh-act-done .dsh-act-veil{pointer-events:none}',
+    /* On a card the switch stands above a note that a press failed, and the
+       words beside it (F-113). */
+    ':is(.dsh-act-error,.dsh-act-timeout) .toggle{position:relative;z-index:3}',
+    ':is(.dsh-act-error,.dsh-act-timeout):has(.toggle) .dsh-act-veil{',
+    'justify-content:flex-start;padding:8px 80px 8px 16px;text-align:left;cursor:pointer}',
     '.dsh-act-txt{display:block;overflow-wrap:anywhere}',
     /* Indeterminate sweep: the door takes as long as it takes, so a
        percentage bar would be a fiction. */
     '.dsh-act-bar{position:absolute;left:0;right:0;bottom:0;height:3px;',
-    'overflow:hidden;background:rgba(255,255,255,.28)}',
+    'overflow:hidden;background:color-mix(in srgb,currentColor 28%,transparent)}',
     '.dsh-act-bar::after{content:"";position:absolute;top:0;bottom:0;width:38%;',
-    'background:rgba(255,255,255,.92);animation:dsh-act-sweep 1.1s ease-in-out infinite}',
+    'background:currentColor;animation:dsh-act-sweep 1.1s ease-in-out infinite}',
     '@keyframes dsh-act-sweep{0%{left:-40%}100%{left:100%}}',
     '@media(prefers-reduced-motion:reduce){',
-    '.dsh-act-veil{animation:none}',
     '.dsh-act-bar::after{animation:none;left:0;width:100%;opacity:.45}}',
   ].join('');
 
@@ -453,6 +452,18 @@
       veil.innerHTML = '<span class="dsh-act-txt"></span>';
       el.appendChild(veil);
     }
+    /* Nobody can see what is under a note that a press failed, so a tap on it
+       goes no further: it puts the note away and sends nothing. It used to reach
+       a lamp's slider, or open its colours (F-113). A tile that is all one
+       button is pressed again through its note. Not a door: "check the door" is
+       to be read before the next press moves it. Nor a room's All off, whose
+       words stand beside the button. */
+    var failed = st.phase === 'error' || st.phase === 'timeout';
+    veil.onclick = !failed || (el.tagName === 'BUTTON' && !/^(door|room):/.test(key)) ? null : function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      forget(key);
+    };
     var txt = veil.querySelector('.dsh-act-txt');
     var next = label(st);
     if (txt && txt.textContent !== next) txt.textContent = next;
@@ -478,6 +489,7 @@
     for (var i = 0; i < els.length; i++) {
       decorate(els[i], els[i].getAttribute('data-dsh-act-key'));
     }
+    if (root.DashTile && root.DashTile.stillGoing) root.DashTile.stillGoing();     // a press of its own, still on its way
   }
 
   /* ── state machine ──────────────────────────────────────────────────── */
@@ -514,6 +526,9 @@
   function shortErr(e) {
     var m = (e && (e.message || e.toString())) || 'unknown error';
     m = String(m).replace(/\s+/g, ' ').trim();
+    if (/^Network error/.test(m)) return 'no answer from the house';
+    if (/^HTTP \d/.test(m)) return 'the house could not do it';      // it answered, with a number and no words
+    if (/^Auth failed/.test(m)) return 'the house refused this browser’s key';
     return m.length > 48 ? m.slice(0, 47) + '…' : m;
   }
 
@@ -740,6 +755,13 @@
     ensureTimer();
   }
 
+  /* Pressed again: what was said about the last press goes. */
+  function forget(key) {
+    if (!_watches.has(key) || pending(key)) return;
+    _watches.delete(key);
+    repaint();
+  }
+
   /* Test/teardown hook. */
   function reset() {
     _watches.clear();
@@ -751,6 +773,8 @@
   var API = {
     run: run,
     note: note,
+    forget: forget,
+    why: shortErr,
     truthy: truthy,
     tick: tick,
     repaint: repaint,

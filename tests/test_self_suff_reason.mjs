@@ -37,7 +37,9 @@ console.log("\nself-sufficiency says why it is low");
     check("missing figures give nothing, never a guess", C.selfSuffReason({ home_kwh: 12, self_suff: 0 }) === null);
     check("works out the percentage when the summary lacks it",
           !!C.selfSuffReason({ home_kwh: 10, import_kwh: 12, battery_charge_kwh: 6 }));
-    for (const p of ["energy.html", "index.html"]) {
+    // Home no longer shows self-sufficiency (3.109.0): the Energy page does.
+    check("index.html shows no self-sufficiency of its own", !/self_suff|selfSuff/.test(fs.readFileSync(path.join(PAGES, "index.html"), "utf8")));
+    for (const p of ["energy.html"]) {
         check(`${p} uses the shared reason`, fs.readFileSync(path.join(PAGES, p), "utf8").includes("DashCalc.selfSuffReason("));
     }
 }

@@ -77,7 +77,7 @@ console.log("state-driven room door tile");
 
 const closed = render("closed");
 check("closed shows Closed", /Closed/.test(closed));
-check("closed offers to open", /Press to Open/.test(closed));
+check("closed offers to open", /Press to open/.test(closed));
 check("closed fires the OPEN action group",
       closed.includes('data-door-action="1463818396"'));
 check("closed is not disabled", !/<button[^>]*\sdisabled/.test(closed));
@@ -100,8 +100,8 @@ check("moving carries no action", moving.includes('data-door-action="0"'));
 
 const unknown = render("banana");
 check("an unrecognised state is disabled", /<button[^>]*\sdisabled/.test(unknown));
-check("an unrecognised state shows a dash, never Closed",
-      unknown.includes(">—<") && !/>Closed</.test(unknown));
+check("an unrecognised state says there is no reading, never Closed",
+      unknown.includes(">No reading<") && !/>Closed</.test(unknown));
 
 const absent = render(undefined);
 check("a device missing from the poll is disabled",

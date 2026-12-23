@@ -1,6 +1,6 @@
 // Filename:    test_levoit_view.mjs
 // Description: Node contract test for LevoitView (levoit-view.js), the Air
-//              page's decisions (3.63.0), and the menu's Air tile. The device
+//              page's decisions (3.63.0), and Air in the list of pages. The device
 //              fixture is shaped exactly as the Levoit Purifier plugin 1.0.0
 //              writes its states (levoit_logic.decode), as the v2 API returns
 //              a relay device.
@@ -142,17 +142,21 @@ check("controls pass the PIN / guest gate first", /indigo\.gateAny\(\[id\]\)/.te
 check("device names are escaped", html.includes("esc(v.name)") && html.includes("esc(d.name)"));
 check("no device id is hard-coded", !/deviceId:\s*\d/.test(html));
 
-// ── the menu tile ──
-const menu = fs.readFileSync(path.join(PAGES, "menu.html"), "utf8");
-check("the menu has an Air tile needing the Levoit plugin",
-      /\["levoit\.html",\s*"Air",\s*"[^"]+",\s*"[^"]*",\s*"purifier",\s*"levoit"\]/.test(menu));
-check("tileHidden honours levoitAvailable", /need === "levoit" && cfgM\.levoitAvailable === false/.test(menu));
+// ── the list of pages ──
+const DashNav = (await import("node:module")).createRequire(import.meta.url)(path.join(PAGES, "dashboards-nav.js"));
+const listed = cfg => DashNav.pages(cfg).map(p => p.href);
+check("the list of pages has Air", DashNav.page("levoit.html").name === "Air");
+check("and leaves it out without the Levoit plugin",
+      listed({}).includes("levoit.html") && !listed({ levoitAvailable: false }).includes("levoit.html"));
 const icons = fs.readFileSync(path.join(PAGES, "dashboards-icons.js"), "utf8");
 check("the purifier icon exists", /\n\s*purifier:\s*'M/.test(icons));
 
 // ── press feedback (CliveS, 24-10-2026: red and blue, no dotted outline) ──
-check("the selected setting is solid blue", /\.seg button\.on \{ background: var\(--sel-blue\)/.test(html));
-check("a pressed button is solid red", /\.seg button\.waiting \{ background: var\(--wait-red\)/.test(html));
+// The colours are the shared button's since the new look (22-12-2026); what
+// each button is given is checked on the drawn card, below.
+const blocks = fs.readFileSync(path.join(PAGES, "dashboards-blocks.css"), "utf8");
+check("the selected setting is solid blue", /\.d-btn\[aria-pressed=true\]\{background:var\(--accent\)/.test(blocks));
+check("a pressed button is solid red", /\.d-btn\.d-waiting\{background:var\(--waiting\)/.test(blocks));
 check("a flicked switch is red while it waits", /\.toggle\.waiting \.slider/.test(html));
 check("no dotted or dashed outline", !/dashed|dotted/.test(html));
 check("a repeat of the press on its way is ignored", /const busy = \(_press\[id\] \|\| \{\}\)\[command\];/.test(html) && /busy && String\(busy\.value\) === String\(value\)/.test(html));
@@ -184,6 +188,12 @@ const core400 = card(caseStates("Core 400S"));
 check("a Core 400S card has both rows and counts to 4",
       core400.includes(">Mode<") && core400.includes("Fan speed") && core400.includes("speed 2 of 4."));
 
+const drawnButtons = (states, pending) => Object.fromEntries([...cardCtx.mainCard(V.view(purifier(Object.assign({ mode: "auto" }, states))), pending || {})
+    .matchAll(/<button class="([^"]*)" data-cmd="mode" data-val="(\w+)"[^>]*aria-pressed="(\w+)"/g)].map(m => [m[2], (m[1].includes("d-waiting") ? "red" : "") + (m[3] === "true" ? "blue" : "")]));
+checkEq("the setting it is on is the blue one", drawnButtons({}), { auto: "blue", manual: "", sleep: "" });
+checkEq("a press on its way is red, and nothing in its row is blue", drawnButtons({}, { mode: { command: "mode", value: "manual", sentAt: 0 } }),
+        { auto: "", manual: "red", sleep: "" });
+
 // A week with a day at no known price has only part of a price: show the energy.
 vm.runInContext("const _energy = {}; var window = {}; function esc(s) { return String(s); }\n" + pageFunction("money") + "\n" + pageFunction("kwh")
     + "\n" + pageFunction("energyBlock"), ctx);
@@ -206,10 +216,10 @@ check("and two", gapped(2).includes("2.5 kWh, 2 days not recorded<"), gapped(2))
 async function chart(res, hours) {
     let config = null;
     const el = { hidden: false, textContent: "" };
-    const chartCtx = vm.createContext({ console, Date, Math,
+    const chartCtx = vm.createContext({ console, Date, Math, V,
         indigo: { getHistory: async () => res }, document: { getElementById: () => el, documentElement: {} },
         getComputedStyle: () => ({ getPropertyValue: () => "#000" }), DashUI: { chartRender: (_c, cfg) => { config = cfg; } } });
-    vm.runInContext("const _histAt = {}, _histReq = {}, _hours = { 1: " + hours + " }; const _pad = n => String(n).padStart(2, '0');\n"
+    vm.runInContext("const _histAt = {}, _histReq = {}, _hours = { 1: " + hours + " }; \n"
         + html.slice(html.indexOf("    async function loadHistory("), html.indexOf("\n    </script>", html.indexOf("async function loadHistory("))), chartCtx);
     await vm.runInContext("loadHistory(1)", chartCtx);
     return config;
@@ -228,7 +238,7 @@ const axis = drawn.options.scales.x;
 check("on a time axis over the range asked for", axis.type === "linear" && !drawn.data.labels
       && axis.min === (now - 24 * 3600) * 1000 && axis.max === now * 1000);
 const at = new Date(2026, 11, 21, 14, 5).getTime();
-check("a day's ticks are times", axis.ticks.callback(at) === "14:05", axis.ticks.callback(at));
+check("a day's ticks are times", axis.ticks.callback(at) === "2:05pm", axis.ticks.callback(at));
 const marks = span => { const scale = { min: at - span * 3600e3, max: at, ticks: [] };
     return { scale, build: c => { c.options.scales.x.afterBuildTicks(scale); return scale.ticks.map(t => new Date(t.value)); } }; };
 const hourly = marks(24).build(drawn);
@@ -236,7 +246,7 @@ check("ticks stand on whole fourth hours", hourly.length === 6 && hourly.every(d
       hourly.join());
 const daily = marks(168).build(await chart(series, 168));
 check("and on midnights over a week", daily.length === 7 && daily.every(d => d.getHours() === 0 && d.getMinutes() === 0), daily.join());
-check("the tooltip says when", drawn.options.plugins.tooltip.callbacks.title([{ parsed: { x: at } }]).includes("14:05"));
-check("a week's ticks are dates", (await chart(series, 168)).options.scales.x.ticks.callback(at) === "21/12");
+check("the tooltip says when", drawn.options.plugins.tooltip.callbacks.title([{ parsed: { x: at } }]) === "Mon 21 Dec, 2:05pm");
+check("a week's ticks are dates", (await chart(series, 168)).options.scales.x.ticks.callback(at) === "21 Dec");
 
 done("levoit view");

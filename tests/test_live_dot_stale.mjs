@@ -122,22 +122,45 @@ function world() {
     check("until a poll returns data", !bar.classList.contains("stale"));
 }
 
-// ── the stylesheet ──
-check("the stale bar is amber", /\.topbar-status\.stale\s*\{[^}]*var\(--warn\)/.test(CSS));
-check("the stale dot stops pulsing",
-      /\.topbar-status\.stale \.ts::before\s*\{[^}]*animation:\s*none/.test(CSS));
-check("reduced motion gets a still dot, not a 0.01 ms flicker",
-      /prefers-reduced-motion: reduce\)\s*\{\s*:where\(header\.topbar\) \.topbar-status \.ts::before\s*\{\s*animation:\s*none/.test(CSS));
+// ── what the frame shows (3.109.0) ──
+check("the strip across the page is amber", /\.dn-stale\s*\{[^}]*var\(--warn\)/.test(CSS));
+check("and so is the dot", /\.dn-old \.dn-dot\s*\{[^}]*var\(--warn\)/.test(CSS));
+check("the dot does not pulse, so there is nothing to still for Reduce Motion",
+      !/\.dn-dot[^{]*\{[^}]*animation/.test(CSS));
+{
+    const w = world();
+    const told = [];
+    let why = "unreachable";
+    w.win.DashGate = { reason: () => why };
+    w.win.DashNav = { live: (key, state) => told.push([key, state]) };
+    const live = w.win.DashUI.liveness({ staleAfterMs: 30000, bars: [fakeBar("")], now: w.now });
+    w.advance(5000);
+    check("before a first reading the frame is told nothing", told.length === 0);
+    live.mark();
+    const at = w.now();
+    check("a reading is passed on with its time", told.at(-1)[1].at === at && told.at(-1)[1].stale === false && told.at(-1)[1].why === "");
+    w.advance(31000);
+    check("a reading that stops is passed on as stale, naming the last one",
+          told.at(-1)[1].stale === true && told.at(-1)[1].at === at && told.at(-1)[1].why === "unreachable");
+    why = "stopped"; w.advance(5000);
+    check("and not as out of reach while the plugin restarts", told.at(-1)[1].why === "");
+    const key = told.at(-1)[0];
+    live.stop();
+    check("a watcher that stops is withdrawn", told.at(-1)[0] === key && told.at(-1)[1] === null);
+}
 
 // ── the four pages ──
 for (const [page, window] of [["index.html", 30000], ["energy.html", 30000],
                               ["cost.html", 90000], ["system-health.html", 90000]]) {
     const src = fs.readFileSync(path.join(PAGES, page), "utf8");
     const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-    check(`${page}: its status bar is watched (data-live + .live-cadence)`,
-          /class="topbar-status" data-live>[\s\S]{0,120}<span class="live-cadence">/.test(src));
-    check(`${page}: no fixed "· live" left outside the cadence span`,
-          !/<\/span><\/span>\s*(·|&middot;)\s*(live|every)/.test(src));
+    // Home (3.109.0) has no top bar: the line over its answer is what is
+    // watched, and it carries no fixed "live" words of its own to go stale.
+    if (page === "index.html")
+        check(`${page}: its status line is watched (data-live), with the frame's place for the words`,
+              /data-live><span id="ts"><\/span><span data-dn-live><\/span>/.test(src));
+    else check(`${page}: its status line is watched (data-live)`, /class="topbar-status" data-live>/.test(src));
+    check(`${page}: no fixed "live" or "every 30s" words left in it`, !/(·|&middot;)\s*(live|every)\b/.test(src));
     check(`${page}: it uses the shared helper with a ${window / 1000} s window`,
           new RegExp(`DashUI\\.liveness\\(\\{\\s*staleAfterMs:\\s*${window}\\s*\\}\\)`).test(code));
     const marks = code.split("_liveness.mark()").length - 1;
@@ -147,16 +170,15 @@ for (const [page, window] of [["index.html", 30000], ["energy.html", 30000],
 {
     const energy = fs.readFileSync(path.join(PAGES, "energy.html"), "utf8");
     check("energy: an error reply returns before the mark",
-          /if \(d\.error\) \{ statusWords\('Error: ' \+ d\.error, !!_lastStatus\); return; \}[\s\S]{0,1100}_liveness\.mark\(\)/.test(energy));
+          /if \(d\.error\) \{\s*if \(_lastStatus\) statusWords\('No reading: ' \+ EnergyWords\.why\(d\.error\)\);\s*else EnergyWords\.noReading\(d\.error\);\s*return;\s*\}[\s\S]{0,1400}_liveness\.mark\(\)/.test(energy));
     // 3.73.5: and not for readings held over from before the inverter link dropped.
     check("energy: nor is a reply marked live while the inverter link is down",
           /if \(!linkDown\) _liveness\.mark\(\);/.test(energy));
     const cost = fs.readFileSync(path.join(PAGES, "cost.html"), "utf8");
     check("cost: an error reply returns before the mark",
-          /if \(d && d\.error\) \{ statusWords\('Error: ' \+ d\.error, _costShown\); return; \}[\s\S]{0,600}_liveness\.mark\(\)/.test(cost));
+          /if \(d && d\.error\) \{\s*if \(_costShown\) statusWords\('No reading: ' \+ EnergyWords\.why\(d\.error\)\);\s*else EnergyWords\.noReading\(d\.error\);\s*return;\s*\}[\s\S]{0,800}_liveness\.mark\(\)/.test(cost));
     const hub = fs.readFileSync(path.join(PAGES, "index.html"), "utf8");
-    check("hub: the footer line is watched too",
-          /<span data-live>Updated <span id="ts-bot">/.test(hub));
+    check("hub: there is no second, footer line to go stale", !/id="ts-bot"|class="bottombar/.test(hub));
 }
 
 // ── 3.98.0: a page that cannot reach the house says so ──
@@ -187,8 +209,7 @@ for (const [page, window] of [["index.html", 30000], ["energy.html", 30000],
 for (const page of ["ecowitt.html", "levoit.html", "wifi.html", "wifi-ap.html"]) {
     const src = fs.readFileSync(path.join(PAGES, page), "utf8");
     const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-    check(`${page}: its status bar is watched (data-live + .live-cadence)`,
-          /class="topbar-status" data-live>[\s\S]{0,120}<span class="live-cadence">/.test(src));
+    check(`${page}: its status line is watched (data-live)`, /class="topbar-status" data-live>/.test(src));
     check(`${page}: it uses the shared helper`, /DashUI\.liveness\(\{\s*staleAfterMs:\s*15000\s*\}\)/.test(code));
     check(`${page}: marked only where a good poll is recorded`,
           /function markRefreshed\(\) \{[^}]*_liveness\.mark\(\)/.test(code)
@@ -200,14 +221,12 @@ for (const page of ["ecowitt.html", "levoit.html"]) {
           /if \(e && e\.fromCache\) return;[\s\S]{0,600}if \(_lastUpdate && e instanceof IndigoAPIError\)[^\n]*return;/.test(src));
     check(`${page}: no bare "Connection error" banner`, !/Connection error/.test(src));
 }
-// review 16-12-2026 (61): the bottom line goes amber with the top bar
-for (const page of ["ecowitt.html", "levoit.html", "wifi.html", "wifi-ap.html", "heating.html", "room.html"]) {
+// review 16-12-2026 (61) held the bottom line to the top one; 3.109.0 took the
+// bottom line and the countdown away, so there is one wording to go stale.
+for (const page of ["ecowitt.html", "levoit.html", "wifi.html", "wifi-ap.html", "heating.html", "room.html", "active.html"]) {
     const src = fs.readFileSync(path.join(PAGES, page), "utf8");
-    check(`${page}: the bottom line is watched, its countdown inside the cadence`,
-          /<span data-live>Updated <span id="ts-bot">[^<]*<\/span> <span class="live-cadence">· Next refresh <span id="cdwn-bot">/.test(src));
-    check(`${page}: and turns amber`, /\.bottombar \[data-live\]\.stale \{ color: var\(--warn\)/.test(src));
-    check(`${page}: no bare "Next refresh" line left outside a cadence`,
-          src.split("· Next refresh <span").length === src.split('<span class="live-cadence">· Next refresh <span').length);
+    check(`${page}: no fixed bottom line`, !/class="bottombar/.test(src) && !/id="ts-bot"/.test(src));
+    check(`${page}: no countdown`, !/id="cdwn|setInterval\(tickRefreshStatus/.test(src));
 }
 for (const page of ["energy.html", "cost.html"]) {
     const src = fs.readFileSync(path.join(PAGES, page), "utf8");

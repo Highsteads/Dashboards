@@ -2,7 +2,7 @@
 <PluginConfig>
 
 	<Field id="label_intro" type="label">
-		<Label>Dashboards reads INDIGO_URL / INDIGO_API_KEY / DAHUA_USER / DAHUA_PASS / CAMERA_LOGINS / SYNOLOGY_SS_* / PUSHOVER_USER_TOKEN from IndigoSecrets.py first. If you don't use IndigoSecrets.py, fill in the fallback fields below. Cameras, the main-mosaic cameras, room extras and hidden scenes are edited on the dashboards' Settings page, not here.</Label>
+		<Label>Dashboards reads INDIGO_URL / INDIGO_API_KEY / DAHUA_USER / DAHUA_PASS / CAMERA_LOGINS / SYNOLOGY_SS_* / PUSHOVER_USER_TOKEN from IndigoSecrets.py first. If you don't use IndigoSecrets.py, fill in the fallback fields below. Cameras, which of them Home shows, room extras and hidden scenes are edited on the dashboards' Settings page, not here.</Label>
 	</Field>
 
 	<Field id="sep_creds" type="separator"/>
@@ -61,7 +61,7 @@
 	<Field id="sep0" type="separator"/>
 
 	<Field id="hlpSettingsStore" type="label" fontSize="mini">
-		<Label>Cameras, the hub's camera strip, room extras and hidden scenes are set on the dashboards' own Settings page (menu: Open Dashboards, then Settings). On the first start after upgrading from a version that read them here or from IndigoSecrets DASHBOARDS_* keys, the plugin copies those values into the Settings page's file once.</Label>
+		<Label>Cameras, which of them Home shows, room extras and hidden scenes are set on the dashboards' own Settings page (Plugins, Dashboards, Open Dashboards in Browser, then System and Settings). On the first start after upgrading from a version that read them here or from IndigoSecrets DASHBOARDS_* keys, the plugin copies those values into the Settings page's file once.</Label>
 	</Field>
 
 	<Field id="sep_carbon" type="separator"/>
@@ -123,7 +123,7 @@
 		<Label>Site longitude:</Label>
 	</Field>
 	<Field id="hlpWeather" type="label" fontSize="mini" alignWithControl="true">
-		<Label>Adds sunset, today's high/low, UV and conditions to the hub's Weather card. Without these the card still works from your Ecowitt sensors alone.</Label>
+		<Label>Adds sunset, today's high/low, UV and conditions to Home's Weather card. Without these the card still works from your Ecowitt sensors alone.</Label>
 	</Field>
 
 	<Field id="sep_health" type="separator"/>
@@ -161,7 +161,7 @@
 		</List>
 	</Field>
 	<Field id="hlpHist" type="label" fontSize="mini" alignWithControl="true">
-		<Label>Where Indigo's SQL Logger writes its history. Leave this on SQLite unless you have deliberately pointed the SQL Logger at a PostgreSQL server. The Timeline page, the hub's Home Insights check and the history on the Mains and Meter pages all read from here. Use "Test History Connection" in the Plugins menu after changing it.</Label>
+		<Label>Where Indigo's SQL Logger writes its history. Leave this on SQLite unless you have deliberately pointed the SQL Logger at a PostgreSQL server. The History page, Home's check for anything unusual and the history on the Mains and Meter pages all read from here. Use "Test History Connection" in the Plugins menu after changing it.</Label>
 	</Field>
 
 	<Field id="hlpPgSecrets" type="label" fontSize="mini" visibleBindingId="historyBackend" visibleBindingValue="postgres">
@@ -216,7 +216,7 @@
 		</List>
 	</Field>
 	<Field id="hlpLogLevel" type="label" fontSize="mini" alignWithControl="true">
-		<Label>The lowest level that reaches the shared Indigo Event Log. It does not touch this plugin's own log file, which always keeps everything. Debug puts the routine narration above into the Event Log as well, so use it while you are chasing a problem and put it back to Info afterwards. Warnings and errors reach the Event Log whatever you pick here - Error behaves the same as Warning - because the estate's log watcher reads the Event Log and nothing else, and a fault it cannot see is a fault nobody is watching.</Label>
+		<Label>The lowest level that reaches the shared Indigo Event Log. It does not touch this plugin's own log file, which always keeps everything. Debug puts the routine narration above into the Event Log as well, so use it while you are chasing a problem and put it back to Info afterwards. Warnings and errors reach the Event Log whatever you pick here, so that a fault is never hidden. Error behaves the same as Warning.</Label>
 	</Field>
 
 </PluginConfig>

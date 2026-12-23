@@ -6,19 +6,21 @@ nav_order: 11
 
 # Cameras — `cameras.html`
 
-![The Cameras page](../screenshots/cameras.png)
+![The Cameras page as it was before 3.65.0](../screenshots/cameras.png)
 
-*Earlier layout shown above. Camera names, picture ages and the new view controls were added in 3.65.0.*
+*The picture shows the layout before 3.109.0.*
 
 Choose **Selected camera** for one large picture above the others, or **All cameras** for an
-even grid. The smaller grid has four columns on a wide screen, three on a tablet and two on a
-phone. Tap a camera to select it. A camera opened from the hub or a room starts selected.
+even grid. The two buttons are beside the title, and on a phone they read **Selected** and **All**. The
+smaller grid has four columns on a wide screen, three on a tablet and two on a phone. Tap a camera to select
+it. A camera opened from Home or a room starts selected.
 
 ## What the pictures tell you
 
 Every tile shows its name and picture freshness. **Live** means the video is advancing.
-**Picture 3s old** dates the still picture on screen, not the last attempt to fetch it.
-If its date is missing, the tile says when it was received instead. A stopped live picture says
+**Picture 3 seconds old** dates the still picture on screen, not the last attempt to fetch it. From a minute
+on it gives the time, as in **Picture from 6:05pm**. If its date is missing, the tile says when it was
+received instead. A stopped live picture says
 **Video stopped**, and a missing picture says so rather than leaving an unexplained black tile.
 The live check measures progress in this browser, not the complete delay from the camera.
 
@@ -26,28 +28,31 @@ The page measures the connection before opening live video, then uses no more th
 limit, six by default. The selected camera gets one of those slots whenever any are available.
 When you select another camera, the page releases a displaced stream before opening its replacement.
 Other live cameras keep their slots where possible. Both layouts use the same allowance.
-A failed live stream falls back to stills and retries with increasing waits. The reflector always
-uses stills. See [Camera connections](../cameras.md) for the machinery and setup.
+A failed live stream falls back to stills, says "Slow link" or "Live video failed", and retries with
+increasing waits. The reflector always uses stills, and so does a phone or a tablet on which pictures were
+chosen instead of live video ([This screen](menu.md#this-screen)). See [Camera connections](../cameras.md) for the machinery and setup.
 
 ## Full screen and snapshots
 
-Use the **Full screen** button on a picture for a closer look, with the whole image fitted inside
-the screen. Use **Close full screen** or Escape to return. On a browser without native full screen,
+Each picture has small buttons at its top right: **Full screen**, **Snapshot** and, where recordings are set
+up, **Recordings**. With a mouse they appear when the pointer is on the picture. **Full screen** gives a
+closer look, with the whole image fitted inside the screen. Use **Close full screen** or Escape to return. On a browser without native full screen,
 the picture fills the page instead. **Snapshot** saves the current picture.
 
 Tab to a camera and press Enter or Space to select it. The full-screen and snapshot buttons also
-work from the keyboard. Selecting a camera scrolls it below the header, so the top stays visible.
+work from the keyboard. Selecting a camera scrolls it to the top of the page.
 
 ## Details when needed
 
-The short footer shows the camera count and health. **Details** opens connection information,
-the measured speed, the live/still split, the build number and browser pairing. It also reveals
-camera addresses and individual data rates beneath the pictures. Close Details to put them away.
-The header retains the total data rate, so mobile use is still visible.
+The line under the pictures gives the number of cameras and whether all are answering. **Details**, beside
+it, opens the time of the last picture, how much is **Coming to this page** in kB/s, how many pictures are
+live and how often the stills come, the connection with its measured speed, and the version. It also puts
+each camera's address and data rate under its picture. Press Details again to put them away.
 
-The **this device is** control pairs this browser with a presence device to help choose the still
-refresh rate. It does not override the measured live-stream allowance. Tap the connection line
-inside Details for the extra clock-skew diagnostic.
+The row **This device is** says which phone or tablet this browser is on, which helps to choose how often the
+stills come. Press its button, which reads "not set" at first, to choose one of the devices that the UniFi
+Health plugin follows. It does not override the measured live-stream allowance. Tap the connection line
+inside Details to be told when this device's clock disagrees with the server's.
 
 ## Refresh and privacy
 

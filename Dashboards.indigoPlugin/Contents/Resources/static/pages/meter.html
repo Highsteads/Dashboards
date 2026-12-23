@@ -23,7 +23,7 @@
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <meta name="indigo-page-name" content="Meter">
     <meta name="indigo-page-icon" content="plug">
     <meta name="indigo-page-description" content="Everything this house knows about one 240 V meter">
@@ -31,197 +31,71 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#5856d6">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
-    <title>Meter &middot; Dashboards</title>
+    <title>Meter · Dashboards</title>
 <link rel="stylesheet" href="dashboards-theme.css">
+<link rel="stylesheet" href="dashboards-blocks.css">
 <style>
-:root {
-    --hero-grad: linear-gradient(160deg, rgba(245,166,35,0.07), rgba(88,86,214,0.04) 55%, rgba(255,255,255,0));
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: var(--font-ui); background: var(--page); color: var(--text); min-height: 100vh; }
+
+/* ── the last 24 hours ───────────────────────────────────────────────────────
+   Inline SVG rather than the Chart.js bundle: one line with no axes, legend or
+   interaction. `preserveAspectRatio=none` stretches the box to the card, and
+   `vector-effect` keeps the stroke a constant width while it does. */
+.spark-wrap + .spark-wrap { margin-top: 18px; }
+body .spark-wrap h3 { margin-bottom: 2px; font-size: var(--t-small); }
+.spark { display: block; width: 100%; height: 110px; margin-top: 4px; }
+.spark path.line { fill: none; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.spark path.area { stroke: none; opacity: .14; }
+.spark line.grid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.spark-head, .spark-ends {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px;
+    color: var(--text-2); font-size: var(--t-small); font-variant-numeric: tabular-nums;
 }
-@media (prefers-color-scheme: dark){
-  :root {
-    --hero-grad: linear-gradient(160deg, rgba(255,179,64,0.12), rgba(125,122,255,0.06) 55%, rgba(0,0,0,0));
-}
-}
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{overflow-x:hidden;width:100%;max-width:100vw}
-body{
-  background:var(--bg);color:var(--text);
-  font-family:var(--font-ui);
-  font-size:14px;min-height:100vh;-webkit-overflow-scrolling:touch;
-  padding-top:max(80px, calc(72px + env(safe-area-inset-top)));
-}
-@keyframes live-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.spark-ends { margin-top: 4px; font-size: var(--t-caption); }
+.spark-head b { color: var(--text); }
 
-.main{padding:16px;display:flex;flex-direction:column;gap:12px;max-width:940px;margin:0 auto}
-.main > *{min-width:0}
-.sec-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--text-secondary);margin:14px 4px 0}
-.card{
-  background:var(--card-bg);border:1px solid var(--border-soft);
-  border-radius: var(--r-xl);padding:18px;box-shadow:var(--shadow);
-  animation:card-in .4s ease-out both;
-}
-@keyframes card-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-.card h2{font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.7px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.card h2 .pill{font-weight:500;text-transform:none;letter-spacing:0;color:var(--text-muted);font-variant-numeric:tabular-nums}
-.muted{color:var(--text-muted)}
-.good{color:var(--on-color)}.warn{color:var(--warn)}.bad{color:var(--bad)}
-
-/* verdict hero */
-.hero{background:var(--card-bg);background-image:var(--hero-grad)}
-.hero-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.hero-icon{font-size:34px;line-height:1}
-.hero-verdict{font-size:24px;font-weight:800;letter-spacing:-.02em}
-.hero-sub{font-size:12.5px;color:var(--text-secondary);margin-top:2px}
-.hero-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:6px 11px;border-radius: var(--r-md);
-  background:var(--card-bg-alt);border:1px solid var(--border-soft);color:var(--text);font-variant-numeric:tabular-nums}
-.chip.good{background:rgba(52,199,89,.14);border-color:rgba(52,199,89,.25);color:var(--on-color)}
-.chip.warn{background:rgba(255,149,0,.14);border-color:rgba(255,149,0,.25);color:var(--warn)}
-.chip.bad{background:rgba(255,69,58,.14);border-color:rgba(255,69,58,.25);color:var(--bad)}
-
-/* gauges */
-.strip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-@media(max-width:720px){.strip{grid-template-columns:repeat(2,1fr)}}
-.gauge{background:var(--card-bg);border:1px solid var(--border-soft);border-radius: var(--r-lg);padding:14px 16px;box-shadow:var(--shadow)}
-.gauge-lab{font-size:10.5px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.6px}
-.gauge-big{font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:4px;letter-spacing:-.02em}
-.gauge-sub{font-size:11.5px;color:var(--text-muted);margin-top:2px}
-.gauge .bar{margin-top:8px}
-.gauge.warn .gauge-big{color:var(--warn)}
-.gauge.bad .gauge-big{color:var(--bad)}
-
-/* meters / kv */
-.meter{margin-bottom:14px}
-.meter:last-child{margin-bottom:0}
-.bar{height:8px;border-radius:5px;background:var(--track);overflow:hidden}
-.kv{display:flex;justify-content:space-between;font-size:12.5px;padding:5px 0;color:var(--text-secondary);border-top:1px solid var(--border-soft)}
-.kv:first-child{border-top:0}
-.kv b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:720px){.grid2{grid-template-columns:1fr}}
-.empty{font-size:12.5px;color:var(--text-muted);padding:4px 0}
-
-table.ptable{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
-table.ptable th,table.ptable td{text-align:right;padding:7px 6px;border-bottom:1px solid var(--border-soft)}
-table.ptable th:first-child,table.ptable td:first-child{text-align:left}
-table.ptable th{font-size:11px;color:var(--text-secondary);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
-table.ptable tr:last-child td{border-bottom:none}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--off-color);margin-right:6px;vertical-align:middle}
-.dot.on{background:var(--on-color)}.dot.off{background:var(--bad)}
-
-details{margin-top:8px}
-summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent)}
-.note{font-size:11px;color:var(--text-muted);margin-top:10px;line-height:1.5}
-.loading{text-align:center;padding:60px 20px;color:var(--text-secondary)}
-.spinner{width:24px;height:24px;border:3px solid var(--off-color);border-top-color:var(--accent);
-  border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
-@keyframes spin{to{transform:rotate(360deg)}}
-
-/* Safari / a11y polish */
-html{-webkit-text-size-adjust:100%}
-body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
-@supports (min-height:100dvh){body{min-height:100dvh}}
-a,button,input,select,textarea{-webkit-tap-highlight-color:transparent}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media (prefers-reduced-motion: reduce){
-  *,*::before,*::after{transition-duration:.01ms !important;animation-duration:.01ms !important;scroll-behavior:auto !important}
-}
-@media(max-width:480px){
-  .main{padding:10px;gap:10px}
-  .card{padding:14px}
-  .gauge-big{font-size:22px}
-  .hero-verdict{font-size:20px}
-}
-
-h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;opacity:.85}
-
-/* A device name is as long as its owner made it, and the ESPHome ones run to
-   30 characters. The house h1 is `white-space:nowrap`, so without this the
-   title runs straight under the Mains and Home buttons on a phone. */
-#hdr-name{overflow:hidden;text-overflow:ellipsis}
-
-/* ── sparkline ───────────────────────────────────────────────────────────────
-   Inline SVG rather than the Chart.js bundle: this is one line with no axes,
-   legend or interaction, and the bundle is 205 KB. `preserveAspectRatio=none`
-   stretches the box to the card, and `vector-effect` keeps the stroke a
-   constant width while it does — without it the line thins as the card widens. */
-.spark-wrap{margin-top:6px}
-.spark{width:100%;height:110px;display:block}
-.spark path.line{fill:none;stroke-width:1.6;vector-effect:non-scaling-stroke}
-.spark path.area{stroke:none;opacity:.14}
-.spark line.grid{stroke:var(--border-soft);stroke-width:1;vector-effect:non-scaling-stroke}
-.spark-head{display:flex;justify-content:space-between;align-items:baseline;
-  font-size:11.5px;color:var(--text-secondary);font-variant-numeric:tabular-nums;gap:8px}
-.spark-head b{color:var(--text);font-weight:600}
-.spark-ends{display:flex;justify-content:space-between;font-size:10.5px;
-  color:var(--text-muted);font-variant-numeric:tabular-nums;margin-top:2px}
-
-/* ── the status line says when it has stopped ────────────────────────────────
-   A page that has rendered once could never report that it had stopped: the
-   error handler only speaks when #content is EMPTY, so a dead poll left
-   plausible-looking readings on screen with nothing but a quietly frozen clock
-   to say so. Neither CliveS nor I could settle it from what was visible. The
-   dot goes amber and stops pulsing, and the line says how long it has been. */
-.topbar-status.stale{color:var(--warn);font-weight:600}
-.topbar-status.stale .ts::before{color:var(--warn);animation:none}
-
-/* ── why this page does not flash ────────────────────────────────────────────
-   The house `.card` carries `animation:card-in .4s ease-out both` — a fade-up
-   meant as a FIRST-PAINT flourish. This page replaces the whole of #content on
-   every 30-second poll, which recreates every card and replays it, so the
-   entire page faded up from transparent twice a minute. That is the flashing.
-   It runs once now and never again. */
-.card{animation:none}
-#content.first-paint .card{animation:card-in .4s ease-out both}
-
-/* ── readings and configuration ─────────────────────────────────────────── */
-.table-scroll{overflow-x:auto;overflow-y:visible;-webkit-overflow-scrolling:touch}
-.mono{font-family:var(--font-mono);font-size:11.5px}
-.wrapval{white-space:normal;word-break:break-word;max-width:26rem}
-.hidden-val{color:var(--text-muted);font-style:italic}
-.sub{font-size:10.5px;color:var(--text-muted);font-weight:500}
-.dot.stale{background:var(--warn)}
-.off-hi{color:var(--warn)}
-.off-lo{color:var(--accent)}
-details summary{padding:4px 0}
-details[open] summary{margin-bottom:6px}
-@media(max-width:480px){
-  table.ptable{font-size:11.5px}
-  table.ptable th,table.ptable td{padding:6px 4px}
-  .wrapval{max-width:12rem}
-}
+/* ── the plugin's own names and values, just as it has them ── */
+.kv small { color: var(--text-2); font-size: var(--t-small); font-weight: 400; }
+.raw { table-layout: fixed; }
+.raw th:first-child { width: 55%; }
+@media (max-width: 360px) { .raw th:first-child { width: 50%; } }
+.raw td { overflow-wrap: anywhere; }
+body .raw td:first-child { color: var(--text-2); font-weight: 400; }
+body .raw td:last-child { white-space: normal; }
 </style>
+<link rel="stylesheet" href="energy-pages.css">
 <link rel="stylesheet" href="dashboards-chrome.css">
+<link rel="stylesheet" href="dashboards-bridge.css">
 </head>
-<body>
+<body class="dn-narrow">
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
 <header class="topbar">
-    <div class="hdr-left">
-        <a class="nav-btn" href="mains.html">&larr; Mains</a>
-    </div>
+    <div class="hdr-left"><a class="dn-back" href="mains.html"><span data-icon="back"></span>Mains</a></div>
     <div class="hdr-center">
-        <h1><span data-icon="plug"></span> <span id="hdr-name">Meter</span></h1>
-        <span class="topbar-status" id="freshness"><span class="ts">Updated <span id="ts">&#8212;</span></span> <span id="cadence">&middot; every 30s</span></span>
+        <h1 id="hdr-name">Meter</h1>
+        <span class="topbar-status" id="freshness"></span>
     </div>
-    <div class="hdr-right">
-        <a class="nav-btn" href="index.html">Home &rarr;</a>
-    </div>
+    <div class="hdr-right"></div>
 </header>
 
 <main class="main">
-  <div id="content"><div class="loading"><div class="spinner"></div><p>Connecting&#8230;</p></div></div>
+  <div id="content" class="bridge-stack"><div class="card muted">Reading the meter&#8230;</div></div>
 </main>
 
-<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-auth.js"></script>
 <script src="dashboards-ui.js"></script>
 <script src="dashboards-gate.js"></script>
 <script src="timeline-views.js"></script>
+<script src="energy-words.js"></script>
 <script>
 const POLL_INTERVAL_MS = 30000;
 const DEV_ID = parseInt(new URLSearchParams(location.search).get("id") || "0", 10);
-const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
 
 if (!window.INDIGO_CONFIG || !window.INDIGO_CONFIG.apiKey) { location.href = "index.html"; }
 
@@ -235,23 +109,19 @@ async function post(endpoint, body) {
 function esc(t) { return DashUI.esc(t); }   // v3.25.0: escapes quotes too
 function has(v) { return v !== null && v !== undefined && v !== "" && !isNaN(Number(v)); }
 function num(v, dp) { return has(v) ? Number(v).toFixed(dp == null ? 1 : dp) : "&#8212;"; }
-function signed(v, dp) { const n = Number(v); return (n > 0 ? "+" : "") + n.toFixed(dp == null ? 2 : dp); }
 function plural(n, one, many) { return Number(n) === 1 ? one : (many || one + "s"); }
 function setTs() {
-    const d = new Date(), p = n => String(n).padStart(2, "0");
-    const el = document.getElementById("ts");
-    if (el) el.textContent = p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
     // Only a poll that actually returned data may reset this, and clearing the
     // amber immediately beats waiting up to five seconds for the next sweep.
     _lastGood = Date.now();
     markFreshness();
 }
 function hhmm(epoch, withDay) {
-    const d = DashUI.houseDate(epoch * 1000), p = n => String(n).padStart(2, "0");
-    const t = p(d.getHours()) + ":" + p(d.getMinutes());
+    const d = DashUI.houseDate(epoch * 1000);
+    const t = EnergyWords.at(d.getHours() * 60 + d.getMinutes());
     // A 24-hour window opens YESTERDAY, so a bare pair of times reads
-    // "19:08 to 18:44" and looks like the chart is drawn backwards.
-    return withDay ? d.toLocaleDateString(undefined, { weekday: "short" }) + " " + t : t;
+    // "7:08pm to 6:44pm" and looks like the chart is drawn backwards.
+    return withDay ? d.toLocaleDateString("en-GB", { weekday: "short" }) + " " + t : t;
 }
 
 /* ── the sparkline ───────────────────────────────────────────────────────────
@@ -305,7 +175,7 @@ function sparkline(res, colourVar, dp, how) {
     const pts = all.filter(p => has(p.avg));
     const since = before === null ? 0 : S.end - res.before.t;
     if (pts.length < 2)
-        return `<div class="empty">${pts.length || before === null ? "Not enough history yet to draw a line."
+        return `<div class="muted">${pts.length || before === null ? "Not enough history yet to draw a line."
             : `Nothing was logged in the last 24 hours. The last reading was ${num(before, dp)}, ${
                 since >= 172800 ? Math.floor(since / 86400) + " days" : agoWords(since * 1000)} ago.`}</div>`;
     const W = 600, H = 110, PAD = 4;
@@ -363,44 +233,38 @@ function freshness(ageMs) {
     // Before anything has arrived there is nothing to be stale about — the
     // loading card is already saying so, and an amber "not updating" over a
     // page that has never loaded would be its own kind of wrong.
-    if (!(ageMs >= 0)) return { stale: false, text: "&middot; every 30s" };
-    if (ageMs <= STALE_AFTER_MS) return { stale: false, text: "&middot; every 30s" };
-    return { stale: true, text: "&middot; not updating for " + agoWords(ageMs) };
+    if (!(ageMs >= 0)) return { stale: false };
+    return { stale: ageMs > STALE_AFTER_MS };
 }
 
 function markFreshness() {
-    const bar = document.getElementById("freshness");
-    const cad = document.getElementById("cadence");
-    if (!bar || !cad || !_lastGood) return;
-    const f = freshness(Date.now() - _lastGood);
-    bar.classList.toggle("stale", f.stale);
-    cad.innerHTML = f.text;
+    if (!_lastGood) return;
+    const stale = freshness(Date.now() - _lastGood).stale;
+    const down = window.DashGate && DashGate.reason && DashGate.reason() === "unreachable";
+    // The frame says it: "Live, 10:57pm", or the strip when readings stop.
+    if (window.DashNav) DashNav.live("page", { at: _lastGood, stale: stale, why: stale && down ? "unreachable" : "" });
 }
 setInterval(markFreshness, 5000);
 
 /* One writer for the page, so the DOM is touched as little as possible.
-   - Identical output writes NOTHING: a rebuild drops text selection and closes
-     anything the reader has opened, for no gain.
-   - The entry animation is added for the first paint only (see the CSS above).
-   - Anything the reader has opened is reopened after the swap — the settings
-     fold on this page used to snap shut every thirty seconds. */
-let _painted = false, _lastHtml = "";
+   - Identical output writes NOTHING: a rebuild drops the reader's text
+     selection for no gain.
+   - Anything the reader has opened is opened again after the swap, and the
+     keyboard keeps its place. */
+let _lastHtml = "";
 function paint(html) {
     const host = document.getElementById("content");
     if (!host || html === _lastHtml) return;
     _lastHtml = html;
     const opened = Array.from(host.querySelectorAll("details[open]"))
                         .map(d => d.id).filter(Boolean);
-    if (!_painted) host.classList.add("first-paint");
-    host.innerHTML = html;
-    for (const id of opened) {
-        const d = host.querySelector("#" + id);
-        if (d) d.open = true;
-    }
-    if (!_painted) {
-        _painted = true;
-        setTimeout(() => host.classList.remove("first-paint"), 600);
-    }
+    EnergyWords.keepFocus(host, () => {
+        host.innerHTML = html;
+        for (const id of opened) {
+            const d = host.querySelector("#" + id);
+            if (d) d.open = true;
+        }
+    });
 }
 
 /* ── the page ───────────────────────────────────────────────────────────────*/
@@ -419,47 +283,46 @@ function renderHero(d) {
     const polls = !!(m && m.sources && m.sources.volts);
     let sub;
     if (!m) {
-        sub = esc(d.why || "This device reports no power.");
+        const why = String(d.why || "this device reports no power");
+        sub = esc(why.charAt(0).toUpperCase() + why.slice(1).replace(/\.$/, "")) + ".";
     } else if (state !== "live") {
         // Keep the figure, but as history rather than as a reading.
-        sub = esc(m.why || state)
-            + (has(m.watts) ? ` &#8212; it last read ${num(m.watts, 1)} W` : "");
+        sub = has(m.watts) ? `last sent ${num(m.watts, 1)} W` : "no reading";
     } else if (has(m.lastKnownWatts)) {
-        sub = `switched off &#8212; it last reported ${num(m.lastKnownWatts, 1)} W and does
-               not send a zero, so that figure is not counted`;
+        sub = `Switched off. It last sent ${num(m.lastKnownWatts, 1)} W and does
+               not send a zero, so that figure is not counted.`;
     } else if (polls) {
         sub = "reading now" + (m.ago ? ", last heard " + esc(m.ago) + " ago" : "");
     } else {
-        sub = "reports only when something changes"
-            + (m.ago ? ", last spoke " + esc(m.ago) + " ago" : "");
+        sub = "speaks only when something changes"
+            + (m.ago ? ", last " + esc(m.ago) + " ago" : "");
     }
     const chips = [];
     if (id.model) chips.push(`<div class="chip">${esc(id.model)}</div>`);
     if (id.pluginName) chips.push(`<div class="chip">${esc(id.pluginName)}${
         id.pluginVersion ? " " + esc(id.pluginVersion) : ""}</div>`);
-    if (m && m.onState !== null && m.onState !== undefined)
-        chips.push(`<div class="chip ${m.onState ? "good" : ""}">${m.onState ? "Switched on" : "Switched off"}</div>`);
-    // A meter disabled in Indigo is off on purpose: one plain chip, and no red one.
+    // A meter disabled in Indigo is off on purpose: a plain chip, and no red one,
+    // and whether it was on or off before that says nothing of now.
     const offOnPurpose = id.enabled === false;
-    if (m && m.state !== "live" && !offOnPurpose) chips.push(`<div class="chip bad">${esc(m.why || m.state)}</div>`);
-    if (!id.enabled) chips.push(`<div class="chip warn">Communication disabled</div>`);
+    if (m && !offOnPurpose && m.onState !== null && m.onState !== undefined)
+        chips.push(`<div class="chip">${m.onState ? "Switched on" : "Switched off"}</div>`);
+    if (m && m.state !== "live" && !offOnPurpose) {
+        const why = String(m.why || m.state);
+        chips.unshift(`<div class="chip ${m.state === "stale" ? "warn" : "bad"}">${esc(why.charAt(0).toUpperCase() + why.slice(1))}</div>`);
+    }
+    if (offOnPurpose) chips.unshift(`<div class="chip">Switched off in Indigo</div>`);
     // One line covering the whole page rather than a caveat on each card: on a
     // meter that is not answering, EVERY figure below — voltage, current,
     // uptime, wi-fi signal — is the last value it sent, and several of them
     // look perfectly ordinary. A plug with no mains still reads 250 V here.
     const frozen = (m && m.state !== "live")
         ? `<div class="note">Every figure below is the last value this meter sent before it
-           ${offOnPurpose ? "was switched off in Indigo" : "stopped answering"}, not a reading of now. ${sigenOn()
-           ? "Its lifetime energy and its measured offset still stand — those are history by nature."
-           : "Its lifetime energy still stands — that is history by nature."}</div>` : "";
-    return `<section class="card hero">
-      <div class="hero-top">
-        <div class="hero-icon">${I("plug")}</div>
-        <div>
-          <div class="hero-verdict">${verdict}</div>
-          <div class="hero-sub">${sub}</div>
-        </div>
-      </div>
+           ${offOnPurpose ? "was switched off in Indigo" : "stopped answering"}, not a reading of now. ${sigenOn() && d.offset
+           ? "Its energy so far, and how far it is out, still stand."
+           : "Its energy so far still stands."}</div>` : "";
+    return `<section class="card">
+      <div class="lead">${verdict}</div>
+      <div class="lead-of">${sub}</div>
       ${chips.length ? `<div class="hero-chips">${chips.join("")}</div>` : ""}
       ${frozen}
     </section>`;
@@ -469,24 +332,25 @@ function renderStrip(d) {
     const m = d.meter;
     if (!m) return "";
     const gone = m.state !== "live";
-    const g = (lab, val, sub, cls) => `<div class="gauge${cls ? " " + cls : ""}">
+    const src = m.sources || {};
+    // A meter that has stopped shows a dash, and what it last sent under it.
+    const g = (lab, value, dp, unit, words, bad) => `<div class="gauge">
         <div class="gauge-lab">${lab}</div>
-        <div class="gauge-big">${val}</div>
-        <div class="gauge-sub">${sub}</div>
+        <div class="gauge-big">${gone || !has(value) ? "&#8212;" : num(value, dp) + unit}</div>
+        <div class="gauge-sub${bad ? " bad" : ""}">${!gone || !has(value) ? words
+            : `last sent ${num(value, dp)}${unit}${bad ? ", which cannot be right" : ""}`}</div>
       </div>`;
+    const sent = (value, source) => has(value) ? "as the meter sent it" : source ? "no reading" : "not sent by this meter";
+    const wrong = !!m.voltsImplausible && !m.voltsNote;
     return `<div class="strip">
-      ${g("Power", (gone ? "&#8212;" : num(m.watts, 1) + " W"),
-          gone ? "last known value"
-               : (has(m.lastKnownWatts)
-                    ? `switched off, last drew ${num(m.lastKnownWatts, 1)} W`
-                    : "as the meter reports it"))}
-      ${g("Voltage", (gone || !has(m.volts)) ? "&#8212;" : num(m.volts, 1) + " V",
-          m.voltsNote ? esc(m.voltsNote) : m.voltsImplausible ? "not a believable reading" : "raw, uncorrected",
-          m.voltsImplausible && !m.voltsNote ? "bad" : "")}
-      ${g("Current", (gone || !has(m.amps)) ? "&#8212;" : num(m.amps, 3) + " A", "RMS")}
-      ${g("Power factor", (gone || !has(m.pf)) ? "&#8212;" : num(m.pf, 2),
-          m.pf === null || m.pf === undefined ? "not available"
-            : (m.pfSource === "derived" ? "worked out from W, V and A" : "reported by the meter"))}
+      ${g("Power", m.watts, 1, " W", has(m.lastKnownWatts)
+          ? `switched off, last sent ${num(m.lastKnownWatts, 1)} W` : sent(m.watts, src.watts))}
+      ${g("Voltage", m.volts, 1, " V",
+          m.voltsNote ? esc(m.voltsNote) : wrong ? "which cannot be right" : sent(m.volts, src.volts), wrong)}
+      ${g("Current", m.amps, 3, " A", sent(m.amps, src.amps))}
+      ${g("Power factor", m.pf, 2, "", has(m.pf)
+          ? (m.pfSource === "derived" ? "worked out from the other three" : "as the meter sent it")
+          : /^load/.test(m.pfSource || "") ? "too little power to judge" : "not available")}
     </div>`;
 }
 
@@ -495,12 +359,12 @@ function renderIdentity(d) {
     const id = d.identity, m = d.meter;
     const rows = [];
     const kv = (k, v) => { if (v !== null && v !== undefined && v !== "") rows.push(
-        `<div class="kv">${k}<b>${v}</b></div>`); };
+        `<div class="kv">${k} <b>${v}</b></div>`); };
     kv("Indigo name", esc(id.name));
     kv("Description", esc(id.description));
     kv("Room or folder", esc(id.folder));
-    kv("Model", esc(id.model) + (id.subModel ? ` <span class="sub">${esc(id.subModel)}</span>` : ""));
-    kv("Hardware address", id.address ? `<span class="mono">${esc(id.address)}</span>` : "");
+    kv("Model", esc(id.model) + (id.subModel ? ` <small>${esc(String(id.subModel).replace(/^ui=/, ""))}</small>` : ""));
+    kv("Hardware address", esc(id.address));
     // Named rather than auto-capitalised: "ip" came out as "Ip", and these are
     // the rows someone reads to work out which physical plug they are holding.
     const PROP_LABELS = [
@@ -515,21 +379,20 @@ function renderIdentity(d) {
         const v = (d.props || {})[k];
         if (v === undefined || v === null || String(v) === "" || seen.has(label)) continue;
         seen.add(label);
-        kv(label, `<span class="mono">${esc(v)}</span>`);
+        kv(label, esc(v));
     }
-    kv("Device id", `<span class="mono">${id.id}</span>`);
-    kv("Device type", `<span class="mono">${esc(id.deviceTypeId)}</span>`);
+    kv("Device id", String(id.id));
+    kv("Device type", esc(id.deviceTypeId));
     kv("Driven by", esc(id.pluginName) + (id.pluginVersion ? " " + esc(id.pluginVersion) : "")
         + (id.pluginRunning === false ? ' <span class="bad">(not running)</span>' : ""));
     kv("Last heard from", id.lastSuccessfulComm
-        ? esc(id.lastSuccessfulComm) + (m && m.ago ? ` <span class="sub">${esc(m.ago)} ago</span>` : "")
+        ? esc(EnergyWords.stamp(id.lastSuccessfulComm, DashUI.serverNow().ymd)) + (m && m.ago ? `, <small>${esc(m.ago)} ago</small>` : "")
         : "never");
     if (id.errorState) kv("Error", `<span class="bad">${esc(id.errorState)}</span>`);
-    return `<section class="card"><h2>Which plug is this?</h2>${rows.join("")}
-      <div class="note">The address and the network name are what identify the physical
-      thing. Where two plugs are named alike, the lifetime energy below and the shape of
-      the load above usually settle which is which — a freezer cycling on and off looks
-      nothing like a television.</div></section>`;
+    return `<section class="card"><h2>Which one is this?</h2><div class="ruled">${rows.join("")}</div>${!m ? "" : `
+      <div class="note">The address and the network name belong to the thing itself. Where two plugs
+      have names alike, their energy so far and the shape of the day's power, both below, usually
+      settle which is which: a freezer going on and off looks nothing like a television.</div>`}</section>`;
 }
 
 /* Without SigenEnergyManager (3.48.4) there is no inverter to measure this
@@ -537,36 +400,32 @@ function renderIdentity(d) {
 function sigenOn() { return (window.INDIGO_CONFIG || {}).sigenAvailable !== false; }
 
 function renderTrust(d) {
-    if (!sigenOn()) return "";
+    if (!sigenOn() || !d.meter) return "";
     const o = d.offset;
     const head = `<section class="card"><h2>How far this meter is out</h2>`;
     if (d.offsetBuilding)
-        return head + `<div class="empty">Still measuring. This reads a week of history for
-          every meter in the house and appears on a later refresh.</div></section>`;
+        return head + `<div class="muted">Still measuring. This reads a week of history for
+          every meter in the house, and takes a moment.</div></section>`;
     if (!o) {
         // "Not measured" and "measured as zero" are different facts, and a card
         // rendered blank for both would let an absence read as agreement.
         const src = (d.meter && d.meter.sources) || {};
         const why = !src.volts
             ? "This meter reports power but not voltage, so there is nothing to compare against the inverter."
-            : "There are not yet enough paired readings from this meter to tell a calibration offset from a busy afternoon.";
-        return head + `<div class="empty">${why}</div></section>`;
+            : "There are not enough readings from this meter yet to say.";
+        return head + `<div class="muted">${why}</div></section>`;
     }
     const ref = (d.reference || {}).name || "the inverter";
-    const cls = o.mean >= 0 ? "off-hi" : "off-lo";
-    const dir = o.mean >= 0 ? "higher" : "lower";
-    return `<section class="card">
-      <h2>How far this meter is out <span class="pill">${d.offsetDays || 7} ${
-          plural(d.offsetDays || 7, "day")} of ten-minute means</span></h2>
-      <div class="kv">Average difference from ${esc(ref)}
-        <b class="${cls}">${signed(o.mean)} V</b></div>
-      <div class="kv">Range over the week<b>${signed(o.min)} to ${signed(o.max)} V</b></div>
-      <div class="kv">As a percentage<b>${signed(o.percent, 2)}%</b></div>
-      <div class="kv">Paired readings behind it<b>${o.pairs}</b></div>
-      ${d.spread ? `<div class="kv">Spread across all ${d.spread.meters} meters<b>${num(d.spread.spread, 1)} V</b></div>` : ""}
-      <div class="note">This meter reads about ${num(Math.abs(o.mean), 2)} V ${dir} than
-      ${esc(ref)} does. Neither is calibrated, so treat that as the distance between two
-      instruments rather than as this one's error. The voltage above is shown raw.</div>
+    const V = EnergyWords.signed, days = d.offsetDays || 7;
+    return head + `<div class="ruled">
+      <div class="kv">Average difference from ${esc(ref)} <b>${V(o.mean, 2, "V")}</b></div>
+      <div class="kv">Range over the week <b>${V(o.min, 2)} to ${V(o.max, 2, "V")}</b></div>
+      <div class="kv">As a percentage <b>${V(o.percent, 2)}%</b></div>
+      <div class="kv">Ten-minute averages compared, over ${days} ${plural(days, "day")} <b>${o.pairs}</b></div>
+      ${d.spread ? `<div class="kv">Spread across all ${d.spread.meters} meters <b>${num(d.spread.spread, 1)} V</b></div>` : ""}</div>
+      <div class="note">This meter usually reads about ${num(Math.abs(o.mean), 2)} V ${o.mean >= 0 ? "higher" : "lower"} than
+      ${esc(ref)}. Neither is calibrated, so that is the distance between two instruments and not this
+      one's error. The voltage above is shown just as the meter sent it.</div>
     </section>`;
 }
 
@@ -606,8 +465,7 @@ function renderEnergy(d) {
             ? esc(r.display) : esc(r.value);
     };
     const kv = (k, v, note) => { if (v !== null && v !== undefined && v !== "")
-        rows.push(`<div class="kv">${k}<b>${v}${
-            note ? ` <span class="sub">${note}</span>` : ""}</b></div>`); };
+        rows.push(`<div class="kv">${k} <b>${v}${note ? ` <small>${note}</small>` : ""}</b></div>`); };
 
     // A duration in bare seconds is unreadable, and neither Shelly's sysUptime
     // nor ESPHome's uptime ships a display string for it.
@@ -642,20 +500,19 @@ function renderEnergy(d) {
         used.add(name);
         break;
     }
-    kv("Its own temperature", show("deviceTempC") || show("addonTempC"));
+    kv("Its own temperature", String(show("deviceTempC") || show("addonTempC") || "").replace(/(\d) ?C$/, "$1\u00b0C"));
     const rssi = st["wifiRssi"] ? st["wifiRssi"] : st["wifiSignalDb"];
     if (rssi) {
         const v = (rssi.display && String(rssi.display).trim() !== "")
             ? esc(rssi.display) : esc(rssi.value) + " dBm";
-        kv("Wi-Fi signal", v, st["wifiSsid"] ? "on " + esc(st["wifiSsid"].value) : "");
+        kv("Wi-Fi signal", EnergyWords.minus(v), st["wifiSsid"] ? "on " + esc(st["wifiSsid"].value) : "");
     }
     kv("Zigbee link quality", show("linkQuality"));
 
     if (!rows.length) return "";
-    return `<section class="card"><h2>Energy and condition</h2>${rows.join("")}
-      <div class="note">A lifetime total is the strongest fingerprint a plug has — two
-      identical devices installed at different times will never share one, and neither
-      will their uptimes.</div></section>`;
+    return `<section class="card"><h2>Energy and condition</h2><div class="ruled">${rows.join("")}</div>
+      <div class="note">Two plugs of the same kind, put in at different times, never share a lifetime
+      total, nor the time they have been powered up.</div></section>`;
 }
 
 /* What drawHistory drew, kept so every later paint carries it.
@@ -663,61 +520,54 @@ function renderEnergy(d) {
    HTML differed (the hero's "last heard" changes almost every time) replaced
    #content with empty placeholders — the chart lasted one poll, and the pill
    said "loading" for good. renderHistory now emits what was drawn. */
-const _hist = { "hist-watts": "", "hist-volts": "", note: "", more: "" };
+const _hist = { "hist-watts": "", "hist-volts": "", note: "", more: "", good: false };
 function renderHistory(id, sources) {
     return `<section class="card">
-      <h2>The last 24 hours <span class="pill" id="hist-note">${_hist.note ? esc(_hist.note) : "loading&#8230;"}</span></h2>
+      <h2>The last 24 hours <span class="h2sub" id="hist-note">${_hist.note ? esc(_hist.note) : "loading&#8230;"}</span></h2>
       <div id="hist-watts" class="spark-wrap">${_hist["hist-watts"]}</div>
       <div id="hist-volts" class="spark-wrap">${_hist["hist-volts"]}</div>
-      <div class="note">Averaged into buckets from the logger's own history, which records
-      a value only when it changes. A flat line means nothing changed, not that nothing was
+      <div class="note">Drawn in averages of a few minutes from the house's own records, which keep a
+      value only when it changes. A flat line means nothing changed, not that nothing was
       recorded.<span id="hist-more">${_hist.more}</span></div></section>`;
 }
+
+// A plugin's own name for a thing, and what it holds. A long one breaks between
+// its words, a long list after a comma.
+function ownName(name) { return esc(name).replace(/([a-z\d])(?=[A-Z])|_/g, "$&<wbr>"); }
+function ownValue(value) { return esc(value).replace(/,(?=\S)/g, ",<wbr>"); }
 
 function renderStates(d) {
     const rows = (d.states || []);
     if (!rows.length) return "";
-    let html = `<section class="card">
-      <h2>Every reading it publishes <span class="pill">${rows.length}</span></h2>
-      <div class="table-scroll"><table class="ptable"><thead><tr>
-        <th>Reading</th><th>Value</th></tr></thead><tbody>`;
-    for (const r of rows) {
-        const shown = (r.display !== null && r.display !== undefined && r.display !== "")
-            ? r.display : r.value;
-        html += `<tr><td class="mono">${esc(r.name)}</td>
-            <td class="wrapval">${esc(shown)}</td></tr>`;
-    }
-    html += `</tbody></table></div></section>`;
-    return html;
+    const body = rows.map(r => [ownName(r.name),
+        ownValue(r.display !== null && r.display !== undefined && r.display !== "" ? r.display : r.value)]);
+    return `<section class="card">
+      <h2>Every reading it sends <span class="h2sub">${rows.length} of them</span></h2>
+      <table class="period-table raw">${EnergyWords.table(["Reading", "Value"], body)}</table></section>`;
 }
 
 function renderProps(d) {
     const props = d.props || {};
     const keys = Object.keys(props);
     if (!keys.length) return "";
-    let rows = "";
-    for (const k of keys) {
-        const v = props[k];
-        const hidden = v === "(hidden)";
-        rows += `<tr><td class="mono">${esc(k)}</td>
-            <td class="wrapval ${hidden ? "hidden-val" : "mono"}">${esc(v)}</td></tr>`;
-    }
+    const body = keys.map(k => [ownName(k), props[k] === "(hidden)" ? `<span class="muted">(hidden)</span>` : ownValue(props[k])]);
     return `<section class="card">
-      <h2>How it is configured <span class="pill">${keys.length}</span></h2>
-      <details id="props-fold"><summary>Show the plugin's own settings for this device</summary>
-        <div class="table-scroll"><table class="ptable"><thead><tr>
-          <th>Setting</th><th>Value</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <h2>How it is set up <span class="h2sub">${keys.length} ${plural(keys.length, "setting")}</span></h2>
+      <details id="props-fold" class="fold"><summary data-fold="props">Show its plugin's own settings<span class="go"></span></summary>
+        <table class="period-table raw">${EnergyWords.table(["Setting", "Value"], body)}</table>
       </details>
-      <div class="note">Read from the owning plugin's own store. Anything that could be a
-      credential is shown as "(hidden)" and never leaves the server.</div></section>`;
+      <div class="note">Read from the plugin that runs this device. Anything that could be a password or a
+      key is hidden, and never leaves the server.</div></section>`;
 }
 
+/* Draws the two charts. False when either question failed: what is already
+   drawn then stays, and the caller asks again sooner. */
 async function drawHistory(d) {
     const m = d.meter || {}, src = m.sources || {};
     const live = m.state === "live";
     const jobs = [
-        ["hist-watts", src.watts, "Power (W)", "--home-load", 1, live && !has(m.lastKnownWatts)],
-        ["hist-volts", src.volts, "Voltage (V)", "--solar", 1, live],
+        ["hist-watts", src.watts, "Power, in watts", "--e-home", 1, live && !has(m.lastKnownWatts)],
+        ["hist-volts", src.volts, "Voltage, in volts", "--text-2", 1, live],
     ];
     let drawn = 0;
     // Looked up AFTER each await, never before: a poll may have repainted
@@ -736,22 +586,26 @@ async function drawHistory(d) {
                 { action: "series", deviceId: DEV_ID, state: state, hours: 24, maxPoints: 180 });
         } catch (e) { got[elId] = e; }
     }
+    const failed = Object.values(got).some(r => r instanceof Error);
+    if (failed && _hist.good) return false;
     const meter = heardFrom(got["hist-volts"], got["hist-watts"]);
     for (const [elId, , label, colour, dp, now] of jobs) {
         const r = got[elId];
         if (!r) continue;
-        put(elId, `<div class="gauge-lab" style="margin-top:10px">${label}</div>`
-            + (r instanceof Error ? `<div class="empty">${esc(r.message)}</div>`
+        put(elId, `<h3>${label}</h3>`
+            + (r instanceof Error ? `<div class="muted">${esc(EnergyWords.whySentence(r))}</div>`
                                   : sparkline(r, colour, dp, Object.assign({ now }, meter))));
         if (!(r instanceof Error)) drawn++;
     }
-    _hist.note = drawn ? "from the logger" : "no history";
+    _hist.note = drawn ? "from the house's records" : "no history";
     const note = document.getElementById("hist-note");
     if (note) note.textContent = _hist.note;
     _hist.more = meter.heard && (meter.silent.length || !meter.opens)
         ? " A gap means the meter was not reporting: its voltage is never still for long, and nothing was logged for over an hour." : "";
     const more = document.getElementById("hist-more");
     if (more) more.textContent = _hist.more;
+    _hist.good = drawn > 0;
+    return !failed;
 }
 
 function render(d) {
@@ -761,32 +615,35 @@ function render(d) {
     if (hdr) hdr.textContent = id.name || "Meter";
     paint(renderHero(d)
         + renderStrip(d)
-        + `<div class="sec-label">Identity</div>`
         + renderIdentity(d)
         + (d.meter ? renderHistory(id.id, d.meter.sources) : "")
-        + `<div class="sec-label">Measurement</div>`
         + renderTrust(d)
         + renderEnergy(d)
-        + `<div class="sec-label">Everything else</div>`
         + renderStates(d)
         + renderProps(d));
 }
 
-let drawnOnce = false;
+// F-107: the chart is of the last 24 hours, so on a page left open it is drawn
+// again every ten minutes. Not on every poll: a line of a day does not move in
+// thirty seconds, and that would double the history load for nothing. A question
+// that fails is asked again in a minute.
+const CHART_MS = 10 * 60 * 1000, CHART_AGAIN_MS = 60 * 1000;
+let chartDue = 0;
 async function tick() {
     if (!DEV_ID) {
         paint(`<section class="card"><h2>No meter chosen</h2>
-             <div class="empty">Open this page from a tile on the Mains page.</div></section>`);
+             <p class="muted">Press one on the Mains page to open it here.</p></section>`);
         return;
     }
     try {
         const d = await post("mainsMeter", { id: DEV_ID });
         render(d);
         setTs();
-        // The chart is a second round trip and the readings must not wait for
-        // it. Drawn once — a 24-hour line does not move in thirty seconds, and
-        // redrawing it on every poll would double the history load for nothing.
-        if (!drawnOnce && d.meter) { drawnOnce = true; drawHistory(d); }
+        // The chart is a second round trip and the readings must not wait for it.
+        if (d.meter && Date.now() >= chartDue) {
+            chartDue = Date.now() + CHART_MS;
+            drawHistory(d).then(got => { if (!got) chartDue = Date.now() + CHART_AGAIN_MS; });
+        }
     } catch (e) {
         // Leave evidence. A stall that is caught and silently swallowed is
         // exactly as undiagnosable as one that is not caught at all.
@@ -794,16 +651,14 @@ async function tick() {
         const el = document.getElementById("content");
         // Through paint() too, or _lastHtml goes stale and the next identical
         // healthy render is skipped as a no-op, leaving this card on screen.
-        if (el && !el.querySelector(".card")) {
-            paint(`<section class="card"><h2>Not reading</h2>
-                <div class="empty">${esc(e.message)}. <a href="mains.html">Back to Mains</a>.</div>
-                </section>`);
+        if (el && !_lastGood) {
+            paint(`<section class="card"><h2>Nothing to show yet</h2>
+                <p class="muted">${esc(EnergyWords.whySentence(e))}</p></section>`);
         }
     }
 }
 DashUI.poll(tick, POLL_INTERVAL_MS);   // v3.28.0: pauses in a hidden tab, never stacks
 </script>
-<script src="dashboards-icons.js"></script>
 <script src="a11y.js"></script>
 <script src="standalone-nav.js"></script>
 </body>

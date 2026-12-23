@@ -143,6 +143,14 @@
     var _sc = (cfg.scripts && typeof cfg.scripts === "object") ? cfg.scripts : {};
     window.INDIGO_CONFIG.scripts = { presence: _sc.presence !== false, laundry: _sc.laundry !== false };
     window.DashFeatures = { sigen: _dashSigenOn, sigenAbsent: _dashSigenAbsent };
+    // "Reset connection", for whichever page offers it (This screen): forget
+    // what this browser holds and start again.
+    window.resetConfig = function () {
+        if (!confirm("Forget Indigo server credentials?")) return;
+        try { localStorage.removeItem("indigo_config"); localStorage.removeItem("dash_night_choice"); } catch (e) { /* private mode */ }
+        location.reload();
+    };
+
     // REFUSE THE REFLECTOR (v3.1.0). The server refuses the data; this stops
     // the page ASKING, which matters because a page's camera pictures come
     // from /public — anonymous static files the plugin never sees a request
@@ -178,14 +186,14 @@
         var say = function () {
             document.title = "Not over the reflector";
             document.body.innerHTML =
-                '<div style="max-width:34em;margin:12vh auto;padding:0 1.2em;font:16px/1.6 -apple-system,' +
-                'BlinkMacSystemFont,\'Segoe UI\',sans-serif;color:#333">' +
-                '<h1 style="font-size:1.3em">This dashboard is not served over the reflector</h1>' +
+                '<div style="max-width:34em;margin:12vh auto;padding:0 1.2em;font:var(--t-body)/1.6 -apple-system,' +
+                'BlinkMacSystemFont,\'Segoe UI\',sans-serif;color:var(--text)">' +
+                '<h1 style="font-size:var(--t-title)">This dashboard is not served over the reflector</h1>' +
                 '<p>The Indigo reflector relays through Indigo Domotics\' own servers, and the camera ' +
                 'pictures on these pages are far heavier than it is meant to carry. This server is set ' +
                 'to serve the dashboards on the local network and VPN only.</p>' +
                 (url ? '<p>At home, or with the VPN connected: <a href="' + url + '">' + url + '</a></p>' : '') +
-                '<p style="color:#777;font-size:.9em">Plugins &rarr; Dashboards &rarr; Configure &rarr; ' +
+                '<p style="color:var(--text-2);font-size:var(--t-small)">Plugins &rarr; Dashboards &rarr; Configure &rarr; ' +
                 '"Refuse the reflector" turns this off again.</p></div>';
         };
         if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", say);
@@ -194,16 +202,14 @@
     }
 
     // Site name (v2.96.0): the pages ship saying "Dashboards"; a siteName in
-    // the settings store renames the tab title, the home-screen label and the
-    // hub heading, so another install is not called after the author's house.
+    // the settings store renames the tab title and the home-screen label, so
+    // another install is not called after the author's house.
     var site = String(cfg.siteName || "").trim();
     if (site && site !== "Dashboards") {
         try {
             document.title = document.title.replace(/^Dashboards\b/, site);
             var mt = document.querySelector('meta[name="apple-mobile-web-app-title"]');
             if (mt) mt.setAttribute("content", site);
-            var apply = function () { var h = document.getElementById("site-name"); if (h) h.textContent = site; };
-            if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", apply); else apply();
         } catch (e) { /* presentation only */ }
     }
     // (History of the whitelist, kept because the shape of the fault matters:
@@ -216,7 +222,8 @@
     // "dash_guest") — read-only data via the :8177 proxy, no API key, no
     // control surface. Guest mode takes priority and skips the full-key
     // auto-seed so a guest device never acquires the master key.
-    var guest = localStorage.getItem("dash_guest") || "";
+    var guest = "";
+    try { guest = localStorage.getItem("dash_guest") || ""; } catch (e) { /* this browser keeps nothing for a page */ }
     if (guest && !window.INDIGO_CONFIG.apiKey) {
         window.INDIGO_CONFIG.guestToken = guest;
         return;
@@ -225,12 +232,19 @@
     // --- LAN/Tailscale auto-seed -------------------------------------------
     if (window.INDIGO_CONFIG.apiKey) return;                 // already paired
     if (!origin) return;                                     // non-http context
-    if (sessionStorage.getItem("dash_bootstrap_tried")) return;  // once per tab
-    sessionStorage.setItem("dash_bootstrap_tried", "1");
+    try {
+        if (sessionStorage.getItem("dash_bootstrap_tried")) return;  // once per tab
+    } catch (e) { return; }                                  // nowhere to keep the key
+    // Once ANSWERED, not once asked (3.109.0): most pages send a browser with
+    // no key on to Home at once, which cut the question off, and Home then
+    // took it as asked and showed the form.
+    function tried() {
+        try { sessionStorage.setItem("dash_bootstrap_tried", "1"); } catch (e) { /* asked again on the next page */ }
+    }
 
     var bootstrapURL = location.protocol + "//" + location.hostname + ":8177/bootstrap";
     var ctrl = ("AbortController" in window) ? new AbortController() : null;
-    if (ctrl) setTimeout(function () { ctrl.abort(); }, 2500);
+    if (ctrl) setTimeout(function () { ctrl.abort(); }, 10000);
 
     fetch(bootstrapURL, ctrl ? { signal: ctrl.signal } : {})
         .then(function (res) {
@@ -243,9 +257,11 @@
                 baseURL: origin,
                 apiKey:  data.apiKey
             }));
+            tried();
             location.reload();
         })
         .catch(function () {
+            setTimeout(tried, 1500);      // a page that is being left never gets here
             // Not on the LAN/Tailnet (or proxy down) — the normal Connect
             // form / redirect-to-index flow handles it from here.
         });

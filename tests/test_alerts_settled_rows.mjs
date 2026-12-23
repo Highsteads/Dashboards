@@ -17,9 +17,9 @@
 //              have painted every cascade row bright red with no marker — the
 //              exact noise the rule exists to remove, arriving by a different
 //              door. Three things are pinned:
-//                1. a settled row (muted, answered or explained) is greyed and
-//                   carries a pill saying WHICH of the three it is;
-//                2. an ordinary error is still red and carries no pill;
+//                1. a settled row (muted, answered or explained) has a grey dot
+//                   and says WHICH of the three it is;
+//                2. an ordinary error is still red and says none of them;
 //                3. the reason text is ESCAPED — it reaches the page from a
 //                   rule label through innerHTML.
 // Author:      CliveS & Claude Opus 5
@@ -70,7 +70,7 @@ function paint(row) {
     return body.innerHTML;
 }
 
-const GREY = "var(--text-secondary)";
+const GREY = 'class="dot"', RED = 'class="dot bad"';
 
 console.log("alerts.html — settled rows carry a pill and are not red");
 
@@ -80,13 +80,13 @@ for (const [flag, pill] of [["muted", "muted"], ["recovered", "answered"],
     const html = paint({ [flag]: true });
     check(`${flag} row is greyed`,       html.includes(GREY));
     check(`${flag} row says "${pill}"`,  html.includes(`>${pill}</span>`));
-    check(`${flag} row is not red`,      !html.includes("var(--red)"));
+    check(`${flag} row is not red`,      !html.includes(RED));
 }
 
 // 2. an ordinary error keeps its red dot and gains no pill
 {
     const html = paint({});
-    check("plain error is red",          html.includes("var(--red)"));
+    check("plain error is red, and says so in a word", html.includes(RED) && html.includes("· error · 3 times"));
     check("plain error has no pill",     !/>(muted|answered|explained)</.test(html));
     check("plain error is not greyed",   !html.includes(GREY));
 }

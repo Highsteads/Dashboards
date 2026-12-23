@@ -103,7 +103,7 @@
     if (!m) return String(hhmm);
     var h = +m[1], mm = +m[2];
     if (!h && !mm) return 'midnight';
-    if (h === 12 && !mm) return 'midday';
+    if (h === 12 && !mm) return 'noon';
     var h12 = (h % 12) || 12, tail = h < 12 ? 'am' : 'pm';
     return mm ? h12 + ':' + m[2] + tail : h12 + tail;
   }

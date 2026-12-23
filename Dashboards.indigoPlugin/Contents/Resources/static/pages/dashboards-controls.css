@@ -11,45 +11,49 @@
 
 .name-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .name-row > :first-child { flex: 1; min-width: 0; }
-.info-btn { width: 24px; height: 24px; border: none; background: transparent; color: var(--text-secondary); font-size: 16px; cursor: pointer; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; opacity: 0.55; line-height: 1; transition: opacity .15s, background .15s, color .15s; font-family: inherit; }
+.info-btn { width: 24px; height: 24px; border: none; background: transparent; color: var(--text-secondary); font-size: var(--t-body); cursor: pointer; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; line-height: 1; transition: opacity .15s, background .15s, color .15s; font-family: inherit; }
+.info-btn { position: relative; }
+.info-btn::after { content: ""; position: absolute; inset: -10px; }
 .info-btn:hover { opacity: 1; background: var(--bg); color: var(--text); }
 .light-card.is-colour { grid-column: span 2; }
-.light-card { background: var(--card-bg); border-radius: var(--r-lg); padding: 14px 16px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px; }
-.light-card.on { border-left: 3px solid var(--on-color); }
+.light-card { background: var(--card-bg); border-radius: var(--r-lg); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.light-card.on { background: var(--tint); border-color: var(--tint-line); }
 .toggle { position: relative; width: 51px; height: 31px; flex-shrink: 0; cursor: pointer; }
 .toggle input { opacity: 0; width: 0; height: 0; }
-.toggle .slider { position: absolute; inset: 0; background: var(--off-color); border-radius: var(--r-pill); transition: background 0.25s; }
-.toggle .slider::before { content: ""; position: absolute; width: 27px; height: 27px; left: 2px; bottom: 2px; background: white; border-radius: 50%; transition: transform 0.25s; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
-.toggle input:checked + .slider { background: var(--on-color); }
+.toggle .slider { position: absolute; inset: 0; background: var(--trough); border: 1px solid var(--edge); border-radius: var(--r-pill); transition: background 0.25s; }
+.toggle .slider::before { content: ""; position: absolute; width: 27px; height: 27px; left: 1px; bottom: 1px; background: var(--knob); border-radius: 50%; transition: transform 0.25s; }
+.toggle input:checked + .slider { background: var(--accent); border-color: var(--accent); }
 .toggle input:checked + .slider::before { transform: translateX(20px); }
+.toggle input:focus-visible + .slider { outline: 3px solid var(--accent); outline-offset: 2px; }
 .toggle input:disabled + .slider { opacity: 0.5; }
+.toggle.waiting input + .slider { background: var(--waiting); border-color: var(--waiting); opacity: 1; }
+.toggle.waiting input + .slider::before { transform: translateX(10px); }
 .light-card.is-colour { cursor: pointer; }
 .light-card.is-colour:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.zone { background: var(--card-bg); border-radius: var(--r-lg); padding: 14px 16px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px; }
-.zone.heating { border-left: 3px solid var(--warn); }
+.zone { background: var(--card-bg); border-radius: var(--r-lg); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.zone.heating { border-color: var(--text-2); }
 .zone-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.zone-name { font-size: 15px; font-weight: 600; }
-.zone-flame { font-size: 16px; opacity: 0; transition: opacity 0.3s; }
-.zone-flame.on { opacity: 1; }
+.zone-name { font-size: var(--t-body); font-weight: 600; }
+.zone-flame { font-size: var(--t-body); }
+.zone-flame:not(.on) { display: none; }
 .temps { display: flex; align-items: baseline; gap: 12px; }
-.cur-temp { font-size: 32px; font-weight: 700; line-height: 1; }
-.cur-temp.cold { color: #007aff; }
+.cur-temp { font-size: var(--t-figure); font-weight: 600; line-height: 1; }
+.cur-temp.cold { color: var(--accent-text); }
 .cur-temp.warm { color: var(--warn); }
 .cur-temp.hot { color: var(--bad); }
-.cur-unit { font-size: 16px; color: var(--text-secondary); font-weight: 500; }
-.setpoint { display: flex; align-items: center; justify-content: space-between; background: var(--bg); border-radius: var(--r-md); padding: 6px 8px; }
-.setpoint-label { font-size: 12px; color: var(--text-secondary); }
-.setpoint-val { font-size: 16px; font-weight: 600; min-width: 50px; text-align: center; }
-.setpoint-btn { width: 36px; height: 36px; border-radius: var(--r-md); border: none; background: var(--off-color); color: var(--text); font-size: 18px; font-weight: 600; cursor: pointer; }
-.setpoint-btn:active { background: var(--accent); color: var(--on-accent, #fff); }
+.cur-unit { font-size: var(--t-body); color: var(--text-secondary); font-weight: 600; }
+.setpoint { display: flex; align-items: center; justify-content: space-between; }   /* its buttons stand on the tile's own two edges */
+.setpoint-label { font-size: var(--t-caption); color: var(--text-secondary); text-align: center; }
+.setpoint-val { font-size: var(--t-body); font-weight: 600; min-width: 50px; text-align: center; }
+.setpoint-btn { width: 44px; height: 44px; border-radius: var(--r-control); border: 1px solid var(--edge); background: var(--card); color: var(--text); font-size: var(--t-title); font-weight: 600; cursor: pointer; }
+.setpoint-btn:active { background: var(--waiting); color: var(--on-waiting); }
 .setpoint-btn:disabled { opacity: 0.5; }
-.zone-meta { font-size: 12px; color: var(--text-secondary); display: flex; gap: 6px 12px; flex-wrap: wrap; }
+.zone-meta { font-size: var(--t-small); color: var(--text-secondary); display: flex; gap: 6px 12px; flex-wrap: wrap; }
 .zone-meta .trv-age { color: var(--text-secondary); }
 .zone-meta .zone-hold { color: var(--text); font-weight: 600; }
 .zone-meta .trv-age.stale { color: var(--warn); font-weight: 600; }
-/* A tile whose device is disabled or in error shows its last reading as a
-   dash and the reason, so it reads as out of service, not as live. */
-.light-card.unknown, .env-card.unknown, .appliance-card.unknown, .motion-card.unknown, .zone.unknown { opacity: 0.6; }
+/* A tile that cannot be read says why: its figures are faint, its words are not (F-118). */
+.zone.unknown :is(.cur-temp, .setpoint-val) { color: var(--text-2); }
 .light-card.unknown .toggle { cursor: not-allowed; }
 
 /* Heating history links cover the tile without covering its controls. */
@@ -57,6 +61,15 @@
 .zone-history-link { color: inherit; text-decoration: none; }
 .zone-history-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .zone-history-link:focus-visible::after { outline: 3px solid var(--accent); outline-offset: 2px; }
-.zone .setpoint-btn, .zone .info-btn { position: relative; z-index: 1; }
-.zone-notice { font-size: 12px; line-height: 1.4; color: var(--text-secondary); margin-top: 8px; }
+.zone .setpoint, .zone .setpoint-btn, .zone .info-btn { position: relative; z-index: 1; }
+.zone .setpoint::before { content: ""; position: absolute; inset: -8px; }      /* a press that just misses plus or minus does nothing: the tile's link is not under it */
+.zone-notice { font-size: var(--t-small); line-height: 1.4; color: var(--text-secondary); margin-top: 8px; }
 .zone-notice:empty { display: none; }
+
+@media (max-width: 699px) {
+  /* what a radiator reads and what it is set to on one line */
+  .zone { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; }
+  .zone > * { grid-column: 1 / -1; }
+  .zone > .temps { grid-column: 1; }
+  .zone > .setpoint { grid-column: 2; gap: 6px; }
+}

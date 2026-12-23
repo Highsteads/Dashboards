@@ -141,6 +141,10 @@ class IndigoAPI {
             }
             if (!r.ok) {
                 const err = new IndigoAPIError("HTTP " + r.status, r.status);
+                // The plugin's own reason, for a page that can use it: a chart
+                // with no SQL Logger behind it. The message stays the bare
+                // status, which the pages know for an answer without words.
+                try { err.body = await r.clone().json(); } catch (e) { err.body = null; }
                 this._errH.forEach(h => h(err)); throw err;
             }
             const ct = r.headers.get("Content-Type") || "";
@@ -154,11 +158,13 @@ class IndigoAPI {
         // observeAll's busy flag for ever, and the guest tablet froze silently.
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), _FETCH_TIMEOUT_MS);
-        let r;
+        let r, body = null;
         try {
             r = await fetch(this._guestBase + path, {
                 headers: { "X-Guest-Token": this._guest }, signal: ctrl.signal
             });
+            // The reason, as _fetch keeps it, and inside the same time limit.
+            if (!r.ok) body = await r.json().catch(() => null);
         } catch (e) {
             const err = new IndigoAPIError("Network error: " + e.message, 0);
             this._errH.forEach(h => h(err)); throw err;
@@ -169,7 +175,10 @@ class IndigoAPI {
             const err = new IndigoAPIError("Guest auth failed", r.status);
             this._authH.forEach(h => h(err)); throw err;
         }
-        if (!r.ok) throw new IndigoAPIError("HTTP " + r.status, r.status);
+        if (!r.ok) {
+            const err = new IndigoAPIError("HTTP " + r.status, r.status);
+            err.body = body; throw err;
+        }
         return r.json();
     }
 

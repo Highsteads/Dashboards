@@ -23,11 +23,13 @@ const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
                         "Resources", "static", "pages");
 const require_ = createRequire(import.meta.url);
 require_(path.join(PAGES, "energy-calc.js"));
+require_(path.join(PAGES, "energy-words.js"));
 const DashCalc = globalThis.DashCalc;
 
 console.log("Octopus sessions card");
 
 const NOW = Date.parse("2026-09-30T12:00:00Z");
+Date.now = () => NOW;          // the card names a year only when it is not this one
 
 // ── words ──────────────────────────────────────────────────────
 check(DashCalc.penceWords(80) === "80p", "pence under a pound", DashCalc.penceWords(80));
@@ -153,11 +155,11 @@ function fn(name) {
     throw new Error(name);
 }
 const els = {};
-const doc = { getElementById: (id) => (els[id] = els[id] || { id, style: {}, textContent: "", innerHTML: "", className: "" }) };
-const ctx = { Date, Math, Number, String, DashCalc, document: doc,
+const doc = { getElementById: (id) => (els[id] = els[id] || { id, style: {}, textContent: "", innerHTML: "", className: "", setAttribute(k, v) { this[k] = v; } }) };
+const ctx = { Date, Math, Number, String, DashCalc, EnergyWords: globalThis.EnergyWords, document: doc,
               esc: (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;") };
 vm.createContext(ctx);
-vm.runInContext("const OCT_LOOKAHEAD_MS = 8 * 24 * 3600 * 1000;\n" + fn("renderOctopusCard")
+vm.runInContext("const OCT_LOOKAHEAD_MS = 8 * 24 * 3600 * 1000, OCT_SHOWN = 8; var _octAll = false, _octLast = null;\n" + fn("renderOctopusCard")
                 + "\nglobalThis.renderOctopusCard = renderOctopusCard;", ctx);
 ctx.renderOctopusCard({});
 check(els["oct-card"].style.display === "none", "nothing to say hides the card");
@@ -169,5 +171,16 @@ check(els["oct-owed"].className.includes("warn"), "the owed tile goes amber when
 check(els["oct-credits"].innerHTML.includes("Free-hour credits")
       && els["oct-history"].innerHTML.includes("Being scored"), "lists render");
 check(!els["oct-credits"].innerHTML.includes("<script"), "text is escaped");
+
+// ── a long list shows its latest eight, and the rest for the asking ──
+const rowsOf = () => (els["oct-history"].innerHTML.match(/<tr/g) || []).length - 1;          // less the heads
+check(els["oct-more"].hidden === true && rowsOf() === rows.length, "a short list is whole and has no button", rowsOf());
+const long = Array.from({ length: 20 }, (_, i) => ({ ...history[0], id: 100 + i, start: `2026-09-${String(28 - i).padStart(2, "0")}T16:00:00+00:00`, end: `2026-09-${String(28 - i).padStart(2, "0")}T17:00:00+00:00` }));
+ctx.renderOctopusCard({ token_balance: 5, history: long });
+check(rowsOf() === 8 && !els["oct-more"].hidden && els["oct-more"].textContent === "Show all 20" && els["oct-more"]["aria-expanded"] === "false", "a long one shows eight and says how many there are", [rowsOf(), els["oct-more"].textContent]);
+check(/Mon 28 Sept? \d+(am|pm) to \d+(am|pm)</.test(els["oct-history"].innerHTML) && !els["oct-history"].innerHTML.includes(">Sun 20 Sep"), "and they are the latest, their times in words whatever the browser is set to", els["oct-history"].innerHTML.slice(0, 900));
+vm.runInContext("_octAll = true; renderOctopusCard(_octLast)", ctx);
+check(rowsOf() === 20 && els["oct-more"].textContent === "Show the latest eight" && els["oct-more"]["aria-expanded"] === "true", "all of them for the asking", [rowsOf(), els["oct-more"].textContent]);
+check(/getElementById\('oct-more'\)\.addEventListener\('click', \(\) => \{\s*_octAll = !_octAll;\s*renderOctopusCard\(_octLast\);/.test(code), "a press changes it");
 
 done();

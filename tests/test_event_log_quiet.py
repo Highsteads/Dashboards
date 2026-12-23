@@ -363,7 +363,7 @@ def test_a_new_address_is_always_announced():
     p = bare_plugin()
     p._note_bootstrap_seed("192.168.1.41")
     assert p._note_bootstrap_seed("192.168.1.99") is True
-    assert p._note_bootstrap_seed("100.72.42.14") is True
+    assert p._note_bootstrap_seed("100.64.0.9") is True
 
 
 def test_the_latch_starts_empty_on_each_plugin_run():

@@ -44,8 +44,8 @@ vm.runInContext("var DashUI = {};\n" + fs.readFileSync(new URL("../Dashboards.in
     .match(/  function deg\(v, places\) \{[\s\S]*?\n  \}/)[0] + "\nDashUI.deg = deg;", ctx);
 vm.runInContext("var escapeHtml = s => String(s == null ? '' : s);" +
                 "var prettyMotionName = s => s;" +
-                "var I = n => '[' + n + ']';" +
-                "var DashTile = { unknownReason: () => null };", ctx);
+                "var I = n => '[' + n + ']', infoMark = () => 'i';" +
+                "var _lastUpdate = 0, DashTile = { unknownReason: () => null };", ctx);
 vm.runInContext(extractFn(page, "batteryPercent"), ctx);
 vm.runInContext(extractFn(page, "renderEnvSensor"), ctx);
 
@@ -72,14 +72,14 @@ check(pct({ battery: 100 }) === 100, "100% is a reading");
 const fresh = tile({ temperature: 20.0, humidity: 52.0, battery: 0, "battery.ui": "Mains" });
 check(fresh.includes("20.0°C"), "the tile still shows the temperature");
 check(fresh.includes("52% humidity"), "the tile still shows the humidity");
-check(!fresh.includes("[battery]") && !fresh.includes("0%"),
+check(!/battery/i.test(fresh) && !fresh.includes("0%"),
       "a sensor that has never reported its battery shows no battery figure");
 
 const low = tile({ temperature: 19.5, humidity: 60, battery: 14 });
-check(low.includes("[battery] 14%"), "a real reading is shown");
+check(low.includes("60% humidity, battery 14%"), "a real reading is shown");
 
 const full = tile({ temperature: 19.5, humidity: 60, battery: 100 });
-check(!full.includes("[battery]"), "a full battery is left off the tile, as before");
+check(!/battery/i.test(full), "a full battery is left off the tile, as before");
 
 check(/if \(batteryPercent\(s\) != null\) out \+= _detailRow\("Battery"/.test(page),
       "the details panel uses the same rule");

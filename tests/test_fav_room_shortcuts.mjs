@@ -26,6 +26,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, done } from "./lib/check.mjs";
+import { loadHome } from "./lib/home.mjs";
 
 function realTruthy() {
     const src = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..",
@@ -73,10 +74,7 @@ const ctx = vm.createContext({
     DashAction: { repaint: () => {}, truthy: realTruthy() },
     DashIcons: { has: () => false, svg: () => "" },
 });
-vm.runInContext(extractFn(src, "spokenWhen"), ctx);   // v3.23.0 helper the reading tile calls
-vm.runInContext(extractFn(src, "hidePinnedNavCards"), ctx);   // 3.68.0 helper the renderer calls
-vm.runInContext(extractFn(src, "favNotLive"), ctx);           // 3.73.4 helper the renderer calls
-vm.runInContext(extractFn(src, "renderFavouritesCard"), ctx);
+loadHome(ctx);
 vm.runInContext("renderFavouritesCard([{ id: 1, name: 'A lamp', onState: false }])", ctx);
 const html = host.innerHTML;
 
@@ -90,10 +88,10 @@ check("all three rooms appear", ["Living Room", "Bedroom 1", "Dining"].every(n =
     check("rooms are NOT mixed into the device row",
           !/Living Room|Bedroom 1|Dining/.test(deviceRow));
     check("the device row holds only the device tile",
-          (deviceRow.match(/class="fav-tile/g) || []).length === 1);
+          (deviceRow.match(/class="d-tile fav-tile/g) || []).length === 1);
 }
 check("room shortcuts are anchors, not buttons",
-      /<a class="fav-tile fav-roomlink"/.test(html));
+      /<a class="d-tile fav-tile d-way fav-roomlink"/.test(html));
 check("each has a real href to room.html", (html.match(/href="room\.html\?room=/g) || []).length === 3);
 check("the room name is URL-encoded — a space would break the two most likely picks",
       html.includes("room=Living%20Room") && html.includes("room=Bedroom%201"));
@@ -114,6 +112,6 @@ check("a nameless room favourite is dropped, not drawn as a dead link",
 ctx.window.INDIGO_CONFIG.favourites = [{ type: "room", room: "Hall" }];
 vm.runInContext("renderFavouritesCard([])", ctx);
 check("room shortcuts alone still show the card",
-      host.style.display === "block" && host.innerHTML.includes("room=Hall"));
+      host.style.display !== "none" && host.innerHTML.includes("room=Hall"));
 
 done();

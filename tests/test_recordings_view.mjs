@@ -188,8 +188,10 @@ check(/id="seen-card" hidden/.test(page) &&
       "the card shows only when the plugin sent detections, or says their read failed");
 check(/if \(!opts\.quiet\) \{ day = null; seenKind = "all"/.test(page), "another camera or day starts on All");
 check(/RV\.seenCount\(day, seenKind\)/.test(page), "the corner follows the filter");
-check(/anchor = `\.seen-row\[data-at="\$\{anchor\.dataset\.at\}"\]` \+ \(anchor\.dataset\.host/.test(page) &&
-      /list\.querySelector\(anchor\)/.test(page), "a refresh keeps the row the reader was on, camera and all");
+// The list scrolls with the page since the new look (it had a box of its own):
+// put() is run in test_look_recordings.mjs, and a row's name is all its data.
+check(/const nameOf = b => JSON\.stringify\(Object\.assign\(\{\}, b\.dataset\)\)/.test(page) &&
+      /put\("seen", RV\.seenHtml\(/.test(page), "a refresh keeps the row the reader was on, camera and all");
 
 // ── every camera's day (3.95.0) ──────────────────────────────────────────
 {
@@ -268,11 +270,13 @@ check(/data-action="rec" href="recordings\.html\?camera=\$\{encodeURIComponent\(
 check(/RECORDINGS \?/.test(cams), "only when recordings are set up");
 check(/retried !== id[\s\S]{0,200}loadDay\(\{ quiet: true \}\)[\s\S]{0,200}play\(fresh, at, true\)/.test(page),
       "a failed clip asks for fresh tickets and tries once more from where it was");
-check(/function setTs\(\)[\s\S]{0,200}RV\.houseAt\(now\)/.test(page), "Updated is on the house's clock");
+check(/DashUI\.houseDate|houseDate/.test(fs.readFileSync(path.join(PAGES, "dashboards-nav.js"), "utf8")) && !/getElementById\("ts"\)/.test(page),
+      "the frame says when the list was read, on the house's clock");
 check(/RV\.clipAt\(day\.clips, sec, nowSec\(\)\)/.test(page), "Go to a time passes now");
-const menu = fs.readFileSync(path.join(PAGES, "menu.html"), "utf8");
-check(/\["recordings\.html", "Recordings",[^\]]*"recordings"\]/.test(menu), "the Menu tile needs recordings");
-check(/need === "recordings" && cfgM\.recordings !== true/.test(menu), "and is hidden without them");
+const DashNav = (await import("node:module")).createRequire(import.meta.url)(path.join(PAGES, "dashboards-nav.js"));
+const listed = cfg => DashNav.pages(cfg).map(p => p.href);
+check(listed({ recordings: true }).includes("recordings.html"), "the list has Recordings when they are set up");
+check(!listed({}).includes("recordings.html") && !listed({ recordings: false }).includes("recordings.html"), "and leaves it out without them");
 
 // ── review of 16-12-2026 ─────────────────────────────────────────────────
 {
@@ -328,7 +332,7 @@ check(/if \(followToday && dayYmd !== t\) \{ dayYmd = t; loadDay\(\); return; \}
 check(/setInterval\(\(\) => \{\s*if \(document\.hidden \|\| !started\) return;[\s\S]{0,200}drawDay\(\);\s*if \(!RV\.dueAgain\(lastAsked, Date\.now\(\), cadenceMs\(\)\)\) return;\s*loadDay\(\{ quiet: !!day \}\);/.test(page),
       "and every day shown is looked at again when due (today each minute), its heading redrawn");
 // 5: liveness and a retried start
-check(/id="freshness" data-live>[\s\S]{0,120}class="live-cadence"/.test(page) &&
+check(/class="topbar-status" id="freshness" data-live><\/span>/.test(page) &&
       /DashUI\.liveness\(\{ bars: \["freshness"\], staleAfterMs: staleMs \}\)/.test(page) &&
       /function noteAnswer\(r\)[\s\S]{0,200}live\.mark\(\)/.test(page), "the top bar turns amber when the list is old");
 check(/if \(opts\.quiet && day\) \{ drawList\(\); return; \}/.test(page), "a failed refresh redraws, so an old list stops saying now");

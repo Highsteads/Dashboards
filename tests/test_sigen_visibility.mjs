@@ -16,6 +16,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, done } from "./lib/check.mjs";
+import { houseContext } from "./lib/home.mjs";
 
 const HERE  = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -94,116 +95,74 @@ check("DashFeatures is published before the reflector early-return",
     check("no key at all: treated as present", t.r === false && t.on === true && t.went.length === 0);
 }
 
-console.log("\nmenu.html — exactly the right tiles go");
+console.log("\nthe list of pages — exactly the right ones go");
 {
-    // v3.33.0: one menu of question sections; SECTIONS is an array literal.
-    const start = menu.indexOf("const SECTIONS = [");
-    let depth = 0, end = -1;
-    for (let j = menu.indexOf("[", start); j < menu.length; j++) {
-        if (menu[j] === "[") depth++;
-        else if (menu[j] === "]") { depth--; if (!depth) { end = j + 1; break; } }
-    }
-    const sections = vm.runInNewContext("(" + menu.slice(menu.indexOf("[", start), end) + ")", {});
-    const ctx = {};
-    vm.runInNewContext(extractFn(menu, "tileHidden") + "\nglobalThis.__h = tileHidden;", ctx);
-    const tiles = sections.flatMap(sec => sec.tiles);
-    const hidden = cfg => tiles.filter(t => ctx.__h(t, cfg)).map(t => t[0]).sort();
+    // 3.109.0: Every page, the bar, the list and the favourites all read the one
+    // list in dashboards-nav.js, so what an install has not got is decided once.
+    const DashNav = (await import("node:module")).createRequire(import.meta.url)(path.join(PAGES, "dashboards-nav.js"));
+    const files = cfg => DashNav.pages(cfg).map(p => p.href);
+    const all = files({ sigenAvailable: true, levoitAvailable: true, recordings: true });
+    const hidden = cfg => all.filter(h => !files(cfg).includes(h)).sort();
     check("absent: energy, cost, flow, battery plan and savings are dropped",
           JSON.stringify(hidden({ sigenAvailable: false, recordings: true })) === JSON.stringify(["cost.html", "energy.html", "flow.html", "plan.html", "savings.html"]));
     check("present: nothing dropped", hidden({ sigenAvailable: true, recordings: true }).length === 0);
     // 3.93.0: Recordings is the other way about: shown only when config.js says
     // a Synology login is set, so a missing key (an older plugin) hides it.
-    check("no key: nothing dropped but Recordings",
-          JSON.stringify(hidden({})) === '["recordings.html"]' && JSON.stringify(hidden(undefined)) === '["recordings.html"]');
+    check("no key: nothing dropped but Recordings", JSON.stringify(hidden({})) === '["recordings.html"]');
     check("Recordings shows only when set up",
           hidden({ recordings: true }).length === 0 && JSON.stringify(hidden({ recordings: false })) === '["recordings.html"]');
-    check("carbon and laundry are no longer menu tiles (v3.34.0: a card on Energy)",
-          !tiles.some(t => t[0] === "carbon.html" || t[0] === "laundry.html"));
-    const tagged = tiles.filter(t => t[5]).map(t => t[0] + ":" + t[5]).sort();
-    // 3.63.0: the Air tile needs the Levoit Purifier plugin, not Sigen. 3.66.0: Flow needs Sigen.
-    // 3.71.0: Savings needs Sigen.
-    check("only those tiles carry a needs-key",
-          JSON.stringify(tagged) === JSON.stringify(["cost.html:sigen", "energy.html:sigen", "flow.html:sigen", "levoit.html:levoit", "plan.html:sigen", "recordings.html:recordings", "savings.html:sigen"]),
-          JSON.stringify(tagged));
-    check("the filter is the one the sections use",
-          /\.filter\(t => !tileHidden\(t, cfgM\)\)\.map\(t => tile\(\.\.\.tileArgs\(t, cfgM\)\)\)/.test(menu),
-          "the sixth and seventh elements must not leak into tile()'s arguments");
+    check("Air needs the Levoit Purifier plugin",
+          JSON.stringify(hidden({ levoitAvailable: false, recordings: true })) === '["levoit.html"]');
+    check("carbon and laundry are not pages in the list (v3.34.0: a card on Energy)",
+          !all.includes("carbon.html") && !all.includes("laundry.html"));
+    const names = cfg => DashNav.sections(cfg).map(s => s.name);
+    check("a section with no page left goes: no Money without the inverter",
+          names({}).includes("Money") && !names({ sigenAvailable: false }).includes("Money"));
+    check("Energy stays without it, for Plugs and Mains",
+          JSON.stringify(DashNav.sections({ sigenAvailable: false }).find(s => s.key === "energy").pages.map(p => p.name)) === '["Plugs","Mains"]');
     // 3.48.4: Mains stays without Sigen, but its description drops "trust".
-    const tctx = {};
-    vm.runInNewContext(extractFn(menu, "tileArgs") + "\nglobalThis.__a = tileArgs;", tctx);
-    const mains = tiles.find(t => t[0] === "mains.html");
-    check("mains stays without the plugin", mains && !tiles.filter(t => ctx.__h(t, { sigenAvailable: false })).includes(mains));
-    check("mains: absent, the description no longer promises trust",
-          tctx.__a(mains, { sigenAvailable: false })[2] === "Every 240 V meter");
-    check("mains: present, the description is unchanged",
-          tctx.__a(mains, { sigenAvailable: true })[2] === "Every 240 V meter and its trust");
-    check("tileArgs always hands tile() exactly five arguments",
-          tiles.every(t => tctx.__a(t, { sigenAvailable: false }).length === 5 && tctx.__a(t, {}).length === 5));
+    const mains = cfg => DashNav.pages(cfg).find(p => p.href === "mains.html").purpose;
+    check("mains: absent, the description no longer promises trust", mains({ sigenAvailable: false }) === "Every 240 V meter");
+    check("mains: present, the description is unchanged", mains({ sigenAvailable: true }) === "Every 240 V meter, and how far to trust it");
+    check("Every page is built from that list", /DashNav\.sections\(\)/.test(menu));
 }
 
-console.log("\nindex.html — the hub hides its energy cards, quietly");
+console.log("\nindex.html — Home leaves out its energy cards, quietly");
 {
-    const ctx = { console };
-    vm.runInNewContext(extractFn(hub, "applySigenAvailability") + "\nglobalThis.__a = applySigenAvailability;", ctx);
-    const run = cfg => {
-        const document = fakeDocument(["energy-detail", "solar-now", "house-banner", "menu-card-desc", "weather-now"]);
-        const classes = new Set();
-        const row = { classList: { add: c => classes.add(c) } };
-        document.querySelector = sel => (sel === ".dash-row.glance" ? row : null);
-        ctx.window = { INDIGO_CONFIG: cfg }; ctx.document = document;
-        return { off: ctx.__a(), d: document.els, classes };
+    const PARTS = ["card-battery", "card-money", "s-power", "s-plan", "house-banner"];
+    const house = available => {
+        const h = houseContext(Date.now(), { sigenAvailable: available });
+        h.ctx.__D = [{ id: 900, lastChanged: "", states: { pvPowerWatts: "100", homePowerWatts: "400", batterySoc: "50" } }];
+        h.ctx.__SIGEN_DATA = { power_cut: { ongoing: true }, economics: { today: { solar_benefit_gbp: 1 } }, battery: { soc_pct: 50 } };
+        h.ctx.__SIGEN_AT = Date.now();
+        for (const id of PARTS) h.el(id).hidden = false;
+        return h;
     };
-    let t = run({ sigenAvailable: false });
-    check("absent: returns true", t.off === true);
-    check("absent: energy, solar and banner hidden",
-          ["energy-detail", "solar-now", "house-banner"].every(id => t.d[id].style.display === "none"));
-    check("absent: the weather card is untouched", t.d["weather-now"].style.display !== "none");
-    check("absent: the glance row goes to one column", t.classes.has("no-energy"));
-    check("absent: the Menu tile no longer promises Energy",
-          t.d["menu-card-desc"].textContent === "Cameras, history, system");
-    t = run({ sigenAvailable: true });
-    check("present: nothing hidden, row untouched, Menu tile names Energy",
-          t.off === false && t.d["energy-detail"].style.display !== "none" && t.classes.size === 0 &&
-          t.d["menu-card-desc"].textContent === "Energy, cameras, history, system");
-    check("no note about the missing plugin is left in the hub",
+    const draw = "renderBatteryCard(__D, Date.now()); renderMoneyCard(Date.now()); renderPower(__D, Date.now()); renderBanner(Date.now());";
+    let h = house(false);
+    check("absent: returns true", h.run("applySigenAvailability()") === true);
+    check("absent: every energy part is hidden", PARTS.every(id => h.el(id).hidden));
+    // A leftover inverter device must not bring them back on the next poll.
+    h.run(draw);
+    check("absent: and stays hidden when the page redraws", PARTS.every(id => h.el(id).hidden));
+    h = house(true);
+    check("present: nothing is hidden by it", h.run("applySigenAvailability()") === false && PARTS.every(id => !h.el(id).hidden));
+    h.run(draw);
+    check("present: the cards are drawn", /Battery/.test(h.el("card-battery").innerHTML) && /Power now/.test(h.el("s-power").innerHTML));
+    check("no note about the missing plugin is left on Home",
           !/hub-feature-note/.test(hub) && !/which is not installed/.test(hub));
-    check("the one-column rule exists", /\.dash-row\.glance\.no-energy \{ grid-template-columns: 1fr; \}/.test(hub));
-    check("the Menu tile description carries its id", /<div class="card-desc" id="menu-card-desc">Energy, cameras, history, system<\/div>/.test(hub));
     const boot = extractFn(hub, "bootCommandCentre");
     check("boot applies the availability before polling",
           boot.indexOf("applySigenAvailability()") > 0 && boot.indexOf("applySigenAvailability()") < boot.indexOf("_refreshSigen();"));
     check("boot never starts the Sigen poll when absent",
-          /if \(!_sigenOff\) \{\s*_refreshSigen\(\);\s*setInterval\(_refreshSigen, 30 \* 1000\);\s*\}/.test(boot));
-    const rs = hub.slice(hub.indexOf("async function _refreshSigen()"), hub.indexOf("function _sigenMoney()"));
+          /if \(!_sigenOff\) \{\s*_refreshSigen\(\);\s*setInterval\(_refreshSigen, 30 \* 1000\);/.test(boot));
+    const rs = hub.slice(hub.indexOf("async function _refreshSigen()"));
     check("_refreshSigen itself returns before asking the proxy",
-          rs.indexOf("sigenAvailable === false) return;") > 0 && rs.indexOf("sigenAvailable === false) return;") < rs.indexOf("_msg(\"sigenApi\""));
-    const rec = extractFn(hub, "renderEnergyCard");
-    check("renderEnergyCard hides the card rather than saying 'device not found'",
-          rec.indexOf('sigenAvailable === false) {') > 0 && rec.indexOf('sigenAvailable === false) {') < rec.indexOf("Sigen device not found"));
+          rs.indexOf("sigenAvailable === false) return;") > 0 && rs.indexOf("sigenAvailable === false) return;") < rs.indexOf('_msg("sigenApi"'));
 }
 
-console.log("\nindex.html — the Solar card and its chart stand down without the plugin (3.48.3)");
+console.log("\nelsewhere the leftover inverter device is not believed either (3.48.3)");
 {
-    const ctx = { console };
-    vm.runInNewContext(extractFn(hub, "renderWeatherSolar") + "\nglobalThis.__r = renderWeatherSolar;", ctx);
-    const run = cfg => {
-        const document = fakeDocument(["solar-now"]);
-        ctx.window = { INDIGO_CONFIG: cfg }; ctx.document = document;
-        ctx._sigen = () => ({ solar: { actual_today_kwh: 12.3, today_kwh: 20 } });
-        ctx._ensureSolarShell = () => {};
-        ctx.__r();
-        return document.els["solar-now"].style.display;
-    };
-    check("absent: the card stays hidden even when solar data is to hand", run({ sigenAvailable: false }) === "none");
-    check("present: the card is drawn", run({ sigenAvailable: true }) === "");
-
-    const rsh = extractFn(hub, "_refreshStringHours");
-    check("_refreshStringHours returns before asking the server",
-          rsh.indexOf("sigenAvailable === false) return;") > 0 &&
-          rsh.indexOf("sigenAvailable === false) return;") < rsh.indexOf('_msg("solarStringHours"'));
-    const heavy = extractFn(hub, "startHeavyRefreshers");
-    check("the 5-minute solar chart timer only starts with the plugin",
-          /if \(\(window\.INDIGO_CONFIG \|\| \{\}\)\.sigenAvailable !== false\) \{\s*_refreshStringHours\(\);\s*_heavyTimers\.push\(setInterval\(_refreshStringHours, 5 \* 60 \* 1000\)\);\s*\}/.test(heavy));
     const eco = read("ecowitt.html");
     check("ecowitt: no 'Solar now' row from a leftover inverter device without the plugin",
           /const sigen = \(window\.INDIGO_CONFIG \|\| \{\}\)\.sigenAvailable === false \? null\s*: devices\.find\(x => x\.states && x\.states\.pvPowerWatts !== undefined\);/.test(eco));
@@ -213,7 +172,7 @@ console.log("\nmains.html and meter.html — the meters stay, the inverter parts
 {
     const mainsSrc = read("mains.html"), meterSrc = read("meter.html");
     const fns = ["sigenOn", "renderTrust", "refMissingWhy", "answeringWords", "renderStrip", "renderStripMetersOnly",
-                 "renderUnmetered", "todayWords", "meterTile", "renderMeters", "render"];
+                 "renderUnmetered", "todayWords", "offsetsWhy", "offsetWords", "meterTile", "renderMeters", "renderNotes", "render"];
     const ctx = { console };
     vm.runInNewContext(
         "function esc(t){return String(t==null?'':t);} function has(v){return v!==null&&v!==undefined&&!isNaN(Number(v));}" +
@@ -226,7 +185,7 @@ console.log("\nmains.html and meter.html — the meters stay, the inverter parts
     ctx.window = { INDIGO_CONFIG: { sigenAvailable: false } };
     ctx.__render(d);
     let html = ctx.__p();
-    check("absent: the meters are drawn", /Kettle/.test(html) && /Every meter/.test(html));
+    check("absent: the meters are drawn", /Kettle/.test(html) && /<h2 class="sec-label">Answering /.test(html));
     check("absent: the Measured and Meters gauges stay", /Measured/.test(html) && />Meters</.test(html));
     check("absent: no trust headline, no House now, no Unmeasured, no house section",
           !/Not measured|Measuring|House now|Unmeasured|What nothing is measuring/.test(html));

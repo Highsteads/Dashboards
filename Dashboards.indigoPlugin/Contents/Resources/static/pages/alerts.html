@@ -26,83 +26,118 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Alerts</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dashboards">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
+<title>Alerts · Dashboards</title>
 <link rel="stylesheet" href="dashboards-theme.css">
+<link rel="stylesheet" href="dashboards-blocks.css">
 <style>
-    
-    html, body { background: var(--bg); color: var(--text); margin: 0;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    main { max-width: 640px; margin: 0 auto; padding: 0 14px 32px;
-           display: flex; flex-direction: column; gap: 14px; }
-    .card { background: var(--card-bg); border: 1px solid var(--border);
-            border-radius: var(--r-lg); padding: 16px; }
-    .card h2 { margin: 0 0 8px; font-size: 16px; }
-    .hint { color: var(--text-secondary); font-size: 13.5px; line-height: 1.5; }
-    button { font-size: 15px; padding: 10px 14px; border-radius: var(--r-md); border: 0;
-             background: var(--accent); color: var(--on-accent, #fff); cursor: pointer; }
-    button.quiet { background: none; color: var(--accent); padding: 6px 8px; }
-    button:disabled { opacity: .5; }
-    select, input[type=text] { font-size: 15px; padding: 8px 10px; border-radius: var(--r-sm);
-        border: 1px solid var(--border); background: var(--bg); color: var(--text);
-        max-width: 100%; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
-    .rule { display: flex; gap: 10px; align-items: center; padding: 10px 0;
-            border-top: 1px solid var(--border); }
-    .rule:first-of-type { border-top: 0; }
-    .rule .name { flex: 1; min-width: 0; }
-    .rule .name b { display: block; font-size: 15px; overflow: hidden;
-                    text-overflow: ellipsis; white-space: nowrap; }
-    .rule .name span { font-size: 13px; color: var(--text-secondary); }
-    .rule .now { font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
-    .badge { font-size: 12px; padding: 3px 8px; border-radius: var(--r-sm); color: #fff; }
-    .badge.ok { background: var(--green); } .badge.off { background: var(--text-secondary); }
-    .badge.bad { background: var(--red); }
-    /* Dark mode's pastel greens, greys and reds take dark words, not white (3.97.0). */
-    @media (prefers-color-scheme: dark) { .badge { color: #11151b; } }
-    input[type=email] { font-size: 15px; padding: 8px 10px; border-radius: var(--r-sm);
-        border: 1px solid var(--border); background: var(--bg); color: var(--text);
-        max-width: 100%; min-width: 0; flex: 1 1 180px; }
-    .rule .chans { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 4px; font-size: 13px; }
-    .rule .chans label { display: inline-flex; gap: 4px; align-items: center; }
-    .rule .now.gone { color: var(--red); }
-    #log li .how { display: block; font-size: 12.5px; color: var(--text-secondary); margin-top: 2px; }
-    ul.results { list-style: none; margin: 8px 0 0; padding: 0; font-size: 14px; }
-    ul.results li { padding: 4px 0; }
-    #log { list-style: none; margin: 8px 0 0; padding: 0; font-size: 14px; }
-    #log li { padding: 6px 0; border-top: 1px solid var(--border); }
-    #log li time { color: var(--text-secondary); font-size: 12.5px; margin-right: 8px; }
-    .pill { display: inline-block; font-size: 12.5px; color: var(--text-secondary);
-            border: 1px solid var(--border); border-radius: var(--r-pill); padding: 3px 10px; }
-    input[type=number], input[type=time] { font-size: 15px; padding: 8px 10px; border-radius: var(--r-sm);
-        border: 1px solid var(--border); background: var(--bg); color: var(--text); max-width: 100%; }
-    input[type=number] { width: 7.5em; }
-    .row label.lead { font-size: 14px; color: var(--text-secondary); }
-    .rule .name .seen { display: block; font-size: 12.5px; color: var(--text-secondary); margin-top: 2px; }
+body{font-family:var(--font-ui)}
+main{display:flex;flex-direction:column;gap:12px}
+main > *{min-width:0}
+[hidden]{display:none!important}
+.card h2{margin:0 0 8px}
+.card a{color:var(--accent-text)}
+.hint{margin:0;color:var(--text-2);font-size:var(--t-small);line-height:1.45}
+.hint + .hint,.row + .hint,#link-block,#logwatch-rows + .hint,#rules-msg:not([hidden]) + #rules{margin-top:8px}
+.hint:empty{margin-top:0}
 
-    </style>
-    <link rel="stylesheet" href="dashboards-chrome.css">
+button,input,select{font:inherit;color:inherit;box-sizing:border-box;margin:0}
+button{cursor:pointer}
+.d-btn:disabled{opacity:1}
+.d-btn.x{width:44px;padding:0}
+input:not([type=checkbox]),select{min-height:36px;min-width:0;max-width:100%;padding:0 10px;border:1px solid var(--edge);border-radius:var(--r-control);background:var(--page)}
+select{height:36px}
+::placeholder{color:var(--text-2);opacity:1}
+input[type=email],input[type=url]{flex:1 1 220px}
+input[type=number]{width:7.5em}
+input[type=checkbox]{flex:none;width:18px;height:18px;accent-color:var(--accent)}
+.row,#hours-times{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.row{margin-top:12px}
+.lead{color:var(--text-2)}
+.tick{display:inline-flex;align-items:center;gap:8px;min-height:36px;cursor:pointer}
+.row .tick{padding:0 12px;border:1px solid var(--edge);border-radius:var(--r-control)}
+.pill{padding:2px 10px;border:1px solid var(--line);border-radius:var(--r-pill);color:var(--text-2);font-size:var(--t-small)}
+.dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--text-2)}
+.dot.bad{background:var(--bad)}.dot.warn{background:var(--warn)}.dot.good{background:var(--good)}
+#test-result{list-style:none;margin:0;padding:0}
+#test-result:not(:empty){margin-top:8px}
+#test-result li{display:flex;gap:8px;padding:4px 0}
+
+/* a line of the log: its mark, what it said, where and when */
+.err{display:flex;gap:10px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.err .dot,li .dot{margin-top:7px}
+.err + .err{margin-top:10px}
+#logwatch-rows:not(:empty) + .hint{margin-top:14px}
+
+/* a rule: what it watches and how it tells you, then its two buttons */
+.rule{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:12px 0;border-top:1px solid var(--line)}
+.rule:first-child{border-top:0;padding-top:0}
+.rule:last-child{padding-bottom:0}
+.rule .name{flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
+.rule .name > *{display:block}
+.rule .name > span{color:var(--text-2);font-size:var(--t-small)}
+.rule .name > .chans{display:flex;flex-wrap:wrap;gap:0 20px;color:var(--text)}
+.rule .gone{color:var(--bad)}
+.badge{padding:3px 10px;background:var(--inset);color:var(--text-2)}
+.badge.on{background:var(--tint);color:var(--text)}
+.badge.bad{background:var(--bad-tint);color:var(--bad)}
+
+/* what has been sent: when, what, how, and the recording */
+#log{list-style:none;margin:0;padding:0}
+#log li + li{border-top:1px solid var(--line)}
+#log li:not(.hint){display:grid;grid-template:"when what watch" "when how watch"/9em minmax(0,1fr) auto;gap:0 12px;align-items:baseline;padding:8px 0}
+#log time{grid-area:when}.what{grid-area:what;overflow-wrap:anywhere}.how{grid-area:how}.watch{grid-area:watch}
+#log time,.how{color:var(--text-2);font-size:var(--t-small)}
+
+@media (max-width:699px),(pointer:coarse){
+  /* 17px: an iPhone zooms in on a box whose words are smaller than 16 */
+  input:not([type=checkbox]),select{min-height:44px;font-size:var(--t-title)}
+  select{height:44px}
+  .tick{min-height:44px}
+}
+@media (max-width:699px){
+  .lead{flex:1 1 100%;margin-bottom:-4px}
+  select{flex:1 1 auto}#entity{flex:1 1 180px}
+  #default-email{flex-basis:100%}
+  .row .tick{gap:6px;padding:0 8px}
+  .rule .name{flex-basis:100%}
+  .badge{margin-right:auto}
+  #log li:not(.hint){grid-template:"what what when" "how watch watch"/minmax(0,1fr) auto auto}
+  #log time,.watch{justify-self:end}
+}
+</style>
+<link rel="stylesheet" href="dashboards-chrome.css">
+<link rel="stylesheet" href="dashboards-bridge.css">
 </head>
-<body>
+<body class="dn-narrow">
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
 <header class="topbar">
-    <div class="hdr-left">
-        <a class="nav-btn" href="index.html">&larr; Home</a>
-    </div>
+    <div class="hdr-left"></div>
     <div class="hdr-center">
-        <h1><span data-icon="bell"></span> Alerts</h1>
+        <h1>Alerts</h1>
+        <span class="topbar-status" data-live></span>
     </div>
     <div class="hdr-right"></div>
 </header>
 <main>
     <div class="card" id="logwatch-card">
         <h2>Indigo log errors</h2>
-        <div class="hint" id="logwatch-meta">Loading…</div>
+        <div class="hint" id="logwatch-meta">Waiting for the log.</div>
         <div id="logwatch-rows"></div>
-        <div class="hint" style="margin-top:10px;">
-            This one is server-side and always on. The hourly watch runs on the
-            Indigo server whether or not this page is open, and sends its own
-            Pushover and email when something new turns up. The rules below are
-            a separate thing: you choose them, and the plugin watches them.
+        <div class="hint">
+            This one is always on. The hourly watch runs on the Indigo server
+            whether or not this page is open, and sends its own Pushover and
+            email when something new turns up. The rules below are a separate
+            thing: you choose them, and the plugin watches them.
         </div>
     </div>
 
@@ -110,9 +145,9 @@
         <h2>Rules left in this browser</h2>
         <div class="hint" id="migrate-text"></div>
         <div class="row">
-            <button id="migrate-btn">Move these rules to the plugin</button>
+            <button id="migrate-btn" class="d-btn">Move these rules to the plugin</button>
         </div>
-        <div class="hint" id="migrate-msg" role="status" style="margin-top:8px;"></div>
+        <div class="hint" id="migrate-msg" role="status"></div>
     </div>
 
     <div class="card">
@@ -122,14 +157,14 @@
             fire whether or not any dashboard is open, and tells you by
             <b>Pushover</b> (through the Pushover plugin), by <b>email</b>
             (Indigo's own mail settings), or both. Tick <b>Browser</b> on a rule
-            as well and any device showing the hub, a room page, Energy or this
-            page also raises a notification; that part still needs one of those
+            as well and any device showing Home, a room, Energy or this page
+            also raises a notification; that part still needs one of those
             pages open, and an https address. Each rule waits thirty seconds
             between alerts, so a chattering sensor cannot flood you. A number
             rule that crosses again inside those thirty seconds tells you once
             they have passed, if the reading is still past its limit.
         </div>
-        <div class="hint" style="margin-top:8px;">
+        <div class="hint">
             A rule can also watch a number, such as a freezer's temperature
             going above -12, and tells you once each time it crosses. With
             <b>for</b> it waits until the condition has lasted that long. With
@@ -142,13 +177,13 @@
         <div class="row" id="channel-state">
             <span class="pill" id="pushover-state">Pushover: checking…</span>
             <span class="pill" id="email-state">Email: checking…</span>
-            <label class="pill"><input type="checkbox" id="master" checked disabled> alerts active</label>
+            <label class="tick"><input type="checkbox" id="master" checked disabled> Alerts active</label>
         </div>
         <div class="row">
-            <button id="perm-btn" class="quiet">Enable browser notifications on this device</button>
+            <button id="perm-btn" class="d-btn">Enable browser notifications on this device</button>
             <span id="perm-state" class="pill">checking…</span>
         </div>
-        <div class="hint" id="perm-why" hidden style="margin-top:8px;">
+        <div class="hint" id="perm-why" hidden>
             Browsers only allow notifications on a secure address: one starting
             <b>https://</b>, or <b>localhost</b> on the Indigo Mac itself. This
             page was opened over plain http, so the browser refuses before it
@@ -160,28 +195,29 @@
     <div class="card">
         <h2>Where alerts go</h2>
         <div class="row">
-            <label for="default-email">Email alerts to</label>
+            <label class="lead" for="default-email">Email alerts to</label>
             <input type="email" id="default-email" placeholder="you@example.com" autocomplete="email">
-            <button id="email-save">Save</button>
+            <button id="email-save" class="d-btn" aria-label="Save the email address">Save</button>
         </div>
-        <div class="hint" id="email-hint" style="margin-top:8px;"></div>
+        <div class="hint" id="email-hint"></div>
         <div id="link-block" hidden>
-            <div class="row" style="margin-top:12px;">
-                <label for="link-base">Recording links open at</label>
+            <div class="row">
+                <label class="lead" for="link-base">Recording links open at</label>
                 <input type="url" id="link-base" placeholder="https://house.example:8176" autocomplete="off" spellcheck="false">
-                <button id="link-here" type="button">Use this device's address</button>
-                <button id="link-save" type="button">Save</button>
+                <button id="link-here" class="d-btn" type="button">Use this device's address</button>
+                <button id="link-save" class="d-btn" type="button" aria-label="Save the address for recording links">Save</button>
             </div>
-            <div class="hint" id="link-msg" role="status" style="margin-top:8px;"></div>
-            <div class="hint" id="link-hint" style="margin-top:8px;"></div>
+            <div class="hint" id="link-msg" role="status"></div>
+            <div class="hint" id="link-hint"></div>
         </div>
         <div class="row" id="test-channels">
-            <label class="pill"><input type="checkbox" id="test-pushover"> Pushover</label>
-            <label class="pill"><input type="checkbox" id="test-email"> Email</label>
-            <label class="pill"><input type="checkbox" id="test-browser"> Browser</label>
-            <button id="test-btn">Send test</button>
+            <span class="lead">Send a test by</span>
+            <label class="tick"><input type="checkbox" id="test-pushover"> Pushover</label>
+            <label class="tick"><input type="checkbox" id="test-email"> Email</label>
+            <label class="tick"><input type="checkbox" id="test-browser"> Browser</label>
+            <button id="test-btn" class="d-btn">Send test</button>
         </div>
-        <ul id="test-result" class="results" role="status"></ul>
+        <ul id="test-result" role="status"></ul>
     </div>
 
     <div class="card">
@@ -191,7 +227,7 @@
                 <option value="device">Device</option>
                 <option value="variable">Variable</option>
             </select>
-            <select id="entity" aria-label="Which one"><option>Loading…</option></select>
+            <select id="entity" aria-label="Which one"><option>Reading the list…</option></select>
             <select id="cond" aria-label="Condition">
                 <option value="on">turns on</option>
                 <option value="off">turns off</option>
@@ -239,28 +275,28 @@
             <select id="sound" aria-label="Pushover sound"><option value="vibrate">vibrate</option></select>
         </div>
         <div class="row" id="add-channels">
-            <label class="pill"><input type="checkbox" id="add-pushover"> Pushover</label>
-            <label class="pill"><input type="checkbox" id="add-email"> Email</label>
-            <label class="pill"><input type="checkbox" id="add-browser"> Browser</label>
+            <span class="lead">Tell me by</span>
+            <label class="tick"><input type="checkbox" id="add-pushover"> Pushover</label>
+            <label class="tick"><input type="checkbox" id="add-email"> Email</label>
+            <label class="tick"><input type="checkbox" id="add-browser"> Browser</label>
             <input type="email" id="add-to" placeholder="another address (optional)" aria-label="Email this rule to">
-            <button id="add-btn">Add</button>
+            <button id="add-btn" class="d-btn" aria-label="Add this rule">Add</button>
         </div>
-        <div class="hint" id="add-hint" style="margin-top:8px;"></div>
+        <div class="hint" id="add-hint"></div>
     </div>
 
     <div class="card">
         <h2>Your rules</h2>
         <div class="hint" id="rules-msg" role="status" hidden></div>
-        <div id="rules"><div class="hint">Loading…</div></div>
+        <div id="rules"><div class="hint">Waiting for the rules.</div></div>
     </div>
 
     <div class="card">
         <h2>Recent alerts</h2>
-        <ul id="log"><li class="hint">Nothing yet.</li></ul>
+        <ul id="log"><li class="hint">Waiting for the list.</li></ul>
     </div>
 </main>
 
-<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-auth.js"></script>
     <script src="dashboards-ui.js"></script>
 <script src="dashboards-gate.js"></script>
@@ -271,20 +307,28 @@
 // does not exist yet when an earlier block runs, and paintRules() calls
 // I("cross") for every rule.
 const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
-// When something happened (F-199): the weekday alone for six days, then the
-// date as well, and the year when it is not this one. Both arguments are Dates
-// already on the house's clock.
+// When something happened (F-199): the time alone today, the weekday for six
+// days, then the date as well, and the year when it is not this one. Both
+// arguments are Dates already on the house's clock.
 function alertWhen(d, now) {
     const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-    const p = n => String(n).padStart(2, "0");
-    let words = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()];
-    if (Math.round((day(now) - day(d)) / 86400000) >= 6 || d.getFullYear() !== now.getFullYear()) {
-        words += " " + d.getDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug",
-                                             "Sep", "Oct", "Nov", "Dec"][d.getMonth()];
+    const h = d.getHours(), other = d.getFullYear() !== now.getFullYear();
+    const ago = Math.round((day(now) - day(d)) / 86400000);
+    let words = ago ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()] + " " : "";
+    if (ago >= 6 || other) {
+        words += d.getDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug",
+                                      "Sep", "Oct", "Nov", "Dec"][d.getMonth()] + " ";
     }
-    if (d.getFullYear() !== now.getFullYear()) words += " " + d.getFullYear();
-    return words + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+    if (other) words += d.getFullYear() + " ";
+    return words + (h % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + (h < 12 ? "am" : "pm");
 }
+// Why a question failed, to end a line with: the plugin's own words where it
+// gave some, never "HTTP 503".
+function why(e) {
+    if (e.auth) return "the house refused this device's key";
+    return e.sent === false || (e.status && !/^HTTP /.test(e.message)) ? e.message : "the house did not answer";
+}
+const capital = t => { t = String(t || ""); return t.charAt(0).toUpperCase() + t.slice(1); };
 (function () {
     "use strict";
     // 3.47.0: the rules live in the PLUGIN (alertRules / saveAlertRules), which
@@ -309,7 +353,7 @@ function alertWhen(d, now) {
         if (!el) return;
         el.textContent = text || "";
         el.hidden = !text;
-        el.style.color = bad ? "var(--red)" : "";
+        el.style.color = bad ? "var(--bad)" : "";
     }
 
     // ── browser notification permission (the Browser channel only) ──────
@@ -340,18 +384,27 @@ function alertWhen(d, now) {
     }
 
     // ── the plugin's view ────────────────────────────────────────────────
+    // The page says it is out of date after three missed polls (DashUI.liveness).
+    const live = DashUI.liveness({ staleAfterMs: 60000 });
     let _loadFailed = false;
     async function load() {
         try {
             view = await DashUI.message("alertRules", {});
+            live.mark();
             paint();
             // The plugin has answered: a "could not be asked" line from an
             // earlier failure must not stay up over the rules it now shows.
             if (_loadFailed) { _loadFailed = false; say("rules-msg", ""); }
         } catch (e) {
             _loadFailed = true;
-            say("rules-msg", "The plugin could not be asked for the rules (" + e.message + ").", true);
-            if (!view) $("rules").innerHTML = "";
+            say("rules-msg", (view ? "The rules could not be read again: " + why(e) + ". Below is what the plugin last said."
+                : capital(why(e)) + ", so there are no rules to show. This page asks again every 15 seconds."), true);
+            if (!view) {
+                $("rules").innerHTML = "";
+                $("log").innerHTML = '<li class="hint">The list did not arrive.</li>';
+                $("pushover-state").textContent = "Pushover: not known";
+                $("email-state").textContent = "Email: not known";
+            }
         }
     }
 
@@ -364,6 +417,7 @@ function alertWhen(d, now) {
             say(where, okText || "");
             return true;
         } catch (e) {
+            drawn.rules = "";
             if (e.status === 409 && e.body && e.body.reason === "stale") {
                 await load();
                 say(where, e.message, true);
@@ -371,7 +425,7 @@ function alertWhen(d, now) {
                 // Put every control back to what is stored: a tick that was
                 // not saved must not go on showing as though it were.
                 try { paint(); } catch (_) { /* nothing to draw yet */ }
-                say(where, "Not saved: " + e.message, true);
+                say(where, "Not saved: " + why(e) + ".", true);
             }
             return false;
         }
@@ -442,15 +496,15 @@ function alertWhen(d, now) {
         const mig = DashAlerts.migrationRules(legacy);
         if (!view || (view.rules || []).length || !legacy.rules.length) { card.hidden = true; return; }
         card.hidden = false;
-        const n = mig.rules.length;
-        $("migrate-text").textContent = "This browser still holds " + legacy.rules.length
-            + (legacy.rules.length === 1 ? " rule" : " rules")
-            + " from before the plugin kept them, which no longer fire. Move "
-            + (n === 1 ? "it" : "them") + " to the plugin and "
-            + (n === 1 ? "it fires" : "they fire") + " with no page open."
-            + (mig.skipped ? " " + mig.skipped + " could not be read and will be left behind." : "");
+        const n = mig.rules.length, held = legacy.rules.length;
+        $("migrate-text").textContent = "This browser still holds " + held + (held === 1 ? " rule" : " rules")
+            + " from before the plugin kept them, which no longer " + (held === 1 ? "fires. " : "fire. ")
+            + (!n ? (held === 1 ? "It" : "They") + " could not be read, so there is nothing to move."
+                : "Move " + (n === 1 ? "it" : "them") + " to the plugin and "
+                    + (n === 1 ? "it fires" : "they fire") + " with no page open."
+                    + (mig.skipped ? " " + mig.skipped + " could not be read and will be left behind." : ""));
         $("migrate-btn").textContent = "Move " + (n === 1 ? "this rule" : "these " + n + " rules") + " to the plugin";
-        $("migrate-btn").disabled = !n;
+        $("migrate-btn").hidden = !n;
     }
     $("migrate-btn").onclick = async () => {
         const legacy = DashAlerts.loadLegacy();
@@ -466,7 +520,7 @@ function alertWhen(d, now) {
             say("rules-msg", "Moved " + mig.rules.length + (mig.rules.length === 1 ? " rule" : " rules")
                 + " to the plugin. Check which way each one tells you, below.");
         } catch (e) {
-            say("migrate-msg", "Nothing was moved: " + e.message, true);
+            say("migrate-msg", "Nothing was moved: " + why(e) + ".", true);
             $("migrate-btn").disabled = false;
             if (e.status === 409) load();
         }
@@ -514,12 +568,12 @@ function alertWhen(d, now) {
                 }
             });
         } catch (e) {
-            lines.push(["Test", "not sent: " + e.message, false]);
+            lines.push(["Test", "not sent: " + why(e), false]);
         } finally {
             $("test-btn").disabled = false;
         }
         out.innerHTML = lines.map(([k, v, ok]) =>
-            `<li><span class="badge ${ok ? "ok" : "bad"}">${ok ? "ok" : "no"}</span> ${esc(k)}: ${esc(v)}</li>`).join("");
+            `<li><span class="dot ${ok ? "good" : "bad"}" aria-hidden="true"></span>${esc(k)}: ${esc(v)}</li>`).join("");
     };
 
     // ── pickers (Indigo's REST API) ──────────────────────────────────────
@@ -549,7 +603,7 @@ function alertWhen(d, now) {
             .sort((a, b) => (b === "sensorValue") - (a === "sensorValue") || a.localeCompare(b));
         const old = unsure.has(id);
         sel.innerHTML = keys.map(k => `<option value="${esc(k)}">${esc(k)}${old ? "" : ` (now ${esc(asNumber(states[k]))})`}</option>`).join("")
-            || "<option value=''>no number readings</option>";
+            || "<option value=''>No number readings</option>";
         if (keep && keys.includes(keep)) sel.value = keep;
     }
     // The device list is read once, when the page opens, so a page left open
@@ -595,7 +649,7 @@ function alertWhen(d, now) {
         const list = kind === "device" ? devices : variables;
         $("entity").innerHTML = list.map(x =>
             `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")
-            || "<option value=''>none found</option>";
+            || "<option value=''>None found</option>";
         // A variable has no on or off: changes, or above / below a limit.
         Array.from($("cond").options || []).forEach(o => {
             if (o.value === "on" || o.value === "off") o.disabled = kind === "variable";
@@ -616,7 +670,7 @@ function alertWhen(d, now) {
                 .sort((a, b) => String(a.name).localeCompare(String(b.name)));
             paintEntityPicker();
         } catch (e) {
-            $("entity").innerHTML = "<option value=''>connection failed</option>";
+            $("entity").innerHTML = "<option value=''>No answer</option>";
         }
     }
     loadEntities();
@@ -673,23 +727,34 @@ function alertWhen(d, now) {
     };
 
     // ── the rule list ────────────────────────────────────────────────────
+    // A list is drawn again only when it says something new, and the button
+    // the keyboard was on is found again after (F-203).
+    const drawn = {};
+    function same(list, what) {
+        const t = JSON.stringify(what);
+        if (drawn[list] === t) return true;
+        drawn[list] = t;
+        return false;
+    }
     function paintRules() {
         const box = $("rules");
         const rules = (view && view.rules) || [];
-        if (!rules.length) { box.innerHTML = '<div class="hint">No rules yet — add one above.</div>'; return; }
+        if (same("rules", rules)) return;
+        const at = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.at : "";
+        if (!rules.length) { box.innerHTML = '<div class="hint">No rules yet. Add one above.</div>'; return; }
         box.innerHTML = "";
         rules.forEach((r, i) => {
             const row = document.createElement("div");
             row.className = "rule";
-            const gone = r.target === "missing";
-            const where = gone ? "deleted in Indigo" : (r.target === "disabled" ? "disabled in Indigo" : "now " + (r.now || "—"));
+            const gone = r.target === "missing", on = r.enabled !== false;
+            const where = gone ? "deleted in Indigo" : (r.target === "disabled" ? "disabled in Indigo" : r.now ? "now " + r.now : "nothing to read just now");
             const to = r.email ? " · to " + r.email : "";
             const seen = DashAlerts.episodeText(r);
             row.innerHTML = `<div class="name"><b>${esc(r.name)}</b>
-                <span>${esc(r.kind)} · ${esc(DashAlerts.ruleSummary(r))} · <span class="now${gone ? " gone" : ""}">${esc(where)}</span>${esc(to)}</span>
-                ${seen ? `<span class="seen">${esc(seen)}</span>` : ""}
-                <span class="chans">${CHANNELS.map(c =>
-                    `<label><input type="checkbox" data-ch="${c}"${(r.channels || []).indexOf(c) >= 0 ? " checked" : ""}> ${LABEL[c]}</label>`).join("")}</span></div>`;
+                <span>${esc(capital(r.kind))} · ${esc(DashAlerts.ruleSummary(r))} · <span class="now${gone ? " gone" : ""}">${esc(where)}</span>${esc(to)}</span>
+                ${seen ? `<span class="seen">${esc(capital(seen))}</span>` : ""}
+                <span class="chans" role="group" aria-label="How this rule tells you">${CHANNELS.map(c =>
+                    `<label class="tick"><input type="checkbox" data-at="${i}${c}" data-ch="${c}"${(r.channels || []).indexOf(c) >= 0 ? " checked" : ""}> ${LABEL[c]}</label>`).join("")}</span></div>`;
             row.querySelectorAll("input[data-ch]").forEach(cb => {
                 cb.onchange = () => {
                     const list = rulesForSave(view.rules);
@@ -700,20 +765,23 @@ function alertWhen(d, now) {
                 };
             });
             const badge = document.createElement("span");
-            badge.className = "badge " + (gone ? "bad" : (r.enabled !== false ? "ok" : "off"));
-            badge.textContent = gone ? "target gone" : (r.enabled !== false ? "on" : "paused");
+            badge.className = "badge" + (gone ? " bad" : on ? " on" : "");
+            badge.textContent = gone ? "Nothing to watch" : on ? "On" : "Paused";
             const toggle = document.createElement("button");
-            toggle.className = "quiet";
-            toggle.textContent = r.enabled !== false ? "pause" : "resume";
+            toggle.className = "d-btn";
+            toggle.dataset.at = i + "pause";
+            toggle.textContent = on ? "Pause" : "Resume";
+            toggle.setAttribute("aria-label", toggle.textContent + " the rule for " + r.name);
             toggle.onclick = () => {
                 const list = rulesForSave(view.rules);
                 list[i].enabled = !list[i].enabled;
                 save({ rules: list });
             };
             const del = document.createElement("button");
-            del.className = "quiet"; del.innerHTML = I("cross");
+            del.className = "d-btn x"; del.innerHTML = I("cross");
             del.setAttribute("aria-label", "Delete the rule for " + r.name);
             del.onclick = () => {
+                if (!confirm(`Delete the rule for ${r.name}? It would have to be written again.`)) return;
                 const list = rulesForSave(view.rules);
                 list.splice(i, 1);
                 save({ rules: list }, "Removed.");
@@ -721,37 +789,39 @@ function alertWhen(d, now) {
             row.appendChild(badge); row.appendChild(toggle); row.appendChild(del);
             box.appendChild(row);
         });
+        const back = at && box.querySelector(`[data-at="${at}"]`);
+        if (back) back.focus({ preventScroll: true });
     }
 
     // ── recent alerts (the plugin's list) ────────────────────────────────
     function paintLog() {
         const log = $("log");
         const rows = (view && view.firings) || [];
+        const house = ms => DashUI.houseDate ? DashUI.houseDate(ms) : new Date(ms);
+        const now = house(Date.now());
+        if (same("log", [rows, now.toDateString()])) return;
         if (!rows.length) { log.innerHTML = '<li class="hint">Nothing yet.</li>'; return; }
         log.innerHTML = "";
         rows.forEach(f => {
             const li = document.createElement("li");
-            const t = document.createElement("time");
-            const house = ms => DashUI.houseDate ? DashUI.houseDate(ms) : new Date(ms);
-            t.textContent = alertWhen(house(f.t * 1000), house(Date.now()));
-            li.appendChild(t);
-            li.appendChild(document.createTextNode(f.text));
+            const add = (tag, name, words) => {
+                const n = document.createElement(tag);
+                n.className = name;
+                n.textContent = words;
+                li.appendChild(n);
+                return n;
+            };
+            const when = alertWhen(house(f.t * 1000), now);
+            add("time", "", when);
+            add("span", "what", f.text);
+            const how = DashAlerts.firingOutcome(f);
+            if (how) add("span", "how", capital(how));
             // 3.96.0: an alert on a camera opens its recording at that moment
             const watch = DashAlerts.recordingPath && DashAlerts.recordingPath(f.link);
             if (watch) {
-                const a = document.createElement("a");
-                a.className = "watch";
+                const a = add("a", "watch", "Watch the recording");
                 a.href = watch;
-                a.textContent = "Watch the recording";
-                li.appendChild(document.createTextNode(" "));
-                li.appendChild(a);
-            }
-            const how = DashAlerts.firingOutcome(f);
-            if (how) {
-                const s = document.createElement("span");
-                s.className = "how";
-                s.textContent = how;
-                li.appendChild(s);
+                a.setAttribute("aria-label", "Watch the recording: " + f.text + ", " + when);
             }
             log.appendChild(li);
         });
@@ -776,14 +846,10 @@ function alertWhen(d, now) {
     const esc = t => DashUI.esc(t);   // v3.25.0: escapes quotes too
 
     function shortTime(s) {
-        if (!s) return "";
-        const m = String(s).match(/^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)/);
-        if (!m) return String(s);
-        const d = new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}`);
-        const today = DashUI.houseDate ? DashUI.houseDate(Date.now()) : new Date();
-        const sameDay = d.getFullYear() === today.getFullYear()
-            && d.getMonth() === today.getMonth() && d.getDate() === today.getDate();
-        return sameDay ? m[4] : alertWhen(d, today);
+        const m = String(s || "").match(/^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)/);
+        if (!m) return String(s || "");
+        return alertWhen(new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}`),
+                         DashUI.houseDate ? DashUI.houseDate(Date.now()) : new Date());
     }
 
     function render(data) {
@@ -804,7 +870,7 @@ function alertWhen(d, now) {
         const bits = [];
         if (e) bits.push(e + (e === 1 ? " error" : " errors"));
         if (w) bits.push(w + (w === 1 ? " warning" : " warnings"));
-        meta.textContent = (bits.join(" · ") || "all quiet")
+        meta.textContent = (bits.join(" · ") || "Nothing new")
             + (feed.generatedLocal ? " · checked " + shortTime(feed.generatedLocal) : "");
 
         body.innerHTML = rows.map(r => {
@@ -817,20 +883,16 @@ function alertWhen(d, now) {
             // computes; painting them red as well would put back the noise
             // those rules exist to remove.
             const settled = r.muted || r.recovered || r.explained;
-            const colour = settled ? "var(--text-secondary)"
-                : (r.level === "error" ? "var(--red)" : "var(--warn)");
-            const count = r.count > 1 ? ` <span class="pill">x${esc(r.count)}</span>` : "";
+            const error = r.level === "error";
+            const count = r.count > 1 ? ` · ${esc(r.count)} times` : "";
             const label = r.muted ? "muted"
                 : r.recovered ? "answered"
                 : r.explained ? "explained" : "";
-            const pill = label ? ` <span class="pill">${esc(label)}</span>` : "";
+            const pill = label ? ` · <span>${esc(label)}</span>` : "";
             const why  = (r.explained && r.reason) ? ` · ${esc(r.reason)}` : "";
-            return `<div style="display:flex;gap:9px;padding:7px 0;border-top:1px solid var(--border);">
-                <span aria-hidden="true" style="color:${colour};line-height:1.35;">●</span>
-                <div style="min-width:0;flex:1;">
-                    <div style="font-size:14px;word-break:break-word;">${esc(r.message)}</div>
-                    <div class="hint" style="margin-top:2px;">${esc(r.source)}${count}${pill}${why}
-                        · last ${esc(shortTime(r.last))}</div>
+            return `<div class="err"><span class="dot${settled ? "" : error ? " bad" : " warn"}" aria-hidden="true"></span>
+                <div>${esc(r.message)}
+                    <div class="hint">${esc(r.source)} · ${error ? "error" : "warning"}${count}${pill}${why} · last ${esc(shortTime(r.last))}</div>
                 </div></div>`;
         }).join("");
     }
@@ -844,14 +906,14 @@ function alertWhen(d, now) {
             render(await DashUI.message("logErrors"));   // v3.28.0
         } catch (err) {
             const meta = $("logwatch-meta");
-            if (meta) meta.textContent = "Log watch unavailable (" + err.message + ")";
+            if (meta) meta.textContent = "The log could not be checked: " + why(err) + "."
+                + ($("logwatch-rows").innerHTML ? " Below is what it last said." : "");
         }
     }
 
     DashUI.poll(load, POLL_MS);   // v3.28.0: pauses in a hidden tab, never stacks
 })();
 </script>
-<script src="dashboards-icons.js"></script>
 <script src="a11y.js"></script>
 <script src="standalone-nav.js"></script>
 </body>

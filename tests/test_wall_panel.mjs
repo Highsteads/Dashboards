@@ -64,7 +64,7 @@ function load({ store = storage(), topbar = true, file = "room.html", secure = t
         readyState: "complete", documentElement: html, body, hidden: false, activeElement: null,
         createElement: t => new El(t), createTextNode: t => ({ textContent: t, parentNode: null, children: [] }),
         getElementById: id => all().find(n => n.id === id) || null,
-        querySelector: sel => (sel === "body > header.topbar" && topbar ? {} : null),
+        querySelector: sel => (sel === "body > header.topbar, body > .dash-nav" && topbar ? {} : null),
         querySelectorAll: () => [],
         addEventListener(t, f) { (docListeners[t] ||= []).push(f); }, removeEventListener() {},
         fire(t) { (docListeners[t] || []).forEach(f => f({})); },

@@ -1,39 +1,43 @@
 ---
-title: Wi-Fi AP
+title: Access point
 parent: Every page
 nav_order: 21
 ---
 
-# Wi-Fi AP — `wifi-ap.html?id=N`
+# Access point — `wifi-ap.html?id=N`
 
-![The Wi-Fi AP page](../screenshots/wifi-ap-detail.png)
+![The page for one access point as it was before 3.109.0](../screenshots/wifi-ap-detail.png)
 
-The drill-down from the Wi-Fi page. Which AP it shows comes from the query string, and the id is the
-Indigo device id of the AP. Reached by tapping the chevron on an AP card.
+*The picture shows the layout before 3.109.0.*
+
+One access point, with everything on it. Press its card on the [Wi-Fi page](wifi.md) to come here. The title is
+the access point's own name, and the small link above it goes back to Wi-Fi. The number at the end of the address
+is the access point's device id in Indigo.
 
 ## Down the page
 
-**Summary strip.** Online status, client count, model, uptime, and worst band utilisation.
+**At the top.** Whether it is online, how many devices are on it, its model, how long it has been up, and how
+busy its busiest channel is.
 
-**Connected devices.** Every client on this AP: name, a band badge, satisfaction score and signal.
-This is the list that answers "why is that plug unhappy" — a client at −67 dBm on 2.4 GHz is on the
-wrong AP or behind too many walls.
+**Connected devices.** Every device on this access point: its name, the band it is on, its score and its signal.
+This is the list to look at when one plug or lamp keeps dropping out. A device at −67 dBm on 2.4 GHz is on the
+wrong access point or behind too many walls.
 
-**Config audit.** The findings for this AP as amber pills, the same ones summarised on the Wi-Fi
-page.
+**Settings.** The settings worth a look on this access point, the same ones as on the Wi-Fi
+page, or "Checked, nothing to change".
 
-**One card per band.** A utilisation bar, then channel, width, client count, satisfaction, transmit
-power, and whether min-RSSI is enabled. Bands the AP does not have are simply absent.
+**One card per band.** A bar for how busy it is, then the channel, width, number of devices, score, transmit
+power, and on 2.4 GHz whether it turns weak signals away. A band the access point does not have is left out.
 
-**Hardware & uplink.** Firmware version and whether an update is waiting, CPU, memory, load,
-throughput, uplink speed, what it is uplinked to and on which port, and the co-channel neighbour
-count.
+**Hardware and link.** The firmware and whether an update is waiting, the processor, memory and load,
+how much is passing through it, the speed of its link, what it is connected to and on which port, and how many
+neighbours share its 2.4 GHz channel.
 
-**Identity & status.** Name, model, address, Indigo device id, uplink type, online flag, whether it
-has rebooted, uptime, last communication and last change.
+**Name and status.** Its name, model, address and device id in Indigo, whether it is wired, whether it is
+online, whether it has restarted, how long it has been up, and when it was last heard from and last changed.
 
-**All states.** Every state on the underlying Indigo device, raw. The escape hatch for anything the
-cards above do not show.
+**Every reading, by the plugin's own names.** Everything that Indigo holds for this device, for anything the
+cards above do not show. Under it, **Show it as raw JSON** gives the same for a program to read.
 
 ## Where the data comes from
 
@@ -41,7 +45,7 @@ One Indigo device, published by the UniFiHealth plugin, read through `/v2/api`.
 
 ## Refresh
 
-Every second.
+Every 3 seconds.
 
 ## What you can do here
 
@@ -49,9 +53,8 @@ Read, and go back to the Wi-Fi page. No controls.
 
 ## Worth knowing
 
-- "Uplink to" naming the switch and port is the useful bit when an AP goes slow. An underspeed
-  uplink shows here before it shows anywhere else.
-- The "All states" card is worth scrolling to when the plugin gains a state the page has not been
-  taught to render yet — nothing goes missing, it lands there instead.
+- **Connected to**, which names the switch and the port, is the row to look at when an access point goes slow. A
+  link that runs slower than it could shows here before it shows anywhere else.
+- When a newer version of the plugin has a reading that this page has no place for, it is in **Every reading**.
 - A UniFi router counts as an access point for this page, which is why it appears alongside the
   others.

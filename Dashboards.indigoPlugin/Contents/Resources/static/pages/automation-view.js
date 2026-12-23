@@ -6,7 +6,8 @@
  *              the tests drive the same code the page runs.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        15-12-2026
- * Version:     1.3 (review 16-12-2026: a next run already past says so; a press that
+ * Version:     1.4 (F-180: a moment stored as a bare number is said as a time)
+ *              1.3 (review 16-12-2026: a next run already past says so; a press that
  *              never left this device says why; the time of a press on the house's clock)
  *              1.2 (3.103.0: the words for the Run now and Switch buttons)
  *              1.1 (the review: midnight tonight, the year 1 is no time)
@@ -107,6 +108,24 @@
     return { text: v + (row.cut ? '…' : ''), empty: false, cut: Boolean(row.cut) };
   }
 
+  /* A moment a script stored as seconds since 1970 (F-180): its milliseconds,
+     else null. An id is a whole number of the same length, so a whole number
+     counts only in a variable named for a time, and either only within two
+     years behind now and one ahead. */
+  function storedTime(row, nowMs) {
+    var m = /^\d{10}(\.\d+)?$/.exec(String(row && row.value != null ? row.value : ''));
+    if (!m || (!m[1] && !/time|stamp|epoch/i.test(String(row.name)))) return null;
+    var ms = Number(m[0]) * 1000, year = 365 * 86400000;
+    return ms > nowMs - 2 * year && ms < nowMs + year ? ms : null;
+  }
+
+  /* "yesterday at 9:21pm". at is a moment on the house's clock, its date and
+     its minute of the day as DashUI.serverNow gives them; today a date. */
+  function momentWords(at, today) {
+    var two = function (n) { return (n < 10 ? '0' : '') + n; };
+    return nextWordsRaw(at.ymd + 'T' + two(Math.floor(at.min / 60)) + ':' + two(at.min % 60), today);
+  }
+
   /* "82 variables", "1 trigger", "3 of 32 schedules". */
   function countWords(shown, total, kind) {
     var one = kind.slice(0, -1);
@@ -169,6 +188,7 @@
 
   var API = { KINDS: KINDS, matches: matches, filter: filter, groups: groups,
               nextWords: nextWords, valueWords: valueWords, countWords: countWords,
+              storedTime: storedTime, momentWords: momentWords,
               askWords: askWords, doneWords: doneWords, clockWords: clockWords,
               minuteWords: minuteWords, notSent: notSent };
   root.AutomationView = API;

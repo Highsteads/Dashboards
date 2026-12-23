@@ -16,6 +16,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { houseContext, homeView } from "./lib/home.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -44,33 +45,28 @@ async function section(fn) {
     try { await fn(); } catch (e) { check("block ran", false, e && e.message); }
 }
 
-// ── [59] [60] the hub's Doors & Windows card ────────────────────────────────
-console.log("\n[59] [60] hub Doors & Windows: no false all-clear, and rooms.json is retried");
+// ── [59] [60] the hub's doors and windows ──────────────────────────────────
+// The card left Home (3.109.0); the sentence says it, and its rules are tried
+// in test_home_view.mjs. What stays here: rooms.json is retried.
+console.log("\n[59] [60] hub: rooms.json is retried, and a failed list is said");
 await section(async () => {
     const src = code("index.html");
-    const host = { innerHTML: "" };
-    let fetches = 0, fetchOk = false;
+    let fetches = 0, fetchOk = false, redraws = 0;
     const ctx = {
-        console, Date, JSON, Math, Set, Object, String,
-        document: { getElementById: id => (id === "alerts-strip" ? host : null) },
-        DashIcons: { svg: n => `<svg data-n="${n}"></svg>` },
-        DashAction: { truthy: v => v === true },
-        escapeAttr: esc, relTime: () => "5m ago",
+        console, Date, JSON, renderAll: () => { redraws++; }, DashUI: { giveUp: () => undefined },
         fetch: async () => { fetches++; if (!fetchOk) throw new Error("offline");
                              return { ok: true, json: async () => ({ rooms: { Hall: { windows: [1, 2] } } }) }; },
     };
     vm.createContext(ctx);
     vm.runInContext("let ROOMS = null;\n" + (src.match(/let _roomsAt = 0, _roomsFails = 0;/) || [""])[0] + "\n"
-        + extractFn(src, "loadRooms") + "\n" + extractFn(src, "maybeRetryRooms") + "\n"
-        + extractFn(src, "favNotLive") + "\n" + extractFn(src, "contactsNote") + "\n" + extractFn(src, "renderAlertsCard")
-        + "\nglobalThis.__h = { loadRooms, maybeRetryRooms, renderAlertsCard, rooms: () => ROOMS, setRooms: r => { ROOMS = r; } };", ctx);
+        + extractFn(src, "loadRooms") + "\n" + extractFn(src, "maybeRetryRooms")
+        + "\nglobalThis.__h = { loadRooms, maybeRetryRooms, rooms: () => ROOMS, fails: () => _roomsFails };", ctx);
     const H = ctx.__h;
     await H.loadRooms();
-    H.renderAlertsCard([]);
-    check("one failed read still says Loading", /Loading/.test(host.innerHTML));
+    check("one failed read is not yet called a failure", H.fails() === 1);
     await H.loadRooms();
-    H.renderAlertsCard([]);
-    check("repeated failures say the room list could not be read", /Could not read the room list/.test(host.innerHTML), host.innerHTML);
+    check("repeated failures say the room list could not be read",
+          H.fails() >= 2 && /_roomsFails >= 2 \?[^\n]*Could not read the room list/.test(src));
     const before = fetches;
     H.maybeRetryRooms();
     check("the poll does not retry inside 30 s", fetches === before);
@@ -79,77 +75,40 @@ await section(async () => {
     ctx.Date = { now: () => realNow() + 31000 };
     H.maybeRetryRooms();
     await tick();
-    ctx.Date = Date;
-    check("the poll retries after 30 s and the list arrives", fetches === before + 1 && H.rooms() && H.rooms().rooms.Hall);
-
-    H.renderAlertsCard([{ id: 1, name: "Door", enabled: true, onState: null, errorState: "offline" },
-                        { id: 2, name: "Window", enabled: false, onState: false }]);
-    check("no readable contact: no green tick and no 'All 0 closed'",
-          !/data-n="check"/.test(host.innerHTML) && !/All 0 closed/.test(host.innerHTML) && /can report/.test(host.innerHTML), host.innerHTML);
-    H.setRooms({ rooms: { Hall: { windows: [] } } });
-    H.renderAlertsCard([]);
-    check("no contacts set up says so, without a tick", /No door or window sensors set up/.test(host.innerHTML) && !/data-n="check"/.test(host.innerHTML));
-    H.setRooms({ rooms: { Hall: { windows: [1, 2] } } });
-    H.renderAlertsCard([{ id: 1, name: "Door", enabled: true, onState: false }, { id: 2, name: "W", enabled: true, onState: null, errorState: "x" }]);
-    // 3.74.0: the sensor left out of the count has a line of its own, in words.
-    check("a real count keeps the green line", /data-n="check"/.test(host.innerHTML) && /All 1 closed</.test(host.innerHTML)
-          && /1 sensor cannot be read\. Not counted above\./.test(host.innerHTML), host.innerHTML);
+    check("the poll retries after 30 s, the list arrives and the page is drawn again",
+          fetches === before + 1 && H.rooms() && H.rooms().rooms.Hall && redraws === 1);
 });
 
 // ── [61] disabled devices on the hub ───────────────────────────────────────
 console.log("\n[61] hub: a disabled device is not read as current");
 await section(async () => {
-    const src = code("index.html");
-    const favHost = { innerHTML: "", style: {} }, pulse = { innerHTML: "" };
-    const ctx = {
-        console, Date, JSON, Math, Map, Set, Object, String, Number,
-        document: { getElementById: id => (id === "favourites" ? favHost : id === "pulse-row" ? pulse : null),
-                    querySelectorAll: () => [] },
-        window: { INDIGO_CONFIG: { favourites: [] } },
-        escapeAttr: esc, DashAction: { repaint() {}, truthy: v => v === true },
-        DashIcons: { has: () => false, svg: n => `<svg data-n="${n}"></svg>` },
-        fireHeaterChip: () => null, savingSessionChip: () => null, _sigen: () => null,
-        renderAttention() {}, ROOMS: null,
-    };
-    vm.createContext(ctx);
-    vm.runInContext((src.match(/const asBool = [^\n]+\n/) || [""])[0] + "let DEVCOUNTS = null;\n"
-        + extractFn(src, "spokenWhen") + "\n" + extractFn(src, "hidePinnedNavCards") + "\n" + extractFn(src, "favNotLive") + "\n" + extractFn(src, "renderFavouritesCard") + "\n" + extractFn(src, "renderHousePulse")
-        + "\nglobalThis.__h = { renderFavouritesCard, renderHousePulse };", ctx);
-    ctx.window.INDIGO_CONFIG.favourites = [{ type: "device", id: 5, state: "voltage", label: "Mains", warnBelow: 230 }];
-    ctx.__h.renderFavouritesCard([{ id: 5, name: "Meter", enabled: false, states: { voltage: 241.3 } }]);
-    check("a disabled reading favourite says Disabled, not its old value",
-          /Disabled/.test(favHost.innerHTML) && !/241\.3/.test(favHost.innerHTML), favHost.innerHTML);
-    ctx.__h.renderFavouritesCard([{ id: 5, name: "Meter", enabled: true, states: { voltage: 241.3 } }]);
-    check("an enabled one still shows its value", /241\.3/.test(favHost.innerHTML));
-    ctx.__h.renderHousePulse([
+    const h = houseContext(Date.now(), { favourites: [{ type: "device", id: 5, state: "voltage", label: "Mains", warnBelow: 230 }] });
+    const draw = enabled => { h.ctx.__D = [{ id: 5, name: "Meter", enabled, states: { voltage: 241.3 } }];
+                              h.run("renderFavouritesCard(__D)"); return h.el("favourites").innerHTML; };
+    let out = draw(false);
+    check("a disabled reading favourite says Disabled, not its old value", /Disabled/.test(out) && !/241\.3/.test(out), out);
+    out = draw(true);
+    check("an enabled one still shows its value", /241\.3/.test(out));
+    const H = homeView();
+    const who = H.peopleAt([
         { id: 1, name: "Presence - Alex", deviceTypeId: "unifiClient", enabled: false, states: { presence: "home" } },
         { id: 2, name: "Presence - Sam", deviceTypeId: "unifiClient", enabled: true, states: { presence: "away" } },
-        { id: 3, name: "Zone", enabled: false, states: { hvacHeaterIsOn: true } },
-        { id: 4, name: "Zone 2", enabled: true, states: { hvacHeaterIsOn: "true" } },
     ]);
-    check("a disabled presence device is not a chip", !/Alex/.test(pulse.innerHTML) && /Sam · Away/.test(pulse.innerHTML), pulse.innerHTML);
-    check("a disabled zone does not count as heating", /pc-num">1<\/span> zone heating/.test(pulse.innerHTML), pulse.innerHTML);
+    check("a disabled presence device is left out of who is at home",
+          who.home.length === 0 && who.away.join() === "Sam", JSON.stringify(who));
+    const zones = H.heatingZones([{ id: 3, name: "Zone", enabled: false, states: {} }, { id: 4, name: "Zone 2", enabled: true, states: {} }],
+                                 { rooms: { A: { radiators: [3, 4] } } });
+    check("a disabled zone does not count as heating", zones.map(z => z.id).join() === "4");
 });
 
-// ── [64] pressure tendency over three hours ────────────────────────────────
-console.log("\n[64] hub pressure trend compares with the sample nearest 3 h old");
+// ── [64] pressure tendency ─────────────────────────────────────────────────
+// Home's weather card is small now and shows no pressure or trend (3.109.0);
+// the Weather page has the pressure. Nothing may go on collecting a history
+// that nothing reads.
+console.log("\n[64] hub: no pressure history is kept for a trend no longer shown");
 await section(async () => {
-    const src = code("index.html");
-    let NOW = 1_800_000_000_000;
-    const store = {};
-    const ctx = { Date: { now: () => NOW }, JSON, Math, Array, isFinite,
-                  localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } } };
-    vm.createContext(ctx);
-    vm.runInContext(extractFn(src, "_trackPressure") + "\nglobalThis.__t = _trackPressure;", ctx);
-    const H = 3600 * 1000;
-    // Six hours ago it was 1000 hPa, three hours ago 1010.5, now 1010.8: the
-    // 3 h tendency is steady; comparing with the 6 h sample says "rising".
-    store["dashboards-pressure-history"] = JSON.stringify([
-        { t: NOW - 5.9 * H, p: 1000 }, { t: NOW - 3 * H, p: 1010.5 }, { t: NOW - 2 * H, p: 1010.6 }]);
-    const r = ctx.__t(1010.8);
-    check("the 3 h sample decides the arrow, not a 6 h one", r && r.word === "steady", JSON.stringify(r));
-    store["dashboards-pressure-history"] = JSON.stringify([{ t: NOW - 2.2 * H, p: 1000 }]);
-    check("no sample in the 2.5-3.5 h window: no arrow yet", ctx.__t(1003) === null);
+    const src = code("index.html") + "\n" + code("home-view.js");
+    check("Home keeps no pressure history", !/dashboards-pressure-history|_trackPressure/.test(src));
 });
 
 // ── [62] room All On / All Off report failures ─────────────────────────────
@@ -157,18 +116,19 @@ console.log("\n[62] room All On / All Off: a failed device is counted and said")
 await section(async () => {
     const src = code("room.html");
     const notes = [];
-    const btn = { classList: { set: new Set(), add(c) { this.set.add(c); }, remove(c) { this.set.delete(c); } } };
+    const btn = { getAttribute: () => "room:tv", querySelector: () => null, classList: { set: new Set(), add(c) { this.set.add(c); }, remove(c) { this.set.delete(c); } } };
     let seenBusy = false;
     const ctx = {
         console, Promise, Set, Array, window: {},
-        document: { querySelector: sel => (/room:tv/.test(sel) ? btn : null) },
+        document: { querySelectorAll: () => [btn], querySelector: () => null, addEventListener() {} },
         DashAction: { note: (k, ph, t) => notes.push([k, ph, t]) },
         indigo: { turnOn: async id => { seenBusy = btn.classList.set.has("busy"); if (id === 2) throw new Error("timeout"); } },
         TV_IDS: new Set([1, 2, 3]),
     };
+    ctx.window = ctx; ctx.setTimeout = f => { f(); return 0; };
     vm.createContext(ctx);
-    vm.runInContext("const SECTION_BUSY = new Set();\n" + extractFn(src, "sendToAll") + "\n" + extractFn(src, "toggleTv")
-        + "\nglobalThis.__r = { toggleTv, SECTION_BUSY };", ctx);
+    vm.runInContext(read("dashboards-controls.js"), ctx);          // the shared press marks the button
+    vm.runInContext(extractFn(src, "sendToAll") + "\n" + extractFn(src, "toggleTv") + "\nglobalThis.__r = { toggleTv };", ctx);
     await ctx.__r.toggleTv();
     checkEq("one of three failing is noted on the section button", notes, [["room:tv", "error", "1 of 3 failed"]]);
     check("the button is busy while the commands are in flight, and not after", seenBusy && !btn.classList.set.has("busy"));
@@ -176,6 +136,17 @@ await section(async () => {
     notes.length = 0;
     await ctx.__r.toggleTv();
     checkEq("all failing says no response", notes, [["room:tv", "error", "Failed — no response"]]);
+    // All Off, and one lamp stays on: it used to be red for a moment and then say nothing.
+    const lamps = { 1: true, 2: true, 3: true }, clock = [];
+    Object.assign(ctx, { setTimeout: f => { clock.push(f); return 0; }, LIGHT_IDS: new Set([1, 2, 3]), MAIN_LIGHT_IDS: new Set(), OPEN_LOOP_IDS: new Set(),
+        indigo: { turnOff: async id => { if (id !== 2) lamps[id] = false; }, getDevice: async id => ({ id, onState: lamps[id] }) },
+        decides: d => !!d, DashAction: { note: (k, ph, t) => notes.push([k, ph, t]), truthy: v => v === true } });
+    ctx.__lastDevices = [1, 2, 3].map(id => ({ id, onState: true }));
+    notes.length = 0;
+    const off = vm.runInContext(extractFn(src, "toggleLights") + "\ntoggleLights()", ctx);
+    for (let i = 0; i < 60; i++) { for (let j = 0; j < 20; j++) await null; const f = clock.shift(); if (f) f(); }
+    await off;
+    checkEq("All Off, and one that stays on is said", notes, [["room:lights", "timeout", "2 of 3 went off"]]);
     check("no inner .catch swallows a rejection any more", !/indigo\[fn\]\(id\)\.catch\(/.test(src));
     check("both section buttons carry an action key", /data-dsh-act-key="room:lights"/.test(src) && /data-dsh-act-key="room:tv"/.test(src));
 });
@@ -189,16 +160,17 @@ await section(async () => {
         setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
         document: { getElementById: () => null, createElement: () => ({ style: {} }), head: { appendChild() {} }, querySelectorAll: () => [] },
         DashUI: { esc, ago: () => "5m", deg }, DashIcons: { svg: () => "" },
-        escapeHtml: esc, prettyLightName: s => s, prettyMotionName: s => s,
+        escapeHtml: esc, prettyLightName: s => s, prettyMotionName: s => s, infoMark: () => "i",
         fireSubtitle: () => null, lightSupportsColour: () => false, colorSwatchCss: () => "",
         COLOUR_PRESETS: {}, I: () => "", formatWhen: () => "5m ago", _motionWording: () => ({ on: "Motion", off: "Clear" }),
+        _lastUpdate: 0,
     };
     box.window = box;
     vm.createContext(box);
     vm.runInContext(read("dashboards-action.js"), box);
     vm.runInContext(read("dashboards-controls.js"), box);
-    vm.runInContext(["renderLight", "tileAge", "renderMotion", "focusSelector"].map(n => extractFn(src, n)).join("\n")
-        + "\nglobalThis.__R = { renderLight, renderMotion, focusSelector };", box);
+    vm.runInContext(["renderLight", "tileAge", "renderMotion"].map(n => extractFn(src, n)).join("\n")
+        + "\nglobalThis.__R = { renderLight, renderMotion };", box);
     const R = box.__R;
     const h = R.renderLight({ id: 3, name: "Hall <Lamp>", class: "Dimmer", enabled: true, onState: true, brightness: 40, states: {} });
     check("the switch is named after the device", /type="checkbox"[^>]*aria-label="Hall &lt;Lamp&gt;"/.test(h), h);
@@ -206,14 +178,6 @@ await section(async () => {
     check("the details button names its device", /aria-label="Details for Hall &lt;Lamp&gt;"/.test(h));
     const m = R.renderMotion({ id: 4, name: "Landing", onState: false, enabled: true, states: {} });
     check("so do the sensor tiles' details buttons", /aria-label="Details for Landing"/.test(m) && !/aria-label="Details"/.test(src));
-    const fake = (tag, attrs, cls, type) => ({ tagName: tag, type, classList: cls ? [cls] : [], getAttribute: a => (a in attrs ? attrs[a] : null) });
-    checkEq("a checkbox is found again by its device id", R.focusSelector(fake("INPUT", { "data-id": "3" }, null, "checkbox")), 'input[type="checkbox"][data-id="3"]');
-    checkEq("and a slider apart from it", R.focusSelector(fake("INPUT", { "data-id": "3" }, "brightness", "range")), 'input.brightness[type="range"][data-id="3"]');
-    checkEq("a details button by its device", R.focusSelector(fake("BUTTON", { "data-details-id": "4" }, "info-btn")), 'button.info-btn[data-details-id="4"]');
-    const body = strip(extractFn(src, "render"));
-    check("render saves the focused control before replacing the content and refocuses it after",
-          /focusSelector\(was\)[\s\S]*content\.innerHTML = html;[\s\S]*querySelector\(fsel\)[\s\S]*\.focus\(/.test(body));
-
     // [86] the shared radiator tile
     const z = box.DashTile.zone.render({ id: 9, name: "Kitchen", states: { setpointHeat: 19, temperatureInput1: 18.5 } }, { info: true });
     check("[86] setpoint buttons name their zone", /aria-label="Lower Kitchen setpoint"/.test(z) && /aria-label="Raise Kitchen setpoint"/.test(z), z);
@@ -229,9 +193,10 @@ await section(async () => {
     vm.createContext(ctx);
     vm.runInContext(read("energy-calc.js"), ctx);
     const T = ctx.DashCalc.tomorrowPrice;
-    checkEq("a published higher price has its arrow", { ...T(24.1, 25.3) }, { text: "25.30p", delta: "▲ +1.2p", cls: "tmrw-up" });
-    checkEq("after midnight, unpublished: no arrow and no 'TBDp'", { ...T(25.3, null) }, { text: "not published yet", delta: "", cls: "" });
-    checkEq("the same price: no arrow", { ...T(25, 25.01) }, { text: "25.01p", delta: "", cls: "" });
+    checkEq("a published higher price says how much it goes up", { ...T(24.1, 25.3) }, { text: "25.30p", delta: "up 1.2p", cls: "tmrw-up" });
+    checkEq("and a lower one how much it comes down", { ...T(25.3, 24.1) }, { text: "24.10p", delta: "down 1.2p", cls: "tmrw-down" });
+    checkEq("after midnight, unpublished: no change and no 'TBDp'", { ...T(25.3, null) }, { text: "not published yet", delta: "", cls: "" });
+    checkEq("the same price: no change", { ...T(25, 25.01) }, { text: "25.01p", delta: "", cls: "" });
     for (const f of ["energy.html", "cost.html"]) {
         const c = code(f);
         check(`${f} draws the row from DashCalc.tomorrowPrice and always writes the arrow`,
@@ -406,7 +371,7 @@ await section(async () => {
                    z("Garage", 30, { enabled: false })];
     const out = { name: "Garden", enabled: false, states: { temperature: 12.3, humidity: 80, dewPoint: 9 } };
     const h = ctx.__h(zones, [...zones, out]);
-    check("the average leaves out the stale and disabled zones", /20\.0°<\/div><div class="h-mlab">House avg<span class="h-msub">2 zones not counted/.test(h), h);
+    check("the average leaves out the stale and disabled zones", /20\.0°<\/div><div class="h-mlab">House average<span class="h-msub">2 zones not counted/.test(h), h);
     check("coldest and warmest are live zones", /Hall/.test(h) && /Kitchen/.test(h) && !/8\.0°/.test(h) && !/30\.0°/.test(h));
     check("a disabled outdoor sensor is not shown as the outside temperature", !/Outside/.test(h));
     check("the stale TRV is still named in its warning", /Loft/.test(h));
@@ -465,7 +430,7 @@ await section(async () => {
 });
 
 // ── [77] Weather: Solar now only from a live inverter ─────────────────────
-console.log("\n[77] Weather: 'Solar now' and 'Roof vs sky' only from a live inverter reading");
+console.log("\n[77] Weather: the panels' figures only from a live inverter reading");
 await section(async () => {
     const src = code("ecowitt.html");
     const ctx = { Date, String, parseFloat, isFinite, isNaN, Math, escapeHtml: esc, ARRAY_KWP: 14,
@@ -479,13 +444,13 @@ await section(async () => {
     const solar = { id: 1, states: { solarRadiation: 700, uvIndex: 4 } };
     const inv = extra => ({ states: { pvPowerWatts: "2000" }, enabled: true, lastSuccessfulComm: "2026-09-24 11:59:50", ...extra });
     const live = ctx.__s.renderSolar(solar, ctx.__s.sigenPv(inv({}), now));
-    check("a live inverter gives Solar now and the ratio", /Solar now: 2\.00 kW/.test(live) && /Roof vs sky/.test(live), live);
+    check("a live inverter gives its output and the share of the sun", /Solar panels now: 2\.00 kW/.test(live) && /Of what this sun could give: 20%/.test(live), live);
     const off = ctx.__s.renderSolar(solar, ctx.__s.sigenPv(inv({ enabled: false }), now));
-    check("a disabled inverter shows no frozen figure and no ratio", !/2\.00 kW/.test(off) && !/Roof vs sky/.test(off) && /disabled/.test(off), off);
+    check("a disabled inverter shows no frozen figure and no ratio", !/2\.00 kW/.test(off) && !/this sun/.test(off) && /disabled/.test(off), off);
     const old = ctx.__s.renderSolar(solar, ctx.__s.sigenPv(inv({ lastSuccessfulComm: "2026-09-24 10:00:00" }), now));
-    check("nor does one that has sent nothing for two hours", !/2\.00 kW/.test(old) && !/Roof vs sky/.test(old), old);
+    check("nor does one that has sent nothing for two hours", !/2\.00 kW/.test(old) && !/this sun/.test(old), old);
     const err = ctx.__s.renderSolar(solar, ctx.__s.sigenPv(inv({ errorState: "comm" }), now));
-    check("nor one in error", !/Roof vs sky/.test(err) && /error/.test(err));
+    check("nor one in error", !/this sun/.test(err) && /error/.test(err));
 });
 
 // ── [78] setup link: blocked storage says so, and the token is burned ─────

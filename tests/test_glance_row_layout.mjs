@@ -1,64 +1,54 @@
 // Filename:    test_glance_row_layout.mjs
-// Description: The hub's glance row holds THREE cards in a TWO-column grid, so
-//              the third wraps. Before v3.3.0 that put Weather under Energy and
-//              left a hole the size of it beside Weather, while the grid
-//              stretched Solar to Energy's full height around a third as much
-//              content — measured 623px of card around 240px of it. Energy now
-//              spans both rows, so Solar sits above Weather on the right.
-//
-//              This is a STRUCTURAL guard, not a rendering one: node has no CSS
-//              engine, so it asserts the things that would silently reintroduce
-//              the hole — a fourth card in the row, or the row span going away.
-//              The visual result was checked in a real browser at 1200, 768 and
-//              375 px, including with the Solar card hidden.
+// Description: How Home's cards sit on each width. It held the three-card
+//              glance row (Energy, Solar, Weather; v3.3.0), which the new
+//              Home page (3.109.0) replaced: the answer with Battery and
+//              Better off today beside it, favourites, then two columns that
+//              become one list on a phone. Sections that hide themselves must
+//              leave no hole, so none is pinned to a grid row. The page's own
+//              style holds the order (2.1): each column closes up by itself.
 // Author:      CliveS & Claude Opus 5
 // Date:        04-09-2026
-// Version:     1.0
+// Version:     2.1 (22-12-2026: the picture at every width, favourites in the left column)
 //
 // Run: node tests/test_glance_row_layout.mjs   (exit 0 = pass)
 
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { check, done } from "./lib/check.mjs";
+import { pageSource } from "./lib/home.mjs";
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const HUB = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
-                      "Resources", "static", "pages", "index.html");
-const html = fs.readFileSync(HUB, "utf8");
+const html = pageSource();
+const css = pageSource("dashboards-blocks.css").replace(/\/\*[\s\S]*?\*\//g, "");
+const own = (html.match(/<style>([\s\S]*?)<\/style>/) || [])[1].replace(/\/\*[\s\S]*?\*\//g, "");
+const body = html.slice(html.indexOf("<body"), html.indexOf("</main>"));
+const at = id => body.indexOf(`id="${id}"`);
+const inOrder = ids => ids.every((id, i) => at(id) > 0 && (!i || at(id) > at(ids[i - 1])));
 
-console.log("\nthe hub's glance row");
+check("the answer, the picture, the two cards, then the columns",
+      inOrder(["reflector-note", "house-banner", "top3", "ans-title", "look", "peek", "card-battery", "card-money", "home", "favourites"]));
+check("the left column: favourites, Rooms, Cameras, Earlier today", inOrder(["home", "favourites", "s-rooms", "s-cams", "s-earlier", "s-plan"]));
+check("the right column: Coming up, Power now, the car charger, Weather",
+      inOrder(["s-plan", "s-coming", "s-power", "charger-row", "s-weather"]));
 
-// The row markup, so we can count what is actually in it.
-const row = /<div class="dash-row glance">([\s\S]*?)<\/div>/.exec(html);
-check("the row is still there", !!row);
+// The media block for phones is the one that hides Power now.
+const phone = css.slice(css.lastIndexOf("@media", css.indexOf("body[data-page=home] #s-power")), css.indexOf("body[data-page=home] #s-power") + 80);
+check("there is a phone layout", /max-width:\s*699px/.test(phone));
+const at699 = own.slice(own.indexOf("@media (max-width: 699px) {\n            #home"), own.indexOf("@media (min-width: 560px)"));
+const place = id => Number((new RegExp(`#${id} \\{ order: (\\d) \\}`.replace("(\\d) ", "(\\d); ")).exec(at699) || [])[1]);
+check("on a phone the favourites come before the two cards",
+      place("favourites") === 1 && /\.d-top3>a\.d-card\{[^}]*order:2/.test(phone) && /#home, #home > \.d-stack \{ display: contents; \}/.test(at699), at699);
+check("the picture is shown at every width", /#peek \{ display: block;/.test(own) && !/#peek[^{]*\{[^}]*display: none/.test(own));
+check("Power now is not on a phone", /body\[data-page=home\] #s-power\{display:none\}/.test(phone));
 
-if (row) {
-    const ids = [...row[1].matchAll(/<a\s+id="([a-z-]+)"/g)].map(m => m[1]);
-    check("holds exactly three cards", ids.length === 3, ids.join(", "));
-    check("in the order Energy, Solar, Weather",
-          ids.join(",") === "energy-detail,solar-now,weather-now", ids.join(","));
-}
-
-// Energy spans both rows, which is what puts Solar above Weather rather than
-// leaving a hole. Scoped to the two-column layout: on a phone everything is a
-// single column and the span must not apply.
-const desktop = /@media \(min-width: 601px\) \{([\s\S]*?)\n        \}/.exec(html);
-check("there is a two-column-only block", !!desktop);
-check("energy spans both rows in it",
-      !!desktop && /#energy-detail\s*\{\s*grid-row:\s*span 2/.test(desktop[1]));
-check("cards sit at their own height, not stretched",
-      !!desktop && /\.dash-row\.glance\s*\{\s*align-items:\s*start/.test(desktop[1]));
-
-// The phone rule must survive: one column, so the row order IS the layout.
-check("the phone layout still collapses to one column",
-      /@media \(max-width: 600px\)[\s\S]*?\.dash-row\.glance\s*\{\s*grid-template-columns:\s*1fr/.test(html));
-
-// Auto-placement, NOT pinned rows — Solar hides itself when there is no
-// per-string payload, and a pinned grid-row would leave the hole back where it
-// started instead of letting Weather move up.
-check("solar and weather are not pinned to fixed rows",
-      !/#solar-now\s*\{[^}]*grid-row:\s*[12]\b/.test(html) &&
-      !/#weather-now\s*\{[^}]*grid-row:\s*[12]\b/.test(html));
+const order = ["s-coming", "s-rooms", "s-cams", "s-power", "s-weather", "s-earlier"]
+    .map(id => Number((new RegExp(`(?:^|[}\\n])\\s*#${id}\\{order:(\\d)\\}`).exec(css) || [])[1]));
+check("in one column: Coming up, Rooms, Cameras, then Weather",
+      order.join(",") === "1,2,3,4,5,6", order.join(","));
+const onPhone = ["s-coming", "s-rooms", "s-cams", "charger-row", "s-weather", "s-earlier"].map(place);
+check("and the same on a phone, after the favourites and the two cards", onPhone.join(",") === "3,4,5,6,7,8", onPhone.join(","));
+check("a column with nothing in it gives its room to the other", /#home\.h-one > \.d-stack \{ grid-column: 1 \/ -1; \}/.test(own));
+check("two cards side by side under the answer on a tablet",
+      /\.d-top3>a\.d-card\{grid-column:span 6\}/.test(css));
+check("a lone card takes the whole row", /\.d-top3\.d-two>a\.d-card\{grid-column:1\/-1\}/.test(css));
+check("no section is pinned to a grid row, so a hidden one leaves no hole",
+      !/#s-[a-z]+\s*\{[^}]*grid-row:/.test(css + html));
 
 done();

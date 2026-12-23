@@ -131,9 +131,9 @@
              missing: missing, chosen: true };
   }
 
-  function why(d) {
+  function why(d, nowMs) {
     var t = tile();
-    var w = (t.unknownReason && t.unknownReason(d)) || '';
+    var w = (t.unknownReason && t.unknownReason(d, nowMs)) || '';
     return w === 'disabled' ? 'switched off in Indigo' : w;
   }
   function isFalse(v) { return v === false || /^(false|no|0)$/i.test(String(v == null ? '' : v).trim()); }
@@ -153,8 +153,8 @@
     'locking': ['unlocked', 'still locking']
   };
 
-  function readOpening(d) {
-    var w = why(d);
+  function readOpening(d, nowMs) {
+    var w = why(d, nowMs);
     if (w) return { key: 'unknown', words: w };
     var t = tile();
     var v = t.state ? t.state(d.onState) : (d.onState === true ? true : d.onState === false ? false : null);
@@ -163,8 +163,8 @@
     return { key: 'unknown', words: 'no reading' };
   }
 
-  function readLock(d) {
-    var w = why(d);
+  function readLock(d, nowMs) {
+    var w = why(d, nowMs);
     if (w) return { key: 'unknown', words: w };
     var st = d.states || {};
     // Z-Wave Lock marks a lock that has stopped answering with lockAnswering
@@ -182,8 +182,8 @@
     return { key: 'unknown', words: 'no reading' };
   }
 
-  function readGarage(d) {
-    var w = why(d);
+  function readGarage(d, nowMs) {
+    var w = why(d, nowMs);
     if (w) return { key: 'unknown', words: w };
     var raw = (d.states || {}).doorState;
     var a = root.DashAction;
@@ -211,13 +211,15 @@
 
   /* Each device read, and the answer.
      level: 'good' all shut; 'warn' nothing open but something cannot be
-     read; 'bad' something open, unlocked or jammed; 'none' nothing counted. */
-  function check(devices, setup) {
+     read; 'bad' something open, unlocked or jammed; 'none' nothing counted.
+     nowMs: when these devices were read, so that a list hours old is not one
+     in which every sensor has gone silent. */
+  function check(devices, setup, nowMs) {
     var p = pick(devices, setup);
     var rows = {
-      openings: p.openings.map(function (d) { return { id: d.id, name: shortName(d.name), r: readOpening(d) }; }),
-      locks:    p.locks.map(function (d) { return { id: d.id, name: shortName(d.name), r: readLock(d) }; }),
-      garages:  p.garages.map(function (d) { return { id: d.id, name: shortName(d.name), r: readGarage(d) }; })
+      openings: p.openings.map(function (d) { return { id: d.id, name: shortName(d.name), r: readOpening(d, nowMs) }; }),
+      locks:    p.locks.map(function (d) { return { id: d.id, name: shortName(d.name), r: readLock(d, nowMs) }; }),
+      garages:  p.garages.map(function (d) { return { id: d.id, name: shortName(d.name), r: readGarage(d, nowMs) }; })
     };
     var bad = [], unknown = [];
     rows.openings.forEach(function (x) {
@@ -272,19 +274,26 @@
     return { rows: rows, verdict: v, chosen: p.chosen, missing: p.missing };
   }
 
+  /* "at 10:52pm", "on Monday at 10:52pm". */
+  function when(words) {
+    var m = /^([A-Z][a-z]+day) (.+)$/.exec(words);
+    return m ? 'on ' + m[1] + ' at ' + m[2] : 'at ' + words;
+  }
+
   /* The verdict once the readings have stopped (review 16-12-2026). A
      green "All shut" left on a wall panel after the plugin or the connection
      stopped kept saying all shut, with only the small status line amber. A
      verdict older than its limit is withdrawn: cannot tell, and what it last
-     said, and when. lastWords is "10:52pm" (the time of the last good
-     read), ago "5 minutes" or similar; down says the house cannot be reached. */
+     said, and when. lastWords is "10:52pm" (the time of the last good read),
+     or "Monday 10:52pm" when that was another day; ago "5 minutes" or
+     similar; down says the house cannot be reached. */
   function staleVerdict(v, ago, lastWords, down) {
     var was = v && v.level === 'good' ? 'all shut'
             : v && v.level === 'bad' ? 'something open'
             : v && v.level === 'warn' ? 'that it could not tell' : '';
     var why = down ? 'The house cannot be reached' : 'No reading has come for ' + (ago || 'a while');
     return { level: 'warn', title: 'Cannot tell: the readings have stopped',
-             sub: why + '.' + (was ? ' It last read ' + was + (lastWords ? ' at ' + lastWords : '') + '.' : ''),
+             sub: why + '.' + (was ? ' It last read ' + was + (lastWords ? ' ' + when(lastWords) : '') + '.' : ''),
              bad: [], unknown: [], stale: true };
   }
 

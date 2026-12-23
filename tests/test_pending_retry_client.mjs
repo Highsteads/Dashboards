@@ -25,7 +25,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { check, done } from "./lib/check.mjs";
+import { check, checkEq, done } from "./lib/check.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC  = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
@@ -66,9 +66,9 @@ const consts = (src.match(/^const _PENDING_(POLL|TIMEOUT)_MS\s*=\s*\d+;$/gm) || 
 check("the poll interval and ceiling are declared", consts.split("\n").length === 2);
 
 const body = grabMethod("_fetch").replace(/^    async _fetch/, "async function _fetch");
-const make = (fetchImpl) => {
+const make = (fetchImpl, heard = []) => {
     const ctx = {
-        _base: "", _key: "k", _errH: [], _authH: [],
+        _base: "", _key: "k", _errH: [e => heard.push(e)], _authH: [],
         DashGate: null, IndigoAPIError: class extends Error {
             constructor(m, s) { super(m); this.status = s; } },
     };
@@ -113,6 +113,17 @@ for (const [status, obj, label] of [
     let threw = false;
     try { await f("/message/x/"); } catch (e) { threw = e.status === status; }
     check(label, threw && n === 1);
+}
+
+// The plugin's own reason comes with it; the message stays the bare status, by
+// which the pages know an answer without words.
+for (const [status, obj, label] of [
+    [400, { ok: false, error: "SQL Logger database not found" }, "a 400 brings the plugin's reason"],
+    [500, { ok: false, error: "database is locked" },            "so does a 500"],
+    [500, undefined,                                             "and one that gave none says none"],
+]) {
+    const heard = [], e = await make(async () => reply(status, obj), heard)("/message/x/").catch(x => x);
+    checkEq(label, [e.message, e.body, heard[0] === e], ["HTTP " + status, obj || null, true]);
 }
 
 // 3. it gives up rather than polling for ever, and the deadline does not reset

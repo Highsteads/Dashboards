@@ -109,7 +109,7 @@ function makeSandbox({ thumbs = true, hidden = false, swap = null } = {}) {
         DashUI: { stillUrl: (p, h) => (p ? String(p).split("{host}").join(String(h)) : "") },
     };
     vm.createContext(ctx);
-    vm.runInContext(["snapshotUrl", "wantsFullSize", "clearTileTimers", "releaseFrameUrl", "startStill"]
+    vm.runInContext(["snapshotUrl", "wantsFullSize", "clearTileTimers", "releaseFrameUrl", "countsAsNew", "startStill"]
         .map(fn).join("\n") +
         "\nglobalThis.__api = { snapshotUrl, wantsFullSize, startStill, clearTileTimers," +
         " get thumbs() { return thumbsAvailable; }, set focus(h) { focusedHost = h; } };", ctx);
@@ -361,15 +361,10 @@ console.log("\nthe hub strip — smallest tiles, landing page, biggest win");
     const hubCode = hub.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
     check(/pats\.thumbPattern/.test(hubCode) && !/cfg\.(thumb|image)Pattern/.test(hubCode),
           "the hub's four camera tiles use the thumbnail, from cameraStills, not config.js");
-    check(/still\s*=\s*full/.test(hubCode),
-          "and fall back to the full picture if a thumbnail will not load");
-    // Since 24-09-2026 the first picture is fetched at once through the same
-    // DashUI.refreshStill path (its 404 falls back), not by an <img src> with
-    // an inline onerror, so there is one fallback rule rather than two.
-    check(/imgs\.forEach\(img => swapIn\(img, true\)\);[\s\S]*?imgs\.forEach\(\(img, i\) =>/.test(hubCode)
-          && /e\.status === 404 && still !== full\) \{ still = full; swapIn\(img, first\)/.test(hubCode),
-          "including on the FIRST paint, before any refresh timer has run",
-          "otherwise a server with no thumbnails shows an empty strip for a whole poll period");
+    // The fall back to the full picture where a thumbnail will not load, on the
+    // first painting too, is run in test_home_camera.mjs (22-12-2026).
+    check(/e\.status === 404 && full && img\._hubStill !== full/.test(hubCode),
+          "and only a missing thumbnail sends a tile to the full picture");
 }
 
 console.log("\nthe bandwidth figure must describe THIS DEVICE");

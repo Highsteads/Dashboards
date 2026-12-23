@@ -6,35 +6,42 @@ nav_order: 20
 
 # Wi-Fi — `wifi.html`
 
-![The Wi-Fi page](../screenshots/wifi.png)
+![The Wi-Fi page as it was before 3.109.0](../screenshots/wifi.png)
 
-Every access point, every client, and the two things that actually degrade a home network: channel
-congestion and one old client dragging a band down. **Needs the UniFiHealth plugin** (v0.2.0 or
-later). Nothing here talks to the controller directly.
+*The picture shows the layout before 3.109.0.*
+
+The internet connection, the devices on the network and every access point, with the two things that slow a home
+network down: too many networks on one channel, and an old device that holds everything else back. It is under
+**System** in the list of sections. **Needs the UniFiHealth plugin** (v0.2.0 or
+later). Nothing here talks to the UniFi controller directly.
 
 ## Down the page
 
-**Summary strip.** Controller state, AP count, client count, worst utilisation, the weakest Wi-Fi device by name with its satisfaction score (a dash when none has a score),
-open audit issues, and firmware updates pending. Each figure is coloured by severity, so a red
-utilisation is visible before you read the label.
+**At the top.** Whether the controller is connected, how many access points and devices there are, how busy the
+busiest channel is, the weakest Wi-Fi device by name with its score (a dash when none has a score),
+how many settings are worth checking, and how many firmware updates are waiting. A figure turns amber or red as
+it gets worse.
 
-**Internet.** WAN status, the last speed test down and up (dashes and "Last test failed" when the router's own test ended in an error; from 3.74.1 the page goes by the result UniFi Health 0.10.0 publishes, and with an older UniFi Health by two noughts), latency, how long ago it was tested, the
-gateway's CPU and memory, and the public address.
+**Internet.** Whether it is online, the last speed test down and up, the delay, how long ago it was tested,
+how hard the router's processor and memory are working, and your public address. When the router's own test
+ended in an error the speeds are dashes and the page says "Last test failed". From 3.74.1 it goes by the
+result that UniFi Health 0.10.0 publishes, and with an older UniFi Health by two noughts.
 
-**Clients.** Wireless and wired counts, then a stacked bar of the Wi-Fi generation mix — 7, 6, 5, 4
-and legacy — with a warning pill when a legacy client is present, because one a/b/g client slows
-the whole 2.4 GHz band. Below that, "least happy": the five clients with the worst satisfaction,
-each with the AP it is on, its score and its signal.
+**Devices.** How many are wireless and how many wired, then a bar of the kinds of Wi-Fi they use — 7, 6, 5, 4
+and older — with a line in amber when there is an older one (a, b or g), because a single one slows
+the whole 2.4 GHz band. Below that, **Weakest connections**: the five devices with the lowest scores,
+each with the access point it is on, its score and its signal. The score is the controller's own, out of 100.
 
-**RF neighbourhood, 2.4 GHz.** How many networks are visible on each channel, with the total on 2.4 GHz,
-and what to do with it: the APs do best on the quietest of 1, 6 and 11.
+**Neighbours on 2.4 GHz.** How many other networks are on each channel, with the total,
+and what to do about it: your access points do best on the quietest of 1, 6 and 11.
 
-**AP cards.** One per access point. Each gives the model, uplink type, client count and uptime,
-firmware version, CPU, memory and uplink speed. Then a row per band with channel, width, client
-count, utilisation and transmit power. Underneath, amber pills for every audit finding and a red
-pill for co-channel neighbour counts. A chevron opens the AP's own page. An AP whose controller has
-gone unreachable is marked stale with its last-update time, rather than presenting a stopped clock
-as "online".
+**The access points.** One card each. It gives the model, whether it is wired, how many devices are on it, how
+long it has been up, the firmware, how hard its processor and memory are working, and the speed of its link. Then
+a bar for each band, showing how busy it is, with its channel, width and number of devices. At the foot is
+"Settings checked", or a line in amber for each setting worth a look, and one in amber or red when many neighbours
+share its 2.4 GHz channel. Press a card to open that access point's own page. When the controller stops
+answering, a card says "Not live" and when it was last read, and an access point that has dropped off says
+"Offline" and when it stopped answering.
 
 ## Where the data comes from
 
@@ -43,22 +50,23 @@ polling, the audit and the neighbour counts. This page renders its device states
 
 ## Refresh
 
-Every second.
+Every 3 seconds.
 
 ## What you can do here
 
-Open any [AP's detail page](wifi-ap.md). Read-only otherwise — configuration changes belong in the
+Press an access point to open [its own page](wifi-ap.md). Nothing here changes a setting. That is done in the
 UniFi controller.
 
 ## Worth knowing
 
-- The audit pills are opinions, not faults. "min-RSSI off" is a setting UniFi ships off by default.
-  The plugin flags it because turning it on is usually right in a multi-AP house.
-- Co-channel counts are neighbours, not your own kit. Dozens of networks on channel 6 is why the
-  2.4 GHz utilisation numbers look the way they do.
-- Utilisation is the number that predicts complaints. A congested band stays congested however good
-  the signal is, and moving one stubborn device to 5 GHz usually helps more than moving the AP.
-- An AP going offline briefly during a firmware upgrade is normal. The plugin debounces it with a
-  configurable grace period.
+- The lines about settings are advice, not faults. One of them is about turning weak signals away, which UniFi
+  leaves off by default (it calls the setting Minimum RSSI). The plugin mentions it because turning it on is
+  usually right in a house with several access points.
+- The networks counted on a channel are your neighbours', not your own. Dozens of them on channel 6 is why the
+  2.4 GHz figures look the way they do.
+- How busy a channel is tells you most about whether people will complain. A busy band stays busy however good
+  the signal is, and moving one device to 5 GHz usually helps more than moving the access point.
+- An access point going offline for a short time during a firmware upgrade is normal. The plugin waits before it
+  says so, for a time that you can set.
 - An access point reads as not live when the UniFi controller device is disabled or in error, as well
   as when it is not connected (from 3.73.6).

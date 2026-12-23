@@ -399,12 +399,13 @@ await section("cameras badge", async () => {
     const i = src.indexOf("function degradeToStill");
     const body = src.slice(i, src.indexOf("\n    }\n", i));
     check("degradeToStill keeps the reason", /st\.degradeWhy\s*=\s*why/.test(body));
-    // Run the real label expression against both kinds of reason.
-    const m = src.match(/still:\s*st\.autoDegraded\s*\?([\s\S]*?):\s*"↻ " \+ \(stillPeriod \/ 1000\) \+ "s",/);
-    check("the still label is where it was", !!m);
-    const label = why => new Function("st", "stillPeriod", "return " + m[1])({ autoDegraded: true, degradeWhy: why }, 5000);
-    check("a failed WebRTC stream reads 'live failed'", label("WebRTC no frame in 8s") === "↻ 5s · live failed", label("WebRTC no frame in 8s"));
-    check("a slow-link degrade still reads 'slow link'", label("stalled 3 times") === "↻ 5s · slow link", label("stalled 3 times"));
+    // Run the page's own words against both kinds of reason.
+    const j = src.indexOf("function stillWords");
+    const words = new Function(src.slice(j, src.indexOf("\n    }\n", j) + 6) + "return stillWords;")();
+    const label = why => { const w = words({ autoDegraded: true, degradeWhy: why }, 5000); return w.why + " | " + w.every; };
+    check("a failed WebRTC stream says live video failed", label("WebRTC no frame in 8s") === "Live video failed | Still every 5 seconds", label("WebRTC no frame in 8s"));
+    check("a slow-link degrade still blames the link", label("stalled 3 times") === "Slow link | Still every 5 seconds", label("stalled 3 times"));
+    check("and a tile that is meant to be a still gives no reason", words({}, 1000).why === "" && words({}, 1000).every === "Still every second");
 });
 
 // ── 2. the bandwidth decision ──────────────────────────────────────────────
@@ -566,7 +567,7 @@ await section("hub strip", async () => {
     const ctx = {
         window: win, document: doc, DashRTC: fakeRTC, DashUI: ui, console: { info() {}, warn() {} },
         setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: () => {},
-        loadSummary() {}, _heavyStarted: false, _refreshInsights() {}, _refreshLogWatch() {}, _refreshCamHealth() {}, _refreshBatteries() {},
+        loadSummary() {}, _heavyStarted: false, _refreshInsights() {}, _refreshLogWatch() {}, _refreshCamHealth() {}, _refreshBatteries() {}, _refreshNightSetup() {}, rereadRooms() {}, askWhatIsOld() {},
     };
     vm.createContext(ctx);
     vm.runInContext(block + `
@@ -618,7 +619,7 @@ await section("hub strip", async () => {
           victim.stopped && !frames[1].has("is-live"));
     check("…a fresh still is asked for at once", swapped.length === 1 && swapped[0][0] === "h2" && swapped[0][1] === true);
     check("…and the line under the strip says which camera stopped and why",
-          !note.hidden && /Front Door/.test(note.textContent) && /video stalled/.test(note.textContent),
+          !note.hidden && note.textContent === "Live video from the Front Door camera stopped: it froze. Still pictures for now, trying again in a minute.",
           note.textContent);
     const retry = timers.find(t => t.ms === H.RETRY);
     check("…and live is tried again after a back-off", !!retry, JSON.stringify(timers.map(t => t.ms)));
@@ -642,7 +643,7 @@ await section("hub strip", async () => {
     listeners.visibilitychange(); await tick();
     check("a stills verdict opens no stream", started.length === n && liveOf().length === 0);
     check("…and says so under the strip, with the measured and needed speeds",
-          !note.hidden && /3 Mbit\/s measured/.test(note.textContent) && /11\.2 needed/.test(note.textContent),
+          !note.hidden && note.textContent === "Still pictures: live video needs 11.2 Mbit/s and this connection carries 3.",
           note.textContent);
 
     // wiring that is not a function of its own

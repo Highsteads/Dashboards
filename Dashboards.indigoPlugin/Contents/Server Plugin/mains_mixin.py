@@ -293,18 +293,21 @@ class MainsMixin:
     # anonymous, so nothing that could ever be a secret leaves this process.
     MAINS_SECRET_HINTS = ("password", "passwd", "secret", "token", "credential",
                           "cookie", "authorization", "apikey", "api_key",
-                          "privatekey", "private_key")
+                          "privatekey", "private_key", "passphrase", "passcode",
+                          "pincode", "pin_code", "qrcode", "qr_code")
 
     @staticmethod
     def _mains_is_secret(key):
-        """True for a props key whose VALUE must never reach the browser.
+        """True for a props key or a state whose VALUE must never reach the
+        browser. The pages' full record keeps the same rule for itself
+        (DashUI.isSecretName); tests/lib/secret_names.json holds both to it.
 
         `endswith("key")` rather than `"key" in ...` on purpose: it catches
         encryptionKey, apiKey and privateKey while leaving the ESPHome
         `entityKeyMap` and the Z-Wave `zwEndpointClassMap` alone, which are
         routing tables and are exactly the sort of detail this page is for.
         """
-        k = str(key).lower()
+        k = str(key).lower().removesuffix(".ui")
         return k.endswith("key") or any(h in k for h in MainsMixin.MAINS_SECRET_HINTS)
 
     @staticmethod
@@ -867,11 +870,15 @@ class MainsMixin:
         Indigo keeps the formatted value in a sibling `<name>.ui` state, so the
         units come free and there is no unit table to keep in step with four
         families of meter. The `.ui` rows themselves are folded in rather than
-        listed, or every reading appears twice.
+        listed, or every reading appears twice. A weather station keeps its
+        passkey among its readings, so these are held to the props' rule too.
         """
         out = []
         for name in sorted(states, key=lambda x: str(x).lower()):
             if str(name).endswith(".ui"):
+                continue
+            if MainsMixin._mains_is_secret(name):
+                out.append({"name": str(name), "value": "(hidden)", "display": None})
                 continue
             value = states[name]
             display = states.get(f"{name}.ui")

@@ -1,250 +1,310 @@
 /* Filename:    dashboards-chrome.css
- * Description: The page frame every dashboard page shares. v1.0 (3.28.0):
- *              the "Shared Apple/Safari polish" block that sat, pasted, at the
- *              end of seventeen pages' <style>. v1.1 (3.29.0): the top bar,
- *              its buttons and the colour palette, all taken from the Energy
- *              page, so every page looks like it. Each page links this
- *              straight after its own <style>, so these rules come last.
- *              v1.2 (3.46.0): the top bar's stale state, shared.
- *              v1.3 (3.75.0): pulls in dashboards-glass.css, the glass look,
- *              which does nothing until a browser chooses it.
- *              v1.4 (3.76.0): the header's Menu. On a phone the bar is one
- *              slim row (back, title, Menu) and Menu opens a panel of the
- *              page's own buttons, links to the main pages and the look.
- *              v1.5 (3.97.0): muted and amber text a shade darker, so they
- *              read on the tinted cards and chips as well as on white.
- *              v1.6 (3.100.0): the "Whose device is this?" question.
- * Author:      CliveS & Claude Opus 5.5; Claude Fable 5.2 (v1.6)
- * Date:        15-12-2026
- * Version:     1.7 (3.101.0: the Menu page's Open this device on row)
+ * Description: The page frame every dashboard page shares. Each page links it
+ *              after its own <style>, so these rules come last.
+ *              v2.0 (3.109.0), one way round: the list of pages down the left
+ *              on a wide screen, a rail on a tablet, a bar at the foot of a
+ *              phone, one page head in the flow of the page, and two widths.
+ *              It is built by dashboards-nav.js. The fixed top bar, the
+ *              header's Menu and the fixed footers are gone. It sets no colour
+ *              or size of its own: those are in dashboards-theme.css.
+ *
+ *              The names it sets, for any page to use:
+ *                --page-w  the width the head and the content share
+ *                --pad     the space at each side of them
+ *                --side    the width taken by the list or rail on the left
+ *                --foot    the room to leave at the foot of the screen for the
+ *                          phone's bar; anything fixed there sits above it
+ * Author:      CliveS & Claude Opus 5.5; Claude Opus 5.6 (v2.0)
+ * Date:        22-12-2026
+ * Version:     2.0
  */
-@import url("dashboards-glass.css");
-/* ═══ Shared Apple/Safari polish (v2.25.0) ═════════════════
-   Appended uniformly across pages: frosted translucent bars, laptop
-   hover states, keyboard focus rings, reduced-motion support, and
-   Safari/iOS fixes (dynamic viewport height, text-size-adjust, tap
-   highlight). Selectors a page lacks simply never match. */
-html { -webkit-text-size-adjust: 100%; }
-body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+
+html {
+    -webkit-text-size-adjust: 100%;
+    --page-w: 1160px;                       /* boards */
+    --pad: 36px;
+    --side: 208px;
+    --foot: env(safe-area-inset-bottom, 0px);
+}
+body.dn-narrow { --page-w: 960px; }         /* lists and forms */
+/* With the list on the left they start where the boards do: a title that moved
+   sideways between two pages of one section looked like another place. */
+@media (min-width: 1100px) {
+    body.dn-narrow:has(> .dash-nav) > :is(main, .main, .container, .topbar) { margin-left: max(0px, calc((100% - 1160px) / 2 - var(--pad))); margin-right: auto; }
+}
+@media (max-width: 1099px) { html { --side: 76px; --pad: 24px; } }
+@media (max-width: 699px) {
+    html { --side: 0px; --pad: 16px; --foot: calc(63px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ── Safari and iOS ── */
+body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; background: var(--bg); color: var(--text); }
 @supports (min-height: 100dvh) { body { min-height: 100dvh; } }
 a, button, input, select, textarea { -webkit-tap-highlight-color: transparent; }
-:focus-visible { outline: 2px solid var(--accent, #5856d6); outline-offset: 2px; }
-.topbar, .bottombar {
-    background: rgba(249, 249, 251, 0.82);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
-    backdrop-filter: saturate(180%) blur(20px);
-    box-shadow: none;
-}
-@media (prefers-color-scheme: dark) {
-    .topbar, .bottombar { background: rgba(22, 22, 24, 0.80); }
-}
-@media (hover: hover) and (pointer: fine) {
-    a.card:hover, a.dash-card:hover, .fav-tile:not(.fav-reading):hover, a.home-cam:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
-    }
-    .nav-btn:hover { transform: translateY(-1px); }
-}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
-        transition-duration: 0.01ms !important;
+        transition: none !important;       /* a very short one still makes Home take a tile for one that has moved */
         animation-duration: 0.01ms !important;
         scroll-behavior: auto !important;
     }
 }
 
-/* ═══ The top bar and colours, matching the Energy page (v3.29.0) ══════════
-   Energy's header, its buttons and dashboard-refresh.css's palette, with the
-   values as they finally apply on that page. Every page's header uses the
-   same markup:
-     <header class="topbar">
-       <div class="hdr-left">…</div>
-       <div class="hdr-center"><h1>…</h1><span class="topbar-status">…</span></div>
-       <div class="hdr-right">…</div>
-     </header>
-   The pages used to carry five to nine drifted versions of these rules.
-   Descendants are wrapped in :where() to keep their specificity low, so a
-   page's own state styling (.topbar-status.stale, say) still wins. */
-:root {
-    --bg: #f3f5f7; --text: #202936; --text-secondary: #586574; --text-muted: #5d6a79;
-    --border-soft: #dfe5eb; --shadow: 0 2px 5px #172b4d04, 0 8px 28px #172b4d05;
-    --r-lg: 20px; --r-xl: 24px;
-    /* Energy's deeper status colours (energy-refresh.css), readable on white. */
-    --on-color: #267347; --good: #267347; --ok: #267347; --solar-text: #956000;
-    --on-good: #fff;   /* white on #267347 is 5.9:1 */
-    --warn: #8f5300; --bad: #b02b25;   /* 3.97.0: #995900 and #bb3029 were under 4.5:1 on their own tinted chips */
+/* ═══ Room for the frame ═══════════════════════════════════════════════════
+   Held from the first paint, so nothing jumps when the list is built. The
+   body still scrolls the page: no inner scroller, so iOS's bar and pull to
+   refresh behave. */
+body:has(> .dash-nav) {
+    box-sizing: border-box; margin: 0;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) var(--foot)
+             calc(var(--side) + env(safe-area-inset-left, 0px));
 }
-@media (prefers-color-scheme: dark) {
-    :root {
-        --bg: #11151b; --card-bg: #1b222b; --card-bg-alt: #242e39; --text: #f1f5fa;
-        --text-secondary: #bac5d1; --text-muted: #a8b5c4; --border-soft: #35404d;
-        --on-color: #81d5a5; --good: #81d5a5; --ok: #81d5a5; --solar-text: #ffca70;
-        --warn: #ffc378; --bad: #ff9a92; --accent: #b0acff;
-        --on-accent: #15142e;   /* white on #b0acff was 2.1:1 (3.79.0); this is 8.7:1 */
-        --on-good: #0b2a17;     /* text on the dark-mode green */
-    }
+/* The strip under an iPhone's clock, so the page does not show through it. */
+body:has(> .dash-nav)::before {
+    content: ''; position: fixed; z-index: 9; top: 0; left: 0; right: 0;
+    height: env(safe-area-inset-top, 0px); background: var(--page);
 }
-body { background: var(--bg); color: var(--text); }
-body:has(> header.topbar) { padding-top: calc(100px + var(--topbar-grow, 0px)); }
 
+/* ── the content: one width, shared with the head ── */
+body:has(> .dash-nav) > :is(main, .main, .container) {
+    box-sizing: border-box; width: 100%; max-width: calc(var(--page-w) + 2 * var(--pad));
+    margin-left: auto; margin-right: auto; padding-left: var(--pad); padding-right: var(--pad);
+}
+body.energy-page:has(> .dash-nav) > .main { max-width: calc(var(--page-w) + 2 * var(--pad)); padding-left: var(--pad); padding-right: var(--pad); }
+/* Energy's bar of events sits above the content, so it keeps the same width. */
+body:has(> .dash-nav) > #alert-bar { box-sizing: border-box; width: 100%; max-width: calc(var(--page-w) + 2 * var(--pad)); margin-left: auto; margin-right: auto; padding-left: var(--pad); padding-right: var(--pad); }
+body:has(> .dash-nav) > :is(main, .main, .container):last-of-type { padding-bottom: 40px; }
+:where(body > .d-page) { padding: 28px var(--pad) 40px; }
+@media (min-width: 1900px) { body.dn-cameras { --page-w: 1760px; } }
+
+/* ═══ The list down the left, the rail and the bar ═════════════════════════ */
+.dash-nav {
+    position: fixed; z-index: 30; top: 0; bottom: 0; left: 0; box-sizing: border-box;
+    width: calc(var(--side) + env(safe-area-inset-left, 0px));
+    display: flex; flex-direction: column; gap: 2px;
+    padding: calc(24px + env(safe-area-inset-top, 0px)) 12px 20px calc(12px + env(safe-area-inset-left, 0px));
+    overflow-y: auto; overscroll-behavior: contain;
+    background: var(--page); border-right: 1px solid var(--line);
+    font: 400 var(--t-body)/1.35 var(--font-ui);
+}
+.dash-nav *, .dn-row *, .dn-panel * { box-sizing: border-box; }
+.dash-nav a, .dn-row a { text-decoration: none; }
+.dn-ico { display: inline-flex; flex: none; width: 20px; height: 20px; }
+.dn-ico svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.dn-site { flex: none; padding: 0 12px 20px; color: var(--text); font-size: var(--t-title); font-weight: 600; overflow-wrap: anywhere; }
+.dn-list { flex: none; display: flex; flex-direction: column; gap: 2px; }
+.dn-sec, .dn-item {
+    flex: none; display: flex; align-items: center; gap: 12px; min-height: 40px; min-width: 0; padding: 0 12px;
+    border: 0; border-radius: var(--r-control); background: none; color: var(--text-2); font: inherit;
+}
+.dn-all { margin-top: 8px; }
+.dn-sec:hover, .dn-page:hover, .dn-item:hover { background: var(--inset); }
+.dn-sec[aria-current], .dn-item[aria-current] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.dn-sub { display: flex; flex-direction: column; padding: 2px 0 4px; }
+.dn-sub .dn-page {
+    position: relative; display: flex; align-items: center; min-height: 32px; padding: 2px 8px 2px 44px;
+    border-radius: var(--r-control); color: var(--text-2); font-size: var(--t-small);
+}
+.dn-sub .dn-page[aria-current] { color: var(--text); font-weight: 600; }
+/* The page you are on has a small blue mark, not a second filled bar. */
+.dn-sub .dn-page[aria-current]::before {
+    content: ''; position: absolute; left: 28px; top: 50%; width: 6px; height: 6px; margin-top: -3px;
+    border-radius: 50%; background: var(--accent);
+}
+.dn-more { display: none; }
+.dn-panel[hidden] { display: none; }
+.dn-live { flex: none; margin: auto 0 0; padding: 12px 12px 0; color: var(--text-2); font-size: var(--t-small); }
+.dn-live, .dn-inline { display: flex; align-items: center; gap: 8px; }
+.dn-live:empty, .dn-inline:empty { display: none; }
+.dn-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
+.dn-old .dn-dot { background: var(--warn); }
+.dn-wait .dn-dot { background: var(--edge); }
+.dn-inline { display: none; }
+
+/* A tablet: a rail, icon over word. */
+@media (min-width: 700px) and (max-width: 1099px) {
+    .dash-nav { padding-left: calc(4px + env(safe-area-inset-left, 0px)); padding-right: 4px; align-items: center; }
+    .dn-site { display: none; }
+    .dn-list { align-items: center; }
+    .dn-sec { flex-direction: column; justify-content: center; gap: 2px; width: 68px; min-height: 54px; padding: 4px 2px; font-size: var(--t-caption); line-height: 1.17; text-align: center; }
+    .dn-sub { display: none; }
+    .dn-live { flex-direction: column; gap: 4px; padding: 12px 0 0; font-size: var(--t-caption); text-align: center; }
+}
+
+/* A phone: the bar at the foot. What a keyboard brings into view stops above it. */
+@media (max-width: 699px) {
+    :where(html) { scroll-padding-bottom: calc(var(--foot) + 9px); }
+    .dash-nav {
+        top: auto; right: 0; width: auto; overflow: visible; background: none;
+        border: 0; border-top: 1px solid transparent;
+        padding: 4px max(4px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px));
+    }
+    /* The bar's ground and top line on a layer of their own: inside a blurred box More's panel could not blur the page. */
+    .dash-nav::before {
+        content: ''; position: absolute; inset: -1px 0 0; z-index: -1; background: var(--bar); border-top: 1px solid var(--line);
+        -webkit-backdrop-filter: var(--card-blur); backdrop-filter: var(--card-blur);
+    }
+    .dn-site, .dn-sub, .dn-live, .dn-list > .dn-rest { display: none; }
+    .dn-list { flex-direction: row; gap: 2px; min-height: 52px; }
+    .dn-sec, .dn-more {
+        flex: 1 1 0; min-width: 0; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+        padding: 0 2px; border: 0; border-radius: var(--r-control); background: none;
+        color: var(--text-2); font: inherit; font-size: min(var(--t-caption), 16px); line-height: 1.17; cursor: pointer; text-align: center;
+    }
+    .dn-sec .dn-ico, .dn-sec .dn-ico svg, .dn-more .dn-ico, .dn-more .dn-ico svg { width: 22px; height: 22px; }
+    .dn-sec, .dn-more { box-shadow: none; }
+    .dn-more[aria-expanded="true"] { background: var(--inset); color: var(--text); }
+    .dn-more[data-current] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+    .dash-nav > .dn-fallback { min-height: 52px; display: flex; align-items: center; justify-content: center; }
+    /* More's panel, above the bar. */
+    .dn-panel {
+        position: absolute; left: 8px; right: 8px; bottom: calc(100% + 8px);
+        max-height: calc(100vh - var(--foot) - 80px); overflow-y: auto; overscroll-behavior: contain;
+        display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px; padding: 8px;
+        background: var(--card); border: 1px solid var(--edge); border-radius: var(--r-card);
+        -webkit-backdrop-filter: var(--card-blur); backdrop-filter: var(--card-blur);
+    }
+    .dn-panel[hidden] { display: none; }
+    .dn-item { min-height: 48px; color: var(--text); }
+    /* The two that are not sections sit under a line of their own. */
+    .dn-every { grid-column: 1; }
+    .dn-every, .dn-every ~ .dn-item { border-top: 1px solid var(--line); border-radius: 0; }
+    .dn-inline:not(:empty) { display: inline-flex; }
+}
+@media (min-width: 700px) { .dn-panel { display: none; } }
+@media (pointer: coarse) { .dn-sec, .dn-sub .dn-page { min-height: 48px; } }
+
+/* The row of a section's pages, under the title, where the list has no room. */
+.dn-row {
+    display: none; box-sizing: border-box; flex-wrap: wrap; gap: 8px;
+    width: 100%; max-width: calc(var(--page-w) + 2 * var(--pad)); margin: 0 auto; padding: 0 var(--pad) 16px;
+    font: 400 var(--t-body)/1.35 var(--font-ui);
+}
+.dn-row .dn-page {
+    display: flex; align-items: center; min-height: 44px; padding: 0 14px;
+    border: 1px solid var(--line); border-radius: var(--r-control); background: var(--card); color: var(--text);
+}
+.dn-row .dn-page[aria-current] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+@media (max-width: 1099px) { .dn-row { display: flex; } .dn-row:empty { display: none; } }
+
+/* The strip for a page that has stopped, at the top on every size. It stays in
+   the page, empty, so a screen reader hears its words arrive. */
+.dn-stale {
+    position: sticky; z-index: 9; top: env(safe-area-inset-top, 0px);
+    background: var(--warn-tint); color: var(--warn); text-align: center;
+    font: 600 var(--t-small)/1.385 var(--font-ui);
+}
+.dn-stale:not(:empty) { padding: 8px var(--pad); border-bottom: 1px solid var(--warn-line); }
+
+/* ═══ The head of a page ═══════════════════════════════════════════════════
+     <header class="topbar">
+       <div class="hdr-left">   a small link back, on a page opened from another
+       <div class="hdr-center"> <h1> and one quiet line (.topbar-status)
+       <div class="hdr-right">  the page's own controls, never a way elsewhere
+   Not a bar: it is in the flow, in line with the content under it.
+   Descendants are wrapped in :where() so a page's own state styling wins. */
 header.topbar {
-    display: grid; grid-template-columns: 1fr 2fr 1fr; align-items: center; gap: 8px;
-    box-sizing: border-box; min-height: 74px; margin: 0; max-width: none;
-    padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
-    padding-top: max(10px, env(safe-area-inset-top));
-    position: fixed; top: 0; left: 0; right: 0; z-index: 10;
-    background: var(--card-bg);
-    -webkit-backdrop-filter: none; backdrop-filter: none;
-    border: 0; border-bottom: 1px solid var(--border-soft); border-radius: 0; box-shadow: none;
+    box-sizing: border-box; width: 100%; max-width: calc(var(--page-w) + 2 * var(--pad));
+    margin: 0 auto; padding: 24px var(--pad) 16px;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px;
+    grid-template-areas: "back back" "title own";
+    position: static; background: none; border: 0; box-shadow: none; text-align: left;
+    font-family: var(--font-ui);
 }
-:where(header.topbar) .hdr-left { justify-self: start; display: flex; align-items: center; min-width: 0; }
-:where(header.topbar) .hdr-right { justify-self: end; display: flex; align-items: center; gap: 6px; }
-:where(header.topbar) .hdr-center {
-    justify-self: stretch; text-align: center; min-width: 0;
-    display: flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.15;
-}
+:where(header.topbar) .hdr-left { grid-area: back; min-width: 0; }
+:where(header.topbar) .hdr-center { grid-area: title; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+:where(header.topbar) .hdr-right { grid-area: own; align-self: center; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
 :where(header.topbar) h1 {
-    font-size: 20px; font-weight: 700; margin: 0; letter-spacing: -.02em; line-height: 1.15;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+    margin: 0; font-size: var(--t-figure); font-weight: 600; line-height: 1.214; 
+    overflow-wrap: anywhere;
 }
 :where(header.topbar) .topbar-status {
-    font-size: 11px; color: var(--text-secondary); font-variant-numeric: tabular-nums;
-    max-width: 100%; overflow: hidden;
-    /* 3.79.0: up to two lines rather than clipping on a narrow phone; the
-       page moves down by --topbar-grow (dashboards-ui.js) when it wraps. */
-    white-space: normal; text-wrap: balance;
-    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; min-width: 0;
+    color: var(--text-2); font-size: var(--t-small); line-height: 1.385; font-variant-numeric: tabular-nums;
 }
-:where(header.topbar) .topbar-status .ts::before {
-    content: '●'; color: var(--on-color); margin-right: 4px;
-    animation: dash-live-pulse 2.4s ease-in-out infinite;
+:where(header.topbar) .topbar-status > :empty:not([data-dn-live]) { display: none; }
+.dn-back {
+    display: inline-flex; align-items: center; gap: 4px; min-height: 32px; margin-left: -2px;
+    color: var(--accent-text); font-size: var(--t-small); text-decoration: none;
 }
-@keyframes dash-live-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
-/* v1.2 (3.46.0): DashUI.liveness adds .stale when a page's data has stopped
-   arriving — an amber dot that holds still, and amber words beside it. The
-   dot is a still one for a reader who asked for less motion: the blanket
-   rule above only shortens animations, which would leave it flickering. */
-:where(header.topbar) .topbar-status.stale { color: var(--warn); font-weight: 600; }
-:where(header.topbar) .topbar-status.stale .ts::before { color: var(--warn); animation: none; }
-@media (prefers-reduced-motion: reduce) {
-    :where(header.topbar) .topbar-status .ts::before { animation: none; }
-}
+.dn-back[hidden] { display: none; }
+.dn-back .dsh-icon, .dn-back svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+@media (pointer: coarse), (max-width: 699px) { .dn-back { min-height: 44px; } }
+@media (max-width: 699px) { header.topbar { padding-top: 16px; padding-bottom: 12px; } }
+@media (max-width: 699px) { :where(header.topbar) .topbar-status:is([data-live], #freshness) { min-height: 18px; } }
 
+/* A button in a page, quiet. */
 .nav-btn {
-    background: var(--card-bg); border: 1px solid var(--border-soft); color: var(--accent);
-    padding: 8px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; line-height: 1.45;
-    cursor: pointer; font-family: inherit; text-decoration: none;
-    display: inline-flex; align-items: center; gap: 4px; min-height: 44px; box-sizing: border-box;
-    box-shadow: none; white-space: nowrap; user-select: none; -webkit-tap-highlight-color: transparent;
-    transition: transform .08s ease-out, background .15s, border-color .15s;
+    display: inline-flex; align-items: center; gap: 4px; min-height: 36px; box-sizing: border-box; padding: 0 14px;
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--r-control); color: var(--accent-text);
+    font: inherit; font-size: var(--t-body); text-decoration: none; cursor: pointer; white-space: nowrap; user-select: none;
 }
-.nav-btn:hover { background: var(--card-bg-alt); border-color: var(--accent); }
-.nav-btn:active { transform: translateY(2px) scale(.96); background: var(--accent); color: var(--on-accent, #fff); }
+.nav-btn:active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+@media (pointer: coarse), (max-width: 699px) { .nav-btn { min-height: 44px; } }
 
-@media (max-width: 700px) {
-    body:has(> header.topbar) { padding-top: calc(94px + var(--topbar-grow, 0px)); }
-}
-@media (max-width: 480px) {
-    header.topbar { padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top)); }
-    :where(header.topbar) h1 { font-size: 15px; }
-}
-
-/* ═══ The header's Menu (v1.4, 3.76.0) ═══════════════════════════════════════
-   DashUI moves the page's own right-hand buttons into #dash-menu and puts a
-   Menu button beside it. On a wide screen the button is hidden and the page's
-   buttons show in the bar as they always did; on a phone the bar is one slim
-   row and Menu opens the panel below it. */
-.dash-menu-btn { display: none; }
-.dash-menu, .dash-menu-own { display: contents; }
-.dash-menu-go, .dash-menu-look { display: none; }
-
-@media (max-width: 600px) {
-    header.topbar {
-        min-height: 56px;
-        padding-top: max(6px, env(safe-area-inset-top));
-        padding-bottom: 6px;
-    }
-    body:has(> header.topbar) { padding-top: calc(72px + var(--topbar-grow, 0px)); }
-    :where(header.topbar) .nav-btn { padding: 6px 12px; }
-    .dash-menu-btn { display: inline-flex; border-radius: 999px; }
-    /* CliveS's rule: the chosen thing is blue, here the open menu. */
-    .dash-menu-btn[aria-expanded="true"] {
-        background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff);
-    }
-    .dash-menu { display: none; }
-    .dash-menu[data-open="true"] {
-        display: flex; flex-direction: column; align-items: stretch; gap: 10px;
-        position: absolute; top: calc(100% + 6px); left: 12px; right: 12px;
-        max-height: calc(100vh - 140px); overflow-y: auto;
-        padding: 12px; box-sizing: border-box;
-        background: var(--dash-menu-bg, var(--card-bg));
-        border: 1px solid var(--border-soft); border-radius: 18px;
-        box-shadow: 0 12px 34px rgba(0, 0, 0, 0.22);
-        text-align: left;
-    }
-    .dash-menu[data-open="true"] .dash-menu-own:not(:empty) {
-        display: flex; flex-direction: column; gap: 8px;
-        padding-bottom: 10px; border-bottom: 1px solid var(--border-soft);
-    }
-    .dash-menu[data-open="true"] .dash-menu-own .nav-btn { justify-content: center; width: 100%; }
-    .dash-menu[data-open="true"] .dash-menu-go { display: flex; flex-direction: column; }
-    .dash-menu-go a {
-        min-height: 44px; display: flex; align-items: center; padding: 0 8px;
-        color: var(--accent); font-weight: 600; font-size: 16px; text-decoration: none;
-        border-radius: 10px;
-    }
-    .dash-menu-go a:active { background: var(--accent); color: var(--on-accent, #fff); }
-    .dash-menu[data-open="true"] .dash-menu-look {
-        display: flex; align-items: center; justify-content: space-between; gap: 12px;
-        padding-top: 10px; border-top: 1px solid var(--border-soft);
-        color: var(--text-secondary); font-size: 15px; font-weight: 600;
-    }
-}
-
-/* Wall-panel mode (3.78.0): its Menu-page row, and the night clock. */
-.panel-row, .home-row { align-items: flex-start; flex-wrap: wrap; }
-.panel-controls { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+/* Wall-panel mode (3.78.0): its row on This screen, and the night clock. */
+.panel-controls { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; min-width: 0; }
 .panel-controls select {
-    min-height: 40px; font: 500 15px var(--font-ui, -apple-system, sans-serif); color: var(--text);
-    background: var(--card-bg); border: 1px solid var(--border-soft); border-radius: 10px; padding: 0 10px;
+    max-width: 100%; min-height: 44px; font: 400 var(--t-body) var(--font-ui); color: var(--text);
+    background: var(--card); border: 1px solid var(--edge); border-radius: var(--r-control); padding: 0 10px;
 }
 .panel-controls select:disabled { opacity: 0.5; }
-.panel-note { max-width: 320px; text-align: right; font-size: 13px; font-weight: 500; }
+.panel-note { max-width: 320px; text-align: right; font-size: var(--t-small); color: var(--text-2); }
 .dash-night {
-    position: fixed; inset: 0; z-index: 10000; background: #000; box-sizing: border-box;
+    position: fixed; inset: 0; z-index: 10000; background: var(--night-bg, black); box-sizing: border-box;
     cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
 .dash-night-time {
-    display: inline-block; color: #555; font: 200 18vmin var(--font-ui, -apple-system, sans-serif);
-    letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+    display: inline-block; color: var(--picture-text, white); opacity: 0.33; font: 400 18vmin var(--font-ui);
+    font-variant-numeric: tabular-nums;
 }
 
-/* Whose device is this? (3.100.0): the question, and the Menu page's row. Solid
-   in both looks, as a blur behind small words makes them hard to read. */
+/* Whose device is this? (3.100.0): the question, and This screen's row. */
 .dash-ask {
     margin: auto;   /* the pages' reset takes a dialog's own centring away */
     width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow-y: auto;
     padding: 20px; box-sizing: border-box; color: var(--text);
-    background: var(--dash-menu-bg, var(--card-bg));
-    border: 1px solid var(--border-soft); border-radius: 18px;
-    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.3);
-    font: 500 15px/1.45 var(--font-ui, -apple-system, sans-serif);
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card);
+    -webkit-backdrop-filter: var(--card-blur); backdrop-filter: var(--card-blur);
+    box-shadow: var(--lift-dialog);
+    font: 400 var(--t-body)/1.45 var(--font-ui);
 }
 @supports (max-height: 100dvh) { .dash-ask { max-height: calc(100dvh - 48px); } }
-.dash-ask::backdrop { background: rgba(0, 0, 0, 0.45); }
-.dash-ask h2 { margin: 0 0 6px; font-size: 19px; outline: none; }
-.dash-ask p { margin: 0 0 14px; color: var(--text-secondary); font-size: 14px; }
+.dash-ask::backdrop { background: var(--scrim, color-mix(in srgb, black 45%, transparent)); }
+.dash-ask h2 { margin: 0 0 6px; font-size: var(--t-title); font-weight: 600; outline: none; }
+.dash-ask p { margin: 0 0 14px; color: var(--text-2); }
 .dash-ask button {
     display: block; width: 100%; min-height: 46px; margin: 0 0 8px; padding: 6px 14px;
-    border: 1px solid var(--border-soft); border-radius: 12px; background: transparent;
-    color: var(--text); font: 600 16px var(--font-ui, -apple-system, sans-serif);
+    border: 1px solid var(--line); border-radius: var(--r-control); background: transparent;
+    color: var(--text); font: 600 var(--t-body) var(--font-ui);
     cursor: pointer; overflow-wrap: anywhere; -webkit-tap-highlight-color: transparent;
 }
 .dash-ask button:last-child { margin-bottom: 0; }
-.dash-ask button.dash-ask-other { border-color: transparent; color: var(--accent); }
-/* CliveS's rule: the chosen one is blue. */
+.dash-ask button.dash-ask-other { border-color: transparent; color: var(--accent-text); }
+/* The chosen one is blue. */
 .dash-ask button.selected, .dash-ask button:active {
-    background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff);
+    background: var(--accent); border-color: var(--accent); color: var(--on-accent);
 }
-.device-controls { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
-.device-name { color: var(--text); text-align: right; overflow-wrap: anywhere; }
+#device-row .device-controls { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
+#device-row .device-name { color: var(--text); text-align: right; overflow-wrap: anywhere; }
+
+/* Home's picture is whole on the first screen in every window. It is no
+   taller than the room under the answer. In a low window it stands beside the
+   answer, with the two figures under both; LOW_MQ in index.html has the same
+   sizes. On a small tablet on its side, where the two figures stand above it,
+   it is a strip, as on a phone. */
+#peek { max-width: calc((100vh - 280px) * 16 / 9); }
+@media (min-width: 560px) and (max-height: 500px) {
+    #top3 > .d-answer { grid-column: 1 / span 1; }
+    #peek { grid-column: 2 / -1; max-width: none; }
+}
+@media (min-width: 700px) and (max-height: 500px), (min-width: 960px) and (max-width: 1199px) and (max-height: 620px) {
+    #top3 > .d-answer { grid-column: 1 / span 7; }
+    #top3 > a.d-card { grid-column: span 6; }
+    #top3.d-two > a.d-card { grid-column: 1 / -1; }
+    #peek { grid-column: 8 / -1; max-width: calc((100vh - 120px) * 16 / 9); }
+}
+@media (min-width: 960px) and (max-width: 1199px) and (min-height: 620.02px) and (max-height: 700px) {
+    #peek .home-cam-frame { aspect-ratio: 5 / 2; }
+    #peek .home-cam-frame > * { object-fit: cover; object-position: 50% 35%; }
+}

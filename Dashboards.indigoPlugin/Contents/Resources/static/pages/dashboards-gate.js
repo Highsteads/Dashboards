@@ -125,9 +125,14 @@
     let _secondLookNoAnswer = false;
     async function movedOnSecondLook(ts) {
         _secondLookNoAnswer = false;
+        // With a time limit, as the first look has: every request of the page
+        // waits for this answer.
+        const ctrl = new AbortController();
+        let timer = 0;
         try {
             await _sleep(SECOND_LOOK_MS);
-            const r = await fetch(STAMP_URL + "?t=" + Date.now(), { cache: "no-store" });
+            timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+            const r = await fetch(STAMP_URL + "?t=" + Date.now(), { cache: "no-store", signal: ctrl.signal });
             if (!r.ok) return false;
             const j = await r.json();
             if (!j || typeof j.ts !== "number" || j.state === "stopping") return false;
@@ -135,6 +140,7 @@
             st.lastTs = j.ts; st.lastAdvance = Date.now(); st.lastLookAt = Date.now();
             return true;
         } catch (e) { _secondLookNoAnswer = true; return false; }
+        finally { clearTimeout(timer); }
     }
 
     async function fetchStamp() {

@@ -151,8 +151,8 @@ class ScriptsMixin:
         self._check_log_watch_alive()
 
     def _run_drive_lights_sun(self):
-        """Tick Drive_Lights_Sun.py — the Garage and Front Door lights held on
-        at 100% from sunset to sunrise.
+        """Tick Drive_Lights_Sun.py — the outside lights: on from sunset to
+        sunrise, or by the light level where a light has a motion sensor.
 
         Driven from here for the usual reason: indigo.schedule.create() takes
         no ACTION STEP, and a schedule's timing fields are read-only through
@@ -269,13 +269,13 @@ class ScriptsMixin:
     # the first success afterwards logs a recovery.
     COMPANION_SCRIPTS = {
         "presence":    ("Presence_Watch.py",     "[Presence]",   {"PRESENCE_WATCH_QUIET": True},
-                        "the Timeline page's Nights view needs Presence_Watch.py from the repo's "
+                        "the History page's Nights view needs Presence_Watch.py from the repo's "
                         "scripts/ folder (copied into Python Scripts/ and edited for your rooms)"),
         "logwatch":    ("Log_Error_Watch.py",    "[LogWatch]",   {"LOG_ERROR_WATCH_QUIET": True},
                         "the hourly log-error watch needs Log_Error_Watch.py from the repo's "
                         "scripts/ folder (copied into Python Scripts/)"),
         "drivelights": ("Drive_Lights_Sun.py",   "[DriveLights]", {},
-                        "the sunset-to-sunrise drive lights need Drive_Lights_Sun.py in "
+                        "the outside lights need Drive_Lights_Sun.py in "
                         "Python Scripts/ (repo scripts/ folder, edited for your lights)"),
         "nightsweep":  ("Night_Lights_Sweep.py", "[NightSweep]", {},
                         "the overnight lights sweep needs Night_Lights_Sweep.py in "

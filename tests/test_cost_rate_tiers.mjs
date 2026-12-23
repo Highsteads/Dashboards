@@ -58,6 +58,7 @@ function run(tariff) {
   vm.runInContext(fs.readFileSync(path.join(PAGES, "energy-calc.js"), "utf8")
     .replace(/^/, "var window = this;\n"), ctx);
   ctx.DashCalc = ctx.window.DashCalc;
+  vm.runInContext(fs.readFileSync(path.join(PAGES, "energy-words.js"), "utf8"), ctx);
   // The page's esc() delegates to the shared DashUI.esc (v3.25.0).
   vm.runInContext(fs.readFileSync(path.join(PAGES, "dashboards-ui.js"), "utf8"), ctx);
   vm.runInContext(extract("function esc("), ctx);
@@ -81,8 +82,8 @@ const text = (h) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
   ok("import prices, cheapest first", /Off-peak.*14\.62.*Day.*24\.35.*Peak.*34\.1/.test(text(imp)));
   ok("export prices, cheapest first", /Off-peak.*4\.21.*Day.*9\.71.*Peak.*27\.69/.test(text(exp)));
   ok("every window is shown with its hours",
-     text(imp).includes("02:00 to 05:00") && text(imp).includes("05:00 to 16:00 and 19:00 to 02:00")
-     && text(imp).includes("16:00 to 19:00"));
+     text(imp).includes("2am to 5am") && text(imp).includes("5am to 4pm and 7pm to 2am")
+     && text(imp).includes("4pm to 7pm") && !/\d\d:\d\d/.test(text(imp)));
   ok("only the band in force is marked now", (imp.match(/class="tier now"/g) || []).length === 1
      && /class="tier now"><span class="tier-name">Peak/.test(imp));
   ok("tariff names shown", el("tar-banded-name").textContent === "Octopus Flux Import"

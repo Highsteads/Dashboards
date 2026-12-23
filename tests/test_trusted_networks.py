@@ -41,7 +41,7 @@ en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500
 en9: flags=8822<BROADCAST,SMART,SIMPLEX,MULTICAST> mtu 1500
 \tinet 172.20.0.5 netmask 0xffff0000 broadcast 172.20.255.255
 utun1: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 1280
-\tinet 100.70.1.2 --> 100.70.1.2 netmask 0xffffffff
+\tinet 100.64.1.2 --> 100.64.1.2 netmask 0xffffffff
 \tinet6 fd7a:115c:a1e0::6e28:da01 prefixlen 48
 """
 

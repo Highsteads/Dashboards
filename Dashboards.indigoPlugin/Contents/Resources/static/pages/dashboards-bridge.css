@@ -1,0 +1,140 @@
+/* Filename:    dashboards-bridge.css
+ * Description: The new look for pages that have not been rebuilt: one rule set
+ *              gives the old class names the card, title, row, tab and button
+ *              of dashboards-blocks.css. Linked last, after
+ *              dashboards-chrome.css. A page that is rebuilt on the blocks
+ *              drops its link; when the last one has, this file goes.
+ *
+ *              The lists sit inside :where() behind :root, so a rule here
+ *              weighs the same as a page's own single class (and, being later,
+ *              beats it) while a state rule such as .light-card.on or
+ *              .chip.warn still wins.
+ * Author:      CliveS & Claude Sonnet 5.6
+ * Date:        22-12-2026
+ * Version:     1.0
+ */
+
+/* ── cards: one hairline, one corner ── */
+:root :where(.card, .dash-card, .hero, .chart-card, .zone, .plug, .pur-card, .camera-card,
+             .mtile, .hs-tile, .gauge, .light-card, .appliance-card, .env-card, .motion-card,
+             .door-card-compact, .h-summary) {
+    background-color: var(--card);
+    background-image: none;
+    border: 1px solid var(--card-line);
+    border-radius: var(--r-card);
+    box-shadow: var(--card-lift);
+    -webkit-backdrop-filter: var(--card-blur);
+    backdrop-filter: var(--card-blur);
+}
+/* These keep the stripe on their left edge, which says their state. */
+:root :where(.ap, .mcard, .summary) {
+    background-color: var(--card);
+    border-top: 1px solid var(--card-line);
+    border-right: 1px solid var(--card-line);
+    border-bottom: 1px solid var(--card-line);
+    border-radius: var(--r-card);
+    box-shadow: var(--card-lift);
+    -webkit-backdrop-filter: var(--card-blur);
+    backdrop-filter: var(--card-blur);
+}
+:root :where(.card, .dash-card, .hero, .chart-card, .ap, .summary, .pur-card) { padding: 18px 20px; }
+/* the small cards, several to a row */
+:root :where(.light-card, .appliance-card, .env-card, .motion-card, .zone, .plug, .h-summary) { padding: 14px 16px; }
+:root :where(.gauge, .mtile, .hs-tile) { padding: 12px 14px; }
+/* a card inside a card is a quiet panel, not a second card */
+:root :where(.card, .hero) :where(.gauge, .mtile, .hs-tile) {
+    background-color: var(--inset); border-color: transparent; box-shadow: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: var(--r-control);
+}
+
+/* ── titles: 17, semibold, sentence case ── */
+:root :where(.sec-label, .section-title, .section-header, .grid-label, .menu-sec-title,
+             .detail-group-title, .card-title) {
+    font-size: var(--t-title);
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: normal;
+    color: var(--text);
+}
+:root :where(.card, .dash-card, .control-card, .folder, .heat-detail) h2,
+:root :where(.card, .dash-card) h3 {
+    font-size: var(--t-title);
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: normal;
+    color: var(--text);
+}
+:root .h2sub { font-size: var(--t-small); font-weight: 400; color: var(--text-2); text-transform: none; letter-spacing: normal; }
+
+/* ── rows and tables ── */
+:root :where(.kv) { font-size: var(--t-body); padding: 7px 0; gap: 16px; }
+:root :where(table) { font-size: var(--t-body); border-collapse: collapse; }
+:root :where(th) {
+    font-size: var(--t-small); font-weight: 600; color: var(--text-2);
+    text-transform: none; letter-spacing: normal;
+}
+:root :where(th, td) { border-color: var(--line); }
+
+/* ── chips that only tell ── */
+:root :where(.chip, .flow-chip, .badge, .wh-badge) {
+    font-size: var(--t-small); font-weight: 600; border-radius: var(--r-pill);
+    text-transform: none; letter-spacing: normal;
+}
+
+/* the page's own type on every control (F-211) */
+:root :where(button, input, select, textarea) { font-family: inherit; }
+:root input[type="range"]:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+
+/* two weights: the browser's own bold is a third */
+:root :where(b, strong, th, h1, h2, h3, h4) { font-weight: 600; }
+:root body { font-size: var(--t-body); }
+
+/* ── choices and buttons: chosen is solid blue, a press on its way solid red ── */
+:root :where(.chart-tab, .tab, .range-chip, .cam-chip, .filter-pill, .preset-chip, .tl-tab,
+             .heat-range, .btn, .ctrl-btn, .scene-btn) {
+    font-family: inherit;
+    font-size: var(--t-body);
+    min-height: 36px;
+    border-radius: var(--r-control);
+    text-transform: none;
+    letter-spacing: normal;
+}
+:root :where(.chart-tab, .tab, .range-chip, .cam-chip, .filter-pill, .preset-chip, .heat-range, .btn) {
+    background-color: var(--card);
+    color: var(--text);
+    border: 1px solid var(--line);
+}
+@media (max-width: 699px), (pointer: coarse) {
+    :root :where(.chart-tab, .tab, .range-chip, .cam-chip, .filter-pill, .preset-chip, .tl-tab,
+                 .heat-range, .btn, .ctrl-btn, .scene-btn, .section-action, button.chip) { min-height: 44px; min-width: 44px; }
+  :root :where(.card button:not(.info-btn, .nc-dev), .money-link, .datebar button, .datepick button) { min-height: 44px; min-width: 44px; }
+  :root input[type="range"].brightness { min-height: 44px; }
+  /* the day's name gives up its width so the 44px arrows and Today stay on the card */
+  :root .datebar { gap: 8px; }
+  :root .datebar .dlab { min-width: 0; flex: 1; }
+  :root .nc-dev { padding-block: 4px; }
+  :root .setpoint-btn { flex: none; }
+  :root :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, a.watch) { min-height: 44px; }
+  :root :where(select:not([multiple], [size])) { height: 44px; }     /* Safari ignores min-height here */
+  :root a.watch { display: inline-flex; align-items: center; }
+  /* the switch keeps its size and gains a 44px area to touch */
+  :root .toggle { position: relative; }
+  :root .toggle::after { content: ""; position: absolute; inset: -7px 0; }
+    :root :where(.card, .dash-card, .hero, .chart-card, .ap, .summary, .pur-card) { padding: 14px 16px; }
+}
+
+/* ── pages whose cards touched (F-210) ── */
+#content.bridge-stack { display: flex; flex-direction: column; gap: 12px; }
+#content.bridge-stack > * { margin-top: 0; margin-bottom: 0; min-width: 0; }
+#content.bridge-stack > :where(.sec-label, .section-title) { margin-top: 12px; }
+
+/* a pointer over a card that opens something: a darker edge, nothing moves */
+@media (hover: hover) {
+    :root :where(.money-link, .mcard[role], .plug[role], a.card, a.dash-card):hover { border-color: var(--edge); }
+}
+
+/* the only shadows: a dialog, and a menu */
+:root :where(dialog, .modal-card) { box-shadow: var(--lift-dialog); }
+
+/* the old header's words in dark: the word blue, not the fill blue */
+:root :where(.nav-btn) { color: var(--accent-text); }

@@ -21,130 +21,176 @@
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <meta name="indigo-page-name" content="Settings">
     <meta name="indigo-page-icon" content="gearshape.fill">
-    <meta name="indigo-page-description" content="Dashboards configuration editor">
+    <meta name="indigo-page-description" content="Cameras, favourites, rooms and the rest of the dashboards' settings">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#5856d6">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
-    <title>Dashboards Settings</title>
+    <title>Settings · Dashboards</title>
     <link rel="stylesheet" href="dashboards-theme.css">
+<link rel="stylesheet" href="dashboards-blocks.css">
+    <!-- What the page adds to the shared sheets. The Save bar lies over the foot
+         of the page, so the last card stops above it. A favourite, a link and a
+         fed meter are a row each: its boxes, then its buttons. The cameras are a
+         table where there is room for one, else a block each. A room's own
+         settings are shut until asked for. On a phone a box's words are 17px,
+         because an iPhone zooms in on a box whose words are smaller than 16. -->
     <style>
-        
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: var(--font-ui);
-            background: var(--bg); color: var(--text);
-            padding: max(80px, calc(72px + env(safe-area-inset-top))) 0 110px;
-            min-height: 100vh;
-        }
-        main { max-width: 980px; margin: 0 auto; padding: 0 16px; }
-        .card {
-            background: var(--card-bg); border: 1px solid var(--border);
-            border-radius: var(--r-lg); box-shadow: var(--shadow);
-            padding: 16px; margin-bottom: 18px;
-        }
-        .card > h2 { font-size: 17px; margin-bottom: 4px; }
-        .card > .hint { font-size: 13px; color: var(--text-secondary); margin-bottom: 12px; line-height: 1.4; }
-        .banner {
-            border-radius: var(--r-md); padding: 10px 14px; font-size: 13px;
-            margin-bottom: 18px; line-height: 1.45;
-            background: color-mix(in srgb, var(--accent) 12%, var(--card-bg));
-            border: 1px solid var(--accent);
-        }
-        table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        th { text-align: left; color: var(--text-secondary); font-weight: 600; padding: 4px 6px; }
-        td { padding: 4px 6px; vertical-align: middle; }
-        input[type=text], input[type=number], select, textarea {
-            width: 100%; padding: 7px 9px; border-radius: var(--r-sm);
-            border: 1px solid var(--border); background: var(--bg);
-            color: var(--text); font-family: inherit; font-size: 13px;
-        }
-        input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--accent); }
-        .c-rtsp { margin-top: 4px; min-width: 16em; }
-        textarea { font-family: ui-monospace, Menlo, monospace; font-size: 12px; min-height: 260px; }
-        .btn {
-            background: var(--card-bg); border: 1px solid var(--border);
-            color: var(--accent); padding: 7px 13px; border-radius: var(--r-sm);
-            font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit;
-        }
-        .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
-        .btn.danger  { color: var(--err); }
-        .btn:active  { transform: scale(.97); }
-        .row-del { width: 34px; text-align: center; }
-        .fedby-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; font-size: 13px; }
-        .fedby-row select { flex: 1 1 200px; width: auto; min-width: 0; }
-        .fedby-row + .fedby-row { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 6px; }
-        details.room { border: 1px solid var(--border); border-radius: var(--r-md); margin-bottom: 8px; }
-        details.room > summary {
-            padding: 10px 12px; font-weight: 600; cursor: pointer; font-size: 14px;
-            list-style: none; display: flex; justify-content: space-between;
-        }
-        details.room > summary .meta { color: var(--text-secondary); font-weight: 400; font-size: 12px; }
-        details.room > .body { padding: 4px 12px 12px; border-top: 1px solid var(--border); }
-        .field { margin: 10px 0; }
-        .field label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
-        .field label.pin-clear { display: flex; gap: 7px; align-items: center; font-weight: 400; font-size: 13px; margin: 6px 0 0; }
-        .field .names { font-size: 11px; color: var(--text-secondary); margin-top: 3px; min-height: 13px; }
-        .subhead { font-size: 13px; font-weight: 700; margin: 14px 0 6px; }
-        .scene-folder { margin: 10px 0; }
-        .scene-folder > label { font-weight: 700; font-size: 13px; display: flex; gap: 8px; align-items: center; }
-        .scene-items { margin: 6px 0 0 26px; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px; }
-        .scene-items label { font-size: 13px; display: flex; gap: 7px; align-items: center; }
-        .savebar {
-            position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
-            background: var(--card-bg); border-top: 1px solid var(--border);
-            padding: 12px 16px; padding-bottom: max(12px, env(safe-area-inset-bottom));
-        }
-        .savebar-inner {
-            max-width: 980px; margin: 0 auto;
-            display: flex; gap: 12px; align-items: center;
-        }
-        #save-msg { font-size: 13px; flex: 1; }
-        #save-msg.ok  { color: var(--on-color); }
-        #save-msg.err { color: var(--err); }
-        .loading { color: var(--text-secondary); text-align: center; padding: 48px; }
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-padding-bottom:calc(var(--foot) + 128px)}   /* a box reached by the keyboard stops above the Save bar */
+body{font-family:var(--font-ui)}
+[hidden]{display:none!important}
+body > main#content{display:flex;flex-direction:column;gap:12px;padding-bottom:96px}
+main > *{min-width:0}
+.card > * + *,.body > * + *,.field > * + *,#scene-list > * + *{margin-top:12px}
+h2 + .hint,.field > label[for] + *,.field > .names,label > input:not([type=checkbox]),label > select{margin-top:4px}
+.card .subhead{margin-top:24px;font-size:var(--t-body)}
+.card > h2 + .subhead{margin-top:12px}
+.hint,.names{color:var(--text-2);font-size:var(--t-small);line-height:1.45}
+.names:empty,.card div:empty,#save-msg:empty{display:none}
+.field{display:block}
 
-            /* v3.29.0: a favourites row is six columns wide (140 px and 150 px of
-           them fixed) and ran off a phone screen. Below 600 px the picker,
-           label and extras take a line each and the three buttons share one, and a
-           wide table scrolls inside its card rather than the page sideways. */
-        @media (max-width: 600px) {
-            .fav-row { grid-template-columns: auto auto 1fr !important; }
-            .fav-row > :nth-child(-n+3) { grid-column: 1 / -1; }
-            .card > table { display: block; max-width: 100%; overflow-x: auto; }
-        }
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+input:not([type=checkbox]),select,textarea{display:block;width:100%;min-width:0;min-height:36px;padding:0 10px;border:1px solid var(--edge);border-radius:var(--r-control);background-color:var(--page)}
+select{height:36px;text-overflow:ellipsis}
+input[type=date]{display:grid;align-items:center}
+select:disabled,input:read-only{color:var(--text-2);opacity:1}
+::placeholder{color:var(--text-2);opacity:1}
+textarea{padding:8px 10px;line-height:1.45;resize:vertical}
+#raw-json{font-family:ui-monospace,Menlo,monospace;font-size:var(--t-caption)}
+input[type=checkbox]{flex:none;width:18px;height:18px;accent-color:var(--accent)}
+.tick,.pin-clear,.ticks label{display:flex;align-items:center;gap:10px;min-height:32px;overflow-wrap:anywhere;cursor:pointer}
+.ticks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(210px,100%),1fr));column-gap:16px}
+.field > .ticks{margin-top:0;padding-left:28px;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr))}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px 16px;align-items:end}
+.two > *{margin-top:0;min-width:0}
+.card .short{max-width:160px}
+.half{max-width:440px}
+.d-btn{white-space:nowrap}
+.d-btn.x{flex:none;width:36px;padding:0}
+.d-btn:disabled{opacity:1}
+.acts{display:flex;flex-wrap:wrap;gap:4px}
+.card > .acts{gap:8px}
+.fav-up svg,.link-up svg,[open] > summary svg{transform:rotate(90deg)}
+.fav-down svg,.link-down svg,details:not([open]) > summary svg{transform:rotate(-90deg)}
+
+/* rows */
+.fav-row,.link-row,.fedby-row{display:grid;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+:is(.fav-row,.link-row,.fedby-row):first-child{border-top:0}
+:is(.fav-row,.link-row).field > *{margin-top:0}
+.link-row{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1.2fr) auto}
+.fedby-row{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto}
+.fav-row{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.1fr) auto}
+.fav-row > .acts{grid-area:1/4}
+.fav-extra{display:contents}
+.fav-row:not(:has(.fav-reading)) .fav-label{grid-column:2/4}
+.fav-more{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:8px;padding-bottom:6px;color:var(--text-2);font-size:var(--t-small)}
+.fav-more input,.fav-more select{color:var(--text);font-size:var(--t-body)}
+
+/* the cameras */
+.cams{width:100%;table-layout:fixed}
+.cams th{text-align:left;padding:0 8px 4px 0}
+.cams td{padding:10px 8px 10px 0;border-top:1px solid var(--line);vertical-align:top}
+.cams th:nth-child(3){width:27%}
+.cams th:nth-child(4){width:104px}
+.cams th:nth-child(6){width:74px}
+.cams .row-del{width:36px;padding-right:0}
+.c-rtsp{margin-top:6px}
+.cams .tick{min-height:36px}
+
+/* a room's own settings */
+summary{display:flex;align-items:center;gap:6px;min-height:44px;list-style:none;color:var(--accent-text);cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary svg{flex:none;width:16px;height:16px}
+.room{border-top:1px solid var(--line)}
+.room:last-child{border-bottom:1px solid var(--line)}
+.room summary{gap:12px;color:var(--text)}
+.room .meta{margin-left:auto;text-align:right}
+.room .body{padding-bottom:20px}
+.set{padding:12px 14px;border-radius:var(--r-control);background:var(--inset)}
+.set + .set{margin-top:8px}
+
+.savebar{position:fixed;bottom: var(--foot);left:calc(var(--side) + env(safe-area-inset-left,0px));right:0;z-index:8;padding:10px var(--pad);border-top:1px solid var(--line);background:var(--bar);-webkit-backdrop-filter:var(--card-blur);backdrop-filter:var(--card-blur)}
+@media (min-width:700px){.savebar{bottom:0;padding-right:calc(var(--pad) + env(safe-area-inset-right,0px));padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}}
+.savebar-inner{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;max-width:var(--page-w);margin:0 auto}
+#save-msg{flex:1;font-size:var(--t-small);line-height:1.45}
+#save-msg.err{color:var(--bad)}
+
+@media (min-width:900px){.cams .tick span{display:none}}
+@media (max-width:899px){
+  .fav-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+  .fav-pick,.fav-fixed{grid-area:1/1/2/3}
+  .fav-row > .acts{grid-area:1/3}
+  .fav-row .fav-label{grid-column:1}
+  .fav-row:not(:has(.fav-reading)) .fav-label,.link-url,.link-desc{grid-column:1/-1}
+  .fav-reading{grid-column:2/-1}
+  .link-row{grid-template-columns:minmax(0,1fr) auto}
+  .link-row > .acts{grid-area:1/2}
+  .cams,.cams tbody,.cams td{display:block}
+  .cams thead{display:none}
+  .cams tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px;padding:14px 0;border-top:1px solid var(--line)}
+  .cams td{padding:0;border:0}
+  .cams td:nth-child(3){grid-column:1/-1}
+  .cams td[data-t]::before{content:attr(data-t);display:block;margin-bottom:4px;color:var(--text-2);font-size:var(--t-small)}
+  .cams .row-del{width:auto;justify-self:end}
+}
+@media (max-width:699px),(pointer:coarse){
+  input:not([type=checkbox]),select,textarea,#raw-json,.fav-more input,.fav-more select{min-height:44px;font-size:var(--t-title)}
+  select{height:44px}
+  .tick,.cams .tick,.pin-clear,.ticks label{min-height:44px}
+  .d-btn.x,.cams th.row-del{width:44px}
+}
+@media (max-width:699px){
+  .fav-row > :first-child{grid-area:1/1/2/-1}
+  .fav-row .fav-label,.fav-row:not(:has(.fav-reading)) .fav-label{grid-area:2/1/3/3}
+  .fav-row > .acts{grid-area:2/3}
+  .fav-reading{grid-column:1/-1}
+  .fedby-row{grid-template-columns:minmax(0,1fr)}
+  .fav-more.bands{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fedby-del{justify-self:end}
+  #save-msg{flex-basis:100%}
+  .link-title{grid-column:1/-1}
+  .link-row > .acts{grid-area:auto/1/auto/-1;justify-self:end}
+}
+@media (max-width:359px){
+  .fav-row .fav-label,.fav-row:not(:has(.fav-reading)) .fav-label{grid-area:2/1/3/-1}
+  .fav-row > .acts{grid-area:3/1/4/-1;justify-self:end}
+}
 </style>
-    <link rel="stylesheet" href="dashboards-chrome.css">
+<link rel="stylesheet" href="dashboards-chrome.css">
+<link rel="stylesheet" href="dashboards-bridge.css">
 </head>
-<body>
-    <header class="topbar">
-        <div class="hdr-left">
-            <a class="nav-btn" href="index.html">&larr; Home</a>
-        </div>
-        <div class="hdr-center">
-            <h1>Settings</h1>
-            <div class="topbar-status" id="source">Loading&hellip;</div>
-        </div>
-        <div class="hdr-right"></div>
-    </header>
+<body class="dn-narrow">
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
+<header class="topbar">
+    <div class="hdr-left"></div>
+    <div class="hdr-center">
+        <h1>Settings</h1>
+        <div class="topbar-status"></div>
+    </div>
+    <div class="hdr-right"></div>
+</header>
 
-    <main id="content"><div class="loading">Loading configuration&hellip;</div></main>
+    <main id="content"><p class="card hint" role="status">Waiting for the settings.</p></main>
 
     <div class="savebar">
         <div class="savebar-inner">
-            <div id="save-msg"></div>
-            <button class="btn" id="reload-btn">Reload</button>
-            <button class="btn primary" id="save-btn">Save</button>
+            <p id="save-msg" role="status"></p>
+            <button type="button" class="d-btn" id="reload-btn">Reload</button>
+            <button type="button" class="d-btn" id="save-btn">Save</button>
         </div>
     </div>
 
     <datalist id="devlist"></datalist>
 
-    <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
     <script src="dashboards-auth.js"></script>
     <script src="dashboards-ui.js"></script>
     <script src="dashboards-gate.js"></script>
@@ -175,7 +221,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         // ── id-list helpers (comma-separated ids in text inputs) ─────────
         const idsToStr  = ids => (ids || []).join(", ");
         const strToIds  = s => String(s || "").split(",").map(x => parseInt(x.trim(), 10)).filter(n => !isNaN(n));
-        const idsToNames = ids => (ids || []).map(i => DEVNAMES[i] || ("?" + i)).join(" · ");
+        const idsToNames = ids => (ids || []).map(i => DEVNAMES[i] || ("no device " + i)).join(" \u00b7 ");
 
         function bindNames(input, namesEl) {
             const update = () => { namesEl.textContent = idsToNames(strToIds(input.value)); };
@@ -183,11 +229,56 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             update();
         }
 
+        const NO_ANSWER = "the house did not answer";
+        // Why something failed, in words that can follow a colon. What the
+        // plugin or this page said is kept; a bare code or the browser's own
+        // English is not.
+        function why(e) {
+            if (e && e.auth) return "the house refused this device's key";
+            const t = String((e && e.message) || "").replace(/\.$/, "");
+            return !t || /^(HTTP \d|network error|no reply$|Failed to fetch|Load failed)|timed out/i.test(t) ? NO_ANSWER : t;
+        }
+
+        // ── one row of a list: up, down and remove ───────────────────────
+        const actsHtml = k => `<span class="acts">
+            <button type="button" class="d-btn x ${k}-up">${I("back")}</button>
+            <button type="button" class="d-btn x ${k}-down">${I("back")}</button>
+            <button type="button" class="d-btn x ${k}-del">${I("cross")}</button></span>`;
+        // `nameOf` is what the row is about, so that each button can say which
+        // row it acts on. The neighbour moves rather than the row, so the
+        // keyboard stays on the button that was pressed.
+        function wireRow(r, k, nameOf) {
+            const b = what => r.querySelector("." + k + "-" + what);
+            const name = () => {
+                const n = nameOf() || "this row";
+                b("up").setAttribute("aria-label", "Move " + n + " up");
+                b("down").setAttribute("aria-label", "Move " + n + " down");
+                b("del").setAttribute("aria-label", "Remove " + n);
+            };
+            b("up").addEventListener("click", () => {
+                const p = r.previousElementSibling; if (p) r.parentNode.insertBefore(p, r.nextElementSibling);
+            });
+            b("down").addEventListener("click", () => {
+                const n = r.nextElementSibling; if (n) r.parentNode.insertBefore(n, r);
+            });
+            b("del").addEventListener("click", () => dropRow(r, "." + k + "-del"));
+            r.addEventListener("input", name);
+            r.addEventListener("change", name);
+            name();
+        }
+        // Take a row away and leave the keyboard on the next one's button.
+        function dropRow(r, button) {
+            const near = r.nextElementSibling || r.previousElementSibling;
+            r.remove();
+            const to = near && near.querySelector(button);
+            if (to) to.focus();
+        }
+
         // ── render ───────────────────────────────────────────────────────
         function render() {
             const main = document.getElementById("content");
             main.innerHTML = "";
-            main.appendChild(renderBanner());
+            if (window._cfgSource !== "store") main.appendChild(renderBanner());
             main.appendChild(renderFavourites());
             main.appendChild(renderCustomLinks());
             main.appendChild(renderCameras());
@@ -210,11 +301,11 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             return t.content.firstElementChild;
         }
 
+        // Only while nothing has been saved from this page.
         function renderBanner() {
-            const isStore = (window._cfgSource === "store");
-            return el(`<div class="banner">${isStore
-                ? "Config source: <b>dashboards_config.json</b> (this editor). IndigoSecrets dashboard dicts are no longer consulted."
-                : "Config source: <b>legacy IndigoSecrets / PluginConfig</b>. The current values are pre-loaded below — your first Save writes <b>dashboards_config.json</b>, which then becomes the single source of truth."}</div>`);
+            return el(`<p class="card hint">Nothing has been saved here yet. What you see comes from the plugin's own
+                Configure window and from <code>IndigoSecrets.py</code>. Your first Save keeps it all in
+                <code>dashboards_config.json</code>, and from then on only this page changes it.</p>`);
         }
 
         // ── favourites (v2.10.0) ──────────────────────────────────────────
@@ -241,23 +332,19 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             const known = (selType === "device" || selType === "door") ? DEVICES.some(d => d.id === selId)
                         : selType === "scene" ? GROUPS.some(g => g.id === selId) : true;
             const missing = (selType && selId && !known)
-                ? `<option value="${esc(selType)}:${esc(String(selId))}" selected data-missing="1">(not found: ${esc(selType)} #${esc(String(selId))} — pick another, or it stays as is)</option>` : "";
+                ? `<option value="${esc(selType)}:${esc(String(selId))}" selected data-missing="1">${selType === "scene" ? "Scene" : "Device"} ${esc(String(selId))} (not found)</option>` : "";
             // Page links (3.68.0): a tile that opens another Dashboards page.
             // Once saved it comes back as a pass-through row, like a room.
             const pageOpts = FAV_PAGES.map(([href, name]) =>
                 `<option value="page:${esc(href)}">${esc(name)}</option>`).join("");
-            return `<option value="">&mdash; pick a device or scene &mdash;</option>${missing}
+            return `<option value="">Choose a device, scene or page</option>${missing}
                 <optgroup label="Devices">${devOpts}</optgroup>
                 <optgroup label="Scenes">${scOpts}</optgroup>
-                <optgroup label="Door tiles (state-driven)">${doorOpts}</optgroup>
-                <optgroup label="Page links">${pageOpts}</optgroup>`;
+                <optgroup label="Doors, to open and close">${doorOpts}</optgroup>
+                <optgroup label="Pages">${pageOpts}</optgroup>`;
         }
-        const FAV_PAGES = [
-            ["flow.html", "Flow (power flow)"], ["menu.html", "Menu"],
-            ["menu.html?g=rooms", "Rooms"], ["energy.html", "Energy"],
-            ["cameras.html", "Cameras"], ["heating.html", "Heating"],
-            ["timeline.html", "Timeline"],
-        ];
+        // Every page on offer, from the one list of pages (dashboards-nav.js).
+        const FAV_PAGES = DashNav.favouritePages().map(p => [p.href, p.name]);
         // Door rows: the action-group pickers for each direction.
         // An id the list cannot show any more (the action group or lock was
         // deleted in Indigo) stays selected under its number (3.73.4). The
@@ -268,8 +355,8 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                 `<option value="${g.id}"${Number(selId) === g.id ? " selected" : ""}>${esc(g.name)}</option>`).join("");
             const n = Number(selId);
             const missing = (selId != null && selId !== "" && isFinite(n) && !GROUPS.some(g => g.id === n))
-                ? `<option value="${esc(String(n))}" selected>(not found: action #${esc(String(n))} — it stays as is)</option>` : "";
-            return `<option value="">&mdash; action &mdash;</option>${missing}${opts}`;
+                ? `<option value="${esc(String(n))}" selected>Scene ${esc(String(n))} (not found)</option>` : "";
+            return `<option value="">Choose a scene</option>${missing}${opts}`;
         }
         // Optional lock device (v2.77.0): choosing one makes the row a
         // LOCK-flavoured door (Locked / Unlocked / Open from lock + contact,
@@ -279,19 +366,22 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                 `<option value="${d.id}"${Number(selId) === d.id ? " selected" : ""}>${esc(d.name)}</option>`).join("");
             const n = Number(selId);
             const missing = (selId != null && selId !== "" && isFinite(n) && !DEVICES.some(d => d.id === n))
-                ? `<option value="${esc(String(n))}" selected>(not found: device #${esc(String(n))} — it stays as is)</option>` : "";
-            return `<option value="">&mdash; no lock (open/close door) &mdash;</option>${missing}${opts}`;
+                ? `<option value="${esc(String(n))}" selected>Device ${esc(String(n))} (not found)</option>` : "";
+            return `<option value="">No lock</option>${missing}${opts}`;
         }
         // Reading favourites (v2.19.0): fetch a device's live states so the row
         // can offer a "reading" dropdown (voltage / temperature / SOC / …).
         async function _fetchDevice(id) {
-            const r = await fetch("/v2/api/indigo.devices/" + id, {
+            const r = await fetch("/v2/api/indigo.devices/" + id, { signal: DashUI.giveUp(10000),
                 headers: { "Authorization": "Bearer " + ICFG.apiKey, "Accept": "application/json" } });
             if (!r.ok) throw new Error("HTTP " + r.status);
             return r.json();
         }
         async function _favPopulateReadings(pickVal, sel, selectedState) {
-            sel.innerHTML = '<option value="">On/off (switch)</option>';
+            // Until the device's own list arrives, and if it never does, the
+            // saved reading is the one shown: "On or off" was not what it is.
+            sel.innerHTML = '<option value="">On or off</option>'
+                + (selectedState ? `<option value="${esc(selectedState)}" selected>${esc(selectedState)}</option>` : "");
             // The original saved state rides on the select so a Save during
             // the fetch window — or after a failed fetch — carries it through
             // instead of silently downgrading a reading tile to a switch.
@@ -306,6 +396,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                 const states = (dev && dev.states) || {};
                 // base state names only — the hub auto-prefers the ".ui" variant
                 const keys = Object.keys(states).filter(k => k.slice(-3) !== ".ui").sort();
+                sel.innerHTML = '<option value="">On or off</option>';
                 keys.forEach(k => {
                     const o = document.createElement("option");
                     o.value = k; o.textContent = k;
@@ -323,32 +414,36 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
 
         function renderFavourites() {
             const card = el(`<section class="card"><h2>Favourites</h2>
-                <div class="hint">One-tap tiles pinned to the top of the hub &mdash; your most-used devices and scenes. The order here is the order they appear. Tapping a device toggles it; tapping a scene runs it. Leave the label blank to use the device/scene's own name. Pick a <b>reading</b> (e.g. voltage, temperature) to show that value as a read-only tile instead of an on/off switch. A <b>door tile</b> is one state-driven button for a door device: it shows the door's live state (closed / opening / open / closing) and a tap opens or closes depending on the state shown &mdash; give it the two action groups that open and close the door.</div>
+                <p class="hint">The tiles at the top of Home, in the order they have here. A tap switches a device, runs a scene or opens a page. Leave a label blank and the tile uses the device's or the scene's own name.</p>
+                <p class="hint">A device can show one of its readings instead, such as a voltage or a temperature. Two figures colour it: amber below the first, red below the second. A door shows whether it is closed, opening, open or closing, and a tap opens or closes it: give it the two scenes that do that. With a lock chosen as well it says Locked, Unlocked or Open, and a tap unlocks it.</p>
                 <div id="fav-list"></div>
-                <div style="margin-top:8px"><button class="btn" id="fav-add">+ Add favourite</button></div>
+                <button type="button" class="d-btn" id="fav-add">Add a favourite</button>
             </section>`);
             const list = card.querySelector("#fav-list");
-            // The third column depends on the pick: a reading dropdown for a
-            // device, the open/close action pair for a door tile.
+            // What else there is to set depends on the pick: a reading for a
+            // device, two scenes and a lock for a door, nothing for the rest.
             function favExtraRender(r, f) {
                 const cell = r.querySelector(".fav-extra");
                 const pickVal = r.querySelector(".fav-pick").value;
-                const type = pickVal ? pickVal.slice(0, pickVal.indexOf(":")) : (f.type || "");
-                if (type === "page") {
-                    cell.innerHTML = "";          // a page link has nothing more to set
-                    return;
-                }
+                const type = pickVal ? pickVal.slice(0, pickVal.indexOf(":")) : "";
                 if (type === "door") {
-                    cell.innerHTML = `<select class="fav-open" title="Action group that OPENS (or unlocks) this door">${doorActionOptions(f.openAction)}</select>
-                        <select class="fav-close" title="Action group that CLOSES this door — leave unset for a lock-style door">${doorActionOptions(f.closeAction)}</select>
-                        <select class="fav-lock" title="Optional lock device — makes this a lock-style door (Locked / Unlocked / Open; press unlocks)">${doorLockOptions(f.lockId)}</select>`;
+                    cell.innerHTML = `<span class="fav-more">
+                        <label>Opens with <select class="fav-open">${doorActionOptions(f.openAction)}</select></label>
+                        <label>Closes with <select class="fav-close">${doorActionOptions(f.closeAction)}</select></label>
+                        <label>Its lock, if it has one <select class="fav-lock">${doorLockOptions(f.lockId)}</select></label></span>`;
+                } else if (type === "device") {
+                    cell.innerHTML = `<select class="fav-reading" aria-label="What the tile shows"></select>
+                        <span class="fav-more bands">
+                            <label>Amber below <input type="number" step="any" class="fav-warnbelow" value="${f.warnBelow != null ? esc(String(f.warnBelow)) : ""}"></label>
+                            <label>Red below <input type="number" step="any" class="fav-badbelow" value="${f.badBelow != null ? esc(String(f.badBelow)) : ""}"></label></span>`;
+                    const sel = cell.querySelector(".fav-reading");
+                    // The two figures colour a reading and mean nothing to a switch.
+                    const bands = () => { cell.querySelector(".bands").hidden = !sel.value; };
+                    sel.addEventListener("change", bands);
+                    _favPopulateReadings(pickVal, sel, f.state || "").then(bands);
+                    bands();
                 } else {
-                    cell.innerHTML = `<select class="fav-reading" title="Show a device reading as a value tile instead of an on/off switch"><option value="">On/off (switch)</option></select>
-                        <span style="display:flex; gap:4px;">
-                            <input type="number" step="any" class="fav-warnbelow" placeholder="amber &lt;" title="Reading colour: amber below this value (optional; green at or above)" value="${f.warnBelow != null ? esc(String(f.warnBelow)) : ""}" style="width:50%; min-width:0;">
-                            <input type="number" step="any" class="fav-badbelow" placeholder="red &lt;" title="Reading colour: red below this value (optional)" value="${f.badBelow != null ? esc(String(f.badBelow)) : ""}" style="width:50%; min-width:0;">
-                        </span>`;
-                    _favPopulateReadings(pickVal, cell.querySelector(".fav-reading"), f.state || "");
+                    cell.innerHTML = "";
                 }
             }
             // A favourite this editor's picker cannot represent — a room
@@ -369,41 +464,42 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                                || (f.type && f.type !== "device" && f.type !== "scene" && f.type !== "door"));
             }
             function favPassThroughText(f) {
-                if (f.type === "room") return "Room shortcut &mdash; " + esc(f.room || "?");
-                if (f.type === "page") return "Page link &mdash; " + esc(f.page || "?");
+                if (f.type === "room") return "Room: " + (f.room || "no name");
+                if (f.type === "page") {
+                    const known = DashNav.page(f.page);
+                    return "Page: " + ((known && known.name) || f.page || "no name");
+                }
                 if (f.type === "group") {
                     const n = (f.devices || []).length;
-                    return "Group &mdash; " + n + " device" + (n === 1 ? "" : "s");
+                    return "A group of " + n + " device" + (n === 1 ? "" : "s");
                 }
-                return "Passed through &mdash; type &ldquo;" + esc(String(f.type)) + "&rdquo;";
+                return "Kept as it is: a kind this page does not know, \u201c" + String(f.type) + "\u201d";
+            }
+            // The label box and the three buttons say which favourite they are for.
+            function favWire(r, own) {
+                const label = r.querySelector(".fav-label");
+                const nameOf = () => label.value.trim() || own();
+                const name = () => label.setAttribute("aria-label", "Label for " + (own() || "this favourite"));
+                r.addEventListener("change", name);
+                name();
+                wireRow(r, "fav", nameOf);
             }
             function favRow(f) {
                 if (favIsPassThrough(f)) {
-                    const r = el(`<div class="field fav-row" style="display:grid; grid-template-columns: 1fr 140px 150px auto auto auto; gap:8px; align-items:center;">
-                        <span class="fav-fixed" style="color: var(--text-secondary); font-size: 13px;">${favPassThroughText(f)}</span>
-                        <input type="text" class="fav-label" placeholder="label (optional)" value="${esc(f.label || "")}">
-                        <span class="fav-extra"></span>
-                        <button class="btn fav-up" title="Move up">&uarr;</button>
-                        <button class="btn fav-down" title="Move down">&darr;</button>
-                        <button class="btn danger fav-del" title="Remove"><span data-icon="cross"></span></button>
+                    const r = el(`<div class="field fav-row">
+                        <span class="fav-fixed">${esc(favPassThroughText(f))}</span>
+                        <input type="text" class="fav-label" placeholder="Label" value="${esc(f.label || "")}">
+                        ${actsHtml("fav")}
                     </div>`);
                     r.dataset.raw = JSON.stringify(f);
-                    r.querySelector(".fav-del").addEventListener("click", () => r.remove());
-                    r.querySelector(".fav-up").addEventListener("click", () => {
-                        const p = r.previousElementSibling; if (p) r.parentNode.insertBefore(r, p);
-                    });
-                    r.querySelector(".fav-down").addEventListener("click", () => {
-                        const n = r.nextElementSibling; if (n) r.parentNode.insertBefore(n, r);
-                    });
+                    favWire(r, () => favPassThroughText(f).replace(/^(Room|Page): /, ""));
                     return r;
                 }
-                const r = el(`<div class="field fav-row" style="display:grid; grid-template-columns: 1fr 140px 150px auto auto auto; gap:8px; align-items:center;">
-                    <select class="fav-pick">${favOptionsHtml(f.type, f.id)}</select>
-                    <input type="text" class="fav-label" placeholder="label (optional)" value="${esc(f.label || "")}">
-                    <span class="fav-extra" style="display:flex; flex-direction:column; gap:4px; min-width:0;"></span>
-                    <button class="btn fav-up" title="Move up">&uarr;</button>
-                    <button class="btn fav-down" title="Move down">&darr;</button>
-                    <button class="btn danger fav-del" title="Remove"><span data-icon="cross"></span></button>
+                const r = el(`<div class="field fav-row">
+                    <select class="fav-pick" aria-label="Device, scene or page">${favOptionsHtml(f.type, f.id)}</select>
+                    <input type="text" class="fav-label" placeholder="Label" value="${esc(f.label || "")}">
+                    <span class="fav-extra"></span>
+                    ${actsHtml("fav")}
                 </div>`);
                 // A door row keeps any hand-set state override (raw-JSON
                 // hatch) riding on the row so a save carries it through.
@@ -411,12 +507,9 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                 const pick = r.querySelector(".fav-pick");
                 favExtraRender(r, f);
                 pick.addEventListener("change", () => favExtraRender(r, {}));
-                r.querySelector(".fav-del").addEventListener("click", () => r.remove());
-                r.querySelector(".fav-up").addEventListener("click", () => {
-                    const p = r.previousElementSibling; if (p) r.parentNode.insertBefore(r, p);
-                });
-                r.querySelector(".fav-down").addEventListener("click", () => {
-                    const n = r.nextElementSibling; if (n) r.parentNode.insertBefore(n, r);
+                favWire(r, () => {
+                    const o = pick.value && pick.options[pick.selectedIndex];
+                    return o ? o.text.trim() : "";
                 });
                 return r;
             }
@@ -477,7 +570,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                     // have no live-name fallback on the hub). A DEVICE keeps
                     // no baked-in label: the hub shows its live name, so it
                     // follows renames instead of freezing today's.
-                    // Never from the "(not found ...)" option: that text is
+                    // Never from the "... (not found)" option: that text is
                     // the picker's warning, not the scene's name.
                     const opt = r.querySelector(".fav-pick").selectedOptions[0];
                     label = (opt && !(opt.dataset && opt.dataset.missing)) ? opt.text.trim() : "";
@@ -507,37 +600,28 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             return out;
         }
 
-        // ── custom links (tiles in the Menu page's Tools group) ───────────
-        // Each row: title, URL, optional description, optional icon (a name from
-        // the shared icon set, e.g. 'bolt' or 'wifi'; anything else shows as-is).
-        // DOM order = display order on the menu. The URL is published in the
-        // public config.js — do NOT put a token/secret in it. (3.46.0: the hint
-        // still said "on the hub", which has had no tile wall since the menu
-        // took the links.)
+        // ── the user's own links (Your links, on Every page) ──────────────
+        // Each row: a title, an address and a line about it. DOM order = the
+        // order on Every page. The address is published in the public config.js:
+        // do NOT put a token/secret in it. An icon set in an earlier version is
+        // carried through a save unseen, since no page draws one now.
         function renderCustomLinks() {
-            const card = el(`<section class="card"><h2>Custom links</h2>
-                <div class="hint">Tiles in the Tools group of the Menu page that open any URL in a new tab &mdash; e.g. the MQTT Explorer page, a Grafana board, a router admin page. They do not appear on the hub. <b>Title</b> and <b>URL</b> are required; description and icon are optional (the menu does not show the description at present) &mdash; for the icon, name one from the dashboard's own set (<code>bolt</code>, <code>wifi</code>, <code>camera</code>, <code>gear</code>&hellip;). The order here is the order they appear. <b>Don't put a token or password in the URL</b> &mdash; this config is served without authentication, so the target page should handle its own login.</div>
+            const card = el(`<section class="card"><h2>Your links</h2>
+                <p class="hint">Links to other pages, such as a router's page or a set of graphs. They are on Every page under Your links, in the order they have here, and each opens in a new tab. The title and the address are needed; the line about it is optional.</p>
+                <p class="hint">Do not put a password or a token in an address: anyone on your network can read this list without a key, so the page it opens should ask for its own login.</p>
                 <div id="link-list"></div>
-                <div style="margin-top:8px"><button class="btn" id="link-add">+ Add link</button></div>
+                <button type="button" class="d-btn" id="link-add">Add a link</button>
             </section>`);
             const list = card.querySelector("#link-list");
             function linkRow(l) {
-                const r = el(`<div class="field link-row" style="display:grid; grid-template-columns: 1fr 1.6fr 1fr 64px auto auto auto; gap:8px; align-items:center;">
-                    <input type="text" class="link-title" placeholder="title" value="${esc(l.title || "")}">
-                    <input type="text" class="link-url" placeholder="https://… or http://server:8176/…" value="${esc(l.url || "")}">
-                    <input type="text" class="link-desc" placeholder="description (optional)" value="${esc(l.desc || "")}">
-                    <input type="text" class="link-icon" placeholder="link" value="${esc(l.icon || "")}">
-                    <button class="btn link-up" title="Move up">&uarr;</button>
-                    <button class="btn link-down" title="Move down">&darr;</button>
-                    <button class="btn danger link-del" title="Remove"><span data-icon="cross"></span></button>
+                const r = el(`<div class="field link-row">
+                    <input type="text" class="link-title" aria-label="Title" placeholder="Title" value="${esc(l.title || "")}">
+                    <input type="text" class="link-url" aria-label="Address" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="http://192.168.1.50/page" value="${esc(l.url || "")}">
+                    <input type="text" class="link-desc" aria-label="A line about it" placeholder="A line about it (optional)" value="${esc(l.desc || "")}">
+                    <input type="hidden" class="link-icon" value="${esc(l.icon || "")}">
+                    ${actsHtml("link")}
                 </div>`);
-                r.querySelector(".link-del").addEventListener("click", () => r.remove());
-                r.querySelector(".link-up").addEventListener("click", () => {
-                    const p = r.previousElementSibling; if (p) r.parentNode.insertBefore(r, p);
-                });
-                r.querySelector(".link-down").addEventListener("click", () => {
-                    const n = r.nextElementSibling; if (n) r.parentNode.insertBefore(n, r);
-                });
+                wireRow(r, "link", () => r.querySelector(".link-title").value.trim());
                 return r;
             }
             (cfg.customLinks || []).forEach(l => list.appendChild(linkRow(l)));
@@ -564,19 +648,23 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         // ── cameras ──────────────────────────────────────────────────────
         function renderCameras() {
             const card = el(`<section class="card"><h2>Cameras</h2>
-                <div class="hint">Host is an IP address or plain hostname (no port). For the makes in the list the plugin knows where the video usually is: the box under the make shows that address in grey, and Stream picks the full picture (main) or the smaller one (sub2, the default). Type an address into the box only if your model differs, and it is used instead. For a make not in the list choose <b>other</b> and type the camera's own RTSP address, such as <code>rtsp://192.168.1.50:554/stream1</code>, which the camera's manual or its maker's website gives. Leave the user name and password out of it: the shared camera login, or a login of its own set in Plugins &rarr; Dashboards &rarr; Configure, is added for you. Only Dahua and Hikvision have been tried on real cameras; the guide's Cameras page lists what catches people out with the others. Rooms is a comma list of room names whose page should show this camera. Main = include in the hub's camera mosaic. Camera changes need a plugin restart.</div>
-                <div class="hint"><b>Live pictures.</b> The Cameras page times the connection and shows as many cameras as live video as its speed can carry, at home or away, up to the <code>livePoolSize</code> key (raw JSON, 0 to 12, default 6); the rest are pictures that refresh every second or two. Each live tile costs about 1.4 Mbit/s on the network and some work for the device showing it, so an older tablet may be happier with fewer. Through the Indigo reflector none are live.</div>
-                <div class="hint"><b>Stills.</b> A camera gets a picture every two seconds only while a page is showing it. The rest get one every <code>stillsIdleMinutes</code> (raw JSON, 0 to 60, default 5) so the hub can still say when a camera goes offline; 0 takes none while nobody is watching.</div>
-                <table><thead><tr>
-                    <th>Name</th><th>Host</th><th>Make</th><th>Stream</th><th>Rooms</th><th>Main</th><th class="row-del"></th>
+                <p class="hint">The address is an IP address or plain hostname (no port). For the makes in the list the plugin knows where the video usually is, and shows that address in grey under the make: type another there only if your model differs. For a make that is not in the list choose <b>Other</b> and type the camera's own RTSP address, such as <code>rtsp://192.168.1.50:554/stream1</code>, which its manual or its maker's website gives. Leave the user name and password out of it: the shared camera login, or one of its own, is set under Plugins, Dashboards, Configure in Indigo and added for you.</p>
+                <p class="hint">Picture is the full one, or a smaller one that loads faster, which is the usual choice. Rooms are the rooms whose pages show this camera, with commas between them. On Home puts it among the cameras on Home. A change to a camera needs the Dashboards plugin restarted.</p>
+                <table class="cams"><thead><tr>
+                    <th>Name</th><th>Address</th><th>Make</th><th>Picture</th><th>Rooms</th><th>On Home</th><th class="row-del"></th>
                 </tr></thead><tbody id="cam-rows"></tbody></table>
-                <div style="margin-top:10px; display:flex; gap:10px; align-items:center;">
-                    <button class="btn" id="cam-add">+ Add camera</button>
-                    <label style="font-size:13px;">Swap-out host:
-                        <select id="swap-out" style="width:auto; margin-left:6px;"></select>
-                    </label>
-                </div>
-                <div class="hint" id="cam-login-note" hidden></div></section>`);
+                <button type="button" class="d-btn" id="cam-add">Add a camera</button>
+                <p class="hint" id="cam-login-note" hidden></p>
+                <div class="field half"><label for="home-picture">Picture at the top of Home</label>
+                    <select id="home-picture"></select></div>
+                <details><summary>Live video and still pictures${I("back")}</summary><div class="body">
+                    <p class="hint">The Cameras page times the connection and shows as many cameras as live video as it can carry, at home or away, up to <code>livePoolSize</code> in the raw JSON (0 to 12, 6 if it is not there). The rest are pictures that refresh every second or two. Each live one costs about 1.4 Mbit/s on the network and some work for the device showing it, so an older tablet may be happier with fewer. Through the Indigo reflector none are live.</p>
+                    <p class="hint">A camera gets a new picture every two seconds only while a page is showing it. The rest get one every few minutes, so that Home can still say when a camera goes offline: <code>stillsIdleMinutes</code> in the raw JSON (0 to 60, 5 if it is not there), where 0 takes none while nobody is watching.</p>
+                    <p class="hint">Only Dahua and Hikvision have been tried on real cameras. The guide's Cameras page lists what catches people out with the others.</p>
+                    <div class="field half"><label for="swap-out">Camera that gave up its live picture for another</label>
+                        <select id="swap-out"></select>
+                        <p class="names">Kept from an earlier version. No page uses it now.</p></div>
+                </div></details></section>`);
             const tbody = card.querySelector("#cam-rows");
             // 3.46.0: the shared camera login is only sent to addresses approved
             // in Configure on the Indigo Mac, because a camera address can be
@@ -585,30 +673,30 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             if (withheld.length) {
                 const note = card.querySelector("#cam-login-note");
                 note.hidden = false;
-                note.innerHTML = `<b>Not yet approved for the camera login:</b> ${withheld.map(esc).join(", ")}.
+                const one = withheld.length === 1;
+                note.innerHTML = `<b>Not yet approved for the camera login: ${withheld.map(esc).join(", ")}.</b>
                     The shared camera login is only sent to addresses approved on the Indigo Mac, so
-                    ${withheld.length === 1 ? "this camera is" : "these cameras are"} streamed without it
-                    and will not show unless it needs no login. If you added or changed ${withheld.length === 1 ? "it" : "them"}
-                    yourself, open <b>Plugins &rarr; Dashboards &rarr; Configure</b> on the Mac, press
-                    <b>Save</b>, then restart the plugin.`;
+                    ${one ? "this camera is" : "these cameras are"} asked for pictures without it
+                    and will show only if ${one ? "it needs" : "they need"} no login. If you added or changed ${one ? "it" : "them"}
+                    yourself, open Plugins, Dashboards, Configure on the Mac, press Save, then restart the plugin.`;
             }
 
             function roomsToStr(r) { return Array.isArray(r) ? r.join(", ") : (r || ""); }
             function camRow(c) {
                 const tr = el(`<tr>
-                    <td><input type="text" class="c-name" value="${esc(c.name || "")}"></td>
-                    <td><input type="text" class="c-host" value="${esc(c.host || "")}"></td>
-                    <td><select class="c-vendor">${makeOptionsHtml(c.vendor)}</select>
-                    <input type="text" class="c-rtsp" aria-label="RTSP address"
+                    <td data-t="Name"><input type="text" class="c-name" value="${esc(c.name || "")}"></td>
+                    <td data-t="Address"><input type="text" class="c-host" autocapitalize="off" spellcheck="false" value="${esc(c.host || "")}"></td>
+                    <td data-t="Make"><select class="c-vendor">${makeOptionsHtml(c.vendor)}</select>
+                    <input type="text" class="c-rtsp" autocapitalize="off" spellcheck="false"
                         value="${esc(c.rtsp || "")}"></td>
-                    <td><select class="c-stream">
-                        <option value=""${!c.stream || c.stream === "sub2" ? " selected" : ""}>sub2</option>
-                        <option value="main"${c.stream === "main" ? " selected" : ""}>main</option>
+                    <td data-t="Picture"><select class="c-stream">
+                        <option value=""${!c.stream || c.stream === "sub2" ? " selected" : ""}>Smaller</option>
+                        <option value="main"${c.stream === "main" ? " selected" : ""}>Full</option>
                     </select></td>
-                    <td><input type="text" class="c-rooms" value="${esc(roomsToStr(c.room))}"></td>
-                    <td style="text-align:center"><input type="checkbox" class="c-main"
-                        ${(cfg.mainCameras || []).includes(c.host) ? "checked" : ""}></td>
-                    <td class="row-del"><button class="btn danger c-del">${I("cross")}</button></td>
+                    <td data-t="Rooms"><input type="text" class="c-rooms" value="${esc(roomsToStr(c.room))}"></td>
+                    <td><label class="tick"><input type="checkbox" class="c-main"
+                        ${(cfg.mainCameras || []).includes(c.host) ? "checked" : ""}><span>On Home</span></label></td>
+                    <td class="row-del"><button type="button" class="d-btn x c-del">${I("cross")}</button></td>
                 </tr>`);
                 tr.querySelector(".c-del").addEventListener("click", () => { tr.remove(); rebuildSwap(); });
                 // The address box shows the make's standard address in grey
@@ -621,6 +709,11 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                     const box    = tr.querySelector(".c-rtsp");
                     box.placeholder = makeAddress(vendor, host, stream) || "rtsp://address:554/path";
                     tr.querySelector(".c-stream").disabled = vendor === "other" || !!box.value.trim();
+                    // Each box and the cross say which camera they belong to.
+                    const cam = (tr.querySelector(".c-name").value.trim() || host || "new") + " camera";
+                    Object.entries({ name: "Name of ", host: "Address of ", vendor: "Make of ", rtsp: "Video address of ",
+                                     stream: "Picture from ", rooms: "Rooms that show ", main: "On Home: ", del: "Remove " })
+                        .forEach(([k, words]) => tr.querySelector(".c-" + k).setAttribute("aria-label", words + cam));
                 }
                 tr.addEventListener("input", showMake);
                 tr.addEventListener("change", showMake);
@@ -640,7 +733,17 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             function rebuildSwap() {
                 const want = swap.options.length ? swap.value : (cfg.swapOutHost || "");
                 swap.innerHTML = swapOptionsHtml(cameraRowsOf(card), want);
+                const pic = card.querySelector("#home-picture");
+                if (!pic) return;
+                if (!pic.options.length) picRow = rowOf(cfg.homePicture);
+                pic.innerHTML = homePictureOptionsHtml(cameraRowsOf(card),
+                    picRow ? (picRow.isConnected || !tbody.isConnected ? hostOf(picRow) : "") : pic.options.length ? pic.value : (cfg.homePicture || ""));
             }
+            // The camera chosen is the row, not its address: a corrected address keeps it.
+            let picRow = null;
+            const hostOf = tr => tr.querySelector(".c-host").value.trim();
+            const rowOf = v => (v && [...tbody.rows].find(tr => hostOf(tr) === v)) || null;
+            card.querySelector("#home-picture").addEventListener("change", ev => { picRow = rowOf(ev.target.value); });
             tbody.addEventListener("input", ev => {
                 if (ev.target && ev.target.matches && ev.target.matches(".c-host, .c-name")) rebuildSwap();
             });
@@ -665,6 +768,16 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                 .concat(cams.map(c =>
                     `<option value="${esc(c.host)}"${keep === c.host ? " selected" : ""}>${esc(c.name || c.host)} (${esc(c.host)})</option>`))
                 .join("");
+        }
+
+        // Home's picture: the first main camera (the saved value ""), one
+        // camera by name, or none. A camera no longer in the list falls back
+        // to the first main one.
+        function homePictureOptionsHtml(cams, want) {
+            const keep = want === "none" || cams.some(c => c.host === want) ? want : "";
+            const opt = (v, label) => `<option value="${esc(v)}"${keep === v ? " selected" : ""}>${esc(label)}</option>`;
+            return opt("", "The first one on Home") + cams.map(c => opt(c.host, c.name || c.host)).join("")
+                + opt("none", "No picture");
         }
 
         function collectCameras(root) {
@@ -700,17 +813,21 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             const swapSel = root.querySelector("#swap-out");
             // A swap host that is no longer one of the cameras means nothing.
             const swapVal = swapSel ? swapSel.value : "";
-            return { cams, main, swap: cams.some(c => c.host === swapVal) ? swapVal : "" };
+            const picSel = root.querySelector("#home-picture");
+            return {
+                ...(picSel ? { home: picSel.value } : {}), cams, main, swap: cams.some(c => c.host === swapVal) ? swapVal : "" };
         }
 
         // ── rooms ────────────────────────────────────────────────────────
+        let idBoxes = 0;                 // each box of device numbers has a label of its own
         function idField(label, value, cls, hint) {
+            const id = "ids-" + (++idBoxes);
             const f = el(`<div class="field">
-                <label>${esc(label)}</label>
-                <input type="text" class="${cls}" list="devlist"
-                       placeholder="device ids, comma-separated" value="${esc(idsToStr(value))}">
-                <div class="names"></div>
-                ${hint ? `<div class="names" style="opacity:.7">${esc(hint)}</div>` : ""}
+                <label for="${id}">${esc(label)}</label>
+                <input type="text" id="${id}" class="${cls}" list="devlist"
+                       placeholder="Numbers, with commas" value="${esc(idsToStr(value))}">
+                <p class="names"></p>
+                ${hint ? `<p class="names">${esc(hint)}</p>` : ""}
             </div>`);
             bindNames(f.querySelector("input"), f.querySelector(".names"));
             return f;
@@ -725,21 +842,24 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             // effective list the server reports.
             const folders = (window._cfgFolders || []);
             const eff = new Set(Array.isArray(cfg.roomFolders) && cfg.roomFolders.length ? cfg.roomFolders : (window._cfgRoomFoldersEffective || []));
-            const boxes = folders.map(f => `<label class="chk"><input type="checkbox" class="rf" value="${esc(f)}"${eff.has(f) ? " checked" : ""}> ${esc(f)}</label>`).join("");
+            const boxes = folders.map(f => `<label><input type="checkbox" class="rf" value="${esc(f)}"${eff.has(f) ? " checked" : ""}> ${esc(f)}</label>`).join("");
             const card = el(`<section class="card"><h2>Rooms</h2>
-                <div class="field"><label>Site name (page titles, the hub heading and the home-screen icon)</label>
-                    <input type="text" id="site-name-in" maxlength="40" value="${esc(cfg.siteName || "")}" placeholder="Dashboards"></div>
-                <div class="hint"><b>Room folders</b> — every Indigo device folder ticked here becomes a room page. Devices inside are classified into lights, motion, windows and radiators by their type and name; the overrides below adjust that per room.</div>
-                <div id="room-folders" style="display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0 10px">${boxes || '<span class="muted">No device folders found in Indigo</span>'}</div>
-                <div class="hint">Enter device IDs in the per-room overrides — start typing in any field to search the device list, and the line underneath shows which devices the IDs resolve to.</div>
+                <div class="field"><label for="site-name-in">Name of the house</label>
+                    <input type="text" id="site-name-in" maxlength="40" value="${esc(cfg.siteName || "")}" placeholder="Dashboards">
+                    <p class="names">Shown above the list of sections, in the browser's tab and under the icon on a home screen.</p></div>
+                <h3 class="subhead">Folders that are rooms</h3>
+                <p class="hint">Each of Indigo's device folders ticked here has a room page. Its devices are sorted into lights, motion, windows and radiators by their kind and their name.</p>
+                <div id="room-folders" class="ticks">${boxes || '<p class="hint">There are no device folders in Indigo.</p>'}</div>
+                <h3 class="subhead">A room's own settings</h3>
+                <p class="hint">For a room whose devices need sorting by hand. The boxes take the numbers of devices: start typing a name to search the list, and the line under the box says which devices the numbers stand for.</p>
                 <div id="room-list"></div>
-                <div style="margin-top:8px"><button class="btn" id="room-add">+ Add room override</button></div>
+                <button type="button" class="d-btn" id="room-add">Add a room's settings</button>
             </section>`);
             const list = card.querySelector("#room-list");
             const roomNames = Object.keys(cfg.roomExtras || {}).sort();
             roomNames.forEach(name => list.appendChild(roomPanel(name, cfg.roomExtras[name] || {})));
             card.querySelector("#room-add").addEventListener("click", () => {
-                const name = prompt("Room name (must match the room page name exactly, e.g. Living Room):");
+                const name = prompt("Which room? Type its name exactly as its page has it, such as Living Room.");
                 if (!name) return;
                 // One panel a room (3.73.4): a second, blank panel for a room
                 // that already had one won at Save and wiped that room's lists.
@@ -748,10 +868,11 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                 if (have) {
                     have.open = true;
                     if (have.scrollIntoView) have.scrollIntoView({ block: "center" });
-                    msg(`${have.dataset.room} already has overrides: they are open now.`, true);
+                    msg(`${have.dataset.room} already has settings of its own. They are open now.`, true);
                     return;
                 }
-                list.appendChild(roomPanel(want, {}));
+                const made = list.appendChild(roomPanel(want, {}));
+                if (made) made.open = true;
             });
             return card;
         }
@@ -765,17 +886,23 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             return null;
         }
 
+        // "2 doors, 1 appliance", or "Nothing set": what a shut panel holds.
+        function roomHolds(ex) {
+            const n = (list, one) => (list || []).length ? list.length + " " + one + (list.length === 1 ? "" : "s") : "";
+            const inc = ex.include || {}, sort = ex.sortOrder || {};
+            const lists = [ex.tv, ex.plugs, ex.switches, ex.hideDeviceIds, inc.lights, inc.windows, inc.sensors, sort.lights, sort.windows]
+                .filter(l => (l || []).length);
+            return [n(ex.doors, "door"), n(ex.appliances, "appliance"), n(lists, "device list")].filter(Boolean).join(", ") || "Nothing set";
+        }
         function roomPanel(name, ex) {
             const d = el(`<details class="room" data-room="${esc(name)}">
-                <summary><span>${esc(name)}</span>
-                    <span class="meta">${(ex.doors || []).length} doors · ${(ex.appliances || []).length} appliances</span>
-                </summary>
+                <summary><span>${esc(name)}</span><span class="meta hint">${roomHolds(ex)}</span>${I("back")}</summary>
                 <div class="body"></div>
             </details>`);
             const body = d.querySelector(".body");
 
             // Doors
-            body.appendChild(el(`<div class="subhead">Doors (pulse control)</div>`));
+            body.appendChild(el(`<h3 class="subhead">Doors</h3>`));
             const doorsWrap = el(`<div class="doors"></div>`);
             function doorRow(door) {
                 // A door that reads a door device (deviceId, open and close
@@ -785,29 +912,27 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                 // Save, which dropped the device and left the room tile
                 // reading "Not set up".
                 if (door && door.deviceId) {
-                    const s = el(`<div class="field" style="border:1px solid var(--border); border-radius:8px; padding:8px;">
-                        <div><label>Label</label><input type="text" class="d-label" value="${esc(door.label || "")}"></div>
-                        <div class="names">Follows door device ${esc(String(door.deviceId))}; opens with action ${esc(String(door.openAction || "none"))} and closes with action ${esc(String(door.closeAction || "none"))}.</div>
-                        <div style="margin-top:8px"><button class="btn danger d-del">Remove door</button></div>
+                    const scene = id => { const g = GROUPS.find(x => x.id === Number(id)); return g ? g.name : id ? "scene " + id : "nothing"; };
+                    const s = el(`<div class="field set">
+                        <label class="field">Label <input type="text" class="d-label" value="${esc(door.label || "")}"></label>
+                        <p class="names">Follows ${esc(DEVNAMES[door.deviceId] || "device " + door.deviceId)}. Opens with ${esc(scene(door.openAction))} and closes with ${esc(scene(door.closeAction))}.</p>
+                        <button type="button" class="d-btn d-del">Remove this door</button>
                     </div>`);
                     s.dataset.raw = JSON.stringify(door);
                     s.querySelector(".d-del").addEventListener("click", () => s.remove());
                     return s;
                 }
-                const r = el(`<div class="field" style="border:1px solid var(--border); border-radius:8px; padding:8px;">
-                    <div style="display:grid; grid-template-columns: 1fr 1fr 90px; gap:8px;">
-                        <div><label>Label</label><input type="text" class="d-label" value="${esc(door.label || "")}"></div>
-                        <div><label>Status contact ID</label><input type="text" class="d-contact" list="devlist" value="${esc(String(door.statusContactId || ""))}"></div>
-                        <div><label>Pulse ms</label><input type="number" class="d-pulse" value="${esc(String(door.pulseMs || 1500))}"></div>
+                const r = el(`<div class="field set">
+                    <div class="two">
+                        <label class="field">Label <input type="text" class="d-label" value="${esc(door.label || "")}"></label>
+                        <label class="field">Sensor that says it is open or shut <input type="text" class="d-contact" list="devlist" value="${esc(String(door.statusContactId || ""))}"></label>
                     </div>
-                    <label style="margin-top:8px">Relay IDs (pulsed on tap)</label>
-                    <input type="text" class="d-relays" list="devlist" value="${esc(idsToStr(door.relayIds))}">
-                    <div class="names"></div>
-                    <label style="margin-top:8px; display:flex; gap:8px; align-items:center; font-weight:400;">
-                        <input type="checkbox" class="d-openon" ${door.openWhenContactOnState === true ? "checked" : ""}>
-                        Contact ON means door OPEN
-                    </label>
-                    <div style="margin-top:8px"><button class="btn danger d-del">Remove door</button></div>
+                    <div class="field"><label>Relays that work it <input type="text" class="d-relays" list="devlist" value="${esc(idsToStr(door.relayIds))}"></label>
+                        <p class="names"></p></div>
+                    <label class="field">How long a relay stays on, in thousandths of a second <input type="number" class="d-pulse short" value="${esc(String(door.pulseMs || 1500))}"></label>
+                    <label class="tick"><input type="checkbox" class="d-openon" ${door.openWhenContactOnState === true ? "checked" : ""}>
+                        The door is open when its sensor is on</label>
+                    <button type="button" class="d-btn d-del">Remove this door</button>
                 </div>`);
                 // The stored door rides on the row (3.73.4), so doorFromRow can
                 // tell a key that was stored from one the form only assumed.
@@ -818,50 +943,49 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             }
             (ex.doors || []).forEach(door => doorsWrap.appendChild(doorRow(door)));
             body.appendChild(doorsWrap);
-            const addDoor = el(`<button class="btn">+ Add door</button>`);
+            const addDoor = el(`<button type="button" class="d-btn">Add a door</button>`);
             addDoor.addEventListener("click", () => doorsWrap.appendChild(doorRow({})));
             body.appendChild(addDoor);
 
             // Appliances
-            body.appendChild(el(`<div class="subhead">Appliances (power + cycle monitor)</div>`));
+            body.appendChild(el(`<h3 class="subhead">Appliances</h3>`));
             const appWrap = el(`<div class="apps"></div>`);
             function appRow(a) {
-                const r = el(`<div class="field" style="display:grid; grid-template-columns: 1fr 1fr 1fr 40px; gap:8px; align-items:end;">
-                    <div><label>Label</label><input type="text" class="a-label" value="${esc(a.label || "")}"></div>
-                    <div><label>Power monitor ID</label><input type="text" class="a-monitor" list="devlist" value="${esc(String(a.monitorId || ""))}"></div>
-                    <div><label>Cycle monitor ID (optional)</label><input type="text" class="a-cycle" list="devlist" value="${esc(String(a.cycleId || ""))}"></div>
-                    <button class="btn danger a-del">${I("cross")}</button>
+                const r = el(`<div class="field set">
+                    <div class="two">
+                        <label class="field">Label <input type="text" class="a-label" value="${esc(a.label || "")}"></label>
+                        <label class="field">Device that measures its power <input type="text" class="a-monitor" list="devlist" value="${esc(String(a.monitorId || ""))}"></label>
+                        <label class="field">Device that follows its cycle (optional) <input type="text" class="a-cycle" list="devlist" value="${esc(String(a.cycleId || ""))}"></label>
+                    </div>
+                    <button type="button" class="d-btn a-del">Remove this appliance</button>
                 </div>`);
                 r.querySelector(".a-del").addEventListener("click", () => r.remove());
                 return r;
             }
             (ex.appliances || []).forEach(a => appWrap.appendChild(appRow(a)));
             body.appendChild(appWrap);
-            const addApp = el(`<button class="btn">+ Add appliance</button>`);
+            const addApp = el(`<button type="button" class="d-btn">Add an appliance</button>`);
             addApp.addEventListener("click", () => appWrap.appendChild(appRow({})));
             body.appendChild(addApp);
 
             // Simple id-list fields
-            body.appendChild(el(`<div class="subhead">Device lists</div>`));
-            body.appendChild(idField("TV group (toggleable relays)", ex.tv, "f-tv"));
-            body.appendChild(idField("Plugs & sockets (toggleable)", ex.plugs, "f-plugs",
-                "Mains sockets / smart plugs — own section on the room page, counted as a socket, not a light, on the hub tile"));
-            body.appendChild(idField("Other switches (toggleable)", ex.switches, "f-switches",
-                "On/off devices that are not lights, such as a floor-heating switch or a fan: own section on the room page, never counted as a light"));
-            body.appendChild(idField("Hide devices on this page", ex.hideDeviceIds, "f-hide"));
-            const inc = ex.include || {};
-            body.appendChild(idField("Force into Lights", inc.lights, "f-inc-lights"));
-            body.appendChild(idField("Force into Windows & Doors", inc.windows, "f-inc-windows"));
-            body.appendChild(idField("Force into Sensors", inc.sensors, "f-inc-sensors",
-                "Pin a reading-style device (e.g. a battery voltage monitor) into the room's Sensors section"));
-            const sort = ex.sortOrder || {};
-            body.appendChild(idField("Sort first — Lights", sort.lights, "f-sort-lights",
-                "Listed ids render first (in order); everything else follows alphabetically. A listed device stays in Lights even after a rename takes the light word out of its name"));
-            body.appendChild(idField("Sort first — Windows & Doors", sort.windows, "f-sort-windows"));
+            body.appendChild(el(`<h3 class="subhead">Device lists</h3>`));
+            const inc = ex.include || {}, sort = ex.sortOrder || {};
+            const ids = el(`<div class="field"></div>`);
+            [["TV and what goes with it", ex.tv, "f-tv", "Switches that have a TV section of their own on the room's page."],
+             ["Plugs and sockets", ex.plugs, "f-plugs", "They have a section of their own on the room's page, and count as sockets, not lights."],
+             ["Other switches", ex.switches, "f-switches", "Things that go on and off but are not lights, such as underfloor heating or a fan. They have a section of their own and never count as lights."],
+             ["Leave off the room's page", ex.hideDeviceIds, "f-hide"],
+             ["Always under Lights", inc.lights, "f-inc-lights"],
+             ["Always under Windows and doors", inc.windows, "f-inc-windows"],
+             ["Always under Sensors", inc.sensors, "f-inc-sensors", "For a device with a reading to show, such as a battery's voltage."],
+             ["First in Lights", sort.lights, "f-sort-lights", "These come first, in this order, and the rest follow by the alphabet. A device named here stays under Lights even if its name stops saying it is one."],
+             ["First in Windows and doors", sort.windows, "f-sort-windows"]].forEach(f => ids.appendChild(idField(...f)));
+            body.appendChild(ids);
 
-            const delBtn = el(`<div style="margin-top:10px"><button class="btn danger">Remove this room override</button></div>`);
-            delBtn.querySelector("button").addEventListener("click", () => {
-                if (confirm(`Remove all overrides for ${name}? (The room page itself stays — it is auto-classified.)`)) d.remove();
+            const delBtn = el(`<button type="button" class="d-btn">Remove this room's settings</button>`);
+            delBtn.addEventListener("click", () => {
+                if (confirm(`Remove all the settings for ${name}? The room keeps its page, sorted by its devices' kinds and names.`)) d.remove();
             });
             body.appendChild(delBtn);
             return d;
@@ -973,17 +1097,17 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         function renderScenes() {
             const hidden = new Set((cfg.hiddenScenes || []).map(String));
             const card = el(`<section class="card"><h2>Scenes</h2>
-                <div class="hint">Tick anything you want HIDDEN from the Scenes page. Ticking a folder hides the whole folder.</div>
+                <p class="hint">Tick what you want to leave off the Scenes page. A tick beside a folder leaves off the whole folder.</p>
                 <div id="scene-list"></div></section>`);
             const list = card.querySelector("#scene-list");
             const byFolder = {};
             GROUPS.forEach(g => (byFolder[g.folder] = byFolder[g.folder] || []).push(g));
             Object.keys(byFolder).sort((a, b) => a.localeCompare(b)).forEach(folder => {
-                const fEl = el(`<div class="scene-folder">
-                    <label><input type="checkbox" class="s-folder" data-folder="${esc(folder)}"
-                        ${hidden.has("folder:" + folder) ? "checked" : ""}> ${esc(folder)} <span style="color:var(--text-secondary); font-weight:400">(hide whole folder)</span></label>
-                    <div class="scene-items"></div></div>`);
-                const items = fEl.querySelector(".scene-items");
+                const fEl = el(`<div class="field">
+                    <label class="tick"><input type="checkbox" class="s-folder" data-folder="${esc(folder)}"
+                        ${hidden.has("folder:" + folder) ? "checked" : ""}> <span><b>${esc(folder)}</b> <span class="hint">the whole folder</span></span></label>
+                    <div class="ticks"></div></div>`);
+                const items = fEl.querySelector(".ticks");
                 byFolder[folder].forEach(g => {
                     items.appendChild(el(`<label><input type="checkbox" class="s-item"
                         data-id="${g.id}" data-name="${esc(g.name)}"
@@ -1012,21 +1136,21 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             const cs = (cfg.contactSilent && typeof cfg.contactSilent === "object") ? cfg.contactSilent : {};
             const hours = (cs.hours === undefined || cs.hours === null) ? "" : String(cs.hours);
             const card = el(`<section class="card"><h2>Heating and sensors</h2>
-                <div class="hint">Tick any thermostat that does not measure a room's air, such as an underfloor probe.
-                    It keeps its tile, and is left out of the Heating page's house average, coldest and warmest.</div>
-                <div class="scene-items" id="notroom-list"></div>
+                <p class="hint">Tick any thermostat that does not measure a room's air, such as an underfloor probe.
+                    It keeps its tile, and is left out of the Heating page's house average, coldest and warmest.</p>
+                <div class="ticks" id="notroom-list"></div>
                 <div class="field"><label for="silent-hours">A window or door sensor not heard from for this many hours is shown as "not heard from" (0 switches the check off; blank is 25)</label>
-                    <input type="number" id="silent-hours" min="0" max="720" step="1" inputmode="numeric" value="${esc(hours)}">
+                    <input type="number" class="short" id="silent-hours" min="0" max="720" step="1" inputmode="numeric" value="${esc(hours)}">
                 </div>
-                <div class="hint">Only sensors that say when they were last heard are checked (Zigbee2MQTT's do). A sensor that
-                    checks in more often can have a shorter limit of its own, under <code>contactSilent.byDevice</code> in the raw JSON.</div>
+                <p class="hint">Only sensors that say when they were last heard are checked (Zigbee2MQTT's do). A sensor that
+                    checks in more often can have a shorter limit of its own, under <code>contactSilent.byDevice</code> in the raw JSON.</p>
             </section>`);
             const list = card.querySelector("#notroom-list");
             const rows = (window._thermostats || []).slice();
             // A ticked id that is no longer a thermostat is still drawn, so a
             // save cannot drop it without the reader seeing it go.
-            not.forEach(id => { if (!rows.some(t => Number(t.id) === id)) rows.push({ id, name: DEVNAMES[id] || ("Device " + id + " (not a thermostat now)") }); });
-            if (!rows.length) list.appendChild(el(`<div class="hint">No thermostats found.</div>`));
+            not.forEach(id => { if (!rows.some(t => Number(t.id) === id)) rows.push({ id, name: (DEVNAMES[id] || "Device " + id) + " (not a thermostat now)" }); });
+            if (!rows.length) list.appendChild(el(`<p class="hint">There are no thermostats in Indigo.</p>`));
             rows.forEach(t => list.appendChild(el(`<label><input type="checkbox" class="nr-item"
                 data-id="${Number(t.id)}" ${not.has(Number(t.id)) ? "checked" : ""}> ${esc(t.name)}</label>`)));
             return card;
@@ -1063,18 +1187,18 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         function fedByRow(child, parent) {
             const row = el(`<div class="fedby-row">
                 <select class="fedby-child" aria-label="This meter">${fedByOptions(child)}</select>
-                <span>is fed by</span>
+                <span class="hint">is fed by</span>
                 <select class="fedby-parent" aria-label="The meter that feeds it">${fedByOptions(parent)}</select>
-                <button type="button" class="btn danger fedby-del">Remove</button></div>`);
+                <button type="button" class="d-btn fedby-del">Remove</button></div>`);
             row.querySelector(".fedby-del").addEventListener("click", () => row.remove());
             return row;
         }
         function renderFedBy() {
             const card = el(`<section class="card"><h2>Meters fed by other meters</h2>
-                <div class="hint">A plug that gets its power through another plug is measured by both. Say which here,
-                    and the totals on the Plugs and Mains pages count that electricity once. Each still shows its own figures.</div>
+                <p class="hint">A plug that gets its power through another plug is measured by both. Say which here,
+                    and the totals on the Plugs and Mains pages count that electricity once. Each still shows its own figures.</p>
                 <div id="fedby-list"></div>
-                <div style="margin-top:8px"><button type="button" class="btn" id="fedby-add">+ Add a fed meter</button></div>
+                <button type="button" class="d-btn" id="fedby-add">Add a fed meter</button>
             </section>`);
             const list = card.querySelector("#fedby-list");
             const kept = (cfg.meterFedBy && typeof cfg.meterFedBy === "object") ? cfg.meterFedBy : {};
@@ -1112,12 +1236,12 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         function renderDeviceNames() {
             const names = Array.isArray(cfg.deviceNames) ? cfg.deviceNames : [];
             return el(`<section class="card"><h2>Whose device is this?</h2>
-                <div class="hint">List the phones, tablets and computers that use these pages, one to a line, such as
-                    "Sam's iPhone". Each browser then asks once which it is, and sends that name with every command, and with what it asks the plugin, in an
-                    <code>X-Dashboards-Device</code> header, for a server that keeps a record of who sent what. It is a
-                    label, not a login. Leave it blank and nothing is asked or sent.</div>
+                <p class="hint">List the phones, tablets and computers that use these pages, one to a line, such as
+                    "Sam's iPhone". Each browser then asks once which it is, and sends that name with every command, and with
+                    what it asks the plugin, for a server that keeps a record of who sent what. It is a label, not a login.
+                    Leave it blank and nothing is asked or sent.</p>
                 <div class="field"><label for="device-names">Names, one to a line (20 at most, 40 characters each)</label>
-                    <textarea id="device-names" rows="6" style="min-height:0;font-family:inherit;font-size:14px" spellcheck="false">${esc(names.join("\n"))}</textarea></div>
+                    <textarea id="device-names" rows="6" spellcheck="false">${esc(names.join("\n"))}</textarea></div>
             </section>`);
         }
         function collectDeviceNames(root) {
@@ -1131,20 +1255,16 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         function renderSavings() {
             const s = (cfg.savings && typeof cfg.savings === "object") ? cfg.savings : {};
             const v = k => (s[k] === undefined || s[k] === null) ? "" : esc(String(s[k]));
+            const box = (id, label, key, more) => `<div class="field"><label for="${id}">${label}</label>
+                    <input id="${id}" value="${v(key)}" ${more}></div>`;
             return el(`<section class="card"><h2>Savings</h2>
-                <div class="hint">For the Savings page. What the solar and battery cost, and what the installer's quote promised, so the page can show how far it has paid back and how it compares. Leave any of them blank to leave that part out.</div>
-                <div class="field"><label>What the system cost (pounds, including any VAT)</label>
-                    <input type="number" id="sav-cost" min="0" step="1" value="${v("systemCost")}" placeholder="e.g. 12000"></div>
-                <div class="field"><label>Date it started working</label>
-                    <input type="date" id="sav-install" value="${v("installDate")}"></div>
-                <div class="field"><label>Saving a year the quote promised (pounds)</label>
-                    <input type="number" id="sav-quote-gbp" min="0" step="1" value="${v("quoteAnnualSaving")}"></div>
-                <div class="field"><label>Solar a year the quote promised (kWh)</label>
-                    <input type="number" id="sav-quote-kwh" min="0" step="1" value="${v("quoteAnnualKwh")}"></div>
-                <div class="field"><label>Payback the quote promised (years)</label>
-                    <input type="number" id="sav-quote-years" min="0" step="0.5" value="${v("quotePaybackYears")}"></div>
-                <div class="field"><label>Most you can send to the grid, in kW (leave blank if there is no limit)</label>
-                    <input type="number" id="sav-export-kw" min="0" step="0.1" value="${v("exportLimitKw")}"></div>
+                <p class="hint">What the solar and battery cost, and what the installer's quote promised, so that the Savings page can say how far they have paid for themselves and how they compare. Leave any of them blank to leave that part out.</p>
+                <div class="two">${box("sav-cost", "What it all cost, in pounds with any VAT", "systemCost", 'type="number" min="0" step="1" placeholder="Such as 12000"')}
+                ${box("sav-install", "The day it started working", "installDate", 'type="date"')}
+                ${box("sav-quote-gbp", "Saving a year the quote promised, in pounds", "quoteAnnualSaving", 'type="number" min="0" step="1"')}
+                ${box("sav-quote-kwh", "Solar a year the quote promised, in kWh", "quoteAnnualKwh", 'type="number" min="0" step="1"')}
+                ${box("sav-quote-years", "Years the quote promised it would take", "quotePaybackYears", 'type="number" min="0" step="0.5"')}
+                ${box("sav-export-kw", "Most you can send to the grid, in kW (blank if there is no limit)", "exportLimitKw", 'type="number" min="0" step="0.1"')}</div>
             </section>`);
         }
 
@@ -1163,45 +1283,40 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
 
         function renderSecurity() {
             const card = el(`<section class="card"><h2>Security</h2>
-                <div class="hint"><b>Guest access</b> — open the pairing URL below ON the guest device
-                (wall tablet, visitor's phone on home WiFi). Guest devices hold no API key, so they
-                cannot switch anything, but they can read every device's name and state and see the
-                camera pictures. Indigo variables are hidden from them unless named in the
-                <code>guestVariables</code> key (raw JSON: a list of variable names or ids). To
-                withdraw every guest device, use <b>Plugins &rarr; Dashboards &rarr; Rotate Guest Link
-                and Camera-Stills Folder</b>. Works on the home network and Tailscale only.${/indigodomo\.net$/i.test(location.hostname)
-                    ? "<br><b>You are viewing this over the reflector: open the pairing URL on the home network, not this address.</b>" : ""}<br><br>
-                <b>Control PIN</b> — devices listed below ask for this PIN once per session before any
-                command (a speed bump for shared/family devices, not a security boundary).</div>
-                <div class="field"><label>Guest pairing URL</label>
-                    <input type="text" readonly value="${esc(location.origin + "/public/dashboards/guest.html")}">
+                <h3 class="subhead">Guests</h3>
+                <p class="hint">Open the guest address on the guest's own device: a tablet on the wall, or a visitor's phone on your Wi-Fi. It works on the home network and over Tailscale only.${/indigodomo\.net$/i.test(location.hostname)
+                    ? " <b>You are reading this over the reflector: open the guest address on the home network, not this one.</b>" : ""}
+                A guest's device holds no key, so it cannot switch anything, but it can read every device's name and state and watch the cameras live. Indigo's variables are hidden from it, except any named under <code>guestVariables</code> in the raw JSON.</p>
+                <p class="hint">To shut out every guest's device, choose Plugins, Dashboards, Rotate Guest Link and Camera-Stills Folder in Indigo.</p>
+                <div class="field"><label for="guest-url">Guest address</label>
+                    <input type="text" id="guest-url" readonly value="${esc(location.origin + "/public/dashboards/guest.html")}">
                 </div>
-                <div class="field"><label>Guest token (managed automatically)</label>
-                    <input type="text" readonly value="${esc(window._guestToken || "")}">
+                <div class="field"><label for="guest-token">Guest token, which the plugin makes and changes itself</label>
+                    <input type="text" id="guest-token" readonly value="${esc(window._guestToken || "")}">
                 </div>
-                <div class="field"><label for="sec-pin">Control PIN (leave blank to keep the current one)</label>
+                <h3 class="subhead">Control PIN</h3>
+                <p class="hint">The devices listed here ask for this PIN once each time a browser is opened, before they do anything. It slows down a shared or family device; it is not a lock.</p>
+                <div class="field"><label for="sec-pin">${cfg.controlPinSet ? "A new PIN" : "PIN"}</label>
                     <input type="password" id="sec-pin" inputmode="numeric" value=""
                            autocomplete="new-password" autocapitalize="off" spellcheck="false"
-                           placeholder="${cfg.controlPinSet ? "PIN is set — leave blank to keep it" : "no PIN set"}">
+                           placeholder="${cfg.controlPinSet ? "One is set. Leave blank to keep it" : "None set"}">
                     ${cfg.controlPinSet ? `<label class="pin-clear"><input type="checkbox" id="sec-pin-clear"> Remove the PIN</label>` : ""}
                 </div>
                 <div id="sec-pin-ids"></div>
             </section>`);
             card.querySelector("#sec-pin-ids").appendChild(
-                idField("PIN-protected devices", cfg.pinRequired, "f-pin-ids",
-                    "e.g. front door lock, garage door relays"));
+                idField("Devices that ask for it", cfg.pinRequired, "f-pin-ids",
+                    "Such as a front door's lock or a garage door's relays."));
             return card;
         }
 
         // ── raw JSON escape hatch ────────────────────────────────────────
         function renderRawJson() {
             const card = el(`<section class="card"><h2>Raw JSON</h2>
-                <div class="hint">The full config as the editors above hold it. "From form" refreshes this view from them; "Apply to form" parses the JSON and rebuilds the editors from it (for anything the forms don't cover). Save writes what the editors hold, so after editing here press <b>Apply to form</b> first: Save refuses while this box has changes that have not been applied.</div>
-                <textarea id="raw-json" spellcheck="false"></textarea>
-                <div style="margin-top:8px; display:flex; gap:10px;">
-                    <button class="btn" id="raw-from">From form</button>
-                    <button class="btn" id="raw-apply">Apply to form</button>
-                </div></section>`);
+                <p class="hint">All of the settings as the boxes above hold them, for anything they do not cover. They are kept in <code>dashboards_config.json</code>. From form fills this box again from the boxes above; Apply to form does the reverse. Save writes what the boxes above hold, so after a change here press Apply to form first: Save refuses while this box has changes that have not been applied.</p>
+                <textarea id="raw-json" rows="14" aria-label="Raw JSON" spellcheck="false" autocapitalize="off"></textarea>
+                <div class="acts"><button type="button" class="d-btn" id="raw-from">From form</button>
+                    <button type="button" class="d-btn" id="raw-apply">Apply to form</button></div></section>`);
             const ta = card.querySelector("#raw-json");
             ta.value = JSON.stringify(cfg, null, 2);
             window._rawWritten = ta.value;
@@ -1210,19 +1325,28 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                 window._rawWritten = ta.value;
             });
             card.querySelector("#raw-apply").addEventListener("click", () => {
+                // Text that is not a set of settings changes nothing: it stays
+                // in the box to be put right, and so does the rest of the form.
+                let typed;
+                try { typed = JSON.parse(ta.value); }
+                catch (e) { msg(`Not applied: that is not finished JSON (${e.message}).`, false); return; }
+                if (!typed || typeof typed !== "object" || Array.isArray(typed)) {
+                    msg("Not applied: the settings start with { and end with }.", false);
+                    return;
+                }
                 // Parse and render into a candidate FIRST (v2.95.3). Assigning
                 // cfg before render() succeeded left a half-built form behind
                 // a parseable-but-wrong edit, and the next Save wrote that
                 // half-built form over every camera, favourite and room.
                 const previous = cfg;
                 try {
-                    cfg = applyDefaults(JSON.parse(ta.value));
+                    cfg = applyDefaults(typed);
                     render();
-                    msg("JSON applied to form.", true);
+                    msg("Applied to the form. Press Save to keep it.", true);
                 } catch (e) {
                     cfg = previous;
                     try { render(); } catch (_) { window._loadedOk = false; }
-                    msg("Not applied: " + e.message, false);
+                    msg(`Not applied: the form cannot show those settings (${e.message}).`, false);
                 }
             });
             return card;
@@ -1238,7 +1362,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         // ── collect + save ───────────────────────────────────────────────
         function collectAll() {
             const main = document.getElementById("content");
-            const { cams, main: mainCams, swap } = collectCameras(main);
+            const { cams, main: mainCams, swap, home: homePic } = collectCameras(main);
             // Spread the loaded store first so any key the forms DON'T model —
             // e.g. one added via the raw-JSON escape hatch above — survives the
             // save instead of being silently dropped (v2.37.0 round-trip fix,
@@ -1262,6 +1386,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                 cameras:      cams,
                 mainCameras:  mainCams,
                 swapOutHost:  swap,
+                ...(homePic === undefined ? {} : { homePicture: homePic }),
                 favourites:   collectFavourites(main),
                 customLinks:  collectCustomLinks(main),
                 roomExtras:   collectRooms(main),
@@ -1332,39 +1457,87 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             m.className = ok ? "ok" : "err";
         }
 
-        document.getElementById("save-btn").addEventListener("click", async () => {
+        const saveBtn = document.getElementById("save-btn"), reloadBtn = document.getElementById("reload-btn");
+        let saving = false;
+        saveBtn.addEventListener("click", async () => {
+            if (saving) return;
             // Guard against wiping the store: if the initial load() never
             // succeeded the form is empty (an error message replaced it), so
             // collectAll() would harvest empty lists and Save would overwrite
             // dashboards_config.json with nothing. Refuse until a good load.
             if (!window._loadedOk) {
-                msg("Not saving — settings never loaded. Tap Reload first.", false);
+                msg("Not saved: the settings have not been read. Press Reload first.", false);
                 return;
             }
             if (rawUnapplied(document.getElementById("raw-json"))) {
-                msg("Not saved: the Raw JSON box has changes that are not in the editors. Press Apply to form first, or Reload to drop them.", false);
+                msg("Not saved: the Raw JSON box has changes that are not in the form. Press Apply to form first, or Reload to drop them.", false);
                 return;
             }
+            // Red and saying so until the house has answered.
+            // Not switched off: that would take the keyboard from it.
+            saving = reloadBtn.disabled = true;
+            saveBtn.classList.add("d-waiting");
+            saveBtn.textContent = "Saving";
+            saveBtn.setAttribute("aria-disabled", "true");
+            msg("", true);
             try {
                 cfg = collectAll();
-                msg("Saving…", true);
                 const res = await api("saveDashboardsConfig", { config: cfg, rev: window._cfgRev });
                 window._cfgSource = "store";
                 // Re-read what the server KEPT (v2.95.3): it drops malformed
                 // favourites, rejects bad links and truncates labels, and the
                 // form used to keep showing the un-cleaned values as saved.
                 await load();
-                const held = Array.isArray(res.cameraLoginWithheld) ? res.cameraLoginWithheld : [];
+                const closed = Array.isArray(res.cameraLoginWithheld) ? res.cameraLoginWithheld : [];
                 msg((res.refreshed === false
                     ? "Saved, but the pages could not be updated (" + (res.refreshError || "no reason given") + "). Restart the Dashboards plugin."
                     : res.cameraRestartNeeded
-                    ? "Saved. Camera changes need a plugin restart to take effect."
-                    : "Saved — live on the pages now.")
-                    + (held.length ? " " + held.join(", ") + " will be streamed without the camera login"
-                        + " until approved: press Save in Plugins → Dashboards → Configure on the Mac." : ""), true);
-            } catch (e) { msg("Save failed: " + e.message, false); }
+                    ? "Saved. The change to the cameras needs the Dashboards plugin restarted."
+                    : "Saved. The pages use it now.")
+                    + (closed.length ? " " + closed.join(", ") + " will be asked for pictures without the camera login"
+                        + " until you press Save under Plugins, Dashboards, Configure on the Mac." : ""), true);
+            } catch (e) {
+                // A reply that was lost says nothing about the save itself. A
+                // second press is safe: the plugin refuses one it already has.
+                const w = why(e);
+                msg(w === NO_ANSWER ? "The house did not answer, so this may not be saved. Press Save again."
+                    : "Not saved: " + w + ".", false);
+            } finally {
+                saving = reloadBtn.disabled = false;
+                saveBtn.classList.remove("d-waiting");
+                saveBtn.textContent = "Save";
+                saveBtn.removeAttribute("aria-disabled");
+            }
         });
-        document.getElementById("reload-btn").addEventListener("click", load);
+        reloadBtn.addEventListener("click", load);
+
+        // ── leaving with changes that are not saved ──────────────────────
+        // A tap on another page used to take what had been typed with it,
+        // without a word. Asked once: a link asks here, since an iPhone's
+        // home-screen app never asks for itself, and the browser asks about
+        // everything else (its own back, close and reload).
+        let asRead = "";                 // the form as the house last gave it
+        let leaving = false;             // the answer was yes: not asked again
+        function formNow() {
+            try { return JSON.stringify(collectAll()); }
+            catch (e) { return "not finished: " + e.message; }      // half a row is a change too
+        }
+        function unsaved() {
+            return !!window._loadedOk && (rawUnapplied(document.getElementById("raw-json")) || formNow() !== asRead);
+        }
+        document.addEventListener("click", ev => {
+            const a = !ev.defaultPrevented && ev.target.closest && ev.target.closest("a[href]");
+            if (!a || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+            if ((a.target && a.target !== "_self") || (a.getAttribute("href") || "")[0] === "#" || !unsaved()) return;
+            if (confirm("You have changes that are not saved. Leave this page and lose them?")) leaving = true;
+            else ev.preventDefault();
+        });
+        window.addEventListener("beforeunload", ev => {
+            if (leaving || !unsaved()) return;
+            ev.preventDefault();
+            ev.returnValue = "";
+        });
+        window.addEventListener("pageshow", () => { leaving = false; });
 
         // ── load ─────────────────────────────────────────────────────────
         // Every optional key the renderers dereference. Applied on load AND
@@ -1400,20 +1573,18 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                 window._camOwnLoginHosts = Array.isArray(res.cameraOwnLoginHosts) ? res.cameraOwnLoginHosts : [];
                 window._camMakes = Array.isArray(res.cameraMakes) ? res.cameraMakes : null;
                 window._cfgSource = res.source;
-                document.getElementById("source").textContent =
-                    res.source === "store" ? "dashboards_config.json" : "legacy (IndigoSecrets)";
                 render();
                 window._loadedOk = true;
+                asRead = formNow();
                 msg("", true);
             } catch (e) {
                 document.getElementById("content").innerHTML =
-                    `<div class="loading">Could not load config: ${esc(e.message)}</div>`;
+                    `<p class="card" role="alert">The settings could not be read: ${esc(why(e))}. Press Reload to ask again.</p>`;
             }
         }
         load();
     })();
     </script>
-    <script src="dashboards-icons.js"></script>
 <script src="a11y.js"></script>
     <script src="standalone-nav.js"></script>
 </body>

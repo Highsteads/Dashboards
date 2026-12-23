@@ -9,11 +9,15 @@
 # Date:        08-09-2026
 # Version:     1.0
 
+import json
 from datetime import datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from conftest import bare_plugin
+
+NAMES = json.loads((Path(__file__).parent / "lib" / "secret_names.json").read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="module")
@@ -286,18 +290,13 @@ def test_a_redacted_key_is_kept_and_marked_not_dropped(P):
     assert "encryptionKey" in P._mains_redact({"encryptionKey": "x"})
 
 
-@pytest.mark.parametrize("key", [
-    "password", "Passwd", "apiToken", "clientSecret", "apiKey", "api_key",
-    "privateKey", "AUTHORIZATION", "sessionCookie", "userCredential",
-])
+@pytest.mark.parametrize("key", NAMES["hide"])
 def test_anything_that_could_be_a_credential_is_hidden(P, key):
+    """The same list the pages' full record is held to (test_record_text.mjs)."""
     assert P._mains_redact({key: "x"})[key] == "(hidden)"
 
 
-@pytest.mark.parametrize("key", [
-    "entityKeyMap", "zwEndpointClassMap", "ip_address", "mac_address",
-    "friendly_name", "hostname", "boardModel", "poll_interval",
-])
+@pytest.mark.parametrize("key", NAMES["show"] + ["friendly_name", "hostname"])
 def test_the_identifying_details_are_NOT_hidden(P, key):
     """These are the whole point of the page — `endswith("key")` rather than
     `"key" in ...` is what keeps entityKeyMap visible."""
@@ -331,6 +330,16 @@ def test_every_reading_carries_the_meters_own_display_string(P):
     come free rather than from a table this page would have to maintain."""
     out = P._mains_states({"voltage": 249.68, "voltage.ui": "249.68 V"})
     assert out == [{"name": "voltage", "value": 249.68, "display": "249.68 V"}]
+
+
+@pytest.mark.parametrize("key", [n for n in NAMES["hide"] if not n.endswith(".ui")])
+def test_a_reading_that_could_let_somebody_in_is_named_and_hidden(P, key):
+    """A weather station keeps its passkey among its READINGS, and this page
+    opens for any device in the house."""
+    out = P._mains_states({key: "MADE-UP", f"{key}.ui": "MADE-UP", "watts": 4.0})
+    assert {"name": key, "value": "(hidden)", "display": None} in out
+    assert "MADE-UP" not in str(out)
+    assert {"name": "watts", "value": 4.0, "display": None} in out
 
 
 def test_the_ui_rows_are_folded_in_rather_than_listed(P):

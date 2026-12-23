@@ -6,21 +6,23 @@ nav_order: 18
 
 # Alerts — `alerts.html`
 
-![The Alerts page](../screenshots/alerts.png)
+![The Alerts page as it was before 3.109.0](../screenshots/alerts.png)
 
-Two different things sit on this page, and the copy keeps them apart: the hourly server-side watch
-of Indigo's error log, and the alert rules you choose. Both run on the Indigo server. From 3.47.0
+*The picture shows the layout before 3.109.0.*
+
+Two different things are on this page, and it keeps them apart: a watch of Indigo's error log, made
+every hour, and the alert rules you choose. Both run on the Indigo server. From 3.47.0
 the rules are kept and watched by the plugin, so they fire with no page open and reach you by
 Pushover or email. Before that they lived in each browser and only fired while a dashboard was open.
 
 ## Down the page
 
 **Indigo log errors.** The verdict from the hourly event-log watch, headed with the counts and the
-time it last ran. Each row is one collapsed signature: a red or amber dot, the message, the source
-plugin, a repeat-count badge where it has repeated, and when it was last seen. The badges are the
-useful part — an unreachable plug appearing two hundred times overnight is one fault rather than two
-hundred. This watch sends its own notifications when something new turns up, the rules further
-down are a separate thing.
+time it last ran. Messages that say the same thing share one row: a red dot for an error or an amber one
+for a warning, the message, the plugin it came from, how many times it came ("44 times") and when it was
+last seen. An unreachable plug that wrote two hundred lines overnight is one fault, not two hundred. A row
+with a grey dot is one that is not news, and says why: "muted", "answered" or "explained". This watch sends
+its own notifications when something new turns up. The rules further down are a separate thing.
 
 **Rules left in this browser.** Only on a browser that still holds rules from before 3.47.0, and
 only while the plugin has none: it says how many there are and offers **Move these rules to the
@@ -30,9 +32,9 @@ is removed once the plugin has them. A rule the plugin could not take is counted
 
 **How this works.** What the rules are, said plainly: the plugin watches them on the server and tells
 you by Pushover, email or both. Ticking Browser on a rule also raises a notification on any device
-with the hub, a room page, Energy or this page open. Under it, a pill for each channel saying
+with Home, a room page, Energy or this page open. Under it, each channel says
 whether it is ready — "Pushover: ready", "plugin not running", "no user key", "Email: ready" or "no
-address" — and an "alerts active" tick that switches every rule off without deleting it. Then the
+address" — and an **Alerts active** tick switches every rule off without deleting it. Then the
 button to allow browser notifications on this device and its state. On a plain `http://` address
 the state reads "needs an https address" and a line underneath explains why (see
 [Notifications and install need HTTPS](../remote-access.md#notifications-and-install-need-https)).
@@ -40,8 +42,8 @@ Pushover and email are not affected by that.
 
 **Where alerts go.** The default email address, used by any rule that names none of its own (blank
 falls back to `DASHBOARDS_ALERT_EMAIL` in `IndigoSecrets.py`, which the page names but never shows).
-Then **Send test**: tick the channels and it sends "Test from Dashboards" over each, and lists what
-happened to every one — sent, or failed and why. The browser line is raised by this page itself.
+Then **Send a test by**: tick the channels, press **Send test**, and it sends "Test from Dashboards" over
+each and lists what happened to every one — sent, or failed and why. The browser line is raised by this page itself.
 
 **Recording links** (shown once recordings are set up). An alert on a device at one of the cameras'
 addresses, such as a DahuaEvents person sensor, carries a link to that camera's recording at the
@@ -64,14 +66,14 @@ alert reads.
 From 3.78.0 a rule can do more:
 
 - **Goes above** or **goes below** a number. For a device, choose which of its readings to watch
-  (the list shows every reading that is a number, with its value now); a variable is compared as it
+  (the list shows every reading that is a number, with its value now). A variable is compared as it
   is. It tells you once each time the reading crosses the limit, "Garage Freezer went above -12 and
   is now -5", and not again until it has come back. Exactly at the limit counts as neither side.
 - **For** a number of minutes: the rule waits until its condition has lasted that long, then tells
   you, "Garage Door has been on for 10 minutes". If the condition ends during the wait, nothing is
   sent. This works for turns on and turns off too, but not for changes at all.
 - **Hours**: **only between** two times, or **not between** them for quiet hours. The times may
-  cross midnight. Outside them nothing is sent, the alert shows in Recent alerts as "kept back", and
+  cross midnight. Outside them nothing is sent, the alert shows in Recent alerts as "Kept back", and
   if the condition is still so when the hours begin you are told then, with the time it began:
   "Garage Door turned on (since 9:40pm)". A "changes at all" rule outside its hours is simply kept
   back.
@@ -80,22 +82,22 @@ From 3.78.0 a rule can do more:
 
 A reading the plugin cannot trust never sets one of these rules off, and never ends one either: a
 device that is disabled or has stopped answering, a reading it does not have, or text that is not a
-number. A rule added while its condition is already true does not tell you at once; one with a wait
+number. A rule added while its condition is already true does not tell you at once, and one with a wait
 starts counting from when it was saved. What each rule has seen is kept in `alert_state.json`, so a
-restart neither repeats an alert nor loses a wait; something that became true while the plugin was
-stopped is told when it starts. To change a rule, delete it and add it again.
+restart neither repeats an alert nor loses a wait. If something became true while the plugin
+was stopped, you are told when it starts. To change a rule, delete it and add it again.
 
 **Your rules.** Every rule the plugin holds, with what it watches ("goes above -12 (temperature) ·
 for 10 minutes · only between 10pm and 7am · high priority"), its current value ("now on", "now
-21.5"; for a number rule the reading it compares, or why there is none), what a number or timed rule
-has seen ("true since 9:40pm; sends at 9:50pm if it holds"),
-its channel ticks, which save as you change them, pause or resume, and delete. A rule whose device
-or variable has been deleted in Indigo says "deleted in Indigo" and is badged "target gone", one on a
-disabled device says so.
+21.5", and for a number rule the reading it compares, or why there is none), what a number or timed rule
+has seen ("True since 9:40pm, sends at 9:50pm if it holds"),
+its channel ticks, which save as you change them, pause or resume, and delete. Each is marked "On" or
+"Paused". A rule whose device or variable has been deleted in Indigo says "deleted in Indigo" and is marked
+"Nothing to watch", and one on a disabled device says "disabled in Indigo".
 
 **Recent alerts.** The plugin's last fifty firings, newest first, each with what its channels did
-("pushover sent · email failed (no address) · browser"), or "kept back" for one that came outside
-its rule's hours ("not sent" for a "changes at all" rule), and **Watch the recording** for an alert on a camera. The list survives a plugin
+("Pushover sent · email failed (no address) · browser"), or "Kept back" for one that came outside
+its rule's hours ("Not sent" for a "changes at all" rule), and **Watch the recording** for an alert on a camera. The list survives a plugin
 restart.
 
 ## Where the data comes from
@@ -129,7 +131,7 @@ log-error card refreshes every five minutes.
   wait, hours, priority and sound.
 - Set the default email address, and send a test over any channel.
 - Set the address an alert's recording link opens at.
-- Turn every rule off with the "alerts active" tick without deleting them.
+- Turn every rule off with the **Alerts active** tick without deleting them.
 - Grant browser notification permission for this device.
 - Move a browser's pre-3.47.0 rules into the plugin, once.
 

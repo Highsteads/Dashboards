@@ -69,7 +69,7 @@ const cases = [
     ["localhost",                 false],
     ["indigo.tail-example.ts.net", false],
     ["indigo.local",              false],
-    ["100.68.100.160",            false],
+    ["100.64.0.7",            false],
 ];
 for (const [host, want] of cases) {
     const got = isReflector(host);

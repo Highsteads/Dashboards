@@ -52,10 +52,10 @@ const summary=ui.HeatingHistory.summary, secs=ago=>Math.floor(Date.now()/1000)-a
 const local=ago=>new Date(Date.now()-ago*1000).toISOString();
 const zone=(states,o)=>Object.assign({id:1,name:'Hall Radiator',enabled:true,errorState:'',setpointHeat:12,
   states:Object.assign({temperatureInput1:16.4,temperatureSeenEpoch:secs(200),lastSeen:local(60)},states)},o);
-assert.equal(summary(zone({})),'16.4°C, measured 3m ago · target 12.0°C');
-assert.equal(summary(zone({temperatureSeenEpoch:secs(36100)})),'Old reading: 16.4°C, measured 10h ago · target 12.0°C',
+assert.equal(summary(zone({})),'16.4°C, measured 3m ago. Set to 12.0°C');
+assert.equal(summary(zone({temperatureSeenEpoch:secs(36100)})),'Old reading: 16.4°C, measured 10h ago. Set to 12.0°C',
   'a ten hour old temperature is not now, however fresh the last report');
-assert.equal(summary(zone({gatewayStatus:'offline'})),'Heating gateway offline. Last reading 16.4°C, measured 3m ago · target 12.0°C');
+assert.equal(summary(zone({gatewayStatus:'offline'})),'Heating gateway offline. Last reading 16.4°C, measured 3m ago. Set to 12.0°C');
 assert(summary(zone({},{enabled:false})).startsWith('Disabled in Indigo. Last reading 16.4°C'));
 assert(summary(zone({},{errorState:'timeout'})).startsWith('The device reports an error. Last reading 16.4°C'));
 assert(summary(zone({online:false})).startsWith('Heating gateway offline.'));

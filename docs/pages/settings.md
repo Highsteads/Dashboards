@@ -6,32 +6,41 @@ nav_order: 23
 
 # Settings — `settings.html`
 
-![The Settings page](../screenshots/settings.png)
+![The Settings page as it was before 3.109.0](../screenshots/settings.png)
 
-Everything the plugin's pages read from configuration, editable in the browser. The banner at the
-top states where it writes: `dashboards_config.json` in the plugin's Preferences folder, which from
-the first Save is the single source of truth. The full description of every key is on the
-[Configuration](../configuration.md) page. This is the page itself.
+*The picture shows the layout before 3.109.0.*
+
+Everything the plugin's pages read from configuration, editable in the browser. It is under **System** in the
+list of sections. Save writes to `dashboards_config.json` in the plugin's Preferences folder, which from
+the first Save is the single source of truth. Before that first Save a line at the top says that what you see
+comes from the plugin's own Configure window and from `IndigoSecrets.py`. The full description of every key is
+on the [Configuration](../configuration.md) page. This is the page itself.
 
 ## Down the page
 
-**Favourites.** The hub's one-tap tiles, reorderable. Each row is a control, a reading, a door tile,
-a room shortcut or a group, with a device or scene picker showing which device an id resolves to. A
-favourite whose device no longer exists is named — "(not found: device #123456 — pick another, or
-it stays as is)" — and kept until you actively choose something else. A favourite type a newer hub
-understands and this editor does not rides through a save untouched rather than being dropped.
+**Favourites.** The tiles at the top of Home, in the order that you put them. Each row is a device, a scene, a
+door to open and close, or a page, and a door also has the scenes that open and close it and its lock if it has
+one. A device can show one of its readings instead, with a figure below which it turns amber and one below which
+it turns red. A favourite whose device no longer exists is named, as in "Device 123 (not found)", and kept until
+you choose something else. A kind of favourite that this page does not know goes through a save untouched rather
+than being dropped.
 
-**Custom links.** Extra tiles for the menu's Tools group.
+**Your links.** Links to other pages, such as a router's page or a set of graphs, each with a title, an address
+and a line about it if you like. They are on [Every page](menu.md#every-page) under **Your links**. Do not put a
+password or a token in an address, because anyone on your network can read the list without a key.
 
-**Cameras.** One row per camera: host, name, make, stream, rooms, and whether it is in the hub's
-strip. The box under the make shows the address the plugin will use, in grey; type into it only
-when the camera needs a different one, which **other** always does. A swap-out host picker sits at the bottom. Camera changes need a plugin restart, and the card
-says so.
+**Cameras.** One row per camera: name, address, make, whether its picture is the smaller one or the full one, the
+rooms whose pages show it, and whether it is on Home. The box under the make shows the address the plugin will
+use, in grey. Type into it only when the camera needs a different one, which **Other** always does. **Picture at
+the top of Home** chooses which camera is on the first screen: the first one marked for Home, one that you name,
+or no picture. That choice is used at once. Any other change to a camera needs the plugin restarted, and the
+page says so when you save.
 
-**Rooms.** Which Indigo device folders become rooms, and per-room overrides. Device sections —
-lights, motion, windows, radiators — are classified automatically from folders and names, this is
-where you correct that. Each room shows what it currently resolves to ("1 doors · 0 appliances"),
-and typing in a field searches the device list. A door that follows a door device, such as one from the
+**Rooms.** The name of the house, which stands above the list of sections, in the browser's tab and under the
+icon on a home screen. Then which Indigo device folders become rooms, and each room's own settings. The parts of a
+room's page — lights, motion, windows, radiators — are worked out from folders and names, and this is where you
+correct that. Each room shows what has been set for it, as in "2 doors, 1 appliance" or "Nothing set", and typing
+in a field searches the device list. A door that follows a door device, such as one from the
 Garage Door plugin, shows only its label here, and saving leaves the rest of it as it was.
 
 **Scenes.** Every action group with a tick to hide it from the Scenes page, and a per-folder tick
@@ -40,29 +49,32 @@ that hides the whole folder.
 **Heating and sensors.** A tick for any thermostat that does not measure a room's air, such as an
 underfloor probe: it keeps its tile and is left out of the Heating page's house average, coldest and
 warmest. And the number of hours a window or door sensor may go unheard before the pages stop
-counting its last state (25 unless you change it; 0 switches the check off). Added in 3.74.0.
+counting its last state (25 unless you change it, and 0 switches the check off). Added in 3.74.0.
 
-**Meters fed by other meters.** For a plug that gets its power through another plug, so both measure the same electricity. Choose the fed one and the one that feeds it; the [Plugs](plugs.md) and [Mains](mains.md) pages then count it once. Nothing is marked until you add a row. A loop is refused.
+**Meters fed by other meters.** For a plug that gets its power through another plug, so both measure the same electricity. Choose the fed one and the one that feeds it, and the [Plugs](plugs.md) and [Mains](mains.md) pages then count it once. Nothing is marked until you add a row. A loop is refused.
 
 **Whose device is this?** The phones, tablets and computers that use the pages, one name to a line.
 Each browser then asks once which it is and sends that name with every command, and with what it asks the plugin, for a server that keeps
 a record of who sent what. It is a label, not a login. Blank, and nothing is asked or sent. Added in 3.100.0.
 
-**Savings.** What the solar and battery cost, the date they started working, and what the installer's quote promised a year and for payback, and the most the house may send to the grid if there is a limit. All optional; the [Savings page](savings.md) uses them to show how far the system has paid for itself.
+**Savings.** What the solar and battery cost, the date they started working, and what the installer's quote promised a year and for payback, and the most the house may send to the grid if there is a limit. All optional. The [Savings page](savings.md) uses them to show how far the system has paid for itself.
 
-**Security.** The guest pairing URL (open it on the guest device), the guest token shown for
-reference, and the control PIN — asked once per session before any command on the listed devices
-(and before the Heating page's boost and force buttons when any heating zone is listed). A
-speed bump for shared and family devices rather than a security boundary. The PIN field hides what
+**Security.** The guest address (open it on the guest's own device), the guest token shown for
+reference, and the control PIN — asked once each time a browser is opened, before any command on the listed
+devices (and before the Heating page's boost and summer bypass buttons when any heating zone is listed). It slows down a
+shared or family device rather than keeping anyone out. The PIN field hides what
 you type and is not offered to the browser's form memory. Leave it blank to keep the current PIN, or
-tick *Remove the PIN* to take it away. Below it, the list of PIN-protected device ids.
+tick *Remove the PIN* to take it away. Below it, the devices that ask for the PIN.
 
-**Raw JSON.** The whole configuration as the editors above hold it, with *From form* to regenerate
-it from them and *Apply to form* to parse it back. The escape hatch for anything the forms do not
-cover. Save writes what the editors hold, so press *Apply to form* after editing here: from 3.73.4
-Save refuses while the box holds changes that have not been applied, where it used to drop them.
+**Raw JSON.** The whole configuration as the boxes above hold it, with *From form* to fill
+it again from them and *Apply to form* to do the reverse. It is for anything the boxes do not
+cover. Save writes what the boxes hold, so press *Apply to form* after editing here: from 3.73.4
+Save refuses while this box holds changes that have not been applied, where it used to drop them. Text that is
+not settings changes nothing and stays in the box.
 
-**Save bar.** Fixed to the bottom: Reload and Save.
+**Reload** and **Save** are always in reach along the bottom of the page. While a save is on its way the button is
+red. Then the line beside it says "Saved. The pages use it now.", or that a change to the cameras needs the plugin
+restarted, or why it was not saved.
 
 ## Where the data comes from
 
@@ -72,13 +84,15 @@ Save refuses while the box holds changes that have not been applied, where it us
 
 ## Refresh
 
-None. It loads once, and you save deliberately.
+None. It loads once, and nothing changes until you press Save. If you leave the page with changes that are not
+saved, it asks first.
 
 ## What you can do here
 
-Everything on the page is editable, and Save writes it. Camera changes need a plugin restart, the
-rest apply live. Save checks the plugin is actually up first — this is the page most likely to be
-opened right after a restart.
+Everything on the page is editable, and Save writes it. Changes to the cameras need a plugin restart, the
+rest are used at once. Save checks that the plugin is running first, since this is the page most likely to be
+opened right after a restart. If no answer comes back, the page says that the change may not be saved, and to press
+Save again.
 
 ## Worth knowing
 
@@ -87,7 +101,7 @@ opened right after a restart.
   Press Reload, then make your change again (3.74.0).
 - The page shows what is *saved*, not what is running. Reopen it after adding a camera and the new
   camera is in the list, whether or not the plugin has restarted yet.
-- Room overrides are the fix for a device the classifier put in the wrong section. Read the resolved
-  counts under each room before assuming a page is broken.
+- A room's own settings are the cure for a device that has gone into the wrong part of the room's page. The words
+  beside each room's name say whether anything has been set for it, so look there first when a room seems wrong.
 - The screenshot above has its token blanked: anything labelled token, key, PIN or password is
   masked on the way to the capture.

@@ -14,7 +14,10 @@
  *              counts as not reading, never as off or shut.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        14-12-2026
- * Version:     2.9 (3.106.1: only a sensor with a temperature counts as not
+ * Version:     3.0 (the new look: the words on the picture are the theme's own
+ *              sizes, never under 12px, each line inside the room's real
+ *              walls; a room too small for its name shows its temperature)
+ *              2.9 (3.106.1: only a sensor with a temperature counts as not
  *              reading; an on/off door sensor in a motion list is an opening,
  *              by Night check's rule)
  *              2.8 (review 16-12-2026: a motion or camera sensor named door is
@@ -51,15 +54,18 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
   function tile() { return root.DashTile || {}; }
-  function believed(d) {
+  /* `now`, here and below, is when the devices were read (opts.now): a plan
+     whose readings have stopped shows the house as it last was, and does not
+     say that every sensor in it has gone silent. */
+  function believed(d, now) {
     var t = tile();
-    return !!d && !(t.unknownReason && t.unknownReason(d));
+    return !!d && !(t.unknownReason && t.unknownReason(d, now));
   }
   /* true, false, or null for "cannot say": a device that is off in Indigo,
      in error, not heard from, or has no reading. A null is never read as
      off or shut; the room says something is not reading instead. */
-  function reading(d) {
-    if (!believed(d)) return null;
+  function reading(d, now) {
+    if (!believed(d, now)) return null;
     var t = tile(), v = t.state ? t.state(d.onState) : (d.onState === true ? true : d.onState === false ? false : null);
     return v === true ? true : v === false ? false : null;
   }
@@ -154,7 +160,7 @@
       return (def[key] || []).map(function (id) { return byId[id]; })
         .filter(function (d) { return d && d.enabled !== false; });
     };
-    var live = function (key) { return listed(key).filter(function (d) { return believed(d); }); };
+    var live = function (key) { return listed(key).filter(function (d) { return believed(d, now); }); };
     var zone = tile().zone || {};
     var rads = [], parts = [], heating = false, radSkipped = 0, sensSkipped = 0, staleSensors = 0;
     var valves = listed('radiators').filter(function (d) { return !notRoom[d.id]; });
@@ -163,7 +169,7 @@
       var t = null;
       // A reading the valve has not refreshed for hours is not this room
       // now, and nor is its call for heat.
-      if (believed(d) && !(zone.notLive && zone.notLive(d)) && !(zone.stale && zone.stale(d, now))) {
+      if (believed(d, now) && !(zone.notLive && zone.notLive(d)) && !(zone.stale && zone.stale(d, now))) {
         t = zone.currentTemp ? zone.currentTemp(d) : null;
       }
       if (t == null) {
@@ -183,10 +189,10 @@
       // light sensor in the Sensors list never measures the air, so it is
       // not "not reading".
       if (!d.states || !('temperature' in d.states)) return;
-      var a = believed(d) && !airStale(d, now) ? airOf(d) : null;
+      var a = believed(d, now) && !airStale(d, now) ? airOf(d) : null;
       if (a) { air.push(a); return; }
       sensSkipped++;
-      if (believed(d) && airStale(d, now)) staleSensors++;
+      if (believed(d, now) && airStale(d, now)) staleSensors++;
     });
     var from = 'sensor';
     if (!air.length) {
@@ -247,7 +253,7 @@
      out of the temperature as the Heating page leaves them out. */
   function summarise(def, byId, opts) {
     def = def || {};
-    var roomName = (opts && opts.room) || '';
+    var roomName = (opts && opts.room) || '', now = opts && opts.now;
     // A device switched off in Indigo is left out: it was turned off on
     // purpose (a retired camera's sensors), so it is neither counted as on
     // or open nor reported as not reading for ever (3.81.1).
@@ -268,11 +274,11 @@
     (def.openLoop || []).forEach(function (id) { openLoop[id] = true; });
     var measuredOn = function (d) {
       var m = String(((d.states || {}).measuredState) || '').toLowerCase();
-      if (believed(d) && m === 'on' && !fire) fire = String(d.name || 'the fire');
+      if (believed(d, now) && m === 'on' && !fire) fire = String(d.name || 'the fire');
     };
     pick('lights').forEach(function (d) {
       if (openLoop[d.id]) { measuredOn(d); return; }
-      var r = reading(d);
+      var r = reading(d, now);
       if (r === null) unread++;
       else if (r) lit++;
     });
@@ -281,25 +287,25 @@
     // by its own on/off.
     pick('fire').forEach(function (d) {
       if (openLoop[d.id] || 'measuredState' in (d.states || {})) { measuredOn(d); return; }
-      var r = reading(d);
+      var r = reading(d, now);
       if (r === null) unread++;
       else if (r && !fire) fire = String(d.name || 'the fire');
     });
     // Other switches (3.83.0): named when on, never counted as lights.
     var switchesOn = [];
     pick('switches').forEach(function (d) {
-      var r = reading(d);
+      var r = reading(d, now);
       if (r === null) unread++;
       else if (r) switchesOn.push(switchWords(d.name, roomName));
     });
     pick('windows').forEach(function (d) {
-      var r = reading(d);
+      var r = reading(d, now);
       seen[d.id] = r;
       if (r === null) unread++;
       else if (r) { open.push(d.name); openIds.push(d.id); }
     });
     pick('motion').forEach(function (d) {
-      var r = reading(d), k = sensorKind(d);
+      var r = reading(d, now), k = sensorKind(d);
       if (k === 'open') seen[d.id] = r;
       if (r === null) { unread++; return; }
       if (!r) return;
@@ -318,7 +324,7 @@
         if (!door.statusContactId) return;
         var cd = byId[Number(door.statusContactId)];
         if (off(cd)) return;
-        var cr = reading(cd);
+        var cr = reading(cd, now);
         seen[Number(door.statusContactId)] = cr === null ? null : cr === !!door.openWhenContactOnState;
         if (cr === null) { unread++; return; }
         if (cr === !!door.openWhenContactOnState) {
@@ -330,7 +336,7 @@
       }
       var d = byId[Number(door.deviceId)];
       if (off(d)) return;
-      if (!believed(d)) { unread++; seen[Number(door.deviceId)] = null; return; }
+      if (!believed(d, now)) { unread++; seen[Number(door.deviceId)] = null; return; }
       var raw = (d.states || {})[door.state || 'doorState'];
       var t = root.DashAction && root.DashAction.doorTile ? root.DashAction.doorTile(raw) : { key: String(raw || '').toLowerCase() };
       seen[Number(door.deviceId)] = t.key === 'unknown' ? null : t.key !== 'closed';
@@ -380,9 +386,9 @@
     // Two or more radiators, each by itself: "bedroom radiator 16.3\u00b0
     // and kitchen radiator 17.7\u00b0 heating".
     if (s.temp == null && s.parts) {
-      temp.push(joinAnd(s.parts.map(function (p) {
+      temp = s.parts.map(function (p) {
         return p.name.toLowerCase() + ' radiator ' + (p.temp == null ? 'not reading' : root.DashUI.deg(p.temp) + '\u00b0' + (p.heating ? ' heating' : ''));
-      })));
+      });
     }
     if (!bits.length) return 'all quiet' + (temp.length ? ', ' + joinAnd(temp) : '');
     return joinAnd(bits.concat(temp));
@@ -432,44 +438,108 @@
     }
     return c;
   }
-  /* A dot of radius r at pt lies inside: its middle and eight points round
-     its edge all do. */
-  function dotInside(pt, r, poly) {
-    if (!inside(pt, poly)) return false;
-    for (var a = 0; a < 8; a++) {
-      var t = a * Math.PI / 4;
-      if (!inside([pt[0] + r * Math.cos(t), pt[1] + r * Math.sin(t)], poly)) return false;
-    }
-    return true;
+  /* The stretches from left to right that lie inside an outline at height y. */
+  function across(pts, y) {
+    var xs = [], out = [];
+    pts.forEach(function (p, i) {
+      var q = pts[(i + 1) % pts.length];
+      if ((p[1] > y) !== (q[1] > y)) xs.push(p[0] + (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]));
+    });
+    xs.sort(function (m, n) { return m - n; });
+    for (var i = 0; i + 1 < xs.length; i += 2) out.push([xs[i], xs[i + 1]]);
+    return out;
   }
-  /* Where the movement dot goes in a room, or null when it cannot sit
-     wholly inside the outline clear of the words. See svg(). */
-  function placeDot(poly, b, c, kept, fs, dotR, scale) {
-    var total = kept.reduce(function (n, l) { return n + l.size * 1.25; }, 0);
-    var top = c[1] - total / 2, nameY = top + fs * 0.55;
-    var nameW = kept.length ? kept[0].t.length * fs * 0.58 : 0;
-    var spots = [[c[0] - nameW / 2 - dotR * 2, nameY], [c[0] + nameW / 2 + dotR * 2, nameY],
-                 [c[0], top - dotR * 1.6], [c[0], top + total + dotR * 1.2]];
-    var hit = spots.filter(function (p) { return dotInside(p, dotR, poly); })[0];
-    if (hit) return { x: hit[0], y: hit[1], r: dotR };
-    var widest = kept.reduce(function (n, l) { return Math.max(n, l.t.length * l.size * 0.58); }, 0);
-    var radii = [dotR, Math.max(dotR * 0.6, 3 / scale)];
-    for (var k = 0; k < radii.length; k++) {
-      var rr = radii[k];
-      var tx0 = c[0] - widest / 2 - rr, tx1 = c[0] + widest / 2 + rr, ty0 = top - rr, ty1 = top + total + rr;
-      var best = null, bestD = Infinity, step = Math.max(rr / 2, 1);
-      for (var gx = b.x + rr; gx <= b.x + b.w - rr; gx += step) {
-        for (var gy = b.y + rr; gy <= b.y + b.h - rr; gy += step) {
-          if (gx > tx0 && gx < tx1 && gy > ty0 && gy < ty1) continue;
-          var dd = (gx - c[0]) * (gx - c[0]) + (gy - nameY) * (gy - nameY);
-          if (dd < bestD && dotInside([gx, gy], rr, poly)) { best = [gx, gy]; bestD = dd; }
-        }
+  /* What two lists of stretches have in common. */
+  function meet(a, b) {
+    var out = [];
+    a.forEach(function (p) {
+      b.forEach(function (q) {
+        var lo = Math.max(p[0], q[0]), hi = Math.min(p[1], q[1]);
+        if (hi >= lo) out.push([lo, hi]);
+      });
+    });
+    return out;
+  }
+  /* The stretches that stay inside all the way from y0 down to y1. */
+  function band(pts, y0, y1) {
+    var ys = [y0, y1];
+    pts.forEach(function (p) { if (p[1] > y0 && p[1] < y1) ys.push(p[1] - 0.01, p[1] + 0.01); });
+    return ys.map(function (y) { return across(pts, y); }).reduce(meet);
+  }
+  /* The point of a list of stretches nearest to x, or null. */
+  function nearest(list, x) {
+    var best = null;
+    list.forEach(function (p) {
+      var v = Math.min(Math.max(x, p[0]), p[1]);
+      if (best === null || Math.abs(v - x) < Math.abs(best - x)) best = v;
+    });
+    return best;
+  }
+  /* Where a block of centred lines goes: the place nearest to `at` where
+     every line, with `gap` round it, is inside the walls, or null. A line is
+     { w: its width, lead: room before it for the movement dot, size: its
+     type }; the answer is each line's middle and foot. The lines stand under
+     one another where they can; in a room with a corner cut out of it each
+     may move over by up to a letter or two. */
+  function settle(lines, pts, at, gap) {
+    var b = bbox(pts), step = lines[0].size / 5, best = null, cost = Infinity;
+    var total = lines.reduce(function (n, l) { return n + l.size * 1.25; }, 0);
+    if (total > b.h || lines.some(function (l) { return l.lead + l.w + gap * 2 > b.w; })) return null;
+    for (var y0 = b.y; y0 + total <= b.y + b.h + step; y0 += step) {
+      var y = y0, off = y0 + total / 2 - at[1], feet = [];
+      var free = lines.map(function (l) {
+        var foot = y + l.size * 0.9;
+        y += l.size * 1.25;
+        feet.push(foot);
+        return band(pts, foot - l.size * 0.8 - gap, foot + l.size * 0.22 + gap)
+          .map(function (p) { return [p[0] + gap + l.lead + l.w / 2, p[1] - gap - l.w / 2]; })
+          .filter(function (p) { return p[1] >= p[0]; });
+      });
+      if (free.some(function (p) { return !p.length; })) continue;
+      var x = nearest(free.reduce(meet), at[0]);
+      var xs = free.map(function (p) { return x === null ? nearest(p, at[0]) : x; });
+      var spread = Math.max.apply(null, xs) - Math.min.apply(null, xs);
+      if (spread > lines[0].size * 1.2) continue;
+      var move = xs[0] - at[0], c = off * off + move * move + spread * spread * 9;
+      if (c < cost) {
+        cost = c;
+        best = xs.map(function (v, i) { return { x: v, y: feet[i] }; });
       }
-      if (best) return { x: best[0], y: best[1], r: rr };
     }
-    return null;
+    return best;
+  }
+  /* The place nearest to `want` for a dot of radius `rad` that is inside the
+     walls and clear of the words, or null. A word is { x: its middle, y: its
+     foot, w: its width, size: its type }. */
+  function clearOf(texts, pts, want, rad, gap) {
+    var b = bbox(pts), best = null, cost = Infinity;
+    for (var y = b.y + rad; y <= b.y + b.h - rad; y += rad / 4) {
+      var free = band(pts, y - rad - gap, y + rad + gap).map(function (p) { return [p[0] + rad + gap, p[1] - rad - gap]; });
+      texts.forEach(function (t) {
+        if (t.y + t.size * 0.22 + gap < y - rad || t.y - t.size * 0.8 - gap > y + rad) return;
+        var half = t.w / 2 + gap + rad;
+        free = free.reduce(function (out, p) {
+          return out.concat([[p[0], Math.min(p[1], t.x - half)], [Math.max(p[0], t.x + half), p[1]]]);
+        }, []);
+      });
+      var x = nearest(free.filter(function (p) { return p[1] >= p[0]; }), want.x);
+      if (x === null) continue;
+      var c = (x - want.x) * (x - want.x) + (y - want.y) * (y - want.y);
+      if (c < cost) { cost = c; best = { x: x, y: y, r: rad }; }
+    }
+    return best;
+  }
+  /* Does any of the words stand on a line the plan draws, such as a roof ridge? */
+  function meetsLine(texts, lines) {
+    return (lines || []).some(function (l) {
+      var b = bbox([l.from, l.to]);
+      return texts.some(function (t) {
+        return b.x <= t.x + t.w / 2 && b.x + b.w >= t.x - t.w / 2 && b.y <= t.y + t.size * 0.22 && b.y + b.h >= t.y - t.size * 0.8;
+      });
+    });
   }
   function f(v) { return Math.round(v * 10) / 10; }
+  function up(v) { return Math.ceil(v * 10 - 1e-6) / 10; }   // a type size, never rounded under its floor
   function ptsAttr(pts) { return pts.map(function (p) { return f(p[0]) + ',' + f(p[1]); }).join(' '); }
 
   /* A placed lamp or sensor with no kind given: a dimmer, a relay or
@@ -499,28 +569,28 @@
      wall as in the words (review 16-12-2026). A device not in Indigo is not
      reading. Otherwise: a door the GarageDoor plugin reports (3.90.0) by its
      own doorState, anything but closed or unknown open; else its on/off. */
-  function openingState(o, d, judged) {
+  function openingState(o, d, judged, now) {
     if (o.id == null) return false;
     if (!d) return null;
     if (judged && Object.prototype.hasOwnProperty.call(judged, String(o.id))) return judged[String(o.id)];
     var ds = (d.states || {}).doorState;
     if (ds != null) {
-      var dk = !believed(d) ? 'unknown'
+      var dk = !believed(d, now) ? 'unknown'
         : (root.DashAction && root.DashAction.doorTile ? root.DashAction.doorTile(ds).key : String(ds).toLowerCase());
       return dk === 'closed' ? false : dk === 'unknown' ? null : true;
     }
-    return reading(d);
+    return reading(d, now);
   }
   /* Names of the placed windows and doors that cannot be read, and the ids
      the plan names that are not in Indigo, for the note under the plan. */
-  function placedProblems(plan, byId, states) {
+  function placedProblems(plan, byId, states, now) {
     var judged = judgedOpenings(states), unread = [], missing = [];
     (plan && plan.openings || []).forEach(function (o) {
       if (o.id == null) return;
       var d = byId[o.id];
       if (!d) { if (missing.indexOf(o.id) < 0) missing.push(o.id); return; }
       if (d.enabled === false) return;
-      if (openingState(o, d, judged) === null) unread.push(String(d.name || 'Window or door'));
+      if (openingState(o, d, judged, now) === null) unread.push(String(d.name || 'Window or door'));
     });
     (plan && plan.marks || []).forEach(function (m) {
       if (!byId[m.id] && missing.indexOf(m.id) < 0) missing.push(m.id);
@@ -536,25 +606,31 @@
   /* ── the picture ───────────────────────────────────────────────────── */
   /* plan: the floor plan. states: room name -> summarise() result, or absent
      before the first poll (then nothing is coloured). opts.scale: screen
-     pixels to one plan unit, so the words stay readable on a phone: a name
-     is never under 10px, and a line that would be under 9px or would not
-     fit is left out (the colours say it, and the list below says it all). */
+     pixels to one plan unit, so the words are the theme's own sizes on the
+     screen and never under the smallest. opts.measure(text, px, bold): how
+     wide a word is there; without it the width is reckoned from its letters.
+     opts.now: when the devices in opts.byId were read.
+     A line that has no place inside its room's walls is left out (the
+     colours say it, and the list below says it all). */
+  var PX = [17, 15, 13, 12];
   function svg(plan, states, opts) {
     states = states || {};
     var W = plan.width, H = plan.height, out = [];
     var scale = (opts && opts.scale > 0) ? opts.scale : 1;
-    var nameMin = 10 / scale, subMin = 9 / scale;
-    var base = Math.max(W / 36, nameMin);
+    var measure = (opts && opts.measure) || function (t, px) { return t.length * px * 0.58; };
+    var last = PX.length - 1, first = 0, small = PX[last];
+    while (first < last && PX[first] > W / 36 * scale + 0.5) first++;
+    var clear = [3 / scale + 1.5, 1.5 / scale + 1.5];   // from the wall's own line, and at a pinch
+    var base = Math.max(W / 36, 10 / scale);       // the measure of the drawn marks
     out.push('<svg class="fp" viewBox="0 0 ' + W + ' ' + H + '" role="group" aria-label="Floor plan">');
     (plan.shapes || []).forEach(function (s) {
       out.push('<polygon class="fp-fixture" points="' + ptsAttr(s.points) + '"/>');
       if (s.label) {
-        var b = bbox(s.points), c = centre(s.points);
-        // Up to the smallest readable size even where base * 0.6 is under it
-        // (a phone), so a porch or wardrobe that has room keeps its name.
-        var fs = Math.min(Math.max(base * 0.6, subMin), b.w / (s.label.length * 0.6), b.h * 0.5);
-        if (fs >= subMin) {
-          out.push('<text class="fp-fixlab" x="' + f(c[0]) + '" y="' + f(c[1] + fs / 3) + '" font-size="' + f(fs) + '">' +
+        // At the smallest size, so a porch or wardrobe that has room keeps
+        // its name on a phone.
+        var lab = settle([{ w: measure(s.label, small, false) / scale, lead: 0, size: small / scale }], s.points, centre(s.points), 1.5 / scale);
+        if (lab) {
+          out.push('<text class="fp-fixlab" x="' + f(lab[0].x) + '" y="' + f(lab[0].y) + '" font-size="' + up(small / scale) + '">' +
                    esc(s.label) + '</text>');
         }
       }
@@ -578,34 +654,42 @@
         if (s.wet) cls += ' wet';
         if (s.unread) cls += ' unread';
       }
-      var b = bbox(r.points), c = r.at || centre(r.points);
+      var c = r.at || centre(r.points);
       // No label given is the room's name; an empty one is none (a lobby
       // drawn as a second outline of the hall).
       var name = r.label == null ? r.room : r.label;
-      // Each line has a place under the name (at) and a priority (pri): when
-      // the room is short of space the live lines are kept before the size.
-      var lines = [];
-      if (name && r.size) lines.push({ t: r.size, k: 'fp-size', at: 0, pri: 2 });
+      // `loss`: how much a shorter way of saying it leaves out (see below).
+      var temps = [], loose = [], marks = [], spots = [], taken = [];
       if (name && s) {
         if (s.temp != null) {
           // The temperature in its band's colour, then the humidity where the
-          // room's source measures it (3.87.0). A room too narrow for both
-          // keeps the temperature alone (alt).
-          var tt = root.DashUI.deg(s.temp) + '\u00b0', heatT = s.heating ? ' heating' : '', band = tempBand(s.temp);
-          var tl = { t: tt + heatT, k: 'fp-temp' + (s.heating ? ' heat' : '') + (band ? ' ' + band : ''), at: 1, pri: 0 };
+          // room's source measures it (3.87.0): fullest first.
+          var tt = root.DashUI.deg(s.temp) + '\u00b0', band0 = tempBand(s.temp);
+          var tk = 'fp-temp' + (s.heating ? ' heat' : ''), alone = tk + (band0 ? ' ' + band0 : '');
           if (s.humidity != null) {
-            tl.alt = { t: tl.t, k: tl.k };
-            tl.t = tt + ' \u00b7 ' + s.humidity + '%' + heatT;
-            tl.k = 'fp-temp' + (s.heating ? ' heat' : '');
-            tl.segs = [{ t: tt, k: band || 'fp-tnum' }, { t: ' \u00b7 ' + s.humidity + '%', k: 'fp-hum' }].concat(heatT ? [{ t: heatT, k: '' }] : []);
+            temps.push({ loss: 0, k: tk, segs: [{ t: tt, k: band0 || 'fp-tnum' }, { t: ' \u00b7 ' + s.humidity + '%', k: 'fp-hum' }]
+              .concat(s.heating ? [{ t: ' heating', k: '' }] : []) });
           }
-          lines.push(tl);
+          var dry = s.humidity != null ? 2 : 0;
+          if (s.heating) temps.push({ loss: dry, t: tt + ' heating', k: alone });
+          temps.push({ loss: dry + (s.heating ? 8 : 0), t: tt, k: alone });
         }
         // Radiators shown each by itself: at its own place when the plan
-        // gives one (readings), else together on one line under the name.
-        var placed = {};
-        (r.readings || []).forEach(function (p) { placed[p.id] = p.at; });
-        var loose = (s.parts || []).filter(function (p) { return !placed[p.id]; });
+        // gives one (readings) and there is room for it there, moved over a
+        // little in a narrow hall; else together on one line under the name.
+        loose = (s.parts || []).filter(function (part) {
+          var own = (r.readings || []).filter(function (x) { return x.id === part.id; })[0];
+          if (!own) return true;
+          var t = part.temp == null ? 'not reading' : root.DashUI.deg(part.temp) + '\u00b0';
+          var pf = small / scale, w = measure(t, small, !!(part.heating || tempBand(part.temp))) / scale, y = own.at[1] + pf / 3;
+          var x = nearest(band(r.points, y - pf * 0.8, y + pf * 0.1).map(function (q) { return [q[0] + 1 + w / 2, q[1] - 1 - w / 2]; })
+            .filter(function (q) { return q[1] >= q[0]; }), own.at[0]);
+          if (x === null) return true;
+          taken.push({ x: x, y: y, w: w, size: pf });
+          spots.push('<text class="fp-temp fp-spot' + (part.heating ? ' heat' : '') + (tempBand(part.temp) ? ' ' + tempBand(part.temp) : '') +
+                     '" x="' + f(x) + '" y="' + f(y) + '" font-size="' + up(pf) + '">' + esc(t) + '</text>');
+          return false;
+        });
         if (loose.length) {
           // One line, each number in its own band's colour.
           var segs = [];
@@ -614,82 +698,105 @@
             segs.push(p.temp == null ? { t: 'not reading', k: '' } : { t: root.DashUI.deg(p.temp) + '\u00b0', k: tempBand(p.temp) });
           });
           var anyHeat = loose.some(function (p) { return p.heating; });
-          if (anyHeat) segs.push({ t: ' heating', k: '' });
-          lines.push({ t: segs.map(function (g) { return g.t; }).join(''), segs: segs,
-                       k: 'fp-temp' + (anyHeat ? ' heat' : ''), at: 1, pri: 0 });
+          var lk = 'fp-temp' + (anyHeat ? ' heat' : '');
+          if (anyHeat) temps.push({ loss: 0, segs: segs.concat([{ t: ' heating', k: '' }]), k: lk });
+          temps.push({ loss: anyHeat ? 8 : 0, segs: segs, k: lk });
         }
-        var marks = [];
         if (s.wet) marks.push('water found');
         if (s.lightsOn) marks.push(plural(s.lightsOn, 'light') + ' on');
         (s.switchesOn || []).forEach(function (n) { marks.push(n + ' on'); });
         if (s.fire) marks.push(fireWords(s.fire));
         if (s.open.length) marks.push(openWords(s.open));
         if (s.unread) marks.push('not reading');
-        if (marks.length) lines.push({ t: marks.join(' \u00b7 '), k: 'fp-mark', at: 2, pri: 1 });
       }
-      // The name sets the size, fitted to the room, never under nameMin. Each
-      // line under it is kept only while it fits the room at subMin or more.
-      // A name that will not fit the room even at nameMin is left out: the
-      // list below and the link's label still name the room.
-      var fs = 0, kept = [];
-      if (name && name.length * nameMin * 0.58 > b.w * 0.95) name = '';
-      if (name) {
-        fs = Math.max(nameMin, Math.min(base, (b.w * 0.9) / (name.length * 0.58), b.h * 0.4));
-        kept.push({ t: name, k: 'fp-name', size: fs });
-        var sub = Math.max(subMin, fs * 0.82), used = fs * 1.25, fits = [];
-        lines.slice().sort(function (x, y) { return x.pri - y.pri; }).forEach(function (l) {
-          if (l.alt && l.t.length * sub * 0.58 > b.w * 0.92) l = { t: l.alt.t, k: l.alt.k, at: l.at, pri: l.pri };
-          if (l.t.length * sub * 0.58 <= b.w * 0.92 && used + sub * 1.25 <= b.h * 0.9) {
-            fits.push({ t: l.t, segs: l.segs, k: l.k, size: sub, at: l.at, pri: l.pri }); used += sub * 1.25;
-          }
+      // Every way the room could say it, and of those with a place inside its
+      // walls the one that leaves out least is drawn. The room's size is the
+      // least loss, then the humidity, what is on (the colours say that too),
+      // the word heating, the name (a room too small for both shows its
+      // temperature), the temperature, and last of all water found. The list
+      // below and the link's own words say it all.
+      var title = name ? { t: name, k: 'fp-name' } : null, sets = [];
+      if (title) {
+        var mark = marks.map(function (t) { return { t: t, k: 'fp-mark' }; });
+        var sizes = [[1, []]].concat(r.size ? [[0, [{ t: r.size, k: 'fp-size' }]]] : []);
+        var ons = [[s && s.wet ? 64 : mark.length ? 4 : 0, []]];
+        if (mark.length) ons.push([0, [{ t: marks.join(' \u00b7 '), k: 'fp-mark' }]]);
+        if (mark.length > 1) ons.push([0.5, mark]);
+        if (mark.length > 1 && s.wet) ons.push([4, [mark[0]]]);
+        [[0, [title]], [16, []]].forEach(function (nm) {
+          sizes.forEach(function (sz) {
+            ons.forEach(function (on) {
+              temps.map(function (t) { return [t.loss, [t]]; }).concat([[temps.length ? 32 : 0, []]]).forEach(function (tm) {
+                var set = nm[1].concat(sz[1], tm[1], on[1]);
+                // A size or a light on means nothing without the name; a leak does.
+                if (set.length && (nm[1].length || !sz[1].length && (s && s.wet || !on[1].length))) sets.push({ loss: nm[0] + sz[0] + on[0] + tm[0], roomy: !sz[0], lines: set });
+              });
+            });
+          });
         });
-        fits.sort(function (x, y) { return x.at - y.at; }).forEach(function (l) { kept.push(l); });
+        sets.sort(function (m, n) { return m.loss - n.loss; });
       }
-      // Movement: a dot beside the name, never in a corner of the room's box,
-      // which can fall in the next room. The first place wholly inside the
-      // outline wins: left of the name, right of it, above the words, below
-      // them; then, in a small room, the nearest clear place on a grid, with
-      // a smaller dot; then the same with only the name kept.
-      var dot = null;
+      // The fullest of them that has a place, `lead` being the room kept
+      // before its first line. At the picture's own size or one step smaller;
+      // only a room too small for anything there goes down to the smallest.
+      var choose = function (lead) {
+        var got = null;
+        [PX.slice(first, first + 2), PX.slice(first + 2)].some(function (sizes) {
+          return sets.some(function (set) {
+            return clear.some(function (gap, roomy) {
+              return !(roomy && set.roomy) && sizes.some(function (px) {
+                var lines = set.lines.map(function (l, i) {
+                  var p = l === title ? px : PX[Math.min(PX.indexOf(px) + 1, last)];
+                  var wide = (l.segs || [l]).reduce(function (n, g) {
+                    return n + measure(g.t, p, g.k !== 'fp-hum' && /name|mark|heat|t-/.test(l.k + ' ' + (l.segs ? g.k : '')));
+                  }, 0);
+                  return { l: l, w: wide / scale, lead: i ? 0 : lead, size: p / scale };
+                });
+                var at = settle(lines, r.points, c, gap);
+                if (at) got = { set: set, px: px, lines: lines.map(function (n, i) { n.x = at[i].x; n.y = at[i].y; return n; }) };
+                return !!at;
+              });
+            });
+          });
+        });
+        return got;
+      };
+      // Movement: a dot before the first line. It never costs a room a word
+      // or a size, or a name would go each time somebody walks in: where the
+      // two have no place side by side, the dot takes the nearest clear place
+      // in the room, or stands over the words with those moved down a little.
+      // Only a room too small for that gives up words for it, and one too
+      // small for even a small dot has none (its row in the list says it).
+      var dotR = 5 / scale, dotGap = 5 / scale, dot = null, said = choose(0);
+      var before = function (n) { return { x: n.x - n.w / 2 - dotGap - dotR, y: n.y - n.size * 0.35, r: dotR }; };
+      var clearDot = function (texts, want) {
+        return clearOf(texts, r.points, want, dotR, clear[1]) || clearOf(texts, r.points, want, 3.5 / scale, clear[1]);
+      };
+      var dotOver = function (rad) {
+        var at = settle([{ w: rad * 2, lead: 0, size: rad * 2 }].concat(said.lines), r.points, c, clear[1]);
+        if (!at) return null;
+        said.lines.forEach(function (n, i) { n.x = at[i + 1].x; n.y = at[i + 1].y; });
+        return { x: at[0].x, y: at[0].y - rad * 0.6, r: rad };
+      };
       if (s && s.moving) {
-        dot = placeDot(r.points, b, c, kept, name ? fs : 0, Math.max(base * 0.3, 5 / scale), scale);
-        // Short of room: drop the lines under the name one at a time, least
-        // needed first (the size, then the marks, then the temperature).
-        while (!dot && kept.length > 1) {
-          var worst = 1;
-          for (var q = 2; q < kept.length; q++) if (kept[q].pri > kept[worst].pri) worst = q;
-          kept.splice(worst, 1);
-          dot = placeDot(r.points, b, c, kept, fs, Math.max(base * 0.3, 5 / scale), scale);
-        }
-        if (!dot && kept.length) {
-          kept = [];
-          dot = placeDot(r.points, b, c, kept, 0, Math.max(base * 0.3, 5 / scale), scale);
-        }
-        // A room too small for even a small dot gets none; the words still
-        // say movement.
+        var beside = said && choose(dotR * 2 + dotGap);
+        var asGood = beside && beside.set === said.set && beside.px === said.px && !meetsLine(beside.lines, plan.lines);
+        if (said && !asGood) dot = clearDot(said.lines.concat(taken), before(said.lines[0])) || dotOver(dotR) || dotOver(3.5 / scale);
+        if (!dot && beside) { said = beside; dot = before(said.lines[0]); }
+        if (!dot) { said = null; dot = clearDot(taken, { x: c[0], y: c[1] }); }
       }
+      var kept = said ? said.lines : [];
       var label = r.room + ': ' + (s ? words(s) : 'not read yet');
       out.push('<a class="fp-link" data-fp="plan:' + idx + '" href="room.html?room=' + encodeURIComponent(r.room) +
                '" aria-label="' + esc(label) + '">');
       out.push('<polygon class="' + cls + '" points="' + ptsAttr(r.points) + '"/>');
-      var total = kept.reduce(function (n, l) { return n + l.size * 1.25; }, 0);
-      var y = c[1] - total / 2 + (kept.length ? kept[0].size * 0.9 : 0);
-      kept.forEach(function (l, i) {
+      kept.forEach(function (n) {
+        var l = n.l;
         var body = l.segs ? l.segs.map(function (g) { return g.k ? '<tspan class="' + g.k + '">' + esc(g.t) + '</tspan>' : esc(g.t); }).join('') : esc(l.t);
-        out.push('<text class="' + l.k + '" x="' + f(c[0]) + '" y="' + f(y) + '" font-size="' + f(l.size) + '">' + body + '</text>');
-        if (i + 1 < kept.length) y += l.size * 0.35 + kept[i + 1].size * 0.9;
+        out.push('<text class="' + l.k + '" x="' + f(n.x) + '" y="' + f(n.y) + '" font-size="' + up(n.size) + '">' + body + '</text>');
       });
       if (dot) out.push('<circle class="fp-move" cx="' + f(dot.x) + '" cy="' + f(dot.y) + '" r="' + f(dot.r) + '"/>');
-      // Each placed radiator reading at its own spot in the room.
-      if (s && s.parts) {
-        var pf = Math.max(subMin, base * 0.5);
-        (r.readings || []).forEach(function (p) {
-          var part = s.parts.filter(function (x) { return x.id === p.id; })[0];
-          if (!part) return;
-          out.push('<text class="fp-temp fp-spot' + (part.heating ? ' heat' : '') + (tempBand(part.temp) ? ' ' + tempBand(part.temp) : '') + '" x="' + f(p.at[0]) + '" y="' + f(p.at[1] + pf / 3) +
-                   '" font-size="' + f(pf) + '">' + esc(part.temp == null ? 'not reading' : root.DashUI.deg(part.temp) + '\u00b0') + '</text>');
-        });
-      }
+      out = out.concat(spots);
       out.push('</a>');
     });
     // Windows and doors where they are on the walls (3.89.0), drawn as a
@@ -710,7 +817,7 @@
       (plan.openings || []).forEach(function (o) {
         var d = o.id == null ? { name: o.label || 'Door or window with no sensor' } : byId[o.id];
         if (d && d.enabled === false) return;
-        var r = openingState(o, d, judged);
+        var r = openingState(o, d, judged, opts.now);
         var cls = r === true ? 'open' : r === false ? 'shut' : 'unread';
         var who = d ? String(d.name || 'Window or door') : String(o.label || 'Device ' + o.id) + ' (device ' + o.id + ' is not in Indigo)';
         var title = '<title>' + esc(who + (o.id == null ? '' : !d ? ': not reading' : r === true ? ': open' : r === false ? ': shut' : ': not reading')) + '</title>';
@@ -754,7 +861,7 @@
         var d = byId[m.id] || { name: 'Device ' + m.id + ' (not in Indigo)', missing: true };
         if (d.enabled === false) return;
         var kind = m.kind || markKind(d);
-        var r = d.missing ? null : reading(d);
+        var r = d.missing ? null : reading(d, opts.now);
         var cls = 'fp-dev ' + kind + (r === true ? ' on' : r === false ? '' : ' unread');
         var what = kind === 'light' ? (r === true ? ': on' : r === false ? ': off' : ': not reading')
                                     : (r === true ? ': movement' : r === false ? ': no movement' : ': not reading');

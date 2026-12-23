@@ -31,6 +31,8 @@ function extractFn(s, name) {
 }
 const esc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
+const TILE = ["has", "num", "todayWords", "offsetWords", "meterTile"];
+
 console.log("the Plugs page says where a fed plug is counted");
 {
     const src = read("plugs.html");
@@ -53,8 +55,8 @@ console.log("the Plugs page says where a fed plug is counted");
 console.log("the Mains tile says it too");
 {
     const src = read("mains.html");
-    const ctx = vm.createContext({ console, esc, I: () => "" });
-    for (const fn of ["has", "num", "signed", "todayWords", "meterTile"]) vm.runInContext(extractFn(src, fn), ctx);
+    const ctx = vm.createContext({ console, esc });
+    for (const fn of TILE) vm.runInContext(extractFn(src, fn), ctx);
     const row = extra => Object.assign({ id: 2, name: "Disk Station Plug", state: "live", watts: 35, volts: null,
         amps: null, pf: null, lastKnownWatts: null, todayKwh: null, countedIn: "" }, extra);
     const tile = r => { ctx.r = r; return vm.runInContext("meterTile(r, null)", ctx); };
@@ -162,8 +164,8 @@ check("switches and dimmers too", read("plugs.html").includes("Every plug, switc
 console.log("a figure that belongs to another day is not called today's");
 {
     const mainsSrc = read("mains.html");
-    const ctx = vm.createContext({ console, esc, I: () => "" });
-    for (const fn of ["has", "num", "signed", "todayWords", "meterTile"]) vm.runInContext(extractFn(mainsSrc, fn), ctx);
+    const ctx = vm.createContext({ console, esc });
+    for (const fn of TILE) vm.runInContext(extractFn(mainsSrc, fn), ctx);
     const iso = back => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - back);
         return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
     const long = (back, opts) => new Date(iso(back) + "T12:00:00").toLocaleDateString("en-GB", opts);
@@ -178,17 +180,18 @@ console.log("a figure that belongs to another day is not called today's");
 
     const meterSrc = read("meter.html");
     const mctx = vm.createContext({ console, esc, plural: (n, w) => w });
+    vm.runInContext(read("energy-words.js"), mctx);
     for (const fn of ["usedLabel", "totalLabel", "renderEnergy"]) vm.runInContext(extractFn(meterSrc, fn), mctx);
     const card = meter => { mctx.d = { meter: Object.assign({ sources: { today: "energyKwhToday", total: "energyKwhMonth" } }, meter),
         states: [{ name: "energyKwhToday", value: 1.85, display: "1.850 kWh" },
                  { name: "energyKwhMonth", value: 9, display: "9.000 kWh" }] };
         return vm.runInContext("renderEnergy(d)", mctx); };
     const old = card({ todayOf: "2026-12-21", totalMonthOf: "2026-11-30" });
-    check("the meter page names the day", old.includes("Used on Monday 21 December<b>1.850 kWh"), old);
+    check("the meter page names the day", old.includes("Used on Monday 21 December <b>1.850 kWh"), old);
     check("with no 'today' on the card", !old.includes("today"), old);
-    check("and the month", old.includes("Used in November<b>9.000 kWh"), old);
+    check("and the month", old.includes("Used in November <b>9.000 kWh"), old);
     const now = card({ todayOf: null, totalMonthOf: null });
-    check("unchanged for today and this month", now.includes("Used today<b>") && now.includes("Used this month<b>"), now);
+    check("unchanged for today and this month", now.includes("Used today <b>") && now.includes("Used this month <b>"), now);
 }
 
 console.log("volts that have not been sent for a week are said to be missing");
@@ -200,33 +203,81 @@ console.log("volts that have not been sent for a week are said to be missing");
                        voltsImplausible: false, voltsNote: "none for over a week" } };
     const html = vm.runInContext("renderStrip(d)", ctx);
     check("a dash and why", /Voltage<\/div>\s*<div class="gauge-big">&#8212;<\/div>\s*<div class="gauge-sub">none for over a week</.test(html), html);
+
+    const tile = (name, meter) => { ctx.d = { meter: Object.assign({ state: "live", watts: 5.7, volts: 241.2, amps: 0.05, pf: 0.47, pfSource: "derived",
+        lastKnownWatts: null, sources: { watts: "w", volts: "v", amps: "a" } }, meter) };
+        const got = new RegExp(">" + name + '</div>\\s*<div class="gauge-big">([^<]*)</div>\\s*<div class="(gauge-sub[^"]*)">([^<]*)<').exec(vm.runInContext("renderStrip(d)", ctx));
+        return got && got.slice(1).join(" | "); };
+    checkEq("a reading of now, and where it came from", tile("Voltage"), "241.2 V | gauge-sub | as the meter sent it");
+    checkEq("a figure worked out says so", tile("Power factor"), "0.47 | gauge-sub | worked out from the other three");
+    checkEq("one the meter sent says that", tile("Power factor", { pfSource: "reported" }), "0.47 | gauge-sub | as the meter sent it");
+    checkEq("no power factor on a tiny load says why", tile("Power factor", { pf: null, pfSource: "load too small to judge" }), "&#8212; | gauge-sub | too little power to judge");
+    checkEq("a meter that does not measure it", tile("Current", { amps: null, sources: { watts: "w" } }), "&#8212; | gauge-sub | not sent by this meter");
+    checkEq("one that does and has nothing yet", tile("Current", { amps: null }), "&#8212; | gauge-sub | no reading");
+    checkEq("a lamp switched off", tile("Power", { watts: 0, lastKnownWatts: 73.5 }), "0.0 W | gauge-sub | switched off, last sent 73.5 W");
+    checkEq("a figure that cannot be right stays in the text colour, with the words in red", tile("Voltage", { volts: 12, voltsImplausible: true }),
+            "12.0 V | gauge-sub bad | which cannot be right");
+    checkEq("a meter that has stopped: a dash, and its last figure as history", tile("Power", { state: "dead", watts: 793.8 }), "&#8212; | gauge-sub | last sent 793.8 W");
+    checkEq("and a last figure that cannot be right is not passed off as good", tile("Voltage", { state: "dead", volts: 12, voltsImplausible: true }),
+            "&#8212; | gauge-sub bad | last sent 12.0 V, which cannot be right");
+    checkEq("volts withheld as too old stay withheld when it stops", tile("Voltage", { state: "dead", volts: null, voltsNote: "none for over a week" }),
+            "&#8212; | gauge-sub | none for over a week");
 }
 
 console.log("a meter switched off in Indigo is not drawn as a fault");
 {
     const src = read("mains.html");
-    const ctx = vm.createContext({ console, esc, I: () => "", sigenOn: () => true });
-    for (const fn of ["has", "num", "signed", "todayWords", "meterTile"]) vm.runInContext(extractFn(src, fn), ctx);
+    const ctx = vm.createContext({ console, esc, sigenOn: () => true });
+    for (const fn of TILE) vm.runInContext(extractFn(src, fn), ctx);
     const tile = extra => { ctx.r = Object.assign({ id: 2, name: "Loft Plug", watts: 5, volts: 240, amps: null, pf: null,
         lastKnownWatts: null, todayKwh: null, countedIn: "" }, extra); return vm.runInContext("meterTile(r, null)", ctx); };
-    const drawn = h => [h.match(/class="mcard ?(\w*)"/)[1], h.match(/class="dot (\w+)"/)[1]];
-    checkEq("disabled: grey", drawn(tile({ state: "dead", enabled: false, why: "the device is disabled in Indigo" })), ["idle", "idle"]);
-    checkEq("not answering: red", drawn(tile({ state: "dead", enabled: true, why: "not answering" })), ["dead", "off"]);
-    checkEq("old reading: amber", drawn(tile({ state: "stale", enabled: true, why: "old" })), ["stale", "stale"]);
-    checkEq("live: green", drawn(tile({ state: "live", enabled: true })), ["", "on"]);
-    checkEq("an older server that does not say: as before", drawn(tile({ state: "dead", why: "not answering" })), ["dead", "off"]);
-    check("the grey tile has its own rule", /\.mcard\.idle\{border-left-color:var\(--off-color\)\}/.test(src));
+    const drawn = h => [h.match(/class="mcard ?(\w*)"/)[1], (h.match(/class="mc-state">([^<]*)</) || [])[1]];
+    checkEq("disabled: plain", drawn(tile({ state: "dead", enabled: false, why: "the device is disabled in Indigo" })), ["idle", "The device is disabled in Indigo"]);
+    checkEq("not answering: red", drawn(tile({ state: "dead", enabled: true, why: "not answering" })), ["dead", "Not answering"]);
+    checkEq("old reading: amber", drawn(tile({ state: "stale", enabled: true, why: "old" })), ["stale", "Old"]);
+    checkEq("one that answers has no colour and says nothing of its state", drawn(tile({ state: "live", enabled: true })), ["", undefined]);
+    checkEq("an older server that does not say: as before", drawn(tile({ state: "dead", why: "not answering" })), ["dead", "Not answering"]);
+    // Red is for a fault, and it is the pale red every other page uses.
+    check("a meter that is not answering is a pale red card", /\.mcard\.dead \{ background: var\(--bad-tint\); border-color: var\(--bad-line\); \}/.test(src));
+    checkEq("no other card has a colour of its own", src.match(/\.mcard\.(?!dead)\w+[^{]*\{/g), null);
+    // The shared sheet leaves a meter card's left edge to the page, so the page draws the hairline and nothing thicker.
+    checkEq("and the left edge is the hairline the other three have", src.match(/border-left[^;]*;/g), ["border-left: 1px solid var(--card-line);"]);
 
     const own = read("meter.html");
-    const mctx = vm.createContext({ console, esc, I: () => "", sigenOn: () => true });
+    const mctx = vm.createContext({ console, esc, sigenOn: () => true });
     for (const fn of ["has", "num", "renderHero"]) vm.runInContext(extractFn(own, fn), mctx);
-    const hero = enabled => { mctx.d = { identity: { name: "Loft Plug", enabled }, meter: { state: "dead", watts: 5,
-        onState: null, why: enabled ? "the device is not answering" : "the device is disabled in Indigo" } };
+    const hero = (enabled, extra) => { mctx.d = { identity: { name: "Loft Plug", enabled }, meter: Object.assign({ state: "dead", watts: 5,
+        onState: true, why: enabled ? "the device is not answering" : "the device is disabled in Indigo" }, extra) };
         return vm.runInContext("renderHero(d)", mctx).replace(/\s+/g, " "); };
     check("its own page says it was switched off", hero(false).includes("sent before it was switched off in Indigo, not a reading of now"), hero(false));
-    check("with no red chip", !hero(false).includes("chip bad") && hero(false).includes("Communication disabled"));
+    check("with no red chip", !hero(false).includes("chip bad") && hero(false).includes('<div class="chip">Switched off in Indigo</div>'));
+    check("nor whether it was on when it was switched off", !hero(false).includes("Switched on") && hero(true).includes("Switched on"));
     check("one that stopped answering still says so, in red", hero(true).includes("sent before it stopped answering, not a reading of now")
-          && hero(true).includes('chip bad">the device is not answering<'));
+          && hero(true).includes('chip bad">The device is not answering<'));
+    check("its last figure is not the headline", /class="lead">&#8212;<\/div>\s*<div class="lead-of">last sent 5\.0 W</.test(hero(true)), hero(true));
+    check("an old reading is a caution, not a fault", hero(true, { state: "stale", why: "last heard 3 hours ago" }).includes('chip warn">Last heard 3 hours ago<'));
+    check("switched on is not good news, and has no colour", !/chip good/.test(own) && hero(true, { state: "live" }).includes('<div class="chip">Switched on</div>'));
+}
+
+console.log("how far a meter's voltage usually sits is said beside it");
+{
+    const src = read("mains.html");
+    const ctx = vm.createContext({ console, esc });
+    for (const fn of TILE) vm.runInContext(extractFn(src, fn), ctx);
+    const tile = (mean, extra) => { ctx.off = mean === null ? null : { meters: { 7: { mean } } };
+        ctx.r = Object.assign({ id: 7, name: "Desk Plug", state: "live", watts: 5, volts: 240, amps: 0.02, pf: 0.5, pfSource: "derived",
+            lastKnownWatts: null, todayKwh: null, countedIn: "" }, extra); return vm.runInContext("meterTile(r, off)", ctx); };
+    check("above the reference", tile(1.306).includes("<span>240.0 V, 1.31 V high</span>"), tile(1.306));
+    check("below it, with no sign to work out", tile(-1.42).includes("<span>240.0 V, 1.42 V low</span>"));
+    check("the same as it", tile(0.004).includes("<span>240.0 V, level with the inverter</span>"));
+    check("none measured, nothing said", tile(null).includes("<span>240.0 V</span>"));
+    check("a meter that has stopped keeps it, as history", tile(1.31, { state: "dead", why: "x" }).includes("<span>usually 1.31 V high</span>"));
+    check("no engineer's short words", !/\bpf\b|\bcalc\b|RAW/.test(tile(1)) && tile(1).includes("<span>power factor 0.50</span>"));
+    const wrong = tile(1, { volts: 12, voltsImplausible: true });
+    check("volts that cannot be right say so, and claim no offset", wrong.includes('class="bad">12.0 V, which cannot be right<') && !wrong.includes("high"), wrong);
+    check("the last volts a dead meter sent are marked the same way", tile(null, { state: "dead", volts: 12, voltsImplausible: true, why: "x" })
+          .includes("last sent 5.0&nbsp;W, 12.0&nbsp;V, which cannot be right"));
+    check("a meter with nothing else to say says that", tile(null, { volts: null, amps: null, pf: null }).includes("<span>no other readings</span>"));
 }
 
 console.log("switched off is not the same as not answering");
@@ -248,9 +299,11 @@ console.log("switched off is not the same as not answering");
     /* ... and the list below says the same as the strip above it. */
     ctx.meterTile = r => `[${r.name}]`;
     vm.runInContext(extractFn(src, "renderMeters"), ctx);
-    const list = meters => { ctx.d = meters; return vm.runInContext("renderMeters(d, null, 900)", ctx).replace(/\s+/g, " "); };
+    const list = meters => { ctx.d = meters; return vm.runInContext("renderMeters(d, null)", ctx).replace(/\s+/g, " "); };
     const named = rows.map((r, i) => ({ ...r, watts: 1, name: "ABCD"[i] }));
-    const under = (html, heading) => ((html.split(`>${heading}</div>`)[1] || "").match(/<div class="mcards">(.*?)<\/div>/) || [])[1];
+    const under = (html, heading) => ((html.split(`<h2 class="sec-label">${heading} `)[1] || "").match(/<div class="mcards">(.*?)<\/div>/) || [])[1];
+    checkEq("the ones that answer come first, under a heading that says so", under(list(named), "Answering"), "[A]");
+    check("and no heading with nothing under it", !list([named[1]]).includes(">Answering "));
     checkEq("two are listed as not answering", under(list(named), "Not answering"), "[B][C]");
     checkEq("the disabled one is listed as switched off", under(list(named), "Switched off in Indigo"), "[D]");
     checkEq("no heading with nothing under it", [list([named[0], named[3]]).includes("Not answering"),

@@ -243,7 +243,7 @@ function server() {
           === "goes below 20 · for 1 hour and 30 minutes · quiet");
     check("clock words as a person says them",
           ["22:00", "06:30", "00:00", "12:00", "12:05", "x"].map(A.clockWords).join(",")
-          === "10pm,6:30am,midnight,midday,12:05pm,x");
+          === "10pm,6:30am,midnight,noon,12:05pm,x");
     check("hours in words", A.hoursWords({ mode: "not", from: "23:00", to: "06:30" }) === "not between 11pm and 6:30am");
     check("no episode, no words", A.episodeText({ episode: { on: false } }) === "" && A.episodeText({}) === "");
     check("a kept-back episode", /^kept back since .*when its hours begin/.test(

@@ -1,49 +1,37 @@
 // Filename:    test_solar_card_split.mjs
-// Description: Solar is its own hub card (v2.98.0). It used to be drawn inside
-//              the weather card, so tapping the day's generation — the number
-//              most looked at on the hub — opened the WEATHER page. The two are
-//              now separate cards with separate destinations, and this locks
-//              both the split and the thing that made the split fiddly: the
-//              solar renderer no longer depends on the weather shell being
-//              built first, so it must build its own and hide its own card.
+// Description: Solar and weather keep separate places and separate
+//              destinations (v2.98.0: tapping the day's generation opened the
+//              WEATHER page). On the new Home page (3.109.0) solar is a line
+//              of "Power now", which leads to Energy, and Weather is its own
+//              section leading to the weather station. Each draws itself and
+//              hides itself, with neither depending on the other.
 // Author:      CliveS & Claude Opus 5
 // Date:        02-09-2026
-// Version:     1.0
+// Version:     2.0 (22-12-2026: the new Home page)
 //
 // Run: node tests/test_solar_card_split.mjs   (exit 0 = pass)
 
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { check, done } from "./lib/check.mjs";
+import { houseContext } from "./lib/home.mjs";
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const src = fs.readFileSync(path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
-                                      "Resources", "static", "pages", "index.html"), "utf8");
-console.log("\ntwo cards, two destinations");
-check("a solar card exists and goes to the energy page",
-      /<a id="solar-now"\s+class="dash-card" href="energy\.html"/.test(src));
-check("and it starts hidden, so it is never an empty box",
-      /<a id="solar-now"[^>]*style="display:none"/.test(src),
-      "the renderer shows it once there is something to show, like #favourites");
-check("the weather card still goes to the weather page",
-      /<a id="weather-now"\s+class="dash-card" href="ecowitt\.html">/.test(src));
-check("the solar block is no longer built by the weather shell",
-      !/_ensureWeatherShell[\s\S]{0,400}wx-solar/.test(src),
-      "that nesting is what sent a tap on Solar to the weather page");
-check("the weather shell now builds only the weather rows",
-      /el\.innerHTML = `<div id="weather-rows"><\/div>`;/.test(src));
+const h = houseContext(Date.now());
+const power = () => h.el("s-power"), weather = () => h.el("s-weather");
+h.ctx.__D = [{ id: 900, lastChanged: "", states: { pvPowerWatts: "1200", homePowerWatts: "400", batterySoc: "50" } }];
 
-console.log("\nthe solar renderer stands on its own");
-const fn = src.slice(src.indexOf("function renderWeatherSolar()"));
-check("it builds its own shell", /_ensureSolarShell\(card\)/.test(fn.slice(0, 1400)),
-      "it used to rely on the weather card having been rendered first");
-check("no inverter hides the whole card, not just its contents",
-      /if \(!d \|\| !d\.solar\) \{ card\.style\.display = "none"; return; \}/.test(fn.slice(0, 1400)),
-      "otherwise an empty box sits on the landing page");
-check("no readings yet also hides the card",
-      /if \(actual == null && fc == null\) \{ card\.style\.display = "none"; return; \}/.test(fn.slice(0, 1400)));
-check("both cards are rendered on the same poll",
-      /renderWeatherCard\(devices\)[\s\S]{0,400}renderWeatherSolar\(\)/.test(src));
+h.run("renderPower(__D, Date.now())");
+check("solar is on Power now, which leads to Energy",
+      /Solar now/.test(power().innerHTML) && /href="energy\.html"/.test(power().innerHTML) && !power().hidden);
+check("Power now does not lead to the weather page", !/ecowitt/.test(power().innerHTML));
+check("and it drew without the weather being there", weather().innerHTML === "");
+
+h.run("renderWeather({ tempText: '4\\u00b0', sky: '', wind: '', rain: '', sunrise: '', sunset: '', feels: '', humidity: '', uv: '', stale: '', sourceNote: '', source: 'station' })");
+check("the weather goes to the weather page", /href="ecowitt\.html"/.test(weather().innerHTML) && !weather().hidden);
+check("and holds no solar figure", !/Solar/.test(weather().innerHTML));
+
+h.run("renderPower([], Date.now())");
+check("no inverter hides the whole of Power now, not just its contents", power().hidden);
+check("and leaves the weather alone", !weather().hidden);
+h.run("renderWeather(null)");
+check("no weather hides its section", weather().hidden);
 
 done();

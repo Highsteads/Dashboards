@@ -82,9 +82,9 @@ picks a new one and deletes the old folder (it also un-pairs every guest device)
 dashboard page afterwards.
 
 **What the plugin does about it.** Live video never goes over the reflector, whatever the
-connection's speed. A page that can see it was reached through the reflector polls
-at a tenth of the home rate, stops altogether after ten minutes untouched, and shows a banner with
-the LAN link. The plugin notes each device that arrives over the reflector, once an hour, in its
+connection's speed. A page that can see it was reached through the reflector asks for
+camera pictures far less often than at home and stops asking after ten minutes untouched, and Home shows the
+address to use at home instead. The plugin notes each device that arrives over the reflector, once an hour, in its
 log, naming the device and the LAN address it should use instead. And **Refuse the reflector**
 under Configure stops the dashboards working over it: every page stops before asking for anything
 and shows the LAN address instead, and the plugin's own endpoints refuse a request that came that
@@ -109,7 +109,7 @@ keep it for a device that is genuinely away, and close the page when you have fi
 
 A wall tablet or a visitor's phone should be able to look and not touch. **Plugins → Dashboards →
 Show Guest Access Info** logs a pairing URL. Open it on the device and `guest.html` takes a guest
-token from the plugin's own server on port 8177, stores it, and forwards to the hub. That server
+token from the plugin's own server on port 8177, stores it, and goes on to Home. That server
 answers only the Indigo Mac, Tailscale, the network the Mac is plugged into and any network you
 add in Configure (see [Which networks are trusted](getting-started.md#which-networks-are-trusted)),
 so a device on a guest Wi-Fi or an IoT network cannot pair. Clearing the browser's site data
@@ -117,8 +117,9 @@ un-pairs it.
 
 A guest device cannot switch anything: it holds no API key, so that is not a matter of the
 interface politely hiding buttons. It is not a private view, though. It reads every device's name
-and state through the plugin, which tells whoever holds it who is home, which doors and windows are
-open and when the house is empty, and it sees the camera pictures. Indigo variables are hidden from
+and state through the plugin (all but a state named as a password, a key or a pairing code), which
+tells whoever holds it who is home, which doors and windows are
+open and when the house is empty, and it can watch the cameras live. Indigo variables are hidden from
 it unless you name them in `guestVariables` (Settings → Raw JSON, none by default, from 3.46.0). So
 give a guest link to a device you would let watch the house, not to anyone passing through, and
 withdraw it with **Plugins → Dashboards → Rotate Guest Link and Camera-Stills Folder**, which cuts

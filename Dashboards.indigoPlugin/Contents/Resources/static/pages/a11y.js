@@ -19,10 +19,10 @@
                 st.id = "a11y-style";
                 st.textContent =
                     ".a11y-skip{position:fixed;left:8px;top:-64px;z-index:1000;" +
-                    "background:var(--accent,#5856d6);color:var(--on-accent,#fff);padding:10px 14px;" +
-                    "border-radius:10px;font:600 14px/1 -apple-system,BlinkMacSystemFont,sans-serif;" +
+                    "background:var(--accent);color:var(--on-accent);padding:15px 14px;" +
+                    "border-radius:var(--r-control);font:600 var(--t-body)/1 -apple-system,BlinkMacSystemFont,sans-serif;" +
                     "text-decoration:none;transition:top .15s ease}" +
-                    ".a11y-skip:focus{top:8px;outline:2px solid #fff;outline-offset:2px}" +
+                    ".a11y-skip:focus{top:8px;outline:2px solid var(--on-accent);outline-offset:-5px}" +
                     "main[tabindex='-1']:focus,[role='main'][tabindex='-1']:focus{outline:none}";   // the landmark only, not every focusable region on the page
                 document.head.appendChild(st);
             }

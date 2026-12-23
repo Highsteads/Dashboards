@@ -51,6 +51,19 @@ const poll = win.DashUI.poll;
     p.stop();
 }
 {
+    // A long answer need not be fetched anew at every glance (3.109.0).
+    let n = 0, got;
+    const back = () => (listeners.visibilitychange || []).forEach(f => f());
+    const p = poll(async () => { n++; return got; }, 60000, { backAfterMs: 60 });
+    await sleep(5); back();
+    check("coming back soon after an answer asks for nothing", n === 1);
+    await sleep(70); got = false; back(); await sleep(5);
+    check("coming back later asks", n === 2);
+    back(); await sleep(5);
+    check("and so does coming back when the last one brought nothing", n === 3);
+    p.stop();
+}
+{
     let started = 0, release;
     const p = poll(() => { started++; return new Promise(r => { release = r; }); }, 10);
     await sleep(60);
@@ -65,6 +78,29 @@ const poll = win.DashUI.poll;
     await sleep(50);
     check("a run that throws does not stop the loop", n >= 2);
     p.stop();
+}
+{
+    // Nothing came: asked again in half a minute, where the next round of a
+    // slow page is a quarter of an hour away (3.109.0).
+    const waits = [], w = { document: doc, setTimeout: (f, ms) => { waits.push({ f, ms }); return waits.length; }, clearTimeout: i => { if (i) waits[i - 1].gone = true; },
+                            setInterval: () => 0, clearInterval() {}, Date, Math, Promise };
+    w.window = w;
+    vm.createContext(w);
+    vm.runInContext(src, w);
+    const turn = async () => { for (let i = 0; i < 10; i++) await null; };
+    let n = 0, got = false;
+    const p = w.DashUI.poll(async () => { n++; return got; }, 900000);
+    await turn();
+    check("a slow page that got nothing asks again in half a minute", n === 1 && waits.length === 1 && waits[0].ms === 30000);
+    waits[0].f(); await turn();
+    check("and again while it gets nothing", n === 2 && waits.length === 2);
+    got = undefined; waits[1].f(); await turn();
+    check("then goes back to its own round", n === 3 && waits.length === 2);
+    got = false; p.run(); await turn(); p.stop();
+    check("stop means stop here too", waits.length === 3 && waits[2].gone);
+    const before = waits.length;
+    w.DashUI.poll(async () => false, 15000); await turn();
+    check("a page that asks often is left to its own round", waits.length === before);
 }
 {
     // Pages that poll the plugin go through DashUI.poll, not a bare timer.

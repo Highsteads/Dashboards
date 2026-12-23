@@ -30,6 +30,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, done } from "./lib/check.mjs";
+import { loadHome } from "./lib/home.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -181,11 +182,7 @@ const ctx = vm.createContext({
     DashIcons: { has: () => false, svg: () => "" },
 });
 ctx.DashAction.repaint = () => {};
-vm.runInContext("const _doorLast = new Map();", ctx);
-vm.runInContext(extractFn(pageSrc, "spokenWhen"), ctx);   // v3.23.0 helper the reading tile calls
-vm.runInContext(extractFn(pageSrc, "hidePinnedNavCards"), ctx);   // 3.68.0 helper the renderer calls
-vm.runInContext(extractFn(pageSrc, "favNotLive"), ctx);           // 3.73.4 helper the renderer calls
-vm.runInContext(extractFn(pageSrc, "renderFavouritesCard"), ctx);
+loadHome(ctx);
 
 function render(favs, devices) {
     ctx.window.INDIGO_CONFIG.favourites = favs;
@@ -200,7 +197,7 @@ const devs = on => [{ id: LAMP, name: "Colour Lamp", onState: on },
                     { id: FIRE, name: "Fire", onState: on }];
 {
     const html = render([GROUP], devs(true));
-    check("the group renders as one tile, not four", (html.match(/class="fav-tile/g) || []).length === 1);
+    check("the group renders as one tile, not four", (html.match(/class="d-tile fav-tile/g) || []).length === 1);
     check("it carries its label", html.includes(">Living Room<"));
     check("it says On and is painted on", html.includes(">On<") && / on"/.test(html));
     check("the direction decided at render time rides on the tile",

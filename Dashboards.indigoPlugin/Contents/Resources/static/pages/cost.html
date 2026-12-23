@@ -5,303 +5,117 @@
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <meta name="indigo-page-name" content="Cost">
     <meta name="indigo-page-icon" content="sterlingsign.circle.medium">
-    <meta name="indigo-page-description" content="Whole-house energy cost — bills, export earnings, what was saved, month position and trends">
+    <meta name="indigo-page-description" content="What the house's energy costs: bills, export and savings">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#5856d6">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
     <title>Cost · Dashboards</title>
 <link rel="stylesheet" href="dashboards-theme.css">
+<link rel="stylesheet" href="dashboards-blocks.css">
 <style>
-/* ═══════════════════════════════════════════════════════════════
-   Cost — whole-house financial view.
-
-   v2.46.0 rebuild. The page kept the Energy page's layout but none of
-   its depth: no gradient hero, no semantic colour tokens, no chip or
-   badge vocabulary, plain tables, undersized charts. It now carries the
-   full token set and the component grammar from system-health.html, so
-   the three modern pages read as one system.
-
-   NB the per-column "Standing" row was REMOVED long ago — standing
-   charges are already inside the Electric and Gas figures, and a third
-   row read as if it were another addend.
-   ═══════════════════════════════════════════════════════════════ */
-:root {
-    --hero-grad: linear-gradient(160deg, rgba(52,199,89,0.07), rgba(88,86,214,0.04) 55%, rgba(255,255,255,0));
-    --money-grad: linear-gradient(160deg, rgba(52,199,89,0.06), rgba(255,255,255,0) 60%);
-}
-@media (prefers-color-scheme: dark){
-  :root {
-    --hero-grad: linear-gradient(160deg, rgba(48,209,88,0.12), rgba(125,122,255,0.06) 55%, rgba(0,0,0,0));
-    --money-grad: linear-gradient(160deg, rgba(48,209,88,0.10), rgba(0,0,0,0) 60%);
-}
-}
+/* NB the per-column "Standing" row was REMOVED long ago: standing charges are
+   already inside the Electric and Gas figures, and a third row read as if it
+   were another addend. Money is in the text colour, minus or not; green is
+   for a bill that was covered. */
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{overflow-x:hidden;width:100%;max-width:100vw}
-body{
-  background:var(--bg);
-  color:var(--text);
-  font-family:var(--font-ui);
-  font-size:14px;
-  min-height:100vh;
-  -webkit-overflow-scrolling:touch;
-  padding-top:max(80px, calc(72px + env(safe-area-inset-top)));
-}
-@keyframes live-pulse{0%,100%{opacity:1}50%{opacity:.35}}
-
-.main{padding:16px;display:flex;flex-direction:column;gap:12px;max-width:1140px;margin:0 auto}
+body{background:var(--page);color:var(--text);font-family:var(--font-ui);font-size:var(--t-body);min-height:100vh}
+.main{display:flex;flex-direction:column;gap:12px}
 .main > *{min-width:0}
-.sec-label{
-  font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;
-  color:var(--text-secondary);margin:14px 4px 0;
-}
-.card{
-  background:var(--card-bg);border:1px solid var(--border-soft);
-  border-radius: var(--r-xl);padding:18px;box-shadow:var(--shadow);
-  animation:card-in .4s ease-out both;
-  transition:box-shadow .2s ease, transform .2s ease;
-}
-.card:hover{box-shadow:var(--shadow-hover)}
-@keyframes card-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-.card h2{
-  font-size:11px;font-weight:600;color:var(--text-secondary);
-  text-transform:uppercase;letter-spacing:.7px;margin-bottom:12px;
-}
-.card h2 .h2sub{font-weight:500;text-transform:none;letter-spacing:0;color:var(--text-muted)}
-.muted{color:var(--text-muted)}
-.good{color:var(--on-color)}
-.bad{color:var(--bad)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
-@media(max-width:760px){.grid2{grid-template-columns:1fr}}
+@media(max-width:699px){.grid2{grid-template-columns:1fr}}
+.good{color:var(--good)}
 
-/* ── shared component grammar (from system-health.html) ── */
-.chip{
-  display:inline-flex;align-items:center;gap:5px;
-  font-size:11.5px;font-weight:600;border-radius: var(--r-pill);padding:4px 10px;
-  border:1px solid var(--border-soft);color:var(--text-secondary);
-  background:var(--card-bg-alt);white-space:nowrap;
-}
-.chip.good{background:rgba(52,199,89,.12);border-color:rgba(52,199,89,.28);color:var(--on-color)}
-.chip.warn{background:rgba(255,149,0,.12);border-color:rgba(255,149,0,.28);color:var(--warn)}
-.chip.bad {background:rgba(255,59,48,.12);border-color:rgba(255,59,48,.28);color:var(--bad)}
-.badge{
-  font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;
-  color:var(--text-secondary);border:1px solid var(--border-soft);
-  border-radius: var(--r-sm);padding:2px 7px;white-space:nowrap;
-}
-.badge.settled{color:var(--on-color);border-color:rgba(52,199,89,.35)}
-.badge.prov{color:var(--warn);border-color:rgba(255,149,0,.35)}
-.bar{height:8px;border-radius:5px;background:var(--track);overflow:hidden;display:flex}
-.bar-fill{height:100%;transition:width .45s cubic-bezier(.22,.61,.36,1)}
-/* 2px of surface between segments so adjacent fills never merge */
-.bar-fill + .bar-fill{box-shadow:-2px 0 0 var(--card-bg-alt)}
+/* ── today: the saving, and the two things that make it up ── */
+.hero-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 16px;flex-wrap:wrap}
+.hero-big{font-size:var(--t-answer);font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.hero-lab{margin-top:4px;color:var(--text-2);font-size:var(--t-small)}
+.split{margin-top:16px}
+.split-bar{display:flex;gap:2px;height:12px;border-radius:5px;background:var(--trough);overflow:hidden}
+.split-bar > *{transition:width .45s}
+#split-avoided,.key-avoided{background:var(--text-2)}
+#split-export,.key-export{background:var(--e-sell)}
+.split-key{display:flex;gap:4px 18px;flex-wrap:wrap;margin-top:10px;color:var(--text-2);font-size:var(--t-small)}
+.split-key i{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:3px}
+.split-key b{margin-left:6px}
+.split-key b,.hero-foot b{color:var(--text);font-variant-numeric:tabular-nums}
+.hero-foot{display:flex;gap:6px 22px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);color:var(--text-2);font-size:var(--t-small)}
 
-/* ── hero ── */
-.hero{background:var(--card-bg);background-image:var(--hero-grad)}
-.hero-top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
-.hero-big{
-  font-size:46px;font-weight:800;color:var(--on-color);line-height:1;
-  font-variant-numeric:tabular-nums;letter-spacing:-.03em;
-}
-.hero-big.neg{color:var(--bad)}
-.hero-lab{font-size:13px;color:var(--text-secondary);margin-top:5px}
-.hero-chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+/* ── the bills, a day to a box ── */
+.wh-grid{display:grid;gap:12px}
+@media(min-width:800px){.wh-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* In a narrow box the small words take a line to themselves, all three alike, so the figures stay level. */
+@media(min-width:800px) and (max-width:1099px){.wh-grid .wh-state{flex-basis:100%;margin:0}.bb-lab{display:block}}
+.wh-col{padding:14px 16px;border-radius:var(--r-control);background:var(--inset)}
+.wh-head{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;font-weight:600}
+.wh-date,.wh-state{color:var(--text-2);font-size:var(--t-small);font-weight:400}
+.wh-state{margin-left:auto}
+.bill-big{margin:8px 0 2px;font-size:var(--t-figure);font-weight:600;font-variant-numeric:tabular-nums}
+.bb-lab{color:var(--text-2);font-size:var(--t-small);font-weight:400}
+.cover{margin:8px 0 10px}
+.cover-lab{display:flex;justify-content:space-between;gap:0 12px;flex-wrap:wrap;color:var(--text-2);font-size:var(--t-small)}
+.kv-sub{margin:-4px 0 4px;color:var(--text-2);font-size:var(--t-small)}
+.kv.netrow{margin-top:6px;border-top:1px solid var(--line)}
+.bill-end{color:var(--text-2);font-size:var(--t-small)}
+.bill-end.good{color:var(--good);font-weight:600}
+.note a,.muted a{color:var(--accent-text)}
 
-/* the saving, split into the two things that make it up */
-.split{margin-top:18px}
-.split .bar{height:12px;border-radius: var(--r-sm)}
-.split-key{
-  display:flex;gap:18px;flex-wrap:wrap;margin-top:9px;
-  font-size:12px;color:var(--text-secondary);
-}
-.split-key i{
-  width:9px;height:9px;border-radius:3px;display:inline-block;
-  margin-right:6px;vertical-align:-1px;
-}
-.split-key b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;margin-left:5px}
-.hero-foot{
-  display:flex;gap:8px 22px;flex-wrap:wrap;margin-top:16px;
-  padding-top:14px;border-top:1px solid var(--border-soft);
-  font-size:12.5px;color:var(--text-secondary);
-}
-.hero-foot b{color:var(--text);font-variant-numeric:tabular-nums;font-weight:600}
-
-/* ── bill columns ── */
-.wh-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
-.wh-col{background:var(--card-bg-alt);border:1px solid var(--border-soft);border-radius: var(--r-lg);padding:14px 15px}
-.wh-head{font-size:14px;font-weight:700;margin-bottom:2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.wh-date{font-size:11px;color:var(--text-secondary);font-weight:400}
-.wh-head .badge{margin-left:auto}
-.bill-big{
-  font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;
-  letter-spacing:-.025em;margin:10px 0 3px;
-}
-.bill-big .bb-lab{font-size:11px;font-weight:500;color:var(--text-muted);letter-spacing:0}
-.cover{margin:11px 0 13px}
-.cover-lab{
-  display:flex;justify-content:space-between;font-size:10.5px;
-  color:var(--text-muted);margin-bottom:5px;
-}
-.kv{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;padding:3px 0;color:var(--text-secondary)}
-.kv b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
-.kv .good{color:var(--on-color)}
-.kv-sub{font-size:11px;color:var(--text-muted);margin:-2px 0 5px}
-.kv.netrow{border-top:1px solid var(--border-soft);margin-top:7px;padding-top:9px}
-.kv.netrow b{font-size:16px}
-.wh-badge{margin-top:11px;border-radius: var(--r-sm);padding:8px 11px;font-size:12.5px;font-weight:600;text-align:center}
-.wh-badge.good{background:rgba(52,199,89,.15);color:var(--on-color)}
-.wh-badge.bad{background:rgba(255,59,48,.15);color:var(--bad)}
-.wh-badge.prov{color:var(--text-secondary);border:1px dashed var(--border-soft)}
-.wh-badge.unknown{color:var(--text-muted);border:1px dashed var(--border-soft)}
-.note{font-size:11px;color:var(--text-muted);margin-top:12px;line-height:1.45}
-.note a,.muted a{color:var(--accent)}
-
-/* ── metric tiles ── */
-.mtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.mtile{background:var(--card-bg-alt);border:1px solid var(--border-soft);border-radius: var(--r-md);padding:11px 13px}
-.mt-lab{font-size:10.5px;color:var(--text-secondary);margin-bottom:3px}
-.mt-val{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-.mt-sub{font-size:10.5px;color:var(--text-muted);margin-top:2px}
-.mt-val.good{color:var(--on-color)}
-.mt-val.bad{color:var(--bad)}
-.mt-val.warn{color:var(--warn)}
-.mtile .bar{margin-top:8px;height:6px}
-
-/* ── charts ──
-   Two single-axis charts rather than one with a second y-scale. The daily
-   figures run to a few pounds and the running total to tens, so sharing an
-   axis flattened the bars — but two scales on one frame invite the reader to
-   compare heights that are not comparable. */
-.chart-wrap{position:relative;height:220px;margin-top:14px}
+/* ── charts: one scale each. The daily figures run to a few pounds and the
+   running total to tens; two scales on one frame invite comparing heights
+   that are not comparable. ── */
+.chart-wrap{position:relative;height:220px;margin-top:8px}
 .chart-wrap.h150{height:150px}
-.chart-cap{font-size:11px;color:var(--text-muted);margin-top:8px;text-align:center}
+.chart-cap{margin-top:20px;color:var(--text-2);font-size:var(--t-small)}
 
-/* ── tariff ── */
-.tariff-rate{font-size:30px;font-weight:700;color:var(--warn);font-variant-numeric:tabular-nums;letter-spacing:-.025em}
-.tariff-rate.exp{color:var(--grid-exp)}
-.tariff-sub{font-size:11px;color:var(--text-secondary);margin-top:3px}
-.tariff-tmrw{margin-top:12px;padding-top:11px;border-top:1px solid var(--border-soft);font-size:13px;color:var(--text-secondary)}
-.tariff-tmrw b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
-.tmrw-up{color:var(--bad);font-weight:700}
-.tmrw-down{color:var(--on-color);font-weight:700}
-/* Banded tariffs (Flux): one row per price, with the hours it runs. */
-.tier-list{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
-.tier{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;
-  padding:9px 11px;border:1px solid var(--border-soft);border-radius:var(--r-md);background:var(--card-bg-alt)}
-.tier.now{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
-.tier-name{font-size:13px;font-weight:600;color:var(--text)}
-.tier-name .chip{margin-left:6px;font-size:10px;padding:1px 6px;vertical-align:1px}
-.tier-hours{grid-column:1;font-size:11.5px;color:var(--text-secondary);font-variant-numeric:tabular-nums}
-.tier-p{grid-column:2;grid-row:1 / span 2;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;
-  letter-spacing:-.02em;color:var(--warn)}
-.tier-p.exp{color:var(--grid-exp);color:color-mix(in srgb, var(--grid-exp) 65%, var(--text))}
-.tier-p small{font-size:12px;font-weight:600;margin-left:1px}
+/* ── prices: one row each, with the hours it runs ── */
+.tariff-rate{font-size:var(--t-figure);font-weight:600;font-variant-numeric:tabular-nums}
+.tariff-sub{color:var(--text-2);font-size:var(--t-small)}
+.tariff-tmrw{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);color:var(--text-2);font-size:var(--t-small)}
+.tariff-tmrw b{color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tmrw-up{color:var(--warn);font-weight:600}
+.tmrw-down{color:var(--good);font-weight:600}
+.tier-list{display:flex;flex-direction:column;gap:8px;margin-top:10px;list-style:none}
+.tier{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;padding:9px 12px;border:1px solid transparent;border-radius:var(--r-control);background:var(--inset)}
+.tier.now{border-color:var(--tint-line);background:var(--tint)}
+.tier-name{font-weight:600}
+.tier-mark{margin-left:6px;color:var(--accent-text);font-size:var(--t-small);font-weight:400}
+.tier-hours{grid-column:1;color:var(--text-2);font-size:var(--t-small)}
+.tier-p{grid-column:2;grid-row:1 / span 2;font-size:var(--t-title);font-weight:600;font-variant-numeric:tabular-nums}
+.tier-p small{font-size:var(--t-small)}
 
-/* ── tables ── */
-.table-scroll{overflow-x:auto;overflow-y:visible;-webkit-overflow-scrolling:touch}
-.period-table{width:100%;border-collapse:separate;border-spacing:0;font-size:12px}
-.period-table th{
-  text-align:right;color:var(--text-secondary);font-weight:600;padding:9px 8px;
-  border-bottom:1px solid var(--border-soft);font-size:10.5px;
-  text-transform:uppercase;letter-spacing:.4px;white-space:nowrap;
-  position:sticky;top:0;background:var(--card-bg);z-index:1;
-}
-.period-table th:first-child{text-align:left}
-.period-table td{
-  text-align:right;padding:10px 8px;border-bottom:1px solid var(--border-soft);
-  font-variant-numeric:tabular-nums;white-space:nowrap;
-}
-.period-table td:first-child{text-align:left;font-weight:600;white-space:normal}
-.period-table tbody tr:hover td{background:var(--card-bg-alt)}
-.period-table tr:last-child td{border-bottom:none}
-.period-table tfoot td{border-top:2px solid var(--border-soft);font-weight:700;padding-top:11px}
-.period-pos{color:var(--on-color)}
-.period-neg{color:var(--bad)}
-.period-table .avg{color:var(--text-muted);font-size:10.5px;display:block;font-weight:400}
-.period-table td.tdays{color:var(--text-secondary);font-size:11px;font-weight:400}
-.wow-delta{font-size:11px;font-weight:700;margin-left:5px;white-space:nowrap}
-.wow-delta.good{color:var(--on-color)}
-.wow-delta.bad{color:var(--bad)}
-.wow-delta.flat{color:var(--text-muted)}
-.chart-tabs{display:flex;gap:6px;flex-wrap:wrap}
-.chart-tab{
-  background:var(--card-bg-alt);color:var(--text-secondary);
-  border:1px solid var(--border-soft);border-radius: var(--r-sm);
-  padding:6px 14px;font-size:12px;cursor:pointer;font-family:inherit;min-height:32px;
-  transition:background .15s, color .15s, border-color .15s;
-}
-.chart-tab:hover{color:var(--text)}
-.chart-tab.active{background:var(--accent);color: var(--on-accent, #fff);border-color:var(--accent)}
-
-/* ── loading + help tips ── */
-.loading{text-align:center;padding:60px 20px;color:var(--text-secondary)}
-@keyframes spin{to{transform:rotate(360deg)}}
-.skel{
-  background:linear-gradient(90deg,var(--card-bg-alt) 25%,var(--border-soft) 37%,var(--card-bg-alt) 63%);
-  background-size:400% 100%;animation:shimmer 1.4s ease-in-out infinite;border-radius: var(--r-sm);
-}
-@keyframes shimmer{0%{background-position:100% 50%}100%{background-position:0 50%}}
-.help-tip{
-  position:fixed;pointer-events:none;z-index:60;max-width:300px;
-  background:var(--card-bg);border:1px solid var(--border);border-radius: var(--r-md);
-  padding:10px 14px;box-shadow:0 12px 32px rgba(0,0,0,.15);
-  opacity:0;transform:translateY(4px);transition:opacity .18s ease, transform .18s ease;
-  font-size:12px;line-height:1.45;
-}
-.help-tip.help-tip-show{opacity:1;transform:translateY(0)}
-.help-tip .help-tip-title{color:var(--accent);font-weight:600;font-size:11px;letter-spacing:.4px;text-transform:uppercase;margin-bottom:6px}
-
-/* ── Safari / a11y polish ── */
-html{-webkit-text-size-adjust:100%}
-body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
-@supports (min-height:100dvh){body{min-height:100dvh}}
-a,button,input,select,textarea{-webkit-tap-highlight-color:transparent}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media (prefers-reduced-motion: reduce){
-  *,*::before,*::after{
-    transition-duration:.01ms !important;
-    animation-duration:.01ms !important;
-    scroll-behavior:auto !important;
-  }
-}
-@media(max-width:480px){
-  .main{padding:10px;gap:10px}
-  .card{padding:14px}
-  .hero-big{font-size:36px}
-  .bill-big{font-size:24px}
-  .tariff-rate{font-size:26px}
-  .tier-p{font-size:18px}
-  .hero-chips{justify-content:flex-start}
-}
-
-h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;opacity:.85}
+/* ── this week beside the last ── */
+.wow-delta{display:block;color:var(--text-2);font-size:var(--t-caption);font-weight:400}
+.wow-delta.good{color:var(--good)}
 </style>
+<link rel="stylesheet" href="energy-pages.css">
 <link rel="stylesheet" href="dashboards-chrome.css">
+<link rel="stylesheet" href="dashboards-bridge.css">
 </head>
 <body>
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
 <header class="topbar">
-    <div class="hdr-left">
-        <a class="nav-btn" href="index.html">&larr; Home</a>
-    </div>
+    <div class="hdr-left"></div>
     <div class="hdr-center">
-        <h1><span data-icon="money"></span> Cost</h1>
-        <span class="topbar-status" data-live><span class="ts">Updated <span id="ts">&#8212;</span></span> <span class="live-cadence">&middot; every 30s</span></span>
+        <h1>Cost</h1>
+        <span class="topbar-status" data-live><span class="ts" id="ts"></span></span>
     </div>
-    <div class="hdr-right">
-        <a class="nav-btn" href="energy.html">Energy &rarr;</a>
-    </div>
+    <div class="hdr-right"></div>
 </header>
 
-<main class="main">
+<main class="main no-reading">
+  <section class="card" id="no-reading"><p class="muted">Adding up the bills&#8230;</p></section>
 
   <!-- hero: today's saving, split into its two parts -->
-  <section class="card hero" data-help-title="Saved today" data-help="What today would have cost with everything bought from the grid, less what it did cost. Solar, the battery and buying at the cheap rate all count. Two parts: the import you avoided and what the export earned. Where the energy manager reports the battery’s change since midnight, the first part counts it too. The grid-only day is priced half hour by half hour at the price in force when the house used the energy; what was bought and sold, at the prices it was bought and sold at — the standing charge is the same either way, so it cancels out and is not in this figure.">
+  <section class="card hero" data-help-title="Saved today" data-help="What today would have cost with everything bought from the grid, less what it did cost. Solar, the battery and buying at the cheap rate all count. Two parts: what was saved on import and what the export earned. Where the energy manager reports the battery’s change since midnight, the first part counts it too. The grid-only day is priced half hour by half hour at the price in force when the house used the energy; what was bought and sold, at the prices it was bought and sold at — the standing charge is the same either way, so it cancels out and is not in this figure.">
     <div class="hero-top">
       <div>
         <div class="hero-big" id="hero-benefit">&#8212;</div>
@@ -311,16 +125,16 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
     </div>
 
     <div class="split">
-      <div class="bar" id="split-bar" role="img" aria-label="Saving split between avoided import and export earnings">
-        <div class="bar-fill" id="split-avoided" style="width:0%;background:var(--solar)"></div>
-        <div class="bar-fill" id="split-export"  style="width:0%;background:var(--chart-export)"></div>
+      <div class="split-bar" id="split-bar" role="img" aria-label="The saving, split between what was saved on import and what export earned">
+        <div id="split-avoided" style="width:0%"></div>
+        <div id="split-export" style="width:0%"></div>
       </div>
       <div class="split-key">
-        <span data-help-title="Import avoided" data-help="The grid-only cost less the import paid. Where the energy manager reports it, what the battery holds above its midnight level is added here, and what it is short of that level is taken off.">
-          <i style="background:var(--solar)"></i><span id="key-avoided-label">Import avoided</span><b id="key-avoided">&#8212;</b>
+        <span data-help-title="Saved on import" data-help="The grid-only cost less the import paid. Your own solar, the battery and buying at the cheap rate all count here. Where the energy manager reports it, what the battery holds above its midnight level is added here, and what it is short of that level is taken off.">
+          <i class="key-avoided"></i><span id="key-avoided-label">Saved on import</span><b id="key-avoided">&#8212;</b>
         </span>
         <span data-help-title="Export earned" data-help="Units sent to the grid today, valued at the export rate.">
-          <i style="background:var(--chart-export)"></i>Export earned<b id="key-export">&#8212;</b>
+          <i class="key-export"></i>Export earned<b id="key-export">&#8212;</b>
         </span>
       </div>
       <div class="split-key" id="key-batt" hidden></div>
@@ -329,63 +143,59 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
     <div class="hero-foot">
       <span data-help-title="Import paid" data-help="Units drawn from the grid today at today's unit rate. This is the unit cost alone — the standing charge sits in the whole-house bill below.">Import paid (units) <b id="hero-import">&#8212;</b></span>
       <span data-help-title="Grid-only" data-help="What today's usage would have cost drawn entirely from the grid, each half hour at the price in force when the house used it. On a flat tariff that is the one unit rate.">Grid-only would&#8217;ve cost <b id="hero-nosolar">&#8212;</b></span>
-      <span data-help-title="Net grid, energy only" data-help="Export earnings minus import unit cost. This is NOT the same as the bill columns' &ldquo;Net after bill&rdquo; below, which also carries the standing charge and gas — the two are on different footings and will differ.">Net grid <span class="muted">(energy only)</span> <b id="hero-net">&#8212;</b></span>
+      <span data-help-title="Net grid, energy only" data-help="What export earned less what import cost. It is not the “Net after bill” further down, which takes in the standing charge and gas as well.">Net grid <span class="muted">(energy only)</span> <b id="hero-net">&#8212;</b></span>
       <span id="hero-rates" class="muted"></span>
     </div>
   </section>
 
   <!-- bills -->
-  <div class="sec-label">Bills</div>
+  <h2 class="sec-label">Bills</h2>
   <section class="card">
-    <h2 data-help-title="Whole-house bill" data-help="Total Octopus cost per day — electric AND gas, unit plus standing charges (the standing charges are inside each fuel's figure, not a separate addend). Settled days are frozen at the rates that applied on the day; provisional days firm up when Octopus settles, about a day in arrears. Octopus bills gas in kWh worked out from a figure that changes a little each month, so a gas line marked (about) can be a little out.">Whole-house bill <span class="h2sub">electric + gas, incl. standing charges</span></h2>
-    <div class="wh-grid" id="bill-cols">
-      <div class="wh-col"><div class="skel" style="height:150px"></div></div>
-      <div class="wh-col"><div class="skel" style="height:150px"></div></div>
-      <div class="wh-col"><div class="skel" style="height:150px"></div></div>
-    </div>
-    <div class="note" id="gas-note" style="display:none">Gas has no live meter, so provisional days estimate it from the latest settled day — the figures firm up once Octopus settles (~a day in arrears).</div>
+    <h3 data-help-title="Whole-house bill" data-help="What Octopus charges for each day, electric and gas. Each fuel’s figure already has its standing charge in it. A settled day no longer changes. One that is not settled yet may, when Octopus settles it about a day later. Octopus bills gas in kWh worked out from a figure that changes a little each month, so a gas line marked (about) can be a little out.">Whole-house bill <span class="h2sub">electric and gas, standing charges included</span></h3>
+    <div class="wh-grid" id="bill-cols"></div>
+    <div class="note" id="gas-note" style="display:none">Gas has no live meter, so a day that is not settled yet takes its gas from the latest settled one. Octopus settles a day about a day later.</div>
   </section>
 
   <!-- month -->
-  <div class="sec-label">This month</div>
+  <h2 class="sec-label">This month</h2>
   <section class="card">
-    <h2 data-help-title="Month position" data-help="Settled days only. Net = export earnings minus the whole-house bill. The projection is a simple run-rate: the settled-days average scaled to the full month — not a forecast." data-help-free="Any free hours credit is added to the net.">Month to date <span class="h2sub" id="month-sub">&#8212;</span></h2>
+    <h3 data-help-title="Month position" data-help="Settled days only. The net is what export earned less the whole-house bill. The month at this rate is the average settled day times the days in the month, and is not a forecast." data-help-free="Any free hours credit is added to the net.">Month to date <span class="h2sub" id="month-sub">&#8212;</span></h3>
     <div class="mtiles">
-      <div class="mtile" data-help-title="Net position" data-help="Export earnings minus the whole-house bill across this month's settled days." data-help-free="Any free hours credit is added too.">
-        <div class="mt-lab">Net position</div><div class="mt-val" id="m-net">&#8212;</div><div class="mt-sub" id="m-net-sub"></div>
+      <div class="mtile" data-help-title="Electricity and gas, after export" data-help="Export earnings minus the whole-house bill across this month's settled days." data-help-free="Any free hours credit is added too.">
+        <div class="mt-lab">Electricity and gas</div><div class="mt-val" id="m-net">&#8212;</div><div class="mt-sub" id="m-net-sub"></div>
       </div>
       <div class="mtile" data-help-title="Bill so far" data-help="Whole-house bill total across the settled days this month.">
         <div class="mt-lab">Bill so far</div><div class="mt-val" id="m-bill">&#8212;</div><div class="mt-sub" id="m-days"></div>
       </div>
       <div class="mtile" data-help-title="Export so far" data-help="Export earnings total across the settled days this month.">
-        <div class="mt-lab">Export so far</div><div class="mt-val good" id="m-export">&#8212;</div>
+        <div class="mt-lab">Export so far</div><div class="mt-val" id="m-export">&#8212;</div>
         <div class="mt-sub" id="m-cover-sub"></div>
-        <div class="bar"><div class="bar-fill" id="m-cover-bar" style="width:0%;background:var(--chart-export)"></div></div>
+        <div class="track"><span id="m-cover-bar" style="width:0%"></span></div>
       </div>
-      <div class="mtile" data-help-title="Days self-funded" data-help="Settled days this month where export earnings covered the whole-house bill." data-help-free="Any free hours credit counts towards it.">
+      <div class="mtile" id="m-sf-tile" hidden data-help-title="Days self-funded" data-help="Settled days this month where export earnings covered the whole-house bill." data-help-free="Any free hours credit counts towards it.">
         <div class="mt-lab">Days self-funded</div><div class="mt-val" id="m-sf">&#8212;</div>
         <div class="mt-sub" id="m-sf-sub"></div>
-        <div class="bar"><div class="bar-fill" id="m-sf-bar" style="width:0%;background:var(--on-color)"></div></div>
+        <div class="track"><span id="m-sf-bar" style="width:0%"></span></div>
       </div>
-      <div class="mtile" data-help-title="Full-month projection" data-help="Settled-days average scaled to the number of days in this month. A run-rate, not a forecast — sunny or cloudy weeks will move it." data-help-free="Any free hours credit so far is added once, not scaled up.">
-        <div class="mt-lab">Projected month net</div><div class="mt-val" id="m-proj">&#8212;</div>
-        <div class="mt-sub" id="m-proj-sub">run-rate</div>
-        <div class="bar"><div class="bar-fill" id="m-days-bar" style="width:0%;background:var(--accent)"></div></div>
+      <div class="mtile" data-help-title="The month at this rate" data-help="The average settled day times the number of days in this month. It is not a forecast: sunny or cloudy weeks will move it." data-help-free="Any free hours credit so far is added once, not scaled up.">
+        <div class="mt-lab">Month at this rate</div><div class="mt-val" id="m-proj">&#8212;</div>
+        <div class="mt-sub" id="m-proj-sub"></div>
+        <div class="track"><span id="m-days-bar" style="width:0%"></span></div>
       </div>
-      <div class="mtile" data-help-title="Octopus account balance" data-help="Live account balance from the Octopus Kraken ledger.">
+      <div class="mtile" data-help-title="Octopus account balance" data-help="What Octopus says the account holds now.">
         <div class="mt-lab">Account balance</div><div class="mt-val" id="m-bal">&#8212;</div><div class="mt-sub" id="m-bal-sub"></div>
       </div>
     </div>
+    <div class="chart-cap">Each day&#8217;s bill, and what export earned: the last 30 settled days.</div>
     <div class="chart-wrap"><canvas id="chart30" role="img" aria-label="Daily whole-house bill against export earnings, last 30 settled days"></canvas></div>
-    <div class="chart-cap">Daily bill against export earnings &mdash; last 30 settled days</div>
+    <div class="chart-cap">Export less the bills, adding up over the same days. Above £0, export<span data-newsem hidden>, with any free hours credit,</span> has covered the bills.</div>
     <div class="chart-wrap h150"><canvas id="chart30cum" role="img" aria-label="Running net across the last 30 settled days"></canvas></div>
-    <div class="chart-cap">Running net across the same window &mdash; above the line means export<span data-newsem hidden>, with any free hours credit,</span> has covered the bills</div>
   </section>
 
   <section class="card" id="wow-card" style="display:none">
-    <h2 data-help-title="Week on week" data-help="The last 7 recorded days against the 7 before, and against the same week last year (364-day offset so weekdays line up). Estimated from each day's saved rates and kWh — electric unit plus standing charge, export at the day's rate — so it is close to, but not identical to, the figures above. Days recorded before the plugin started saving the standing charge use the most recent known one, otherwise old and new weeks would not be comparable." data-help-free="Any free hours credit is added to the net.">Week on week <span class="h2sub">&#8212; and the same week last year</span></h2>
+    <h3 data-help-title="Week on week" data-help="The last 7 recorded days against the 7 before, and against the same week last year, lined up by day of the week. A day that Octopus has settled uses its cost and standing charge, and the others their own prices and kWh, as the totals do. Older days with no standing charge on record use the latest one known, so that old and new weeks compare fairly." data-help-free="Any free hours credit is added to the net.">Week on week <span class="h2sub">and the same week last year</span></h3>
     <div class="table-scroll">
-      <table class="period-table" id="wow-table"></table>
+      <table class="period-table table-stack" id="wow-table"></table>
     </div>
     <div class="note" id="wow-note"></div>
   </section>
@@ -395,12 +205,12 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
        account should not carry an empty card explaining a thing it does not
        do. -->
   <section class="card" id="vpp-card" style="display:none">
-    <h2 data-help-title="Grid events" data-help="What Axle has settled for each grid event. They pay £1 per kWh of the change measured against a baseline — what they reckon the house would have done anyway — rather than on raw export, so the kWh here reads a little under what actually left the house.">Grid events <span class="h2sub" id="vpp-sub">&#8212;</span></h2>
+    <h3 data-help-title="Grid events" data-help="What Axle has settled for each grid event. They pay £1 per kWh of the change measured against a baseline — what they reckon the house would have done anyway — rather than on raw export, so the kWh here reads a little under what actually left the house.">Grid events <span class="h2sub" id="vpp-sub"></span></h3>
 
-    <div class="mtiles" style="margin-bottom:14px">
+    <div class="mtiles">
       <div class="mtile" data-help-title="Available" data-help="Sitting in the Axle account, ready to withdraw.">
         <div class="mt-lab">Available to withdraw</div>
-        <div class="mt-val good" id="v-avail">&#8212;</div>
+        <div class="mt-val" id="v-avail">&#8212;</div>
         <div class="mt-sub" id="v-avail-sub"></div>
       </div>
       <div class="mtile" data-help-title="Lifetime" data-help="Everything Axle has ever credited, grid events and everything else.">
@@ -408,12 +218,12 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
         <div class="mt-val" id="v-life">&#8212;</div>
         <div class="mt-sub" id="v-life-sub"></div>
       </div>
-      <div class="mtile" data-help-title="This month" data-help="Settled grid events and top-ups dated this month. Nothing settled yet reads as pending, not as zero — settlement runs several days behind the event.">
+      <div class="mtile" data-help-title="This month" data-help="Settled grid events and top-ups dated this month. Until one is settled this says so, and never shows it as nothing — settlement runs several days behind the event.">
         <div class="mt-lab">This month</div>
         <div class="mt-val" id="v-month">&#8212;</div>
         <div class="mt-sub" id="v-month-sub"></div>
       </div>
-      <div class="mtile" data-help-title="From grid events" data-help="Grid events alone, with the monthly floor payments and any signup or referral credit kept separate — lumping them together flatters the battery.">
+      <div class="mtile" data-help-title="From grid events" data-help="Grid events alone. Monthly top-ups and any sign-up or referral credit are left out, because the battery did not earn them.">
         <div class="mt-lab">From grid events</div>
         <div class="mt-val" id="v-events">&#8212;</div>
         <div class="mt-sub" id="v-events-sub"></div>
@@ -427,12 +237,12 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
   </section>
 
   <!-- tariff context -->
-  <div class="sec-label">Rates</div>
+  <h2 class="sec-label">Rates</h2>
   <div class="grid2">
     <section class="card">
-      <h2 data-help-title="Import tariff" data-help="What each unit drawn from the grid costs. A time-of-use tariff such as Flux lists every price with the hours it applies; the one in force now is marked. A daily tariff such as Tracker shows today's price and tomorrow's once published.">Import tariff</h2>
+      <h3 data-help-title="Import tariff" data-help="What each unit drawn from the grid costs. A time-of-use tariff such as Flux lists every price with the hours it applies; the one in force now is marked. A daily tariff such as Tracker shows today's price and tomorrow's once published.">Import tariff</h3>
       <div id="tar-flat">
-        <div class="tariff-rate"><span id="tar-rate">&#8212;</span>p</div>
+        <div class="tariff-rate"><span id="tar-rate">&#8212;</span></div>
         <div class="tariff-sub" id="tar-name">&#8212;</div>
         <div class="tariff-tmrw">Tomorrow: <b id="tar-tmrw">&#8212;</b> <span id="tar-delta"></span></div>
       </div>
@@ -442,51 +252,51 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
       </div>
     </section>
     <section class="card">
-      <h2 data-help-title="Export tariff" data-help="What each unit sent to the grid earns. A time-of-use tariff such as Flux lists every price with the hours it applies; the one in force now is marked. The surplus line values tomorrow's spare solar at the midday price.">Export tariff</h2>
+      <h3 data-help-title="Export tariff" data-help="What each unit sent to the grid earns. A time-of-use tariff such as Flux lists every price with the hours it applies; the one in force now is marked. The line on tomorrow’s spare solar goes by the midday price.">Export tariff</h3>
       <div id="exp-flat">
-        <div class="tariff-rate exp"><span id="exp-rate">&#8212;</span>p</div>
+        <div class="tariff-rate"><span id="exp-rate">&#8212;</span></div>
         <div class="tariff-sub" id="exp-name">&#8212;</div>
       </div>
       <div id="exp-banded" hidden>
         <div class="tariff-sub" id="exp-banded-name">&#8212;</div>
         <ul class="tier-list" id="exp-tiers"></ul>
       </div>
-      <div class="tariff-tmrw">Tomorrow&#8217;s forecast surplus: <b id="exp-surplus">&#8212;</b> &middot; about <b id="exp-surplus-gbp">&#8212;</b></div>
+      <div class="tariff-tmrw">Spare sun tomorrow, by the forecast: <b id="exp-surplus">&#8212;</b>, worth about <b id="exp-surplus-gbp">&#8212;</b></div>
     </section>
   </div>
 
   <!-- totals -->
-  <div class="sec-label">Totals</div>
+  <h2 class="sec-label">Totals</h2>
   <section class="card">
-    <h2 data-help-title="Period totals" data-help="Roll-ups over rolling 7 days, this calendar month and rolling 365 days. Every historical day is valued at its own saved rate. Saved is about grid-only − elec bill + export earned. It can differ by pence, because the bill is Octopus's figure and the saving comes from the house's own meter." data-help-free="Any free hours credit is added to the saving.">Period totals <span class="h2sub">and per-day average</span></h2>
+    <h3 data-help-title="Period totals" data-help="The last 7 days, this calendar month and the last 365 days. Every day is priced at its own rates. Saved is about the grid-only cost, less the electric bill, plus what export earned. It can be up to about 1% out, because the bill is Octopus’s figure and the saving comes from the house’s own meter." data-help-free="Any free hours credit is added to the saving.">Period totals <span class="h2sub">and the average day</span></h3>
     <div class="table-scroll">
-    <table class="period-table">
+    <table class="period-table table-stack" id="period-table">
       <thead><tr>
         <th>Period</th><th>Days</th><th>Saved</th><th>Grid-only</th>
-        <th>Elec bill</th><th>Export earned</th><th>Import paid</th><th>Net grid</th>
+        <th>Electric bill</th><th>Export earned</th><th>Import paid</th><th>Net grid</th>
       </tr></thead>
       <tbody id="period-tbody"><tr><td colspan="8" class="muted">&#8212;</td></tr></tbody>
     </table>
     </div>
     <div class="note">
-      <strong>Saved is about Grid-only &minus; Elec bill + Export earned<span data-newsem hidden>, plus any free hours credit</span>.</strong> It can be a few pence out on a row, because the bill column is Octopus's own figure and the saving is worked from the house's own meter. These rows count money in and out, not what is in the battery.
+      <strong>Saved is about Grid-only &minus; Electric bill + Export earned<span data-newsem hidden>, plus any free hours credit</span>.</strong> It can be up to about 1% out on a row, because the bill column is Octopus's own figure and the saving is worked from the house's own meter. These rows count money in and out, not what is in the battery.
       &ldquo;Grid-only&rdquo; is what the same usage would have cost all bought from the grid, standing charge included.
-      &ldquo;Elec bill&rdquo; is the actual whole-house electric cost, unit plus standing.
+      &ldquo;Electric bill&rdquo; is the actual whole-house electric cost, unit plus standing.
       &ldquo;Net grid&rdquo; is export earnings minus import unit cost<span data-newsem hidden>, plus any free hours credit</span>.
-      A settled day&rsquo;s electricity is priced from <span data-oldsem>the house&rsquo;s own half-hour record</span><span data-newsem hidden>Octopus&rsquo;s own half-hour readings</span>. Gas and unsettled days are close estimates. Energy charts live on the <a href="energy.html">Energy page</a>.
+      A settled day&rsquo;s electricity is priced from <span data-oldsem>the house&rsquo;s own half-hour record</span><span data-newsem hidden>Octopus&rsquo;s own half-hour readings</span>. Gas and unsettled days are close estimates.
     </div>
   </section>
 
   <section class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
-      <h2 style="margin-bottom:0" data-help-title="Calendar months" data-help="Per-month financials for the selected year, on the same basis as Period totals. The current month is flagged partial.">&#8203;<span id="cal-year">&#8212;</span> calendar months</h2>
-      <div class="chart-tabs" id="cal-year-tabs"></div>
+    <div class="card-head">
+      <h3 data-help-title="Calendar months" data-help="Each month of the chosen year, worked out the same way as the period totals. The month still running says “so far”."><span id="cal-year">&#8212;</span> month by month</h3>
+      <div class="d-choice" id="cal-year-tabs" role="group" aria-label="Year" hidden></div>
     </div>
-    <div class="table-scroll">
+    <div class="table-scroll" id="cal-scroll">
     <table class="period-table">
       <thead><tr>
         <th>Month</th><th>Days</th><th>Saved</th><th>Grid-only</th>
-        <th>Elec bill</th><th>Export earned</th><th>Import paid</th><th>Net grid</th>
+        <th>Electric bill</th><th>Export earned</th><th>Import paid</th><th>Net grid</th>
       </tr></thead>
       <tbody id="cal-tbody"><tr><td colspan="8" class="muted">&#8212;</td></tr></tbody>
       <tfoot>
@@ -506,16 +316,20 @@ h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;
   </section>
 
   <section class="card">
-    <h2 style="margin-bottom:6px">What each plug costs</h2>
-    <div class="muted">Every plug that measures its own energy, one by one and all together, for today and the last 7 and 30 days, on the <a href="plugs.html">Plugs page</a>.</div>
-    <div class="muted">What the solar and battery have saved, step by step, and how far they have paid for themselves, on the <a href="savings.html">Savings page</a>.</div>
+    <h3>More about money and energy</h3>
+    <p class="muted">What the solar and battery have saved, step by step, and how far they have paid for themselves.</p>
+    <a class="d-more" href="savings.html">Savings<span class="go"></span></a>
+    <p class="muted">Every plug that measures its own energy, one by one and all together, for today and the last 7 and 30 days.</p>
+    <a class="d-more" href="plugs.html">Plugs<span class="go"></span></a>
+    <p class="muted">The house, the battery and the solar right now, and how the day went.</p>
+    <a class="d-more" href="energy.html">Energy<span class="go"></span></a>
   </section>
 
 </main>
 
 <script src="chart.umd.min.js"></script>
 <script src="energy-calc.js"></script>
-<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="energy-words.js"></script>
 <script src="dashboards-auth.js"></script>
 <script src="dashboards-gate.js"></script>
 <script src="dashboards-ui.js"></script>
@@ -536,7 +350,7 @@ async function sigenFetch(path, query) {
                                    { pendingMs: 3000 });
     return { ok: true, status: 200, json: async () => d };
   } catch (e) {
-    if (e.status) return { ok: false, status: e.status, json: async () => e.body };
+    if (e.status) return { ok: false, status: e.status, error: e, json: async () => e.body };
     throw e;
   }
 }
@@ -654,10 +468,12 @@ function savingSplit(t) {
   const paidMore = t.import_cost_gbp != null && t.no_solar_cost_gbp != null && t.import_cost_gbp > t.no_solar_cost_gbp;
   /* And on a winter morning the night charge has cost more than a grid-only
      day so far, while the battery makes the half positive: nothing has been
-     "avoided" by then, so that half carries both names too. */
-  const label = avoided == null ? "Import avoided"
+     saved on import by then, so that half carries both names too.
+     F-061: it was called "Import avoided", but on a day the battery was filled
+     cheaply most of it is the price and not a unit less bought. */
+  const label = avoided == null ? "Saved on import"
     : paidMore ? (neg ? "More import than a grid-only day" : "Import and battery")
-    : (neg && change < 0 ? "Import and battery" : "Import avoided");
+    : (neg && change < 0 ? "Import and battery" : "Saved on import");
   const part = DashCalc.batteryPart(t, label === "More import than a grid-only day" ? 'The import figure' : label);
   /* It speaks of the first part, so only when that is on the page. */
   const battery = (avoided == null && (part.state === 'more' || part.state === 'less' || part.state === 'same')) ? '' : part.words;
@@ -691,14 +507,9 @@ function renderHero(econ) {
   setText('hero-nosolar', gbp(t.no_solar_cost_gbp));
   const netEl = document.getElementById('hero-net');
   netEl.textContent = gbp(t.net_today_gbp, { signed: true });
-  /* An unknown figure stays neutral — it used to be painted green. */
-  netEl.className = (t.net_today_gbp == null) ? 'muted'
-    : (Number(t.net_today_gbp.toFixed(2)) < 0 ? 'bad' : 'good');
+  netEl.className = (t.net_today_gbp == null) ? 'muted' : '';
 
-  const rates = [];
-  if (t.import_rate_p != null) rates.push('import ' + DashCalc.fmtPence(t.import_rate_p) + 'p');
-  if (t.export_rate_p != null) rates.push('export ' + DashCalc.fmtPence(t.export_rate_p) + 'p');
-  setText('hero-rates', rates.length ? 'at ' + rates.join(' / ') : '');
+  setText('hero-rates', DashCalc.dayAverages(t));      // the day's averages, not the price in force now (F-074)
 }
 
 function renderHeroChips(d) {
@@ -708,14 +519,14 @@ function renderHeroChips(d) {
   const chips = [];
   const today = wh.today;
   if (today && today.rate_missing) {
-    chips.push('<span class="chip warn">Unit rate unavailable</span>');
+    chips.push('<span class="chip warn">No unit price for today yet</span>');
   } else if (today && today.covered === true) {
     chips.push('<span class="chip good">Today covered</span>');
   } else if (today && today.covered === false) {
     chips.push('<span class="chip">Today not yet covered</span>');
   }
   if (wh.month && wh.month.days) {
-    chips.push('<span class="chip ' + (wh.month.in_credit ? 'good' : '') + '">Month '
+    chips.push('<span class="chip ' + (wh.month.in_credit ? 'good' : '') + '">This month '
       + gbp(wh.month.net_gbp, { signed: true }) + '</span>');
   }
   if (wh.balance_gbp != null) {
@@ -731,11 +542,11 @@ function renderHeroChips(d) {
 function billCol(label, c, dateIso) {
   if (!c) {
     return '<div class="wh-col"><div class="wh-head">' + esc(label)
-      + '<span class="badge">awaiting settlement</span></div><div class="muted">—</div></div>';
+      + '<span class="wh-state">not settled yet</span></div><div class="muted">—</div></div>';
   }
   const tag = c.provisional
-    ? '<span class="badge prov">provisional</span>'
-    : '<span class="badge settled">settled</span>';
+    ? '<span class="wh-state">not settled yet</span>'
+    : '<span class="wh-state">settled</span>';
   const head = '<div class="wh-head">' + esc(label)
     + (dateIso ? ' <span class="wh-date">' + esc(fmtDate(dateIso)) + '</span>' : '') + tag + '</div>';
 
@@ -746,50 +557,50 @@ function billCol(label, c, dateIso) {
      it on the day of the free hour and counts it in net. An older plugin sends
      nothing, and no credit means no line. */
   const free = Number(c.free_gbp) > 0 ? Number(c.free_gbp) : 0;
-  const freeRow = free ? '<div class="kv"><span>Free hours credit</span><b class="good">' + gbp(free) + '</b></div>' : '';
+  const freeRow = free ? '<div class="kv"><span>Free hours credit</span><b>' + gbp(free) + '</b></div>' : '';
 
   if (c.rate_missing || c.bill_gbp == null) {
     return '<div class="wh-col">' + head
-      + '<div class="bill-big muted">— <span class="bb-lab">whole-house</span></div>'
-      + '<div class="kv"><span>Export earned</span><b class="good">' + gbp(c.export_gbp) + '</b></div>'
+      + '<div class="bill-big muted">— <span class="bb-lab">the whole house</span></div>'
+      + '<div class="kv"><span>Export earned</span><b>' + gbp(c.export_gbp) + '</b></div>'
       + freeRow
-      + '<div class="wh-badge unknown">No unit rate for this day — the bill cannot be worked out</div>'
+      + '<div class="bill-end">No unit price for this day, so the bill cannot be worked out</div>'
       + '</div>';
   }
 
   /* F-068: with a gas meter in cubic metres the kWh come from a factor, so
      a settled day is close to the bill and not the same as it. */
-  const gasMark = c.gas_estimated ? ' (est)' : (c.gas_estimated_factor === true && c.gas_unit_gbp > 0 ? ' (about)' : '');
+  const gasMark = c.gas_estimated ? ' (estimated)' : (c.gas_estimated_factor === true && c.gas_unit_gbp > 0 ? ' (about)' : '');
 
   const net = Number(c.net_gbp);
   /* How much of the bill the export covered, capped at 100 so a good day does
      not run off the end of the bar. */
   const towards = (c.export_gbp || 0) + free;
-  const what = free ? 'export and free hours' : 'export';
+  const what = free ? 'export and free hours' : 'export', What = 'E' + what.slice(1);
   const coverPct = c.bill_gbp > 0 ? Math.min(100, towards / c.bill_gbp * 100) : 100;
   const cover = '<div class="cover">'
-    + '<div class="cover-lab"><span>' + what + (free ? ' cover ' : ' covers ') + coverPct.toFixed(0) + '% of the bill</span>'
-    + '<span>' + gbp(free ? towards : c.export_gbp) + ' / ' + gbp(c.bill_gbp) + '</span></div>'
-    + '<div class="bar"><div class="bar-fill" style="width:' + coverPct.toFixed(1)
-    + '%;background:' + (coverPct >= 100 ? 'var(--chart-export)' : 'var(--warn)') + '"></div></div></div>';
+    + '<div class="cover-lab"><span>' + What + (free ? ' cover ' : ' covers ') + coverPct.toFixed(0) + '% of the bill</span>'
+    + '<span>' + gbp(free ? towards : c.export_gbp) + ' of ' + gbp(c.bill_gbp) + '</span></div>'
+    + '<div class="track"><span style="width:' + coverPct.toFixed(1) + '%"></span></div></div>';
 
-  const badge = c.provisional
-    ? '<div class="wh-badge prov">' + (net >= 0 ? 'On track — covering by ' + gbp(Math.abs(net)) : 'Behind by ' + gbp(Math.abs(net))) + ' (provisional)</div>'
-    : (c.covered
-      ? '<div class="wh-badge good">Covered — ' + what + ' beat the bill by ' + gbp(Math.abs(net)) + '</div>'
-      : '<div class="wh-badge bad">Short — ' + what + ' missed the bill by ' + gbp(Math.abs(net)) + '</div>');
+  /* F-060: an ordinary winter day is not a debt, so nothing is "behind",
+     "short" or red. What is left to pay, or that it was covered. */
+  const over = gbp(Math.abs(net)), so = c.provisional ? ' so far' : '';
+  const end = (c.provisional ? net >= 0 : c.covered)
+    ? '<div class="bill-end good">Covered' + so + ': ' + what + ' beat the bill by ' + over + '</div>'
+    : '<div class="bill-end">' + over + ' to pay after ' + what + so + '</div>';
 
   return '<div class="wh-col">' + head
-    + '<div class="bill-big">' + gbp(c.bill_gbp) + ' <span class="bb-lab">whole-house</span></div>'
+    + '<div class="bill-big">' + gbp(c.bill_gbp) + ' <span class="bb-lab">the whole house</span></div>'
     + cover
     + '<div class="kv"><span>Electric</span><b>' + gbp(c.electric_gbp) + '</b></div>'
     + '<div class="kv-sub">unit ' + gbp(c.electric_unit_gbp) + '  +  standing ' + gbp(c.electric_standing_gbp) + '</div>'
     + '<div class="kv"><span>Gas' + gasMark + '</span><b>' + gbp(c.gas_gbp) + '</b></div>'
     + '<div class="kv-sub">unit ' + gbp(c.gas_unit_gbp) + '  +  standing ' + gbp(c.gas_standing_gbp) + '</div>'
-    + '<div class="kv"><span>Export earned</span><b class="good">' + gbp(c.export_gbp) + '</b></div>'
+    + '<div class="kv"><span>Export earned</span><b>' + gbp(c.export_gbp) + '</b></div>'
     + freeRow
-    + '<div class="kv netrow"><span>Net after bill</span><b class="' + (net >= 0 ? 'good' : 'bad') + '">' + gbp(net, { signed: true }) + '</b></div>'
-    + badge
+    + '<div class="kv netrow"><span>Net after bill</span><b>' + gbp(net, { signed: true }) + '</b></div>'
+    + end
     + '</div>';
 }
 
@@ -802,17 +613,18 @@ const CHART_BASE = {
   interaction: { mode: 'index', intersect: false },
   plugins: {
     tooltip: {
-      backgroundColor: 'rgba(28,28,30,.94)', borderColor: 'rgba(128,128,128,.25)',
-      borderWidth: 1, titleColor: '#a5a2ff', bodyColor: '#f5f5f7', padding: 9,
+      backgroundColor: cssVar('--text'), borderColor: cssVar('--line'),
+      borderWidth: 1, titleColor: cssVar('--page'), bodyColor: cssVar('--page'), padding: 9,
       callbacks: { label: (c) => c.dataset.label + ': ' + gbp(c.parsed.y) },
     },
   },
 };
+/* "22 Nov": thirty days in a row need no year. "-£50", the sign first. */
+const axisDay = (iso) => EnergyWords.day(iso, Date.parse(iso + 'T12:00:00'));
+const axisPounds = (v) => (v < 0 ? '−£' : '£') + Math.abs(v);
 function axisTicks() {
-  return { font: { size: 9 }, color: cssVar('--text-secondary', '#86868b') };
+  return { font: { size: 12 }, color: cssVar('--text-2') };
 }
-// The sign goes before the pound, as everywhere else on the page.
-function poundTick(v) { return v < 0 ? '−£' + Math.abs(v) : '£' + v; }
 
 let _chart30 = null, _chart30Sig = null;
 function renderChart30(series) {
@@ -821,14 +633,11 @@ function renderChart30(series) {
   const rows = (series || []).filter(s => s && s.date != null);
   if (!rows.length) return;
   const round2 = n => Math.round((Number(n) || 0) * 100) / 100;
-  const labels = rows.map(s => {
-    const d = new Date(s.date + 'T12:00:00');
-    return isNaN(d) ? s.date : (d.getDate() + '/' + (d.getMonth() + 1));
-  });
+  const labels = rows.map(s => axisDay(s.date));
   const bill = rows.map(s => round2(s.bill));
   const exp  = rows.map(s => round2(s.export));
-  const billColor = cssVar('--chart-bill', '#ba7517');
-  const expColor  = cssVar('--chart-export', '#34c759');
+  const billColor = cssVar('--c-rest');
+  const expColor  = cssVar('--e-sell');
   const sig = labels.join('|') + '#' + exp.join(',') + '#' + bill.join(',');
   const existing = (typeof Chart.getChart === 'function') ? Chart.getChart(cv) : _chart30;
   if (existing) {
@@ -842,6 +651,7 @@ function renderChart30(series) {
     return;
   }
   _chart30Sig = sig;
+  if (DashUI.chartType) DashUI.chartType(Chart);
   _chart30 = new Chart(cv, {
     type: 'bar',
     data: { labels: labels, datasets: [
@@ -852,13 +662,13 @@ function renderChart30(series) {
       /* 2px of surface between neighbouring bars so they never merge */
       datasets: { bar: { barPercentage: 0.86, categoryPercentage: 0.82 } },
       plugins: { ...CHART_BASE.plugins,
-        legend: { labels: { color: cssVar('--text-secondary', '#86868b'),
-                            font: { size: 10.5 }, boxWidth: 10, boxHeight: 10, usePointStyle: true,
+        legend: { labels: { color: cssVar('--text-2'),
+                            font: { size: 12 }, boxWidth: 10, boxHeight: 10, usePointStyle: true,
                             pointStyle: 'rectRounded' } } },
       scales: {
-        x: { grid: { display: false }, ticks: { ...axisTicks(), maxRotation: 0, autoSkip: true } },
-        y: { beginAtZero: true, grid: { color: 'rgba(128,128,128,.12)' },
-             ticks: { ...axisTicks(), callback: poundTick } },
+        x: { grid: { display: false }, ticks: { ...axisTicks(), maxRotation: 0, autoSkipPadding: 10 } },
+        y: { beginAtZero: true, grid: { color: cssVar('--line') },
+             ticks: { ...axisTicks(), callback: axisPounds } },
       } }
   });
 }
@@ -870,13 +680,9 @@ function renderChartCum(series) {
   const rows = (series || []).filter(s => s && s.date != null);
   if (!rows.length) return;
   const round2 = n => Math.round((Number(n) || 0) * 100) / 100;
-  const labels = rows.map(s => {
-    const d = new Date(s.date + 'T12:00:00');
-    return isNaN(d) ? s.date : (d.getDate() + '/' + (d.getMonth() + 1));
-  });
+  const labels = rows.map(s => axisDay(s.date));
   let running = 0;
   const cum = rows.map(s => { running += (Number(s.export) || 0) - (Number(s.bill) || 0) + (Number(s.free) || 0); return round2(running); });
-  const accent = cssVar('--accent', '#5856d6');
   const sig = labels.join('|') + '#' + cum.join(',');
   const existing = (typeof Chart.getChart === 'function') ? Chart.getChart(cv) : _chartCum;
   if (existing) {
@@ -889,20 +695,21 @@ function renderChartCum(series) {
     return;
   }
   _chartCumSig = sig;
+  if (DashUI.chartType) DashUI.chartType(Chart);
   _chartCum = new Chart(cv, {
     type: 'line',
     data: { labels: labels, datasets: [
-      { label: 'Running net', data: cum, borderColor: accent, borderWidth: 2,
+      { label: 'Running net', data: cum, borderColor: cssVar('--text-2'), borderWidth: 2,
         pointRadius: 0, pointHoverRadius: 4, tension: 0.3, fill: { target: 'origin' },
-        backgroundColor: 'rgba(88,86,214,.10)' },
+        backgroundColor: cssVar('--inset') },
     ] },
     options: { ...CHART_BASE,
       /* One series, so the caption names it and no legend box is needed. */
       plugins: { ...CHART_BASE.plugins, legend: { display: false } },
       scales: {
-        x: { grid: { display: false }, ticks: { ...axisTicks(), maxRotation: 0, autoSkip: true } },
-        y: { grid: { color: 'rgba(128,128,128,.12)' },
-             ticks: { ...axisTicks(), callback: poundTick } },
+        x: { grid: { display: false }, ticks: { ...axisTicks(), maxRotation: 0, autoSkipPadding: 10 } },
+        y: { grid: { color: cssVar('--line') },
+             ticks: { ...axisTicks(), callback: axisPounds } },
       } }
   });
 }
@@ -913,7 +720,8 @@ function renderChartCum(series) {
 function moneyCell(total, avg, posNeg) {
   if (total == null) return '<td class="muted">—</td>';
   const cls = posNeg ? (Number(total.toFixed(2)) < 0 ? 'period-neg' : 'period-pos') : '';
-  const totStr = (Number(total.toFixed(2)) < 0 ? '−£' : '£') + Math.abs(total).toFixed(2);
+  const totStr = (Number(total.toFixed(2)) < 0 ? '−£' : '£')
+    + Math.abs(total).toFixed(2).replace(/\B(?=(\d{3})+\.)/g, ',');   // F-075: a comma in the thousands
   const avgStr = (avg == null) ? ''
     : '<span class="avg">' + (Number(avg.toFixed(2)) < 0 ? '−£' : '£') + Math.abs(avg).toFixed(2) + '/day</span>';
   return '<td class="' + cls + '">' + totStr + avgStr + '</td>';
@@ -962,8 +770,9 @@ function moneyRow(label, p) {
 function renderPeriods(periods) {
   const tbody = document.getElementById('period-tbody');
   if (!tbody || !periods) return;
-  tbody.innerHTML = [['week', 'Week (last 7d)'], ['month', 'Month (so far)'], ['year', 'Year (last 365d)']]
+  tbody.innerHTML = [['week', 'Last 7 days'], ['month', 'This month so far'], ['year', 'Last 365 days']]
     .map(([key, label]) => moneyRow(label, periods[key] || {})).join('');
+  EnergyWords.stack(document.getElementById('period-table'));
 }
 
 /* F-076: the calendar follows the SERVER's year, so a page left open over New
@@ -973,6 +782,7 @@ let _calServerYear = null;   // the year of the last status reply
 let _calTabsFor = null;      // the server year the tabs were built for
 let _calTabsBusy = false;
 let _calTap = 0;
+let _yearPeriod = null;      // "Last 365 days", as the manager added it up
 function showCalendar(cal) {
   if (cal && cal.year != null) _calServerYear = String(cal.year);
   if (cal && (_calPicked === null || String(cal.year) === _calPicked)) renderCalendarMonths(cal);
@@ -991,8 +801,9 @@ async function loadYearTabs() {
     years.sort();
     const wrap = document.getElementById('cal-year-tabs');
     if (!wrap) return;
-    wrap.innerHTML = years.map(y => '<button class="chart-tab" data-year="' + y + '">' + y + '</button>').join('');
-    wrap.querySelectorAll('.chart-tab').forEach(btn => {
+    wrap.innerHTML = years.map(y => '<button type="button" data-year="' + y + '">' + y + '</button>').join('');
+    wrap.hidden = years.length < 2;            // one year is no choice
+    wrap.querySelectorAll('[data-year]').forEach(btn => {
       btn.addEventListener('click', () => switchCalYear(btn.dataset.year));
     });
     _calTabsFor = serverYear;
@@ -1001,8 +812,8 @@ async function loadYearTabs() {
   finally { _calTabsBusy = false; }
 }
 function setActiveCalTab(year) {
-  document.querySelectorAll('#cal-year-tabs .chart-tab').forEach(b => {
-    b.classList.toggle('active', b.dataset.year === year);
+  document.querySelectorAll('#cal-year-tabs [data-year]').forEach(b => {
+    b.setAttribute('aria-pressed', String(b.dataset.year === year));
   });
 }
 async function switchCalYear(year) {
@@ -1024,7 +835,7 @@ function renderCalendarMonths(cal) {
   if (!tbody) return;
   tbody.innerHTML = cal.months.map(m => {
     if (!m.days && !incompleteNote(m)) return '<tr><td>' + esc(m.month_name) + '</td><td class="tdays">0</td><td colspan="6" class="muted">—</td></tr>';
-    const label = esc(m.month_name) + (m.partial ? ' <span class="muted">(partial)</span>' : '');
+    const label = esc(m.month_name) + (m.partial ? ' <span class="muted">so far</span>' : '');
     return moneyRow(label, m);
   }).join('');
 
@@ -1051,12 +862,21 @@ function renderCalendarMonths(cal) {
     sums.elec    += m.elec_whole_house_total_gbp || 0;
     sums.free    += Number(m.free_total_gbp) || 0;
   });
+  /* Until the records are a year old this line and "Last 365 days" hold the
+     same days, so both are the manager's own sum: adding months that are
+     already rounded left the year a penny or two out (F-072). */
+  const yr = _yearPeriod;
+  if (any && !incomplete && yr && !yr.incomplete && yr.days === sums.days && String(cal.year) === _calServerYear) {
+    for (const [mine, theirs] of [['benefit', 'benefit'], ['net', 'net'], ['nosol', 'no_solar'], ['imp', 'import'], ['exp', 'export'], ['elec', 'elec_whole_house']]) {
+      if (yr[theirs + '_total_gbp'] != null) sums[mine] = yr[theirs + '_total_gbp'];
+    }
+  }
   setText('cal-total-days', any ? sums.days : '0');
   document.getElementById('cal-total-label').innerHTML = 'Year total' + creditNote(sums.free);
   const fmtG = (v, posNeg) => {
     if (!any) return '—';
     const cls = posNeg ? (Number(v.toFixed(2)) < 0 ? 'period-neg' : 'period-pos') : '';
-    return '<span class="' + cls + '">' + (Number(v.toFixed(2)) < 0 ? '−£' : '£') + Math.abs(v).toFixed(2) + '</span>';
+    return '<span class="' + cls + '">' + gbp(v) + '</span>';
   };
   const incompleteTag = incomplete ? '<small class="muted" title="one or more months have no figure for this"> (incomplete)</small>' : '';
   document.getElementById('cal-total-benefit').innerHTML = fmtG(sums.benefit, true) + incompleteTag;
@@ -1094,9 +914,9 @@ function renderMonth(econ) {
 
   if (m) {
     const free = Number(m.free_gbp) > 0 ? Number(m.free_gbp) : 0;
-    setTile('m-net', gbp(m.net_gbp, { signed: true }), m.in_credit ? 'good' : 'bad');
-    setText('m-net-sub', (m.in_credit ? 'in credit' : 'owing')
-      + (free ? ', includes ' + gbp(free) + ' free hours credit' : ''));
+    setTile('m-net', gbp(m.net_gbp, { signed: true }));
+    const after = 'export' + (free ? ' and ' + gbp(free) + ' free hours credit' : '');
+    setText('m-net-sub', m.in_credit ? after + ' covered the bills' : 'to pay after ' + after);
     setText('m-bill', gbp(m.bill_gbp));
     setText('m-export', gbp(m.export_gbp));
     setText('m-days', m.days + ' settled day' + (m.days === 1 ? '' : 's'));
@@ -1111,10 +931,10 @@ function renderMonth(econ) {
     if (m.days >= MIN_PROJECTION_DAYS) {
       // The run-rate is scaled to the month. Credit already paid is added once.
       const projNet = (m.export_gbp - m.bill_gbp) / m.days * dim + free;
-      setTile('m-proj', gbp(projNet, { signed: true }), Number(projNet.toFixed(2)) >= 0 ? 'good' : 'bad');
+      setTile('m-proj', gbp(projNet, { signed: true }));
       setText('m-proj-sub', 'bill ' + gbp(m.bill_gbp / m.days * dim)
-        + ' / export ' + gbp(m.export_gbp / m.days * dim)
-        + (free ? ' + free hours ' + gbp(free) : ''));
+        + ', export ' + gbp(m.export_gbp / m.days * dim)
+        + (free ? ', free hours ' + gbp(free) : ''));
     } else {
       setTile('m-proj', '—');
       setText('m-proj-sub', 'after ' + MIN_PROJECTION_DAYS + ' settled days');
@@ -1125,14 +945,17 @@ function renderMonth(econ) {
     setText('month-sub', monthName + ': no day settled yet');
     setTile('m-net', '—');
     setText('m-bill', '—');
-    setTile('m-export', '—', 'good');
+    setTile('m-export', '—');
     setTile('m-proj', '—');
     ['m-net-sub', 'm-days', 'm-cover-sub', 'm-proj-sub'].forEach(id => setText(id, ''));
     ['m-cover-bar', 'm-days-bar'].forEach(id => setBar(id, 0));
   }
+  // Nought of the days is an ordinary winter month, not news (F-060).
+  const paid = document.getElementById('m-sf-tile');
+  if (paid) paid.hidden = !(m && wh.self_funded && wh.self_funded.covered_days);
   if (m && wh.self_funded) {
     const cov = wh.self_funded.covered_days, tot = wh.self_funded.settled_days;
-    setTile('m-sf', cov + ' / ' + tot, (tot > 0 && cov === tot) ? 'good' : '');
+    setTile('m-sf', cov + ' of ' + tot);
     setBar('m-sf-bar', tot > 0 ? cov / tot * 100 : 0);
     setText('m-sf-sub', 'days the bill was covered');
   } else {
@@ -1143,7 +966,7 @@ function renderMonth(econ) {
   if (wh.balance_gbp != null) {
     const bal = document.getElementById('m-bal');
     bal.textContent = gbp(wh.balance_gbp);
-    bal.className = 'mt-val ' + (wh.balance_gbp >= 0 ? 'good' : 'bad');
+    bal.className = 'mt-val' + (wh.balance_gbp >= 0 ? '' : ' bad');
     setText('m-bal-sub', wh.balance_gbp >= 0 ? 'in credit' : 'owing');
   }
   renderChart30(wh.series30 || []);
@@ -1166,22 +989,22 @@ function serverMonthKey(econ) {
    first, and marks the one in force. A flat side keeps the single figure.
    Older plugin versions send no import_side/export_side, so both tiles fall
    back to the flat layout rather than going blank. */
-function tierRows(side, isExport) {
+function tierRows(side) {
   return (side.tiers || []).map(function (t) {
     const hours = (t.windows || []).map(function (w) {
-      return esc(w.start) + ' to ' + esc(w.end);
+      return esc(EnergyWords.clock(w.start)) + ' to ' + esc(EnergyWords.clock(w.end));
     }).join(' and ');
     return '<li class="tier' + (t.current ? ' now' : '') + '">'
       + '<span class="tier-name">' + esc(t.label)
-      + (t.current ? '<span class="chip good">now</span>' : '') + '</span>'
-      + '<span class="tier-p' + (isExport ? ' exp' : '') + '">'
+      + (t.current ? '<span class="tier-mark">now</span>' : '') + '</span>'
+      + '<span class="tier-p">'
       + esc(DashCalc.fmtPence(t.p)) + '<small>p</small></span>'
       + '<span class="tier-hours">' + hours + '</span>'
       + '</li>';
   }).join('');
 }
 
-function renderTariffSide(side, prefix, isExport, flatName) {
+function renderTariffSide(side, prefix, flatName) {
   const banded = !!(side && side.banded && side.tiers && side.tiers.length);
   const flatEl = document.getElementById(prefix + '-flat');
   const bandEl = document.getElementById(prefix + '-banded');
@@ -1190,7 +1013,7 @@ function renderTariffSide(side, prefix, isExport, flatName) {
   if (banded) {
     setText(prefix + '-banded-name', side.name || side.tariff_code || '—');
     const list = document.getElementById(prefix + '-tiers');
-    if (list) list.innerHTML = tierRows(side, isExport);
+    if (list) list.innerHTML = tierRows(side);
   } else if (flatName != null) {
     setText(prefix + '-name', flatName);
   }
@@ -1198,9 +1021,9 @@ function renderTariffSide(side, prefix, isExport, flatName) {
 
 function renderTariffSides(d) {
   const t = d.tariff || {};
-  renderTariffSide(t.import_side, 'tar', false, null);
+  renderTariffSide(t.import_side, 'tar', null);
   const exp = t.export_side;
-  renderTariffSide(exp, 'exp', true,
+  renderTariffSide(exp, 'exp',
     exp && exp.name ? exp.name : 'Flat rate per unit');
 }
 
@@ -1224,8 +1047,9 @@ function render(d) {
 
   renderTariffSides(d);
   if (d.tariff) {
-    setText('tar-rate', d.tariff.today_p != null ? Number(d.tariff.today_p).toFixed(2) : '—');
-    setText('tar-name', (d.tariff.name || '—') + (d.tariff.product_code ? ' · ' + d.tariff.product_code : ''));
+    setText('tar-rate', d.tariff.today_p != null ? Number(d.tariff.today_p).toFixed(2) + 'p' : '—');
+    setText('tar-name', d.tariff.name || '—');
+    document.getElementById('tar-name').title = d.tariff.product_code || '';
     const tp = DashCalc.tomorrowPrice(d.tariff.today_p, d.tariff.tomorrow_p);
     setText('tar-tmrw', tp.text);
     const delta = document.getElementById('tar-delta');
@@ -1234,13 +1058,14 @@ function render(d) {
   if (d.solar) {
     /* Two decimals, trimmed — a 12.5p rate used to print as "13p" while the
        maths went on using 12.5. */
-    setText('exp-rate', DashCalc.fmtPence(d.solar.export_rate_p));
+    setText('exp-rate', d.solar.export_rate_p != null ? DashCalc.fmtPence(d.solar.export_rate_p) + 'p' : '—');
     setText('exp-surplus', d.solar.tomorrow_surplus_kwh != null
       ? Math.round(d.solar.tomorrow_surplus_kwh) + ' kWh' : '—');
     setText('exp-surplus-gbp', gbp(d.solar.tomorrow_revenue_gbp));
   }
 
   renderPeriods(econ.periods);
+  _yearPeriod = (econ.periods || {}).year || null;
   showCalendar(econ.calendar_months);
 
   _wireHelpTips();
@@ -1257,7 +1082,7 @@ async function refreshWeekCompare() {
        until v5.52.0, which is why the year column never appeared: the window
        needs offsets 364-370 and only 364 was ever reachable. */
     const r = await sigenFetch('daily', { days: 400 });
-    if (!r.ok) return;
+    if (!r.ok) return false;                 // asked again in half a minute (F-195)
     const records = (await r.json()).records || [];
     if (records.length < 14) return;
     const byDate = new Map(records.map(x => [x.date, x]));
@@ -1280,56 +1105,69 @@ async function refreshWeekCompare() {
     const chip = (c, p, higherIsGood) => {
       const pct = DashCalc.pctDelta(c, p);
       if (pct === null) return '';
-      if (Math.abs(pct) < 0.5) return '<span class="wow-delta flat">&#8212;</span>';
+      if (Math.abs(pct) < 0.5) return '<span class="wow-delta">the same</span>';
       const up = pct > 0;
-      const good = (up === higherIsGood);
-      return '<span class="wow-delta ' + (good ? 'good' : 'bad') + '">'
-        + (up ? '&#9650;' : '&#9660;') + ' ' + Math.abs(pct).toFixed(0) + '%</span>';
+      return '<span class="wow-delta' + (up === higherIsGood ? ' good' : '') + '">'
+        + Math.abs(pct).toFixed(0) + '% ' + (up ? 'more' : 'less') + '</span>';
+    };
+    /* F-062: a percentage of a figure that is below nought says the opposite
+       of what happened, so the net says its change in pounds. */
+    const netChip = (c, p) => {
+      if (c === null || p === null) return '';
+      const by = Number((Number(c.toFixed(2)) - Number(p.toFixed(2))).toFixed(2));
+      if (!by) return '<span class="wow-delta">the same</span>';
+      const toPay = Number(c.toFixed(2)) < 0;
+      return '<span class="wow-delta' + (by > 0 ? ' good' : '') + '">' + g(Math.abs(by))
+        + ((by > 0) === toPay ? ' less' : ' more') + (toPay ? ' to pay' : '') + '</span>';
     };
     /* A free hour's credit is in the net, so a table that holds one shows it:
        without its own row the columns do not add up. No percentage on it, as
        a credit now and then has no trend. */
     const credit = [cur, prev].concat(haveYear ? [yr] : []).some(w => w.free > 0);
     const ROWS = [
-      { label: 'Electric bill &asymp;', field: 'bill', good: false },
-      { label: 'Export earned',         field: 'exp',  good: true  },
-      ...(credit ? [{ label: 'Free hours credit', field: 'free', once: true }] : []),
-      { label: 'Net position',          field: 'net',  good: true  },
+      { label: 'Electric bill',        field: 'bill', chip: (c, p) => chip(c, p, false) },
+      { label: 'Export earned',        field: 'exp',  chip: (c, p) => chip(c, p, true) },
+      ...(credit ? [{ label: 'Free hours credit', field: 'free', chip: () => '' }] : []),
+      { label: 'Electricity, after export', field: 'net', chip: netChip },      // F-064: the month's tile has gas in it, this has not
     ];
     // Say how many days a window actually holds when it is short: a 7-day
-    // total divided into a 5-day one read as a drop (v2.95.4).
+    // total divided into a 5-day one read as a drop (v2.95.4). Last year's
+    // week too (F-070).
     const days = w => (w.found && w.found < 7) ? ` (${w.found} recorded)` : '';
-    let html = '<thead><tr><th></th><th>Last 7 days' + days(cur) + '</th><th>Previous 7' + days(prev) + '</th><th>Same week last year</th></tr></thead><tbody>';
+    let html = '<thead><tr><th aria-label="Figure"></th><th>Last 7 days' + days(cur) + '</th><th>The 7 before' + days(prev)
+      + '</th><th>A year ago' + (haveYear ? days(yr) : '') + '</th></tr></thead><tbody>';
     for (const m of ROWS) {
       html += '<tr><td>' + m.label + '</td>'
         + '<td><strong>' + cell(cur, m.field) + '</strong> '
-        + (m.once ? '' : chip((cur.found && cur.found === prev.found) ? cur[m.field] : null, prev.found ? prev[m.field] : null, m.good)) + '</td>'
+        + m.chip((cur.found && cur.found === prev.found) ? cur[m.field] : null, prev.found ? prev[m.field] : null) + '</td>'
         + '<td>' + cell(prev, m.field) + '</td>'
         + '<td>' + (haveYear ? cell(yr, m.field) : '&#8212;') + '</td></tr>';
     }
     document.getElementById('wow-table').innerHTML = html + '</tbody>';
+    EnergyWords.stack(document.getElementById('wow-table'));
 
     const note = document.getElementById('wow-note');
-    const estimated = (cur.found - cur.standingKnown) + (prev.found - prev.standingKnown);
-    let text = 'Estimated from each day’s saved rates.';
+    const weeks = [cur, prev].concat(haveYear ? [yr] : []), missing = k => weeks.reduce((n, w) => n + w.found - (w[k] || 0), 0);
+    const estimated = missing('standingKnown');
+    let text = 'Settled days use Octopus\u2019s figures, and the others their own saved prices.';
     if (estimated > 0 && fallbackStanding != null) {
-      text += ' ' + estimated + ' of these days predate saved standing charges and use the latest known '
-        + DashCalc.fmtPence(fallbackStanding) + 'p/day, so the two weeks stay comparable.';
+      text += ' ' + estimated + ' of these days ' + (estimated === 1 ? 'was recorded before the standing charge was, so it uses' : 'were recorded before the standing charge was, so they use') + ' the latest one, '
+        + DashCalc.fmtPence(fallbackStanding) + 'p a day, and the weeks can still be compared.';
     }
-    const rateEst = (cur.found - (cur.rateKnown || 0)) + (prev.found - (prev.rateKnown || 0));
+    const rateEst = missing('rateKnown');
     if (rateEst > 0 && fallbackUnit != null) {
-      text += ' ' + rateEst + ' of these days have no saved unit rate and use the latest known one.';
+      text += ' ' + rateEst + ' of these days ' + (rateEst === 1 ? 'has no saved unit price and uses' : 'have no saved unit price and use') + ' the latest one.';
     }
     if (!haveYear) {
-      text += ' Year-on-year unlocks once a full year of history exists — recording started '
+      text += ' Last year\u2019s column fills once there is a full year of records. They began on '
         + new Date(records[0].date + 'T12:00:00').toLocaleDateString('en-GB',
             { day: 'numeric', month: 'short', year: 'numeric' }) + '.';
     } else {
-      text += ' The year column uses a 364-day offset so weekdays line up.';
+      text += ' The same week last year is 364 days back, so the weekdays line up.';
     }
     note.textContent = text;
     document.getElementById('wow-card').style.display = '';
-  } catch (e) { /* optional card — never breaks the page */ }
+  } catch (e) { return false; }      // optional card: never breaks the page
 }
 
 /* ── grid events (Axle VPP) ──
@@ -1349,21 +1187,20 @@ function _vppMoney(v) {
 async function refreshVpp() {
   try {
     const r = await sigenFetch('vpp');
-    if (!r.ok) return;                       // older plugin: no such path
+    if (!r.ok) return r.status === 404;      // older plugin: no such path, so not asked again in half a minute
     const d = await r.json();
     if (!d || (d.lifetime_gbp == null && !(d.events || []).length)) return;
 
     const set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
 
-    set('v-avail', _vppMoney(d.available_gbp) || 'unknown');
+    set('v-avail', _vppMoney(d.available_gbp) || 'not known');
     set('v-avail-sub', d.can_withdraw
       ? 'ready to withdraw'
       : (d.withdraw_threshold_gbp != null
-          ? 'threshold ' + _vppMoney(d.withdraw_threshold_gbp) : ''));
+          ? 'once it reaches ' + _vppMoney(d.withdraw_threshold_gbp) : ''));
 
-    set('v-life', _vppMoney(d.lifetime_gbp) || 'unknown');
-    set('v-life-sub', (d.events_settled || 0) + ' settled event'
-      + ((d.events_settled === 1) ? '' : 's'));
+    set('v-life', _vppMoney(d.lifetime_gbp) || 'not known');
+    set('v-life-sub', (d.events_settled || 0) + ' settled, with any credits');      // a credit is counted among them
 
     /* month_to_date_gbp is null — not 0 — when nothing has settled this month.
        Early in a month that is the normal state and it must not read as a
@@ -1374,29 +1211,22 @@ async function refreshVpp() {
     } else {
       set('v-month', _vppMoney(d.month_to_date_gbp));
       set('v-month-sub', d.events_pending
-        ? d.events_pending + ' awaiting settlement' : 'settled');
+        ? d.events_pending + ' not settled yet' : 'settled');
     }
 
     const kinds = d.by_kind || {};
     set('v-events', _vppMoney(kinds.events_gbp) || '&#8212;');
     const other = [];
     if (kinds.top_ups_gbp) other.push(_vppMoney(kinds.top_ups_gbp) + ' monthly');
-    if (kinds.other_gbp)   other.push(_vppMoney(kinds.other_gbp) + ' bonuses');
-    set('v-events-sub', other.length ? 'plus ' + other.join(' &middot; ') : '');
+    if (kinds.other_gbp)   other.push(_vppMoney(kinds.other_gbp) + ' in bonuses');
+    set('v-events-sub', other.length ? 'plus ' + other.join(' and ') : '');
 
     /* Next window, or the honest absence of one. */
     const nx = d.next_event;
-    let sub;
-    if (nx) {
-      const hrs = nx.seconds_until_start / 3600;
-      const when = hrs > 0
-        ? (hrs < 1 ? 'in ' + Math.round(hrs * 60) + ' min' : 'in ' + hrs.toFixed(1) + ' h')
-        : 'running now';
-      sub = 'next ' + esc(nx.start_local) + '&ndash;' + esc(nx.end_local) + ' (' + when + ')';
-    } else {
-      sub = 'no window announced';
-    }
-    document.getElementById('vpp-sub').innerHTML = '&#8212; ' + sub;
+    set('vpp-sub', !nx ? 'none announced'
+      : nx.seconds_until_start > 0
+        ? 'the next is ' + esc(EnergyWords.span(nx.start_local, nx.end_local)) + ', ' + EnergyWords.wait(nx.seconds_until_start)
+        : 'on now' + (nx.end_local ? ', until ' + esc(EnergyWords.clock(nx.end_local)) : ''));
 
     /* Axle's settled figures only. Our own per-event export is still recorded
        in the ledger, and is still the thing that makes an over-running window
@@ -1406,17 +1236,21 @@ async function refreshVpp() {
     const rows = (d.events || []).map(e => {
       const paid = e.settled
         ? '<strong>' + _vppMoney(e.paid_gbp) + '</strong>'
-        : '<span class="muted">pending</span>';
+        : '<span class="muted">not settled yet</span>';
       const paidKwh = e.paid_kwh == null ? '&#8212;' : e.paid_kwh.toFixed(3);
-      return '<tr><td>' + esc(e.start_local) + '&ndash;' + esc(e.end_local) + '</td>'
+      /* F-073: a credit has a date and no hours. It is not an event. */
+      const credit = !e.end_local && e.paid_kwh == null && e.paid_gbp > 0;
+      return '<tr><td>' + esc(EnergyWords.span(e.start_local, e.end_local)) + (credit ? ' <small class="muted">a credit</small>' : '') + '</td>'
         + '<td>' + paid + '</td><td>' + paidKwh + '</td></tr>';
     }).join('');
 
     document.getElementById('vpp-table').innerHTML =
-      '<thead><tr><th>Window</th><th>Paid</th><th>kWh</th></tr></thead><tbody>'
+      '<thead><tr><th>When</th><th>Paid</th><th>kWh</th></tr></thead><tbody>'
       + (rows || '<tr><td colspan="3" class="muted">&#8212;</td></tr>') + '</tbody>';
 
-    let note = 'Axle pays £1 per kWh of the change measured against a baseline, '
+    const shown = (d.events || []).length;
+    let note = (d.events_total > shown ? 'The latest ' + shown + ' of ' + d.events_total + '. ' : '')
+      + 'Axle pays £1 for each kWh above what it reckons the house would have sold anyway, '
       + 'so the kWh here is a little under what actually left the house.';
     if (d.axle_age_days != null && d.axle_age_days >= 7) {
       note += ' The Axle figures were last imported ' + Math.round(d.axle_age_days)
@@ -1424,55 +1258,55 @@ async function refreshVpp() {
     }
     document.getElementById('vpp-note').innerHTML = note;
     document.getElementById('vpp-card').style.display = '';
-  } catch (e) { /* optional card — never breaks the page */ }
+  } catch (e) { return false; }      // optional card: never breaks the page
 }
 
 /* ── boot ── */
-// 3.46.0: "· every 30s" turns amber and says "out of date" after three missed
+// 3.46.0: the page says it is out of date after three missed
 // polls, as Mains does (DashUI.liveness).
 const _liveness = DashUI.liveness({ staleAfterMs: 90000 });
 let _costShown = false;   // a good reply has been shown (3.98.0)
-/* The top bar's words before the first reading (review 16-12-2026): with no
-   reading there is nothing "Updated" and no cadence to claim, so both go and
-   the bar says only what went wrong. ok puts them back. */
-function statusWords(text, ok) {
-  const span = document.querySelector('.topbar-status .ts');
-  if (span && span.firstChild && span.firstChild.nodeType === 3) span.firstChild.nodeValue = ok ? 'Updated ' : '';
-  const cad = document.querySelector('.topbar-status .live-cadence');
-  if (cad) cad.hidden = !ok;
+/* The head's quiet line holds only what went wrong: a good reading leaves it
+   empty, and the frame says "Live, 10:57pm" (dashboards-nav.js). */
+function statusWords(text) {
   setText('ts', text);
 }
 async function load() {
   try {
     const r = await sigenFetch('status');
-    if (!r.ok) throw new Error('HTTP ' + r.status);
+    if (!r.ok) throw r.error || new Error('HTTP ' + r.status);
     const d = await r.json();
     // An upstream error payload has no economics; rendering it blanked every
     // bill to "awaiting settlement" under a fresh timestamp (v2.95.3). Name
     // the error in the header and keep the last good figures on screen.
-    if (d && d.error) { statusWords('Error: ' + d.error, _costShown); return; }
+    if (d && d.error) {
+      if (_costShown) statusWords('No reading: ' + EnergyWords.why(d.error));
+      else EnergyWords.noReading(d.error);
+      return;
+    }
+    if (!_costShown) EnergyWords.firstReading();   // shown first: the charts take the width they are given
     // Drawn first, then the time and the mark (review 16-12-2026): a fault
     // while drawing used to sit silent under a fresh time.
     try { render(d); }
     catch (e) {
       console.error('[cost] drawing failed:', e);
-      statusWords('This page could not draw the reading: ' + ((e && e.message) || String(e)), true);
+      statusWords('A reading came, but this page could not draw it');
       return;
     }
-    statusWords(d.timestamp || new Date().toLocaleTimeString('en-GB'), true);
+    statusWords('');
     _liveness.mark();
     _costShown = true;
   } catch (e) {
     // The last good time stays and the bar turns amber once it is stale
     // (3.98.0); a raw "Fetch error" used to replace the time.
     console.warn('[cost] poll failed:', e);
-    if (!_costShown) statusWords('No reading yet: ' + e.message, false);
+    if (!_costShown) EnergyWords.noReading(e);
   }
 }
 if (!window.INDIGO_CONFIG || !window.INDIGO_CONFIG.apiKey) { location.href = 'index.html'; }
 else if (window.DashFeatures && DashFeatures.sigenAbsent('Cost')) {
-  /* v3.13.0: no SigenEnergyManager — the notice is on screen in place of the
-     page and there is nothing to poll. */
+  /* No SigenEnergyManager: the page is on its way back to Home, and there is
+     nothing to poll. */
 }
 else {
   // Pause in a hidden tab and never stack a slow reply (v3.28.0).
@@ -1484,8 +1318,8 @@ else {
   DashUI.poll(refreshVpp, 5 * 60 * 1000);
 }
 _wireHelpTips();
+EnergyWords.scroller(document.getElementById('cal-scroll'), 'Month by month');
 </script>
-<script src="dashboards-icons.js"></script>
 <script src="a11y.js"></script>
 <script src="standalone-nav.js"></script>
 </body>

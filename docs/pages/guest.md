@@ -6,19 +6,19 @@ nav_order: 25
 
 # Guest — `guest.html`
 
-Open it on a device you want to be able to look but not touch. It pairs, then forwards to the hub
-about a second later. The pairing URL is on the Settings page under Security, and **Plugins →
+Open it on a device you want to be able to look but not touch. It pairs, then opens Home
+about a second later. The address to open is on the Settings page under Security, and **Plugins →
 Dashboards → Show Guest Access Info** logs it too.
 
 ## What it shows
 
-A single card, in one of three states, before the page forwards on:
+A single card, which says one of three things:
 
-- **Setting up guest access…** — a spinner while it pairs, which takes well under a second.
-- **Guest access ready** — "This device can view the dashboards but control nothing." Then it
-  forwards to the hub.
-- **Pairing failed** — with the reason in brackets. Guest pairing works on the Indigo Mac's own
-  network and over Tailscale, plus any network added under Configure → Extra trusted networks.
+- **Setting up guest access** — while it pairs, which takes well under a second.
+- **Guest access is ready** — "This device can look, but switch nothing." Then it
+  opens Home.
+- **This device was not paired** — with the reason and a **Try again** button. Guest pairing works on the Indigo
+  Mac's own network and over Tailscale, plus any network added under Configure → Extra trusted networks.
 
 ## How it works
 
@@ -31,13 +31,17 @@ guest access to your own network and Tailscale.
 
 ## What a guest device can do
 
-View every page. Control nothing: the tiles render, the toggles do not act.
+View the pages that work without the API key: Home, every room, Weather, Air, Energy, Heating, the
+live cameras, What's on, Alerts, Wi-Fi and This screen. The menu leaves out the others. Opened by its
+address, one of those goes back to Home, or says that there is nothing to show. Control nothing: the
+tiles render, the toggles do not act.
 
 A guest device cannot switch anything: it holds no API key, so that is not a matter of the
 interface politely hiding buttons. It is not a private view, though. It reads every device's name
-and state through the plugin, which tells whoever holds it who is home, which doors and windows are
-open and when the house is empty, and it sees the camera pictures. Indigo variables are hidden from
-it unless you name them in `guestVariables` (Settings → Raw JSON, none by default, from 3.46.0). So
+and state through the plugin (all but a state named as a password, a key or a pairing code), which
+tells whoever holds it who is home, which doors and windows are
+open and when the house is empty, and it can watch the cameras live. Still pictures need the API key,
+so where there is no live video a guest sees no picture. Indigo variables are hidden from it unless you name them in `guestVariables` (Settings → Raw JSON, none by default, from 3.46.0). So
 give a guest link to a device you would let watch the house, not to anyone passing through, and
 withdraw it with **Plugins → Dashboards → Rotate Guest Link and Camera-Stills Folder**, which cuts
 off every guest device at once.

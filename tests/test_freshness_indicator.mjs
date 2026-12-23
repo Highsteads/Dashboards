@@ -1,6 +1,6 @@
 // Filename:    test_freshness_indicator.mjs
-// Description: Contract test for the "not updating" status line on mains.html
-//              and meter.html.
+// Description: Contract test for "these readings have stopped" on the pages
+//              that read on their own timer.
 //
 //              WHY THIS EXISTS
 //              Both pages could render once and then stop for ever without
@@ -12,8 +12,8 @@
 //              of instrumented measurement to settle. The indicator turns
 //              that into something you can see.
 //
-//              These tests pin the threshold, the wording, the singulars, and
-//              the two rules that make it trustworthy: it must be driven by
+//              These tests pin the threshold, what the frame is told, the
+//              singulars, and the two rules that make it trustworthy: it must be driven by
 //              its OWN timer (a poll that has died cannot report that it has
 //              died), and only a poll that actually returned data may clear it.
 // Author:      CliveS & Claude Opus 5
@@ -43,43 +43,13 @@ function fnSource(code, name) {
     throw new Error(`unbalanced braces in ${name}`);
 }
 
-for (const page of ["mains.html", "meter.html"]) {
-    console.log(`\n${page}`);
-    const src = fs.readFileSync(path.join(PAGES, page), "utf8");
-    // Strip comments so a rule can never be satisfied by prose describing it.
-    const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const UI = fs.readFileSync(path.join(PAGES, "dashboards-ui.js"), "utf8");
+const strip = src => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
-    const ctx = { Math, Date };
-    ctx.window = ctx;
-    vm.createContext(ctx);
-    // agoWords delegates to the shared DashUI.ago (v3.28.0).
-    vm.runInContext(fs.readFileSync(path.join(PAGES, "dashboards-ui.js"), "utf8"), ctx);
-    vm.runInContext("const STALE_AFTER_MS = 90000;\n"
-        + fnSource(code, "agoWords") + "\n" + fnSource(code, "freshness"), ctx);
-    const freshness = (ms) => vm.runInContext(`freshness(${ms})`, ctx);
-    const words = (ms) => vm.runInContext(`agoWords(${ms})`, ctx);
-
-    // ── the threshold ──
-    check(freshness(0).stale === false, "a reading that just arrived is not stale");
-    check(freshness(89000).stale === false, "89 s is not yet stale");
-    check(freshness(90000).stale === false, "90 s exactly is not stale (the bar is ABOVE it)");
-    check(freshness(90001).stale === true, "past 90 s it says so");
-    check(freshness(600000).stale === true, "ten minutes is stale");
-
-    // Nothing has arrived yet: the loading card is already saying that, and an
-    // amber "not updating" over a page that never loaded is its own wrong answer.
-    check(freshness(undefined).stale === false, "no reading yet is never reported as stale");
-    check(freshness(NaN).stale === false, "an unusable age is never reported as stale");
-    check(freshness(-5).stale === false, "a clock that stepped backwards is not stale");
-
-    // ── the wording ──
-    check(freshness(0).text.includes("every 30s"), "fresh shows the cadence");
-    check(freshness(240000).text === "&middot; not updating for 4 minutes",
-          "stale says how long", JSON.stringify(freshness(240000).text));
-    check(!freshness(240000).text.includes("every 30s"),
-          "stale does NOT still claim to be updating every 30s");
-
-    // ── singulars, on every branch ──
+// ── the singulars, in the shared wording (v3.28.0) ──
+{
+    const ctx = { Math, Date }; ctx.window = ctx; vm.createContext(ctx); vm.runInContext(UI, ctx);
+    const words = ms => vm.runInContext(`DashUI.ago(${ms}, { words: true })`, ctx);
     check(words(1000) === "1 second", "1 second", words(1000));
     check(words(45000) === "45 seconds", "45 seconds", words(45000));
     check(words(60000) === "60 seconds", "under 90 s stays in seconds", words(60000));
@@ -87,63 +57,55 @@ for (const page of ["mains.html", "meter.html"]) {
     check(words(3540000) === "59 minutes", "59 minutes", words(3540000));
     check(words(3600000) === "1 hour", "1 hour, not 1 hours", words(3600000));
     check(words(7200000) === "2 hours", "2 hours", words(7200000));
-
-    // ── the two rules that make it trustworthy ──
-    // 1. Its own timer. A poll that has died cannot report that it has died.
-    check(/setInterval\(markFreshness,\s*\d+\)/.test(code),
-          "it is driven by its own timer, not by the poll");
-    // 2. Only a poll that returned data may clear it.
-    const setTs = fnSource(code, "setTs");
-    check(/_lastGood\s*=\s*Date\.now\(\)/.test(setTs),
-          "only setTs — called on a successful poll — resets the clock");
-    const others = code.split("_lastGood = Date.now()").length - 1;
-    check(others === 1, "nothing else anywhere resets it", `found ${others}`);
-
-    // 3. The markup it needs must exist, or the whole thing is a silent no-op.
-    check(/id="freshness"/.test(src), "the status line carries id=freshness");
-    check(/id="cadence"/.test(src), "the cadence text carries id=cadence");
-    check(/\.topbar-status\.stale\{/.test(src), "the stale style is defined");
-    check(/\.topbar-status\.stale \.ts::before\{[^}]*animation:none/.test(src),
-          "the live dot stops pulsing when stale");
-
-    // 4. A failed poll leaves evidence, or the next report is as undiagnosable
-    //    as the one that prompted this file.
-    check(/console\.error\(/.test(code), "a failed poll is logged");
 }
 
-// review 16-12-2026 (67): the Floor plan's own marking, driven with a fake clock
-{
-    console.log("\nfloorplan.html");
-    const src = fs.readFileSync(path.join(PAGES, "floorplan.html"), "utf8");
-    const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-    const els = {};
-    const el = (id) => els[id] || (els[id] = { id, textContent: "", innerHTML: "", _cls: new Set(),
-        classList: { toggle(c, on) { if (on) this.o._cls.add(c); else this.o._cls.delete(c); }, o: null } });
-    for (const id of ["freshness", "cadence", "ts"]) el(id).classList.o = el(id);
-    let clock = 1_000_000;
+// ── the six pages that read on their own timer (3.109.0) ──
+// Each says when its last good reading was to the frame, which shows "Live,
+// 10:57pm" or the strip. Driven with a fake clock.
+const LIMITS = { "mains.html": 90000, "meter.html": 90000, "plan.html": 180000,
+                 "automation.html": 95000, "floorplan.html": 30000, "nightcheck.html": 30000 };
+for (const [page, limit] of Object.entries(LIMITS)) {
+    console.log(`\n${page}`);
+    const src = fs.readFileSync(path.join(PAGES, page), "utf8");
+    // Strip comments so a rule can never be satisfied by prose describing it.
+    const code = strip(src);
+    const named = /const STALE_AFTER_MS = (\d+)/.exec(code);
+    check(!!named && Number(named[1]) === limit, `the page names its stale limit (${limit / 1000} s)`);
+    let clock = 1_000_000, why = null, drawn = 0;
+    const told = [];
     const FakeDate = class extends Date { constructor(...a) { super(...(a.length ? a : [clock])); } static now() { return clock; } };
-    const ctx = { Math, Date: FakeDate, document: { getElementById: (id) => els[id] || null } };
+    const ctx = { Math, Date: FakeDate, document: { getElementById: () => null, querySelector: () => null },
+                  DashNav: { live: (key, state) => told.push(state) }, DashGate: { reason: () => why },
+                  render: () => { drawn++; } };
     ctx.window = ctx;
     vm.createContext(ctx);
-    vm.runInContext(fs.readFileSync(path.join(PAGES, "dashboards-ui.js"), "utf8"), ctx);
-    const stale = /const STALE_AFTER_MS = (\d+)/.exec(code);
-    check(!!stale, "the page names its stale limit");
-    vm.runInContext("const STALE_AFTER_MS = " + (stale ? stale[1] : 30000) + "; let _lastGood = 0;\n"
+    vm.runInContext(`const STALE_AFTER_MS = ${limit}; let _lastGood = 0, STALE = false;\n`
+        + (code.includes("function freshness(") ? fnSource(code, "freshness") + "\n" : "")
         + fnSource(code, "setTs") + "\n" + fnSource(code, "markFreshness"), ctx);
     vm.runInContext("markFreshness()", ctx);
-    check(!els.freshness._cls.has("stale"), "before the first reading it is not marked stale");
+    check(told.length === 0, "before the first reading nothing is said");
     vm.runInContext("setTs()", ctx);
-    check(!els.freshness._cls.has("stale") && /every few seconds/.test(els.cadence.innerHTML), "a fresh reading shows the cadence");
-    clock += 29000; vm.runInContext("markFreshness()", ctx);
-    check(!els.freshness._cls.has("stale"), "29 s on it is not yet stale");
-    clock += 4 * 60000; vm.runInContext("markFreshness()", ctx);
-    check(els.freshness._cls.has("stale") && /not updating for 4 minutes/.test(els.cadence.innerHTML),
-          "four minutes on it is amber and says how long: " + els.cadence.innerHTML);
+    const at = clock;
+    check(told.at(-1).stale === false && told.at(-1).at === at, "a good reading is said, with its time");
+    clock += limit; vm.runInContext("markFreshness()", ctx);
+    check(told.at(-1).stale === false, "at the limit it is not yet stale");
+    clock += 1; vm.runInContext("markFreshness()", ctx);
+    check(told.at(-1).stale === true && told.at(-1).at === at, "past it the page is out of date, naming that reading");
+    why = "unreachable"; vm.runInContext("markFreshness()", ctx);
+    check(told.at(-1).why === "unreachable", "a house that does not answer is said so");
+    if (page === "nightcheck.html") check(drawn >= 1, "and the verdict is drawn again while the readings have stopped");
     vm.runInContext("setTs()", ctx);
-    check(!els.freshness._cls.has("stale"), "a good poll clears it");
+    check(told.at(-1).stale === false && told.at(-1).why === "", "a good poll clears it");
+    // Its own timer: a poll that has died cannot report that it has died.
     check(/setInterval\(markFreshness,\s*\d+\)/.test(code), "it is driven by its own timer, not by the poll");
     check(code.split("_lastGood = Date.now()").length - 1 === 1, "only setTs resets the clock");
-    check(/observeAll\([^\n]*setTs\(\)/.test(code), "setTs is called only from a poll that returned data");
+    check(/class="topbar-status" id="freshness"><\/span>/.test(src), "the head has its quiet line for it");
+    check(!/every 30s|every minute|every few seconds|not updating for/.test(code), "no wording of its own is left");
+    // A failed poll leaves evidence.
+    if (page === "mains.html" || page === "meter.html") check(/console\.error\(/.test(code), "a failed poll is logged");
 }
+
+check(/observeAll\([^\n]*setTs\(\)/.test(strip(fs.readFileSync(path.join(PAGES, "floorplan.html"), "utf8"))),
+      "floorplan.html: setTs is called only from a poll that returned data");
 
 done();

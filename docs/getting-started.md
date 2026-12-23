@@ -5,7 +5,7 @@ nav_order: 3
 
 # Getting started
 
-Ten minutes from download to a hub page on a phone, if the cameras can wait. The cameras are the
+Ten minutes from download to your own Home page on a phone, if the cameras can wait. The cameras are the
 only part with anything to install by hand.
 
 > **Would rather not do any of this yourself?** [Start with nothing but Claude](no-coding-needed.md)
@@ -30,17 +30,17 @@ showing an empty chart:
 
 | Optional piece | What it unlocks |
 |---|---|
-| **ffmpeg** and **go2rtc** (Homebrew) | The camera grid, the hub's camera strip and the cameras on room pages. Both are required. Without either the plugin logs a warning and shows no streams. See [Cameras](cameras.md) |
-| **SQL Logger** plugin (ships with Indigo) | The Timeline (all four views), the hub's Home Insights check, the Mains page's trust figures and the Meter page's history |
+| **ffmpeg** and **go2rtc** (Homebrew) | The Cameras page and the cameras on Home and on room pages. Both are required. Without either the plugin logs a warning and shows no streams. See [Cameras](cameras.md) |
+| **SQL Logger** plugin (ships with Indigo) | The History page (its Day, Nights and Chart views), the check on Home that finds a device not behaving as it usually does, the Mains page's trust figures and the Meter page's history |
 | **PostgreSQL** behind the SQL Logger | Supported as an alternative backend to SQLite. Reads go through the `psql` client, so Postgres.app or the `postgresql` client package must be installed. Use **Plugins → Dashboards → Test History Connection** before relying on it |
-| **SigenEnergyManager** plugin | The Energy page, the Cost page and the hub's Energy · Now card. Without it the menu drops both tiles, the hub leaves out its Energy and Solar cards, and a bookmark to either page opens the hub. The Mains page still lists every meter, without the trust figures that are measured against the inverter |
-| **EvoHomeControl** plugin | The heating page's boost and force buttons. Zone temperatures and setpoints work with any thermostat device |
+| **SigenEnergyManager** plugin | The Energy, Battery plan, Power flow, Cost and Savings pages, and the battery and solar on Home. Without it the list of sections leaves those pages out, Home leaves out its battery and money cards, and a bookmark to Energy, Power flow or Cost opens Home instead. The Mains page still lists every meter, without the trust figures that are measured against the inverter |
+| **EvoHomeControl** plugin | The Heating page's boost and summer bypass buttons. Zone temperatures and setpoints work with any thermostat device |
 | **UniFiHealth** plugin (v0.2.0 or later) | The Wi-Fi pages |
-| **OpenWeatherMap** key | The hub's weather card forecast and sun times |
+| **OpenWeatherMap** key | The day's forecast on Home, with sunrise and sunset |
 | A **Synology** running Surveillance Station, and a user of its own on it | The Recordings page: playing back what the cameras recorded (3.93.0). See [Recordings](pages/recordings.md) |
 | **Pushover** plugin and a user key | Alert rules sent to your phone (3.47.0). Without it a rule can still email you, through Indigo's own mail settings, or raise a browser notification. See [Alerts](using.md#alerts) |
 | **Pillow** and **qrcode** | Camera thumbnails and setup-link QR codes. These install themselves from `requirements.txt` the first time the plugin starts |
-| **The companion scripts** in `scripts/` | The Timeline's Nights view, the hourly error watch behind the Alerts page and the hub's needs-a-look check. Copy the ones you want into Indigo's `Python Scripts` folder. The plugin picks them up on its next tick and logs which are missing at startup. See [How it works](how-it-works.md#companion-scripts) |
+| **The companion scripts** in `scripts/` | The Nights view on the History page, and the hourly error watch behind the Alerts page and the things to look at on Home. Copy the ones you want into Indigo's `Python Scripts` folder. The plugin picks them up on its next tick and logs which are missing at startup. See [How it works](how-it-works.md#companion-scripts) |
 
 ## Install
 
@@ -68,7 +68,7 @@ ways it can get one:
   (+QR)** writes a link (and a QR code) into the log. Open it on the device, or scan the QR with
   the phone's camera, and `setup.html` stores the key and burns the token, so the link cannot be
   used twice. Unredeemed links expire on their own. Do this once for each of your own devices.
-- **The Connect form.** A browser that is not paired lands on the hub's Connect form, which says
+- **The Connect form.** A browser that is not paired shows **Connect to Indigo** on Home, which says
   how to use a setup link and also takes the key typed in by hand.
 - **Auto-seeding on the LAN.** With *Auto-seed the API key to LAN browsers* ticked under Configure,
   a new browser on the home network or the tailnet pairs itself on first visit through the plugin's
@@ -82,7 +82,8 @@ ways it can get one:
   With auto-seeding on, a guest device could simply ask for the full key instead, so a guest link
   only means something with it off.
 
-The footer of every page carries a *Reset connection* link that forgets the stored key.
+To make a browser forget its key, press **Reset connection** on [This screen](pages/menu.md#this-screen), the
+last page under **System** in the list of sections.
 
 ### Which networks are trusted
 
@@ -108,23 +109,28 @@ the way to pair a device that is refused.
 
 ## The first five minutes
 
-1. **Rooms.** Open the hub, tap Settings (or the Settings card), and on the Rooms card tick the
-   Indigo device folders that are your rooms. Save. Rooms appear on the menu straight away.
+1. **Rooms.** Open Home and choose **System**, then **Settings**, in the list of sections. On a phone System is
+   under **More**. On the Rooms card tick the Indigo device folders that are your rooms, and press **Save**. The
+   rooms are then on Home and on [Every room](pages/menu.md#every-room).
 2. **Cameras.** On the Cameras card add each camera's address, name and make (ten makes are
-   in the list, and **other** takes the camera's own RTSP address — see
-   [Camera makes](cameras.md#camera-makes), which also lists what catches people out with each), and tick the ones for the hub's strip. Then, on the Indigo Mac, open **Plugins →
+   in the list, and **Other** takes the camera's own RTSP address — see
+   [Camera makes](cameras.md#camera-makes), which also lists what catches people out with each), and tick **On
+   Home** for the ones you want there. Then, on the Indigo Mac, open **Plugins →
    Dashboards → Configure** and press **Save**: that approves the new addresses for the shared camera
    login (see [Cameras](cameras.md#the-camera-login-goes-only-to-approved-addresses)). Camera changes
-   need a plugin restart. The card says so.
+   need a plugin restart, and the page says so when you save.
 3. **Check it.** **Plugins → Dashboards → Test Dashboards Setup** runs every check in one go —
    API URL and key, camera credentials and list, room folders, the SQL Logger history, the public
    pages folder, the liveness stamp, and whether SigenEnergyManager is present — and logs a verdict
    per line. An optional piece that is absent is a SKIP, not a failure.
-4. **Pin it.** On an iPhone or iPad, open the hub in Safari, tap Share, then **Add to Home
+4. **Pin it.** On an iPhone or iPad, open Home in Safari, tap Share, then **Add to Home
    Screen**. On a Mac, Safari's **File → Add to Dock…**. The dashboard then opens full-screen like
    an app, and links stay inside it. Chrome's and Edge's install icon only appears on a secure
    (`https://`) address, which the usual `http://…:8176` one is not, see
    [Notifications and install need HTTPS](remote-access.md#notifications-and-install-need-https).
+5. **Set up the screen in your hand.** [This screen](pages/menu.md#this-screen) has the choices that belong to one
+   device: which of [the two looks](using.md#the-two-looks) it has, which page it opens on, and whether it is a
+   panel on a wall.
 
 ## Upgrading
 

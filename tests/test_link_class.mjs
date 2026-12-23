@@ -95,7 +95,7 @@ const CODE = [grab("linkClass"), grab("_cachedRtt"),
               // _now is the shared clock guard probeRtt uses (v2.99.0). Pinned
               // to Date.now() here so these cases time nothing real.
               "var _now = function () { return Date.now(); };",
-              grab("probeRtt"),
+              grab("giveUp"), grab("probeRtt"),
               grab("measuredClass")].join("\n");
 
 async function classify(hostname, rttMs) {
@@ -123,7 +123,7 @@ const CASES = [
     ["10.0.0.5",                                2, "home",      "other private range, local"],
     ["10.0.0.5",                              300, "vpn",       "other private range, tunnelled"],
     ["172.16.0.9",                              4, "home",      "172.16/12 lower bound, local"],
-    ["100.68.100.160",                         60, "vpn",       "Tailscale CGNAT address"],
+    ["100.64.0.7",                         60, "vpn",       "Tailscale CGNAT address"],
     ["indigo.tail-example.ts.net",       60, "vpn",       "Tailscale MagicDNS name"],
     ["localhost",                               1, "home",      "loopback"],
     ["[::1]",                                   1, "home",      "IPv6 loopback, bracketed as browsers report it"],

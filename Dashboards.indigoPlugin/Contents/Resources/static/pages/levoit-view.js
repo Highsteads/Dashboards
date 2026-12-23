@@ -14,9 +14,10 @@
  *              below, as before. dash_common.levoit_lists reads them by the
  *              same rule on the server, which never trusts this page;
  *              tests/fixtures/levoit_lists.json pins the two together.
- * Author:      CliveS & Claude Opus 5.5
- * Date:        07-12-2026 23:31, 1.2: "none" dropped, labels read own keys only
- * Version:     1.2
+ * Author:      CliveS & Claude Opus 5.6
+ * Date:        22-12-2026, 1.3: why a purifier or a press is not answered, and
+ *              times, in the words a person would use
+ * Version:     1.3
  */
 
 (function (root) {
@@ -208,9 +209,38 @@
     return days + ' days ago';
   }
 
+  /* Why a purifier cannot be reached: the Levoit plugin's own few words, made
+     into the start of a sentence. Words it has not used before are kept. */
+  var OFF_WORDS = { 'offline': 'Offline', 'not answering': 'VeSync is not answering',
+                    'login refused': 'VeSync refused the sign-in', 'not listed': 'VeSync does not list it any more' };
+  function offWords(error) {
+    var e = String(error || '').trim();
+    return e ? label(OFF_WORDS, e) : 'Not connected to VeSync';
+  }
+
+  /* What to say when a press was refused or lost. The server's own sentence is
+     kept; a status number or a browser's error is put into words. A reply that
+     never came does not prove that nothing was sent. */
+  function whyNot(e) {
+    var m = String((e && e.message) || e || '').trim();
+    if (/timed out|abort/i.test(m)) return 'No answer came back in time, so the purifier may or may not have been told.';
+    if (/^network error/i.test(m)) return 'Not sent: there is no answer from the house.';
+    if (e && (e.status === 401 || e.status === 403) && !/read-only/.test(m)) return "Not sent: the house refused this device's key.";
+    if (!m || /^HTTP \d+$/.test(m)) return 'Not sent: the house could not take it. Press again in a moment.';
+    return 'Could not send that: ' + m;
+  }
+
+  /* A time as a person says it: "2:05pm", "4pm", "noon", "midnight". */
+  function clock(d) {
+    var h = d.getHours(), m = d.getMinutes();
+    if (!m && h % 12 === 0) return h ? 'noon' : 'midnight';
+    return ((h % 12) || 12) + (m ? ':' + (m < 10 ? '0' : '') + m : '') + (h < 12 ? 'am' : 'pm');
+  }
+
   root.LevoitView = {
     purifiers: purifiers, view: view, airBand: airBand, confirmed: confirmed,
     pressStatus: pressStatus, updatedWords: updatedWords, lists: lists,
+    offWords: offWords, whyNot: whyNot, clock: clock,
     MODES: MODES, AUTO_PREFS: AUTO_PREFS, FAN_LEVELS: FAN_LEVELS, LIST_STATES: LIST_STATES,
     FILTER_LOW: FILTER_LOW, CONFIRM_MS: CONFIRM_MS, SIGNATURE: SIGNATURE,
   };

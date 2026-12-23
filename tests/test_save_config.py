@@ -13,6 +13,7 @@
 
 import json
 from unittest.mock import MagicMock
+import pytest
 from conftest import bare_plugin
 
 
@@ -514,3 +515,39 @@ def test_a_save_whose_page_rebuild_failed_says_so():
     p2, _ = make_plugin()
     body, _ = save(p2, {"cameras": []})
     assert body["refreshed"] is True and "refreshError" not in body
+
+
+def _cams():
+    return [{"host": "10.0.0.5", "name": "Front", "vendor": "dahua", "room": "", "stream": "sub2"},
+            {"host": "10.0.0.6", "name": "Drive", "vendor": "dahua", "room": "", "stream": "sub2"}]
+
+
+@pytest.mark.parametrize("choice", ["", "none", "10.0.0.6"])
+def test_the_home_picture_choice_is_kept(choice):
+    """Home's picture (3.109.0): the first main camera, none, or a camera."""
+    p, cap = make_plugin()
+    body, status = save(p, {"cameras": _cams(), "homePicture": choice})
+    assert status == 200, body
+    assert cap["clean"]["homePicture"] == choice
+
+
+def test_a_home_picture_of_a_camera_since_removed_reads_as_the_default():
+    p, cap = make_plugin()
+    body, status = save(p, {"cameras": _cams(), "homePicture": "10.0.0.9"})
+    assert status == 200, body
+    assert cap["clean"]["homePicture"] == ""
+
+
+def test_a_home_picture_that_is_not_text_is_refused():
+    p, cap = make_plugin()
+    body, status = save(p, {"cameras": _cams(), "homePicture": ["10.0.0.5"]})
+    assert status == 400 and "homePicture" in body["error"], body
+    assert "clean" not in cap
+
+
+def test_a_save_that_does_not_mention_the_home_picture_keeps_it():
+    p, cap = make_plugin()
+    p.cfg_store = {"homePicture": "10.0.0.6"}
+    body, status = save(p, {"cameras": _cams()})
+    assert status == 200, body
+    assert cap["clean"]["homePicture"] == "10.0.0.6"

@@ -33,7 +33,7 @@
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <meta name="indigo-page-name" content="Mains">
     <meta name="indigo-page-icon" content="bolt">
     <meta name="indigo-page-description" content="Every 240 V meter, what it reads and how far it can be trusted">
@@ -41,213 +41,68 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#5856d6">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
-    <title>Mains &middot; Dashboards</title>
+    <title>Mains · Dashboards</title>
 <link rel="stylesheet" href="dashboards-theme.css">
+<link rel="stylesheet" href="dashboards-blocks.css">
 <style>
-:root {
-    --hero-grad: linear-gradient(160deg, rgba(245,166,35,0.07), rgba(88,86,214,0.04) 55%, rgba(255,255,255,0));
-}
-@media (prefers-color-scheme: dark){
-  :root {
-    --hero-grad: linear-gradient(160deg, rgba(255,179,64,0.12), rgba(125,122,255,0.06) 55%, rgba(0,0,0,0));
-}
-}
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{overflow-x:hidden;width:100%;max-width:100vw}
-body{
-  background:var(--bg);color:var(--text);
-  font-family:var(--font-ui);
-  font-size:14px;min-height:100vh;-webkit-overflow-scrolling:touch;
-  padding-top:max(80px, calc(72px + env(safe-area-inset-top)));
-}
-@keyframes live-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: var(--font-ui); background: var(--page); color: var(--text); min-height: 100vh; }
 
-.main{padding:16px;display:flex;flex-direction:column;gap:12px;max-width:940px;margin:0 auto}
-.main > *{min-width:0}
-.sec-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--text-secondary);margin:14px 4px 0}
-.card{
-  background:var(--card-bg);border:1px solid var(--border-soft);
-  border-radius: var(--r-xl);padding:18px;box-shadow:var(--shadow);
-  animation:card-in .4s ease-out both;
-}
-@keyframes card-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-.card h2{font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.7px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.card h2 .pill{font-weight:500;text-transform:none;letter-spacing:0;color:var(--text-muted);font-variant-numeric:tabular-nums}
-.muted{color:var(--text-muted)}
-.good{color:var(--on-color)}.warn{color:var(--warn)}.bad{color:var(--bad)}
-
-/* verdict hero */
-.hero{background:var(--card-bg);background-image:var(--hero-grad)}
-.hero-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.hero-icon{font-size:34px;line-height:1}
-.hero-verdict{font-size:24px;font-weight:800;letter-spacing:-.02em}
-.hero-sub{font-size:12.5px;color:var(--text-secondary);margin-top:2px}
-.hero-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:6px 11px;border-radius: var(--r-md);
-  background:var(--card-bg-alt);border:1px solid var(--border-soft);color:var(--text);font-variant-numeric:tabular-nums}
-.chip.good{background:rgba(52,199,89,.14);border-color:rgba(52,199,89,.25);color:var(--on-color)}
-.chip.warn{background:rgba(255,149,0,.14);border-color:rgba(255,149,0,.25);color:var(--warn)}
-.chip.bad{background:rgba(255,69,58,.14);border-color:rgba(255,69,58,.25);color:var(--bad)}
-
-/* gauges */
-.strip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-@media(max-width:720px){.strip{grid-template-columns:repeat(2,1fr)}}
 .strip.strip-two{grid-template-columns:repeat(2,1fr)}
-.gauge{background:var(--card-bg);border:1px solid var(--border-soft);border-radius: var(--r-lg);padding:14px 16px;box-shadow:var(--shadow)}
-.gauge-lab{font-size:10.5px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.6px}
-.gauge-big{font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:4px;letter-spacing:-.02em}
-.gauge-sub{font-size:11.5px;color:var(--text-muted);margin-top:2px}
-.gauge .bar{margin-top:8px}
-.gauge.warn .gauge-big{color:var(--warn)}
-.gauge.bad .gauge-big{color:var(--bad)}
 
-/* meters / kv */
-.meter{margin-bottom:14px}
-.meter:last-child{margin-bottom:0}
-.bar{height:8px;border-radius:5px;background:var(--track);overflow:hidden}
-.bar-fill{height:100%;border-radius:5px;transition:width .4s ease}
-.kv{display:flex;justify-content:space-between;font-size:12.5px;padding:5px 0;color:var(--text-secondary);border-top:1px solid var(--border-soft)}
-.kv:first-child{border-top:0}
-.kv b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
-.badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius: var(--r-sm)}
-.badge.good{background:rgba(52,199,89,.16);color:var(--on-color)}
-.badge.warn{background:rgba(255,149,0,.16);color:var(--warn)}
-.badge.bad{background:rgba(255,69,58,.16);color:var(--bad)}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:720px){.grid2{grid-template-columns:1fr}}
-.empty{font-size:12.5px;color:var(--text-muted);padding:4px 0}
-
-table.ptable{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
-table.ptable th,table.ptable td{text-align:right;padding:7px 6px;border-bottom:1px solid var(--border-soft)}
-table.ptable th:first-child,table.ptable td:first-child{text-align:left}
-table.ptable th{font-size:11px;color:var(--text-secondary);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
-table.ptable tr:last-child td{border-bottom:none}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--off-color);margin-right:6px;vertical-align:middle}
-.dot.on{background:var(--on-color)}.dot.off{background:var(--bad)}
-
-details{margin-top:8px}
-summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent)}
-.note{font-size:11px;color:var(--text-muted);margin-top:10px;line-height:1.5}
-.loading{text-align:center;padding:60px 20px;color:var(--text-secondary)}
-.spinner{width:24px;height:24px;border:3px solid var(--off-color);border-top-color:var(--accent);
-  border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
-@keyframes spin{to{transform:rotate(360deg)}}
-
-/* Safari / a11y polish */
-html{-webkit-text-size-adjust:100%}
-body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
-@supports (min-height:100dvh){body{min-height:100dvh}}
-a,button,input,select,textarea{-webkit-tap-highlight-color:transparent}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media (prefers-reduced-motion: reduce){
-  *,*::before,*::after{transition-duration:.01ms !important;animation-duration:.01ms !important;scroll-behavior:auto !important}
+/* ── a meter: the whole card is the link. Only one that is not answering has a
+   colour: the pale red of a fault, as on every other page ── */
+.mcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)); gap: 12px; }
+.mcard {
+    display: flex; flex-direction: column; min-width: 0; padding: 14px 14px 14px 16px;
+    border-left: 1px solid var(--card-line); color: inherit; text-decoration: none;
 }
-@media(max-width:480px){
-  .main{padding:10px;gap:10px}
-  .card{padding:14px}
-  .gauge-big{font-size:22px}
-  .hero-verdict{font-size:20px}
+#content .mcards + .card { margin-top: 16px; }
+.mcard.dead { background: var(--bad-tint); border-color: var(--bad-line); }
+@media (hover: hover) { .mcard:hover { border-color: var(--edge); } }
+.mc-name{font-size:var(--t-body);font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.mc-watts { margin-bottom: 2px; font-size: var(--t-figure); font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.mc-watts .u { margin-left: 3px; font-size: var(--t-small); }
+.mc-line { display: flex; flex-wrap: wrap; gap: 0 10px; color: var(--text-2); font-size: var(--t-small); line-height: 1.45; font-variant-numeric: tabular-nums; }
+.mc-state { margin-top: 6px; color: var(--text-2); font-size: var(--t-small); line-height: 1.4; }
+.dead .mc-state { color: var(--bad); }
+.stale .mc-state { color: var(--warn); }
+.bad { color: var(--bad); }
+@media (max-width: 480px) {
+    .mcards { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); }
+    .mc-watts { font-size: var(--t-title); }
 }
-
-h1 .dsh-icon {width:.86em;height:.86em;vertical-align:-.08em;margin-right:.12em;opacity:.85}
-
-/* ── the status line says when it has stopped ────────────────────────────────
-   A page that has rendered once could never report that it had stopped: the
-   error handler only speaks when #content is EMPTY, so a dead poll left
-   plausible-looking readings on screen with nothing but a quietly frozen clock
-   to say so. Neither CliveS nor I could settle it from what was visible. The
-   dot goes amber and stops pulsing, and the line says how long it has been. */
-.topbar-status.stale{color:var(--warn);font-weight:600}
-.topbar-status.stale .ts::before{color:var(--warn);animation:none}
-
-/* ── why this page does not flash ────────────────────────────────────────────
-   The house `.card` carries `animation:card-in .4s ease-out both` — a fade-up
-   meant as a FIRST-PAINT flourish. These pages replace the whole of #content on
-   every 30-second poll, which recreates every card and replays it, so the
-   entire page faded up from transparent twice a minute. That is the flashing.
-   It runs once now and never again. */
-.card{animation:none}
-#content.first-paint .card{animation:card-in .4s ease-out both}
-
-/* Kept from the voltage map, which moved to meter.html with its card: the
-   tile's corner chip still colours a meter's offset by its direction. */
-.off-hi{color:var(--warn)}
-.off-lo{color:var(--accent)}
-.dot.stale{background:var(--warn)}
-
-/* ── meter tiles ─────────────────────────────────────────────────────────────
-   Same shape as a room's light card (room.html): card background, r-lg, the
-   house shadow, and a coloured left edge carrying the state. The whole tile is
-   the link, so it is one tap anywhere rather than a hit-target inside a row. */
-.mcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:12px}
-.mcard{
-  background:var(--card-bg);border:1px solid var(--border-soft);
-  border-left:3px solid var(--on-color);border-radius:var(--r-lg);
-  padding:12px 14px;box-shadow:var(--shadow);
-  display:flex;flex-direction:column;gap:5px;
-  text-decoration:none;color:inherit;min-width:0;
-  transition:transform .12s ease-out, box-shadow .15s, border-color .15s;
-}
-.mcard:hover{box-shadow:var(--shadow-hover)}
-.mcard:active{transform:scale(.975)}
-.mcard.stale{border-left-color:var(--warn)}
-.mcard.dead{border-left-color:var(--bad)}
-.mcard.idle{border-left-color:var(--off-color)}
-.mcard.dead .mc-watts,.mcard.dead .mc-line,.mcard.idle .mc-watts,.mcard.idle .mc-line{color:var(--text-muted)}
-.mc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:6px}
-.mc-name{font-size:13px;font-weight:600;line-height:1.25;min-width:0;overflow-wrap:anywhere;
-  overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.mc-off{font-size:10.5px;font-weight:700;font-variant-numeric:tabular-nums;
-  flex-shrink:0;padding:2px 6px;border-radius:var(--r-sm);background:var(--card-bg-alt)}
-.mc-watts{font-size:23px;font-weight:800;letter-spacing:-.02em;
-  font-variant-numeric:tabular-nums;line-height:1.05}
-.mc-watts .u{font-size:13px;font-weight:600;color:var(--text-secondary);margin-left:2px}
-.mc-line{display:flex;flex-wrap:wrap;gap:2px 9px;font-size:11px;
-  color:var(--text-secondary);font-variant-numeric:tabular-nums}
-.mc-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;
-  margin-top:2px;padding-top:6px;border-top:1px solid var(--border-soft);
-  font-size:10.5px;color:var(--text-muted);font-variant-numeric:tabular-nums}
-.mc-state{display:flex;align-items:center;min-width:0;overflow:hidden;
-  text-overflow:ellipsis;white-space:nowrap}
-/* On a tile that is not answering the reason takes the whole foot: today's
-   units from a dead meter are a last known value, not a measurement, and
-   squeezing them in beside a long reason wrapped both into three lines. */
-.mc-today{flex-shrink:0;white-space:nowrap}
-@media(max-width:480px){
-  .mcards{grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px}
-  .mc-watts{font-size:20px}
-}
-.sub{font-size:10.5px;color:var(--text-muted);font-weight:500}
 </style>
+<link rel="stylesheet" href="energy-pages.css">
 <link rel="stylesheet" href="dashboards-chrome.css">
+<link rel="stylesheet" href="dashboards-bridge.css">
 </head>
-<body>
+<body class="dn-narrow">
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
 <header class="topbar">
-    <div class="hdr-left">
-        <a class="nav-btn" href="index.html">&larr; Home</a>
-    </div>
+    <div class="hdr-left"></div>
     <div class="hdr-center">
-        <h1><span data-icon="bolt"></span> Mains</h1>
-        <span class="topbar-status" id="freshness"><span class="ts">Updated <span id="ts">&#8212;</span></span> <span id="cadence">&middot; every 30s</span></span>
+        <h1>Mains</h1>
+        <span class="topbar-status" id="freshness"></span>
     </div>
-    <div class="hdr-right">
-        <a class="nav-btn" href="active.html">Active &rarr;</a>
-    </div>
+    <div class="hdr-right"></div>
 </header>
 
 <main class="main">
-  <div id="content"><div class="loading"><div class="spinner"></div><p>Connecting&#8230;</p></div></div>
+  <div id="content" class="bridge-stack"><div class="card muted">Reading the meters&#8230;</div></div>
 </main>
 
-<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-auth.js"></script>
 <script src="dashboards-ui.js"></script>
 <script src="dashboards-gate.js"></script>
+<script src="energy-words.js"></script>
 <script>
 const POLL_INTERVAL_MS = 30000;
-const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
 
 if (!window.INDIGO_CONFIG || !window.INDIGO_CONFIG.apiKey) { location.href = "index.html"; }
 
@@ -257,12 +112,9 @@ const mainsFetch = () => DashUI.message("mainsMeters");
 function esc(t) { return DashUI.esc(t); }   // v3.25.0: escapes quotes too
 function has(v) { return v !== null && v !== undefined && !isNaN(Number(v)); }
 function num(v, dp) { return has(v) ? Number(v).toFixed(dp == null ? 1 : dp) : "&#8212;"; }
-function signed(v, dp) { const n = Number(v); return (n > 0 ? "+" : "") + n.toFixed(dp == null ? 2 : dp); }
+function signed(v) { return EnergyWords.signed(v, 2, "V"); }     // "+1.31 V", "\u22121.42 V"
 function plural(n, one, many) { return Number(n) === 1 ? one : (many || one + "s"); }
 function setTs() {
-    const d = new Date(), p = n => String(n).padStart(2, "0");
-    const el = document.getElementById("ts");
-    if (el) el.textContent = p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
     // Only a poll that actually returned data may reset this, and clearing the
     // amber immediately beats waiting up to five seconds for the next sweep.
     _lastGood = Date.now();
@@ -275,49 +127,34 @@ function setTs() {
 const STALE_AFTER_MS = 90000;          // three missed thirty-second polls
 let _lastGood = 0;
 
-function agoWords(ms) { return DashUI.ago(ms, { words: true }); }   // v3.28.0: one wording, rounding down
 
 function freshness(ageMs) {
     // Before anything has arrived there is nothing to be stale about — the
     // loading card is already saying so, and an amber "not updating" over a
     // page that has never loaded would be its own kind of wrong.
-    if (!(ageMs >= 0)) return { stale: false, text: "&middot; every 30s" };
-    if (ageMs <= STALE_AFTER_MS) return { stale: false, text: "&middot; every 30s" };
-    return { stale: true, text: "&middot; not updating for " + agoWords(ageMs) };
+    if (!(ageMs >= 0)) return { stale: false };
+    return { stale: ageMs > STALE_AFTER_MS };
 }
 
 function markFreshness() {
-    const bar = document.getElementById("freshness");
-    const cad = document.getElementById("cadence");
-    if (!bar || !cad || !_lastGood) return;
-    const f = freshness(Date.now() - _lastGood);
-    bar.classList.toggle("stale", f.stale);
-    cad.innerHTML = f.text;
+    if (!_lastGood) return;
+    const stale = freshness(Date.now() - _lastGood).stale;
+    const down = window.DashGate && DashGate.reason && DashGate.reason() === "unreachable";
+    // The frame says it: "Live, 10:57pm", or the strip when readings stop.
+    if (window.DashNav) DashNav.live("page", { at: _lastGood, stale: stale, why: stale && down ? "unreachable" : "" });
 }
 setInterval(markFreshness, 5000);
 
 /* One writer for the page, so the DOM is touched as little as possible.
-   - Identical output writes NOTHING: a rebuild drops text selection and closes
-     anything the reader has opened, for no gain.
-   - The entry animation is added for the first paint only (see the CSS above).
-   - Anything the reader has opened is reopened after the swap. */
-let _painted = false, _lastHtml = "";
+   - Identical output writes NOTHING: a rebuild drops the reader's text
+     selection for no gain.
+   - A rebuild keeps the keyboard's place among the meters. */
+let _lastHtml = "";
 function paint(html) {
     const host = document.getElementById("content");
     if (!host || html === _lastHtml) return;
     _lastHtml = html;
-    const opened = Array.from(host.querySelectorAll("details[open]"))
-                        .map(d => d.id).filter(Boolean);
-    if (!_painted) host.classList.add("first-paint");
-    host.innerHTML = html;
-    for (const id of opened) {
-        const d = host.querySelector("#" + id);
-        if (d) d.open = true;
-    }
-    if (!_painted) {
-        _painted = true;
-        setTimeout(() => host.classList.remove("first-paint"), 600);
-    }
+    EnergyWords.keepFocus(host, () => { host.innerHTML = html; });
 }
 
 /* ── the trust hero: the headline is the DISAGREEMENT ─────────────────────── */
@@ -327,43 +164,35 @@ function paint(html) {
    inverter, with no line explaining the gap, as the hub does. */
 function sigenOn() { return (window.INDIGO_CONFIG || {}).sigenAvailable !== false; }
 
+/* The server's own words for what went wrong may carry a program's error. */
+function offsetsWhy(text) {
+    const t = String(text || "");
+    if (!t || /unavailable:/.test(t)) return "The history this is worked out from could not be read.";
+    return t.charAt(0).toUpperCase() + t.slice(1) + ".";
+}
+
 function renderTrust(off, refName) {
-    const head = (verdict, sub) => `<section class="card hero">
-      <div class="hero-top">
-        <div class="hero-icon">${I("bolt")}</div>
-        <div>
-          <div class="hero-verdict">${verdict}</div>
-          <div class="hero-sub">${sub}</div>
-        </div>
-      </div>`;
+    const card = (figure, of, rest) => `<section class="card">
+      <h2>How far the meters disagree</h2>
+      <div class="lead">${figure}</div>
+      <div class="lead-of">${of}</div>${rest || ""}</section>`;
     if (!off || off.building) {
-        return head("Measuring&#8230;", "Working out how far these meters disagree")
-            + `<div class="note">This reads a week of history for every voltage meter in the
-               house and takes a moment. It will appear on the next refresh.</div></section>`;
+        return card("Measuring&#8230;", "This reads a week of history for every voltage meter in the house, and takes a moment.");
     }
-    if (off.ok === false) {
-        return head("Not measured", esc(off.error || "Offsets are not available"))
-            + `</section>`;
-    }
+    if (off.ok === false) return card("Not measured", esc(offsetsWhy(off.error)));
     const sp = off.spread;
-    if (!sp) {
-        return head("Not enough history", "Fewer than two meters have enough paired readings yet")
-            + `</section>`;
-    }
-    let html = head(num(sp.spread, 1) + " V apart",
-        `across ${sp.meters} voltage ${plural(sp.meters, "meter")}, measured against `
-        + esc(refName || "the inverter"));
-    html += `<div class="hero-chips">
-        <div class="chip">${I("inverter")} Against ${esc(refName || "the inverter")}</div>
-        <div class="chip">${off.days} ${plural(off.days, "day")} of ten-minute means</div>
-        <div class="chip warn">Lowest ${signed(sp.low)} V</div>
-        <div class="chip warn">Highest ${signed(sp.high)} V</div>
+    if (!sp) return card("Not enough history", "Fewer than two meters have enough readings yet.");
+    return card(num(sp.spread, 1) + " V apart",
+        `across ${sp.meters} voltage ${plural(sp.meters, "meter")}, measured against ` + esc(refName || "the inverter"),
+        `<div class="hero-chips">
+        <div class="chip">Lowest ${signed(sp.low)}</div>
+        <div class="chip">Highest ${signed(sp.high)}</div>
+        <div class="chip">${off.days} ${plural(off.days, "day")} of ten-minute averages</div>
       </div>
-      <div class="note">None of these meters is calibrated, so no single reading on this page is
-      better than about ${num(sp.spread, 1)} V. Everything below is shown RAW with its measured
-      offset beside it — a corrected number would claim an authority none of them has, and the
-      reference is only the best-specified instrument here rather than the truth.</div></section>`;
-    return html;
+      <div class="note">None of these meters is calibrated, so any one voltage on this page may be
+      out by about ${num(sp.spread, 1)} V. Each is shown just as the meter sent it, with how far that meter
+      usually reads from the others beside it. None is corrected: the inverter is only the best
+      instrument here, not the truth.</div>`);
 }
 
 /* Why the whole-house reference has no reading, in words; '' when it has one.
@@ -399,29 +228,28 @@ function renderStrip(d) {
         ? Math.max(0, Math.min(100, 100 * d.unmeteredWatts / ref.houseWatts)) : null;
     const houseSub = refWhy ? esc(refWhy) : "measured by " + esc(ref.name || "the inverter");
     return `<div class="strip">
-      <div class="gauge${refWhy ? " warn" : ""}">
+      <div class="gauge">
         <div class="gauge-lab">House now</div>
         <div class="gauge-big">${has(ref.houseWatts) ? num(ref.houseWatts, 0) + " W" : "&#8212;"}</div>
-        <div class="gauge-sub">${houseSub}</div>
+        <div class="gauge-sub${refWhy ? " warn" : ""}">${houseSub}</div>
       </div>
       <div class="gauge">
         <div class="gauge-lab">Measured</div>
-        <div class="gauge-big">${num(d.meteredWatts, 0)} W</div>
+        <div class="gauge-big">${has(d.meteredWatts) ? num(d.meteredWatts, 0) + " W" : "&#8212;"}</div>
         <div class="gauge-sub">across ${live} live ${plural(live, "meter")}</div>
       </div>
-      <div class="gauge${share !== null && share > 50 ? " warn" : ""}">
+      <div class="gauge">
         <div class="gauge-lab">Unmeasured</div>
-        <div class="gauge-big">${num(d.unmeteredWatts, 0)} W</div>
-        <div class="gauge-sub">${share === null
+        <div class="gauge-big">${has(d.unmeteredWatts) ? num(d.unmeteredWatts, 0) + " W" : "&#8212;"}</div>
+        <div class="gauge-sub${share !== null && share > 50 ? " warn" : ""}">${share === null
             ? esc(refWhy ? "nothing to compare against" : (d.unmeteredWhy || "nothing to compare against"))
             : Math.round(share) + "% of the house"}</div>
-        ${share === null ? "" : `<div class="bar"><div class="bar-fill"
-            style="width:${share.toFixed(1)}%;background:var(--home-load)"></div></div>`}
+        ${share === null ? "" : `<div class="track"><span style="width:${share.toFixed(1)}%"></span></div>`}
       </div>
-      <div class="gauge${gone ? " warn" : ""}">
+      <div class="gauge">
         <div class="gauge-lab">Meters</div>
         <div class="gauge-big">${rows.length}</div>
-        <div class="gauge-sub">${answeringWords(d.meters || [])}</div>
+        <div class="gauge-sub${gone ? " warn" : ""}">${answeringWords(d.meters || [])}</div>
       </div>
     </div>`;
 }
@@ -434,13 +262,13 @@ function renderStripMetersOnly(d) {
     return `<div class="strip strip-two">
       <div class="gauge">
         <div class="gauge-lab">Measured</div>
-        <div class="gauge-big">${num(d.meteredWatts, 0)} W</div>
+        <div class="gauge-big">${has(d.meteredWatts) ? num(d.meteredWatts, 0) + " W" : "&#8212;"}</div>
         <div class="gauge-sub">across ${live} live ${plural(live, "meter")}</div>
       </div>
-      <div class="gauge${gone ? " warn" : ""}">
+      <div class="gauge">
         <div class="gauge-lab">Meters</div>
         <div class="gauge-big">${rows.length}</div>
-        <div class="gauge-sub">${answeringWords(d.meters || [])}</div>
+        <div class="gauge-sub${gone ? " warn" : ""}">${answeringWords(d.meters || [])}</div>
       </div>
     </div>`;
 }
@@ -450,75 +278,70 @@ function renderUnmetered(d) {
     const ref = d.reference || {};
     let body;
     if (!has(d.unmeteredWatts)) {
-        body = `<div class="empty">${esc(refMissingWhy(d.reference) || d.unmeteredWhy || "No whole-house reading to compare against.")}</div>`;
+        body = `<div class="muted">${esc(refMissingWhy(d.reference) || d.unmeteredWhy || "No whole-house reading to compare against.")}</div>`;
     } else {
         const share = ref.houseWatts ? Math.round(100 * d.unmeteredWatts / ref.houseWatts) : null;
-        body = `<div class="kv">The house is drawing <b>${num(ref.houseWatts, 0)} W</b></div>
+        body = `<div class="ruled"><div class="kv">The house is drawing <b>${num(ref.houseWatts, 0)} W</b></div>
             <div class="kv">The meters above account for <b>${num(d.meteredWatts, 0)} W</b></div>
-            <div class="kv">Nothing measures the remaining
-                <b class="warn">${num(d.unmeteredWatts, 0)} W</b></div>
-            <div class="note">${share === null ? "" : `That is ${share}% of what the house is using. `}Steps
-            in this figure are the appliances with no meter of their own — the oven, the kettle, the
-            shower — announcing themselves.</div>`;
+            <div class="kv">Nothing measures the remaining <b>${num(d.unmeteredWatts, 0)} W</b></div></div>
+            <div class="note">${share === null ? "" : `That is ${share}% of what the house is using. `}When it
+            jumps, something with no meter of its own has come on: the oven, the kettle or the shower.</div>`;
     }
     return `<section class="card"><h2>What nothing is measuring</h2>${body}</section>`;
 }
 
-/* ── the full census, as tiles ───────────────────────────────────────────────
-   A table read well on a laptop and badly on a phone, and it gave nothing to
-   tap. Each meter is now a tile carrying what fits — its power, its three
-   readings, today's units and its state — and opens meter.html for the rest. */
+/* ── every meter, as cards ───────────────────────────────────────────────────
+   Each carries what fits: its power, its readings, how far its voltage usually
+   sits from the reference, and today's units. It opens meter.html for the
+   rest. The heading above says which of them are answering, so only one that
+   is not says anything of its state. */
+function offsetWords(mean) {
+    const v = Math.abs(Number(mean)).toFixed(2);
+    return Number(v) === 0 ? "level with the inverter" : v + " V " + (mean > 0 ? "high" : "low");
+}
+
 function meterTile(r, off) {
     const gone = r.state !== "live";
-    // Disabled in Indigo is off on purpose, so its tile is grey and not red.
+    // Disabled in Indigo is off on purpose, so its card is plain and not red.
     const idle = gone && r.enabled === false;
     const cls = !gone ? "" : idle ? " idle" : (r.state === "stale" ? " stale" : " dead");
     const o = (off && off.meters) ? off.meters[String(r.id)] : null;
     const bits = [];
     if (gone) {
-        // The watts were already dashed here and the volts, amps and power
-        // factor were not, so an unplugged freezer monitor read "— W · 250.6 V
-        // · 0.000 A" and CliveS quite reasonably asked how a plug with no mains
-        // was measuring 250 volts. It is not: that is the last value it sent
-        // before it lost power, and Indigo keeps a device's states for ever.
-        // Guard the WHOLE reading, not the headline of it.
+        // Guard the WHOLE reading, not the headline of it: Indigo keeps the
+        // last volts a dead plug sent for ever, and they read like a plug with
+        // no mains measuring 250 V.
         const last = [];
-        if (has(r.watts)) last.push(num(r.watts, 1) + " W");
-        if (has(r.volts)) last.push(num(r.volts, 1) + " V" + (r.voltsImplausible ? "?" : ""));
-        bits.push(`<span class="muted">${last.length
-            ? "last sent " + last.join(" &middot; ") : "no readings"}</span>`);
+        if (has(r.watts)) last.push(num(r.watts, 1) + "&nbsp;W");
+        if (has(r.volts)) last.push(num(r.volts, 1) + "&nbsp;V" + (r.voltsImplausible ? ", which cannot be right" : ""));
+        bits.push(`<span>${last.length ? "last sent " + last.join(", ") : "no readings"}</span>`);
+        if (o) bits.push(`<span>usually ${offsetWords(o.mean)}</span>`);
     } else {
-        if (has(r.volts))
-            bits.push(r.voltsImplausible
-                ? `<span class="bad">${num(r.volts, 1)} V?</span>`
-                : `<span>${num(r.volts, 1)} V</span>`);
-        if (has(r.amps)) bits.push(`<span>${num(r.amps, 3)} A</span>`);
-        if (has(r.pf)) bits.push(`<span>pf ${num(r.pf, 2)}${
-            r.pfSource === "derived" ? " <span class=\"sub\">calc</span>" : ""}</span>`);
+        // Fed by another meter (Settings): these watts are in that one's
+        // figure, so Measured does not add them a second time.
+        if (r.countedIn) bits.push(`<span>counted in ${esc(r.countedIn)}</span>`);
         // A meter that reports on change may never send its zero. Where the
         // device says it is off, its last figure is not counted — but it is
         // still shown, or 75.9 W would simply disappear off the page.
         if (has(r.lastKnownWatts))
-            bits.unshift(`<span>off since it drew ${num(r.lastKnownWatts, 1)} W</span>`);
-        // Fed by another meter (Settings): these watts are in that one's
-        // figure, so Measured does not add them a second time.
-        if (r.countedIn) bits.unshift(`<span>counted in ${esc(r.countedIn)}</span>`);
+            bits.push(`<span>off since it drew ${num(r.lastKnownWatts, 1)}&nbsp;W</span>`);
+        if (has(r.volts))
+            bits.push(r.voltsImplausible
+                ? `<span class="bad">${num(r.volts, 1)} V, which cannot be right</span>`
+                : `<span>${num(r.volts, 1)} V${o ? ", " + offsetWords(o.mean) : ""}</span>`);
+        else if (o) bits.push(`<span>usually ${offsetWords(o.mean)}</span>`);
+        if (has(r.amps)) bits.push(`<span>${num(r.amps, 3)} A</span>`);
+        if (has(r.pf)) bits.push(`<span>power factor ${num(r.pf, 2)}</span>`);
+        if (!bits.length) bits.push("<span>no other readings</span>");
+        if (has(r.todayKwh)) bits.push(`<span>${todayWords(r)}</span>`);
     }
-    const dot = !gone ? "on" : idle ? "idle" : (r.state === "stale" ? "stale" : "off");
-    return `<a class="mcard${cls}" href="meter.html?id=${r.id}"
-        aria-label="${esc(r.name)}, ${gone ? esc(r.why || r.state) : num(r.watts, 1) + " watts"}">
-      <div class="mc-head">
-        <div class="mc-name">${esc(r.name)}</div>
-        ${o ? `<span class="mc-off ${o.mean >= 0 ? "off-hi" : "off-lo"}">${signed(o.mean)}</span>` : ""}
-      </div>
-      <div class="mc-watts">${gone ? "&#8212;" : num(r.watts, 1)}<span class="u">W</span></div>
-      <div class="mc-line">${bits.join("") || "<span>no other readings</span>"}</div>
-      <div class="mc-foot">
-        <span class="mc-state" title="${gone ? esc(r.why || r.state) : "live"}"><span
-          class="dot ${dot}"></span>${gone ? esc(r.why || r.state) : "live"}</span>
-        ${gone ? "" : `<span class="mc-today">${
-            todayWords(r)}</span>`}
-      </div>
+    const why = String(r.why || r.state);
+    return `<a class="mcard${cls}" href="meter.html?id=${r.id}" data-id="${r.id}"
+        aria-label="${esc(r.name)}, ${gone ? esc(why) : num(r.watts, 1) + " watts"}">
+      <div class="mc-name">${esc(r.name)}</div>
+      <div class="mc-watts">${gone ? "&#8212;" : num(r.watts, 1) + '<span class="u">W</span>'}</div>
+      <div class="mc-line">${bits.join("")}</div>
+      ${gone ? `<div class="mc-state">${esc(why.charAt(0).toUpperCase() + why.slice(1))}</div>` : ""}
     </a>`;
 }
 
@@ -537,7 +360,7 @@ function todayWords(r) {
         + (back >= 0 && back <= 6 ? "" : (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(then.getFullYear()) : ""));
 }
 
-function renderMeters(rows, off, staleAfter) {
+function renderMeters(rows, off) {
     // Live first and heaviest first, because that is the order someone
     // scanning for "what is using the power" reads in. The ones that are not
     // answering go last rather than being sorted by a watts figure that is not
@@ -545,43 +368,38 @@ function renderMeters(rows, off, staleAfter) {
     const live = rows.filter(r => r.state === "live").sort((a, b) => b.watts - a.watts);
     const gone = rows.filter(r => r.state !== "live")
                      .sort((a, b) => a.name.localeCompare(b.name));
-    let html = `<section class="card">
-      <h2>Every meter <span class="pill">${rows.length}, tap one for the detail</span></h2>
-      <div class="mcards">${live.map(r => meterTile(r, off)).join("")}</div>`;
     // A meter disabled in Indigo is off on purpose, so it is not listed as one
     // that is not answering. The strip above counts the two apart as well.
-    const section = (heading, list) => !list.length ? "" :
-        `<div class="sec-label" style="margin:16px 0 8px">${heading}</div>
+    const section = (heading, list, more) => !list.length ? "" :
+        `<h2 class="sec-label">${heading} <span class="h2sub">${list.length}${more || ""}</span></h2>
           <div class="mcards">${list.map(r => meterTile(r, off)).join("")}</div>`;
-    html += section("Not answering", gone.filter(r => r.enabled !== false))
-          + section("Switched off in Indigo", gone.filter(r => r.enabled === false));
-    html += `<div class="note">A reading older than ${Math.round(staleAfter / 60)} minutes from a
-      meter that polls, or any reading from a plugin that is not running, is a last known value
-      rather than a measurement. A meter that reports only when something changes is judged on
-      whether it is answering, not on the clock.${sigenOn() ? ` The figure in the corner is how far
-      that meter normally sits from the reference.` : ""} Power factor marked <span class="sub">calc</span> is
-      worked out from watts against volts times amps; the rest is reported by the meter itself.
-      Watts are never calculated from volts and amps — on a switch-mode supply that overstates
-      the load by more than half.</div></section>`;
-    return html;
+    return section("Answering", live, live.length > 1 ? ", heaviest first. Press one for its detail." : ". Press it for its detail.")
+        + section("Not answering", gone.filter(r => r.enabled !== false))
+        + section("Switched off in Indigo", gone.filter(r => r.enabled === false));
+}
+
+function renderNotes(staleAfter) {
+    return `<section class="card"><h2>How to read these</h2>
+      <div class="note">A meter that sends its readings all the time counts as answering while its last one
+      is less than ${Math.round(staleAfter / 60)} minutes old. One that speaks only when something changes
+      counts while its plugin can reach it. Of any other, the figure is the last one it sent and not a
+      reading of now.</div>
+      ${sigenOn() ? `<div class="note">\u201c1 V high\u201d means the meter usually reads 1 V above the inverter.</div>` : ""}
+      <div class="note">Where a meter sends no power factor, it is worked out from its watts, volts and amps,
+      and the meter's own page says so. Watts are never worked out from volts and amps: with most
+      electronics that overstates the load by more than half.</div></section>`;
 }
 
 function render(d) {
     const rows = d.meters || [];
     const refName = (d.reference || {}).name;
-    // The voltage map and the per-meter offset table moved onto the individual
-    // meter's page (v3.9.0). They are context for ONE reading, and keeping them
-    // here pushed the thing this page is actually for — the meters themselves —
-    // below two full screens of analysis, which is how CliveS came to miss them.
+    // The meters come before any analysis of them: that is what the page is for.
     const on = sigenOn();
     paint((on ? renderTrust(d.offsets, refName) : "")
         + renderStrip(d)
-        + `<div class="sec-label">The meters</div>`
-        + renderMeters(rows, on ? d.offsets : null, d.staleAfterSeconds || 900)
-        + (on ? `<div class="sec-label">The house</div>` + renderUnmetered(d) : ""));
-    // No icon pass needed: I() inlines the SVG, and dashboards-icons.js keeps a
-    // MutationObserver on the body for any data-icon that arrives later. There
-    // is no DashIcons.render — a guarded call to one would be a silent no-op.
+        + renderMeters(rows, on ? d.offsets : null)
+        + (on ? renderUnmetered(d) : "")
+        + renderNotes(d.staleAfterSeconds || 900));
 }
 
 async function tick() {
@@ -599,15 +417,14 @@ async function tick() {
         // error card over good readings is worse than a stale timestamp.
         // Through paint() too, or _lastHtml goes stale and the next identical
         // healthy render is skipped as a no-op, leaving this card on screen.
-        if (el && !el.querySelector(".card")) {
-            paint(`<section class="card"><h2>Not reading</h2>
-                <div class="empty">${esc(e.message)}. Trying again shortly.</div></section>`);
+        if (el && !_lastGood) {
+            paint(`<section class="card"><h2>Nothing to show yet</h2>
+                <p class="muted">${esc(EnergyWords.whySentence(e))}</p></section>`);
         }
     }
 }
 DashUI.poll(tick, POLL_INTERVAL_MS);   // v3.28.0: pauses in a hidden tab, never stacks
 </script>
-<script src="dashboards-icons.js"></script>
 <script src="a11y.js"></script>
 <script src="standalone-nav.js"></script>
 </body>

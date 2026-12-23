@@ -68,7 +68,8 @@ function press(states, openLoop = [FIRE], mainLight = []) {
         DashAction: { note() {} },
     });
     // toggleLights sends through the room's one sender (lows batch [62]).
-    vm.runInContext("const SECTION_BUSY = new Set();\n" + extractFn(src, "sendToAll") + "\n"
+    ctx.window = ctx.window || {}; ctx.DashTile = { hold: (key, want, work) => work(), allShown: async () => {} };
+    vm.runInContext(extractFn(src, "sendToAll") + "\n"
         + extractFn(src, "toggleLights"), ctx);
     return vm.runInContext("toggleLights()", ctx).then(() => sent);
 }

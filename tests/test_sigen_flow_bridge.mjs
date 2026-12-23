@@ -180,6 +180,15 @@ const SLOTS = [
                               statistic_ids: [E.statPv], period: "hour", types: ["change"] }, [], DAILY);
     checkEq(wk[E.statPv].map(r => r.change).join(","), "5,6", "a week from the daily records, outside days left out");
 
+    // F-050: days with no battery record are written down as nought. A record
+    // as SigenEnergyManager sends it, its level going from 94.5% to 70.5%.
+    const levels = [[0, 0, 94.5, 70.5], [0, 0.02, 90, 60], [null, null, 80, 40], [0, 0, 50, 50], [0, 0, 52, 49], [0, 0, null, null], [9.3, 0, 97, 77.6], [12, 11, 100, 15]];
+    const recs = levels.map(([c, d, hi, lo], i) => ({ date: `2026-10-${10 + i}`, pv_kwh: 1, battery_charge_kwh: c, battery_discharge_kwh: d, peak_soc: hi, min_soc: lo }));
+    const told = T.statistics({ start_time: new Date(2026, 9, 10).toISOString(), end_time: new Date(2026, 9, 18).toISOString(), period: "day", types: ["change"], statistic_ids: [E.statPv, E.statCharge, E.statDischarge] }, [], recs);
+    const days = id => told[id].map(r => new Date(r.start).getDate() + (r.missed ? "!" : "") + " " + r.change).join(", ");
+    checkEq(days(E.statCharge), "10! 0, 11! 0, 12! 0, 13 0, 14 0, 15 0, 16 9.3, 17 12", "a day whose level moved with nothing written against it is marked, and no other");
+    checkEq(days(E.statDischarge), "10! 0, 11! 0.02, 12! 0, 13 0, 14 0, 15 0, 16 0, 17 11", "with what little it did record left as it was");
+    checkEq(days(E.statPv), "10 1, 11 1, 12 1, 13 1, 14 1, 15 1, 16 1, 17 1", "and the day's other figures are not");
     checkEq(Object.keys(T.statistics({ start_time: day.toISOString(), end_time: new Date(day.getTime() + 86400e3).toISOString(),
                                       statistic_ids: [E.pv], period: "5minute", types: ["mean"] }, figs, null)).length,
             0, "5-minute means refused, so the card asks by the hour");
@@ -213,6 +222,14 @@ const SLOTS = [
     const over = T.slotFigures([{ start: "2026-10-28 23:59:00", t: stamp(0, 29), import_kwh: 1 }]);
     checkEq(T.statistics({ ...span, types: ["change"], statistic_ids: [E.statImport] }, over, null)[E.statImport].length, 1,
             "a record belongs to the day its middle is in");
+    // F-039: what was not written down, as the Energy page finds it.
+    const holed = T.slotFigures([rec([6, 0], [6, 30]), rec([6, 30], [7, 0]), rec([7, 9], [7, 30]), rec([8, 30], [9, 0]), rec([11, 0], [11, 30])]);
+    checkEq(JSON.stringify(T.gapsIn(holed, day.getTime(), next.getTime())), JSON.stringify([{ after: stamp(7, 30), minutes: 60 }, { after: stamp(9, 0), minutes: 120 }]),
+            "a gap is more than ten minutes between one record and the next, and is named by the record before it");
+    checkEq(T.gapsIn(holed, next.getTime(), next.getTime() + 86400e3).length, 0, "a day has only its own");
+    checkEq(T.statistics({ ...span, period: "5minute", types: ["change"], statistic_ids: [E.statImport] }, holed, null).gaps.length, 2, "a day's figures come with them");
+    check(!("gaps" in T.statistics({ start_time: new Date(2026, 9, 1).toISOString(), end_time: next.toISOString(), period: "day", types: ["change"], statistic_ids: [E.statImport] }, [], [])),
+          "a longer time, answered by daily records, does not");
     // ── and the battery's own figures are used when both are sent ──
     const both = T.slotFigures([{ t: stamp(1, 0), pv_kwh: 0, import_kwh: 4, home_kwh: 0.5, export_kwh: 0,
                                   charge_kwh: 4.0, discharge_kwh: 0.5 }])[0];
@@ -243,15 +260,16 @@ const SLOTS = [
             Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [at])); } static now() { return at; } };
             ${cut("const zoneFormats", "// Instant of a wall-clock")}
             ${cut("const zoneDate", "return new Date(t);\n};") + "return new Date(t);\n};"}
+            ${cut("const sayTime", "const WEEKDAYS")}
             ({ _hass: { config }, _zone: undefined, _text(k, v) { out[k] = v; }, ${method} })._updateSunTimes();`, c);
         return out;
     };
     const times = d => ({ rise: sec(d, 8, 30, 5) * 1000, set: sec(d, 15, 41, 5) * 1000 });
     const today = show({ latitude: 54, longitude: -2, sun_times: times(29) });
-    check(/^Sunrise 0?8:30( AM)?\|Sunset (15:41|0?3:41 PM)$/.test([today.sunrise, today.sunset].join("|")), "today's times are written as given");
+    checkEq([today.sunrise, today.sunset].join("|"), "Sunrise 8:30am|Sunset 3:41pm", "today's times are written as given, as a person says them");
     const calc = show({ latitude: 54, longitude: -2 });
     checkEq(show({ latitude: 54, longitude: -2, sun_times: times(28) }).sunrise, calc.sunrise, "yesterday's times are not used");
-    check(/^Sunrise \d\d:\d\d( [AP]M)?$/.test(calc.sunrise) && calc.sunrise !== today.sunrise, "with none, the old calculation");
+    check(/^Sunrise \d{1,2}(:\d\d)?[ap]m$/.test(calc.sunrise) && calc.sunrise !== today.sunrise, "with none, the old calculation");
     checkEq(show({}).sunrise, "Sunrise —", "no location and no times: a dash");
 }
 

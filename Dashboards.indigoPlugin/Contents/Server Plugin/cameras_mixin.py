@@ -1787,10 +1787,14 @@ class CamerasMixin:
 
         Temp file in the SAME directory so os.replace stays on one filesystem
         and is therefore atomic; a reader sees the old file or the new one.
+
+        Dated now, not as in the bundle (3.109.0). The web server tells a
+        browser "nothing new" while its copy is as young as the file, so an
+        older version put back left every browser with a mixture of the two.
         """
         tmp = dst + ".tmp"
         try:
-            shutil.copy2(src, tmp)
+            shutil.copyfile(src, tmp)
             os.replace(tmp, dst)
         except BaseException:
             _discard(tmp)                # never leave a partial copy in /public
@@ -1858,14 +1862,17 @@ class CamerasMixin:
     @classmethod
     def _guest_scrub(cls, obj):
         """Strip plugin props (and the other free-text fields) from a v2 API
-        payload before it is relayed to a guest-token holder. Works on a
-        single object, a list of them, or the {"objects": [...]} envelope,
+        payload before it is relayed to a guest-token holder, and any reading
+        named as a key, a password or a pairing code: a weather station and a
+        HomeKit bridge keep theirs among their states, not their props. Works
+        on a single object, a list of them, or the {"objects": [...]} envelope,
         and leaves anything else alone."""
         if isinstance(obj, list):
             return [cls._guest_scrub(o) for o in obj]
         if isinstance(obj, dict):
             return {k: (cls._guest_scrub(v) if isinstance(v, (list, dict)) else v)
-                    for k, v in obj.items() if k not in cls._GUEST_DROP_KEYS}
+                    for k, v in obj.items()
+                    if k not in cls._GUEST_DROP_KEYS and not cls._mains_is_secret(k)}
         return obj
 
     @staticmethod

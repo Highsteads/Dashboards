@@ -7,9 +7,9 @@
 #              and "No confirmation" notes to keys no element carried, and the
 #              Active page never loaded the script, so every one of those
 #              failure messages vanished. This cross-checks every page.
-# Author:      CliveS & Claude Opus 5.5
-# Date:        23-09-2026
-# Version:     1.1 (v3.37.0: notes and keys in dashboards-controls.js count for every page that loads it)
+# Author:      CliveS & Claude Opus 5.6
+# Date:        23-09-2026, 22-12-2026
+# Version:     1.2 (3.109.0: a press names its key once and says what became of it under that key)
 import re
 from pathlib import Path
 
@@ -17,7 +17,9 @@ import pytest
 
 PAGES = Path(__file__).resolve().parents[1] / "Dashboards.indigoPlugin/Contents/Resources/static/pages"
 
-NOTE_RE = re.compile(r"""DashAction\.note\(\s*["']([a-z]+):""")
+# The key a note or a press is given: note('device:' + id), run({ key: "device:" + id }),
+# key = opts.key || ('device:' + id). Not the attribute itself, which KEY_RE reads.
+NOTE_RE = re.compile(r"""(?:DashAction\.note\(|\bsay(?:Failed)?\(|(?<![\w-])\w*[kK]ey\s*[:=][^"'\n;,]*)\s*["']([a-z]+):["']""")
 KEY_RE  = re.compile(r"""data-dsh-act-key=["']([a-z]+):""")
 
 
@@ -38,7 +40,8 @@ def _pages_with_notes():
 
 
 def test_some_pages_send_notes():
-    assert len(_pages_with_notes()) >= 2, _pages_with_notes()
+    assert {"active.html", "index.html", "room.html"} <= set(_pages_with_notes()), _pages_with_notes()
+    assert {"device", "group"} <= set(NOTE_RE.findall(_source("index.html")))
 
 
 @pytest.mark.parametrize("page", _pages_with_notes())

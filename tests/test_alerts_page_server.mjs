@@ -89,6 +89,7 @@ async function page({ server, store, secure = true, Api = null }) {
     ctx.DashUI = {
         esc: s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])),
         poll: (fn) => { fn(); return { stop() {}, run: fn }; },
+        liveness: () => ({ mark: () => { ctx.marks = (ctx.marks || 0) + 1; } }),
         message: async (name, body, opts) => { calls.push({ name, body }); return server(name, body, opts); },
     };
     vm.createContext(ctx);
@@ -121,11 +122,11 @@ check("the page script was found", !!PAGE);
     check("email's too", p.els["email-state"].textContent === "Email: ready");
     check("a rule row per rule", p.els.rules.children.length === 2);
     check("a deleted target says so", p.els.rules.children[1].innerHTML.includes("deleted in Indigo")
-          && p.els.rules.children[1].children.some(c => c.textContent === "target gone"));
+          && p.els.rules.children[1].children.some(c => c.textContent === "Nothing to watch"));
     check("each rule has a tick per channel", /data-ch="pushover"[^>]*>[\s\S]*data-ch="email" checked[\s\S]*data-ch="browser" checked/.test(p.els.rules.children[0].innerHTML),
           p.els.rules.children[0].innerHTML);
     check("the recent firings are the plugin's", p.els.log.children.length === 1
-          && p.els.log.children[0].children.some(c => c.textContent === "email sent · browser"));
+          && p.els.log.children[0].children.some(c => c.textContent === "Email sent · browser"));
     check("the Add row starts with the plugin's default channels",
           !p.els["add-pushover"].checked && p.els["add-email"].checked && p.els["add-browser"].checked);
     check("nothing to move: the offer is hidden", p.els["migrate-card"].hidden === true);
@@ -275,7 +276,7 @@ function sorted(o) {
     const row = p.els.rules.children[0].innerHTML;
     check("the rule list says what the rule waits for",
           row.includes("goes above -12 (temperature) · for 10 minutes · only between 10pm and 7am · high priority · sound: siren"), row);
-    check("and what it has seen", row.includes("true since") && row.includes("if it holds"), row);
+    check("and what it has seen", row.includes("True since") && row.includes("if it holds"), row);
     check("the sound choices come from the plugin", p.els.sound.innerHTML.includes('value="siren"'));
     check("nothing saved just for painting", saves.length === 0);
 
@@ -319,7 +320,7 @@ check("and Save sends it as linkBase",
       /id="link-msg" role="status"/.test(HTML));
 check("the recent list offers the recording for an alert that has one",
       /const watch = DashAlerts\.recordingPath && DashAlerts\.recordingPath\(f\.link\);/.test(HTML) &&
-      /a\.textContent = "Watch the recording";/.test(HTML));
+      /add\("a", "watch", "Watch the recording"\);\s*a\.href = watch;/.test(HTML));
 
 // ── the review of 16-12-2026 ──
 // A <select> as a browser has it: new options put its value back to the first.

@@ -120,12 +120,12 @@ console.log("\nNights view: a file the watch has stopped writing");
     const A = ctx.TimelineViews._t.presenceAge;
     checkEq("built half a minute ago: live", A({ ageSeconds: 27, generatedLocal: "2026-11-26 07:49:50" }).old, false);
     const old = A({ ageSeconds: 3 * 86400, generatedLocal: "2026-11-22 21:40:10" });
-    check("built on Sunday evening: says so, with the day", old.old && /^Last built Sunday 22 November at 21:40; the presence watch has stopped$/.test(old.words), old.words);
+    check("built on Sunday evening: says so, with the day", old.old && /^Last built Sunday 22 November at 9:40pm; the presence watch has stopped$/.test(old.words), old.words);
     checkEq("a reply with no age (an older plugin) is taken as live", A({ generatedLocal: "2026-11-22 21:40:10" }).old, false);
     const src = read("timeline-views.js");
     check("no now-line is drawn over an old file", /if \(STALE\) return "";/.test(src));
     check("the night is named by its date, not 'Tonight'", /\$\("\.n-dlabel"\)\.textContent = STALE\s*\? new Date\(selDate \+ "T00:00:00"\)/.test(src));
-    check("and the header says when it was built", /setStatus\(STALE \? age\.words : "Updated "/.test(src));
+    check("and the header says when it was built", /setStatus\(STALE \? age\.words : "", STALE \? null : READ\);/.test(src));
 }
 
 done();

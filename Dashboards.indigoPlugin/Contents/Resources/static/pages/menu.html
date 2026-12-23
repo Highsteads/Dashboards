@@ -5,151 +5,144 @@
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-    <meta name="indigo-page-name" content="Dashboards">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta name="indigo-page-name" content="Every page">
     <meta name="indigo-page-icon" content="house.fill">
-    <meta name="indigo-page-description" content="Home dashboards hub">
+    <meta name="indigo-page-description" content="Every page, and this screen's own settings">
     
     <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#5856d6">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
     <link rel="apple-touch-icon" sizes="167x167" href="/public/dashboards/apple-touch-icon-167.png">
     <link rel="apple-touch-icon" sizes="152x152" href="/public/dashboards/apple-touch-icon-152.png">
     <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
-    <title>Menu</title>
-    <link rel="stylesheet" href="dashboards-theme.css">
-    <link rel="stylesheet" href="dashboards-tiles.css">
-    <style>
-        body { font-family: var(--font-ui); background: var(--bg); color: var(--text);
-               padding: max(80px, calc(72px + env(safe-area-inset-top))) 0
-                        max(32px, env(safe-area-inset-bottom)); margin: 0; }
-        .container { padding: 0 max(16px, env(safe-area-inset-right))
-                              0 max(16px, env(safe-area-inset-left)); }
-        .menu-empty { max-width: 900px; margin: 0 auto; color: var(--text-secondary); }
-        .menu-sec { max-width: 900px; margin: 0 auto 18px; }
-        .menu-sec-title { font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
-                          color: var(--text-secondary); margin: 0 2px 8px; }
-    </style>
-<link rel="stylesheet" href="dashboard-refresh.css">
+    <title>Every page · Dashboards</title>
+<link rel="stylesheet" href="dashboards-theme.css">
+<link rel="stylesheet" href="dashboards-blocks.css">
+<style>
+    /* The head above already leaves the gap a page with no head needs. */
+    body.menu-page > .d-page { padding-top: 0; }
+    .menu-page h1:focus { outline: none; }        /* given the focus when the view changes; not a control */
+    /* The chevron is the back arrow turned round. */
+    .d-door .go .dsh-icon { transform: rotate(180deg); }
+
+    /* Every page: doors of one width, five across, and the short sections share
+       a row. --k is how many doors across a section takes. */
+    #grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px 12px; }
+    #grid .menu-sec { --k: 5; grid-column: span var(--k); }
+    #grid .d-doors { grid-template-columns: repeat(var(--k), minmax(0, 1fr)); }
+    #grid .menu-sec .d-doors { flex: 1; }
+    #grid > .d-doors { --k: 5; grid-column: 1 / -1; }
+    #grid .n1 { --k: 1; }  #grid .n2 { --k: 2; }  #grid .n3 { --k: 3; }  #grid .n4 { --k: 4; }
+    @media (max-width: 1099px) {
+        #grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        #grid > .d-doors, #grid .menu-sec:not(.n1, .n2) { --k: 3; }
+    }
+    @media (max-width: 699px) {
+        #grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 8px; }
+        #grid > .d-doors, #grid .menu-sec:not(.n1) { --k: 2; }
+    }
+    .menu-note { grid-column: 1 / -1; color: var(--text-2); }
+    .menu-note .d-link { text-decoration: underline; }
+    .menu-note .d-btn { color: var(--text); }
+
+    /* This screen: the words at the left, the choice at the right on the same
+       line. The lists under a choice take the whole row on a phone. */
+    #this-screen .d-row { flex-wrap: wrap; align-items: baseline; gap: 8px 14px; min-height: 0; padding-top: 12px; padding-bottom: 12px; }
+    #this-screen .d-row > .d-txt { flex: 1 1 130px; }
+    #this-screen .d-row > :last-child:not(.d-txt) { margin-left: auto; min-width: 0; max-width: 100%; }
+    #this-screen .panel-controls { align-items: stretch; }
+    #this-screen .panel-controls > .d-choice { align-self: flex-end; margin-left: auto; }
+    #this-screen .panel-note:empty { display: none; }
+    #this-screen .panel-controls > select { height: 36px; min-height: 0; }      /* a height: Safari takes no min-height on a list */
+    #device-row .nav-btn { border-color: var(--edge); color: var(--text); }     /* as Reset connection under it */
+    @media (max-width: 699px), (pointer: coarse) {
+        #this-screen .panel-controls > select { height: 44px; font-size: var(--t-title); }     /* under 16 px an iPhone zooms in */
+    }
+    @media (max-width: 699px) {
+        #this-screen .panel-controls { display: contents; }
+        #this-screen .panel-controls > select, #this-screen .panel-note { flex: 1 1 100%; min-width: 0; max-width: 100%; text-align: left; }
+    }
+    @media (max-width: 359px) {
+        #this-screen .panel-controls > select { font-size: var(--t-body); }
+        .menu-page .d-door { column-gap: 4px; padding: 12px; }          /* "Automation" on one line */
+    }
+</style>
 <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
-<body class="menu-page">
-    <header class="topbar">
-        <div class="hdr-left">
-            <a class="nav-btn" href="index.html">&larr; Home</a>
-        </div>
-        <div class="hdr-center">
-            <h1 id="menu-title">Menu</h1>
-            <span class="topbar-status" id="menu-sub">Every page</span>
-        </div>
-        <div class="hdr-right">
-            <a class="nav-btn" id="menu-switch" href="menu.html?g=rooms">Rooms &rarr;</a>
-        </div>
-    </header>
-    <div class="container">
-        <main class="grid" id="grid"></main>
+<body class="menu-page dn-narrow">
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
+<header class="topbar">
+    <div class="hdr-left"></div>
+    <div class="hdr-center">
+        <h1 id="menu-title">Every page</h1>
+        <span class="topbar-status" id="menu-sub"></span>
     </div>
-    <div class="look-row" id="look-row" hidden><span id="look-label">Look on this device</span></div>
-    <div class="look-row panel-row" id="panel-row" hidden><span id="panel-label">Wall panel on this device</span></div>
+    <div class="hdr-right"></div>
+</header>
+<main class="d-page">
+    <div class="d-wrap" id="page">
+        <div id="grid" hidden></div>
+        <section id="screen-view" aria-labelledby="menu-title" hidden>
+            <ul class="d-list d-card" id="this-screen">
+                <li class="d-row" id="look-row" hidden><span class="d-txt" id="look-label">Look on this device</span></li>
+                <li class="d-row" id="panel-row" hidden><span class="d-txt" id="panel-label">Wall panel on this device</span></li>
+                <li class="d-row" id="home-row" hidden><label class="d-txt" for="home-choice" id="home-label">Open this device on</label></li>
+                <li class="d-row" id="stills-row" hidden><span class="d-txt"><span id="stills-label">Pictures instead of live video on this device</span><span class="d-s d-dim">On Home and Cameras. Still pictures use far less data.</span></span></li>
+                <li class="d-row" id="device-row" hidden><span class="d-txt" id="device-label">Whose device is this?</span></li>
+                <li class="d-row"><span class="d-txt">Sign-in on this device<span class="d-s d-dim">Forgets the server details this browser holds.</span></span>
+                    <button type="button" class="d-btn" id="reset-connection">Reset connection</button></li>
+                <li class="d-row" id="version-row" hidden><span class="d-txt">Dashboards version</span><span class="d-end d-dim" id="version"></span></li>
+            </ul>
+            <p class="d-s d-dim">Everything here is kept by this browser alone. Each phone, tablet and computer has its own.</p>
+        </section>
+    </div>
+</main>
 
-    <div class="look-row home-row" id="home-row" hidden><label for="home-choice" id="home-label">Open this device on</label></div>
-    <div class="look-row device-row" id="device-row" hidden><span id="device-label">Whose device is this?</span></div>
-
-    <script src="config.js"></script>
-    <script src="dashboards-auth.js"></script>
-    <script src="dashboards-ui.js"></script>
-    <script src="dashboards-home.js"></script>
-    <script src="dashboards-icons.js"></script>
-    <script src="a11y.js"></script>
-    <script>
-    /* Section menus (v2.88.0). House, Rooms and Tools used to sit open on the
-       hub as three stacked walls of tiles. They are navigation, not status, so
-       they now live here behind one tile each and the hub keeps only what it is
-       actually for: the greeting, the favourites and Energy · Now.
-
-       No API key and no device poll — every tile is a link. That is the point:
-       this page costs one small request whether you are at home or on 5G. */
+<script src="dashboards-auth.js"></script>
+<script src="dashboards-ui.js"></script>
+<script src="dashboards-home.js"></script>
+<script src="a11y.js"></script>
+<script>
+    /* Three views of one page, none with a key or a device poll:
+         menu.html           Every page: each section and its pages, then the
+                             user's own links. The list is dashboards-nav.js.
+         menu.html?g=rooms   Every room.
+         menu.html#screen    This screen: what this browser keeps for itself. */
     "use strict";
 
-    /* v3.33.0: the menu asks the questions people come with, on one page,
-       instead of two catch-all walls ("House" and "Tools") of ten tiles each.
-       Each tile: [href, title, description, card class, icon, needs]. A tile
-       whose `needs` is unmet is dropped (see tileHidden). */
-    const SECTIONS = [
-        { key: "now", title: "Right now", tiles: [
-            ["active.html",   "Active",   "What is on",                        "active",   "bolt"],
-            ["floorplan.html", "Floor plan", "Every room at a glance",         "",         "house"],
-            ["nightcheck.html", "Night check", "Is the house shut?",             "",         "lock"],
-            ["scenes.html",   "Scenes",   "Run an action group",               "scenes",   "scenes"],
-            ["heating.html",  "Heating",  "Zones, schedules, boost",           "heating",  "thermo"],
-            ["cameras.html",  "Cameras",  "Every camera, live",                "cameras",  "camera"],
-            ["recordings.html", "Recordings", "Play back what the cameras recorded", "cameras", "camera", "recordings"],
-            ["ecowitt.html",  "Weather",  "The weather station",               "",         "cloudsun"],
-            ["levoit.html",   "Air",      "Purifier, air quality, filter",     "",         "purifier", "levoit"],
-        ]},
-        { key: "energy", title: "Energy", tiles: [
-            ["energy.html",   "Energy",   "Solar, battery, grid", "energy", "bolt", "sigen"],
-            ["cost.html",     "Cost",     "Bills, export, savings",      "cost",     "money", "sigen"],
-            ["savings.html",  "Savings",  "What the solar and battery have saved", "cost", "money", "sigen"],
-            ["plugs.html",    "Plugs",    "What each plug costs a day",        "",         "plug"],
-            ["flow.html",     "Flow",     "The house, live, like the Sigenergy app", "energy", "bolt", "sigen"],
-            ["plan.html",     "Battery plan", "What the battery will do next",  "energy",   "bolt", "sigen"],
-        ]},
-        { key: "history", title: "What happened", tiles: [
-            ["timeline.html", "Timeline", "Replay a day, nights, charts, diary", "",       "clock"],
-        ]},
-        { key: "wrong", title: "Is anything wrong?", tiles: [
-            ["system-health.html", "System", "Server, plugins, devices, automation", "system", "system"],
-            ["alerts.html",   "Alerts",   "Errors in the log",                 "",         "bell"],
-            ["wifi.html",     "WiFi",     "Access points \u00b7 health",       "wifi",     "wifi"],
-            ["mains.html",    "Mains",    "Every 240 V meter and its trust",   "energy",   "bolt", "", "Every 240 V meter"],
-        ]},
-        { key: "setup", title: "Setup", tiles: [
-            ["automation.html", "Automation", "Variables, schedules, triggers", "",       "clipboard"],
-            ["settings.html", "Settings", "Cameras, favourites, rooms",        "settings", "gear"],
-        ]},
-    ];
-
-    /* Room names must map to an icon that exists in dashboards-icons.js, or the
-       tile wears an empty square. Same map the hub used. */
-    const ROOM_ICONS = [
-        [/bed/i, "bed"], [/kitchen/i, "kitchen"], [/dining/i, "dining"],
-        [/bath|en ?suite|shower|wc|toilet/i, "bath"], [/garage/i, "garage"],
-        [/hall|landing|stair/i, "hall"], [/conservatory/i, "conservatory"],
-        [/garden|patio|yard/i, "plant"], [/drive/i, "car"],
-        [/living|lounge|sitting|snug/i, "lounge"], [/utility|laundry/i, "laundry"],
-        [/office|study/i, "clipboard"],
-    ];
-    const roomIcon = n => (ROOM_ICONS.find(([re]) => re.test(n)) || [null, "house"])[1];
-
     const esc = s => DashUI.esc(s);   // v3.25.0: one shared escape
+    const icon = n => (window.DashIcons && DashIcons.has(n)) ? DashIcons.svg(n) : "";
 
     // "1 light", "3 lights": the room tiles said "1 lights".
     function countWords(n, one) { return n + " " + one + (n === 1 ? "" : "s"); }
-    function tile(href, title, desc, cls, icon) {
-        const ic = (window.DashIcons && DashIcons.has(icon)) ? DashIcons.svg(icon) : "";
-        return `<a class="card ${cls ? "card-" + cls : ""}" href="${esc(href)}">
-            <div class="card-icon">${ic}</div>
-            <div class="card-title">${esc(title)}</div>
-            <div class="card-desc">${desc}</div>
-        </a>`;
+    // One row or door to another page: its name and what it is for.
+    function door(href, title, desc, extra) {
+        return `<a class="d-card d-door" href="${esc(href)}"${extra || ""}>
+            <span class="d-b">${esc(title)}</span><span class="go">${icon("back")}</span>
+            <span class="d-s d-dim">${desc}</span></a>`;
+    }
+    // A section takes as many doors' width as it has doors, up to five.
+    function group(key, title, doors) {
+        return `<section class="menu-sec n${Math.min(doors.length, 5)}" aria-labelledby="sec-${key}">
+            <h2 id="sec-${key}">${esc(title)}</h2>
+            <div class="d-doors">${doors.join("")}</div></section>`;
     }
 
-    /* Custom links live with Tools — they are the same kind of thing, and the
-       hub no longer has a tile wall to put them in. */
-    function customLinkTiles() {
+    /* The user's own links: only http(s) or a path on this server. */
+    function customLinks() {
         const links = (window.INDIGO_CONFIG || {}).customLinks || [];
         return links.filter(l => l && l.title && l.url)
-            // Scheme guard, same as the hub's: only http(s) or a same-origin path.
             .filter(l => /^https?:\/\//i.test(String(l.url)) || String(l.url).startsWith("/"))
-            .map(l => `<a class="card card-link" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">
-                <div class="card-icon">${window.DashIcons ? (DashIcons.has(l.icon) ? DashIcons.svg(l.icon) : DashIcons.svg("link")) : ""}</div>
-                <div class="card-title">${esc(l.title)}</div>
-                <div class="card-desc">External</div></a>`).join("");
+            .map(l => door(l.url, l.title, esc(l.desc || "Opens in a new tab"), ` target="_blank" rel="noopener noreferrer"`));
     }
 
     // Living Room first, then the rest alphabetically (v2.97.0) — it is
@@ -161,58 +154,39 @@
 
     async function roomTiles() {
         let rooms = {};
-        let failed = "";            // a read that failed is not "no rooms"
+        let failed = false;         // a read that failed is not "no rooms"
         try {
-            const r = await fetch("rooms.json?t=" + Date.now(), { cache: "no-store" });
+            const r = await fetch("rooms.json?t=" + Date.now(), { cache: "no-store", signal: DashUI.giveUp(8000) });
             if (r.ok) rooms = (await r.json()).rooms || {};
-            else failed = "the server answered " + r.status;
-        } catch (e) { failed = (e && e.message) || "no answer"; }
+            else failed = true;
+        } catch (e) { failed = true; }
         const names = Object.keys(rooms).sort(roomOrder);
         if (!names.length) {
             return failed
-                ? `<div class="menu-empty">Could not load the room list (${failed}). Reload the page to try again.</div>`
-                : `<div class="menu-empty">No rooms found — check your Indigo device folders.</div>`;
+                ? `<p class="menu-note" role="status">The list of rooms did not arrive.</p><p class="menu-note"><button type="button" class="d-btn" id="rooms-again">Try again</button></p>`
+                : `<p class="menu-note">No rooms yet. Choose the folders that are rooms in <a class="d-link" href="settings.html">Settings</a>, under Rooms.</p>`;
         }
         return names.map(n => {
             const s = rooms[n] || {};
             const bits = [];
             if ((s.lights || []).length)  bits.push(countWords((s.lights).length, "light"));
             if ((s.motion || []).length)  bits.push("motion");
-            if ((s.windows || []).length) bits.push(countWords((s.windows).length, "window"));
-            return tile("room.html?room=" + encodeURIComponent(n), n,
-                        esc(bits.join(" \u00b7 ") || "\u2014"), "room", roomIcon(n));
+            // The plugin's list holds doors too, and does not say which is which.
+            const w = (s.windows || []).length;
+            if (w) bits.push(w === 1 ? "1 window or door" : w + " windows and doors");
+            const rest = ["radiators", "sensors", "cameras", "plugs", "extras", "appliances", "tv"].reduce((n, k) => n + (s[k] || []).length, 0);
+            const words = bits.join(" \u00b7 ") || (rest ? countWords(rest, "device") : "Nothing in it yet");
+            return door("room.html?room=" + encodeURIComponent(n), n,
+                        esc(words.charAt(0).toUpperCase() + words.slice(1)));
         }).join("");
     }
 
-    /* A tile for a page that needs something optional is dropped when config.js
-       says it is absent: SigenEnergyManager for Energy and Cost (v3.13.0). Since
-       3.48.2 nothing says why; a section left with no tiles is dropped whole.
-       Several needs join with "+". 3.63.0: "levoit", the Levoit Purifier
-       plugin, for the Air page. */
-    function tileHidden(t, cfgM) {
-        cfgM = cfgM || {};
-        return String(t[5] || "").split("+").filter(Boolean).some(need =>
-            (need === "sigen" && cfgM.sigenAvailable === false) ||
-            (need === "levoit" && cfgM.levoitAvailable === false) ||
-            // 3.93.0: shown only once the plugin has a Synology login.
-            (need === "recordings" && cfgM.recordings !== true));
-    }
-
-    /* A tile's seventh element (3.48.4) is its description without
-       SigenEnergyManager: Mains stays, but its trust figures need the inverter. */
-    function tileArgs(t, cfgM) {
-        const a = t.slice(0, 5);
-        if (t[6] && (cfgM || {}).sigenAvailable === false) a[2] = t[6];
-        return a;
-    }
-
-    function sectionHtml(sec, cfgM) {
-        const tiles = sec.tiles.filter(t => !tileHidden(t, cfgM)).map(t => tile(...tileArgs(t, cfgM))).join("")
-                    + (sec.key === "setup" ? customLinkTiles() : "");
-        if (!tiles) return "";
-        return `<section class="menu-sec" aria-labelledby="sec-${sec.key}">
-            <h2 class="menu-sec-title" id="sec-${sec.key}">${esc(sec.title)}</h2>
-            <div class="grid">${tiles}</div></section>`;
+    /* Every section and its pages, as this install has them. */
+    function sectionsHtml() {
+        const own = customLinks();
+        return DashNav.sections().map(s => group(s.key, s.name,
+                s.pages.map(p => door(p.href, p.name, esc(p.purpose))))).join("")
+            + (own.length ? group("links", "Your links", own) : "");
     }
 
     // v3.75.0: the look, current or glass, for this browser only.
@@ -230,6 +204,7 @@
         const row = document.getElementById("panel-row");
         if (!row || !window.DashUI || !DashUI.panelControls) return;
         const box = DashUI.panelControls();
+        box.setAttribute("role", "group");
         box.setAttribute("aria-labelledby", "panel-label");
         row.appendChild(box);
         row.hidden = false;
@@ -252,25 +227,25 @@
         box.appendChild(sel);
         box.appendChild(note);
         row.appendChild(box);
-        const cfgM = window.INDIGO_CONFIG || {};
         const opt = (value, words) => { const o = document.createElement("option"); o.value = value; o.textContent = words; return o; };
         const names = { "": "The usual Home page" };
         sel.appendChild(opt("", names[""]));
-        SECTIONS.forEach(sec => {
-            // A page this server does not offer is named, should it be the choice.
-            sec.tiles.forEach(t => { if (tileHidden(t, cfgM)) names[t[0]] = t[1] + " (not offered here)"; });
-            const tiles = sec.tiles.filter(t => !tileHidden(t, cfgM) && DashHome.valid(t[0]));
-            if (!tiles.length) return;
+        // Every page by name, so one this server does not offer is still named.
+        DashNav.SECTIONS.forEach(s => s.pages.forEach(p => { names[p.href] = (p.alone || p.name) + " (not offered here)"; }));
+        DashNav.sections().forEach(sec => {
+            const list = sec.pages.filter(p => DashHome.valid(p.href) && p.href !== "index.html");
+            sec.pages.forEach(p => { names[p.href] = p.alone; });
+            if (!list.length) return;
             const g = document.createElement("optgroup");
-            g.label = sec.title;
-            tiles.forEach(t => { names[t[0]] = t[1]; g.appendChild(opt(t[0], t[1])); });
+            g.label = sec.name;
+            list.forEach(p => g.appendChild(opt(p.href, p.alone)));
             sel.appendChild(g);
         });
         const roomsGroup = document.createElement("optgroup");
         roomsGroup.label = "Rooms";
         let roomsRead = false;
         try {
-            const r = await fetch("rooms.json?t=" + Date.now(), { cache: "no-store" });
+            const r = await fetch("rooms.json?t=" + Date.now(), { cache: "no-store", signal: DashUI.giveUp(8000) });
             if (r.ok) {
                 const rooms = (await r.json()).rooms || {};
                 Object.keys(rooms).sort(roomOrder).forEach(n => {
@@ -302,7 +277,7 @@
                 note.textContent = "Opening the dashboards on this device shows the usual Home page.";
             } else {
                 note.textContent = "Opening the dashboards on this device shows " + names[h]
-                    + ". Home in the top bar still opens the usual Home page."
+                    + ". Home in the list of pages still opens the usual Home page."
                     + (panelOn ? " Left alone, the wall panel goes back to " + names[h] + "." : "");
             }
             if (!roomsRead) note.textContent += " The rooms could not be read just now.";
@@ -318,6 +293,39 @@
         row.hidden = false;
     })();
 
+    /* Still pictures instead of live video, for this browser only. Home's
+       camera strip and the Cameras page read the same choice
+       (dash_cam_stills), and Home offers the same switch under its pictures.
+       Only where there are cameras, and a browser that could play them live. */
+    (() => {
+        const row = document.getElementById("stills-row");
+        if (!row || !("RTCPeerConnection" in window) || !DashNav.sections().some(s => s.key === "cameras")) return;
+        const KEY = "dash_cam_stills";
+        const sw = document.createElement("div");
+        sw.className = "look-switch d-choice";
+        sw.setAttribute("role", "group");
+        sw.setAttribute("aria-labelledby", "stills-label");
+        const stills = () => { try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; } };
+        const paint = () => sw.querySelectorAll("button").forEach(b =>
+            b.setAttribute("aria-pressed", String((b.textContent === "On") === stills())));
+        for (const words of ["Off", "On"]) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.textContent = words;
+            b.addEventListener("click", () => {
+                try {
+                    if (words === "On") localStorage.setItem(KEY, "1");
+                    else localStorage.removeItem(KEY);
+                } catch (e) { /* a browser that keeps nothing: the switch stays as it is */ }
+                paint();
+            });
+            sw.appendChild(b);
+        }
+        paint();
+        row.appendChild(sw);
+        row.hidden = false;
+    })();
+
     // 3.100.0: the name this browser gives with its commands. Only where the
     // settings hold some names to choose from.
     (() => {
@@ -330,26 +338,46 @@
         row.hidden = false;
     })();
 
-    (async () => {
-        // ?g=rooms is the rooms list. Anything else, including the old
-        // ?g=house and ?g=tools bookmarks, is the one menu.
-        const g = new URLSearchParams(location.search).get("g");
+    document.getElementById("reset-connection").addEventListener("click", () => resetConfig());      // dashboards-auth.js: asks first
+    if (window.DASHBOARDS_BUILD) {
+        document.getElementById("version").textContent = window.DASHBOARDS_BUILD;
+        document.getElementById("version-row").hidden = false;
+    }
+
+    /* ?g=rooms is the rooms list and #screen this browser's own page. Anything
+       else, including the old ?g=house and ?g=tools bookmarks, is every page. */
+    function view() {
+        if (new URLSearchParams(location.search).get("g") === "rooms") return "rooms";
+        return location.hash === "#screen" ? "screen" : "pages";
+    }
+    const TITLES = { pages: "Every page", rooms: "Every room", screen: "This screen" };
+    async function drawRooms(press) {
         const main = document.getElementById("grid");
-        if (g === "rooms") {
-            document.getElementById("menu-title").textContent = document.title = "Rooms";
-            document.getElementById("menu-sub").textContent = "Every room";
-            const sw = document.getElementById("menu-switch");
-            sw.href = "menu.html"; sw.innerHTML = "Menu &rarr;";
-            main.classList.add("grid");
-            // 3.81.0: the floor plan leads the rooms, as the whole-house view.
-            main.innerHTML = tile("floorplan.html", "Floor plan", "Every room at a glance", "room", "house") + await roomTiles();
-        } else {
-            document.getElementById("menu-title").textContent = document.title = "Menu";
-            main.classList.remove("grid");
-            const cfgM = window.INDIGO_CONFIG || {};
-            main.innerHTML = SECTIONS.map(sec => sectionHtml(sec, cfgM)).join("");
-        }
-    })();
-    </script>
+        // 3.81.0: the floor plan leads the rooms, as the whole-house view.
+        const plan = DashNav.pages().some(p => p.href === "floorplan.html") ? door("floorplan.html", "Floor plan", "Every room at a glance") : "";
+        main.innerHTML = `<div class="d-doors">${plan}</div>`;
+        main.innerHTML = `<div class="d-doors">${plan}${await roomTiles()}</div>`;
+        const again = document.getElementById("rooms-again");
+        again?.addEventListener("click", drawRooms);
+        if (press) (again || main.querySelector("a")).focus();      // the button pressed has gone
+    }
+    function show(moved) {
+        const v = view(), title = document.getElementById("menu-title");
+        title.textContent = TITLES[v];
+        document.title = TITLES[v] + " \u00b7 Dashboards";
+        document.getElementById("grid").hidden = v === "screen";
+        document.getElementById("screen-view").hidden = v !== "screen";     // not named as the address is: Safari would scroll to it and hide the title
+        if (v === "rooms") drawRooms();
+        else if (v === "pages") document.getElementById("grid").innerHTML = sectionsHtml();
+        if (!moved) return;
+        // The address changed under the same page: start it from the top, for
+        // the eye and for a screen reader alike.
+        window.scrollTo(0, 0);
+        title.tabIndex = -1;
+        title.focus({ preventScroll: true });
+    }
+    show(false);
+    window.addEventListener("hashchange", () => show(true));
+</script>
 </body>
 </html>

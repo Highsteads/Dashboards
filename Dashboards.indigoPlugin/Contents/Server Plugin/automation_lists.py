@@ -28,8 +28,8 @@ _MONTHS = ["January", "February", "March", "April", "May", "June", "July",
 
 
 def _real_time(t):
-    """Indigo reads an unset time as datetime(1, 1, 1), not None (Woad copies
-    it, measured): treat any year-1 value as no time at all."""
+    """Indigo reads an unset time as datetime(1, 1, 1), not None
+    (measured): treat any year-1 value as no time at all."""
     return t if isinstance(t, datetime) and t.year > 1 else None
 
 
@@ -252,7 +252,7 @@ def trigger_when(tr, namer):
     """When a trigger fires, in words."""
     kind = type(tr).__name__
     if kind == "DeviceStateChangeTrigger":
-        # The documents allow an indigo.kStateSelector here; Woad gives the name.
+        # The documents allow an indigo.kStateSelector here; a server may give the name.
         raw = _enum_name(getattr(tr, "stateSelector", "")) or "state"
         on_off = raw.lower() in ("onoffstate", "onstate")
         # Said in words ("battery level", not "batteryLevel"), and an indexed

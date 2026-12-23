@@ -26,6 +26,7 @@ function el(id) {
            classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c),
                         toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)),
                         contains: (c) => classes.has(c) },
+           setAttribute() {}, removeAttribute() {},
            querySelectorAll: () => [], querySelector: () => null, addEventListener() {} };
 }
 
@@ -55,6 +56,7 @@ function page() {
   };
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(PAGES, "energy-calc.js"), "utf8"), ctx);
+  vm.runInContext(fs.readFileSync(path.join(PAGES, "energy-words.js"), "utf8"), ctx);
   const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1])
     .find((s) => s.includes("function billCol("));
   vm.runInContext(script, ctx);
@@ -90,13 +92,27 @@ console.log("\n== pennies and minus nought ==");
   const rows = p.get("cal-tbody").innerHTML.split("</tr>").map(text);
   ok("and only the months that hold one do", rows[0].startsWith("May includes £6.14 free hours credit")
      && rows[1].startsWith("June 2") && rows[2].startsWith("July includes £1.10 free hours credit"));
+  // F-072: the year was printed from two sums, a penny or two apart.
+  const foot = (year, days, more) => {
+    p.run(`_calServerYear = "2030"; _yearPeriod = ${JSON.stringify({ days, benefit_total_gbp: 9.99, net_total_gbp: 8.88, no_solar_total_gbp: 7.77,
+      import_total_gbp: 6.66, export_total_gbp: 5.55, elec_whole_house_total_gbp: 4.44, ...more })}`);
+    p.ctx.renderCalendarMonths({ year, months: [month("May"), month("June")] });
+    return ["benefit", "net", "nosolar", "import", "export", "elec"].map((k) => text(p.get("cal-total-" + k).innerHTML)).join(" ");
+  };
+  const own = "£2.00 £2.00 £2.00 £2.00 £2.00 £2.00";
+  ok("the same days as Last 365 days: the same sums", foot(2030, 4) === "£9.99 £8.88 £7.77 £6.66 £5.55 £4.44");
+  ok("other days, or another year: the months' own", foot(2030, 5) === own && foot(2029, 4) === own);
+  ok("nor from a year that is not whole", foot(2030, 4, { incomplete: true }) === own);
+  p.run("_yearPeriod = null");
   ok("grid-event money has no minus on nought", p.ctx._vppMoney(-0.001) === "&pound;0.00");
   ok("grid-event money keeps a real minus", p.ctx._vppMoney(-2) === "&#8722;&pound;2.00");
   p.ctx.renderHero({ today: { solar_benefit_gbp: -0.001, net_today_gbp: -0.001 } });
   ok("saved today has no minus on nought",
      p.get("hero-benefit").textContent === "£0.00" && !p.get("hero-benefit").classList.contains("neg"));
   ok("net grid nought is not painted as a loss",
-     p.get("hero-net").textContent === "£0.00" && p.get("hero-net").className === "good");
+     p.get("hero-net").textContent === "£0.00" && p.get("hero-net").className === "");
+  ok("money has a comma in the thousands (F-075)", C.gbp(1805.8) === "£1,805.80" && C.gbp(-26470) === "−£26,470.00"
+     && C.gbp(999.99) === "£999.99" && p.ctx.moneyCell(1234567.5, null, false).includes("£1,234,567.50"));
 
   // Week on week: the net is the difference of the two figures shown.
   const day = { rate_today_p: 100, export_rate_p: 100, elec_standing_p_day: 0,
@@ -114,25 +130,28 @@ console.log("\n== free hours credit ==");
                  electric_gbp: 3, gas_gbp: 2 };
   const h = p.ctx.billCol("Yesterday", card, "2030-05-13"), t = text(h);
   ok("day card has a credit row", t.includes("Free hours credit £3.00"));
-  ok("cover counts export and credit", t.includes("export and free hours cover 80% of the bill £4.00 / £5.00"));
-  ok("verdict names both", t.includes("export and free hours missed the bill by £1.00"));
+  ok("cover counts export and credit", t.includes("Export and free hours cover 80% of the bill £4.00 of £5.00"));
+  ok("verdict names both", t.includes("£1.00 to pay after export and free hours"));
   ok("export line is still export only", t.includes("Export earned £1.00"));
   const good = text(p.ctx.billCol("x", { ...card, free_gbp: 5, net_gbp: 1, covered: true }, null));
-  ok("a covered day names both", good.includes("Covered — export and free hours beat the bill by £1.00"));
+  ok("a covered day names both", good.includes("Covered: export and free hours beat the bill by £1.00"));
+  // F-060: an ordinary winter day is not a debt, and today is not over yet.
+  ok("today says so far", text(p.ctx.billCol("Today", { ...card, free_gbp: 0, provisional: true }, null)).includes("£1.00 to pay after export so far"));
+  ok("no day is behind, short or owing", !/Behind|Short|owing/.test(t + good) && !/\bbad\b/.test(h));
   const nr = text(p.ctx.billCol("x", { rate_missing: true, export_gbp: 1, free_gbp: 3 }, null));
   ok("a day with no rate still shows its credit", nr.includes("Free hours credit £3.00"));
   for (const [name, c] of [["no field", {}], ["nought", { free_gbp: 0 }], ["null", { free_gbp: null }]]) {
     const o = text(p.ctx.billCol("x", { ...card, free_gbp: undefined, ...c }, null));
     ok("no credit line with " + name, !o.includes("Free hours") && !o.includes("NaN")
-       && o.includes("export covers 20% of the bill £1.00 / £5.00"));
+       && o.includes("Export covers 20% of the bill £1.00 of £5.00"));
   }
 
   const month = { days: 10, bill_gbp: 50, export_gbp: 20, free_gbp: 5, net_gbp: -25, in_credit: false };
   p.ctx.renderMonth({ whole_house: { month } });
-  ok("month says what the net includes", p.get("m-net-sub").textContent === "owing, includes £5.00 free hours credit");
+  ok("month says what the net includes", p.get("m-net-sub").textContent === "to pay after export and £5.00 free hours credit");
   ok("month cover counts the credit", p.get("m-cover-sub").textContent === "with free hours, covers 50% of the bill");
   p.ctx.renderMonth({ whole_house: { month: { ...month, free_gbp: undefined, net_gbp: -30 } } });
-  ok("month without credit says nothing of it", p.get("m-net-sub").textContent === "owing"
+  ok("month without credit says nothing of it", p.get("m-net-sub").textContent === "to pay after export"
      && p.get("m-cover-sub").textContent === "covers 40% of the bill");
 
   let drawn = null;
@@ -157,9 +176,19 @@ console.log("\n== week on week ==");
   p.ctx.DashCalc.winMoney = () => ({ bill: 1, exp: 1, net: -0.001, found: 7, standingKnown: 7, rateKnown: 7 });
   await p.ctx.refreshWeekCompare();
   const t = p.get("wow-table").innerHTML;
-  ok("week table is drawn", t.includes("Net position") && t.includes("&pound;0.00"));
+  ok("week table is drawn", t.includes("Electricity, after export") && t.includes("&pound;0.00"));
   ok("week table has no minus on nought", !t.includes("&#8722;"));
   ok("no credit, no line for one", !t.includes("Free hours credit"));
+
+  /* F-195: no answer is told to the poll, which asks again in half a minute. */
+  const said = p.ctx.DashUI.message;
+  for (const status of [503, undefined]) {
+    p.ctx.DashUI.message = async () => { throw Object.assign(new Error("no answer"), { status }); };
+    ok((status || "nothing at all") + " is told to the poll", (await p.ctx.refreshWeekCompare()) === false && (await p.ctx.refreshVpp()) === false);
+  }
+  p.ctx.DashUI.message = async () => { throw Object.assign(new Error("no such path"), { status: 404 }); };
+  ok("a battery plugin too old for grid events is not asked twice a minute", (await p.ctx.refreshVpp()) === true);
+  p.ctx.DashUI.message = said;
 
   /* A credit in the net has a line of its own, so each column adds up. */
   const week = { found: 7, standingKnown: 7, rateKnown: 7 };
@@ -179,7 +208,44 @@ console.log("\n== week on week ==");
      row(await table(plain, plain, { ...paid, found: 4 })) === "" && row(await table(plain, plain, paid)).includes("&pound;6.14"));
   p.ctx.renderMonth({ whole_house: { month: { days: 2, bill_gbp: 5, export_gbp: 1, net_gbp: -4 } } });
   p.ctx.renderMonth({ whole_house: { month: null } });
-  ok("an empty export tile keeps its green", p.get("m-export").className === "mt-val good");
+  // Round two of the new look: money is in the text colour on every page,
+  // export's too. Blue is kept for the square beside it.
+  ok("an empty export tile is a plain figure", p.get("m-export").className === "mt-val");
+  ok("no figure of money is painted", html.includes('<div class="mt-val" id="m-export">')
+     && !/\.sold\b|\.period-(pos|neg)\{|\.hero-big\.neg/.test(html) && !/<b class="(good|bad|sold)">/.test(html));
+
+  /* F-062: £3.61 more to pay was printed as a fall of 15%. */
+  const net = async (cur, prev) => {
+    const w = (n) => ({ ...week, bill: 40, exp: 40 + n, free: 0, net: n });
+    p.ctx.DashCalc.winMoney = (map, at, back) => (back === 0 ? w(cur) : back === 7 ? w(prev) : none);
+    await p.ctx.refreshWeekCompare();
+    return text(p.get("wow-table").innerHTML.match(/<tr><td>Electricity, after export<\/td>.*?<\/tr>/)[0]).replace(/&pound;/g, "£").replace(/&#8722;/g, "−");
+  };
+  ok("a net that got worse says how much more there is to pay", (await net(-26.85, -23.24)).startsWith("Electricity, after export −£26.85 £3.61 more to pay −£23.24"));
+  ok("and one that got better how much less", (await net(-20, -23.24)).includes("−£20.00 £3.24 less to pay"));
+  ok("earned money goes up and down the ordinary way", (await net(5, 2)).includes("£3.00 more £2.00") && (await net(2, 5)).includes("£3.00 less £5.00"));
+  ok("no change is said as none", (await net(-5, -5)).includes("the same"));
+  /* F-064: "Net position" named two sums, one with gas in it and one without.
+     F-061: "import avoided" was mostly the cheap rate. F-072: a row was out by
+     up to £2.86, not a few pence. */
+  ok("the two sums after export have two names", !/Net position/i.test(html) && /<div class="mt-lab">Electricity and gas<\/div><div class="mt-val" id="m-net">/.test(html));
+  ok("nothing says import was avoided", !/import avoided|import you avoided/i.test(html.replace(/\/\*[\s\S]*?\*\//g, "")));
+  ok("the totals say how far out a row can be", html.split("up to about 1% out").length === 3 && !/few pence/.test(html));
+  ok("no triangle stands for a word", !/&#96[56]0;|[▲▼]/.test(html));
+
+  /* F-070: a short or estimated week last year says so, like the other two. */
+  p.ctx.DashCalc.winMoney = (map, at, back) => (back === 364 ? { ...week, ...plain, found: 5, standingKnown: 0, rateKnown: 5 } : { ...week, ...plain });
+  p.ctx.DashCalc.latestStandingP = () => 60.7;
+  await p.ctx.refreshWeekCompare();
+  ok("last year's week says how many days it holds", p.get("wow-table").innerHTML.includes("A year ago (5 recorded)"));
+  p.ctx.DashCalc.winMoney = (map, at, back) => (back === 364 ? { ...week, ...plain, found: 5, standingKnown: 4, rateKnown: 4 } : { ...week, ...plain });
+  p.ctx.DashCalc.latestUnitP = () => 22;
+  await p.ctx.refreshWeekCompare();
+  ok("one day of them is one day", /1 of these days was recorded before the standing charge was, so it uses the latest one/.test(p.get("wow-note").textContent)
+     && /1 of these days has no saved unit price and uses the latest one\./.test(p.get("wow-note").textContent), p.get("wow-note").textContent);
+  p.ctx.DashCalc.winMoney = (map, at, back) => (back === 364 ? { ...week, ...plain, found: 5, standingKnown: 0, rateKnown: 5 } : { ...week, ...plain });
+  await p.ctx.refreshWeekCompare();
+  ok("and that its standing charge is the latest one", p.get("wow-note").textContent.includes("5 of these days were recorded before the standing charge was"), p.get("wow-note").textContent);
 }
 
 /* ── F-065: a month with nothing settled clears the card, and no early projection ── */
@@ -217,11 +283,15 @@ console.log("\n== month card ==");
   ok("nothing fixed in the page claims the bill was covered",
      !/<div class="mt-sub"[^>]*>[^<]*covered/.test(html));
   p.ctx.renderMonth(econ({ days: 7, bill_gbp: 35, export_gbp: 14, net_gbp: -21, in_credit: false }));
-  ok("seven days: a projection", shown("m-proj") === "−£93.00" && shown("m-proj-sub") === "bill £155.00 / export £62.00");
+  ok("seven days: a projection", shown("m-proj") === "−£93.00" && shown("m-proj-sub") === "bill £155.00, export £62.00");
   p.ctx.renderMonth(econ({ days: 7, bill_gbp: 35, export_gbp: 14, free_gbp: 7, net_gbp: -14, in_credit: false }));
   ok("free so far is added, not scaled up", shown("m-proj") === "−£86.00");
   ok("the line under it accounts for the credit",
-     shown("m-proj-sub") === "bill £155.00 / export £62.00 + free hours £7.00");
+     shown("m-proj-sub") === "bill £155.00, export £62.00, free hours £7.00");
+  ok("days covered are a count of days", (p.ctx.renderMonth(econ(full)), shown("m-sf")) === "3 of 20" && p.get("m-sf-tile").hidden === false);
+  // F-060: nought of twenty days is an ordinary winter month, not a figure to watch.
+  p.ctx.renderMonth({ ...econ(full), whole_house: { ...econ(full).whole_house, self_funded: { covered_days: 0, settled_days: 20 } } });
+  ok("and while it is nought it is not shown", p.get("m-sf-tile").hidden === true && /id="m-sf-tile" hidden/.test(html));
 }
 
 /* ── F-068: a settled day's gas worked out with the factor says "about" ── */
@@ -231,7 +301,7 @@ console.log("\n== gas label ==");
   const card = { bill_gbp: 5, export_gbp: 1, net_gbp: -4, gas_gbp: 2, gas_unit_gbp: 1.5 };
   const label = (c) => text(p.ctx.billCol("x", { ...card, ...c }, null));
   ok("flagged settled day says about", label({ gas_estimated_factor: true }).includes("Gas (about) £2.00"));
-  ok("an estimated day keeps (est)", label({ provisional: true, gas_estimated: true, gas_estimated_factor: true }).includes("Gas (est) £2.00"));
+  ok("an estimated day says so", label({ provisional: true, gas_estimated: true, gas_estimated_factor: true }).includes("Gas (estimated) £2.00"));
   for (const flag of [undefined, false, null, "true"]) {
     ok("no label for " + JSON.stringify(flag), label({ gas_estimated_factor: flag }).includes("Gas £2.00"));
   }
@@ -272,12 +342,14 @@ console.log("\n== calendar years ==");
   p.state.years = ["2026"];
   await p.reply(2026);
   ok("first reply: table and tab", p.shown() === "2026" && p.tabs() === "2026");
+  ok("one year is no choice, so no chooser", p.get("cal-year-tabs").hidden === true);
   await p.reply(2026);
   ok("same year: the tabs are asked for once", p.state.asked === 1);
   p.state.years = ["2026", "2027"];
   await p.reply(2027);
   ok("New Year: the table follows", p.shown() === "2027");
   ok("New Year: both tabs", p.tabs() === "2026 2027");
+  ok("and with a choice of years the chooser shows", p.get("cal-year-tabs").hidden === false);
 
   p = calendarPage();
   await p.reply(2026);
@@ -338,7 +410,7 @@ console.log("\n== words ==");
     .map((m) => ({ help: m[1], helpFree: m[2] }));
   ok("six help texts have a free-hour sentence", helps.length === 6);
   ok("the projection's help mentions the credit",
-     /data-help-title="Full-month projection"[^>]*data-help-free="[^"]*free hours credit/.test(html));
+     /data-help-title="The month at this rate"[^>]*data-help-free="[^"]*free hours credit/.test(html));
   const tip = (h) => (p.ctx.helpBody ? p.ctx.helpBody(h) : h.help);
   const tips = () => helps.map(tip).join(" ");
   const set = (econ) => p.ctx.showPluginWords && p.ctx.showPluginWords(econ);
@@ -373,10 +445,10 @@ console.log("\n== words ==");
 
 {
   // The two charts' scales write a loss as the rest of the page does.
-  const tick = vm.runInNewContext("(" + /function poundTick\(v\) \{[^\n]*\}/.exec(html)[0] + ")");
+  const tick = vm.runInNewContext("(" + /const axisPounds = ([^\n]*);\n/.exec(html)[1] + ")");
   ok("a loss on the scale has its sign before the pound", tick(-50) === "−£50" && tick(-250) === "−£250");
   ok("nought and more have none", tick(0) === "£0" && tick(14) === "£14");
-  ok("both charts use it", html.split("callback: poundTick").length === 3 && !/callback: v => '£'/.test(html));
+  ok("both charts use it", html.split("callback: axisPounds").length === 3 && !/callback: v => '£'/.test(html));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

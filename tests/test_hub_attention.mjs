@@ -15,6 +15,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { houseContext, homeView } from "./lib/home.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -31,10 +32,8 @@ function extractFn(s, name) {
     throw new Error("unterminated: " + name);
 }
 
-const ctx = { console };
-vm.createContext(ctx);
-vm.runInContext(extractFn(src, "attentionItems") + "\nglobalThis.attentionItems = attentionItems;", ctx);
-const items = ctx.attentionItems;
+// The rules moved to home-view.js with the new Home page (3.109.0).
+const items = homeView().attentionItems;
 
 console.log("\nnothing wrong");
 checkEq("no sources, nothing listed", items({}).length, 0);
@@ -110,68 +109,37 @@ console.log("\neach source speaks in words");
             got.map(i => i.level).join(","), "bad,bad,bad,warn,info");
 }
 
-console.log("\nthe chip and its list");
+console.log("\nthe pill and its list");
 {
-    const els = {};
-    const mk = (id) => ({ id, innerHTML: "", hidden: true, firstChild: null, attrs: {},
-        className: "", listeners: {},
-        setAttribute(k, v) { this.attrs[k] = v; }, addEventListener(t, f) { this.listeners[t] = f; },
-        insertBefore(n) { this.firstChild = n; } });
-    els["pulse-row"] = mk("pulse-row"); els["attention-panel"] = mk("attention-panel");
-    const c = {
-        console, window: { CAMERA_CONFIG: {} },
-        document: { getElementById: id => els[id] || null, createElement: () => mk("btn") },
-        DashIcons: { svg: n => `<svg data-n="${n}"></svg>` },
-        escapeAttr: s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"),
-    };
-    vm.createContext(c);
-    // 3.73.12: the chip also asks whether its sources have answered lately.
-    // Here the device poll has just answered and the slower refreshers are
-    // not running, as on a hub that has only just opened.
-    vm.runInContext(`let INSIGHTS = null, LOGFEED = null, CAMHEALTH = null, CAMSERVICE = null, DEVCOUNTS = null, LOWBATT = null, _attOpen = false, _attBtn = null;
-        let _lastUpdate = Date.now(), _heavyStarted = false, _attGraceUntil = 0;
-        const _attAt = { battery: 0, log: 0, insights: 0, cams: 0 };
-        const ATT_MAX_AGE_MS = { devices: 30000, battery: 660000, log: 660000, insights: 660000, cams: 180000 };
-        const ATT_NAMES = { devices: "devices", battery: "batteries", log: "the Indigo log",
-                            cams: "the cameras", insights: "each device against its usual behaviour" };
-        ${extractFn(src, "attentionUnchecked")}
-        ${extractFn(src, "attentionChip")}
-        ${extractFn(src, "attentionItems")}
-        ${extractFn(src, "renderAttention")}
-        globalThis.set = (k, v) => { if (k === "dev") DEVCOUNTS = v; if (k === "log") LOGFEED = v;
-            if (k === "batt") { LOWBATT = v; _attAt.battery = v ? Date.now() : 0; } };
-        globalThis.renderAttention = renderAttention;`, c);
-    c.set("dev", { errors: 0 });
-    c.renderAttention();
-    check("with no battery reply it does not say All well", !/All well/.test(els["pulse-row"].firstChild.innerHTML),
-          els["pulse-row"].firstChild.innerHTML);
-    c.set("batt", { ok: true, threshold: 20, items: [] });
-    c.renderAttention();
-    const btn = els["pulse-row"].firstChild;
-    check("the chip leads the row", !!btn);
-    check("it says All well, green", /All well/.test(btn.innerHTML) && /\bgood\b/.test(btn.className));
-    check("the list starts closed", els["attention-panel"].hidden === true && btn.attrs["aria-expanded"] === "false");
-    btn.listeners.click();
-    check("a tap opens it", els["attention-panel"].hidden === false && btn.attrs["aria-expanded"] === "true");
-    check("an all-clear says what was checked", /Nothing out of the ordinary in devices and batteries\./.test(els["attention-panel"].innerHTML),
-          els["attention-panel"].innerHTML);
-    c.set("dev", { errors: 2 });
-    c.set("log", { errors: 0 });
-    c.renderAttention();
-    check("the same button is reused, so focus survives the redraw", els["pulse-row"].firstChild === btn);
-    check("it turns red and counts", /\bbad\b/.test(btn.className) && /1 thing needs a look/.test(btn.innerHTML), btn.innerHTML);
-    check("the list stays open across a redraw", els["attention-panel"].hidden === false);
-    check("rows link to where the detail is", /<a class="att-row bad" href="system-health.html">/.test(els["attention-panel"].innerHTML));
-    c.set("batt", { ok: true, threshold: 25, items: [{ name: "Porch PIR" }, { name: "Loft PIR" }] });
-    c.renderAttention();
+    const h = houseContext(Date.now());
+    const look = h.el("look"), sum = h.el("look-s"), list = h.el("look-u");
+    look.querySelector = sel => (sel === "summary" ? sum : list);
+    const cls = new Set();
+    look.classList = { toggle: (c, on) => { if (on) cls.add(c); else cls.delete(c); } };
+    const draw = (code = "") => h.run(`${code}; _lastUpdate = Date.now(); renderThings(__D, [], Date.now())`);
+    h.ctx.__D = [];
+    draw("_bootAt = Date.now()");
+    check("with nothing wrong there is no pill, and no All well claimed before the checks answer", look.hidden);
+    draw("_heavyStarted = true; _bootAt = Date.now() - 31000");
+    check("checks that never answer are said, not passed over", !look.hidden && /Not everything checked/.test(sum.innerHTML)
+          && cls.has("h-quiet") && /Not checked just now/.test(list.innerHTML), list.innerHTML);
+    h.ctx.__D = [{ id: 1, name: "Hall Lamp", enabled: true, errorState: "no ack", states: {} },
+                 { id: 2, name: "Porch Plug", enabled: true, errorState: "no ack", states: {} }];
+    draw();
+    check("it counts what needs a look", /1 thing to look at/.test(sum.innerHTML) && !cls.has("h-quiet"), sum.innerHTML);
+    check("rows link to where the detail is, a fault in red words",
+          /<li><a href="system-health\.html"><span class="d-b d-bad">/.test(list.innerHTML), list.innerHTML);
+    check("the two are named", /Hall Lamp and Porch Plug\./.test(list.innerHTML));
+    h.ctx.__D = [];
+    draw("LOWBATT = { ok: true, threshold: 25, items: [{ name: 'Porch PIR' }, { name: 'Loft PIR' }] }; _attAt.battery = Date.now()");
     check("the server's list is shown by name, with its threshold",
-          /Porch PIR and Loft PIR\. 25% or under in the last two days/.test(els["attention-panel"].innerHTML),
-          els["attention-panel"].innerHTML);
-    c.set("batt", { ok: true, threshold: 25, history: false, items: [{ name: "Porch PIR" }, { name: "Loft PIR" }] });
-    c.renderAttention();
+          /Porch PIR and Loft PIR\. 25% or under in the last two days/.test(list.innerHTML), list.innerHTML);
+    draw("LOWBATT.history = false");
     check("and without its two days when the server could not read them",
-          /Porch PIR and Loft PIR\. 25% or under, or the device/.test(els["attention-panel"].innerHTML),
-          els["attention-panel"].innerHTML);
+          /Porch PIR and Loft PIR\. 25% or under, or the device/.test(list.innerHTML), list.innerHTML);
+    h.ctx.__D = [{ id: 3, name: "<img src=x>", enabled: true, errorState: "no ack", states: {} }];
+    draw("LOWBATT = null");
+    check("a device's name is escaped", !list.innerHTML.includes("<img") && list.innerHTML.includes("&lt;img"));
 }
 
 console.log("\nan old low-battery list is shown but not vouched for");

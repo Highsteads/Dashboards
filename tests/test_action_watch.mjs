@@ -409,6 +409,31 @@ console.log("\n== a failure rule is not believed on the state the door was alrea
     box.INDIGO_CONFIG = { actionWatch: { "1463818396": FORCE_OPEN } };
 }
 
+console.log("\n== a tap on the note that a press failed ==");
+{
+    // The note covers the tile, so nobody can see what is under it. A tap used
+    // to go through to a lamp's slider, or to its colours (F-113).
+    const tap = () => { const e = { prevented: 0, stopped: 0, preventDefault() { e.prevented++; }, stopPropagation() { e.stopped++; } }; return e; };
+    const noteOn = (tag, key, phase) => {
+        DA.reset(); box.document.body.children = [];
+        const el = makeEl(tag); el.tagName = tag.toUpperCase(); el.setAttribute("data-dsh-act-key", key); box.document.body.appendChild(el);
+        DA.note(key, phase, "Failed");
+        return el;
+    };
+    for (const [what, tag, key] of [["a lamp's card", "div", "device:1"], ["a door's button, whose note covers the whole tile", "button", "door:dev:5"], ["a room's All off, whose words stand beside it", "button", "room:lights"]])
+        for (const phase of ["error", "timeout"]) {
+            const el = noteOn(tag, key, phase), e = tap();
+            el.querySelector(".dsh-act-veil").onclick(e);
+            check(`${what}, ${phase}: the note goes away and the tap goes no further`, [el.querySelector(".dsh-act-veil"), e.prevented, e.stopped], [null, 1, 1]);
+        }
+    for (const key of ["scene:7", "group:1", "device:1"])
+        check(`${key} on a tile that is one button: the press asks again, through the note`, noteOn("button", key, "error").querySelector(".dsh-act-veil").onclick, null);
+    const good = noteOn("div", "device:1", "done");
+    check("a good word is in nobody's way either", good.querySelector(".dsh-act-veil").onclick, null);
+    DA.note("device:1", "error", "Failed"); DA.note("device:1", "done", "Sent");
+    check("also when it follows a bad one", good.querySelector(".dsh-act-veil").onclick, null);
+}
+
 console.log("\n== no watch configured -> honest 'Sent' ==");
 DA.reset();
 box.document.body.children = [];

@@ -32,7 +32,7 @@ nothing open between them. Until 3.48.0 the plugin took one of every camera ever
 and night, whether or not any page was open: with ten cameras, five camera connections a second,
 about 4.4 Mbit/s coming in from the cameras and around 13 GB a day of pictures written to disk.
 
-Now each page that shows stills (the hub's camera strip, a room page's camera, the Cameras page)
+Now each page that shows stills (Home, a room page with a camera, the Cameras page)
 tells the plugin which cameras it has on screen, straight away for a new one and then every ten
 seconds. The plugin keeps a still every two seconds for those cameras only, and for thirty seconds
 after the last page stops asking. A page in a hidden tab, or the Cameras page after ten idle
@@ -40,14 +40,14 @@ minutes over the reflector, fetches nothing and so asks for nothing. A tile show
 needs no still, so it asks for none either.
 
 A camera nobody is watching still gets one picture every five minutes. That keeps camera health,
-and the hub's "camera offline" warning, working with no page open. When that picture fails, the
+and the line on Home that says a camera is not answering, working with no page open. When that picture fails, the
 plugin tries again after thirty seconds, so a camera that has gone shows as offline in about a
 minute. Set `stillsIdleMinutes` in the settings to change the five minutes, or to 0 to take no
 pictures at all while nobody is watching (the health warning then only covers cameras on screen).
 
 The first picture a page shows after a quiet spell is the last one taken, up to five minutes old,
-and a fresh one follows within about two seconds. The Cameras page's age readout says which is
-which.
+and a fresh one follows within about two seconds. The words under each picture on the Cameras page say
+how old it is.
 
 Until 3.36.0 live tiles were MJPEG: go2rtc ran an ffmpeg process per camera to re-encode the
 video as a stream of JPEGs. WebRTC uses about a third of the bandwidth, drops frames on a slow link
@@ -100,11 +100,14 @@ camera's entry to override it.
 
 ## What a tile is doing
 
-Each tile on the Cameras page carries a badge:
+Under each picture on the Cameras page is the camera's name and what the tile is showing:
 
-- **live** — WebRTC video from go2rtc.
-- **2s**, **5s** — polling the still picture at that interval. A tile that could not hold its live
-  video drops to stills, says "SLOW LINK", and tries live again after a minute, then less often.
+- **Live** — WebRTC video from go2rtc.
+- **Picture 3 seconds old** — a still, fetched again every few seconds. From a minute on it gives the time
+  instead, "Picture from 6:05pm". A tile that could not hold its live video drops to stills, says "Slow
+  link" or "Live video failed", and tries live again after a minute, then less often.
+
+**Details**, at the foot of the page, says how many tiles are live and how often the stills come.
 
 Whether a tile goes live depends on how fast the connection is, not on where you are. The page
 shows stills until it has timed the connection, by downloading a few full-size stills from the
@@ -113,8 +116,9 @@ needs, up to `livePoolSize` (default six): a fast link gets them all, a slower o
 one gets stills everywhere. Over the Indigo reflector nothing is live, however fast, because it
 fronts neither video port and Indigo's servers would carry every byte. The timing is kept for three
 minutes and taken again after that when you come back to the page, or at once where the browser
-says the network has changed. A link at the bottom of the page, "this device is", tells the page
-when this browser is on the house wi-fi, which sets how often the stills refresh.
+says the network has changed. In Details, the row **This device is** tells the page which phone or
+tablet this is, from the ones that the UniFi Health plugin follows. The page can then tell when it is on
+the house Wi-Fi, which sets how often the stills refresh.
 
 Over the reflector, ten idle minutes pause the page. Tap anywhere to resume.
 
@@ -122,24 +126,29 @@ Over the reflector, ten idle minutes pause the page. Tap anywhere to resume.
 
 A live tile on substream 2 is roughly 1 Mbit/s and a mainstream one about 1.5. Six live tiles
 measured about 1 MB/s together, so the pages allow 1.4 Mbit/s a tile and want twice that spare
-before going live: about 11 Mbit/s for the hub's four and 17 for six. The Cameras page keeps a live
-kB/s figure in its header, counted from what this browser actually receives, so the
-number is visible before it becomes a phone bill. Over the Indigo reflector the pages poll at a
+before going live: about 11 Mbit/s for four pictures on Home and 17 for six on the Cameras page. The
+Cameras page gives a figure in kB/s in Details, **Coming to this page**, counted from what this browser
+actually receives, so the number is visible before it becomes a phone bill. Over the Indigo reflector the pages poll at a
 tenth of the home rate, and the pages and the plugin can refuse the reflector (Indigo's web server
 still serves the static files there, stills included to anyone who knows their folder), see
 [Remote access](remote-access.md). Live video only works remotely over Tailscale, because nothing
 else reaches ports 8177 and 8555.
 
-## The hub strip and the room pages
+## Home and the room pages
 
-The hub carries a strip of up to four cameras, the ones marked "main" in the configuration. Where
-the connection is fast enough for all of them, by the same timing as the Cameras page, each plays
-live video over its still. Where it is not, and always over the reflector, they are stills that
-cross-fade from frame to frame. A camera with a `room` in its entry also appears on that room's
-page, as a still that does not stream. Tap a tile and the Cameras page opens with it selected at the top, using one available live slot.
-The hub shows camera names and freshness and stops video and picture requests when the strip
-has been off screen for two seconds. Cameras offers Selected camera and All cameras layouts,
-full screen, and a Details button for addresses and connection figures.
+Home shows one camera at the top of the page, and the other cameras marked **On Home** in Settings further
+down. The one at the top is the first of those marked, unless you choose another, or no picture, under
+**Picture at the top of Home** in Settings. Where the connection is fast enough for all of them, by the same
+timing as the Cameras page, each plays live video over its still. Where it is not, and always over the
+reflector, they are stills that fade from one to the next, and a line under the cameras says why. A phone or a
+tablet can also be kept to stills, whatever its connection: press **Use still pictures only on this device**
+under the cameras on Home, or choose it on [This screen](pages/menu.md#this-screen).
+
+Home shows each camera's name and how old its picture is, and stops video and picture requests when the
+cameras have been off screen for two seconds. A camera with a `room` in its entry also appears on that room's
+page, as a still that does not stream. Tap a picture and the Cameras page opens with that camera large, using
+one available live slot. Cameras offers Selected camera and All cameras layouts, full screen, and a Details
+button for addresses and connection figures.
 
 ## Camera makes
 
@@ -263,8 +272,8 @@ server on port 8177, the same one the live cameras use.
 
 ## Things worth knowing
 
-- A tile that cannot get a still says so on the tile — "No snapshot (HTTP 404)" — rather than
-  sitting as a blank black square.
+- A tile that cannot get a still says why on the tile — "No picture from this camera", "Its picture is
+  taking too long" or "Can't reach the house" — rather than sitting as a blank black square.
 - go2rtc's API (1984) and RTSP (8554) listen on the Mac itself only. WebRTC media (8555) and the
   plugin's server (8177) answer the LAN and Tailscale, and 8177 refuses any other source. Neither
   is authenticated beyond that — the same trusted-LAN / Tailscale threat model as Indigo's

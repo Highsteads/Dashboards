@@ -109,6 +109,24 @@ const SLOT = (pv, home, imp, exp, s0, s1) =>
     ({ pv_kwh: pv, home_kwh: home, import_kwh: imp, export_kwh: exp,
        soc_start: s0, soc_end: s1 });
 
+test("balance: half hours nothing was written for leave an empty place (F-039)", () => {
+    const same = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));       // the page's own arrays are of another realm
+    const at = t => Date.parse(t + "Z"), rec = (start, t, x) => ({ start, t, home_kwh: 0.5, pv_kwh: 0, import_kwh: 0, export_kwh: 0, charge_kwh: 0, discharge_kwh: 0.5, ...x });
+    const whole = [rec("2030-01-15T10:00:00", "2030-01-15T10:30:00"), rec("2030-01-15T10:30:00", "2030-01-15T10:35:10"), rec("2030-01-15T10:36:00", "2030-01-15T11:00:00")];
+    same(C.withGaps(whole, at), { slots: whole, gaps: [] });          // a restart of a minute is no gap
+    const cut = [whole[0], rec("2030-01-15T12:02:00", "2030-01-15T12:30:00")], g = C.withGaps(cut, at);
+    same(g.gaps, [{ after: "2030-01-15T10:30:00", minutes: 92 }]);
+    same(g.slots.map(s => !!s.missing), [false, true, true, true, false]);
+    const b = C.buildBalanceSeries(g.slots, 10);
+    same(b.batteryOut, [0.5, null, null, null, 0.5]);                  // empty, not nought
+    same(b.home, [-0.5, null, null, null, -0.5]);
+    // An older plugin sends no start: a record is taken as half an hour.
+    const old = cut.map(({ start, ...s }) => s);
+    same(C.withGaps(old, at).gaps, [{ after: "2030-01-15T10:30:00", minutes: 90 }]);
+    same(C.withGaps([{ t: null }, { t: "x" }], () => NaN).gaps, []);
+    same(C.withGaps(null, at), { slots: [], gaps: [] });
+});
+
 test("balance: export is not stacked on top of solar", () => {
     // The old chart's positive stack was pv + exp. Here the positive stack is
     // solar + battery discharge + import, and export sits on the NEGATIVE side.
@@ -261,6 +279,16 @@ test("money: old and new weeks compare on the same footing", () => {
     assert.equal(C.pctDelta(cur.bill, prev.bill), 0);
 });
 
+test("money: a settled day uses Octopus's cost and standing charge, as the Totals do (F-064)", () => {
+    // The same seven days read £38.28 here and £38.52 in Totals.
+    const rows = week(0, 61.5).map((r, i) => i ? { ...r, elec_unit_cost_gbp: 1.04, elec_standing_gbp: 0.61 } : r);     // the newest is not settled
+    const w = C.winMoney(byDateOf(rows), ANCHOR, 0, null);
+    near(w.bill, 6 * (1.04 + 0.61) + (5 * 0.20 + 0.615), 0.006);
+    assert.equal(w.found, 7);
+    // A settled nought is a figure too: a day that bought nothing.
+    near(C.winMoney(byDateOf(rows.map(r => ({ ...r, elec_unit_cost_gbp: 0, elec_standing_gbp: 0.61 }))), ANCHOR, 0, null).bill, 7 * 0.61, 0.006);
+});
+
 test("money: export revenue uses the day's own rate", () => {
     const w = C.winMoney(byDateOf(week(0, 61.5)), ANCHOR, 0, null);
     near(w.exp, 7 * 10 * 0.12, 1e-9);
@@ -345,6 +373,12 @@ test("backup: reserve floor is honoured and configurable", () => {
     const r = C.backupRuntime(50, 1000, 40, 5);
     near(r.hours, (50 - 5) / 100 * 40 / 1);        // 18 h
     assert.equal(r.state, "ok");
+});
+
+test("backup: how long is said in words, not as 18h or 25m", () => {
+    const said = (soc, watts) => C.backupRuntime(soc, watts, 40, 5).label;
+    assert.deepEqual([said(50, 1000), said(30, 4000), said(6, 1000), said(50, 300), said(95, 100)],
+                     ["18 hours", "2.5 hours", "25 minutes", "2.5 days", "10+ days"]);
 });
 
 test("backup: at or below the reserve there is no runtime", () => {

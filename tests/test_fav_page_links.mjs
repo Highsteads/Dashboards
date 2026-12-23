@@ -8,9 +8,10 @@
 //              2. It is an ANCHOR to the page, flagged readonly so the
 //                 favourites click handler lets the browser navigate.
 //              3. A typed label wins; without one a known page gets its name.
-//              4. A pinned page's full-size nav card (Menu, Rooms) is hidden,
-//                 the row goes once every card in it is hidden, and both come
-//                 back when the page is unpinned or favourites are emptied.
+//              4. Menu and Rooms are in the bar and the list down the left,
+//                 so a pinned link to either is not drawn on Home. It stays
+//                 in the user's settings. (3.68.0 drew them and hid the two
+//                 full-size cards, which Home no longer has.)
 // Author:      CliveS & Claude Opus 5.5
 // Date:        29-10-2026
 // Version:     1.0
@@ -22,6 +23,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, done } from "./lib/check.mjs";
+import { loadHome } from "./lib/home.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -51,15 +53,10 @@ function extractConst(s, name) {
 console.log("favourites — page links");
 
 // The nav cards exactly as the shipped page writes them.
-const navHrefs = [...src.matchAll(/<a class="card [^"]*" href="([^"]+)"/g)].map(m => m[1]);
-check("the hub still has its Menu and Rooms cards",
-      navHrefs.includes("menu.html") && navHrefs.includes("menu.html?g=rooms"));
-const cards = navHrefs.map(h => ({ hidden: false, getAttribute: () => h }));
-const grid = { hidden: false, querySelectorAll: () => cards };
 const host = { id: "favourites", innerHTML: "", style: { display: "" } };
 const ctx = vm.createContext({
     console,
-    document: { getElementById: id => (id === "favourites" ? host : id === "grid" ? grid : null) },
+    document: { getElementById: id => (id === "favourites" ? host : null) },
     window: { INDIGO_CONFIG: { favourites: [
         { type: "device", id: 1, label: "Qashqai 12V", state: "voltage" },
         { type: "page", page: "flow.html", label: "Sigenergy" },
@@ -71,34 +68,38 @@ const ctx = vm.createContext({
         .replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"),
     DashAction: { repaint: () => {}, truthy: v => v === true },
 });
-vm.runInContext(extractConst(src, "FAV_PAGE_NOTES"), ctx);
-for (const fn of ["spokenWhen", "hidePinnedNavCards", "favNotLive", "renderFavouritesCard"]) vm.runInContext(extractFn(src, fn), ctx);
+loadHome(ctx);
 vm.runInContext("renderFavouritesCard([{ id: 1, name: 'Car', states: { voltage: 12.7 } }])", ctx);
 const html = host.innerHTML;
 const mainRow = html.slice(0, html.indexOf("fav-grid-rooms"));
 
-check("page links sit in the main row", ["Sigenergy", ">Menu<", ">Rooms<"].every(t => mainRow.includes(t)));
+check("page links sit in the main row", mainRow.includes("Sigenergy"));
 check("in list order, after the reading they were pinned beside",
-      mainRow.indexOf("Qashqai") < mainRow.indexOf("Sigenergy")
-      && mainRow.indexOf("Sigenergy") < mainRow.indexOf(">Menu<")
-      && mainRow.indexOf(">Menu<") < mainRow.indexOf(">Rooms<"));
-check("they are anchors to the page", mainRow.includes('href="flow.html"')
-      && mainRow.includes('href="menu.html"') && mainRow.includes('href="menu.html?g=rooms"'));
-check("readonly, so a press navigates", (mainRow.match(/fav-pagelink" data-fav-type="page" data-fav-readonly="1"/g) || []).length === 3);
+      mainRow.indexOf("Qashqai") >= 0 && mainRow.indexOf("Qashqai") < mainRow.indexOf("Sigenergy"));
+check("they are anchors to the page", mainRow.includes('href="flow.html"'));
+check("readonly, so a press navigates", (mainRow.match(/fav-pagelink" data-fav-type="page" data-fav-readonly="1"/g) || []).length === 1);
 check("the typed label wins over the page's own name", mainRow.includes(">Sigenergy<") && !mainRow.includes(">Flow<"));
 check("the Flow tile says what it opens", mainRow.includes("Power flow"));
 check("the room shortcut keeps its own row", html.includes("fav-grid-rooms") && !mainRow.includes("Living Room"));
-check("Menu and Rooms cards step aside once pinned", cards.every(c => c.hidden));
-check("and the empty row goes with them", grid.hidden === true);
+check("a pinned Menu or Rooms link is not drawn here",
+      !html.includes('href="menu.html"') && !html.includes("menu.html?g=rooms"));
+check("and stays in the user's settings", ctx.window.INDIGO_CONFIG.favourites.filter(f => /^menu/.test(f.page || "")).length === 2);
 
-ctx.window.INDIGO_CONFIG.favourites = [{ type: "page", page: "menu.html" }];
-vm.runInContext("renderFavouritesCard([])", ctx);
-check("unpinning Rooms brings its card back", cards.find(c => c.getAttribute() === "menu.html?g=rooms").hidden === false
-      && cards.find(c => c.getAttribute() === "menu.html").hidden === true && grid.hidden === false);
-
-ctx.window.INDIGO_CONFIG.favourites = [];
-vm.runInContext("renderFavouritesCard([])", ctx);
-check("with no favourites both cards show", cards.every(c => !c.hidden) && grid.hidden === false);
+// Settings offers every page: each has its own name and an icon here, whatever is offered.
+{
+    const icons = [];
+    ctx.DashIcons = { has: () => false, svg: n => { icons.push(n); return ""; } };
+    const offered = ctx.DashNav.favouritePages({ levoitAvailable: true, recordingsAvailable: true }, undefined).filter(p => !/^menu/.test(p.href));
+    ctx.window.INDIGO_CONFIG.favourites = offered.map(p => ({ type: "page", page: p.href }));
+    vm.runInContext("renderFavouritesCard([])", ctx);
+    const said = p => (host.innerHTML.split('href="' + p.href + '"')[1] || "").split("</a>")[0];
+    const nameless = offered.filter(p => { const w = said(p), n = ctx.DashNav.page(p.href).name; return p.href !== "flow.html" && !w.includes(">" + n + "<"); });
+    check("every page that Settings offers has its name (" + offered.length + ")", offered.length > 15 && !nameless.length, nameless.map(p => p.href).join());
+    const file = p => p.href.replace(/\.html.*$/, "");
+    check("never the name of its file", !offered.some(p => said(p).includes(">" + file(p) + "<")));
+    check("and an icon of its own or its section's", icons.length >= offered.length && !icons.includes("file"), icons.join());
+    ctx.DashIcons = { has: () => false, svg: () => "" };
+}
 
 ctx.window.INDIGO_CONFIG.favourites = [{ type: "page", page: 'x.html" onclick="evil' }];
 vm.runInContext("renderFavouritesCard([])", ctx);

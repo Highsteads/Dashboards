@@ -94,7 +94,14 @@ globalThis.DashCalc = {
     backupRuntime: () => null,
     fmtKw: globalThis.fmtKw,
 };
-globalThis.DashUI = { tweenNumber: globalThis.tweenNumber };
+// The battery's colour rule is the shipped one, read from dashboards-ui.js.
+const ui = fs.readFileSync(path.join(path.dirname(SRC), "dashboards-ui.js"), "utf8");
+const ruleAt = ui.indexOf("function batteryColourName(");
+if (ruleAt < 0) throw new Error("dashboards-ui.js has no batteryColourName");
+const batteryColourName = new Function(
+    ui.slice(ruleAt, ui.indexOf("\n  }", ruleAt) + 4) + "; return batteryColourName;")();
+globalThis._reservePct = null;
+globalThis.DashUI = { tweenNumber: globalThis.tweenNumber, batteryColourName };
 globalThis.Chart = function () { return { destroy() {}, update() {} }; };
 globalThis.Chart.getChart = () => null;
 globalThis.BATTERY_KWH = 35.04;
@@ -193,6 +200,16 @@ console.log("\n4. a wholly absent battery block is survivable too");
 let threw2 = null;
 try { update({ ...base }); } catch (e) { threw2 = e; }
 ok("update() does not throw", threw2 === null, threw2 && threw2.message);
+
+console.log("\n5. the battery keeps its own colour until it is near its reserve");
+for (const [soc, reserve, want] of [[90, 15, "--e-battery"], [40, 15, "--e-battery"],
+        [19, 15, "--e-battery"], [18, 15, "--bad"], [5, 15, "--bad"],
+        [24, null, "--e-battery"], [23, null, "--bad"]]) {
+    globalThis._reservePct = reserve;
+    update({ ...base, battery: { soc_pct: soc, power_w: -664, capacity_kwh: 35.04 } });
+    const got = el("soc-ring").style.stroke;
+    ok(`${soc}% with reserve ${reserve === null ? "not told" : reserve} is ${want}`, got === want, got);
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

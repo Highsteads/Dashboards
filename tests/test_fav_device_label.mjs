@@ -26,6 +26,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, done } from "./lib/check.mjs";
+import { loadHome } from "./lib/home.mjs";
 
 function realTruthy() {
     const src = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..",
@@ -68,10 +69,7 @@ const ctx = vm.createContext({
     DashAction: { repaint: () => {}, truthy: realTruthy() },
     DashIcons: { has: () => false, svg: () => "" },
 });
-vm.runInContext(extractFn(src, "spokenWhen"), ctx);   // v3.23.0 helper the reading tile calls
-vm.runInContext(extractFn(src, "hidePinnedNavCards"), ctx);   // 3.68.0 helper the renderer calls
-vm.runInContext(extractFn(src, "favNotLive"), ctx);           // 3.73.4 helper the renderer calls
-vm.runInContext(extractFn(src, "renderFavouritesCard"), ctx);
+loadHome(ctx);
 
 function render(favs, devices) {
     ctx.window.INDIGO_CONFIG.favourites = favs;
@@ -89,7 +87,7 @@ function render(favs, devices) {
     check("a typed label is used instead of the device name",
           html.includes(">Fire<") && !html.includes("Fire On/Off"));
     check("the tile still shows live state and paints itself on",
-          html.includes(">On<") && /class="fav-tile on"/.test(html));
+          html.includes(">On<") && /class="d-tile fav-tile on"/.test(html));
 }
 
 // No label: the live name must still win, so renaming in Indigo follows through.
@@ -99,7 +97,7 @@ function render(favs, devices) {
     check("with no label the live device name is used",
           html.includes(">Twigs Light Plug<"));
     check("state is Off and the tile is not painted on",
-          html.includes(">Off<") && !/class="fav-tile on"/.test(html));
+          html.includes(">Off<") && !/class="d-tile fav-tile on"/.test(html));
 }
 
 // An empty-string label must not blank the tile — it is "no label", not "".
@@ -118,9 +116,13 @@ function render(favs, devices) {
           html.includes(">—<"));
 }
 {
-    const html = render([{ type: "device", id: 99 }], []);
+    const html = render([{ type: "device", id: 99 }], [{ id: 7, name: "Twigs Light Plug", onState: false }]);
     check("with neither label nor device it names the id, never blank",
-          html.includes(">#99<"));
+          html.includes(">#99<") && html.includes(">Not in Indigo<"));
+    // Before the first list there is no telling: a place for the name, not a number.
+    const first = render([{ type: "device", id: 99 }], []);
+    check("before the devices are read its name is a waiting line, not a number",
+          first.includes("d-skel") && !first.includes("#99"));
 }
 
 // A reading favourite keeps its own precedence — this change must not reach it.

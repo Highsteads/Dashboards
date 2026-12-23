@@ -166,6 +166,17 @@ const tests = {
         assert.equal(FETCHES, before, "no extra look while the plugin stops");
     },
 
+    async "a second look that is never answered is given up on, as the first is"() {
+        // Every request of the page waits for this answer.
+        const g = fresh();
+        g._setSleep(async () => {});
+        NOW = (1e9 + 1000) * 1000;
+        const given = [];
+        RESPONDER = async (_, o) => { given.push(!!(o && o.signal)); return mkResp(200, { v: 1, boot: 10, ts: 1e9 + 1, state: "run" }); };
+        await g.check();
+        assert.deepEqual(given, [true, true]);
+    },
+
     async "a second look that gets no answer is unreachable"() {
         const g = fresh();
         g._setSleep(async () => {});

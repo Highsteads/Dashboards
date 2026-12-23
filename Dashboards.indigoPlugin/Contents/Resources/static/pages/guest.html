@@ -4,7 +4,7 @@
   Description: Guest pairing page (v2.1.0). Open this ON the guest device
                (wall tablet, visitor's phone on home WiFi): it fetches the
                guest token from the plugin's LAN-only proxy, stores it, and
-               heads to the hub in read-only mode. Guest devices hold no API
+               opens Home in read-only mode. Guest devices hold no API
                key — there is no control surface on them at all.
   Author:      CliveS & Claude Fable 5
   Date:        11-06-2026
@@ -14,66 +14,59 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Dashboards — Guest Pairing</title>
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
+    <title>Guest access · Dashboards</title>
     <link rel="stylesheet" href="dashboards-theme.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
     <style>
-        
         body {
-            margin: 0; background: var(--bg); color: var(--text);
-            font-family: var(--font-ui);
-            display: flex; align-items: center; justify-content: center;
-            min-height: 100vh;
+            margin: 0; min-height: 100vh; display: grid; place-items: center;
+            background: var(--page); color: var(--text); font-family: var(--font-ui);
         }
-        .card {
-            background: var(--card-bg); border-radius: var(--r-lg); padding: 32px 28px;
-            max-width: 380px; margin: 16px; text-align: center;
-            box-shadow: 0 4px 24px rgba(0,0,0,.08);
-        }
-        h1 { font-size: 1.3rem; margin: 0 0 12px; }
-        p  { color: var(--text-secondary); font-size: .95rem; line-height: 1.45; }
-        .spinner {
-            width: 28px; height: 28px; margin: 0 auto 16px;
-            border: 3px solid var(--bg); border-top-color: var(--accent);
-            border-radius: 50%; animation: spin .8s linear infinite;
-        }
-        @keyframes spin { to { transform: rotate(360deg); } }
-        .error h1 { color: var(--err); }
-        a { color: var(--accent); }
-    
-
+        .d-page { box-sizing: border-box; width: min(468px, 100%); }
+        .d-card h1 { font-size: var(--t-title); line-height: 1.412; }
+        .d-card p { margin-top: 8px; }
+        .d-card .d-link { text-decoration: underline; }
+        .error h1 { color: var(--bad); }
     </style>
     <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
 <body>
-    <div class="card" id="card">
-        <div class="spinner"></div>
-        <h1>Setting up guest access…</h1>
-        <p>Pairing this device for read-only viewing.</p>
-    </div>
+    <main class="d-page"><div class="d-card d-pad" id="card" aria-live="polite">
+        <h1>Setting up guest access</h1>
+        <p>One moment. A guest device can look, but switch nothing.</p>
+    </div></main>
     <script>
         "use strict";
         const card = document.getElementById("card");
         async function run() {
+            const ONLY = "Guest access works only on the home network or on Tailscale";
+            let why = "The house did not answer. " + ONLY + ".";
             try {
                 const ctrl = ("AbortController" in window) ? new AbortController() : null;
                 if (ctrl) setTimeout(() => ctrl.abort(), 4000);
                 const url = location.protocol + "//" + location.hostname + ":8177/guest-bootstrap";
                 const res = await fetch(url, ctrl ? { signal: ctrl.signal } : {});
+                if (res.status === 403) why = ONLY + ", and this device is on neither.";
                 if (!res.ok) throw new Error("HTTP " + res.status);
                 const d = await res.json();
-                if (!d || !d.guestToken) throw new Error("no token in response");
+                if (!d || !d.guestToken) { why = "The house answered, but with no guest pass."; throw new Error("no token in response"); }
+                why = "This browser would not let the page keep its guest pass. Private browsing, or a setting " +
+                      "that blocks website data, usually causes this.";
                 localStorage.setItem("dash_guest", d.guestToken);
                 localStorage.removeItem("indigo_config");   // ensure no full key lingers
-                card.innerHTML = `<h1>Guest access ready</h1>
-                    <p>This device can view the dashboards but control nothing.
-                       Taking you to the dashboard&hellip;</p>`;
+                card.innerHTML = `<h1>Guest access is ready</h1>
+                    <p>This device can look, but switch nothing. Opening Home.</p>`;
                 setTimeout(() => { location.href = "index.html"; }, 1100);
             } catch (e) {
+                console.error("guest pairing:", e);         // the browser's own words are for a browser's log
                 card.classList.add("error");
-                card.innerHTML = `<h1>Pairing failed</h1>
-                    <p>Guest pairing only works on the home network or Tailscale
-                       (${e.message}). If this device should have full access
-                       instead, use the <a href="index.html">hub page</a>.</p>`;
+                card.innerHTML = `<h1>This device was not paired</h1>
+                    <p>${why}</p>
+                    <p><button type="button" class="d-btn" onclick="location.reload()">Try again</button></p>
+                    <p>If this device should be able to switch things as well, open
+                       <a class="d-link" href="index.html">Home</a> instead.</p>`;
             }
         }
         run();

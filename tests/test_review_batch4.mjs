@@ -18,6 +18,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { houseContext } from "./lib/home.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -75,17 +76,16 @@ console.log("\nthe Cameras page does not lay out live video in a hidden tab");
 check("the measured policy is applied, and laid out only when the page is showing",
       /if \(typeof document === "undefined" \|\| !document\.hidden\) relayoutAll\(\);\s*\}\s*renderPolicy\(ms\);/.test(read("cameras.html")));
 
-console.log("\nthe hub's saving row keeps its sign");
+console.log("\nthe hub's saving keeps its sign");
 {
-    const hub = read("index.html");
-    const ctx = vm.createContext({});
-    vm.runInContext(extractFn(hub, "benefitRow") + "\nglobalThis.b = benefitRow;", ctx);
-    const pos = ctx.b({ benefit: 1.85 }), neg = ctx.b({ benefit: -1.37 });
-    check("a saving is green", /<span class="key">Saved today<\/span><span class="val ok">£1\.85<\/span>/.test(pos), pos);
+    const h = houseContext(Date.now());
+    const m = v => { h.ctx.__ST = { economics: { today: { solar_benefit_gbp: v } } };
+                     return h.run("HomeView.money(__ST, Date.now(), { statusAtMs: Date.now() })"); };
+    const pos = m(1.85), neg = m(-1.37);
+    check("a saving is green", pos.title === "Better off today" && pos.figure === "\u00a31.85" && pos.good);
     check("a day behind is not called a saving, and is not green",
-          /Behind a grid-only day/.test(neg) && /£1\.37/.test(neg) && !/val ok/.test(neg) && !/Saved today/.test(neg), neg);
-    checkEq("no figure, no row", [ctx.b(null), ctx.b({})], ["", ""]);
-    check("both layouts use it", (hub.match(/\$\{benefitRow\(m\)\}/g) || []).length === 2 && !/<span class="val ok">\$\{benefitStr\}/.test(hub));
+          neg.title === "Behind the grid today" && neg.figure === "\u00a31.37" && !neg.good);
+    checkEq("no figure, no sum", [m(null).value, m(null).figure], [null, "\u2014"]);
 }
 
 done();

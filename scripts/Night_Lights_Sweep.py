@@ -13,9 +13,11 @@
 #              written to catch exactly that at dawn, but it was attached to no
 #              trigger until 14-09-2026 and had never once run, so on 27-08 there
 #              was nothing downstream to stop it. This closes that gap.
-# Author:      CliveS & Claude Opus 5; Claude Opus 5.5 (2.0, 2.1, 2.2); Claude Opus 5.6 (2.3)
-# Date:        22-12-2026 22:08
-# Version:     2.3
+# Author:      CliveS & Claude Opus 5; Claude Opus 5.5 (2.0, 2.1, 2.2); Claude Opus 5.6 (2.3, 2.4)
+# Date:        23-12-2026 00:06
+# Version:     2.4
+# v2.4 (23-12-2026) - a lock file dated ahead of now, as after the clock is put back, no
+#   longer holds the sweep up until the clock has caught up with it.
 # v2.3 (22-12-2026) - an OFF the fire's radio could not send is tried again after ten minutes
 #   and one the fire ignored after five, not after an hour, and after two of them CliveS gets
 #   one Pushover. A fire that somebody has lit again since is a new one. The fire is also put
@@ -488,7 +490,7 @@ def is_debounced():
     """Cross-process guard. Each schedule fire is a fresh interpreter, so an
     in-memory flag would not be seen by a concurrent run."""
     try:
-        if time.time() - os.path.getmtime(DEBOUNCE_LOCK_PATH) < DEBOUNCE_SECONDS:
+        if 0 <= time.time() - os.path.getmtime(DEBOUNCE_LOCK_PATH) < DEBOUNCE_SECONDS:
             return True
     except FileNotFoundError:
         pass

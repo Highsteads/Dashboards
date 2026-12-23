@@ -70,8 +70,11 @@
      current. 3.73.4 adds 'not answering': a Shelly that has dropped off the
      network keeps its last on/off and watts. ShellyDirect before 4.7.0, and
      any Shelly with Suppress Offline Alerts ticked, leaves errorState empty,
-     so isReachable has to be part of the one rule every tile asks. */
-  function unknownReason(d) {
+     so isReachable has to be part of the one rule every tile asks.
+     nowMs is when the device was read, on a page whose readings may have
+     stopped: judged by the clock on the wall, every window sensor in an old
+     list goes silent with the page (3.109.0). Nothing, or 0, is now. */
+  function unknownReason(d, nowMs) {
     if (!d) return 'no reading';
     if (d.enabled === false) return 'disabled';
     var err = String(d.errorState || '').trim();
@@ -79,7 +82,7 @@
     // answering with the error 'unreachable': that is 'not answering'.
     if (err && err.toLowerCase() !== 'unreachable') return 'error';
     if (!isReachable(d)) return 'not answering';
-    if (silentHours(d) > 0) return 'not heard from';
+    if (silentHours(d, nowMs) > 0) return 'not heard from';
     return '';
   }
 
@@ -126,12 +129,64 @@
     if (!seen || !(root.DashUI && root.DashUI.serverTime)) return 0;
     var at = root.DashUI.serverTime(seen);
     if (!isFinite(at)) return 0;
-    var hrs = ((nowMs == null ? Date.now() : nowMs) - at) / 3600000;
+    var hrs = ((nowMs || Date.now()) - at) / 3600000;
     return hrs > limit ? hrs : 0;
   }
 
+  /* ---- a press on its way ---------------------------------------------- */
+  /* A pressed switch or tile is red until the device shows what was asked of
+     it, and pressed again meanwhile it does nothing. Kept by the control's key
+     and not on its element, because the page draws itself again every few
+     seconds: the new row used to come up as though nothing had been pressed
+     (3.109.0). Every page that draws calls DashAction.repaint(), which calls
+     stillGoing(). */
+  var CONFIRM_MS = 4000, LOOK_MS = 300;
+  var going = {};            // key -> { want }
+  function mark(el, press) {
+    var input = el.querySelector && el.querySelector('.toggle input');
+    if (!input) { el.classList.add('busy'); return; }          // a tile
+    input.checked = press.want;
+    input.closest('.toggle').classList.add('waiting');
+  }
+  function unmark(el, on) {
+    var input = el.querySelector && el.querySelector('.toggle input');
+    if (!input) { el.classList.remove('busy'); if (on !== undefined) paintTile(el, on); return; }
+    if (on !== undefined) input.checked = on;
+    input.closest('.toggle').classList.remove('waiting');
+  }
+  function drawnAs(key, fn) {
+    var all = root.document && root.document.querySelectorAll ? root.document.querySelectorAll('[data-dsh-act-key]') : [];
+    for (var i = 0; i < all.length; i++) if (all[i].getAttribute('data-dsh-act-key') === key) fn(all[i]);
+  }
+  function stillGoing() {
+    Object.keys(going).forEach(function (key) { drawnAs(key, function (el) { mark(el, going[key]); }); });
+  }
+  /* Holds `key` red while work() runs. work says how the control stands when
+     it ends: true or false, or undefined for one that is painted elsewhere. */
+  function hold(key, want, work) {
+    if (going[key]) return Promise.resolve();
+    if (root.DashAction && root.DashAction.forget) root.DashAction.forget(key);
+    going[key] = { want: want };
+    stillGoing();
+    function end(on) {
+      delete going[key];
+      drawnAs(key, function (el) { unmark(el, on); });
+      return on;
+    }
+    return Promise.resolve().then(work).then(end, function (e) { end(); throw e; });
+  }
+  function say(key, phase, text) {
+    try { if (root.DashAction) root.DashAction.note(key, phase, text); } catch (_) {}
+  }
+  /* Every failure is said, or a dead network and a refused key look exactly
+     like success. Not twice: a guest has had the alert (dashboard.js, _gate),
+     and what the reflector may not do is on the page's own bar. */
+  function sayFailed(key, e) {
+    if (e && e.status === 403 && (/^Guest/.test(e.message || '') || (root.DashUI && root.DashUI.isReflectorRefusal && root.DashUI.isReflectorRefusal(e)))) return;
+    say(key, 'error', 'Failed — ' + (root.DashAction && root.DashAction.why ? root.DashAction.why(e || 'no answer') : 'no answer'));
+  }
+
   /* ---- toggle and brightness ------------------------------------------ */
-  var CONFIRM_MS = 4000;
   var debounce = {};
 
   /* Send the state the reader ASKED FOR, never a toggle. A toggle flips
@@ -142,51 +197,58 @@
     return wantOn ? a.turnOn(id) : a.turnOff(id);
   }
 
-  function toggle(el) {
-    if (!api) return Promise.resolve();
-    el.disabled = true;
-    var id = parseInt(el.dataset.id, 10);
-    var expected = el.checked;
-    var done = function () { root.setTimeout(function () { el.disabled = false; }, 500); };
-    return Promise.resolve(command(api, id, expected))
-      .then(function () { confirmToggle(el, id, expected); })
-      .catch(function () { el.checked = !el.checked; })
-      .then(done);
+  /* CONFIRMED from the device, not assumed (v2.95.3). A device whose
+     communication is disabled, or whose plugin has stopped, swallows the
+     command without an error, and the switch used to stay flipped for ever.
+     True once the device shows it, false when it has not after four seconds.
+     Null when no reading could be had, which is no verdict: the next poll
+     paints it. */
+  function shown(a, id, want) {
+    var looks = Math.ceil(CONFIRM_MS / LOOK_MS), until = Date.now() + CONFIRM_MS, heard = false;
+    function look() {
+      looks--;
+      return Promise.resolve(a.getDevice(id)).then(function (d) {
+        if (d && typeof d.onState === 'boolean') { heard = true; if (d.onState === want) return true; }
+        return again();
+      }, again);
+    }
+    function again() {
+      if (looks <= 0 || Date.now() >= until) return heard ? false : null;
+      return new Promise(function (go) { root.setTimeout(go, LOOK_MS); }).then(look);
+    }
+    return look();
+  }
+  /* One device sent one state. Ends with the state its control is to say. */
+  function send(a, key, id, want) {
+    return Promise.resolve().then(function () { return command(a, id, want); })
+      .then(function () { return shown(a, id, want); })
+      .then(function (did) {
+        if (did === false) say(key, 'timeout', 'No confirmation — check it');
+        return did === false ? !want : want;
+      }, function (e) { sayFailed(key, e); return !want; });
   }
 
-  /* A toggle is CONFIRMED from the device, not assumed (v2.95.3). A device
-     whose communication is disabled, or whose plugin has stopped, swallows
-     the command without an error — the switch used to stay flipped for ever.
-     `undo(actual)` puts the control back to what the device really says. */
-  var toggleSeq = {};        // device id -> presses so far: only the LAST one is judged
-  function confirmFromDevice(a, id, expected, undo) {
-    // On then off inside four seconds: the first press's check found the
-    // device off, where it expected on, and raised "No confirmation" over a
-    // device that had done both (review 26-11-2026). The brightness slider
-    // and the heating tile already judge only their last press.
-    var seq = toggleSeq[id] = (toggleSeq[id] || 0) + 1;
-    root.setTimeout(function () {
-      if (toggleSeq[id] !== seq) return;
-      Promise.resolve(a.getDevice(id)).then(function (d) {
-        if (toggleSeq[id] !== seq) return;
-        if (d && typeof d.onState === 'boolean' && d.onState !== expected) {
-          undo(d.onState);
-          try { if (root.DashAction) root.DashAction.note('device:' + id, 'timeout', 'No confirmation — check it'); } catch (_) {}
-        }
-      }).catch(function () { /* the next poll repaints from the server anyway */ });
-    }, CONFIRM_MS);
+  /* Several devices behind one press (a group tile, a room's All Off): over
+     when each has shown it or had its four seconds, and then it says how many
+     did. `bad`: how many commands failed, which has been said already. */
+  function allShown(a, key, ids, want, bad) {
+    return Promise.all(ids.map(function (id) { return shown(a, id, want); })).then(function (did) {
+      var read = did.filter(function (x) { return x !== null; }), n = read.filter(Boolean).length;
+      if (!bad && n < read.length) say(key, 'timeout', n + ' of ' + read.length + (want ? ' came on' : ' went off'));
+    });
   }
-  function confirmToggle(el, id, expected) {
-    confirmFromDevice(api, id, expected, function (actual) { el.checked = actual; });
+
+  function toggle(el) {
+    if (!api) return Promise.resolve();
+    var id = parseInt(el.dataset.id, 10), key = 'device:' + id, a = api, want = el.checked;
+    if (going[key]) { el.checked = going[key].want; return Promise.resolve(); }
+    return hold(key, want, function () { return send(a, key, id, want); });
   }
 
   /* A device TILE pressed (the hub's favourites, v3.41.0): the same rules as
-     the switch on a room page — flip it at once so the press is felt, then
-     check back with the device and put it right if the command went nowhere.
-     The hub's copy flipped and never checked, so a swallowed command left a
-     tile saying On over a lamp that was off until the next poll disagreed.
-     opts.api overrides the bound API (the hub makes one per press);
-     opts.key is the DashAction key for failure notes. */
+     the switch on a room page. opts.api overrides the bound API (the hub makes
+     one per press); opts.key is the DashAction key its tile carries. Ends with
+     true when the device did as it was asked. */
   function paintTile(el, on) {
     el.classList.toggle('on', on);
     var st = el.querySelector && el.querySelector('.fav-state');
@@ -194,30 +256,15 @@
   }
   function pressDevice(el, id, opts) {
     opts = opts || {};
-    var a = opts.api || api;
-    var key = opts.key || ('device:' + id);
+    var a = opts.api || api, key = opts.key || ('device:' + id);
     if (!a || !el) return Promise.resolve(false);
-    var expected = !el.classList.contains('on');
-    el.classList.add('busy');
-    return Promise.resolve(command(a, id, expected)).then(function () {
-      paintTile(el, expected);
-      confirmFromDevice(a, id, expected, function (actual) {
-        if (el.isConnected !== false) paintTile(el, actual);
-      });
-      return true;
-    }).catch(function (e) {
-      // An auth failure is the page's to handle; anything else used to vanish,
-      // so a dead network looked exactly like success.
-      if (!(e && (e.status === 401 || e.status === 403))) {
-        try { if (root.DashAction) root.DashAction.note(key, 'error', 'Failed — ' + ((e && e.message) || 'no response')); } catch (_) {}
-      }
-      return false;
-    }).then(function (ok) { el.classList.remove('busy'); return ok; });
+    var want = !el.classList.contains('on');
+    return hold(key, want, function () { return send(a, key, id, want); }).then(function (on) { return on === want; });
   }
 
   function slide(el) {
     var pct = parseInt(el.value, 10);
-    el.style.background = 'linear-gradient(to right, var(--accent) ' + pct + '%, var(--off-color) ' + pct + '%)';
+    el.style.setProperty('--v', pct + '%');       // how far it is lit (dashboards-blocks.css)
     var lbl = root.document && root.document.getElementById('pct-' + el.dataset.id);
     if (lbl) lbl.textContent = pct + '%';
   }
@@ -229,7 +276,26 @@
      judged on the one it ended on. */
   var SLIDE_TOLERANCE = 2;   // percent: dimmers round, and some step in 2s
   var slideSeq = {};         // device id -> commits so far
+  /* A finger that lands on a slider and then scrolls the page has asked for no
+     level: a lamp that was off came on at half (3.109.0). The browser takes
+     the finger over for the scroll and says so (pointercancel). */
+  var held = null;           // the slider under the finger, and where it stood
+  if (root.document && root.document.addEventListener) {
+    root.document.addEventListener('pointerdown', function (e) {
+      var t = e.target;
+      held = t && t.type === 'range' && t.dataset && t.dataset.id ? { el: t, was: t.value } : null;
+      if (held) t._scrolled = false;
+    }, true);
+    root.document.addEventListener('pointercancel', function () {
+      if (!held) return;
+      held.el.value = held.was;
+      slide(held.el);
+      held.el._scrolled = true;            // the change event that follows is not a press
+      held = null;
+    }, true);
+  }
   function slideCommit(el) {
+    if (el._scrolled) { el._scrolled = false; return; }
     var id = parseInt(el.dataset.id, 10);
     var value = parseInt(el.value, 10);
     root.clearTimeout(debounce[id]);
@@ -237,22 +303,26 @@
       if (!api) return;
       var a = api;
       var seq = slideSeq[id] = (slideSeq[id] || 0) + 1;
+      // The knob goes where the lamp really is, unless a later change is out.
+      function level(d) { return d && d.brightness != null ? parseInt(d.brightness, 10) : NaN; }
+      function putBack(now) {
+        if (isNaN(now) || slideSeq[id] !== seq) return false;
+        el.value = String(now);
+        slide(el);
+        return true;
+      }
       Promise.resolve(a.setBrightness(id, value)).then(function () {
         root.setTimeout(function () {
           if (slideSeq[id] !== seq) return;          // a later commit will judge
           Promise.resolve(a.getDevice(id)).then(function (d) {
-            var actual = d && d.brightness != null ? parseInt(d.brightness, 10) : NaN;
-            if (isNaN(actual) || Math.abs(actual - value) <= SLIDE_TOLERANCE) return;
-            if (slideSeq[id] !== seq) return;
-            el.value = String(actual);
-            slide(el);
-            try { if (root.DashAction) root.DashAction.note('device:' + id, 'timeout', 'No confirmation — it is at ' + actual + '%'); } catch (_) {}
+            var actual = level(d);
+            if (Math.abs(actual - value) <= SLIDE_TOLERANCE || !putBack(actual)) return;
+            say('device:' + id, 'timeout', 'No confirmation — it is at ' + actual + '%');
           }).catch(function () { /* the next poll repaints from the server anyway */ });
         }, CONFIRM_MS);
       }).catch(function (e) {
-        // An auth failure is the page's to handle; anything else is said.
-        if (e && (e.status === 401 || e.status === 403)) return;
-        try { if (root.DashAction) root.DashAction.note('device:' + id, 'error', 'Failed — ' + ((e && e.message) || 'no response')); } catch (_) {}
+        sayFailed('device:' + id, e);
+        Promise.resolve(a.getDevice(id)).then(function (d) { putBack(level(d)); }).catch(function () { /* as above */ });
       });
     }, 300);
   }
@@ -265,6 +335,7 @@
   var SEND_DELAY_MS = 1200;    // a run of taps settles before one command is sent
   var TRV_STALE_MS = 3 * 3600 * 1000;   // flag a TRV unheard for more than 3 hours
   var pending = {};          // device id -> { v, t }
+  var sentSp = {};           // device id -> a setting sent and not yet shown by the radiator
   var notices = {};          // inline feedback, never an opaque tile overlay
   var noticeAt = {};         // device id -> when its note was written
   var NOTE_KEEP_MS = 120000; // a settled note goes after this (3.73.5): "Confirmed at 21
@@ -454,19 +525,20 @@
                : 'Calling for heat';
     var meta = status ? [esc(status)] : [];
     var held = holdText(d.id);
-    if (held) meta.push('<span class="zone-hold">' + esc(held) + '</span>');
-    if (isFinite(humidity)) meta.push(esc(humidity.toFixed(0) + '% RH'));
-    if (!isNaN(valve) && valve > 0) meta.push(esc('valve ' + valve.toFixed(0) + '%'));
+    // On a Mac each of these stands on a line of its own, so each begins with a capital.
+    if (held) meta.push('<span class="zone-hold">' + esc(held.charAt(0).toUpperCase() + held.slice(1)) + '</span>');
+    if (isFinite(humidity)) meta.push(esc(humidity.toFixed(0) + '% humidity'));
+    if (!isNaN(valve) && valve > 0) meta.push(esc('Valve ' + valve.toFixed(0) + '%'));
     var ls = tempSeen(d);
     if (ls != null && ls > 0) {
       var old = stale(d);
       var ago = root.DashUI && root.DashUI.ago ? root.DashUI.ago(Date.now() - ls) : '';
-      // "measured" where the zone says when its temperature came in, "heard"
+      // "Measured" where the zone says when its temperature came in, "Heard"
       // where it only says when anything did.
       meta.push('<span class="trv-age' + (old ? ' stale' : '') + '">' + (old ? icon('warn') + ' ' : '') +
-                (('temperatureSeenEpoch' in s) ? 'measured ' : 'heard ') + esc(ago) + '</span>');
+                (('temperatureSeenEpoch' in s) ? 'Measured ' : 'Heard ') + esc(ago) + '</span>');
     } else if (stale(d)) {
-      meta.push('<span class="trv-age stale">' + icon('warn') + ' valve silent</span>');
+      meta.push('<span class="trv-age stale">' + icon('warn') + ' Valve silent</span>');
     }
     // A settled note goes once it is old: nothing else ever removed one.
     if (notices[d.id] && !pending[d.id] && (Date.now() - (noticeAt[d.id] || 0)) > NOTE_KEEP_MS) {
@@ -478,7 +550,7 @@
     var dis = (sp == null || why) ? ' disabled' : '';
     var name = esc(opts.name != null ? opts.name : d.name);
     var info = opts.info
-      ? '<button class="info-btn" aria-label="Details for ' + name + '" onclick="event.stopPropagation(); openDeviceDetails(' + d.id + ')">&#9432;</button>'
+      ? '<button class="info-btn" aria-label="Details for ' + name + '" onclick="event.stopPropagation(); openDeviceDetails(' + d.id + ')">' + (icon('info') || '&#9432;') + '</button>'
       : '';
     return '' +
       '<div class="zone' + (hot ? ' heating' : '') + (notLive ? ' unknown' : '') + '" data-dsh-act-key="device:' + d.id + '">' +
@@ -491,7 +563,7 @@
           (cur == null ? '—' : root.DashUI.deg(cur)) + '<span class="cur-unit">°C</span></div></div>' +
         '<div class="setpoint">' +
           '<button class="setpoint-btn" onclick="DashTile.zone.bump(' + d.id + ', -1)" aria-label="Lower ' + name + ' setpoint"' + dis + '>−</button>' +
-          '<div><div class="setpoint-label">Setpoint</div>' +
+          '<div><div class="setpoint-label">Set to</div>' +
             '<div class="setpoint-val" id="sp-' + d.id + '" aria-live="polite" aria-atomic="true" data-sp="' + (actualSp == null ? '' : actualSp) +
               '" data-gw="' + esc(String(s.gatewayStatus == null ? '' : s.gatewayStatus).toLowerCase()) + '">' +
             (sp == null ? '—' : root.DashUI.deg(sp)) + '°</div></div>' +
@@ -555,7 +627,7 @@
       // Plus then minus: back at what the radiator already has. Nothing to
       // send, and nothing to wait for (3.73.9).
       var settled = root.document.getElementById('sp-' + id) || el;
-      if (parseFloat(settled.dataset.sp) === next) {
+      if (parseFloat(settled.dataset.sp) === next && sentSp[id] == null) {
         delete pending[id];
         note('');
         return;
@@ -565,6 +637,7 @@
     return Promise.resolve(true);
 
     function send() {
+    sentSp[id] = next;                       // on its way until the radiator shows it
     return Promise.resolve(api.setHeatSetpoint(id, next)).then(function () {
       var attempts = 0;
       function check() {
@@ -576,6 +649,7 @@
           var live = root.document.getElementById('sp-' + id) || el;
           if (got != null && isFinite(got) && Math.abs(got - next) < 0.5) {
             delete pending[id];
+            delete sentSp[id];
             live.dataset.sp = String(got);
             live.textContent = root.DashUI.deg(got) + '°';
             note('Confirmed at ' + root.DashUI.deg(got, 0) + ' degrees.');
@@ -586,6 +660,7 @@
             return;
           }
           delete pending[id];
+          delete sentSp[id];
           live.textContent = got == null || !isFinite(got) ? '—' : root.DashUI.deg(got) + '°';
           note('Not confirmed after five minutes.' + (got == null || !isFinite(got) ?
             ' The current target is unavailable.' : ' The controller still reports ' + root.DashUI.deg(got) + ' degrees.') +
@@ -604,7 +679,8 @@
       delete pending[id];
       var live = root.document.getElementById('sp-' + id) || el;
       live.textContent = root.DashUI.deg(actual) + '°';
-      note('Not sent: ' + String(error && error.message || 'connection failed'));
+      var why = root.DashAction && root.DashAction.why ? root.DashAction.why(error || 'no answer') : 'no answer from the house';
+      note(/^no answer/.test(why) ? 'No answer from the house, so it may not have been set.' : 'Not sent: ' + why + '.');
       return false;
     });
     }
@@ -620,6 +696,9 @@
     isContact: isContact,
     toggle: toggle,
     pressDevice: pressDevice,
+    hold: hold,
+    allShown: allShown,
+    stillGoing: stillGoing,
     slide: slide,
     slideCommit: slideCommit,
     zone: {

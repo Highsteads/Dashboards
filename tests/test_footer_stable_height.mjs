@@ -11,8 +11,12 @@
 //
 //              Layout cannot be measured here, so this locks the three things
 //              that make it true: the row cannot wrap, the rate reserves its
-//              width, and the long word lives only on the top bar which has
-//              room for it.
+//              width, and the rate has one writer.
+//
+//              22-12-2026 (the new look): the footer is no longer pinned to
+//              the foot of the screen, and the rate moved into Details, a
+//              list below the pictures. The line under the pictures still may
+//              not wrap.
 // Author:      CliveS & Claude Opus 5
 // Date:        02-09-2026
 // Version:     1.0
@@ -39,14 +43,12 @@ check("the rate reserves the width of its longest value",
       /#total-bw-bot\s*\{[^}]*min-width:\s*[\d.]+ch/.test(src),
       "so the characters before it do not shuffle as it changes");
 
-console.log("\none owner for both readouts");
+console.log("\none owner for the readout");
 check("_setBw exists", /function _setBw\(rate\)/.test(src));
-check("the top bar keeps the word 'total'", /top\.textContent = rate \+ " total"/.test(src));
-check("the footer does not — it has no room for it",
-      /bot\.textContent = rate;/.test(src));
-check("nothing else writes either element directly",
-      !/getElementById\("total-bw"\)[\s\S]{0,80}textContent =/.test(src.replace(/function _setBw[\s\S]*?\n    \}/, "")),
+check("it writes the row in Details", /bot\.textContent = rate;/.test(src));
+check("nothing else writes it", (src.match(/getElementById\("total-bw-bot"\)/g) || []).length === 1,
       "two writers is how the two readouts drifted apart");
+check("and no figure that moves every second stands beside the title", !/id="total-bw"/.test(src));
 const setters = src.match(/_setBw\(/g) || [];
 // One measurement path since v3.36.0 (the page's own bytes); the go2rtc
 // counter paths went with MJPEG. Definition + that call.
@@ -54,8 +56,8 @@ check("every measurement path goes through it", setters.length === 2,
       `found ${setters.length} references (definition + 1 call site)`);
 
 console.log("\nand the wording stays short enough to fit a phone");
-check("health reads 'health OK', not 'camera health OK'",
-      /: "health OK";/.test(src) && !/"camera health OK"/.test(src),
+check("health reads 'all answering', and does not say 'camera' again",
+      /: "all answering";/.test(src) && !/"(all )?cameras? (health OK|answering)"/.test(src),
       "the row already says '9 cameras', so the second 'camera' only cost width");
 
 done();

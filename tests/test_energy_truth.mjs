@@ -32,6 +32,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, checkOk, done } from "./lib/check.mjs";
+import { houseContext } from "./lib/home.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -77,7 +78,7 @@ checkEq("the words for it", [C.owedWords(s1), C.owedWords(s2), C.owedWords({ ope
 console.log("\nthe page's words");
 const page = read("energy.html");
 for (const code of ["vpp_export", "saving_session", "happy_hour_import"]) {
-    check(`${code} has a label and a class`, new RegExp(code + ":\\s+'[A-Z]").test(page) && new RegExp(code + ":\\s+'action-").test(page));
+    check(`${code} has a label`, new RegExp(code + ":\\s+'[A-Z]").test(page));
     check(`${code} has words in the Flow pop-up`, new RegExp(code + ":\\s+'[A-Z]").test(read("flow-popups.js")));
 }
 check("the VPP chip compares with the state the manager really sends", /=== 'active' \? 'warn'/.test(page) && !/'vpp_active'/.test(page));
@@ -236,6 +237,7 @@ attempt("settling against the counters can itself need the two moves", () => {
 const els = {};
 const el = (id) => (els[id] = els[id] || {
     id, textContent: "", innerHTML: "", hidden: false, className: "", dataset: {}, style: {},
+    clientWidth: 600, setAttribute() {}, getAttribute: () => null, querySelectorAll: () => [],
     classList: { toggle() {}, add() {}, remove() {} }, closest: () => null });
 const page = vm.createContext({
     document: { getElementById: el }, DashCalc: C, console,
@@ -245,7 +247,7 @@ const page = vm.createContext({
 });
 attempt("the page draws from the half hours", () => {
     vm.runInContext(`var _skSig = null, _solSlots = null, _lastStatus = { today_summary: ${JSON.stringify(SUM)} };\n`
-        + extractFn(energy, "redrawSankey") + extractFn(energy, "renderSankey"), page);
+        + extractFn(energy, "drawnWidth") + extractFn(energy, "redrawSankey") + extractFn(energy, "renderSankey"), page);
     page.redrawSankey();
     ok(/best fit from the daily totals/.test(el("sk-note").textContent), "before the history arrives the note says best fit from the daily totals");
     ok(/could not be traced/.test(el("sk-note").textContent), "and the day-level split is what is drawn");
@@ -268,8 +270,16 @@ attempt("the page draws from the half hours", () => {
         page.redrawSankey();
         return el("sankey-svg").innerHTML;
     };
-    ok(!/LOSSES/.test(draw(9.97)), "a loss too small for the note draws no node");
-    ok(/LOSSES/.test(draw(9.6)), "a real one still does");
+    ok(!/Losses/.test(draw(9.97)), "a loss too small for the note draws no node");
+    ok(/Losses/.test(draw(9.6)), "a real one still does");
+    // F-041: 0.03 kWh sold drew "Grid 0.0 kWh 0.1%" from about 9am to 4pm on most days.
+    const sold = kwh => {
+        vm.runInContext("_skSig = null; _solSlots = null; _lastStatus = { today_summary: " + JSON.stringify({ pv_kwh: 10, import_kwh: 0, export_kwh: kwh, home_kwh: 10 - kwh, battery_charge_kwh: 0, battery_discharge_kwh: 0 }) + " };", page);
+        page.redrawSankey();
+        return el("sankey-svg").innerHTML;
+    };
+    ok(!/Grid|>0\.0 kWh/.test(sold(0.03)) && /Home/.test(sold(0.03)), "next to nothing sold is no block, and its ribbon goes with it");
+    ok(/Grid/.test(sold(0.2)), "a fifth of a unit is one");
 });
 
 // ═══ Solar by hour: the server read nothing ═══════════════════════════════
@@ -283,7 +293,7 @@ attempt("the hourly chart and its score line", () => {
             _solStatus: { hourly_forecast: { "10:00": 1 } }, _solStringHours: stringHours, _solSlots: slots,
         });
         vm.runInContext("var _solStringAskedAt = 0, _solHoursModel = null, _solHoursSig = '';\n"
-            + extractFn(energy, "renderSolarHours") + "renderSolarHours();", h);
+            + extractFn(energy, "drawnWidth") + extractFn(energy, "renderSolarHours") + "renderSolarHours();", h);
         return { ten: model.rows[10].total, score: el("sol-score").textContent };
     };
     const slots = [slot("10:30:00", 0.4, 0, 0, 0, 0, 0), slot("11:00:00", 0.4, 0, 0, 0, 0, 0)];
@@ -305,7 +315,7 @@ attempt("the hourly chart and its score line", () => {
         document: { hidden: false, getElementById: el }, console, currentRange: 24, _solSlots: null,
         sigenFetch: async (p) => { asked.push(p); return { ok: true, json: async () => ({ slots: SLOTS }) }; },
         renderSolarProgress() {}, renderSolarHours() {}, renderSocSparkline() {},
-        redrawSankey() { redraws++; },
+        redrawSankey() { redraws++; }, chartWords() {},
     });
     vm.runInContext(extractFn(energy, "refreshCharts"), charts);
     await charts.refreshCharts();
@@ -314,16 +324,38 @@ attempt("the hourly chart and its score line", () => {
 
 // ═══ Whose saving it is ═══════════════════════════════════════════════════
 ok(/<div class="hs-lab">Saved today<\/div>/.test(energy), "Energy's tile says Saved today");
-ok(/id="hs-benefit-sub">solar and battery</.test(energy), "with solar and battery under it");
+{
+    // F-074: the day's averages were printed as if they were the prices now.
+    const told = (more) => {
+        const c = vm.createContext({ document: { getElementById: () => null }, DashCalc: C, fmtGbp: String, tweenNumber() {}, said: {}, setText(id, t) { c.said[id] = t; } });
+        vm.runInContext(extractFn(energy, "renderEconomics").replace("benefitEl.textContent = '\u2014';", ""), c);
+        c.renderEconomics("eco-", { solar_benefit_gbp: null, ...more });
+        return c.said["eco-rates"];
+    };
+    checkEq("the averages say that they are averages", told({ import_rate_p: 15.63, import_cost_gbp: 5.01, export_rate_p: 28.95, export_revenue_gbp: 2.5 }),
+            "Average paid today 15.63p, average earned 28.95p. The standing charge and gas are on the Cost page.");
+    // Just after midnight: bought and sold nothing, and the manager sends its bands averaged by the hour.
+    checkEq("nothing sold yet has no average", told({ import_rate_p: 15.63, import_cost_gbp: 5.01, export_rate_p: 11.82, export_revenue_gbp: 0 }),
+            "Average paid today 15.63p. The standing charge and gas are on the Cost page.");
+    checkEq("nor has nothing at all", told({ import_rate_p: 25.63, import_cost_gbp: 0, export_rate_p: 11.82, export_revenue_gbp: 0 }), told({}));
+    checkEq("sold and not bought", C.dayAverages({ import_rate_p: 25.63, import_cost_gbp: 0, export_rate_p: 28.95, export_revenue_gbp: 2.5 }), "Average earned today 28.95p");
+    checkEq("a cost that is not known gives no average", C.dayAverages({ import_rate_p: 25.63, import_cost_gbp: null, export_rate_p: 28.95, export_revenue_gbp: undefined }), "");
+    ok(/setText\('hero-rates', DashCalc\.dayAverages\(t\)\);/.test(cost), "Cost says them by the same rule");
+    checkEq("with neither known only the rest is said", told({}), "The standing charge and gas are on the Cost page.");
+}
+ok(/id="hs-benefit-sub">solar, battery and the cheap rate</.test(energy), "with solar, battery and the cheap rate under it");
 ok(!/from solar<|Benefit today|without solar|no solar<\/div>/.test(energy), "no words on Energy give it to the sun alone");
 ok(/<div class="hero-lab">saved today<\/div>/.test(cost), "Cost's hero says saved today");
 checkEq("Cost's two column heads", (cost.match(/<th>Saved<\/th>/g) || []).length, 2);
 ok(!/Solar benefit|by solar|solar savings|no solar behind/.test(cost), "no words on Cost give it to the sun alone");
-attempt("Home's row", () => {
-    const h = vm.createContext({});
-    vm.runInContext(extractFn(hub, "benefitRow") + "\nglobalThis.b = benefitRow;", h);
-    ok(/<span class="key">Saved today<\/span>/.test(h.b({ benefit: 2 })), "Home says Saved today");
-    ok(/Behind a grid-only day/.test(h.b({ benefit: -2 })), "and keeps Behind a grid-only day for a loss");
+// The Energy card's row left Home with the card (3.109.0); "Better off today"
+// says it now (HomeView.money, drawn by renderMoneyCard).
+attempt("Home's card", () => {
+    const h = houseContext(Date.now());
+    const m = benefit => (h.ctx.__ST = { economics: { today: { solar_benefit_gbp: benefit } } },
+        h.run("HomeView.money(__ST, Date.now(), { statusAtMs: Date.now() })"));
+    ok(m(2).title === "Better off today" && m(2).figure === "\u00a32.00", "Home says Better off today");
+    ok(m(-2).title === "Behind the grid today" && m(-2).figure === "\u00a32.00", "and keeps Behind for a loss");
 });
 
 const gbpSum = (s) => (s.avoided + s.earned).toFixed(2);
@@ -345,12 +377,12 @@ const LATE = "Only part of today was recorded, so there is no figure for the sav
 attempt("the one sentence for the battery's part", () => {
     const say = (e, subject) => C.batteryPart(e, subject).words;
     checkEq("Energy, holding more", say(UP), "Counts £3.57 for the 21.8 kWh more in the battery than at midnight.");
-    checkEq("Cost, holding more", say(UP, "Import avoided"),
-            "Import avoided counts £3.57 for the 21.8 kWh more in the battery than at midnight.");
+    checkEq("Cost, holding more", say(UP, "Saved on import"),
+            "Saved on import counts £3.57 for the 21.8 kWh more in the battery than at midnight.");
     checkEq("Energy, holding less", say(DOWN), "After taking off £1.10 for the 6.7 kWh less in the battery than at midnight.");
-    checkEq("Cost, holding less", say(DOWN, "Import avoided"),
-            "Import avoided is after taking off £1.10 for the 6.7 kWh less in the battery than at midnight.");
-    checkEq("under half a penny either way", [say(FLAT), say(FLAT, "Import avoided")],
+    checkEq("Cost, holding less", say(DOWN, "Saved on import"),
+            "Saved on import is after taking off £1.10 for the 6.7 kWh less in the battery than at midnight.");
+    checkEq("under half a penny either way", [say(FLAT), say(FLAT, "Saved on import")],
             ["The battery holds about what it did at midnight.", "The battery holds about what it did at midnight."]);
     checkEq("a penny is not under half a penny", say({ ...FLAT, battery_change_gbp: 0.01, battery_change_kwh: 0.1 }),
             "Counts £0.01 for the 0.1 kWh more in the battery than at midnight.");
@@ -358,7 +390,7 @@ attempt("the one sentence for the battery's part", () => {
             [say({ ...FLAT, battery_change_gbp: 0.01, battery_change_kwh: 0.04 }), say({ ...FLAT, battery_change_gbp: -0.01, battery_change_kwh: -0.04 })],
             ["The battery holds about what it did at midnight.", "The battery holds about what it did at midnight."]);
     checkEq("the battery known but not the price: it says it is the price",
-            [say({ ...UNKNOWN, battery_change_kwh: 8.2 }), say({ ...UNKNOWN, battery_change_kwh: 8.2 }, "Import avoided")],
+            [say({ ...UNKNOWN, battery_change_kwh: 8.2 }), say({ ...UNKNOWN, battery_change_kwh: 8.2 }, "Saved on import")],
             ["The price is not known, so there is no figure for the saving.", "The price is not known, so there is no figure for the saving."]);
     checkEq("a change worth nought to the penny that is still a fall reads as a fall",
             say({ ...PART, battery_change_gbp: 0, battery_change_kwh: -0.2 }),
@@ -367,10 +399,10 @@ attempt("the one sentence for the battery's part", () => {
             "Counts £3.57 for what is in the battery beyond midnight’s level.");
     checkEq("no kWh, holding less", say({ ...DOWN, battery_change_kwh: null }),
             "After taking off £1.10 for what the battery is short of midnight’s level.");
-    checkEq("unknown is said, not shown as nought", [say(UNKNOWN), say(UNKNOWN, "Import avoided")], [NOT_KNOWN, NOT_KNOWN]);
+    checkEq("unknown is said, not shown as nought", [say(UNKNOWN), say(UNKNOWN, "Saved on import")], [NOT_KNOWN, NOT_KNOWN]);
     checkEq("a part-recorded day says why there is no saving", say(PART),
             "In the battery since midnight +£2.50, about 17.1 kWh. " + LATE);
-    checkEq("on Cost too", say(PART, "Import avoided"), LATE);
+    checkEq("on Cost too", say(PART, "Saved on import"), LATE);
     checkEq("with no price either, it claims no saving and does not blame the record",
             say({ ...PART, no_solar_cost_gbp: null }), "In the battery since midnight +£2.50, about 17.1 kWh");
     checkEq("an older plugin gets no line", [say(OLD), say(null), C.batteryPart(OLD).state], ["", "", "none"]);
@@ -404,11 +436,11 @@ attempt("Cost's two halves", () => {
     const spared = c.s({ no_solar_cost_gbp: 6, import_cost_gbp: 5, export_revenue_gbp: 0.5,
                          solar_benefit_gbp: 2.5, battery_change_gbp: 1, battery_change_kwh: 6.1 });
     checkEq("less paid than grid-only: import really was avoided",
-            [spared.avoided, spared.label, spared.battery], [2, "Import avoided",
-             "Import avoided counts £1.00 for the 6.1 kWh more in the battery than at midnight."]);
+            [spared.avoided, spared.label, spared.battery], [2, "Saved on import",
+             "Saved on import counts £1.00 for the 6.1 kWh more in the battery than at midnight."]);
     checkEq("not known: the plain name beside its dash",
             [c.s({ ...ECON, battery_change_gbp: null, solar_benefit_gbp: null }).avoided,
-             c.s({ ...ECON, battery_change_gbp: null, solar_benefit_gbp: null }).label], [null, "Import avoided"]);
+             c.s({ ...ECON, battery_change_gbp: null, solar_benefit_gbp: null }).label], [null, "Saved on import"]);
     checkEq("a negative half has its other name, and the sentence says the import figure",
             [c.s({ ...DOWN, solar_benefit_gbp: -1.6 }).label, c.s({ ...DOWN, solar_benefit_gbp: -1.6 }).battery],
             ["More import than a grid-only day",
@@ -431,7 +463,7 @@ attempt("Cost's two halves", () => {
     const o = c.s(OLD);
     checkEq("an older plugin: as before, no line", [o.avoided, o.label, o.battery], [-1, "More import than a grid-only day", ""]);
     const u = c.s(UNKNOWN);
-    checkEq("unknown battery: no import half and no bar", [u.avoided, u.bars, u.label], [null, [0, 0], "Import avoided"]);
+    checkEq("unknown battery: no import half and no bar", [u.avoided, u.bars, u.label], [null, [0, 0], "Saved on import"]);
     checkEq("and it says why", u.battery, NOT_KNOWN);
     const p = c.s(PART);
     checkEq("a part-recorded day: no import half and no bar", [p.avoided, p.bars], [null, [0, 0]]);
@@ -447,7 +479,7 @@ attempt("Cost's two halves", () => {
     r.renderHero({ today: OLD });
     checkEq("and hides it for an older plugin", el("key-batt").hidden, true);
     ok(/id="key-batt" hidden/.test(cost), "it starts hidden");
-    const helps = cost.match(/data-help-title="(Saved today|Import avoided)" data-help="[^"]*"/g) || [];
+    const helps = cost.match(/data-help-title="(Saved today|Saved on import)" data-help="[^"]*"/g) || [];
     checkEq("both help texts say the battery counts only where the energy manager reports it",
             helps.map((h) => /Where the energy manager reports/.test(h)), [true, true]);
 });

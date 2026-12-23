@@ -312,9 +312,25 @@
       var begin = localStamp(s.start);
       var len = begin === null ? SLOT_MS : end - begin;
       if (len < 60000 || len > 3 * 3600000) len = SLOT_MS;
-      return { start: end - len, end: end, pv: pv, imp: imp, exp: exp, home: home,
+      return { start: end - len, end: end, t: s.t, pv: pv, imp: imp, exp: exp, home: home,
                charge: ch, discharge: dis, soc: num(s.soc_end) };
     }).filter(Boolean).sort(function (a, b) { return a.start - b.start; });
+  }
+
+  /* The time nothing was written for, as the Energy page finds it
+     (DashCalc.withGaps): more than ten minutes between the end of one record
+     and the start of the next. What was used then is in no line and no total
+     of this page (F-039). */
+  var GAP_MS = 600000;
+  function gapsIn(figs, from, to) {
+    var out = [], last = null;
+    figs.forEach(function (f) {
+      var mid = (f.start + f.end) / 2;
+      if (mid < from || mid >= to) return;
+      if (last && f.start - last.end > GAP_MS) out.push({ after: last.t, minutes: Math.round((f.start - last.end) / 60000) });
+      last = f;
+    });
+    return out;
   }
 
   // kWh over a length of time -> mean watts over it
@@ -406,6 +422,16 @@
   var MEAN = {};
   MEAN[E.pv] = 'pv'; MEAN[E.home] = 'home';
 
+  /* A day on which the battery's level moved and next to no energy is written
+     against it was not recorded (F-050: a summer's worth, written down as
+     nought). Its rows are marked, so the card can say its totals are short.
+     A battery that stood still, or a house with none, is not such a day. */
+  function batteryMissed(r) {
+    var hi = num(r.peak_soc), lo = num(r.min_soc);
+    return hi !== null && lo !== null && hi - lo >= 5 &&
+           (num(r.battery_charge_kwh) || 0) < 0.05 && (num(r.battery_discharge_kwh) || 0) < 0.05;
+  }
+
   function statistics(msg, figs, daily) {
     var from = Date.parse(msg.start_time), to = Date.parse(msg.end_time);
     var types = msg.types || [];
@@ -442,11 +468,13 @@
         out[id] = (daily || []).map(function (r) {
           var d = localDate(r.date);
           if (d === null || d < from || d >= to) return null;
-          var v = num(r[DAILY[key]]);
-          return v === null ? null : { start: d, end: d + 86400000, change: v };
+          var v = num(r[DAILY[key]]), row = { start: d, end: d + 86400000, change: v || 0 };
+          if ((key === 'charge' || key === 'discharge') && batteryMissed(r)) row.missed = true;
+          return v === null && !row.missed ? null : row;
         }).filter(Boolean);
       }
     });
+    if (short) out.gaps = gapsIn(figs, from, to);
     return out;
   }
 
@@ -468,6 +496,8 @@
     this.message = opts.message;            // DashUI.message
     this.wx = opts.wx;                      // DashUI.wx
     this.ymdOf = opts.ymdOf;                // the house's date at a time
+    this.gapWords = opts.gapWords;          // what was not recorded, in words
+    this.gaps = [];                         // today's
     this.status = null;
     this.devices = [];
     this.weather = null;
@@ -522,6 +552,7 @@
         var from = Date.parse(decodeURIComponent((/^history\/period\/([^?]+)/.exec(query) || [])[1] || ''));
         var hours = isFinite(from) ? (Date.now() - from) / 3600000 + 1 : 24;
         return Promise.all([self._slots(hours), self._stringHours()]).then(function (r) {
+          self.gaps = gapsIn(r[0], from, Infinity);
           return historyPeriod(query, r[0], r[1], charger);
         });
       },
@@ -558,12 +589,14 @@
         return Promise.reject(new Error('Not available in Indigo: ' + (msg && msg.type)));
       },
       callService: function () { return Promise.reject(new Error('read-only')); },
+      // Not Home Assistant's: what of today, or of the gaps given, was never written down.
+      unrecorded: function (then, gaps) { return self.gapWords ? self.gapWords(gaps || self.gaps, then) : ''; },
     };
   };
 
   root.SigenFlowBridge = {
     Bridge: Bridge, E: E,
-    _t: { buildStates: buildStates, slotFigures: slotFigures, historyPeriod: historyPeriod,
+    _t: { buildStates: buildStates, slotFigures: slotFigures, gapsIn: gapsIn, historyPeriod: historyPeriod,
           statistics: statistics, todayRow: todayRow, solarForecast: solarForecast, chargerReading: chargerReading,
           homeLoads: homeLoads,
           outdoorC: outdoorC, condition: condition, locate: locate, localStamp: localStamp,

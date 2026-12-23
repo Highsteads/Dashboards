@@ -1,28 +1,31 @@
 ---
-title: Active
+title: What's on
 parent: Every page
 nav_order: 12
 ---
 
-# Active — `active.html`
+# What's on — `active.html`
 
-![The Active page](../screenshots/active.png)
+![The What's on page as it was before 3.109.0](../screenshots/active.png)
 
-A flat alphabetical list of everything that can be switched, with a working control on every row.
+*The picture shows the layout before 3.109.0.*
+
+A flat alphabetical list of everything that can be switched, on or off, with a working control on every row.
 When you want to turn something off and cannot remember which room it counts as, this is the page.
 
 ## Down the page
 
-**Header.** Title, last update, refresh countdown, and a "Top" button.
+**All, Lights, Switches.** Three buttons at the top choose what the list holds. A plug counts as a switch,
+whatever is plugged into it.
 
-**Filter pills.** All, Lights, Switches, Other.
+**The sentence.** How many things are on, and the watts being used now by the ones that measure their own:
+"34 things are on. The 24 that measure their power are using 581 W." Anything that was on when last heard
+and is not answering now is counted apart, and its last watts are left out.
 
-**Power strip.** Total watts being drawn right now across the devices that report it, and how many
-are on.
-
-**The list.** One row per device: the name, a status line ("On", "Off", or "On · 5 W" where the
-device measures its own draw), and the control on the right. A dimmable device gets a dimmer and an
-on/off. A plain relay gets one switch.
+**The list.** One row per device: the name, what it is doing ("On", "Off", "On at 30%", or "On, using 5 W"
+where the device measures its own power), and the control on the right. A dimmable device gets a slider and
+a switch. A plain relay gets one switch. A lock says "Locked" or "Unlocked". A device that is not answering
+says so first, then the last it was heard to say, and its switch waits until it answers again.
 
 ## Where the data comes from
 
@@ -45,9 +48,9 @@ browser sees the page read-only.
 
 ## Worth knowing
 
-- The wattage in the strip only counts devices that report power. It is a floor, not a house-wide
-  figure — the whole-house number is on the Energy page.
-- Some rows are things you would not want to toggle. A freezer's monitoring plug is a relay too,
-  and switching it off is a bad afternoon. Put such devices on the PIN list, or hide them from the
-  room pages with the room extras.
-- If no update has arrived for fifteen seconds the line at the top turns amber and says so (from 3.73.6).
+- The watts in the sentence are only those of the devices that measure their power. The house as a whole
+  uses more, and that figure is on the [Energy](energy.md) page.
+- Some rows are things you would not want to switch off, such as the plug that measures a freezer. Put such
+  devices on the PIN list, or hide them from the room pages with the room extras.
+- If no update has arrived for fifteen seconds the page says so. See
+  [Live, or out of date](../using.md#live-or-out-of-date).

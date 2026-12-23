@@ -27,6 +27,11 @@ DARK = {"--solar": "#c77912", "--bat": "#27a36c", "--grid-imp": "#d02c30",
         "--grid-exp": "#2f8cff", "--home-load": "#d25bc0"}
 
 
+# The new look (22-12-2026) names the five --e-*; the old names are aliases.
+NAMES = {"--solar": "--e-solar", "--bat": "--e-battery", "--grid-imp": "--e-buy",
+         "--grid-exp": "--e-sell", "--home-load": "--e-home"}
+
+
 def _blocks(css):
     """(light :root body, dark :root body) of the theme file."""
     light = css[css.index(":root"):css.index("@media (prefers-color-scheme: dark)")]
@@ -35,15 +40,17 @@ def _blocks(css):
 
 
 def _tokens(block):
-    return dict(re.findall(r"(--[a-z-]+):\s*(#[0-9a-fA-F]{6})", block))
+    return dict(re.findall(r"(--[a-z0-9-]+):\s*(#[0-9a-fA-F]{6})", block))
 
 
 def test_the_theme_carries_the_measured_palette_in_both_modes():
     light, dark = _blocks(THEME.read_text(encoding="utf-8"))
     lt, dt = _tokens(light), _tokens(dark)
     for tok in SERIES:
-        assert lt.get(tok, "").lower() == LIGHT[tok], f"light {tok} is {lt.get(tok)}"
-        assert dt.get(tok, "").lower() == DARK[tok], f"dark {tok} is {dt.get(tok)}"
+        name = NAMES[tok]
+        assert lt.get(name, "").lower() == LIGHT[tok], f"light {name} is {lt.get(name)}"
+        assert dt.get(name, "").lower() == DARK[tok], f"dark {name} is {dt.get(name)}"
+        assert re.search(re.escape(tok) + r":\s+var\(" + name + r"\);", light), f"{tok} must follow {name}"
 
 
 def test_text_has_its_own_solar_token_in_both_modes():
@@ -57,7 +64,7 @@ def test_no_other_stylesheet_or_page_redefines_a_series_colour():
         if f == THEME:
             continue
         text = f.read_text(encoding="utf-8")
-        for tok in SERIES:
+        for tok in list(SERIES) + list(NAMES.values()):
             if re.search(re.escape(tok) + r"\s*:", text):
                 offenders.append(f"{f.name}: {tok}")
     assert not offenders, "series colours belong to the theme alone: " + ", ".join(offenders)
@@ -67,6 +74,6 @@ def test_text_never_wears_the_solar_series_colour():
     offenders = []
     for f in sorted(PAGES.glob("*.css")) + sorted(PAGES.glob("*.html")) + sorted(PAGES.glob("*.js")):
         for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
-            if re.search(r"(?<![-\w])color\s*:\s*var\(--solar[,)]", line):
+            if re.search(r"(?<![-\w])color\s*:\s*var\(--(?:e-)?solar[,)]", line):
                 offenders.append(f"{f.name}:{n}")
     assert not offenders, "use var(--solar-text) for text: " + ", ".join(offenders)

@@ -5,6 +5,7 @@
 // Grid is positive when buying, battery positive when charging.
 // Run: node tests/test_hub_shown_solar.mjs   (exit 0 = pass)
 import fs from "node:fs";
+import { houseContext } from "./lib/home.mjs";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
@@ -27,28 +28,15 @@ function test(name, body) {
 }
 
 /* Draw the card once and return what the diagram was given. */
+// "Power now" on the new Home page (3.109.0) takes its pair from
+// HomeView.power, which uses the same shownPair the hub card did.
 function card(status, states = {}) {
-    let drawn = null;
-    const nodes = {};
-    const doc = { getElementById: id => (nodes[id] = nodes[id] || { style: {}, innerHTML: "" }) };
-    const sigen = { id: 7, states: { pvPowerWatts: "0", homePowerWatts: "744",
-                                     gridPowerWatts: "100", batteryPowerWatts: "-500",
-                                     batterySoc: "50", ...states } };
-    const run = new Function("window", "document", "_sigen", "out", `
-        let _lastDevices = null, _energyShell = true,
-            _energyFlow = { update: v => out(v) };
-        const _sigenMoney = () => null, energyFreshness = () => "",
-              energyWords = () => ({ subs: {} }), vppStatusRow = () => "",
-              vppEarningsRow = () => "", savingSessionRow = () => "",
-              benefitRow = () => "", escapeAttr = s => s;
-        const DashCalc = null, DashUI = null;
-        ${/function shownPair\(/.test(HTML) ? fn("shownPair") : ""}
-        ${fn("renderEnergyCard")}
-        return renderEnergyCard;`)(
-        { INDIGO_CONFIG: { sigenDeviceId: 7 }, innerWidth: 400 }, doc,
-        () => status, v => { drawn = v; });
-    run([sigen]);
-    return drawn;
+    const sigen = { id: 900, lastChanged: "", states: { pvPowerWatts: "0", homePowerWatts: "744",
+                    gridPowerWatts: "100", batteryPowerWatts: "-500", batterySoc: "50", ...states } };
+    const h = houseContext(Date.now());
+    h.ctx.__ST = status; h.ctx.__D = sigen;
+    const p = h.run("HomeView.power(__ST, __D, Date.now(), { statusAtMs: Date.now() })");
+    return { pv: p.solar.w, home: p.house.w };
 }
 
 const ARRAYS = { solar: { from_arrays: true, power_w: 170 }, home: { load_w: 914 } };

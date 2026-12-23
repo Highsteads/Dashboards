@@ -31,13 +31,13 @@ function extractFn(s, name) {
     throw new Error("unbalanced: " + name);
 }
 
-console.log("a quick on then off is judged once, on the last press");
+console.log("on, then off a moment later: each is judged on the lamp, and neither raises a false alarm");
 {
-    const timers = [], notes = [];
+    const timers = [], notes = [], rows = [];
     const box = { console, Promise, Math, JSON, String, Number, parseFloat, parseInt, isFinite, isNaN,
         setTimeout: (fn, ms) => { timers.push(fn); return timers.length; }, clearTimeout: () => {},
         setInterval: () => 0, clearInterval: () => {},
-        document: { getElementById: () => null, createElement: () => ({ style: {} }), head: { appendChild() {} }, querySelectorAll: () => [] },
+        document: { getElementById: () => null, createElement: () => ({ style: {} }), head: { appendChild() {} }, querySelectorAll: () => rows },
         DashUI: { esc: s => String(s), ago: () => "" }, DashIcons: { svg: () => "" } };
     box.window = box; box.globalThis = box;
     vm.createContext(box);
@@ -47,18 +47,23 @@ console.log("a quick on then off is judged once, on the last press");
     let real = false;                                   // what the lamp really is
     box.DashTile.bind({ turnOn: async () => { real = true; }, turnOff: async () => { real = false; },
                         getDevice: async id => ({ id, onState: real }) });
-    const el = { dataset: { id: "5" }, checked: true, disabled: false };
-    await box.DashTile.toggle(el);                      // on
+    const label = { classList: { add() {}, remove() {} } }, el = { dataset: { id: "5" }, checked: true, closest: () => label };
+    rows.push({ getAttribute: () => "device:5", dataset: {}, classList: label.classList, querySelector: s => (s === ".toggle input" ? el : null) });
+    const press = async () => {
+        const p = box.DashTile.toggle(el), next = () => new Promise(r => setImmediate(r));
+        await next();
+        while (timers.length) { await timers.shift()(); await next(); }
+        await p;
+    };
+    await press();                                      // on
     el.checked = false;
-    await box.DashTile.toggle(el);                      // off, two seconds later
-    while (timers.length) { await timers.shift()(); await new Promise(r => setImmediate(r)); }
+    await press();                                      // off, a moment later
     checkEq("no false alarm", notes.filter(n => /No confirmation/.test(n)), []);
     check("the switch is left as the lamp really is", el.checked === false);
     // A press that really is swallowed is still caught.
     notes.length = 0; el.checked = true;
     box.DashTile.bind({ turnOn: async () => {}, turnOff: async () => {}, getDevice: async id => ({ id, onState: false }) });
-    await box.DashTile.toggle(el);
-    while (timers.length) { await timers.shift()(); await new Promise(r => setImmediate(r)); }
+    await press();
     check("a swallowed press is still reported, and the switch put back", notes.some(n => /No confirmation/.test(n)) && el.checked === false);
 }
 
@@ -69,13 +74,14 @@ console.log("\nthe Rooms menu");
     vm.runInContext(extractFn(menu, "countWords"), ctx);
     checkEq("one of a thing", [vm.runInContext('countWords(1, "light")', ctx), vm.runInContext('countWords(1, "window")', ctx)], ["1 light", "1 window"]);
     checkEq("several", vm.runInContext('countWords(3, "light")', ctx), "3 lights");
-    check("the tiles use it", /countWords\(\(s\.lights\)\.length, "light"\)/.test(menu) && /countWords\(\(s\.windows\)\.length, "window"\)/.test(menu));
-    check("a failed read of the room list says so", /Could not load the room list/.test(menu) && /failed = "the server answered " \+ r\.status/.test(menu));
+    check("the tiles use it", /countWords\(\(s\.lights\)\.length, "light"\)/.test(menu) && /"1 window or door"/.test(menu));
+    // Driven in test_system_pages.mjs: the words, and the button that asks again.
+    check("a failed read of the room list says so", /The list of rooms did not arrive/.test(menu) && /else failed = true;/.test(menu));
 }
 
 console.log("\nthe hub's forecast");
 {
-    const hub = read("index.html");
+    const hub = read("index.html") + "\n" + read("home-view.js");
     const ctx = vm.createContext({});
     vm.runInContext("const WEATHER_MAX_AGE_S = 3 * 3600;\n" + extractFn(hub, "freshWeather") + "\nglobalThis.f = freshWeather;", ctx);
     const now = 1795650000000;

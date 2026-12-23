@@ -6,7 +6,9 @@ nav_order: 9
 
 # Room — `room.html?room=Name`
 
-![A room page](../screenshots/living-room.png)
+![A room page as it was before 3.109.0](../screenshots/living-room.png)
+
+*The picture shows the layout before 3.109.0.*
 
 One template serving every room. Which room it shows comes from the query string:
 
@@ -14,9 +16,9 @@ One template serving every room. Which room it shows comes from the query string
 room.html?room=Living%20Room
 ```
 
-Reached by tapping a room tile on the hub or on the menu. Sections appear only when the room has
-something in them, and each is headed by a category label with a bulk action on the right — "All
-On" for lights, "All Off" for the TV group.
+Open it from the room's card on Home, from Every room or from the Floor plan. The small **Rooms** link over
+the title goes back to Every room. Sections appear only when the room has something in them. Two of them,
+Lights and TV, have a button at the right that switches the whole group, **All on** or **All off**.
 
 ## Down the page
 
@@ -31,30 +33,34 @@ the room calls for heat. A device that is off, in error or not heard from is nev
 presence sensor whose sampling is off (its temperature is an old value), nor a thermostat ticked as
 not measuring the room. A room where nothing measures the air has no card.
 
-**Lights.** One card per light: the name, an info button, the state and the device class ("Off ·
-relay"), and its control — a toggle, and a brightness slider for a dimmer. A colour-capable light
-gets scene chips underneath (Warm white and Movie by default) and a "More…" chip that opens a full
-colour picker.
+**Lights.** One card per light: the name, what it is doing ("Off", "On at 40%", or "On, using 35 W" where
+it measures its own power), a small *i* that opens what Indigo knows about it, and a switch. A light that
+is on has a blue switch on a pale blue card. A dimmer has a brightness slider underneath, and a light that
+can change colour has buttons for its scenes (Warm white and Movie by default) and **More colours**, which
+opens a full colour picker.
 
 **Fire.** A relay the room extras mark as a fire, the same shape as a light card but kept apart,
 because it is switched by RF and never tells the page it has actually lit.
 
 **Fire with a power meter.** With Broadlink RF 1.4.0 or later and a meter set on the fire's relay,
-the fire's card reads the meter wherever it sits, Lights included: "Heater on" in amber with the
-watts, "Flame only", "Off", "Turning on…" while a command is on its way, "Did not respond" when the
+the fire's card reads the meter wherever it sits, Lights included: "Heater on, using 1,450 W" in amber,
+"Flame only, using 37 W", "Off", "Turning on…" while a command is on its way, "Did not respond" when the
 fire ignored one, and "not confirmed" when the meter cannot be read.
 
-**TV.** The AV group from the room extras. Each card shows current draw in watts alongside its
-toggle, and an active card carries a coloured edge, so what is actually on reads at a glance.
+**TV.** The AV group from the room extras, each with its switch, and the power it is using where it
+measures it.
 
-**Plugs & sockets.** Plugs from the room extras, a toggle each, with no bulk button — a freezer or a
-router could be on one.
+**Plugs and sockets.** Plugs from the room extras, a switch each, with no button for the group, as a
+freezer or a router could be on one.
 
 **Switches.** On/off devices from the room extras that are not lights, such as a floor-heating
-switch: a toggle each, with no bulk button, and never counted as a light.
+switch: a switch each, with no button for the group, and never counted as a light.
 
-**Motion.** Presence and motion sensors, each with its state and when it was last heard from (a Zigbee sensor says "heard 40m ago") or, for a sensor that does not say, when its record last changed, and a dot
-rather than a switch — these are readings, not controls. A sensor that is detecting pulses gently.
+**Movement.** Presence and motion sensors. Each says "Movement" with a blue dot, or "No movement", and when
+it was last heard from ("heard 40m ago"). For a sensor that does not say when, it gives the time that its
+record last changed ("updated 40m ago"). These are readings and not controls.
+
+**Leaks.** Water sensors, "Dry" or "Wet". A wet one is pale red.
 
 **Appliances.** A power meter paired with an ApplianceMonitor cycle device: live watts, Idle /
 Running / Door open, and last-cycle stats, the cost in whole pence under a pound. A fridge or freezer paired with Appliance Monitor's
@@ -65,16 +71,22 @@ against its usual.
 **Heating.** The room's radiator zones with the current temperature large, a setpoint stepper, and
 the valve state. The same control as the Heating page, scoped to this room.
 
-**Windows & doors.** Contact sensors with their state. An open one says for how long ("Open for 12 minutes") from the plugin's own record of when it opened (3.74.0); a sensor not heard from for longer than its limit reads "not heard from".
+**Windows and doors.** Contact sensors with their state. An open one is pale red and says for how long
+("Open for 12 minutes") from the plugin's own record of when it opened (3.74.0). A sensor not heard from for
+longer than its limit reads "Not heard from". The room's temperature and humidity sensors stand in the same
+row.
 
-**Doors.** A pulse-door tile for a garage opener or a gate: press it and the button takes over,
-counts the seconds, and holds until the contact sensor confirms the door moved. Red standing open,
-blue in travel, amber stuck, quiet when closed — and an unreadable door stays quiet with a dash
-rather than a confident "Closed".
+**Doors.** A garage opener or a gate, with a button that says **Press to open** or **Press to close**. After a
+press the button is solid red and counts the seconds, until the door's own sensor shows that it has
+moved. The tile is plain when the door is shut, pale red when it stands open, pale blue while it moves and
+amber when it is stuck part-way. A door that cannot be read says so. It never says "Closed" by guesswork.
 
-**Cameras.** Any camera whose entry names this room, as a still that cross-fades every three seconds, fetched only when the picture has changed. Tap it and the Cameras page opens with that camera enlarged at the top and live when the connection allows it.
+**Cameras.** Any camera whose entry names this room, as a still that fades into the next every three seconds,
+fetched only when the picture has changed. A camera with no picture says "No picture". Tap one and the
+Cameras page opens with that camera large, and live when the connection allows it.
 
-**Footer.** Last update and refresh cadence.
+A device that is switched off in Indigo has no tile. A room that is not on the list says so, and gives links
+to the rooms there are.
 
 ## Where the data comes from
 
@@ -94,24 +106,22 @@ Every 3 s.
 
 ## What you can do here
 
-- Toggle and dim any light, and run a light scene from its chip.
+- Switch and dim any light, and run a light scene from its button.
 - Turn the whole lights group on or off (the `mainLight` in the room extras is left out of that),
-  or the whole TV group off.
+  or the whole TV group.
 - Step a radiator setpoint.
-- Pulse a door.
-- Open the info panel on any device.
+- Open or close a door.
+- Open the *i* on any device.
 
-Motion sensors and contact sensors are read-only. Every control watches the device's state until
-the thing has actually happened, rather than assuming the command landed.
+Motion sensors and contact sensors can only be read. Every control checks with the device afterwards,
+rather than assuming the command landed. See
+[Controls, confirmation and the PIN](../using.md#controls-confirmation-and-the-pin).
 
 ## Worth knowing
 
-- A room with no override still gets sensible sections, but the Settings page shows how many doors
-  and appliances each room resolved to — a room reading "0 doors" that has doors is the classifier
-  needing an override.
-- The coloured card edge is the fastest read on the page. It marks active rather than switchable,
-  so a green edge on the TV group means something is drawing power.
+- A room with nothing set for it still gets sensible sections. A garage door or a gate to open, an appliance, a TV
+  and the plugs are there only once they have been set for the room, on the Settings page.
 - A missing device state is treated as unknown, never as a match: a sensor that has never reported
   cannot confirm a state it never saw.
-- The line at the top says when the page last updated. If no update has arrived for fifteen seconds it
-  turns amber and says so (from 3.73.6), so old states are not mistaken for live ones.
+- The page says when its readings came, and says so within fifteen seconds of their stopping. See
+  [Live, or out of date](../using.md#live-or-out-of-date).

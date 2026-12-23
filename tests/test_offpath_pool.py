@@ -518,6 +518,16 @@ def test_a_caller_error_from_the_query_is_a_400_not_a_500(plug, monkeypatch):
     assert not body(reply).get("pending")
 
 
+def test_no_history_database_is_a_400_that_names_the_sql_logger(plug, monkeypatch, tmp_path):
+    """The two charts tell a house without the SQL Logger from a fault by these
+    words (test_look_history.mjs, test_look_air.mjs)."""
+    from history_db import HistoryDB
+    monkeypatch.setattr(plug, "_history", lambda: HistoryDB("sqlite", str(tmp_path / "none.sqlite")))
+    for action in ("states", "series"):
+        reply = history(plug, action=action)
+        assert reply["status"] == 400 and "SQL Logger" in body(reply)["error"], reply
+
+
 def test_a_real_failure_is_a_500(plug, monkeypatch):
     def boom(params):
         raise RuntimeError("database is locked")

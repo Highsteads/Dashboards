@@ -6,31 +6,44 @@ nav_order: 3
 
 # Energy — `energy.html`
 
-![The Energy page](../screenshots/energy.png)
+![The Energy page as it was before 3.109.0](../screenshots/energy.png)
 
-Everything the solar and battery system knows, on one long page in labelled bands. The hub's energy
-card is the summary. This is the whole thing. **Needs the SigenEnergyManager plugin.** Without it
-the menu drops the tile, the hub leaves out its energy cards, and a bookmark to this page opens the
-hub instead. Nothing else on the dashboards depends on the plugin.
+*The picture shows the layout before 3.109.0.*
+
+Everything the solar and battery system knows, on one long page under headings. The list calls it **Now**,
+under Energy, and the Battery card on Home opens it. **Needs the SigenEnergyManager plugin.** Without it
+the list leaves the page out, Home leaves out its battery and money cards, and a bookmark to this page
+opens Home instead. The other pages work without it, some with less to show.
 
 ## Down the page
 
-**VPP banner.** When the energy plugin has a demand-response event announced but not started, a
-full-width strip under the header says so, and the status pills carry a matching chip.
+**Notices.** A card at the top, there only when it has something to say, one line each: a grid event
+or an Octopus session coming or under way, a booked free hour, money Octopus still owes, a storm
+watch, a charge from the grid, or an inverter that is not answering.
 
-**Live power flow.** The same diagram as the hub, larger, with status pills top right: grid state,
-days of backup at the current draw, and the inverter's working mode. Solar, grid, home and battery
-each show instantaneous watts and today's running total. The battery also shows percentage and kWh
+**Live power flow.** Solar, grid, home and battery joined through the inverter, with three chips above: the state of the
+grid, how long the battery would run the house in a power cut, and what the battery manager is doing. Each of the four
+shows its watts now and today's running total. The battery also shows percentage and kWh
 stored. Dots travel along each line in the direction the power is going, faster and thicker
 the more there is, easing when it changes and slowing to a stop before a flow turns round. Four tiles under it: self-sufficiency today (which says "grid charged the battery" when a night's cheap-rate charge is why it reads low), solar today against forecast, what was saved today,
 and battery state of charge with what it is doing.
 
-**Today.** A Sankey of where every kWh since midnight came from and went. The totals are the day's
+**Solar.** Today's kWh against forecast with a progress bar, remaining, expected total, tomorrow
+and the correction the forecast is given. Then the stacked hourly chart: elapsed hours at what the meter counted in
+them, shared between the arrays, each with a dashed forecast tick at the height it was promised. A
+stack topping or missing its tick is the verdict, drawn as geometry rather than colour so it
+survives colour-blindness, and a line counts the daylight hours that were level with their forecast
+or above it. Future hours are pale forecast bars. Where a past hour has no history it stays a gap
+rather than becoming a fabricated zero. Below that a cumulative chart, solid for banked so far and
+dashed for the corrected forecast, and beside its title how far ahead or behind today is.
+Then tiles for now, tomorrow's spare sun and what it is worth, yield per kWp, forecast accuracy and lifetime generation.
+Then a per-array strip with each array's share of its own rating, live watts and kWh today.
+
+**Today's energy flow.** A Sankey (a diagram whose bands are as wide as the energy they stand for) of where every kWh since midnight came from and went. The totals are the day's
 own counters. The split between them is worked out half hour by half hour from the plugin's record,
 so a battery that filled at noon and sold at 5pm is shown doing both. Just after midnight, or when the
 record accounts for less than four fifths of the day's totals, it falls back to a best fit from the
-totals alone. The note under it says which, and neither is a metered figure. It sits under the solar
-card, full width.
+totals alone. The note under it says which, and neither is a metered figure.
 
 **Battery.** A ring for state of charge, what it is doing now in kW, and a 24 h sparkline with its
 low and high, the level now included. Then a grid of tiles: state of health, pack
@@ -59,44 +72,41 @@ the card says why.
 **Money.** Saved today against what a grid-only day would have cost, with solar, the battery and the
 cheap rate all counting (from
 SigenEnergyManager 5.148.0, the house's use priced half hour by half hour at the rate in force when it
-was used; before that it was priced at the average rate of what was bought, which on a tariff with a
+was used, and before that it was priced at the average rate of what was bought, which on a tariff with a
 cheap window made the saving look about half what it was), with
 import paid, export earned and net grid, and a link across to the [Cost](cost.md) page for the full
 breakdown. With SigenEnergyManager's newer reply a line under the figure gives the battery's part
 ("Counts £1.20 for the 7.3 kWh more in the battery than at midnight.", or "After taking off" when it
 holds less), and the figure is a dash when that is not known. Energy only: standing charges and gas
-live on the Cost page.
+are on the Cost page.
 
-**Solar.** Today's kWh against forecast with a progress bar, remaining, expected total, tomorrow
-and the forecast bias. Then the stacked hourly chart: elapsed hours at what the meter counted in
-them, shared between the arrays, each with a dashed forecast tick at the height it was promised. A
-stack topping or missing its tick is the verdict, drawn as geometry rather than colour so it
-survives colour-blindness, and a line counts the daylight hours that were level with their forecast
-or above it. Future hours are pale forecast bars. Where a past hour has no history it stays a gap
-rather than becoming a fabricated zero. Below that a cumulative chart, solid for banked so far and
-dashed for the corrected forecast, with an ahead / behind / on-forecast chip.
-Then tiles for now, tomorrow's surplus, yield per kWp, forecast accuracy and lifetime generation.
-Then a per-array strip with each array's share of its own rating, live watts and kWh today.
+**Octopus sessions** (from 3.49.0). Octopus's Power Downs, when it pays for using less, or sending
+out more, than usual, and its free hours, from the account's own records. Three tiles: how many free hours the account
+can still book, what its OctoPoints are worth, and what Octopus still owes for free hours that have been.
+Then the credits for free hours, what is coming up in the next eight days, and a table of past sessions with
+the result, what was usual, what was counted and what was paid. It shows the latest eight, with a button for
+the rest. The card is there only when SigenEnergyManager has something to put in it.
 
 **Manager.** What the energy plugin is deciding and why: the current mode, whether the battery lasts
 until sunrise, how much should be in it then (with the time, and whether that is after the 2am charge)
-and the reasoning in the plugin's own words, the tariff, with
-tomorrow's rate and direction, and the system card — connection, VPP state, storm watch, export
-lockout, and the last few power cuts, one line each with how long it lasted.
+and the reasoning in the plugin's own words, with a link to the [battery plan](plan.md). The tariff, with
+tomorrow's rate and direction, or the next change of price on a tariff with bands. And the system card — whether the inverter is answering, grid events,
+the storm watch, whether selling is held off, and the last few power cuts, one line each with how long
+it lasted.
 
 The former Laundry and Grid Carbon card was removed in 3.69.2. Old Laundry and Carbon bookmarks open this page.
 
 **Environment.** Lifetime CO₂ avoided, expressed several ways.
 
 **History.** Energy per half-hour as a stacked chart above and below the axis — supplied above, used
-below — with 24 h / 48 h / 7 d buttons. To replay a day minute by minute, use the
-[Timeline](timeline.md) page. Then daily totals for the last 30 days, then week on week against the previous week and the
+below — for the last 24 hours, 48 hours or 7 days. Where nothing was recorded for more than ten minutes the chart is left empty, and a line under it says for how long. To go back through one day,
+use the [History](timeline.md) page. Then daily totals for the last 30 days, then week on week against the previous week and the
 same week last year (the year-on-year column stays empty until a full year exists, and says so).
 
 **Through the day** (from 3.51.0). How much electricity the house uses in each hour of a typical
 day, for each kind of day: Monday, Tuesday to Friday, Saturday and Sunday, with a button for each.
 It opens on today. The bars are the pattern SigenEnergyManager plans the battery with, which it
-measures from the inverter over the last 18 weeks. The dashed line is the everyday pattern, an
+works out from the last 18 weeks. They add up to what it plans for, not to a measured day. The dashed line is the everyday pattern, an
 average over the whole week, set to the same daily total, so the gap between the two is what that
 day does differently. A sentence above the chart says where the day uses more and where less, and a
 table view is folded underneath. Tuesday to Friday share one pattern because they are too alike to
@@ -105,7 +115,7 @@ says how many it has. Needs SigenEnergyManager 5.122.0 or later. With an older o
 hidden.
 
 **Records.** Export sync — the plugin's own reading against the supplier's, day by day, with the
-difference and an in-sync verdict.
+difference and whether the two agree.
 
 ## Where the numbers come from
 
@@ -126,17 +136,17 @@ rose over the gap, is left empty.
 
 ## Refresh
 
-- Live flow and status every 5 s.
-- Charts and summaries every 20 s, and the car charger card with them.
-- Half-hourly history every 5 minutes.
+- Live flow, the tiles and everything SigenEnergyManager says about now, every 5 s.
+- The car charger card and the battery's own readings every 20 s.
+- The hourly solar chart and the half-hourly history every 5 minutes.
 - Daily totals every 30 minutes.
 - Through the day every 30 minutes (the patterns change once a day).
-- The lifetime and records blocks hourly.
+- Week on week and the export records hourly.
 
 ## What you can do here
 
-Control of the battery lives in the energy plugin itself. The interactions are the chart range
-buttons, the link to the Cost page and, with a Zappi, the car charger's
+Control of the battery lives in the energy plugin itself. What can be pressed here is the chart range
+buttons, the links to the Cost page and the battery plan and, with a Zappi, the car charger's
 mode and boost buttons.
 
 ## Worth knowing
@@ -157,4 +167,4 @@ mode and boost buttons.
 - The manager's reasoning line is worth reading before wondering why the battery is doing what it
   is doing. It says which of the plugin's rules is currently in charge.
 - On a day the battery sold at the peak and the grid fed the house, the energy flow shows both (from
-  3.73.5): it used to put that energy down as losses and say the counters disagreed. With the inverter link down the page says so and is not marked live.
+  3.73.5). Before that it put that energy down as losses and said that the counters disagreed. With the inverter link down the page says so and is not marked live.

@@ -12,7 +12,12 @@
 # Date:        02-09-2026
 # Version:     1.0
 
+import json
+from pathlib import Path
+
 from conftest import load_plugin_module
+
+NAMES = json.loads((Path(__file__).parent / "lib" / "secret_names.json").read_text(encoding="utf-8"))
 
 
 def _P():
@@ -47,6 +52,21 @@ def test_single_device_loses_its_props_but_keeps_what_the_pages_read():
 def test_device_list_and_envelope_are_scrubbed_recursively():
     assert _no_secret(_P()._guest_scrub([dict(DEVICE), dict(DEVICE)]))
     assert _no_secret(_P()._guest_scrub({"objects": [dict(DEVICE)], "count": 1}))
+
+
+def test_a_reading_that_could_let_somebody_in_is_not_relayed_either():
+    """A weather station keeps its passkey among its STATES, and a HomeKit
+    bridge its pairing code: both went out to every guest, props or no props.
+    Held to the same list as the pages' full record (test_record_text.mjs)."""
+    states = {n: "hunter2" for n in NAMES["hide"]}
+    states.update({n: "kept" for n in NAMES["show"]})
+    for body in ({"id": 7, "states": dict(states)}, [{"id": 7, "states": dict(states)}],
+                 {"objects": [{"id": 7, "states": dict(states)}]}):
+        out = _P()._guest_scrub(body)
+        assert _no_secret(out)
+        one = out if "states" in out else (out[0] if isinstance(out, list) else out["objects"][0])
+        # "address" is one of the fields a guest is never sent, wherever it stands.
+        assert set(one["states"]) == set(NAMES["show"]) - {"address"}
 
 
 def test_non_container_values_pass_through():

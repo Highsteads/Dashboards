@@ -89,7 +89,7 @@ test("a stacked hour draws one rect per string, plus its hover target", () => {
     // hour 13 has four non-zero parts
     const h = draw("0 0 756 190");
     UI.STRING_COLOURS.forEach(c =>
-        assert.ok(count(h, new RegExp(c, "g")) >= 2, `colour ${c} used for both stacked hours`));
+        assert.ok(h.split(c).length - 1 >= 2, `colour ${c} used for both stacked hours`));
 });
 
 test("the stack order is biggest-first so the shape stays stable", () => {

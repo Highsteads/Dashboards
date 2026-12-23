@@ -68,12 +68,12 @@ const api = ctx => vm.runInContext("new IndigoAPI()", ctx);
 console.log("colour — one request, not three");
 {
     const { ctx, calls } = makeCtx();
-    await api(ctx).applyColour(372666822, { preset: "warm" });
+    await api(ctx).applyColour(4711, { preset: "warm" });
     check("a preset is ONE request", calls.length === 1);
     check("to the plugin's applyColour endpoint",
           String(calls[0].url).endsWith("/message/com.clives.indigoplugin.dashboards/applyColour/"));
     check("carrying the device and the preset KEY, not the preset's values",
-          calls[0].body.deviceId === 372666822 && calls[0].body.preset === "warm"
+          calls[0].body.deviceId === 4711 && calls[0].body.preset === "warm"
           && calls[0].body.whiteTemperature === undefined);
 }
 {
@@ -137,12 +137,18 @@ function extractFn(s, name) {
 }
 for (const name of ["applyPreset", "applyColorSelection"]) {
     const fn = extractFn(roomSrc, name);
-    check(`${name} makes exactly one call, through applyColour`,
-          (fn.match(/indigo\.applyColour\(/g) || []).length === 1);
+    check(`${name} makes exactly one call, through setColour`,
+          (fn.match(/setColour\(/g) || []).length === 1 && !/indigo\.applyColour\(/.test(fn));
     check(`${name} no longer fires turnOn / setBrightness / setColorLevels itself`,
           !/indigo\.(turnOn|setBrightness|setColorLevels)\(/.test(fn));
-    check(`${name} reports a failure instead of an empty catch`,
-          /DashAction\.note\(/.test(fn) && !/catch\s*\{\s*\}/.test(fn));
+    check(`${name} has no empty catch`, !/catch\s*(\([^)]*\)\s*)?\{\s*\}/.test(fn));
+}
+{
+    // Driven in test_rooms_pages.mjs: red while it is on its way, and the
+    // words of a failure.
+    const fn = extractFn(roomSrc, "setColour");
+    check("setColour makes that one call, under DashAction, which says when it fails",
+          (fn.match(/indigo\.applyColour\(/g) || []).length === 1 && /DashAction\.run\(/.test(fn));
 }
 check("the room page prefers the server's preset table",
       /colourPresets/.test(roomSrc));

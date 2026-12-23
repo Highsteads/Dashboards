@@ -4,7 +4,12 @@
  *              run them under Node with no browser.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        21-11-2026
- * Version:     1.0
+ *              1.1 (22-12-2026): the look of 3.109.0. The steps are drawn at
+ *              their card's real width and a step's figure stands under its
+ *              bar, so two never meet; money is in the text colour; the three
+ *              parts of "paid on top" are named (F-093); a week that lost
+ *              money says so and the axis goes below nought for it (F-094).
+ * Version:     1.1
  */
 (function (root) {
   'use strict';
@@ -14,7 +19,7 @@
   var SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var TARIFFS = { tracker: 'Octopus Tracker', agile: 'Agile Octopus', flux: 'Octopus Flux',
                   go: 'Octopus Go', flexible: 'Flexible Octopus', cosy: 'Cosy Octopus' };
-  var PERIODS = [['1m', 'Month'], ['3m', '3 months'], ['ytd', 'This year'], ['all', 'Since records began']];
+  var PERIODS = [['1m', 'Month'], ['3m', '3 months'], ['ytd', 'This year'], ['all', 'All']];
   var STEPS = ['nokit', 'solar', 'tariff', 'battery', 'extras', 'paid'];
   var STEP_LABEL = { nokit: 'No kit', solar: 'Solar', tariff: 'Tariff', battery: 'Battery',
                      extras: 'Extras', paid: 'Paid' };
@@ -121,6 +126,11 @@
       'which you would not have without it.' : '';
   }
 
+  // What a step took off or put on. One that came to nothing says so.
+  function off(v) {
+    return Math.abs(v) < 0.005 ? 'nothing off' : gbp(v) + (v > 0 ? ' off' : ' more');
+  }
+
   // What each step means, in a sentence or two, with its figure.
   function stepWords(step, p) {
     var s = p.steps;
@@ -137,26 +147,34 @@
                 'That would have been the bill.' };
       case 'solar':
         var limit = p._limit === null || p._limit === undefined ? '' : ', no faster than your ' + p._limit + ' kW limit';
-        return { head: 'Add the panels', fig: (limit ? 'about ' : '') + gbp(s.solar) + ' off',
+        return { head: 'Add the panels', fig: (limit && Math.abs(s.solar) >= 0.005 ? 'about ' : '') + off(s.solar),
           text: 'Now the panels, with no battery. Each half hour the house uses what the panels are making, ' +
                 'buys any shortfall at the standard price and sells what is left at the standard export price ' +
                 '(Outgoing Octopus)' + limit + '. On its own that would have covered ' + pct(p.solarOnlySelfUsePct) +
                 ' of what the house used.' };
       case 'tariff':
         return { head: 'Your tariff' + (unique.length > 1 ? 's' : ''),
-          fig: s.tariff >= 0 ? gbp(s.tariff) + ' off' : gbp(s.tariff) + ' more',
+          fig: off(s.tariff),
           text: 'The same energy, priced at the tariff' + (unique.length > 1 ? 's' : '') + ' you were really on (' +
                 listWords(unique) + ') instead of the standard ones, standing charges included. ' +
-                (s.tariff >= 0 ? 'That on its own was cheaper by ' + gbp(s.tariff) + '.'
-                               : 'That on its own cost ' + gbp(s.tariff) + ' more.') };
+                (Math.abs(s.tariff) < 0.005 ? 'That on its own made no difference.'
+                  : s.tariff > 0 ? 'That on its own was cheaper by ' + gbp(s.tariff) + '.'
+                  : 'That on its own cost ' + gbp(s.tariff) + ' more.') };
       case 'battery':
-        return { head: 'Add the battery', fig: s.battery >= 0 ? gbp(s.battery) + ' off' : gbp(s.battery) + ' more',
+        return { head: 'Add the battery', fig: off(s.battery),
           text: 'Now what the meters really recorded, with the battery keeping daytime solar for the evening and, ' +
                 'on a time-of-use tariff, filling up cheap and selling at the dear times. ' +
-                (p.billedDays ? 'Where Octopus has billed a day, its own bill is used. ' : '') +
-                'The battery took ' + gbp(s.battery) + (s.battery >= 0 ? ' off.' : ' on.') };
+                (p.billedDays ? 'Where Octopus has settled a day, the settled figures are used. ' : '') +
+                (Math.abs(s.battery) < 0.005 ? 'The battery made no difference.'
+                  : 'The battery took ' + gbp(s.battery) + (s.battery > 0 ? ' off.' : ' on.')) };
       case 'extras':
-        return { head: 'Paid on top', fig: gbp(s.extras) + ' off',
+        // At the start of a year nothing has been paid yet.
+        if (!(p.events > 0) && !(p.credits > 0)) {
+          return { head: 'Paid on top', fig: off(s.extras),
+            text: 'Nothing has been paid on top ' + periodWords(p._key, p) + '. This step is for money paid for helping the grid, ' +
+                  'such as Axle\'s grid events and monthly top-ups, and for Octopus\'s free-hour credits.' };
+        }
+        return { head: 'Paid on top', fig: off(s.extras),
           text: 'Money paid for helping the grid: Axle\'s grid events and monthly top-ups' +
                 (p.credits ? ', and Octopus\'s free-hour credits' : '') + '. ' +
                 gbp(p.events) + ' from Axle' + (p.credits ? ' and ' + gbp(p.credits) + ' from Octopus.' : '.') };
@@ -171,53 +189,58 @@
   }
 
   // The five steps as floating bars: each starts where the last one ended.
-  // `narrow`: a phone-width card, drawn on a narrower canvas so the labels
-  // keep a readable size when the drawing is scaled down to fit.
-  function waterfall(p, chosen, narrow) {
+  // Drawn at `width`, the card's own, so the words keep their size. What a step
+  // took off stands under its bar: above it, it met the figure beside it.
+  function waterfall(p, chosen, width) {
     var s = p.steps;
     var levels = [0, s.nokit];
-    var bars = [{ k: 'nokit', a: 0, b: s.nokit, colour: 'var(--grid-imp)' }];
+    var bars = [{ k: 'nokit', a: 0, b: s.nokit, colour: 'var(--e-buy)' }];
     var run = s.nokit;
-    [['solar', s.solar, 'var(--solar)'], ['tariff', s.tariff, 'var(--accent)'],
-     ['battery', s.battery, 'var(--bat)'], ['extras', s.extras, 'var(--good)']].forEach(function (x) {
+    [['solar', s.solar, 'var(--e-solar)'], ['tariff', s.tariff, 'var(--c-rest)'],
+     ['battery', s.battery, 'var(--e-battery)'], ['extras', s.extras, 'var(--c-rest)']].forEach(function (x) {
       var next = run - x[1];
       bars.push({ k: x[0], a: run, b: next, colour: x[2] });
       levels.push(next);
       run = next;
     });
-    bars.push({ k: 'paid', a: 0, b: s.paid, colour: s.paid <= 0 ? 'var(--good)' : 'var(--text-secondary)' });
+    bars.push({ k: 'paid', a: 0, b: s.paid, colour: 'var(--text-2)' });
     levels.push(s.paid);
     var top = Math.max.apply(null, levels), bot = Math.min.apply(null, levels);
-    var W = narrow ? 380 : 600, H = 300, padT = 30, padB = 40, slot = W / bars.length, bw = Math.min(64, slot * 0.62);
+    var W = Math.max(240, Math.round(width || 600)), narrow = W < 520, H = narrow ? 270 : 300;
+    // Room at the foot for a figure under the lowest step, when it has one.
+    var deep = bars.some(function (b, i) { return i > 0 && i < 5 && b.b <= b.a && b.b === bot; });
+    var padT = 22, padB = deep ? 46 : 32, slot = W / bars.length, bw = Math.min(96, slot * 0.62);
     var span = (top - bot) || 1;
     var y = function (v) { return padT + (top - v) / span * (H - padT - padB); };
-    // Whole pounds on a phone: six values share 300-odd pixels.
-    var money = narrow ? function (v) { var a = Math.abs(v); return a >= 1 ? '£' + commas(Math.round(a)) : gbp(v); } : gbp;
-    var out = ['<svg class="wf' + (narrow ? ' narrow' : '') + '" viewBox="0 0 ' + W + ' ' + H + '" role="group" aria-label="The saving, step by step">'];
+    // Whole pounds on a phone: six values share 300-odd pixels. Not for a few
+    // pounds in all, as on the first days of a year: "£10, 31p, 79p, £9".
+    var money = narrow && Math.max(top, -bot) >= 20 ? function (v) { var a = Math.abs(v); return a >= 1 ? '£' + commas(Math.round(a)) : gbp(v); } : gbp;
+    var out = ['<svg class="wf" viewBox="0 0 ' + W + ' ' + H + '" font-size="' + (W < 300 ? 12 : 13) + '" role="group" aria-label="The saving, step by step">'];
     out.push('<line x1="0" x2="' + W + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) +
-             '" stroke="var(--border)" stroke-width="1"/>');
+             '" stroke="var(--line)" stroke-width="1"/>');
     bars.forEach(function (b, i) {
       var x = i * slot + (slot - bw) / 2;
       var y1 = y(Math.max(b.a, b.b)), y2 = y(Math.min(b.a, b.b));
       var h = Math.max(y2 - y1, 2);
       // A step of nothing has no sign: "-0p" is no figure.
-      var sign = Math.abs(b.a - b.b) < 0.005 ? '' : b.b < b.a ? '−' : '+';
-      var val = (b.k === 'nokit' || b.k === 'paid') ? money(b.b) : sign + money(b.a - b.b);
+      var whole = b.k === 'nokit' || b.k === 'paid', under = !whole && b.b <= b.a;
+      var val = whole ? money(b.b) : Math.abs(b.a - b.b) < 0.005 ? '0p' : (under ? '−' : '+') + money(b.a - b.b);
       var label = STEP_LABEL[b.k];
       if (b.k === 'paid' && b.b < 0) { val = money(b.b); label = 'Credit'; }
-      out.push('<g class="wf-bar' + (chosen && chosen !== b.k ? ' dim' : '') + '" data-step="' + b.k +
+      out.push('<g class="wf-bar" data-step="' + b.k +
                '" tabindex="0" role="button" aria-pressed="' + (chosen === b.k) + '" aria-label="' +
                esc(label + ' ' + val) + '">');
+      out.push('<rect class="wf-hit" x="' + (i * slot).toFixed(1) + '" y="0" width="' + slot.toFixed(1) + '" height="' + H + '"/>');
       out.push('<rect x="' + x.toFixed(1) + '" y="' + y1.toFixed(1) + '" width="' + bw.toFixed(1) +
                '" height="' + h.toFixed(1) + '" rx="3" fill="' + b.colour + '"/>');
       if (i < bars.length - 1) {
         out.push('<line x1="' + (x + bw).toFixed(1) + '" x2="' + ((i + 1) * slot + (slot - bw) / 2).toFixed(1) +
                  '" y1="' + y(b.b).toFixed(1) + '" y2="' + y(b.b).toFixed(1) +
-                 '" stroke="var(--text-muted)" stroke-dasharray="3 3" stroke-width="1"/>');
+                 '" stroke="var(--edge)" stroke-dasharray="3 3" stroke-width="1"/>');
       }
-      out.push('<text class="wf-val" x="' + (x + bw / 2).toFixed(1) + '" y="' + (y1 - 8).toFixed(1) +
+      out.push('<text class="wf-val" x="' + (x + bw / 2).toFixed(1) + '" y="' + (under ? y2 + 16 : y1 - 8).toFixed(1) +
                '" text-anchor="middle">' + esc(val) + '</text>');
-      out.push('<text class="wf-label" x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 14) +
+      out.push('<text class="wf-label" x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 6) +
                '" text-anchor="middle">' + label + '</text>');
       out.push('</g>');
     });
@@ -226,29 +249,45 @@
   }
 
   function tile(k, v, s, barPct, barColour, basePct) {
-    return '<div class="tile"><div class="tile-k">' + k + '</div><div class="tile-v">' + v + '</div>' +
-      (barPct !== undefined ? '<div class="bar2"><i style="width:' + Math.max(0, Math.min(100, barPct)) +
-        '%;background:' + barColour + '"></i></div>' : '') +
-      (basePct !== undefined ? '<div class="bar2"><i style="width:' + Math.max(0, Math.min(100, basePct)) +
-        '%;background:var(--text-muted)"></i></div>' : '') +
-      '<div class="tile-s">' + s + '</div></div>';
+    var bar = function (n, colour) {
+      return n === undefined ? '' : '<div class="track"><span style="width:' + Math.max(0, Math.min(100, n)) + '%;background:' + colour + '"></span></div>';
+    };
+    return '<section class="card" aria-label="' + k + '"><div class="tile-k">' + k + '</div><div class="tile-v">' + v + '</div>' +
+      bar(barPct, barColour) + bar(basePct, 'var(--text-2)') + '<div class="tile-s">' + s + '</div></section>';
+  }
+
+  /* What was paid on top, each part named (F-093): "£132 from Axle (28 paid
+     grid events, £26.92 of monthly top-ups and a credit) and £34.54 back for
+     Octopus free hours". An event that came to nothing is not a paid one, and
+     a payment with no kWh is a credit. */
+  function extraWords(p) {
+    var got = (p.extrasList || []).filter(function (x) { return x.counted && x.gbp > 0; });
+    var grid = got.filter(function (x) { return x.kind === 'grid_event'; });
+    var events = grid.filter(function (x) { return x.kwh !== null && x.kwh !== undefined; }).length;
+    var ups = got.reduce(function (a, x) { return a + (x.kind === 'top_up' ? x.gbp : 0); }, 0);
+    var others = grid.length - events + got.filter(function (x) { return x.kind === 'other'; }).length;
+    var parts = [];
+    if (events) parts.push(plural(events, 'paid grid event'));
+    if (ups) parts.push(gbp(ups) + ' of monthly top-ups');
+    if (others) parts.push(others === 1 ? 'a credit' : plural(others, 'credit'));
+    var from = [];
+    if (p.events > 0) from.push(gbp(p.events) + ' from Axle' + (parts.length ? ' (' + listWords(parts) + ')' : ''));
+    if (p.credits > 0) from.push(gbp(p.credits) + ' back for Octopus free hours');
+    return (from.length ? from.join(' and ') : 'Nothing paid on top') + ', ' + periodWords(p._key, p) + '.';
   }
 
   function tiles(p) {
     var self = tile('Your own solar', pct(p.selfSufficiencyPct),
       'of what the house used came from its own panels, straight away or through the battery. ' +
       'With no battery it would have been about ' + pct(p.solarOnlySelfUsePct) + '.',
-      p.selfSufficiencyPct, 'var(--solar)', p.solarOnlySelfUsePct);
+      p.selfSufficiencyPct, 'var(--e-solar)', p.solarOnlySelfUsePct);
     var priceWords = p.pricePaidP < 0
       ? 'On average each kWh the house used earned you ' + pence(p.pricePaidP) + ', against the ' +
         pence(p.priceNoKitP) + ' it would have cost on the standard tariff.'
       : 'On average each kWh the house used cost ' + pence(p.pricePaidP) + ', against ' +
         pence(p.priceNoKitP) + ' on the standard tariff.';
     var price = tile('Price per kWh', (p.pricePaidP < 0 ? '−' : '') + pence(p.pricePaidP), priceWords);
-    var events = (p.extrasList || []).filter(function (x) { return x.kind === 'grid_event' && x.counted; }).length;
-    var extra = tile('Paid on top', gbp(p.steps.extras),
-      (events ? plural(events, 'grid event') + ' with Axle' : 'No grid events') +
-      (p.credits ? ', plus Octopus free hours' : '') + ', ' + periodWords(p._key, p) + '.');
+    var extra = tile('Paid on top', gbp(p.steps.extras), extraWords(p));
     return '<div class="tiles">' + self + price + extra + '</div>';
   }
 
@@ -288,14 +327,14 @@
   function payback(d) {
     var pb = d.payback, q = d.quote, pr = d.projection;
     if (!pb && !q) {
-      return '<section class="card"><div class="card-title">Paying for itself</div>' +
+      return '<section class="card"><h2>Paying for itself</h2>' +
         '<div class="note">Put what the system cost on the <a href="settings.html">Settings page</a> ' +
         '(Savings) to see how far it has paid for itself.</div></section>';
     }
-    var html = '<section class="card" aria-label="Paying for itself"><div class="card-title">Paying for itself</div>';
+    var html = '<section class="card" aria-label="Paying for itself"><h2>Paying for itself</h2>';
     if (pb) {
-      html += '<div class="pay-track" role="img" aria-label="' + pct(pb.pct) + ' paid back"><div class="pay-fill" style="width:' +
-        Math.max(1, Math.min(100, pb.pct)) + '%"></div></div>';
+      html += '<div class="track" role="img" aria-label="' + pct(pb.pct) + ' paid back"><span style="width:' +
+        Math.max(1, Math.min(100, pb.pct)) + '%"></span></div>';
       html += '<div class="pay-line">' + gbp(pb.savedSoFar) + ' of the ' + gbp(pb.cost) + ' it cost is back, ' +
         pct(pb.pct) + '. ';
       if (pb.paidOffDate) {
@@ -309,14 +348,14 @@
       var cmp = function (label, promised, now, fmt, higherBetter) {
         if (promised === null || promised === undefined || now === null || now === undefined) return;
         var good = higherBetter ? now >= promised : now <= promised;
-        rows.push('<tr><td>' + label + '</td><td>' + fmt(promised) + '</td><td class="' + (good ? 'better' : 'worse') +
-          '">' + fmt(now) + '</td></tr>');
+        rows.push('<tr><td>' + label + '</td><td>' + fmt(promised) + '</td><td>' + fmt(now) +
+          '<span class="avg' + (good ? ' good">ahead' : '">behind') + '</span></td></tr>');
       };
       cmp('Saving a year', q.annualSaving, pr.saved, gbp, true);
       cmp('Solar a year', q.annualKwh, pr.pv, kwh, true);
       if (pb && pb.yearsTotal) cmp('Payback', q.paybackYears, pb.yearsTotal, function (v) { return v + ' years'; }, false);
       if (rows.length) {
-        html += '<table class="vs"><thead><tr><th>The quote</th><th>Promised</th><th>On course for</th></tr></thead><tbody>' +
+        html += '<table class="period-table"><thead><tr><th>The quote</th><th>Promised</th><th>On course for</th></tr></thead><tbody>' +
           rows.join('') + '</tbody></table>';
       }
     }
@@ -324,23 +363,25 @@
     return html + '</section>';
   }
 
-  // What a ranked day's figure holds. The refund for the day's own free hours
-  // is in it and is said, or a day made mostly of one would read as no payment
-  // at all. A day can have two free hours, so the words count none.
-  function beforeWords(day, plain) {
+  // What a ranked day's figure holds. A free hour's own refund is in it and is
+  // said, or a day made mostly of one would read as no payment at all.
+  function beforeWords(p, day, plain) {
+    var hours = (p.extrasList || []).filter(function (x) { return x.kind === 'free_hour' && x.date === day.date; }).length;
     return day.ownCredit > 0
-      ? ', including ' + gbp(day.ownCredit) + ' back for free electricity and before ' + plain.replace('grid', 'other grid')
+      ? ', including ' + gbp(day.ownCredit) + ' back for its free hour' + (hours > 1 ? 's' : '') + ' and before ' + plain.replace('grid', 'other grid')
       : ' before ' + plain;
   }
 
   function weeksCard(p) {
     var best = p.best, worst = p.worst;
-    return '<section class="card" aria-label="Week by week"><div class="card-title">Week by week</div>' +
+    return '<section class="card" aria-label="Week by week"><h2>Week by week</h2>' +
+      '<div class="legend"><span><i style="background:var(--text-2)"></i>Saved each week</span><span><i style="background:var(--e-solar)"></i>Solar made</span></div>' +
       '<div class="chart-box"><canvas id="weeks-chart" role="img" aria-label="Saved each week, with the solar made"></canvas></div>' +
       (best && worst ? '<div class="note">The best day was ' + dateWords(best.date) + ', ' +
         (best.saved < 0 ? 'cost ' + gbp(best.saved) + ' more' : gbp(best.saved) + ' saved') +
-        beforeWords(best, 'any grid payments') + ', with ' + kwh(best.pv) + ' of solar. The poorest was ' + dateWords(worst.date) + ', ' +
-        (worst.saved < 0 ? 'cost ' + gbp(worst.saved) + ' more' : gbp(worst.saved)) + beforeWords(worst, 'grid payments') + ', with ' + kwh(worst.pv) + '. The line is the solar made each week, so a poor week shows whether the sky was to blame.</div>' : '') +
+        beforeWords(p, best, 'any grid payments') + ', with ' + kwh(best.pv) + ' of solar. The poorest was ' + dateWords(worst.date) + ', ' +
+        (worst.saved < 0 ? 'cost ' + gbp(worst.saved) + ' more' : gbp(worst.saved)) + beforeWords(p, worst, 'grid payments') + ', with ' + kwh(worst.pv) + '. The line is the solar made each week, so a poor week shows whether the sky was to blame.' +
+        ((p.weeks || []).some(function (w) { return w.days < 7; }) ? ' A paler bar is a week with fewer than seven days in it.' : '') + '</div>' : '') +
       '</section>';
   }
 
@@ -348,15 +389,14 @@
     var eras = p.eras || [];
     if (!eras.length) return '';
     var rows = eras.map(function (e) {
-      return '<tr><td>' + esc(tariffName(e.name)) + '<div class="note" style="margin-top:2px">' +
-        shortDate(e.first) + ' to ' + shortDate(e.last) + '</div></td><td>' + commas(e.days) + '</td><td>' +
-        gbp(e.saved) + '</td><td>' + gbp(e.saved / e.days) + '</td><td class="hide-narrow">' + kwh(e.pv / e.days) +
-        '</td></tr>';
+      return ['<tr><td>' + esc(tariffName(e.name)) + '<span class="avg">' + shortDate(e.first) + ' to ' + shortDate(e.last) +
+        '</span></td>', '<td class="tdays" data-l="Days">' + commas(e.days), '<td data-l="Saved">' + gbp(e.saved),
+        '<td data-l="A day">' + gbp(e.saved / e.days), '<td data-l="Solar a day">' + kwh(e.pv / e.days)].join('</td>').replace('</td></td>', '</td>') + '</td></tr>';
     }).join('');
-    return '<section class="card" aria-label="Tariff by tariff"><div class="card-title">Tariff by tariff</div>' +
-      '<table class="tbl"><thead><tr><th>Tariff</th><th>Days</th><th>Saved</th><th>A day</th><th class="hide-narrow">Solar a day</th></tr></thead><tbody>' +
-      rows + '</tbody></table><div class="note">A summer tariff and a winter one cannot be compared by the pound alone' +
-      '<span class="hide-narrow">: the solar a day says how much sun each one had to work with</span>.</div></section>';
+    return '<section class="card" aria-label="Tariff by tariff"><h2>Tariff by tariff</h2>' +
+      '<table class="period-table table-stack"><thead><tr><th>Tariff</th><th>Days</th><th>Saved</th><th>A day</th><th>Solar a day</th></tr></thead><tbody>' +
+      rows + '</tbody></table><div class="note">A summer tariff and a winter one cannot be compared by the pound alone: ' +
+      'the solar a day says how much sun each one had to work with.</div></section>';
   }
 
   function stack(parts) {
@@ -374,13 +414,13 @@
     // Where the solar went is as the meters had it, so that it adds up to what
     // was made. An older server sends only the house's figure.
     var went = e.solar_direct === undefined ? e.direct : e.solar_direct;
-    return '<section class="card" aria-label="Every kWh"><div class="card-title">Every kWh</div>' +
+    return '<section class="card" aria-label="Every kWh"><h2>Every kWh</h2>' +
       '<div class="sub-head"><span>Where the house\'s electricity came from</span><span>' + kwh(e.home) + ' used</span></div>' +
-      stack([['Solar, as it was made', e.direct, 'var(--solar)'], ['Solar, through the battery', viaBattery, 'var(--bat)'],
-             ['Grid, through the battery', e.home_grid_battery, 'var(--accent)'], ['Grid, as it was used', e.home_grid_direct, 'var(--grid-imp)']]) +
+      stack([['Solar, as it was made', e.direct, 'var(--e-solar)'], ['Solar, through the battery', viaBattery, 'var(--e-battery)'],
+             ['Grid, through the battery', e.home_grid_battery, 'var(--bat-in)'], ['Grid, as it was used', e.home_grid_direct, 'var(--e-buy)']]) +
       '<div class="sub-head"><span>Where the solar went</span><span>' + kwh(e.pv) + ' made</span></div>' +
-      stack([['Used straight away', went, 'var(--solar)'], ['Stored in the battery', e.solar_stored, 'var(--bat)'],
-             ['Sold', e.solar_exported, 'var(--grid-exp)']]) +
+      stack([['Used straight away', went, 'var(--e-solar)'], ['Stored in the battery', e.solar_stored, 'var(--e-battery)'],
+             ['Sold', e.solar_exported, 'var(--e-sell)']]) +
       (e.batt_export > 1 ? '<div class="note">The battery also sold ' + kwh(e.batt_export) + ' it had stored.</div>' : '') +
       (lossWords(p) ? '<div class="note">' + lossWords(p) +
         (went - e.direct >= 0.5 ? ' Where the solar went is shown as the meters had it, so the solar used straight away ' +
@@ -395,16 +435,17 @@
     var shown = showAll ? list : list.slice(0, 8);
     var rows = shown.map(function (x) {
       var what = x.kind === 'top_up' ? 'Axle top-up for ' + MONTHS[Number(x.date.split('-')[1]) - 1]
-               : (KIND[x.kind] || x.kind) + (x.label ? ' (' + esc(x.label) + ')' : '') +
+               : (x.kind === 'grid_event' && !x.kwh && x.gbp ? 'Axle credit' : KIND[x.kind] || x.kind) + (x.label ? ' (' + esc(x.label) + ')' : '') +
                  (x.paid && x.paid !== x.date ? ', paid ' + dateWords(x.paid) : '');
-      return '<tr><td>' + shortDate(x.date) + '</td><td style="text-align:left">' + what + '</td><td class="hide-narrow">' +
-        (x.kwh ? x.kwh.toFixed(1) + ' kWh' : '') + '</td><td' + (x.counted ? '' : ' class="muted"') + '>' +
-        gbp(x.gbp) + (x.counted ? '' : '<div class="note" style="margin-top:0">not counted, ' + esc(x.why || '') + '</div>') + '</td></tr>';
+      var energy = x.kwh ? x.kwh.toFixed(1) + ' kWh' : '';
+      return '<tr><td>' + shortDate(x.date) + '</td><td class="what">' + what + (energy ? '<span class="avg only-narrow">' + energy + '</span>' : '') +
+        '</td><td class="hide-narrow">' + energy + '</td><td' + (x.counted ? '' : ' class="muted"') + '>' +
+        gbp(x.gbp) + (x.counted ? '' : '<span class="avg">not counted, ' + esc(x.why || '') + '</span>') + '</td></tr>';
     }).join('');
-    return '<section class="card" aria-label="Paid on top"><div class="card-title">Paid on top, line by line</div>' +
-      '<table class="tbl"><thead><tr><th>Date</th><th style="text-align:left">What</th><th class="hide-narrow">Energy</th><th>Paid</th></tr></thead><tbody>' +
+    return '<section class="card" aria-label="Paid on top"><h2>Paid on top, line by line</h2>' +
+      '<table class="period-table"><thead><tr><th>Date</th><th class="what">What</th><th class="hide-narrow">Energy</th><th>Paid</th></tr></thead><tbody>' +
       rows + '</tbody></table>' +
-      (list.length > 8 ? '<div class="more"><button class="chip" data-all-extras="1">' +
+      (list.length > 8 ? '<div class="note"><button type="button" class="d-btn" data-all-extras="1" aria-expanded="' + !!showAll + '">' +
         (showAll ? 'Show the latest eight' : 'Show all ' + commas(list.length)) + '</button></div>' : '') +
       '</section>';
   }
@@ -434,10 +475,13 @@
     }
     if (p.billCheck) {
       var gap = Math.abs(p.billCheck.model - p.billCheck.octopus);
-      lines.push('On the ' + plural(p.billedDays, 'day') + ' Octopus has billed, its own bill is used. Worked out ' +
-        'from the meters instead, those days come to ' + gbp(p.billCheck.model) + (p.billCheck.model < 0 ? ' in credit' : '') +
-        ' against Octopus\'s ' + gbp(p.billCheck.octopus) + (p.billCheck.octopus < 0 ? ' in credit' : '') +
-        ', ' + gbp(gap) + ' apart, which is how far to trust the days Octopus has not billed yet.');
+      // F-083: the settled sum is SigenEnergyManager's, not a statement from Octopus.
+      lines.push('On the ' + plural(p.billedDays, 'day') + ' Octopus has settled, SigenEnergyManager\'s sum for the ' +
+        'settled day is used. It is not Octopus\'s own statement. Worked out from the meters instead, ' +
+        (p.billedDays === 1 ? 'that day comes' : 'those days come') + ' to ' + gbp(p.billCheck.model) +
+        (p.billCheck.model < 0 ? ' in credit' : '') + ' against ' + gbp(p.billCheck.octopus) +
+        (p.billCheck.octopus < 0 ? ' in credit' : '') + ', ' + gbp(gap) +
+        ' apart, which is how far to trust the days that are not settled yet.');
     }
     lines.push('Each day\'s half hours are scaled to that day\'s own totals, so a gap in them loses nothing.');
     if (p.lossKwh === null) {
@@ -446,7 +490,7 @@
       lines.push(lossWords(p) + ' The loss is measured from your own half-hourly records, so it is a little less ' +
         'than the Energy page\'s figure.');
     }
-    lines.push('Electricity only: gas is not counted. Battery wear is not counted either.');
+    lines.push('Electricity only: gas is not counted. Battery wear is not counted either, and nor are OctoPoints.');
     if (d.rates && d.rates.fetched) {
       var ui = root.DashUI, ms = d.rates.fetched * 1000;
       var when = ui && ui.houseDate ? ui.houseDate(ms) : new Date(ms);
@@ -454,49 +498,59 @@
         ((d.rates.products || {}).region ? ' for region ' + esc(d.rates.products.region) : '') + ', read ' + when.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) + yearTail(when.getFullYear()) +
         (d.rates.stale ? ', the last copy, because Octopus could not be reached since' : '') + '.');
     }
-    return '<section class="card" aria-label="How this is worked out"><div class="card-title">How this is worked out</div>' +
+    return '<section class="card" aria-label="How this is worked out"><h2>How this is worked out</h2>' +
       lines.map(function (l) { return '<div class="note">' + l.charAt(0).toUpperCase() + l.slice(1) + '</div>'; }).join('') + '</section>';
   }
 
-  function page(d, key, step, showAll, narrow) {
+  function page(d, key, step, showAll, width) {
     var p = d.periods[key];
     p._key = key;
     p._limit = d.exportLimitKw;
     if (STEPS.indexOf(step) < 0) step = 'nokit';
     var w = stepWords(step, p);
     var chips = PERIODS.filter(function (x) { return d.periods[x[0]]; }).map(function (x) {
-      return '<button class="chip' + (x[0] === key ? ' on' : '') + '" data-period="' + x[0] + '" aria-pressed="' +
-        (x[0] === key) + '">' + x[1] + '</button>';
+      return '<button type="button" data-period="' + x[0] + '" aria-pressed="' + (x[0] === key) + '">' + x[1] + '</button>';
     }).join('');
-    var hero = '<section class="card" aria-label="What was saved"><div class="chips">' + chips + '</div>' +
-      '<div class="hero"><div><div class="hero-big num">' + savedWords(p.saved)[0] + '</div>' +
-      '<div class="hero-sub">' + (p.saved < 0
+    var hero = '<section class="card" aria-label="What was saved"><div class="d-choice" role="group" aria-label="Which days">' + chips + '</div>' +
+      '<div class="saved-top"><div><div class="saved-big num">' + savedWords(p.saved)[0] + '</div><p>' + (p.saved < 0
         ? 'more spent ' + periodWords(key, p) + ' than the same house would have with no solar or battery on the standard tariff.'
-        : 'saved ' + periodWords(key, p) + ', against the same house with no solar or battery on the standard tariff.') + '</div></div>' +
-      '<div class="ring-wrap"><div class="ring-text"><b class="num">' + pct(p.selfSufficiencyPct) + '</b>of the electricity the house used came from its own panels.</div></div></div></section>';
-    var steps = '<section class="card" aria-label="Step by step"><div class="card-title">Step by step</div>' +
-      waterfall(p, step, narrow) +
+        : 'saved ' + periodWords(key, p) + ', against the same house with no solar or battery on the standard tariff.') + '</p></div>' +
+      '<div><div class="saved-side num">' + pct(p.selfSufficiencyPct) + '</div><p>of the electricity the house used came from its own panels.</p></div></div></section>';
+    var steps = '<section class="card" aria-label="Step by step"><h2>Step by step <span class="h2sub">press a bar to see what it means</span></h2>' +
+      '<div class="wf-box">' + waterfall(p, step, width) + '</div>' +
       '<div class="wf-explain" aria-live="polite"><div class="head"><span>' + esc(w.head) + '</span><span class="num">' +
-      esc(w.fig) + '</span></div>' + w.text + '</div><div class="note">Tap a bar to see what it means.</div></section>';
+      esc(w.fig) + '</span></div>' + w.text + '</div></section>';
     return hero + steps + tiles(p) + payback(d) + weeksCard(p) + erasCard(p) + energyCard(p) +
       extrasCard(p, showAll) + notesCard(d, p);
+  }
+
+  // "£40", "50p", "−£5": an axis goes in round sums.
+  function axisMoney(v) {
+    return (v < 0 ? '−' : '') + (v === Math.round(v) ? '£' + commas(Math.abs(v)) : gbp(v));
   }
 
   function drawWeeks(canvas, p) {
     if (!canvas || !p || typeof DashUI === 'undefined' || !DashUI.chartRender) return;
     var weeks = p.weeks || [];
     var css = getComputedStyle(document.documentElement);
-    var good = css.getPropertyValue('--good').trim() || '#2e9e5b';
-    var solar = css.getPropertyValue('--solar').trim() || '#f5a623';
-    var muted = css.getPropertyValue('--text-secondary').trim();
-    var grid = css.getPropertyValue('--border').trim();
+    var saved = css.getPropertyValue('--text-2').trim();
+    var solar = css.getPropertyValue('--e-solar').trim();
+    var muted = css.getPropertyValue('--text-2').trim();
+    var grid = css.getPropertyValue('--line').trim();
+    // A week can lose money. The axis then goes below nought, and the solar's
+    // with it, so that the two noughts stay on one line (F-094).
+    var low = Math.min.apply(null, [0].concat(weeks.map(function (w) { return w.saved; })));
+    var high = Math.max.apply(null, [1].concat(weeks.map(function (w) { return w.saved; }))) * 1.05;
+    var sun = Math.max.apply(null, [1].concat(weeks.map(function (w) { return w.pv; }))) * 1.05;
+    var pounds = low < 0 ? { min: low * 1.05, max: high } : { min: 0 };
+    var solarSpan = low < 0 ? { min: low * 1.05 * sun / high, max: sun } : { min: 0 };
     DashUI.chartRender(canvas, {
       type: 'bar',
       data: {
         labels: weeks.map(function (w) { return w.week; }),
         datasets: [
           { type: 'bar', label: 'Saved', data: weeks.map(function (w) { return w.saved; }), yAxisID: 'y',
-            backgroundColor: weeks.map(function (w) { return w.days < 7 ? good + '88' : good; }), borderRadius: 3, order: 2 },
+            backgroundColor: weeks.map(function (w) { return w.days < 7 ? saved + '77' : saved; }), borderRadius: 3, order: 2 },
           { type: 'line', label: 'Solar', data: weeks.map(function (w) { return w.pv; }), yAxisID: 'y2',
             borderColor: solar, backgroundColor: solar, pointRadius: 0, borderWidth: 2, tension: 0.3, order: 1 },
         ],
@@ -513,16 +567,16 @@
             },
             label: function (item) {
               var w = weeks[item.dataIndex];
-              return item.dataset.label === 'Saved' ? gbp(w.saved) + ' saved' : kwh(w.pv) + ' of solar';
+              return item.dataset.label === 'Saved' ? gbp(w.saved) + (w.saved < 0 ? ' more spent' : ' saved') : kwh(w.pv) + ' of solar';
             },
           } },
         },
         scales: {
-          x: { grid: { display: false }, ticks: { color: muted, maxTicksLimit: 8, autoSkip: true,
+          x: { grid: { display: false }, ticks: { color: muted, maxTicksLimit: 8, autoSkip: true, autoSkipPadding: 14, maxRotation: 0,
                callback: function (_v, i) { return axisDate(weeks[i].week); } } },
-          y: { min: 0, grid: { color: grid }, ticks: { color: muted, maxTicksLimit: 5, callback: function (v) { return gbp(v); } } },
-          y2: { min: 0, position: 'right', grid: { display: false },
-                ticks: { color: muted, maxTicksLimit: 5, callback: function (v) { return v + ' kWh'; } } },
+          y: Object.assign(pounds, { grid: { color: grid }, ticks: { color: muted, maxTicksLimit: 5, callback: axisMoney } }),
+          y2: Object.assign(solarSpan, { position: 'right', grid: { display: false },
+                ticks: { color: muted, maxTicksLimit: 5, callback: function (v) { return v < 0 ? '' : commas(Math.round(v)) + ' kWh'; } } }),
         },
       },
     });
@@ -531,6 +585,6 @@
   root.SavingsView = { page: page, drawWeeks: drawWeeks,
                        _t: { gbp: gbp, kwh: kwh, pence: pence, stepWords: stepWords, waterfall: waterfall,
                              tariffName: tariffName, dateWords: dateWords, plural: plural, listWords: listWords,
-                             payback: payback, yearNote: yearNote, notesCard: notesCard, savedWords: savedWords,
+                             payback: payback, yearNote: yearNote, extraWords: extraWords, axisMoney: axisMoney, notesCard: notesCard, savedWords: savedWords,
                              erasCard: erasCard } };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -36,6 +36,12 @@
     });
   }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
+  /* A drawn icon, or nothing where the set is not on the page. */
+  function icon(name, cls) {
+    var di = root.DashIcons;
+    return di ? '<span class="' + cls + '" aria-hidden="true">' + di.svg(name) + '</span>' : '';
+  }
+  function go() { return icon('back', 'go'); }        // the page turns it to point right
 
   /* ── the house's clock ─────────────────────────────────────────────── */
   function houseAt(ms) {
@@ -180,7 +186,7 @@
         '</span>' +
         '<span class="clip-len">' + (c.recording && !stale ? '<span class="rec-dot"></span>still recording'
                                      : c.recording ? 'recording when last heard'
-                                     : esc(lengthWords(c.stop - c.start))) + '</span>' +
+                                     : esc(lengthWords(c.stop - c.start))) + '</span>' + go() +
         '</button>' };
     }).concat(gaps.map(function (g) {
       return { at: g.from, html: '<div class="gap">Nothing recorded from ' + esc(clockAt(g.from)) +
@@ -195,9 +201,9 @@
 
   /* ── what the camera saw (1.1) ─────────────────────────────────────── */
   var KIND = {
-    person:   { one: 'person', many: 'people', label: 'Person', filter: 'People' },
-    vehicle:  { one: 'vehicle', many: 'vehicles', label: 'Vehicle', filter: 'Vehicles' },
-    doorbell: { one: 'doorbell press', many: 'doorbell presses', label: 'Doorbell pressed', filter: 'Doorbell' }
+    person:   { one: 'person', many: 'people', label: 'Person', filter: 'People', icon: 'person' },
+    vehicle:  { one: 'vehicle', many: 'vehicles', label: 'Vehicle', filter: 'Vehicles', icon: 'car' },
+    doorbell: { one: 'doorbell press', many: 'doorbell presses', label: 'Doorbell pressed', filter: 'Doorbell', icon: 'bell' }
   };
   var GROUP_GAP_S = 120;     // one kind again within two minutes is the same visit
   var LEAD_S = 5;            // start a little before, to see them arrive
@@ -311,8 +317,8 @@
       return '<button type="button" class="seen-row kind-' + esc(g.kind) + '" data-at="' + esc(g.at) + '"' +
         (every ? ' data-host="' + esc(g.host || '') + '"' : '') + (hit ? '' : ' disabled') + '>' +
         '<span class="seen-time">' + esc(clockSecs(g.at).replace(/:\d\d(?=[ap]m$)/, '')) + '</span>' +
-        cam + '<span class="seen-what"><span class="seen-dot"></span>' + esc(k.label) + more + '</span>' +
-        (hit ? '' : '<span class="seen-none">not recorded</span>') +
+        '<span class="seen-txt">' + cam + '<span class="seen-what">' + icon(k.icon, 'kind-icon') + esc(k.label) + '</span>' + more + '</span>' +
+        (hit ? go() : '<span class="seen-none">not recorded</span>') +
         '</button>';
     }).join('');
   }
@@ -353,7 +359,7 @@
     if (body.error) return body.error;
     if (status === 401 || status === 403) return 'The dashboards are not signed in on this device.';
     if (status === 404) return 'The Dashboards plugin is older than this page. Restart it after updating.';
-    return 'The Dashboards plugin did not answer' + (status ? ' (' + status + ')' : '') + '.';
+    return 'The Dashboards plugin did not answer.';
   }
 
   /* Why a recording cannot play over this link, or '' when it can. The

@@ -25,7 +25,7 @@ const Capabilities = (() => {
 
   async function load(url = "catalog.json") {
     try {
-      const res = await fetch(url, { cache: "no-store" });
+      const res = await fetch(url, { cache: "no-store", signal: window.DashUI ? DashUI.giveUp(8000) : undefined });
       if (!res.ok) throw new Error("HTTP " + res.status);
       CATALOG = await res.json();
       loaded = true;

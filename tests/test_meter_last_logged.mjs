@@ -48,7 +48,7 @@ const ctx = vm.createContext({ console, Math, JSON, Promise, Error, num: (v, dp)
         return replies[body.state];
     } });
 ctx.globalThis = ctx;
-vm.runInContext(fs.readFileSync(path.join(PAGES, "timeline-views.js"), "utf8"), ctx);
+for (const f of ["timeline-views.js", "energy-words.js"]) vm.runInContext(fs.readFileSync(path.join(PAGES, f), "utf8"), ctx);
 vm.runInContext("Date.now = () => " + NOW * 1000 + ";\nconst agoWords = ms => Math.round(ms / 3600e3) + ' hours';\n"
     + ["has", "heardFrom", "sparkline"].map(extractFn).join("\n") + "\nasync " + extractFn("drawHistory") + "\nglobalThis.draw = drawHistory;", ctx);
 const reply = (points, extra) => Object.assign({ now: NOW, hours: 24, bucketSeconds: STEP, points }, extra);
@@ -224,8 +224,8 @@ check(/Not enough history yet/.test(await chart([])), "nothing recorded and noth
 // ── A history that does not come ──
 {
     const h = await show(PLUG, "The logger is not answering", MAINS);
-    check(/<div class="empty">The logger is not answering<\/div>/.test(h.watts) && drawn(h.volts), "one fails: its card says why, and the other is drawn");
-    checkEq(h.note, "from the logger", "with where that came from");
+    check(/<div class="muted">The logger is not answering\.<\/div>/.test(h.watts) && drawn(h.volts), "one fails: its card says why, and the other is drawn");
+    checkEq(h.note, "from the house's records", "with where that came from");
     const none = await show(PLUG, "No", "No");
     checkEq([drawn(none.watts), drawn(none.volts), none.note].join(), "false,false,no history", "both fail: no history");
     checkEq((await show(LAMP, reply([at(7200, 5, 5)]), null)).volts, "", "a meter with no voltage has no voltage chart");
@@ -233,6 +233,24 @@ check(/Not enough history yet/.test(await chart([])), "nothing recorded and noth
     checkEq([only.watts, drawn(only.volts)].join(), ",true", "and one with no power reading still has its voltage");
     const blank = await show(PLUG, reply([]), reply([{ t: NOW - 7200, avg: null }], { before: { t: NOW - 28 * 86400, v: 246.5 } }));
     check(!drawn(blank.volts), "a stretch with no figure in it is not a reading");
+}
+// ── Left open, the chart is drawn again (F-107) ────────────────────────────
+{
+    const good = await show(PLUG, reply([at(7200, 5, 5)]), MAINS), kept = ctx._hist;
+    replies = { w: "No answer", v: MAINS };
+    checkEq(await ctx.draw({ meter: PLUG }), false, "asked again and refused, it says so");
+    checkEq([kept["hist-watts"] === good.watts, kept["hist-volts"] === good.volts, kept.note].join(), "true,true,from the house's records", "and what was drawn stays");
+    replies = { w: reply([at(480, 9, 9)]), v: MAINS };
+    checkEq(await ctx.draw({ meter: PLUG }), true, "and when it answers");
+    check(/last logged <b>9\.0<\/b>/.test(kept["hist-watts"]), "the new one is drawn");
+
+    // The page's own poll, minute by minute, with the clock moved by hand.
+    let now = 1e12, drawnAt = [], answers = [true, false, true, true];
+    const page = vm.createContext({ console: { error() {} }, Promise, Math, Date: { now: () => now }, DEV_ID: 5, _lastGood: 1, document: { getElementById: () => null },
+        post: async () => ({ meter: {} }), render() {}, setTs() {}, paint() {}, drawHistory: async () => { drawnAt.push((now - 1e12) / 60000); return answers.shift(); } });
+    vm.runInContext(src.slice(src.indexOf("const CHART_MS"), src.indexOf("DashUI.poll(tick")) + "\nthis.tick = tick;", page);
+    for (let m = 0; m <= 31; m++) { now = 1e12 + m * 60000; await page.tick(); await null; await null; }
+    checkEq(drawnAt.join(), "0,10,11,21,31", "at once, every ten minutes, and a minute after a refusal");
 }
 check(src.indexOf('src="timeline-views.js"') > 0 && src.indexOf('src="timeline-views.js"') < src.indexOf("function sparkline"),
       "the page loads the Timeline's rule first");

@@ -67,15 +67,15 @@ check("swap is no longer called the real pressure signal", !/the real pressure s
 console.log("\nsystem health: what the low-battery list may claim");
 vm.runInContext(extractFn(page, "lowBattWords"), ctx);
 const words = d => { ctx.__d = d; return JSON.parse(JSON.stringify(vm.runInContext("lowBattWords(__d)", ctx))); };
-const seen = { span: "≤ 25% in the last two days", none: "Every battery device has stayed above 25% for the last two days." };
+const seen = { span: "25% or less in the last two days", none: "Every battery device has stayed above 25% for the last two days." };
 checkEq("two days read, two days spoken for", words({ low_batt_pct: 25, low_batt_history: true }), seen);
 checkEq("an older server that does not say reads as before", words({ low_batt_pct: 25 }), seen);
 checkEq("no history, only now", words({ low_batt_history: false }),
-        { span: "≤ 20% now", none: "Every battery device is above 20% now. The last two days could not be looked up." });
+        { span: "20% or less now", none: "Every battery device is above 20% now. The last two days could not be looked up." });
 checkEq("a battery listed from earlier is not one of now",
-        words({ low_batt_history: false, low_battery: [{ battery: 20, now: 50 }] }).span, "≤ 20%");
+        words({ low_batt_history: false, low_battery: [{ battery: 20, now: 50 }] }).span, "20% or less");
 checkEq("one that is low now is", words({ low_batt_history: false, low_battery: [{ battery: 15, now: 15 }, { battery: null, now: null, alarm: true }] }).span,
-        "≤ 20% now");
+        "20% or less now");
 check("the page draws both from it", /\$\{lowBattWords\(dev\)\.span\}/.test(page) && /\$\{lowBattWords\(dev\)\.none\}/.test(page));
 
 console.log("\ncost page: the two halves of the saving add up");
@@ -87,10 +87,10 @@ const split = t => { cctx.__t = t; return JSON.parse(JSON.stringify(vm.runInCont
 const flux = split({ no_solar_cost_gbp: 3.75, import_cost_gbp: 5.01, export_revenue_gbp: 3.11 });
 check("on a day the battery was filled from the grid the first half is negative, not nought",
       Math.abs(flux.avoided - (-1.26)) < 0.001 && Math.abs(flux.avoided + flux.earned - 1.85) < 0.001, JSON.stringify(flux));
-check("and it is named for what it is", /more/i.test(flux.label) && flux.label !== "Import avoided", flux.label);
+check("and it is named for what it is", /more/i.test(flux.label) && flux.label !== "Saved on import", flux.label);
 checkEq("no bar is drawn for a negative half", flux.bars, [0, 0]);
 const sunny = split({ no_solar_cost_gbp: 6, import_cost_gbp: 1, export_revenue_gbp: 5 });
-checkEq("a sunny day reads as before", [sunny.avoided, sunny.label, sunny.bars], [5, "Import avoided", [50, 50]]);
+checkEq("a sunny day reads as before", [sunny.avoided, sunny.label, sunny.bars], [5, "Saved on import", [50, 50]]);
 checkEq("nothing known is nothing shown", split({}).avoided, null);
 check("the hero uses it", /const s = savingSplit\(t\);/.test(cost) && !/Math\.max\(0, t\.no_solar_cost_gbp - t\.import_cost_gbp\)/.test(cost));
 check("the table no longer promises a sum to the penny", !/a sum you can check by eye/.test(cost));
