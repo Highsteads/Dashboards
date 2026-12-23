@@ -185,6 +185,7 @@
 .d-when details summary span{color:var(--accent-text)}
 .d-when details[open] .d-more-w,.d-when details:not([open]) .d-less-w{display:none}
 .d-when details div{margin-top:8px;color:var(--text-2)}
+.d-pad>.d-when+p,.d-pad>.d-fold+p{margin-top:10px}
 
 /* figures */
 .d-kv{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:7px 0;border-top:1px solid var(--line)}
@@ -338,7 +339,8 @@ details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
   .d-peek span{display:flex;justify-content:space-between;gap:12px;margin-top:4px}
   body[data-page=home] #s-power{display:none}
   .d-rooms{grid-template-columns:repeat(auto-fill,minmax(min(100%,max(9.9rem,50% - 5px)),1fr))}
-  .d-room{padding:8px 10px;gap:6px}
+  .d-room{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;align-items:start;padding:8px 10px;gap:0 6px}
+  .d-room>span:first-child{display:contents}
   .d-cams{grid-template-columns:repeat(2,minmax(0,1fr))}
   .d-cols,.d-zones{grid-template-columns:minmax(0,1fr)}
   .d-switcher{flex-wrap:nowrap;overflow-x:auto;margin:-4px -16px -8px;padding:0 16px;scrollbar-width:none}
@@ -356,9 +358,14 @@ details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
 
 /* a room's tile: a thing said in it is not broken in two, and a list of every
    room (d-all) has three across, or four, with what it adds on a line of its
-   own. Two across on a phone. A larger text has fewer: 9.9rem holds a name. */
+   own. Two across on a phone. A larger text has fewer: 9.9rem holds a name.
+   There, and in the list of every room, the words have the whole width under
+   the name and the figure: beside the figure "Dehumidifier on" had no room for
+   its dot, which stood on a line alone. */
 .d-room .d-dim>span{display:inline-block}
-.d-room>.d-also{grid-column:1/-1}
+.d-room>.d-t{grid-column:2;grid-row:1}
+.d-room>span:first-child>.d-dim,.d-room>.d-also{grid-column:1/-1}
+.d-all>.d-room>span:first-child{display:contents}
 .d-all>.d-room{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;align-items:start;gap:0 8px}
 @media (min-width:700px){.d-rooms.d-all{grid-template-columns:repeat(auto-fill,minmax(max(9.9rem,33.3% - 6px),1fr))}}
 @media (min-width:1100px){.d-rooms.d-all{grid-template-columns:repeat(auto-fill,minmax(max(9.9rem,25% - 7px),1fr))}}

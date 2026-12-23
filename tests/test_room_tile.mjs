@@ -52,7 +52,11 @@ check("and has no copy either", !/d-card d-room/.test(every) && !/class="[^"]*d-
 // The sheet both pages load: what is said in a tile is kept whole where the line turns.
 const sheet = pageSource("dashboards-blocks.css");
 check("a thing said in a tile is not broken in two", sheet.includes(".d-room .d-dim>span{display:inline-block}"));
-check("a tile's own line runs under the words and the figure", sheet.includes(".d-room>.d-also{grid-column:1/-1}") && /\.d-all>\.d-room\{display:grid;grid-template-columns:minmax\(0,1fr\) auto;/.test(sheet));
+const phone = sheet.slice(sheet.indexOf("@media (max-width:699px){"), sheet.indexOf("\n}\n", sheet.indexOf("@media (max-width:699px){")));
+check("on a phone, and in the list of every room, so do the words: a dot does not stand alone beside a figure",
+    /\n {2}\.d-room\{display:grid;grid-template-columns:minmax\(0,1fr\) auto;/.test(phone) && phone.includes(".d-room>span:first-child{display:contents}") && sheet.includes(".d-all>.d-room>span:first-child{display:contents}")
+    && sheet.includes(".d-room>.d-t{grid-column:2;grid-row:1}"));
+check("a tile's own line runs under the words and the figure", sheet.includes(".d-room>span:first-child>.d-dim,.d-room>.d-also{grid-column:1/-1}") && /\.d-all>\.d-room\{display:grid;grid-template-columns:minmax\(0,1fr\) auto;/.test(sheet));
 // How many stand across, worked out as the grid does it: so many as fit, each no narrower than its rule says.
 const rule = at => ((sheet.match(at) || [])[1] || "");
 const PHONE = rule(/\n  \.d-rooms\{grid-template-columns:([^}]*)\}/), TABLET = rule(/@media \(min-width:700px\)\{\.d-rooms\.d-all\{grid-template-columns:([^}]*)\}/), MAC = rule(/@media \(min-width:1100px\)\{\.d-rooms\.d-all\{grid-template-columns:([^}]*)\}/);
