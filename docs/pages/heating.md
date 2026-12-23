@@ -53,27 +53,34 @@ is something to know:
 
 - **Aiming for 18° while it is mild outside.** EvoHomeControl takes a degree off every timetable when it is
   above 8 degrees outside, and two above 9. The room is colder than its timetable has it and is as warm as it
-  will be made, so it says "Warm enough" once it is within half a degree of that. With snow on the way a degree
-  is added instead, and a radiator that heats a room beyond its timetable says so: "Aiming for 21° while snow is
-  forecast."
+  will be made, so it says "Warm enough" once it is within half a degree of that. The line ends in "and nearly
+  there" while the radiator rests within a degree of it, and in "by the figure at the radiator" where the radiator
+  reads warmer than the room. With snow on the way a degree is added instead, and a radiator that heats a room
+  beyond its timetable says so: "Aiming for 21° while snow is forecast."
 - **Off while a window is open.** A rule of the heating controller keeps the valve from its timetable: an open
   window or outside door, a day above 14 degrees outside, or everybody being out. The card then says "Not heating"
   however warm the room is.
-- **It is raised at the next check.** The timetable has just gone up, and EvoHomeControl, which looks every few
-  minutes, has not passed it on yet.
-- **It has not taken the last setting it was sent.** RAMSES ESP refused it, so the radiator has an older one.
+- **It is raised at the next check.** The timetable has just gone up, or a radiator that was turned down because it
+  was warm enough has cooled to more than a degree below its figure. EvoHomeControl, which looks every few minutes,
+  has not passed the new figure on yet. A radiator within a degree of its figure does not say this, because
+  EvoHomeControl may leave it as it is.
+- **It has not taken the last setting it was sent.** RAMSES ESP refused it, or the radiator has not shown it after
+  two minutes. A radiator answers in a few seconds as a rule, and until it does the card goes by the setting that
+  it was sent.
 - **The heating goes by the radiator, which is at 21.4°, so it has stopped for now.** The room's own sensor reads
   colder than the radiator does, and the heating only sees the radiator.
 - **Nearly warm enough, so it has stopped for now.** The radiator is within a degree of its figure, and the
   controller has turned it down early so that the room does not get too warm.
 - **Turned down to 12° for now.** The room is colder than what the heating aims for, the heating controller has its
-  valve set lower than that, and the page has no reason to give.
+  valve set lower than that, and the page has no reason to give, as in the minutes after somebody turned it down at
+  the radiator.
 - **Valve battery at 20%. Change it soon.**
 - **Last measured at 4:51am**, or **The valve has gone silent.** It has sent no temperature for three hours or
   more, and is one to go and look at.
 
 A card has no minus and plus where the controller would put the change back at its next check, as it does with an
-open window or a shut sliding door. The reasons on the cards need EvoHomeControl 1.36.0 or later.
+open window or a shut sliding door. The reasons on the cards need EvoHomeControl 1.36.0 or later, and 1.36.1 is the
+first that says when a radiator has not answered.
 
 **Changes ahead.** The times in the next twelve hours at which something changes, and which rooms go to what.
 Rooms that change to the same figure at the same time share a line. The end of a boost, or of a change made by
