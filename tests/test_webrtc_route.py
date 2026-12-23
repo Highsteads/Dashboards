@@ -99,9 +99,8 @@ def test_upstream_error_maps_to_502_with_upstream_code():
     status, ctype, payload = _with_stub(
         {"status": 500, "body": b"payload type not found", "ctype": "text/plain"},
         lambda _port: p._forward_whep("garage", b"v=0"))
-    assert status == 502
-    assert b"500" in payload
-    assert b"payload type not found" in payload
+    # The number only: its own words can quote a camera's login (3.109.1).
+    assert (status, payload) == (502, b"go2rtc 500")
 
 
 def test_empty_answer_is_an_error_not_a_success():

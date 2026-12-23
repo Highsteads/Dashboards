@@ -117,13 +117,14 @@ un-pairs it.
 
 A guest device cannot switch anything: it holds no API key, so that is not a matter of the
 interface politely hiding buttons. It is not a private view, though. It reads every device's name
-and state through the plugin (all but a state named as a password, a key or a pairing code), which
-tells whoever holds it who is home, which doors and windows are
-open and when the house is empty, and it can watch the cameras live. Indigo variables are hidden from
-it unless you name them in `guestVariables` (Settings → Raw JSON, none by default, from 3.46.0). So
-give a guest link to a device you would let watch the house, not to anyone passing through, and
-withdraw it with **Plugins → Dashboards → Rotate Guest Link and Camera-Stills Folder**, which cuts
-off every guest device at once.
+and state through the plugin, and what each has recorded. Left out are any state named as a password,
+a key, a PIN or a door or pairing code, and the mail that an Email+ device has collected (from
+3.109.1 the recorded history of such a state as well). The rest tells whoever holds it who is home,
+which doors and windows are open and when the house is empty, and it can watch the cameras live.
+Indigo variables are hidden from it unless you name them in `guestVariables` (Settings → Raw JSON,
+none by default, from 3.46.0). So give a guest link to a device you would let watch the house, not to
+anyone passing through, and withdraw it with **Plugins → Dashboards → Rotate Guest Link and
+Camera-Stills Folder**, which cuts off every guest device at once.
 
 A guest link only means something while *Auto-seed the API key to LAN browsers* is off (the default
 for a new install from 3.46.0): with it on, any device on your network, a guest's included, can ask

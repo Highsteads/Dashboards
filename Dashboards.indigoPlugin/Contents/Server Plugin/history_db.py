@@ -36,6 +36,9 @@ import os
 import re
 import subprocess
 from datetime import datetime, timezone
+from urllib.parse import unquote
+
+from dash_secrets import no_logins
 
 # The SQL Logger cannot ALTER a column whose logged type changes, so it creates
 # a NEW one suffixed with an epoch — "batterysoc_1782308459229" beside the live
@@ -55,6 +58,33 @@ POSTGRES = "postgres"
 # is refused rather than escaped — an escaping routine is a thing to get wrong.
 _SAFE_TS_RE = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$")
 _SAFE_NUM_RE = re.compile(r"^\d{1,20}$")
+
+
+def split_password(database, password):
+    """(database, password), with a password written in the database setting
+    moved out of it. psql takes a whole address there, or "host=... password=...",
+    and would be started with it on its command line, which any user of the Mac
+    can read; it can also quote part of it in an error. PGPASSWORD does neither."""
+    text = str(database)
+    whole = re.match(r"(?is)(postgres(?:ql)?://)(.*)$", text)
+    if whole:
+        rest = whole.group(2)
+        end = rest.split("/", 1)[0].rfind("@")              # where psql itself looks for it
+        if end < 0 and re.match(r"[^:/?]*:(?!\d*(?:[/?]|$))", rest):
+            end = rest.rfind("@")                           # a "/" in the password: psql would call it a port
+        user, _, typed = rest[:max(end, 0)].partition(":")
+        rest = rest[end + 1:]
+        named = re.search(r"[?&]password=([^&]*)", rest)
+        if named:
+            typed = typed or named.group(1)
+            rest = re.sub(r"([?&])password=[^&]*&?", r"\1", rest).rstrip("?&")
+        return whole.group(1) + (f"{user}@" if user else "") + rest, unquote(typed) or password
+    named = re.search(r"(?s)(?:^|\s)password\s*=\s*('(?:\\.|[^'\\])*'|(?:\\.|[^\s\\])*)", text)
+    if named:
+        typed = named.group(1)
+        typed = re.sub(r"(?s)\\(.)", r"\1", typed[1:-1] if typed[:1] == "'" else typed)
+        return (text[:named.start()] + text[named.end():]).strip(), typed or password
+    return text, password
 
 
 class _Rows(list):
@@ -235,6 +265,8 @@ class _Psql:
                     # Callers pass UTC; the column holds session-local time.
                     p = self.utc_to_local(p)
                 sql += (str(int(p)) if isinstance(p, int) else f"'{p}'") + parts[i + 1]
+        database, password = split_password(self.cfg.get("database") or "indigo_history",
+                                            self.cfg.get("password"))
         cmd = [
             self._binary(),
             # -X: never read ~/.psqlrc — a user's rc can flip output formatting
@@ -245,15 +277,15 @@ class _Psql:
             "-h", str(self.cfg.get("host") or "127.0.0.1"),
             "-p", str(self.cfg.get("port") or 5432),
             "-U", str(self.cfg.get("user") or "postgres"),
-            "-d", str(self.cfg.get("database") or "indigo_history"),
+            "-d", database,
             # --csv (psql 12+) quotes embedded tabs/newlines properly — the
             # old tab-separated parse silently corrupted any text value
             # containing either.
             "--csv", "--tuples-only", "--pset", "null=", "-c", sql,
         ]
         env = os.environ.copy()
-        if self.cfg.get("password"):
-            env["PGPASSWORD"] = str(self.cfg["password"])
+        if password:
+            env["PGPASSWORD"] = str(password)
         env.setdefault("PGCONNECT_TIMEOUT", "5")
         # Fix psql's output encoding, and decode it as UTF-8 ourselves. Inside
         # IndigoPluginHost3 the preferred encoding is US-ASCII, so text=True
@@ -274,7 +306,7 @@ class _Psql:
         except OSError as exc:
             raise HistoryUnavailable(f"could not run psql: {exc}")
         if r.returncode != 0:
-            raise HistoryUnavailable(f"PostgreSQL error: {(r.stderr or '').strip()[:300]}")
+            raise HistoryUnavailable(f"PostgreSQL error: {no_logins((r.stderr or '').strip())[:300]}")
 
         def _cell(c):
             # Parity with the SQLite backend, which returns NATIVE ints and
@@ -370,8 +402,9 @@ class HistoryDB:
                     return True, f"SQLite history at {self.sqlite_path}"
                 c.execute("SELECT 1")
                 cfg = self.pg_config
-                return True, (f"PostgreSQL history at {cfg.get('host')}:{cfg.get('port')}"
-                              f"/{cfg.get('database')}")
+                # psql takes a whole address as the database, login and all.
+                return True, no_logins(f"PostgreSQL history at {cfg.get('host')}:{cfg.get('port')}"
+                                       f"/{cfg.get('database')}")
         except Exception as exc:
             return False, str(exc)
 

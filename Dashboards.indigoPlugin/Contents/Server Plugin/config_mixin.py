@@ -44,25 +44,14 @@ _PA_ROOT = "/Library/Application Support/Perceptive Automation"
 _FAV_PAGE_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.html(\?[A-Za-z0-9=&_.-]*)?$")
 if _PA_ROOT not in _sys.path:
     _sys.path.insert(0, _PA_ROOT)
+from dash_secrets import no_logins, reason, secret
 # The legacy DASHBOARDS_* keys, read only by _import_legacy_config.
-try:
-    from IndigoSecrets import DASHBOARDS_CAMERAS  # JSON-string OR python list
-except ImportError:
-    DASHBOARDS_CAMERAS = ""
-try:
-    from IndigoSecrets import DASHBOARDS_ROOM_EXTRAS  # dict keyed by room name
-except ImportError:
-    DASHBOARDS_ROOM_EXTRAS = {}
-try:
-    from IndigoSecrets import DASHBOARDS_MAIN_CAMERAS  # list of camera host IPs
-except ImportError:
-    DASHBOARDS_MAIN_CAMERAS = []
-try:
-    # Scenes page hide-list — entries match an action group NAME, an action
-    # group ID (as a string), or "folder:<Folder Name>" to hide a whole folder.
-    from IndigoSecrets import DASHBOARDS_HIDDEN_SCENES  # JSON string OR python list
-except ImportError:
-    DASHBOARDS_HIDDEN_SCENES = []
+DASHBOARDS_CAMERAS = secret("DASHBOARDS_CAMERAS")  # JSON-string OR python list
+DASHBOARDS_ROOM_EXTRAS = secret("DASHBOARDS_ROOM_EXTRAS", {})  # dict keyed by room name
+DASHBOARDS_MAIN_CAMERAS = secret("DASHBOARDS_MAIN_CAMERAS", [])  # list of camera host IPs
+# Scenes page hide-list — entries match an action group NAME, an action
+# group ID (as a string), or "folder:<Folder Name>" to hide a whole folder.
+DASHBOARDS_HIDDEN_SCENES = secret("DASHBOARDS_HIDDEN_SCENES", [])  # JSON string OR python list
 
 
 class ConfigMixin:
@@ -159,7 +148,7 @@ class ConfigMixin:
         try:
             self._sweep_legacy_stills()
         except Exception as exc:
-            report["problems"].append(f"the old camera-stills folder could not be removed ({exc})")
+            report["problems"].append(f"the old camera-stills folder could not be removed ({reason(exc)})")
         if old_stills:
             try:
                 gone = not os.path.exists(os.path.join(self._public_dashboards_dir(),
@@ -204,7 +193,7 @@ class ConfigMixin:
             self.cfg_store = self._save_config_store(new)
         except Exception as exc:
             self.cfg_store = new
-            if not getattr(self, "_store_unreadable", ""):
+            if not (getattr(self, "_store_unreadable", "") or self._import_waits):
                 log(f"[Cameras] could not save the camera stills folder name ({exc}); "
                     f"it holds for this run and a new one is chosen at the next start",
                     level="WARNING")
@@ -340,6 +329,12 @@ class ConfigMixin:
     # be read. While it is set, _save_config_store refuses to write.
     _store_unreadable = ""
 
+    # True when this install has its old settings still to import and the
+    # IndigoSecrets.py that may hold them cannot be read (3.109.1). Nothing is
+    # saved meanwhile: the next start would find a settings file, take the
+    # import as done, and the old cameras and scenes would be lost for good.
+    _import_waits = False
+
     def _load_config_store(self):
         """Read dashboards_config.json.
 
@@ -431,6 +426,11 @@ class ConfigMixin:
                 "dashboards_config.json could not be read when the plugin started, so "
                 "saving is switched off to avoid overwriting it. Fix the file and "
                 "restart the plugin")
+        if self._import_waits:
+            raise RuntimeError(
+                "IndigoSecrets.py could not be read when the plugin started, and it may hold "
+                "settings that are still to be taken over, so nothing can be saved yet. Put the "
+                "file right and restart the plugin")
         path = self._config_store_path()
         try:
             if os.path.isfile(path) and self._reads_as_store(path):
@@ -1006,6 +1006,8 @@ class ConfigMixin:
         # public page). Anything malformed is dropped rather than failing the save.
         links_in = cfg.get("customLinks")
         links_clean = []
+        links_kept = {str(l.get("url") or "") for l in (self.cfg_store or {}).get("customLinks") or ()
+                      if isinstance(l, dict)}
         if isinstance(links_in, list):
             for l in links_in:
                 if not isinstance(l, dict):
@@ -1019,6 +1021,13 @@ class ConfigMixin:
                         or (url.startswith("/") and not url.startswith("//")
                             and not url.startswith("/\\"))):
                     continue               # '//host' is protocol-relative, i.e. off-site
+                # One saved before 3.109.1 is let by, or it would stop every
+                # other setting being saved. It is published without its login.
+                if url not in links_kept and no_logins(url, link=True) != url:
+                    return self._evo_reply({"ok": False, "error":
+                                            f"the address of your link \"{title[:40]}\" holds a user name, a "
+                                            "password or a token. That list can be read without a key, so take it "
+                                            "out: the page it opens should ask for its own login"}, status=400)
                 item = {"title": title[:40], "url": url[:300]}
                 desc = str(l.get("desc") or "").strip()
                 icon = str(l.get("icon") or "").strip()

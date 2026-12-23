@@ -17,9 +17,9 @@
 #              browser for live tiles, and a small HTTP server on port 8177
 #              for the WebRTC signalling and the bootstrap routes. Tiles that
 #              are not live poll the snapshots.
-# Author:      CliveS & Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
+# Author:      CliveS & Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
 # Date:        23-12-2026
-# Version:     3.109.0
+# Version:     3.109.1
 #
 # Version history: docs/changelog.md (what each release does, for users) and
 # `git log` (why, for developers). The per-version engineering notes that sat
@@ -62,40 +62,18 @@ except ImportError:
     install_timestamp_filter = None
 
 _sys.path.insert(0, "/Library/Application Support/Perceptive Automation")
-try:
-    from IndigoSecrets import INDIGO_URL
-except ImportError:
-    INDIGO_URL = ""
-try:
-    from IndigoSecrets import INDIGO_API_KEY
-except ImportError:
-    INDIGO_API_KEY = ""
-try:
-    from IndigoSecrets import CLAUDEBRIDGE_BEARER_TOKEN
-except ImportError:
-    CLAUDEBRIDGE_BEARER_TOKEN = ""
-try:
-    from IndigoSecrets import DAHUA_USER
-except ImportError:
-    DAHUA_USER = ""
-try:
-    from IndigoSecrets import DAHUA_PASS
-except ImportError:
-    DAHUA_PASS = ""
+from dash_secrets import (
+    as_text,
+    load as load_secrets,
+    no_logins,
+    problem as secrets_problem,
+    secret,
+)
 # Weather extras (Sunset + today high/low on the hub Weather card).
 # All three are optional — if absent the weather thread quietly skips.
-try:
-    from IndigoSecrets import OWM_API_KEY
-except ImportError:
-    OWM_API_KEY = ""
-try:
-    from IndigoSecrets import LATITUDE
-except ImportError:
-    LATITUDE = None
-try:
-    from IndigoSecrets import LONGITUDE
-except ImportError:
-    LONGITUDE = None
+OWM_API_KEY = secret("OWM_API_KEY")
+LATITUDE = secret("LATITUDE", None)
+LONGITUDE = secret("LONGITUDE", None)
 # The PostgreSQL history credentials are read by history_mixin.py (v3.30.0).
 
 
@@ -104,7 +82,7 @@ except ImportError:
 # ============================================================
 
 PLUGIN_ID         = "com.clives.indigoplugin.dashboards"
-PLUGIN_VERSION = "3.109.0"
+PLUGIN_VERSION = "3.109.1"
 
 import logging
 from dash_common import (  # noqa: E402
@@ -202,7 +180,13 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         # documented fallback — resolved by the ONE helper the menu reload and
         # the Configure save also use (v3.27.0; this block was a second copy).
         # A blank URL means the local server (v2.95.2).
-        self._resolve_credentials(pluginPrefs, _sys.modules.get("IndigoSecrets"))
+        secrets_mod, slip = load_secrets()
+        self._no_secrets_at_start = bool(slip)
+        if slip:
+            log(f"{slip} Dashboards has started with what is in Plugins > Dashboards > Configure, "
+                f"so a login or a key kept only in that file is missing, and an alert may not reach "
+                f"your phone. Put the line right, then restart the plugin.", level="ERROR")
+        self._resolve_credentials(pluginPrefs, secrets_mod)
         # Log level (v2.36.0 — the PluginConfig field existed but was never
         # applied). Guarded coerce; bad/blank value falls back to INFO.
         self._apply_log_level(pluginPrefs.get("logLevel", 20))
@@ -218,9 +202,13 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         # install has run before decides the key auto-seed default (3.46.0).
         _existing_install = bool(self.cfg_store) or bool(self._store_unreadable)
         # Only when the file is ABSENT. A present but unreadable one has been
-        # set aside and logged, and importing over it would save.
+        # set aside and logged, and importing over it would save. Nor while
+        # IndigoSecrets.py cannot be read: the import is made once, and would
+        # leave out for good whatever that file holds (3.109.1).
         if not self.cfg_store and not self._store_unreadable:
-            self.cfg_store = self._import_legacy_config(pluginPrefs)
+            self._import_waits = self._no_secrets_at_start
+            if not self._import_waits:
+                self.cfg_store = self._import_legacy_config(pluginPrefs)
         store = self.cfg_store
 
         # Cameras (plugin state since 3.32.0; a module global before, which
@@ -304,7 +292,7 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         # dashboards_config.json, published into the public config.js. The URL is
         # NOT secret (just a link); never put a token in it — the target page
         # handles its own auth.
-        self.custom_links = self._stored_dicts(store, "customLinks")
+        self.custom_links = self._stored_links(store)
 
         # LAN IP — used by the go2rtc WebRTC config and the startup log line.
         # Detect once at __init__; the hostname doesn't change at runtime.
@@ -317,9 +305,9 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         # v1.20.0: the key is no longer published in config.js regardless of
         # where it lives — browsers prompt once and keep it in localStorage.
         # This string is informational only (Show Plugin Info / config.js note).
-        if INDIGO_API_KEY:
+        if secret("INDIGO_API_KEY"):
             return "INDIGO_API_KEY in IndigoSecrets (not published — browser prompts)"
-        if CLAUDEBRIDGE_BEARER_TOKEN:
+        if secret("CLAUDEBRIDGE_BEARER_TOKEN"):
             return "CLAUDEBRIDGE_BEARER_TOKEN in IndigoSecrets (not published — browser prompts)"
         return "no key in IndigoSecrets — browser prompts"
 
@@ -669,6 +657,16 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
                 f"not an object. Save the Settings page to tidy the file.", level="WARNING")
         return keep
 
+    def _stored_links(self, store):
+        """Your links as saved, with a WARNING when an address in one holds a
+        login (3.109.1): config.js, which carries the list, needs no key."""
+        links = self._stored_dicts(store, "customLinks")
+        if any(no_logins(str(l.get("url") or ""), link=True) != str(l.get("url") or "") for l in links):
+            log("[Config] An address in Your links holds a user name, a password or a token. That list can "
+                "be read without a key, so the address is sent out without it. Take it out in Settings, "
+                "and let the page ask for its own login.", level="WARNING")
+        return links
+
     def _sort_room_sections(self, rooms):
         """Sort every room's sections, honouring each room's sortOrder.
 
@@ -955,7 +953,7 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
                 return None
         # IndigoSecrets first, PluginConfig fallback — the plugin's own
         # documented credential policy, which this thread alone ignored.
-        self._owm_key = OWM_API_KEY or (self.pluginPrefs.get("owmApiKey", "") or "").strip()
+        self._owm_key = as_text(OWM_API_KEY) or (self.pluginPrefs.get("owmApiKey", "") or "").strip()
         # A secrets value of 0.0 is the TEMPLATE placeholder, not a site in
         # the Gulf of Guinea (v2.95.1): it used to beat the PluginConfig
         # fields for anyone who kept IndigoSecrets_example.py's defaults.
@@ -1933,7 +1931,7 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         extras = [
             ("Dashboards URL:",    self._dashboard_url()),
             ("Indigo URL:",        self.api_url or "(unset)"),
-            ("API key source:",    self._secrets_state()),
+            ("API key source:",    secrets_problem() or self._secrets_state()),
             ("Cameras:",           self._camera_state()),
             ("History backend:",   str((self.pluginPrefs or {}).get("historyBackend") or "sqlite")),
             ("Timestamps in Log:", "ON" if self.timestamp_enabled else "OFF"),
@@ -2849,6 +2847,8 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
             with open(path, encoding="utf-8") as fh:
                 state = json.load(fh)
             out["feed"] = state.get("feed") or {}
+            for row in (out["feed"].get("rows") or []):
+                row["message"] = self._line_shown(row.get("message"), "lock" in str(row.get("source")).lower())
             out["lastRun"] = state.get("last_run")
             out["seededAt"] = state.get("seeded_at")
         except FileNotFoundError:
@@ -2941,7 +2941,8 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
                 key = base_src + "|" + re.sub(r"\d+", "#", msg)[:80]
                 a = alerts.get(key)
                 if a is None:
-                    disp = (msg[:157] + "…") if len(msg) > 158 else msg
+                    shown = self._line_shown(msg, "lock" in src.lower())
+                    disp = (shown[:157] + "…") if len(shown) > 158 else shown
                     alerts[key] = {"src": base_src, "message": disp, "level": level,
                                    "count": 1, "last": hhmm, "_ep": epoch}
                 else:
@@ -2968,7 +2969,7 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
             if cat and not self._ACTIVITY_TRACE_RE.search(msg):
                 # A lock's log line can carry a door code ("Setting PIN ..."),
                 # and nothing scrubbed the Diary (review 26-11-2026).
-                shown = self._scrub_codes(msg) if cat == "lock" else msg
+                shown = self._line_shown(msg, cat == "lock")
                 disp = (shown[:self._ACTIVITY_MAX_MSG - 1] + "…") if len(shown) > self._ACTIVITY_MAX_MSG else shown
                 # Join only lines whose words are exactly the same, so the
                 # words on a row always belong to the time on it. Masking the
@@ -3008,13 +3009,37 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
             lbl = ""
         return {"person": m.group(1).strip(), "slot": int(m.group(2)), "label": lbl}
 
+    # A door code told in words, whoever wrote the line; not a date, nor "250
+    # of 250". "with code 4471" is one only beside an alarm or a door, and
+    # "closed with code 1006" is a fault's own number even there.
+    _CODE_SAID = re.compile(
+        r"\b((?:pins?|pass ?codes?|(?:user|lock|door|unlock|access|entry|alarm|security|master|keypad)"
+        r"[ _-]?codes?)\b\D{0,12}(?:\(\d{1,3}\)\D{0,3})?)(?!\d{4}-\d\d-\d\d|\d+ of \d)\d(?:[ -]?\d){2,}", re.I)
+    _CODE_USED = re.compile(
+        r"((?:\b(\w+)\W+)?\b(?:with|using|by|entered) (?:the )?code\D{0,3})\d(?:[ -]?\d){2,}", re.I)
+    _FAULT_SAID = re.compile(r"clos|fail|exit|stop|end|answer|return|reject|error|quit|crash|died|finish|abort|terminat",
+                             re.I)
+    _DOOR_LINE = re.compile(r"\b(?:alarm|(?:dis)?arm(?:ed|ing)?|keypad|(?:un|dead)?lock(?:ed|ing)?|deadbolt|door)\b",
+                            re.I)
+
+    @classmethod
+    def _line_shown(cls, msg, lock=False):
+        """A line of the event log as a page may show it: no login in an
+        address, and no door code. `lock` is for a lock's own line."""
+        text = cls._CODE_SAID.sub(r"\1****", no_logins(str(msg or "")))
+        if cls._DOOR_LINE.search(text):
+            text = cls._CODE_USED.sub(
+                lambda m: m.group(0) if cls._FAULT_SAID.match(m.group(2) or "") else m.group(1) + "****", text)
+        return cls._scrub_codes(text) if lock else text
+
     @staticmethod
     def _scrub_codes(msg):
         """A lock's log line with any door code masked. Four or more digits
-        in a row are masked anywhere; beside the word PIN or code, three or
-        more are. Node and user numbers ("Node: 44", "user 3") are left."""
+        in a row are masked anywhere, one by one ("4-4-7-1") as well; beside
+        the word PIN or code, three or more are. Node and user numbers
+        ("Node: 44", "user 3") are left."""
         text = str(msg or "")
-        text = re.sub(r"\d{4,}", "****", text)
+        text = re.sub(r"\d{4,}|(?<!\d)\d(?:[ -]\d){3,}(?!\d)", "****", text)
         if re.search(r"\b(pin|code)s?\b", text, re.I):
             text = re.sub(r"\d{3,}", "***", text)
         return text
@@ -3185,21 +3210,49 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         seen.add(client_ip)
         return True
 
+    # True when IndigoSecrets.py could not be read as the plugin started, so
+    # what is read once, at the start, has gone without it.
+    _no_secrets_at_start = False
+
     def _resolve_credentials(self, prefs, secrets_mod=None):
         """One home for the credential resolution __init__ performs:
         IndigoSecrets first, PluginConfig fallback. `secrets_mod` is the
         (possibly freshly reloaded) IndigoSecrets module, or None for a
         GUI-only install — the prefs fallback then carries everything."""
-        g = (lambda n: (getattr(secrets_mod, n, "") or "")) if secrets_mod else (lambda n: "")
-        p = lambda n: (prefs.get(n, "") or "")
+        wrong = []
+
+        def raw(name):
+            try:
+                return getattr(secrets_mod, name, "") or ""
+            except Exception:                   # code in the file that fails when it is asked
+                return None
+
+        def g(name):
+            value = raw(name)
+            if value is None or value and not as_text(value):
+                wrong.append(name)              # a comma after the quotes makes it a list
+            return as_text(value)
+
+        p = lambda n: str(prefs.get(n, "") or "")
         self.api_url  = (g("INDIGO_URL") or p("indigoUrl")).strip() or "http://127.0.0.1:8176"
+        # The pages are given this address in a file that needs no key, and no
+        # request the plugin makes could use a login, a "?" or a "#" in it.
+        scheme = "" if "://" in self.api_url else "http://"
+        bare = re.split(r"[?#]", no_logins(scheme + self.api_url))[0][len(scheme):]
+        if bare != self.api_url:
+            self.api_url = bare
+            log("[Config] The address of the Indigo server holds more than an address: a user name and a "
+                "password, or something after a \"?\" or a \"#\". The pages are given it, so only the "
+                "address itself is used. Put it right in INDIGO_URL in IndigoSecrets.py, or in Plugins > "
+                "Dashboards > Configure.", level="WARNING")
         self.api_key  = (g("INDIGO_API_KEY") or g("CLAUDEBRIDGE_BEARER_TOKEN")
                          or p("indigoApiKey")).strip()
         self.cam_user = (g("DAHUA_USER") or p("dahuaUser")).strip()
         self.cam_pass = (g("DAHUA_PASS") or p("dahuaPass")).strip()
         # A login per camera, for cameras whose login is not the shared one
         # (3.52.0). Never logged: the problem text names no value.
-        self.cam_logins, problem = parse_camera_logins(g("CAMERA_LOGINS") or p("cameraLogins"))
+        self.cam_logins, problem = parse_camera_logins(
+            raw("CAMERA_LOGINS") or p("cameraLogins"))
         if problem:
             log(f"[Cameras] {problem}. Check Camera logins in Plugins > Dashboards > "
                 f"Configure (or CAMERA_LOGINS in IndigoSecrets.py).", level="WARNING")
@@ -3221,6 +3274,13 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
                 "one is missing, so it stays off. Set SYNOLOGY_SS_URL, SYNOLOGY_SS_USER and "
                 "SYNOLOGY_SS_PASSWORD in IndigoSecrets.py, or fill in the Synology fields in "
                 "Plugins > Dashboards > Configure.", level="WARNING")
+        for name in ("OWM_API_KEY", "HISTORY_PG_HOST", "HISTORY_PG_USER", "HISTORY_PG_PASSWORD",
+                     "HISTORY_PG_DATABASE"):
+            g(name)                             # used elsewhere, and named here with the rest
+        if wrong:
+            log(f"[Config] {' and '.join(wrong)} in IndigoSecrets.py "
+                f"{'is' if len(wrong) == 1 else 'are'} not text, so {'it is' if len(wrong) == 1 else 'they are'} "
+                f"not used. Put quotes round the value, and no comma after it.", level="ERROR")
 
     def menuRegenerateConfig(self, valuesDict=None, typeId=None):
         """Menu: re-read IndigoSecrets, rewrite config.js AND re-sync the HTML
@@ -3229,18 +3289,16 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         GUI-only installs (no IndigoSecrets.py) keep their PluginConfig
         credentials — the old version dropped them and wiped api_url/api_key
         to empty strings here."""
-        import importlib
-        secrets_mod = None
-        try:
-            import IndigoSecrets
-            importlib.reload(IndigoSecrets)
-            secrets_mod = IndigoSecrets
-        except ImportError:
-            pass    # GUI-only install — PluginConfig fallback below
-        except Exception as exc:
-            log(f"[Menu] Reload IndigoSecrets failed: {exc} — "
-                f"using PluginConfig values", level="WARNING")
-        self._resolve_credentials(self.pluginPrefs, secrets_mod)
+        secrets_mod, problem = load_secrets(again=True)
+        if problem:
+            log(f"[Menu] {problem} The logins and keys in use have been kept. Put the line right, then "
+                f"{'restart the plugin' if self._no_secrets_at_start else 'choose this menu item again'}.",
+                level="ERROR")
+        else:
+            self._resolve_credentials(self.pluginPrefs, secrets_mod)
+            if self._no_secrets_at_start:
+                log("[Menu] IndigoSecrets.py can be read again. Restart the plugin, as some of what is in "
+                    "it is only read at the start.")
         self._sync_pages_to_public()
         self._write_config_js()
         return True
@@ -3277,11 +3335,12 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
                                           getattr(self, "bootstrap_key_seed", False))
         self._set_trusted_subnets(prefs.get("trustedSubnets", ""))
         self.log_activity = as_bool(prefs.get("logActivityToEventLog"), False)
-        secrets_mod = None
-        try:
-            import IndigoSecrets as secrets_mod
-        except ImportError:
-            pass
+        secrets_mod, problem = load_secrets()
+        if problem:
+            secrets_mod, problem = load_secrets(again=True)     # it may have been put right since
+        if problem:
+            log(f"[Prefs] {problem} Only what is in Configure is used. Put the line right, then restart "
+                f"the plugin.", level="ERROR")
         old_creds = (self.cam_user, self.cam_pass, dict(self.cam_logins or {}))
         self._resolve_credentials(prefs, secrets_mod)
         # Pressing Save in Configure is the confirmation that approves the
@@ -4136,7 +4195,7 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
             return self._evo_reply({"ok": False, "error": "bad token format"}, status=400)
 
         pub = self._public_dashboards_dir()
-        removed = 0
+        removed, failed = 0, ""
         for name in (f"setup-{token}.json", f"setup-qr-{token}.svg"):
             try:
                 os.remove(os.path.join(pub, name))
@@ -4144,7 +4203,11 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
             except FileNotFoundError:
                 pass
             except Exception as exc:
-                self.logger.warning(f"[SetupLink] Could not remove {name}: {exc}")
-        if removed:
+                failed = type(exc).__name__
+        if failed:
+            # Never by name: the name is the link, and it still works.
+            self.logger.warning(f"[SetupLink] A setup link that has been used could not be removed ({failed}). "
+                                f"It is tried again within ten minutes.")
+        elif removed:
             self.logger.info(f"[SetupLink] Setup link redeemed and burned ({removed} file(s))")
-        return self._evo_reply({"ok": True, "removed": removed})
+        return self._evo_reply({"ok": not failed, "removed": removed})

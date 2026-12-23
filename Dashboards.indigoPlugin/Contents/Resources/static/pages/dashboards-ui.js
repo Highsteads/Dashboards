@@ -66,7 +66,32 @@
      the same rule for the lists it sends (mains_mixin._mains_is_secret), and the
      tests read both over the one list in tests/lib/secret_names.json. */
   var SECRET_NAME = /key(\.ui)?$|password|passwd|passphrase|passcode|secret|token|credential|cookie|authorization|api_?key|private_?key|pin_?code|qr_?code/i;
-  function isSecretName(name) { return SECRET_NAME.test(String(name)); }
+  /* The shorter words, only as whole words at the end: mqttPass, userPin2 and
+     doorCode, but not bypass, pinMode, errorCode or postCode. */
+  var SECRET_END = new RegExp('(?:^|[^a-z])(?:(?:pwd|psw|pswd|pass|psk)\\d*|pin(?:_?(?:number|no))?_?\\d*' +
+    '|(?:user|lock|unlock|door|gate|alarm|access|entry|master|setup|pair|pairing|homekit|security' +
+    '|keypad|action|last|entered)_?codes?_?\\d*)(?:\\.ui)?$');
+  function isSecretName(name) {
+    var n = String(name);
+    return SECRET_NAME.test(n) || SECRET_END.test(
+      n.replace(/([a-z0-9])(?=[A-Z])/g, '$1_').replace(/([A-Z])(?=[A-Z][a-z])/g, '$1_').toLowerCase());
+  }
+
+  /* The same text with no login in any address it holds: name:password@ goes,
+     and password=, token= and their like lose their value. The plugin's own
+     rule is dash_secrets.no_logins, and the tests hold both to one list. */
+  var END = '\\x00-\\x20"\'<>';
+  var VALUE = '(?:\'[^\']*\'|"[^"]*"|["\']?[^&' + END + ']+?(?=$|[&' + END + ']|_[a-z]+=))';
+  var LOGIN_IN_ADDRESS = new RegExp('\\b([a-z][a-z0-9+.-]{0,30}://)(?:[^/?#' + END + ']{0,500}@' +
+    '|[^/?#:@\\[' + END + ']{0,100}:(?![0-9]*(?:[/?#' + END + ']|$))[^' + END + ']{0,500}@)', 'gi');
+  var LOGIN_IN_PATH = new RegExp('(rtsps?://[^' + END + ']{0,500}?/[^/:?@' + END + ']{1,64}:)[^/?' + END + ']+', 'gi');
+  var PASSWORD_NAMED = new RegExp('((?:password|passwd|passwort|passphrase|passcode|pwd|psw|loginpas|secret|token|api[_-]?key)=' +
+    '|auth(?:basic)?=(?=[^&' + END + ']{8}))' + VALUE, 'gi');
+  var PASS_NAMED = new RegExp('((?:^|[^a-z])(?:pass|pw)=)' + VALUE, 'gi');      // no look-behind: an older iPad cannot read one
+  function noLogins(text) {
+    return text.replace(LOGIN_IN_ADDRESS, '$1').replace(LOGIN_IN_PATH, '$1****')
+      .replace(PASSWORD_NAMED, '$1****').replace(PASS_NAMED, '$1****');
+  }
 
   /* A whole record as text, for the pages' full record. A plugin may keep a
      password in a device's settings or its readings, and a page is a thing
@@ -76,7 +101,9 @@
   function recordText(record) {
     return JSON.stringify(record, function (name, value) {
       var bare = value == null || value === '' || typeof value === 'boolean';
-      return !bare && isSecretName(name) ? 'not shown here' : value;
+      // A device's main reading is sent again as displayStateValRaw and displayStateValUi.
+      var hidden = isSecretName(name) || /^displayStateVal/.test(name) && isSecretName(this.displayStateId || '');
+      return !bare && hidden ? 'not shown here' : typeof value === 'string' ? noLogins(value) : value;
     }, 2);
   }
 
@@ -2707,6 +2734,7 @@
     batteryColourName: batteryColourName,
     esc: esc,
     isSecretName: isSecretName,
+    noLogins: noLogins,
     recordText: recordText,
     ago: ago,
     deg: deg,

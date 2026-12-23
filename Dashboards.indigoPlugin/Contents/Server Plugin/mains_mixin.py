@@ -16,6 +16,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 import device_cost as C
+from dash_secrets import is_secret_name, no_logins
 
 try:
     import indigo
@@ -286,29 +287,9 @@ class MainsMixin:
                 return v
         return None
 
-    # A device's own configuration goes to the browser on the detail page, and
-    # at least one family keeps a real credential in it — an ESPHome node
-    # carries `encryptionKey`. Measured, not guessed. The endpoint is
-    # Bearer-authed, but the page it feeds is served from /public, which is
-    # anonymous, so nothing that could ever be a secret leaves this process.
-    MAINS_SECRET_HINTS = ("password", "passwd", "secret", "token", "credential",
-                          "cookie", "authorization", "apikey", "api_key",
-                          "privatekey", "private_key", "passphrase", "passcode",
-                          "pincode", "pin_code", "qrcode", "qr_code")
-
-    @staticmethod
-    def _mains_is_secret(key):
-        """True for a props key or a state whose VALUE must never reach the
-        browser. The pages' full record keeps the same rule for itself
-        (DashUI.isSecretName); tests/lib/secret_names.json holds both to it.
-
-        `endswith("key")` rather than `"key" in ...` on purpose: it catches
-        encryptionKey, apiKey and privateKey while leaving the ESPHome
-        `entityKeyMap` and the Z-Wave `zwEndpointClassMap` alone, which are
-        routing tables and are exactly the sort of detail this page is for.
-        """
-        k = str(key).lower().removesuffix(".ui")
-        return k.endswith("key") or any(h in k for h in MainsMixin.MAINS_SECRET_HINTS)
+    # Which fields hold a secret, by their names. Kept under this name because
+    # the guest's scrub and the Meter page both ask for it.
+    _mains_is_secret = staticmethod(is_secret_name)
 
     @staticmethod
     def _mains_jsonable(value):
@@ -330,17 +311,32 @@ class MainsMixin:
             return str(value)
 
     @staticmethod
+    def _mains_clean(value):
+        """`value` with nothing secret left in it, however deep: a field with a
+        secret's name is marked, and an address loses the login in it."""
+        if isinstance(value, str):
+            return no_logins(value)
+        if hasattr(value, "items"):                 # a dict, or Indigo's own Dict, which is not one
+            return {str(k): "(hidden)" if MainsMixin._mains_is_secret(k) else MainsMixin._mains_clean(v)
+                    for k, v in value.items()}
+        if isinstance(value, (list, tuple)) or type(value).__name__ == "List":
+            return [MainsMixin._mains_clean(v) for v in value]
+        return MainsMixin._mains_jsonable(value)
+
+    @staticmethod
     def _mains_redact(props):
         """A device's props with every credential replaced, order preserved.
 
         A redacted key is KEPT and marked rather than dropped: "this device
         holds an encryption key and you are not being shown it" is useful,
         and silently omitting the row would read as the device not having one.
+        A setting that holds others is sent as text, which is what the page
+        shows: Indigo's own text for one is "<indigo.Dict object at 0x...>".
         """
         out = {}
         for k in sorted(props or {}, key=lambda x: str(x).lower()):
-            out[str(k)] = ("(hidden)" if MainsMixin._mains_is_secret(k)
-                           else MainsMixin._mains_jsonable(props[k]))
+            v = "(hidden)" if MainsMixin._mains_is_secret(k) else MainsMixin._mains_clean(props[k])
+            out[str(k)] = json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else v
         return out
 
     @staticmethod
@@ -883,8 +879,8 @@ class MainsMixin:
             value = states[name]
             display = states.get(f"{name}.ui")
             out.append({"name": str(name),
-                        "value": MainsMixin._mains_jsonable(value),
-                        "display": None if display is None else str(display)})
+                        "value": MainsMixin._mains_clean(value),
+                        "display": None if display is None else no_logins(str(display))})
         return out
 
     def _mains_detail(self, dev_id):
@@ -953,12 +949,12 @@ class MainsMixin:
                 return None
         return {
             "id": dev.id, "name": dev.name,
-            "description": getattr(dev, "description", "") or "",
+            "description": no_logins(str(getattr(dev, "description", "") or "")),
             "model": getattr(dev, "model", "") or "",
             "subModel": getattr(dev, "subModel", "") or "",
             "protocol": str(getattr(dev, "protocol", "") or ""),
             "deviceTypeId": getattr(dev, "deviceTypeId", ""),
-            "address": getattr(dev, "address", "") or "",
+            "address": no_logins(str(getattr(dev, "address", "") or "")),
             "folder": folder,
             "enabled": bool(getattr(dev, "enabled", True)),
             "configured": bool(getattr(dev, "configured", True)),

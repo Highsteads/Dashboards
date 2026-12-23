@@ -193,6 +193,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_nav.mjs` | The one list of pages and the frame built from it (3.109.0): |
 | `test_night_check.py` | The Night check page's server side (3.99.0): the nightCheck |
 | `test_nightcheck_view.mjs` | Node contract test for NightCheckView (nightcheck-view.js), |
+| `test_no_login_is_shown.py` | The places other than IndigoSecrets.py where a login, a key or a |
 | `test_no_orphan_pages.py` | Every page can be reached from another page (v3.33.0). The |
 | `test_no_private_strings.py` | This repository is public. Nothing in it may carry a real |
 | `test_not_used_devices.mjs` | A device whose name says NOT USED (the spare channel of a |
@@ -267,6 +268,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_script_sys_exit.py` | sys.exit() in a companion script raises SystemExit, which is a |
 | `test_script_ticker_handover.py` | v3.31.0 — while the Script Ticker plugin is RUNNING, Dashboards |
 | `test_scripts_match_live.py` | The companion scripts this repo ships in scripts/ must be the |
+| `test_secrets_file_slip.py` | IndigoSecrets.py is typed by hand, and it holds passwords. A |
 | `test_security.py` | Regression tests for the /public credential-leak fixes. The |
 | `test_self_suff_reason.mjs` | v3.40.0. A low self-sufficiency figure on a day the grid |
 | `test_server_zone.py` | config.js tells the pages which zone the server's clock is in |

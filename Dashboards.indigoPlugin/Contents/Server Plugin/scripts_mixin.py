@@ -31,6 +31,7 @@ from dash_common import (
     REFLECTOR_BW_REFRESH_SECONDS,
     log,
 )
+from dash_secrets import fault as secrets_fault
 
 
 class ScriptsMixin:
@@ -334,16 +335,20 @@ class ScriptsMixin:
                 if errors.pop(key, None):
                     self.logger.info(f"{tag} recovered")
                 return True
-            text = f"SystemExit: {exc.code}"
+            slip = secrets_fault(exc)
+            text = slip or f"SystemExit: {exc.code}"
             if errors.get(key) != text:
                 errors[key] = text
-                self.logger.warning(f"{tag} tick failed: the script called sys.exit({exc.code!r})")
+                self.logger.warning(f"{tag} tick failed: {slip or f'the script called sys.exit({exc.code!r})'}")
             return False
         except Exception as exc:               # noqa: BLE001 — isolate, report once
-            text = f"{type(exc).__name__}: {exc}"
+            # A script that reads IndigoSecrets.py meets a slip in it as the
+            # plugin does, and the traceback would show the line (3.109.1).
+            slip = secrets_fault(exc)
+            text = slip or f"{type(exc).__name__}: {exc}"
             if errors.get(key) != text:
                 errors[key] = text
-                self.logger.warning(f"{tag} tick failed: {text}\n{_tb.format_exc()}")
+                self.logger.warning(f"{tag} tick failed: {text}" + ("" if slip else f"\n{_tb.format_exc()}"))
             return False
         if errors.pop(key, None):
             self.logger.info(f"{tag} recovered")

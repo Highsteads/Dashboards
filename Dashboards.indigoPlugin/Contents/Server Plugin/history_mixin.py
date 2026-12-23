@@ -38,26 +38,12 @@ except ImportError:
 # blanks the others. plugin.py has already put the Perceptive Automation
 # folder on sys.path; it is repeated here so this module stands on its own.
 _sys.path.insert(0, "/Library/Application Support/Perceptive Automation")
-try:
-    from IndigoSecrets import HISTORY_PG_HOST
-except ImportError:
-    HISTORY_PG_HOST = ""
-try:
-    from IndigoSecrets import HISTORY_PG_PORT
-except ImportError:
-    HISTORY_PG_PORT = ""
-try:
-    from IndigoSecrets import HISTORY_PG_USER
-except ImportError:
-    HISTORY_PG_USER = ""
-try:
-    from IndigoSecrets import HISTORY_PG_PASSWORD
-except ImportError:
-    HISTORY_PG_PASSWORD = ""
-try:
-    from IndigoSecrets import HISTORY_PG_DATABASE
-except ImportError:
-    HISTORY_PG_DATABASE = ""
+from dash_secrets import as_text, is_secret_name, secret
+HISTORY_PG_HOST = secret("HISTORY_PG_HOST")
+HISTORY_PG_PORT = secret("HISTORY_PG_PORT")
+HISTORY_PG_USER = secret("HISTORY_PG_USER")
+HISTORY_PG_PASSWORD = secret("HISTORY_PG_PASSWORD")
+HISTORY_PG_DATABASE = secret("HISTORY_PG_DATABASE")
 
 # Nothing written by any of the busy tables looked at, for this long, is the
 # logger not running. That time is neither on nor off.
@@ -195,7 +181,7 @@ class HistoryMixin:
         backend = str(prefs.get("historyBackend") or "sqlite").strip().lower()
 
         def _pick(secret, pref_key, default=""):
-            v = secret or prefs.get(pref_key) or default
+            v = as_text(secret) or prefs.get(pref_key) or default
             return str(v).strip()
 
         port = _pick(HISTORY_PG_PORT, "pgPort", "5432")
@@ -206,7 +192,7 @@ class HistoryMixin:
             # the page, it should fall back and say so.
             lg = getattr(self, "logger", None)
             if lg:
-                lg.warning(f"[History] pgPort {port!r} is not a number — using 5432")
+                lg.warning("[History] the PostgreSQL port is not a number — using 5432")
             port = 5432
         return _history_db.HistoryDB(
             backend=backend,
@@ -284,6 +270,21 @@ class HistoryMixin:
         return {"action": action, "dev_id": dev_id, "state": state,
                 "hours": hours, "max_points": max_points, "offset": offset}
 
+    @staticmethod
+    def _shown_columns(cols, dev_id):
+        """The recorded readings a page may be shown. One whose name says that
+        it holds a PIN, a key or a pairing code is left out, as it is from the
+        device's own record: a guest may ask for history too (3.109.1). The
+        logger keeps names in lower case, so the device says how it spells
+        them (mqttPass, not mqttpass)."""
+        try:
+            own = {re.sub(r"[^a-z0-9_]", "", str(s).lower()): str(s) for s in indigo.devices[dev_id].states}
+        except Exception:               # a device since deleted, and its spelling with it
+            cols = [c for c in cols if not re.search(r"(?:pass|pwd|psw|psk|pin|code)\d*$", c["name"])]
+            own = {}
+        return [c for c in cols if not is_secret_name(own.get(c["name"], c["name"]))
+                or c["name"].endswith("tokens") and c["type"] in ("int", "float")]        # a count of them is none
+
     def _history_query(self, params):
         """Shared core for the Bearer endpoint and the guest passthrough.
         params: {action: "states"|"series", deviceId, state?, hours?, maxPoints?}
@@ -306,7 +307,7 @@ class HistoryMixin:
             # a column behind whenever a logged state changes type, so the
             # picker used to offer "batterysoc" alongside a dead
             # "batterysoc_1782308459229" — 17 such on the Sigen inverter alone.
-            cols = hist.columns(conn, dev_id)
+            cols = self._shown_columns(hist.columns(conn, dev_id), dev_id)
             if not cols:
                 raise ValueError(f"no history recorded for device {dev_id}")
             by_name = {c["name"]: c for c in cols}

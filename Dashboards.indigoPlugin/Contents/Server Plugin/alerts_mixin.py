@@ -1367,9 +1367,23 @@ class AlertsMixin:
                 firing["failed"] = [{"channel": c, "reason": results[c]["reason"]}
                                     for c in wanted if not results[c]["ok"]]
                 firing["pending"] = False
+                # The key or the address may be in the IndigoSecrets.py that
+                # could not be read at the start (3.109.1). A rule that keeps a
+                # record (a number, a wait or hours) has it saved as owed, and
+                # the start after the file is put right sends it, if what it
+                # was about is still so. A plain one is only listed as not sent.
+                unsent, key = st.setdefault("unsent", {}), firing.get("key")
+                was = unsent.pop(key, None)
+                rec = st["level"].get(key) or {}
+                if (self._no_secrets_at_start and wanted and not firing["delivered"]
+                        and rec.get("on") and rec.get("done")):
+                    unsent[key] = rec.get("since")
+                changed = key in unsent or was is not None
             self.logger.debug(f"[Alerts] fired: {firing['text']} "
                               f"(sent: {', '.join(firing['delivered']) or 'none'})")
             self._save_alert_firings()
+            if changed:
+                self._save_alert_state()
         elif kind == "save":
             self._save_alert_firings()
             if st["level"]:
@@ -1737,6 +1751,10 @@ class AlertsMixin:
         st = self._alerts()
         with st["lock"]:
             data = {"v": 1, "level": {k: dict(e) for k, e in st["level"].items()}}
+            for k, since in (st.get("unsent") or {}).items():
+                e = data["level"].get(k) or {}
+                if e.get("on") and e.get("done") and e.get("since") == since:   # that one, not a later one
+                    e["owed"] = True
         try:
             path = self._alert_state_path()
             text = json.dumps(data, allow_nan=False)

@@ -608,7 +608,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         function renderCustomLinks() {
             const card = el(`<section class="card"><h2>Your links</h2>
                 <p class="hint">Links to other pages, such as a router's page or a set of graphs. They are on Every page under Your links, in the order they have here, and each opens in a new tab. The title and the address are needed; the line about it is optional.</p>
-                <p class="hint">Do not put a password or a token in an address: anyone on your network can read this list without a key, so the page it opens should ask for its own login.</p>
+                <p class="hint">Do not put a password or a token in an address. This list can be read without a key by anyone on your network, and by anyone on the internet if you use Indigo's reflector, so the page it opens should ask for its own login.</p>
                 <div id="link-list"></div>
                 <button type="button" class="d-btn" id="link-add">Add a link</button>
             </section>`);

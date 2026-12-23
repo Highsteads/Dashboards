@@ -185,4 +185,5 @@ lives in modules beside it. `Plugin` inherits the ones named `_mixin`, so every 
 | `insights_mixin.py` | Home Insights: the devices not behaving as they usually do, which Home lists under the things to look at |
 | `carbon_mixin.py` | The retained grid-carbon advice endpoint (answers at once, with no lookup, without SigenEnergyManager) |
 | `dash_common.py` | The constants and the `log()` helper every module shares |
+| `dash_secrets.py` | The only reader of `IndigoSecrets.py`: a slip in that file is told by its line and never by what is on it. Also the rule that takes a login out of an address before it is shown, logged or published |
 | `dash_util.py` | Small pure helpers the modules share |

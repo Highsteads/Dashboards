@@ -55,6 +55,7 @@ LOG_TAIL_BYTES    = 512 * 1024       # more than 400 lines of anything this plug
 # The makes come from the one table the plugin streams with (3.53.0), so the
 # tool cannot offer a make the plugin does not know, or miss one it does.
 from dash_common import CAMERA_VENDORS as VENDORS  # noqa: E402
+from dash_secrets import no_logins  # noqa: E402
 STREAMS = ("sub2", "main")
 # Same rule as the Settings endpoint: a host is later interpolated into
 # go2rtc.yaml and WebRTC signalling URLs, so an IP or plain hostname only.
@@ -235,8 +236,9 @@ def _camera_public(cam):
            "vendor": cam.get("vendor", ""), "stream": cam.get("stream") or "sub2"}
     if cam.get("rtsp") or cam.get("vendor") == "other":
         # A typed address, which the save refuses to hold a login (3.52.0);
-        # any make may carry one over its standard address (3.53.0).
-        out["rtsp"] = cam.get("rtsp", "")
+        # any make may carry one over its standard address (3.53.0). Some
+        # cameras want the password in the path or after a "?", though.
+        out["rtsp"] = no_logins(str(cam.get("rtsp") or ""))
     room = cam.get("room")
     if isinstance(room, str):
         out["rooms"] = [room] if room.strip() else []
@@ -405,6 +407,8 @@ def tool_set_camera(plugin, args):
         action = "updated"
     if stream:
         cam["stream"] = stream
+    if rtsp and rtsp == no_logins(str(cam.get("rtsp") or "")):
+        rtsp = cam["rtsp"]          # the address as these tools show it, sent back as it was
     if rtsp:
         cam["rtsp"] = rtsp
     elif vendor and action == "updated" and str(vendor).lower() != previous_vendor:
@@ -505,7 +509,7 @@ def tool_read_log(plugin, args):
     else:
         lines, available = _tail_lines(path, limit)
         truncated = available > limit
-    return {"path": path, "lines": lines, "count": len(lines),
+    return {"path": path, "lines": [no_logins(ln) for ln in lines], "count": len(lines),
             "truncated": truncated, "contains": contains or ""}
 
 

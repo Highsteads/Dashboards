@@ -648,6 +648,10 @@ def camera_rtsp_problem(url, host):
     if not _RTSP_URL_RE.match(url):
         return ("must start rtsp:// or rtsps:// and hold no spaces, quotes or "
                 "\"#\" characters")
+    if "=****" in url or ":****" in url:
+        return "has stars where its password was hidden, so type the real one in their place"
+    if re.search(r"%(?![0-9A-Fa-f]{2})", url.split("?", 1)[0]):     # after a "?" go2rtc takes it as it is
+        return "has a % that is not the start of a code such as %20"
     parts = urlsplit(url)
     try:
         parts.port

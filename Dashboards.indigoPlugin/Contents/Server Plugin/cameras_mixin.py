@@ -58,6 +58,7 @@ from dash_common import (
     parse_trusted_subnets,
     rtsp_with_login,
 )
+from dash_secrets import no_logins, reason
 from dash_util import stills_idle_minutes
 
 
@@ -174,6 +175,11 @@ class CamerasMixin:
         pluginPrefs (and to `prefs`, the Configure dialog's values, when
         given, so Indigo's own save of the dialog keeps it too), and log the
         change so a host approved by accident is visible."""
+        if self._import_waits:
+            # The old cameras are still to come (3.109.1): an empty list written
+            # now would stand as the owner's answer for them.
+            self.cam_login_hosts = self.cam_login_hosts or set()
+            return self.cam_login_hosts
         clean = sorted({str(h).strip() for h in (hosts or [])
                         if CAMERA_HOST_RE.match(str(h).strip())})
         before = set(self.cam_login_hosts or ())
@@ -245,13 +251,11 @@ class CamerasMixin:
                 return 502, "text/plain", (
                     f"go2rtc answered {resp.status} with no SDP".encode("utf-8"))
         except urllib.error.HTTPError as exc:
-            detail = b""
-            try:
-                detail = exc.read()[:200]
-            except Exception:
-                pass
-            return 502, "text/plain", (
-                f"go2rtc {exc.code}: ".encode("utf-8") + detail)
+            # The number and never go2rtc's own words: about an address it
+            # cannot use, they quote it with the camera's login in it, and this
+            # answer goes to any browser on the network (3.109.1). go2rtc's
+            # own log, which only this Mac's owner can read, has them.
+            return 502, "text/plain", f"go2rtc {exc.code}".encode("utf-8")
         except TimeoutError:
             return 504, "text/plain", b"go2rtc timed out"
         except Exception as exc:
@@ -686,7 +690,7 @@ class CamerasMixin:
                         elif state == "fresh":
                             _send_json(json.dumps(got["result"]).encode("utf-8"))
                         elif state == "failed":
-                            self.send_error(500, f"history query failed: {got}")
+                            self.send_error(500, "history query failed")
                         else:
                             _send_json(json.dumps({"ok": False, "pending": True,
                                                    "error": "the chart is still being built"}
@@ -743,7 +747,10 @@ class CamerasMixin:
                         except ValueError:
                             self.send_error(502, "IWS returned non-JSON")
                     except Exception as exc:
-                        self.send_error(502, f"IWS fetch failed: {exc}")
+                        # What kind of fault, never its words: they can quote
+                        # the key, and a guest must not hold it (3.109.1).
+                        self.send_error(502, "Indigo did not answer: "
+                                        f"{getattr(exc, 'code', '') or type(exc).__name__}")
                     return
 
                 if parsed.path == "/bootstrap":
@@ -1444,11 +1451,14 @@ class CamerasMixin:
                         os.remove(full)
                     removed += 1
             except OSError as exc:
-                log(f"[Cameras] could not remove the old still {name}: {exc}", level="WARNING")
+                # Never by name: the name of a stills folder is what keeps
+                # strangers out of it, and this one is still there (3.109.1).
+                what = "an old stills folder" if name.startswith("stills-") else f"the old still {name}"
+                log(f"[Cameras] could not remove {what}: {reason(exc)}", level="WARNING")
         try:
             os.makedirs(os.path.join(pub, keep), exist_ok=True)
         except OSError as exc:
-            log(f"[Cameras] could not create the stills folder: {exc}", level="WARNING")
+            log(f"[Cameras] could not create the stills folder: {reason(exc)}", level="WARNING")
         orphans = self._sweep_unconfigured_stills(os.path.join(pub, keep))
         if removed or orphans:
             detail = (f", {orphans} of them for cameras no longer configured"
@@ -1492,7 +1502,7 @@ class CamerasMixin:
                     os.remove(full)
                     removed += 1
             except OSError as exc:
-                log(f"[Cameras] could not remove the old still {name}: {exc}", level="WARNING")
+                log(f"[Cameras] could not remove the old still {name}: {reason(exc)}", level="WARNING")
         return removed
 
     def handleCameraStills(self, action, dev=None, callerWaitingForResult=True):
@@ -1857,23 +1867,27 @@ class CamerasMixin:
     # and nothing a plugin might keep a secret in.
     _GUEST_DROP_KEYS = frozenset({"pluginProps", "globalProps", "ownerProps",
                                   "sharedProps", "description", "configured",
-                                  "address"})
+                                  "address",
+                                  # A device of Email+ that collects mail holds the last one whole.
+                                  "messageText", "messageSubject", "messageFrom", "messageTo"})
 
     @classmethod
     def _guest_scrub(cls, obj):
         """Strip plugin props (and the other free-text fields) from a v2 API
         payload before it is relayed to a guest-token holder, and any reading
         named as a key, a password or a pairing code: a weather station and a
-        HomeKit bridge keep theirs among their states, not their props. Works
+        HomeKit bridge keep theirs among their states, not their props. An
+        address among the readings loses any login in it. Works
         on a single object, a list of them, or the {"objects": [...]} envelope,
         and leaves anything else alone."""
         if isinstance(obj, list):
             return [cls._guest_scrub(o) for o in obj]
         if isinstance(obj, dict):
-            return {k: (cls._guest_scrub(v) if isinstance(v, (list, dict)) else v)
-                    for k, v in obj.items()
-                    if k not in cls._GUEST_DROP_KEYS and not cls._mains_is_secret(k)}
-        return obj
+            hidden = cls._mains_is_secret(obj.get("displayStateId") or "")      # sent again as displayStateVal...
+            return {k: cls._guest_scrub(v) for k, v in obj.items()
+                    if k not in cls._GUEST_DROP_KEYS and not cls._mains_is_secret(k)
+                    and not (hidden and str(k).startswith("displayStateVal"))}
+        return no_logins(obj) if isinstance(obj, str) else obj
 
     @staticmethod
     def _guest_variable_allow(store):
@@ -2025,7 +2039,7 @@ class CamerasMixin:
                     st["fail_count"] += 1
                     st["last_failure"] = now
                     if st["fail_count"] == 1 or (now - st["last_log"]) > 60:
-                        log(f"[Cameras] Could not write snapshot for {host}: {exc}", level="ERROR")
+                        log(f"[Cameras] Could not write snapshot for {host}: {reason(exc)}", level="ERROR")
                         st["last_log"] = now
             else:
                 st["fail_count"] += 1

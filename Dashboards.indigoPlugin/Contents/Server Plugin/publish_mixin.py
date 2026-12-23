@@ -34,6 +34,7 @@ from dash_common import (
     clean_device_names,
     log,
 )
+from dash_secrets import no_logins
 from dash_util import live_pool_size
 
 
@@ -352,8 +353,10 @@ class PublishMixin:
         # file is built in startup(), where a raise stops the plugin starting.
         cfg["favourites"] = [dict(f) for f in self.favourites if isinstance(f, dict)]
         # Custom links (v2.x): full-size hub tiles opening an arbitrary URL.
-        # {title,url,desc?,icon?} — just a link, no secret, safe in config.js.
-        cfg["customLinks"] = [dict(l) for l in self.custom_links if isinstance(l, dict)]
+        # {title,url,desc?,icon?}. Settings refuses an address with a login in
+        # it; one saved before 3.109.1 is sent out without the login.
+        cfg["customLinks"] = [dict(l, url=no_logins(str(l.get("url") or ""), link=True))
+                              for l in self.custom_links if isinstance(l, dict)]
         # Colour presets (v2.94.0): published so the room page draws its preset
         # buttons from the SAME table the applyColour endpoint acts on. The page
         # sends only the preset key, so a preset edited here changes both what

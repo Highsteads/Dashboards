@@ -193,6 +193,14 @@ so each one is typed in once. If you would like to use it:
 A value in the file wins over the matching field under Configure. Keep the file private — it holds
 your passwords in plain text, as the Configure fields do in Indigo's own preferences file.
 
+Put quotes round every password, key, name and address, and nothing after the closing quote. If a
+line has a slip in it, such as a password with its quotes missing, the event log says which line and
+never what is on it (3.109.1). At a start the plugin then runs on what Configure holds until you put
+the line right and restart it, and **Regenerate Config + Resync Pages** keeps the logins it is using.
+A comma after the closing quote, or brackets round a value, makes a list of it: a login, key or
+address written like that is not used, and the log names it. `CAMERA_LOGINS` is the one that is
+written in brackets, as the table shows.
+
 The cameras, which of them are on Home, the room extras and the hidden scenes are kept in the file the Settings
 page writes. The four `DASHBOARDS_*` keys marked "imported once" were read only on the first start of
 version 3.27.0 or later with no Settings page file, when the plugin copied them across and said so
@@ -200,7 +208,7 @@ in the log. After that the Settings page owns them and the keys are not read aga
 
 | Key | Used for |
 |---|---|
-| `INDIGO_URL` | REST API base URL |
+| `INDIGO_URL` | REST API base URL. Leave any user name and password out of it: the pages read this address from a file that needs no key, so the plugin takes a login out and says so in the log |
 | `INDIGO_API_KEY` | REST API Bearer token (`CLAUDEBRIDGE_BEARER_TOKEN` is accepted as an alias) |
 | `DAHUA_USER` / `DAHUA_PASS` | The camera login every camera shares, whatever its make |
 | `CAMERA_LOGINS` | A login for each camera that has its own, as `{"192.168.1.50": {"user": "admin", "password": "..."}}` |

@@ -69,7 +69,7 @@ def test_the_disabled_list_and_the_diary_go_through_the_scrub():
     from conftest import plugin_source
     src = plugin_source()
     assert 'disabled.append({"name": self._safe_automation_name(t.name), "kind": "trigger"})' in src
-    assert "self._scrub_codes(msg) if cat == \"lock\" else msg" in src
+    assert 'shown = self._line_shown(msg, cat == "lock")' in src       # every other line too since 3.109.1
 
 
 # ---- second group -----------------------------------------------------------

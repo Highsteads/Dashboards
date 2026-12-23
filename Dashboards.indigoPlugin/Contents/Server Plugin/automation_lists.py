@@ -21,6 +21,8 @@ import os
 import xml.etree.ElementTree as ET
 from datetime import datetime
 
+from dash_secrets import is_secret_name
+
 VALUE_MAX = 400          # a variable's value is cut here, and the page says so
 
 _MONTHS = ["January", "February", "March", "April", "May", "June", "July",
@@ -314,6 +316,8 @@ def build_lists(indigo, name_of=None):
                 out["hidden"] += 1
                 continue
             val = str(v.value if v.value is not None else "")
+            if val and is_secret_name(v.name):
+                val = "not shown here"              # as a reading of that name is not (3.109.1)
         except Exception:
             out["unread"] += 1
             continue

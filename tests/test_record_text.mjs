@@ -19,11 +19,12 @@ import { openPage, read, PAGES } from "./lib/page.mjs";
 const NAMES = JSON.parse(fs.readFileSync(new URL("./lib/secret_names.json", import.meta.url), "utf8"));
 const ctx = vm.createContext({ console });
 vm.runInContext(read("dashboards-ui.js"), ctx);
-const { isSecretName, recordText } = ctx.DashUI;
+const { isSecretName, noLogins, recordText } = ctx.DashUI;
 
 console.log("the rule");
 checkEq("each of these is held back", NAMES.hide.filter(n => !isSecretName(n)), []);
 checkEq("and none of these is", NAMES.show.filter(n => isSecretName(n)), []);
+checkEq("a login is taken out of an address, and nothing else is touched", NAMES.texts.filter(([a, b]) => noLogins(a) !== b).map(x => x[0]), []);
 
 console.log("\na record as text");
 const text = recordText({ id: 7, name: "Mail", states: { passkey: "MADE-UP-1", "passkey.ui": "MADE-UP-2", status: "ok" },
@@ -34,7 +35,11 @@ check("no value of a field so named is in it, however deep, a number and a list 
 checkEq("the field is still named, and says why it is bare", [said.states.passkey, said.ownerProps.serverPassword, said.ownerProps.pincode, said.list[0].secret, said.tokens],
     Array(5).fill("not shown here"));
 checkEq("an empty one is seen to be empty, and a plain no stays", [said.ownerProps.encryptionKey, said.ownerProps.apiToken, said.ownerProps.token], ["", null, false]);
+const pin = JSON.parse(recordText({ displayStateId: "pincode", displayStateValRaw: "MADE-UP-7", displayStateValUi: "MADE-UP-7", states: { pincode: "MADE-UP-7", on: true } }));
+check("nor is it sent as the device's main reading", !JSON.stringify(pin).includes("MADE-UP-7"));
+checkEq("and an ordinary main reading is", JSON.parse(recordText({ displayStateId: "power", displayStateValRaw: 5, displayStateValUi: "5 W" })).displayStateValUi, "5 W");
 checkEq("everything else is as it was", [said.id, said.name, said.states.status, said.ownerProps.port], [7, "Mail", "ok", 25]);
+check("an address keeps its place and loses its login", JSON.parse(recordText({ states: { feed: "rtsp://a:MADE-UP-6@192.0.2.5/x" } })).states.feed === "rtsp://192.0.2.5/x");
 check("and it is laid out to be read, two spaces a level", text.startsWith('{\n  "id": 7,\n'));
 
 console.log("\nthe pages that show one");
