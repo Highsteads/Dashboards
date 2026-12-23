@@ -13,9 +13,45 @@ import os
 import sys
 import types
 from unittest.mock import MagicMock
+from unittest.mock import _deleted as _MOCK_DELETED
 
 SP = os.path.join(os.path.dirname(__file__), "..",
                   "Dashboards.indigoPlugin", "Contents", "Server Plugin")
+
+
+class StubMock(MagicMock):
+    """The mock every part of the stub ``indigo`` is made of.
+
+    pytest 9.2's ``monkeypatch`` undoes a ``setattr`` by deleting the name
+    when it was not in the object's ``__dict__`` before the patch. A child a
+    MagicMock hands out through ``__getattr__`` is not in ``__dict__``, and on
+    a plain MagicMock a delete marks the name gone for good, so every later
+    test that reads it gets AttributeError. GitHub installs the newest pytest,
+    so it failed there twice (getPlugin in October, getTime for 3.110.0) while
+    an older pytest here passed. On this class a delete puts back the child
+    that was there before the patch, or forgets the name, so the next read
+    works either way. Children are made of the same class, so it holds at any
+    depth. Guard: tests/test_harness_patch_restore.py.
+    """
+
+    def __setattr__(self, name, value):
+        # A mock given as the patch is adopted as the child and replaces the
+        # one that was there, so the earlier child is noted here, before the
+        # patch lands; else an undo by delete would put the patch itself back.
+        children = self.__dict__.get("_mock_children")
+        if children is not None and name not in self.__dict__:
+            earlier = children.get(name)
+            if earlier is not None and earlier is not _MOCK_DELETED:
+                self.__dict__.setdefault("_stub_before_patch", {})[name] = earlier
+        super().__setattr__(name, value)
+
+    def __delattr__(self, name):
+        earlier = self.__dict__.get("_stub_before_patch", {}).pop(name, None)
+        super().__delattr__(name)
+        if earlier is not None:
+            self._mock_children[name] = earlier
+        else:
+            self._mock_children.pop(name, None)
 
 
 def load_plugin_module():
@@ -62,12 +98,7 @@ def load_plugin_module():
     ind.List = list
     for attr in ("server", "devices", "variables", "kStateImageSel",
                  "kDeviceAction", "activePlugin", "actionGroup", "trigger"):
-        setattr(ind, attr, MagicMock())
-    # pytest 9.2 restores the instance __dict__, not dynamic __getattr__ children.
-    # These patched methods must exist there or undo() deletes them permanently.
-    ind.server.getPlugin = MagicMock()
-    ind.server.getInstallFolderPath = MagicMock()
-    ind.devices.iter = MagicMock()
+        setattr(ind, attr, StubMock())
     sys.modules["indigo"] = ind
 
     # Optional third-party libs the plugin imports at module or method level.

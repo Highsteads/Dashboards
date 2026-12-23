@@ -145,7 +145,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_grid_events.mjs` | Grid events were listed as the plugin logs them: two lines a cut, in UTC. |
 | `test_guest_scrub.py` | A guest-token holder must never receive plugin props. The |
 | `test_guest_variables.py` | A guest reads only the Indigo variables it is allowed (3.46.0). |
-| `test_harness_patch_restore.py` | Shared mock methods survive test cleanup. |
+| `test_harness_patch_restore.py` | The stub indigo must survive the undo of a monkeypatch, which |
 | `test_header_menu.mjs` | More, the way to everything a phone's bar has no room for. It |
 | `test_heating_boost_pin.mjs` | The Heating page's boost and force buttons go through the PIN |
 | `test_heating_boost_rooms.mjs` | The Heating page says, room by room, what a running boost asked for, whether |
