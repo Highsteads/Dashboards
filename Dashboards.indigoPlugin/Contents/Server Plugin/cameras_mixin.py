@@ -683,7 +683,8 @@ class CamerasMixin:
                         state, got = plugin_self._offpath_get(
                             plugin_self._history_key(flat),
                             lambda: plugin_self._history_producer(flat),
-                            plugin_self.HISTORY_TTL, wait=plugin_self.GUEST_HISTORY_WAIT)
+                            plugin_self.HISTORY_TTL, wait=plugin_self.GUEST_HISTORY_WAIT,
+                            own_thread=True)
                         if state == "fresh" and got.get("client_error"):
                             _send_json(json.dumps({"ok": False, "error": got["client_error"]}
                                                   ).encode("utf-8"), status=400)

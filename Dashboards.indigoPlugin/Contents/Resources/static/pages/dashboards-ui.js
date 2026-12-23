@@ -1456,10 +1456,11 @@
    * timelineDay took 1707 ms and systemHealth 262 ms, and every one of those
    * milliseconds stalled every other dashboard in the house.
    *
-   * The server now answers within three-quarters of a second either way: with
-   * the data, or with 503 and {"pending": true} meaning a worker is building
-   * it. The first view of a slow page therefore ALWAYS lands on pending, so a
-   * page that treats it as an error shows one. Poll until it is ready.
+   * The server now answers in about a sixth of a second either way, and at once
+   * when asked again: with the data, or with 503 and {"pending": true} meaning
+   * a worker is building it. The first view of a slow page therefore ALWAYS
+   * lands on pending, so a page that treats it as an error shows one. Poll
+   * until it is ready.
    *
    * Anything that is not a pending reply — a 400, a 500, a network failure —
    * comes straight back. Retrying a bad date for ever would be worse than the

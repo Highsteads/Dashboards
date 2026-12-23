@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.109.3 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.109.4 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 29 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.109.3-5856d6" alt="Version 3.109.3">
+<img src="https://img.shields.io/badge/version-3.109.4-5856d6" alt="Version 3.109.4">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-29-0a84ff" alt="29 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -106,11 +106,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.109.4** (23-Dec-2026) - **One slow answer no longer holds up everything else.** Indigo hands this plugin one request at a time, so while one is being waited for, every other page and alert waits too. A page whose figures are slow to come asks again each second, and each of those repeats was waited for as well. Now only the first is. With a battery manager that is slow for five seconds just as Energy opens, everything else was held up for four and a half of them, and is now held up for about a sixth of a second. A fault that comes between two questions now reaches the page as well: it could go on asking before, and never learn why.
+
 **3.109.3** (23-Dec-2026) - **A page waits for a slow battery manager instead of giving up on it.** When SigenEnergyManager took more than a moment to answer, the plugin told the page that the figures were on their way, but without the mark that makes a page wait. So Cost said "Nothing to show yet" and did not ask again for half a minute. The mark is there now, and a page with nothing on it yet waits up to 20 seconds for its first reading. With a battery manager that is slow for five seconds, Cost has its figures after 7 seconds where it took 30, and Energy after 7 where it took 11. One slow answer also holds up the other pages less: each such question used to hold the queue they all share for up to three quarters of a second, and now holds it for less than a fifth of a second. Plugs, Air and Savings are the same.
 
 **3.109.2** (23-Dec-2026) - **Home no longer calls a camera broken because nobody came up the drive in the night.** The list of things to look at says when a motion sensor or a camera has gone quiet. It shared out a sensor's usual day evenly over 24 hours, so one that watches a drive was said to be stuck or offline by four on most mornings. It now goes by what the sensor had usually noticed by the same time of day, and it speaks up only if the sensor had noticed something by then on every day it is compared with. Played over a fortnight of one house's records, 33 sensors, the old rule was wrong 129 times and the new one once. A busy sensor that really stops is still named, usually within a day. One that notices only a few things a day is not judged, because its silence says nothing. The line also counted each visit twice, once as it began and once as it ended, and counts it once now.
-
-**3.109.1** (23-Dec-2026) - **A slip in IndigoSecrets.py no longer stops the plugin, or shows what is on the line.** If a password in that file had lost its quotes, or a quote had been left open, the plugin did not start, and the error in the event log showed the line, password and all. Regenerate Config and the timed scripts that read the file did the same. Now the log says which line to look at and never what is on it, the plugin starts on what Configure holds, and Regenerate Config keeps the logins in use until the line is put right. If you have ever shown somebody a log with that error in it, change that password. **Other ways for a login or a code to be seen are closed as well.** Three are worth knowing about. A device paired with a guest link could ask for the recorded history of a PIN or an Apple Home pairing code, and could read the last message held by an Email+ device that collects mail and the code last typed on a Zigbee alarm keypad: a guest is sent none of these now, and the charts no longer offer a reading named as a PIN, a key or a door code. A camera whose address was typed with a stray % sign in it made the video service complain in words that held the camera's login, and any browser on your network that asked for that picture was sent them: if that has happened to you, change that camera's password. And a login typed into the address of your Indigo server, or into one of Your links, went into a file that the pages read without a key: it is left out now, and Settings refuses a new link that has one. The rest are smaller. A door code in a log line is starred out on Activity and Alerts whoever wrote the line, a device's Meter page hides a password wherever it stands among the settings, and a password in a PostgreSQL address is no longer on psql's command line. If you give out no guest links, keep your logins in Configure and have not put one in an address, there is nothing for you to do.
 
 ## Acknowledgements
 

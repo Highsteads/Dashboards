@@ -31,6 +31,7 @@
 
 import json
 import os
+import re
 import threading
 import time
 
@@ -169,7 +170,8 @@ def test_a_later_success_clears_an_earlier_failure(plug):
 
 def test_concurrent_callers_run_the_producer_once(plug):
     """Three pages polling the same thing within a second must cost one run,
-    not three."""
+    not three. Three at once can only be the guest proxy's own threads: every
+    other request is handled one at a time."""
     runs = []
 
     def slowish():
@@ -178,7 +180,7 @@ def test_concurrent_callers_run_the_producer_once(plug):
         return {"v": 1}
 
     out = []
-    ts = [threading.Thread(target=lambda: out.append(plug._offpath_get("k", slowish, 30)))
+    ts = [threading.Thread(target=lambda: out.append(plug._offpath_get("k", slowish, 30, own_thread=True)))
           for _ in range(3)]
     for t in ts: t.start()
     for t in ts: t.join()
@@ -432,6 +434,94 @@ def test_a_battery_answer_on_its_way_says_so_and_holds_nobody(plug, monkeypatch)
         assert 0 < wait <= 0.2
 
 
+# ── only the first ask waits (3.109.4) ──────────────────────────────────────
+# A page asks again each second until its answer comes. While every such ask
+# waited its 0.15 s, a battery manager slow for five seconds held every other
+# request for 4.6 of them. Now one ask waits, once.
+
+def held(do):
+    t0 = time.time()
+    out = do()
+    return out, time.time() - t0
+
+
+@pytest.mark.parametrize("handler,producer_attr,cap_attr", [
+    (sigen,    "_sigen_fetch",           "SIGEN_WAIT"),            # a lane of its own
+    (timeline, "_timeline_day",          "TIMELINE_WAIT"),         # the queue the rest share
+    (health,   "_system_health_payload", "SYSTEM_HEALTH_WAIT"),
+])
+def test_only_the_ask_that_starts_a_run_waits_for_it(plug, monkeypatch, handler,
+                                                     producer_attr, cap_attr):
+    monkeypatch.setattr(plug, producer_attr, plug._hold)
+    first, took = held(lambda: handler(plug)["status"])
+    assert first == 503
+    assert took > getattr(plug, cap_attr) * 0.9, "a healthy answer comes in the first ask"
+    again, took = held(lambda: [handler(plug)["status"] for _ in range(10)])
+    assert again == [503] * 10
+    assert took < 0.5, f"ten asks again held everybody for {took:.2f} s"
+
+
+def test_while_a_lane_is_busy_no_other_ask_of_it_is_waited_for(plug, monkeypatch):
+    """Energy asks six things at once, of one battery manager."""
+    monkeypatch.setattr(plug, "_sigen_fetch", plug._hold)
+    six = [("status", None), ("history", {"hours": 24}), ("daily", {"days": 30}),
+           ("day-patterns", None), ("daily", {"days": 400}), ("export-sync", None)]
+    said, took = held(lambda: [sigen(plug, *q)["status"] for q in six])
+    assert said == [503] * 6
+    assert took < 0.5, f"six questions held everybody for {took:.2f} s"
+    # Another lane is not busy. Nor is the queue the rest share, whose three
+    # workers do unlike things: a long chart says nothing of a heating timer.
+    assert plug._offpath_get("p", lambda: 1, 30, wait=2.0, lane="plugs") == ("fresh", 1)
+    assert plug._offpath_get("chart", plug._hold, 30, wait=0.05)[0] == "pending"
+    assert plug._offpath_get("timer", lambda: 2, 30, wait=2.0) == ("fresh", 2)
+    # Once it is through, a first ask of that lane is waited for again.
+    plug._release.set()
+    deadline = time.time() + 5
+    while plug._offpath()["waiters"] and time.time() < deadline:
+        time.sleep(0.01)
+    monkeypatch.setattr(plug, "_sigen_fetch", lambda url: time.sleep(0.03) or '{"n": 1}')
+    assert sigen(plug, "vpp")["status"] == 200
+
+
+def test_a_failure_between_two_asks_is_told_to_the_next_once(plug):
+    """Nobody is waiting when a slow run fails. The next ask used to start
+    another, so a page could ask until it gave up and never learn why."""
+    gate = threading.Event()
+
+    def fails_late():
+        gate.wait(5)
+        raise RuntimeError("timed out")
+
+    def ask(make=fails_late):
+        return plug._offpath_get("x", make, 30, wait=0.05)
+
+    def let_it_fail():
+        gate.set()
+        deadline = time.time() + 5
+        while "x" in plug._offpath()["waiters"] and time.time() < deadline:
+            time.sleep(0.01)
+        gate.clear()
+
+    assert ask() == ("pending", None)
+    let_it_fail()
+    assert ask() == ("failed", "timed out")
+    assert ask(lambda: "now") == ("fresh", "now"), "told once: the ask after it tries again"
+
+    plug._offpath_forget("x")
+    assert ask() == ("pending", None)
+    let_it_fail()
+    plug._offpath()["fail"]["x"][0] -= plug.OFFPATH_UNHEARD + 1
+    assert ask(lambda: "now") == ("fresh", "now"), "a page opened later wants a new try"
+
+
+def test_a_caller_with_its_own_thread_waits_for_a_run_under_way(plug):
+    gate = threading.Event()
+    make = lambda: gate.wait(5) and {"chart": 1}
+    assert plug._offpath_get("c", make, 30, wait=0.05)[0] == "pending"
+    threading.Timer(0.2, gate.set).start()
+    assert plug._offpath_get("c", make, 30, wait=5, own_thread=True) == ("fresh", {"chart": 1})
+
+
 def test_a_slow_battery_manager_is_heard_at_the_next_ask(plug, monkeypatch):
     """The page's side of it, played by hand: not yet, not yet, then the
     answer, from the one question put to the battery manager."""
@@ -585,7 +675,8 @@ def test_the_guest_path_shares_the_history_cache(plug):
     handler, with a long wait its own thread can afford."""
     src = plugin_source()
     assert "plugin_self._history_key(flat)" in src
-    assert "wait=plugin_self.GUEST_HISTORY_WAIT" in src
+    assert re.search(r"wait=plugin_self\.GUEST_HISTORY_WAIT,\s*own_thread=True\)", src), \
+        "a guest's chart that somebody else is building must still be waited for"
     assert "plugin_self._history_query(flat)" not in src, "a direct, uncached call is back"
     assert plug.GUEST_HISTORY_WAIT >= 5
 

@@ -17,9 +17,9 @@
 #              browser for live tiles, and a small HTTP server on port 8177
 #              for the WebRTC signalling and the bootstrap routes. Tiles that
 #              are not live poll the snapshots.
-# Author:      CliveS & Claude Opus 5.6 (3.109.3); Claude Opus 5.6 (3.109.2); Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
+# Author:      CliveS & Claude Opus 5.6 (3.109.4); Claude Opus 5.6 (3.109.3); Claude Opus 5.6 (3.109.2); Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
 # Date:        23-12-2026
-# Version:     3.109.3
+# Version:     3.109.4
 #
 # Version history: docs/changelog.md (what each release does, for users) and
 # `git log` (why, for developers). The per-version engineering notes that sat
@@ -82,7 +82,7 @@ LONGITUDE = secret("LONGITUDE", None)
 # ============================================================
 
 PLUGIN_ID         = "com.clives.indigoplugin.dashboards"
-PLUGIN_VERSION = "3.109.3"
+PLUGIN_VERSION = "3.109.4"
 
 import logging
 from dash_common import (  # noqa: E402
@@ -2425,6 +2425,9 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
     # producer lands inside it (SigenEnergyManager answers in ~30 ms), short
     # enough that a sick one costs a page one poll instead of the house.
     OFFPATH_WAIT    = 0.75
+    # How long a failure nobody was told of waits for the next ask. A page asks
+    # again within a second or so; one opened later wants a new try.
+    OFFPATH_UNHEARD = 2.5
     OFFPATH_CACHE_MAX = 64
 
     # A finished day cannot change, so it is held for the session; today's
@@ -2447,7 +2450,10 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
     # whenever the battery manager was slow, and Energy's six questions could
     # hold everybody else for 0.75 s each. It says so now, and the pages ask
     # again, so the handler need not wait either. Plugs, Air and Savings the
-    # same (PLUGS_WAIT, SAVINGS_WAIT).
+    # same (PLUGS_WAIT, SAVINGS_WAIT). A healthy battery manager answers in 1
+    # to 32 ms (each question six times, 23-Dec-2026), so its answers are asked
+    # for anew each time, the ones that change once a day too: a kept copy
+    # would save nothing, and be wrong just after midnight.
     SIGEN_WAIT         = 0.15
     TIMELINE_WAIT      = 0.15
     SYSTEM_HEALTH_WAIT = 0.15
@@ -2476,7 +2482,7 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
         if st is None:
             st = self._offpath_store = {
                 "cache":   collections.OrderedDict(),   # key -> (produced_at, payload), oldest first
-                "fail":    {},        # key -> (at, detail)
+                "fail":    {},        # key -> [at, detail, whether anybody was told]
                 "waiters": {},        # key -> Event, present only while queued
                 "lock":    threading.Lock(),
                 "queue":   queue.Queue(),
@@ -2529,7 +2535,7 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
                 else:
                     self.logger.warning(f"[offpath] {key} failed: {exc}")
                 with st["lock"]:
-                    st["fail"][key] = (time.time(), str(exc))
+                    st["fail"][key] = [time.time(), str(exc), False]
             else:
                 with st["lock"]:
                     # Least-recently-used out, one at a time (v3.27.0). It used
@@ -2546,10 +2552,22 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
                 if ev is not None:
                     ev.set()
 
-    def _offpath_get(self, key, producer, ttl, wait=None, lane=None):
+    def _offpath_get(self, key, producer, ttl, wait=None, lane=None, own_thread=False):
         """Return (state, payload): "fresh" | "failed" | "pending".
 
         `lane` names one of OFFPATH_LANES, whose workers serve only that lane.
+
+        Only the ask that starts a run waits for it, and not while its lane is
+        busy with another (3.109.4): requests are handled one at a time, so
+        whoever asked for that one has given up waiting already. The page asks
+        again, so a repeat is told "pending" at once. With a battery manager
+        slow for five seconds, Energy's six questions asked over and over held
+        every other request for 4.6 of them. `own_thread` is for a caller that
+        holds nobody up. It waits for a run that somebody else started too.
+
+        A run that fails between two asks has nobody there to hear it, so the
+        next ask is told, once. Without that a page would wait on a run that
+        fails, and on the next, and never learn why.
 
         Callers asking for the same key share one Event and produce ONE run of
         the producer — three pages polling the same thing within a second cost
@@ -2566,19 +2584,27 @@ class Plugin(CamerasMixin, ConfigMixin, PublishMixin, HealthMixin, ScriptsMixin,
             if hit and time.time() - hit[0] < ttl:
                 st["cache"].move_to_end(key)
                 return "fresh", hit[1]
-            ev = st["waiters"].get(key)
+            ev    = st["waiters"].get(key)
+            busy  = lane and any(getattr(w, "lane", None) == lane for w in st["waiters"].values())
+            waits = own_thread or (ev is None and not busy)
             if ev is None:
-                ev = st["waiters"][key] = threading.Event()
                 # A failure from an EARLIER run must not answer for this one
                 # (v3.27.0): it used to be returned while the new run was still
                 # pending, and was only ever cleared by a success.
-                st["fail"].pop(key, None)
+                fail = st["fail"].pop(key, None)
+                if fail and not fail[2] and time.time() - fail[0] < self.OFFPATH_UNHEARD:
+                    return "failed", fail[1]
+                ev = st["waiters"][key] = threading.Event()
+                ev.lane = lane
                 (st["lanes"][lane] if lane else st["queue"]).put((key, producer))
-        ev.wait(self.OFFPATH_WAIT if wait is None else wait)
+        if waits:
+            ev.wait(self.OFFPATH_WAIT if wait is None else wait)
 
         with st["lock"]:
             hit  = st["cache"].get(key)
             fail = st["fail"].get(key)
+            if fail:
+                fail[2] = True
         if hit and time.time() - hit[0] < ttl:
             return "fresh", hit[1]
         if fail:
