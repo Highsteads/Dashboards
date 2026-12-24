@@ -467,7 +467,16 @@
     return (root.EnergyWords ? root.EnergyWords.whySentence(err) : 'The house is not answering.') + ' Trying again shortly.';
   }
 
+  /* Who has the inverter instead of the plan: a weather warning, a flood hold, a pause or a grid that is down, or ''. Nobody knows until
+     when, so the plan's sale is not to be promised. Under a warning the cheap charge still goes ahead, and nothing else of the plan is sure.
+     What ends by the clock (a cut's hold, a free hour, an event) is in the plan already. */
+  function aside(plan) {
+    var who = String((plan || {}).standingAside || '');
+    return /warning|flood|paused|grid is down/.test(who) ? who : '';
+  }
+
   root.PlanView = {
+    aside: aside,
     render: render, verdict: verdict, chips: chips, runRows: runRows, chart: chart,
     legend: legend, totals: totals, smallPrint: smallPrint, failure: failure, range: range,
     when: when, clock: clock, about: about, kwh: kwh, ACTIONS: ACTIONS

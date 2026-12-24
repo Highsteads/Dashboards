@@ -739,6 +739,7 @@
         const v = PV.verdict(plan, nowMs);
         if (v.state === "none") return "There is no battery plan at the moment.";
         if (v.state === "old") return "The battery plan is out of date.";
+        if (PV.aside(plan)) return "The plan waits: " + PV.aside(plan) + ".";
         const now = runAt(plan, nowMs);
         const later = (plan.runs || []).filter(r => Date.parse(r.start) > nowMs + 5 * MIN_MS);
         const at = iso => clockAt(Date.parse(iso));
@@ -1232,12 +1233,14 @@
 
     function planLines(plan, status, nowMs, add) {
         if (!plan || window.PlanView.verdict(plan, nowMs).state !== "ok") return;
+        const aside = window.PlanView.aside(plan), warned = /warning/.test(aside);
+        if (aside && !warned) return;
         const s = plan.summary || {};
         const horizon = Date.parse(s.to);
         // Full is the plan's own word, at the plan's own time, whether the
         // charge or the sun fills it.
         const full = s.fullNow ? nowMs : Date.parse(s.fullAt);
-        if (full > nowMs + 5 * MIN_MS) add(full, "The battery is about full.", { href: "plan.html" });
+        if (!warned && full > nowMs + 5 * MIN_MS) add(full, "The battery is about full.", { href: "plan.html" });
         for (const r of plan.runs || []) {
             const a = Date.parse(r.start), b = Date.parse(r.end);
             // A run cut off where the plan stops has not ended there, so no
@@ -1247,8 +1250,8 @@
                 const p = priceAt(status, "import_side", a);
                 if (a > nowMs + 5 * MIN_MS) add(a, "The battery charges at the cheap rate" + (p ? ", " + p : "") + ".", { href: "plan.html" });
                 const end = finite(r.socEndPct);
-                if (end != null && !cut && !(full <= b)) add(b, "Charging ends at about " + Math.round(end) + "%.", { href: "plan.html" });
-            } else if (r.action === "sell" && a > nowMs + 5 * MIN_MS) {
+                if (!warned && end != null && !cut && !(full <= b)) add(b, "Charging ends at about " + Math.round(end) + "%.", { href: "plan.html" });
+            } else if (!warned && r.action === "sell" && a > nowMs + 5 * MIN_MS) {
                 const p = priceAt(status, "export_side", a);
                 add(a, "The battery sells at the peak price" + (p ? ", " + p : "") + (cut ? "" : ", until " + clockAt(b)) + ".", { href: "plan.html" });
             }

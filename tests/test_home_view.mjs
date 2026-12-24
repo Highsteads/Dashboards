@@ -313,6 +313,9 @@ eq(bat(planOf([run("sell", NOW - 3600000, at("2026-12-22T19:00:00Z"), 80, 43)]))
 eq(bat(planOf([run("hold", NOW - 3600000, at("2026-12-22T19:00:00Z"), 80, 80)])).line, "Holding its charge until 7pm.", "holding");
 eq(bat(planOf([run("self", NOW - 3600000, at("2026-12-22T18:00:00Z"), 54, 50), run("sell", at("2026-12-22T18:00:00Z"), at("2026-12-22T19:00:00Z"), 50, 30)])).line,
    "Selling from 6pm to 7pm.", "a sale still to come");
+for (const [who, line] of [["a storm warning (yellow)", "The plan waits: a storm warning (yellow)."], ["a free hour", "Selling from 6pm to 7pm."]])
+    eq(bat({ ...planOf([run("self", NOW - 3600000, at("2026-12-22T18:00:00Z"), 54, 50), run("sell", at("2026-12-22T18:00:00Z"), at("2026-12-22T19:00:00Z"), 50, 30)]), standingAside: who }).line,
+       line, "no sale is promised while a warning has the inverter: " + who);
 eq(bat(planOf([])).line, "About 21% at 2am.", "no charge ahead: the lowest point");
 eq(bat(null).line, "The battery plan has not arrived.", "no plan");
 eq(bat({ available: false, stopped: "x" }).line, "There is no battery plan at the moment.", "no plan at the moment");
@@ -665,6 +668,11 @@ eq(fullPlan({ fullAt: iso(at("2026-12-23T13:00:00Z")) }), ["5am Charging ends at
 eq(fullPlan({ fullNow: true, fullAt: iso(NOW + 1800000) }), [], "full already: nothing to come");
 const many = H.coming({ plan: planOf([0, 1, 2, 3, 4, 5, 6].map(i => run("sell", NOW + (i + 1) * 3600000, NOW + (i + 1.5) * 3600000, 50, 40))), status: cs }, NOW);
 eq(many.length, 6, "six lines at most");
+for (const [who, left] of [
+    ["", ["2am The battery charges at the cheap rate, 15.5p.", "5am Charging ends at about 100%.", "4pm The battery sells at the peak price, 27.5p, until 7pm."]],
+    ["a storm warning (yellow)", ["2am The battery charges at the cheap rate, 15.5p."]],
+    ["the manager is paused", []], ["flood prevention is holding a discharge floor", []], ["the grid is down and the house is running on the battery", []]])
+    eq(H.coming({ plan: { ...cplan, standingAside: who }, status: cs }, NOW).map(x => x.when + " " + x.say), left, "what is still to come of the plan: " + (who || "nothing in the way"));
 const short = { ...cplan, summary: { to: iso(at("2026-12-23T17:30:00Z")) },
     runs: [cplan.runs[0], run("sell", at("2026-12-23T16:00:00Z"), at("2026-12-23T17:30:00Z"), 80, 57)] };
 eq(H.coming({ plan: short, status: cs }, NOW).map(x => x.say).slice(-1), ["The battery sells at the peak price, 27.5p."],
