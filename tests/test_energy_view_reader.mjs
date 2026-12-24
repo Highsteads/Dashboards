@@ -11,6 +11,7 @@
 // Date:        24-12-2026
 // Version:     1.1
 
+import { today } from "./lib/money.mjs";
 import { checkEq, checkIs, done } from "./lib/check.mjs";
 import { house, DAY } from "./lib/energy-house.mjs";
 
@@ -39,7 +40,7 @@ console.log("Not come yet, and failed");
     const none = more => ({ now: NOON, edit: s => { s.status = null; s.statusAtMs = null; Object.assign(s, more); } });
     checkEq("nothing is blamed before the first answer", [ask("source", none()).state, ask("solar", none()).state, (m => [m.line, m.why])(ask("money", none()))], ["waiting", "waiting", ["", ""]]);
     const failed = none({ statusErr: { status: 401 } }), money = ask("money", failed);
-    checkEq("one failure, one reason", [money.line, money.why], [ask("source", failed).say, ask("source", failed).say]);
+    checkEq("one failure, one reason", [money.line, money.why], ["", ask("source", failed).say]);
 }
 
 console.log("After a power cut");
@@ -142,8 +143,8 @@ console.log("Words");
     checkEq("under 0.1 kWh nothing is said for each kW", sets.map(s => [s.kwhText, s.each !== ""]).slice(0, 2), [["0.0 kWh today", false], ["0.1 kWh today", true]]);
     const left = house({ now: NOON }).E.leftOut({ notInPlan: ["the daytime manager's own moves outside the 2am and 4pm windows, such as exporting ahead of a sunny afternoon or a top-up at the day rate", "tomorrow's prices where they differ from today's"] });
     checkEq("what the plan leaves out, for who has never heard of a daytime manager", left, ["Anything the manager decides by day, such as selling before a sunny afternoon.", "Tomorrow\u2019s prices where they differ from today\u2019s."]);
-    const money = ask("money", { now: NOON, edit: s => { Object.assign(s.status.economics.today, { solar_benefit_gbp: 0.63, import_cost_gbp: 0.42, export_revenue_gbp: 0, no_solar_cost_gbp: 1.05 }); } });
-    checkEq("under a pound is pence, in the figures as in the sentences", [money.figure, money.paidText, money.gridAloneText, money.line], ["63p", "42p", "\u00a31.05", "Paid 42p. The grid alone would have cost \u00a31.05."]);
+    const money = ask("money", { now: NOON, edit: s => { s.status.money_today = today({ std: 105, bought: 0, standing: 42, sold: 0 }); } });
+    checkEq("under a pound is pence, in the figures as in the sentences", [money.figure, money.costText, money.standardText, money.line], ["63p", "42p", "\u00a31.05", "Cost 42p so far, against \u00a31.05 on the standard tariff."]);
     // Every word of a day and a night, with the manager's own words in it.
     const straight = [], walk = (v, path) => { if (typeof v === "string") { if (v.includes("'")) straight.push(path + ": " + v); } else if (v && typeof v === "object") for (const k of Object.keys(v)) walk(v[k], path + "." + k); };
     for (const now of ["2026-12-10 03:00", NOON]) for (const plan of [s => { s.plan.standingAside = "a storm warning (yellow)"; s.plan.runs[0].reason = "it holds the day's need"; s.plan.sentences = ["It's the plan."]; }, s => { s.plan = { available: false, stopped: "tomorrow's prices have not come", slots: [] }; }]) {

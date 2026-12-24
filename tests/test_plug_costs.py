@@ -313,11 +313,13 @@ def test_page_action_and_menu_agree():
     assert action.get("uiPath") == "hidden" and action.find("CallbackMethod").text == "handlePlugCosts"
     html = open(os.path.join(PAGES, "plugs.html"), encoding="utf-8").read()
     assert 'DashUI.message("plugCosts"' in html
-    # Every span the report carries per plug has a column in the list (yesterday added 3.69.1).
-    periods = re.search(r"const PERIODS = (\[.*?\]);", html).group(1)
-    assert [k for k in ("today", "yesterday", "week", "month") if f'["{k}",' in periods] == ["today", "yesterday", "week", "month"]
+    # Every span the report carries per plug has a column in the list (yesterday added 3.69.1), and Now before them (3.113.0).
+    columns = re.search(r"const BY = (\[\[.*?\]\]);", html).group(1)
+    assert re.findall(r'\["(\w+)",', columns) == ["now", "today", "yesterday", "week", "month"]
+    view = open(os.path.join(PAGES, "plugs-view.js"), encoding="utf-8").read()
+    assert 'const SPANS = ["today", "yesterday", "week", "month"];' in view
     assert "href: 'plugs.html'" in open(os.path.join(PAGES, "dashboards-nav.js"), encoding="utf-8").read()
-    assert 'href="plugs.html"' in open(os.path.join(PAGES, "cost.html"), encoding="utf-8").read()
+    assert 'href: "plugs.html"' in open(os.path.join(PAGES, "money-view.js"), encoding="utf-8").read()
 
 
 def test_the_handler_answers_from_the_offpath_pool(monkeypatch):
@@ -331,9 +333,25 @@ def test_the_handler_answers_from_the_offpath_pool(monkeypatch):
     p._evo_reply = lambda payload, status=200: {"status": status, "content": json.dumps(payload)}
     action = types.SimpleNamespace(props={"request_body": "{}", "headers": {"Content-Type": "application/json"}})
     reply = p.handlePlugCosts(action)
-    assert reply["status"] == 200 and seen == {"key": "plugCosts", "lane": "plugs"}
+    assert reply["status"] == 200 and seen == {"key": f"plugCosts {date.today().isoformat()}", "lane": "plugs"}
     p._offpath_get = lambda *a, **k: ("pending", None)
     assert p.handlePlugCosts(action)["status"] == 503
+
+
+def test_what_was_added_up_before_midnight_is_not_kept_for_after_it(monkeypatch):
+    """It is kept for five minutes, and yesterday's sum was today's until they were over."""
+    _, M = mods()
+    p, asked, day = bare_plugin(), [], [date(2026, 12, 22)]
+    p._offpath_get = lambda key, *a, **k: (asked.append(key), ("fresh", {}))[1]
+    monkeypatch.setattr(M, "date", types.SimpleNamespace(today=lambda: day[0]))
+    for links in ({}, {"7": 8}):
+        p.cfg_store = {"meterFedBy": links}
+        day[0] = date(2026, 12, 22)
+        p._plug_report()
+        p._plug_report()
+        day[0] = date(2026, 12, 23)
+        p._plug_report()
+    assert asked[0] == asked[1] != asked[2] and asked[3] == asked[4] != asked[5] and len(set(asked)) == 4
 
 
 def test_a_new_devices_zero_placeholder_is_not_a_slice():

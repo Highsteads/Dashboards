@@ -81,8 +81,7 @@ checkIs("the manager not answering", W.why(err("Sigenergy data API unavailable",
 checkIs("a sentence the house wrote is kept, without its full stop", W.why(err("SigenEnergyManager is not installed.", 503)), "SigenEnergyManager is not installed");
 checkIs("as a sentence", W.whySentence(err("HTTP 503", 503)), "The house is not answering.");
 
-console.log("\nthe way on, and a table");
-checkIs("a link is words and a chevron", W.more("plan.html", "The plan"), '<a class="d-more" href="plan.html">The plan<span class="go"></span></a>');
+console.log("\na table");
 const t = W.table(["Day", 'Paid <span title="x">(£)</span>'], [["Mon", { html: "2", attrs: ' class="good"' }]], true);
 check("a stacked cell says which column it is in", t.includes('<td role="cell" data-l="Paid (£)" class="good">2</td>'), t);
 check("the first cell is the row's title and says none", t.includes('<td role="cell">Mon</td>'), t);
@@ -110,32 +109,6 @@ console.log("\na card drawn again keeps the keyboard's place");
     delete globalThis.document;
 }
 
-console.log("\na table wider than its card");
-{
-    const attrs = {}, on = new Set(), seen = [];
-    const el = { scrollWidth: 300, clientWidth: 300, scrollLeft: 0, firstElementChild: null, addEventListener(name, fn) { this[name] = fn; },
-                 classList: { toggle: (n, yes) => (yes ? on.add(n) : on.delete(n)) },
-                 setAttribute(n, v) { attrs[n] = v; }, removeAttribute(n) { delete attrs[n]; if (n === "tabindex") delete el.tabIndex; } };
-    let watch = null, frame = null;
-    globalThis.ResizeObserver = class { constructor(fn) { watch = fn; } observe(x) { seen.push(x); } };
-    globalThis.requestAnimationFrame = fn => { frame = fn; };
-    const state = () => [[...on].sort().join(" "), attrs["aria-label"] || "", el.tabIndex === 0];
-    W.scroller(el, "Month by month");
-    checkEq("one that fits is left alone, and watched", [state(), seen.length], [["", "", false], 1]);
-    el.clientWidth = 200;
-    watch();
-    checkEq("a change of size is answered in the next frame, not inside the notice (Safari's engine calls that an error)", [state(), typeof frame], [["", "", false], "function"]);
-    frame();
-    checkEq("then it fades at its edge, the keyboard can move it and it has a name", state(), ["more scrolls", "Month by month, scrolls sideways", true]);
-    el.scrollLeft = 50; el.scroll();
-    checkEq("moved: its first column stands clear", state()[0], "more moved scrolls");
-    el.scrollLeft = 100; el.scroll();
-    checkEq("at the end nothing is hidden, so nothing fades", state()[0], "moved scrolls");
-    el.clientWidth = 300; el.scrollLeft = 0; watch(); frame();
-    checkEq("wide enough again: as it was", state(), ["", "", false]);
-    delete globalThis.ResizeObserver; delete globalThis.requestAnimationFrame;
-}
-
 console.log("\nthe manager's own reason, as a sentence");
 {
     const flux = "supply house: peak window, but the 0.5 kWh still spare is under the 1.0 kWh it takes to start selling again, so the battery runs the house";
@@ -157,41 +130,32 @@ console.log("\nthe manager's own reason, as a sentence");
     checkIs("no other holding is touched", W.reason("holding for the sale at 16:00"), "Holding for the sale at 4pm.");
 }
 
-console.log("\nthe eight pages, as one");
+console.log("\nthe seven pages, as one");
 {
     const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
     const read = f => fs.readFileSync(path.join(PAGES, f), "utf8");
     // Its words are in a script of its own on two of them.
-    const FAMILY = { energy: ["energy-view.js"], plan: ["plan-view.js"], battery: ["energy-view.js", "battery-page.js"], flow: ["flow-look.js"], cost: [], savings: ["savings-view.js"], plugs: [], mains: [], meter: [] };
-    // Rebuilt on dashboards-blocks.css: its h1 is the answer, the family's sheet is gone, and quiet empty lines wait for the first reading.
-    const REBUILT = ["energy", "flow", "plan", "battery"];
+    const FAMILY = { energy: ["energy-view.js"], plan: ["plan-view.js"], battery: ["energy-view.js", "battery-page.js"], flow: ["flow-look.js"], money: ["money-view.js"], bill: ["bill-view.js", "money-view.js"], plugs: ["plugs-view.js"], meter: ["meter-view.js"] };
     const bare = s => s.replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/\s\/\/ .*$/gm, "");
-    check("cost: the three bills stand side by side only where each has room for its figures", /@media\(min-width:800px\)\{\.wh-grid\{grid-template-columns:repeat\(3,/.test(read("cost.html")));
-    check("savings: a date in a table is never split over two lines", /\.period-table td:first-child:has\(\+ \.what\)[^{]*\{ white-space: nowrap; \}/.test(read("savings.html")));
-    // F-034: "Tomorrow surplus 0 kWh" stood there on a night when the plan sold 12.
-    check("the spare is tomorrow's sun, not all that will be sold", /Spare sun tomorrow, by the forecast:/.test(read("cost.html")));
     // On a browser set to American English "17:00" came as "05:00 PM" and was then read as five in the morning.
-    for (const name of ["energy.html", "plan.html", "battery.html", "battery-page.js", "flow.html", "cost.html", "savings.html", "plugs.html", "mains.html", "meter.html", "energy-calc.js", "energy-words.js",
-                        "plan-view.js", "energy-view.js", "savings-view.js", "flow-popups.js", "flow-look.js", "sigen-flow-bridge.js"]) {
+    for (const name of ["energy.html", "plan.html", "battery.html", "battery-page.js", "flow.html", "money.html", "money-view.js", "bill.html", "bill-view.js", "plugs.html", "plugs-view.js", "meter.html", "meter-view.js", "energy-calc.js", "energy-words.js",
+                        "plan-view.js", "energy-view.js", "flow-popups.js", "flow-look.js", "sigen-flow-bridge.js"]) {
         const own = read(name).match(/toLocale(Date|Time)?String\((\)|\[\]|undefined)/g);
         check(name + ": dates, times and thousands are written in UK English, whatever the browser is set to", !own, own);
     }
     for (const [page, own] of Object.entries(FAMILY)) {
         const html = read(page + ".html"), text = bare(html + own.map(read).join("\n"));
         check(`${page}: no spinner, and nothing slides or fades in`, !/spinner|@keyframes|animation\s*:\s*[a-z-]+ [\d.]/.test(text), (/.{30}(?:spinner|@keyframes).{30}/.exec(text) || [""])[0]);
-        check(`${page}: one title, from the frame, and it is the page's only h1`, (bare(html).match(/<h1\b/g) || []).length === 1 && (REBUILT.includes(page) ? /<h1 id="ans-title"><span class="d-skel/ : /<div class="hdr-center">\s*<h1(?: id="hdr-name")?>/).test(html));
+        check(`${page}: one title, from the frame, and it is the page's only h1`, (bare(html).match(/<h1\b/g) || []).length === 1 && /<h1 id="ans-title"><span class="d-skel/.test(html));
         check(`${page}: nothing in capitals but initials`, !/>[^<>{}$]*\b(?:RAW|LIVE|TODAY|SOLAR|GRID|HOME|BATTERY|LOAD)\b/.test(text), (/>[^<>{}$]*\b(?:RAW|LIVE|TODAY|SOLAR|GRID|HOME|BATTERY|LOAD)\b/.exec(text) || [""])[0].slice(0, 80));
         const links = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1]);
         check(`${page}: a keyboard can skip the menu, and in the phone's own app a link stays in it`, /<script src="a11y\.js"><\/script>/.test(html) && /<script src="standalone-nav\.js"><\/script>/.test(html));
-        if (REBUILT.includes(page)) checkEq(`${page}: the shared sheets, and none of the old look's`, links.join(), "dashboards-theme.css,dashboards-blocks.css,dashboards-chrome.css");
-        else check(`${page}: the family's sheet is there, before the frame's`, links.indexOf("energy-pages.css") > 0 && links.indexOf("energy-pages.css") < links.indexOf("dashboards-chrome.css"), links.join());
+        checkEq(`${page}: the shared sheets, and none of the old look's`, links.join(), "dashboards-theme.css,dashboards-blocks.css,dashboards-chrome.css");
         const uses = own.length ? html.indexOf(`src="${own[0]}"`) : html.indexOf("EnergyWords.");
         check(`${page}: its words come before the script that uses them`, html.indexOf('src="energy-words.js"') > 0 && html.indexOf('src="energy-words.js"') < uses);
         const tips = [...html.matchAll(/data-help(?:-title|-free)?="([^"]*)"/g)].map(m => m[1]).join(" ");
         const odd = /\b(?:NOT|AND|ONLY|SoC|SoH|state of charge|bias-corrected|run-rate|addend|ledger|roll-ups?|financials|offset|flagged)\b/.exec(tips);
         check(`${page}: its help words are plain, and none shouts`, !odd, odd && tips.slice(odd.index - 30, odd.index + 40));
-        if (page === "cost" || REBUILT.includes(page)) continue;          // drawn whole, with dashes, and filled in
-        check(`${page}: before its first reading one quiet line says what it is waiting for`, /class="(?:card muted">|card"><p class="muted">)(?:Reading|Adding|Working)[^<]*(?:&#8230;|\u2026)</.test(html));
     }
 }
 

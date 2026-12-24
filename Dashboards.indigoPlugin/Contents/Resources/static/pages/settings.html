@@ -85,6 +85,9 @@ input[type=checkbox]{flex:none;width:18px;height:18px;accent-color:var(--accent)
 :is(.fav-row,.link-row).field > *{margin-top:0}
 .link-row{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1.2fr) auto}
 .fedby-row{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto}
+.runs-row{grid-template-columns:minmax(0,1fr) auto auto auto}
+.runs-w{display:flex;align-items:center;gap:6px}
+.runs-w input{width:6em}
 .fav-row{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.1fr) auto}
 .fav-row > .acts{grid-area:1/4}
 .fav-extra{display:contents}
@@ -288,6 +291,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             main.appendChild(renderHeatingSensors());
             main.appendChild(renderFedBy());
             main.appendChild(renderStayOn());
+            main.appendChild(renderRunsAbove());
             main.appendChild(renderDeviceNames());
             main.appendChild(renderSavings());
             main.appendChild(renderSecurity());
@@ -1201,9 +1205,9 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             return row;
         }
         function renderFedBy() {
-            const card = el(`<section class="card"><h2>Meters fed by other meters</h2>
+            const card = el(`<section class="card" id="fed-by"><h2>Meters fed by other meters</h2>
                 <p class="hint">A plug that gets its power through another plug is measured by both. Say which here,
-                    and the totals on the Plugs and Mains pages count that electricity once. Each still shows its own figures.</p>
+                    and the totals on the Plugs page count that electricity once. Each still shows its own figures.</p>
                 <div id="fedby-list"></div>
                 <button type="button" class="d-btn" id="fedby-add">Add a fed meter</button>
             </section>`);
@@ -1289,6 +1293,50 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             return out;
         }
 
+        // ── what counts as running (3.113.0) ─────────────────────────────
+        // {"<id>": watts}, read by DashTile.runs: a boiler at rest draws a few
+        // watts and is no news, and a charger that sips is at work at five.
+        const RUNS_MAX = 3000;
+        function runsRow(id, watts) {
+            const row = el(`<div class="fedby-row runs-row">
+                <select class="runs-id" aria-label="This thing">${fedByOptions(id)}</select>
+                <span class="hint">counts as running above</span>
+                <span class="runs-w"><input type="number" class="runs-watts" min="1" max="${RUNS_MAX}" step="1" inputmode="numeric" aria-label="Watts" value="${esc(watts)}"> W</span>
+                <button type="button" class="d-btn fedby-del">Remove</button></div>`);
+            row.querySelector(".fedby-del").addEventListener("click", () => row.remove());
+            return row;
+        }
+        function renderRunsAbove() {
+            const card = el(`<section class="card" id="runs-above"><h2>What counts as running</h2>
+                <p class="hint">A plug counts as in use on Home from 10 watts, and on What's on from one. Where that is wrong for a thing,
+                    a boiler that draws six at rest or a charger that needs only five, say here how much it draws when it is
+                    running. Below that the pages say "On, not running". It changes words only: nothing is switched by it. What must stay on,
+                    and a fridge or a freezer, are not touched by it.</p>
+                <div id="runs-list"></div>
+                <button type="button" class="d-btn" id="runs-add">Add one</button>
+            </section>`);
+            const list = card.querySelector("#runs-list"), set = cfg.runsAbove;
+            const saved = (set && typeof set === "object" && !Array.isArray(set)) ? set : {};
+            Object.keys(saved).forEach(id => list.appendChild(runsRow(id, saved[id])));
+            card.querySelector("#runs-add").addEventListener("click", () => list.appendChild(runsRow("", "")));
+            return card;
+        }
+        // null when the card is not on the page, else the pairs as the rows have them.
+        function collectRunsAbove(root) {
+            const list = root.querySelector("#runs-list");
+            if (!list) return null;
+            const out = {}, where = "under What counts as running, ";
+            list.querySelectorAll(".runs-row").forEach(r => {
+                const id = r.querySelector(".runs-id").value, raw = r.querySelector(".runs-watts").value.trim(), w = Number(raw);
+                if (!id && !raw) return;
+                if (!id) throw new Error(where + "choose the thing in each row, or remove the row");
+                if (!raw || !Number.isInteger(w) || w < 1 || w > RUNS_MAX) throw new Error(where + "give " + fedByName(id) + " whole watts from 1 to " + RUNS_MAX);
+                if (id in out && out[id] !== w) throw new Error(where + fedByName(id) + " has two figures");
+                out[id] = w;
+            });
+            return out;
+        }
+
         // ── whose device is this? (3.100.0) ──────────────────────────────
         function renderDeviceNames() {
             const names = Array.isArray(cfg.deviceNames) ? cfg.deviceNames : [];
@@ -1307,15 +1355,15 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
         }
 
         // ── security: guest access + control PIN ─────────────────────────
-        // The Savings page's figures (3.71.0). All optional: without a cost the
+        // What Money needs to know of the system (3.71.0). All optional: without a cost the
         // page shows what was saved and leaves out how far it has paid back.
         function renderSavings() {
             const s = (cfg.savings && typeof cfg.savings === "object") ? cfg.savings : {};
             const v = k => (s[k] === undefined || s[k] === null) ? "" : esc(String(s[k]));
             const box = (id, label, key, more) => `<div class="field"><label for="${id}">${label}</label>
                     <input id="${id}" value="${v(key)}" ${more}></div>`;
-            return el(`<section class="card"><h2>Savings</h2>
-                <p class="hint">What the solar and battery cost, and what the installer's quote promised, so that the Savings page can say how far they have paid for themselves and how they compare. Leave any of them blank to leave that part out.</p>
+            return el(`<section class="card"><h2>Money</h2>
+                <p class="hint">What the solar and battery cost, and what the installer's quote promised, so that the Money page can say how far they have paid for themselves and how they compare. Leave any of them blank to leave that part out.</p>
                 <div class="two">${box("sav-cost", "What it all cost, in pounds with any VAT", "systemCost", 'type="number" min="0" step="1" placeholder="Such as 12000"')}
                 ${box("sav-install", "The day it started working", "installDate", 'type="date"')}
                 ${box("sav-quote-gbp", "Saving a year the quote promised, in pounds", "quoteAnnualSaving", 'type="number" min="0" step="1"')}
@@ -1432,6 +1480,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             const deviceNames = collectDeviceNames(main);
             const fedBy = collectFedBy(main);
             const stayOn = collectStayOn(main);
+            const runsAbove = collectRunsAbove(main);
             return {
                 // controlPinSet is derived on load, never a stored key
                 ...Object.fromEntries(Object.entries(cfg || {}).filter(([k]) => k !== "controlPinSet")),
@@ -1442,6 +1491,7 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
                 ...(deviceNames ? { deviceNames } : {}),
                 ...(fedBy ? { meterFedBy: fedBy } : {}),
                 ...(stayOn ? { mustStayOn: stayOn } : {}),
+                ...(runsAbove ? { runsAbove } : {}),
                 cameras:      cams,
                 mainCameras:  mainCams,
                 swapOutHost:  swap,

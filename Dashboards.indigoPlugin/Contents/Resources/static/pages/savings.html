@@ -1,185 +1,21 @@
 <!DOCTYPE html>
-<html lang="en">
+<!--
+  Filename:    savings.html
+  Description: Redirect only (3.113.0). What the solar and the battery have saved is on Money, which opens there with every day on record chosen.
+               Kept so a bookmark, a favourite or a Home Screen icon made before then still lands in the right place.
+  Author:      CliveS & Claude Opus 5.6
+  Date:        24-12-2026
+  Version:     3.0
+-->
+<html lang="en-GB">
 <head>
-    <meta charset="UTF-8">
-    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
-    <meta http-equiv="Pragma" content="no-cache">
-    <meta http-equiv="Expires" content="0">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
-    <meta name="indigo-page-name" content="Savings">
-    <meta name="indigo-page-icon" content="money">
-    <meta name="indigo-page-description" content="What the solar and battery have saved, step by step">
-
-    <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Dashboards">
-    <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
-    <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
-    <link rel="apple-touch-icon" sizes="167x167" href="/public/dashboards/apple-touch-icon-167.png">
-    <link rel="apple-touch-icon" sizes="152x152" href="/public/dashboards/apple-touch-icon-152.png">
-    <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
-    <title>Savings · Dashboards</title>
-    <link rel="stylesheet" href="dashboards-theme.css">
-<link rel="stylesheet" href="dashboards-blocks.css">
-<style>
-* { margin: 0; padding: 0; box-sizing: border-box; }
-body { font-family: var(--font-ui); background: var(--page); color: var(--text); min-height: 100vh; }
-.num { font-variant-numeric: tabular-nums; }
-.good { color: var(--good); }
-.note a { color: var(--accent-text); }
-
-/* ── the headline: what was saved, and how much was the house's own sun ── */
-.saved-top { display: grid; gap: 16px 24px; margin-top: 14px; }
-@media (min-width: 700px) { .saved-top { grid-template-columns: 1.3fr 1fr; align-items: end; } }
-.saved-big { font-size: var(--t-answer); font-weight: 600; line-height: 1.15; }
-.saved-side { font-size: var(--t-title); font-weight: 600; }
-.saved-top p { margin-top: 4px; color: var(--text-2); font-size: var(--t-small); line-height: 1.45; }
-
-/* ── the steps: drawn at the card's real width, so 13 px is 13 px ── */
-.wf { display: block; width: 100%; height: auto; overflow: visible; }
-.wf-bar { cursor: pointer; }
-.wf-hit { fill: none; pointer-events: all; }
-.wf-label { fill: var(--text-2); }
-.wf-bar[aria-pressed=true] .wf-label { fill: var(--accent-text); font-weight: 600; }
-.wf-val { fill: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
-.wf-explain { margin-top: 12px; padding: 12px 14px; border-radius: var(--r-control); background: var(--inset); line-height: 1.5; }
-.wf-explain .head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px; font-weight: 600; }
-
-/* ── three figures, a card each ── */
-.tiles { display: grid; gap: 12px; }
-@media (min-width: 700px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.tile-k, .tile-s { color: var(--text-2); font-size: var(--t-small); line-height: 1.45; }
-.tile-v { font-size: var(--t-figure); font-weight: 600; font-variant-numeric: tabular-nums; }
-.tile-s { margin-top: 8px; }
-
-.pay-line { margin: 10px 0 6px; line-height: 1.5; }
-
-/* ── where the energy came from and went ── */
-.sub-head { display: flex; justify-content: space-between; gap: 2px 16px; flex-wrap: wrap; margin-top: 16px; font-weight: 600; }
-.sub-head span:last-child { color: var(--text-2); font-weight: 400; font-variant-numeric: tabular-nums; }
-.stack { display: flex; gap: 2px; height: 16px; margin-top: 8px; border-radius: 5px; background: var(--trough); overflow: hidden; }
-.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; color: var(--text-2); font-size: var(--t-small); }
-.legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; }
-.legend b { color: var(--text); }
-.chart-box { position: relative; height: 220px; margin-top: 10px; }
-
-.period-table .what { text-align: left; }
-.period-table td:first-child:has(+ .what), .period-table:not(:has(.what)) td + td { white-space: nowrap; }
-@media (max-width: 699px) { .hide-narrow { display: none; } }
-@media (min-width: 700px) { .only-narrow { display: none !important; } }
-</style>
-<link rel="stylesheet" href="energy-pages.css">
-<link rel="stylesheet" href="dashboards-chrome.css">
-<link rel="stylesheet" href="dashboards-bridge.css">
+<meta charset="UTF-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<title>Moved</title>
+<script>const q = new URLSearchParams(location.search); if (!q.has("days")) q.set("days", "all"); location.replace("money.html?" + q + (location.hash || "#since"));</script>
+<meta http-equiv="refresh" content="0; url=money.html?days=all#since">
 </head>
-<body>
-<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
-<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
-<script src="dashboards-icons.js"></script>
-<script src="dashboards-nav.js"></script>
-<header class="topbar">
-    <div class="hdr-left"></div>
-    <div class="hdr-center">
-        <h1>Savings</h1>
-        <span class="topbar-status" data-live><span id="ts"></span></span>
-    </div>
-    <div class="hdr-right"></div>
-</header>
-    <div class="container">
-        <div id="content" class="bridge-stack">
-            <div class="card muted">Adding up what the solar and battery have saved…</div>
-        </div>
-    </div>
-    <script src="dashboards-auth.js"></script>
-    <script src="dashboards-ui.js"></script>
-    <script src="dashboards-gate.js"></script>
-    <script src="dashboard.js"></script>
-    <script src="chart.umd.min.js"></script>
-    <script src="energy-words.js"></script>
-    <script src="savings-view.js"></script>
-    <script>
-    "use strict";
-    /* What the solar and battery have saved (3.71.0). The server does every sum
-       (savingsReport, savings_model.py); savings-view.js turns the figures into
-       words and drawings, and this page only wires it up. */
-    const POLL_MS = 15 * 60 * 1000;           // the server keeps its answer 15 minutes
-    let data = null;
-    let period = "all";
-    let step = "nokit";
-    let showAllExtras = false;
-    let stepsWidth = 0;                       // the step drawing's width, in CSS px
-    const boxWidth = () => Math.round((document.querySelector("#content .wf-box") || {}).clientWidth || 0);
-
-    if (!IndigoAPI.isConfigured()) {
-        location.href = "index.html";
-    } else {
-        try { period = localStorage.getItem("dash_savings_period") || "all"; } catch (e) { /* private window */ }
-        DashUI.poll(load, POLL_MS);
-    }
-
-    // Three missed rounds and the bar says the figures have stopped updating
-    // (3.73.11): they used to stay under "Updated HH:MM" with no day and no mark.
-    const _liveness = DashUI.liveness({ staleAfterMs: 3 * POLL_MS + 30000 });
-    async function load() {
-        try {
-            data = await DashUI.message("savingsReport", {}, { pendingMs: 180000 });
-        } catch (e) {
-            if (!data) {
-                document.getElementById("content").innerHTML =
-                    `<section class="card"><h2>Nothing to show yet</h2><p class="muted">${DashUI.esc(EnergyWords.whySentence(e))}</p></section>`;
-            }
-            return false;                     // keep the last figures, and ask again soon
-        }
-        // Said only when the figures are behind the reading: the frame's own
-        // "Live" line gives the time of a good one.
-        const at = (data.at || Date.now() / 1000) * 1000;
-        document.getElementById("ts").textContent = Date.now() - at < 5 * 60000 ? "" : "Figures as at " + DashUI.asAt(at);
-        _liveness.mark();
-        render();
-    }
-
-    function render() {
-        const content = document.getElementById("content");
-        if (data && data.empty) {
-            content.innerHTML = `<section class="card"><h2>Nothing to add up yet</h2><p class="muted">${DashUI.esc(data.reason || "")}</p></section>`;
-            return;
-        }
-        const periods = (data && data.periods) || {};
-        if (!periods[period]) period = periods.all ? "all" : Object.keys(periods)[0];
-        const draw = () => { content.innerHTML = SavingsView.page(data, period, step, showAllExtras, stepsWidth); };
-        EnergyWords.keepFocus(content, () => {
-            draw();
-            const w = boxWidth();             // the card's real width is known once it is drawn
-            if (w && w !== stepsWidth) { stepsWidth = w; draw(); }
-        });
-        SavingsView.drawWeeks(document.getElementById("weeks-chart"), periods[period]);
-    }
-
-    document.getElementById("content").addEventListener("click", ev => {
-        const p = ev.target.closest("[data-period]");
-        if (p) {
-            period = p.dataset.period;
-            try { localStorage.setItem("dash_savings_period", period); } catch (e) { /* private window */ }
-            render();
-            return;
-        }
-        const s = ev.target.closest("[data-step]");
-        if (s) { step = s.dataset.step; render(); return; }
-        if (ev.target.closest("[data-all-extras]")) { showAllExtras = !showAllExtras; render(); }
-    });
-    window.addEventListener("resize", () => {
-        const w = boxWidth();
-        if (data && w && w !== stepsWidth) render();
-    });
-    document.getElementById("content").addEventListener("keydown", ev => {
-        const s = ev.target.closest("[data-step]");
-        if (s && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); step = s.dataset.step; render(); }
-    });
-    </script>
-<script src="a11y.js"></script>
-<script src="standalone-nav.js"></script>
-<i id="whole" hidden></i>
-</body>
+<body><p>This page has moved to <a href="money.html?days=all#since">Money</a>.</p></body>
 </html>

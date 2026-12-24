@@ -73,6 +73,7 @@ STILL_COMING = 2400         # the newest record may be this old: they come every
 
 FILE_VERSION = 1            # of the file that holds the day's first forecast
 SETTLED = 45                # minutes past midnight: before then the forecast may be yesterday's (see FirstForecast)
+PAID_NONE = 3 * 3600        # nothing paid on top in the statuses of so long: there is none here
 LOOK_EVERY = 1800           # seconds between two looks for it with no page open: as often as it is fetched
 
 NOT_SENT = "SigenEnergyManager did not send all of this. An older version may not have it."
@@ -159,7 +160,7 @@ def _same(stamp):
 
 # ── the status, in parts ─────────────────────────────────────────────────
 
-def cut_status(status, first=None):
+def cut_status(status, first=None, today=None):
     """{part: {block: value}}. A block of `live` is one of the status's own;
     a block of the other two is one of theirs."""
     def less(table, names):
@@ -168,8 +169,23 @@ def cut_status(status, first=None):
     money = live.get("economics")
     if isinstance(money, dict) and "whole_house" in money:
         money["whole_house"] = less(money["whole_house"], (THIRTY_DAYS,))
-    live.setdefault("first_forecast", first)        # the one block that is the plugin's own
+    live.setdefault("first_forecast", first)        # these two blocks are the plugin's own
+    live.setdefault("money_today", today)           # savings_model.money_today
     return {"live": live, **{name: status[name] if isinstance(status.get(name), dict) else {} for name in LONG_TABLES}}
+
+
+def paid_on_top(status):
+    """True when the status has a session, a free hour or a grid event in it,
+    or anything that one of them has paid. The pages' paidFrom() (energy-calc.js)
+    is the same rule."""
+    def block(of, name):
+        value = of.get(name) if isinstance(of, dict) else None
+        return value if isinstance(value, dict) else {}
+    octopus, axle = block(status, "octopus_sessions"), block(status, "vpp")
+    paid = block(axle, "earnings")
+    return bool(any(octopus.get(k) for k in ("windows", "upcoming", "history", "free_hour_credits"))
+                or any(octopus.get(k) is not None for k in ("token_balance", "points_balance"))
+                or axle.get("next_event") or paid.get("events_pending") or paid.get("lifetime_gbp") is not None)
 
 
 class StatusFeed:
@@ -182,10 +198,10 @@ class StatusFeed:
         self._n = 0
         self._parts = {part: ({}, {}) for part in PARTS}
 
-    def take(self, status, first=None):
+    def take(self, status, first=None, money=None):
         self._n += 1
         parts = {}
-        for part, new in cut_status(status, first).items():
+        for part, new in cut_status(status, first, money).items():
             old, gone = self._parts[part]
             blocks = {}
             for name, value in new.items():
@@ -508,6 +524,7 @@ class EnergyFeedMixin:
 
     def _energy_status(self):
         status, now = read(self._sigen_fetch(f"{self._SIGEN_API_BASE}/status")), datetime.now(MANAGERS_ZONE)
+        self._note_paid_on_top(status)
         first = self._energy_first()
         if first.note(status, now):
             try:
@@ -518,7 +535,25 @@ class EnergyFeedMixin:
         feed = self.__dict__.get("_energy_feed")
         if feed is None:
             feed = self._energy_feed = StatusFeed()
-        return feed.take(status, first.today(now))
+        return feed.take(status, first.today(now), self._money_today(status, now.strftime("%Y-%m-%d"),
+                                                                             now.hour * 60 + now.minute))
+
+    def _note_paid_on_top(self, status):
+        """Whether the page Paid on top has anything to show here. One status
+        with something in it settles it for this run. One without is no proof:
+        the manager reads Octopus every hour or so, and has none of it for a
+        while after its own restart. So the first and the latest of them have to
+        be PAID_NONE apart: hours in which nothing was read count for nothing."""
+        if paid_on_top(status):
+            self._paid_on_top_none = False
+        elif getattr(self, "_paid_on_top_none", None) is not False:
+            now = time.time()
+            self._paid_on_top_none = ((getattr(self, "_paid_on_top_none", None) or (now,))[0], now)
+
+    def _paid_on_top_here(self):
+        """For config.js: False only where there is surely none of the three."""
+        none = getattr(self, "_paid_on_top_none", None)
+        return not none or none[1] - none[0] < PAID_NONE
 
     def _energy_first_path(self):
         return os.path.join(os.path.dirname(self._open_since_path()), "first_forecast.json")

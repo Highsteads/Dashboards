@@ -44,6 +44,7 @@ export function loadHome(ctx) {
         serverNow: () => new Date(),
         serverTime: () => NaN,
     });
+    give("EnergyFeed", require(path.join(PAGES, "energy-feed.js")));
     give("DashCalc", { fmtKw: n => String(n) });
     give("DashIcons", { has: () => false, svg: () => "" });
     give("DashNav", require(path.join(PAGES, "dashboards-nav.js")));
@@ -66,7 +67,7 @@ export function homeSources() {
 }
 
 const PAGE_SCRIPTS = ["dashboards-ui.js", "dashboards-action.js", "dashboards-controls.js", "energy-calc.js",
-                      "nightcheck-view.js", "floorplan-view.js", "plan-view.js", "home-view.js", "dashboards-nav.js"];
+                      "nightcheck-view.js", "floorplan-view.js", "plan-view.js", "home-view.js", "energy-feed.js", "dashboards-nav.js"];
 
 // A whole Home in a sandbox: the real rules HomeView leans on, HomeView, and
 // the page's own script, over stand-in elements. `el(id)` is what a renderer

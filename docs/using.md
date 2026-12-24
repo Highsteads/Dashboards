@@ -27,8 +27,8 @@ From 3.109.0 every page has the same way round:
 |---|---|
 | Home | [Home](pages/hub.md), [Night check](pages/nightcheck.md) |
 | Rooms | [Every room](pages/menu.md#every-room), [Floor plan](pages/floorplan.md), [Scenes](pages/scenes.md), [Weather](pages/ecowitt.md), [Air](pages/levoit.md) |
-| Energy | [Now](pages/energy.md), [Battery plan](pages/plan.md), [Battery health](pages/battery.md), [Solar](pages/solar.md), [Energy history](pages/energy-history.md), [Power flow](pages/flow.md), [Car charger](pages/charger.md), [Plugs](pages/plugs.md), [Mains](pages/mains.md) |
-| Money | [Cost](pages/cost.md), [Savings](pages/savings.md), [Octopus sessions](pages/sessions.md) |
+| Energy | [Now](pages/energy.md), [Battery plan](pages/plan.md), [Battery health](pages/battery.md), [Solar](pages/solar.md), [Energy history](pages/energy-history.md), [Power flow](pages/flow.md), [Car charger](pages/charger.md), [Plugs](pages/plugs.md) |
+| Money | [Money](pages/money.md), [The whole bill](pages/bill.md), [Paid on top](pages/sessions.md) |
 | Heating | [Heating](pages/heating.md) |
 | Cameras | [Live](pages/cameras.md), [Recordings](pages/recordings.md) |
 | What's on | [What's on](pages/active.md) |
@@ -36,7 +36,7 @@ From 3.109.0 every page has the same way round:
 | System | [Health](pages/system-health.md), [Alerts](pages/alerts.md), [Wi-Fi](pages/wifi.md), [Automation](pages/automation.md), [Settings](pages/settings.md), [This screen](pages/menu.md#this-screen) |
 
 The list holds only what your house has. Money and all of Energy but
-the Car charger, Plugs and Mains need SigenEnergyManager, the plugin for a Sigenergy battery. The Car charger needs the
+the Car charger and Plugs need SigenEnergyManager, the plugin for a Sigenergy battery. The Car charger needs the
 Zappi plugin. Air needs the Levoit Purifier plugin,
 Recordings needs [setting up](pages/recordings.md), Trips needs [a map to show](pages/trips.md), and Cameras needs a camera. A section with no
 pages is left out, and the phone's bar gives its place to the next section.
@@ -59,8 +59,8 @@ so old bookmarks still work. In 3.112.0 the long Energy page was divided, and
 
 A page of readings says when the last one came, such as "Live, 6:20pm". On a Mac or a tablet the words
 are at the foot of the list, with a green dot. On a phone they are at the right, above the sentence, on the
-pages that open with one: Home, Night check, Every room, a room, Heating, What's on, Octopus sessions and all of
-Energy but Plugs and Mains. On the other pages
+pages that open with one: Home, Night check, Every room, a room, Heating, What's on, Paid on top and all of
+Energy. On the other pages
 they are under the title, with the dot.
 
 When the readings stop, the words become "Last read 6:20pm", the dot turns amber, and a strip across the top
@@ -80,7 +80,7 @@ locked from a reading that may be old. Night check and the Floor plan wait for a
 How long a page waits before it says so depends on how often it asks. A room, What's on, Heating,
 Weather, Air, Wi-Fi and the Car charger wait fifteen seconds. Home, Night check, Every room, the Floor plan, Energy,
 Solar, Power flow and Cameras wait half a minute, and Battery plan and Battery health two minutes. Pages that ask
-less often, such as Octopus sessions, Energy history, Cost and Plugs, wait longer. The check has
+less often, such as Money, The whole bill, Paid on top, Energy history and Plugs, wait longer. The check has
 a timer of its own, because a page that has stopped asking cannot be trusted to notice that it has.
 
 Every page, This screen, Scenes and Settings show no readings, so they have no such words.
@@ -146,7 +146,7 @@ fading into the next. A room page shows stills, and pressing one opens that came
 page. Through the Indigo reflector nothing is live, the stills come less often, and they stop after
 ten minutes with no touch until you tap, because Indigo's own servers carry every one of them.
 
-**Charts.** The energy, cost and history charts take in new figures where they stand. The page does
+**Charts.** The energy, money and history charts take in new figures where they stand. The page does
 not load again, so text stays selected and anything you have opened stays open. [Reading a chart](#reading-a-chart)
 says how to find a figure in one.
 
@@ -174,7 +174,7 @@ because a line drawn across it would be a guess, and a nought would be wrong.
 
 A screen reader reads the sentence above the chart, and each time with its figures as you press the arrows.
 
-The charts on Cost, Savings, Plugs, Air, History and a radiator's page are still the older kind, with no table. Tap them,
+The charts on Air, History and a radiator's page are still the older kind, with no table. Tap them,
 or move the mouse over them, for the figures. Power flow has the charts that came with its card.
 
 ## What opens what
@@ -188,8 +188,8 @@ or move the mouse over them, for the figures. Power flow has the charts that cam
 | Home | the picture at the top, or a camera | Cameras, with that camera large |
 | Home | the Battery card | Energy |
 | Home | the car charger | Car charger |
-| Home | the notice above everything | Octopus sessions or Battery health, whichever it is about |
-| Home | the Better off today card | Cost |
+| Home | the notice above everything | Paid on top or Battery health, whichever it is about |
+| Home | the Better off today card | Money |
 | Home | the Weather card | Weather |
 | Night check | something the cameras saw | the recording, from just before |
 | Night check | Battery plan, beside Tonight | the Battery plan |
@@ -201,7 +201,8 @@ or move the mouse over them, for the figures. Power flow has the charts that cam
 | Room, Heating | a radiator's name, or its "At radiator" figure | its own page, with its history |
 | What's on | the line about the locks | Home |
 | What's on | Change this in Settings | Settings, at [Must stay on](pages/settings.md#must-stay-on) |
-| Mains | a meter | that meter's own page: its live reading, its rank against every other meter, its seven-day offset and its history |
+| Plugs | a plug | its own page: what it costs a day, its last 24 hours, what it reads now and how far to trust it |
+| What's on, a room's *i* | the name of a thing that measures its power, or **What it uses and costs** | the same page |
 | Wi-Fi | an access point | its own page: the state of each radio and every device on it |
 | Energy | an amber line under the sentence | the page that has the detail |
 | Energy | the link at the right of a card's name | that subject's own page |
@@ -219,7 +220,7 @@ or move the mouse over them, for the figures. Power flow has the charts that cam
 | Home, Night check | Show all, on the line about the heating | each change with its time. It reads Hide while they are shown |
 | Night check | Choose what is counted | the list of windows, doors and locks to tick |
 | Energy, Battery plan, Battery health, Solar, Energy history | Show as a table | the figures of the chart above it |
-| Battery health, Octopus sessions | Show all | the rest of the power cuts or the sessions |
+| Battery health, Paid on top | Show all | the rest of the power cuts or the sessions |
 | Power flow | Battery, Grid, Solar or House | a window with more about it, and links to the pages that say the rest |
 | Room | More colours on a lamp | the full colour picker |
 | Room | the small *i* on a device | what Indigo knows about it |
@@ -228,7 +229,7 @@ or move the mouse over them, for the figures. Power flow has the charts that cam
 | Cameras | Selected camera, or All cameras | one camera large, or all of them alike |
 | Cameras | the icons on a picture | that camera over the full screen, a copy of the picture, its recordings |
 | Cameras | Details | addresses and connection figures |
-| Battery plan, Battery health, Solar, Energy history, Car charger, Octopus sessions, Heating, Meter, Health, Settings | a fold | the detail underneath, which stays open while you are on the page |
+| Battery plan, Battery health, Solar, Energy history, Car charger, Paid on top, Heating, Meter, Health, Settings | a fold | the detail underneath, which stays open while you are on the page |
 
 A favourite on Home opens nothing. It acts as soon as you press it, unless it is a link to a page or a
 room, which has an arrow on it.

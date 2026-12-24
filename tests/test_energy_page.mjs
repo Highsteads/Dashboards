@@ -76,7 +76,7 @@ for (const [name, now, title, marks] of [
 }
 {
     const p = await open(), src = p.s, v = p.h.E, now = p.clock.now(), m = v.money(src, now), s = v.source(src, now);
-    check("the money: three figures, the first the larger", p.text("#s-money .d-fig") === m.figure && p.all("#s-money .d-big").map(e => e.words).join() === [m.paidText, m.gridAloneText].join(), p.text("#s-money"));
+    check("the money: three figures, the first the larger", p.text("#s-money .d-fig") === m.figure && p.all("#s-money .d-big").map(e => e.words).join() === [m.costText, m.standardText].join(), p.text("#s-money"));
     check("and what the battery's store counts for", p.text("#s-money").includes(m.battery));
     checkEq("where it came from: the parts with their own figures", p.all("#s-source .d-kv").map(e => e.words), s.parts.map(x => x.name + " " + x.text));
     checkIs("the bar has a piece for each part", p.all("#s-source .d-split i").length, s.parts.filter(x => x.kwh > 0).length);
@@ -85,7 +85,7 @@ for (const [name, now, title, marks] of [
     check("a share of its own panels, as a sentence", p.text("#s-source").includes(s.own));
     checkEq("the ways on are the pages there are", p.all("#s-doors a").map(a => a.getAttribute("href")), v.doors(src, now).map(d => d.href));
     checkEq("the headings", p.all("h2").filter(e => !e.parentNode.parentNode.hidden).map(e => e.words), ["Power now", "Today and tomorrow", "Solar today", "Coming up", "Money today", "Where the house\u2019s power came from", "More about energy"]);
-    checkEq("their links", ["s-plan", "s-solar", "s-money"].map(id => p.one(`#${id} header a`).getAttribute("href")), ["plan.html", "solar.html", "cost.html"]);
+    checkEq("their links", ["s-plan", "s-solar", "s-money"].map(id => p.one(`#${id} header a`).getAttribute("href")), ["plan.html", "solar.html", "money.html"]);
     check("both charts can be read as a table", p.all("#level .d-ch-fold").length === 1 && p.all("#solar .d-ch-fold").length === 1);
     check("what the plan does next is read out too, though the head shows it", /The plan goes down to about/.test(p.one("#level-says .sr-only").textContent));
 }
@@ -157,7 +157,7 @@ const CUT = { power_cut: { ongoing: true, events: ["2026-12-10 11:31 UTC \u2014 
     await p.beat();
     const doors = p.all("#s-doors a").map(a => a.getAttribute("href"));
     await p.wait(9000);
-    checkEq("and once there they stay as they are", [doors.length > 5, p.all("#s-doors a").map(a => a.getAttribute("href"))], [true, doors]);
+    checkEq("and once there they stay as they are", [doors.length > 4, p.all("#s-doors a").map(a => a.getAttribute("href"))], [true, doors]);
     const q = await open({}, { read: false, wait: 11000 });
     check("a list that never comes does not keep them for ever", q.shown("s-doors"));
 }

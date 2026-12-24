@@ -62,10 +62,12 @@ for (const name of POLLERS) {
 }
 
 // ── rule 2: every poller goes through _msg, which reports a refusal ──────
+// The status comes through EnergyFeed (3.113.0), whose questions go through _msg.
+const ASKS_FEED = src.includes("const _sigenFeed = EnergyFeed.open({ message: (name, body, how) => _msg(name, body, how) });");
 // (v3.28.0: the refusal check moved INTO _msg, over DashUI.message.)
 for (const name of POLLERS) {
     const body = extractFn(src, name);
-    check(`${name} calls the plugin through _msg`, body.includes("_msg(") && !body.includes("fetch("));
+    check(`${name} calls the plugin through _msg`, (body.includes("_msg(") || (body.includes("_sigenFeed.live(") && ASKS_FEED)) && !body.includes("fetch("));
 }
 
 // ── rule 3: what counts as a refusal, and the in-flight guard ───────────

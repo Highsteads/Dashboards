@@ -34,6 +34,7 @@ if SP not in sys.path:
     sys.path.insert(0, SP)
 load_plugin_module()
 import energy_feed as ef  # noqa: E402
+import savings_model as SM  # noqa: E402
 
 # A made-up house: every block the pages read, and round figures.
 STATUS = {
@@ -104,6 +105,7 @@ def house(tmp_path, monkeypatch):
     p._sigen_available = lambda: True
     p._open_since_path = lambda: str(tmp_path / "open_since.json")
     p._sigen_fetch = sem.fetch
+    p._savings_ask = lambda again: None         # what today is compared with is test_money_today.py's
     p._start_offpath_workers()
 
     def ask(path="status", again=True, **body):
@@ -161,11 +163,27 @@ def test_live_is_the_whole_status_but_for_its_long_tables(house):
     for name, table in (("economics", "periods"), ("economics", "calendar_months"), ("octopus_sessions", "history")):
         del want[name][table]
     del want["economics"]["whole_house"]["series30"]
-    first = r["data"].pop("first_forecast")
+    first, today = r["data"].pop("first_forecast"), r["data"].pop("money_today")
     assert r["data"] == want
     assert r["data"]["economics"]["whole_house"] == {"today": {"electric_standing_gbp": 0.6},
                                                      "yesterday": {"import_kwh": 30.0, "export_kwh": 10.0}}
-    assert first["hours"] == STATUS["hourly_forecast"], "and the one block that is the plugin's own"
+    assert first["hours"] == STATUS["hourly_forecast"], "and the two blocks that are the plugin's own"
+    assert (today["date"], today["state"], today["better"]) == ("2026-06-10", "adding", None)
+
+
+def test_in_the_first_two_minutes_of_a_day_todays_money_is_not_given(house, monkeypatch):
+    """The battery manager's totals are yesterday's until its first reading after midnight."""
+    ask, p, _sem = house
+    p._savings_basis = {**SM.FAILED, "why": "no_prices", "ownStandingP": 60.0}
+    states = []
+    for minute in (0, 1, 2):
+        class Then(datetime):
+            @classmethod
+            def now(cls, tz=None, at=minute):
+                return cls(2026, 6, 10, 0, at)
+        monkeypatch.setattr(ef, "datetime", Then)
+        states.append(ask(part="live")[1]["data"]["money_today"]["state"])
+    assert states == ["adding", "adding", "no_prices"]
 
 
 @pytest.mark.parametrize("money", [None, [], "no", {}, {"whole_house": None}, {"whole_house": []}, {"whole_house": {}},
@@ -473,6 +491,7 @@ def test_an_older_one_without_the_columns_or_the_block_names_them(house):
         status, r = ask(part=part)
         assert status == 200 and r["data"] == {} and r["without"] == [part] and "older version" in r["note"]
     r = ask(part="live")[1]
+    assert r["data"].pop("money_today")["state"] == "adding"
     assert r["data"] == {"battery": {"soc_pct": 50.0}, "economics": None, "first_forecast": None}
 
 

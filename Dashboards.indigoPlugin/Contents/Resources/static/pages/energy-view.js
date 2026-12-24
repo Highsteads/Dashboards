@@ -25,7 +25,7 @@
  *                first, partly        beside them in the plugin's reply: when the records began, and the days read in part
  *                sync                 the inverter's count against Octopus's (history/export-sync)
  *                patterns             how the house uses power through each kind of day (day-patterns)
- *                savings              the Savings page's report, for the share of the last 30 days
+ *                savings              the plugin's savingsReport, for the share of the last 30 days
  *                forecast             weather.json
  *                roomsJson, laundry   as Home has them
  *                available            false where there is no SigenEnergyManager
@@ -588,7 +588,7 @@
     var add = function (key, tone, say, href) { out.push({ key: key, tone: tone, say: say + '.', href: href }); };
     if (vpp.active) {
       var end = T().gridEvent(vpp, src.statusAtMs, nowMs).end;
-      add('grid', 'later', 'Grid event on now: Axle has the battery' + (end > nowMs ? ' until ' + clock(end) : vpp.event_str ? ', ' + W().times(vpp.event_str) : ''), 'battery.html');
+      add('grid', 'later', 'Grid event on now: Axle has the battery' + (end > nowMs ? ' until ' + clock(end) : vpp.event_str ? ', ' + W().times(vpp.event_str) : ''), 'sessions.html');
     }
     C().savingSessions(oct, nowMs).filter(function (s) { return s.canJoin; }).forEach(function (s) {
       var pays = s.pence > 0 ? ', ' + (s.pence >= 1 ? s.pence.toFixed(0) : s.pence.toFixed(1)) + 'p a kWh extra' : '';
@@ -673,7 +673,7 @@
     return H().coming(src, nowMs).map(function (x) {
       var c = {}, k;
       for (k in x) c[k] = x[k];
-      c.href = src.guest ? '' : /^A grid event/.test(x.say) ? 'battery.html' : x.kind === 'sun' && !hasSun(src) ? '' : LEADS[x.kind] == null ? x.href : LEADS[x.kind];
+      c.href = src.guest ? '' : x.kind === 'sun' && !hasSun(src) ? '' : LEADS[x.kind] == null ? x.href : LEADS[x.kind];
       return c;
     });
   }
@@ -683,31 +683,33 @@
   /* As HomeView.money, and beside it
        bought, sold  {kwh, gbp}
        trade     "Bought 20.0 kWh for £3.00 and sold 5.0 kWh for £1.50."
-       battery   the battery's gain or loss in one sentence
-       small     what a kWh cost on average, and the standing charge
+       battery   what the battery holds more or less than at midnight, in one sentence
+       small     what a kWh cost on average, and where the standing charge is
        partial   said when the count began after midnight */
   function money(src, nowMs) {
     var m = H().money(src.status, nowMs, opts(src)), st = live(src, nowMs), econ = st && st.economics && st.economics.today;
     if (!m || src.guest) return null;
     m.bought = m.sold = null; m.trade = m.battery = m.small = m.partial = '';
     // HomeView does not know why an ask failed. The head and the other cards do, and an answer that is still to come is no failure.
-    if (!st) m.line = m.why = !src.status && !src.statusErr ? '' : readings(src, nowMs).why || causeSentence(src.statusErr, src, nowMs);
-    if (!econ) return m;
+    if (!st) m.why = !src.status && !src.statusErr ? '' : readings(src, nowMs).why || causeSentence(src.statusErr, src, nowMs);
+    // While the plugin says that the day has only begun, the manager's totals may still be yesterday's.
+    if (!econ || (m.state === 'adding' && root.DashUI.serverNow(src.statusAtMs || nowMs).min < 5)) return m;
     var sum = st.today_summary || {}, a = { kwh: num(sum.import_kwh), gbp: num(econ.import_cost_gbp) }, b = { kwh: num(sum.export_kwh), gbp: num(econ.export_revenue_gbp) };
     m.bought = a; m.sold = b;
     var told = function (x) { return x.kwh == null || x.gbp == null ? null : x.kwh < 0.05 && Math.abs(x.gbp) < 0.005 ? '' : one(x.kwh) + ' kWh for ' + cash(x.gbp); };
     var got = told(a), gave = told(b);
     if (got != null && gave != null) m.trade = got && gave ? 'Bought ' + got + ' and sold ' + gave + '.' : got ? 'Bought ' + got + ', and sold nothing.'
       : gave ? 'Bought nothing, and sold ' + gave + '.' : 'Nothing has been bought or sold today.';
-    m.battery = !readings(src, nowMs).battery ? '' : C().batteryPart(econ).words.replace(/\u00a30\.(\d\d)/, function (all, p) { return Number(p) + 'p'; });
-    var whole = (st.economics.whole_house || {}).today || {}, standing = num(whole.electric_standing_gbp), rates = C().dayAverages(econ);
-    m.small = sentences([rates ? rates + '.' : '', standing > 0 ? 'The standing charge, ' + cash(standing) + ' a day, comes on top.' : '']);
+    var today = st.money_today || {}, kwh = num(today.heldKwh), standing = num(today.standing), rates = C().dayAverages(econ);
+    m.battery = !readings(src, nowMs).battery ? '' : m.held && kwh != null && Math.abs(kwh) >= 0.05
+      ? m.held.replace(/\.$/, '') + ': ' + one(Math.abs(kwh)) + ' kWh ' + (today.held > 0 ? 'more' : 'less') + ' than at midnight.' : m.held;
+    m.small = sentences([rates ? rates + '.' : '', standing > 0 ? 'The standing charge, ' + cash(standing / 100) + ' a day, is in ' + (m.standardText ? 'both.' : 'the cost.') : '']);
     if (sum.partial) m.partial = 'The count began after midnight, so this is part of the day.';
     return m;
   }
 
   /* ── how much of the house's use was its own sun (F-029) ───────────── */
-  /* The meaning is Savings': the sun that went straight to the house, and what
+  /* The meaning is Money's: the sun that went straight to the house, and what
      came out of the battery that the sun had put there. The battery is a pool
      of sun and bought power, and what leaves it has the mix that it holds, as
      savings_model._day_from_slots counts it. (That also takes the inverter's own
@@ -1205,10 +1207,10 @@
       var m = /^(.*?\d[ap]m): (?:power cut, )?(.*)$/.exec(line), tail = m && m[2].replace(/^length not recorded$/, 'how long is not known').replace(', length not recorded', ', how long after is not known');
       return m ? { when: m[1].replace(':00', '').replace('12am', 'midnight').replace('12pm', 'noon'), say: cap(tail), tone: tail === 'still off' ? 'bad' : '' } : { when: '', say: line, tone: '' };
     });
-    var said = [], state = String(vpp.state || 'idle'), failing = vpp.api_status && vpp.api_status !== 'OK';
-    if (failing) said.push('The feed of grid events is failing, so one could come without a word here.');
-    else if (vpp.active) said.push('A grid event is on' + (vpp.event_str ? ', ' + W().times(vpp.event_str) : '') + '.');
+    var said = [], state = String(vpp.state || 'idle'), unread = vpp.api_status && vpp.api_status !== 'OK';
+    if (vpp.active) said.push('A grid event is on' + (vpp.event_str ? ', ' + W().times(vpp.event_str) : '') + '.');
     else if (state !== 'idle') said.push('A grid event is ' + (state === 'pre_charging' ? 'about to start' : state.toLowerCase().replace(/_/g, ' ')) + (vpp.event_str ? ', ' + W().times(vpp.event_str) : '') + '.');
+    if (unread) said.push(W().FEED_UNREAD);
     if (storm.level && storm.level !== 'none') said.push('Storm watch, ' + storm.level + ': more is kept in the battery until morning.');
     out.events = !r.st ? 'Whether a grid event or a storm is coming is not known at the moment.' : said.length ? said.join(' ') : st.vpp && st.storm ? 'No grid event is planned and no storm is watched.' : st.storm ? 'No storm is watched.' : '';
     var lasts = backup(src, nowMs);
@@ -1436,7 +1438,7 @@
     return 'One reading covers the time from ' + (a.slice(0, 10) === b.slice(0, 10) ? W().clock(a.slice(11, 16)) : stamp(a, ymd)) + ' to ' + stamp(b, ymd) + ', so what was used then is spread evenly over it.';
   }
   /* One choice of time for the whole page: 24, 48 or 168 hours from the half
-     hours, and 720 from the days on record. src.savings is the Savings page's
+     hours, and 720 from the days on record. src.savings is the plugin's
      report, for the share of the 30 days: the same figure as there. `wide`:
      minutes to a bar, 60 and 180 on a phone for 48 hours and for 7 days.
        {state, say, line, gaps, from, to, total, balance, x, bars, own}
@@ -1674,15 +1676,20 @@
     });
     return !any ? '' : !top ? 'None is answering' : top.w >= 10 ? top.name + ' takes the most, ' + C().fmtKw(top.w) : 'None takes more than 10 W now';
   }
-  /* What the door to Octopus sessions says, or null where nothing has ever come
-     from Octopus. The page's own words are its own (sessions-view.js); what needs
+  /* What the door to Paid on top says, or null where nothing has ever come from
+     Octopus or from Axle. The page's own words are its own (sessions-view.js); what needs
      a person is said here as notices() says it. */
-  function octopus(oct, st, nowMs) {
+  function paidOnTop(oct, st, nowMs) {
     var sum = C().octopusSummary(oct), ahead = C().savingSessions(oct || null, nowMs, 8 * DAY), n = sum.hoursLeft, late = st ? owedLate(oct) : 0;
-    if (!oct || (n == null && sum.points == null && !ahead.length && !(oct.history || []).length)) return null;
+    if (!C().paidFrom(oct).octopus) return atAxle(st);
     if (st && ahead.some(function (x) { return x.canJoin; })) return { say: 'A Saving Session is not joined', tone: 'later' };
     return late ? { say: C().penceWords(late) + ' still owed', tone: 'later' }
       : { say: n > 0 ? n + (n === 1 ? ' free hour' : ' free hours') + ' left to book' : sum.points != null ? Math.round(sum.points).toLocaleString('en-GB') + ' OctoPoints' : ahead.length ? 'What is booked, and what it paid' : 'Nothing is booked', tone: '' };
+  }
+  /* A house with Axle and nothing from Octopus: what stands there for it. */
+  function atAxle(st) {
+    var vpp = (st || {}).vpp || {}, there = num((vpp.earnings || {}).available_gbp);
+    return there != null ? { say: T().pounds(there) + ' at Axle', tone: '' } : C().paidFrom(null, vpp).axle ? { say: 'Grid events, and what they paid', tone: '' } : null;
   }
   /* A door for each page: its name, and one live figure or word that stands
      nowhere else on Now (what is coming, the level and the powers do). What
@@ -1696,6 +1703,8 @@
     if (sem && r.battery) {
       var up = dawn(src, nowMs), c = charge(src, nowMs) || { state: 'unknown' }, b = battery(src, nowMs), soh = fact(b.health, 'soh').replace(/^\d+%, /, ''), temp = fact(b.health, 'temp').split(',')[0];
       add('plan', 'Battery plan', 'plan.html', isOff(src, nowMs) ? 'It counts on the mains' : waitsFor(src, nowMs).charge ? 'It waits' : (up && up.short) || (c.state !== 'unknown' ? c.short : unplanned(src) ? 'What the battery is doing, and why' : 'What the battery will do next, and why'), up && up.short ? up.tone : '');
+      var volts = b.mains.filter(function (x) { return x.key === 'volts' && x.tone; })[0];      // near its limit, which is no fault of the battery's and has no other place here
+      if (volts && !b.tone) b = { say: 'The mains is at ' + volts.text.replace(/ V/g, '\u00a0V') + '.', tone: volts.tone, health: [] };
       add('battery', 'Battery health', 'battery.html', b.tone ? b.say.split('. ')[0].replace(/\.$/, '') : cap([soh, temp].filter(Boolean).join(', ')) || 'The battery, the inverter and the mains', b.tone);
     }
     if (sem && (hasSun(src) || !src.status)) {
@@ -1709,14 +1718,12 @@
     var car = charger(src, nowMs);
     if (car && !car.card) add('charger', 'Car charger', 'charger.html', car.say.replace(/\.$/, ''), car.tone);
     if (sem) {
-      var oct = (st && st.octopus_sessions) || (src.status || {}).octopus_sessions, told = octopus(oct, st, nowMs), most = busiest(src, nowMs);
-      if (told) add('sessions', 'Octopus sessions', 'sessions.html', told.say, told.tone);
+      var oct = (st && st.octopus_sessions) || (src.status || {}).octopus_sessions, told = paidOnTop(oct, st, nowMs), most = busiest(src, nowMs);
+      if (told) add('sessions', 'Paid on top', 'sessions.html', told.say, told.tone);
       add('flow', 'Power flow', 'flow.html', most ? 'The house used most around ' + most : 'Where the power is going, live');
     }
     var plug = hungriest(src, nowMs);
     if (plug) add('plugs', 'Plugs', 'plugs.html', plug);
-    var gq = (st || {}).grid_quality || {}, v = C().gridVoltageState(gq.voltage_v, gq.statutory_max_v, gq.statutory_min_v), off = isOff(src, nowMs);
-    add('mains', 'Mains', 'mains.html', off ? 'Off' : v ? Math.round(v.volts) + ' V, ' + v.note : 'Every 240 V meter', off ? 'bad' : v && v.tone === 'warn' ? 'later' : v && v.tone === 'bad' ? 'bad' : '');
     return out;
   }
 

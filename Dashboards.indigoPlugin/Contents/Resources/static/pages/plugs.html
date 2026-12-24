@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <meta name="indigo-page-name" content="Plugs">
     <meta name="indigo-page-icon" content="powerplug">
-    <meta name="indigo-page-description" content="What each plug costs a day">
+    <meta name="indigo-page-description" content="What each plug uses and costs, and how far to trust its meter">
 
     <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -22,316 +22,281 @@
     <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
     <title>Plugs · Dashboards</title>
     <link rel="stylesheet" href="dashboards-theme.css">
-<link rel="stylesheet" href="dashboards-blocks.css">
-<style>
-* { margin: 0; padding: 0; box-sizing: border-box; }
-body { font-family: var(--font-ui); background: var(--page); color: var(--text); min-height: 100vh; }
-.chart-box { position: relative; height: 220px; }
+    <link rel="stylesheet" href="dashboards-blocks.css">
+    <style>
+        body { margin: 0; text-wrap: pretty; }
+        /* What stays in sight stops under the strip that says the page is out of date. */
+        body { --p-top: env(safe-area-inset-top, 0px); }
+        body:has(.dn-stale:not(:empty)) { --p-top: calc(env(safe-area-inset-top, 0px) + var(--t-small) * 1.385 + 17px); }
 
-/* ── one line for each plug, and four spans of time. The heads of the four
-   columns are also what the list is put in order by ── */
-.list-head, .plug-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, 88px); align-items: center; }
-.list-head { margin-bottom: 10px; }
-body .card > .list-head h2 { margin: 0; }
-body .by-span { display: grid; grid-column: 2 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; padding: 2px 0; }
-body .list-head .by-span button { padding: 0; }
-.plug-row {
-    position: relative; isolation: isolate; width: 100%; padding: 10px 0; border: 0; border-top: 1px solid var(--line);
-    background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer;
-}
-/* The chosen one, on the pale blue every chosen line has. */
-.plug-row[aria-pressed=true]::before {
-    content: ''; position: absolute; inset: -1px -10px; z-index: -1; background: var(--tint); border-radius: var(--r-control);
-}
-.plug-name { font-size: var(--t-body); font-weight: 600; overflow-wrap: anywhere; }
-.plug-sub { margin-top: 2px; padding-right: 16px; color: var(--text-2); font-size: var(--t-small); line-height: 1.4; text-wrap: pretty; }
-.plug-sub.warn { color: var(--warn); }
-.bad { color: var(--bad); }
-.cell { text-align: center; font-variant-numeric: tabular-nums; }
-.cell-val { font-size: var(--t-body); }
-.cell-sub { color: var(--text-2); font-size: var(--t-caption); }
-.cell.sorted .cell-val { font-weight: 600; }
-@media (max-width: 699px) {
-    /* A phone has no room for a name beside four columns: the name takes its own line. */
-    .list-head, .plug-row { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 8px; }
-    .list-head h2, .plug-row > :first-child, body .by-span { grid-column: 1 / -1; }
-    .plug-row { align-items: start; }
-}
-@media (max-width: 360px) { body .list-head .by-span button { font-size: var(--t-small); } }
-</style>
-<link rel="stylesheet" href="energy-pages.css">
-<link rel="stylesheet" href="dashboards-chrome.css">
-<link rel="stylesheet" href="dashboards-bridge.css">
+        /* the table: its headings stay in sight, so no box round it may scroll or hide what is over its edge */
+        .p-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+        .p-table :is(th, td) { padding: 10px 0 10px 16px; border-top: 1px solid var(--line); font-weight: 400; text-align: right; vertical-align: top; white-space: nowrap; }
+        .p-table :is(th, td):first-child { padding-left: 20px; text-align: left; white-space: normal; }
+                .p-table tbody :is(th, td) > span, .p-table tbody .d-s { display: block; }
+        .p-table thead th { position: sticky; top: var(--p-top); z-index: 1; border-top: 0; border-bottom: 1px solid var(--line); padding-top: 8px; padding-bottom: 8px;
+            background: linear-gradient(var(--card), var(--card)), var(--page); color: var(--text-2); font-size: var(--t-small); vertical-align: middle; }
+        .p-table thead th:first-child { border-top-left-radius: var(--r-card); }
+        .p-table thead th:last-child { border-top-right-radius: var(--r-card); }
+        .p-table tbody tr:first-child > * { border-top: 0; }
+        .p-table thead button { min-height: 28px; padding: 0 10px; margin-right: -10px; border-radius: var(--r-control); }
+        @media (pointer: coarse) { .p-table thead button { min-height: 44px; } .p-volts a { padding: 12px 0; margin: -9px 0; } }
+        .p-table thead [aria-sort] { z-index: 2; }                   /* its button reaches over the edge of the next */
+        .p-table thead [aria-sort] button { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+        .p-table tr[data-go] { cursor: pointer; }
+        @media (hover: hover) { .p-table tr[data-go]:hover > * { background: var(--inset); } }
+        /* a name opens a page, and a heading sorts: the marks of each */
+        .p-table :is(th, td):last-child { padding-right: 40px; }
+        .p-table tbody td:last-child { position: relative; }
+        .p-table td > .dsh-icon { position: absolute; top: 13px; right: 14px; width: 16px; height: 16px; color: var(--text-2); }
+        .p-table thead button .dsh-icon { width: 12px; height: 12px; margin-right: 3px; vertical-align: -1px; transform: rotate(90deg); }
+        .p-table .p-all > *, .p-phone .p-all :is(.d-b, .d-end) { font-weight: 600; }
+        .p-table .p-all .d-s { font-weight: 400; }
+        .p-table .d-skel, .p-phone .d-skel { width: 3.5em; margin-left: auto; }
+
+        /* on a phone one figure a row, and which one stays in sight while the list is */
+        .p-pick { position: sticky; top: var(--p-top); z-index: 2; display: flex; flex-wrap: wrap; background: linear-gradient(var(--inset), var(--inset)), var(--page); }
+        .p-pick button { flex: 1 1 auto; min-height: 44px; padding: 0 4px; text-align: center; white-space: nowrap; }
+        .p-phone .d-row { min-height: 64px; }
+        .p-phone li + li > .d-row { border-top: 1px solid var(--line); border-radius: 0; }
+        .p-phone .d-end { white-space: nowrap; }
+        .p-phone .p-all .d-s { font-weight: 400; }
+        .p-phone .d-row > .dsh-icon { width: 16px; height: 16px; color: var(--text-2); margin-left: -4px; }
+        /* text twice the size: the figure under the name, not beside it */
+        .p-phone { container-type: inline-size; }
+        @container (max-width: 16em) { .p-phone .d-row { flex-wrap: wrap; } .p-phone .d-txt { flex: 1 0 100%; } .p-phone .d-end { flex: 1; text-align: left; } }
+        .p-phone .p-none { width: 16px; flex: none; margin-left: -4px; }
+
+        .p-late { color: var(--warn); }
+        .p-more { border-top: 1px solid var(--line); padding: 12px 20px; }
+        .p-says { margin-bottom: 6px; }
+        .p-quiet { margin-top: 8px; }
+        .p-quiet a, .p-fold a { color: var(--accent-text); text-decoration: underline; }
+        .p-fold { padding-top: 0; }
+        .p-fold p + p { margin-top: 8px; }
+        #folds { gap: 12px; }
+        .p-volts { list-style: none; margin: 12px 0 0; padding: 0; }
+        .p-volts li { display: grid; grid-template-columns: minmax(0, 1fr) auto 9.5em; gap: 0 14px; align-items: baseline; padding: 9px 0; border-top: 1px solid var(--line); }
+        .p-volts li > :not(:first-child) { text-align: right; }
+        .p-volts a { color: inherit; text-decoration: none; }
+        .p-volts .p-late { grid-column: 2 / -1; }
+        .p-volts + .d-btn { margin-top: 12px; }
+        /* the chart and where it goes now: either has the whole row where the other is not there */
+        #parts > [hidden] + .d-col8 { grid-column: 1 / -1; }
+        @media (min-width: 1200px) { #parts { grid-template-areas: "list list" "day now" "folds folds"; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+            #parts > * { grid-column: auto; } #o-list { grid-area: list; } #o-day { grid-area: day; } #o-now { grid-area: now; } #folds { grid-area: folds; }
+            #parts > [hidden] + #o-day { grid-column: 1 / -1; } }
+        @media (max-width: 699px) { .p-more { padding: 12px 16px; } .p-more .d-btn { width: 100%; padding: 8px 14px; text-align: center; } .p-volts li { grid-template-columns: minmax(0, 1fr) auto; } .p-volts li > :nth-child(2) { grid-row: 1; grid-column: 2; } .p-volts li > :nth-child(3) { grid-column: 1 / -1; text-align: left; } }
+    </style>
+    <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
-<body class="dn-narrow">
+<body>
 <nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
 <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-icons.js"></script>
 <script src="dashboards-nav.js"></script>
-<header class="topbar">
-    <div class="hdr-left"></div>
-    <div class="hdr-center">
-        <h1>Plugs</h1>
-        <span class="topbar-status" data-live><span id="ts"></span></span>
-    </div>
-    <div class="hdr-right"></div>
-</header>
-    <div class="container">
-        <div id="content" class="bridge-stack">
-            <div class="card muted">Adding up the plugs…</div>
+<nav data-dn-row></nav>
+    <main class="d-page" id="content">
+        <div class="d-wrap" id="plugs">
+            <div class="d-answer">
+                <div class="d-over d-s">Plugs <span class="d-phone h-live" data-live><span id="ts"></span><span data-dn-live></span></span></div>
+                <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
+                <p id="ans-line">Asking the house</p>
+            </div>
+            <div class="d-grid" id="parts" hidden>
+                <div class="d-col12" id="o-list"></div>
+                <div class="d-col4" id="o-now"></div>
+                <div class="d-col8" id="o-day"></div>
+                <div class="d-col12 d-stack" id="folds"><div id="o-idle"></div><div id="o-off"></div><div id="o-meters"></div><div id="o-how"></div></div>
+            </div>
         </div>
-    </div>
+    </main>
 
     <script src="dashboards-auth.js"></script>
-    <script src="dashboards-ui.js"></script>
     <script src="dashboards-gate.js"></script>
     <script src="dashboard.js"></script>
-    <script src="chart.umd.min.js"></script>
+    <script src="dashboards-ui.js"></script>
+    <script src="dashboards-action.js"></script>
+    <script src="dashboards-controls.js"></script>
     <script src="energy-words.js"></script>
+    <script src="whatson-view.js"></script>
+    <script src="plugs-view.js"></script>
+    <script src="dashboards-charts.js"></script>
     <script>
-    "use strict";
-    /* What each plug costs a day (3.69.0). The server adds it up (plugCosts):
-       every plug that measures its own energy, each day priced at that day's
-       Flux cheap rate, because the house runs from a battery filled then
-       (CliveS, 08-11-2026). The page only lays it out. */
-    const POLL_MS = 5 * 60 * 1000;           // the server keeps its answer 5 minutes
-    const esc = t => DashUI.esc(t);
-    const PERIODS = [["today", "Today"], ["yesterday", "Yesterday"], ["week", "7 days"], ["month", "30 days"]];
-    let data = null;
-    let sortBy = "month";
-    let chosen = null;                        // a plug id, or null for all of them
+    // The page asks and draws. The rows, the sums and the sentences are plugs-view.js.
+    const MIN = 60000, WATTS_MS = 30000, COSTS_MS = 5 * MIN, V = PlugsView;
+    const BY = [["now", "Now", "Now"], ["today", "Today", "Today"], ["yesterday", "Yesterday", "Yest."], ["week", "7 days", "7 days"], ["month", "30 days", "30 days"]];
+    const el = id => document.getElementById(id), esc = s => DashUI.esc(s);
+    let _watts = null, _wattsAt = 0, _wattsErr = null, _costs = null, _costsErr = null, _rooms = null, _whole = null, _wholeErr = null;
+    let _by = (BY.find(b => b[0] === new URLSearchParams(location.search).get("by")) || BY[4])[0], _held = null, _all = false, _allVolts = false;
+    let _auth = null, _liveness = null, _costsPoll = null, _wattsPoll = null, _wholePoll = null;
+    const _open = new Set(location.hash === "#meters" ? ["meters"] : []);
 
-    function money(p) {
-        if (p === null || p === undefined) return "—";
-        if (p === 0) return "0p";
-        if (Number(p.toFixed(1)) < 10) return p.toFixed(1) + "p";
-        if (Math.round(p) < 100) return Math.round(p) + "p";     // 99.6p reads as £1.00, not 100p
-        return "£" + (p / 100).toFixed(2);
-    }
-    // An axis goes in round sums: "£2", and "£1.50" or "50p" where it must.
-    function axisMoney(p) { return p >= 100 && p % 100 === 0 ? "£" + p / 100 : money(p); }
-    function kwh(x) {
-        if (x === null || x === undefined) return "not recorded";
-        if (x === 0) return "nothing used";
-        return (x < 1 ? x.toFixed(2) : x.toFixed(1)) + " kWh";
-    }
-    function dayWords(iso) {
-        const d = new Date(iso + "T12:00:00");
-        return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })
-            + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(d.getFullYear()) : "");
-    }
-
-    if (!IndigoAPI.isConfigured()) {
-        location.href = "index.html";
-    } else {
-        DashUI.poll(load, POLL_MS);
-    }
-
-    // Three missed rounds and the bar says the figures have stopped updating
-    // (3.73.11): they used to stay under "Updated HH:MM" with no day and no mark.
-    const _liveness = DashUI.liveness({ staleAfterMs: 3 * POLL_MS + 30000 });
-    async function load() {
+    /* What they take now is asked for first and every half minute; what they
+       cost after it, because the plugin may have to work that out. */
+    async function askWatts() {
         try {
-            data = await DashUI.message("plugCosts", {}, { pendingMs: 120000 });
-        } catch (e) {
-            if (!data) {
-                document.getElementById("content").innerHTML =
-                    `<section class="card"><h2>Nothing to show yet</h2><p class="muted">${esc(EnergyWords.whySentence(e))}</p></section>`;
-            }
-            return false;                     // keep the last figures, and ask again soon
-        }
-        // Said only when the figures are behind the reading: the frame's own
-        // "Live" line gives the time of a good one.
-        const at = (data.at || Date.now() / 1000) * 1000;
-        document.getElementById("ts").textContent = Date.now() - at < 5 * 60000 ? "" : "Figures as at " + DashUI.asAt(at);
-        _liveness.mark();
-        redraw();
+            _watts = V.meters(await DashUI.message("mainsMeters", { brief: true }));
+            _wattsAt = Date.now(); _wattsErr = null; _auth.ok(); _liveness.mark();
+        } catch (e) { _wattsErr = e; if (e.auth) _auth.fail(e); }
+        draw();
+        if (!_costsPoll) _costsPoll = DashUI.poll(askCosts, COSTS_MS);
+        return !_wattsErr;
+    }
+    async function askCosts() {
+        try {
+            _costs = V.costs(await DashUI.message("plugCosts", { brief: true }, { pendingMs: 2 * MIN }));
+            _costsErr = null;
+        } catch (e) { _costsErr = e; if (e.auth) _auth.fail(e); }
+        draw();
+        return !_costsErr;
+    }
+    // Every meter's volts, and how far each is out: long, so only while its part is open.
+    async function askWhole() {
+        try { _whole = await DashUI.message("mainsMeters", {}); _wholeErr = null; } catch (e) { _wholeErr = e; }
+        draw();
+        return !_wholeErr && !(_whole.offsets && _whole.offsets.building);
+    }
+    async function askRooms() {
+        try {
+            const r = await fetch("rooms.json?t=" + Date.now(), { cache: "no-store", signal: DashUI.giveUp(8000) });
+            if (r.ok) { _rooms = await r.json(); draw(); }
+        } catch (e) { /* the plugin's own room for each plug stands */ }
     }
 
-    function sumCell(label, s) {
-        return `<div class="mtile"><div class="mt-lab">${label}</div><div class="mt-val">${s && s.pence !== null ? money(s.pence) : "—"}</div>
-            <div class="mt-sub">${esc(kwh(s && s.kwh) + missingWords(s))}</div></div>`;
+    function start() {
+        _auth = DashUI.authStrikes();
+        _liveness = DashUI.liveness({ staleAfterMs: 90000 });
+        document.addEventListener("click", pressed);
+        document.addEventListener("toggle", e => {
+            const id = e.target.id;
+            if (!["idle", "off", "meters", "how"].includes(id)) return;
+            if (e.target.open) _open.add(id); else _open.delete(id);
+            if (id === "meters") wantWhole();
+        }, true);
+        window.addEventListener("hashchange", () => { if (location.hash === "#meters") { _open.add("meters"); wantWhole(); draw(); toMeters(); } });
+        let was = phone();
+        new ResizeObserver(() => { if (phone() !== was) { was = !was; draw(); } }).observe(el("plugs"));
+        draw();
+        _wattsPoll = DashUI.poll(askWatts, WATTS_MS);
+        askRooms();
+        if (_open.has("meters")) wantWhole();
+        setInterval(draw, MIN);
     }
-    // Days in the total on which no meter wrote anything at all.
-    function missingWords(s) {
-        const n = (s && s.missing) || 0;
-        if (!n || s.kwh === null || s.kwh === undefined) return "";
-        return ", " + n + (n === 1 ? " day" : " days") + " not recorded";
+    function wantWhole() {
+        if (_open.has("meters") && !_wholePoll) _wholePoll = DashUI.poll(askWhole, COSTS_MS);
+        else if (!_open.has("meters") && _wholePoll) { _wholePoll.stop(); _wholePoll = null; }
     }
-
-    function render() {
-        const content = document.getElementById("content");
-        const plugs = (data && data.plugs) || [];
-        if (!plugs.length) {
-            content.innerHTML = `<section class="card"><h2>No plug that measures its energy was found</h2>
-                <p class="muted">This page lists Shelly plugs (ShellyDirect), Zigbee plugs (Zigbee2MQTT Bridge),
-                ESPHome power monitors and any other switch or dimmer that reports its own energy.</p></section>`;
-            return;
-        }
-        const { used, idle, blank } = splitPlugs(plugs);
-        // By what each cost, and by its energy where that has no price (F-102).
-        const sum = (p, unit) => (p[sortBy] && p[sortBy][unit]) || 0;
-        used.sort((a, b) => sum(b, "pence") - sum(a, "pence") || sum(b, "kwh") - sum(a, "kwh") || a.name.localeCompare(b.name));
-        const t = data.totals || {};
-        const rateNote = data.rate
-            ? `Every plug, switch and dimmer that measures its own energy. Each day is priced at that day's cheap rate, now ${esc(data.rate.words)}, because the battery the house runs from is filled then. Anything drawn from the grid at another time costs more than this.`
-            : "Every plug, switch and dimmer that measures its own energy. No tariff prices are published, so only the energy is shown.";
-        const unpriced = data.unpricedDays
-            ? ` ${data.unpricedDays === 1 ? "One day has" : data.unpricedDays + " days have"} no published rate on record, so ${data.unpricedDays === 1 ? "its" : "their"} energy is not in the money totals.` : "";
-        const row = p => {
-            // A plug that has since been disabled or deleted (3.74.0): its
-            // past days are still counted, under one row that says whose they were.
-            const sub = p.removed
-                ? ((p.names && p.names.length) ? "Disabled or deleted since: " + esc(listWords(p.names)) : "Disabled or deleted since, so nothing new is recorded")
-                : [esc(p.room), !p.answering ? `<span class="bad">not answering</span>` : "", p.countedIn ? "counted in " + esc(p.countedIn) : "",
-                   p.since ? "records from " + esc(p.since) : ""].filter(Boolean).join(" · ");
-            const cells = PERIODS.map(([key, label]) => {
-                const w = cellWords(p, key);
-                return `<div class="cell${key === sortBy ? " sorted" : ""}"><span class="unseen">${label}</span><div class="cell-val">${w.val}</div>
-                    <div class="cell-sub">${esc(w.sub)}</div></div>`;
-            }).join("");
-            return `<button type="button" class="plug-row" data-id="${p.id}" aria-pressed="${chosen === p.id}">
-                <div><div class="plug-name">${esc(p.name)}</div>${sub ? `<div class="plug-sub">${sub}</div>` : ""}${p.meterDisagrees ? `<div class="plug-sub warn">${esc(disagreeWords(p))}</div>` : ""}</div>
-                ${cells}</button>`;
-        };
-        const chosenPlug = chosen !== null ? plugs.find(p => p.id === chosen) : null;
-        if (chosen !== null && !chosenPlug) chosen = null;
-        content.innerHTML = `
-            <section class="card" aria-label="All the plugs together">
-                <h2>${plugs.length === 1 ? "The plug" : "All the plugs together"}</h2>
-                <div class="mtiles">
-                    ${sumCell("Today", t.today)}${sumCell("Yesterday", t.yesterday)}
-                    ${sumCell("Last 7 days", t.week)}${sumCell("Last 30 days", t.month)}
-                </div>
-                <div class="note">${rateNote}${unpriced}</div>
-                ${disagreeNote(plugs) ? `<div class="note">${esc(disagreeNote(plugs))}</div>` : ""}
-            </section>
-            <section class="card" aria-label="Cost each day">
-                <div class="card-head">
-                    <h2>Cost each day, ${chosenPlug ? esc(chosenPlug.name) : "all the plugs"}</h2>
-                    ${chosenPlug ? `<button type="button" class="d-btn" data-all="1">Show all the plugs</button>` : ""}
-                </div>
-                <div class="chart-box"><canvas id="chart" role="img" aria-label="Cost each day over the last 30 days"></canvas></div>
-                <div class="note">Press a plug below to see its own days.</div>
-            </section>
-            <section class="card" aria-label="Each plug">
-                <div class="list-head">
-                    <h2>Each plug, dearest first</h2>
-                    <div class="d-choice by-span" role="group" aria-label="Put them in order by">${PERIODS.map(([key, label]) =>
-                        `<button type="button" data-sort="${key}" aria-pressed="${key === sortBy}">${label}</button>`).join("")}</div>
-                </div>
-                <div class="plugs">${used.map(row).join("")}</div>
-                ${idle.length ? `<div class="note">Used nothing in the last 30 days: ${esc(listWords(idle.map(p => p.name)))}.</div>` : ""}
-                ${blank.length ? `<div class="note">No energy on record for: ${esc(listWords(blank.map(p => p.name)))}.</div>` : ""}
-            </section>`;
-        drawChart(chosenPlug);
+    function pressed(e) {
+        const by = e.target.closest("[data-by]"), row = e.target.closest("[data-go]");
+        if (by) {
+            _by = by.dataset.by; _held = null; _all = false;          // pressed again, Now is put in order again
+            const q = new URLSearchParams(location.search);
+            if (_by === "month") q.delete("by"); else q.set("by", _by);
+            history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
+            draw();
+        } else if (e.target.closest("[data-rest]")) { _all = !_all; draw(); }
+        else if (e.target.closest("[data-volts]")) { _allVolts = !_allVolts; draw(); }
+        else if (row && !e.target.closest("a, button") && !String(window.getSelection ? getSelection() : "")) location.href = row.dataset.go;
     }
 
-    // A press draws the list again, so the keyboard is given its place back.
-    function redraw() { EnergyWords.keepFocus(document.getElementById("content"), render); }
+    // ── drawing ─────────────────────────────────────────────────────────
+    // By the room there is for the reader's own size of text: with large text the table gives way to the phone's rows.
+    const phone = () => el("plugs").clientWidth / (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) < 40;
+    const say = text => esc(text).replace(/(\d) (kWh|kW|W|V|days|hours|minutes)\b/g, "$1\u00a0$2");
+    const line = html => (html ? `<p class="d-s d-dim p-quiet">${html}</p>` : "");
+    const section = (name, body, right) => `<section><header><h2>${name}</h2>${right || ""}</header><div class="d-card d-pad">${body}</div></section>`;
+    function put(id, html) { DashUI.draw(el(id), html); el(id).hidden = !html; }
+    function draw() { if (!document.hidden) DashUI.drawing(() => drawNow(Date.now())); }
 
-    // Three lists, not two (3.73.4): a plug with nothing on record is not a
-    // plug that used nothing, and was listed as one.
-    function splitPlugs(plugs) {
-        const has = p => !!p.month && p.month.kwh !== null && p.month.kwh !== undefined;
-        return { used:  plugs.filter(p => has(p) && p.month.kwh > 0),
-                 // The line for plugs since removed is not a plug that used nothing.
-                 idle:  plugs.filter(p => has(p) && !(p.month.kwh > 0) && !p.removed),
-                 blank: plugs.filter(p => !has(p)) };
+    let _wentTo = false;
+    function drawNow(now) {
+        // Watts that nobody has sent for minutes are not what anything takes now, and a day that is over is not today.
+        const watts = _watts && now - _wattsAt < V.NOW_MS ? _watts : null, costs = V.asOf(_costs, now);
+        const rows = V.rows(costs, watts, now, _rooms), a = V.answer(rows, costs, watts, _costsErr || _wattsErr);
+        if (!a) return;
+        DashUI.draw(el("ans-title"), say(a.say));
+        el("ans-title").className = a.later ? "d-later" : "";
+        DashUI.draw(el("ans-line"), say(a.line));
+        DashUI.steady(el("ans-title").parentNode);
+        el("parts").hidden = !!a.none || !(costs || watts);
+        if (el("parts").hidden) return;
+        drawList(rows, costs, watts, now);
+        const w = V.where(watts);
+        put("o-now", w ? section("Where it goes now", `<p>${say(w.say)}</p>` + (w.part === null ? "" : `<div class="d-split" aria-hidden="true"><i style="width:${w.part.toFixed(1)}%;--k:var(--e-home)"></i><i style="flex:1;--k:var(--trough)"></i></div>`)) : "");
+        drawDays();
+        put("o-idle", foldHtml("idle", V.idle(rows, _costs)));
+        put("o-off", foldHtml("off", V.disabled(_watts)));
+        put("o-meters", metersHtml());
+        put("o-how", foldHtml("how", V.how(_costs, _watts), `<p>What is fed through what is set in <a href="settings.html#fed-by">Settings</a>.</p>`));
+        if (!_wentTo && location.hash === "#meters" && _costs) { _wentTo = true; toMeters(); }
     }
-    // What one cell says. A plug that is not answering has no "today": its
-    // counter is frozen, and "0p, nothing used" was a reading nobody took.
-    function cellWords(p, key) {
-        const s = p[key] || {};
-        if (key === "today" && p.removed) return { val: "—", sub: "" };
-        if (key === "today" && p.answering === false) return { val: "—", sub: "not answering" };
-        return { val: (s.pence !== null && s.pence !== undefined) ? money(s.pence) : "—", sub: kwh(s.kwh) };
-    }
+    function toMeters() { const m = el("meters"); if (m && m.scrollIntoView) m.scrollIntoView({ block: "start" }); }
 
-    // A meter whose count says much more than its own watts add up to. The
-    // server marks it; no figure is changed.
-    function disagreeWords(p) {
-        const m = p.meterDisagrees;
-        if (!m) return "";
-        const n = x => x < 1 ? x.toFixed(2) : x.toFixed(1);
-        return "Its meter and its watts disagree: " + n(m.kwh) + " kWh on the meter, about "
-             + n(m.wattsKwh) + " kWh by its watts, over " + m.days + " days";
+    /* The list. */
+    function drawList(rows, costs, watts, now) {
+        const list = V.list(rows, costs, watts, _by, _held);
+        if (_by === "now" && watts && !_all) _held = list.held;
+        const shown = _all ? list.whole : list.first;
+        const more = list.rest.length ? `<div class="p-more"><button type="button" class="d-btn" data-rest="1" aria-expanded="${_all}">${_all ? "Show fewer" : say(list.more)}</button></div>` : "";
+        const wrong = [V.late(costs, now), _wattsErr && !watts ? "What they take now is not in. " + EnergyWords.whySentence(_wattsErr) : "", V.missing(costs)].filter(Boolean).join(" ");
+        EnergyWords.keepFocus(el("o-list"), () => put("o-list", (phone() ? phoneHtml(list, shown, more, costs) : tableHtml(list, shown, more, costs)) + line(say(wrong))));
     }
-    function disagreeNote(plugs) {
-        const names = plugs.filter(p => p.meterDisagrees && !p.countedIn).map(p => p.name);
-        if (!names.length) return "";
-        return "The totals include " + listWords(names) + ", whose "
-             + (names.length === 1 ? "meter" : "meters") + " and watts disagree.";
+    const skel = () => (_costs || _costsErr ? null : '<span class="d-skel"></span>');
+    // The words under a name. now: with what it takes, where the list does not say it.
+    function under(r, now) {
+        const bits = [r.room, now && !r.silent ? nowText(r) : "", r.countedIn ? "Counted in " + r.countedIn : ""].filter(Boolean).join(", ");
+        const small = (words, tone) => (words ? `<span class="d-s ${tone}">${say(words)}</span>` : "");
+        return (r.note ? small((bits ? bits + (/[.]$/.test(bits) ? " " : ". ") : "") + r.note, r.tone === "bad" ? "d-bad" : r.tone ? "p-late" : "d-dim") : small(bits, "d-dim"))
+            + (r.watts <= -1 ? small("Feeding in", "d-dim") : "") + small(r.warn, "p-late") + small(r.since, "d-dim") + (r.removed ? small(r.names.join(", "), "d-dim") : "");
     }
-
-    function listWords(names) {
-        if (names.length < 2) return names.join("");
-        return names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+    const nowText = r => (r.watts === null ? "" : r.off ? "off now" : V.watts(r.watts) + " now");
+    function tableHtml(list, shown, more, costs) {
+        const order = V.orderWords(_by, costs), head = b => `<th scope="col"${b[0] === _by ? ' aria-sort="descending"' : ""}><button type="button" data-by="${b[0]}">${DashIcons.svg("next", 12)}${b[1]}</button></th>`;
+        // Money, and the kWh small under it; without a price the kWh alone.
+        const cell = (p, k, note, mark) => `<td>${skel() || (list.priced ? `<span>${V.money(p)}</span>${k === null || k === undefined ? "" : `<span class="d-s d-dim">${say(V.kwh(k))}</span>`}` : `<span>${say(V.kwh(k))}</span>`)}${note ? `<span class="d-s d-dim">${esc(note)}</span>` : ""}${mark || ""}</td>`;
+        const four = (o, notes) => o.kwh.map((k, i) => cell(o.pence[i], k, notes && notes[i], i === 3 && o.href ? DashIcons.svg("next", 16) : "")).join("");
+        const row = r => `<tr${r.href ? ` data-go="${r.href}"` : ""}><th scope="row">${r.href ? `<a class="d-b" href="${r.href}">${esc(r.name)}</a>` : `<span class="d-b">${esc(r.name)}</span>`}${under(r)}</th><td>${say(r.removed ? "\u2013" : V.nowWords(r))}</td>${four(r)}</tr>`;
+        return `<div class="d-card"><table class="p-table"><caption class="sr-only">What each plug uses and costs</caption><thead><tr><th scope="col">Name</th>${BY.map(head).join("")}</tr></thead><tbody>`
+            + `<tr class="p-all"><th scope="row"><span class="d-b">All of them</span>${order ? `<span class="d-s d-dim">${order}</span>` : ""}</th><td>${say(V.watts(list.all.watts))}</td>${four(list.all, list.all.notes)}</tr>${shown.map(row).join("")}</tbody></table>${more}</div>`;
     }
-
-    function drawChart(plug) {
-        const canvas = document.getElementById("chart");
-        if (!canvas || !data) return;
-        const days = data.days || [];
-        const series = plug ? plug.days : data.daily;
-        const css = getComputedStyle(document.documentElement);
-        const bar = css.getPropertyValue("--text-2").trim();
-        const muted = bar;
-        const grid = css.getPropertyValue("--line").trim();
-        DashUI.chartRender(canvas, {
-            type: "bar",
-            data: { labels: days, datasets: [{
-                label: "Cost", data: series.map(x => x.pence === null ? null : x.pence),
-                backgroundColor: days.map((_, i) => i === days.length - 1 ? bar + "77" : bar),
-                borderRadius: 3,
-            }] },
-            options: {
-                responsive: true, maintainAspectRatio: false,
-                plugins: {
-                    legend: { display: false },
-                    tooltip: { callbacks: {
-                        title: items => items.length ? dayWords(days[items[0].dataIndex]) + (items[0].dataIndex === days.length - 1 ? " (so far)" : "") : "",
-                        label: item => {
-                            const x = series[item.dataIndex] || {};
-                            return money(x.pence) + ", " + kwh(x.kwh);
-                        },
-                    } },
-                },
-                scales: {
-                    x: { grid: { display: false }, ticks: { color: muted, maxTicksLimit: 8, autoSkip: true, autoSkipPadding: 14, maxRotation: 0,
-                         callback: (_v, i) => EnergyWords.day(days[i]) } },
-                    y: { min: 0, grid: { color: grid }, ticks: { color: muted, maxTicksLimit: 5, callback: v => axisMoney(v) } },
-                },
-            },
-        });
+    function phoneHtml(list, shown, more, costs) {
+        const i = V.SPANS.indexOf(_by), pick = BY.map(b => `<button type="button" data-by="${b[0]}" aria-pressed="${b[0] === _by}"${b[1] === b[2] ? "" : ` aria-label="${b[1]}"`}>${b[2]}</button>`).join("");
+        const end = o => (i < 0 ? `<span class="d-b">${say(o.now)}</span>` : skel() || (list.priced ? `<span class="d-b">${V.money(o.pence[i])}</span>${o.kwh[i] === null ? "" : `<span class="d-s d-dim">${say(V.kwh(o.kwh[i]))}</span>`}` : `<span class="d-b">${say(V.kwh(o.kwh[i]))}</span>`));
+        const row = r => { const inner = `<span class="d-txt"><span class="d-b">${esc(r.name)}</span>${under(r, i >= 0)}</span><span class="d-end">${end({ now: V.nowWords(r), pence: r.pence, kwh: r.kwh })}</span>`;
+            return `<li>${r.href ? `<a class="d-row" href="${r.href}">${inner}${DashIcons.svg("next", 16)}</a>` : `<div class="d-row">${inner}<span class="p-none"></span></div>`}</li>`; };
+        const note = [V.orderWords(_by, costs), i < 0 ? "" : list.all.notes[i], i >= 0 && list.all.watts !== null ? V.watts(list.all.watts) + " now" : ""].filter(Boolean).join(", ");
+        return `<section><div class="d-choice p-pick" role="group" aria-label="Which figure">${pick}</div><div class="d-card p-phone"><ul class="d-list"><li><div class="d-row p-all"><span class="d-txt"><span class="d-b">All of them</span>${note ? `<span class="d-s d-dim">${say(note)}</span>` : ""}</span>`
+            + `<span class="d-end">${end({ now: V.watts(list.all.watts), pence: list.all.pence, kwh: list.all.kwh })}</span><span class="p-none"></span></div></li>${shown.map(row).join("")}</ul>${more}</div></section>`;
     }
 
-    document.getElementById("content").addEventListener("click", ev => {
-        const sort = ev.target.closest("[data-sort]");
-        if (sort) { sortBy = sort.dataset.sort; redraw(); return; }
-        if (ev.target.closest("[data-all]")) {
-            const was = chosen;
-            chosen = null;
-            redraw();
-            const row = document.querySelector(`.plug-row[data-id="${was}"]`);      // its own button has gone
-            if (row) row.focus({ preventScroll: true });
-            return;
-        }
-        const plug = ev.target.closest(".plug-row");
-        if (plug) {
-            const id = Number(plug.dataset.id);
-            chosen = chosen === id ? null : id;
-            redraw();
-            const still = matchMedia("(prefers-reduced-motion: reduce)").matches;    // no glide for whoever asked for none (F-208)
-            document.getElementById("chart").scrollIntoView({ behavior: still ? "auto" : "smooth", block: "center" });
-        }
-    });
+    /* Each day. */
+    function drawDays() {
+        const d = _costs && _costs.recorded ? V.daily(_costs.days, _costs.daily, _costs.plugs.length === 1 ? "The plug" : "The plugs") : null;
+        put("o-day", d ? section("Each day", `<p id="say-days" class="p-says">${say(d.say)}</p>${d.data ? '<div id="ch-days"></div>' : ""}${line(say(d.note || ""))}`) : "");
+        if (d && d.data) DashChart.show(el("ch-days"), { id: "days", name: "Each day", saysAt: "say-days", height: 220, x: { days: d.days }, y: { unit: d.unit, dp: 1 },
+            marks: [{ kind: "bars", colour: "--e-home", data: d.data }] });
+    }
+
+    /* The closed parts. */
+    const fold = (id, title, right, body) => `<details class="d-card d-fold" id="${id}"${_open.has(id) ? " open" : ""}><summary class="d-pad">${esc(title)}${right ? `<span class="d-s d-count">${say(right)}</span>` : ""}${DashIcons.svg("next", 16)}</summary><div class="d-pad p-fold">${body}</div></details>`;
+    const foldHtml = (id, f, after) => (f ? fold(id, f.title, f.count && f.count.replace(" ", "\u00a0"), f.says.map(t => `<p>${say(t)}</p>`).join("") + (after || "")) : "");
+    function metersHtml() {
+        if (!_watts || !_watts.list.length) return "";
+        const v = V.volts(_whole);
+        if (!v) return fold("meters", "Check the meters", "", `<p>${_wholeErr ? esc(EnergyWords.whySentence(_wholeErr)) : "Asking the house"}</p>`);
+        const shown = _allVolts ? v.rows : v.rows.slice(0, v.first), rest = v.rows.length - v.first;
+        const row = r => `<li><a class="d-b" href="meter.html?id=${r.id}">${esc(r.name)}</a>${r.bad ? `<span class="p-late">${say(r.words)}</span>` : `<span>${say(r.volts)}</span><span class="d-dim">${say(r.words)}</span>`}</li>`;
+        return fold("meters", "Check the meters", v.head, v.says.map(t => `<p>${say(t)}</p>`).join("") + (shown.length ? `<ul class="p-volts">${shown.map(row).join("")}</ul>` : "")
+            + (rest > 0 ? `<button type="button" class="d-btn" data-volts="1" aria-expanded="${_allVolts}">${_allVolts ? "Show fewer" : "Show the other " + rest}</button>` : ""));
+    }
+
+    // A guest's device has no key: this page is not offered to it.
+    if (!(window.INDIGO_CONFIG || {}).apiKey) location.href = "index.html";
+    else start();
     </script>
-
-
-<script src="a11y.js"></script>
-
-<script src="standalone-nav.js"></script>
-<i id="whole" hidden></i>
+    <script src="a11y.js"></script>
+    <script src="standalone-nav.js"></script>
+    <i id="whole" hidden></i>
 </body>
 </html>

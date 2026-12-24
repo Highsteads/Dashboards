@@ -99,6 +99,8 @@ delete win._camOwnLoginHosts;
 eq("an older plugin that reports no own logins still works",
    ctx.cameraLoginWithheld([{ host: "192.0.2.50" }]), ["192.0.2.50"]);
 
+check("the address in the help breaks where the line ends, and pushes nothing off a phone when the words are twice the size (eyes 11)",
+      /\ncode\{overflow-wrap:anywhere\}/.test(fs.readFileSync(path.join(path.dirname(PAGE), "dashboards-blocks.css"), "utf8")));
 check("Stream is greyed out for other or a typed address",
       /\.c-stream"\)\.disabled = vendor === "other" \|\| !!box\.value\.trim\(\)/.test(src));
 

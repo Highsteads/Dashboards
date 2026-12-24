@@ -56,7 +56,7 @@ subscription and nothing else.
 | Have Claude Code do all the setting up for you, with no coding | [Start with nothing but Claude](no-coding-needed.md) |
 | Install the plugin, pair a browser and see your first rooms | [Getting started](getting-started.md) |
 | Know what moves, what you can tap, and how alerts and the PIN work | [Using the dashboards](using.md) |
-| Know what every card and tile on each page means — one page of notes for each of the 35 pages | [Every page](pages/index.md) |
+| Know what every card and tile on each page means — one page of notes for each of the 34 pages | [Every page](pages/index.md) |
 | Understand what goes on behind the scenes, in plain words | [How it works](how-it-works.md) |
 | Know what every setting does | [Configuration](configuration.md) |
 | Know what each item in the Plugins menu does | [The plugin menu](plugin-menu.md) |
@@ -90,14 +90,14 @@ stays so until the contact sensors show that the door has really moved.
 **The sun, the battery, the house and the grid.** Dots run between them in the direction the energy is
 going, and turn round when the battery does. The page in the picture had everything on it. Energy now says in a
 sentence what is going on and what comes next, with the day's sun and money, and the battery, the solar panels, the
-history, the car charger and the Octopus sessions have [a page each](pages/energy.md#what-left-energy-in-31120).
+history, the car charger and what is paid on top have [a page each](pages/energy.md#what-left-energy-in-31120).
 
 <img src="screenshots/cost.png" width="860" alt="The Cost page as it was before 3.109.0">
 
 *The picture shows the layout before 3.109.0.*
 
-**What it costs.** Daily electricity and gas, standing
-charges, export earnings and week-on-week comparisons.
+**What it costs.** What was on that page is two pages since 3.113.0: [Money](pages/money.md) says what electricity cost and how
+much better off the house is, and [The whole bill](pages/bill.md) has electricity and gas, standing charges and all.
 
 <img src="screenshots/timeline.png" width="860" alt="The History page, then called Timeline, as it was before 3.109.0">
 

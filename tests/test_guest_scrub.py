@@ -54,6 +54,15 @@ def test_device_list_and_envelope_are_scrubbed_recursively():
     assert _no_secret(_P()._guest_scrub({"objects": [dict(DEVICE)], "count": 1}))
 
 
+def test_the_houses_address_on_the_internet_and_whose_phones_are_here_stay_at_home():
+    """UniFi Health keeps both among its states: the router's public addresses,
+    and a list of the devices on each access point, by name."""
+    held = {"wanIp": "203.0.113.7", "wan1Ip": "203.0.113.7", "wan2Ip": "198.51.100.9",
+            "clientsJson": '[{"name": "A phone"}]', "worstClientsJson": '[{"name": "A phone"}]'}
+    out = _P()._guest_scrub([{"id": 5, "name": "Router", "states": {"score": 91, "clients": 12, **held}, **held}])
+    assert out == [{"id": 5, "name": "Router", "states": {"score": 91, "clients": 12}}]
+
+
 def test_a_reading_that_could_let_somebody_in_is_not_relayed_either():
     """A weather station keeps its passkey among its STATES, and a HomeKit
     bridge its pairing code: both went out to every guest, props or no props.

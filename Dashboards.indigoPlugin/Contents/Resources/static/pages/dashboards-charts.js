@@ -11,6 +11,8 @@
  *                     `hours`: those to be named where there is room, else the
  *                     chart's own choice: a list, 3 for every third of the day,
  *                     or 'bands' for where the bands begin and end, or begin.
+ *                     `head`: what a place is called over its table, where
+ *                     it is not a Day: 'Week from'.
  *              y      { from, to, unit, dp, ticks, say(v) }, only what matters
  *              marks  { kind, name, colour: '--e-solar', data, total }: line
  *                     (dash: true for a plan), area, range, points or bars
@@ -80,7 +82,7 @@
      its top) it is round, and a unit such as kWh is said once, by the top one. */
   function say(y, v, axis) {
     if (y.say && !axis) return y.say(v);
-    const a = Math.abs(v), money = y.unit === POUND, pence = money && a < .995 && (a || !axis), n = pence ? a * 100 : a, unit = pence ? 'p' : money ? '' : y.unit || '';
+    const a = Math.abs(v), money = y.unit === POUND, pence = money && a < .995 && (a || !axis || y.pence), n = pence ? a * 100 : a, unit = pence ? 'p' : money ? '' : y.unit || '';
     const round = y.unit === 'p' || (axis && (pence || !money)), dp = pence ? 0 : money ? ((axis ? a % 1 : a < 100) ? 2 : 0) : y.dp;
     const t = !n ? '0' : round ? String(Number(n.toFixed(axis ? 6 : dp))) : n.toFixed(dp);
     return (v < 0 && Number(t) && !(axis && y.sides) ? '\u2212' : '') + (money && !pence ? POUND : '') + t.replace(/^\d+/, w => w.replace(/\B(?=(\d{3})+$)/g, ',')) +
@@ -252,7 +254,7 @@
       return { ...m, name: m.name || s.name || '', unnamed: !m.name, bar, items, pace: step, ...(bar ? { pieces: [], gaps: [] } : piecesOf(m, items, step, Math.min(due, ax.to))) };
     });
     const stops = stopsOf(marks, ax), known = stops.filter(p => !p.gone), bars = marks.filter(m => m.bar), v = c.view = { W, ax, y, marks, stops, small, s };
-    y.sides = marks.some(m => m.down);
+    y.sides = marks.some(m => m.down) && y.unit !== POUND;     // below the line energy went the other way. Money there is less, and has its minus
 
     /* the least and the most of it, with the bars heaped up */
     const heap = {}, see = a => { if (a !== null) { lo = Math.min(lo, a); hi = Math.max(hi, a); } };
@@ -296,6 +298,7 @@
     let steps = small ? [] : y.ticks || ladder(lo, hi, Math.min(lo < 0 && hi > 0 ? 4 : 3, Math.floor(tall / Math.max(36, fs * 1.9))), y.dp === 0 && y.unit !== '%');
     if (!y.ticks && !small) { if (y.from === undefined) lo = steps[0]; if (y.to === undefined) hi = last(steps); }
     steps = steps.filter(t => t >= lo && t <= hi);
+    y.pence = steps.every(t => Math.abs(t) < .995);             // under 40p and 20p stands 0p, not £0
     const marked = steps.map((t, i) => say(y, t, i === steps.length - 1 ? 2 : 1)), left = small ? 4 : Math.ceil(Math.max(0, ...marked.map(t => wide(t)))) + 8, right = W - 6;
     const X = a => left + (a - ax.from) / (ax.to - ax.from) * (right - left), Y = a => base - (a - lo) / (hi - lo) * tall, mid = e => X((e.at + e.to) / 2);
     Object.assign(v, { X, Y, mid, top, base });
@@ -391,7 +394,7 @@
     const layers = [ground, frame].concat(drawn, over + words, '');
     if (c.svg.children.length !== layers.length) c.svg.innerHTML = '<g></g>'.repeat(layers.length);
     layers.forEach((html, i) => put(c.svg.children[i], html));
-    set(c.svg, { viewBox: `0 0 ${W} ${H}`, height: H });
+    set(c.svg, { viewBox: `0 0 ${W} ${H}`, height: H, style: `--drawn:${H}px` });
     v.widest = marks.map((m, i) => longest(stops.map(p => p.says[i])));
     v.start = Math.max(0, stops.reduce((a, p, i) => (!p.gone && (now.at === null || p.at <= now.at) ? i : a), -1));
     c.top.hidden = small; c.fold.hidden = small || s.table === false;
@@ -467,7 +470,7 @@
     const head = p => (whole ? day(ymd(p), 'd m') : tight ? cap(clock(house(p.at).min)) : p.name), cell = t => (tight ? t.replace(' ' + unit, '') : t);
     const over = (p, i) => (days && (!i || ymd(v.stops[i - 1]) !== ymd(p)) ? `<tr class="d-ch-day">${th('colgroup', cap(dayName(ymd(p))), ` colspan="${n + 1}"`)}</tr>` : '');
     put(c.rows, `<table${tight ? ` class="tight"><caption>In ${esc(unit)}${whole ? '' : ', each row from its time to the next'}.</caption` : ''}><thead><tr>${
-      th('col', v.ax.kind === 'days' || whole ? 'Day' : v.ax.hourly || tight ? 'Time' : 'When')}${v.marks.map(m => th('col', (tight && m.short) || m.name)).join('')}</tr></thead><tbody>${v.stops.map((p, i) => `${over(p, i)}<tr>${th('row', head(p))}${p.gone
+      th('col', (v.s.x || {}).head || (v.ax.kind === 'days' || whole ? 'Day' : v.ax.hourly || tight ? 'Time' : 'When'))}${v.marks.map(m => th('col', (tight && m.short) || m.name)).join('')}</tr></thead><tbody>${v.stops.map((p, i) => `${over(p, i)}<tr>${th('row', head(p))}${p.gone
       ? `<td colspan="${n}">Nothing recorded</td>` : p.says.map(t => `<td>${esc(cell(t))}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
     set(c.rows, { 'aria-label': v.s.name + ', as a table' });
   }

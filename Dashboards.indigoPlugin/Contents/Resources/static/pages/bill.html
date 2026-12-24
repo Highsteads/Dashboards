@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta name="indigo-page-name" content="The whole bill">
+    <meta name="indigo-page-icon" content="sterlingsign.circle">
+    <meta name="indigo-page-description" content="Electricity and gas: what Octopus charges, and what came back">
+
+    <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Dashboards">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
+    <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
+    <link rel="apple-touch-icon" sizes="167x167" href="/public/dashboards/apple-touch-icon-167.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="/public/dashboards/apple-touch-icon-152.png">
+    <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
+    <title>The whole bill · Dashboards</title>
+    <link rel="stylesheet" href="dashboards-theme.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
+    <style>
+        body { margin: 0; text-wrap: pretty; }
+        .b-foot { margin-top: 10px; }
+        .b-foot > p + p { margin-top: 4px; }
+        .b-pad > .d-kv:first-child, .b-say + .d-kv { border-top: 0; }
+        .b-pad .d-kv > span:last-child { white-space: nowrap; }
+        .b-say + .b-box, .b-say + .d-kv, .b-say + .b-chart { margin-top: 10px; }
+        .b-pad > .d-fold:last-child:not([open]) { margin-bottom: -11px; }
+        .b-box { overflow-x: auto; }
+        .b-days td { font-variant-numeric: tabular-nums; }
+        .b-days td:not(:first-child) { white-space: nowrap; }
+        .b-days td small { display: block; font-size: var(--t-caption); color: var(--text-2); }
+        .b-days tbody th { color: var(--text-2); }
+        .b-days .b-sum > * { color: var(--text); font-weight: 600; }
+        #b-month > header { flex-wrap: wrap; }
+        #b-month h2 { flex: none; }
+        .b-in > * + * { margin-top: 10px; }
+        .b-late { color: var(--warn) !important; }
+        .b-late:empty { display: none; }
+        #b-gas summary { justify-content: space-between; }
+        #b-gas details > div { padding-top: 0; }
+        /* one column: the days and the month first, as they are read */
+        @media (max-width: 1099px) {
+            #parts { display: flex; flex-direction: column; align-items: stretch; }
+            #parts > .d-stack { display: contents; }
+            #b-days { order: 1; } #b-month { order: 2; } #b-last { order: 3; } #b-weeks { order: 4; } #b-octopus { order: 5; } #b-gas { order: 6; }
+        }
+        @media (max-width: 699px) { .b-days :is(th, td) { padding-left: 8px; } .b-days th:not(:first-child) { width: 1%; } .b-days td.b-diff { white-space: normal; } }
+        @media (max-width: 350px) { .b-days td small { white-space: normal; } }
+    </style>
+    <link rel="stylesheet" href="dashboards-chrome.css">
+</head>
+<body>
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
+<nav data-dn-row></nav>
+    <main class="d-page" id="content">
+        <div class="d-wrap" id="bill">
+            <div class="d-answer">
+                <div class="d-over d-s">The whole bill <span class="d-phone h-live" data-live><span id="ts"></span><span data-dn-live></span></span></div>
+                <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
+                <p id="ans-line">Asking the house</p>
+                <p id="ans-late" class="b-late"></p>
+            </div>
+            <div class="d-grid" id="parts" hidden>
+                <div class="d-col7 d-stack"><section id="b-days" hidden></section><section id="b-weeks" hidden></section></div>
+                <div class="d-col5 d-stack"><section id="b-month" hidden></section><section id="b-octopus" hidden></section></div>
+                <section class="d-col12" id="b-last" hidden></section>
+                <section class="d-col12" id="b-gas" hidden></section>
+            </div>
+        </div>
+    </main>
+
+    <script src="dashboards-auth.js"></script>
+    <script src="dashboards-gate.js"></script>
+    <script src="dashboard.js"></script>
+    <script src="dashboards-ui.js"></script>
+    <script src="energy-calc.js"></script>
+    <script src="energy-words.js"></script>
+    <script src="energy-feed.js"></script>
+    <script src="plan-view.js"></script>
+    <script src="home-view.js"></script>
+    <script src="energy-view.js"></script>
+    <script src="money-view.js"></script>
+    <script src="bill-view.js"></script>
+    <script src="dashboards-charts.js"></script>
+    <script>
+    // The page asks and draws. The rows and the sentences are bill-view.js,
+    // and the sums are SigenEnergyManager's own.
+    const MIN = 60000, STATUS_MS = 5 * MIN, OLD_MS = 12 * MIN, REPORT_MS = 15 * MIN, BILLS_MS = 60 * MIN;
+    const el = id => document.getElementById(id), esc = s => DashUI.esc(s), NEXT = DashIcons.svg("next", 16);
+    // What has been read, as bill-view.js wants it (its head says what each is).
+    const src = { status: null, statusAtMs: 0, statusErr: null, report: null, reportAt: 0, reportErr: null, bills: null };
+    const _open = {};                       // which folds are open
+    let feed = null, auth = null, _liveness = null;
+
+    function start() {
+        feed = EnergyFeed.open();
+        auth = DashUI.authStrikes();
+        _liveness = DashUI.liveness({ staleAfterMs: OLD_MS });
+        document.addEventListener("toggle", e => {
+            const k = e.target.dataset && e.target.dataset.fold;
+            if (!k || _open[k] === e.target.open) return;
+            _open[k] = e.target.open;
+            draw();                         // what stands in a closed part is drawn when it opens
+        }, true);
+        narrow.addEventListener("change", draw);
+        draw();
+        // The days move only when Octopus settles one, and today's by pence.
+        DashUI.poll(askStatus, STATUS_MS);
+        DashUI.poll(askReport, REPORT_MS, { backAfterMs: REPORT_MS });
+        DashUI.poll(askBills, BILLS_MS, { backAfterMs: BILLS_MS });
+        setInterval(draw, MIN);
+    }
+
+    // ── asking ──────────────────────────────────────────────────────────
+    async function askStatus() {
+        let ok = true;
+        try {
+            const r = await feed.economics({ pendingMs: 60000 });
+            auth.ok(); _liveness.mark();
+            src.status = { economics: r.data }; src.statusAtMs = r.at; src.statusErr = null;
+        } catch (e) {
+            if (e.auth) auth.fail(e);
+            src.statusErr = e; ok = false;
+        }
+        draw();
+        return ok;
+    }
+    // The two weeks, and what this month's electricity came to, so that the rest of its bill is the gas.
+    async function askReport() {
+        try {
+            const r = await DashUI.message("savingsReport", {}, { pendingMs: 180000 });
+            if (!r || !r.ok) return false;
+            src.report = r; src.reportAt = Math.min(Date.now(), r.at * 1000 || Date.now());
+        } catch (e) { return false; }       // those two parts are left out, and it is asked for again
+        draw();
+        return true;
+    }
+    // A SigenEnergyManager from before 5.156.0 has none to send, and the card is left out.
+    async function askBills() {
+        try { src.bills = (await feed.get("bills", {}, { pendingMs: 15000 })).data; draw(); } catch (e) { /* asked again in an hour */ }
+    }
+
+    // ── drawing ─────────────────────────────────────────────────────────
+    const narrow = matchMedia("(max-width: 699px)"), phone = () => narrow.matches;
+    // A figure stays on one line with its unit, and *this* is bold.
+    const say = text => esc(MoneyView.tools.prose(text)).replace(/(\d) (kWh|days)\b/g, "$1\u00a0$2").replace(/\*([^*]+)\*/g, '<b class="d-b">$1</b>');
+    const section = (name, body, right) => `<header><h2>${esc(name)}</h2>${right || ""}</header><div class="d-card d-pad b-pad">${body}</div>`;
+    const quiet = lines => { const l = [].concat(lines).filter(Boolean); return l.length ? `<div class="d-s d-dim b-foot">${l.map(t => `<p>${say(t)}</p>`).join("")}</div>` : ""; };
+    const first = text => (text ? `<p class="b-say">${say(text)}</p>` : "");
+    const cell = c => (typeof c === "string" ? esc(c) : esc(c.text) + [c.under, c.as].filter(Boolean).map(t => `<small>${esc(t)}</small>`).join(""));
+    // Figures in columns, a row for each charge, and the sums in bold. They stay columns on the narrowest
+    // phone, and are not stacked as other tables are: a figure here means nothing without its day.
+    const table = (name, heads, rows) => `<div class="b-box" tabindex="0" role="region" aria-label="${esc(name)}"><table class="d-rows b-days" aria-label="${esc(name)}"><thead><tr>${heads.map(h => `<th scope="col">${h ? esc(h) : '<span class="sr-only">Charge</span>'}</th>`).join("")}</tr></thead><tbody>${
+        rows.map(r => `<tr${r.sum ? ' class="b-sum"' : ""}><th scope="row">${say(r.name)}</th>${r.cells.map(c => `<td${/ (more|less|same)( to you)?$/.test(c) ? ' class="b-diff"' : ""}>${cell(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    const fold = (id, name, body) => `<details class="d-fold d-ch-fold" data-fold="${id}"${_open[id] ? " open" : ""}><summary>${esc(name)}${NEXT}</summary>${_open[id] ? body() : ""}</details>`;
+    function put(id, html) { el(id).hidden = !html; DashUI.draw(el(id), html || ""); }
+    function draw() { if (!document.hidden) DashUI.drawing(() => drawNow(Date.now())); }
+    // A card that cannot be drawn says so in its own place, and takes no other with it.
+    function part(id, fn, now) {
+        try { put(id, fn(now)); }
+        catch (e) { console.error(id, e); put(id, `<div class="d-card d-pad d-s d-dim">This part of the page could not be drawn.</div>`); }
+    }
+
+    function drawNow(now) {
+        const h = BillView.head(src, now);
+        DashUI.draw(el("ans-title"), h.state === "waiting" ? '<span class="d-skel h-skel-title"></span>' : say(h.title));
+        el("ans-title").className = h.state === "failed" ? "d-later" : "";
+        DashUI.draw(el("ans-line"), say(h.state === "waiting" ? h.title : h.line));
+        DashUI.draw(el("ans-late"), esc(h.late));
+        if (h.state !== "waiting") DashUI.steady(el("ans-title").parentNode);
+        part("b-days", days, now);
+        part("b-month", month, now);
+        part("b-last", last, now);
+        chart(now);
+        part("b-weeks", weeks, now);
+        part("b-octopus", octopus, now);
+        part("b-gas", gas, now);
+        el("parts").hidden = [...document.querySelectorAll("#parts section")].every(c => c.hidden);
+    }
+    function days(now) {
+        const d = BillView.days(src, now);
+        return d && section("Day by day", table("Day by day", d.heads, d.rows) + quiet(d.foot));
+    }
+    function month(now) {
+        const m = BillView.month(src, now);
+        return m && section(m.title, first(m.say) + m.rows.map(r => `<div class="d-kv${r.sum ? " d-sum" : ""}"><span>${esc(r.name)}</span><span>${esc(r.text)}</span></div>`).join("") + quiet(m.foot), `<span class="d-s d-dim">${esc(m.short)}</span>`);
+    }
+    function last(now) {
+        const l = BillView.last30(src, now);
+        return l && section(l.name, `<p id="say-last" class="b-say">${say(l.say)}</p><div id="ch-last" class="b-chart"></div>${quiet(l.note)}`);
+    }
+    function chart(now) {
+        const l = el("ch-last") && BillView.last30(src, now);
+        if (l) DashChart.show(el("ch-last"), { id: "last", name: "Each day's bill, and what came off it", saysAt: "say-last", height: phone() ? 220 : 240, stack: true, x: { days: l.days }, y: { unit: "\u00a3" },
+            marks: [{ kind: "bars", name: "The bill", colour: "--text-2", data: l.bill }].concat(l.sold ? [{ kind: "bars", name: "Sold", colour: "--e-sell", down: true, data: l.sold }] : [],
+                l.free ? [{ kind: "bars", name: "Free hours", colour: "--e-battery", down: true, data: l.free }] : []) });
+    }
+    function weeks(now) {
+        const w = BillView.weeks(src, now);
+        return w && section("Electricity, week by week", first(w.say) + table("Electricity, week by week", w.heads, w.rows) + quiet(w.foot));
+    }
+    function octopus(now) {
+        const o = BillView.octopus(src, now);
+        return o && section("What Octopus billed", first(o.say) + (o.rows.length ? table("What Octopus billed", o.heads, o.rows) : "") + quiet(o.foot)
+            + (o.earlier ? fold("earlier", "Earlier bills", () => table("Earlier bills", o.earlier.heads, o.earlier.rows.map(r => ({ name: r[0], cells: r.slice(1) })))) : ""));
+    }
+    function gas() {
+        const g = BillView.gasNote(src);
+        return g && `<details class="d-card d-fold" data-fold="gas"${_open.gas ? " open" : ""}><summary class="d-pad">How sure is the gas?${NEXT}</summary><div class="d-pad b-in">${g.lines.map(t => `<p>${esc(t)}</p>`).join("")}</div></details>`;
+    }
+
+    // A guest's device has no key: this page is not offered to it.
+    if (!(window.INDIGO_CONFIG || {}).apiKey) location.href = "index.html";
+    else if (!(window.DashFeatures && DashFeatures.sigenAbsent("The whole bill"))) start();     // else it is on its way to Home
+    </script>
+    <script src="a11y.js"></script>
+    <script src="standalone-nav.js"></script>
+    <i id="whole" hidden></i>
+</body>
+</html>

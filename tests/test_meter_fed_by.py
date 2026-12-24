@@ -355,7 +355,7 @@ def test_a_mark_made_or_removed_shows_on_the_next_request(monkeypatch):
     p.handlePlugCosts(None)
     p.cfg_store = {"meterFedBy": {"7": 9}}
     p.handlePlugCosts(None)
-    assert asked[0] == "plugCosts" and len(set(asked)) == 3
+    assert asked[0] == f"plugCosts {date.today().isoformat()}" and len(set(asked)) == 3
 
 
 # ---- the Mains page's measured sum ----------------------------------------------

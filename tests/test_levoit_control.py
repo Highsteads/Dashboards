@@ -451,9 +451,9 @@ def test_energy_is_the_plugs_pages_own_figure(monkeypatch):
     assert body["today"] == {"kwh": 0.37, "pence": round(0.37 * 15.473, 2)}
     assert body["week"]["kwh"] == round(0.5 + 0.65 + 0.37, 3) and body["week"]["since"] is None
     assert body["week"]["unpriced"] is False
-    assert body["rate"] == {"pence": 15.47, "words": "15.5p a unit, the 2am to 5am rate"}
+    assert body["rate"] == {"pence": 15.47, "words": "15.5p a unit, the 2am to 5am rate", "kind": ""}
     # The same job, on the same lane, as the Plugs page asks for.
-    assert p.asked == [("plugCosts", "plugs")]
+    assert p.asked == [(f"plugCosts {date.today().isoformat()}", "plugs")]
 
 
 def test_the_week_is_each_day_at_its_own_rate(monkeypatch):

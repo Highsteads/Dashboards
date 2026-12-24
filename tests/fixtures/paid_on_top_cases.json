@@ -1,0 +1,16 @@
+[
+{"octopus_sessions": {}, "vpp": {}, "there": false},
+{"octopus_sessions": null, "vpp": null, "there": false},
+{"octopus_sessions": {"windows": [], "upcoming": [], "history": [], "free_hour_credits": [], "token_balance": null, "points_balance": null, "next_start": null},
+ "vpp": {"state": "idle", "next_event": null, "api_status": "OK", "earnings": {"lifetime_gbp": null, "available_gbp": null, "events_gbp": 0.0, "events_pending": 0}}, "there": false},
+{"octopus_sessions": {"history": [{"id": 1}]}, "vpp": {}, "there": true},
+{"octopus_sessions": {"windows": [{"id": 1}]}, "vpp": {}, "there": true},
+{"octopus_sessions": {"upcoming": [{"id": 1}]}, "vpp": {}, "there": true},
+{"octopus_sessions": {"free_hour_credits": [{"state": "owed"}]}, "vpp": {}, "there": true},
+{"octopus_sessions": {"token_balance": 0}, "vpp": {}, "there": true},
+{"octopus_sessions": {"points_balance": 0}, "vpp": {}, "there": true},
+{"octopus_sessions": {}, "vpp": {"next_event": {"start_utc": "2026-12-22T17:00:00+00:00"}}, "there": true},
+{"octopus_sessions": {}, "vpp": {"earnings": null}, "there": false},
+{"octopus_sessions": {}, "vpp": {"earnings": {"lifetime_gbp": 0.0}}, "there": true},
+{"octopus_sessions": {}, "vpp": {"earnings": {"lifetime_gbp": null, "events_pending": 1}}, "there": true}
+]

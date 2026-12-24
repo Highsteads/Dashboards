@@ -7,6 +7,7 @@
 // Author:      CliveS & Claude Sonnet 5.6
 // Date:        22-12-2026
 // Version:     1.2 (22-12-2026: favourites head the left column, the picture at every width, the words as drawn)
+import { today, NONE } from "./lib/money.mjs";
 import { check, checkEq, done } from "./lib/check.mjs";
 import { homePage, houseContext, pageSource } from "./lib/home.mjs";
 
@@ -217,7 +218,7 @@ console.log("\nback after nine hours: nothing false while the house is asked, an
     const planAt = now => ({ available: true, stopped: "", madeAt: iso(now - 60000), slots: [{}], ownReservePct: 15, reservePct: 15, runs: [],
         summary: { fullNow: false, fullAt: null, lowestAt: iso(now + 3 * 3600000), lowestPct: 21 } });
     const statusAt = () => ({ battery: { soc_pct: 54 }, solar: { today_kwh: 8 }, grid: {}, home: {},
-        economics: { today: { solar_benefit_gbp: 3.05, import_cost_gbp: 1, export_revenue_gbp: 0, no_solar_cost_gbp: 4.05, battery_change_gbp: 0, battery_change_kwh: 0 } } });
+        money_today: today({ std: 405, bought: 39, sold: 0 }) });
     const open = async (wait = 300) => {
         const page = homePage({ keep: ["loadSummary", "_refreshSigen"], config: { contactSilent: { hours: 6 }, scripts: { laundry: true },
             favourites: [{ type: "device", id: 21 }, { type: "room", room: "Study" }, { type: "page", page: "flow.html" }, { type: "page", page: "savings.html" }] } });
@@ -288,7 +289,7 @@ console.log("\nback after nine hours: nothing false while the house is asked, an
     checkEq("the energy cards give the time of their figures", [now["card-battery"], now["s-power"].slice(0, 22), now["card-money"].includes("No reading since 6pm yesterday.")], ["Battery at 6pm yesterday54%", "Power at 6pm yesterday", true]);
     check("and so do the rooms, the weather and the charger", ["s-rooms", "s-weather", "charger-card"].every(id => / at 6pm yesterday/.test(now[id].slice(0, 32))), JSON.stringify(now));
     checkEq("the tiles too, the battery's among them", page.el("favourites").querySelectorAll(".fav-state").map(e => e.textContent).sort(),
-            ["18.0\u00b0 at 6pm yesterday", "Battery 54% at 6pm yesterday", "Off at 6pm yesterday", "\u00a31,954 saved"]);
+            ["18.0\u00b0 at 6pm yesterday", "Battery 54% at 6pm yesterday", "Off at 6pm yesterday", "\u00a31,954 better off"]);
     checkEq("no device and no plugin is blamed for it", [house.red(), /not answering|not heard|not live|No recent report/i.test(JSON.stringify(now))], [0, false]);
     check("the page was right before that", lined["ans-title"] === "Everything is shut and locked.");
 }
@@ -739,7 +740,7 @@ console.log("\nHome from its first line: asked, answered, drawn, and asked again
         asked.push(name);
         if (name !== "sigenApi" || q.path !== "status") throw new Error("not now");
         return { battery: { soc_pct: soc }, solar: { today_kwh: 8 }, grid: {}, home: {},
-                 economics: { today: { solar_benefit_gbp: 3.05, import_cost_gbp: 1, export_revenue_gbp: 0, no_solar_cost_gbp: 4.05, battery_change_gbp: 0, battery_change_kwh: 0 } } };
+                 money_today: today({ std: 405, bought: 39, sold: 0 }) };
     };
     const sitting = {};
     page.ctx.sessionStorage = { getItem: k => sitting[k] ?? null, setItem: (k, v) => { sitting[k] = String(v); }, removeItem: k => { delete sitting[k]; } };
@@ -902,21 +903,53 @@ console.log("\nno money figure is never a bare dash");
     page.run("_bootAt = 0; renderMoneyCard(Date.now())");
     const words = cls => [...page.el("card-money").querySelectorAll(cls)].map(e => e.textContent);
     checkEq("no answer: said on a Mac and on a phone", [words(".d-extra"), words(".d-phone")], [["SigenEnergyManager is not answering."], ["SigenEnergyManager is not answering."]]);
-    page.run("window.__SIGEN_AT = Date.now(); window.__SIGEN_DATA = { battery: { soc_pct: 62 } }; renderMoneyCard(Date.now())");
-    checkEq("an answer without the day's figures", words(".d-extra"), ["Today\u2019s figures are not ready yet."]);
+    const drawn = t => { page.run(`window.__SIGEN_AT = Date.now(); window.__SIGEN_DATA = ${JSON.stringify({ battery: { soc_pct: 62 }, money_today: t })}; renderMoneyCard(Date.now())`); return [words(".d-fig"), words(".d-extra")[0], words(".d-phone")]; };
+    checkEq("being added up", drawn({ ...NONE, state: "adding" }), [["\u2014"], "Adding it up.", ["Adding it up."]]);
+    checkEq("an answer without the day's figures", drawn({ ...NONE, state: "partial", missing: ["import"] })[1], "Today\u2019s figures are not ready yet.");
+    checkEq("part of a day: a Mac says what it has cost, as a phone does", drawn({ ...NONE, state: "partial", cost: 251, std: 300, held: 12 }),
+        [["\u2014"], "Cost \u00a32.51 so far, against \u00a33.00 on the standard tariff. Only part of today was counted, so there is no saving to give.",
+         ["Cost \u00a32.51 so far, against \u00a33.00 on the standard tariff. Only part of today was counted, so there is no saving to give."]]);
+    checkEq("the sum could not be done", drawn({ ...NONE, state: "failed", cost: 251 }).slice(0, 2), [["\u2014"], "Cost \u00a32.51 so far. Today\u2019s saving could not be worked out."]);
+    // "£1,234 better off" may take two lines at twice the size. It breaks between words and nowhere else.
+    const fig = /\.d-fig\{([^}]*)\}/.exec(css)[1];
+    check("a figure in a card is never cut in two, and does not run off its card", /overflow-wrap:normal/.test(fig) && !/white-space:nowrap|overflow-wrap:(anywhere|break-word)|word-break/.test(fig), fig);
+    check("and very large text puts the two cards one under the other", /#page\{display:grid;grid-template-columns:repeat\(auto-fill,minmax\(min\(100%,max\([\d.]+rem,/.test(css));
+    checkEq("no standard price: what it cost, and no bars", [drawn({ ...NONE, state: "no_prices", cost: 377 }), page.el("card-money").querySelectorAll(".d-bars").length],
+        [[["\u00a33.77"], "There is no standard price to compare it with.", ["Cost \u00a33.77 so far. There is no standard price to compare it with."]], 0]);
 }
 
 console.log("\nthe money adds up on a phone too, where there are no bars");
 {
     const page = homePage({ width: 390 });
-    page.run(`window.__SIGEN_AT = Date.now(); window.__SIGEN_DATA = ${JSON.stringify({ battery: { soc_pct: 50 }, economics: { today: { solar_benefit_gbp: 3.05, import_cost_gbp: 5.07,
-        export_revenue_gbp: 1.84, no_solar_cost_gbp: 4.64, battery_change_gbp: 1.64, battery_change_kwh: 10 } } })}`);
+    page.run(`window.__SIGEN_AT = Date.now(); window.__SIGEN_DATA = ${JSON.stringify({ battery: { soc_pct: 50 }, money_today: today({ std: 464, bought: 500, sold: 184, held: 164, heldKwh: 10 }) })}`);
     page.draw([{ id: 900, name: "Plant", enabled: true, errorState: "", states: { batterySoc: "50" }, lastChanged: "2026-12-22 17:59:30" }]);
-    const said = page.el("card-money").querySelectorAll(".d-phone").map(e => e.textContent);
-    checkEq("the line under the figure", said, ["\u00a33.23 after what was sold. The grid alone would have cost \u00a34.64. The battery holds \u00a31.64 more."]);
-    const bar = exported => { page.run(`window.__SIGEN_DATA.economics.today.export_revenue_gbp = ${exported}; window.__SIGEN_AT = Date.now(); renderMoneyCard(Date.now())`);
-        return page.el("card-money").querySelectorAll(".d-bars .d-dim").map(e => e.textContent); };
-    checkEq("beside the bars too, what was sold is taken off, and with nothing sold it is what was paid", [bar(1.84), bar(0)], [["After sales", "Grid alone"], ["Paid", "Grid alone"]]);
+    const card = page.el("card-money"), said = card.querySelectorAll(".d-phone").map(e => e.textContent);
+    checkEq("the line under the figure", said, ["Cost \u00a33.77 so far, against \u00a34.64 on the standard tariff. Held in the battery, worth \u00a31.64."]);
+    const bars = () => ({ names: card.querySelectorAll(".d-bars .d-dim").map(e => e.textContent), wide: card.querySelectorAll(".d-bars i").map(e => e.getAttribute("style").replace("width:", "")), key: card.querySelectorAll(".d-key").length });
+    checkEq("the bars: the cost with what is held at its end, a key beside the words for it, and the standard tariff", bars(), { names: ["Cost so far", "Standard tariff"], wide: ["46%", "35%", "100%"], key: 1 });
+    page.run("window.__SIGEN_DATA.money_today.held = 0; window.__SIGEN_AT = Date.now(); renderMoneyCard(Date.now())");
+    checkEq("nothing held: no key", bars().key, 0);
+}
+
+console.log("\nHome asks for what has changed, and on while the money is added up");
+{
+    const page = homePage({ keep: ["_refreshSigen"] }), sent = [];
+    let block = { ...NONE, state: "adding" }, n = 0;
+    page.ctx.DashUI.message = async (name, body) => { if (body.path !== "status") throw new Error("not now"); sent.push([body.part, body.have]); n++;
+        return n === 1 ? { stamp: "s1", whole: true, data: { battery: { soc_pct: 54 }, money_today: block } } : { stamp: "s" + n, data: { money_today: block } }; };
+    page.run("_refreshSigen()");
+    await page.advance(100);
+    checkEq("the live part, with nothing in hand", sent, [["live", ""]]);
+    block = today({ std: 464, bought: 500, sold: 184, held: 164 });
+    await page.advance(3100);
+    checkEq("again after three seconds, naming what it has", sent.slice(1), [["live", "s1"]]);
+    checkEq("the blocks are put together", page.run("[window.__SIGEN_DATA.battery.soc_pct, window.__SIGEN_DATA.money_today.better]"), [54, 251]);
+    await page.advance(20000);
+    checkEq("and then it leaves it to the beat", sent.length, 2);
+    block = { ...NONE, state: "adding" };
+    page.run("_refreshSigen()");
+    await page.advance(10 * 60000);
+    check("a plugin that never says does not get asked for ever", sent.length > 15 && sent.length < 30, sent.length);
 }
 
 console.log("\nthe picture at the top of Home");

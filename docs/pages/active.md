@@ -57,7 +57,8 @@ them** what each is using. It has no switches, so that a stray tap cannot turn o
 network. The link under the list opens Settings, where you choose what stands here. A plug that its own setting
 holds on is here too while it draws less than a watt.
 
-**On, using nothing.** Switched on, and drawing less than a watt or not measuring its power. It is headed
+**On, not running.** Switched on, and drawing less than a watt, drawing less than you have said it takes to
+count as [running](settings.md#what-counts-as-running), or not measuring its power. It is headed
 **Also on** where nothing in it measures. A switch that is only a setting, such as a virtual switch, is
 here or under Off, and has no part in any count of power.
 
@@ -67,9 +68,12 @@ set out by room. This is where you turn things on.
 **The locks.** One line at the foot, "The front door is locked.", which opens [Home](hub.md). A lock that is
 unlocked, jammed or not answering is in red. No lock can be worked from this page.
 
-Under Must stay on, On, using nothing and Off, a list of four or more is folded behind **Show them**. One that you
+Under Must stay on, On, not running and Off, a list of four or more is folded behind **Show them**. One that you
 open stays open until you leave the page. In the other parts, of more than fourteen the first twelve are shown
 and the rest are folded.
+
+The name of a thing that measures its power leads to [its own page](meter.md), with what it uses and costs. A
+guest's device has no such page, and there the name is only a name.
 
 ## What a press does
 
@@ -97,7 +101,7 @@ touch it moves to **Off**. Something that changes by itself while you are there 
 | A device disabled in Indigo | Not here: it cannot be switched |
 
 In a sentence, or under its room's heading, a name is shorter than in Indigo: "Kettle Plug" is "Kettle", and
-"Hall Lamp" under Hall is "Lamp". Under Not answering and under On, using nothing the name is whole, because
+"Hall Lamp" under Hall is "Lamp". Under Not answering and under On, not running the name is whole, because
 there it is the plug that is meant and not the kettle. A fire is called without the "On/Off" at the end of its
 name, and its plug keeps its whole name, so that the two can be told apart. A screen reader always hears the
 whole name.
@@ -111,6 +115,7 @@ whole name.
 | Watts | The device's own `powerWatts`, `power`, `curEnergyLevel` or `activePower`, or a meter whose figure is in watts |
 | The house's total | SigenEnergyManager's device. Without it, or when it is more than 15 minutes old, the total stands alone |
 | The plug an air purifier or a fire is on | `poweredBy` in `config.js`: what the thing's own settings name |
+| From how many watts a thing is running | `runsAbove` in `config.js`: what you set in Settings, and else a watt |
 | What must stay on | `mustStayOn` in `config.js`: what you ticked in Settings, what the plugin can tell by the name, and a meter that has no switch |
 
 ## Worth knowing

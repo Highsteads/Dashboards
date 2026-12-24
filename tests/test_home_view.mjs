@@ -9,6 +9,7 @@
 //
 // Run: node tests/test_home_view.mjs   (exit 0 = pass)
 
+import { today, NONE } from "./lib/money.mjs";
 import fs from "node:fs";
 import vm from "node:vm";
 import path from "node:path";
@@ -330,44 +331,79 @@ eq([b.pctText, b.stale], ["—", true], "an old status is not shown as now");
 eq(H.battery(status(), null, NOW, { available: false }), null, "no battery, no card");
 
 /* ── money ───────────────────────────────────────────────────────── */
-const econ = o => status({ economics: { today: Object.assign({ solar_benefit_gbp: 3.05, import_cost_gbp: 5.07, export_revenue_gbp: 1.84,
-    no_solar_cost_gbp: 4.64, battery_change_gbp: 1.64, battery_change_kwh: 10 }, o) } });
-let m = H.money(econ(), NOW);
-eq([m.title, m.figure, m.good, m.paid, m.gridAlone], ["Better off today", "£3.05", true, 3.23, 4.64], "the Energy page's figure");
-eq([m.line, m.paidLabel], ["£3.23 after what was sold. The grid alone would have cost £4.64.", "After sales"], "the two bars in words, and not as paid: Cost and Energy use that word for the import alone");
-{
-    const words = o => { const x = H.money(econ({ import_cost_gbp: 1, ...o }), NOW); return [x.paidLabel, x.line.split(". ")[0]]; };
-    eq([words({ export_revenue_gbp: 0 }), words({ export_revenue_gbp: 0.004 }), words({ export_revenue_gbp: 0.01 })],
-       [["Paid", "Paid £1.00"], ["Paid", "Paid £1.00"], ["After sales", "99p after what was sold"]], "nothing sold, or not a penny's worth: it is what was paid");
-    eq(words({ export_revenue_gbp: 3 })[0], "Earned", "and once the sale is the larger the bar has its word too");
+const day = (o, more) => status({ money_today: today({ date: "2026-12-22", std: 464, bought: 500, sold: 184, held: 164, heldKwh: 10, ...o }), ...more });
+let m = H.money(day(), NOW);
+eq([m.title, m.figure, m.value, m.good, m.cost], ["Better off today", "£2.51", 2.51, true, 3.77], "the plugin's own figure: standard, less the cost, and what the battery holds");
+eq([m.costLabel, m.costText, m.standardText, m.heldText], ["Cost so far", "£3.77", "£4.64", "£1.64"], "and its parts");
+eq([m.line, m.why], ["Cost £3.77 so far, against £4.64 on the standard tariff.", "Held in the battery, worth £1.64."], "in words");
+// What is read on a phone adds up to the headline, to the penny.
+const sumOf = x => { const n = [...(x.line + " " + x.held).matchAll(/(?:£(\d+\.\d\d)|(\d+)p)/g)].map(q => q[1] ? Math.round(Number(q[1]) * 100) : Number(q[2]));
+    return n[1] - (/^Paid you/.test(x.line) ? -n[0] : n[0]) + (/^Held/.test(x.held) ? n[2] : /^Taken/.test(x.held) ? -n[2] : 0); };
+for (const o of [{}, { held: -121, heldKwh: -8 }, { held: 0, heldKwh: 0 }, { sold: 900 }, { sold: 900, held: -30 }, { std: 1, bought: 0, sold: 0, standing: 61 }, { bought: 47, sold: 0, standing: 0 }]) {
+    const x = H.money(day(o), NOW);
+    eq(sumOf(x), Math.round(x.value * 100), "the sentence adds up to the headline: " + JSON.stringify(o));
 }
-eq(m.why, "Counts £1.64 more in the battery.", "the headline differs from the bars: say why, in one line of the card");
-eq(m.held, "The battery holds £1.64 more.", "and after the sentence that stands in for the bars on a phone");
-// What is read on a phone adds up to the headline, to the penny or so that rounding takes.
-const sumOf = x => { const n = [...(x.line + " " + x.held).matchAll(/£(\d+\.\d\d)/g)].map(q => Number(q[1])); return n[1] - n[0] + (/ more\.$/.test(x.held) ? n[2] : / less\.$/.test(x.held) ? -n[2] : 0); };
-check(Math.abs(sumOf(m) - m.value) < 0.015, "grid alone, less what was paid, and the battery's part make the headline");
-eq(m.bars, { paid: 70, gridAlone: 100 }, "bar lengths");
-eq(H.money(econ({ battery_change_gbp: 0, battery_change_kwh: 0, solar_benefit_gbp: 1.41 }), NOW).why, "", "headline follows from the bars: no line");
-eq(H.money(econ({ solar_benefit_gbp: 1.41, battery_change_gbp: undefined }), NOW).why, "", "an older plugin with no battery figure");
-eq(H.money(econ({ solar_benefit_gbp: 3, battery_change_gbp: undefined }), NOW).why,
-   "The saving is worked out from the meters, so it differs from the two bars.", "a difference with no reason is still said");
-m = H.money(econ({ solar_benefit_gbp: -1.64, battery_change_gbp: -1.21, battery_change_kwh: -8, export_revenue_gbp: 0, import_cost_gbp: 5.07 }), NOW);
-eq([m.title, m.figure, m.good], ["Behind the grid today", "£1.64", false], "behind the grid: no green");
-eq([m.why, m.held], ["Less £1.21 used from the battery.", "The battery holds £1.21 less."], "and why");
-const heldWords = gbp => H.money(status({ economics: { today: { solar_benefit_gbp: 1.5 + gbp, import_cost_gbp: 2, export_revenue_gbp: 0, no_solar_cost_gbp: 3.5, battery_change_gbp: gbp, battery_change_kwh: 5 } } }), NOW).held;
-eq([heldWords(0.78), heldWords(0.996), heldWords(1.2)], ["The battery holds 78p more.", "The battery holds £1.00 more.", "The battery holds £1.20 more."], "under a pound it is pence");
-check(Math.abs(sumOf(m) - m.value) < 0.015, "and that adds up too");
-eq(H.money(econ({ battery_change_gbp: 0, battery_change_kwh: 0, solar_benefit_gbp: 1.41 }), NOW).held, "", "a battery that is level adds nothing");
-eq(H.money(econ({ export_revenue_gbp: 6 }), NOW).line, "93p earned, where the grid alone would have cost £4.64.", "a day that has earned");
-eq([H.money(econ({ import_cost_gbp: 5.067, export_revenue_gbp: 5.07 }), NOW)].map(x => [x.paidLabel, x.line]), [["After sales", "0p after what was sold. The grid alone would have cost £4.64."]], "a third of a penny is not earned");
-m = H.money(econ({ solar_benefit_gbp: null, battery_change_gbp: null, battery_change_kwh: null }), NOW);
-eq([m.figure, m.value, m.why], ["—", null, "The change in the battery since midnight is not known, so there is no figure for the saving."], "not known yet");
-eq(H.money(econ({ solar_benefit_gbp: null, battery_change_gbp: undefined }), NOW).why, "Today\u2019s saving is not known yet.", "not known, no reason given");
-eq(H.money(econ({ solar_benefit_gbp: 0 }), NOW).good, false, "nought is not green");
-eq(H.money(econ({ solar_benefit_gbp: -0.001 }), NOW).title, "Better off today", "minus nought is not behind");
+// The bars agree with it: from the end of the solid part to the end of the standard tariff's is what the house is better off by.
+eq(m.bars, { cost: 46, held: 35, standard: 100 }, "what is held is the end of the cost's bar");
+eq(H.money(day({ held: -121, heldKwh: -8 }), NOW).bars, { cost: 76, held: 24, standard: 93 }, "and what was taken from the battery is added to it");
+eq(H.money(day({ held: 500 }), NOW).bars, { cost: 0, held: 81, standard: 100 }, "all of what was bought, and more, is still there");
+eq(H.money(day({ sold: 900 }), NOW).bars, { cost: 0, held: 0, standard: 100 }, "a day that paid has no bar of cost");
+eq(H.money(day({ held: 0, heldKwh: 0 }), NOW).why, "", "a battery that is level: nothing to add");
+eq(H.money(day({ sold: 900, held: -30 }), NOW).bars, { cost: 0, held: 0, standard: 100 }, "nor has one that paid with less left in the battery");
+eq(H.money(day({ sold: 600, held: -100 }), NOW).bars, { cost: 0, held: 13, standard: 100 }, "but where the battery gave more than the day paid, the rest is a cost");
+m = H.money(day({ held: -121, heldKwh: -8 }), NOW);
+eq([m.title, m.figure, m.good, m.why], ["Worse off today", "34p", false, "Taken from the battery, worth £1.21."], "worse off: no green, and why");
+m = H.money(day({ sold: 900 }), NOW);
+eq([m.costLabel, m.costText, m.line], ["Paid you so far", "£3.39", "Paid you £3.39 so far, where the standard tariff would have cost £4.64."], "a day that has paid");
+eq([H.money(day({ std: 377, held: 0 }), NOW)].map(x => [x.title, x.figure, x.good]), [["Better off today", "0p", false]], "nought is not worse, and not green");
+for (const why of ["no_region", "no_prices"]) {
+    m = H.money(day({ state: why, std: null, better: null, unitP: null }), NOW);
+    eq([m.title, m.figure, m.value, m.why, m.bars, m.standardText], ["Electricity today", "£3.77", null, "There is no standard price to compare it with.", null, ""], "no price to compare with: the cost, and no saving of nought. " + why);
+    eq(H.money(day({ state: why, std: null, better: null, sold: 900 }), NOW).title, "Electricity paid you today", "and a day that paid");
+}
+for (const block of [undefined, { ...NONE, date: "2026-12-22", state: "adding" }]) {
+    m = H.money(status({ money_today: block, octopus_sessions: { free_hour_credits: [{ date: "2026-12-22", state: "awaiting", hours: 1, owed_p: 250 }] } }), NOW);
+    eq([m.title, m.figure, m.why, m.line, m.bars, m.costText], ["Better off today", "—", "Adding it up.", "", null, ""], "the first seconds after a start: a dash and no figure to be changed a moment later");
+}
+m = H.money(day({ state: "failed", std: null, better: null, unitP: null }), NOW);
+eq([m.title, m.figure, m.value, m.line, m.why, m.bars], ["Better off today", "—", null, "Cost £3.77 so far.", "Today’s saving could not be worked out.", null], "the sum could not be done: the cost, and why there is no more");
+eq([H.money(status({ money_today: null }), NOW)].map(x => [x.figure, x.why]), [["—", "Today’s saving could not be worked out."]], "nor is a block that is null still being added up");
+m = H.money(day({ state: "partial", better: null }), NOW);
+eq([m.figure, m.value, m.why, m.costText], ["—", null, "Only part of today was counted, so there is no saving to give.", "£3.77"], "part of a day");
+m = H.money(day({ state: "partial", better: null, held: null, heldKwh: null, missing: ["battery"] }), NOW);
+eq([m.why, m.bars, m.held], ["What the battery holds is not known, so there is no saving to give yet.", { cost: 81, held: 0, standard: 100 }, ""], "the battery not read");
+eq(H.money(day({ state: "partial", better: null, std: null, missing: ["house"] }), NOW).why, "A reading is missing, so there is no saving to give yet.", "another not read");
+eq(H.money(day({ state: "partial", ...NONE, standing: 61, missing: ["import", "export", "house", "battery"] }), NOW).why, "Today\u2019s figures are not ready yet.", "none read");
 eq(H.money(null, NOW).figure, "—", "no status");
-eq(H.money(econ(), NOW, { statusAtMs: NOW - 121000 }).figure, "—", "old status");
-eq(H.money(econ(), NOW, { available: false }), null, "no battery manager, no card");
+eq(H.money(day(), NOW, { statusAtMs: NOW - 121000 }).figure, "—", "old status");
+eq(H.money(day(), NOW, { available: false }), null, "no battery manager, no card");
+
+/* ── what Octopus owes for a free hour ───────────────────────────── */
+{
+    const claim = (date, state, hours, o) => ({ date, state, hours, expected_p: 305, paid_p: 0, owed_p: 305, ...o });
+    const due = (rows, days, more) => H.owed({ octopus_sessions: { free_hour_credits: rows, upcoming: [], ...more } }, NOW, days);
+    const D = "2026-12-22";
+    eq(due([claim(D, "awaiting", 1)]), { pence: 305, hours: 1, say: "Not in this yet: about £3.05 that Octopus owes for a free hour." }, "one hour today");
+    eq(due([claim(D, "awaiting", 2, { owed_p: 610 })]).say, "Not in this yet: about £6.10 that Octopus owes for two free hours.", "two");
+    eq(due([claim(D, "short", 2, { owed_p: 84 })]).say, "Not in this yet: about 84p that Octopus owes for two free hours.", "part of it paid: what is left");
+    eq([due([claim(D, "paid", 1)]), due([claim(D, "nothing_due", 1)]), due([]), H.owed(null, NOW), H.owed({}, NOW)], [null, null, null, null, null], "paid, nothing due, none: no words");
+    eq(due([claim(D, "measuring", 2, { expected_p: null, owed_p: null })]), { pence: null, hours: 2, say: "Not in this yet: what Octopus owes for two free hours." }, "not worked out yet: no figure");
+    const old = [claim("2026-12-20", "late", 1), claim("2026-12-06", "paid", 2), claim("2026-11-01", "awaiting", 1, { owed_p: 100 })];
+    eq([due(old), due(old, { from: "2026-12-01", to: "2026-12-31" }).pence, due(old, { from: "2026-11-01", to: "2026-12-21" })], [null, 305, { pence: 405, hours: 2, say: "Not in this yet: about £4.05 that Octopus owes for two free hours." }], "only the days that the figure has in it");
+    // An hour is a claim once it is over. While it runs the booking says so.
+    const hour = (from, joined = true) => ({ direction: "WEEKEND_HAPPY_HOUR", joined, start: new Date(NOW + from * 3600000).toISOString(), end: new Date(NOW + (from + 1) * 3600000).toISOString() });
+    eq(due([], null, { upcoming: [hour(-0.5)] }).say, "Not in this yet: what Octopus owes for a free hour.", "running now");
+    eq([due([], null, { upcoming: [hour(0.5)] }), due([], null, { upcoming: [hour(-0.5, false)] })], [null, null], "still to come, or not booked: nothing yet");
+    eq(due([claim(D, "awaiting", 1)], null, { upcoming: [hour(-1.5), hour(-0.5)] }), { pence: null, hours: 2, say: "Not in this yet: what Octopus owes for two free hours." }, "the second of two running, the first worked out");
+    eq(due([claim(D, "awaiting", 1)], null, { upcoming: [hour(-1.5)] }).pence, 305, "the same hour is not counted twice");
+    m = H.money(day({ held: 40 }, { octopus_sessions: { free_hour_credits: [claim(D, "awaiting", 1)], upcoming: [] } }), NOW);
+    eq([m.owed, m.why], ["Not in this yet: about £3.05 that Octopus owes for a free hour.", "Held in the battery, worth 40p. Not in this yet: about £3.05 that Octopus owes for a free hour."], "and Home says it beside the figure that it makes look bad");
+    m = H.money(day({ held: 0, event: true }), NOW);
+    eq([m.owed, m.why], ["Not in this yet: what Axle pays for today’s grid event.", "Not in this yet: what Axle pays for today’s grid event."], "a grid event of today");
+    m = H.money(day({ held: 0, event: true }, { octopus_sessions: { free_hour_credits: [claim(D, "awaiting", 1)], upcoming: [] } }), NOW);
+    eq(m.owed, "Not in this yet: about £3.05 that Octopus owes for a free hour, and what Axle pays for today’s grid event.", "and a free hour: one sentence");
+    eq(H.money(status({ money_today: { ...NONE, state: "adding", event: true } }), NOW).owed, "", "not while there is no figure at all");
+}
 
 /* ── power now ───────────────────────────────────────────────────── */
 const sigen = o => dev(SIGEN_ID, "Plant", { states: Object.assign({ pvPowerWatts: 0, homePowerWatts: 800, gridPowerWatts: -200,
@@ -419,8 +455,8 @@ eq(H.power(status(), sigen(), NOW, { available: false }), null, "no plant, nothi
     eq(p.note, "Not live: the Sigen readings have stopped changing. Last change at 4:37pm yesterday.", "a device that had stopped before that is still said, with its day");
     b = H.battery(status(), planOf([]), NOW, { statusAtMs: NOW - 121000, readAtMs: NOW, device: sigen() });
     eq([b.known, b.line], [false, "Not live: SigenEnergyManager is not answering. Last change at 5:36pm."], "the energy plugin alone gone: said, with the time of its last reading");
-    eq(H.money(econ(), later, was).why, "No reading since 5:37pm yesterday.", "money: when it was last known");
-    eq(H.money(econ(), NOW, { statusAtMs: NOW - 121000, readAtMs: NOW }).why, "SigenEnergyManager is not answering.", "the plugin alone gone");
+    eq(H.money(day(), later, was).why, "No reading since 5:37pm yesterday.", "money: when it was last known");
+    eq(H.money(day(), NOW, { statusAtMs: NOW - 121000, readAtMs: NOW }).why, "SigenEnergyManager is not answering.", "the plugin alone gone");
 }
 
 /* ── weather ─────────────────────────────────────────────────────── */

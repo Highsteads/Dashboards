@@ -5,9 +5,9 @@
 #              database - so the tests check the arithmetic directly. Used by
 #              the Air page (3.63.0) for the purifier's plug, and by the Plugs
 #              page (3.69.0) for every plug that measures its own energy.
-# Author:      CliveS & Claude Opus 5.5
-# Date:        08-11-2026 19:30
-# Version:     1.2
+# Author:      CliveS & Claude Opus 5.6
+# Date:        24-12-2026
+# Version:     1.3
 #
 # Also here: which meter is fed by which (meterFedBy), so a total counts the
 # same electricity once.
@@ -57,6 +57,22 @@ def cheap_rate(rates_json):
         if best is None or pence < best[0]:
             best = (pence, _local_minute(start), _local_minute(end))
     return best
+
+
+def rate_kind(rates_json):
+    """What a page may say of the cheapest price: "one" where the day has one
+    price, "halfhour" where the cheapest is one half hour of many (Agile), so
+    that nothing much was bought at it, else "few"; "" with nothing published."""
+    try:
+        spans = json.loads(rates_json) if isinstance(rates_json, str) else list(rates_json or [])
+        prices = [float(s["value_inc_vat"]) for s in spans]
+    except (KeyError, TypeError, ValueError):
+        return ""
+    if not prices:
+        return ""
+    if len(set(prices)) == 1:
+        return "one"
+    return "halfhour" if len(prices) > 12 else "few"
 
 
 # A reading this much lower than the one before is the counter starting

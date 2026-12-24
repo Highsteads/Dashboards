@@ -5,8 +5,9 @@
 #              and writing config.js with the feature flags for optional plugins.
 #              Split out of plugin.py in v3.32.0; Plugin inherits it.
 # Author:      CliveS & Claude Opus 5.6
-# Date:        23-12-2026
-# Version:     1.4 (3.110.0: the flow card's licence is published beside it)
+# Date:        24-12-2026
+# Version:     1.5 (3.113.0: config.js says what counts as running)
+#              1.4 (3.110.0: the flow card's licence is published beside it)
 #              1.3 (3.110.0: config.js says which things must stay on)
 #              1.2 (demo mode removed: clears the old demo-data folder instead of copying it)
 
@@ -39,6 +40,7 @@ from dash_common import (
 )
 from dash_secrets import no_logins
 from dash_util import live_pool_size
+from stay_on import runs_above
 
 
 class PublishMixin:
@@ -212,7 +214,7 @@ class PublishMixin:
             return False
 
     def _sigen_available(self):
-        """Is SigenEnergyManager here? The Energy and Cost pages (with
+        """Is SigenEnergyManager here? The Energy and Money pages (with
         the When to run it card), the hub's Energy card, the sigenApi proxy and the laundry scheduler all
         ask this ONE question (v3.13.0)."""
         return self._plugin_present(self._SIGEN_PLUGIN_ID)
@@ -259,6 +261,12 @@ class PublishMixin:
             # 3.110.1: the plug an air purifier runs from, by its own settings,
             # which the pages never get: What's on listed the one thing twice.
             "poweredBy":       self._powered_by(),
+            # 3.113.0: False where Octopus and Axle have nothing for this house,
+            # which then has no page Paid on top.
+            "paidOnTop":       self._paid_on_top_here(),
+            # 3.113.0: the watts above which a thing counts as running, where
+            # the user has set them. Ids and watts, no names.
+            "runsAbove":       runs_above((getattr(self, "cfg_store", None) or {}).get("runsAbove")),
         }
 
     @staticmethod

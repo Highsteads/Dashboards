@@ -362,12 +362,14 @@
     }
 
     function money(now) {
-        const m = waits("status") ? null : EnergyView.money(src, now), link = more("cost.html", "Cost");
-        if (!m || (_silent && m.value == null && !m.paidText)) return put("s-money", waits("status") ? empty("Money today", link) : "");
+        const m = waits("status") ? null : EnergyView.money(src, now), link = more("money.html", "Money");
+        if (!m || (_silent && !m.costText)) return put("s-money", waits("status") ? empty("Money today", link) : "");
         const fig = (name, text, first) => `<div><span class="d-s d-dim">${esc(name)}</span><span class="${first ? "d-fig" : "d-big"}">${esc(text)}</span></div>`;
-        put("s-money", section("Money today", link, m.value == null && !m.paidText ? `<p>${esc(m.why)}</p>`
-            : `<div class="d-figs">${fig(m.title.replace(" today", " by"), m.figure, true)}${m.paidText ? fig(m.paidLabel, m.paidText) : ""}${m.gridAloneText ? fig("The grid alone", m.gridAloneText) : ""}</div>`
-              + quiet(m.battery, [m.trade, m.small].filter(Boolean).join(" "), m.partial)));
+        // With no saving to give, what electricity cost comes first, and the reason under it.
+        const saves = m.value != null, cost = !m.costText ? "" : fig(m.costLabel, m.costText, !saves), standard = m.standardText && fig("On the standard tariff", m.standardText);
+        put("s-money", section("Money today", link, !m.costText ? `<p>${esc(m.why)}</p>`
+            : `<div class="d-figs">${saves ? fig(m.title.replace(" today", " by"), m.figure, true) : ""}${cost}${standard}</div>`
+              + quiet(saves ? "" : m.why.replace(m.owed, "").trim(), m.battery, m.owed, [m.trade, m.small].filter(Boolean).join(" "), m.partial)));
     }
 
     // What is over is held against what the morning promised, as on Solar.

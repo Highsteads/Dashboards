@@ -63,7 +63,7 @@ async function open(devices, { rooms = ROOMS, config = {}, house = {}, ...rest }
     eq("the answer names the lights, and the quiet line the biggest user", p.says(), ["Three lights are on: hall, kitchen ceiling and living room corner lamp.", "The biggest that is measured is the kettle, at 1.85 kW."]);
     eq("the small line says which page this is", p.text(".d-over").split(" ").slice(0, 2).join(" "), "What\u2019s on");
     eq("the groups that have something in them, in their order", p.shown(), ["lights", "silent", "using", "always", "idle", "off"]);
-    eq("their headings", p.shown().map(p.head), ["Lights on", "Not answering", "Using power now", "Must stay on", "On, using nothing", "Off"]);
+    eq("their headings", p.shown().map(p.head), ["Lights on", "Not answering", "Using power now", "Must stay on", "On, not running", "Off"]);
     eq("what stands in each", ["lights", "silent", "using", "idle", "off"].map(p.group), [[1, 3, 4], [33], [31, 32], [34, 35], [2, 5, 42]]);
     const all = p.all("#groups [data-dsh-act-key]").map(e => e.getAttribute("data-dsh-act-key"));
     eq("nothing stands in two groups", all.length, new Set(all).size);
@@ -126,7 +126,7 @@ async function open(devices, { rooms = ROOMS, config = {}, house = {}, ...rest }
     eq("folded away", p.one("#g-always details").getAttribute("open"), null);
     eq("each with what it uses", p.all("#g-always .d-kv").map(e => e.words), ["Garage Freezer 60 W", "Server Meter 34 W", "Hall Router 9 W", "Network Switch Not measured"]);
     eq("not one of them has a switch, here or anywhere", [70, 71, 72, 74].filter(id => p.has(`[data-id="${id}"]`)), []);
-    eq("it says why, and where that is chosen", [p.text("#g-always .d-fold > p"), p.one("#g-always a").getAttribute("href")],
+    eq("it says why, and where that is chosen", [p.text("#g-always .d-fold > p"), p.one("#g-always .d-more").getAttribute("href")],
         ["None of them has a switch here, so that a stray tap cannot turn one off. Change this in Settings", "settings.html#stay-on"]);
 }
 {
@@ -151,6 +151,14 @@ async function open(devices, { rooms = ROOMS, config = {}, house = {}, ...rest }
     const p = await (await open([lamp(1, "Hall Light", 60), relay(3, "Kitchen Ceiling", true), held(4, "Living Room Corner Lamp", 5), held(61, "Boiler Plug", 7.6), held(62, "Bridge Plug", 0), held(63, "Chair Plug", 0), plug(31, "Kettle Plug", 40)])).beat();
     eq("each stands where it belongs, and none under what is on and using nothing", [p.group("lights"), p.group("using"), p.has("#g-idle h2"), p.all("#g-always .d-kv").map(e => e.words)], [[1, 3, 4], [31, 61], false, ["Bridge Plug Nothing now", "Chair Plug Nothing now"]]);
     eq("where the switch would be it says that it stays on, beside its watts", [61, 4].map(id => [!p.sw(id), p.row(id).querySelectorAll(".d-end").map(e => e.words)]), [[true, ["8 W", "Stays on"]], [true, ["Stays on"]]]);
+    const css = read("dashboards-blocks.css");
+    check("those words have room for their size, and with large text on a narrow card they go under the watts (eyes 11)", css.includes(`
+.w-use:has(>.d-end+.d-end){grid-template-columns:minmax(0,1fr) auto max(52px,3.25rem)}
+@container (max-width:17rem){
+  .w-use:has(>.d-end+.d-end){grid-template-columns:minmax(0,1fr) auto}
+  .d-row.w-use>.d-end+.d-end{grid-area:2/1/3/3}
+  .d-row.w-use>.d-end+.d-end+.d-meter{grid-row:3;margin-right:66px}
+}`));
     eq("its bar is there like the others'", p.all("#g-using .d-meter > i").map(e => e.getAttribute("style")), ["width:100%", "width:19%"]);
     eq("why they have no switch, and no way to Settings, where nobody chose them", [p.all("#g-always p").map(e => e.words).pop(), p.has('a[href="settings.html#stay-on"]')], ["None of them has a switch here: their own settings keep them on.", false]);
     eq("the button for the lights says how many it turns off, and leaves that one alone", p.text("#g-lights .d-btn"), "Turn these 2 off");
@@ -305,11 +313,11 @@ async function open(devices, { rooms = ROOMS, config = {}, house = {}, ...rest }
 {
     const devices = [...HOUSE(), relay(36, "Beacon", true), relay(37, "Clock", true)], p = await (await open(devices)).beat();
     const word = () => p.one('[data-fold="idle"] summary').textContent;
-    eq("shut to begin with, and it says what is in it to one who cannot see", [p.one('[data-fold="idle"]').getAttribute("open"), word()], [null, "Show them: what is on and using nothing"]);
+    eq("shut to begin with, and it says what is in it to one who cannot see", [p.one('[data-fold="idle"]').getAttribute("open"), word()], [null, "Show them: what is on and not running"]);
     await p.open("idle");
     p.by[34].states.powerWatts = 0.4;
     await p.beat();
-    eq("opened, it stays open through any redraw", [p.one('[data-fold="idle"]').getAttribute("open"), word()], ["", "Hide them: what is on and using nothing"]);
+    eq("opened, it stays open through any redraw", [p.one('[data-fold="idle"]').getAttribute("open"), word()], ["", "Hide them: what is on and not running"]);
     eq("a plug that is on and draws nothing keeps its whole name: the iron is not on", p.all("#g-idle .d-b").map(e => e.words), ["Beacon", "Clock", "Iron Plug", "Radio"]);
     eq("and the others stay shut", p.one('[data-fold="always"]').getAttribute("open"), null);
     eq("the next visit begins with it shut", (await (await open(devices)).beat()).one('[data-fold="idle"]').getAttribute("open"), null);

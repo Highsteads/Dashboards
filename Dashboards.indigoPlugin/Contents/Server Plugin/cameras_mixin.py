@@ -1927,7 +1927,9 @@ class CamerasMixin:
                                   "sharedProps", "description", "configured",
                                   "address",
                                   # A device of Email+ that collects mail holds the last one whole.
-                                  "messageText", "messageSubject", "messageFrom", "messageTo"})
+                                  "messageText", "messageSubject", "messageFrom", "messageTo",
+                                  # UniFi Health: the house's address on the internet, and the names of the phones on its Wi-Fi.
+                                  "wanIp", "wan1Ip", "wan2Ip", "clientsJson", "worstClientsJson"})
 
     @classmethod
     def _guest_scrub(cls, obj):

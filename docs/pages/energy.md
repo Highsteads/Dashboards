@@ -53,11 +53,11 @@ their times beside them. Without a plan the card is called **The battery today**
 heating changes, sunrise or sunset with the sun still to come, and the best time to start the washing machine. **Show all** gives each
 heating change.
 
-**Money today.** What today has saved against buying everything from the grid, what has been paid, and what the grid alone would have cost.
-"Paid" becomes "After sales" once something has been sold, and "Earned" once the sales have come to more than the
-import. When the battery holds more or less than it did at midnight, a line says what that is worth, such as "Counts £1.20
-for the 7.3 kWh more in the battery than at midnight." The last line says what was bought and sold, the average price, and that the standing charge comes on
-top. It leads to [Cost](cost.md), which also has gas.
+**Money today.** How much better off you are today than on Octopus's standard tariff with no panels and no battery, what electricity has cost so
+far, and what it would have cost on the standard tariff. The figure is the one on [Home](hub.md). The cost is what was bought, with the standing charge, less what was sold, and it
+reads "Paid you so far" once the sales have come to more. When the battery holds more or less than it did at midnight, a line says what that is worth, such as "Held in the battery, worth £1.20:
+7.3 kWh more than at midnight." Until Octopus has paid back a free hour, a line says about how much is still to come, and on the day of a grid event that what Axle pays is not in the figure yet. The last line says what was bought and sold, the average
+price, and that the standing charge is in both. With no standard price to compare it with, the card gives the cost and no saving. It leads to [Money](money.md).
 
 **Where the house's power came from.** What the house has used since midnight as one bar, with a row each for the battery, the grid and the
 sun. Under it is how much of it came from your own panels, straight away or through the battery, then what the battery took
@@ -67,7 +67,8 @@ in and what was sold, and last that the split is worked out and that no meter co
 [Car charger](charger.md) page. When nothing has come from the house for a while the card says when it last knew: "At noon the car was charging at 7.2 kW." At any other time the charger is one of the cards at the foot of the page.
 
 **More about energy.** A card for each page that has more, with one live figure or word on it, such as "Lasts until sunrise, with 60%
-left" on Battery plan, or "240 V, normal" on Mains. It is amber or red when that page has something for you to look at.
+left" on Battery plan, or "Kettle takes the most, 1.85 kW" on Plugs. It is amber or red when that page has something for you to look at. When the mains comes close to
+its voltage limit, as it can while the battery sells, Battery health says so there.
 
 On a phone the parts stand one under another: the sentence, Power now, Coming up, Today and tomorrow, Money today, Solar today, where the
 power came from, the charger, and the other pages. A wider screen has two columns.
@@ -86,7 +87,7 @@ charger without one.
 | Each set of panels, the running total against the forecast, how good the forecast has been, the lifetime total and the carbon it saved | [Solar](solar.md) |
 | The energy flow diagram, the half-hourly and daily charts, this week against last week, and the inverter's count against Octopus's | [Energy history](energy-history.md) |
 | Through the day | [A usual day](energy-history.md#down-the-page), on Energy history |
-| Saving Sessions, free hours and what Octopus owes | [Octopus sessions](sessions.md), under Money |
+| Saving Sessions, free hours and what Octopus owes | [Paid on top](sessions.md), under Money |
 | The car charger, while no car is plugged in | [Car charger](charger.md) |
 
 An old bookmark to the car charger's card opens the Car charger page, or on a guest's device this page with the card on it. The Laundry and Grid Carbon card was removed in 3.69.2, and

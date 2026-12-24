@@ -389,9 +389,10 @@
                                             (lasted ? ' and lasted ' + lasted : '') + '.' });
       }
     }
+    var paid = calc && calc.paidFrom ? calc.paidFrom(s.octopus_sessions, s.vpp) : null;
     return { title: title, sub: tariff.name || '', lines: lines,
-             links: [{ href: 'cost.html', text: 'Cost' }, { href: 'mains.html', text: 'Mains' }]
-               .concat(s.octopus_sessions ? [{ href: 'sessions.html', text: 'Octopus sessions' }] : []) };
+             links: [{ href: 'money.html', text: 'Money' }, { href: 'battery.html', text: 'Battery health' }]
+               .concat(paid && (paid.octopus || paid.axle) ? [{ href: 'sessions.html', text: 'Paid on top' }] : []) };
   }
 
   root.FlowPopups = { when: when, batteryView: batteryView, gridView: gridView,

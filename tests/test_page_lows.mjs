@@ -161,46 +161,6 @@ await section(async () => {
     checkEq("[86] the zone's details button names it", z.in(9, ".d-i").getAttribute("aria-label"), "Details for Kitchen");
 });
 
-// ── [63] tomorrow's price, and [87] the dead summary writes ────────────────
-console.log("\n[63] Cost: tomorrow's price clears when unpublished");
-await section(async () => {
-    const ctx = { console, Math, Number, parseFloat, isNaN, String, Object, Array, Date, JSON };
-    ctx.window = ctx; ctx.globalThis = ctx;
-    vm.createContext(ctx);
-    vm.runInContext(read("energy-calc.js"), ctx);
-    const T = ctx.DashCalc.tomorrowPrice;
-    checkEq("a published higher price says how much it goes up", { ...T(24.1, 25.3) }, { text: "25.30p", delta: "up 1.2p", cls: "tmrw-up" });
-    checkEq("and a lower one how much it comes down", { ...T(25.3, 24.1) }, { text: "24.10p", delta: "down 1.2p", cls: "tmrw-down" });
-    checkEq("after midnight, unpublished: no change and no 'TBDp'", { ...T(25.3, null) }, { text: "not published yet", delta: "", cls: "" });
-    checkEq("the same price: no change", { ...T(25, 25.01) }, { text: "25.01p", delta: "", cls: "" });
-    for (const f of ["cost.html"]) {
-        const c = code(f);
-        check(`${f} draws the row from DashCalc.tomorrowPrice and always writes the arrow`,
-              /DashCalc\.tomorrowPrice\(/.test(c) && /if \(delta\) \{ delta\.textContent = tp\.delta; delta\.className = tp\.cls; \}/.test(c));
-        check(`${f} carries no static 'p' after the price`, !/id="tar-tmrw">&#8212;<\/(span|b)>p/.test(c));
-    }
-});
-
-// ── [65] Cost calendar year tabs ───────────────────────────────────────────
-console.log("\n[65] Cost: a late reply for another year is not drawn");
-await section(async () => {
-    const src = code("cost.html");
-    const drawn = [], waits = {};
-    const ctx = {
-        console, Promise,
-        setActiveCalTab() {}, renderCalendarMonths: c => drawn.push(c.year),
-        sigenFetch: (_, b) => new Promise(res => { waits[b.year] = res; }),
-    };
-    vm.createContext(ctx);
-    vm.runInContext("let _calPicked = null, _calServerYear = null, _calTap = 0;\n" + extractFn(src, "switchCalYear") + "\nglobalThis.__s = switchCalYear;", ctx);
-    const a = ctx.__s("2024"), b = ctx.__s("2025");
-    waits["2025"]({ ok: true, json: async () => ({ year: 2025 }) });
-    await b;
-    waits["2024"]({ ok: true, json: async () => ({ year: 2024 }) });
-    await a;
-    checkEq("only the year now selected is drawn", drawn, [2025]);
-});
-
 // ── [70] a torn-down WebRTC tile sends no offer ────────────────────────────
 console.log("\n[70] Cameras: stopping a tile during the ICE wait sends no offer");
 await section(async () => {
@@ -443,27 +403,6 @@ await section(async () => {
     check("run() has a backstop catch", /run\(\)\.catch\(/.test(strip(src)));
 });
 
-// ── X2 Mains: a missing reference says why ─────────────────────────────────
-console.log("\nX2 Mains: the whole-house reference says why it is missing");
-await section(async () => {
-    const src = code("mains.html");
-    // Installed but not answering, so the plugin IS present (3.48.4 left the
-    // absent case out of the page altogether; test_sigen_visibility covers it).
-    const ctx = { Number, isNaN, Math, String, esc, I: () => "", window: { INDIGO_CONFIG: { sigenAvailable: true } } };
-    vm.createContext(ctx);
-    vm.runInContext(["has", "num", "plural", "sigenOn", "refMissingWhy", "answeringWords", "renderStrip", "renderStripMetersOnly", "renderUnmetered"].map(n => extractFn(src, n)).join("\n")
-        + "\nglobalThis.__m = { renderStrip, renderUnmetered, refMissingWhy };", ctx);
-    const d = { reference: { id: 1, name: "Sigen Inverter", houseWatts: null, volts: null, stale: "SigenEnergyManager is not running" },
-                meters: [], meteredWatts: 350, unmeteredWatts: null, unmeteredWhy: "no whole-house reading" };
-    const strip = ctx.__m.renderStrip(d);
-    check("House now shows a dash, not '— W' or 0", /House now<\/div>\s*<div class="gauge-big">&#8212;<\/div>/.test(strip) && !/>0 W</.test(strip), strip);
-    check("and says why, naming the device and the reason",
-          /No current reading from Sigen Inverter: SigenEnergyManager is not running\./.test(strip));
-    const un = ctx.__m.renderUnmetered(d);
-    check("the unmeasured card gives the same reason", /SigenEnergyManager is not running/.test(un), un);
-    const liveRef = { reference: { name: "Sigen Inverter", houseWatts: 1200, volts: 241, stale: null }, meters: [], meteredWatts: 350, unmeteredWatts: 850 };
-    check("a live reference still reads as before", /1200 W/.test(ctx.__m.renderStrip(liveRef)) && /measured by Sigen Inverter/.test(ctx.__m.renderStrip(liveRef)));
-    checkEq("no inverter at all is said plainly", ctx.__m.refMissingWhy(null), "No inverter to measure the whole house.");
-});
+// X2, a missing whole-house reading, is part of Plugs since 3.113.0: test_plugs_view.mjs, "where it goes now".
 
 done();

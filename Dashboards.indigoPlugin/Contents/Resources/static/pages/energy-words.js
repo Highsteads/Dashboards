@@ -1,7 +1,7 @@
 /* Filename:    energy-words.js
  * Description: Times, dates and a reading that did not come, as a person says
  *              them, for the energy pages (Energy, Battery plan, Power flow,
- *              Plugs, Mains, Cost, Savings and one meter). The server and the
+ *              Plugs, one meter, Money and The whole bill). The server and the
  *              battery manager write "18:35" and "2026-12-22"; a person says
  *              6:35pm and 22 Dec. Only words: no figure is worked out here.
  *              After them, a table fitted to a phone, and the keyboard's
@@ -16,6 +16,10 @@
 
   var SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var DASH = '\u2014', MINUS = '\u2212';
+
+  /* One poll that Axle did not answer is ordinary, and all that the status says:
+     not that the feed is failing. */
+  var FEED_UNREAD = "Axle's feed of grid events could not be read when it was last tried, so a new event could come without a word here.";
 
   /* Minutes after midnight: "2am", "6:35pm", "noon", "midnight". */
   function at(mins) {
@@ -154,29 +158,10 @@
     return t && t.charAt(0).toUpperCase() + t.slice(1) + (/[.!?\u2026]$/.test(t) ? '' : '.');
   }
 
-  /* Energy and Cost are written out in full in their own pages, and before a
-     first reading that is a sheet of dashes and empty charts. So until one
-     comes the page is one card (.no-reading in energy-pages.css): what it is
-     doing or, once something has gone wrong, why there is nothing to show. */
-  function noReading(e) {
-    var card = root.document.getElementById('no-reading');
-    if (card) card.innerHTML = '<h2>Nothing to show yet</h2><p class="muted">' + root.DashUI.esc(whySentence(e)) + '</p>';
-  }
-  function firstReading() {
-    var page = root.document.querySelector('.main.no-reading');
-    if (page) page.classList.remove('no-reading');
-  }
-
-  /* The way on, as Home draws it: words in the word blue and a chevron
-     (.go in energy-pages.css). */
-  function more(href, words) {
-    return '<a class="d-more" href="' + href + '">' + words + '<span class="go"></span></a>';
-  }
-
   /* A table's head and body. A cell is markup, or {html, attrs} with the
      attributes its <td> carries. With stack each cell also says which column
-     it is in, for .table-stack, which writes a row out as a short list on a
-     phone; the roles keep it a table for a screen reader when it does. */
+     it is in, for a style that writes a row out as a short list on a phone
+     (.d-rows); the roles keep it a table for a screen reader when it does. */
   function table(heads, rows, stack) {
     var role = function (name) { return stack ? ' role="' + name + '"' : ''; };
     var plain = function (t) { return String(t).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().replace(/"/g, '&quot;'); };
@@ -185,51 +170,10 @@
     }).join('') + '</tr></thead><tbody' + role('rowgroup') + '>' + rows.map(function (row) {
       return '<tr' + role('row') + '>' + row.map(function (c, i) {
         var cell = c && typeof c === 'object' ? c : { html: c };
-        return '<td' + role('cell') + (stack && i ? ' data-l="' + plain(heads[i]) + '"' : '') + (cell.attrs || '') + '>' + cell.html + '</td>';
+        // {html, row: true} is the heading of its row: a screen reader says it with each figure beside it.
+        return (cell.row ? '<th scope="row"' + role('rowheader') : '<td' + role('cell') + (stack && i ? ' data-l="' + plain(heads[i]) + '"' : '')) + (cell.attrs || '') + '>' + cell.html + (cell.row ? '</th>' : '</td>');
       }).join('') + '</tr>';
     }).join('') + '</tbody>';
-  }
-
-  /* The same for a table written another way: each cell is told its column's
-     name, from the table's own head. Called after the rows are written. */
-  function stack(el) {
-    if (!el || !el.tHead || !el.rows) return;
-    var heads = [].map.call(el.tHead.rows[0].cells, function (c) { return c.textContent.trim(); });
-    el.setAttribute('role', 'table');
-    [].forEach.call(el.querySelectorAll('thead, tbody, tfoot'), function (s) { s.setAttribute('role', 'rowgroup'); });
-    [].forEach.call(el.rows, function (r) {
-      var at = 0;
-      r.setAttribute('role', 'row');
-      [].forEach.call(r.cells, function (c) {
-        c.setAttribute('role', c.tagName === 'TH' ? 'columnheader' : 'cell');
-        if (at && c.tagName === 'TD') c.setAttribute('data-l', heads[at] || '');
-        at += c.colSpan || 1;
-      });
-    });
-  }
-
-  /* A table that may be wider than its card (.table-scroll). While it is, its
-     first column stays put (.scrolls, .moved), its edge fades until the end
-     is reached (.more), and the arrow keys can move it. Called once. */
-  function scroller(el, name) {
-    if (!el || !el.addEventListener || !el.classList) return;
-    var look = function () {
-      var over = el.scrollWidth - el.clientWidth;
-      el.classList.toggle('scrolls', over > 2);
-      el.classList.toggle('moved', over > 2 && el.scrollLeft > 0);
-      el.classList.toggle('more', over > 2 && over - el.scrollLeft > 4);
-      if (over > 2) { el.tabIndex = 0; el.setAttribute('role', 'region'); el.setAttribute('aria-label', name + ', scrolls sideways'); }
-      else { el.removeAttribute('tabindex'); el.removeAttribute('role'); el.removeAttribute('aria-label'); }
-    };
-    el.addEventListener('scroll', look, { passive: true });
-    if (root.ResizeObserver) {
-      // In the next frame: the classes change the table's own width, and Safari's
-      // engine reports an observer that resizes what it watches as an error.
-      var watch = new root.ResizeObserver(function () { root.requestAnimationFrame(look); });
-      watch.observe(el);
-      if (el.firstElementChild) watch.observe(el.firstElementChild);
-    }
-    look();
   }
 
   /* Draw a box again without losing the keyboard's place: the press that asked
@@ -246,7 +190,7 @@
 
   root.EnergyWords = {
     at: at, clock: clock, times: times, day: day, stamp: stamp, span: span, wait: wait, gapWords: gapWords, signed: signed, minus: minus,
-    why: why, whySentence: whySentence, reason: reason, noReading: noReading, firstReading: firstReading, more: more, table: table, stack: stack, scroller: scroller,
-    keepFocus: keepFocus
+    why: why, whySentence: whySentence, reason: reason, table: table,
+    keepFocus: keepFocus, FEED_UNREAD: FEED_UNREAD
   };
 }(typeof window !== 'undefined' ? window : globalThis));

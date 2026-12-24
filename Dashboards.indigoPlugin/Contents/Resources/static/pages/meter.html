@@ -1,22 +1,4 @@
 <!DOCTYPE html>
-<!--
-  Filename:    meter.html
-  Description: One mains meter, in as much detail as this house holds on it.
-               Reached by tapping a tile on mains.html; `?id=<deviceId>`.
-
-               It exists because two plugs could not be told apart. Both Athom
-               monitors carry their ESPHome discovery name — 574f8d and 574eeb
-               — and nothing on the census said which was which. So this page
-               leads with the things that identify a PHYSICAL plug: its address
-               and network name, how long it has been powered, its lifetime
-               energy, and the shape of its load over the last day. A freezer
-               cycling on and off looks nothing like a television.
-
-               Nothing here is a control. The page reads.
-  Author:      CliveS & Claude Opus 5
-  Date:        08-09-2026
-  Version:     1.0
--->
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -25,642 +7,254 @@
     <meta http-equiv="Expires" content="0">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <meta name="indigo-page-name" content="Meter">
-    <meta name="indigo-page-icon" content="plug">
-    <meta name="indigo-page-description" content="Everything this house knows about one 240 V meter">
+    <meta name="indigo-page-icon" content="powermeter">
+    <meta name="indigo-page-description" content="One meter: what it costs, what it takes and how far to trust it">
+
+    <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
+    <link rel="apple-touch-icon" sizes="167x167" href="/public/dashboards/apple-touch-icon-167.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="/public/dashboards/apple-touch-icon-152.png">
+    <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
     <title>Meter · Dashboards</title>
-<link rel="stylesheet" href="dashboards-theme.css">
-<link rel="stylesheet" href="dashboards-blocks.css">
-<style>
-* { margin: 0; padding: 0; box-sizing: border-box; }
-body { font-family: var(--font-ui); background: var(--page); color: var(--text); min-height: 100vh; }
-
-/* ── the last 24 hours ───────────────────────────────────────────────────────
-   Inline SVG rather than the Chart.js bundle: one line with no axes, legend or
-   interaction. `preserveAspectRatio=none` stretches the box to the card, and
-   `vector-effect` keeps the stroke a constant width while it does. */
-.spark-wrap + .spark-wrap { margin-top: 18px; }
-body .spark-wrap h3 { margin-bottom: 2px; font-size: var(--t-small); }
-.spark { display: block; width: 100%; height: 110px; margin-top: 4px; }
-.spark path.line { fill: none; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
-.spark path.area { stroke: none; opacity: .14; }
-.spark line.grid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.spark-head, .spark-ends {
-    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px;
-    color: var(--text-2); font-size: var(--t-small); font-variant-numeric: tabular-nums;
-}
-.spark-ends { margin-top: 4px; font-size: var(--t-caption); }
-.spark-head b { color: var(--text); }
-
-/* ── the plugin's own names and values, just as it has them ── */
-.kv small { color: var(--text-2); font-size: var(--t-small); font-weight: 400; }
-.raw { table-layout: fixed; }
-.raw th:first-child { width: 55%; }
-@media (max-width: 360px) { .raw th:first-child { width: 50%; } }
-.raw td { overflow-wrap: anywhere; }
-body .raw td:first-child { color: var(--text-2); font-weight: 400; }
-body .raw td:last-child { white-space: normal; }
-</style>
-<link rel="stylesheet" href="energy-pages.css">
-<link rel="stylesheet" href="dashboards-chrome.css">
-<link rel="stylesheet" href="dashboards-bridge.css">
+    <link rel="stylesheet" href="dashboards-theme.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
+    <style>
+        body { margin: 0; text-wrap: pretty; }
+        #meter .h-live { line-height: 44px; }                    /* level with the way back */
+        .m-figs { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 12px 16px; margin-bottom: 14px; }
+        .m-figs span { display: block; white-space: nowrap; }
+        @container (max-width: 26em) { .m-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        .m-box { container-type: inline-size; }
+        .m-says { margin-bottom: 6px; }
+        .m-quiet { margin-top: 8px; }
+        .m-quiet a, .m-fold a { color: var(--accent-text); text-decoration: underline; }
+        .m-set { white-space: normal; margin-bottom: -8px; }
+        .m-fold { padding-top: 0; }
+        .m-fold > p + p, .m-fold > p + [id] { margin-top: 8px; }
+        .m-late { color: var(--warn); }
+        #folds { gap: 12px; }
+        .m-kvs > .d-kv:first-child { border-top: 0; padding-top: 0; }
+        .m-kvs > .d-kv > span:last-child { min-width: 0; font-weight: 600; }
+        .m-kvs .d-s { font-weight: 400; }
+        .m-raw { width: 100%; border-collapse: collapse; font-size: var(--t-small); }
+        .m-raw :is(th, td) { padding: 7px 0; font-weight: 400; text-align: left; border-top: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+        .m-raw th { padding-right: 16px; color: var(--text-2); width: 45%; }
+        .m-raw tr:first-child > * { border-top: 0; }
+        #settings { margin-top: 12px; }
+    </style>
+    <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
-<body class="dn-narrow">
+<body>
 <nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
 <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-icons.js"></script>
 <script src="dashboards-nav.js"></script>
-<header class="topbar">
-    <div class="hdr-left"><a class="dn-back" href="mains.html"><span data-icon="back"></span>Mains</a></div>
-    <div class="hdr-center">
-        <h1 id="hdr-name">Meter</h1>
-        <span class="topbar-status" id="freshness"></span>
-    </div>
-    <div class="hdr-right"></div>
-</header>
+<nav data-dn-row></nav>
+    <main class="d-page" id="content">
+        <div class="d-wrap" id="meter">
+            <div class="d-answer">
+                <div class="d-over d-s"><a class="dn-back" href="plugs.html"><span data-icon="back"></span>Plugs</a> <span class="d-phone h-live" data-live><span id="ts"></span><span data-dn-live></span></span></div>
+                <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
+                <p id="ans-line">Asking the house</p>
+            </div>
+            <div class="d-grid" id="parts" hidden>
+                <div class="d-col7" id="o-cost"></div>
+                <div class="d-col5 d-stack"><div id="o-day"></div><div id="o-now"></div></div>
+                <div class="d-col12 d-stack" id="folds"><div id="o-trust"></div><div id="o-condition"></div><div id="o-which"></div><div id="o-readings"></div><div id="o-setup"></div></div>
+            </div>
+        </div>
+    </main>
 
-<main class="main">
-  <div id="content" class="bridge-stack"><div class="card muted">Reading the meter&#8230;</div></div>
-</main>
+    <script src="dashboards-auth.js"></script>
+    <script src="dashboards-gate.js"></script>
+    <script src="dashboard.js"></script>
+    <script src="dashboards-ui.js"></script>
+    <script src="dashboards-action.js"></script>
+    <script src="dashboards-controls.js"></script>
+    <script src="energy-words.js"></script>
+    <script src="timeline-views.js"></script>
+    <script src="whatson-view.js"></script>
+    <script src="plugs-view.js"></script>
+    <script src="meter-view.js"></script>
+    <script src="dashboards-charts.js"></script>
+    <script>
+    // The page asks and draws. The sentences, the sums and the lines are meter-view.js.
+    const MIN = 60000, READ_MS = 30000, COSTS_MS = 5 * MIN, DAY_MS = 10 * MIN, V = MeterView;
+    const DEV_ID = parseInt(new URLSearchParams(location.search).get("id") || "0", 10);
+    const el = id => document.getElementById(id), esc = s => DashUI.esc(s);
+    const sigen = () => (window.INDIGO_CONFIG || {}).sigenAvailable !== false;
+    // costs: the plugin's reply; day: { watts, volts }, each a history or the error in its place.
+    let _d = null, _readAt = 0, _err = null, _costs = null, _costsErr = null, _day = null, _rooms = null, _auth = null, _liveness = null, _more = false;
+    const _open = new Set(), _shut = new Set();
 
-<script src="dashboards-auth.js"></script>
-<script src="dashboards-ui.js"></script>
-<script src="dashboards-gate.js"></script>
-<script src="timeline-views.js"></script>
-<script src="energy-words.js"></script>
-<script>
-const POLL_INTERVAL_MS = 30000;
-const DEV_ID = parseInt(new URLSearchParams(location.search).get("id") || "0", 10);
-
-if (!window.INDIGO_CONFIG || !window.INDIGO_CONFIG.apiKey) { location.href = "index.html"; }
-
-async function post(endpoint, body) {
-    // Gate, key, timeout and the pending wait all live in DashUI.message (v3.28.0).
-    const d = await DashUI.message(endpoint, body);
-    if (d.ok === false) throw new Error(d.error || "endpoint error");
-    return d;
-}
-
-function esc(t) { return DashUI.esc(t); }   // v3.25.0: escapes quotes too
-function has(v) { return v !== null && v !== undefined && v !== "" && !isNaN(Number(v)); }
-function num(v, dp) { return has(v) ? Number(v).toFixed(dp == null ? 1 : dp) : "&#8212;"; }
-function plural(n, one, many) { return Number(n) === 1 ? one : (many || one + "s"); }
-function setTs() {
-    // Only a poll that actually returned data may reset this, and clearing the
-    // amber immediately beats waiting up to five seconds for the next sweep.
-    _lastGood = Date.now();
-    markFreshness();
-}
-function hhmm(epoch, withDay) {
-    const d = DashUI.houseDate(epoch * 1000);
-    const t = EnergyWords.at(d.getHours() * 60 + d.getMinutes());
-    // A 24-hour window opens YESTERDAY, so a bare pair of times reads
-    // "7:08pm to 6:44pm" and looks like the chart is drawn backwards.
-    return withDay ? d.toLocaleDateString("en-GB", { weekday: "short" }) + " " + t : t;
-}
-
-/* ── the sparkline ───────────────────────────────────────────────────────────
-   A flat line, a square wave and a slow sag say completely different things
-   about what a plug is feeding, which is the whole reason this chart is here. */
-/* What the day's two histories say of the meter itself. Mains voltage is never
-   still for long, so a meter that logged one was there for as long as either
-   figure went on being logged, and was not reporting in any stretch of over an
-   hour when neither was. opens is false when the 24 hours began in such a
-   stretch. One that logged no voltage can be quiet for days and quite well:
-   nothing is said of it. */
-function heardFrom(volts, watts) {
-    const read = r => ((r && r.points) || []).filter(p => has(p.avg));
-    if (!read(volts).length) return {};
-    const earlier = r => (r && r.before && has(r.before.t) ? Number(r.before.t) : 0);
-    const step = Number(volts.bucketSeconds) || 0, silent = [];
-    let to = Math.max(earlier(volts), earlier(watts)), opens = true;
-    read(volts).concat(read(watts)).sort((p, q) => p.t - q.t).forEach((p, i) => {
-        if (to && p.t - to > 3600) {
-            if (i) silent.push([to + 1, p.t + 1]); else opens = false;
-        }
-        to = p.t + step;
-    });
-    return { heard: true, silent, opens };
-}
-
-/* The points come from the Timeline's own rule (chartSeries in
-   timeline-views.js): each reading is held until the next one, because the
-   logger writes only what changes. The line used to slope from one average to
-   the next across hours when nothing had been written.
-
-   how says what the page knows of the meter. now: its last reading is one of
-   now, so the line runs on to the right-hand edge. A meter that has stopped
-   answering, a lamp switched off that never sends a nought, or a voltage last
-   sent weeks ago is not one, and its line stops at its last reading. The rest
-   comes from heardFrom, for a meter that logged a voltage. One that did not may
-   have been switched off without a word, so of a day it logged nothing in, or
-   the start of one, only a nought is taken as read. */
-function sparkline(res, colourVar, dp, how) {
-    const logged = (res.points || []).some(p => has(p.avg));
-    const stands = v => v === 0 || !!how.heard;
-    const before = res.before && has(res.before.v) ? Number(res.before.v) : null;
-    const opens = before !== null && how.opens !== false && stands(before);
-    const S = TimelineViews.chartSeries(Object.assign({}, res, { before: opens ? res.before : null, gaps: how.silent || [] }), Date.now() / 1000);
-    const toNow = !!S.latest && how.now && (logged || stands(S.latest.v));
-    let all = S.pts;
-    if (!toNow && S.latest) {
-        const last = { t: S.lastAt, avg: S.latest.v, min: S.latest.v, max: S.latest.v };
-        all = last.t < S.start ? [] : all.filter(p => p.t < last.t).concat([last]);
-    }
-    const pts = all.filter(p => has(p.avg));
-    const since = before === null ? 0 : S.end - res.before.t;
-    if (pts.length < 2)
-        return `<div class="muted">${pts.length || before === null ? "Not enough history yet to draw a line."
-            : `Nothing was logged in the last 24 hours. The last reading was ${num(before, dp)}, ${
-                since >= 172800 ? Math.floor(since / 86400) + " days" : agoWords(since * 1000)} ago.`}</div>`;
-    const W = 600, H = 110, PAD = 4;
-    const t0 = S.start, t1 = S.end;
-    // The value held from before the 24 hours was the reading when they began.
-    const low = Math.min(...pts.map(p => has(p.min) ? p.min : p.avg), ...(opens ? [before] : []));
-    const high = Math.max(...pts.map(p => has(p.max) ? p.max : p.avg), ...(opens ? [before] : []));
-    // A dead-flat series has no range to scale against and every point would
-    // land on one edge. Open a small window round it so the line sits centred.
-    const room = high - low < 1e-9 ? Math.abs(high) * 0.05 + 0.5 : 0;
-    const lo = low - room, hi = high + room;
-    const span = (t1 - t0) || 1;
-    const x = t => PAD + ((t - t0) / span) * (W - PAD * 2);
-    const y = v => PAD + (1 - (v - lo) / (hi - lo)) * (H - PAD * 2);
-    const spot = (t, v) => x(t).toFixed(1) + " " + y(v).toFixed(1);
-    // One line for each stretch it was heard from.
-    const runs = [];
-    all.forEach((p, i) => {
-        if (!has(p.avg)) return;
-        if (!i || !has(all[i - 1].avg)) runs.push([]);
-        runs[runs.length - 1].push(p);
-    });
-    const line = r => "M" + r.map((p, i) => (i && r[i - 1].holds ? spot(p.t, r[i - 1].avg) + " L" : "") + spot(p.t, p.avg)).join(" L");
-    const d = runs.map(line).join(" ");
-    const area = runs.map(r => line(r) + ` L${x(r[r.length - 1].t).toFixed(1)} ${H - PAD} L${x(r[0].t).toFixed(1)} ${H - PAD} Z`).join(" ");
-    const crossesMidnight =
-        DashUI.houseDate(t0 * 1000).toDateString() !== DashUI.houseDate(t1 * 1000).toDateString();
-    const mid = (lo + hi) / 2;
-    const grid = [lo, mid, hi].map(v =>
-        `<line class="grid" x1="0" y1="${y(v).toFixed(1)}" x2="${W}" y2="${y(v).toFixed(1)}"/>`).join("");
-    // The last reading, not the average of the minutes it fell in: a plug that
-    // had just gone from 1.8 kW to nothing was given the figure between.
-    return `<div class="spark-head">
-        <span>low <b>${num(low, dp)}</b> &middot; high <b>${num(high, dp)}</b></span>
-        <span>last logged <b>${num(S.latest.v, dp)}</b>${toNow ? "" : ", " + hhmm(S.lastAt, crossesMidnight)}</span>
-      </div>
-      <svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
-        ${grid}
-        <path class="area" d="${area}" fill="var(${colourVar})"/>
-        <path class="line" d="${d}" stroke="var(${colourVar})"/>
-      </svg>
-      <div class="spark-ends"><span>${hhmm(t0, crossesMidnight)}</span><span>${
-          hhmm(t1, crossesMidnight)}</span></div>`;
-}
-
-/* ── how fresh is what you are looking at ───────────────────────────────────
-   Driven by its OWN timer, not by the poll: a poll that has died cannot be
-   trusted to report that it has died. Pure so a test can drive it. */
-const STALE_AFTER_MS = 90000;          // three missed thirty-second polls
-let _lastGood = 0;
-
-function agoWords(ms) { return DashUI.ago(ms, { words: true }); }   // v3.28.0: one wording, rounding down
-
-function freshness(ageMs) {
-    // Before anything has arrived there is nothing to be stale about — the
-    // loading card is already saying so, and an amber "not updating" over a
-    // page that has never loaded would be its own kind of wrong.
-    if (!(ageMs >= 0)) return { stale: false };
-    return { stale: ageMs > STALE_AFTER_MS };
-}
-
-function markFreshness() {
-    if (!_lastGood) return;
-    const stale = freshness(Date.now() - _lastGood).stale;
-    const down = window.DashGate && DashGate.reason && DashGate.reason() === "unreachable";
-    // The frame says it: "Live, 10:57pm", or the strip when readings stop.
-    if (window.DashNav) DashNav.live("page", { at: _lastGood, stale: stale, why: stale && down ? "unreachable" : "" });
-}
-setInterval(markFreshness, 5000);
-
-/* One writer for the page, so the DOM is touched as little as possible.
-   - Identical output writes NOTHING: a rebuild drops the reader's text
-     selection for no gain.
-   - Anything the reader has opened is opened again after the swap, and the
-     keyboard keeps its place. */
-let _lastHtml = "";
-function paint(html) {
-    const host = document.getElementById("content");
-    if (!host || html === _lastHtml) return;
-    _lastHtml = html;
-    const opened = Array.from(host.querySelectorAll("details[open]"))
-                        .map(d => d.id).filter(Boolean);
-    EnergyWords.keepFocus(host, () => {
-        host.innerHTML = html;
-        for (const id of opened) {
-            const d = host.querySelector("#" + id);
-            if (d) d.open = true;
-        }
-    });
-}
-
-/* ── the page ───────────────────────────────────────────────────────────────*/
-function renderHero(d) {
-    const m = d.meter, id = d.identity;
-    const state = m ? m.state : "";
-    // The headline must not be a number the rest of the page is refusing to
-    // show. The gauges already dash out a dead meter's reading and say "last
-    // known value"; the hero was printing 793.8 W in 24-point beside "the
-    // device is not answering", which is the loudest thing on the page saying
-    // the opposite of the truth.
-    const verdict = !m ? "Not a meter"
-        : (state === "live" ? num(m.watts, 1) + " W" : "&#8212;");
-    // "reading now, last heard 10 days ago" is a contradiction on a meter that
-    // only speaks when something changes, and most of this estate's meters do.
-    const polls = !!(m && m.sources && m.sources.volts);
-    let sub;
-    if (!m) {
-        const why = String(d.why || "this device reports no power");
-        sub = esc(why.charAt(0).toUpperCase() + why.slice(1).replace(/\.$/, "")) + ".";
-    } else if (state !== "live") {
-        // Keep the figure, but as history rather than as a reading.
-        sub = has(m.watts) ? `last sent ${num(m.watts, 1)} W` : "no reading";
-    } else if (has(m.lastKnownWatts)) {
-        sub = `Switched off. It last sent ${num(m.lastKnownWatts, 1)} W and does
-               not send a zero, so that figure is not counted.`;
-    } else if (polls) {
-        sub = "reading now" + (m.ago ? ", last heard " + esc(m.ago) + " ago" : "");
-    } else {
-        sub = "speaks only when something changes"
-            + (m.ago ? ", last " + esc(m.ago) + " ago" : "");
-    }
-    const chips = [];
-    if (id.model) chips.push(`<div class="chip">${esc(id.model)}</div>`);
-    if (id.pluginName) chips.push(`<div class="chip">${esc(id.pluginName)}${
-        id.pluginVersion ? " " + esc(id.pluginVersion) : ""}</div>`);
-    // A meter disabled in Indigo is off on purpose: a plain chip, and no red one,
-    // and whether it was on or off before that says nothing of now.
-    const offOnPurpose = id.enabled === false;
-    if (m && !offOnPurpose && m.onState !== null && m.onState !== undefined)
-        chips.push(`<div class="chip">${m.onState ? "Switched on" : "Switched off"}</div>`);
-    if (m && m.state !== "live" && !offOnPurpose) {
-        const why = String(m.why || m.state);
-        chips.unshift(`<div class="chip ${m.state === "stale" ? "warn" : "bad"}">${esc(why.charAt(0).toUpperCase() + why.slice(1))}</div>`);
-    }
-    if (offOnPurpose) chips.unshift(`<div class="chip">Switched off in Indigo</div>`);
-    // One line covering the whole page rather than a caveat on each card: on a
-    // meter that is not answering, EVERY figure below — voltage, current,
-    // uptime, wi-fi signal — is the last value it sent, and several of them
-    // look perfectly ordinary. A plug with no mains still reads 250 V here.
-    const frozen = (m && m.state !== "live")
-        ? `<div class="note">Every figure below is the last value this meter sent before it
-           ${offOnPurpose ? "was switched off in Indigo" : "stopped answering"}, not a reading of now. ${sigenOn() && d.offset
-           ? "Its energy so far, and how far it is out, still stand."
-           : "Its energy so far still stands."}</div>` : "";
-    return `<section class="card">
-      <div class="lead">${verdict}</div>
-      <div class="lead-of">${sub}</div>
-      ${chips.length ? `<div class="hero-chips">${chips.join("")}</div>` : ""}
-      ${frozen}
-    </section>`;
-}
-
-function renderStrip(d) {
-    const m = d.meter;
-    if (!m) return "";
-    const gone = m.state !== "live";
-    const src = m.sources || {};
-    // A meter that has stopped shows a dash, and what it last sent under it.
-    const g = (lab, value, dp, unit, words, bad) => `<div class="gauge">
-        <div class="gauge-lab">${lab}</div>
-        <div class="gauge-big">${gone || !has(value) ? "&#8212;" : num(value, dp) + unit}</div>
-        <div class="gauge-sub${bad ? " bad" : ""}">${!gone || !has(value) ? words
-            : `last sent ${num(value, dp)}${unit}${bad ? ", which cannot be right" : ""}`}</div>
-      </div>`;
-    const sent = (value, source) => has(value) ? "as the meter sent it" : source ? "no reading" : "not sent by this meter";
-    const wrong = !!m.voltsImplausible && !m.voltsNote;
-    return `<div class="strip">
-      ${g("Power", m.watts, 1, " W", has(m.lastKnownWatts)
-          ? `switched off, last sent ${num(m.lastKnownWatts, 1)} W` : sent(m.watts, src.watts))}
-      ${g("Voltage", m.volts, 1, " V",
-          m.voltsNote ? esc(m.voltsNote) : wrong ? "which cannot be right" : sent(m.volts, src.volts), wrong)}
-      ${g("Current", m.amps, 3, " A", sent(m.amps, src.amps))}
-      ${g("Power factor", m.pf, 2, "", has(m.pf)
-          ? (m.pfSource === "derived" ? "worked out from the other three" : "as the meter sent it")
-          : /^load/.test(m.pfSource || "") ? "too little power to judge" : "not available")}
-    </div>`;
-}
-
-/* This is the question the page was built to answer. */
-function renderIdentity(d) {
-    const id = d.identity, m = d.meter;
-    const rows = [];
-    const kv = (k, v) => { if (v !== null && v !== undefined && v !== "") rows.push(
-        `<div class="kv">${k} <b>${v}</b></div>`); };
-    kv("Indigo name", esc(id.name));
-    kv("Description", esc(id.description));
-    kv("Room or folder", esc(id.folder));
-    kv("Model", esc(id.model) + (id.subModel ? ` <small>${esc(String(id.subModel).replace(/^ui=/, ""))}</small>` : ""));
-    kv("Hardware address", esc(id.address));
-    // Named rather than auto-capitalised: "ip" came out as "Ip", and these are
-    // the rows someone reads to work out which physical plug they are holding.
-    const PROP_LABELS = [
-        ["ip", "IP address"], ["ip_address", "IP address"], ["hostname", "Network name"],
-        ["friendly_name", "Zigbee name"], ["mac_address", "MAC address"],
-        ["ieee_address", "Zigbee address"], ["vendor", "Made by"], ["model", "Model code"],
-        ["boardModel", "Board"], ["esphomeVersion", "ESPHome version"], ["port", "Port"],
-        ["channel_id", "Channel"], ["power_source", "Powered by"],
-    ];
-    const seen = new Set();
-    for (const [k, label] of PROP_LABELS) {
-        const v = (d.props || {})[k];
-        if (v === undefined || v === null || String(v) === "" || seen.has(label)) continue;
-        seen.add(label);
-        kv(label, esc(v));
-    }
-    kv("Device id", String(id.id));
-    kv("Device type", esc(id.deviceTypeId));
-    kv("Driven by", esc(id.pluginName) + (id.pluginVersion ? " " + esc(id.pluginVersion) : "")
-        + (id.pluginRunning === false ? ' <span class="bad">(not running)</span>' : ""));
-    kv("Last heard from", id.lastSuccessfulComm
-        ? esc(EnergyWords.stamp(id.lastSuccessfulComm, DashUI.serverNow().ymd)) + (m && m.ago ? `, <small>${esc(m.ago)} ago</small>` : "")
-        : "never");
-    if (id.errorState) kv("Error", `<span class="bad">${esc(id.errorState)}</span>`);
-    return `<section class="card"><h2>Which one is this?</h2><div class="ruled">${rows.join("")}</div>${!m ? "" : `
-      <div class="note">The address and the network name belong to the thing itself. Where two plugs
-      have names alike, their energy so far and the shape of the day's power, both below, usually
-      settle which is which: a freezer going on and off looks nothing like a television.</div>`}</section>`;
-}
-
-/* Without SigenEnergyManager (3.48.4) there is no inverter to measure this
-   meter against, so the offset card is left out rather than explaining why. */
-function sigenOn() { return (window.INDIGO_CONFIG || {}).sigenAvailable !== false; }
-
-function renderTrust(d) {
-    if (!sigenOn() || !d.meter) return "";
-    const o = d.offset;
-    const head = `<section class="card"><h2>How far this meter is out</h2>`;
-    if (d.offsetBuilding)
-        return head + `<div class="muted">Still measuring. This reads a week of history for
-          every meter in the house, and takes a moment.</div></section>`;
-    if (!o) {
-        // "Not measured" and "measured as zero" are different facts, and a card
-        // rendered blank for both would let an absence read as agreement.
-        const src = (d.meter && d.meter.sources) || {};
-        const why = !src.volts
-            ? "This meter reports power but not voltage, so there is nothing to compare against the inverter."
-            : "There are not enough readings from this meter yet to say.";
-        return head + `<div class="muted">${why}</div></section>`;
-    }
-    const ref = (d.reference || {}).name || "the inverter";
-    const V = EnergyWords.signed, days = d.offsetDays || 7;
-    return head + `<div class="ruled">
-      <div class="kv">Average difference from ${esc(ref)} <b>${V(o.mean, 2, "V")}</b></div>
-      <div class="kv">Range over the week <b>${V(o.min, 2)} to ${V(o.max, 2, "V")}</b></div>
-      <div class="kv">As a percentage <b>${V(o.percent, 2)}%</b></div>
-      <div class="kv">Ten-minute averages compared, over ${days} ${plural(days, "day")} <b>${o.pairs}</b></div>
-      ${d.spread ? `<div class="kv">Spread across all ${d.spread.meters} meters <b>${num(d.spread.spread, 1)} V</b></div>` : ""}</div>
-      <div class="note">This meter usually reads about ${num(Math.abs(o.mean), 2)} V ${o.mean >= 0 ? "higher" : "lower"} than
-      ${esc(ref)}. Neither is calibrated, so that is the distance between two instruments and not this
-      one's error. The voltage above is shown just as the meter sent it.</div>
-    </section>`;
-}
-
-// The day and month a plug puts on its own counts, when they are not now's.
-function usedLabel(m) {
-    if (!m.todayOf) return "Used today";
-    const d = new Date(m.todayOf + "T12:00:00");
-    return "Used on " + (isNaN(d) ? esc(m.todayOf)
-        : d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", "")
-        + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(d.getFullYear()) : ""));
-}
-function totalLabel(m, source) {
-    if (!/month/i.test(source)) return "Lifetime total";
-    if (!m.totalMonthOf) return "Used this month";
-    const d = new Date(m.totalMonthOf + "T12:00:00");
-    return "Used in " + (isNaN(d) ? esc(m.totalMonthOf) : d.toLocaleDateString("en-GB", { month: "long" })
-        + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(d.getFullYear()) : ""));
-}
-
-function renderEnergy(d) {
-    const m = d.meter;
-    if (!m) return "";
-    const st = {};
-    for (const r of (d.states || [])) st[r.name] = r;
-    const src = m.sources || {};
-    const rows = [], used = new Set();
-
-    // Prefer the meter's OWN display string over a number formatted here: it
-    // carries the unit and the precision the device meant. Formatting
-    // energyKwhToday as 0.00 hid a real 0.001 kWh, and a bare wifiRssi of -57
-    // is a number with no idea what it is.
-    const show = (name) => {
-        const r = st[name];
-        if (!r) return null;
-        used.add(name);
-        return (r.display !== null && r.display !== undefined && r.display !== "")
-            ? esc(r.display) : esc(r.value);
-    };
-    const kv = (k, v, note) => { if (v !== null && v !== undefined && v !== "")
-        rows.push(`<div class="kv">${k} <b>${v}${note ? ` <small>${note}</small>` : ""}</b></div>`); };
-
-    // A duration in bare seconds is unreadable, and neither Shelly's sysUptime
-    // nor ESPHome's uptime ships a display string for it.
-    const dur = (secs) => {
-        let n = Number(secs);
-        if (!isFinite(n) || n < 0) return null;
-        const d0 = Math.floor(n / 86400); n -= d0 * 86400;
-        const h = Math.floor(n / 3600);   n -= h * 3600;
-        const mn = Math.floor(n / 60);
-        const bits = [];
-        if (d0) bits.push(d0 + " " + plural(d0, "day"));
-        if (h) bits.push(h + " " + plural(h, "hour"));
-        if (!d0 && mn) bits.push(mn + " " + plural(mn, "minute"));
-        return bits.length ? bits.join(", ") : "under a minute";
-    };
-
-    if (src.today) kv(usedLabel(m), show(src.today));
-    // Labelled from WHICH state answered: the fallback list ends at
-    // energyKwhMonth, which is a month, and a fixed "Lifetime total" caption
-    // called a Shelly's 0.10 kWh month a lifetime.
-    if (src.total) kv(totalLabel(m, src.total), show(src.total));
-    kv("Since it last restarted", show("totalEnergySinceBoot"));
-    if (!used.has("energy")) kv("The meter's own energy counter", show("energy"));
-
-    for (const name of ["sysUptime", "uptime"]) {
-        if (st[name] === undefined || used.has(name)) continue;
-        const r = st[name];
-        const human = dur(r.value);
-        // A plugin that already formats it wins; this only fills the gap.
-        kv("Powered up for", (r.display && isNaN(Number(r.display))) ? esc(r.display)
-                             : (human || esc(r.value)));
-        used.add(name);
-        break;
-    }
-    kv("Its own temperature", String(show("deviceTempC") || show("addonTempC") || "").replace(/(\d) ?C$/, "$1\u00b0C"));
-    const rssi = st["wifiRssi"] ? st["wifiRssi"] : st["wifiSignalDb"];
-    if (rssi) {
-        const v = (rssi.display && String(rssi.display).trim() !== "")
-            ? esc(rssi.display) : esc(rssi.value) + " dBm";
-        kv("Wi-Fi signal", EnergyWords.minus(v), st["wifiSsid"] ? "on " + esc(st["wifiSsid"].value) : "");
-    }
-    kv("Zigbee link quality", show("linkQuality"));
-
-    if (!rows.length) return "";
-    return `<section class="card"><h2>Energy and condition</h2><div class="ruled">${rows.join("")}</div>
-      <div class="note">Two plugs of the same kind, put in at different times, never share a lifetime
-      total, nor the time they have been powered up.</div></section>`;
-}
-
-/* What drawHistory drew, kept so every later paint carries it.
-   The chart used to be written into the page once, and the next poll whose
-   HTML differed (the hero's "last heard" changes almost every time) replaced
-   #content with empty placeholders — the chart lasted one poll, and the pill
-   said "loading" for good. renderHistory now emits what was drawn. */
-const _hist = { "hist-watts": "", "hist-volts": "", note: "", more: "", good: false };
-function renderHistory(id, sources) {
-    return `<section class="card">
-      <h2>The last 24 hours <span class="h2sub" id="hist-note">${_hist.note ? esc(_hist.note) : "loading&#8230;"}</span></h2>
-      <div id="hist-watts" class="spark-wrap">${_hist["hist-watts"]}</div>
-      <div id="hist-volts" class="spark-wrap">${_hist["hist-volts"]}</div>
-      <div class="note">Drawn in averages of a few minutes from the house's own records, which keep a
-      value only when it changes. A flat line means nothing changed, not that nothing was
-      recorded.<span id="hist-more">${_hist.more}</span></div></section>`;
-}
-
-// A plugin's own name for a thing, and what it holds. A long one breaks between
-// its words, a long list after a comma.
-function ownName(name) { return esc(name).replace(/([a-z\d])(?=[A-Z])|_/g, "$&<wbr>"); }
-function ownValue(value) { return esc(value).replace(/,(?=\S)/g, ",<wbr>"); }
-
-function renderStates(d) {
-    const rows = (d.states || []);
-    if (!rows.length) return "";
-    const body = rows.map(r => [ownName(r.name),
-        ownValue(r.display !== null && r.display !== undefined && r.display !== "" ? r.display : r.value)]);
-    return `<section class="card">
-      <h2>Every reading it sends <span class="h2sub">${rows.length} of them</span></h2>
-      <table class="period-table raw">${EnergyWords.table(["Reading", "Value"], body)}</table></section>`;
-}
-
-function renderProps(d) {
-    const props = d.props || {};
-    const keys = Object.keys(props);
-    if (!keys.length) return "";
-    const body = keys.map(k => [ownName(k), props[k] === "(hidden)" ? `<span class="muted">(hidden)</span>` : ownValue(props[k])]);
-    return `<section class="card">
-      <h2>How it is set up <span class="h2sub">${keys.length} ${plural(keys.length, "setting")}</span></h2>
-      <details id="props-fold" class="fold"><summary data-fold="props">Show its plugin's own settings<span class="go"></span></summary>
-        <table class="period-table raw">${EnergyWords.table(["Setting", "Value"], body)}</table>
-      </details>
-      <div class="note">Read from the plugin that runs this device. Anything that could be a password or a
-      key is hidden, and never leaves the server.</div></section>`;
-}
-
-/* Draws the two charts. False when either question failed: what is already
-   drawn then stays, and the caller asks again sooner. */
-async function drawHistory(d) {
-    const m = d.meter || {}, src = m.sources || {};
-    const live = m.state === "live";
-    const jobs = [
-        ["hist-watts", src.watts, "Power, in watts", "--e-home", 1, live && !has(m.lastKnownWatts)],
-        ["hist-volts", src.volts, "Voltage, in volts", "--text-2", 1, live],
-    ];
-    let drawn = 0;
-    // Looked up AFTER each await, never before: a poll may have repainted
-    // #content in between, and the element held from before is detached.
-    const put = (elId, html) => {
-        _hist[elId] = html;
-        const el = document.getElementById(elId);
-        if (el) el.innerHTML = html;
-    };
-    // Both histories first: what one says of the meter bears on the other.
-    const got = {};
-    for (const [elId, state] of jobs) {
-        if (!state) { put(elId, ""); continue; }
+    async function askReading() {
         try {
-            got[elId] = await post("historyQuery",
-                { action: "series", deviceId: DEV_ID, state: state, hours: 24, maxPoints: 180 });
-        } catch (e) { got[elId] = e; }
+            _d = await DashUI.message("mainsMeter", { id: DEV_ID });
+            _readAt = Date.now(); _err = null; _auth.ok(); _liveness.mark();
+        } catch (e) { _err = e; if (e.auth) _auth.fail(e); }
+        draw();
+        if (!_more) { _more = true; DashUI.poll(askCosts, COSTS_MS); DashUI.poll(askDay, DAY_MS); }
+        return !_err;
     }
-    const failed = Object.values(got).some(r => r instanceof Error);
-    if (failed && _hist.good) return false;
-    const meter = heardFrom(got["hist-volts"], got["hist-watts"]);
-    for (const [elId, , label, colour, dp, now] of jobs) {
-        const r = got[elId];
-        if (!r) continue;
-        put(elId, `<h3>${label}</h3>`
-            + (r instanceof Error ? `<div class="muted">${esc(EnergyWords.whySentence(r))}</div>`
-                                  : sparkline(r, colour, dp, Object.assign({ now }, meter))));
-        if (!(r instanceof Error)) drawn++;
+    async function askCosts() {
+        try { _costs = await DashUI.message("plugCosts", { id: DEV_ID }, { pendingMs: 2 * MIN }); _costsErr = null; }
+        catch (e) { _costsErr = e; if (e.auth) _auth.fail(e); }
+        draw();
+        return !_costsErr;
     }
-    _hist.note = drawn ? "from the house's records" : "no history";
-    const note = document.getElementById("hist-note");
-    if (note) note.textContent = _hist.note;
-    _hist.more = meter.heard && (meter.silent.length || !meter.opens)
-        ? " A gap means the meter was not reporting: its voltage is never still for long, and nothing was logged for over an hour." : "";
-    const more = document.getElementById("hist-more");
-    if (more) more.textContent = _hist.more;
-    _hist.good = drawn > 0;
-    return !failed;
-}
-
-function render(d) {
-    const id = d.identity || {};
-    document.title = (id.name || "Meter") + " · Dashboards";
-    const hdr = document.getElementById("hdr-name");
-    if (hdr) hdr.textContent = id.name || "Meter";
-    paint(renderHero(d)
-        + renderStrip(d)
-        + renderIdentity(d)
-        + (d.meter ? renderHistory(id.id, d.meter.sources) : "")
-        + renderTrust(d)
-        + renderEnergy(d)
-        + renderStates(d)
-        + renderProps(d));
-}
-
-// F-107: the chart is of the last 24 hours, so on a page left open it is drawn
-// again every ten minutes. Not on every poll: a line of a day does not move in
-// thirty seconds, and that would double the history load for nothing. A question
-// that fails is asked again in a minute.
-const CHART_MS = 10 * 60 * 1000, CHART_AGAIN_MS = 60 * 1000;
-let chartDue = 0;
-async function tick() {
-    if (!DEV_ID) {
-        paint(`<section class="card"><h2>No meter chosen</h2>
-             <p class="muted">Press one on the Mains page to open it here.</p></section>`);
-        return;
-    }
-    try {
-        const d = await post("mainsMeter", { id: DEV_ID });
-        render(d);
-        setTs();
-        // The chart is a second round trip and the readings must not wait for it.
-        if (d.meter && Date.now() >= chartDue) {
-            chartDue = Date.now() + CHART_MS;
-            drawHistory(d).then(got => { if (!got) chartDue = Date.now() + CHART_AGAIN_MS; });
+    /* The two histories, one after the other: the plugin answers on one thread.
+       Both first, because what one says of the meter bears on the other. When
+       one is refused, what is drawn already stays (F-107). */
+    async function askDay() {
+        const src = ((_d || {}).meter || {}).sources || {}, got = {};
+        if (!_d) return false;
+        for (const what of ["watts", "volts"]) {
+            if (!src[what]) continue;
+            try {
+                got[what] = await DashUI.message("historyQuery", { action: "series", deviceId: DEV_ID, state: src[what], hours: 24, maxPoints: 180 });
+                if (got[what].ok === false) throw new Error(got[what].error || "no history");
+            } catch (e) { got[what] = e instanceof Error ? e : new Error("no history"); }
         }
-    } catch (e) {
-        // Leave evidence. A stall that is caught and silently swallowed is
-        // exactly as undiagnosable as one that is not caught at all.
-        console.error("[Meter] poll failed:", e);
-        const el = document.getElementById("content");
-        // Through paint() too, or _lastHtml goes stale and the next identical
-        // healthy render is skipped as a no-op, leaving this card on screen.
-        if (el && !_lastGood) {
-            paint(`<section class="card"><h2>Nothing to show yet</h2>
-                <p class="muted">${esc(EnergyWords.whySentence(e))}</p></section>`);
-        }
+        const failed = Object.values(got).some(r => r instanceof Error);
+        if (!failed || !_day || Object.values(_day).every(r => r instanceof Error)) _day = got;
+        draw();
+        return !failed;
     }
-}
-DashUI.poll(tick, POLL_INTERVAL_MS);   // v3.28.0: pauses in a hidden tab, never stacks
-</script>
-<script src="a11y.js"></script>
-<script src="standalone-nav.js"></script>
-<i id="whole" hidden></i>
+    async function askRooms() {
+        try {
+            const r = await fetch("rooms.json?t=" + Date.now(), { cache: "no-store", signal: DashUI.giveUp(8000) });
+            if (r.ok) { _rooms = await r.json(); draw(); }
+        } catch (e) { /* its folder in Indigo stands */ }
+    }
+
+    /* Back to Plugs as it was left, with the choice, the open list and the place in it (3.113.0). A home-screen
+       app on an iPhone has no Back of its own, so this link is what is used there. Opened from anywhere else
+       than Plugs, or in a tab of its own, it is a plain link. */
+    function wireBack() {
+        const a = document.querySelector(".dn-back"), from = String(document.referrer || "");
+        if (!/\/plugs\.html(\?|$)/.test(from) || !from.startsWith(location.origin + "/")) return;
+        a.setAttribute("href", from);
+        a.addEventListener("click", e => {
+            if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || history.length < 2) return;
+            e.preventDefault();
+            const go = setTimeout(() => { location.href = from; }, 600);          // the step back went nowhere
+            window.addEventListener("pagehide", () => clearTimeout(go), { once: true });
+            history.back();
+        });
+    }
+    function start() {
+        wireBack();
+        if (!(DEV_ID > 0)) {
+            DashUI.draw(el("ans-title"), "No meter is chosen.");
+            DashUI.draw(el("ans-line"), 'Press one on <a class="d-link" href="plugs.html">Plugs</a> to open it here.');
+            return;
+        }
+        _auth = DashUI.authStrikes();
+        _liveness = DashUI.liveness({ staleAfterMs: 90000 });
+        document.addEventListener("toggle", e => {
+            const id = e.target.id;
+            if (!["trust", "condition", "which", "readings", "setup", "settings"].includes(id)) return;
+            (e.target.open ? _open : _shut).add(id); (e.target.open ? _shut : _open).delete(id);
+        }, true);
+        DashUI.poll(askReading, READ_MS);
+        askRooms();
+        setInterval(draw, MIN);
+    }
+
+    // ── drawing ─────────────────────────────────────────────────────────
+    const say = text => esc(text).replace(/(\d) (kWh|kW|W|V|A|days|hours|minutes)\b/g, "$1\u00a0$2");
+    const line = html => (html ? `<p class="d-s d-dim m-quiet">${html}</p>` : "");
+    const section = (name, body) => `<section><header><h2>${name}</h2></header><div class="d-card d-pad">${body}</div></section>`;
+    function put(id, html) { DashUI.draw(el(id), html); el(id).hidden = !html; }
+    function draw() { if (!document.hidden) DashUI.drawing(() => drawNow(Date.now())); }
+    // A plugin's own name for a thing may break between its words, and a long list after a comma.
+    const ownName = name => esc(name).replace(/([a-z\d])(?=[A-Z])|_/g, "$&<wbr>"), ownValue = v => (v === "(hidden)" ? '<span class="d-dim">(hidden)</span>' : esc(v).replace(/,(?=\S)/g, ",<wbr>"));
+
+    function drawNow(now) {
+        if (!_d) {
+            if (!_err) return;
+            DashUI.draw(el("ans-title"), "Nothing to show yet.");
+            el("ans-title").className = "d-later";
+            DashUI.draw(el("ans-line"), esc(EnergyWords.whySentence(_err)));
+            return;
+        }
+        const c = _costs ? V.cost(_costs, DEV_ID, now) : undefined, a = V.answer(_d, c, now, _rooms, _readAt);
+        document.title = V.nameOf(_d) + " \u00b7 Dashboards";
+        DashUI.draw(el("ans-title"), say(a.say));
+        el("ans-title").className = a.tone === "bad" ? "d-bad" : a.tone ? "d-later" : "";
+        DashUI.draw(el("ans-line"), say(a.line));
+        DashUI.steady(el("ans-title").parentNode);
+        el("parts").hidden = false;
+        drawCost(c);
+        const volts = drawDay(now);
+        drawPresent(now);
+        drawTrust(c, volts);
+        const kvs = rows => `<div class="m-kvs">${rows.map(kv).join("")}</div>`;
+        const which = V.identity(_d), cond = V.condition(_d), all = V.readings(_d), set = V.settings(_d);
+        put("o-condition", cond.length ? fold("condition", "Energy and condition", "", kvs(cond)) : "");
+        put("o-which", fold("which", "Which one is this?", "", kvs(which) + line("The address and the network name belong to the thing itself. Where two have names alike, the shape of the day\u2019s power and the energy so far usually tell which is which.")));
+        put("o-readings", all.length ? fold("readings", "Every reading it sends", String(all.length), raw("Every reading it sends", all)) : "");
+        put("o-setup", set.length ? fold("setup", "How it is set up", "", `<p>These are the settings of the plugin that runs it. Anything that could be a password or a key is hidden, and never leaves the server.</p>${fold("settings", "Show the settings", String(set.length), raw("How it is set up", set))}`) : "");
+    }
+    const kv = r => `<div class="d-kv"><span>${esc(r.name)}</span><span${r.bad ? ' class="m-late"' : ""}>${say(r.value)}${r.small || r.note ? ` <span class="d-s${r.bad ? "" : " d-dim"}">${say(r.small || r.note)}</span>` : ""}</span></div>`;
+    const raw = (name, rows) => `<table class="m-raw"><caption class="sr-only">${name}</caption><tbody>${rows.map(r => `<tr><th scope="row">${ownName(r[0])}</th><td>${ownValue(r[1])}</td></tr>`).join("")}</tbody></table>`;
+    const fold = (id, title, right, body, opens) => `<details class="d-card d-fold" id="${id}"${_open.has(id) || (opens && !_shut.has(id)) ? " open" : ""}><summary class="d-pad">${esc(title)}${right ? `<span class="d-s d-count">${esc(right)}</span>` : ""}${DashIcons.svg("next", 16)}</summary><div class="d-pad m-fold">${body}</div></details>`;
+
+    function drawCost(c) {
+        if (c === undefined) {
+            put("o-cost", section("What it costs", _costsErr ? `<p>${esc(EnergyWords.whySentence(_costsErr))}</p>` : '<p class="d-dim">The costs are being worked out.</p>'));
+            return;
+        }
+        if (!c) { put("o-cost", _d.meter ? section("What it costs", `<p>${(_d.identity || {}).enabled === false ? "It is disabled in Indigo, so nothing is added up for it now." : "It measures its power but keeps no count, so there is no cost."}</p>`) : ""); return; }
+        const notes = line(say(c.notes.join(" ")));
+        if (c.never) { put("o-cost", section("What it costs", `<p>It has never sent an energy figure, so there is nothing to add up.</p>${notes}`)); return; }
+        put("o-cost", section(c.priced ? "What it costs" : "What it uses", `<div class="m-box"><div class="m-figs">${c.figs.map(f => `<div><span class="d-s d-dim">${f.name}</span><span class="d-big">${say(f.figure)}</span><span class="d-s d-dim">${say(f.small)}</span></div>`).join("")}</div></div>`
+            + `<p id="say-days" class="m-says">${say(c.days.say)}</p>${c.days.data ? '<div id="ch-days"></div>' : ""}${line(say(c.days.note || ""))}${notes}`));
+        if (c.days.data) DashChart.show(el("ch-days"), { id: "days", name: "Each day", saysAt: "say-days", height: 220, x: { days: c.days.days }, y: { unit: c.days.unit, dp: c.days.unit === "kWh" ? 2 : undefined },
+            marks: [{ kind: "bars", colour: "--e-home", data: c.days.data }] });
+    }
+
+    /* The last 24 hours. Gives back what its volts did, for the part below. */
+    function drawDay(now) {
+        const m = _d.meter;
+        if (!m || !(m.sources || {}).watts) { put("o-day", ""); if (!m || !_day) return null; }
+        if (!_day) { put("o-day", section("The last 24 hours", '<p class="d-dim">Asking the house</p>')); return null; }
+        const live = (!m.state || m.state === "live") && !V.old(_readAt, now), good = r => r && !(r instanceof Error), heard = V.heardFrom(good(_day.volts) ? _day.volts : null, good(_day.watts) ? _day.watts : null);
+        const of = (r, unit, isNow) => (!r ? null : r instanceof Error ? { none: EnergyWords.whySentence(r) } : V.series(r, unit, { now: isNow, ...heard }, now / 1000));
+        const w = of(_day.watts, "W", live && m.lastKnownWatts == null), v = of(_day.volts, "V", live), gap = heard.heard && (heard.silent.length || !heard.opens) ? V.GAP : "";
+        if (w) {
+            const above = DashTile.runsAbove({ id: DEV_ID });
+            const set = `<a class="d-more d-s m-set" href="settings.html#runs-above">${above ? "Counts as running above " + above + "\u00a0W" : "Set the watts that count as running"}${DashIcons.svg("next", 16)}</a>`;
+            put("o-day", section("The last 24 hours", (w.none ? `<p>${esc(w.none)}</p>` : `<p id="say-watts" class="m-says">${say(V.wattsWords(w, DEV_ID))}</p><div id="ch-watts"></div>`) + line(w.none ? "" : esc([w.note, gap].filter(Boolean).join(" "))) + set));
+            if (!w.none) DashChart.show(el("ch-watts"), chart("watts", "The last 24 hours", w, now, { unit: "W", dp: w.high < 10 ? 1 : 0 }, "area", "--e-home"));
+        }
+        return v && Object.assign(v, { gap: gap && !v.none ? gap : "" });
+    }
+    const chart = (id, name, s, now, y, kind, colour) => ({ id, name, saysAt: "say-" + id, height: 200, x: { from: s.from, to: s.to, hours: 6 }, y, marks: [{ kind, gap: Infinity, colour, data: s.data }] });
+
+    function drawPresent(now) {
+        const p = V.present(_d, V.old(_readAt, now));
+        put("o-now", p && (p.rows.length || p.says) ? section(p.title, (p.rows.length ? `<div class="m-kvs">${p.rows.map(kv).join("")}</div>` : "") + (p.says ? (p.rows.length ? line(esc(p.says)) : `<p>${esc(p.says)}</p>`) : "")) : "");
+    }
+    function drawTrust(c, volts) {
+        const t = V.trust(_d, c, sigen(), volts);
+        if (!t) { put("o-trust", ""); return; }
+        put("o-trust", fold("trust", "How far to trust it", "", t.says.map((x, i) => `<p${t.wrong && !i ? ' class="m-late"' : ""}>${say(x)}</p>`).join("")
+            + (!volts || t.told ? "" : volts.none ? `<p>Its volts: ${say(volts.none.charAt(0).toLowerCase() + volts.none.slice(1))}</p>` : `<p id="say-volts">Its volts were between ${say(volts.low.toFixed(1) + " V")} and ${say(volts.high.toFixed(1) + " V")} in the last 24 hours.</p><div id="ch-volts"></div>${line(esc(volts.gap))}`), t.wrong));
+        if (volts && !volts.none) DashChart.show(el("ch-volts"), chart("volts", "Its volts in the last 24 hours", volts, Date.now(), { unit: "V", dp: 1 }, "line", "--text-2"));
+    }
+
+    // A guest's device has no key: this page is not offered to it.
+    if (!(window.INDIGO_CONFIG || {}).apiKey) location.href = "index.html";
+    else start();
+    </script>
+    <script src="a11y.js"></script>
+    <script src="standalone-nav.js"></script>
+    <i id="whole" hidden></i>
 </body>
 </html>

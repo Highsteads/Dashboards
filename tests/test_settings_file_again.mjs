@@ -75,20 +75,20 @@ console.log("it says so, and asks for the file");
 }
 
 console.log("the tries are counted over the pages of one tab");
-checkEq("two used: one left", await (async () => { const p = await page("cost.html", { used: 2 }); await p.pass(90000); return [p.times(), p.notes()]; })(), [1, [STOPPED]]);
-checkEq("three used: none", await (async () => { const p = await page("cost.html", { used: 3 }); const at = p.notes(); await p.pass(90000); return [p.times(), at]; })(), [0, [STOPPED]]);
+checkEq("two used: one left", await (async () => { const p = await page("money.html", { used: 2 }); await p.pass(90000); return [p.times(), p.notes()]; })(), [1, [STOPPED]]);
+checkEq("three used: none", await (async () => { const p = await page("money.html", { used: 3 }); const at = p.notes(); await p.pass(90000); return [p.times(), at]; })(), [0, [STOPPED]]);
 {
-    const p = await page("cost.html", { missing: false, used: 3 });
+    const p = await page("money.html", { missing: false, used: 3 });
     checkEq("the file came: nothing is said, and the count starts again", [p.notes(), p.count()], [[], null]);
     await p.pass(60000);
     checkEq("and nothing is asked", [p.times(), p.went], [0, ""]);
 }
 {
     const shut = { getItem() { throw new Error("no"); }, setItem() { throw new Error("no"); }, removeItem() { throw new Error("no"); } };
-    const p = await page("cost.html", { store: shut, file: { ok: 1 } }), at = p.notes();
+    const p = await page("money.html", { store: shut, file: { ok: 1 } }), at = p.notes();
     await p.pass(60000);
     checkEq("a browser that keeps nothing is not loaded again and again, and says what to do from the start", [p.times(), p.went, at], [0, "", [STOPPED]]);
-    const full = { getItem: () => null, setItem() { throw new Error("full"); }, removeItem() {} }, q = await page("cost.html", { store: full, file: { ok: 1 } });
+    const full = { getItem: () => null, setItem() { throw new Error("full"); }, removeItem() {} }, q = await page("money.html", { store: full, file: { ok: 1 } });
     await q.pass(60000);
     checkEq("nor one that cannot write the count", [q.times(), q.went, q.notes()], [0, "", [STOPPED]]);
 }

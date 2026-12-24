@@ -4,7 +4,7 @@
 //              and its DashFeatures notice, the menu dropping exactly the
 //              three tiles, the hub hiding its Energy/Solar cards and the
 //              banner while SAYING why, the hub never polling the proxy, and
-//              each of the three pages guarding its boot. An old config.js without the key reads as present.
+//              each of the four pages guarding its boot. An old config.js without the key reads as present.
 // Author:      CliveS & Claude Fable 5.1
 // Date:        10-09-2026
 // Version:     1.0
@@ -24,7 +24,7 @@ const read  = f => fs.readFileSync(path.join(PAGES, f), "utf8");
 const auth  = read("dashboards-auth.js");
 const menu  = read("menu.html");
 const hub   = read("index.html");
-const energy = read("energy.html"), cost = read("cost.html");
+const energy = read("energy.html"), money = read("money.html"), bill = read("bill.html");
 
 function extractFn(s, name) {
     const start = s.indexOf("function " + name + "(");
@@ -103,8 +103,8 @@ console.log("\nthe list of pages — exactly the right ones go");
     const files = cfg => DashNav.pages(cfg).map(p => p.href);
     const all = files({ sigenAvailable: true, levoitAvailable: true, recordings: true, trips: true });
     const hidden = cfg => all.filter(h => !files(cfg).includes(h)).sort();
-    check("absent: energy, cost, flow, battery plan and savings are dropped",
-          JSON.stringify(hidden({ sigenAvailable: false, recordings: true, trips: true })) === JSON.stringify(["battery.html", "cost.html", "energy-history.html", "energy.html", "flow.html", "plan.html", "savings.html", "sessions.html", "solar.html"]));
+    check("absent: energy, flow, battery plan, money and the bill are dropped",
+          JSON.stringify(hidden({ sigenAvailable: false, recordings: true, trips: true })) === JSON.stringify(["battery.html", "bill.html", "energy-history.html", "energy.html", "flow.html", "money.html", "plan.html", "sessions.html", "solar.html"]));
     check("present: nothing dropped", hidden({ sigenAvailable: true, recordings: true, trips: true }).length === 0);
     // 3.93.0: Recordings is the other way about: shown only when config.js says
     // a Synology login is set, so a missing key (an older plugin) hides it.
@@ -123,12 +123,11 @@ console.log("\nthe list of pages — exactly the right ones go");
     const names = cfg => DashNav.sections(cfg).map(s => s.name);
     check("a section with no page left goes: no Money without the inverter",
           names({}).includes("Money") && !names({ sigenAvailable: false }).includes("Money"));
-    check("Energy stays without it, for Plugs and Mains",
-          JSON.stringify(DashNav.sections({ sigenAvailable: false }).find(s => s.key === "energy").pages.map(p => p.name)) === '["Plugs","Mains"]');
-    // 3.48.4: Mains stays without Sigen, but its description drops "trust".
-    const mains = cfg => DashNav.pages(cfg).find(p => p.href === "mains.html").purpose;
-    check("mains: absent, the description no longer promises trust", mains({ sigenAvailable: false }) === "Every 240 V meter");
-    check("mains: present, the description is unchanged", mains({ sigenAvailable: true }) === "Every 240 V meter, and how far to trust it");
+    check("Energy stays without it, for Plugs",
+          JSON.stringify(DashNav.sections({ sigenAvailable: false }).find(s => s.key === "energy").pages.map(p => p.name)) === '["Plugs"]');
+    // Mains is part of Plugs since 3.113.0, and its purpose promises nothing of an inverter in either house.
+    const plugs = cfg => DashNav.pages(cfg).find(p => p.href === "plugs.html").purpose;
+    check("plugs: the same words with an inverter and without", plugs({ sigenAvailable: false }) === "What each plug uses and costs, and how far to trust its meter" && plugs({ sigenAvailable: true }) === plugs({ sigenAvailable: false }));
     check("Every page is built from that list", /DashNav\.sections\(\)/.test(menu));
 }
 
@@ -163,7 +162,7 @@ console.log("\nindex.html — Home leaves out its energy cards, quietly");
           /if \(!_sigenOff\) \{\s*_refreshSigen\(\);\s*setInterval\(_refreshSigen, 30 \* 1000\);/.test(boot));
     const rs = hub.slice(hub.indexOf("async function _refreshSigen()"));
     check("_refreshSigen itself returns before asking the proxy",
-          rs.indexOf("sigenAvailable === false) return;") > 0 && rs.indexOf("sigenAvailable === false) return;") < rs.indexOf('_msg("sigenApi"'));
+          rs.indexOf("sigenAvailable === false) return;") > 0 && rs.indexOf("sigenAvailable === false) return;") < rs.indexOf('_sigenFeed.live('));
 }
 
 console.log("\nelsewhere the leftover inverter device is not believed either (3.48.3)");
@@ -173,44 +172,8 @@ console.log("\nelsewhere the leftover inverter device is not believed either (3.
           /const sigen = \(window\.INDIGO_CONFIG \|\| \{\}\)\.sigenAvailable === false \? null\s*: devices\.find\(x => x\.states && x\.states\.pvPowerWatts !== undefined\);/.test(eco));
 }
 
-console.log("\nmains.html and meter.html — the meters stay, the inverter parts go (3.48.4)");
-{
-    const mainsSrc = read("mains.html"), meterSrc = read("meter.html");
-    const fns = ["sigenOn", "renderTrust", "refMissingWhy", "answeringWords", "renderStrip", "renderStripMetersOnly",
-                 "renderUnmetered", "todayWords", "offsetsWhy", "offsetWords", "meterTile", "renderMeters", "renderNotes", "render"];
-    const ctx = { console };
-    vm.runInNewContext(
-        "function esc(t){return String(t==null?'':t);} function has(v){return v!==null&&v!==undefined&&!isNaN(Number(v));}" +
-        "function num(v,dp){return has(v)?Number(v).toFixed(dp==null?1:dp):'-';} function signed(v){return String(v);}" +
-        "function plural(n,one,many){return Number(n)===1?one:(many||one+'s');} function I(){return '';}" +
-        "let painted=''; function paint(h){painted=h;} globalThis.__p=()=>painted;\n" +
-        fns.map(f => extractFn(mainsSrc, f)).join("\n") + "\nglobalThis.__render = render;", ctx);
-    const d = { meters: [{ id: 1, name: "Kettle", state: "live", watts: 2000 }], meteredWatts: 2000,
-                reference: null, offsets: null, unmeteredWatts: null, staleAfterSeconds: 900 };
-    ctx.window = { INDIGO_CONFIG: { sigenAvailable: false } };
-    ctx.__render(d);
-    let html = ctx.__p();
-    check("absent: the meters are drawn", /Kettle/.test(html) && /<h2 class="sec-label">Answering /.test(html));
-    check("absent: the Measured and Meters gauges stay", /Measured/.test(html) && />Meters</.test(html));
-    check("absent: no trust headline, no House now, no Unmeasured, no house section",
-          !/Not measured|Measuring|House now|Unmeasured|What nothing is measuring/.test(html));
-    check("absent: nothing mentions an inverter or a reference", !/inverter|reference/i.test(html));
-    check("absent: the two-gauge strip fills its row", /class="strip strip-two"/.test(html) &&
-          /\.strip\.strip-two\{grid-template-columns:repeat\(2,1fr\)\}/.test(mainsSrc));
-    ctx.window = { INDIGO_CONFIG: { sigenAvailable: true } };
-    ctx.__render(Object.assign({}, d, { reference: { name: "Sigen", houseWatts: 2500 }, unmeteredWatts: 500 }));
-    html = ctx.__p();
-    check("present: House now, Unmeasured and the house section are all there",
-          /House now/.test(html) && /Unmeasured/.test(html) && /What nothing is measuring/.test(html));
-
-    const mctx = { console };
-    vm.runInNewContext("function esc(t){return String(t);} function num(v){return String(v);} function signed(v){return String(v);} function plural(n,o){return o;}\n" +
-        extractFn(meterSrc, "sigenOn") + "\n" + extractFn(meterSrc, "renderTrust") + "\nglobalThis.__t = renderTrust;", mctx);
-    mctx.window = { INDIGO_CONFIG: { sigenAvailable: false } };
-    check("meter: absent, no offset card at all", mctx.__t({ offset: null, meter: { sources: {} } }) === "");
-    mctx.window = { INDIGO_CONFIG: { sigenAvailable: true } };
-    check("meter: present, the offset card is drawn", /How far this meter is out/.test(mctx.__t({ offset: null, meter: { sources: {} } })));
-}
+// Plugs (with Mains in it) and a meter's own page without the inverter: test_plugs_view.mjs, "where it goes now",
+// and test_meter_page.mjs, "how far to trust it", which run them (3.113.0).
 
 console.log("\ntimeline.html — the Battery & solar lane goes without the plugin (3.48.6)");
 {
@@ -229,15 +192,15 @@ console.log("\ntimeline.html — the Battery & solar lane goes without the plugi
     check("load() passes every fetched day through it", /DAY = dayForThisHouse\(day\);/.test(tl) && !/DAY = day;/.test(tl));
 }
 
-console.log("\nthe three pages guard their boot");
+console.log("\nthe four pages guard their boot");
 {
     check("energy: it starts only behind the key and the guard",
           (energy.match(/\bstart\(\)/g) || []).length === 2 && /if \(!IndigoAPI\.isConfigured\(\)\) location\.href = "index\.html";\s*else if \(!\(window\.DashFeatures && DashFeatures\.sigenAbsent\("Energy"\)\)\) start\(\);/.test(energy));
-    const iC = cost.indexOf("DashFeatures.sigenAbsent('Cost')");
-    check("cost: after the api-key redirect, before the poll",
-          cost.indexOf("location.href = 'index.html'") < iC && iC < cost.indexOf("DashUI.poll(load, POLL_INTERVAL_MS)"));
+    for (const [page, src, name] of [["money", money, "Money"], ["bill", bill, "The whole bill"]])
+        check(`${page}: it starts only behind the key and the guard`, (src.match(/\bstart\(\)/g) || []).length === 2
+              && src.includes(`if (!(window.INDIGO_CONFIG || {}).apiKey) location.href = "index.html";\n    else if (!(window.DashFeatures && DashFeatures.sigenAbsent("${name}"))) start();`));
     check("each page loads the auth shim (where DashFeatures lives)",
-          [energy, cost].every(p => /<script src="dashboards-auth\.js">/.test(p)));
+          [energy, money, bill].every(p => /<script src="dashboards-auth\.js">/.test(p)));
 }
 
 done();

@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta name="indigo-page-name" content="Money">
+    <meta name="indigo-page-icon" content="sterlingsign.circle">
+    <meta name="indigo-page-description" content="What electricity cost, and how much better off">
+
+    <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Dashboards">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
+    <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
+    <link rel="apple-touch-icon" sizes="167x167" href="/public/dashboards/apple-touch-icon-167.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="/public/dashboards/apple-touch-icon-152.png">
+    <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
+    <title>Money · Dashboards</title>
+    <link rel="stylesheet" href="dashboards-theme.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
+    <style>
+        body { margin: 0; text-wrap: pretty; }
+        /* Three columns, then the days by themselves; two on a tablet, one on a phone, each in the order it is read. */
+        .m-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); align-items: start; }
+        .m-foot, .m-say + *, .m-pad .d-rows-box { margin-top: 10px; }
+        .m-foot > p + p { margin-top: 4px; }
+        .m-foot a { color: var(--accent-text); text-decoration: underline; }
+        .m-pad > .d-kv:first-child, .m-say + .d-kv, .d-choice + .d-kv, .d-choice + .m-step .d-kv { border-top: 0; }
+        .m-pad .d-kv > span:last-child { white-space: nowrap; }
+        /* Too long for one line, on a small phone or at twice the size: the prices go under their name. */
+        #b-prices .d-kv { flex-wrap: wrap; row-gap: 0; }
+        #b-prices .d-kv > span:first-child { flex: none; max-width: 100%; }
+        #b-prices .d-kv > span:last-child { flex: 1 1 auto; white-space: normal; }
+        .m-list { margin: 10px 0 2px; }
+        .m-list:first-child { margin-top: 0; }
+        .m-list + .d-kv { border-top: 0; }
+        .m-pad .d-choice { display: flex; flex-wrap: wrap; margin-bottom: 8px; }
+        .m-pad .d-choice button { flex: 1 1 auto; padding: 0 4px; text-align: center; overflow-wrap: normal; }
+        .m-step summary { list-style: none; cursor: pointer; }
+        .m-step summary::-webkit-details-marker { display: none; }
+        .m-step .dsh-icon { width: 14px; height: 14px; margin-left: -4px; }
+        .m-step[open] .dsh-icon { transform: rotate(90deg); }
+        .m-step > p { padding: 0 0 10px; }
+        .d-kv.m-now > span:first-child { color: var(--text); font-weight: 600; }
+        .d-kv.m-now > span:last-child { font-weight: 600; }
+        .m-pay { height: 10px; margin: 10px 0; }
+        .m-mon { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 8px 20px; border-top: 1px solid var(--line); }
+        .m-mon:first-child { border-top: 0; }
+        .m-mon > span > span { display: block; }
+        .m-mon > span:first-child { flex: none; }
+        .m-mon > span:last-child { margin-left: auto; text-align: right; }
+        .m-all { display: none; margin: 4px 20px 10px; }
+        #b-months:not(.m-open) .m-more { display: none; }
+        #b-months:not(.m-open) .m-all { display: inline-flex; }
+        .m-folds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); align-items: start; }
+        .m-folds > details[open] { grid-column: 1 / -1; }
+        .m-folds summary { justify-content: space-between; }
+        .m-pad > .d-fold:last-child:not([open]) { margin-bottom: -11px; }
+        .m-folds summary > span > span { display: block; }
+        .m-folds summary .dsh-icon { color: var(--text-2); }
+        .m-folds details > div { padding-top: 0; }
+        .m-in > * + * { margin-top: 10px; }
+        .m-in > h3 { font-size: var(--t-body); font-weight: 600; margin-top: 18px; display: flex; justify-content: space-between; gap: 12px; }
+        .m-in > h3 span { font-weight: 400; color: var(--text-2); }
+        .m-in > .d-choice { display: inline-flex; }
+        /* No word is set in this size: the rule that stacks a table (dashboards-blocks.css) measures by it, so the widest one is stacked on every phone. */
+        .m-wide { overflow-x: auto; font-size: var(--t-figure); }
+        .m-wide .d-rows :is(th, td) { overflow-wrap: normal; }
+        @container (min-width: 20em) { .m-wide .d-rows :is(th, td):not(:first-child) { padding-left: 9px; } }
+        .m-num { white-space: nowrap; }         /* a minus stays with its pounds */
+        /* Stacked, the figure that ends a row says which it is, as the others do. */
+        @container (max-width: 19.99em) {
+            .m-pad .d-rows td:last-child::before, .m-in .d-rows td:last-child::before { content: attr(data-l) " "; color: var(--text-2); font-weight: 400; }
+        }
+        .m-sums tbody tr:last-child > * { font-weight: 600; }
+        #b-doors .d-doors { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+        .d-door .d-later { color: var(--warn); }
+        .m-late { color: var(--warn) !important; }
+        .m-late:empty { display: none; }
+        #since { scroll-margin-top: 72px; }
+        @media (pointer: coarse), (max-width: 699px) { .m-step summary { min-height: 44px; align-items: center; } }
+        @media (max-width: 1319px) {
+            .m-top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .m-top > .d-stack:last-child { grid-column: 1 / -1; display: grid; grid-template-columns: inherit; gap: var(--gap); align-items: start; }
+            .m-folds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 699px) {
+            .m-top { display: flex; flex-direction: column; align-items: stretch; }
+            .m-top > .d-stack, .m-top > .d-stack:last-child { display: contents; }
+            #b-today { order: 1; } #b-steps { order: 2; } #b-prices { order: 3; } #since { order: 4; } #b-months { order: 5; }
+            /* one card of five lines */
+            .m-folds { display: block; background: var(--card); border: 1px solid var(--card-line); border-radius: var(--r-card); box-shadow: var(--card-lift); -webkit-backdrop-filter: var(--card-blur); backdrop-filter: var(--card-blur); }
+            .m-folds > details { border-width: 1px 0 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+            .m-folds > details:first-child { border-top: 0; }
+            .m-mon { padding: 8px 16px; }
+            .m-all { margin-inline: 16px; }
+            #b-doors .d-doors { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+            #b-doors .d-door:last-child:nth-child(odd) { grid-column: 1 / -1; }
+        }
+    </style>
+    <link rel="stylesheet" href="dashboards-chrome.css">
+</head>
+<body>
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
+<nav data-dn-row></nav>
+    <main class="d-page" id="content">
+        <div class="d-wrap" id="money">
+            <div class="d-answer">
+                <div class="d-over d-s">Money <span class="d-phone h-live" data-live><span id="ts"></span><span data-dn-live></span></span></div>
+                <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
+                <p id="ans-line">Asking the house</p>
+                <p id="ans-late" class="m-late"></p>
+            </div>
+            <div class="m-top" id="parts" hidden>
+                <div class="d-stack"><section id="b-today" hidden></section></div>
+                <div class="d-stack"><section id="b-steps" hidden></section><section id="since" hidden></section></div>
+                <div class="d-stack"><section id="b-months" hidden></section><section id="b-prices" hidden></section></div>
+            </div>
+            <section id="b-days" hidden></section>
+            <section id="b-doors" hidden></section>
+            <section id="b-folds" hidden></section>
+        </div>
+    </main>
+
+    <script src="dashboards-auth.js"></script>
+    <script src="dashboards-gate.js"></script>
+    <script src="dashboard.js"></script>
+    <script src="dashboards-ui.js"></script>
+    <script src="energy-calc.js"></script>
+    <script src="energy-words.js"></script>
+    <script src="energy-feed.js"></script>
+    <script src="plan-view.js"></script>
+    <script src="home-view.js"></script>
+    <script src="energy-view.js"></script>
+    <script src="money-view.js"></script>
+    <script src="dashboards-charts.js"></script>
+    <script>
+    // The page asks and draws. The rows and the sentences are money-view.js,
+    // and the sums are the plugin's own (savings_model.py).
+    const MIN = 60000, LIVE_MS = 30000, OLD_MS = 5 * MIN, REPORT_MS = 15 * MIN, BILLS_MS = 60 * MIN;
+    const KEPT = "dash_money_days", KEPT_OLD = "dash_savings_period";       // the second is the choice that Savings kept
+    const el = id => document.getElementById(id), esc = s => DashUI.esc(s), asked = new URLSearchParams(location.search), NEXT = DashIcons.svg("next", 16);
+    // What has been read, as money-view.js wants it (its head says what each is).
+    const src = { status: null, statusAtMs: 0, statusErr: null, report: null, reportAt: 0, reportErr: null, bills: null, plan: null, device: null };
+    const _open = {};                       // which rows and folds are open
+    let feed = null, auth = null, _liveness = null, _days = "", _year = "", _all = false, _sought = location.hash === "#since";
+
+    function start() {
+        feed = EnergyFeed.open();
+        auth = DashUI.authStrikes();
+        _liveness = DashUI.liveness({ staleAfterMs: OLD_MS });
+        _days = asked.get("days") || kept(KEPT) || kept(KEPT_OLD) || "1m";
+        document.addEventListener("click", e => {
+            const b = e.target.closest("[data-days],[data-year],[data-all]");
+            if (!b) return;
+            if (b.dataset.days) choose(b.dataset.days); else if (b.dataset.year) _year = b.dataset.year; else _all = true;
+            draw();
+            // That button is gone: the keyboard goes on from the first month it showed.
+            if (b.dataset.all) { const to = document.querySelector("#b-months .m-more"); if (to) to.focus(); }
+        });
+        document.addEventListener("toggle", e => {
+            const k = e.target.dataset && e.target.dataset.fold;
+            if (!k || _open[k] === e.target.open) return;
+            _open[k] = e.target.open;
+            draw();                         // what stands in a closed part is drawn when it opens
+        }, true);
+        narrow.addEventListener("change", draw);
+        draw();
+        DashUI.poll(askStatus, LIVE_MS);
+        // Some seconds to work out after the plugin has started, and today's figures do not wait for it.
+        DashUI.poll(askReport, REPORT_MS, { backAfterMs: REPORT_MS });
+        DashUI.poll(askBills, BILLS_MS, { backAfterMs: BILLS_MS });
+        setInterval(draw, MIN);
+    }
+    function kept(name) { try { return localStorage.getItem(name) || ""; } catch (e) { return ""; } }
+    // The choice stays on this device. An address that names one wins, until another is pressed.
+    function choose(key) {
+        _days = key;
+        try { localStorage.setItem(KEPT, key); } catch (e) { /* private browsing */ }
+        const q = new URLSearchParams(location.search);
+        if (q.has("days")) { q.delete("days"); history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash); }
+    }
+
+    // ── asking ──────────────────────────────────────────────────────────
+    async function askStatus() {
+        try {
+            const r = await feed.live({ pendingMs: 15000 });
+            auth.ok(); _liveness.mark();
+            src.status = r.data; src.statusAtMs = r.at; src.statusErr = null;
+        } catch (e) {
+            if (e.auth) auth.fail(e);
+            src.statusErr = e;
+        }
+        draw();
+    }
+    async function askReport() {
+        let ok = true;
+        try {
+            const r = await DashUI.message("savingsReport", {}, { pendingMs: 180000 });
+            if (!r || !r.ok) throw Object.assign(new Error((r && r.error) || "the plugin sent no figures"), { body: r });
+            auth.ok();
+            src.report = r; src.reportAt = Math.min(Date.now(), r.at * 1000 || Date.now()); src.reportErr = null;
+        } catch (e) {
+            if (e.auth) auth.fail(e);
+            src.reportErr = e; ok = false;
+        }
+        draw();
+        return ok;
+    }
+    // One line in the notes. A SigenEnergyManager from before 5.156.0 has none to send, and nothing is said of it.
+    async function askBills() {
+        try { src.bills = (await feed.get("bills", {}, { pendingMs: 15000 })).data; draw(); } catch (e) { /* asked again in an hour */ }
+    }
+
+    // ── drawing ─────────────────────────────────────────────────────────
+    const narrow = matchMedia("(max-width: 699px)"), phone = () => narrow.matches;
+    // A figure stays on one line with its unit, and *this* is bold.
+    const say = text => esc(MoneyView.tools.prose(text)).replace(/(\d) (kWh|days|years)\b/g, "$1\u00a0$2").replace(/\*([^*]+)\*/g, '<b class="d-b">$1</b>');
+    const more = l => (l ? `<a class="d-more d-s" href="${l.href}">${esc(l.text)}${NEXT}</a>` : "");
+    const section = (name, body, right) => `<header><h2>${esc(name)}</h2>${right || ""}</header><div class="d-card d-pad m-pad">${body}</div>`;
+    const quiet = lines => { const l = [].concat(lines).filter(Boolean); return l.length ? `<div class="d-s d-dim m-foot">${l.map(t => `<p>${say(t)}</p>`).join("")}</div>` : ""; };
+    const key = r => (r.colour ? `<i class="d-key" style="--k:var(${r.colour})"></i>` : "");
+    const row = r => `<div class="d-kv${r.sum ? " d-sum" : ""}${r.now ? " m-now" : ""}"><span>${key(r)}${say(r.name)}</span><span>${esc(r.text)}</span></div>`;
+    const step = r => (!r.words ? row(r) : `<details class="m-step" data-fold="s-${r.key}"${_open["s-" + r.key] ? " open" : ""}><summary class="d-kv"><span>${esc(r.name)}${NEXT}</span><span>${esc(r.text)}</span></summary><p class="d-s d-dim">${say(r.words)}</p></details>`);
+    const choice = (name, what, list, on) => `<div class="d-choice" role="group" aria-label="${name}">${list.map(c => `<button type="button" data-${what}="${esc(c.key)}" aria-pressed="${c.key === on}">${esc(c.name)}</button>`).join("")}</div>`;
+    const table = (name, heads, rows, more) => `<div class="d-rows-box${more || ""}"${more ? ` tabindex="0" role="region" aria-label="${esc(name)}"` : ""}><table class="d-rows" role="table" aria-label="${esc(name)}">${EnergyWords.table(heads.map(esc), rows.map(r => r.map((c, i) => (!i ? { html: esc(c), row: true } : /\d/.test(c) ? `<span class="m-num">${esc(c)}</span>` : esc(c)))), true)}</table></div>`;
+    function put(id, html) { el(id).hidden = !html; DashUI.draw(el(id), html || ""); }
+    function draw() { if (!document.hidden) DashUI.drawing(() => drawNow(Date.now())); }
+    // A card that cannot be drawn says so in its own place, and takes no other with it.
+    function part(id, fn, now) {
+        try { put(id, fn(now)); }
+        catch (e) { console.error(id, e); put(id, `<div class="d-card d-pad d-s d-dim">This part of the page could not be drawn.</div>`); }
+    }
+
+    function drawNow(now) {
+        const h = MoneyView.head(src, now);
+        DashUI.draw(el("ans-title"), h.state === "waiting" && !src.reportErr && !src.status ? '<span class="d-skel h-skel-title"></span>' : say(h.title));
+        el("ans-title").className = h.state === "failed" ? "d-later" : "";
+        DashUI.draw(el("ans-line"), say(h.state === "waiting" ? "The first sum after a restart takes some seconds." : h.line));
+        DashUI.draw(el("ans-late"), esc(h.late));
+        if (h.state !== "waiting") DashUI.steady(el("ans-title").parentNode);
+        part("b-today", today, now);
+        part("b-steps", steps, now);
+        part("since", since, now);
+        part("b-prices", prices, now);
+        part("b-months", months, now);
+        el("parts").hidden = ["b-today", "b-steps", "since", "b-prices", "b-months"].every(id => el(id).hidden);
+        part("b-days", daysHtml, now);
+        chartDays(now);
+        part("b-doors", doors, now);
+        part("b-folds", folds, now);
+        chartWeeks(now);
+        // Whoever comes from Savings lands on what has been saved, once it and all that stands above it are there.
+        if (_sought && !el("since").hidden && (src.status || src.statusErr)) { _sought = false; el("since").scrollIntoView({ block: "start" }); }
+    }
+    function today(now) {
+        const t = MoneyView.today(src, now);
+        return t && section("Today so far", `<p class="m-say">${say(t.say)}</p>${t.rows.map(row).join("")}${quiet(t.foot)}`, more(t.link));
+    }
+    function steps(now) {
+        const s = MoneyView.steps(src, now, _days);
+        return s && section("How it adds up", (s.choices.length > 1 ? choice("Which days", "days", s.choices, s.key) : "") + s.rows.map(step).join("") + quiet([s.foot, s.owed]));
+    }
+    function since(now) {
+        const s = MoneyView.since(src, now);
+        return s && section(s.title, `<span class="d-fig">${esc(s.fig)}</span><p class="d-s d-dim">${say(s.say)}</p>`
+            + (s.pct === null ? "" : `<div class="d-split m-pay" aria-hidden="true"><i style="--k:var(--text-2);flex:${s.pct.toFixed(2)}"></i><i style="--k:var(--trough);flex:${(100 - s.pct).toFixed(2)}"></i></div>`)
+            + s.rows.map(row).join("") + quiet(s.foot), more(s.link));
+    }
+    function prices(now) {
+        const p = MoneyView.prices(src, now);
+        return p && section("Prices", p.lists.map(l => (l.name ? `<h3 class="d-s d-dim m-list">${esc(l.name)}</h3>` : "") + l.rows.map(row).join("")).join("") + quiet(p.foot), more(p.link));
+    }
+    function months(now) {
+        const m = MoneyView.months(src, now), few = m && m.rows.length > m.few + 1 ? m.few : 99;
+        el("b-months").classList.toggle("m-open", _all || few === 99);
+        return m && `<header><h2>Each month</h2></header><div class="d-card"><ul class="d-list">` + m.rows.map((r, i) => `<li class="m-mon${i >= few ? " m-more" : ""}"${i === few ? ' tabindex="-1"' : ""}><span><span class="d-b">${esc(r.name)}</span>`
+            + (r.part ? `<span class="d-s d-dim">${esc(r.part)}</span>` : "") + `</span><span><span class="d-b">${esc(r.figure)}</span>` + (r.under ? `<span class="d-s d-dim">${esc(r.under)}</span>` : "") + `</span></li>`).join("")
+            + `</ul><button type="button" class="d-btn m-all" data-all="1">Show all ${m.rows.length}</button></div>` + `<p class="d-s d-dim">${say(m.foot)}${m.more ? " Every month in figures, below, has the others." : ""}</p>`;
+    }
+    function daysHtml(now) {
+        const d = MoneyView.days(src, now);
+        return d && section(d.name, `<p id="say-days">${say(d.say)}</p><div id="ch-days"></div>${quiet(d.note)}<details class="d-fold d-ch-fold" data-fold="days"${_open.days ? " open" : ""}><summary>Show as a table<span class="sr-only">: ${d.name}</span>${NEXT}</summary>${_open.days ? table(d.name, d.heads, d.rows) : ""}</details>`);
+    }
+    function chartDays(now) {
+        const d = el("ch-days") && MoneyView.days(src, now);
+        if (d) DashChart.show(el("ch-days"), { id: "days", name: "What electricity cost, day by day", saysAt: "say-days", height: phone() ? 200 : 190, table: false, x: { days: d.days }, y: { unit: "\u00a3" },
+            marks: [{ kind: "bars", name: "Electricity cost", colour: "--text-2", data: d.cost }].concat(d.std ? [{ kind: "line", dash: true, name: "On the standard tariff", colour: "--text", data: d.std }] : []) });
+    }
+    function doors(now) {
+        if (!src.status && !src.report) return "";
+        return `<header><h2>More about money</h2></header><div class="d-doors">` + MoneyView.doors(src, now).map(d =>
+            `<a class="d-card d-door" href="${d.href}"><span class="d-b">${esc(d.name)}</span>${NEXT}<span class="d-s ${d.tone ? "d-later" : "d-dim"}">${esc(d.say)}</span></a>`).join("") + "</div>";
+    }
+
+    // ── the closed parts: each is drawn when it opens ───────────────────
+    const fold = (id, name, short, body) => `<details class="d-card d-fold" data-fold="${id}"${_open[id] ? " open" : ""}><summary class="d-pad"><span>${esc(name)}<span class="d-s d-dim">${esc(short)}</span></span>${NEXT}</summary>${_open[id] ? `<div class="d-pad m-in">${body()}</div>` : ""}</details>`;
+    const line = t => (t ? `<p>${say(t)}</p>` : ""), small = t => (t ? `<p class="d-s d-dim">${say(t)}</p>` : "");
+    function folds(now) {
+        const w = MoneyView.weeks(src, now), t = MoneyView.table(src, now, _year), e = MoneyView.tariffs(src, now), s = MoneyView.source(src, now), n = MoneyView.notes(src, now);
+        const list = [w && fold("weeks", "Week by week", w.short, () => line(w.say) + `<h3>Better off</h3><div id="ch-weeks"></div>` + (w.solar ? `<h3>Solar made</h3><div id="ch-sun"></div>` : "") + small(w.note)),
+            t && fold("table", "Every month in figures", t.short, () => (t.years.length ? choice("Which year", "year", t.years.map(y => ({ key: y, name: y })), t.year) : "") + table("Every month", t.heads, t.rows, " m-wide" + (t.total ? " m-sums" : ""))),
+            e && fold("tariffs", "Tariff by tariff", e.short, () => table("Tariff by tariff", e.heads, e.rows) + small(e.note)),
+            s && fold("source", "Where the electricity came from", s.short, () => line(s.say) + s.bars.map(b => `<h3>${esc(b.name)}<span>${esc(b.total)}</span></h3><div class="d-split" aria-hidden="true">${b.parts.map(p => `<i style="--k:var(${p.colour});flex:${p.v.toFixed(1)}"></i>`).join("")}</div>`
+                + `<p class="d-legend d-s">${b.parts.map(p => `<span><i class="d-key" style="--k:var(${p.colour})"></i>${esc(p.name)} ${esc(p.text)}</span>`).join("")}</p>`).join("") + small(s.note)),
+            n && fold("notes", "How this is worked out", n.short, () => n.lines.map(line).join(""))].filter(Boolean);
+        return list.length ? `<header><h2>How the figures are made</h2></header><div class="m-folds">${list.join("")}</div>` : "";
+    }
+    function chartWeeks(now) {
+        const w = el("ch-weeks") && MoneyView.weeks(src, now), x = w && { days: w.days, head: "Week from" };
+        if (!w) return;
+        DashChart.show(el("ch-weeks"), { id: "weeks", name: "Better off, week by week", height: phone() ? 180 : 190, x, y: { unit: "\u00a3" }, marks: [{ kind: "bars", colour: "--text-2", data: w.better }] });
+        if (w.solar) DashChart.show(el("ch-sun"), { id: "sun", name: "Solar made, week by week", height: phone() ? 150 : 160, x, y: { unit: "kWh", dp: 0 }, marks: [{ kind: "bars", colour: "--e-solar", data: w.solar }] });
+    }
+
+    // A guest's device has no key: this page is not offered to it.
+    if (!(window.INDIGO_CONFIG || {}).apiKey) location.href = "index.html";
+    else if (!(window.DashFeatures && DashFeatures.sigenAbsent("Money"))) start();     // else it is on its way to Home
+    </script>
+    <script src="a11y.js"></script>
+    <script src="standalone-nav.js"></script>
+    <i id="whole" hidden></i>
+</body>
+</html>

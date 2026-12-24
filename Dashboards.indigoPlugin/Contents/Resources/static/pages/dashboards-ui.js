@@ -335,13 +335,13 @@
     else if (box.offsetHeight) box.style.minHeight = Math.max(parseFloat(box.style.minHeight) || 0, box.offsetHeight) + 'px';
   }
 
-  /* When the figures on a page were worked out, by the house's clock: "4:38pm",
-     with its day when that is not today, and its year when it is another one. */
+  /* When the figures on a page were worked out, by the house's clock: "4:38pm"
+     and "6pm", with its day when that is not today, and its year when it is another one. */
   function asAt(ms) {
     var d = houseDate(ms), h = d.getHours();
     return (d.toDateString() === houseDate(Date.now()).toDateString() ? ''
       : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + yearTail(d.getFullYear()) + ' ') +
-      ((h % 12) || 12) + ':' + ('0' + d.getMinutes()).slice(-2) + (h < 12 ? 'am' : 'pm');
+      ((h % 12) || 12) + (d.getMinutes() ? ':' + ('0' + d.getMinutes()).slice(-2) : '') + (h < 12 ? 'am' : 'pm');
   }
 
   /* ' 2026' when that year is not the house's current one, else ''. For a
@@ -1533,7 +1533,7 @@
      The hub, Energy, Cost and System pages printed "· live" (or "every 30s")
      beside a pulsing green dot as fixed text, so a page whose data had
      stopped arriving still claimed to be live, with only a frozen clock to
-     give it away. Mains and Meter already turned amber (their freshness
+     give it away. Meter already turned amber (their freshness
      indicator); this is the same idea in one place the other pages share.
 
      liveness(opts) watches every `[data-live]` status bar (or opts.bars,
@@ -1860,6 +1860,9 @@
     if (!h) return false;
     var q = h.indexOf('?room=');
     var file = q < 0 ? h : h.slice(0, q);
+    // A page that has moved is on the screen as the one it opens (dashboards-nav.js), and
+    // without this the panel went looking for it at every idle time (3.113.0).
+    file = ((root.DashNav && root.DashNav.MOVED) || {})[file] || file;
     if (panelFile() !== file) return false;
     if (q < 0) return true;
     try {

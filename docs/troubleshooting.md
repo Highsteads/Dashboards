@@ -76,7 +76,7 @@ Paste that, with the setup check, into any request for help.
 
 ## Energy pages
 
-The pages under Energy, and Octopus sessions, get their figures from SigenEnergyManager. When they cannot, the sentence at
+The pages under Energy, and Paid on top, get their figures from SigenEnergyManager. When they cannot, the sentence at
 the top or the line under it says why, and the page goes on asking.
 
 | What the page says | What it means | What to do |

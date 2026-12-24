@@ -3,7 +3,7 @@
 //
 //              THE RULES
 //              1. The line is the "since records began" saving, in whole
-//                 pounds with commas: "£1,848 saved". A loss says "behind".
+//                 pounds with commas: "£1,848 better off". A loss says "worse off".
 //                 With a system cost set, the share paid back follows,
 //                 rounded as the Savings page rounds it, never 100% early (3.71.2).
 //              2. No usable figure leaves the tile's ordinary line.
@@ -52,7 +52,7 @@ const tileClasses = new Set();
 const tileEl = { classList: { toggle: (c, on) => { if (on) tileClasses.add(c); else tileClasses.delete(c); } } };
 const painted = [{ textContent: "Open page", closest: () => tileEl }];
 let asked = 0;
-let reply = { periods: { all: { saved: 1848.4 } } };
+let reply = { money: { periods: { all: { better: 184840 } } }, periods: { all: { saved: 1 } } };
 const timers = [];
 const ctx = vm.createContext({
     console,
@@ -60,7 +60,7 @@ const ctx = vm.createContext({
     document: {
         hidden: false,
         getElementById: id => (id === "favourites" ? host : null),
-        querySelectorAll: sel => (sel.includes('href="savings.html"') ? painted : []),
+        querySelectorAll: sel => (sel.includes('href="savings.html"') && sel.includes('href="money.html"') ? painted : []),
     },
     escapeAttr: s => String(s == null ? "" : s).replace(/&/g, "&amp;")
         .replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"),
@@ -73,15 +73,17 @@ loadHome(ctx);
 
 // 1, 2: the words
 const note = r => vm.runInContext("savingsTileNote", ctx)(r);
-check("since records began, whole pounds with a comma", note({ periods: { all: { saved: 1848.4 } } }) === "£1,848 saved");
-check("a loss says behind", note({ periods: { all: { saved: -12.6 } } }) === "£13 behind");
+check("since records began, whole pounds with a comma", note({ periods: { all: { saved: 1848.4 } } }) === "£1,848 better off");
+check("a loss says worse off", note({ periods: { all: { saved: -12.6 } } }) === "£13 worse off");
 check("with a cost set, the share paid back follows",
-      note({ periods: { all: { saved: 1848.4 } }, payback: { pct: 6.98 } }) === "\u00a31,848 saved, 7% paid back");
+      note({ periods: { all: { saved: 1848.4 } }, payback: { pct: 6.98 } }) === "\u00a31,848 better off, 7% paid back");
 check("rounded as the Savings page rounds it, but never 100% before it is",
-      note({ periods: { all: { saved: 1 } }, payback: { pct: 99.9 } }) === "\u00a31 saved, 99% paid back");
-check("under one per cent says so", note({ periods: { all: { saved: 50 } }, payback: { pct: 0.4 } }) === "\u00a350 saved, under 1% paid back");
-check("all of it back says so", note({ periods: { all: { saved: 30000 } }, payback: { pct: 113.3 } }) === "\u00a330,000 saved, paid for itself");
-check("no cost set, no percentage", note({ periods: { all: { saved: 10 } }, payback: null }) === "\u00a310 saved");
+      note({ periods: { all: { saved: 1 } }, payback: { pct: 99.9 } }) === "\u00a31 better off, 99% paid back");
+check("under one per cent says so", note({ periods: { all: { saved: 50 } }, payback: { pct: 0.4 } }) === "\u00a350 better off, under 1% paid back");
+check("all of it back says so", note({ periods: { all: { saved: 30000 } }, payback: { pct: 113.3 } }) === "\u00a330,000 better off, paid for itself");
+check("no cost set, no percentage", note({ periods: { all: { saved: 10 } }, payback: null }) === "\u00a310 better off");
+check("the Money page's own figure, in pence, before the older one", note({ money: { periods: { all: { better: 204460 } }, payback: { pct: 7.4 } }, periods: { all: { saved: 3 } } }) === "£2,045 better off, 7% paid back");
+check("nothing to compare with: no figure, whatever else came", note({ money: { compared: false, periods: { all: { better: null, cost: 4000 } }, payback: null }, periods: {} }) === null);
 check("no figure, no line", note(null) === null && note({ periods: {} }) === null
       && note({ periods: { all: { saved: "x" } } }) === null);
 
@@ -103,9 +105,9 @@ check("before a figure the tile has its name and no second line",
 
 await vm.runInContext("_refreshSavingsTile()", ctx);
 check("asked once", asked === 1);
-check("the tile on screen is painted at once", painted[0].textContent === "£1,848 saved");
+check("the tile on screen is painted at once", painted[0].textContent === "£1,848 better off");
 vm.runInContext("renderFavouritesCard([])", ctx);
-check("and the figure survives the next redraw", host.innerHTML.includes("£1,848 saved"));
+check("and the figure survives the next redraw", host.innerHTML.includes("£1,848 better off"));
 
 check("not paid off, not green", !tileClasses.has("fav-paidoff") && !host.innerHTML.includes("fav-paidoff"));
 

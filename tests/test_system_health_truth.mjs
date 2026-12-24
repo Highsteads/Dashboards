@@ -89,23 +89,6 @@ checkEq("one that is low now is", words({ low_batt_history: false, low_battery: 
         "20% or less now");
 check("the page draws both from it", /\$\{lowBattWords\(dev\)\.span\}/.test(page) && /\$\{lowBattWords\(dev\)\.none\}/.test(page));
 
-console.log("\ncost page: the two halves of the saving add up");
-const cost = read("cost.html");
-const cctx = vm.createContext({ console });
-vm.runInContext(read("energy-calc.js"), cctx);      // DashCalc, which the split's sentence comes from
-vm.runInContext(extractFn(cost, "savingSplit"), cctx);
-const split = t => { cctx.__t = t; return JSON.parse(JSON.stringify(vm.runInContext("savingSplit(__t)", cctx))); };
-const flux = split({ no_solar_cost_gbp: 3.75, import_cost_gbp: 5.01, export_revenue_gbp: 3.11 });
-check("on a day the battery was filled from the grid the first half is negative, not nought",
-      Math.abs(flux.avoided - (-1.26)) < 0.001 && Math.abs(flux.avoided + flux.earned - 1.85) < 0.001, JSON.stringify(flux));
-check("and it is named for what it is", /more/i.test(flux.label) && flux.label !== "Saved on import", flux.label);
-checkEq("no bar is drawn for a negative half", flux.bars, [0, 0]);
-const sunny = split({ no_solar_cost_gbp: 6, import_cost_gbp: 1, export_revenue_gbp: 5 });
-checkEq("a sunny day reads as before", [sunny.avoided, sunny.label, sunny.bars], [5, "Saved on import", [50, 50]]);
-checkEq("nothing known is nothing shown", split({}).avoided, null);
-check("the hero uses it", /const s = savingSplit\(t\);/.test(cost) && !/Math\.max\(0, t\.no_solar_cost_gbp - t\.import_cost_gbp\)/.test(cost));
-check("the table no longer promises a sum to the penny", !/a sum you can check by eye/.test(cost));
-
 console.log("\nweather page");
 check("the pressure unit is escaped before it reaches the page", /" " \+ escapeHtml\(pu\)/.test(read("ecowitt.html")));
 

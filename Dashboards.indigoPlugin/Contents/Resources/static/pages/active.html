@@ -257,8 +257,10 @@ h3 { margin-top: 14px; }
     const heading = (title, right) => `<header><h2>${title}</h2>${right || ""}</header>`;
     const card = rows => `<ul class="d-card d-list">${rows}</ul>`;
     // One thing's row, as every page draws it. It is named whole to a screen reader where the row leaves its room out.
+    // Of a thing that measures itself, its name leads to what it uses and costs. A guest is not offered that page.
+    const pageOf = t => (!GUEST && t.watts != null ? "meter.html?id=" + t.id : "");
     function row(t, o) {
-        const html = DashTile.lamp(t.d, { name: t.short, icon: t.light ? "bulb" : "", colours: false, byDesign: WhatsOnView.byDesign(t), ...o });
+        const html = DashTile.lamp(t.d, { name: t.short, icon: t.light ? "bulb" : "", colours: false, byDesign: WhatsOnView.byDesign(t), href: pageOf(t), ...o });
         const name = o && o.name || t.short;
         return name === t.name ? html : html.split(` aria-label="${esc(name)}`).join(` aria-label="${esc(t.name)}`);
     }
@@ -312,7 +314,7 @@ h3 { margin-top: 14px; }
     function always(list) {
         if (!list.length) return "";
         // One held on by its own setting is called by its whole name: it is the plug that is meant.
-        const lines = list.map(t => `<div class="d-kv" role="listitem"><span>${esc(t.must ? t.short : t.name)}</span><span>${esc(WhatsOnView.usesWords(t))}</span></div>`).join("");
+        const lines = list.map(t => `<div class="d-kv" role="listitem"><span>${pageOf(t) ? `<a class="d-name" href="${pageOf(t)}">${esc(t.must ? t.short : t.name)}</a>` : esc(t.must ? t.short : t.name)}</span><span>${esc(WhatsOnView.usesWords(t))}</span></div>`).join("");
         const link = !list.some(t => t.must) ? "" : `<br><a class="d-more" href="settings.html#stay-on">Change this in Settings${DashIcons.svg("next", 16)}</a>`;
         const note = GUEST ? "" : `<p class="d-s d-dim d-pad">${esc(WhatsOnView.alwaysNote(list))}${link}</p>`;
         return heading("Must stay on") + words(says(WhatsOnView.alwaysWords(list)), "always", list,
@@ -321,7 +323,7 @@ h3 { margin-top: 14px; }
     function idle(list) {
         if (!list.length) return "";
         const it = WhatsOnView.idleWords(list);
-        return heading(it.title) + words(says(it.words), "idle", list, `<ul class="d-list">${rows(list, t => ({ name: t.name }))}</ul>`, "what is on and using nothing");
+        return heading(it.title) + words(says(it.words), "idle", list, `<ul class="d-list">${rows(list, t => ({ name: t.name }))}</ul>`, "what is on and not running");
     }
     function off(list) {
         if (!list.length) return "";

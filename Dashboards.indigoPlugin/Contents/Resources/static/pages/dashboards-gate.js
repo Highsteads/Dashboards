@@ -253,7 +253,7 @@
             }
             // Between two looks, the stamp must have kept up with the clock
             // (3.73.13). A page that looks every five or fifteen minutes
-            // (Plugs, Savings) used to take ANY change since its last look as
+            // (Plugs, Money) used to take ANY change since its last look as
             // "being written now", so a plugin that died a minute after that
             // look read ok. Both differences are durations, each on its own
             // clock, so neither clock need be right. Only for real epoch

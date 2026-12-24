@@ -150,7 +150,7 @@ class El {
     removeAttribute(k) { delete this.attrs[k]; } hasAttribute(k) { return k in this.attrs; }
     appendChild(c) { this.children.push(c); return c; } removeChild() {} addEventListener() {}
 }
-function ui({ store, file, search = "", withHome = false }) {
+function ui({ store, file, search = "", withHome = false, nav = null }) {
     const went = [];
     const doc = { readyState: "complete", documentElement: new El("html"), body: new El("body"), hidden: false,
                   activeElement: null, createElement: t => new El(t), getElementById: () => null,
@@ -162,7 +162,7 @@ function ui({ store, file, search = "", withHome = false }) {
                               reload() { went.push("reload"); } },
                   scrollTo() { went.push("top"); }, addEventListener() {}, removeEventListener() {},
                   setTimeout, clearTimeout, setInterval: () => 1, clearInterval() {},
-                  fetch: () => Promise.resolve({ ok: true }), URLSearchParams };
+                  fetch: () => Promise.resolve({ ok: true }), URLSearchParams, DashNav: nav };
     win.window = win;
     const box = vm.createContext(win);
     if (withHome) vm.runInContext(HOME_SRC, box);
@@ -185,8 +185,8 @@ check("panelPlan: and its six-hour reload is of the chosen page",
 check("panelPlan: no atHome given is the old rule",
       P(ON, Object.assign({}, idle, { file: "room.html" })).go === "hub");
 
-async function idleReturn(store, file, search, withHome) {
-    const u = ui({ store, file, search, withHome });
+async function idleReturn(store, file, search, withHome, nav) {
+    const u = ui({ store, file, search, withHome, nav });
     u.ui._panelState.last = Date.now() - 10 * 60000;
     u.ui._panelState.returned = false;
     u.ui._panelCheck();
@@ -217,6 +217,19 @@ went = await idleReturn(panelOn({ dashboards_home: "room.html" }), "index.html",
 check("and so with a room page stored without its room: " + went.join(), went.join() === "top");
 went = await idleReturn(panelOn({ dashboards_home: "room.html?room=Kitchen" }), "index.html", "", true);
 check("a real choice still sends it on: " + went.join(), went.join() === "index.html?home=1");
+
+// ── a page that was chosen and has moved since (3.113.0) ──
+// The panel stood on Money and looked for cost.html: it left for Home at every idle time, and its night clock never stayed.
+const NAV = { MOVED: DashNav.MOVED, close() {} };
+const sentTo = f => (/location\.replace\("([a-z-]+\.html)/.exec(fs.readFileSync(path.join(PAGES, f), "utf8")) || [])[1];
+check("every page that only sends you on is in the list of those that moved, with the page it opens: " + stubs.join(),
+      stubs.length >= 8 && stubs.every(f => sentTo(f) && DashNav.MOVED[f] === sentTo(f)) && Object.keys(DashNav.MOVED).every(f => stubs.includes(f)));
+for (const f of stubs) {
+    went = await idleReturn(panelOn({ dashboards_home: f }), sentTo(f), "", false, NAV);
+    check(`a wall panel set to open on ${f} is at home on ${sentTo(f)}: ${went.join()}`, went.join() === "top");
+}
+went = await idleReturn(panelOn({ dashboards_home: "cost.html" }), "plugs.html", "", false, NAV);
+check("and on no other page", went.join() === "index.html?home=1");
 check("the panel's own reading of the choice has the same shape as dashboards-home.js",
       UI_SRC.includes("/^[a-z0-9][a-z0-9-]*\\.html(\\?room=[^&#]+)?$/") && HOME_SRC.includes("/^([a-z0-9][a-z0-9-]*\\.html)(\\?room=[^&#]+)?$/"));
 

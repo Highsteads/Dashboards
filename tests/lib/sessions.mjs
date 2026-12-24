@@ -1,11 +1,12 @@
 // Filename:    tests/lib/sessions.mjs
-// Description: Made-up Octopus sessions in the shape SigenEnergyManager sends
+// Description: Made-up sessions in the shape SigenEnergyManager sends
 //              them (its octopus_sessions block), and a made-up plan for the
-//              battery, for the tests of the Octopus sessions page. Every
+//              battery, for the tests of the page Paid on top, with Axle's
+//              ledger and the plugin's list of what was paid. Every
 //              figure is round and none is a real house's.
 // Author:      CliveS & Claude Opus 5.6
 // Date:        24-12-2026
-// Version:     1.0
+// Version:     1.1
 
 import vm from "node:vm";
 import { read } from "./page.mjs";
@@ -34,6 +35,17 @@ export const claim = (start, state, more = {}) => ({ date: start.slice(0, 10), s
     paid_p: 0, owed_p: 250, days_waiting: 5, credits: [], other_credits: [], ...more });
 
 export const octopus = (more = {}) => ({ windows: [], next_start: null, upcoming: [], history: [], token_balance: 4, points_balance: 4000, free_hour_credits: [], ...more });
+
+/* Axle's side, as SigenEnergyManager's /api/vpp has it. An event of an hour that
+   paid `gbp` for as many kWh; null is one that Axle has not settled. */
+export const settled = (start, gbp, more = {}) => ({ ...span(start, 1), start_local: "", end_local: "", settled: gbp != null, paid_gbp: gbp, paid_kwh: gbp, our_kwh: 5, opted_out: false, ...more });
+export const ledger = (more = {}) => ({ lifetime_gbp: 100, available_gbp: 100, withdraw_threshold_gbp: 10, can_withdraw: true, by_kind: { events_gbp: 60, top_ups_gbp: 20, other_gbp: 20, withdrawals_gbp: 0 },
+    month_to_date_gbp: 4, axle_age_days: 0, balance_behind_gbp: null, rate_per_kwh: 1, next_event: null, events: [], ...more });
+export const nextEvent = (start, more = {}) => ({ start_utc: iso(at(start)), end_utc: iso(at(start) + HOUR), import_export: "export", ...more });
+/* One payment of the plugin's list: an event, a top-up or a free hour. `old`: as before 3.113.0, without the hours. */
+export const payment = (kind, date, gbp, more = {}) => ({ date, kind, gbp, kwh: kind === "grid_event" ? gbp : null, counted: true, ...more });
+export const report = (extras, { first = "2026-04-01", last = "2026-12-21", old = false } = {}) => (old
+    ? { ok: true, first, last, periods: { all: { extrasList: extras.map(({ start, end, ...x }) => x) } } } : { ok: true, first, last, periods: { all: {} }, extras, money: { first, last } });
 
 /* A plan of half hours made a minute ago. what(start) gives a half hour's own
    figures, and null where the plan has none. */

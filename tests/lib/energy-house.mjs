@@ -23,6 +23,7 @@
 // Date:        24-12-2026
 // Version:     1.0
 
+import { moneyToday } from "./money.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -252,6 +253,7 @@ export function sourceOf(options) {
                    ...(o.sun ? { pvPowerWatts: w(cur.pv) } : {}), homePowerWatts: w(cur.need), gridPowerWatts: w(cur.bought - cur.sold) } };
     src.devices = [src.device];
     if (o.edit) o.edit(src, o);
+    if (src.status && src.status.money_today === undefined) src.status.money_today = moneyToday(src.status, here.ymd);     // the plugin's own block
     return { src, now: o.at, o };
 }
 

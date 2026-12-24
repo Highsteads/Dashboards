@@ -8,7 +8,7 @@
 #              SigenEnergyManager, and nothing says otherwise (v3.51.0).
 # Author:      CliveS & Claude Opus 5.5
 # Date:        27-09-2026
-# Version:     1.0
+# Version:     1.1 (24-12-2026: the pages ask through energy-feed.js)
 import ast
 import re
 from pathlib import Path
@@ -29,8 +29,8 @@ def _allowed():
 
 def _asked_for():
     asked = {}
-    for page in PAGES.glob("*.html"):
-        for m in re.finditer(r"sigenFetch\(\s*['\"]([^'\"]+)['\"]", page.read_text(encoding="utf-8")):
+    for page in [*PAGES.glob("*.html"), *PAGES.glob("*.js")]:
+        for m in re.finditer(r"\bfeed\.get\(\s*['\"]([^'\"]+)['\"]", page.read_text(encoding="utf-8")):
             asked.setdefault(m.group(1), set()).add(page.name)
     return asked
 
@@ -38,7 +38,7 @@ def _asked_for():
 def test_every_path_a_page_asks_for_is_allowed():
     allowed = _allowed()
     asked = _asked_for()
-    assert asked, "found no sigenFetch calls — the pattern is out of date"
+    assert {"plan", "vpp", "bills"} <= set(asked), "found too few feed.get calls: the pattern is out of date"
     missing = {p: sorted(pages) for p, pages in asked.items() if p not in allowed}
     assert not missing, f"asked for but not allowed: {missing}"
 

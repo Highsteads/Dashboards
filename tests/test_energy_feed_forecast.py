@@ -68,6 +68,7 @@ def plug(clock, tmp_path):
             raise p.says
         return json.dumps(p.says)
     p._sigen_fetch = fetch
+    p._savings_ask = lambda again: None
     p._start_offpath_workers()
 
     class Ask:

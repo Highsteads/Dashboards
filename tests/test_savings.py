@@ -534,6 +534,37 @@ def test_the_handler_answers_from_its_own_lane():
     assert json.loads(p.handleSavingsReport(action)["content"])["reason"] == "sem_absent"
 
 
+def test_a_price_list_that_stays_out_of_reach_is_said_once_in_each_spell(tmp_path):
+    """The loop builds every hour, with a good copy in use."""
+    mods()
+    p, lines = bare_plugin(), []
+    p.logger = types.SimpleNamespace(warning=lines.append, debug=lambda *a: None)
+    p._savings_rates_path = lambda: str(tmp_path / "savings_rates.json")
+    price = [{"valid_from": "2026-01-01T00:00:00Z", "valid_to": None, "value_inc_vat": 25.0}]
+    tables = {"cap_unit": price, "cap_standing": price, "std_export": price, "flux_export": []}
+
+    def keep():
+        (tmp_path / "savings_rates.json").write_text(json.dumps(
+            {"want": {"region": "F", "from": date.today().isoformat(), "flux": ""}, "fetched": 1.0, "tables": tables, "products": {}}))
+
+    def boom(*a):
+        raise OSError("no network")
+    p.says = {"daily": {"records": []}, "halfhourly": {}, "status": {"tariff": {"import_side": {"tariff_code": "E-1R-X-26-01-01-F"}}}}
+    p._sem_json = lambda path: p.says[path.split("?")[0]]
+    p._savings_fetch_rates = boom
+    keep()
+    for _ in range(3):
+        p._savings_build()
+    assert len(lines) == 1 and "using the copy from" in lines[0]
+    p._savings_fetch_rates = lambda *a: (dict(tables), {})
+    p._savings_build()
+    assert len(lines) == 1
+    p._savings_fetch_rates = boom
+    keep()
+    p._savings_build()
+    assert len(lines) == 2, "another spell is another line"
+
+
 def test_an_unreachable_price_list_falls_back_to_the_last_copy(tmp_path):
     mods()
     p = bare_plugin()
@@ -557,10 +588,9 @@ def test_page_action_menu_and_settings_agree():
     root = ET.parse(os.path.join(SP, "Actions.xml")).getroot()
     action = next(a for a in root.iter("Action") if a.get("id") == "savingsReport")
     assert action.get("uiPath") == "hidden" and action.find("CallbackMethod").text == "handleSavingsReport"
-    html = open(os.path.join(PAGES, "savings.html"), encoding="utf-8").read()
-    assert 'DashUI.message("savingsReport"' in html and 'src="savings-view.js"' in html
-    assert "href: 'savings.html'" in open(os.path.join(PAGES, "dashboards-nav.js"), encoding="utf-8").read()
-    assert 'href="savings.html"' in open(os.path.join(PAGES, "cost.html"), encoding="utf-8").read()
+    html = open(os.path.join(PAGES, "money.html"), encoding="utf-8").read()
+    assert 'DashUI.message("savingsReport"' in html and 'src="money-view.js"' in html
+    assert "href: 'money.html'" in open(os.path.join(PAGES, "dashboards-nav.js"), encoding="utf-8").read()
     settings = open(os.path.join(PAGES, "settings.html"), encoding="utf-8").read()
     M, _ = mods()
     for key in list(M.SAVINGS_NUMBERS) + ["installDate"]:
@@ -807,7 +837,7 @@ def test_a_credit_goes_to_the_day_of_its_free_hour():
     best, _ = m.best_and_worst()
     assert best["date"] == "2026-11-01" and best["saved"] == pytest.approx(PLAIN + 3.0, abs=0.01)
     assert m.extras == [{"date": "2026-11-01", "paid": "2026-11-04", "kind": "free_hour",
-                         "gbp": 3.0, "kwh": None, "counted": True}]
+                         "gbp": 3.0, "kwh": None, "counted": True, "start": None, "end": None}]
 
 
 def test_a_credit_with_no_day_known_is_counted_and_never_ranked():
@@ -874,6 +904,7 @@ def built(daily, slots, extra=None, status=None, asked=None, settings=None):
                 "std_export": price(10.0), "flux_export": []}, {}
     p._sem_json = sem
     p._savings_rates = rates
+    p._savings_closed, p._savings_keep_closed = dict, lambda closed: None
     return p._savings_build()
 
 
@@ -1132,7 +1163,7 @@ def test_the_reply_counts_unpriced_days_at_either_end():
     none = M.SavingsModel([record("2026-06-01", s)], s, M.RateTable([]), flat(50.0), flat(10.0),
                           tz=UTC)
     r = X.build_reply(none, {}, date(2026, 6, 3))
-    assert r["empty"] and r["reason"] == "No prices could be found for these days."
+    assert r["empty"] and r["reason"] == X.WHY["no_prices"]
 
 
 # ---- 18: "This year" is today's year (3.108.0) --------------------------------
@@ -1154,6 +1185,21 @@ def test_this_year_is_todays_year_and_only_when_it_differs():
     m = model(daily + [record("2027-01-01", s)], slots + s)
     ytd = X.build_reply(m, {}, date(2027, 1, 2))["periods"]["ytd"]
     assert ytd["days"] == 1 and ytd["first"] == "2027-01-01"
+
+
+def test_twelve_months_are_offered_once_there_is_more_than_a_year():
+    _, X = mods()
+    first, daily, slots = date(2026, 1, 1), [], []
+    for n in range(366):
+        d = (first + timedelta(days=n)).isoformat()
+        s = day_slots(d, *NO_BATTERY)
+        slots += s
+        daily.append(record(d, s))
+    year = X.build_reply(model(daily[:365], slots[:365 * 48]), {}, date(2027, 1, 1))
+    assert "12m" not in year["periods"] and "12m" not in year["money"]["periods"]
+    more = X.build_reply(model(daily, slots), {}, date(2027, 1, 2))
+    assert more["periods"]["12m"]["days"] == more["money"]["periods"]["12m"]["days"] == 365
+    assert more["money"]["periods"]["12m"]["from"] == "2026-01-02"
 
 
 # ---- 19: the battery manager's own names for the half hours ------------------
@@ -1243,9 +1289,11 @@ def test_a_ranked_day_says_how_much_of_it_is_its_free_hours_refund():
 @pytest.mark.parametrize("basis", ["weighted", "metered"])
 def test_a_days_average_export_price_is_not_used_for_a_half_hour(basis):
     s = day_slots("2026-06-01", *NO_BATTERY)
-    out = model([record("2026-06-01", s, export_rate_p=30.0, export_rate_basis=basis)], s).summary()
-    # Sold at the standard 10p, not the day's 30p: 12 x 15p - 12 x 10p + 50p.
-    assert out["steps"]["paid"] == pytest.approx(1.10)
+    steps = model([record("2026-06-01", s, export_rate_p=30.0, export_rate_basis=basis)], s).summary()["steps"]
+    # What the panels alone would have sold goes at the standard 10p: 12 x 15p - 12 x 10p + 50p.
+    assert steps["nokit"] - steps["solar"] - steps["tariff"] == pytest.approx(1.10)
+    # What the day really sold goes at its own average, as the battery manager has it.
+    assert steps["paid"] == pytest.approx((12 * 15.0 - 12 * 30.0) / 100 + 0.50)
 
 
 @pytest.mark.parametrize("short", [0, 1])
@@ -1284,12 +1332,15 @@ def test_a_tracker_day_is_priced_at_its_own_price_not_its_half_hours():
 @pytest.mark.parametrize("change", [{"tariff": "flux"}, {"tariff": "agile"},
                                     {"import_rate_basis": "metered"}, {"import_rate_basis": "weighted"}])
 def test_only_a_one_price_tariff_is_priced_that_way(change):
-    # Bought: 12 kWh at the half hours' 40p, sold as before, and 50p standing.
+    # With no battery: 12 kWh at the half hours' 40p, sold as before, and 50p standing.
     s = _half_hours_at(40.0)
     rec = record("2026-06-01", s, **change)
     sold = 10.0 if change.get("tariff") == "flux" else 12.0
-    m = model([rec], s, flux_export=flat(10.0))
-    assert m.summary()["steps"]["paid"] == pytest.approx((12 * 40.0 - 12 * sold) / 100 + 0.50)
+    steps = model([rec], s, flux_export=flat(10.0)).summary()["steps"]
+    assert steps["nokit"] - steps["solar"] - steps["tariff"] == pytest.approx((12 * 40.0 - 12 * sold) / 100 + 0.50)
+    # What was really paid goes by the day's average where the day has one, and by the half hours otherwise.
+    bought = 15.0 if rec.get("import_rate_basis") else 40.0
+    assert steps["paid"] == pytest.approx((12 * bought - 12 * sold) / 100 + 0.50)
 
 
 def test_a_tracker_day_with_no_price_of_its_own_uses_its_half_hours():

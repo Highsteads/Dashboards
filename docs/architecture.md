@@ -31,7 +31,6 @@ or after `dashboards-blocks.css` where that one is not used:
 | `dashboards-theme.css` | Every colour, size, corner and gap, each with one name, in light and dark (3.109.0). Glass is set at the foot of this file and changes values only, so the two looks share one layout |
 | `dashboards-blocks.css` | The blocks a page is built from: the sentence at the top, cards, tiles, rows, radiators, buttons, figures, pictures and folds. Every name in it starts with `d-` |
 | `dashboards-controls.css` | Two controls for two pages: the round *i* button on the Weather page and the on/off switch on the Air page |
-| `energy-pages.css` | What the pages under Energy and Money share |
 | `dashboards-chrome.css` | The frame: the list at the left, the rail, the bar at the foot of a phone, the page's heading and its width |
 | `dashboards-bridge.css` | Gives the class names on pages that have not been rebuilt on the blocks the same look. It goes when the last of those pages has been |
 
@@ -40,7 +39,7 @@ The shared scripts. The first three load straight after `<body>`, so the frame i
 
 | File | What it holds |
 |---|---|
-| `config.js` | Written by the plugin at startup and whenever a feature flag changes: the API base URL, the site name, your favourites and links, the camera list, the colour presets, what must stay on (`mustStayOn`), the plug an air purifier or a radio-controlled fire is on (`poweredBy`), and flags such as `heatingControls`, `sigenAvailable`, `charger` (the Zappi plugin has a charger, 3.112.0) and `forecast`. The last is false where no weather key and place are set, and then no page asks for `weather.json`, which is never written there (3.110.0). Never a credential |
+| `config.js` | Written by the plugin at startup and whenever a feature flag changes: the API base URL, the site name, your favourites and links, the camera list, the colour presets, what must stay on (`mustStayOn`), from how many watts a thing counts as running (`runsAbove`, 3.113.0), the plug an air purifier or a radio-controlled fire is on (`poweredBy`), and flags such as `heatingControls`, `sigenAvailable`, `charger` (the Zappi plugin has a charger, 3.112.0), `paidOnTop` (false once SigenEnergyManager's replies have had no session, free hour or grid event for three hours, 3.113.0) and `forecast`. The last is false where no weather key and place are set, and then no page asks for `weather.json`, which is never written there (3.110.0). Never a credential |
 | `dashboards-icons.js` | The icon set |
 | `dashboards-nav.js` | `DashNav`: the one list of pages, and the frame built from it (3.109.0). Every page in the list has its section, its name, its purpose and the optional plugin it needs. Every page, the page favourites in Settings and the *Open this device on* list all read it. It also draws the "Live, 6:20pm" words and the strip for a page that is out of date. Driven by `tests/test_nav.mjs` |
 | `dashboards-auth.js` | Merges the browser's stored API key in, refuses the reflector when asked to, and publishes `DashFeatures`, which says whether SigenEnergyManager is present. Where `config.js` did not come it says so at the top of the page and asks for it again, on every page but Settings, and goes by the last lists it had of what asks for the PIN and what must stay on, which it keeps in the browser under `dash_careful` (3.110.0, `tests/test_settings_file_again.mjs`). Reset connection clears them with the key. `DashPageLine` says where such a line stands |
@@ -52,7 +51,7 @@ The shared scripts. The first three load straight after `<body>`, so the frame i
 | `dashboards-ui.js` | How fast the connection is, the age of a page's readings, the idle guard, the camera cross-fade (`swapImage`), the tap guard, and the other pieces several pages share. The guard takes no press from a finger that is scrolling, nor one that comes down within half a second of a drawing that put another control there or turned it the other way round (`DashUI.drawing`, 3.110.0, `tests/test_press_aim.mjs`) |
 | `dashboards-webrtc.js` | One live camera tile, shared by the Cameras page and Home |
 | `dashboards-alerts.js` | Browser notifications for the alert rules, loaded by Home, the room pages, Energy and Alerts. The plugin judges the rules (3.47.0). This asks it for new firings and raises a notification for each whose rule includes Browser. It asks only where one can be shown, on a secure address with the permission given (3.110.0). One tab polls at a time, and a firing is claimed in `localStorage` so two open tabs never announce it twice. It also keeps the page-side statement of what a rule means, which the plugin's Python is held to case for case (`tests/lib/alert_rule_cases.json`). Driven by `tests/test_alerts_shared.mjs` |
-| `energy-calc.js` | The arithmetic shared by the pages under Energy and Cost: unit formatting, the daily split between the sun, the battery and the grid, the sun by the hour, the rolling money sums. DOM-free, so `tests/test_energy_cost.mjs` can drive it |
+| `energy-calc.js` | The arithmetic shared by the pages under Energy: unit formatting, the daily split between the sun, the battery and the grid, the sun by the hour, sessions and free hours. DOM-free, so `tests/test_energy_cost.mjs` can drive it |
 | `energy-view.js` | What the pages under Energy say (3.112.0): the sentence, every other sentence and every sum on Energy, Battery plan, Battery health, Solar and Energy history, and the sentence on Power flow. DOM-free. Driven by `tests/test_energy_view.mjs` and the files beside it |
 | `energy-feed.js` | The pages' side of the small replies (3.112.0): what a page asks `sigenApi` for, and how what comes back is put together with what it holds. Driven by `tests/test_energy_feed_page.mjs` |
 | `dashboards-charts.js` | `DashChart`, the one chart script of the rebuilt pages (3.112.0): bars, lines, bands and the table under each, drawn as SVG with no library. Driven by `tests/test_charts.mjs` and `tests/test_charts_reading.mjs` |
@@ -60,13 +59,13 @@ The shared scripts. The first three load straight after `<body>`, so the frame i
 | `battery-page.js` | What Battery plan and Battery health both ask for, and when to draw again. Driven by `tests/test_battery_page.mjs` |
 | `charger-card.js` | The car charger's words, mode buttons and boost, shared by the Car charger page and Energy. Power flow and its reading use its words. Driven by `tests/test_charger_card.mjs` |
 | `energy-words.js` | Times, dates and a reading that did not come, said the same way on every page under Energy and Money |
-| `home-view.js`, `doors-view.js`, `room-view.js`, `heating-view.js`, `nightcheck-view.js`, `whatson-view.js`, `floorplan-view.js`, `plan-view.js`, `savings-view.js`, `timeline-views.js` and the other `-view.js` files | A page's words and sums, kept apart from its HTML so that a Node test can drive them. Home uses four of them, so that what it says of a room, a door or the battery is what the page with the detail says |
+| `home-view.js`, `doors-view.js`, `room-view.js`, `heating-view.js`, `nightcheck-view.js`, `whatson-view.js`, `floorplan-view.js`, `plan-view.js`, `money-view.js`, `bill-view.js`, `timeline-views.js` and the other `-view.js` files | A page's words and sums, kept apart from its HTML so that a Node test can drive them. Home uses four of them, so that what it says of a room, a door or the battery is what the page with the detail says |
 | `doors-page.js`, `every-room.js` | `DoorsPage`: what Night check and Every room both ask of the house, how old each answer is, and when to draw again (3.110.0). `every-room.js` is Every room itself, which `menu.html` loads for that view alone. Driven by `tests/test_nightcheck_page.mjs` and `tests/test_every_room.mjs` |
 | `heating-history.js` | A radiator's own page, `heating.html?zone=`: its chart with a sentence of the same numbers, and what changed and why. It fetches the chart library, so the Heating page itself does not. Driven by `tests/test_heating_history.mjs` |
 | `sigenergy-flow-card.js`, `sigen-flow-bridge.js`, `flow-popups.js`, `flow-look.js` | The Power flow page: Jean-Yves Avenard's card (Apache-2.0), the readings it is given, the words in its windows, and the sheet that puts it in this plugin's look |
 | `dashboards-home.js` | The page that this browser opens on |
 | `a11y.js`, `standalone-nav.js`, `sw.js` | Accessibility polish, keeping links inside the home-screen app, and the service worker that raises notifications |
-| `chart.umd.min.js` | [Chart.js](https://www.chartjs.org) (MIT), bundled so charts work with no internet. From 3.112.0 only Cost, Savings, Plugs, Air, History and a radiator's page use it |
+| `chart.umd.min.js` | [Chart.js](https://www.chartjs.org) (MIT), bundled so charts work with no internet. From 3.113.0 only Air, History and a radiator's page use it |
 
 ## Where the data comes from
 
@@ -90,7 +89,7 @@ The shared scripts. The first three load straight after `<body>`, so the frame i
   Only a list that came from the plugin's copy is kept, so a device's settings are never in it. Night check and
   the Floor plan always wait for the answer.
 - **The battery, the sun and the money** (3.112.0, `energy_feed.py`). `sigenApi` passes on what SigenEnergyManager
-  answers, to the letter, for a request that gives `path` and `query` alone, as Home, Night check and Cost do. A page can also send `part` (`live`,
+  answers, to the letter, for a request that gives `path` and `query` alone, as Home and Night check do. A page can also send `part` (`live`,
   `economics` or `octopus_sessions`), `fields` (the columns of a half hour or a day), `back` (which days) and `have`
   (the stamp of what it holds), and then the reply is that part, and only what has changed in it. The status is
   fetched once for all the pages that ask, off the web server's own thread, and each block carries the number of the
@@ -222,12 +221,12 @@ and `Actions.xml` still names the same callbacks:
 | `publish_mixin.py` | Copying the pages into `Web Assets/public/dashboards` and writing `config.js`, with its flags for optional plugins |
 | `health_mixin.py` | The Health page: Mac vitals, storage, services and the device census |
 | `scripts_mixin.py` | The companion-script runner, its schedule and the hand-over to Script Ticker |
-| `energy_feed.py` | The small replies of `sigenApi`: the parts of the status, the columns, the stamps, the gaps, and the day's first forecast (3.112.0). Driven by `tests/test_energy_feed.py` and the files beside it |
+| `energy_feed.py` | The small replies of `sigenApi`: the parts of the status, the columns, the stamps, the gaps, and the day's first forecast (3.112.0). Today's money goes with them as `money_today` (3.113.0, `savings_model.py`). Driven by `tests/test_energy_feed.py` and the files beside it |
 | `history_mixin.py` | Everything that reads the SQL Logger history: the History page and its Chart view, the per-string solar hours, and the primary-key helpers that keep those queries off a full scan |
-| `mains_mixin.py` | The Mains and Meter pages: every 240 V meter and how far each can be trusted |
+| `mains_mixin.py` | What every 240 V meter reads now and how far each can be trusted, for Plugs and the page of one meter |
 | `plugs_mixin.py`, `device_cost.py` | The Plugs page: what every plug that measures its own energy costs a day, and which meter is fed by which |
-| `stay_on.py` | Which things must stay on and so get no switch on the pages: the words in a name that say so, and the user's own ticks, which win |
-| `savings_mixin.py`, `savings_model.py` | The Savings page: its readings and prices, and its sums |
+| `stay_on.py` | Which things must stay on and so get no switch on the pages: the words in a name that say so, and the user's own ticks, which win. Also from how many watts a thing counts as running |
+| `savings_mixin.py`, `savings_model.py` | The Money pages: their readings and prices, and their sums, in rows of whole pence. The loop builds them after a start and once an hour, and the live part of the status carries `money_today` from the same sums. A build that failed is tried again after a minute and then every ten, is one line in the log, and makes the state of both "failed", but not while the last reply that came off is under two hours old. `savings_closed.json`, beside the kept prices, holds the loss each finished month was closed with. Driven by `tests/test_savings.py`, `tests/test_money_rows.py` and `tests/test_money_today.py` |
 | `recordings_mixin.py` | The Recordings page: a day's recordings from a Synology Surveillance Station, played through the :8177 server so that the browser never holds the Synology login |
 | `trips_mixin.py` | The Trips page (3.111.0): the maps that something else saves in the `Trip Maps` folder beside `Python Scripts`, their words, signed addresses for their pictures on the :8177 server, and the delete |
 | `automation_lists.py` | The Automation page's variables, schedules and triggers, each said in plain words |

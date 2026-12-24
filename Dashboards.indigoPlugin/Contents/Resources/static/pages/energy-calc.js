@@ -1,14 +1,13 @@
 /* Filename:    energy-calc.js
- * Description: Shared, DOM-free calculations for the Energy and Cost pages.
- *              Both pages had their own copies of the formatters and window
+ * Description: Shared, DOM-free calculations for the energy and money pages.
+ *              The first two had their own copies of the formatters and window
  *              helpers, and the arithmetic that mattered most sat inline in a
  *              2000-line <script> where nothing could test it. Everything here
  *              is a pure function of its arguments so tests/test_energy_cost.mjs
  *              can drive it directly.
  * Author:      CliveS & Claude Opus 5 (v1.0); Claude Fable 5 (v1.1-1.2)
  * Date:        13-08-2026
- * Version:     1.12 (batteryPart: the one sentence for the battery's part of
- *              the day's saving, for the Energy and Cost pages, F-024);
+ * Version:     1.13 (what only the Cost page used is gone with it);
  *              1.11 (computeDayFlows: the energy flow split half hour by
  *              half hour, F-026);
  *              1.10 (sessionRange in house time, with the
@@ -81,46 +80,6 @@
     var n = Number(v);
     return (Math.abs(n * 100 - Math.round(n * 100)) < 1e-9 && n * 10 % 10 === 0)
       ? n.toFixed(0) : n.toFixed(2).replace(/0$/, '');
-  }
-
-  /* ── the battery's part of the day's saving (F-024) ──
-     SigenEnergyManager counts what the battery holds now against what it held
-     at midnight, and its saving includes that. An older one sends no such
-     field and gets no words. Null means it could not be worked out, and then
-     neither can the saving. The Cost page passes the name of its first part,
-     which carries the battery. The Energy page passes nothing.
-     Returns {state: 'none'|'unknown'|'partial'|'unpriced'|'more'|'less'|'same',
-     words}. */
-  function batteryPart(econ, firstHalf) {
-    var v = econ ? econ.battery_change_gbp : undefined;
-    if (v === undefined) return { state: 'none', words: '' };
-    var kwh = typeof econ.battery_change_kwh === 'number' ? econ.battery_change_kwh : null;
-    if (v === null) {
-      // The kWh without the pounds: it is the price that is missing.
-      if (kwh !== null) return { state: 'unpriced', words: 'The price is not known, so there is no figure for the saving.' };
-      return { state: 'unknown', words: 'The change in the battery since midnight is not known, so there is no figure for the saving.' };
-    }
-    var down = v < 0;
-    var money = '\u00a3' + Math.abs(v).toFixed(2);
-    if (econ.solar_benefit_gbp === null) {
-      // A known price with no saving: the meters were read late. Either way
-      // there is no saving for the battery's part to be counted in.
-      var late = econ.no_solar_cost_gbp != null;
-      var only = late ? 'Only part of today was recorded, so there is no figure for the saving.' : '';
-      var out = down || (v === 0 && kwh < 0);
-      var held = firstHalf ? '' : (out ? 'From' : 'In') + ' the battery since midnight '
-        + (out ? '\u2212' : '+') + money + (kwh === null ? '' : ', about ' + Math.abs(kwh).toFixed(1) + ' kWh');
-      return { state: late ? 'partial' : 'unpriced',
-               words: held && only ? held + '. ' + only : held || only };
-    }
-    // Under 0.05 kWh would print as "0.0 kWh more".
-    if (Math.abs(v) < 0.005 || (kwh !== null && Math.abs(kwh) < 0.05)) return { state: 'same', words: 'The battery holds about what it did at midnight.' };
-    var lead = down ? (firstHalf ? firstHalf + ' is after taking off ' : 'After taking off ')
-      : (firstHalf ? firstHalf + ' counts ' : 'Counts ');
-    var rest = kwh === null
-      ? (down ? ' for what the battery is short of midnight\u2019s level.' : ' for what is in the battery beyond midnight\u2019s level.')
-      : ' for the ' + Math.abs(kwh).toFixed(1) + ' kWh ' + (down ? 'less' : 'more') + ' in the battery than at midnight.';
-    return { state: down ? 'less' : 'more', words: lead + money + rest };
   }
 
   /* ── today's energy allocation (the Sankey) ──
@@ -357,101 +316,6 @@
       if (rec && rec[field] != null) { sum += rec[field]; found++; }
     }
     return { sum: sum, found: found };
-  }
-
-  /* Money over a 7-day window, valued at each day's own saved rates.
-
-     `fallbackStandingP` matters more than it looks: 87 of the first 121 live
-     history rows carry no elec_standing_p_day at all, and without a fallback
-     those days billed at zero standing charge. Recent days carried ~62p, so
-     the week-on-week comparison reported a bill rise that was nothing but the
-     age of the data. */
-  function winMoney(byDate, anchorMs, startBack, fallbackStandingP, fallbackUnitP, fallbackExportP) {
-    var bill = 0, exp = 0, free = 0, found = 0, standingKnown = 0, rateKnown = 0, exportKnown = 0;
-    for (var i = 0; i < 7; i++) {
-      var rec = byDate.get(isoOffset(anchorMs, startBack + i));
-      if (!rec) continue;
-      found++;
-      // A day that Octopus has settled carries its own cost and standing charge,
-      // and the Totals use those too (F-064): the same week had two bills.
-      var settled = rec.elec_unit_cost_gbp != null && !isNaN(Number(rec.elec_unit_cost_gbp));
-      // A day missing its saved unit rate must not bill its import at £0 —
-      // the same fault class the standing-charge fallback below already
-      // fixed. Fall back to the latest known rate rather than pricing real
-      // kWh as free.
-      var rateP = rec.rate_today_p;
-      if (rateP == null || isNaN(Number(rateP))) {
-        rateP = (fallbackUnitP == null || isNaN(Number(fallbackUnitP)))
-          ? 0 : Number(fallbackUnitP);
-      } else {
-        rateKnown++;
-      }
-      var unit = (rec.grid_import_kwh || 0) * Number(rateP) / 100;
-      var stP  = rec.elec_standing_p_day;
-      if (stP == null || isNaN(Number(stP))) {
-        stP = (fallbackStandingP == null || isNaN(Number(fallbackStandingP)))
-          ? 0 : Number(fallbackStandingP);
-      } else {
-        standingKnown++;
-      }
-      bill += settled ? Number(rec.elec_unit_cost_gbp) + (Number(rec.elec_standing_gbp) || 0) : unit + Number(stP) / 100;
-      // Export gets the same fallback the import rate has: a day missing its
-      // export rate used to be valued at zero, silently (v2.95.4).
-      var exP = rec.export_rate_p;
-      if (exP == null || isNaN(Number(exP))) {
-        exP = (fallbackExportP == null || isNaN(Number(fallbackExportP))) ? 0 : Number(fallbackExportP);
-      } else {
-        exportKnown++;
-      }
-      exp  += (rec.grid_export_kwh || 0) * Number(exP) / 100;
-      // A free hour's credit is on the day of the free hour (F-058). It is not
-      // export, so it goes in the net only.
-      free += Number(rec.free_credit_gbp) || 0;
-    }
-    /* Whole pennies first, so the net is the difference of what is shown. */
-    bill = Number(bill.toFixed(2));
-    exp = Number(exp.toFixed(2));
-    return { bill: bill, exp: exp, free: Number(free.toFixed(2)),
-             net: Number((exp - bill + Number(free.toFixed(2))).toFixed(2)),
-             found: found, standingKnown: standingKnown, rateKnown: rateKnown,
-             exportKnown: exportKnown };
-  }
-
-  /* Most recent export rate anywhere in the history: the fallback for a row
-     that lacks one. */
-  function latestExportP(records) {
-    for (var i = (records || []).length - 1; i >= 0; i--) {
-      var v = records[i] && records[i].export_rate_p;
-      if (v != null && !isNaN(Number(v))) return Number(v);
-    }
-    return null;
-  }
-
-  /* Most recent standing charge anywhere in the history — the fallback for
-     rows written before the plugin started freezing it per day. */
-  function latestStandingP(records) {
-    for (var i = (records || []).length - 1; i >= 0; i--) {
-      var v = records[i] && records[i].elec_standing_p_day;
-      if (v != null && !isNaN(Number(v))) return Number(v);
-    }
-    return null;
-  }
-
-  /* Most recent unit rate anywhere in the history — winMoney's fallback for
-     days whose saved rate is missing (87 of the first 121 rows here). */
-  function latestUnitP(records) {
-    for (var i = (records || []).length - 1; i >= 0; i--) {
-      var v = records[i] && records[i].rate_today_p;
-      if (v != null && !isNaN(Number(v))) return Number(v);
-    }
-    return null;
-  }
-
-  /* Percentage change, or null when there is no honest comparison to make. */
-  function pctDelta(cur, prev) {
-    if (prev == null || cur == null || prev === 0) return null;
-    var pct = ((cur - prev) / Math.abs(prev)) * 100;
-    return isFinite(pct) ? pct : null;
   }
 
   /* ── solar progress (v1.1): today's cumulative actual vs expected ──
@@ -1139,6 +1003,18 @@
       owedP: owed, openClaims: open, unknownClaims: unknown,
     };
   }
+  /* Whether there is, or was, anything that is paid on top: of Octopus's, and
+     of Axle's. An empty block proves nothing, for SigenEnergyManager always sends
+     one. The plugin's paid_on_top() (energy_feed.py) is the same rule. */
+  function paidFrom(oct, vpp) {
+    oct = oct || {}; vpp = vpp || {};
+    var paid = vpp.earnings || {}, any = function (l) { return !!(l && l.length); };
+    return {
+      octopus: any(oct.windows) || any(oct.upcoming) || any(oct.history) || any(oct.free_hour_credits)
+        || num(oct.token_balance) != null || num(oct.points_balance) != null,
+      axle: !!vpp.next_event || num(paid.events_pending) > 0 || num(paid.lifetime_gbp) != null,
+    };
+  }
   /* [figure, line under it] for what Octopus owes for free hours. */
   function owedWords(sum) {
     sum = sum || {};
@@ -1204,23 +1080,6 @@
                  others: others.length && c.state !== 'paid'
                    ? 'Other credits on the account since then: ' + others.join(', ') + '.' : '' });
     });
-    return out;
-  }
-
-  /* Tomorrow's unit price and its change from today, for the Energy and Cost
-     tariff rows. Octopus publishes tomorrow's price late in the afternoon, so
-     tomorrow_p is null for most of every day: that must read "not published
-     yet" (the old rows printed "TBDp") and must CLEAR yesterday's change, which
-     used to stay on screen overnight beside a price that did not exist. */
-  function tomorrowPrice(todayP, tomorrowP) {
-    var t = num(tomorrowP), d = num(todayP);
-    if (t == null) return { text: 'not published yet', delta: '', cls: '' };
-    var out = { text: t.toFixed(2) + 'p', delta: '', cls: '' };
-    if (d == null) return out;
-    var diff = t - d;
-    if (Math.abs(diff) < 0.05) return out;
-    if (diff > 0) { out.delta = 'up ' + diff.toFixed(1) + 'p'; out.cls = 'tmrw-up'; }
-    else { out.delta = 'down ' + (-diff).toFixed(1) + 'p'; out.cls = 'tmrw-down'; }
     return out;
   }
 
@@ -1446,16 +1305,9 @@
     londonDate: londonDate, dailyFiguresAreToday: dailyFiguresAreToday, dailyStates: dailyStates,
     num: num, fmtKw: fmtKw, fmtKwh: fmtKwh, gbp: gbp,
     fmtPence: fmtPence,
-    tomorrowPrice: tomorrowPrice,
     computeFlows: computeFlows, computeDayFlows: computeDayFlows,
-    batteryPart: batteryPart,
-    
-    
-    
     backupRuntime: backupRuntime,
-    isoOffset: isoOffset, winSum: winSum, winMoney: winMoney, dayAverages: dayAverages,
-    latestStandingP: latestStandingP, latestUnitP: latestUnitP, latestExportP: latestExportP, pctDelta: pctDelta,
-    
+    isoOffset: isoOffset, winSum: winSum, dayAverages: dayAverages,
     buildSolarProgress: buildSolarProgress,
     solarTypicalRange: solarTypicalRange,
     buildSolarHours: buildSolarHours,
@@ -1467,10 +1319,9 @@
     savingSessions: savingSessions,
     sessionRange: sessionRange,
     penceWords: penceWords, kwhWords: kwhWords, netKwhWords: netKwhWords,
-    sessionHistoryRows: sessionHistoryRows, octopusSummary: octopusSummary, owedWords: owedWords,
+    sessionHistoryRows: sessionHistoryRows, paidFrom: paidFrom, octopusSummary: octopusSummary, owedWords: owedWords,
     freeHourCreditLines: freeHourCreditLines,
     dayPattern: dayPattern, dayPatternCaption: dayPatternCaption, hourWords: hourWords,
-    
     OCTOPOINTS_PER_PENNY: OCTOPOINTS_PER_PENNY,
     chargerDevices: chargerDevices, chargerView: chargerView,
     chargerModeButtons: chargerModeButtons, CHARGER_MODES: CHARGER_MODES,
@@ -1478,7 +1329,6 @@
     chargerBoostView: chargerBoostView, CHARGER_BOOST_KWH: CHARGER_BOOST_KWH,
     CHARGER_STALE_MS: CHARGER_STALE_MS,
   };
-
   root.DashCalc = API;
   if (typeof globalThis !== 'undefined') globalThis.DashCalc = API;
 })(typeof window !== 'undefined' ? window : globalThis);

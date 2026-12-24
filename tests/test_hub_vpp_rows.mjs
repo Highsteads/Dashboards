@@ -2,7 +2,7 @@
 // Description: The Energy card's two grid-event rows left Home with the card
 //              (3.109.0). A running event is now the notice above the answer,
 //              an announced one a row in Coming up, and what has been earned
-//              is on the Cost page. Kept from the old rules: nothing is
+//              is on Paid on top. Kept from the old rules: nothing is
 //              claimed on a quiet day or when the API cannot be reached, and
 //              the window's words are escaped wherever they are drawn.
 // Author:      CliveS & Claude Opus 5
@@ -22,7 +22,7 @@ function home(vpp, age = 0) {
     h.ctx.__SIGEN_AT = NOW - age;
     h.run("renderComing([], Date.now()); renderBanner(Date.now());");
     const c = h.el("s-coming"), b = h.el("house-banner");
-    return { coming: c.hidden ? "" : c.innerHTML, banner: b.hidden ? "" : b.innerHTML, tone: b.className };
+    return { coming: c.hidden ? "" : c.innerHTML, banner: b.hidden ? "" : b.innerHTML, tone: b.className, href: b.getAttribute ? b.getAttribute("href") : b.href };
 }
 const both = x => x.coming + x.banner;
 // Five hours ahead, at 8pm in the house, as SigenEnergyManager reports it.
@@ -36,6 +36,7 @@ check("no VPP block says nothing", both(home(null)) === "");
 
 let x = home({ state: "active", active: true, event_str: "20:00-21:00" });
 check("a running window is the notice, with its times", /A grid event is running: 20:00-21:00\./.test(x.banner), x.banner);
+check("which leads to Paid on top, that says what it is", x.banner.includes("sessions.html") || x.href === "sessions.html", x.banner + x.href);
 check("and it is a warning", /h-warn/.test(x.tone));
 x = home(soon("20:00-21:00"));
 check("an announced one is in Coming up with its window",
@@ -47,6 +48,6 @@ check("the running window is escaped", !home({ active: true, event_str: "<img sr
 check("the announced window is escaped", !home(soon("<img src=x>")).coming.includes("<img src=x>"));
 check("an old status raises no notice", home({ active: true, event_str: "" }, 121000).banner === "");
 
-check("earnings are on the Cost page, not Home", /id="vpp-card"/.test(pageSource("cost.html")) && !/lifetime_gbp/.test(pageSource() + pageSource("home-view.js")));
+check("earnings are on Paid on top, not Home", /lifetime_gbp/.test(pageSource("sessions-view.js")) && !/lifetime_gbp/.test(pageSource() + pageSource("home-view.js")));
 
 done();

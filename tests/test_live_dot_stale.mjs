@@ -149,20 +149,21 @@ check("the dot does not pulse, so there is nothing to still for Reduce Motion",
     check("a watcher that stops is withdrawn", told.at(-1)[0] === key && told.at(-1)[1] === null);
 }
 
-// ── the four pages ──
+// ── the five pages ──
 for (const [page, window] of [["index.html", 30000], ["energy.html", 30000],
-                              ["cost.html", 90000], ["system-health.html", 90000]]) {
+                              ["money.html", 300000], ["bill.html", 720000], ["system-health.html", 90000]]) {
     const src = fs.readFileSync(path.join(PAGES, page), "utf8");
     const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-    // Home (3.109.0) and Energy (3.112.0) have no top bar: the line over its answer is what is
+    // Home (3.109.0), Energy (3.112.0), Money and The whole bill (3.113.0) have no top bar: the line over its answer is what is
     // watched, and it carries no fixed "live" words of its own to go stale.
-    if (page === "index.html" || page === "energy.html")
+    if (page !== "system-health.html")
         check(`${page}: its status line is watched (data-live), with the frame's place for the words`,
               /data-live><span id="ts"><\/span><span data-dn-live><\/span>/.test(src));
     else check(`${page}: its status line is watched (data-live)`, /class="topbar-status" data-live>/.test(src));
     check(`${page}: no fixed "live" or "every 30s" words left in it`, !/(·|&middot;)\s*(live|every)\b/.test(src));
+    const old = /\bOLD_MS = (?:(\d+) \* MIN|(\d+))/.exec(code) || [];
     check(`${page}: it uses the shared helper with a ${window / 1000} s window`,
-          new RegExp(`DashUI\\.liveness\\(\\{\\s*staleAfterMs:\\s*${window}\\s*\\}\\)`).test(code.replace("OLD_MS }", ((/\bOLD_MS = (\d+);/.exec(code) || [])[1] || "?") + " }")));
+          new RegExp(`DashUI\\.liveness\\(\\{\\s*staleAfterMs:\\s*${window}\\s*\\}\\)`).test(code.replace("OLD_MS }", (old[1] ? old[1] * 60000 : old[2]) + " }")));
     const marks = code.split("_liveness.mark()").length - 1;
     check(`${page}: marked in exactly one place`, marks === 1, `found ${marks}`);
 }
@@ -171,9 +172,8 @@ for (const [page, window] of [["index.html", 30000], ["energy.html", 30000],
     const energy = fs.readFileSync(path.join(PAGES, "energy.html"), "utf8");
     // 3.73.5: not for readings held over from before the inverter link dropped, and not for a reply that failed.
     check("energy: marked once for each answer, and only while the power itself is live", /if \(read\.live && heard !== _marked\) \{ _marked = heard; _liveness\.mark\(\); \}/.test(energy));
-    const cost = fs.readFileSync(path.join(PAGES, "cost.html"), "utf8");
-    check("cost: an error reply returns before the mark",
-          /if \(d && d\.error\) \{\s*if \(_costShown\) statusWords\('No reading: ' \+ EnergyWords\.why\(d\.error\)\);\s*else EnergyWords\.noReading\(d\.error\);\s*return;\s*\}[\s\S]{0,800}_liveness\.mark\(\)/.test(cost));
+    for (const page of ["money.html", "bill.html"])
+        check(`${page}: marked only once an answer has come`, /const r = await feed\.(live|economics)\([^)]*\);\s*auth\.ok\(\); _liveness\.mark\(\);/.test(fs.readFileSync(path.join(PAGES, page), "utf8")));
     const hub = fs.readFileSync(path.join(PAGES, "index.html"), "utf8");
     check("hub: there is no second, footer line to go stale", !/id="ts-bot"|class="bottombar/.test(hub));
 }
@@ -225,7 +225,7 @@ for (const page of ["ecowitt.html", "levoit.html", "wifi.html", "wifi-ap.html", 
     check(`${page}: no fixed bottom line`, !/class="bottombar/.test(src) && !/id="ts-bot"/.test(src));
     check(`${page}: no countdown`, !/id="cdwn|setInterval\(tickRefreshStatus/.test(src));
 }
-for (const page of ["energy.html", "cost.html"]) {
+for (const page of ["energy.html", "money.html", "bill.html"]) {
     const src = fs.readFileSync(path.join(PAGES, page), "utf8");
     check(`${page}: a failed poll no longer replaces the time with "Fetch error"`, !/'Fetch error: '/.test(src));
 }

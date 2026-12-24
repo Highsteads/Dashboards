@@ -49,6 +49,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_automation_view.mjs` | The Automation page (3.102.0). Drives the shipped |
 | `test_battery_page.mjs` | Battery health, whole, on made-up houses: how it is and how full, |
 | `test_battery_pct.py` | Truth-table test for Plugin._battery_pct — the estate's three |
+| `test_bill_view.mjs` | The words and the rows of The whole bill (bill-view.js), on |
 | `test_bootstrap_seed_default.py` | Key auto-seed is OFF for a new install (3.46.0), and an |
 | `test_build_reload.mjs` | An open page reloads itself when the plugin is newer than the |
 | `test_bulk_lights_open_loop.mjs` | Contract test for the one button for a room's lights when the |
@@ -90,9 +91,6 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_config_store_unreadable.py` | A dashboards_config.json that is PRESENT but will not parse is |
 | `test_control_press.mjs` | A press on a shared control (dashboards-controls.js 3.0): a |
 | `test_control_rows.mjs` | What the shared controls draw for each kind of thing |
-| `test_cost_figures.mjs` | Contract tests for the figures on the Cost page: pennies, free-hour credits, |
-| `test_cost_incomplete_period.mjs` | Contract tests for the Cost page's "import not priced" note on period rows. |
-| `test_cost_rate_tiers.mjs` | Contract tests for the Cost page's Rates tiles. |
 | `test_csrf_json_only.py` | The endpoints that change something insist on |
 | `test_daily_figures_date.mjs` | The inverter's six daily kWh states belong to the London date in |
 | `test_dash_message.mjs` | Contract test for DashUI.message (v3.28.0) — the one way a page |
@@ -118,7 +116,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_energy_feed_forecast.py` | The day's first solar forecast, kept by the plugin (energy_feed.py, |
 | `test_energy_feed_gaps.py` | Which half hours and which days have no record, said by the |
 | `test_energy_feed_page.mjs` | energy-feed.js, the pages' side of the energy replies (F-045): |
-| `test_energy_first_reading.mjs` | What Energy and Cost show while something has not come. Before a |
+| `test_energy_first_reading.mjs` | What the pages about energy and money show while a first reading |
 | `test_energy_history_page.mjs` | The Energy history page, whole, on a made-up house: one choice |
 | `test_energy_own_matches_savings.py` | "How much of it was its own sun" is worked out twice: by Savings |
 | `test_energy_page.mjs` | Energy's first page, Now, whole, on made-up houses: what stands |
@@ -221,8 +219,13 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_mcp_manifest.py` | The plugin-provided MCP tool contract (v3.12.0), checked from |
 | `test_mcp_tools.py` | Behaviour of the plugin-provided MCP tools (v3.12.0): the |
 | `test_meter_fed_by.py` | Contract test for two things the Plugs and Mains totals got |
-| `test_meter_fed_by_pages.mjs` | The page half of "one plug fed by another" (meterFedBy): the |
-| `test_meter_last_logged.mjs` | The Meter page's 24-hour charts, run whole: what the page asks |
+| `test_meter_fed_by_pages.mjs` | The page half of "one plug fed by another" (meterFedBy): |
+| `test_meter_last_logged.mjs` | A meter's last 24 hours, as its page draws them (MeterView.series |
+| `test_meter_page.mjs` | The page of one meter, run whole on a made-up plug (3.113.0): |
+| `test_money_page.mjs` | Money and The whole bill, whole, on a made-up house: what each |
+| `test_money_rows.py` | The Money pages' sums (3.113.0). A day is a row of whole pence and |
+| `test_money_today.py` | Today's money, one figure for Home, Energy, Money and the tile |
+| `test_money_view.mjs` | The words and the rows of Money (money-view.js), on made-up |
 | `test_nav.mjs` | The one list of pages and the frame built from it (3.109.0): |
 | `test_night_check.py` | The Night check page's server side (3.99.0): the nightCheck |
 | `test_nightcheck_page.mjs` | Night check (nightcheck.html 2.0, 3.110.0), run whole in a |
@@ -244,6 +247,8 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_page_info_a11y.mjs` | The page half of the 24-09-2026 deep review's INFO findings on |
 | `test_page_lows.mjs` | The page half of the 24-09-2026 deep review's LOW findings. |
 | `test_page_shared_helpers.mjs` | The shared page helpers added for the 24-09-2026 page batch, |
+| `test_paid_on_top.mjs` | Axle's part of the page Paid on top, its totals and its one list |
+| `test_paid_on_top_flag.py` | Whether the page Paid on top is offered at all: config.js says |
 | `test_parse_cameras.py` | Contract test for the module-level _parse_cameras — JSON-string vs |
 | `test_pending_retry_client.mjs` | dashboard.js's _fetch must wait out a "pending" 503 rather than |
 | `test_pin_redaction.py` | Security contract test for Plugin._parse_lock_code_trigger — the |
@@ -251,8 +256,10 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_plan_view.mjs` | Node contract test for PlanView (plan-view.js), the Battery plan |
 | `test_plan_waits.mjs` | While the battery plan waits, every page tells one story. |
 | `test_plug_costs.py` | Contract test for the Plugs page (3.69.0): what every plug that |
+| `test_plug_replies.py` | The short replies the Plugs page and a meter's own page ask for |
 | `test_plugin_config_secure.py` | Every credential field in the Configure dialog is masked |
-| `test_plugs_page.mjs` | The Plugs page must not say "used nothing" where nothing was |
+| `test_plugs_page.mjs` | The Plugs page, run whole on a made-up house (3.113.0): what it |
+| `test_plugs_view.mjs` | The words and the sums of the Plugs page (plugs-view.js, 3.113.0): |
 | `test_poller_auth_and_hidden.mjs` | Contract test for the hub's four side pollers — sigen, string |
 | `test_presence_endpoint.py` | Contract tests for the v2.71.0 presence-data privacy fix — the |
 | `test_presence_gate.py` | System Health shows a presence-gated device as out of contact while |
@@ -307,10 +314,11 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_rooms_pages.mjs` | The rooms pages, each run whole in a stand-in page. |
 | `test_rotate_guest_stills.py` | Plugins > Dashboards > Rotate Guest Link and Camera-Stills |
 | `test_rtt_estimator.mjs` | Contract test for the estimator inside DashUI.probeRtt — which |
+| `test_runs_above.mjs` | "Counts as running above N watts" (3.113.0), on the pages: |
+| `test_runs_above.py` | "Counts as running above N watts" (3.113.0): what a save keeps |
 | `test_said_in_each_case.mjs` | One case for each small change to the pages' words that no test |
 | `test_save_config.py` | Contract test for Plugin.handleSaveDashboardsConfig — the settings |
 | `test_savings.py` | Contract test for the Savings page (3.71.0): what the solar and |
-| `test_savings_view.mjs` | Node contract test for the Savings page's words and drawing |
 | `test_script_sys_exit.py` | sys.exit() in a companion script raises SystemExit, which is a |
 | `test_script_ticker_handover.py` | v3.31.0 — while the Script Ticker plugin is RUNNING, Dashboards |
 | `test_scripts_match_live.py` | The companion scripts this repo ships in scripts/ must be the |
@@ -318,8 +326,8 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_security.py` | Regression tests for the /public credential-leak fixes. The |
 | `test_server_zone.py` | config.js tells the pages which zone the server's clock is in |
 | `test_session_house_time.mjs` | Review 16-12-2026, findings 62 and 103. DashCalc.sessionRange |
-| `test_sessions_page.mjs` | The Octopus sessions page, whole, on made-up sessions: what it |
-| `test_sessions_view.mjs` | The words of the Octopus sessions page (sessions-view.js) on |
+| `test_sessions_page.mjs` | Paid on top, whole, on made-up sessions: what it |
+| `test_sessions_view.mjs` | Octopus's part of the words of Paid on top (sessions-view.js) on |
 | `test_settings_door_passthrough.mjs` | Contract test for the Settings page carrying a room door it |
 | `test_settings_fav_passthrough.mjs` | Contract test for the settings editor carrying favourites it |
 | `test_settings_file_again.mjs` | A page whose settings file did not come says so and tries again |
@@ -339,7 +347,6 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_solar_page.mjs` | The Solar page, whole, on a made-up house: what it asks for and |
 | `test_solar_string_hours.py` | Contract tests for Plugin._string_hours_payload — the pure half |
 | `test_stamp_gate.mjs` | Node contract test for dashboards-gate.js (v2.70.0) — the |
-| `test_status_draw_fault.mjs` | Review 16-12-2026, findings 57 and 58. Energy and Cost draw a |
 | `test_stay_on.py` | The things that must stay on, which the pages give no switch |
 | `test_stay_on_page.mjs` | The Settings card "Must stay on" (3.110.0): what it ticks when |
 | `test_still_conditional_refresh.mjs` | The hub strip and the room tiles added a ?_t= cache-buster to |
@@ -367,7 +374,6 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_trusted_networks.py` | DB-R1 (audit 05-10-2026). The :8177 server hands out the full |
 | `test_verify_pin.py` | handleVerifyPin — the control-PIN speed bump. Had no tests at |
 | `test_version_consistency.py` | Fails when the version signals disagree — the bundle's |
-| `test_vpp_card.mjs` | Contract tests for the Cost page's Grid events (Axle VPP) card. |
 | `test_wall_panel.mjs` | Wall-panel mode (3.78.0, competitor review wave 3). Drives the |
 | `test_weather_thread_restart.py` | The weather thread: never two of them, and quicker tries after a failed fetch |
 | `test_webrtc_route.py` | Contract tests for the WHEP signalling forward (v2.68.0) — |

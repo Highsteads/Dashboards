@@ -6,9 +6,9 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
-    <meta name="indigo-page-name" content="Octopus sessions">
+    <meta name="indigo-page-name" content="Paid on top">
     <meta name="indigo-page-icon" content="sterlingsign.circle">
-    <meta name="indigo-page-description" content="Saving Sessions and free hours, and what they paid">
+    <meta name="indigo-page-description" content="Grid events, Saving Sessions, free hours and what they paid">
 
     <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -20,16 +20,11 @@
     <link rel="apple-touch-icon" sizes="167x167" href="/public/dashboards/apple-touch-icon-167.png">
     <link rel="apple-touch-icon" sizes="152x152" href="/public/dashboards/apple-touch-icon-152.png">
     <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
-    <title>Octopus sessions · Dashboards</title>
+    <title>Paid on top · Dashboards</title>
     <link rel="stylesheet" href="dashboards-theme.css">
     <link rel="stylesheet" href="dashboards-blocks.css">
     <style>
         body { margin: 0; text-wrap: pretty; }
-        @media (min-width: 1100px) {
-            #parts > .d-col7 { grid-column: span 7; }
-            #parts > .d-col5 { grid-column: span 5; }
-        }
-        #parts > .d-col7:has(+ [hidden]), #parts > [hidden] + .d-col5 { grid-column: 1 / -1; }      /* one of the two is not there */
         /* the time beside its words, or above them where the letters are too large for both */
         .s-when > li { display: flex; flex-wrap: wrap; gap: 0 10px; }
         .s-when > li > :first-child { flex: none; width: 4.75rem; }
@@ -52,27 +47,27 @@
             .s-have > div { padding: 0; border: 0; }
             .s-have > div + div { padding-left: 20px; border-left: 1px solid var(--line); }
         }
-        /* the sessions that are over: a table, and where that has no room each is a few short lines */
-        .s-rows { width: 100%; margin: 10px 0 0; border-collapse: collapse; font-size: var(--t-small); line-height: 1.385; }
+        /* every payment: a table, and where that has no room each is a few short lines */
+        #kinds, .s-more, .s-note { margin-top: 12px; }
+        .s-rows { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: var(--t-small); line-height: 1.385; }
         .s-rows :is(th, td) { padding: 9px 0 9px 16px; border-top: 1px solid var(--line); font-weight: 400; text-align: right; vertical-align: baseline; overflow-wrap: break-word; }
         .s-rows th { border-top: 0; color: var(--text-2); }
-        .s-rows td:nth-child(6) { font-weight: 600; }
+        .s-rows .s-worth { font-weight: 600; }
         .s-rows :is(th, td):nth-child(-n+2) { text-align: left; }
         .s-rows :is(th, td):first-child { padding-left: 0; }
-        .s-more { margin-top: 12px; }
-        @container (min-width: 48em) { .s-rows td:nth-child(n+2):nth-child(-n+6) { white-space: nowrap; } }
-        @container (max-width: 47.99em) {
+        @container (min-width: 42em) { .s-kind, .s-energy, .s-worth { white-space: nowrap; } }
+        @container (max-width: 41.99em) {
+            #kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); }
+            #kinds button { padding: 0 4px; text-align: center; }
             .s-rows, .s-rows tbody { display: block; }
-            .s-rows thead { display: none; }
+            .s-rows thead, .s-rows td:empty { display: none; }
             .s-rows tr { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; padding: 11px 0; border-top: 1px solid var(--line); }
-            .s-rows td, .s-rows td:nth-child(n) { padding: 0; border: 0; order: 1; }
-            .s-rows td:empty { display: none; }
-            .s-rows td:nth-child(1) { flex: 1 1 55%; }
-            .s-rows td:nth-child(2) { flex: 1 1 45%; }
-            .s-rows td:nth-child(7) { flex: 1 1 40%; }
-            .s-rows td:is(:nth-child(2), :nth-child(7)) { order: 2; }
-            .s-rows td:is(:nth-child(3), :nth-child(4), :nth-child(5)) { order: 3; color: var(--text-2); }
-            .s-rows td:is(:nth-child(3), :nth-child(4), :nth-child(5))::before { content: attr(data-l) " "; }
+            .s-rows td.s-cell { padding: 0; border: 0; order: 1; }
+            .s-rows .s-kind { flex: 1 1 55%; font-weight: 600; }
+            .s-rows td:is(.s-kind, .s-worth) { order: 0; }
+            .s-rows .s-when-at { flex: 1 1 100%; }
+            .s-rows .s-energy { color: var(--text-2); }
+            .s-energy:not([data-l="Energy"])::before { content: attr(data-l) " "; }
         }
     </style>
     <link rel="stylesheet" href="dashboards-chrome.css">
@@ -86,26 +81,30 @@
     <main class="d-page" id="content">
         <div class="d-wrap" id="sessions">
             <div class="d-answer">
-                <div class="d-over d-s">Octopus sessions <span class="d-phone h-live" data-live><span id="ts"></span><span data-dn-live></span></span></div>
+                <div class="d-over d-s">Paid on top <span class="d-phone h-live" data-live><span id="ts"></span><span data-dn-live></span></span></div>
                 <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
                 <p id="ans-line">Asking the house</p>
             </div>
             <div class="d-grid" id="parts" hidden>
-                <div class="d-col7" id="o-coming"></div>
-                <div class="d-col5" id="o-have"></div>
+                <div class="d-col12" id="o-coming"></div>
+                <div class="d-col12" id="o-have"></div>
                 <div class="d-col12" id="o-past"></div>
                 <div class="d-col12">
                     <details class="d-card d-fold">
                         <summary class="d-pad">How they work<span data-icon="next"></span></summary>
                         <div class="d-pad s-how">
+                            <p><b class="d-b">A grid event.</b> Axle takes charge of the battery for an hour, nearly always to sell when the grid is short. It pays £1 for each kWh above what
+                            it reckons the house would have sold anyway, so the kWh it counts is a little under what went out. It settles an event three to six days later. A
+                            monthly top-up comes after the month it is for.</p>
+                            <p><b class="d-b">Money at Axle.</b> It stays there until you withdraw it. Nothing here moves it.</p>
                             <p><b class="d-b">A Saving Session.</b> Octopus names an hour, and pays OctoPoints for each kWh less than the house usually takes from the grid in it.
                             Selling more counts too. The Octopus app also calls it a Power Down. Each one has to be joined. One that is missed pays nothing and costs nothing, and joining
-                            cannot be undone. Octopus scores it a few days later, and its count can differ a little from the two figures beside it.</p>
+                            cannot be undone. Octopus scores it a few days later. Its count can differ a little from the two figures that the list above has when you choose Saving Sessions.</p>
                             <p><b class="d-b">A free hour.</b> Two tokens buy an hour in which what comes from the grid costs nothing, up to 16 kWh. It is on the bill at first:
                             Octopus pays it back afterwards, a credit for each hour at the price of the day. The house looks for the credit four times a day, and after 14 days
                             without it calls it late.</p>
-                            <p><b class="d-b">OctoPoints.</b> Eight are worth a penny. They become money on the account when you redeem them in the Octopus app.</p>
-                            <p><b class="d-b">The figures.</b> They are Octopus's own. Only what a free hour used is counted by the inverter at first, until Octopus's meter
+                            <p><b class="d-b">OctoPoints.</b> Eight are worth a penny. They become money on the account when you redeem them in the Octopus app, so they are in no total here.</p>
+                            <p><b class="d-b">The figures.</b> They are Axle's and Octopus's own. Only what a free hour used is counted by the inverter at first, until Octopus's meter
                             reading comes in a day or two.</p>
                         </div>
                     </details>
@@ -125,21 +124,31 @@
     <script src="sessions-view.js"></script>
     <script>
     // The page asks and draws. Every word is worked out in sessions-view.js.
-    const ASK_MS = 60000, OLD_MS = 3.5 * ASK_MS, PLAN_MS = 5 * 60000, AGAIN_MS = 10000, FIRST = 8;
+    const ASK_MS = 60000, OLD_MS = 3.5 * ASK_MS, PLAN_MS = 5 * 60000, AGAIN_MS = 10000, FIRST = 8, PAID_MS = 15 * 60000, WAIT_MS = 180000;
     const el = id => document.getElementById(id), esc = s => DashUI.esc(s), V = SessionsView;
-    let feed = null, auth = null, _liveness = null, _oct = null, _plan = null, _planAt = 0, _goodAt = 0, _shownAt = Date.now(), _all = false;
+    const KINDS = [["free", "Free hours"], ["session", "Saving Sessions"], ["grid", "Grid events"]];
+    let feed = null, auth = null, _liveness = null, _oct = null, _plan = null, _planAt = 0, _goodAt = 0, _shownAt = Date.now(), _all = false, _kind = "", _axleAsked = false;
+    // `unheard`: the last request for Axle's part failed, which is not the same as nothing.
+    // Axle's ledger, the status's word of its next event, and the plugin's list of every payment. `failed`: the list could not be had.
+    const _more = { ledger: null, vpp: null, paid: null, unheard: false }, _paidState = { failed: false };
 
     // A guest's device has no key: this page is not offered to it.
     if (!(window.INDIGO_CONFIG || {}).apiKey) location.href = "index.html";
-    else if (!(window.DashFeatures && DashFeatures.sigenAbsent("Octopus sessions"))) start();     // else it is on its way to Home
+    else if (!(window.DashFeatures && DashFeatures.sigenAbsent("Paid on top"))) start();     // else it is on its way to Home
 
     function start() {
         feed = EnergyFeed.open();
         auth = DashUI.authStrikes();
         _liveness = DashUI.liveness({ staleAfterMs: OLD_MS });
-        document.addEventListener("click", e => { if (e.target.closest("#all")) showAll(); });
+        document.addEventListener("click", e => {
+            const kind = e.target.closest("[data-kind]");
+            if (kind) { _kind = kind.getAttribute("data-kind"); _all = false; draw(); }
+            else if (e.target.closest("#all")) showAll();
+        });
         document.addEventListener("visibilitychange", () => { if (!document.hidden) _shownAt = Date.now(); draw(); });
         DashUI.poll(ask, ASK_MS);
+        DashUI.poll(askAxle, PLAN_MS);
+        DashUI.poll(askPaid, PAID_MS);
         // A session begins and ends by the clock, not when the next answer comes.
         setInterval(draw, AGAIN_MS);
     }
@@ -151,7 +160,7 @@
         try {
             const r = await feed.sessions();
             auth.ok();
-            _oct = r.data;
+            _oct = r.data || {};
             _goodAt = r.at;
             _liveness.mark();
         } catch (e) {
@@ -161,6 +170,26 @@
         }
         draw();
         await askPlan();
+    }
+    /* Axle's part. A house without it, or a manager that does not know it, answers with nothing. */
+    async function askAxle() {
+        const [ledger, live] = await Promise.allSettled([feed.get("vpp"), feed.live()]);
+        if (ledger.status === "fulfilled") _more.ledger = ledger.value.data;
+        if (live.status === "fulfilled") _more.vpp = live.value.data.vpp || null;
+        _more.unheard = live.status !== "fulfilled" || (ledger.status !== "fulfilled" && !PlanView.never(ledger.reason));
+        _axleAsked = true;
+        draw();
+        return !_more.unheard;
+    }
+    /* Every payment since the records began, from the plugin's own sums. It can
+       take a minute the first time; the page stands without it. */
+    async function askPaid() {
+        try {
+            _more.paid = await DashUI.message("savingsReport", {}, { pendingMs: WAIT_MS });
+            _paidState.failed = false;
+        } catch (e) { _paidState.failed = true; }
+        draw();
+        return !_paidState.failed;
     }
     /* What the house will do in a session is the battery plan's to say. */
     async function askPlan() {
@@ -180,40 +209,56 @@
     const line = (cls, text) => (text ? `<p class="${cls}">${esc(text)}</p>` : "");
     const section = (name, body, right) => `<section><header><h2>${name}</h2>${right || ""}</header><div class="d-card d-pad">${body}</div></section>`;
     function put(id, html) { DashUI.draw(el(id), html); el(id).hidden = !html; }
-    function draw() { if (_oct && !document.hidden) DashUI.drawing(drawNow); }
+    // A house that Octopus has nothing for may still have Axle: nothing is said of it before that has answered.
+    function draw() { if (_oct && (_axleAsked || V.known(_oct)) && !document.hidden) DashUI.drawing(drawNow); }
     function drawNow() {
         const now = Date.now(), was = now - Math.max(_goodAt, _shownAt) > OLD_MS ? PlanView.when(_goodAt, now) : "";
-        const says = V.answer(_oct, now, { was }), coming = V.coming(_oct, _plan, now, { was }), have = V.have(_oct, now), past = V.past(_oct, now);
+        const more = Object.assign({ was }, _more), says = V.answer(_oct, now, more), coming = V.coming(_oct, _plan, now, more), have = V.have(_oct, now, more), list = V.list(_oct, now, more);
+        more.told = says.total;
         DashUI.draw(el("ans-title"), esc(says.title));
         DashUI.draw(el("ans-line"), (says.late ? `<b class="s-ask">${esc(says.late)}</b> ` : "") + esc(says.line));
-        el("parts").hidden = !V.known(_oct);
-        put("o-coming", coming.length ? comingHtml(coming) : "");
+        el("parts").hidden = !V.known(_oct, more);
+        put("o-coming", coming.length ? comingHtml(coming, V.quiet(_oct, now, more)) : "");
         put("o-have", have.length ? haveHtml(have) : "");
-        put("o-past", past.length ? pastHtml(past, V.worth(_oct, now)) : "");
+        put("o-past", list.length ? pastHtml(list, now, more) : "");
     }
 
-    function comingHtml(list) {
+    function comingHtml(list, quiet) {
         const rows = list.map(x => `<li><div><span class="d-b">${esc(x.time)}</span>${x.day ? `<br><span class="d-s d-dim">${esc(x.day)}</span>` : ""}</div>`
             + `<div><p><span class="d-b">${esc(x.name)}</span> ${esc(x.until)}${x.state ? `, <span${x.tone ? ` class="d-b s-ask"` : ""}>${esc(x.state)}</span>` : ""}</p>${line("d-s d-dim", x.say)}</div></li>`).join("");
         const free = list.some(x => x.free) ? "In a free hour what comes from the grid costs nothing, up to 16 kWh: a good time for the washing machine, the dryer and the dishwasher." : "";
-        return section("Coming up", `<ul class="d-when s-when">${rows}</ul>${line("d-s d-dim", free)}`, `<a class="d-more" href="plan.html">Battery plan${DashIcons.svg("next", 16)}</a>`);
+        return section("Coming up", `<ul class="d-when s-when">${rows}</ul>${line("d-s d-dim s-note", [free, quiet].filter(Boolean).join(" "))}`, `<a class="d-more" href="plan.html">Battery plan${DashIcons.svg("next", 16)}</a>`);
     }
 
     function haveHtml(rows) {
         const claim = c => `<p class="d-s d-dim"><span class="d-b${c.tone ? " s-ask" : ""}">${esc(c.head)}.</span> ${esc(c.text)}${c.others ? " " + esc(c.others) : ""}</p>`;
-        return section("What you have", `<div class="s-have">` + rows.map(r => `<div><p class="d-kv"><span>${esc(r.name)}</span><span class="d-b${r.tone ? " s-ask" : ""}">${esc(r.value)}</span></p>`
+        return section("To collect", `<div class="s-have">` + rows.map(r => `<div><p class="d-kv"><span>${esc(r.name)}</span><span class="d-b${r.tone ? " s-ask" : ""}">${esc(r.value)}</span></p>`
             + line("d-s d-dim", r.say) + (r.claims || []).map(claim).join("") + `</div>`).join("") + `</div>`);
     }
 
     /* "4pm to 5pm" and "22 Dec" stay in one piece where a cell takes two lines. */
-    const whole = text => esc(text).replace(/ to (?=\S+$)/, "\u00a0to\u00a0").replace(/(\d) (?=[A-Z][a-z]{2}\b)/g, "$1\u00a0");
-    function pastHtml(list, sum) {
-        const shown = _all ? list : list.slice(0, FIRST), tone = r => (r.tone ? ` class="s-ask"` : "");
-        const rows = shown.map(r => [whole(r.when), esc(r.kind), esc(r.usual), esc(r.actual), esc(r.counted), esc(r.worth),
-                                     { html: whole([r.result, r.note].filter(Boolean).join(", ")), attrs: tone(r) }]);
-        return section("The last sessions", (sum ? `<p>${esc(sum.lead)} <b class="d-b">${esc(sum.figure)}</b>${esc(sum.rest)}</p>` : "")
-            + `<table class="s-rows" id="rows" role="table" aria-label="The last sessions">${EnergyWords.table(["When", "Session", "Usually", "This time", "Counted", "Worth", "Result"], rows, true)}</table>`
-            + (list.length > FIRST ? `<button type="button" class="d-btn s-more" id="all" aria-controls="rows" aria-expanded="${_all}">${_all ? "Show the latest eight" : `Show all ${list.length}`}</button>` : ""));
+    const whole = text => esc(text).replace(/ to (?=\S+$)/, "\u00a0to\u00a0").replace(/(\d) (?=[A-Z][a-z]{2,8}\b)/g, "$1\u00a0");
+    /* A column: its head, its class, and what a row has in it. A list of one kind of session has more to tell. */
+    const COLUMNS = {
+        session: [["Usually", "s-energy", r => esc(r.usual)], ["This time", "s-energy", r => esc(r.actual)], ["Counted", "s-energy", r => esc(r.counted)]],
+        free: [["Came in", "s-energy", r => esc(r.energy)]], grid: [["Counted", "s-energy", r => esc(r.counted)]], "": [["Energy", "s-energy", r => esc(r.energy)]],
+    };
+    const figure = s => (s.figure ? `<b class="d-b">${esc(s.figure)}</b>` : "") + whole(s.rest);
+    function pastHtml(every, now, more) {
+        const kinds = KINDS.filter(([k]) => every.some(r => r.group === k)), kind = kinds.length === 1 ? kinds[0][0] : kinds.some(([k]) => k === _kind) ? _kind : "";
+        const list = kind ? every.filter(r => r.group === kind) : every, shown = _all ? list : list.slice(0, FIRST), sum = V.sum(_oct, now, more, kinds.length > 1 ? kind : "");
+        const columns = [["When", "s-when-at", r => whole(r.when)], ["What", "s-kind", r => esc(r.kind)], ...COLUMNS[kind], ["Worth", "s-worth", r => esc(r.worth)],
+                         ["Result", "s-result", r => whole([r.result, r.note].filter(Boolean).join(", ")), r => (r.tone ? " s-ask" : "")]];
+        const rows = shown.map(r => columns.map(([, cls, cell, tone]) => ({ html: cell(r), attrs: ` class="s-cell ${cls}${tone ? tone(r) : ""}"` })));
+        const pick = kinds.length < 2 ? "" : `<div class="d-choice" id="kinds" role="group" aria-label="Which payments">` + [["", "All"], ...kinds]
+            .map(([k, name]) => `<button type="button" id="k-${k || "all"}" data-kind="${k}" aria-pressed="${k === kind}">${name}</button>`).join("") + `</div>`;
+        const grid = kind === "grid" || !kind && every.some(r => r.group === "grid"), points = !kind && more.paid && every.some(r => r.group === "session" && r.pence > 0);
+        const notes = [grid ? V.adds(now, more) : "", points ? "What the Saving Sessions paid is in OctoPoints, and is in no total here." : "",
+                       more.paid ? "" : _paidState.failed ? "The older payments could not be read just now. This page keeps asking." : "The older payments are being added up."];
+        return section("What was paid", (sum ? `<p>${esc(sum.lead)} ${figure(sum)}${sum.then ? " " + figure(sum.then) : ""}</p>` : "") + pick
+            + `<table class="s-rows" id="rows" role="table" aria-label="What was paid">${EnergyWords.table(columns.map(c => c[0]), rows, true)}</table>`
+            + (list.length > FIRST ? `<button type="button" class="d-btn s-more" id="all" aria-controls="rows" aria-expanded="${_all}">${_all ? "Show the latest eight" : `Show all ${list.length}`}</button>` : "")
+            + line("d-s d-dim s-note", notes.filter(Boolean).join(" ")));
     }
     function showAll() {
         _all = !_all;

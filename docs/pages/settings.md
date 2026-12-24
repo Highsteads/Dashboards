@@ -52,16 +52,19 @@ out of the house average, coldest and warmest. And the number of hours a window 
 before the pages stop counting its last state (25 unless you change it, and 0 switches the check off). Added in
 3.74.0.
 
-**Meters fed by other meters.** For a plug that gets its power through another plug, so both measure the same electricity. Choose the fed one and the one that feeds it, and the [Plugs](plugs.md) and [Mains](mains.md) pages then count it once. Nothing is marked until you add a row. A loop is refused.
+**Meters fed by other meters.** For a plug that gets its power through another plug, so both measure the same electricity. Choose the fed one and the one that feeds it, and the [Plugs](plugs.md) page then counts it once. Nothing is marked until you add a row. A loop is refused.
 
 **Must stay on.** The things that nobody should be able to turn off with a stray tap. See
 [Must stay on](#must-stay-on) below. Added in 3.110.0.
+
+**What counts as running.** From how many watts a thing is doing something. See
+[What counts as running](#what-counts-as-running) below. Added in 3.113.0.
 
 **Whose device is this?** The phones, tablets and computers that use the pages, one name to a line.
 Each browser then asks once which it is and sends that name with every command, and with what it asks the plugin, for a server that keeps
 a record of who sent what. It is a label, not a login. Blank, and nothing is asked or sent. Added in 3.100.0.
 
-**Savings.** What the solar and battery cost, the date they started working, and what the installer's quote promised a year and for payback, and the most the house may send to the grid if there is a limit. All optional. The [Savings page](savings.md) uses them to show how far the system has paid for itself.
+**Money.** What the solar and battery cost, the date they started working, and what the installer's quote promised a year and for payback, and the most the house may send to the grid if there is a limit. All optional. The [Money page](money.md) uses them to show how far the system has paid for itself.
 
 **Security.** The guest address (open it on the guest's own device), the guest token shown for
 reference, and the control PIN — asked once each time a browser is opened, before any command on the listed
@@ -107,6 +110,23 @@ A tick changes this on the other pages:
 
 A favourite on Home still switches it, by itself or as one of a group, and so does a scene, because you made those
 yourself.
+
+## What counts as running
+
+A plug that is on is not always doing something. A boiler draws six watts while it waits, and a television ten. Say
+here from how many watts a thing counts as running, from 1 to 3000 (3.113.0). **Add one** gives a row with the thing and
+its watts, and **Remove** takes one away.
+
+Without a row, Home counts a television as in use from 20 watts and anything else from 10, and What's on counts anything
+from one watt. With one, both go by your figure:
+
+- On [What's on](active.md) a thing below it stands under **On, not running**, and its row in a room says "On, not
+  running, 6 W".
+- On [Home](hub.md) a thing below it is not in the words about what is on, and a favourite is not said to be in use.
+- [Its own page](meter.md) says "It is doing something above about 20 W."
+
+It changes words and nothing else: nothing is switched by it, and what a thing uses is added up as before. What must stay
+on, and a fridge or a freezer, are not touched by it.
 
 ## Where the data comes from
 

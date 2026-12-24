@@ -6,8 +6,9 @@
 #              the guest token kept beside it.
 #              Split out of plugin.py in v3.32.0; Plugin inherits it.
 # Author:      CliveS & Claude Opus 5.6
-# Date:        23-12-2026
-# Version:     1.3 (3.110.0: mustStayOn)
+# Date:        24-12-2026
+# Version:     1.4 (3.113.0: runsAbove)
+#              1.3 (3.110.0: mustStayOn)
 #              1.2 (3.47.0: the alert keys are the Alerts page's; a Settings save keeps them)
 
 try:
@@ -39,6 +40,7 @@ from dash_common import (
 from device_cost import clean_fed_by
 from savings_model import clean_savings_settings
 from stay_on import clean_choices as clean_stay_on
+from stay_on import clean_runs_above
 
 _PA_ROOT = "/Library/Application Support/Perceptive Automation"
 # A page-link favourite (3.68.0) names a Dashboards page beside the hub,
@@ -854,12 +856,24 @@ class ConfigMixin:
                 clean["mustStayOn"] = so
         elif "mustStayOn" in _stored:
             clean["mustStayOn"] = _stored["mustStayOn"]
+        # 3.113.0: the watts above which a thing counts as running, kept the
+        # same way.
+        if "runsAbove" in cfg:
+            ra, ra_err = clean_runs_above(cfg.get("runsAbove"))
+            if ra_err:
+                return self._evo_reply({"ok": False, "error": ra_err}, status=400)
+            if ra is None:
+                clean.pop("runsAbove", None)
+            else:
+                clean["runsAbove"] = ra
+        elif "runsAbove" in _stored:
+            clean["runsAbove"] = _stored["runsAbove"]
         if cfg.get("contactSilent") is not None:
             silent, silent_err = clean_contact_silent(cfg.get("contactSilent"))
             if silent_err:
                 return self._evo_reply({"ok": False, "error": silent_err}, status=400)
             clean["contactSilent"] = silent
-        # The Savings page's figures (3.71.0): a blank field is dropped, a
+        # What the Money page needs to know of the system (3.71.0): a blank field is dropped, a
         # value that is not a number or a date is refused with its name.
         if cfg.get("savings") is not None:
             sav, sav_err = clean_savings_settings(cfg.get("savings"))

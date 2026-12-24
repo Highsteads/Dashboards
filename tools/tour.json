@@ -809,12 +809,12 @@
       ]
     },
     {
-      "page": "mains.html",
-      "label": "Mains",
+      "page": "plugs.html",
+      "label": "Plugs",
       "start": "top",
       "beats": [
         {
-          "say": "And Mains lists every meter in the house, with how far they disagree with each other and with the inverter.",
+          "say": "And Plugs lists every meter in the house, with what each one uses and what it costs.",
           "to": 240
         }
       ]
@@ -856,8 +856,7 @@
         "meter-detail.png",
         "living-room.png",
         "wifi-ap-detail.png",
-        "ecowitt.png",
-        "mains.png"
+        "ecowitt.png"
       ],
       "rate": 192,
       "lead_in": 0.4

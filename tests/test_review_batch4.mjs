@@ -13,6 +13,7 @@
 //
 // Run: node tests/test_review_batch4.mjs   (exit 0 = pass)
 
+import { today, NONE } from "./lib/money.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -79,12 +80,12 @@ check("the measured policy is applied, and laid out only when the page is showin
 console.log("\nthe hub's saving keeps its sign");
 {
     const h = houseContext(Date.now());
-    const m = v => { h.ctx.__ST = { economics: { today: { solar_benefit_gbp: v } } };
+    const m = v => { h.ctx.__ST = { money_today: today(v == null ? { ...NONE, state: "adding" } : { std: 300 + Math.round(v * 100), bought: 239, sold: 0 }) };
                      return h.run("HomeView.money(__ST, Date.now(), { statusAtMs: Date.now() })"); };
     const pos = m(1.85), neg = m(-1.37);
     check("a saving is green", pos.title === "Better off today" && pos.figure === "\u00a31.85" && pos.good);
     check("a day behind is not called a saving, and is not green",
-          neg.title === "Behind the grid today" && neg.figure === "\u00a31.37" && !neg.good);
+          neg.title === "Worse off today" && neg.figure === "\u00a31.37" && !neg.good);
     checkEq("no figure, no sum", [m(null).value, m(null).figure], [null, "\u2014"]);
 }
 

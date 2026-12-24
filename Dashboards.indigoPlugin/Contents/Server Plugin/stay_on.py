@@ -5,10 +5,11 @@
 #              runs on, network storage, a router. The pages give them no
 #              switch, so none of them is one tap from off (3.110.0). The
 #              device says so itself, by the words below, unless the user has
-#              ticked or unticked it in Settings. Pure functions, no Indigo.
+#              ticked or unticked it in Settings. And the watts above which a
+#              thing counts as running (3.113.0). Pure functions, no Indigo.
 # Author:      CliveS & Claude Opus 5.6
-# Date:        23-12-2026
-# Version:     1.0
+# Date:        24-12-2026
+# Version:     1.1
 
 import re
 
@@ -105,6 +106,43 @@ def choices(raw):
             if dev_id is not None and isinstance(on, bool):
                 out[dev_id] = on
     return out
+
+
+# How many watts mean that a thing is at work, where the pages' own figure is
+# wrong for it (3.113.0): a boiler at rest draws six and its plug is no news.
+RUNS_ABOVE_MAX = 3000
+
+
+def clean_runs_above(raw):
+    """({"<device id>": whole watts} or None, error) for a Settings save. None
+    with no error means none is set, which removes the setting."""
+    if raw is None:
+        return None, ""
+    if not isinstance(raw, dict):
+        return None, "runsAbove must be an object"
+    if len(raw) > CHOICES_MAX:
+        return None, f"runsAbove may hold at most {CHOICES_MAX} devices"
+    out = {}
+    for key, watts in raw.items():
+        dev_id = _device_id(key)
+        if dev_id is None or not _whole_watts(watts):
+            return None, f"runsAbove must give each device id whole watts from 1 to {RUNS_ABOVE_MAX}"
+        if out.setdefault(dev_id, int(watts)) != watts:
+            return None, f"runsAbove gives device {dev_id} two figures"
+    return ({str(i): out[i] for i in sorted(out)} or None), ""
+
+
+def _whole_watts(watts):
+    return (isinstance(watts, (int, float)) and not isinstance(watts, bool)
+            and 1 <= watts <= RUNS_ABOVE_MAX and watts == int(watts))
+
+
+def runs_above(raw):
+    """The same to act on, from whatever is stored: an entry of another shape
+    is left out."""
+    if not isinstance(raw, dict):
+        return {}
+    return {str(_device_id(k)): int(w) for k, w in raw.items() if _device_id(k) is not None and _whole_watts(w)}
 
 
 def settled(rows, said):

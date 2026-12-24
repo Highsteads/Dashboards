@@ -29,7 +29,7 @@ Nothing on the page changes what the battery does.
 
 **The mains.** Whether it is on, the voltage and the frequency. Selling lifts the voltage by a few volts. Up to 3 volts over the limit is amber, because the inverter goes on selling. Further over is red, because it may then stop. The limit comes from SigenEnergyManager. **Selling** is there when you have a tariff that pays for it, and says "Allowed" or "Held back", with the reason: a recent power cut, a storm watch or a pause.
 
-**Power cuts.** How long the battery would run the house if the mains went off now, then the latest five cuts, each with its time and how long it lasted. **Show all** gives the rest, and "None on record." means that there have been none. The last line says whether a grid event or a storm is on the way.
+**Power cuts.** How long the battery would run the house if the mains went off now, then the latest five cuts, each with its time and how long it lasted. **Show all** gives the rest, and "None on record." means that there have been none. The last line says whether a grid event or a storm is on the way, and when Axle's feed of grid events could not be read the last time.
 
 **Technical**, closed until you press it: the voltage of the cells, how well the panels' wires are kept from the ground, how far apart the modules' temperatures are, and the size on the battery's label. These have no verdict, because the figure alone does not say whether anything is wrong. Each has a line that says what it is and when it matters.
 

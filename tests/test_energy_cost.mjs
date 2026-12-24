@@ -103,83 +103,10 @@ test("flows: negative inputs are clamped, not propagated", () => {
     near(f.g2l, 3);
 });
 
-/* ───────── winMoney: the standing-charge fallback ───────── */
-
-function byDateOf(rows) { return new Map(rows.map(r => [r.date, r])); }
+/* The money of a week and of a month is the plugin's own (savings_model.py): a
+   settled day at Octopus's figures, a day with no standing charge on record at
+   the tariff's. tests/test_money_rows.py and tests/test_savings.py hold it. */
 const ANCHOR = Date.parse("2026-07-24") + 43200000;   // noon, DST-safe
-
-function week(startBack, standingPerDay) {
-    const rows = [];
-    for (let i = 0; i < 7; i++) {
-        const d = C.isoOffset(ANCHOR, startBack + i);
-        const r = { date: d, grid_import_kwh: 5, rate_today_p: 20,
-                    grid_export_kwh: 10, export_rate_p: 12 };
-        if (standingPerDay !== null) r.elec_standing_p_day = standingPerDay;
-        rows.push(r);
-    }
-    return rows;
-}
-
-test("money: a saved standing charge is used", () => {
-    const w = C.winMoney(byDateOf(week(0, 61.5)), ANCHOR, 0, null);
-    near(w.bill, 7 * (5 * 0.20 + 0.615), 0.006);   // whole pennies (F-071)
-    assert.equal(w.standingKnown, 7);
-});
-
-test("money: a missing standing charge falls back instead of billing zero", () => {
-    // THE BUG: 87 of the first 121 live rows have no elec_standing_p_day, so
-    // those weeks were billed with no standing charge at all.
-    const w = C.winMoney(byDateOf(week(0, null)), ANCHOR, 0, 61.5);
-    near(w.bill, 7 * (5 * 0.20 + 0.615), 0.006);   // whole pennies (F-071)
-    assert.equal(w.standingKnown, 0);
-});
-
-test("money: with no fallback either, it degrades to unit only", () => {
-    const w = C.winMoney(byDateOf(week(0, null)), ANCHOR, 0, null);
-    near(w.bill, 7 * 5 * 0.20, 1e-9);
-});
-
-test("money: old and new weeks compare on the same footing", () => {
-    // The comparison that was pure data-vintage artefact: recent rows carried a
-    // standing charge, older ones did not, so the bill "rose" by ~£4.31/week.
-    const rows = [...week(0, 61.5), ...week(7, null)];
-    const map = byDateOf(rows);
-    const cur  = C.winMoney(map, ANCHOR, 0, 61.5);
-    const prev = C.winMoney(map, ANCHOR, 7, 61.5);
-    near(cur.bill, prev.bill, 1e-9);
-    assert.equal(C.pctDelta(cur.bill, prev.bill), 0);
-});
-
-test("money: a settled day uses Octopus's cost and standing charge, as the Totals do (F-064)", () => {
-    // The same seven days read £38.28 here and £38.52 in Totals.
-    const rows = week(0, 61.5).map((r, i) => i ? { ...r, elec_unit_cost_gbp: 1.04, elec_standing_gbp: 0.61 } : r);     // the newest is not settled
-    const w = C.winMoney(byDateOf(rows), ANCHOR, 0, null);
-    near(w.bill, 6 * (1.04 + 0.61) + (5 * 0.20 + 0.615), 0.006);
-    assert.equal(w.found, 7);
-    // A settled nought is a figure too: a day that bought nothing.
-    near(C.winMoney(byDateOf(rows.map(r => ({ ...r, elec_unit_cost_gbp: 0, elec_standing_gbp: 0.61 }))), ANCHOR, 0, null).bill, 7 * 0.61, 0.006);
-});
-
-test("money: export revenue uses the day's own rate", () => {
-    const w = C.winMoney(byDateOf(week(0, 61.5)), ANCHOR, 0, null);
-    near(w.exp, 7 * 10 * 0.12, 1e-9);
-    near(w.net, w.exp - w.bill, 1e-9);
-});
-
-test("money: an empty window reports nothing found", () => {
-    const w = C.winMoney(new Map(), ANCHOR, 0, 61.5);
-    assert.equal(w.found, 0);
-    near(w.bill, 0);
-});
-
-test("money: latestStandingP finds the newest saved value", () => {
-    assert.equal(C.latestStandingP([
-        { elec_standing_p_day: 50 }, { elec_standing_p_day: null },
-        { elec_standing_p_day: 61.5 }, { elec_standing_p_day: null },
-    ]), 61.5);
-    assert.equal(C.latestStandingP([{ elec_standing_p_day: null }]), null);
-    assert.equal(C.latestStandingP([]), null);
-});
 
 test("money: a year window needs 364 days of history to reach", () => {
     // Pairs with the SigenEnergyManager clamp lift (365 -> 800). With 365 days
@@ -188,18 +115,6 @@ test("money: a year window needs 364 days of history to reach", () => {
     const d370 = C.isoOffset(ANCHOR, 370);
     assert.equal(d364, "2025-07-25");
     assert.equal(d370, "2025-07-19");
-});
-
-/* ───────── pctDelta ───────── */
-
-test("delta: a zero baseline has no percentage", () => {
-    assert.equal(C.pctDelta(5, 0), null);
-    assert.equal(C.pctDelta(null, 5), null);
-    assert.equal(C.pctDelta(5, null), null);
-});
-
-test("delta: a negative baseline uses its magnitude", () => {
-    near(C.pctDelta(-5, -10), 50);
 });
 
 /* ───────── formatters ───────── */

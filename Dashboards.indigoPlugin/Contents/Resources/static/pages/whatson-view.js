@@ -11,16 +11,17 @@
  *                outside a light outside that is on: many of them burn all night
  *                        on purpose, so they are not among the lights left on
  *                silent  does not answer, or gives no reading
- *                using   on, and drawing a watt or more
+ *                using   on, and drawing a watt or more, or as much as
+ *                        Settings says that it takes when it runs
  *                always  must stay on, and is on
- *                idle    on, and drawing nothing, or not measured
+ *                idle    on, and drawing nothing or less than that, or not measured
  *                off     off
  *                locks   in none of the lists: one line, which leads to Home
  *              Which row stands where can be held (place), so that nothing
  *              moves under a finger. What a row says is never held.
  * Author:      CliveS & Claude Opus 5.6
- * Date:        23-12-2026
- * Version:     1.0
+ * Date:        24-12-2026
+ * Version:     1.1
  */
 (function (root) {
     "use strict";
@@ -112,7 +113,7 @@
             const heat = fire ? parseFloat(s.measuredWatts) : NaN, w = T.watts(d), room = roomOf(d, R), light = !lock && isLight(d, R);
             out.push({ d, id: Number(d.id), name: String(d.name || ""), room, lock, must, locked: T.lockedOn(d), switches, fire,
                        light, outside: light && T.outdoor(room) && !R.inside.has(Number(d.id)), quiet: T.quiet(d, now), on: fire ? seen === "on" : T.state(d.onState),
-                       watts: w, size: isFinite(heat) ? heat : w || 0 });
+                       watts: w, size: isFinite(heat) ? heat : w || 0, above: T.runsAbove(d) });
         });
         const all = joined(out);
         shorten(all, R);
@@ -134,6 +135,7 @@
             const t = get(id), plug = get(by[id]);
             if (!t || !plug || t === plug || plug.must || plug.watts == null || plugs.filter(x => x === plug.id).length > 1 || (t.light && plug.light) || !agree(t, plug)) return;
             t.watts = t.size = plug.watts;
+            t.above = t.above || plug.above;
             gone.add(plug);
         });
         return things.filter(t => !gone.has(t));
@@ -152,6 +154,7 @@
         things.forEach((t, i) => { if (names.indexOf(names[i]) !== names.lastIndexOf(names[i])) t.short = t.name; });
     }
     /* What draws nothing is called by its whole name: the fire's plug is on, and the fire is not. */
+    const runs = t => t.size >= (t.above || USING_W);        // DashTile.runs, on the row's own figure
     const called = t => (t.size >= USING_W ? t.short : t.name);
     /* Under its room's own heading: "Ceiling Light", not "Hall Ceiling Light". */
     function inRoom(t) {
@@ -166,7 +169,7 @@
         if (t.quiet || (t.on === null && t.switches)) return "silent";
         if (t.must || (t.locked && !t.light && t.size < USING_W)) return "always";
         if (!t.on) return "off";
-        return t.light ? (t.outside ? "outside" : "lights") : t.size >= USING_W ? "using" : "idle";
+        return t.light ? (t.outside ? "outside" : "lights") : runs(t) ? "using" : "idle";
     }
     const byDesign = t => !t.light && window.DashTile.withMachine(t.quiet, t.must, t.name);
     const isFault = t => (t.quiet ? t.quiet.fault || t.must : t.on === null && t.switches);
@@ -249,7 +252,7 @@
     }
     /* Said under the list, which holds only some of what was counted. */
     function alsoCounts(groups) {
-        const has = [["the lights", groups.lights.concat(groups.outside)], ["what must stay on", groups.always]].filter(x => measured(x[1]).some(t => t.watts >= USING_W));
+        const has = [["the lights", groups.lights.concat(groups.outside)], ["what must stay on", groups.always], ["what is on but not running", groups.idle]].filter(x => measured(x[1]).some(t => t.watts >= USING_W));
         return has.length ? "The total also counts " + joinAnd(has.map(x => x[0])) + "." : "";
     }
 
@@ -323,12 +326,14 @@
     /* The rows as they now stand: one put out a moment ago is not counted. */
     function idleWords(list) {
         const on = list.filter(isOn), flat = on.filter(t => t.watts != null && t.watts < USING_W), blind = on.filter(t => t.watts == null);
+        const rests = on.filter(t => t.watts >= USING_W && !runs(t)), r = rests.length;      // below the figure that Settings has for it
         const what = flat.every(t => PLUG.test(t.name)) ? "plug" : "thing", none = flat.some(t => t.watts > 0) ? "nothing, or almost nothing" : "nothing";
         const more = blind.length ? cap(flat.length ? count(blind.length) + " more " : many(blind.length, "thing") + " ")
             + (blind.length === 1 ? "is on and does not measure its power." : "are on and do not measure their power.") : "";
         const head = flat.length ? cap(many(flat.length, what)) + (flat.length === 1 ? " is" : " are") + " switched on and drawing " + none + "." : "";
+        const low = r ? cap(many(r, "thing")) + (r === 1 ? " is" : " are") + " on and not running, using " + watts(sum(rests)) + (r === 1 ? "." : " between them.") : "";
         const now = !on.length ? "None of these is on now." : on.length === 1 ? "This one is using power now." : "These are using power now.";
-        return { title: list.some(t => t.watts != null) ? "On, using nothing" : "Also on", words: [head, more].filter(Boolean).join(" ") || now };
+        return { title: list.some(t => t.watts != null) ? "On, not running" : "Also on", words: [low, head, more].filter(Boolean).join(" ") || now };
     }
     function offWords(list) {
         const off = list.filter(t => t.on === false), l = off.filter(t => t.light).length, o = off.length - l;
@@ -361,7 +366,7 @@
     }
 
     const API = { read, place, byRoom, folds, split, house, beyond, drawn, alsoCounts, answer, alwaysWords, idleWords, offWords, restWords, locks,
-                  usesWords, alwaysNote, byDesign, isFault, isOn, sum, groupOf, plain, said, GROUPS, USING_W };
+                  roomsOf, roomOf, usesWords, alwaysNote, byDesign, isFault, isOn, sum, groupOf, plain, said, GROUPS, USING_W };
     root.WhatsOnView = API;
     if (typeof module !== "undefined" && module.exports) module.exports = API;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -63,7 +63,7 @@ check("the wall panel's way home can shut it", !isOpen());
 
 // Which of the bar's five is the chosen one.
 check("on a page the bar holds, More is not chosen", !p.one(".dn-more").hasAttribute("data-current"));
-for (const url of ["cost.html", "heating.html", "settings.html", "menu.html", "menu.html#screen"]) {
+for (const url of ["money.html", "heating.html", "settings.html", "menu.html", "menu.html#screen"]) {
     const q = frame({ url: "/public/dashboards/" + url, config: EVERYTHING });
     check(`${url}: More is chosen`, q.one(".dn-more").getAttribute("data-current") === "true");
 }

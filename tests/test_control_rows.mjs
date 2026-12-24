@@ -166,7 +166,7 @@ const lock = (id, name, states, more) => relay(id, name, states.lockState ? unde
         like.filter(d => p.T.isLock(d) !== (p.win.NightCheckView.candidates([d]).locks.length === 1)).map(d => d.name).join());
     // lock() has no words of its own: they are nightcheck-view.js's.
     const without = fs.readdirSync(PAGES).filter(f => f.endsWith(".html") && read(f).includes('"dashboards-controls.js"') && !read(f).includes('"nightcheck-view.js"'));
-    check("every page with the shared controls has Night check's words too, but one that uses them only for a time, or to say when a radiator changes", without.every(f => !/\bDashTile\.(?!words\b|zone\.setStatus\b)/.test(read(f))), without.join());
+    check("every page with the shared controls has Night check's words too, but one that uses them only for a time, for what counts as running, or to say when a radiator changes", without.every(f => !/\bDashTile\.(?!words\b|runsAbove\b|zone\.setStatus\b)/.test(read(f))), without.join());
 }
 
 console.log("\na thing that must stay on (F-142)");
@@ -370,6 +370,12 @@ console.log("\nthe sheet");
     const rule = sel => (css.split("}").find(r => r.split("{")[0].trim() === sel) || "").split("{")[1] || "";
     check("the round i, minus, plus and the switch are 44 px to touch (F-193)", /width:44px;height:44px/.test(rule(".d-i")) && /width:44px;min-height:44px/.test(rule(".d-step .d-ctl .d-btn")) && /height:44px/.test(rule(".d-sw")) && /height:44px/.test(rule(".d-dimmer input")));
     check("and so is every button on a touch screen", /@media \(pointer:coarse\),\(max-width:699px\)\{ ?\.d-btn,[^{]*\{min-height:44px/.test(css));
+    check("a name that opens the thing's own page is 44 px to touch as well, in a row and in a list of figures", /@media \(pointer:coarse\)\{ ?\.d-txt>a\.d-name\{position:relative;z-index:1;padding:9px 0 17px\}\.d-kv a\.d-name\{[^}]*min-height:44px/.test(css));
+    const lined = css.split("}").map(r => r.split("{")).filter(r => /text-decoration/.test(r[1] || "")).flatMap(r => r[0].split(",")).map(s => s.trim());
+    check("only a name that is a link has the line under it: not a tile's on Home, nor a radiator's (compare 1)", lined.includes("a.d-name") && lined.filter(s => /\.d-name(?::hover)?$/.test(s)).every(s => /(?:^|[ >])a\.d-name/.test(s)), lined.join(" | "));
+    check("the lines of a tile's name stand apart when the words are twice the size: their height is in rem (eyes 11)", /line-height:1\.1875rem/.test(rule(".d-tile .d-name")), rule(".d-tile .d-name"));
+    check("one place says where the arrow of a fold stands: the far edge of its card (eyes 29)", /margin-left:auto/.test(rule(":is(details.d-card.d-fold,.d-card>details.d-fold:only-child)>summary.d-pad>:is(.d-count,.dsh-icon:not(.d-count+*),[data-icon])")));
+    check("the button under Home's cameras breaks its words, and so stays on the screen when they are twice the size (eyes 31)", /white-space:normal/.test(rule(".d-page .h-stills")));
     const parts = [".d-sw[aria-checked=true] i", ".d-btn[aria-pressed=true]", ".d-on>.d-ico"].map(rule), waits = [".d-sw.d-waiting i", ".d-btn.d-waiting", ".d-step output.d-waiting,.d-dimmer output.d-waiting"].map(rule);
     check("on and chosen are solid blue", parts.every(r => /background:var\(--accent\)/.test(r)), parts.join(" | "));
     check("a press on its way is solid red, everywhere", waits.every(r => /background:var\(--waiting\)/.test(r)), waits.join(" | "));

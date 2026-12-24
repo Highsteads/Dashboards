@@ -200,7 +200,7 @@ checkEq(T.hoursWords(0.3), "about 20 minutes", "minutes of backup");
     const turn = { start: tomorrow, end, direction: "TURN_DOWN" };
     checkEq(events([{ ...turn, joined: true }]), [], "without the shared rule: nothing, not a guess");
     vm.runInContext(fs.readFileSync(path.join(PAGES, "energy-calc.js"), "utf8"), ctx);
-    checkEq(events([{ ...turn, joined: true }]), ["Saving Session (use less) tomorrow, 6pm to 7pm, joined."], "one that is joined, by the name the Octopus sessions page has for it");
+    checkEq(events([{ ...turn, joined: true }]), ["Saving Session (use less) tomorrow, 6pm to 7pm, joined."], "one that is joined, by the name the page Paid on top has for it");
     checkEq(events([turn]), ["Saving Session (use less) tomorrow, 6pm to 7pm, not joined."], "one that nobody has joined says so");
     checkEq(events([one(8, { joined: true }), one(9), one(10), one(11), one(15, { joined: true })]),
             ["Free hour 31 October, 8am to 9am, booked.", "Free hour 31 October, 3pm to 4pm, booked."],
@@ -239,8 +239,11 @@ checkEq(T.hoursWords(0.3), "about 20 minutes", "minutes of backup");
     checkEq(at("Night", 9, "Night 2"), ["Night rate now: 9p a unit to buy, until 4pm.", "Then night 2 rate: 30p to buy."], "one nobody has met keeps its own");
     const ways = v => v.links.map(l => l.href + " " + l.text);
     checkEq(ways(P.batteryView(STATUS, NOW)), ["plan.html Battery plan", "battery.html Battery health"], "from the battery");
-    checkEq(ways(P.gridView(STATUS, NOW)), ["cost.html Cost", "mains.html Mains", "sessions.html Octopus sessions"], "from the grid");
-    checkEq(ways(P.gridView({ ...STATUS, octopus_sessions: undefined }, NOW)), ["cost.html Cost", "mains.html Mains"], "a house without Octopus is not sent to its sessions");
+    checkEq(ways(Q.gridView({ ...STATUS, octopus_sessions: { upcoming: [], token_balance: 4 } }, NOW)), ["money.html Money", "battery.html Battery health", "sessions.html Paid on top"], "from the grid");
+    // SigenEnergyManager sends the block of Octopus's sessions to every house, empty where there is nothing.
+    const cases = JSON.parse(fs.readFileSync(path.join(HERE, "fixtures", "paid_on_top_cases.json"), "utf8"));
+    checkEq(cases.map(({ there, ...some }) => ways(Q.gridView({ ...STATUS, ...some }, NOW)).includes("sessions.html Paid on top")), cases.map(c => c.there), "Paid on top only where there is any, by the plugin's own rule (test_paid_on_top_flag.py)");
+    checkEq(ways(Q.gridView({ ...STATUS, octopus_sessions: undefined }, NOW)), ["money.html Money", "battery.html Battery health"], "a house without Octopus is not sent to its sessions");
 }
 
 // ── under 50 W nothing is said to flow, as on Home and in the picture ────

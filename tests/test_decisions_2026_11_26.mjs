@@ -154,10 +154,6 @@ console.log("\nwhat the Flux controller is doing");
 
 console.log("\nsmall wording");
 {
-    // The VPP rows left Home (3.109.0); the Cost page's Grid events card has them.
-    const cost = read("cost.html");
-    check("the month's grid event figure is not claimed when nothing has settled", /if \(d\.month_to_date_gbp == null\)/.test(cost)
-          && /set\('v-life', _vppMoney\(d\.lifetime_gbp\)/.test(cost));
     const wifi = read("wifi.html");
     const w = vm.createContext({ console, String, num: v => (v == null || v === "" ? null : Number(v)), fmtNum: v => String(v) });
     vm.runInContext(extractFn(wifi, "speedTestWords") + "\nglobalThis.S = speedTestWords;", w);

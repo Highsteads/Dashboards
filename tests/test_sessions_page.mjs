@@ -1,5 +1,5 @@
 // Filename:    tests/test_sessions_page.mjs
-// Description: The Octopus sessions page, whole, on made-up sessions: what it
+// Description: Paid on top, whole, on made-up sessions: what it
 //              asks for and how often, what it shows of them, eight of the past
 //              ones and then all, and what it says when the house is silent,
 //              has no SigenEnergyManager or refuses the key.
@@ -35,14 +35,14 @@ const eleven = Array.from({ length: 11 }, (_, i) => (i === 4 ? was.free("2026-12
 {
     const p = await open(octopus({ upcoming: [free("2026-12-23 08:00"), down("2026-12-22 17:00", { joined: false })], history: eleven }));
     await p.pass(200);
-    checkEq("the answer", p.says(), ["A Saving Session at 5pm today is not joined yet.", "A free hour is booked for 8am tomorrow. Two free hours left to book. 4,000 OctoPoints, worth £5.00."]);
+    checkEq("the answer", p.says(), ["A Saving Session at 5pm today is not joined yet.", "A free hour is booked for 8am tomorrow."]);
     checkEq("what is not joined yet is amber", p.all("#o-coming .s-ask").map(e => e.words), ["not joined"]);
     check("what is coming", /^5pm Today Saving Session until 6pm, not joined It pays nothing unless you join it in the Octopus app\. Each kWh less than usual would pay 40p\. 8am Tomorrow Free hour until 9am, booked In a free hour /.test(p.card("Coming up")), p.card("Coming up"));
-    check("what there is", /^Free hours left to book 2 .* OctoPoints 4,000 .* Owed for free hours Nothing Every free hour is settled\.$/.test(p.card("What you have")), p.card("What you have"));
+    check("what there is", /^OctoPoints 4,000 .* Owed for free hours Nothing Every free hour is settled\. Free hours left to book 2 .*\.$/.test(p.card("To collect")), p.card("To collect"));
     checkIs("the way on", p.one("#o-coming a").getAttribute("href"), "plan.html");
-    checkEq("the latest eight", [p.rows().length, p.rows()[0], p.rows()[6]], [8, ["Fri 11 Dec, 5pm to 6pm", "Saving Session", "4.0 kWh sold", "6.0 kWh sold", "2.0 kWh", "80p", "Won, scored 14 Dec"], ["Sat 5 Dec, 9am to 10am", "Free hour", "", "10.0 kWh bought", "", "£2.50", "Used"]]);
-    check("and what all of them came to", p.card("The last sessions").startsWith("Since 1 December they were worth £10.50: £8.00 in OctoPoints and £2.50 of free electricity."), p.card("The last sessions"));
-    checkEq("each figure knows its column, for a phone and for a screen reader", [p.one("#rows").getAttribute("role"), p.one("#rows tbody td[data-l=\"Counted\"]").words, p.one("#rows tbody td").getAttribute("role")], ["table", "2.0 kWh", "cell"]);
+    checkEq("the latest eight", [p.rows().length, p.rows()[0], p.rows()[6]], [8, ["Fri 11 Dec, 5pm to 6pm", "Saving Session", "2.0 kWh", "80p", "Won, scored 14 Dec"], ["Sat 5 Dec, 9am to 10am", "Free hour", "10.0 kWh", "£2.50", "Used"]]);
+    check("and what all of them came to", p.card("What was paid").startsWith("Since 1 December they were worth £10.50: £8.00 in OctoPoints and £2.50 of free electricity."), p.card("What was paid"));
+    checkEq("each figure knows its column, for a phone and for a screen reader", [p.one("#rows").getAttribute("role"), p.one("#rows tbody td[data-l=\"Energy\"]").words, p.one("#rows tbody td").getAttribute("role")], ["table", "2.0 kWh", "cell"]);
     const button = () => p.one("#all");
     checkEq("the rest can be opened", [button().words, button().getAttribute("aria-expanded"), button().getAttribute("aria-controls")], ["Show all 11", "false", "rows"]);
     await p.press(button());
@@ -81,7 +81,7 @@ const eleven = Array.from({ length: 11 }, (_, i) => (i === 4 ? was.free("2026-12
 {
     const p = await open(octopus({ upcoming: [free("2026-12-22 12:05")] }));
     await p.pass(200);
-    checkEq("nothing past, no table; no plan asked for what is not coming", [p.card("The last sessions"), p.asks("plan")], ["", 1]);
+    checkEq("nothing past, no table; no plan asked for what is not coming", [p.card("What was paid"), p.asks("plan")], ["", 1]);
     await p.pass(5 * MIN);
     checkEq("a session begins by the clock", [p.says()[0], /^Now Free hour until 1:05pm/.test(p.card("Coming up"))], ["A free hour is on until 1:05pm.", true]);
     p.h.fails = new Error("network error");
@@ -106,12 +106,12 @@ checkEq("no house at all", await why(new Error("Failed to fetch")), [["Nothing t
 {
     const p = await open({ windows: [], next_start: null, upcoming: [], history: [], token_balance: null, points_balance: null, free_hour_credits: [] });
     await p.pass(200);
-    checkEq("a manager without sessions: said, and no empty cards", [p.says()[0], /needs version 5\.116 or later/.test(p.says()[1]), p.one("#parts").hidden, p.asks("plan")], ["No sessions to show.", true, true, 0]);
+    checkEq("a manager without sessions: said, and no empty cards", [p.says()[0], /needs version 5\.116 or later/.test(p.says()[1]), p.one("#parts").hidden, p.asks("plan")], ["Nothing is paid on top here.", true, true, 0]);
 }
 {
     const p = await open(octopus({ token_balance: null, points_balance: null, upcoming: [free("2026-12-23 08:00")] }));
     await p.pass(200);
-    checkEq("nothing known of tokens or points: the part closes up", [p.card("What you have"), p.one("#o-have").hidden, p.card("Coming up") !== ""], ["", true, true]);
+    checkEq("nothing known of tokens or points: the part closes up", [p.card("To collect"), p.one("#o-have").hidden, p.card("Coming up") !== ""], ["", true, true]);
 }
 {
     const p = await open(octopus({ history: [was.free("2026-12-13 11:00")], free_hour_credits: [claim("2026-12-06 13:00", "late", { days_waiting: 16 })] }));
@@ -138,7 +138,7 @@ checkEq("no house at all", await why(new Error("Failed to fetch")), [["Nothing t
 {
     const p = await open(octopus(), { html: read("sessions.html").replace('<script src="dashboards-ui.js"></script>', m => m + `<script>window.DashFeatures = { sigenAbsent: name => { window.leaves = name; return true; } };</script>`) });
     await p.pass(MIN);
-    checkEq("a house without SigenEnergyManager is told which page it was, and asks for nothing", [p.win.leaves, p.asked.length], ["Octopus sessions", 0]);
+    checkEq("a house without SigenEnergyManager is told which page it was, and asks for nothing", [p.win.leaves, p.asked.length], ["Paid on top", 0]);
 }
 checkIs("(the clock of these tests)", at("2026-12-22 12:00"), NOW);
 

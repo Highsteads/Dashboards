@@ -116,7 +116,8 @@ page.
 
 The *i* on a row opens a sheet about that device. First its plain readings: what it is doing, its battery, when
 it was last heard from. Then its name in Indigo, its model and its number. **All readings** and **The full
-record** are folded under them. Press **Close**, or beside the sheet, to go back to the room.
+record** are folded under them. A thing that measures its power has a link, **What it uses and costs**, to
+[its own page](meter.md). Press **Close**, or beside the sheet, to go back to the room.
 
 ## When something is wrong
 

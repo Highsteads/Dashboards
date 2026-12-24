@@ -99,6 +99,7 @@ ul + .r-more { border-top: 1px solid var(--line); }
     <dialog class="d-page r-sheet" id="details" aria-labelledby="details-title" onclose="sheetClosed()" onpointerdown="beside(event)" onclick="beside(event)">
         <header><h2 id="details-title"></h2><button type="button" class="d-btn" onclick="document.getElementById('details').close()">Close</button></header>
         <div id="details-now"></div>
+        <p id="details-cost" hidden></p>
         <h3>What it is</h3>
         <div id="details-about"></div>
         <details class="d-fold" id="details-all"><summary><span>All readings</span></summary><div id="details-readings"></div></details>
@@ -466,6 +467,9 @@ ul + .r-more { border-top: 1px solid var(--line); }
         if (!d) return;
         const says = RoomView.details(d, readAt());
         DashUI.draw(box("details-now"), pairs(says.now));
+        // A guest is not offered what things cost.
+        box("details-cost").hidden = GUEST || DashTile.watts(d) == null;
+        DashUI.draw(box("details-cost"), `<a class="d-more" href="meter.html?id=${Number(d.id)}">What it uses and costs${DashIcons.svg("next", 16)}</a>`);
         DashUI.draw(box("details-about"), pairs(says.about));
         DashUI.draw(box("details-readings"), pairs(RoomView.readings(DashUI.recordText(d))));
     }

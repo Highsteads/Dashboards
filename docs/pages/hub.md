@@ -88,8 +88,8 @@ row of their own underneath. A tile can be:
   pale red when it is open or unlocked, and takes no press while it is moving,
 - **a reading**, which shows one value of a device. It is a display, not a button,
 - **a room**, with its temperature and what is going on in it,
-- **a link to another page**, marked with an arrow. A link to [Savings](savings.md) shows the amount
-  saved since records began, such as "£1,848 saved", and turns green once the system has paid for
+- **a link to another page**, marked with an arrow. A link to [Money](money.md) shows the amount
+  you are better off by since records began, such as "£1,848 better off", and turns green once the system has paid for
   itself. A link to [Power flow](flow.md) shows how full the battery is.
 
 **Battery.** How full it is, with a mark on the bar at the level that the battery plan keeps back. The
@@ -97,12 +97,18 @@ line underneath says what comes next, such as "About 20% at 2am, then it charges
 plan waits: "The plan waits: a storm warning (yellow)." Coming up leaves out what is held back. Press it for
 [Energy](energy.md).
 
-**Better off today.** What you have saved today against buying everything from the grid, which is the same
-figure as on Energy. Two bars, or one sentence on a phone, compare what you have paid with what the grid
-alone would have cost. Once something has been sold the bar reads "After sales": the import less what was
-sold. It reads "Earned" once the sales have come to more than the import. Cost and Energy show the import by itself. The standing charge is in neither bar. When the battery
-holds more or less than it did at midnight, the card says what that is worth. It reads "Behind the grid
-today" when the day has cost more so far. Press it for [Cost](cost.md).
+**Better off today.** How much less today has cost than it would have on Octopus's standard tariff with no
+panels and no battery. Energy has the same figure. Two bars, or one sentence on a phone, show the two
+costs, with the standing charge in both. "Cost so far" is what was bought less what was sold, and it reads
+"Paid you so far" once the sales have come to more. The green end of its bar is what the battery holds more
+than at midnight, which is paid for and not yet used, so the saving counts it. The line above the bars says
+what it is worth. When the battery holds less, the green part is what has been taken from it. The card reads
+"Worse off today" when the day has cost more so far. Octopus pays for a free hour some days later, and until
+then the card says about how much is still to come. On the day of a grid event it says that what Axle pays
+is not in the figure yet. For the first seconds after a restart of the plugin, and for the first two minutes
+of a new day, it reads "Adding it up." When the sum cannot be done it gives what electricity has cost and says
+"Today's saving could not be worked out.", and the plugin tries again every ten minutes. Where there is no standard price to compare with, it shows what electricity has cost.
+Press it for [Money](money.md).
 
 **Coming up.** The next twenty-four hours in up to six lines: when the battery charges, sells and is
 full, with the price a unit, the next heating changes, sunrise or sunset with the sun that is forecast,
@@ -160,7 +166,7 @@ the Dahua Events plugin.
 
 **A notice** stands above everything while something is changing what the battery does: a power cut and
 the hours after it, a storm watch, a grid event, an Octopus session or free electricity. Press it for
-[Octopus sessions](sessions.md) if that is what it is about, and for [Battery health](battery.md) otherwise.
+[Paid on top](sessions.md) if it is a grid event or a session, and for [Battery health](battery.md) otherwise.
 
 ## On a wider screen
 
@@ -183,7 +189,7 @@ A part with nothing to show is left out, and what is left closes up.
 
 - **Without the SigenEnergyManager plugin** there is no Battery, Better off today or Power now, no chart
   and no notice. Coming up keeps the heating and the sun. In the list of sections
-  Money goes, and Energy keeps Plugs, Mains and, with a Zappi, the Car charger.
+  Money goes, and Energy keeps Plugs and, with a Zappi, the Car charger.
 - **Without cameras** there is no picture at the top and no Cameras part, and Cameras leaves the list of
   sections.
 - **Without zoned heating** the line under the sentence says nothing about radiators, and Coming up has
@@ -197,7 +203,7 @@ A part with nothing to show is left out, and what is left closes up.
 | The large power diagram and the hourly solar chart | [Power flow](flow.md) and [Solar](solar.md) |
 | The Doors & windows list | The sentence at the top, and [Night check](nightcheck.md) |
 | The wind's gusts, the pressure and the indoor reading | [Weather](ecowitt.md) |
-| How much of the system's cost has come back | [Savings](savings.md) |
+| How much of the system's cost has come back | [Money](money.md) |
 | The version number and Reset connection | [This screen](menu.md#this-screen) |
 | The Menu and Rooms cards | The list of sections, [Every page](menu.md#every-page) and [Every room](menu.md#every-room) |
 

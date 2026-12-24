@@ -105,7 +105,7 @@ const poll = win.DashUI.poll;
 {
     // Pages that poll the plugin go through DashUI.poll, not a bare timer.
     const bare = [];
-    for (const f of ["carbon.html", "cost.html", "meter.html", "mains.html", "laundry.html",
+    for (const f of ["carbon.html", "bill.html", "meter.html", "plugs.html", "laundry.html",
                      "presence.html", "scenes.html", "system-health.html", "activity.html"]) {
         const s = fs.readFileSync(path.join(PAGES, f), "utf8");
         if (/setInterval\((load|tick|refreshVpp|refreshWeekCompare)\b/.test(s)) bare.push(f);

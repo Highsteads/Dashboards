@@ -41,7 +41,7 @@ console.log("\n[88] What's on: the switch and the slider say which device");
                       { id: 6, name: "Desk <Fan> Plug", class: "indigo.RelayDevice", enabled: true, errorState: "", onState: true, states: { powerWatts: 20 } }]);
     const h = p.one("#groups").innerHTML;
     check("the switch is named after the device", /class="d-sw"[^>]*aria-label="Hall &lt;Lamp&gt;"/.test(h), h);
-    check("by its whole name, where the row leaves a word out", /class="d-sw"[^>]*aria-label="Desk &lt;Fan&gt; Plug"/.test(h) && /class="d-b">Desk &lt;Fan&gt;</.test(h));
+    check("by its whole name, where the row leaves a word out", /class="d-sw"[^>]*aria-label="Desk &lt;Fan&gt; Plug"/.test(h) && /class="d-b d-name" href="meter\.html\?id=6">Desk &lt;Fan&gt;</.test(h));
     check("the slider says whose brightness", /type="range"[\s\S]*?aria-label="Hall &lt;Lamp&gt; brightness"/.test(h));
 }
 

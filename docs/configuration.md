@@ -54,7 +54,7 @@ through the page part by part, and these are the parts that the keys further dow
 - **Favourites.** One-tap tiles for Home, in the order given. A favourite is a control (switch a
   device or run a scene), a reading (show a device state, not tappable), a door tile (shows the
   door's state and acts on it), a room shortcut, a group, or a page link (opens another
-  Dashboards page, such as Power flow or Savings). The Menu and Rooms tiles of earlier versions are not drawn
+  Dashboards page, such as Power flow or Money). The Menu and Rooms tiles of earlier versions are not drawn
   on Home from 3.109.0, because the list of sections leads to both pages, and they stay in your settings. A
   favourite pointing at something that no longer exists is named rather than silently dropped.
 - **Your links.** Links to pages outside the dashboards, each with a title and an address, shown on
@@ -110,7 +110,7 @@ The same fields are on the Settings page's Cameras card, which is the easier way
 ## Devices named NOT USED
 
 A device whose name has the words NOT USED in it, such as the spare second channel of a double wall
-switch, is left off every page: the rooms, the floor plan, Plugs, Mains, the battery list and the
+switch, is left off every page: the rooms, the floor plan, Plugs, the battery list and the
 device counts. [System health](pages/system-health.md) says how many are marked so. Rename one to bring it back.
 
 ## Room extras
@@ -168,7 +168,7 @@ cover can be set under **Raw JSON**.
 | `roomFolders` | list of folder names | Which Indigo device folders become rooms. With nothing set the plugin uses its own defaults, which are one house's folder names and will produce no rooms on yours |
 | `siteName` | string | The name above the list of sections, in the browser's tab and under the icon on a home screen. Default "Dashboards" |
 | `homePicture` | string | Which camera is at the top of Home. Empty or absent is the first one marked for Home, `"none"` is no picture, and a camera's address is that camera. Set on the Settings page under Cameras. Added in 3.109.0 |
-| `savings` | object | The Savings page's figures, all optional: `systemCost` (pounds), `installDate` (YYYY-MM-DD), `quoteAnnualSaving` (pounds), `quoteAnnualKwh`, `quotePaybackYears`, `exportLimitKw` (the most you can send to the grid, in kW, blank for no limit). Set on the Settings page under Savings |
+| `savings` | object | The Money page's figures, all optional: `systemCost` (pounds), `installDate` (YYYY-MM-DD), `quoteAnnualSaving` (pounds), `quoteAnnualKwh`, `quotePaybackYears`, `exportLimitKw` (the most you can send to the grid, in kW, blank for no limit). Set on the Settings page under Money. The key kept its name when the Savings page became part of Money |
 | `vehicles` | `[{"id": <device>, "label": "Car 12V"}]` | Kept from an earlier version. No page uses it now. To see a car's battery voltage, make its device a favourite and choose one of its readings |
 | `notRoomTemp` | list of device ids | Thermostats that do not measure a room's air, such as an underfloor probe. Each has its card on the Heating page under Floor heating or Other thermostats, and is left out of the house average, coldest and warmest. Ticked on the Settings page under Heating and sensors. Added in 3.74.0 |
 | `deviceNames` | `["Sam's iPhone", "Kitchen tablet"]` | The names a browser is offered when it asks "Whose device is this?", 20 at most, 40 characters each. The one chosen goes with every command from that browser, and with what it asks the plugin, in an `X-Dashboards-Device` header, percent-encoded, for a server or proxy that keeps a record. Indigo itself does not show it. On the Settings page. Empty or absent, nothing is asked or sent. The public `config.js` says only whether there are any. Added in 3.100.0 |
@@ -177,6 +177,7 @@ cover can be set under **Raw JSON**.
 | `nightCheck` | object | The doors, windows, locks and garage doors that count on [Night check](pages/nightcheck.md) and in the sentence at the top of Home. Chosen on Night check itself. Added in 3.99.0 |
 | `meterFedBy` | `{"<id>": <id>}` | A plug that gets its power through another plug: the first is the fed one, the second the one that feeds it, and a total then counts the energy once. On the Settings page under Meters fed by other meters. Added in 3.107.0 |
 | `mustStayOn` | `{"<id>": true, "<id>": false}` | What you have said must stay on (`true`), or need not (`false`). Only your own choices are kept here. A device that is not in it is judged by itself: a plug or switch whose name says fridge, freezer, server, Mac mini, NAS, network, router, modem, access point, repeater and the like, and a meter that has no switch, must stay on. The pages give such a device no switch in their lists, and only its device number goes into the public `config.js`. Set on the Settings page under [Must stay on](pages/settings.md#must-stay-on). Added in 3.110.0 |
+| `runsAbove` | `{"<id>": <watts>}` | From how many watts a thing counts as running, from 1 to 3000. A plug keeps a television or a washing machine ready with a few watts, and those are not the thing running. Without it a television counts as running from 20 watts and anything else from 10 on Home, and everything from 1 on What's on. Only the device numbers and the watts go into the public `config.js`. Set on the Settings page under [What counts as running](pages/settings.md#what-counts-as-running). Added in 3.113.0 |
 | `arrayKwp` | number | The rating of your solar panels in kW, for the Weather page's check of what the roof makes against the sunlight measured |
 | `actionWatch` | object | Per-action-group confirmation rules for scene buttons: which device states confirm which action, so no page carries device numbers |
 | `stillsIdleMinutes` | number, default 5 | How often, in minutes, a camera that no page is showing still gets a picture taken, 0 to 60. Those pictures let Home say that a camera has stopped answering, even when no page has been showing it. 0 takes none, so the warning only covers cameras on screen. Cameras a page is showing always get a picture every two seconds. Added in 3.48.0 |

@@ -4,7 +4,7 @@
 //              (test_hub_saving_session_chip.mjs); this holds the rest: Home
 //              still reads sessions through the one shared rule
 //              (DashCalc.savingSessions), loads it, and the points price the
-//              row quoted is on Octopus sessions.
+//              row quoted is on Paid on top.
 // Author:      CliveS & Claude Opus 5
 // Date:        16-09-2026
 // Version:     2.0 (22-12-2026: the new Home page)
@@ -21,7 +21,7 @@ check("Home loads the shared rules before HomeView", tag("energy-calc.js") > 0 &
 check("HomeView reads sessions through them", /DashCalc\.savingSessions\(status\.octopus_sessions/.test(view));
 check("Home has no rule of its own for a session",
       !/happy_hour|TURN_DOWN|octopus_sessions\.upcoming/i.test(page));
-check("Octopus sessions gives the points and the price of a session",
+check("Paid on top gives the points and the price of a session",
       /points/i.test(pageSource("sessions-view.js")) && /savingSessions/.test(pageSource("sessions-view.js")));
 
 done();

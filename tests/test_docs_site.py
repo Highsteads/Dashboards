@@ -111,13 +111,35 @@ def _shipped_pages():
     return sorted(p.stem for p in PAGES.glob("*.html") if p.name not in skip)
 
 
+def _where_they_went():
+    """The notes of a page that is now only a redirect: it may keep a short one, out
+    of the menu of the site, that says where the page went (3.113.0)."""
+    from conftest import redirect_pages
+    out = set()
+    for name in redirect_pages(PAGES):
+        note = DOCS / "pages" / (Path(name).stem + ".md")
+        if not note.exists():
+            continue
+        fm, body = _front_matter(note)
+        to = re.search(r'<a href="([\w-]+)\.html', (PAGES / name).read_text(encoding="utf-8")).group(1)
+        assert f"]({to}.md)" in body, f"{note.name} does not say that the page is now {to}.html"
+        assert fm.get("nav_exclude") == "true", f"{note.name} is still in the site's menu"
+        assert len(body) < 2500, f"{note.name} still describes a page that is gone"
+        out.add(note.stem)
+    return out
+
+
+def test_cost_and_savings_say_where_they_went():
+    assert {"cost", "savings"} <= _where_they_went()
+
+
 def test_the_scan_saw_the_bundle():
     assert len(_shipped_pages()) >= 20, _shipped_pages()
 
 
 def test_every_shipped_page_has_a_page_of_notes_and_nothing_else_does():
     want = {_SLUG.get(s, s) for s in _shipped_pages()}
-    have = {p.stem for p in (DOCS / "pages").glob("*.md")} - {"index"}
+    have = {p.stem for p in (DOCS / "pages").glob("*.md")} - {"index"} - _where_they_went()
     assert want == have, f"missing notes: {sorted(want - have)}; notes with no page: {sorted(have - want)}"
 
 

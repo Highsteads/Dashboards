@@ -18,9 +18,10 @@
  *              Needs, loaded first: dashboards-action.js, dashboards-controls.js,
  *              dashboards-ui.js, energy-calc.js, nightcheck-view.js,
  *              floorplan-view.js, plan-view.js.
- * Author:      CliveS & Claude Sonnet 5.6
- * Date:        22-12-2026
- * Version:     1.0
+ * Author:      CliveS & Claude Opus 5.6
+ * Date:        24-12-2026
+ * Version:     1.1 (3.113.0: money() is today against the standard tariff, and
+ *              owed() what Octopus still owes for a free hour)
  */
 (function (root) {
     "use strict";
@@ -802,63 +803,120 @@
                  line, old, known: pct != null && !why, stale: !!why || old || pct == null, href: "energy.html" };
     }
 
+    /* ── what Octopus still owes for a free hour ───────────────────── */
+    const NUMBERS = ["no", "a", "two", "three", "four", "five", "six"];
+    /* The figure of a day with a free hour looks bad until Octopus pays it back,
+       a day or a week later, so the page says what is still to come. One
+       sentence, for Home, Energy and Money. days: {from, to}, "YYYY-MM-DD", both
+       today unless given. {pence, hours, say}, or null when nothing is owed;
+       pence null while it is not worked out, an hour still running included. */
+    function owed(status, nowMs, days) {
+        const oct = (status || {}).octopus_sessions || {};
+        const from = (days && days.from) || ymdAt(nowMs), to = (days && days.to) || from;
+        const inside = ymd => ymd >= from && ymd <= to;
+        const claims = (Array.isArray(oct.free_hour_credits) ? oct.free_hour_credits : []).filter(c => c && inside(String(c.date)));
+        let hours = 0, pence = 0, known = true;
+        claims.forEach(c => {
+            if (c.state === "paid" || c.state === "nothing_due") return;
+            hours += finite(c.hours) || 1;
+            const p = finite(c.owed_p) != null ? finite(c.owed_p) : finite(c.expected_p);
+            if (p == null || c.state === "measuring") known = false; else pence += p;
+        });
+        // A claim is made once the hour is over. From its first minute until then it is told by the booking.
+        const booked = {};
+        (oct.upcoming || oct.windows || []).forEach(w => {
+            const start = Date.parse(w && w.start), end = Date.parse(w && w.end);
+            if (w && w.direction === "WEEKEND_HAPPY_HOUR" && (w.joined || !oct.upcoming) && start <= nowMs && end > start && inside(ymdAt(start))) {
+                booked[ymdAt(start)] = (booked[ymdAt(start)] || 0) + (end - start) / HOUR_MS;
+            }
+        });
+        Object.keys(booked).forEach(ymd => {
+            const told = claims.filter(c => c.date === ymd).reduce((n, c) => n + (finite(c.hours) || 1), 0);
+            if (booked[ymd] - told > 0.1) { hours += booked[ymd] - told; known = false; }
+        });
+        hours = Math.max(1, Math.round(hours)) * (hours > 0);
+        if (!hours || (known && pence < 0.5)) return null;
+        const many = (NUMBERS[hours] || hours) + " free hour" + (hours === 1 ? "" : "s");
+        return { pence: known ? Math.round(pence) : null, hours,
+                 say: known ? "Not in this yet: about " + pounds(pence / 100) + " that Octopus owes for " + many + "."
+                     : "Not in this yet: what Octopus owes for " + many + "." };
+    }
+
     /* ── today's money ─────────────────────────────────────────────── */
-    /* opts: {statusAtMs, readAtMs, available}. The headline is the Energy page's figure.
-       Paid is import less export, as that page shows them, and once something
-       has been sold it is not called paid: two other pages use that word for the
-       import alone. The standing charge is the same either way and is in neither. */
+    const NO_SAVING = {
+        adding: "Adding it up.",
+        failed: "Today\u2019s saving could not be worked out.",
+        no_region: "There is no standard price to compare it with.",
+        no_prices: "There is no standard price to compare it with.",
+    };
+    /* Today against Octopus's standard tariff with no panels and no battery, from
+       money_today, the plugin's own block in the status (savings_model.py): whole
+       pence, and nothing is worked out here. Energy, Money and the favourite tile
+       take their figure from the same sum.
+       opts: {statusAtMs, readAtMs, available}.
+         figure, title  better or worse off; with no standard price, the cost
+         costText, costLabel, standardText   the two that it is the difference of,
+                        the standing charge in both
+         heldText, held what the battery holds more or less than at midnight,
+                        which is the rest of the difference
+         owed           what the figure leaves out and somebody will still pay:
+                        owed()'s sentence, and Axle's for a grid event of today
+                        (money_today.event); or empty
+         line           the two in one sentence, for a phone and a screen reader
+         why            what the bars leave unsaid, or why there is no figure
+         bars           {cost, held, standard}, per cent of the longest. The held
+                        part is the end of the cost's bar where the battery holds
+                        more, and is added to it where it holds less */
     function money(status, nowMs, opts) {
         opts = opts || {};
         if (opts.available === false) return null;
         const st = fresh(status, opts.statusAtMs, nowMs);
-        const econ = (st && st.economics && st.economics.today) || null;
-        const out = { title: "Better off today", value: null, figure: "\u2014", good: false, paid: null, gridAlone: null,
-                      paidText: "", paidLabel: "Paid", gridAloneText: "", bars: null, line: "", held: "", why: "", href: "cost.html" };
-        if (!econ) {
-            out.line = out.why = st ? "Today\u2019s figures are not ready yet."
-                : listOld(opts.readAtMs, nowMs) ? "No reading since " + sinceWords(opts.readAtMs, nowMs) + "." : cap(silentPlugin()) + ".";
+        const out = { title: "Better off today", value: null, figure: "\u2014", good: false, state: "", cost: null, costText: "", costLabel: "Cost so far",
+                      standardText: "", held: "", heldText: "", owed: "", line: "", why: "", bars: null, href: "money.html" };
+        if (!st) {
+            out.why = listOld(opts.readAtMs, nowMs) ? "No reading since " + sinceWords(opts.readAtMs, nowMs) + "." : cap(silentPlugin()) + ".";
             return out;
         }
-        const value = finite(econ.solar_benefit_gbp);
-        const imp = finite(econ.import_cost_gbp), exp = finite(econ.export_revenue_gbp);
-        const alone = finite(econ.no_solar_cost_gbp);
-        const paid = imp != null && exp != null ? Math.round((imp - exp) * 100) / 100 : null;
-        const part = window.DashCalc.batteryPart(econ);
-        out.value = value;
-        out.paid = paid;
-        out.gridAlone = alone;
-        if (value != null) {
-            const behind = Number(value.toFixed(2)) < 0;
-            out.title = behind ? "Behind the grid today" : "Better off today";
-            out.figure = pounds(Math.abs(value));
-            out.good = !behind && Number(value.toFixed(2)) > 0;
+        // Not there: a plugin before 3.113.0. Null: one that met a fault.
+        const t = st.money_today || { state: st.money_today === null ? "failed" : "adding" }, gbp = p => (finite(p) == null ? null : p / 100);
+        out.state = t.state;
+        const cost = gbp(t.cost), standard = gbp(t.std), held = gbp(t.held), better = gbp(t.better);
+        if (cost != null) {
+            out.cost = cost;
+            out.costText = pounds(Math.abs(cost));
+            if (cost < 0) out.costLabel = "Paid you so far";
         }
-        if (paid != null) out.paidText = pounds(Math.abs(paid));
-        if (alone != null) out.gridAloneText = pounds(alone);
-        if (paid != null && alone != null) {
-            const max = Math.max(paid, alone, 0.01);
-            out.bars = { paid: paid > 0 ? Math.max(2, Math.round(paid / max * 100)) : 0,
-                         gridAlone: Math.max(0, Math.round(alone / max * 100)) };
-            const earned = paid < 0, sold = exp >= 0.005;       // a penny's worth
-            out.paidLabel = earned ? "Earned" : sold ? "After sales" : "Paid";
-            out.line = earned ? out.paidText + " earned, where the grid alone would have cost " + out.gridAloneText + "."
-                : (sold ? out.paidText + " after what was sold" : "Paid " + out.paidText) + ". The grid alone would have cost " + out.gridAloneText + ".";
+        if (standard != null) out.standardText = pounds(standard);
+        if (held != null && held !== 0) {
+            out.heldText = pounds(Math.abs(held));
+            out.held = (held > 0 ? "Held in" : "Taken from") + " the battery, worth " + out.heldText + ".";
         }
-        // The two bars differ from the headline by what the battery holds. The
-        // Money page says it in full; here it is one short line: `why` beside
-        // the bars, `held` after the sentence that stands in for them on a
-        // phone, so that what is read there adds up to the headline.
-        const bars = paid != null && alone != null ? alone - paid : null;
-        const amount = Math.abs(finite(econ.battery_change_gbp) || 0);
-        const held = pounds(amount);
-        if (value == null) {
-            out.why = part.words || "Today\u2019s saving is not known yet.";
-        } else if (bars != null && Math.abs(value - bars) > 0.02) {
-            const more = part.state === "more";
-            if (more || part.state === "less") {
-                out.why = more ? "Counts " + held + " more in the battery." : "Less " + held + " used from the battery.";
-                out.held = "The battery holds " + held + (more ? " more." : " less.");
-            } else out.why = "The saving is worked out from the meters, so it differs from the two bars.";
+        if (t.state !== "adding") {
+            const due = owed(st, nowMs), axle = "what Axle pays for today\u2019s grid event.";
+            out.owed = !t.event ? (due ? due.say : "") : due ? due.say.replace(/\.$/, ", and ") + axle : "Not in this yet: " + axle;
+        }
+        const costs = cost == null ? "" : cost < 0 ? "Paid you " + out.costText + " so far" : "Cost " + out.costText + " so far";
+        const against = standard == null ? "" : cost < 0 ? ", where the standard tariff would have cost " + out.standardText : ", against " + out.standardText + " on the standard tariff";
+        if (better != null) {
+            out.value = better;
+            out.title = better < 0 ? "Worse off today" : "Better off today";
+            out.figure = pounds(Math.abs(better));
+            out.good = better > 0;
+            out.why = [out.held, out.owed].filter(Boolean).join(" ");
+        } else {
+            const none = NO_SAVING[t.state] || (cost == null ? "Today\u2019s figures are not ready yet." : (t.missing || []).join() === "battery" ? "What the battery holds is not known, so there is no saving to give yet."
+                : (t.missing || []).length ? "A reading is missing, so there is no saving to give yet." : "Only part of today was counted, so there is no saving to give.");
+            if ((t.state === "no_region" || t.state === "no_prices") && cost != null) {
+                out.title = cost < 0 ? "Electricity paid you today" : "Electricity today";
+                out.figure = out.costText;
+            }
+            out.why = [none, out.owed].filter(Boolean).join(" ");
+        }
+        out.line = !costs ? "" : costs + against + ".";
+        if (cost != null && standard != null && (better != null || held == null)) {
+            const kept = held || 0, whole = Math.max(cost + Math.max(-kept, 0), 0), most = Math.max(whole, standard, 0.01);
+            const pale = Math.min(Math.abs(kept), whole), share = v => Math.max(0, Math.round(v / most * 100));
+            out.bars = { cost: share(whole) - share(pale), held: share(pale), standard: share(standard) };
         }
         return out;
     }
@@ -1024,12 +1082,12 @@
        freezer, a TV on standby. A lit lamp may take 4 watts, so a plug named for
        one counts from a single watt. One that measures nothing can only say that
        it is on, and one that its own setting holds on does not even say that
-       much. A minus figure is a plug that feeds power in: that is at work too. */
+       much. One that Settings has a figure for goes by that (DashTile.runs). A minus figure is a plug that feeds power in: that is at work too. */
     const PLUG_BUSY_W = 10, LAMP_LIT_W = 1;
     function plugBusy(d, nowMs) {
         const T = window.DashTile, w = T.watts(d);
         if (T.isLock(d) || T.mustStayOn(d) || T.keepsCold(d.name)) return false;
-        return w == null ? !T.lockedOn(d) : Math.abs(w) >= (A_LAMP.test(d.name || "") ? LAMP_LIT_W : PLUG_BUSY_W) && T.playing([d], nowMs).length > 0;
+        return w == null ? !T.lockedOn(d) : T.runs(d, A_LAMP.test(d.name || "") ? LAMP_LIT_W : PLUG_BUSY_W) && T.playing([d], nowMs).length > 0;
     }
     /* "dehumidifier on", "2 plugs in use". Counted too where the name says only
        that it is a plug, which one, or whose; where it stands is no name either:
@@ -1353,10 +1411,10 @@
     function eventLines(status, statusAtMs, nowMs, add) {
         if (!status) return;
         const vpp = status.vpp || {};
-        const say = (atMs, words, href) => add(atMs, words, { href: href || "sessions.html", event: true });
+        const say = (atMs, words) => add(atMs, words, { href: "sessions.html", event: true });
         const grid = gridEvent(vpp, statusAtMs, nowMs);
         if ((vpp.state === "announced" || vpp.state === "pre_charging") && !vpp.active && grid.start > nowMs) {
-            say(grid.start, "A grid event" + dayWord(grid.start, nowMs) + untilWords(grid.end) + ".", "battery.html");
+            say(grid.start, "A grid event" + dayWord(grid.start, nowMs) + untilWords(grid.end) + ".");
         }
         const list = window.DashCalc.savingSessions(status.octopus_sessions || null, nowMs);
         let free = null;                   // one line for a day's free hours, however many stretches
@@ -1435,7 +1493,7 @@
         const st = fresh(status, (opts || {}).statusAtMs, nowMs);
         if (!st) return null;
         const pc = st.power_cut || {}, storm = st.storm || {}, vpp = st.vpp || {};
-        const out = (kind, tone, say) => ({ kind, tone, say, href: kind === "session" ? "sessions.html" : "battery.html" });
+        const out = (kind, tone, say) => ({ kind, tone, say, href: kind === "session" || kind === "grid" ? "sessions.html" : "battery.html" });
         if (pc.ongoing) return out("cut", "bad", "Power cut. The house is running on the battery.");
         if (pc.export_suppressed) return out("hold", "warn", "There was a power cut, so the battery is being kept back and nothing is being sold.");
         if (pc.lockout_active) return out("hold", "warn", "There was a power cut, so the battery is keeping more in reserve.");
@@ -1456,7 +1514,7 @@
     }
 
     const API = {
-        answer, waterFirst, over, things, battery, money, coming, rooms, roomLine, power, weather, event,
+        answer, waterFirst, over, things, battery, money, owed, coming, rooms, roomLine, power, weather, event,
         inRoom, roomOrder, roomTile, keepOn, unopened, outdoor, sighting,
         heatingZones, peopleAt, sinceWords, atWords,
         // moved from index.html

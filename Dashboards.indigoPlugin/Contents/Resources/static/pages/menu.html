@@ -248,7 +248,9 @@
             }
         } catch (e) { /* the rooms are left out, and the note says so */ }
         if (roomsGroup.children.length) sel.appendChild(roomsGroup);
-        const now = DashHome.get();
+        // One that has moved since it was chosen is shown as the page it opens.
+        const chosen = () => { const h = DashHome.get(); return (DashNav.MOVED || {})[h] || h; };
+        const now = chosen();
         if (now && !sel.querySelector(`option[value="${CSS.escape(now)}"]`)) {
             let words = names[now] || now;
             if (now.startsWith("room.html?room=")) {
@@ -259,7 +261,7 @@
             sel.appendChild(opt(now, words));
         }
         function paint() {
-            const h = DashHome.get();
+            const h = chosen();
             sel.value = h;
             let panelOn = false;
             try { panelOn = JSON.parse(localStorage.getItem("dashboards_panel") || "{}").on === true; } catch (e) { /* off */ }

@@ -133,10 +133,15 @@ await part("Bars in heaps, above and below nought", async () => {
     const b = p.bars(), zero = p.levelOf("\u00a30");
     check("a figure below nought hangs below it", near(b[0].b, zero) && near(b[1].t, zero) && b[1].b > zero + 20);
     check("and there the axis has its minus", p.up()[0].startsWith("\u2212\u00a3"), p.up().join(" "));
+    p.show({ ...money, marks: [{ ...money.marks[0], data: [.31, .5, .42] }] });
+    checkEq("a scale in pence begins at 0p, and one in pounds at £0", [p.up().filter(w => /^(0p|£0)$/.test(w)), (p.show(money), p.up().filter(w => /^(0p|£0)$/.test(w)))], [["0p"], ["£0"]]);
     p.show({ ...money, x: { names: ["Mon"] }, stack: false, marks: ["--c-1", "--c-2", "--c-3"].map((colour, i) => ({ kind: "bars", name: "k" + i, colour, data: [i + 1] })) });
     const side = p.bars();
     check("without a heap they stand side by side and do not touch", side[0].r < side[1].l && side[1].r < side[2].l && side.every(x => near(x.b, side[0].b)), JSON.stringify(side));
     checkEq("every one of them with round corners", p.parts("fill").map(e => /q/.test(e.getAttribute("d"))), [true, true, true]);
+    // Money that is hung below nought came off a bill: it is less, and the axis says so. Energy that hangs there only went the other way.
+    p.show({ ...money, name: "Bill", stack: true, marks: [{ kind: "bars", name: "The bill", colour: "--text-2", data: [5, 4, 6] }, { kind: "bars", name: "Sold", colour: "--e-sell", down: true, data: [2, 1, 3] }] });
+    check("money that is hung below nought on purpose has its minus too", p.up().some(w => w.startsWith("\u2212\u00a3")) && p.up().some(w => /^\u00a3[1-9]/.test(w)), p.up().join(" "));
 });
 
 await part("A band of uncertainty, quiet bands, levels, now and points", async () => {
@@ -294,6 +299,7 @@ await part("What a page may ask of a line and a level", async () => {
 await part("Figures as the pages write them", async () => {
     const p = await chartPage(), { say, ladder } = p.win.DashChart.parts, pound = { unit: "\u00a3" };
     checkEq("money", [.42, .994, 0, 1, 4.468, -1.64, 123.4, -1234.5, .996].map(v => say(pound, v)), ["42p", "99p", "0p", "\u00a31.00", "\u00a34.47", "\u2212\u00a31.64", "\u00a3123", "\u2212\u00a31,235", "\u00a31.00"]);
+    checkEq("an axis that is all pence begins at 0p (eyes 30)", [0, .2, .4].map(v => say({ ...pound, pence: true }, v, 1)), ["0p", "20p", "40p"]);
     checkEq("money on an axis", [0, .5, 1, 2.5, -5, 102.5, 1500].map(v => say(pound, v, 1)), ["\u00a30", "50p", "\u00a31", "\u00a32.50", "\u2212\u00a35", "\u00a3102.50", "\u00a31,500"]);
     checkEq("other units", [say({ unit: "%", dp: 0 }, 62.4), say({ unit: "kWh", dp: 2 }, 1.239), say({ unit: "kWh", dp: 2 }, 0), say({ unit: "p", dp: 2 }, 26.4), say({ unit: "\u00b0", dp: 1 }, -3.25), say({ unit: "W", dp: 0 }, 12345), say({ dp: 1 }, 7)],
         ["62%", "1.24 kWh", "0 kWh", "26.4p", "\u22123.3\u00b0", "12,345 W", "7.0"]);
@@ -354,6 +360,7 @@ await part("The box and the reader's text change size", async () => {
     const wide = p.svg().getAttribute("viewBox");
     p.doc.width = 420; seen[0].f(); await p.pass(20);
     checkEq("it is drawn again in the new width's pixels", [wide, p.svg().getAttribute("viewBox")], ["0 0 900 240", "0 0 420 240"]);
+    checkEq("and says for the paper how high it was drawn", p.svg().getAttribute("style"), "--drawn:240px");
     p.px = 24; seen[0].f(); await p.pass(20);
     check("and when the text grows, with room for its rows of words", Number(p.svg().getAttribute("height")) > 250 && !clash(p.words(), 420), p.svg().getAttribute("height"));
     checkIs("both are watched", seen[0].on.length, 2);
@@ -380,6 +387,8 @@ await part("The script itself", async () => {
     check("what is empty, hidden or for a screen reader alone does not count as coming after it", /^:is\(\.d-pad>\.d-ch,\.d-pad>:nth-last-child\(1 of :not\(:empty,\.sr-only,\[hidden\]\)\)>\.d-ch\) \.d-ch-fold\{/.test(card), card);
     check("and a bar that still runs is paler", /opacity:\.[3-6]/.test(rule(".d-ch .open")), rule(".d-ch .open"));
     check("one finger can still scroll the page over it", /\.d-ch-plot\{[^}]*touch-action:pan-y/.test(css));
+    check("on paper it is no taller than it was drawn: stretched to the sheet's width it was twice as high while the sheets were counted, and the last came out empty (eyes 12)",
+        /\.d-ch-svg\{height:auto;max-height:var\(--drawn\)\}/.test(css.split("@media print")[1] || ""), css.split("@media print")[1]);
     check("it is right in forced colours and in print", /forced-colors:active/.test(css) && /@media print/.test(css));
 });
 

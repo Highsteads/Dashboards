@@ -24,8 +24,8 @@
 #              no switch (3.110.0, stay_on.py).
 #              Plugin inherits this.
 # Author:      CliveS & Claude Opus 5.6
-# Date:        23-12-2026
-# Version:     1.2
+# Date:        24-12-2026
+# Version:     1.3 (3.113.0: the short replies)
 
 try:
     import indigo
@@ -90,7 +90,7 @@ def plug_answering(dev):
     return True
 
 
-def build_report(plugs, starts, rates, now, unrecorded=None):
+def build_report(plugs, starts, rates, now, unrecorded=None, history=True, kind=""):
     """The page's reply from plain data, so the tests need no database.
 
     plugs:  [{"id", "name", "room", "answering", "kwh": [kWh or None per day]}]
@@ -100,6 +100,9 @@ def build_report(plugs, starts, rates, now, unrecorded=None):
     starts: the day_starts the kwh lists line up with.
     rates:  [(pence, start_minute, end_minute) or None per day].
     unrecorded: [True for a day on which no meter wrote anything at all].
+    history: False while the history cannot be read, so that a page can say why
+    a day it has not kept is empty.
+    kind: device_cost.rate_kind of today's prices.
     """
     n = len(starts)
 
@@ -141,9 +144,10 @@ def build_report(plugs, starts, rates, now, unrecorded=None):
             if pences[i] is not None:
                 tot_p[i] = round((tot_p[i] or 0) + pences[i], 2)
         recorded = [i for i, k in enumerate(kwhs) if k is not None]
-        since = None
+        since = since_day = None
         if recorded and recorded[0] > 0:
-            since = datetime.fromtimestamp(starts[recorded[0]]).strftime("%A %-d %B")
+            first = datetime.fromtimestamp(starts[recorded[0]])
+            since, since_day = first.strftime("%A %-d %B"), first.strftime("%Y-%m-%d")
         out_plugs.append({
             "id": p["id"], "name": p["name"], "room": p.get("room") or "",
             "answering": bool(p.get("answering", True)),
@@ -154,7 +158,10 @@ def build_report(plugs, starts, rates, now, unrecorded=None):
             "countedIn": p.get("countedIn") or "",
             "meterDisagrees": p.get("meterDisagrees"),
             **spans(kwhs, pences),
-            "since": since,
+            # sinceDay is the one to read: the page words it, with its year
+            # when that is not this one (F-199). "since" is for a page that
+            # was open before 3.113.0.
+            "since": since, "sinceDay": since_day,
             "days": [{"kwh": k, "pence": c} for k, c in zip(kwhs, pences)],
         })
     out_plugs.sort(key=lambda x: (x["removed"], -(x["month"]["kwh"] or 0), x["name"].lower()))
@@ -167,9 +174,37 @@ def build_report(plugs, starts, rates, now, unrecorded=None):
         "plugs": out_plugs,
         "totals": totals,
         "daily": [{"kwh": k, "pence": c} for k, c in zip(tot_k, tot_p)],
-        "rate": {"pence": round(today_rate[0], 2), "words": C.rate_words(today_rate)} if today_rate else None,
+        "rate": {"pence": round(today_rate[0], 2), "words": C.rate_words(today_rate), "kind": kind} if today_rate else None,
         "unpricedDays": sum(1 for r in rates if not r),
+        "history": bool(history),
     }
+
+
+SPANS = ("today", "yesterday", "week", "month")
+
+
+def brief_report(report):
+    """The same report for the list on the Plugs page, a seventh of the size:
+    no plug's own days, and each plug's four spans as two short lists in the
+    order of SPANS. What a plug does not have is left out (F-045)."""
+    def lean(p):
+        spans = [p.get(s) or {} for s in SPANS]
+        out = {"id": p["id"], "name": p["name"],
+               "kwh": [s.get("kwh") for s in spans], "pence": [s.get("pence") for s in spans]}
+        for key in ("room", "removed", "names", "countedIn", "meterDisagrees", "sinceDay"):
+            if p.get(key):
+                out[key] = p[key]
+        if not p.get("answering", True):
+            out["answering"] = False
+        return out
+    return dict(report, plugs=[lean(p) for p in report["plugs"]], brief=True)
+
+
+def one_report(report, dev_id):
+    """One plug of the report with its days, for its own page. plug is None for
+    a device that keeps no count of its energy."""
+    plug = next((p for p in report["plugs"] if p["id"] == dev_id and not p["removed"]), None)
+    return dict({k: report[k] for k in ("ok", "at", "days", "rate", "unpricedDays", "history")}, plug=plug)
 
 
 def removed_plugs_row(days, keys, live_ids, names, counted=None):
@@ -217,15 +252,20 @@ class PlugsMixin:
     def handlePlugCosts(self, action, dev=None, callerWaitingForResult=True):
         """POST /message/com.clives.indigoplugin.dashboards/plugCosts/
 
-        Body: {} - nothing is needed.
-
-        Reply: build_report's dictionary. Reads only."""
-        _payload, _reply = self._request_body(action)
+        Body: {"brief": true} for the list (brief_report), {"id": 123} for one
+        plug with its days (one_report), or {} for all of it (build_report).
+        Reads only."""
+        payload, _reply = self._request_body(action)
         if _reply:
             return _reply
+        dev_id = payload.get("id")
+        if dev_id is not None and (isinstance(dev_id, bool) or not isinstance(dev_id, int)):
+            return self._evo_reply({"ok": False, "error": "id must be a device id"}, status=400)
         state, result = self._plug_report()
         if state == "fresh":
-            return self._evo_reply(result)
+            # The one sum, whichever part of it is asked for.
+            return self._evo_reply(one_report(result, dev_id) if dev_id is not None
+                                   else brief_report(result) if payload.get("brief") is True else result)
         if state == "failed":
             self.logger.warning(f"[Plugs] adding up the plugs failed: {result}")
             return self._evo_reply({"ok": False, "error": str(result)}, status=500)
@@ -234,9 +274,10 @@ class PlugsMixin:
     def _plug_report(self):
         """(state, build_report's reply) from the off-path pool. The Plugs page
         and the Air page ask through here, so there is one sum between them."""
-        # The marks are part of the key, so a save shows on the next request.
+        # The marks are part of the key, so a save shows on the next request,
+        # and so is the day: a sum from before midnight is not today's after it.
         links = self._fed_by()
-        key = f"plugCosts {sorted(links.items())}" if links else "plugCosts"
+        key = f"plugCosts {date.today().isoformat()}" + (f" {sorted(links.items())}" if links else "")
         return self._offpath_get(key, self._plug_costs, PLUGS_TTL, wait=PLUGS_WAIT, lane="plugs")
 
     # ---- the meters ------------------------------------------------------
@@ -265,7 +306,7 @@ class PlugsMixin:
 
     def _meter_choices(self):
         """[{id, name}] Settings offers for "is fed by": every plug the Plugs
-        page lists and every meter the Mains page adds up."""
+        page lists and every meter it adds up the watts of."""
         found = {}
         try:
             for dev, _meter in self._plug_meters():
@@ -478,9 +519,10 @@ class PlugsMixin:
         try:
             rates_var = indigo.variables[RATES_VARIABLE]
             rates_now = C.cheap_rate(rates_var.value)
+            tariff = C.rate_kind(rates_var.value)
             rates_var_id = rates_var.id
         except Exception:
-            rates_now, rates_var_id = None, None
+            rates_now, rates_var_id, tariff = None, None, ""
 
         hist = conn = None
         try:
@@ -725,4 +767,5 @@ class PlugsMixin:
         # kept days: with no day kept there is nothing it could be needed for.
         if changed or (renamed and days):
             self._plug_ledger_save(ledger)
-        return build_report(plugs, starts, rates, now, unrecorded=blank)
+        return build_report(plugs, starts, rates, now, unrecorded=blank, history=hist is not None,
+                            kind=tariff)

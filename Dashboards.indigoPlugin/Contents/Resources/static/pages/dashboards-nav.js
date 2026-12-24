@@ -50,13 +50,12 @@
       { href: 'energy-history.html', key: true, name: 'Energy history', purpose: 'Half hours, days and weeks', needs: 'sigen' },
       { href: 'flow.html', key: true, door: true, name: 'Power flow', purpose: 'Where the power is going, live', needs: 'sigen', old: ['Flow', 'Sigenergy'] },
       { href: 'charger.html', key: true, door: true, name: 'Car charger', purpose: 'Charging mode and boost', needs: 'charger' },
-      { href: 'plugs.html', key: true, name: 'Plugs', purpose: 'What each plug costs a day' },
-      { href: 'mains.html', key: true, name: 'Mains', purpose: 'Every 240 V meter, and how far to trust it', plain: 'Every 240 V meter' }
+      { href: 'plugs.html', key: true, name: 'Plugs', purpose: 'What each plug uses and costs, and how far to trust its meter', old: ['Mains'] }
     ] },
     { key: 'money', name: 'Money', icon: 'money', pages: [
-      { href: 'cost.html', key: true, name: 'Cost', purpose: 'Bills, export, savings', needs: 'sigen' },
-      { href: 'savings.html', key: true, name: 'Savings', purpose: 'What the solar and battery have saved', needs: 'sigen' },
-      { href: 'sessions.html', key: true, name: 'Octopus sessions', purpose: 'Saving Sessions, free hours and what they paid', needs: 'sigen' }
+      { href: 'money.html', key: true, name: 'Money', purpose: 'What electricity cost, and how much better off', needs: 'sigen', old: ['Cost', 'Savings'] },
+      { href: 'bill.html', key: true, name: 'The whole bill', purpose: 'Electricity and gas, day by day, and what Octopus billed', needs: 'sigen' },
+      { href: 'sessions.html', key: true, name: 'Paid on top', purpose: 'Grid events, Saving Sessions, free hours and what they paid', needs: 'paid', old: ['Octopus sessions'] }
     ] },
     { key: 'heating', name: 'Heating', icon: 'thermo', pages: [
       { href: 'heating.html', name: 'Heating', purpose: 'Zones, schedules, boost' }
@@ -86,7 +85,12 @@
   var EVERY = { href: 'menu.html', name: 'Every page', purpose: 'Every section and page', old: ['Menu'] };
 
   /* Pages that open from another page, and light it up. */
-  var DETAILS = { 'room.html': 'menu.html?g=rooms', 'meter.html': 'mains.html', 'wifi-ap.html': 'wifi.html' };
+  var DETAILS = { 'room.html': 'menu.html?g=rooms', 'meter.html': 'plugs.html', 'wifi-ap.html': 'wifi.html' };
+
+  /* Every page that only sends you on, and the page it opens. A favourite that still names one is drawn as the one it
+     opens, and so is "Open this device on"; a wall panel set to open on one is at home there (panelAtHome). */
+  var MOVED = { 'mains.html': 'plugs.html', 'cost.html': 'money.html', 'savings.html': 'money.html', 'carbon.html': 'energy.html', 'laundry.html': 'energy.html',
+    'activity.html': 'timeline.html', 'history.html': 'timeline.html', 'presence.html': 'timeline.html' };
 
   /* The bar at a phone's foot: the first four of these that exist, then More. */
   var BAR = ['home', 'rooms', 'energy', 'cameras', 'heating', 'whatson', 'history'];
@@ -95,6 +99,8 @@
 
   function has(need, cfg, cams) {
     if (need === 'sigen') return cfg.sigenAvailable !== false;
+    // Only a plugin that has read the figures for some hours says that there is nothing: until then the page is there.
+    if (need === 'paid') return cfg.sigenAvailable !== false && cfg.paidOnTop !== false;
     if (need === 'levoit') return cfg.levoitAvailable !== false;
     if (need === 'recordings') return cfg.recordings === true;
     if (need === 'trips') return cfg.trips === true;
@@ -150,6 +156,7 @@
   /* A page's entry by its address, whatever the install has: for a favourite
      pinned to a page, which keeps its name even when the page is not offered. */
   function page(href) {
+    if (MOVED[href]) return page(MOVED[href]);
     if (href === EVERY.href) return { href: href, name: EVERY.name, purpose: EVERY.purpose };
     for (var i = 0; i < SECTIONS.length; i++) {
       var ps = SECTIONS[i].pages;
@@ -586,7 +593,7 @@
   }
 
   var api = {
-    SECTIONS: SECTIONS, EVERY: EVERY, DETAILS: DETAILS, BAR: BAR,
+    SECTIONS: SECTIONS, EVERY: EVERY, DETAILS: DETAILS, MOVED: MOVED, BAR: BAR,
     sections: sections, pages: pages, page: page, favouritePages: favouritePages,
     current: current, barKeys: barKeys, clockWords: clockWords, liveWords: liveWords,
     live: live, render: render, close: function () { setOpen(false); }

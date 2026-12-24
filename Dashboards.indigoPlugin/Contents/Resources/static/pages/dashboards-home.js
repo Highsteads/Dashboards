@@ -32,12 +32,12 @@
   // Never Home itself, the first-run setup or the guest page.
   var SHAPE = /^([a-z0-9][a-z0-9-]*\.html)(\?room=[^&#]+)?$/;
   var PAGES = ['active.html', 'activity.html', 'alerts.html', 'automation.html', 'battery.html',
-    'cameras.html', 'carbon.html', 'charger.html', 'cost.html', 'ecowitt.html', 'energy-history.html',
-    'energy.html', 'floorplan.html', 'flow.html', 'heating.html', 'history.html', 'laundry.html',
-    'levoit.html', 'mains.html', 'menu.html', 'meter.html', 'nightcheck.html', 'plan.html', 'plugs.html',
-    'presence.html', 'recordings.html', 'room.html', 'savings.html', 'scenes.html', 'sessions.html',
-    'settings.html', 'solar.html', 'system-health.html', 'timeline.html', 'trips.html', 'wifi-ap.html',
-    'wifi.html'];
+    'bill.html', 'cameras.html', 'carbon.html', 'charger.html', 'cost.html', 'ecowitt.html',
+    'energy-history.html', 'energy.html', 'floorplan.html', 'flow.html', 'heating.html',
+    'history.html', 'laundry.html', 'levoit.html', 'mains.html', 'menu.html', 'meter.html',
+    'money.html', 'nightcheck.html', 'plan.html', 'plugs.html', 'presence.html', 'recordings.html',
+    'room.html', 'savings.html', 'scenes.html', 'sessions.html', 'settings.html', 'solar.html',
+    'system-health.html', 'timeline.html', 'trips.html', 'wifi-ap.html', 'wifi.html'];
 
   function valid(href) {
     var m = SHAPE.exec(String(href || ''));

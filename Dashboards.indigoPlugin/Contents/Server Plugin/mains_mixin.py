@@ -1,14 +1,14 @@
 #! /usr/bin/env python
 # -*- coding: utf-8 -*-
 # Filename:    mains_mixin.py
-# Description: The Mains and Meter pages' server side: every 240 V meter in the
+# Description: What the Plugs and Meter pages ask of the meters: every 240 V meter in the
 #              house, how far each one can be trusted (offsets measured against
 #              the Sigenergy inverter's grid voltage over weeks of paired
 #              readings), and one meter's full detail. Split out of plugin.py in
 #              v3.30.0; Plugin inherits it.
-# Author:      CliveS & Claude Opus 5.5
-# Date:        23-09-2026
-# Version:     1.0
+# Author:      CliveS & Claude Opus 5.6
+# Date:        24-12-2026
+# Version:     1.1 (3.113.0: the short reply for the Plugs page)
 
 import json
 import math
@@ -672,6 +672,35 @@ class MainsMixin:
         rows.sort(key=lambda r: (-r["watts"], r["name"]))
         return rows, round(metered_w, 1)
 
+    # What DashTile.quiet, the pages' one rule for a thing that does not answer,
+    # reads of a device beside its enabled, errorState and lastChanged.
+    MAINS_QUIET_STATES = ("deviceOnline", "connected", "availability")
+
+    def _mains_brief(self, rows):
+        """What each meter reads now, for the Plugs page: a fourteenth of the
+        whole reply (F-045). A row says why only when it is not live, and then
+        it carries, as `dev`, what the pages' own rule needs to say it as
+        What's on does."""
+        out = []
+        for r in rows:
+            row = {"id": r["id"], "name": r["name"], "watts": r["watts"], "on": r["onState"]}
+            if r["countedIn"]:
+                row["countedIn"] = r["countedIn"]
+            if r["state"] != "live":
+                row.update(state=r["state"], why=r["why"], ago=r["ago"], enabled=r["enabled"])
+                try:
+                    dev = indigo.devices[r["id"]]
+                    changed = getattr(dev, "lastChanged", None)
+                    states = dev.states
+                    row["dev"] = {
+                        "enabled": r["enabled"], "errorState": str(getattr(dev, "errorState", "") or ""),
+                        "lastChanged": changed.strftime("%Y-%m-%dT%H:%M:%S") if changed else "",
+                        "states": {k: self._mains_jsonable(states[k]) for k in self.MAINS_QUIET_STATES if k in states}}
+                except Exception:
+                    pass                  # deleted a moment ago: its own words stand
+            out.append(row)
+        return out
+
     def _mains_reference(self):
         """The Sigenergy inverter — house power and the voltage every meter is
         compared against. It is not calibrated either; it is the best-specified
@@ -696,7 +725,9 @@ class MainsMixin:
             return None
         live, why = self._sigen_states_live(dev)
         ref = {"id": dev.id, "name": dev.name, "houseWatts": None, "volts": None,
-               "stale": None if live else why}
+               "stale": None if live else why,
+               # An inverter may have no battery, and then nothing is filled at the cheap rate.
+               "battery": self._mains_pick(dev.states, ("batterySoc",)) is not None}
         if live:
             s = dev.states
             ref["houseWatts"] = self._mains_pick(s, ("homePowerWatts",))
@@ -834,6 +865,8 @@ class MainsMixin:
 
     def handleMainsMeters(self, action, dev=None, callerWaitingForResult=True):
         """POST /message/com.clives.indigoplugin.dashboards/mainsMeters/
+        Body: {"brief": true} for what each reads now (_mains_brief), with the
+        totals and no comparing of volts; {} for all of it.
         Bearer-authed by IWS. Live readings are computed per request (cheap —
         state reads only); the calibration offsets come from a cache rebuilt on
         a background thread, so the page answers instantly from the first load
@@ -841,11 +874,21 @@ class MainsMixin:
         _refused = self._refuse_reflector(action)
         if _refused:
             return _refused
+        payload, _reply = self._request_body(action, refuse_reflector=False)
+        if _reply:
+            return _reply
         try:
             rows, metered = self._mains_live()
             ref = self._mains_reference()
             unmetered, unmetered_why = self._mains_unmetered(
                 (ref or {}).get("houseWatts"), metered)
+            if payload.get("brief") is True:
+                return self._evo_reply({
+                    "ok": True, "brief": True, "generated": time.time(),
+                    "meters": self._mains_brief(rows), "meteredWatts": metered,
+                    "reference": ref and {k: ref.get(k) for k in ("houseWatts", "stale", "battery")},
+                    "unmeteredWatts": unmetered, "unmeteredWhy": unmetered_why,
+                })
             offsets = self._mains_offsets_if_sigen()
             return self._evo_reply({
                 "ok": True, "generated": time.time(),

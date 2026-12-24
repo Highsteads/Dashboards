@@ -3,9 +3,8 @@
 //                - the Flow page's HOME list counted a meter that was
 //                  disabled or not answering at its last known watts, and its
 //                  outdoor temperature came from a sensor in the same state;
-//                - the Flow page never said it had stopped updating;
-//                - the Savings page counted a day with no price as nothing
-//                  and never said so, and wrote a loss as "saved".
+//                - the Flow page never said it had stopped updating.
+//              What it held of Savings is held of Money, by test_money_view.mjs.
 // Author:      CliveS & Claude Fable 5.2
 // Date:        26-11-2026
 // Version:     1.0
@@ -51,26 +50,6 @@ console.log("\nFlow: the page says when it has stopped updating");
     check("it is marked only when a live reading arrives", /OLD_MS = 30000;/.test(flow) && /_liveness = DashUI\.liveness\(\{ staleAfterMs: OLD_MS \}\);/.test(flow)
           && (flow.split("_liveness.mark()").length - 1) === 1 && /src\.statusErr = null;[^\n]*\s*(\/\/[^\n]*\s*)*if \(EnergyView\.readings\(src, Date\.now\(\)\)\.live\) _liveness\.mark\(\);\s*feed\(\);/.test(flow));
     check("a reading that stops coming is said, not only the first failure", /setInterval\(say, LIVE_MS\);/.test(flow));
-}
-
-console.log("\nSavings: a day with no price, and a loss");
-{
-    const ctx = { console, Math, Date, JSON, String, Number, isFinite, isNaN, parseFloat, parseInt };
-    ctx.window = ctx;
-    vm.createContext(ctx);
-    vm.runInContext(read("savings-view.js"), ctx);
-    const T = ctx.SavingsView._t;
-    const d = { first: "2026-03-27", last: "2026-11-24" };
-    const some = T.notesCard(d, { unpricedDays: 3 });
-    check("unpriced days are said", /Three days could not be priced/.test(some) && /are left out of the figures above/.test(some), some.replace(/<[^>]+>/g, " ").slice(0, 300));
-    check("one day reads as one", /One day could not be priced/.test(T.notesCard(d, { unpricedDays: 1 })));
-    check("none says nothing", !/could not be priced/.test(T.notesCard(d, { unpricedDays: 0 })));
-    checkEq("a saving reads as before", T.savedWords(12.34), ["£12.34", "saved"]);
-    checkEq("a loss is not called a saving", T.savedWords(-12.34), ["£12.34", "more spent than"]);
-    checkEq("nothing known", T.savedWords(null)[0], "—");
-    const view = read("savings-view.js");
-    check("the hero uses those words", /savedWords\(p\.saved\)/.test(view));
-    check("the poorest day says which way it went", /worst\.saved < 0 \? 'cost ' \+ gbp\(worst\.saved\) \+ ' more'/.test(view));
 }
 
 console.log("\nTimeline: today's view stops at now");

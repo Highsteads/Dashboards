@@ -1,5 +1,5 @@
 // Filename:    tests/test_sessions_view.mjs
-// Description: The words of the Octopus sessions page (sessions-view.js) on
+// Description: Octopus's part of the words of Paid on top (sessions-view.js) on
 //              made-up sessions: what is booked, joined or not, on now or over,
 //              what the house will do in it, what is left and owed, and what
 //              the past ones paid. By the house's clock, wherever the reader is.
@@ -30,7 +30,7 @@ checkIs("a free hour that is offered and not booked is not told", title([free("2
 {
     const ask = [down("2026-12-23 17:00", { joined: false }), free("2026-12-23 08:00")];
     checkEq("a Saving Session that is not joined comes first, for a person has to act", [title(ask), line(ask)],
-        ["A Saving Session at 5pm tomorrow is not joined yet.", "A free hour is booked for 8am tomorrow. Two free hours left to book. 4,000 OctoPoints, worth £5.00."]);
+        ["A Saving Session at 5pm tomorrow is not joined yet.", "A free hour is booked for 8am tomorrow."]);
     const full = [down("2026-12-23 17:00", { joined: false, capacity: "FULL" })];
     checkIs("unless Octopus has no places left", title(full), "Nothing is booked.");
 }
@@ -45,19 +45,18 @@ checkIs("a Power Up", title([down("2026-12-23 13:00", { direction: "TURN_UP" })]
 
 {
     const over = [was.down("2026-12-21 18:00"), was.free("2026-12-13 11:00")], last = (r, more) => line([], { history: [r], ...more });
-    checkIs("nothing to come: the last one", last(over[0]), "The last was a Saving Session yesterday, which paid 80p. Two free hours left to book. 4,000 OctoPoints, worth £5.00.");
+    checkIs("nothing to come: the last one", last(over[0]), "The last was a Saving Session yesterday, which paid 80p.");
     check("which is still being scored", last(was.down("2026-12-20 16:00", { results: "CALCULATING", points: null, pence: null })).startsWith("The last was a Saving Session on Sunday, which Octopus is still scoring."));
     check("which was missed", last(was.down("2026-12-14 16:00", { results: "FAIL", points: 0, pence: 0 })).startsWith("The last was a Saving Session on 14 December, which was missed."));
     check("a free hour", last(over[1]).startsWith("The last was a free hour on 13 December, worth £2.50."));
-    check("one hour left, and none", line([], { token_balance: 3 }).startsWith("One free hour left to book.") && line([], { token_balance: 1 }).startsWith("No free hours left to book."));
-    checkIs("what Octopus has not said is not said", line([free("2026-12-23 08:00")], { token_balance: null, points_balance: null }), "");
+    checkEq("the hours and the points left are in To collect, and not here as well", [line([], { token_balance: 3 }), line([free("2026-12-23 08:00")])], ["", ""]);
     const late = V.answer(octopus({ history: over, free_hour_credits: [claim("2026-12-06 13:00", "late"), claim("2026-12-13 11:00", "short", { paid_p: 100, owed_p: 150 }), claim("2026-12-20 13:00", "awaiting")] }), NOW);
     checkEq("a credit that is late or short is said first, and what is merely waited for is not", [late.late, late.line],
-        ["Octopus still owes £4.00 for free hours.", "The last was a Saving Session yesterday, which paid 80p. Two free hours left to book."]);
+        ["Octopus still owes £4.00 for free hours.", "The last was a Saving Session yesterday, which paid 80p."]);
 }
 {
     const none = V.answer(octopus({ token_balance: null, points_balance: null }), NOW);
-    checkEq("a manager that has none", [none.title, /needs version 5\.116 or later/.test(none.line), V.known(null), V.known({}), V.known(octopus())], ["No sessions to show.", true, false, false, true]);
+    checkEq("a manager that has none", [none.title, /needs version 5\.116 or later/.test(none.line), V.known(null), V.known({}), V.known(octopus())], ["Nothing is paid on top here.", true, false, false, true]);
     checkIs("an older manager has only the windows it joined", V.answer({ windows: [{ ...down("2026-12-22 17:00") }] }, NOW).title, "A Saving Session is coming at 5pm today.");
 }
 {
@@ -94,17 +93,26 @@ checkEq("a Power Up, and a kind not heard of", rows([down("2026-12-24 13:00", { 
 // ── what there is ───────────────────────────────────────────────────────────
 {
     const said = (more, now = NOW) => V.have(octopus(more), now).map(r => [r.name, r.value, r.say, r.tone].join(" | "));
-    checkEq("hours, points and what is owed", said({ token_balance: 5, points_balance: 6000 }), ["Free hours left to book | 2 | From 5 tokens: two buy an hour, and each Saving Session won earns one. | ",
-        "OctoPoints | 6,000 | Worth £7.50, once you redeem them in the Octopus app. | ", "Owed for free hours | Nothing | Every free hour is settled. | "]);
-    checkEq("one token", said({ token_balance: 1, points_balance: null }).slice(0, 1), ["Free hours left to book | 0 | From 1 token: two buy an hour, and each Saving Session won earns one. | "]);
+    checkEq("hours, points and what is owed", said({ token_balance: 5, points_balance: 6000 }), ["OctoPoints | 6,000 | Worth £7.50, once you redeem them in the Octopus app. | ", "Owed for free hours | Nothing | Every free hour is settled. | ",
+        "Free hours left to book | 2 | From 5 tokens: two buy an hour, and each Saving Session won earns one. | "]);
+    checkEq("one token", said({ token_balance: 1, points_balance: null }).slice(1), ["Free hours left to book | 0 | From 1 token: two buy an hour, and each Saving Session won earns one. | "]);
     checkEq("an account that says nothing of them", said({ token_balance: null, points_balance: null }), []);
     checkEq("no balance and a claim", said({ token_balance: null, points_balance: null, free_hour_credits: [claim("2026-12-20 13:00", "awaiting")] }), ["Owed for free hours | £2.50 | Waiting for Octopus to credit it. | "]);
-    checkEq("a late one is amber", said({ free_hour_credits: [claim("2026-12-06 13:00", "late", { days_waiting: 16 }), claim("2026-12-20 13:00", "measuring", { kwh: null, expected_p: null, owed_p: null })] }).slice(2),
+    checkEq("a late one is amber", said({ free_hour_credits: [claim("2026-12-06 13:00", "late", { days_waiting: 16 }), claim("2026-12-20 13:00", "measuring", { kwh: null, expected_p: null, owed_p: null })] }).slice(1, 2),
         ["Owed for free hours | £2.50 and more being worked out | Waiting for Octopus to credit it. | warn"]);
     const c = V.have(octopus({ free_hour_credits: [claim("2026-12-06 13:00", "late", { days_waiting: 16, other_credits: [{ posted: "2026-12-10", amount_p: 500, title: "Referral" }] }),
-        claim("2026-12-13 11:00", "paid", { paid_p: 250, owed_p: 0, credits: [{ id: "c", posted: "2026-12-18", amount_p: 250, title: "", reason: "", hour: "h 2026-12-13 11:00" }] })] }), NOW)[2].claims;
-    checkEq("a sentence for each day, with its times as people say them", c.map(x => [x.head, x.tone]), [["Sunday 6 December, 1pm to 2pm", "warn"], ["Sunday 13 December, 11am to noon", ""]]);
-    check("and what it says", /used 10 kWh at 25\.0p, so Octopus owes £2\.50\. Still not paid after 16 days\./.test(c[0].text) && /£5\.00 on 10 December \(Referral\)/.test(c[0].others) && /paid £2\.50 \(on Friday 18 December\)/.test(c[1].text), JSON.stringify(c));
+        claim("2026-12-13 11:00", "paid", { paid_p: 250, owed_p: 0, credits: [{ id: "c", posted: "2026-12-18", amount_p: 250, title: "", reason: "", hour: "h 2026-12-13 11:00" }] })] }), NOW)[1].claims;
+    checkEq("a sentence for each day that is owed, with its times as people say them; one that is paid is in the list below", c.map(x => [x.head, x.tone]), [["Sunday 6 December, 1pm to 2pm", "warn"]]);
+    check("and what it says", /used 10 kWh at 25\.0p, so Octopus owes £2\.50\. Still not paid after 16 days\./.test(c[0].text) && /£5\.00 on 10 December \(Referral\)/.test(c[0].others), JSON.stringify(c));
+    // Nothing owed: one short line, the last payment, and no list of what is over.
+    const paid = (date, posted, more) => claim(date + " 11:00", "paid", { paid_p: 527, owed_p: 0, credits: posted.map((p, i) => ({ id: "c" + i, posted: p, amount_p: 527 / posted.length, title: "", reason: "", hour: null })), ...more });
+    const owed = (...claims) => { const r = V.have(octopus({ free_hour_credits: claims }), NOW)[1]; return [r.value, r.say, r.claims.length]; };
+    checkEq("nothing owed: what Octopus paid last, and when", owed(paid("2026-12-13", ["2026-12-17"])), ["Nothing", "Octopus paid the last £5.27 on 17 December.", 0]);
+    checkEq("the later of two, in whichever order they come, whatever is not due", [owed(paid("2026-12-13", ["2026-12-17"]), paid("2026-12-06", ["2026-12-09"], { paid_p: 250 })), owed(paid("2026-12-06", ["2026-12-09"], { paid_p: 250 }), claim("2026-12-20 13:00", "nothing_due", { owed_p: 0 }), paid("2026-12-13", ["2026-12-17"]))].map(x => x[1]), Array(2).fill("Octopus paid the last £5.27 on 17 December."));
+    checkEq("paid on two days, and on a day that is not known", [owed(paid("2026-12-13", ["2026-12-15", "2026-12-17"]))[1], owed(paid("2026-12-13", []))[1]], ["Octopus paid the last £5.27 by 17 December.", "Every free hour is settled."]);
+    checkEq("one paid beside one still owed: what is owed", owed(paid("2026-12-13", ["2026-12-17"]), claim("2026-12-20 13:00", "awaiting")).slice(0, 2), ["£2.50", "Waiting for Octopus to credit it."]);
+    checkEq("a payment has its line though the tokens are not known", said({ token_balance: null, points_balance: null, free_hour_credits: [paid("2026-12-13", ["2026-12-17"])] }),
+        ["Owed for free hours | Nothing | Octopus paid the last £5.27 on 17 December. | "]);
 }
 
 // ── what they paid ──────────────────────────────────────────────────────────

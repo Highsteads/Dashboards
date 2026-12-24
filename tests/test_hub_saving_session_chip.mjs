@@ -44,7 +44,7 @@ check("not opted in is said", /You have not joined it\./.test(x.coming), x.comin
 
 x = home(sess(-0.5, 0.5));
 check("a running one is the notice", /A Saving Session is running until 3:30pm\./.test(x.banner), x.banner);
-check("as a warning, leading to Octopus sessions", /h-warn/.test(x.tone) && x.href === "sessions.html");
+check("as a warning, leading to Paid on top", /h-warn/.test(x.tone) && x.href === "sessions.html");
 check("and is not repeated in Coming up", !/Saving Session/.test(x.coming));
 check("running and not opted in says both", /running until 3:30pm, and you have not joined it/.test(home(sess(-0.5, 0.5, { joined: false })).banner));
 

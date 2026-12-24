@@ -92,7 +92,8 @@ icon on the iPhone's Home Screen, or from a notification. **Home** in the list s
 page. So does any page of the dashboards that leads back to Home, a tab that has already shown the
 dashboards, and an address ending `index.html?hub=1`. A wall panel left alone goes back to the chosen page,
 even from the usual Home page, and treats it as its Home: it goes back to the top of it and loads it again
-after six hours. Leave it on **The usual Home page** for no change. An icon on the iPhone's Home Screen
+after six hours. A page that has since become part of another has the name of that one: Cost is now Money.
+Leave it on **The usual Home page** for no change. An icon on the iPhone's Home Screen
 keeps its own choice, separate from Safari's.
 
 **Pictures instead of live video on this device.** When this is on, Home and Cameras show still pictures,

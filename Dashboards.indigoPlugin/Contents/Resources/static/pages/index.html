@@ -109,7 +109,7 @@
                 </div>
                 <a class="d-peek home-cam" id="peek" href="cameras.html" hidden></a>
                 <a class="d-card d-pad" id="card-battery" href="energy.html" hidden></a>
-                <a class="d-card d-pad" id="card-money" href="cost.html" hidden></a>
+                <a class="d-card d-pad" id="card-money" href="money.html" hidden></a>
             </div>
             <section id="s-start" class="d-card d-pad" hidden><h2>Nothing is chosen for this page yet</h2>
                 <p class="d-s d-dim">Your favourites, rooms and cameras are chosen on the Settings page, and then they are here.</p>
@@ -150,6 +150,7 @@
     <script src="floorplan-view.js"></script>
     <script src="plan-view.js"></script>
     <script src="home-view.js"></script>
+    <script src="energy-feed.js"></script>
     <script>
     // ── Refresh status ────────────────────────────────────────
     const POLL_INTERVAL_MS = 3000;
@@ -755,14 +756,17 @@
         const m = HomeView.money(_sigen(), nowMs, { statusAtMs: window.__SIGEN_AT, readAtMs: _lastUpdate });
         if (!m) return fill("card-money", "");
         if (m.value == null && !window.__SIGEN_AT && nowMs - _bootAt < 20000) return;
+        const piece = (cls, share) => `<i class="${cls}" style="width:${share}%"></i>`;
         const bars = !m.bars ? "" : `<span class="d-bars d-s d-extra" aria-hidden="true">`
-            + `<span class="d-dim">${escapeAttr(m.paidLabel)}</span><span class="h-bar"><i class="d-paid" style="width:${m.bars.paid}%"></i></span><span class="d-b">${escapeAttr(m.paidText)}</span>`
-            + `<span class="d-dim">Grid alone</span><span class="h-bar"><i style="width:${m.bars.gridAlone}%"></i></span><span>${escapeAttr(m.gridAloneText)}</span></span>`
+            + `<span class="d-dim">${escapeAttr(m.costLabel)}</span><span class="h-bar h-parts">${piece("d-paid", m.bars.cost)}${piece("h-held", m.bars.held)}</span><span class="d-b">${escapeAttr(m.costText)}</span>`
+            + `<span class="d-dim">Standard tariff</span><span class="h-bar">${piece("", m.bars.standard)}</span><span>${escapeAttr(m.standardText)}</span></span>`
             + `<span class="sr-only d-extra">${escapeAttr(m.line)}</span>`;
-        const why = m.why || (m.good ? "From solar, the battery and the cheap rate." : "");
+        // With no bars to show it, what electricity cost is said in words, unless the figure is that already.
+        const cost = m.bars || m.figure === m.costText ? "" : m.line;
+        const why = [cost, m.why].filter(Boolean).join(" ") || (m.good ? "From solar, the battery and the cheap rate." : "");
         fill("card-money", `<span class="d-s d-dim">${escapeAttr(m.title)}</span><span class="d-fig">${escapeAttr(m.figure)}</span>`
-            + (why ? `<span class="d-s d-dim d-extra">${escapeAttr(why)}</span>` : "") + bars
-            + (m.line ? `<span class="d-s d-dim d-phone">${escapeAttr([m.line, m.held].filter(Boolean).join(" "))}</span>` : ""));
+            + (why ? `<span class="d-s d-dim d-extra">${m.bars && m.bars.held ? '<i class="d-key h-held"></i>' : ""}${escapeAttr(why)}</span>` : "") + bars
+            + (m.line || m.why ? `<span class="d-s d-dim d-phone">${escapeAttr([m.line, m.why].filter(Boolean).join(" "))}</span>` : ""));
         layoutTop();
     }
 
@@ -1587,7 +1591,7 @@
 
     const spokenWhen = HomeView.spokenWhen;
     const CHEVRON = '<svg class="dsh-icon d-go" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>';
-    const PAGE_ICONS = { "flow.html": "pylon", "heating.html": "flame", "plan.html": "battery", "battery.html": "battery", "solar.html": "sun", "charger.html": "plug", "energy-history.html": "clock", "plugs.html": "plug", "nightcheck.html": "shield",
+    const PAGE_ICONS = { "flow.html": "pylon", "heating.html": "flame", "plan.html": "battery", "battery.html": "battery", "solar.html": "sun", "charger.html": "plug", "energy-history.html": "clock", "plugs.html": "plug", "mains.html": "plug", "nightcheck.html": "shield",
                          "scenes.html": "sparkle", "ecowitt.html": "cloudsun", "levoit.html": "purifier", "recordings.html": "film", "trips.html": "car",
                          "system-health.html": "health", "alerts.html": "bell", "wifi.html": "wifi" };     // else its section's
     // The line-set icon for a thing, by its kind and name, as the room pages
@@ -1611,17 +1615,23 @@
     // pages people are likely to pin. A typed label still wins.
     const FAV_PAGE_NOTES = { "flow.html": ["Flow", "Power flow"] };     // else the name every page's list gives it
 
-    // The Savings tile's line (3.71.1): what the solar and battery have saved
-    // since records began, from the Savings page's own reply. Null when there
-    // is no usable figure, so the tile keeps its ordinary line. 3.71.2: with a
-    // system cost set on Settings > Savings, how much of it has come back too.
+    // The Money tile's line: how much better off the house is since records
+    // began, the figure that the Money page opens with. Null when there is
+    // none, so the tile keeps its ordinary line. With a system cost set on
+    // Settings, how much of it has come back too.
+    const MONEY_PAGES = ["money.html", "savings.html"];
+    function moneyPayback(reply) {
+        const p = reply && ((reply.money && reply.money.payback) || reply.payback);
+        return p ? Number(p.pct) : NaN;
+    }
     function savingsTileNote(reply) {
+        const sums = reply && reply.money && reply.money.periods && reply.money.periods.all;
         const all = reply && reply.periods && reply.periods.all;
-        const v = all ? Number(all.saved) : NaN;
+        const v = sums ? (sums.better == null ? NaN : Number(sums.better) / 100) : all ? Number(all.saved) : NaN;
         if (!isFinite(v)) return null;
         const pounds = "\u00a3" + String(Math.round(Math.abs(v))).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-        const line = v >= 0 ? pounds + " saved" : pounds + " behind";
-        const pct = reply.payback ? Number(reply.payback.pct) : NaN;
+        const line = v >= 0 ? pounds + " better off" : pounds + " worse off";
+        const pct = moneyPayback(reply);
         if (!isFinite(pct) || pct < 0) return line;
         const pctWords = pct >= 100 ? "paid for itself"
                        : (pct < 1 ? "under 1%" : Math.min(99, Math.round(pct)) + "%") + " paid back";
@@ -1632,7 +1642,7 @@
     // the tile green. The same test as the words above, so the two never
     // disagree: green exactly when the tile says "paid for itself".
     function savingsPaidOff(reply) {
-        const pct = reply && reply.payback ? Number(reply.payback.pct) : NaN;
+        const pct = moneyPayback(reply);
         return savingsTileNote(reply) !== null && isFinite(pct) && pct >= 100;
     }
 
@@ -1642,19 +1652,20 @@
     // can take longer than the short wait).
     async function _refreshSavingsTile() {
         const favs = (window.INDIGO_CONFIG || {}).favourites || [];
-        if (!favs.some(f => f && f.type === "page" && String(f.page) === "savings.html")) return;
+        if (!favs.some(f => f && f.type === "page" && MONEY_PAGES.includes(String(f.page)))) return;
         if (document.hidden) return;
         _heard.savings = Date.now();            // it tries again by itself, below
         const reply = await _msg("savingsReport", {}, { pendingMs: 3000 });
         const note = savingsTileNote(reply);
         if (!note) {
-            if (!(window.__FAV_PAGE_LIVE || {})["savings.html"]) askAgain(_refreshSavingsTile, 60 * 1000);
+            if (!(window.__FAV_PAGE_LIVE || {})[MONEY_PAGES[0]]) askAgain(_refreshSavingsTile, 60 * 1000);
             return;
         }
         const paid = savingsPaidOff(reply);
-        window.__FAV_PAGE_LIVE = Object.assign({}, window.__FAV_PAGE_LIVE, { "savings.html": note });
-        window.__FAV_PAGE_GREEN = Object.assign({}, window.__FAV_PAGE_GREEN, { "savings.html": paid });
-        const lines = document.querySelectorAll('a.fav-pagelink[href="savings.html"] .fav-state');
+        const each = value => Object.fromEntries(MONEY_PAGES.map(page => [page, value]));
+        window.__FAV_PAGE_LIVE = Object.assign({}, window.__FAV_PAGE_LIVE, each(note));
+        window.__FAV_PAGE_GREEN = Object.assign({}, window.__FAV_PAGE_GREEN, each(paid));
+        const lines = document.querySelectorAll(MONEY_PAGES.map(page => `a.fav-pagelink[href="${page}"] .fav-state`).join());
         lines.forEach(el => {
             el.textContent = paid ? note : note.split(", ")[0];
             const tile = el.closest && el.closest("a.fav-pagelink");
@@ -1663,10 +1674,10 @@
         if (!lines.length) renderAttention();      // its tile had no second line until now
     }
 
-    // A tile has room for the money saved; how much of the system's cost that
-    // is stays on the Savings page. "Paid for itself" is said here too.
+    // A tile has room for the money; how much of the system's cost that is
+    // stays on the Money page. "Paid for itself" is said here too.
     function tileLine(page, note) {
-        if (!note || page !== "savings.html" || (window.__FAV_PAGE_GREEN || {})[page]) return note;
+        if (!note || !MONEY_PAGES.includes(page) || (window.__FAV_PAGE_GREEN || {})[page]) return note;
         return String(note).split(", ")[0];
     }
 
@@ -1698,7 +1709,7 @@
         const now = Date.now();
         if (!(d.id in _favOffAt)) { const at = DashUI.serverTime(d.lastChanged, now); _favOffAt[d.id] = now - at < 60000 ? at : 0; }
         const w = d.brightness == null && !(now - _favOffAt[d.id] < 60000) ? DashTile.watts(d) : null;
-        return w != null && Math.abs(w) < 1;
+        return w != null && !DashTile.runs(d, 1);
     }
     function renderFavouritesCard(devices, rooms, then) {
         const host = document.getElementById("favourites");
@@ -2010,8 +2021,10 @@
         if ((window.INDIGO_CONFIG || {}).sigenAvailable === false) return;   // v3.13.0: nothing to ask
         try {
             // A short wait for a pending reply: this card keeps its last
-            // render, and a long wait would only overlap the next poll.
-            const d = await _msg("sigenApi", { path: "status", query: {} }, { pendingMs: 3000 });
+            // render, and a long wait would only overlap the next poll. It asks
+            // as the energy pages do, for what has changed: today's money is in
+            // that reply only (3.113.0).
+            const got = await _sigenFeed.live({ pendingMs: 3000 }).catch(() => null), d = got && got.data;
             if (d) {
                 window.__SIGEN_DATA = d;
                 _heard.status = window.__SIGEN_AT = Date.now();
@@ -2019,6 +2032,11 @@
                 // than waiting for the next device poll.
                 renderAttention();
                 _sigenRetries = 0;
+                // For the first seconds after a start of the plugin the money
+                // is still being added up. A page left open asks on, a while.
+                const adding = !GUEST && ((d.money_today || {}).state || "adding") === "adding";
+                if (!adding) _addingAsks = 0;
+                else if (_addingAsks++ < 20) askAgain(_refreshSigen, 3000);
             } else if (!window.__SIGEN_AT && _sigenRetries < 5) {
                 // Nothing yet, and the first answer is often late (_msg takes
                 // the refusal): ask again shortly, not in half a minute.
@@ -2036,7 +2054,8 @@
             }
         }
     }
-    let _sigenRetries = 0;
+    let _sigenRetries = 0, _addingAsks = 0;
+    const _sigenFeed = EnergyFeed.open({ message: (name, body, how) => _msg(name, body, how) });
 
     // Cached OWM payload (loaded once at page start, refreshed on a slow
     // cadence by _refreshOwm). Plugin's weather thread writes weather.json

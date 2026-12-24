@@ -6,7 +6,7 @@ has_children: true
 
 # Every page
 
-Thirty-one pages you use, plus four that hold the whole thing together. Every one is a plain HTML
+Thirty pages you use, plus four that hold the whole thing together. Every one is a plain HTML
 file, and those that show readings get them from Indigo with your API key. Each has a page of
 notes here: what is on it, where the numbers come from, how often it refreshes, what you can do,
 and the things worth knowing before you trust it.
@@ -33,12 +33,13 @@ under. Three have a shorter name there: Energy is **Now**, Cameras is **Live** a
 | [Energy history](energy-history.md) | `energy-history.html` | Where the energy came from and where it went, a usual day, and this week beside last week. Needs SigenEnergyManager |
 | [Power flow](flow.md) | `flow.html` | The house, live, drawn the way the Sigenergy app draws it. Needs SigenEnergyManager |
 | [Car charger](charger.md) | `charger.html` | What the car and a myenergi Zappi are doing, with its mode and a boost. Needs the Zappi plugin |
-| [Cost](cost.md) | `cost.html` | What the house costs to run, electricity and gas. Needs SigenEnergyManager |
-| [Savings](savings.md) | `savings.html` | What the solar and battery have saved, step by step, and how far they have paid for themselves. Needs SigenEnergyManager |
-| [Octopus sessions](sessions.md) | `sessions.html` | Saving Sessions and free hours: what is booked, what is owed and what they have paid. Needs SigenEnergyManager |
-| [Plugs](plugs.md) | `plugs.html` | What each plug that measures its own energy costs a day, one by one and all together |
-| [Mains](mains.md) | `mains.html` | Every mains meter in the house and how far each disagrees with the others |
-| [Meter](meter.md) | `meter.html?id=N` | One meter in detail |
+| [Money](money.md) | `money.html` | What electricity has cost, how much better off the house is than on the standard tariff, step by step, and how far the system has paid for itself. Needs SigenEnergyManager |
+| [The whole bill](bill.md) | `bill.html` | What Octopus charges, electricity and gas, day by day and month by month, beside the bills it has sent. Needs SigenEnergyManager |
+| [Paid on top](sessions.md) | `sessions.html` | Grid events, Saving Sessions and free hours: what is coming, what there is to collect and every payment. Needs SigenEnergyManager |
+| [Plugs](plugs.md) | `plugs.html` | What each plug takes now and has cost, one by one and all together, and how far their meters agree |
+| [Meter](meter.md) | `meter.html?id=N` | One meter: what it costs, its last 24 hours, what it reads now and how far to trust it |
+
+[Cost](cost.md) and [Savings](savings.md) went in 3.113.0, and their old addresses open Money.
 
 ## The house
 

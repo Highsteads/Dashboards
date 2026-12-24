@@ -348,7 +348,7 @@ eq("each of them, in figures", G.always.map(V.usesWords).concat(read([plug(70, "
 eq("one that went off or silent while its row was held says so", read([relay(73, "Fridge Plug", false, { powerWatts: 0 }), gone(plug(70, "Freezer Plug", 60))]).map(V.usesWords), ["Off", "Not answering"]);
 eq("why it has no switch", [V.alwaysNote(G.always.slice(1, 2)), V.alwaysNote(G.always)], ["It has no switch here, so that a stray tap cannot turn it off.",
     "None of them has a switch here, so that a stray tap cannot turn one off."]);
-eq("on, using nothing", V.idleWords(G.idle), { title: "On, using nothing", words: "One plug is switched on and drawing nothing, or almost nothing. Six more are on and do not measure their power." });
+eq("on, not running (its title until 3.113.0 was On, using nothing)", V.idleWords(G.idle), { title: "On, not running", words: "One plug is switched on and drawing nothing, or almost nothing. Six more are on and do not measure their power." });
 const idle = list => V.idleWords(read(list, null));
 eq("all of them measured, and at nought", idle([plug(1, "Iron Plug", 0), plug(2, "Radio Plug", 0)]).words, "Two plugs are switched on and drawing nothing.");
 eq("not all of them plugs", idle([plug(1, "Iron Plug", 0), plug(2, "Radio", 0), relay(3, "Kettle", true)]).words, "Two things are switched on and drawing nothing. One more is on and does not measure its power.");

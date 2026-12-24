@@ -1,0 +1,2656 @@
+{
+ "savings_report": {
+  "ok": true,
+  "at": 1766594765,
+  "first": "2026-06-15",
+  "last": "2026-12-23",
+  "periods": {
+   "1m": {
+    "days": 30,
+    "estimatedDays": 0,
+    "unpricedDays": 0,
+    "missingDays": 0,
+    "first": "2026-11-24",
+    "last": "2026-12-23",
+    "noRecordDays": 0,
+    "lossKwh": 38.7,
+    "saved": 67.7,
+    "steps": {
+     "nokit": 163.96,
+     "solar": 33.74,
+     "tariff": -0.93,
+     "battery": 28.58,
+     "extras": 6.31,
+     "paid": 96.26
+    },
+    "events": 3.27,
+    "credits": 3.04,
+    "energy": {
+     "home": 572.7,
+     "pv": 135.4,
+     "imp": 824.5,
+     "exp": 258.5,
+     "direct": 130.2,
+     "solar_direct": 130.2,
+     "solar_stored": 0.0,
+     "solar_exported": 5.2,
+     "home_solar": 130.2,
+     "home_grid_direct": 370.8,
+     "home_grid_battery": 71.6,
+     "batt_export": 253.3
+    },
+    "selfSufficiencyPct": 22.736209106903853,
+    "solarOnlySelfUsePct": 22.735631061942115,
+    "pricePaidP": 16.8,
+    "priceNoKitP": 28.6,
+    "eras": [
+     {
+      "name": "flux",
+      "days": 30,
+      "first": "2026-11-24",
+      "last": "2026-12-23",
+      "saved": 67.7,
+      "tariffEffect": -0.93,
+      "pv": 135.42
+     }
+    ],
+    "billedDays": 29,
+    "billCheck": {
+     "model": 98.8,
+     "octopus": 99.13
+    },
+    "weeks": [
+     {
+      "week": "2026-11-23",
+      "days": 6,
+      "saved": 13.29,
+      "pv": 32.2,
+      "estimated": false
+     },
+     {
+      "week": "2026-11-30",
+      "days": 7,
+      "saved": 21.23,
+      "pv": 34.3,
+      "estimated": false
+     },
+     {
+      "week": "2026-12-07",
+      "days": 7,
+      "saved": 14.23,
+      "pv": 30.8,
+      "estimated": false
+     },
+     {
+      "week": "2026-12-14",
+      "days": 7,
+      "saved": 13.4,
+      "pv": 27.2,
+      "estimated": false
+     },
+     {
+      "week": "2026-12-21",
+      "days": 3,
+      "saved": 5.55,
+      "pv": 11.0,
+      "estimated": false
+     }
+    ],
+    "best": {
+     "date": "2026-12-06",
+     "saved": 5.17,
+     "pv": 4.7,
+     "ownCredit": 3.04
+    },
+    "worst": {
+     "date": "2026-12-21",
+     "saved": 1.83,
+     "pv": 3.6
+    },
+    "extrasList": [
+     {
+      "date": "2026-12-03",
+      "kind": "grid_event",
+      "gbp": 3.27,
+      "kwh": 3.27,
+      "counted": true
+     },
+     {
+      "date": "2026-12-06",
+      "paid": "2026-12-09",
+      "kind": "free_hour",
+      "gbp": 3.04,
+      "kwh": null,
+      "counted": true
+     }
+    ]
+   },
+   "3m": {
+    "days": 91,
+    "estimatedDays": 0,
+    "unpricedDays": 0,
+    "missingDays": 0,
+    "first": "2026-09-24",
+    "last": "2026-12-23",
+    "noRecordDays": 0,
+    "lossKwh": 117.4,
+    "saved": 230.32,
+    "steps": {
+     "nokit": 498.48,
+     "solar": 129.89,
+     "tariff": -5.36,
+     "battery": 86.8,
+     "extras": 18.99,
+     "paid": 268.16
+    },
+    "events": 13.27,
+    "credits": 5.72,
+    "energy": {
+     "home": 1742.8,
+     "pv": 609.8,
+     "imp": 2478.1,
+     "exp": 954.7,
+     "direct": 422.7,
+     "solar_direct": 422.7,
+     "solar_stored": 0.1,
+     "solar_exported": 186.9,
+     "home_solar": 422.7,
+     "home_grid_direct": 1102.1,
+     "home_grid_battery": 217.9,
+     "batt_export": 767.7
+    },
+    "selfSufficiencyPct": 24.25714927706792,
+    "solarOnlySelfUsePct": 24.25596855893315,
+    "pricePaidP": 15.4,
+    "priceNoKitP": 28.6,
+    "eras": [
+     {
+      "name": "flux",
+      "days": 91,
+      "first": "2026-09-24",
+      "last": "2026-12-23",
+      "saved": 230.32,
+      "tariffEffect": -5.36,
+      "pv": 609.76
+     }
+    ],
+    "billedDays": 83,
+    "billCheck": {
+     "model": 263.21,
+     "octopus": 264.1
+    },
+    "weeks": [
+     {
+      "week": "2026-09-21",
+      "days": 4,
+      "saved": 10.73,
+      "pv": 39.3,
+      "estimated": false
+     },
+     {
+      "week": "2026-09-28",
+      "days": 7,
+      "saved": 18.37,
+      "pv": 66.0,
+      "estimated": false
+     },
+     {
+      "week": "2026-10-05",
+      "days": 7,
+      "saved": 18.08,
+      "pv": 62.5,
+      "estimated": false
+     },
+     {
+      "week": "2026-10-12",
+      "days": 7,
+      "saved": 21.86,
+      "pv": 59.0,
+      "estimated": false
+     },
+     {
+      "week": "2026-10-19",
+      "days": 7,
+      "saved": 17.33,
+      "pv": 55.4,
+      "estimated": false
+     },
+     {
+      "week": "2026-10-26",
+      "days": 7,
+      "saved": 22.81,
+      "pv": 51.9,
+      "estimated": false
+     },
+     {
+      "week": "2026-11-02",
+      "days": 7,
+      "saved": 19.26,
+      "pv": 48.4,
+      "estimated": false
+     },
+     {
+      "week": "2026-11-09",
+      "days": 7,
+      "saved": 16.2,
+      "pv": 44.8,
+      "estimated": false
+     },
+     {
+      "week": "2026-11-16",
+      "days": 7,
+      "saved": 15.83,
+      "pv": 41.3,
+      "estimated": false
+     },
+     {
+      "week": "2026-11-23",
+      "days": 7,
+      "saved": 15.44,
+      "pv": 37.8,
+      "estimated": false
+     },
+     {
+      "week": "2026-11-30",
+      "days": 7,
+      "saved": 21.23,
+      "pv": 34.3,
+      "estimated": false
+     },
+     {
+      "week": "2026-12-07",
+      "days": 7,
+      "saved": 14.23,
+      "pv": 30.8,
+      "estimated": false
+     },
+     {
+      "week": "2026-12-14",
+      "days": 7,
+      "saved": 13.4,
+      "pv": 27.2,
+      "estimated": false
+     },
+     {
+      "week": "2026-12-21",
+      "days": 3,
+      "saved": 5.55,
+      "pv": 11.0,
+      "estimated": false
+     }
+    ],
+    "best": {
+     "date": "2026-12-06",
+     "saved": 5.17,
+     "pv": 4.7,
+     "ownCredit": 3.04
+    },
+    "worst": {
+     "date": "2026-12-21",
+     "saved": 1.83,
+     "pv": 3.6
+    },
+    "extrasList": [
+     {
+      "date": "2026-10-14",
+      "kind": "grid_event",
+      "gbp": 4.15,
+      "kwh": 4.15,
+      "counted": true
+     },
+     {
+      "date": "2026-10-31",
+      "kind": "top_up",
+      "gbp": 5.85,
+      "kwh": null,
+      "counted": true
+     },
+     {
+      "date": "2026-11-08",
+      "paid": "2026-11-12",
+      "kind": "free_hour",
+      "gbp": 2.68,
+      "kwh": null,
+      "counted": true
+     },
+     {
+      "date": "2026-12-03",
+      "kind": "grid_event",
+      "gbp": 3.27,
+      "kwh": 3.27,
+      "counted": true
+     },
+     {
+      "date": "2026-12-06",
+      "paid": "2026-12-09",
+      "kind": "free_hour",
+      "gbp": 3.04,
+      "kwh": null,
+      "counted": true
+     }
+    ]
+   },
+   "all": {
+    "days": 191,
+    "estimatedDays": 0,
+    "unpricedDays": 0,
+    "missingDays": 1,
+    "first": "2026-06-15",
+    "last": "2026-12-23",
+    "noRecordDays": 0,
+    "lossKwh": 122.6,
+    "saved": 395.15,
+    "steps": {
+     "nokit": 1041.27,
+     "solar": 356.74,
+     "tariff": 9.07,
+     "battery": 10.35,
+     "extras": 18.99,
+     "paid": 646.12
+    },
+    "events": 13.27,
+    "credits": 5.72,
+    "energy": {
+     "home": 3655.4,
+     "pv": 1973.6,
+     "imp": 3963.8,
+     "exp": 1203.6,
+     "direct": 900.9,
+     "solar_direct": 900.9,
+     "solar_stored": 670.9,
+     "solar_exported": 401.8,
+     "home_solar": 901.9,
+     "home_grid_direct": 2527.2,
+     "home_grid_battery": 226.4,
+     "batt_export": 801.7
+    },
+    "selfSufficiencyPct": 24.672453775901797,
+    "solarOnlySelfUsePct": 24.645241101870727,
+    "pricePaidP": 17.7,
+    "priceNoKitP": 28.5,
+    "eras": [
+     {
+      "name": "tracker",
+      "days": 96,
+      "first": "2026-06-15",
+      "last": "2026-09-19",
+      "saved": 154.2,
+      "tariffEffect": 14.98,
+      "pv": 1323.37
+     },
+     {
+      "name": "flux",
+      "days": 95,
+      "first": "2026-09-20",
+      "last": "2026-12-23",
+      "saved": 240.95,
+      "tariffEffect": -5.91,
+      "pv": 650.22
+     }
+    ],
+    "billedDays": 83,
+    "billCheck": {
+     "model": 263.21,
+     "octopus": 264.1
+    },
+    "weeks": [
+     {
+      "week": "2026-06-15",
+      "days": 7,
+      "saved": 13.75,
+      "pv": 118.9,
+      "estimated": false
+     },
+     {
+      "week": "2026-06-22",
+      "days": 7,
+      "saved": 13.33,
+      "pv": 115.4,
+      "estimated": false
+     },
+     {
+      "week": "2026-06-29",
+      "days": 7,
+      "saved": 12.91,
+      "pv": 111.9,
+      "estimated": false
+     },
+     {
+      "week": "2026-07-06",
+      "days": 7,
+      "saved": 12.49,
+      "pv": 108.4,
+      "estimated": false
+     },
+     {
+      "week": "2026-07-13",
+      "days": 7,
+      "saved": 12.07,
+      "pv": 104.8,
+      "estimated": false
+     },
+     {
+      "week": "2026-07-20",
+      "days": 7,
+      "saved": 11.65,
+      "pv": 101.3,
+      "estimated": false
+     },
+     {
+      "week": "2026-07-27",
+      "days": 7,
+      "saved": 11.23,
+      "pv": 97.8,
+      "estimated": false
+     },
+     {
+      "week": "2026-08-03",
+      "days": 7,
+      "saved": 10.81,
+      "pv": 94.2,
+      "estimated": false
+     },
+     {
+      "week": "2026-08-10",
+      "days": 7,
+      "saved": 10.39,
+      "pv": 90.7,
+      "estimated": false
+     },
+     {
+      "week": "2026-08-17",
+      "days": 7,
+      "saved": 9.99,
+      "pv": 87.2,
+      "estimated": false
+     },
+     {
+      "week": "2026-08-24",
+      "days": 7,
+      "saved": 9.7,
+      "pv": 83.7,
+      "estimated": false
+     },
+     {
+      "week": "2026-08-31",
+      "days": 7,
+      "saved": 9.56,
+      "pv": 80.1,
+      "estimated": false
+     },
+     {
+      "week": "2026-09-07",
+      "days": 7,
+      "saved": 9.55,
+      "pv": 76.6,
+      "estimated": false
+     },
+     {
+      "week": "2026-09-14",
+      "days": 6,
+      "saved": 9.54,
+      "pv": 62.5,
+      "estimated": false
+     },
+     {
+      "week": "2026-09-21",
+      "days": 7,
+      "saved": 18.59,
+      "pv": 69.6,
+      "estimated": false
+     },
+     {
+      "week": "2026-09-28",
+      "days": 7,
+      "saved": 18.37,
+      "pv": 66.0,
+      "estimated": false
+     },
+     {
+      "week": "2026-10-05",
+      "days": 7,
+      "saved": 18.08,
+      "pv": 62.5,
+      "estimated": false
+     },
+     {
+      "week": "2026-10-12",
+      "days": 7,
+      "saved": 21.86,
+      "pv": 59.0,
+      "estimated": false
+     },
+     {
+      "week": "2026-10-19",
+      "days": 7,
+      "saved": 17.33,
+      "pv": 55.4,
+      "estimated": false
+     },
+     {
+      "week": "2026-10-26",
+      "days": 7,
+      "saved": 22.81,
+      "pv": 51.9,
+      "estimated": false
+     },
+     {
+      "week": "2026-11-02",
+      "days": 7,
+      "saved": 19.26,
+      "pv": 48.4,
+      "estimated": false
+     },
+     {
+      "week": "2026-11-09",
+      "days": 7,
+      "saved": 16.2,
+      "pv": 44.8,
+      "estimated": false
+     },
+     {
+      "week": "2026-11-16",
+      "days": 7,
+      "saved": 15.83,
+      "pv": 41.3,
+      "estimated": false
+     },
+     {
+      "week": "2026-11-23",
+      "days": 7,
+      "saved": 15.44,
+      "pv": 37.8,
+      "estimated": false
+     },
+     {
+      "week": "2026-11-30",
+      "days": 7,
+      "saved": 21.23,
+      "pv": 34.3,
+      "estimated": false
+     },
+     {
+      "week": "2026-12-07",
+      "days": 7,
+      "saved": 14.23,
+      "pv": 30.8,
+      "estimated": false
+     },
+     {
+      "week": "2026-12-14",
+      "days": 7,
+      "saved": 13.4,
+      "pv": 27.2,
+      "estimated": false
+     },
+     {
+      "week": "2026-12-21",
+      "days": 3,
+      "saved": 5.55,
+      "pv": 11.0,
+      "estimated": false
+     }
+    ],
+    "best": {
+     "date": "2026-12-06",
+     "saved": 5.17,
+     "pv": 4.7,
+     "ownCredit": 3.04
+    },
+    "worst": {
+     "date": "2026-09-07",
+     "saved": 1.23,
+     "pv": 11.2
+    },
+    "extrasList": [
+     {
+      "date": "2026-06-02",
+      "kind": "other",
+      "gbp": 20.0,
+      "kwh": null,
+      "counted": false,
+      "why": "not earned by the kit",
+      "label": "Referred Credit"
+     },
+     {
+      "date": "2026-06-05",
+      "kind": "grid_event",
+      "gbp": 3.1,
+      "kwh": 3.1,
+      "counted": false,
+      "why": "no record that day"
+     },
+     {
+      "date": "2026-10-14",
+      "kind": "grid_event",
+      "gbp": 4.15,
+      "kwh": 4.15,
+      "counted": true
+     },
+     {
+      "date": "2026-10-31",
+      "kind": "top_up",
+      "gbp": 5.85,
+      "kwh": null,
+      "counted": true
+     },
+     {
+      "date": "2026-11-08",
+      "paid": "2026-11-12",
+      "kind": "free_hour",
+      "gbp": 2.68,
+      "kwh": null,
+      "counted": true
+     },
+     {
+      "date": "2026-12-03",
+      "kind": "grid_event",
+      "gbp": 3.27,
+      "kwh": 3.27,
+      "counted": true
+     },
+     {
+      "date": "2026-12-06",
+      "paid": "2026-12-09",
+      "kind": "free_hour",
+      "gbp": 3.04,
+      "kwh": null,
+      "counted": true
+     }
+    ]
+   }
+  },
+  "projection": {
+   "saved": 756.47,
+   "pv": 3715.6,
+   "filledDays": 174,
+   "yearEarlierDays": 0,
+   "uncoveredDays": 0,
+   "from": "autumn"
+  },
+  "exportLimitKw": 4,
+  "lossPct": 5.0,
+  "payback": {
+   "cost": 9000.0,
+   "savedSoFar": 395.15,
+   "pct": 4.390555555555555,
+   "yearsTotal": 11.9,
+   "paidOffDate": "2038-05-10",
+   "yearsFromInstall": 11.9
+  },
+  "quote": {
+   "annualSaving": 740,
+   "annualKwh": 3500,
+   "paybackYears": 12
+  },
+  "installDate": "2026-06-01",
+  "daysBeforeRecords": 14,
+  "missing": [
+   "2026-09-15"
+  ],
+  "rates": {
+   "fetched": 1766534400,
+   "stale": false,
+   "products": {
+    "standard": "STD-1",
+    "export": "OUT-1",
+    "flux": "FLUX-1",
+    "region": "A"
+   }
+  },
+  "money": {
+   "first": "2026-06-15",
+   "last": "2026-12-23",
+   "compared": true,
+   "why": "",
+   "stepsWhy": "",
+   "days": [
+    {
+     "date": "2026-11-24",
+     "std": 516,
+     "bill": 560,
+     "standing": 61,
+     "sold": 260,
+     "cost": 300,
+     "axle": 0,
+     "free": 0,
+     "better": 216,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 5.5
+    },
+    {
+     "date": "2026-11-25",
+     "std": 532,
+     "bill": 569,
+     "standing": 61,
+     "sold": 256,
+     "cost": 313,
+     "axle": 0,
+     "free": 0,
+     "better": 219,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 5.5
+    },
+    {
+     "date": "2026-11-26",
+     "std": 548,
+     "bill": 578,
+     "standing": 61,
+     "sold": 251,
+     "cost": 327,
+     "axle": 0,
+     "free": 0,
+     "better": 221,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 5.4
+    },
+    {
+     "date": "2026-11-27",
+     "std": 564,
+     "bill": 588,
+     "standing": 61,
+     "sold": 246,
+     "cost": 342,
+     "axle": 0,
+     "free": 0,
+     "better": 222,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 5.3
+    },
+    {
+     "date": "2026-11-28",
+     "std": 580,
+     "bill": 597,
+     "standing": 61,
+     "sold": 242,
+     "cost": 355,
+     "axle": 0,
+     "free": 0,
+     "better": 225,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 5.3
+    },
+    {
+     "date": "2026-11-29",
+     "std": 596,
+     "bill": 608,
+     "standing": 61,
+     "sold": 238,
+     "cost": 370,
+     "axle": 0,
+     "free": 0,
+     "better": 226,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 5.2
+    },
+    {
+     "date": "2026-11-30",
+     "std": 501,
+     "bill": 551,
+     "standing": 61,
+     "sold": 260,
+     "cost": 291,
+     "axle": 0,
+     "free": 0,
+     "better": 210,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 5.1
+    },
+    {
+     "date": "2026-12-01",
+     "std": 516,
+     "bill": 560,
+     "standing": 61,
+     "sold": 255,
+     "cost": 305,
+     "axle": 0,
+     "free": 0,
+     "better": 211,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 5.0
+    },
+    {
+     "date": "2026-12-02",
+     "std": 532,
+     "bill": 569,
+     "standing": 61,
+     "sold": 250,
+     "cost": 319,
+     "axle": 0,
+     "free": 0,
+     "better": 213,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 5.0
+    },
+    {
+     "date": "2026-12-03",
+     "std": 548,
+     "bill": 578,
+     "standing": 61,
+     "sold": 246,
+     "cost": 332,
+     "axle": 327,
+     "free": 0,
+     "better": 543,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.9
+    },
+    {
+     "date": "2026-12-04",
+     "std": 564,
+     "bill": 591,
+     "standing": 61,
+     "sold": 242,
+     "cost": 349,
+     "axle": 0,
+     "free": 0,
+     "better": 215,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.8
+    },
+    {
+     "date": "2026-12-05",
+     "std": 580,
+     "bill": 606,
+     "standing": 61,
+     "sold": 240,
+     "cost": 366,
+     "axle": 0,
+     "free": 0,
+     "better": 214,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.7
+    },
+    {
+     "date": "2026-12-06",
+     "std": 596,
+     "bill": 621,
+     "standing": 61,
+     "sold": 238,
+     "cost": 383,
+     "axle": 0,
+     "free": 304,
+     "better": 517,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.7
+    },
+    {
+     "date": "2026-12-07",
+     "std": 501,
+     "bill": 551,
+     "standing": 61,
+     "sold": 254,
+     "cost": 297,
+     "axle": 0,
+     "free": 0,
+     "better": 204,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.6
+    },
+    {
+     "date": "2026-12-08",
+     "std": 516,
+     "bill": 560,
+     "standing": 61,
+     "sold": 250,
+     "cost": 310,
+     "axle": 0,
+     "free": 0,
+     "better": 206,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.5
+    },
+    {
+     "date": "2026-12-09",
+     "std": 532,
+     "bill": 573,
+     "standing": 61,
+     "sold": 247,
+     "cost": 326,
+     "axle": 0,
+     "free": 0,
+     "better": 206,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.5
+    },
+    {
+     "date": "2026-12-10",
+     "std": 548,
+     "bill": 589,
+     "standing": 61,
+     "sold": 245,
+     "cost": 344,
+     "axle": 0,
+     "free": 0,
+     "better": 204,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.4
+    },
+    {
+     "date": "2026-12-11",
+     "std": 564,
+     "bill": 604,
+     "standing": 61,
+     "sold": 242,
+     "cost": 362,
+     "axle": 0,
+     "free": 0,
+     "better": 202,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.3
+    },
+    {
+     "date": "2026-12-12",
+     "std": 580,
+     "bill": 619,
+     "standing": 61,
+     "sold": 240,
+     "cost": 379,
+     "axle": 0,
+     "free": 0,
+     "better": 201,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.2
+    },
+    {
+     "date": "2026-12-13",
+     "std": 596,
+     "bill": 634,
+     "standing": 61,
+     "sold": 238,
+     "cost": 396,
+     "axle": 0,
+     "free": 0,
+     "better": 200,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.2
+    },
+    {
+     "date": "2026-12-14",
+     "std": 501,
+     "bill": 556,
+     "standing": 61,
+     "sold": 251,
+     "cost": 305,
+     "axle": 0,
+     "free": 0,
+     "better": 196,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.1
+    },
+    {
+     "date": "2026-12-15",
+     "std": 516,
+     "bill": 571,
+     "standing": 61,
+     "sold": 249,
+     "cost": 322,
+     "axle": 0,
+     "free": 0,
+     "better": 194,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.0
+    },
+    {
+     "date": "2026-12-16",
+     "std": 532,
+     "bill": 586,
+     "standing": 61,
+     "sold": 247,
+     "cost": 339,
+     "axle": 0,
+     "free": 0,
+     "better": 193,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.0
+    },
+    {
+     "date": "2026-12-17",
+     "std": 548,
+     "bill": 601,
+     "standing": 61,
+     "sold": 245,
+     "cost": 356,
+     "axle": 0,
+     "free": 0,
+     "better": 192,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 3.9
+    },
+    {
+     "date": "2026-12-18",
+     "std": 564,
+     "bill": 616,
+     "standing": 61,
+     "sold": 242,
+     "cost": 374,
+     "axle": 0,
+     "free": 0,
+     "better": 190,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 3.8
+    },
+    {
+     "date": "2026-12-19",
+     "std": 580,
+     "bill": 632,
+     "standing": 61,
+     "sold": 240,
+     "cost": 392,
+     "axle": 0,
+     "free": 0,
+     "better": 188,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 3.7
+    },
+    {
+     "date": "2026-12-20",
+     "std": 596,
+     "bill": 647,
+     "standing": 61,
+     "sold": 238,
+     "cost": 409,
+     "axle": 0,
+     "free": 0,
+     "better": 187,
+     "settled": true,
+     "estimated": false,
+     "waiting": true,
+     "pv": 3.7
+    },
+    {
+     "date": "2026-12-21",
+     "std": 501,
+     "bill": 569,
+     "standing": 61,
+     "sold": 251,
+     "cost": 318,
+     "axle": 0,
+     "free": 0,
+     "better": 183,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 3.6
+    },
+    {
+     "date": "2026-12-22",
+     "std": 516,
+     "bill": 581,
+     "standing": 61,
+     "sold": 249,
+     "cost": 332,
+     "axle": 0,
+     "free": 0,
+     "better": 184,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 3.7
+    },
+    {
+     "date": "2026-12-23",
+     "std": 532,
+     "bill": 591,
+     "standing": 61,
+     "sold": 247,
+     "cost": 344,
+     "axle": 0,
+     "free": 0,
+     "better": 188,
+     "settled": false,
+     "estimated": false,
+     "waiting": false,
+     "pv": 3.7
+    }
+   ],
+   "months": [
+    {
+     "month": "2026-06",
+     "whole": false,
+     "from": "2026-06-15",
+     "to": "2026-06-30",
+     "days": 16,
+     "gaps": 0,
+     "std": 8616,
+     "bill": 6456,
+     "standing": 976,
+     "sold": 908,
+     "cost": 5548,
+     "axle": 0,
+     "free": 0,
+     "better": 3068,
+     "unsettled": 16,
+     "estimated": 0,
+     "kwh": {
+      "bought": 227.5,
+      "sold": 75.7,
+      "used": 303.3,
+      "solar": 266.7
+     },
+     "steps": {
+      "solar": 4202,
+      "tariff": 247,
+      "battery": -1381
+     }
+    },
+    {
+     "month": "2026-07",
+     "whole": true,
+     "from": "2026-07-01",
+     "to": "2026-07-31",
+     "days": 31,
+     "gaps": 0,
+     "std": 16846,
+     "bill": 12613,
+     "standing": 1891,
+     "sold": 1112,
+     "cost": 11501,
+     "axle": 0,
+     "free": 0,
+     "better": 5345,
+     "unsettled": 31,
+     "estimated": 0,
+     "kwh": {
+      "bought": 445.3,
+      "sold": 92.6,
+      "used": 593.7,
+      "solar": 464.3
+     },
+     "steps": {
+      "solar": 7533,
+      "tariff": 478,
+      "battery": -2666
+     }
+    },
+    {
+     "month": "2026-08",
+     "whole": true,
+     "from": "2026-08-01",
+     "to": "2026-08-31",
+     "days": 31,
+     "gaps": 0,
+     "std": 16878,
+     "bill": 12631,
+     "standing": 1891,
+     "sold": 297,
+     "cost": 12334,
+     "axle": 0,
+     "free": 0,
+     "better": 4544,
+     "unsettled": 31,
+     "estimated": 0,
+     "kwh": {
+      "bought": 446.2,
+      "sold": 24.8,
+      "used": 594.9,
+      "solar": 395.1
+     },
+     "steps": {
+      "solar": 6706,
+      "tariff": 487,
+      "battery": -2649
+     }
+    },
+    {
+     "month": "2026-09",
+     "whole": false,
+     "from": "2026-09-01",
+     "to": "2026-09-30",
+     "days": 29,
+     "gaps": 1,
+     "std": 15743,
+     "bill": 13670,
+     "standing": 1769,
+     "sold": 3296,
+     "cost": 10374,
+     "axle": 0,
+     "free": 0,
+     "better": 5369,
+     "unsettled": 29,
+     "estimated": 0,
+     "kwh": {
+      "bought": 556.3,
+      "sold": 149.3,
+      "used": 554.8,
+      "solar": 305.9
+     },
+     "steps": {
+      "solar": 5503,
+      "tariff": 141,
+      "battery": -275
+     }
+    },
+    {
+     "month": "2026-10",
+     "whole": true,
+     "from": "2026-10-01",
+     "to": "2026-10-31",
+     "days": 31,
+     "gaps": 0,
+     "std": 17040,
+     "bill": 17959,
+     "standing": 1891,
+     "sold": 8746,
+     "cost": 9213,
+     "axle": 1000,
+     "free": 0,
+     "better": 8827,
+     "unsettled": 0,
+     "estimated": 0,
+     "kwh": {
+      "bought": 841.0,
+      "sold": 371.3,
+      "used": 595.6,
+      "solar": 258.9
+     },
+     "steps": {
+      "solar": 5108,
+      "tariff": -240,
+      "battery": 2959
+     }
+    },
+    {
+     "month": "2026-11",
+     "whole": true,
+     "from": "2026-11-01",
+     "to": "2026-11-30",
+     "days": 30,
+     "gaps": 0,
+     "std": 16445,
+     "bill": 17355,
+     "standing": 1830,
+     "sold": 7773,
+     "cost": 9582,
+     "axle": 0,
+     "free": 268,
+     "better": 7131,
+     "unsettled": 0,
+     "estimated": 0,
+     "kwh": {
+      "bought": 812.8,
+      "sold": 294.2,
+      "used": 574.5,
+      "solar": 184.7
+     },
+     "steps": {
+      "solar": 4145,
+      "tariff": -138,
+      "battery": 2856
+     }
+    },
+    {
+     "month": "2026-12",
+     "whole": false,
+     "from": "2026-12-01",
+     "to": "2026-12-23",
+     "days": 23,
+     "gaps": 0,
+     "std": 12559,
+     "bill": 13605,
+     "standing": 1403,
+     "sold": 5646,
+     "cost": 7959,
+     "axle": 327,
+     "free": 304,
+     "better": 5231,
+     "unsettled": 1,
+     "estimated": 0,
+     "kwh": {
+      "bought": 634.8,
+      "sold": 195.6,
+      "used": 438.6,
+      "solar": 98.1
+     },
+     "steps": {
+      "solar": 2477,
+      "tariff": -68,
+      "battery": 2191
+     }
+    }
+   ],
+   "seven": {
+    "from": "2026-12-17",
+    "to": "2026-12-23",
+    "days": 7,
+    "gaps": 0,
+    "std": 3837,
+    "bill": 4237,
+    "standing": 427,
+    "sold": 1712,
+    "cost": 2525,
+    "axle": 0,
+    "free": 0,
+    "better": 1312,
+    "unsettled": 1,
+    "estimated": 0,
+    "kwh": {
+     "bought": 197.0,
+     "sold": 59.0,
+     "used": 134.1,
+     "solar": 26.1
+    },
+    "steps": {
+     "solar": 665,
+     "tariff": -22,
+     "battery": 669
+    }
+   },
+   "sevenBefore": {
+    "from": "2026-12-10",
+    "to": "2026-12-16",
+    "days": 7,
+    "gaps": 0,
+    "std": 3837,
+    "bill": 4159,
+    "standing": 427,
+    "sold": 1712,
+    "cost": 2447,
+    "axle": 0,
+    "free": 0,
+    "better": 1390,
+    "unsettled": 0,
+    "estimated": 0,
+    "kwh": {
+     "bought": 193.9,
+     "sold": 59.0,
+     "used": 134.1,
+     "solar": 29.2
+    },
+    "steps": {
+     "solar": 744,
+     "tariff": -20,
+     "battery": 666
+    }
+   },
+   "sevenYearAgo": null,
+   "periods": {
+    "1m": {
+     "from": "2026-11-24",
+     "to": "2026-12-23",
+     "days": 30,
+     "gaps": 0,
+     "std": 16396,
+     "bill": 17656,
+     "standing": 1830,
+     "sold": 7399,
+     "cost": 10257,
+     "axle": 327,
+     "free": 304,
+     "better": 6770,
+     "unsettled": 1,
+     "estimated": 0,
+     "kwh": {
+      "bought": 824.5,
+      "sold": 258.5,
+      "used": 572.7,
+      "solar": 135.4
+     },
+     "steps": {
+      "solar": 3374,
+      "tariff": -93,
+      "battery": 2858
+     }
+    },
+    "3m": {
+     "from": "2026-09-24",
+     "to": "2026-12-23",
+     "days": 91,
+     "gaps": 0,
+     "std": 49848,
+     "bill": 52959,
+     "standing": 5551,
+     "sold": 24244,
+     "cost": 28715,
+     "axle": 1327,
+     "free": 572,
+     "better": 23032,
+     "unsettled": 8,
+     "estimated": 0,
+     "kwh": {
+      "bought": 2478.1,
+      "sold": 954.7,
+      "used": 1742.8,
+      "solar": 609.8
+     },
+     "steps": {
+      "solar": 12989,
+      "tariff": -536,
+      "battery": 8680
+     }
+    },
+    "all": {
+     "from": "2026-06-15",
+     "to": "2026-12-23",
+     "days": 191,
+     "gaps": 1,
+     "std": 104127,
+     "bill": 94289,
+     "standing": 11651,
+     "sold": 27778,
+     "cost": 66511,
+     "axle": 1327,
+     "free": 572,
+     "better": 39515,
+     "unsettled": 108,
+     "estimated": 0,
+     "kwh": {
+      "bought": 3963.8,
+      "sold": 1203.6,
+      "used": 3655.4,
+      "solar": 1973.6
+     },
+     "steps": {
+      "solar": 35674,
+      "tariff": 907,
+      "battery": 1035
+     }
+    }
+   },
+   "leftOut": [
+    "2026-09-15"
+   ],
+   "waiting": [
+    "2026-12-20"
+   ],
+   "standard": {
+    "unitP": 25.45,
+    "standingP": 60.8,
+    "since": "2026-10-01",
+    "beforeP": 25.2,
+    "next": {
+     "from": "2027-01-01",
+     "unitP": 31.7,
+     "standingP": 60.5
+    },
+    "settledSince": true
+   },
+   "year": {
+    "pv": 3715.6,
+    "filledDays": 174,
+    "yearEarlierDays": 0,
+    "uncoveredDays": 0,
+    "from": "autumn",
+    "better": 71849,
+    "axle": 2654,
+    "free": 1144
+   },
+   "payback": {
+    "cost": 900000,
+    "back": 39515,
+    "pct": 4.390555555555555,
+    "done": false,
+    "date": "2038-12-25",
+    "years": 12.6
+   }
+  },
+  "extras": [
+   {
+    "date": "2026-06-02",
+    "kind": "other",
+    "gbp": 20.0,
+    "kwh": null,
+    "counted": false,
+    "start": "2026-06-02T12:00:00+00:00",
+    "end": null,
+    "why": "not earned by the kit",
+    "label": "Referred Credit"
+   },
+   {
+    "date": "2026-06-05",
+    "kind": "grid_event",
+    "gbp": 3.1,
+    "kwh": 3.1,
+    "counted": false,
+    "start": "2026-06-05T17:00:00+00:00",
+    "end": "2026-06-05T18:00:00+00:00",
+    "why": "no record that day"
+   },
+   {
+    "date": "2026-10-14",
+    "kind": "grid_event",
+    "gbp": 4.15,
+    "kwh": 4.15,
+    "counted": true,
+    "start": "2026-10-14T16:30:00+00:00",
+    "end": "2026-10-14T18:00:00+00:00"
+   },
+   {
+    "date": "2026-10-31",
+    "kind": "top_up",
+    "gbp": 5.85,
+    "kwh": null,
+    "counted": true,
+    "start": "2026-10-01T00:00:00+00:00",
+    "end": "2026-10-31T23:59:59+00:00"
+   },
+   {
+    "date": "2026-11-08",
+    "paid": "2026-11-12",
+    "kind": "free_hour",
+    "gbp": 2.68,
+    "kwh": null,
+    "counted": true,
+    "start": null,
+    "end": null
+   },
+   {
+    "date": "2026-12-03",
+    "kind": "grid_event",
+    "gbp": 3.27,
+    "kwh": 3.27,
+    "counted": true,
+    "start": "2026-12-03T17:00:00+00:00",
+    "end": "2026-12-03T18:00:00+00:00"
+   },
+   {
+    "date": "2026-12-06",
+    "paid": "2026-12-09",
+    "kind": "free_hour",
+    "gbp": 3.04,
+    "kwh": null,
+    "counted": true,
+    "start": null,
+    "end": null
+   }
+  ]
+ },
+ "savings_report_failed": {
+  "ok": false,
+  "state": "failed",
+  "error": "timed out"
+ },
+ "savings_report_no_price": {
+  "ok": true,
+  "empty": true,
+  "at": 1766594765,
+  "first": "2026-06-15",
+  "last": "2026-12-23",
+  "periods": {},
+  "money": {
+   "first": "2026-06-15",
+   "last": "2026-12-23",
+   "compared": false,
+   "why": "no_prices",
+   "stepsWhy": "no_prices",
+   "days": [
+    {
+     "date": "2026-11-24",
+     "std": null,
+     "bill": 560,
+     "standing": 61,
+     "sold": 260,
+     "cost": 300,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 5.5
+    },
+    {
+     "date": "2026-11-25",
+     "std": null,
+     "bill": 569,
+     "standing": 61,
+     "sold": 256,
+     "cost": 313,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 5.5
+    },
+    {
+     "date": "2026-11-26",
+     "std": null,
+     "bill": 578,
+     "standing": 61,
+     "sold": 251,
+     "cost": 327,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 5.4
+    },
+    {
+     "date": "2026-11-27",
+     "std": null,
+     "bill": 588,
+     "standing": 61,
+     "sold": 246,
+     "cost": 342,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 5.3
+    },
+    {
+     "date": "2026-11-28",
+     "std": null,
+     "bill": 597,
+     "standing": 61,
+     "sold": 242,
+     "cost": 355,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 5.3
+    },
+    {
+     "date": "2026-11-29",
+     "std": null,
+     "bill": 608,
+     "standing": 61,
+     "sold": 238,
+     "cost": 370,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 5.2
+    },
+    {
+     "date": "2026-11-30",
+     "std": null,
+     "bill": 551,
+     "standing": 61,
+     "sold": 260,
+     "cost": 291,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 5.1
+    },
+    {
+     "date": "2026-12-01",
+     "std": null,
+     "bill": 560,
+     "standing": 61,
+     "sold": 255,
+     "cost": 305,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 5.0
+    },
+    {
+     "date": "2026-12-02",
+     "std": null,
+     "bill": 569,
+     "standing": 61,
+     "sold": 250,
+     "cost": 319,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 5.0
+    },
+    {
+     "date": "2026-12-03",
+     "std": null,
+     "bill": 578,
+     "standing": 61,
+     "sold": 246,
+     "cost": 332,
+     "axle": 327,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.9
+    },
+    {
+     "date": "2026-12-04",
+     "std": null,
+     "bill": 591,
+     "standing": 61,
+     "sold": 242,
+     "cost": 349,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.8
+    },
+    {
+     "date": "2026-12-05",
+     "std": null,
+     "bill": 606,
+     "standing": 61,
+     "sold": 240,
+     "cost": 366,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.7
+    },
+    {
+     "date": "2026-12-06",
+     "std": null,
+     "bill": 621,
+     "standing": 61,
+     "sold": 238,
+     "cost": 383,
+     "axle": 0,
+     "free": 304,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.7
+    },
+    {
+     "date": "2026-12-07",
+     "std": null,
+     "bill": 551,
+     "standing": 61,
+     "sold": 254,
+     "cost": 297,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.6
+    },
+    {
+     "date": "2026-12-08",
+     "std": null,
+     "bill": 560,
+     "standing": 61,
+     "sold": 250,
+     "cost": 310,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.5
+    },
+    {
+     "date": "2026-12-09",
+     "std": null,
+     "bill": 573,
+     "standing": 61,
+     "sold": 247,
+     "cost": 326,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.5
+    },
+    {
+     "date": "2026-12-10",
+     "std": null,
+     "bill": 589,
+     "standing": 61,
+     "sold": 245,
+     "cost": 344,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.4
+    },
+    {
+     "date": "2026-12-11",
+     "std": null,
+     "bill": 604,
+     "standing": 61,
+     "sold": 242,
+     "cost": 362,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.3
+    },
+    {
+     "date": "2026-12-12",
+     "std": null,
+     "bill": 619,
+     "standing": 61,
+     "sold": 240,
+     "cost": 379,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.2
+    },
+    {
+     "date": "2026-12-13",
+     "std": null,
+     "bill": 634,
+     "standing": 61,
+     "sold": 238,
+     "cost": 396,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.2
+    },
+    {
+     "date": "2026-12-14",
+     "std": null,
+     "bill": 556,
+     "standing": 61,
+     "sold": 251,
+     "cost": 305,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.1
+    },
+    {
+     "date": "2026-12-15",
+     "std": null,
+     "bill": 571,
+     "standing": 61,
+     "sold": 249,
+     "cost": 322,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.0
+    },
+    {
+     "date": "2026-12-16",
+     "std": null,
+     "bill": 586,
+     "standing": 61,
+     "sold": 247,
+     "cost": 339,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 4.0
+    },
+    {
+     "date": "2026-12-17",
+     "std": null,
+     "bill": 601,
+     "standing": 61,
+     "sold": 245,
+     "cost": 356,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 3.9
+    },
+    {
+     "date": "2026-12-18",
+     "std": null,
+     "bill": 616,
+     "standing": 61,
+     "sold": 242,
+     "cost": 374,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 3.8
+    },
+    {
+     "date": "2026-12-19",
+     "std": null,
+     "bill": 632,
+     "standing": 61,
+     "sold": 240,
+     "cost": 392,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 3.7
+    },
+    {
+     "date": "2026-12-20",
+     "std": null,
+     "bill": 647,
+     "standing": 61,
+     "sold": 238,
+     "cost": 409,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": true,
+     "pv": 3.7
+    },
+    {
+     "date": "2026-12-21",
+     "std": null,
+     "bill": 569,
+     "standing": 61,
+     "sold": 251,
+     "cost": 318,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 3.6
+    },
+    {
+     "date": "2026-12-22",
+     "std": null,
+     "bill": 581,
+     "standing": 61,
+     "sold": 249,
+     "cost": 332,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": true,
+     "estimated": false,
+     "waiting": false,
+     "pv": 3.7
+    },
+    {
+     "date": "2026-12-23",
+     "std": null,
+     "bill": 591,
+     "standing": 61,
+     "sold": 247,
+     "cost": 344,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "settled": false,
+     "estimated": false,
+     "waiting": false,
+     "pv": 3.7
+    }
+   ],
+   "months": [
+    {
+     "month": "2026-06",
+     "whole": false,
+     "from": "2026-06-15",
+     "to": "2026-06-30",
+     "days": 16,
+     "gaps": 0,
+     "std": null,
+     "bill": 6456,
+     "standing": 976,
+     "sold": 908,
+     "cost": 5548,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "unsettled": 16,
+     "estimated": 0,
+     "kwh": {
+      "bought": 227.5,
+      "sold": 75.7,
+      "used": 303.3,
+      "solar": 266.7
+     },
+     "steps": null
+    },
+    {
+     "month": "2026-07",
+     "whole": true,
+     "from": "2026-07-01",
+     "to": "2026-07-31",
+     "days": 31,
+     "gaps": 0,
+     "std": null,
+     "bill": 12613,
+     "standing": 1891,
+     "sold": 1112,
+     "cost": 11501,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "unsettled": 31,
+     "estimated": 0,
+     "kwh": {
+      "bought": 445.3,
+      "sold": 92.6,
+      "used": 593.7,
+      "solar": 464.3
+     },
+     "steps": null
+    },
+    {
+     "month": "2026-08",
+     "whole": true,
+     "from": "2026-08-01",
+     "to": "2026-08-31",
+     "days": 31,
+     "gaps": 0,
+     "std": null,
+     "bill": 12629,
+     "standing": 1891,
+     "sold": 297,
+     "cost": 12332,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "unsettled": 31,
+     "estimated": 0,
+     "kwh": {
+      "bought": 446.2,
+      "sold": 24.8,
+      "used": 594.9,
+      "solar": 395.1
+     },
+     "steps": null
+    },
+    {
+     "month": "2026-09",
+     "whole": false,
+     "from": "2026-09-01",
+     "to": "2026-09-30",
+     "days": 29,
+     "gaps": 1,
+     "std": null,
+     "bill": 13667,
+     "standing": 1769,
+     "sold": 3296,
+     "cost": 10371,
+     "axle": 0,
+     "free": 0,
+     "better": null,
+     "unsettled": 29,
+     "estimated": 0,
+     "kwh": {
+      "bought": 556.3,
+      "sold": 149.3,
+      "used": 554.8,
+      "solar": 305.9
+     },
+     "steps": null
+    },
+    {
+     "month": "2026-10",
+     "whole": true,
+     "from": "2026-10-01",
+     "to": "2026-10-31",
+     "days": 31,
+     "gaps": 0,
+     "std": null,
+     "bill": 17959,
+     "standing": 1891,
+     "sold": 8746,
+     "cost": 9213,
+     "axle": 1000,
+     "free": 0,
+     "better": null,
+     "unsettled": 0,
+     "estimated": 0,
+     "kwh": {
+      "bought": 841.0,
+      "sold": 371.3,
+      "used": 595.6,
+      "solar": 258.9
+     },
+     "steps": null
+    },
+    {
+     "month": "2026-11",
+     "whole": true,
+     "from": "2026-11-01",
+     "to": "2026-11-30",
+     "days": 30,
+     "gaps": 0,
+     "std": null,
+     "bill": 17355,
+     "standing": 1830,
+     "sold": 7773,
+     "cost": 9582,
+     "axle": 0,
+     "free": 268,
+     "better": null,
+     "unsettled": 0,
+     "estimated": 0,
+     "kwh": {
+      "bought": 812.8,
+      "sold": 294.2,
+      "used": 574.5,
+      "solar": 184.7
+     },
+     "steps": null
+    },
+    {
+     "month": "2026-12",
+     "whole": false,
+     "from": "2026-12-01",
+     "to": "2026-12-23",
+     "days": 23,
+     "gaps": 0,
+     "std": null,
+     "bill": 13605,
+     "standing": 1403,
+     "sold": 5646,
+     "cost": 7959,
+     "axle": 327,
+     "free": 304,
+     "better": null,
+     "unsettled": 1,
+     "estimated": 0,
+     "kwh": {
+      "bought": 634.8,
+      "sold": 195.6,
+      "used": 438.6,
+      "solar": 98.1
+     },
+     "steps": null
+    }
+   ],
+   "seven": {
+    "from": "2026-12-17",
+    "to": "2026-12-23",
+    "days": 7,
+    "gaps": 0,
+    "std": null,
+    "bill": 4237,
+    "standing": 427,
+    "sold": 1712,
+    "cost": 2525,
+    "axle": 0,
+    "free": 0,
+    "better": null,
+    "unsettled": 1,
+    "estimated": 0,
+    "kwh": {
+     "bought": 197.0,
+     "sold": 59.0,
+     "used": 134.1,
+     "solar": 26.1
+    },
+    "steps": null
+   },
+   "sevenBefore": {
+    "from": "2026-12-10",
+    "to": "2026-12-16",
+    "days": 7,
+    "gaps": 0,
+    "std": null,
+    "bill": 4159,
+    "standing": 427,
+    "sold": 1712,
+    "cost": 2447,
+    "axle": 0,
+    "free": 0,
+    "better": null,
+    "unsettled": 0,
+    "estimated": 0,
+    "kwh": {
+     "bought": 193.9,
+     "sold": 59.0,
+     "used": 134.1,
+     "solar": 29.2
+    },
+    "steps": null
+   },
+   "sevenYearAgo": null,
+   "periods": {
+    "1m": {
+     "from": "2026-11-24",
+     "to": "2026-12-23",
+     "days": 30,
+     "gaps": 0,
+     "std": null,
+     "bill": 17656,
+     "standing": 1830,
+     "sold": 7399,
+     "cost": 10257,
+     "axle": 327,
+     "free": 304,
+     "better": null,
+     "unsettled": 1,
+     "estimated": 0,
+     "kwh": {
+      "bought": 824.5,
+      "sold": 258.5,
+      "used": 572.7,
+      "solar": 135.4
+     },
+     "steps": null
+    },
+    "3m": {
+     "from": "2026-09-24",
+     "to": "2026-12-23",
+     "days": 91,
+     "gaps": 0,
+     "std": null,
+     "bill": 52959,
+     "standing": 5551,
+     "sold": 24244,
+     "cost": 28715,
+     "axle": 1327,
+     "free": 572,
+     "better": null,
+     "unsettled": 8,
+     "estimated": 0,
+     "kwh": {
+      "bought": 2478.1,
+      "sold": 954.7,
+      "used": 1742.8,
+      "solar": 609.8
+     },
+     "steps": null
+    },
+    "all": {
+     "from": "2026-06-15",
+     "to": "2026-12-23",
+     "days": 191,
+     "gaps": 1,
+     "std": null,
+     "bill": 94284,
+     "standing": 11651,
+     "sold": 27778,
+     "cost": 66506,
+     "axle": 1327,
+     "free": 572,
+     "better": null,
+     "unsettled": 108,
+     "estimated": 0,
+     "kwh": {
+      "bought": 3963.8,
+      "sold": 1203.6,
+      "used": 3655.4,
+      "solar": 1973.6
+     },
+     "steps": null
+    }
+   },
+   "leftOut": [
+    "2026-09-15"
+   ],
+   "waiting": [
+    "2026-12-20"
+   ],
+   "standard": null,
+   "year": null,
+   "payback": null
+  },
+  "extras": [
+   {
+    "date": "2026-06-02",
+    "kind": "other",
+    "gbp": 20.0,
+    "kwh": null,
+    "counted": false,
+    "start": "2026-06-02T12:00:00+00:00",
+    "end": null,
+    "why": "not earned by the kit",
+    "label": "Referred Credit"
+   },
+   {
+    "date": "2026-06-05",
+    "kind": "grid_event",
+    "gbp": 3.1,
+    "kwh": 3.1,
+    "counted": false,
+    "start": "2026-06-05T17:00:00+00:00",
+    "end": "2026-06-05T18:00:00+00:00",
+    "why": "no record that day"
+   },
+   {
+    "date": "2026-10-14",
+    "kind": "grid_event",
+    "gbp": 4.15,
+    "kwh": 4.15,
+    "counted": true,
+    "start": "2026-10-14T16:30:00+00:00",
+    "end": "2026-10-14T18:00:00+00:00"
+   },
+   {
+    "date": "2026-10-31",
+    "kind": "top_up",
+    "gbp": 5.85,
+    "kwh": null,
+    "counted": true,
+    "start": "2026-10-01T00:00:00+00:00",
+    "end": "2026-10-31T23:59:59+00:00"
+   },
+   {
+    "date": "2026-11-08",
+    "paid": "2026-11-12",
+    "kind": "free_hour",
+    "gbp": 2.68,
+    "kwh": null,
+    "counted": true,
+    "start": null,
+    "end": null
+   },
+   {
+    "date": "2026-12-03",
+    "kind": "grid_event",
+    "gbp": 3.27,
+    "kwh": 3.27,
+    "counted": true,
+    "start": "2026-12-03T17:00:00+00:00",
+    "end": "2026-12-03T18:00:00+00:00"
+   },
+   {
+    "date": "2026-12-06",
+    "paid": "2026-12-09",
+    "kind": "free_hour",
+    "gbp": 3.04,
+    "kwh": null,
+    "counted": true,
+    "start": null,
+    "end": null
+   }
+  ],
+  "reason": "Octopus's price list could not be read, so there is no standard price to compare with.",
+  "missing": [
+   "2026-09-15"
+  ],
+  "rates": {}
+ },
+ "money_today": {
+  "ok": {
+   "date": "2026-12-24",
+   "state": "ok",
+   "std": 409,
+   "bought": 440,
+   "standing": 61,
+   "sold": 105,
+   "cost": 396,
+   "held": 140,
+   "better": 153,
+   "heldKwh": 8.6,
+   "unitP": 25.45,
+   "missing": [],
+   "event": false
+  },
+  "adding": {
+   "date": "2026-12-24",
+   "state": "adding",
+   "std": null,
+   "bought": null,
+   "standing": null,
+   "sold": null,
+   "cost": null,
+   "held": null,
+   "better": null,
+   "heldKwh": null,
+   "unitP": null,
+   "missing": [],
+   "event": false
+  },
+  "no_prices": {
+   "date": "2026-12-24",
+   "state": "no_prices",
+   "std": null,
+   "bought": 440,
+   "standing": 61,
+   "sold": 105,
+   "cost": 396,
+   "held": 140,
+   "better": null,
+   "heldKwh": 8.6,
+   "unitP": null,
+   "missing": [],
+   "event": false
+  },
+  "partial": {
+   "date": "2026-12-24",
+   "state": "partial",
+   "std": 409,
+   "bought": 440,
+   "standing": 61,
+   "sold": 105,
+   "cost": 396,
+   "held": 140,
+   "better": null,
+   "heldKwh": 8.6,
+   "unitP": 25.45,
+   "missing": [],
+   "event": false
+  },
+  "no_battery_reading": {
+   "date": "2026-12-24",
+   "state": "partial",
+   "std": 409,
+   "bought": 440,
+   "standing": 61,
+   "sold": 105,
+   "cost": 396,
+   "held": null,
+   "better": null,
+   "heldKwh": 8.6,
+   "unitP": 25.45,
+   "missing": [
+    "battery"
+   ],
+   "event": false
+  },
+  "failed": {
+   "date": "2026-12-24",
+   "state": "failed",
+   "std": null,
+   "bought": 440,
+   "standing": 61,
+   "sold": 105,
+   "cost": 396,
+   "held": 140,
+   "better": null,
+   "heldKwh": 8.6,
+   "unitP": null,
+   "missing": [],
+   "event": false
+  },
+  "grid_event": {
+   "date": "2026-12-24",
+   "state": "ok",
+   "std": 409,
+   "bought": 440,
+   "standing": 61,
+   "sold": 105,
+   "cost": 396,
+   "held": 140,
+   "better": 153,
+   "heldKwh": 8.6,
+   "unitP": 25.45,
+   "missing": [],
+   "event": true
+  }
+ },
+ "live": {
+  "timestamp": "16:46:05",
+  "battery": {
+   "soc_pct": 68.0,
+   "power_w": -2400,
+   "capacity_kwh": 20.0
+  },
+  "economics": {
+   "today": {
+    "import_rate_p": 15.6,
+    "export_rate_p": 28.2,
+    "import_cost_gbp": 4.4,
+    "export_revenue_gbp": 1.05,
+    "no_solar_cost_gbp": 3.61,
+    "net_today_gbp": -3.35,
+    "solar_benefit_gbp": 1.66,
+    "battery_change_kwh": 8.6,
+    "battery_change_gbp": 1.4,
+    "battery_change_rate_p": 16.3
+   },
+   "whole_house": {
+    "today": {
+     "electric_standing_gbp": 0.61
+    }
+   }
+  },
+  "today_summary": {
+   "pv_kwh": 2.1,
+   "import_kwh": 28.2,
+   "export_kwh": 3.7,
+   "home_kwh": 15.2,
+   "battery_charge_kwh": 21.0,
+   "battery_discharge_kwh": 9.6,
+   "partial": false
+  },
+  "octopus_sessions": {
+   "upcoming": [],
+   "windows": [],
+   "free_hour_credits": [
+    {
+     "date": "2026-12-20",
+     "state": "awaiting",
+     "start": "2026-12-20T13:00:00+00:00",
+     "end": "2026-12-20T14:00:00+00:00",
+     "hours": 1,
+     "kwh": 11.2,
+     "expected_p": 287,
+     "paid_p": 0,
+     "owed_p": 287,
+     "windows": [
+      {
+       "start": "2026-12-20T13:00:00+00:00",
+       "end": "2026-12-20T14:00:00+00:00"
+      }
+     ]
+    },
+    {
+     "date": "2026-12-06",
+     "state": "paid",
+     "start": "2026-12-06T13:00:00+00:00",
+     "end": "2026-12-06T14:00:00+00:00",
+     "hours": 1,
+     "kwh": 11.9,
+     "expected_p": 304,
+     "paid_p": 304,
+     "owed_p": 0
+    }
+   ]
+  },
+  "first_forecast": null,
+  "money_today": {
+   "date": "2026-12-24",
+   "state": "ok",
+   "std": 409,
+   "bought": 440,
+   "standing": 61,
+   "sold": 105,
+   "cost": 396,
+   "held": 140,
+   "better": 153,
+   "heldKwh": 8.6,
+   "unitP": 25.45,
+   "missing": [],
+   "event": false
+  }
+ }
+}

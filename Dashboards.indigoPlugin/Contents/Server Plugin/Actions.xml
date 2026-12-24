@@ -144,9 +144,11 @@
     </Action>
 
     <!-- POST /message/com.clives.indigoplugin.dashboards/mainsMeters/
-         No body. Live readings from every mains meter, the unmetered
+         No body: live readings from every mains meter, the unmetered
          remainder, and each meter's calibration offset against the inverter
-         (built in the background). Feeds mains.html. Bearer-authed by IWS. -->
+         (built in the background), for Check the meters on plugs.html.
+         {"brief": true}: each meter's watts alone, and why one is silent, for
+         its list (3.113.0). Bearer-authed by IWS. -->
     <Action id="mainsMeters" uiPath="hidden">
         <Name>Mains Meters</Name>
         <CallbackMethod>handleMainsMeters</CallbackMethod>
@@ -154,7 +156,7 @@
 
     <!-- Everything known about ONE meter — live reading, identity, measured
          offset, every state it publishes and its (credential-redacted)
-         configuration. Feeds meter.html, the drill-down from a Mains tile.
+         configuration. Feeds meter.html, the page of one meter.
          Bearer-authed by IWS. -->
     <Action id="mainsMeter" uiPath="hidden">
         <Name>Mains Meter Detail</Name>
@@ -353,7 +355,9 @@
     <!-- POST /message/com.clives.indigoplugin.dashboards/plugCosts/
          Body: {} -> every plug that measures its own energy, with its kWh and
          cost today, yesterday, the last 7 and 30 days at Flux's cheap rate,
-         and all of them together (3.69.0). Reads only. -->
+         and all of them together (3.69.0). {"brief": true} leaves out each
+         plug's days, for plugs.html, and {"id": N} is one plug with them, for
+         meter.html (3.113.0). Reads only. -->
     <Action id="plugCosts" uiPath="hidden">
         <Name>Plug Costs</Name>
         <CallbackMethod>handlePlugCosts</CallbackMethod>

@@ -61,11 +61,10 @@ const strip = src => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/g
     check(words(7200000) === "2 hours", "2 hours", words(7200000));
 }
 
-// ── the four pages that read on their own timer (3.109.0) ──
+// ── the two pages that read on a timer of their own (3.109.0) ──
 // Each says when its last good reading was to the frame, which shows "Live,
 // 10:57pm" or the strip. Driven with a fake clock.
-const LIMITS = { "mains.html": 90000, "meter.html": 90000, 
-                 "automation.html": 95000, "floorplan.html": 30000 };
+const LIMITS = { "automation.html": 95000, "floorplan.html": 30000 };
 for (const [page, limit] of Object.entries(LIMITS)) {
     console.log(`\n${page}`);
     const src = fs.readFileSync(path.join(PAGES, page), "utf8");
@@ -102,8 +101,6 @@ for (const [page, limit] of Object.entries(LIMITS)) {
     check(code.split("_lastGood = Date.now()").length - 1 === 1, "only setTs resets the clock");
     check(/class="topbar-status" id="freshness"><\/span>/.test(src), "the head has its quiet line for it");
     check(!/every 30s|every minute|every few seconds|not updating for/.test(code), "no wording of its own is left");
-    // A failed poll leaves evidence.
-    if (page === "mains.html" || page === "meter.html") check(/console\.error\(/.test(code), "a failed poll is logged");
 }
 
 check(/observeAll\([^\n]*setTs\(\)/.test(strip(fs.readFileSync(path.join(PAGES, "floorplan.html"), "utf8"))),
@@ -125,6 +122,31 @@ for (const name of ["plan.html", "battery.html"]) {
     await p.pass(20000);
     check(told().stale === true && told().at >= last && told().why === "unreachable", "past it the page is out of date, naming that reading and why, with no answer to drive it", JSON.stringify(told()));
     check(p.has("[data-dn-live]"), "the head has its quiet line for it");
+}
+
+// ── Plugs and a meter's own page (3.113.0) ──
+// Both ask the plugin every half minute and say so through DashUI.liveness.
+for (const [name, at, d] of [["plugs.html", {}, { ok: true, meters: [{ id: 1, name: "Lamp", watts: 5, on: true }], meteredWatts: 5, reference: null }],
+                             ["meter.html", { search: "?id=1" }, { ok: true, identity: { id: 1, name: "Lamp", enabled: true }, meter: { state: "live", watts: 5, sources: { watts: "w" } }, states: [], props: {} }]]) {
+    console.log(`\n${name}`);
+    let up = true;
+    const p = await openPage(name, { ...at, answer: what => (up && /^mainsMeter/.test(what) ? d : up ? 404 : new Error("Failed to fetch")) });
+    const told = () => (p.live.filter(l => l[1] && l[1].at).pop() || ["", { at: 0 }])[1];
+    await p.pass(100);
+    check(told().stale === false && p.clock.now() - told().at < 1000, "a good reading is said, with its time", JSON.stringify(told()));
+    await p.pass(60000);
+    const last = told().at, title = p.text("#ans-title");
+    up = false;
+    await p.pass(60000);
+    check(told().stale === false, "under the limit (90 s) it is not yet stale");
+    p.win.DashGate.reason = () => "unreachable";
+    await p.pass(60000);
+    check(told().stale === true && told().at >= last && told().why === "unreachable", "past it the page is out of date, naming that reading and why", JSON.stringify(told()));
+    check(p.text("#ans-title") === title, "with what was last read left in its place", p.text("#ans-title"));
+    up = true;
+    p.win.DashGate.reason = () => "";
+    await p.pass(60000);
+    check(told().stale === false, "a good poll clears it", JSON.stringify(told()));
 }
 
 // ── Night check and Every room (3.110.0) ──

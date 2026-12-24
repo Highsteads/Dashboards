@@ -82,7 +82,7 @@ checkIs("no panels", first({ now: "2026-12-10 11:00", sun: 0 })[0], "The battery
 {
     const h = house({ now: "2026-12-10 11:00", battery: 0 }), { E, src, now } = h, all = words(["head", "power", "coming", "money", "own", "source", "solar", "history", "doors"].map(k => E[k](src, now, 24)));
     checkEq("without a battery nothing is said of one", [["charge", "level", "dawn", "backup"].map(k => E[k](src, now)), E.planState(src, now).state, E.doors(src, now).map(d => d.key), (/.{20}[Bb]atter(?:y|ies).{20}/.exec(all) || [""])[0]],
-        [[null, null, null, null], "none", ["solar", "history", "flow", "mains"], ""]);
+        [[null, null, null, null], "none", ["solar", "history", "flow"], ""]);
     // Its device has the states of a battery all the same, at nought: the status decides, as it does on Power flow.
     const empty = house({ now: "2026-12-10 11:00", battery: 0, edit: s => { Object.assign(s.device.states, { batterySoc: 0, batteryPowerWatts: 0 }); } }), said0 = k => JSON.stringify(empty.E[k](empty.src, empty.now));
     checkEq("nor by the noughts of its device", ["head", "power", "charge", "level", "dawn", "backup", "planState", "doors", "battery"].filter(k => said0(k) !== JSON.stringify(E[k](src, now))), []);
@@ -150,7 +150,8 @@ console.log("The mains off");
     const grid = ask("power", o).marks.filter(m => m.key === "grid")[0], ahead = ask("coming", o).map(c => c.kind);
     checkIs("the grid is off, not idle", grid.word, "Off");
     check("and nothing the plan does with the mains is promised", ahead.length > 0 && !ahead.includes("plan") && ask("coming", { now: NOON }).some(c => /sells|charges/.test(c.say)) && !ask("coming", o).some(c => /sells|charges/.test(c.say)), ahead);
-    checkEq("and the door to Mains is red", ask("doors", o).filter(d => d.key === "mains").map(d => [d.say, d.tone]), [["Off", "bad"]]);
+    // Mains is part of Plugs since 3.113.0: that it is off is the page's own first sentence, and there is no second place for it.
+    checkEq("and no door leads to a page of the mains", ask("doors", o).filter(d => /mains/i.test(d.name + d.href)), []);
 }
 
 console.log("Events");
@@ -159,7 +160,9 @@ const session = (from, to, x) => s => { Object.assign(s.status.octopus_sessions,
     const five = "2026-12-10 17:30", t = at(five, "Europe/London"), sells = s => { Object.assign(s.device.states, { gridPowerWatts: -4000, batteryPowerWatts: -4500, homePowerWatts: 500, pvPowerWatts: 0 }); };
     const event = status({ vpp: { state: "active", active: true, event_str: "17:00-18:00", next_event: { start_utc: iso(t - HOUR / 2), end_utc: iso(t + HOUR / 2) } } }), on = { now: five, edit: s => { event(s); sells(s); } };
     checkIs("a grid event that is on", first(on)[0], "The battery is selling to the grid for a grid event until 6pm, then it runs the house.");
-    checkEq("has a line of its own", ask("notices", on).map(n => [n.key, n.say]), [["grid", "Grid event on now: Axle has the battery until 6pm."]]);
+    checkEq("has a line of its own", ask("notices", on).map(n => [n.key, n.say, n.href]), [["grid", "Grid event on now: Axle has the battery until 6pm.", "sessions.html"]]);
+    const soon = { now: NOON, edit: status({ vpp: { state: "announced", active: false, next_event: { start_utc: iso(t - HOUR / 2), end_utc: iso(t + HOUR / 2) } } }) };
+    checkEq("one that is coming leads to Paid on top, from here as from Home", ask("coming", soon).filter(c => /^A grid event/.test(c.say)).map(c => c.href), ["sessions.html"]);
     checkIs("and one the battery takes no part in", first({ now: five, edit: event })[0], "A grid event is on until 6pm, and the battery is running the house.");
     const down = { now: five, edit: (s, o) => { session(t - HOUR / 2, t + HOUR / 2)(s, o); s.status.decision.action = "saving_session"; sells(s); } };
     checkIs("a session that is on", first(down)[0], "The battery is selling for a Saving Session until 6pm, then it runs the house.");
@@ -379,7 +382,7 @@ for (const [name, o, say] of [
 console.log("The money");
 {
     const m = ask("money", { now: "2026-12-10 09:48" });
-    checkEq("under the figures", [m.trade, m.battery, m.small], ["Bought 12.9 kWh for £1.94, and sold nothing.", "Counts £1.51 for the 9.4 kWh more in the battery than at midnight.", "Average paid today 15p. The standing charge, 60p a day, comes on top."]);
+    checkEq("under the figures", [m.trade, m.battery, m.small], ["Bought 12.9 kWh for £1.94, and sold nothing.", "Held in the battery, worth £1.51: 9.5 kWh more than at midnight.", "Average paid today 15p. The standing charge, 60p a day, is in both."]);
     const night = x => ask("money", { now: "2026-12-10 21:30", edit: s => { Object.assign(s.status.economics.today, x); Object.assign(s.status.today_summary, x); } });
     checkEq("pence below a pound, pounds from there, a minus where using it was paid, and nothing", [{}, { import_cost_gbp: 0.42 }, { import_cost_gbp: 0.995 }, { import_cost_gbp: -0.38 }, { import_kwh: 0.02, import_cost_gbp: 0.004 }].map(x => night(x).trade),
         ["Bought 12.9 kWh for £1.94 and sold 5.6 kWh for £1.68.", "Bought 12.9 kWh for 42p and sold 5.6 kWh for £1.68.", "Bought 12.9 kWh for £1.00 and sold 5.6 kWh for £1.68.", "Bought 12.9 kWh for \u221238p and sold 5.6 kWh for £1.68.", "Bought nothing, and sold 5.6 kWh for £1.68."]);
@@ -424,12 +427,18 @@ console.log("Coming up, and the doors");
     const { src, now } = sourceOf({ now: NOON }), more = load(now, "Europe/London", {}, ["dashboards-action.js", "dashboards-icons.js", "dashboards-controls.js", "dashboards-ui.js", "energy-calc.js", "energy-words.js", "plan-view.js", "room-view.js", "home-view.js", "energy-view.js"]);
     checkEq("with all of Home's scripts as with the short list", plain(more.EnergyView.coming(src, now)), plain(up));
     checkEq("each door has one live line", h.E.doors(h.src, h.now).map(d => [d.name, d.say, d.href]), [["Battery plan", "Lasts until sunrise, with 72% left", "plan.html"], ["Battery health", "As good as new, 18.0°", "battery.html"], ["Solar", "About 4.8 kWh tomorrow", "solar.html"],
-        ["Energy history", "Yesterday 20 kWh bought, 5.0 sold", "energy-history.html"], ["Power flow", "The house used most around 6am", "flow.html"], ["Mains", "240 V, normal", "mains.html"]]);
-    const volts = v => ask("doors", { now: NOON, edit: status({ grid_quality: { voltage_v: v } }) }).find(d => d.key === "mains");
-    checkEq("the mains by its limits: amber up to 3 V over, then red", [240, 251, 254, 256, 257, 215].map(v => volts(v).tone), ["", "later", "later", "later", "bad", "bad"]);
+        ["Energy history", "Yesterday 20 kWh bought, 5.0 sold", "energy-history.html"], ["Power flow", "The house used most around 6am", "flow.html"]]);
+    const health = more => { const d = ask("doors", { now: NOON, edit: s => { for (const k in more) s.status[k] = { ...s.status[k], ...more[k] }; } }).find(x => x.key === "battery"); return [d.say, d.tone]; }, near = { grid_quality: { voltage_v: 250.7 } };
+    checkEq("mains close to its limit, or a little over it, is said on the door to Battery health when that has nothing worse (compare 2)", [health(near), health({ grid_quality: { voltage_v: 253.4 } }), health({ grid_quality: { voltage_v: 249.9 } }), health({ ...near, battery: { soh_pct: 68 } }), health({ grid_quality: { voltage_v: 258 } }), health({ ...near, power_cut: { ongoing: true } })[1]], [
+        ["The mains is at 250.7\u00a0V, close to the 253\u00a0V limit", "later"], ["The mains is at 253.4\u00a0V, a little over the 253\u00a0V limit", "later"], ["As good as new, 18.0°", ""],
+        ["The battery holds 68% of what it did when it was new", "later"], ["The mains is at 258 V, well over the 253 V limit, so selling may stop", "bad"], "bad"]);
     const octopus = (oct, stale) => (ask("doors", { now: NOON, edit: s => { s.status.octopus_sessions = oct; if (stale) { s.statusAtMs -= HOUR; s.statusErr = { status: 502 }; } } }).find(d => d.key === "sessions") || null);
-    checkEq("Octopus sessions: hours left to book at two tokens each, points, money still owed, nothing booked, nothing ever", [{ token_balance: 7 }, { token_balance: 2 }, { token_balance: 1, points_balance: 12450 }, { points_balance: 800, free_hour_credits: [{ state: "late", owed_p: 184 }, { state: "waiting", owed_p: 90 }, { state: "short", owed_p: 16 }] }, { history: [{ id: 1 }] }, {}, null].map(o => octopus(o) && [octopus(o).say, octopus(o).tone]),
+    checkEq("Paid on top: hours left to book at two tokens each, points, money still owed, nothing booked, nothing ever", [{ token_balance: 7 }, { token_balance: 2 }, { token_balance: 1, points_balance: 12450 }, { points_balance: 800, free_hour_credits: [{ state: "late", owed_p: 184 }, { state: "waiting", owed_p: 90 }, { state: "short", owed_p: 16 }] }, { history: [{ id: 1 }] }, {}, null].map(o => octopus(o) && [octopus(o).say, octopus(o).tone]),
         [["3 free hours left to book", ""], ["1 free hour left to book", ""], ["12,450 OctoPoints", ""], ["£2.00 still owed", "later"], ["Nothing is booked", ""], null, null]);
+    const axle = (vpp, oct = null) => (ask("doors", { now: NOON, edit: s => { s.status.octopus_sessions = oct; s.status.vpp = vpp; } }).find(d => d.key === "sessions") || {});
+    checkEq("a house with Axle and nothing from Octopus has the door too", [axle({ earnings: { available_gbp: 20 } }), axle({ earnings: { available_gbp: null, events_pending: 1 } }), axle({ earnings: { available_gbp: null, lifetime_gbp: 0 } }), axle({ earnings: { available_gbp: null, events_pending: 0 } })].map(d => [d.name, d.say, d.href]),
+        [["Paid on top", "£20.00 at Axle", "sessions.html"], ["Paid on top", "Grid events, and what they paid", "sessions.html"], ["Paid on top", "Grid events, and what they paid", "sessions.html"], [undefined, undefined, undefined]]);
+    checkIs("Octopus has the first word", axle({ earnings: { available_gbp: 20 } }, { token_balance: 7 }).say, "3 free hours left to book");
     checkIs("what is owed is not told from an old status", octopus({ points_balance: 800, free_hour_credits: [{ state: "late", owed_p: 184 }] }, true).say, "800 OctoPoints");
     const plug = (id, name, w, x = {}) => ({ id, name, enabled: true, errorState: "", class: "indigo.RelayDevice", deviceTypeId: "plug", onState: true, lastChanged: "2026-12-10 12:30:00", states: { onOffState: true, curEnergyLevel: w }, ...x });
     const door = (...list) => (ask("doors", { now: NOON, edit: s => { s.devices.push(...list); } }).find(d => d.key === "plugs") || {}).say;

@@ -81,6 +81,13 @@ console.log("Every page, Every room, This screen");
     checkEq("the other two are without it", [shown(await open("menu.html", { cameras: CAMERAS, extra: RTC }), "rooms-view"), shown(await open("menu.html", { hash: "#screen", cameras: CAMERAS, extra: RTC }), "rooms-view")], [false, false]);
 }
 
+{
+    // "Open this device on" was set to a page that has moved since (3.113.0).
+    const set = async kept => { const p = await open("menu.html", { hash: "#screen", store: { dashboards_home: kept } }), sel = p.el("home-choice");
+        return [sel.value, /shows ([^.]*)\./.exec(p.el("home-note").textContent)[1], p.store.dashboards_home]; };
+    checkEq("the choice has the name of the page that opens, and is kept as it was", [await set("cost.html"), await set("savings.html"), await set("mains.html"), await set("presence.html"), await set("cameras.html")],
+            [["money.html", "Money", "cost.html"], ["money.html", "Money", "savings.html"], ["plugs.html", "Plugs", "mains.html"], ["timeline.html", "History", "presence.html"], ["cameras.html", "Cameras", "cameras.html"]]);
+}
 for (const f of ["menu.html", "alerts.html", "settings.html"]) {
     const css = read(f).match(/<style>[\s\S]*?<\/style>/)[0].replace(/\s+/g, "");
     check(f + ": a list has a height of its own, 44 px for a finger (Safari takes no min-height on one)", /select\{height:36px[;}]/.test(css) && /@media\(max-width:699px\),\(pointer:coarse\)\{(?:[^{}]*\{[^{}]*\})*?[^{}]*select\{height:44px[;}]/.test(css));
@@ -277,10 +284,11 @@ const LOG = { ok: true, feed: { generatedLocal: "2026-12-01 17:31:00", errors: 1
             ["This browser still holds 2 rules from before the plugin kept them, which no longer fire. They could not be read, so there is nothing to move.", true]);
 }
 
-console.log("\nPlugs and Savings while the plugin is away");
-for (const f of ["plugs.html", "savings.html"]) {
+// Plugs, too: test_plugs_page.mjs, which runs it whole.
+console.log("\nMoney while the plugin is away");
+for (const f of ["money.html"]) {
     const p = await open(f);
-    checkEq(f + ": says there was nothing, so it is asked again soon", await p.polls[0](), false);
+    checkEq(f + ": says there was nothing, so it is asked again soon", await p.polls[1](), false);
 }
 
 console.log("\nWi-Fi");
@@ -481,7 +489,7 @@ const closes = p => { let asks = false; for (const f of p.win.listeners.beforeun
     check("and nothing is there to lose", await tap(p, "index.html") && !p.asked.length && !closes(p));
     p.answers.getDashboardsConfig = FORM();
     await p.el("reload-btn").click(); await settle();
-    checkEq("Reload brings the form", p.all("main > .card").length, 12);
+    checkEq("Reload brings the form", p.all("main > .card").length, 13);
 }
 {
     // the save: what it sends, how it looks on its way, what it says

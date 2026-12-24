@@ -132,31 +132,7 @@ console.log("\nhub energy diagram: still when Sigen is not live");
     check("Home's battery card says it is not live", stale.stale && /^Not live: .*disabled/.test(stale.line), stale.line);
 }
 
-console.log("\nmeter: the 24-hour chart survives the next poll");
-{
-    const src = read("meter.html");
-    const els = {};
-    const box = {
-        console, JSON, Promise, String,
-        DEV_ID: 5,
-        document: { getElementById: id => els[id] || null },
-        esc: s => String(s),
-        sparkline: res => `<svg data-n="${res.points.length}"></svg>`,
-        heardFrom: () => ({ heard: true, silent: [[1, 2]], opens: true }),
-        post: async () => ({ points: [1, 2, 3] }),
-    };
-    vm.createContext(box);
-    const histDecl = src.match(/const _hist = \{[^}]*\};/);
-    check("the drawn chart is kept in one place", !!histDecl);
-    vm.runInContext((histDecl ? histDecl[0] : "") + "\n" + extractFn(src, "renderHistory") + "\n" + extractFn(src, "drawHistory")
-        + "\nglobalThis.__M = { renderHistory, drawHistory };", box);
-    els["hist-watts"] = { innerHTML: "" }; els["hist-volts"] = { innerHTML: "" }; els["hist-note"] = { textContent: "" };
-    await box.__M.drawHistory({ meter: { sources: { watts: "power", volts: "voltage" } } });
-    const again = box.__M.renderHistory(5, {});
-    check("a later paint still carries the chart", /<svg data-n="3"><\/svg>/.test(again));
-    check("and the pill no longer says loading", !/loading/.test(again) && /from the house's records/.test(again));
-    check("and the note still says what a gap in it means", /recorded\.<span id="hist-more"> A gap means/.test(again));
-}
+// That a meter's drawn day survives the next poll is in test_meter_page.mjs since 3.113.0.
 
 console.log("\nSystem Health: a crashed plugin reaches the headline");
 {

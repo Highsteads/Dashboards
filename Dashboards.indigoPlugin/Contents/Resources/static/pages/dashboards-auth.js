@@ -49,7 +49,7 @@
         // When it is absent, go back to the hub and return true, so the page
         // skips its boot. Until 3.48.2 this drew a card saying the plugin was
         // missing; almost nobody running Indigo has a Sigenergy system, so the
-        // Energy and Cost pages are now left out as quietly as their menu
+        // Energy and Money pages are now left out as quietly as their menu
         // tiles, and a bookmark to one simply opens the hub. pageLabel is kept
         // so the callers need not change.
         if (_dashSigenOn()) return false;

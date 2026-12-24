@@ -152,16 +152,16 @@ for (const zone of ["America/New_York", "Australia/Perth", "Europe/London"]) {
     process.env.TZ = zone;
     const t = s => "F-198 " + zone + ": " + s;
     const w = world(LONDON, ["energy-calc.js", "dashboards-ui.js", "energy-feed.js", "sigen-flow-bridge.js",
-                             "levoit-view.js", "dashboards-controls.js", "savings-view.js"]);
+                             "levoit-view.js", "dashboards-controls.js"]);
     const ui = w.DashUI, hd = ui.houseDate || (() => new Date(NaN));
     check(t("houseDate reads the house's hour and day"),
           hd(at17).getHours() === 17 && hd(at17).getDate() === 21 && hd(Date.UTC(2026, 11, 21, 23, 59)).getDate() === 21);
     check(t("houseDate in summer is British Summer Time"), hd(Date.UTC(2026, 6, 1, 11, 0)).getHours() === 12);
     check(t("houseDate of nothing is no date"), isNaN(hd(NaN)));
     const asAt = (ms, now) => { const D = vm.runInContext("Date", w), was = D.now; D.now = () => now; try { return ui.asAt(ms); } finally { D.now = was; } };
-    check(t("when figures were worked out is said by the house's clock"), asAt(at17, at17 + 3600000) === "5pm" || asAt(at17, at17 + 3600000) === "5:00pm");
+    check(t("when figures were worked out is said by the house's clock"), asAt(at17, at17 + 3600000) === "5pm" && asAt(at17 + 38 * 60000, at17 + 3600000) === "5:38pm");
     check(t("with the day when it is not today, and the year when it is another"),
-          /^Mon,? 21 Dec 5:00pm$/.test(asAt(at17, now22)) && /^Mon,? 21 Dec 2026 5:00pm$/.test(asAt(at17, Date.UTC(2027, 0, 4, 12, 0))));
+          /^Mon,? 21 Dec 5pm$/.test(asAt(at17, now22)) && /^Mon,? 21 Dec 2026 5pm$/.test(asAt(at17, Date.UTC(2027, 0, 4, 12, 0))));
     const row = w.DashCalc.sessionHistoryRows([{ start: "2026-12-21T17:00:00+00:00", end: "2026-12-21T18:00:00+00:00",
         direction: "TURN_UP", results: "SUCCESS", results_set_at: "2026-12-22T23:30:00+00:00" }], now22)[0];
     check(t("session history gives the house's hours"), /21/.test(row.when) && /17:00.*18:00|05:00.*06:00 pm/i.test(row.when));
@@ -187,9 +187,9 @@ for (const zone of ["America/New_York", "Australia/Perth", "Europe/London"]) {
     const heat = world(LONDON, ["dashboards-ui.js", "dashboards-action.js", "dashboards-controls.js", "home-view.js", "heating-view.js"]);
     const boost = heat.HeatingView.answer({ list: [], now: at17 - 1800000, status: { boost: { endsMs: at17, leftMs: 1800000 } }, rooms: [] }).title;
     check(t("a heating boost ends at the house's time"), boost === "Boost is on until 5pm.", boost);
-    const met = world(LONDON);
-    vm.runInContext(read("energy-words.js") + fn(read("meter.html"), "hhmm"), met);
-    check(t("a meter chart's end is the house's time"), met.hhmm(at17 / 1000, false) === "5pm" && met.hhmm(at17 / 1000, true) === "Mon 5pm");
+    const met = world(LONDON, ["dashboards-ui.js", "dashboards-action.js", "dashboards-controls.js", "energy-words.js", "whatson-view.js", "plugs-view.js", "meter-view.js"]);
+    const lastAt = at => met.MeterView.wattsWords({ low: 5, high: 5, lastAt: at }, 1);
+    check(t("a meter's last reading is at the house's time"), lastAt(at17 - 86400000) === "5 W all through. Its last reading was at 5pm yesterday.", lastAt(at17 - 86400000));
     const hub = world(LONDON, ["energy-calc.js", "dashboards-ui.js", "plan-view.js"]);
     vm.runInContext(read("home-view.js"), hub);
     // Booked for 3pm to 4pm today and 11pm to midnight, read at 9am in the house.
@@ -221,8 +221,8 @@ for (const zone of ["America/New_York", "Australia/Perth", "Europe/London"]) {
 process.env.TZ = HOME_TZ || "Europe/London";
 // Every place that reads a moment out as words, in one list.
 {
-    const want = { "alerts.html": 2, "system-health.html": 1, "meter.html": 3, "timeline.html": 1,
-                   "cost.html": 1, "index.html": 3, "savings-view.js": 1, "heating-history.js": 1 };
+    const want = { "alerts.html": 2, "system-health.html": 1, "timeline.html": 1,
+                   "index.html": 3, "heating-history.js": 1 };
     const short = Object.keys(want).filter(f => ((read(f) + (f === "index.html" ? read("home-view.js") : "")).match(/houseDate\(/g) || []).length < want[f]);
     check("F-198 every listed page reads moments on the house's clock " + short.join(" "), !short.length);
     check("F-198 the Timeline measures from the house's midnight",
@@ -233,16 +233,15 @@ process.env.TZ = HOME_TZ || "Europe/London";
 {
     process.env.TZ = "Europe/London";
     const jan = Date.UTC(2027, 0, 2, 12, 0), dec = Date.UTC(2026, 11, 22, 12, 0);
-    const w = world(LONDON, ["dashboards-ui.js", "energy-calc.js", "savings-view.js", "recordings-view.js", "flow-popups.js"]);
+    const w = world(LONDON, ["dashboards-ui.js", "energy-calc.js", "energy-words.js", "plan-view.js", "home-view.js", "energy-view.js", "money-view.js", "recordings-view.js", "flow-popups.js"]);
     const tail = w.DashUI.yearTail || (() => undefined);
     check("F-199 no year for this year", tail(2027, jan) === "" && tail("2026", dec) === "");
     check("F-199 a year for another", tail("2026", jan) === " 2026");
     check("F-199 the year turns at the house's midnight",
           world(LONDON).DashUI.yearTail && world({ serverTz: "Australia/Perth" }).DashUI.yearTail(2026, Date.UTC(2026, 11, 31, 20, 0)) === " 2026");
-    const words = w.SavingsView._t.dateWords;
-    check("F-199 Savings carries last year", words("2026-03-27", false, jan) === "27 March 2026");
-    check("F-199 and not this one", words("2026-03-27", false, dec) === "27 March" && words("2027-01-01", false, jan) === "1 January");
-    check("F-199 a year asked for is not said twice", words("2026-03-27", true, jan) === "27 March 2026");
+    const words = w.MoneyView.tools.day;
+    check("F-199 Money and The whole bill carry last year", words("2026-03-27", jan) === "27 March 2026");
+    check("F-199 and not this one", words("2026-03-27", dec) === "27 March" && words("2027-01-01", jan) === "1 January");
     const C = w.DashCalc;
     const row = C.sessionHistoryRows([{ start: "2026-12-21T17:00:00+00:00", end: "2026-12-21T18:00:00+00:00",
         direction: "TURN_UP", results: "SUCCESS", results_set_at: "2026-12-22T10:00:00+00:00" }], jan)[0];
@@ -278,22 +277,16 @@ process.env.TZ = HOME_TZ || "Europe/London";
     later.DashUI.yearTail = y => (Number(y) === 2027 ? "" : " " + y);
     vm.runInContext("var pad=n=>String(n).padStart(2,'0'); var esc=DashUI.esc; var CARRY_OLD_DAYS=7;"
         + "function has(v){return v!=null&&v!==''} function num(v,p){return Number(v).toFixed(p)}"
-        + fn(read("cost.html"), "fmtDate") + fn(read("plugs.html"), "dayWords") + fn(read("meter.html"), "usedLabel")
-        + fn(read("meter.html"), "totalLabel") + fn(read("mains.html"), "todayWords")
         + "function houseToday(){return new Date(2027,0,2,12)}" + fn(read("timeline.html"), "dayLabel")
         + fn(read("timeline.html"), "carriedSince") + ["clockWords", "timeWords"].map(n => fn(read("timeline-views.js"), n)).join("")
         + fn(read("timeline-views.js"), "presenceAge").replace("PRESENCE_OLD_S", "0"), later);
-    check("F-199 Cost", /2026/.test(later.fmtDate("2026-12-20")) && !/2027/.test(later.fmtDate("2027-01-01")));
-    check("F-199 Plugs", /2026/.test(later.dayWords("2026-12-20")));
-    check("F-199 a meter's day", /20 December 2026$/.test(later.usedLabel({ todayOf: "2026-12-20" })));
-    check("F-199 a meter's month", later.totalLabel({ totalMonthOf: "2026-11-30" }, "month") === "Used in November 2026");
-    check("F-199 Mains", / 2026$/.test(later.todayWords({ todayKwh: 1, todayOf: "2026-03-03" })));
+    // Plugs and a meter's own page have theirs in test_plugs_view.mjs and test_meter_page.mjs, on New Year's Day.
     check("F-199 the Timeline's day", /2026/.test(later.dayLabel(new Date(2026, 11, 20, 12))));
     check("F-199 the Timeline's on since",
           /2026/.test(later.carriedSince({ onSince: Date.UTC(2026, 11, 1) / 1000 }, [0, 10], Date.UTC(2027, 0, 2) / 1000).words));
     check("F-199 presence last built", /2026/.test(later.presenceAge({ ageSeconds: 99999, generatedLocal: "2026-12-20 10:00" }).words));
     check("F-199 the rest of the pages ask",
-          ["system-health.html", "timeline-views.js", "savings-view.js"].every(f => /yearTail\(/.test(read(f))));
+          ["system-health.html", "timeline-views.js"].every(f => /yearTail\(/.test(read(f))));
     process.env.TZ = HOME_TZ || "Europe/London";
 }
 
@@ -382,21 +375,6 @@ process.env.TZ = HOME_TZ || "Europe/London";
           read("timeline.html").includes("replayDay(selDate) + asAtWords("));
 }
 
-// Cost's month, when the plugin names none, is the house's.
-{
-    process.env.TZ = "America/New_York";
-    const w = world(LONDON);
-    const real = w.DashUI.houseDate;
-    w.DashUI.houseDate = () => new Date(2031, 4, 1, 0, 30);
-    const said = {};
-    Object.assign(w, { setText: (id, v) => { said[id] = v; }, setTile() {}, setBar() {}, gbp: String,
-                       serverMonthKey: () => null, MIN_PROJECTION_DAYS: 5, renderChart30() {}, renderChartCum() {}, renderMix() {} });
-    vm.runInContext(fn(read("cost.html"), "renderMonth"), w);
-    w.renderMonth({});
-    check("Cost's spare month is the house's", /^May 2031:/.test(said["month-sub"] || ""));
-    w.DashUI.houseDate = real;
-    process.env.TZ = HOME_TZ || "Europe/London";
-}
 // A key the house does not know is a refusal, on every page, not a house that is away.
 {
     const w = world(LONDON, ["energy-calc.js", "dashboards-ui.js", "timeline-views.js"]);
@@ -421,15 +399,4 @@ process.env.TZ = HOME_TZ || "Europe/London";
     check("a stale night's short date has its year", / 2026$/.test((bits[".n-dlabel"] || {}).textContent || ""));
     check("and its long date", / 2026$/.test((bits[".n-dsub"] || {}).textContent || ""));
 }
-// Savings says the year its prices were read, when it is not this one.
-{
-    process.env.TZ = "Europe/London";
-    const w = world(LONDON, ["dashboards-ui.js", "savings-view.js"]);
-    w.DashUI.yearTail = y => (Number(y) === 2027 ? "" : " " + y);
-    const html = w.SavingsView._t.notesCard({ first: "2026-03-27", last: "2026-11-20",
-        rates: { fetched: Date.UTC(2026, 11, 20, 12) / 1000, products: {} } }, {});
-    check("the day the prices were read carries its year", /read 20 December 2026\./.test(html));
-    process.env.TZ = HOME_TZ || "Europe/London";
-}
-
 done();

@@ -1419,7 +1419,7 @@
     var tag = r.tag || 'li', name = esc(r.name);
     return '<' + tag + ' class="' + cls + '"' + (r.key && !r.tag ? ' data-dsh-act-key="' + esc(r.key) + '"' : '') + '>' +
       '<span class="d-ico">' + icon(r.icon) + '</span>' +
-      '<span class="d-txt"><span class="d-b">' + name + '</span>' +
+      '<span class="d-txt">' + (r.href ? '<a class="d-b d-name" href="' + esc(r.href) + '">' + name + '</a>' : '<span class="d-b">' + name + '</span>') +
         (r.words || r.low ? '<span class="d-s d-state' + (r.waiting ? ' d-wait-word' : r.bad ? ' d-bad' : r.lively ? '' : ' d-dim') + '">' + esc(r.words) +
           (r.low ? (r.words ? '. ' : '') + '<span class="d-bad">' + esc(r.low) + '</span>' : '') + '</span>' : '') +
         (r.also ? '<span class="d-s d-dim">' + esc(r.also) + '</span>' : '') +
@@ -1477,6 +1477,7 @@
      not answer is just that. name: a freezer's plug is never off with its
      machine, whether or not somebody has said that it must stay on. */
   function withMachine(q, must, name) { return !!q && !q.fault && q.why === 'not answering' && !must && !keepsCold(name); }
+  function machineWords(q, now) { return 'Off' + (q.sinceMs ? ' since ' + sinceWords(q.sinceMs, now) : '') + '. Normal when the machine is off.'; }
   /* A washing machine, a fridge: the plug it is on (monitorId), Appliance
      Monitor's own device for it (cycleId), or both. A fridge's device is in
      error for the whole of a meter fault, and "Cannot read the meter" is then
@@ -1505,7 +1506,7 @@
      some watts. Measured on one over the 30 days to 4 September 2026, 15,106
      readings: 10 to 17 W on standby, 40 W and more when on. */
   var TV_ON_W = 20;
-  function standby(d) { var w = isTv(d.name) ? watts(d) : null; return w != null && w < TV_ON_W && state(d.onState) === true; }
+  function standby(d) { return isTv(d.name) && watts(d) != null && !runs(d, TV_ON_W) && state(d.onState) === true; }
   /* Which of the things in a room's TV list are at work, and not only switched
      on. A speaker draws much the same whether it plays or not, so while every
      TV that is measured is off or on standby, one that draws little is not
@@ -1537,9 +1538,9 @@
   function quietRow(d, o, q) {
     var fault = q.fault && !(o.byDesign && q.why === 'not answering'), later = fault && q.later && !o.grave;
     var words = !o.byDesign || q.why !== 'not answering' ? q.words
-      : 'Off' + (q.sinceMs ? ' since ' + sinceWords(q.sinceMs, at(o)) : '') + '. Normal when the machine is off.';
+      : machineWords(q, at(o));
     return rowHtml({ name: nameOf(d, o), words: words, also: o.also, icon: fault ? 'warn' : iconFor(d, o),
-                     fault: fault && !later, later: later, info: o.info && d ? d.id : 0, tag: o.tag, key: keyFor(d, o) });
+                     fault: fault && !later, later: later, info: o.info && d ? d.id : 0, href: o.href, tag: o.tag, key: keyFor(d, o) });
   }
   function keyFor(d, o) { return (o && o.key) || (d ? 'device:' + d.id : ''); }
 
@@ -1558,6 +1559,12 @@
     n = parseFloat(d && d.sensorValue != null ? d.sensorValue : s.sensorValue);
     return isFinite(n) && /\dW$/.test(String(s['sensorValue.ui'] || '').replace(/\s+/g, '')) ? n : null;
   }
+  /* The watts from which a thing counts as running, where Settings has them
+     (config.js runsAbove, 3.113.0), else 0. A boiler at rest draws six. */
+  function runsAbove(d) { var set = (root.INDIGO_CONFIG || {}).runsAbove; return (d && set && Number(set[d.id])) || 0; }
+  /* Is it at work, by what it draws? By its own figure, else by `usual`, the
+     asking page's. Words only: nothing in the house acts on it. */
+  function runs(d, usual) { var w = watts(d); return w != null && Math.abs(w) >= (runsAbove(d) || usual); }
   function wattWords(w) {
     if (w <= -1) return '\u2212' + wattWords(-w);              // a plug that feeds power in: a panel on a balcony
     var n = Math.round(w);
@@ -1652,14 +1659,16 @@
     var k = keptFor(d), on = k ? k.on : state(d.onState), pct = dims(d) ? (k && k.level != null ? k.level : levelOf(d)) : NaN;
     var w = watts(d), fire = fireWords(d) || {};
     // o.noWatts: the fire's figure is its plug's, and that has a row of its own beside it.
+    // On, and below the figure that Settings has for it: "On, not running, 6 W".
+    var rests = on && runsAbove(d) > 0 && w != null && !runs(d) && !standby(d);
     var words = o.say != null ? o.say : fire.words ? (o.noWatts ? fire.words.replace(/, using .*$/, '') : fire.words)
       : on === null ? (w == null || switches(d) ? 'No reading' : 'Using ' + wattWords(w)) : !on ? 'Off'
-      : (pct > 0 ? 'On at ' + pct + '%' : standby(d) ? 'On standby' : 'On') + (w == null ? '' : ', using ' + wattWords(w));
+      : (pct > 0 ? 'On at ' + pct + '%' : standby(d) ? 'On standby' : rests ? 'On, not running' : 'On') + (w == null ? '' : rests ? (w > 0 ? ', ' + wattWords(w) : '') : ', using ' + wattWords(w));
     // o.since: { on, at: '9:23pm' }, where the page knows since when it stands so. Not once a press has changed that.
     var since = o.since && o.say == null && !fire.waiting && !fire.bad && o.since.on === on ? ' since ' + o.since.at : '';
     if (!on) words += since;
     return { d: d, on: on === true, name: nameOf(d, o), words: words, waiting: o.say == null && fire.waiting, bad: o.say == null && fire.bad,
-             also: o.also || (since && on ? 'On' + since + '.' : ''), end: o.end, icon: iconFor(d, o), info: o.info ? d.id : 0, key: keyFor(d, o), tag: o.tag,
+             also: o.also || (since && on ? 'On' + since + '.' : ''), end: o.end, icon: iconFor(d, o), info: o.info ? d.id : 0, href: o.href, key: keyFor(d, o), tag: o.tag,
              tail: lockedOn(d) ? endHtml('Stays on') : switches(d) ? switchHtml(d, nameOf(d, o), on, o.say == null && fire.waiting) : '' };
   }
   /* A light, a plug, a fan, a TV. One with no switch to offer is drawn as what
@@ -2092,9 +2101,10 @@
     reading: reading,
     seen: seen,
     quiet: quiet,
-    withMachine: withMachine,
+    withMachine: withMachine, machineWords: machineWords,
     appliance: appliance,
     keepsCold: keepsCold,
+    runs: runs, runsAbove: runsAbove,
     makesSound: makesSound, isTv: isTv, playing: playing, fireHeats: fireHeats, isFire: function (name) { return A_FIRE.test(name || ''); }, outdoor: outdoor,
     gauge: gauge,
     forFigures: forFigures,

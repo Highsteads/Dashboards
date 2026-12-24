@@ -35,7 +35,7 @@ give it directly, such as the server's own health, the history of a sensor or th
 it asks the plugin, which works the answer out on the Indigo Mac and hands it back.
 
 Home and the pages under Energy and Money read the battery and the sun from my SigenEnergyManager plugin, and
-they do it through this one, so they work away from home as well. From 3.112.0 a page under Energy, and Octopus sessions, says which figures it needs and
+they do it through this one, so they work away from home as well. From 3.112.0 a page under Energy, and Paid on top, says which figures it needs and
 which it has already, and the reply is only what has changed since. Before that the whole of what SigenEnergyManager
 knows came every five seconds. In a minute of Energy that was about 340 KB, and it is now about 8 KB, which is felt
 on a phone away from home. How often each thing is asked for:
@@ -46,7 +46,7 @@ on a phone away from home. How often each thing is asked for:
 | The battery plan | Every minute on Battery plan, every 5 minutes elsewhere |
 | The half hours and the sun by the hour | Every 5 minutes |
 | The days | Every half hour on Energy history |
-| The Octopus sessions | Every minute on their own page |
+| The Octopus sessions | Every minute on Paid on top |
 
 A page that is out of sight asks for nothing. The Mac gets the figures from SigenEnergyManager once for all the pages
 that are open.

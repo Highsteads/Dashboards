@@ -300,8 +300,14 @@ header.topbar {
     body:has(> .dash-nav) { min-height: 0; padding: 0; background: none; }
     body:has(> .dash-nav) > :is(main, .main, .container), body:has(> .dash-nav) > :is(main, .main, .container):last-of-type { max-width: none; margin: 0; padding: 0; }
     .d-card, .d-tile, .d-rad { break-inside: avoid; }
+    /* A list longer than half a sheet goes on over the edge, between two rows: kept whole, it left the first sheet with nothing but the headline. */
+    .d-card:has(:is(tbody, .d-list) > :nth-child(9)) { break-inside: auto; }
+    .d-page tr, .d-page .d-row { break-inside: avoid; }
+    .d-page thead:has(button) { display: table-row-group; }     /* Chrome repeats buttons at the head of the next sheet without their words */
+    :where(.d-page) section { display: block; }
+    .d-page section > header { margin-bottom: 8px; }
     h1, h2 { break-after: avoid; }
-    .d-choice button[aria-pressed="true"] { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .d-choice button[aria-pressed="true"], [aria-sort] > button { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 /* Home's picture is whole on the first screen in every window. It is no
