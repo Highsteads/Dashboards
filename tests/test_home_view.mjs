@@ -338,7 +338,7 @@ eq([m.line, m.paidLabel], ["£3.23 after what was sold. The grid alone would hav
 {
     const words = o => { const x = H.money(econ({ import_cost_gbp: 1, ...o }), NOW); return [x.paidLabel, x.line.split(". ")[0]]; };
     eq([words({ export_revenue_gbp: 0 }), words({ export_revenue_gbp: 0.004 }), words({ export_revenue_gbp: 0.01 })],
-       [["Paid", "Paid £1.00"], ["Paid", "Paid £1.00"], ["After sales", "£0.99 after what was sold"]], "nothing sold, or not a penny's worth: it is what was paid");
+       [["Paid", "Paid £1.00"], ["Paid", "Paid £1.00"], ["After sales", "99p after what was sold"]], "nothing sold, or not a penny's worth: it is what was paid");
     eq(words({ export_revenue_gbp: 3 })[0], "Earned", "and once the sale is the larger the bar has its word too");
 }
 eq(m.why, "Counts £1.64 more in the battery.", "the headline differs from the bars: say why, in one line of the card");
@@ -358,11 +358,11 @@ const heldWords = gbp => H.money(status({ economics: { today: { solar_benefit_gb
 eq([heldWords(0.78), heldWords(0.996), heldWords(1.2)], ["The battery holds 78p more.", "The battery holds £1.00 more.", "The battery holds £1.20 more."], "under a pound it is pence");
 check(Math.abs(sumOf(m) - m.value) < 0.015, "and that adds up too");
 eq(H.money(econ({ battery_change_gbp: 0, battery_change_kwh: 0, solar_benefit_gbp: 1.41 }), NOW).held, "", "a battery that is level adds nothing");
-eq(H.money(econ({ export_revenue_gbp: 6 }), NOW).line, "£0.93 earned, where the grid alone would have cost £4.64.", "a day that has earned");
-eq([H.money(econ({ import_cost_gbp: 5.067, export_revenue_gbp: 5.07 }), NOW)].map(x => [x.paidLabel, x.line]), [["After sales", "£0.00 after what was sold. The grid alone would have cost £4.64."]], "a third of a penny is not earned");
+eq(H.money(econ({ export_revenue_gbp: 6 }), NOW).line, "93p earned, where the grid alone would have cost £4.64.", "a day that has earned");
+eq([H.money(econ({ import_cost_gbp: 5.067, export_revenue_gbp: 5.07 }), NOW)].map(x => [x.paidLabel, x.line]), [["After sales", "0p after what was sold. The grid alone would have cost £4.64."]], "a third of a penny is not earned");
 m = H.money(econ({ solar_benefit_gbp: null, battery_change_gbp: null, battery_change_kwh: null }), NOW);
 eq([m.figure, m.value, m.why], ["—", null, "The change in the battery since midnight is not known, so there is no figure for the saving."], "not known yet");
-eq(H.money(econ({ solar_benefit_gbp: null, battery_change_gbp: undefined }), NOW).why, "Today's saving is not known yet.", "not known, no reason given");
+eq(H.money(econ({ solar_benefit_gbp: null, battery_change_gbp: undefined }), NOW).why, "Today\u2019s saving is not known yet.", "not known, no reason given");
 eq(H.money(econ({ solar_benefit_gbp: 0 }), NOW).good, false, "nought is not green");
 eq(H.money(econ({ solar_benefit_gbp: -0.001 }), NOW).title, "Better off today", "minus nought is not behind");
 eq(H.money(null, NOW).figure, "—", "no status");
@@ -381,7 +381,8 @@ eq([p.live, p.note, p.house.w, p.battery.word, p.grid.word, p.solar.w, p.today.t
        ["Running the house", "Running the house", "Running the house"], "nothing sold: it runs the house");
     eq(batt({ gridPowerWatts: -7900, batteryPowerWatts: -9350, homePowerWatts: 1450 }), "Running the house and selling", "the evening sale does both");
     eq(batt({ gridPowerWatts: -7900, batteryPowerWatts: -7000, homePowerWatts: 1000, pvPowerWatts: 1900 }), "Selling", "with the sun running the house it only sells");
-    eq(batt({ gridPowerWatts: -300, batteryPowerWatts: -100, homePowerWatts: 1000, pvPowerWatts: 1200 }), "Selling", "a little beside the sun's own");
+    eq(batt({ gridPowerWatts: -300, batteryPowerWatts: -100, homePowerWatts: 1000, pvPowerWatts: 1200 }), "Giving", "a little beside the sun's own is named neither for the house nor as a sale");
+    eq([199, 200].map(w => batt({ gridPowerWatts: -w, batteryPowerWatts: -800 - w })), ["Running the house", "Running the house and selling"], "a sale is named from 200 W, as in the sentence on Now");
     eq(batt({ gridPowerWatts: -300, batteryPowerWatts: 20, homePowerWatts: 1000, pvPowerWatts: 1300 }), "Not used", "the sun's alone is not the battery's");
     eq(batt({ gridPowerWatts: -300, batteryPowerWatts: -500, homePowerWatts: null }), "Running the house", "the house not known: nothing is guessed");
 }
@@ -693,6 +694,14 @@ for (const [who, left] of [
         eq(seen(T2 + 3600000, "", none)[1].slice(-1), ["4pm The battery sells at the peak price, 27.5p, until 7pm."], "no warning, " + none + ": the sale stands");
     eq(H.coming({ plan: { ...cplan, madeAt: iso(T2), standingAside: "the manager is paused" }, status: warn("yellow"), statusAtMs: T2 + 60000 }, T2 + 60000), [], "a pause holds the charge as well");
 }
+{
+    const day = [run("self", at("2026-12-22T19:00:00Z"), at("2026-12-23T02:00:00Z"), 60, 20), ...cplan.runs, run("self", at("2026-12-23T05:00:00Z"), at("2026-12-23T16:00:00Z"), 100, 80)].sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+    const soon = at("2026-12-23T15:57:00Z"), plan = { ...cplan, runs: day, madeAt: iso(soon - 60000), summary: { ...cplan.summary, to: iso(soon + 86400000) } };
+    eq(H.battery(cs, plan, soon, { statusAtMs: soon }).line, "Selling from 4pm to 7pm.", "three minutes before the sale it is still what comes next");
+    const dark = at("2026-12-23T01:57:00Z"), night = { ...cplan, runs: day, madeAt: iso(dark - 60000), summary: { ...cplan.summary, to: iso(dark + 86400000) } };
+    check(/^2am The battery charges at the cheap rate/.test(H.coming({ plan: night, status: cs, statusAtMs: dark }, dark).map(x => x.when + " " + x.say)[0]), "and at 1:57am the charge");
+    check(H.coming({ plan, status: cs, statusAtMs: soon }, soon).some(x => /^The battery sells at the peak price/.test(x.say)), "and still in Coming up");
+}
 const short = { ...cplan, summary: { to: iso(at("2026-12-23T17:30:00Z")) },
     runs: [cplan.runs[0], run("sell", at("2026-12-23T16:00:00Z"), at("2026-12-23T17:30:00Z"), 80, 57)] };
 eq(H.coming({ plan: short, status: cs }, NOW).map(x => x.say).slice(-1), ["The battery sells at the peak price, 27.5p."],
@@ -726,17 +735,23 @@ eq(H.coming({ devices: [zt(50, "K Radiator", { trvStatus: "silent" })] }, NOW).m
 eq(H.coming({ devices: [{ ...zt(50, "K Radiator"), errorState: "timeout" }] }, NOW), [], "the timetable of one that does not answer is not quoted");
 c = H.coming({ forecast: fc, status: status({ solar: { remaining_kwh: 1.26 } }) }, at("2026-12-22T12:00:00Z"));
 eq(c.map(x => [x.when, x.say]), [["3:38pm", "Sunset. About 1.3 kWh of sun still to come."]], "only the next of sunrise and sunset");
+{
+    // Noon, and a forecast half an hour old: the hours that are left say it, not the manager's own remainder.
+    const s = status({ solar: { actual_today_kwh: 0.9, remaining_kwh: 1.2, today_kwh: 2.1 }, hourly_forecast: { "11:00": 0.4, "12:00": 0.5, "13:00": 0.4, "14:00": 0.1 } }), noon = at("2026-12-22T12:00:00Z");
+    eq([H.coming({ forecast: fc, status: s }, noon)[0].say, H.power(s, null, noon).today.text + " of " + H.power(s, null, noon).today.forecastText], ["Sunset. About 1.0 kWh of sun still to come.", "0.9 kWh of 1.9 kWh forecast"], "the sun made, still to come and forecast add up");
+    eq(H.power(s, null, at("2026-12-22T18:00:00Z")).today.forecastText, "2.1 kWh forecast", "after dark the forecast is the manager's, and not what was made");
+}
 const oct = { upcoming: [{ id: 1, start: iso(NOW + 3600000), end: iso(NOW + 7200000), direction: "TURN_DOWN", joined: false, points: 100 },
                          { id: 2, start: iso(NOW + 9 * 3600000), end: iso(NOW + 10 * 3600000), direction: "WEEKEND_HAPPY_HOUR", joined: true }] };
 c = H.coming({ status: status({ octopus_sessions: oct, vpp: { state: "announced", active: false, event_str: "", next_event: { seconds_until_start: 1800 } } }) }, NOW);
-eq(c.map(x => x.say), ["A grid event tonight.", "A Saving Session tonight until 7:37pm. You have not opted in. It pays 13p a kWh extra.", "Free electricity tonight until 3:37am."],
+eq(c.map(x => x.say), ["A grid event tonight.", "A Saving Session tonight until 7:37pm. You have not joined it. It pays 13p a kWh extra.", "Free electricity tonight until 3:37am."],
    "events ahead, with their day and their price");
 const events = (upcoming, more, now) => H.coming({ status: status({ octopus_sessions: { upcoming }, ...more }) }, now || NOW).map(x => [x.when, x.say]);
 const session = (from, to, direction, o) => ({ start: from, end: to, direction, joined: true, points: 0, ...o });
 eq(events([session("2026-12-23T17:00:00Z", "2026-12-23T18:00:00Z", "TURN_DOWN", { points: 120 })]),
-   [["5pm", "A Saving Session tomorrow until 6pm, and you are opted in. It pays 15p a kWh extra."]], "the price of a session");
+   [["5pm", "A Saving Session tomorrow until 6pm, and you have joined it. It pays 15p a kWh extra."]], "the price of a session");
 eq(events([session("2026-12-22T17:00:00Z", "2026-12-22T18:00:00Z", "TURN_DOWN", { points: 6 })], {}, at("2026-12-22T09:00:00Z"))[0][1],
-   "A Saving Session tonight until 6pm, and you are opted in. It pays 0.8p a kWh extra.", "under a penny");
+   "A Saving Session tonight until 6pm, and you have joined it. It pays 0.8p a kWh extra.", "under a penny");
 eq(events([session("2026-12-22T14:00:00Z", "2026-12-22T15:00:00Z", "TURN_UP")], {}, at("2026-12-22T09:00:00Z")), [["2pm", "A Power Up today until 3pm."]], "today");
 // A booked free hour is told as soon as it is known, a line for each day.
 const happy = (d, h, n) => session(`2026-12-${d}T${h}:00:00Z`, `2026-12-${d}T${String(Number(h) + (n || 1)).padStart(2, "0")}:00:00Z`, "WEEKEND_HAPPY_HOUR");
@@ -781,7 +796,7 @@ eq(ev({ vpp: { active: true, event_str: "17:00-18:00", next_event: { start_utc: 
    "A grid event is running until 6pm.", "and until when, as a person says it");
 const live = (direction, joined) => ({ octopus_sessions: { upcoming: [{ start: iso(NOW - 60000), end: iso(NOW + 3600000), direction, joined }] } });
 eq(ev(live("WEEKEND_HAPPY_HOUR", true)).say, "Electricity is free until 6:37pm.", "free hour");
-eq(ev(live("TURN_DOWN", false)).say, "A Saving Session is running until 6:37pm, and you have not opted in.", "not opted in");
+eq(ev(live("TURN_DOWN", false)).say, "A Saving Session is running until 6:37pm, and you have not joined it.", "not opted in");
 eq(ev(live("TURN_DOWN", true)).tone, "warn", "saving session");
 eq(ev(live("NEW_THING", true)).say, "A session, \"NEW_THING\", is running until 6:37pm.", "a new kind is shown, not dropped");
 eq(H.event(status({ power_cut: { ongoing: true } }), NOW, { statusAtMs: NOW - 121000 }), null, "an old status raises no notice");

@@ -76,23 +76,5 @@ test("another zone is honoured, and a bad or missing one falls back to the devic
     for (const z of [null, "Not/AZone"]) assert.ok(lines(ev, false, z)[0].includes(hm), String(z));
 });
 
-test("the page draws from it, four at most, escaped", () => {
-    const html = fs.readFileSync(path.join(PAGES, "energy.html"), "utf8");
-    const m = /const evEl = document\.getElementById\('sys-events'\);[\s\S]*?\n  \}\n/.exec(html);
-    const el = { innerHTML: "" };
-    const draw = events => new Function("document", "DashCalc", "window", "esc", "d", m[0])(
-        { getElementById: () => el }, C, { INDIGO_CONFIG: { serverTz: Z } },
-        s => s.replace(/</g, "&lt;"), { power_cut: { events, ongoing: true } });
-    const many = [1, 2, 3, 4, 5].map(n => lost(`2026-07-0${n} 09:50`));
-    draw(many);
-    assert.equal(el.innerHTML.split("<br>").length, 4);
-    assert.ok(el.innerHTML.startsWith("Sun 5 Jul"), el.innerHTML);
-    assert.match(el.innerHTML, /still off/);
-    draw(["<b>"]);
-    assert.equal(el.innerHTML, "&lt;b>");
-    draw([]);
-    assert.equal(el.innerHTML, "None recorded");
-});
-
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

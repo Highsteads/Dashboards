@@ -70,6 +70,10 @@ for (const e of [err("HTTP 503", 503), err("HTTP 500. Trying", 500), err("Failed
                  err("The operation was aborted"), err("Unexpected token < in JSON"), err(""), null, "HTTP 404"]) {
     checkIs(`${e && (e.message ?? e)} -> the house is not answering`, W.why(e), "the house is not answering");
 }
+// The gate asks the web server itself: when that answers and the plugin does not, it is the plugin.
+const gated = (reason, e) => { globalThis.DashGate = { reason: () => reason }; const said = W.why(e); delete globalThis.DashGate; return said; };
+checkEq("once the gate has found what is silent", ["stopped", "unreachable", ""].map(r => gated(r, err("HTTP 503", 503))).concat(gated("stopped", err("Sigenergy data API unavailable", 502))),
+        ["the Dashboards plugin is not answering", "the house is not answering", "the house is not answering", "SigenEnergyManager is not answering"]);
 checkIs("the manager still fetching", W.why(err("HTTP 503", 503, { reason: "sigen_pending" })), "the figures are still being fetched");
 checkIs("a key the house does not know", W.why(err("Unauthorized Access", 401)), "the house refused this device's key");
 checkIs("nor one it will not let in", W.why(err("HTTP 403", 403)), "the house refused this device's key");
@@ -158,33 +162,35 @@ console.log("\nthe eight pages, as one");
     const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
     const read = f => fs.readFileSync(path.join(PAGES, f), "utf8");
     // Its words are in a script of its own on two of them.
-    const FAMILY = { energy: [], plan: ["plan-view.js"], flow: ["flow-look.js"], cost: [], savings: ["savings-view.js"], plugs: [], mains: [], meter: [] };
+    const FAMILY = { energy: ["energy-view.js"], plan: ["plan-view.js"], battery: ["energy-view.js", "battery-page.js"], flow: ["flow-look.js"], cost: [], savings: ["savings-view.js"], plugs: [], mains: [], meter: [] };
+    // Rebuilt on dashboards-blocks.css: its h1 is the answer, the family's sheet is gone, and quiet empty lines wait for the first reading.
+    const REBUILT = ["energy", "flow", "plan", "battery"];
     const bare = s => s.replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/\s\/\/ .*$/gm, "");
     check("cost: the three bills stand side by side only where each has room for its figures", /@media\(min-width:800px\)\{\.wh-grid\{grid-template-columns:repeat\(3,/.test(read("cost.html")));
     check("savings: a date in a table is never split over two lines", /\.period-table td:first-child:has\(\+ \.what\)[^{]*\{ white-space: nowrap; \}/.test(read("savings.html")));
-    // F-034: "Tomorrow surplus 0 kWh" stood there on a night when the plan sold 12, and two figures were both the "bias".
-    check("the spare is tomorrow's sun, not all that will be sold", /<div class="mt-lab">Spare sun tomorrow<\/div>/.test(read("energy.html")) && /Spare sun tomorrow, by the forecast:/.test(read("cost.html")));
-    check("one figure is the correction, the other is how much of the forecast was made", (bare(read("energy.html")).match(/correction\b/gi) || []).length === 2 && /', made ' \+ [^;]* \+ ' times the forecast'/.test(read("energy.html")), bare(read("energy.html")).match(/.{30}correction\b.{10}/gi));
+    // F-034: "Tomorrow surplus 0 kWh" stood there on a night when the plan sold 12.
+    check("the spare is tomorrow's sun, not all that will be sold", /Spare sun tomorrow, by the forecast:/.test(read("cost.html")));
     // On a browser set to American English "17:00" came as "05:00 PM" and was then read as five in the morning.
-    for (const name of ["energy.html", "plan.html", "flow.html", "cost.html", "savings.html", "plugs.html", "mains.html", "meter.html", "energy-calc.js", "energy-words.js",
-                        "plan-view.js", "savings-view.js", "flow-popups.js", "flow-look.js", "sigen-flow-bridge.js"]) {
+    for (const name of ["energy.html", "plan.html", "battery.html", "battery-page.js", "flow.html", "cost.html", "savings.html", "plugs.html", "mains.html", "meter.html", "energy-calc.js", "energy-words.js",
+                        "plan-view.js", "energy-view.js", "savings-view.js", "flow-popups.js", "flow-look.js", "sigen-flow-bridge.js"]) {
         const own = read(name).match(/toLocale(Date|Time)?String\((\)|\[\]|undefined)/g);
         check(name + ": dates, times and thousands are written in UK English, whatever the browser is set to", !own, own);
     }
     for (const [page, own] of Object.entries(FAMILY)) {
         const html = read(page + ".html"), text = bare(html + own.map(read).join("\n"));
         check(`${page}: no spinner, and nothing slides or fades in`, !/spinner|@keyframes|animation\s*:\s*[a-z-]+ [\d.]/.test(text), (/.{30}(?:spinner|@keyframes).{30}/.exec(text) || [""])[0]);
-        check(`${page}: one title, from the frame, and it is the page's only h1`, (bare(html).match(/<h1\b/g) || []).length === 1 && /<div class="hdr-center">\s*<h1(?: id="hdr-name")?>/.test(html));
+        check(`${page}: one title, from the frame, and it is the page's only h1`, (bare(html).match(/<h1\b/g) || []).length === 1 && (REBUILT.includes(page) ? /<h1 id="ans-title"><span class="d-skel/ : /<div class="hdr-center">\s*<h1(?: id="hdr-name")?>/).test(html));
         check(`${page}: nothing in capitals but initials`, !/>[^<>{}$]*\b(?:RAW|LIVE|TODAY|SOLAR|GRID|HOME|BATTERY|LOAD)\b/.test(text), (/>[^<>{}$]*\b(?:RAW|LIVE|TODAY|SOLAR|GRID|HOME|BATTERY|LOAD)\b/.exec(text) || [""])[0].slice(0, 80));
         const links = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1]);
         check(`${page}: a keyboard can skip the menu, and in the phone's own app a link stays in it`, /<script src="a11y\.js"><\/script>/.test(html) && /<script src="standalone-nav\.js"><\/script>/.test(html));
-        check(`${page}: the family's sheet is there, before the frame's`, links.indexOf("energy-pages.css") > 0 && links.indexOf("energy-pages.css") < links.indexOf("dashboards-chrome.css"), links.join());
+        if (REBUILT.includes(page)) checkEq(`${page}: the shared sheets, and none of the old look's`, links.join(), "dashboards-theme.css,dashboards-blocks.css,dashboards-chrome.css");
+        else check(`${page}: the family's sheet is there, before the frame's`, links.indexOf("energy-pages.css") > 0 && links.indexOf("energy-pages.css") < links.indexOf("dashboards-chrome.css"), links.join());
         const uses = own.length ? html.indexOf(`src="${own[0]}"`) : html.indexOf("EnergyWords.");
         check(`${page}: its words come before the script that uses them`, html.indexOf('src="energy-words.js"') > 0 && html.indexOf('src="energy-words.js"') < uses);
         const tips = [...html.matchAll(/data-help(?:-title|-free)?="([^"]*)"/g)].map(m => m[1]).join(" ");
         const odd = /\b(?:NOT|AND|ONLY|SoC|SoH|state of charge|bias-corrected|run-rate|addend|ledger|roll-ups?|financials|offset|flagged)\b/.exec(tips);
         check(`${page}: its help words are plain, and none shouts`, !odd, odd && tips.slice(odd.index - 30, odd.index + 40));
-        if (page === "energy" || page === "cost") continue;          // drawn whole, with dashes, and filled in
+        if (page === "cost" || REBUILT.includes(page)) continue;          // drawn whole, with dashes, and filled in
         check(`${page}: before its first reading one quiet line says what it is waiting for`, /class="(?:card muted">|card"><p class="muted">)(?:Reading|Adding|Working)[^<]*(?:&#8230;|\u2026)</.test(html));
     }
 }

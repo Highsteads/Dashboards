@@ -10,7 +10,7 @@ nav_order: 4
 
 *The picture shows the layout before 3.109.0.*
 
-The Energy page counts kWh. This one counts pounds, and it counts them the way the bill does:
+[Energy](energy.md) says what is going on now, with today's money in one card. This page counts pounds, and it counts them the way the bill does:
 electricity and gas together, standing charges included. With SigenEnergyManager 5.155.0 or later a
 settled day's electricity is priced from Octopus's own half-hour readings. Before that it is priced
 from the house's own half-hour record, and the page says so. Gas and unsettled days are close estimates. **Needs the SigenEnergyManager plugin**, whose economics it
@@ -82,7 +82,7 @@ page left open over New Year moves on, unless you have picked an earlier one.
 
 ## Where the numbers come from
 
-`sigenApi`, the same proxy as the Energy page, reading SigenEnergyManager's economics — which are
+`sigenApi`, the same proxy as the pages under Energy, reading SigenEnergyManager's economics — which are
 themselves built, for settled days, from Octopus's figures (its readings and prices from 5.155.0),
 and from the house's own meter for the rest.
 

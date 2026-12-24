@@ -81,6 +81,16 @@
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(text || '').trim());
     return m ? houseStamp(m[0] + ' 00:00:00') : null;
   }
+  /* A time as the house's clock writes it, for the words. */
+  function houseText(ms) {
+    var ui = root.DashUI, p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+    if (ui && typeof ui.serverNow === 'function') {
+      var at = ui.serverNow(ms);
+      return at.ymd + 'T' + p2(Math.floor(at.min / 60)) + ':' + p2(at.min % 60) + ':00';
+    }
+    var d = new Date(ms);
+    return browserYmd(ms) + 'T' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':00';
+  }
   /* The house's midnight at or before a time. */
   function midnight(ms) {
     var ui = root.DashUI;
@@ -317,29 +327,37 @@
     }).filter(Boolean).sort(function (a, b) { return a.start - b.start; });
   }
 
-  /* The time nothing was written for, as the Energy page finds it
-     (DashCalc.withGaps): more than ten minutes between the end of one record
-     and the start of the next. What was used then is in no line and no total
-     of this page (F-039). */
-  var GAP_MS = 600000;
-  function gapsIn(figs, from, to) {
-    var out = [], last = null;
-    figs.forEach(function (f) {
-      var mid = (f.start + f.end) / 2;
-      if (mid < from || mid >= to) return;
-      if (last && f.start - last.end > GAP_MS) out.push({ after: last.t, minutes: Math.round((f.start - last.end) / 60000) });
-      last = f;
-    });
-    return out;
+  /* The times nothing was written for (F-039), as the plugin tells them beside
+     the half hours: [{after, until, minutes}], in house times, `until` null
+     when nothing has been written since. What was used then is in no line and
+     no total of this page. Here cut to the time looked at, so that a stop over
+     midnight is told of each of its two days. */
+  function gapsIn(missing, from, to, nowMs) {
+    return (missing || []).map(function (g) {
+      var open = g.until === null, began = localStamp(g.after), ended = open ? nowMs || Date.now() : localStamp(g.until);
+      if (began === null || ended === null || ended <= from || began >= to) return null;
+      var a = Math.max(began, from), b = Math.min(ended, to);
+      return { from: a, to: b, open: open, after: a === began ? g.after : houseText(a),
+               minutes: !open && a === began && b === ended ? g.minutes : Math.round((b - a) / 60000) };
+    }).filter(Boolean);
   }
 
   // kWh over a length of time -> mean watts over it
   var W = function (kwh, ms) { return kwh * 1000 * 3600000 / ms; };
   var midOf = function (f) { return (f.start + f.end) / 2; };
+  /* The start of the hour of the house's clock that holds `ms`. A zone may be
+     half an hour or a quarter away from the whole hours of UTC, as India's is. */
+  function hourOf(ms) {
+    var ui = root.DashUI;
+    var min = ui && typeof ui.serverNow === 'function' ? ui.serverNow(ms).min % 60 : new Date(ms).getMinutes();
+    return ms - ms % 60000 - min * 60000;
+  }
 
   /* hass.callApi('GET', 'history/period/<iso>?filter_entity_id=a,b...'):
-     one list of {entity_id, state, last_changed} per entity asked for. */
-  function historyPeriod(query, figs, stringHours, charger) {
+     one list of {entity_id, state, last_changed} per entity asked for. Where
+     nothing was written a line stops: 'unavailable' at the end of the last
+     record, and the next record's own figure again from where that began. */
+  function historyPeriod(query, figs, stringHours, charger, gaps) {
     var m = /^history\/period\/([^?]+)\?(.*)$/.exec(query || '');
     if (!m) return [];
     var from = Date.parse(decodeURIComponent(m[1]));
@@ -348,30 +366,47 @@
       var p = kv.split('=');
       if (p[0] === 'filter_entity_id') ids = decodeURIComponent(p[1] || '').split(',');
     });
-    var point = function (f, kwh) { return [midOf(f), W(kwh, f.end - f.start)]; };
     var today = figs.filter(function (f) { return f.end > from; });
+    // Where the record stops, and where it is taken up again. SigenEnergyManager's
+    // times are to the second and its gaps are ten minutes and more.
+    var stops = (gaps || []).map(function (g) { return [g.from, null]; });
+    var resumes = function (f) { return (gaps || []).some(function (g) { return !g.open && Math.abs(g.to - f.start) < 1000; }); };
+    var line = function (points) { return points.concat(stops).sort(function (a, b) { return a[0] - b[0]; }); };
+    var power = function (kwhOf) {
+      var points = [];
+      today.forEach(function (f) {
+        var w = W(kwhOf(f), f.end - f.start);
+        if (resumes(f)) points.push([f.start, w]);
+        points.push([midOf(f), w]);
+      });
+      return line(points);
+    };
     var series = {};
-    series[E.pv] = today.map(function (f) { return point(f, f.pv); });
-    series[E.home] = today.map(function (f) { return point(f, f.home); });
-    series[E.battery] = today.map(function (f) { return point(f, f.charge - f.discharge); });
-    series[E.gridImport] = today.map(function (f) { return point(f, f.imp); });
-    series[E.gridExport] = today.map(function (f) { return point(f, f.exp); });
-    series[E.soc] = today.filter(function (f) { return f.soc !== null; }).map(function (f) { return [f.end, f.soc]; });
+    series[E.pv] = power(function (f) { return f.pv; });
+    series[E.home] = power(function (f) { return f.home; });
+    series[E.battery] = power(function (f) { return f.charge - f.discharge; });
+    series[E.gridImport] = power(function (f) { return f.imp; });
+    series[E.gridExport] = power(function (f) { return f.exp; });
+    series[E.soc] = line(today.filter(function (f) { return f.soc !== null; }).map(function (f) { return [f.end, f.soc]; }));
     if (charger) series[E.acPower] = [];
-    // Per-string power: each hour's kWh is its mean kW, placed mid-hour.
+    // Per-string power: each hour's kWh is its mean kW, placed mid-hour. An
+    // hour between two others that nothing is known of is a stop too.
     var hours = (stringHours && stringHours.hours) || [];
     var base = midnight(from + 1);
     for (var n = 1; n <= 4; n++) {
-      series[PV_STRING(n, 'power')] = [];
+      var points = series[PV_STRING(n, 'power')] = [], last = null;
       for (var h = 0; h < hours.length; h++) {
         var row = hours[h];
         if (!row || row[n - 1] === null || row[n - 1] === undefined) continue;
-        series[PV_STRING(n, 'power')].push([base + h * 3600000 + 1800000, row[n - 1] * 1000]);
+        var at = base + h * 3600000, mean = row[n - 1] * 1000;
+        if (last !== null && h > last + 1) points.push([base + (last + 1) * 3600000, null], [at, mean]);
+        points.push([at + 1800000, mean]);
+        last = h;
       }
     }
     return ids.filter(function (id) { return series[id]; }).map(function (id) {
       return series[id].map(function (p) {
-        return { entity_id: id, state: String(Math.round(p[1] * 10) / 10), last_changed: new Date(p[0]).toISOString() };
+        return { entity_id: id, state: p[1] === null ? 'unavailable' : String(Math.round(p[1] * 10) / 10), last_changed: new Date(p[0]).toISOString() };
       });
     });
   }
@@ -432,7 +467,7 @@
            (num(r.battery_charge_kwh) || 0) < 0.05 && (num(r.battery_discharge_kwh) || 0) < 0.05;
   }
 
-  function statistics(msg, figs, daily) {
+  function statistics(msg, figs, daily, missing) {
     var from = Date.parse(msg.start_time), to = Date.parse(msg.end_time);
     var types = msg.types || [];
     var out = {};
@@ -448,7 +483,7 @@
         figs.forEach(function (f) {
           var mid = midOf(f);
           if (mid < from || mid >= to) return;
-          var h = mid - (mid % 3600000);
+          var h = hourOf(mid);
           var b = buckets[h] || (buckets[h] = [0, 0]);
           b[0] += f[key]; b[1] += f.end - f.start;
         });
@@ -474,7 +509,7 @@
         }).filter(Boolean);
       }
     });
-    if (short) out.gaps = gapsIn(figs, from, to);
+    if (short) out.gaps = gapsIn(missing, from, to);
     return out;
   }
 
@@ -492,43 +527,54 @@
   }
 
   /* ---- the live object handed to the card ----------------------------- */
+  var RECORDS = ['start', 'pv_kwh', 'import_kwh', 'export_kwh', 'home_kwh', 'charge_kwh', 'discharge_kwh', 'soc_end'];
+  var DAYS = ['pv_kwh', 'grid_import_kwh', 'grid_export_kwh', 'battery_charge_kwh', 'battery_discharge_kwh', 'home_kwh',
+              'peak_soc', 'min_soc'];
+  var STALE_MS = 90000;                     // a status older than this is a last reading, not one of now
+
   function Bridge(opts) {
     this.message = opts.message;            // DashUI.message
+    this.feed = opts.feed || root.EnergyFeed.open({ message: opts.message });
     this.wx = opts.wx;                      // DashUI.wx
     this.ymdOf = opts.ymdOf;                // the house's date at a time
     this.gapWords = opts.gapWords;          // what was not recorded, in words
     this.gaps = [];                         // today's
     this.status = null;
+    this.statusAt = null;                   // when it was read (ms)
     this.devices = [];
     this.weather = null;
     this._cache = {};
     this.location = null;
   }
-  Bridge.prototype._sigen = function (path, query, ttlMs) {
-    var key = path + JSON.stringify(query || {});
-    var hit = this._cache[key];
-    if (hit && Date.now() - hit.at < ttlMs) return hit.p;
-    var self = this;
-    var p = this.message('sigenApi', { path: path, query: query || {} }, { pendingMs: 15000 })
-      .catch(function (e) { delete self._cache[key]; throw e; });
+  // One answer serves everything the picture asks of it for `minutes`.
+  Bridge.prototype._keep = function (key, minutes, ask) {
+    var hit = this._cache[key], self = this;
+    if (hit && Date.now() - hit.at < minutes * 60000) return hit.p;
+    var p = ask().catch(function (e) { delete self._cache[key]; throw e; });
     this._cache[key] = { at: Date.now(), p: p };
     return p;
   };
+  // The half hours as slotFigures has them, with what is missing among them.
   Bridge.prototype._slots = function (hours) {
-    var asked = Math.min(24 * 400, Math.max(24, Math.ceil(hours)));
+    var asked = Math.min(24 * 400, Math.max(24, Math.ceil(hours))), self = this;
     // Round up so a page left open reuses one fetch for five minutes.
     asked = Math.ceil(asked / 24) * 24;
-    return this._sigen('history', { hours: asked }, 5 * 60 * 1000)
-      .then(function (d) { return slotFigures(d && d.slots); });
+    return this._keep('history ' + asked, 5, function () { return self.feed.history(asked, RECORDS, { pendingMs: 15000 }); })
+      .then(function (r) {
+        var figs = slotFigures(r.data && r.data.slots);
+        figs.missing = r.missing || [];
+        return figs;
+      });
+  };
+  Bridge.prototype._days = function (days) {
+    var self = this;
+    return this._keep('daily ' + days, 10, function () { return self.feed.daily(DAYS, [[0, days - 1]], { pendingMs: 15000 }); })
+      .then(function (r) { return (r.data && r.data.records) || []; });
   };
   Bridge.prototype._stringHours = function () {
-    var key = 'strings', hit = this._cache[key];
-    if (hit && Date.now() - hit.at < 5 * 60 * 1000) return hit.p;
     var self = this;
-    var p = this.message('solarStringHours', {}, { pendingMs: 15000 })
-      .catch(function () { delete self._cache[key]; return null; });
-    this._cache[key] = { at: Date.now(), p: p };
-    return p;
+    return this._keep('strings', 5, function () { return self.message('solarStringHours', {}, { pendingMs: 15000 }); })
+      .catch(function () { return null; });
   };
   Bridge.prototype.hass = function (strings) {
     var self = this, nowMs = Date.now();
@@ -552,20 +598,18 @@
         var from = Date.parse(decodeURIComponent((/^history\/period\/([^?]+)/.exec(query) || [])[1] || ''));
         var hours = isFinite(from) ? (Date.now() - from) / 3600000 + 1 : 24;
         return Promise.all([self._slots(hours), self._stringHours()]).then(function (r) {
-          self.gaps = gapsIn(r[0], from, Infinity);
-          return historyPeriod(query, r[0], r[1], charger);
+          self.gaps = gapsIn(r[0].missing, from, Infinity);
+          return historyPeriod(query, r[0], r[1], charger, self.gaps);
         });
       },
       callWS: function (msg) {
         var byDay = function (from, ask) {
           var days = Math.ceil((Date.now() - from) / 86400000) + 1;
-          return self._sigen('daily', { days: Math.min(4000, days) }, 10 * 60 * 1000)
-            .then(function (d) {
-              var rows = (d && d.records) || [];
-              var today = todayRow(self.status, self.devices, Date.now(), self.ymdOf);
-              if (today && !rows.some(function (r) { return r.date === today.date; })) rows = rows.concat([today]);
-              return statistics(ask, [], rows);
-            });
+          return self._days(Math.min(4000, days)).then(function (rows) {
+            var today = todayRow(self.status, self.devices, Date.now(), self.ymdOf);
+            if (today && !rows.some(function (r) { return r.date === today.date; })) rows = rows.concat([today]);
+            return statistics(ask, [], rows);
+          });
         };
         if (msg && msg.type === 'energy/solar_forecast') {
           return Promise.resolve(solarForecast(self.status && self.status.hourly_forecast, Date.now()));
@@ -575,7 +619,7 @@
           if (!isFinite(from) || !isFinite(to)) return Promise.resolve({});
           if ((msg.period !== 'day' && to - from <= 2 * 86400000) || (msg.types || []).indexOf('mean') >= 0) {
             return self._slots((Date.now() - from) / 3600000 + 1).then(function (figs) {
-              var had = statistics(msg, figs, null);
+              var had = statistics(msg, figs, null, figs.missing);
               if ((msg.types || []).indexOf('mean') >= 0 || reachesBack(figs, from)) return had;
               // Only part of this day is there. No answer, if it has a daily
               // record, so that the card asks for that; else what there is.
@@ -589,7 +633,9 @@
         return Promise.reject(new Error('Not available in Indigo: ' + (msg && msg.type)));
       },
       callService: function () { return Promise.reject(new Error('read-only')); },
-      // Not Home Assistant's: what of today, or of the gaps given, was never written down.
+      // Not Home Assistant's: are the readings of now, or the last that came?
+      current: function () { return self.statusAt === null || Date.now() - self.statusAt < STALE_MS; },
+      // And what of today, or of the gaps given, was never written down.
       unrecorded: function (then, gaps) { return self.gapWords ? self.gapWords(gaps || self.gaps, then) : ''; },
     };
   };

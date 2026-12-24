@@ -180,7 +180,11 @@
     --r-lg: var(--r-card);  --r-xl: var(--r-card);
 }
 
-@media (prefers-color-scheme: dark) {
+/* Paper is white: the dark values are for screens. */
+@media print {
+    :root { color-scheme: light; }
+}
+@media screen and (prefers-color-scheme: dark) {
     :root {
         --page:       #0e0f11;
         --card:       #18191d;
@@ -255,7 +259,7 @@
     --bad:         #8c211c;
     --solar-text:  #6b4600;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
     :root[data-look="glass"] {
         --wall: radial-gradient(60% 45% at 8% 4%, #1d4686, transparent 70%), radial-gradient(55% 40% at 96% 30%, #452a74, transparent 70%), radial-gradient(60% 45% at 18% 96%, #5e341b, transparent 70%);
         --card:        rgba(30, 36, 45, .64);
@@ -278,7 +282,7 @@
 @media (prefers-reduced-transparency: reduce) {
     :root[data-look="glass"] { --card: #ffffff; --bar: #ffffff; --inset: #ececef; --card-blur: none; --wall: none; }
 }
-@media (prefers-reduced-transparency: reduce) and (prefers-color-scheme: dark) {
+@media screen and (prefers-reduced-transparency: reduce) and (prefers-color-scheme: dark) {
     :root[data-look="glass"] { --card: #1b222b; --bar: #1b222b; --inset: #242e39; }
 }
 

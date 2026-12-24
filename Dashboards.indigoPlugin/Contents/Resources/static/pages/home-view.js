@@ -77,7 +77,7 @@
         if (stopped.length) {
             const one = stopped.length === 1;
             out.push({ level: "bad", href: "active.html", title: one ? `${stopped[0]} is off` : `${stopped.length} things that must stay on are off`,
-                detail: one ? "It must stay on." : named(stopped, stopped.length) ? andJoin(stopped) + "." : "What's on has the list." });
+                detail: one ? "It must stay on." : named(stopped, stopped.length) ? andJoin(stopped) + "." : "What\u2019s on has the list." });
         }
         if (errors) {
             const nm = named(dev.errNames, errors);
@@ -345,7 +345,8 @@
     }
 
     function pounds(v) {
-        return (Number(v.toFixed(2)) < 0 ? "\u2212" : "") + "\u00a3" + Math.abs(v).toFixed(2);
+        const p = Math.round(v * 100);
+        return Math.abs(p) < 100 ? (p < 0 ? "\u2212" : "") + Math.abs(p) + "p" : window.DashCalc.gbp(p / 100);
     }
 
     /* A name inside a sentence: "the kitchen window", "Alex's window". Words
@@ -728,18 +729,13 @@
     /* ── the battery card ──────────────────────────────────────────── */
     const fresh = (status, at, nowMs) => (status && !(at > 0 && nowMs - at > SIGEN_API_STALE_MS) ? status : null);
 
+    // The step that is on. One that begins within five minutes counts only where no other is on: a new plan may start a little ahead.
     function runAt(plan, nowMs) {
-        return (plan.runs || []).find(r => Date.parse(r.start) <= nowMs + 5 * MIN_MS && Date.parse(r.end) > nowMs) || null;
+        const on = early => (plan.runs || []).find(r => Date.parse(r.start) <= nowMs + early && Date.parse(r.end) > nowMs);
+        return on(0) || on(5 * MIN_MS) || null;
     }
     function aboutPct(v) { const n = finite(v); return n == null ? "" : Math.round(n) + "%"; }
 
-    /* Why nothing is sold, "a storm warning (yellow)", or ''. In the cheap hours
-       SigenEnergyManager charges through a warning, and so names none in the
-       plan, though the sale still waits for it: its status knows. */
-    function saleWaits(plan, status) {
-        const level = String(((status || {}).storm || {}).level || "").toLowerCase();
-        return window.PlanView.aside(plan) || (["", "none", "clear"].includes(level) ? "" : "a storm warning (" + level + ")");
-    }
     // `status`: the manager's own while it is fresh, else null.
     function planLine(plan, status, pct, nowMs) {
         const PV = window.PlanView;
@@ -747,10 +743,9 @@
         const v = PV.verdict(plan, nowMs);
         if (v.state === "none") return "There is no battery plan at the moment.";
         if (v.state === "old") return "The battery plan is out of date.";
-        const waits = saleWaits(plan, status), now = runAt(plan, nowMs);
-        // A warning holds the sale alone: the cheap charge goes on.
-        if (waits && !(/warning/.test(waits) && now && (now.action === "charge" || now.action === "hold"))) return "The plan waits: " + waits + ".";
-        const later = (plan.runs || []).filter(r => Date.parse(r.start) > nowMs + 5 * MIN_MS);
+        const waits = PV.waits(plan, status, nowMs), now = runAt(plan, nowMs);
+        if (waits.sale && !waits.cheap) return waits.say;
+        const later = (plan.runs || []).filter(r => r !== now && Date.parse(r.start) > nowMs);
         const at = iso => clockAt(Date.parse(iso));
         const horizon = Date.parse((plan.summary || {}).to);
         const cut = r => isFinite(horizon) && Date.parse(r.end) >= horizon;
@@ -820,7 +815,7 @@
         const out = { title: "Better off today", value: null, figure: "\u2014", good: false, paid: null, gridAlone: null,
                       paidText: "", paidLabel: "Paid", gridAloneText: "", bars: null, line: "", held: "", why: "", href: "cost.html" };
         if (!econ) {
-            out.line = out.why = st ? "Today's figures are not ready yet."
+            out.line = out.why = st ? "Today\u2019s figures are not ready yet."
                 : listOld(opts.readAtMs, nowMs) ? "No reading since " + sinceWords(opts.readAtMs, nowMs) + "." : cap(silentPlugin()) + ".";
             return out;
         }
@@ -835,7 +830,7 @@
         if (value != null) {
             const behind = Number(value.toFixed(2)) < 0;
             out.title = behind ? "Behind the grid today" : "Better off today";
-            out.figure = "\u00a3" + Math.abs(value).toFixed(2);
+            out.figure = pounds(Math.abs(value));
             out.good = !behind && Number(value.toFixed(2)) > 0;
         }
         if (paid != null) out.paidText = pounds(Math.abs(paid));
@@ -855,9 +850,9 @@
         // phone, so that what is read there adds up to the headline.
         const bars = paid != null && alone != null ? alone - paid : null;
         const amount = Math.abs(finite(econ.battery_change_gbp) || 0);
-        const held = amount.toFixed(2) < 1 ? Math.round(amount * 100) + "p" : pounds(amount);
+        const held = pounds(amount);
         if (value == null) {
-            out.why = part.words || "Today's saving is not known yet.";
+            out.why = part.words || "Today\u2019s saving is not known yet.";
         } else if (bars != null && Math.abs(value - bars) > 0.02) {
             const more = part.state === "more";
             if (more || part.state === "less") {
@@ -867,6 +862,9 @@
         }
         return out;
     }
+
+    // The day's sun by the house's clock: made, still to come, and the whole (DashCalc.sunToday).
+    const sunAt = (status, nowMs) => window.DashCalc.sunToday(status, window.DashUI.serverNow(nowMs).min);
 
     /* ── power now ─────────────────────────────────────────────────── */
     /* opts: {statusAtMs, readAtMs, available}. */
@@ -891,9 +889,10 @@
         const word = (w, plus, minus) => (w == null ? "" : Math.abs(w) < 50 ? "Not used" : w > 0 ? plus : minus);
         // A battery that empties runs what of the house the sun does not, and
         // sells what is over: at the 4pm peak most of it.
-        const need = Math.max(0, (home || 0) - (pv || 0)), sells = home != null && grid != null && grid < -50 && -batt - need > 50;
-        const empties = !sells ? "Running the house" : need > 50 ? "Running the house and selling" : "Selling";
-        const forecast = st && st.solar ? finite(st.solar.today_kwh) : null;
+        const need = Math.max(0, (home || 0) - (pv || 0)), named = window.DashCalc.NAMED_W;             // as the sentence on Now has it
+        const sells = home != null && grid != null && grid <= -named && -batt - need >= named;
+        const empties = !sells ? (home != null && need <= 50 ? "Giving" : "Running the house") : need >= named ? "Running the house and selling" : "Selling";
+        const sun = sunAt(st, nowMs), forecast = !st || !st.solar ? null : sun.left > 0 && sun.total != null ? sun.total : finite(st.solar.today_kwh);
         return {
             live: !why && !old, old, note: why,
             house: { w: home, text: kw(home) },
@@ -1242,12 +1241,11 @@
 
     function planLines(plan, status, nowMs, add) {
         if (!plan || window.PlanView.verdict(plan, nowMs).state !== "ok") return;
-        const waits = saleWaits(plan, status), warned = /warning/.test(waits);
-        if (waits && !warned) return;
-        // Under a warning the level is sure only to the end of the charge that is on.
-        const on = warned && (plan.runs || []).find(r => r.action === "charge" && Date.parse(r.start) <= nowMs && Date.parse(r.end) > nowMs);
+        const waits = window.PlanView.waits(plan, status, nowMs), warned = !!waits.sale, s = plan.summary || {};
+        if (waits.charge) return;
+        // Under a warning the level is sure only as far as the charge that is on.
+        const step = runAt(plan, nowMs), on = step && step.action === "charge" ? step : null;
         const sure = !warned ? Infinity : on ? Date.parse(on.end) : 0;
-        const s = plan.summary || {};
         const horizon = Date.parse(s.to);
         // Full is the plan's own word, at the plan's own time, whether the
         // charge or the sun fills it.
@@ -1260,10 +1258,10 @@
             const cut = isFinite(horizon) && b >= horizon;
             if (r.action === "charge") {
                 const p = priceAt(status, "import_side", a);
-                if (a > nowMs + 5 * MIN_MS) add(a, "The battery charges at the cheap rate" + (p ? ", " + p : "") + ".", { href: "plan.html" });
+                if (a > nowMs) add(a, "The battery charges at the cheap rate" + (p ? ", " + p : "") + ".", { href: "plan.html" });
                 const end = finite(r.socEndPct);
                 if (b <= sure && end != null && !cut && !(full <= b)) add(b, "Charging ends at about " + Math.round(end) + "%.", { href: "plan.html" });
-            } else if (!warned && r.action === "sell" && a > nowMs + 5 * MIN_MS) {
+            } else if (!warned && r.action === "sell" && a > nowMs) {
                 const p = priceAt(status, "export_side", a);
                 add(a, "The battery sells at the peak price" + (p ? ", " + p : "") + (cut ? "" : ", until " + clockAt(b)) + ".", { href: "plan.html" });
             }
@@ -1324,11 +1322,11 @@
         const solar = (status && status.solar) || {};
         if (rise != null && (set == null || rise < set)) {
             const today = ymdAt(rise) === ymdAt(nowMs);
-            const kwh = finite(today ? solar.today_kwh : solar.tomorrow_kwh);
-            add(rise, "Sunrise." + (kwh == null ? "" : " " + window.DashCalc.fcKwh(kwh) + " kWh of sun forecast."), { href: "energy.html" });
+            const whole = today ? sunAt(status, nowMs).total : null, kwh = whole != null ? whole : finite(today ? solar.today_kwh : solar.tomorrow_kwh);
+            add(rise, "Sunrise." + (kwh == null ? "" : " " + window.DashCalc.fcKwh(kwh) + " kWh of sun forecast."), { href: kwh == null ? "energy.html" : "solar.html" });
         } else if (set != null) {
-            const kwh = finite(solar.remaining_kwh);
-            add(set, "Sunset." + (kwh == null || kwh < 0.05 ? "" : " About " + kwh.toFixed(1) + " kWh of sun still to come."), { href: "energy.html" });
+            const kwh = sunAt(status, nowMs).toCome;
+            add(set, "Sunset." + (kwh == null || kwh < 0.05 ? "" : " About " + window.DashCalc.fcKwh(kwh) + " kWh of sun still to come."), { href: kwh == null ? "energy.html" : "solar.html" });
         }
     }
 
@@ -1355,10 +1353,10 @@
     function eventLines(status, statusAtMs, nowMs, add) {
         if (!status) return;
         const vpp = status.vpp || {};
-        const say = (atMs, words) => add(atMs, words, { href: "energy.html", event: true });
+        const say = (atMs, words, href) => add(atMs, words, { href: href || "sessions.html", event: true });
         const grid = gridEvent(vpp, statusAtMs, nowMs);
         if ((vpp.state === "announced" || vpp.state === "pre_charging") && !vpp.active && grid.start > nowMs) {
-            say(grid.start, "A grid event" + dayWord(grid.start, nowMs) + untilWords(grid.end) + ".");
+            say(grid.start, "A grid event" + dayWord(grid.start, nowMs) + untilWords(grid.end) + ".", "battery.html");
         }
         const list = window.DashCalc.savingSessions(status.octopus_sessions || null, nowMs);
         let free = null;                   // one line for a day's free hours, however many stretches
@@ -1373,7 +1371,7 @@
                     free = { at: r.startMs, words: [when] };
                 }
             } else if (r.isTurnDown) {
-                say(r.startMs, "A Saving Session" + when + (r.joined ? ", and you are opted in." : ". You have not opted in.") + perKwh(r.pence));
+                say(r.startMs, "A Saving Session" + when + (r.joined ? ", and you have joined it." : ". You have not joined it.") + perKwh(r.pence));
             } else {
                 say(r.startMs, (r.direction === "TURN_UP" ? "A Power Up" : "A session, \"" + String(r.direction) + "\",") + when + ".");
             }
@@ -1404,19 +1402,20 @@
         const out = [];
         // A day ahead, but for a booked event, which is told as soon as it is
         // known, with its day.
+        let kind = "";                     // what a line is about: the Energy pages send it to a page of their own
         const add = (atMs, say, o) => {
             o = o || {};
             const far = atMs > nowMs + SHOWN_AHEAD_MS;
             if (!isFinite(atMs) || atMs < nowMs || (far && !o.event)) return;
             out.push({ atMs, when: o.now ? "Now" : (far ? dayName(atMs, nowMs) + " " : "") + clockAt(atMs), say,
-                       detail: o.detail || null, href: o.href || "", event: !!o.event, far });
+                       detail: o.detail || null, href: o.href || "", event: !!o.event, far, kind });
         };
         const status = fresh(src.status, src.statusAtMs, nowMs);
-        planLines(src.plan, status, nowMs, add);
-        if (src.devices) heatingLine(src.devices, src.roomsJson, nowMs, add);
-        sunLine(src.forecast, status, nowMs, add);
-        eventLines(status, src.statusAtMs, nowMs, add);
-        laundryLines(src.laundry, nowMs, add);
+        kind = "plan"; planLines(src.plan, status, nowMs, add);
+        kind = "heating"; if (src.devices) heatingLine(src.devices, src.roomsJson, nowMs, add);
+        kind = "sun"; sunLine(src.forecast, status, nowMs, add);
+        kind = "event"; eventLines(status, src.statusAtMs, nowMs, add);
+        kind = "laundry"; laundryLines(src.laundry, nowMs, add);
         // Where the day ahead has too many, its furthest ordinary line goes
         // first; an event further off takes nobody's place.
         const inOrder = l => l.sort((a, b) => a.atMs - b.atMs);
@@ -1436,7 +1435,7 @@
         const st = fresh(status, (opts || {}).statusAtMs, nowMs);
         if (!st) return null;
         const pc = st.power_cut || {}, storm = st.storm || {}, vpp = st.vpp || {};
-        const out = (kind, tone, say) => ({ kind, tone, say, href: "energy.html" });
+        const out = (kind, tone, say) => ({ kind, tone, say, href: kind === "session" ? "sessions.html" : "battery.html" });
         if (pc.ongoing) return out("cut", "bad", "Power cut. The house is running on the battery.");
         if (pc.export_suppressed) return out("hold", "warn", "There was a power cut, so the battery is being kept back and nothing is being sold.");
         if (pc.lockout_active) return out("hold", "warn", "There was a power cut, so the battery is keeping more in reserve.");
@@ -1450,7 +1449,7 @@
         const until = clockAt(r.endMs);
         if (r.isHappyHour) return out("session", "good", "Electricity is free until " + until + ".");
         if (r.isTurnDown) {
-            return out("session", "warn", "A Saving Session is running until " + until + (r.joined ? "." : ", and you have not opted in."));
+            return out("session", "warn", "A Saving Session is running until " + until + (r.joined ? "." : ", and you have not joined it."));
         }
         const name = r.direction === "TURN_UP" ? "A Power Up" : "A session, \"" + String(r.direction) + "\",";
         return out("session", "good", name + " is running until " + until + ".");
@@ -1465,6 +1464,8 @@
         energyFreshness, shownPair, fireHeaterChip, asBool,
         freshWeather, WEATHER_MAX_AGE_S, windChill, findBySignature, spokenWhen,
         _windChill: windChill, _findBySignature: findBySignature,
+        // for energy-view.js, so that a rule or a word of Home's is not written twice
+        tools: { finite, cap, joinAnd, clockAt, ymdAt, pounds, fresh, listOld, silentPlugin, notLive, statesOf, gridEvent },
     };
     root.HomeView = API;
     if (typeof module !== "undefined" && module.exports) module.exports = API;

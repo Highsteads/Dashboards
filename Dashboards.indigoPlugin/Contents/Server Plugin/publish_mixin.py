@@ -24,6 +24,7 @@ import time
 from dash_common import (
     CAMERA_POLL_SECONDS,
     CAMERA_THUMB_WIDTH,
+    CHARGER_PLUGIN_ID,
     COLOUR_PRESETS,
     LEVOIT_PLUGIN_ID,
     LIVE_POOL_MAX,
@@ -226,6 +227,8 @@ class PublishMixin:
             # 3.63.0: the Air page draws Levoit Purifier devices; its menu
             # tile is dropped on an install without that plugin.
             "levoitAvailable": self._plugin_present(LEVOIT_PLUGIN_ID),
+            # 3.112.0: the car charger has a page of its own.
+            "charger":         self._plugin_present(CHARGER_PLUGIN_ID),
             # 3.93.0: recordings playback is set up (a Synology login).
             "recordings":      self._ss_enabled(),
             # 3.111.0: there is a trip map to show. Asked again by the 30 s

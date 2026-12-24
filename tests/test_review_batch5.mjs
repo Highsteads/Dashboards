@@ -45,10 +45,12 @@ console.log("Flow: only meters that can be believed");
 console.log("\nFlow: the page says when it has stopped updating");
 {
     const flow = read("flow.html");
-    check("the status bar is a live bar", /<span class="topbar-status" data-live><\/span>/.test(flow));
-    check("it is marked only when a reading arrives", /const _liveness = DashUI\.liveness\(\{ staleAfterMs: 30000 \}\);/.test(flow)
-          && (flow.split("_liveness.mark()").length - 1) === 1 && /say\(""\);\s*_liveness\.mark\(\);\s*feed\(\);/.test(flow));
-    check("a reading that stops coming is said, not only the first failure", /No new reading from SigenEnergyManager/.test(flow));
+    // The page in the new frame (24-12-2026): its line on a phone is the live one. What it says when the readings stop is
+    // read off the running page in test_flow_page.mjs.
+    check("the line above the answer is a live one", /<span class="d-phone h-live" data-live>/.test(flow));
+    check("it is marked only when a live reading arrives", /OLD_MS = 30000;/.test(flow) && /_liveness = DashUI\.liveness\(\{ staleAfterMs: OLD_MS \}\);/.test(flow)
+          && (flow.split("_liveness.mark()").length - 1) === 1 && /src\.statusErr = null;[^\n]*\s*(\/\/[^\n]*\s*)*if \(EnergyView\.readings\(src, Date\.now\(\)\)\.live\) _liveness\.mark\(\);\s*feed\(\);/.test(flow));
+    check("a reading that stops coming is said, not only the first failure", /setInterval\(say, LIVE_MS\);/.test(flow));
 }
 
 console.log("\nSavings: a day with no price, and a loss");

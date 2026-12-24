@@ -72,8 +72,6 @@ body:has(> .dash-nav) > :is(main, .main, .container) {
     margin-left: auto; margin-right: auto; padding-left: var(--pad); padding-right: var(--pad);
 }
 body.energy-page:has(> .dash-nav) > .main { max-width: calc(var(--page-w) + 2 * var(--pad)); padding-left: var(--pad); padding-right: var(--pad); }
-/* Energy's bar of events sits above the content, so it keeps the same width. */
-body:has(> .dash-nav) > #alert-bar { box-sizing: border-box; width: 100%; max-width: calc(var(--page-w) + 2 * var(--pad)); margin-left: auto; margin-right: auto; padding-left: var(--pad); padding-right: var(--pad); }
 body:has(> .dash-nav) > :is(main, .main, .container):last-of-type { padding-bottom: 40px; }
 :where(body > .d-page) { padding: 28px var(--pad) 40px; }
 @media (min-width: 1900px) { body.dn-cameras { --page-w: 1760px; } }
@@ -187,6 +185,11 @@ body:has(> .dash-nav) > :is(main, .main, .container):last-of-type { padding-bott
 }
 .dn-row .dn-page[aria-current] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 @media (max-width: 1099px) { .dn-row { display: flex; } .dn-row:empty { display: none; } }
+/* A phone: the longest section, Energy, stands in two lines whichever of its pages is chosen, so the head below does not jump. */
+@media (max-width: 699px) { .dn-row { gap: 6px; } .dn-row .dn-page { padding: 0 12px; } }
+/* On a page that opens with its answer there is no title over the row. */
+.dn-row:has(+ .d-page) { padding-top: var(--pad); }
+@media (max-width: 1099px) { .dn-row + .d-page { padding-top: 0; } }
 
 /* The strip for a page that has stopped, at the top on every size. It stays in
    the page, empty, so a screen reader hears its words arrive. */
@@ -288,6 +291,18 @@ header.topbar {
 }
 #device-row .device-controls { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
 #device-row .device-name { color: var(--text); text-align: right; overflow-wrap: anywhere; }
+
+/* ═══ On paper ═════════════════════════════════════════════════════════════
+   The page and none of its frame, with no card cut in two. What is
+   closed on the screen stays closed. */
+@media print {
+    .dash-nav, .dn-row, .dn-panel, .dn-stale, .a11y-skip { display: none !important; }
+    body:has(> .dash-nav) { min-height: 0; padding: 0; background: none; }
+    body:has(> .dash-nav) > :is(main, .main, .container), body:has(> .dash-nav) > :is(main, .main, .container):last-of-type { max-width: none; margin: 0; padding: 0; }
+    .d-card, .d-tile, .d-rad { break-inside: avoid; }
+    h1, h2 { break-after: avoid; }
+    .d-choice button[aria-pressed="true"] { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
 
 /* Home's picture is whole on the first screen in every window. It is no
    taller than the room under the answer. In a low window it stands beside the

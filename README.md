@@ -2,13 +2,13 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.111.2 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.112.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
-**[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 30 pages, and what to do when something goes wrong.
+**[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 35 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.111.2-5856d6" alt="Version 3.111.2">
+<img src="https://img.shields.io/badge/version-3.112.0-5856d6" alt="Version 3.112.0">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
-<img src="https://img.shields.io/badge/pages-30-0a84ff" alt="30 pages">
+<img src="https://img.shields.io/badge/pages-35-0a84ff" alt="35 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
 
 <img src="docs/screenshots/index.png" width="860" alt="Home as it was before 3.109.0 — whether anything needs a look, who is home, the heating, the battery and a strip of named camera pictures">
@@ -46,7 +46,8 @@ It needs Indigo 2025.2 and nothing else. Each of these adds to it, and a page th
 |---|---|
 | **ffmpeg** and **go2rtc**, two free programs installed with Homebrew | The cameras. Both are needed |
 | The **SQL Logger** plugin, which comes with Indigo | The History page with its charts, the history of each meter and each radiator, and the past days on the Plugs page |
-| My free **SigenEnergyManager** plugin, for any Sigenergy solar and battery system | The Energy, Battery plan, Power flow, Cost and Savings pages, and the battery and solar on Home |
+| My free **SigenEnergyManager** plugin, for any Sigenergy solar and battery system | The Energy, Battery plan, Battery health, Solar, Energy history, Power flow, Cost, Savings and Octopus sessions pages, and the battery and solar on Home |
+| The **Zappi** plugin, for a myenergi car charger | The Car charger page, and the charger on Home |
 | **EvoHomeControl** | A boost, a bypass of the summer shut-off and a change that lasts for an hour, on the Heating page. With version 1.36.0 or later the page also says why a radiator is set as it is. Temperatures and settings work with any thermostat |
 | **UniFiHealth** 0.2.0 or later | The Wi-Fi pages |
 | The **Pushover** plugin and a Pushover user key | Alerts on your phone. Without it an alert can still go by email |
@@ -56,7 +57,7 @@ It needs Indigo 2025.2 and nothing else. Each of these adds to it, and a page th
 
 ## The pages
 
-Twenty-six pages you use, plus four that hold the whole thing together (Every page, Settings, Setup and Guest). Each one has its own page of notes in the guide.
+Thirty-one pages you use, plus four that hold the whole thing together (Every page, Settings, Setup and Guest). Each one has its own page of notes in the guide.
 
 | Page | What it is for |
 |---|---|
@@ -67,11 +68,16 @@ Twenty-six pages you use, plus four that hold the whole thing together (Every pa
 | **[Room](docs/pages/room.md)** | One room: how it stands in a sentence, one button for its lights, then everything in it, with a switch for each thing that has one: lights, heating, windows and doors, TV and sound, plugs, sensors and cameras |
 | **[What's on](docs/pages/active.md)** | Which lights are on, what is drawing power, what must stay on, and everything else that can be switched, each in a group of its own |
 | **[Scenes](docs/pages/scenes.md)** | Every Indigo action group as a button, each saying what actually happened |
-| **[Energy](docs/pages/energy.md)** | The solar and battery picture. Needs SigenEnergyManager |
-| **[Cost](docs/pages/cost.md)** | What the house costs to run, day by day. Needs SigenEnergyManager |
-| **[Power flow](docs/pages/flow.md)** | The house, live, drawn the way the Sigenergy app draws it. Needs SigenEnergyManager |
+| **[Energy](docs/pages/energy.md)** | What the sun, the battery, the house and the grid are doing now, what happens next, and today's money. Needs SigenEnergyManager |
 | **[Battery plan](docs/pages/plan.md)** | What the battery is planned to do over the next day, step by step, and why. Needs SigenEnergyManager |
+| **[Battery health](docs/pages/battery.md)** | How the battery, the inverter and the mains are, with a word beside each figure that says whether it is good, and the power cuts. Needs SigenEnergyManager |
+| **[Solar](docs/pages/solar.md)** | What the sun has made today against the morning's forecast, tomorrow, and how each set of panels is doing. Needs SigenEnergyManager |
+| **[Energy history](docs/pages/energy-history.md)** | Where the energy came from and where it went over a day, a week or a month, and what a usual day looks like. Needs SigenEnergyManager |
+| **[Power flow](docs/pages/flow.md)** | The house, live, drawn the way the Sigenergy app draws it. Needs SigenEnergyManager |
+| **[Car charger](docs/pages/charger.md)** | What a myenergi Zappi is doing, with its mode and a boost. Needs the Zappi plugin |
+| **[Cost](docs/pages/cost.md)** | What the house costs to run, day by day. Needs SigenEnergyManager |
 | **[Savings](docs/pages/savings.md)** | What the solar and battery have saved, step by step, and how far they have paid for themselves. Needs SigenEnergyManager |
+| **[Octopus sessions](docs/pages/sessions.md)** | Saving Sessions and free hours: what is booked, what is owed and what they have paid. Needs SigenEnergyManager |
 | **[Plugs](docs/pages/plugs.md)** | What each plug that measures its own energy costs a day, one by one and all together |
 | **[Mains](docs/pages/mains.md)** | Every mains meter and how far each one disagrees with the others |
 | **[Meter](docs/pages/meter.md)** | One meter in detail — its live reading, its rank and its history |
@@ -108,11 +114,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.112.0** (24-Dec-2026) - **Energy in two screens, with a page for each subject behind it.** This is the third part of the new design. Energy was one long page with everything on it. It now holds what matters today, and each subject has a page of its own. **Energy**: what the battery and the house are doing now, until when and what comes next, in one sentence such as "The battery is running the house until 2am, then it charges at the cheap rate." Under it are the power now, the battery's level today and as planned, the sun, what is coming up, today's money and where the house's power came from. At the foot is a card for each of the other pages, with one live figure on it. **Battery plan**: what the battery will do until this time tomorrow, step by step, with the reason for each step, what tonight's charge will cost and whether the battery lasts until sunrise. While the plan waits, for a storm warning, a flood hold, a pause or a power cut, every page says for what, and none promises a sale or a charge that is held back. **Battery health**: the battery, the inverter and the mains, each figure with a word that says whether it is good, and the power cuts. **Solar**: today against the forecast made first thing in the morning, tomorrow, and how each set of panels is doing for its size. SigenEnergyManager makes its forecast again every half hour, so by the afternoon it always agreed with the day so far. This plugin now keeps the first one of each day. **Energy history**: where the energy came from and where it went over a day, two days, a week or a month, what the house uses on a usual day, and this week beside last week. **Octopus sessions**, under Money: the Saving Sessions and free hours that are booked, what is left to book, what Octopus owes and what they have paid. **Car charger**: what a myenergi Zappi is doing, with its mode and a boost. The buttons are on Energy as well while a car is plugged in. A press is red until the charger itself shows it. An hour or a day with no record is an empty space on a chart, and a line under it says how much is missing. It used to be drawn as nought. The share of your own sun counts what comes back out of the battery as sun only as far as the battery was filled by the sun. A minute of Energy brings about 8 KB to a phone, where it brought about 340 KB. The energy pages print in dark words on white paper from a dark screen too. Your old bookmarks still work, and the guide has a table of what went where. The pages need my SigenEnergyManager plugin, but for Car charger, which needs the Zappi plugin.
+
 **3.111.2** (24-Dec-2026) - **Home keeps its word through the cheap hours of a storm warning too.** 3.111.1 stopped Home promising a sale that a storm warning holds back, but it went by the battery plan alone. From 2am to 5am my SigenEnergyManager plugin charges the battery through a warning and does not name the warning in the plan, so for those three hours, and for a few minutes after them, Home promised the 4pm sale again. It now asks the warning itself as well. While the battery charges it says "Charging at the cheap rate until 5am", with the level it should reach, and no sale is listed on Home or on Night check until the warning ends. The words were wrong and the battery held the sale back all along. The tests now go through a warning hour by hour.
 
 **3.111.1** (24-Dec-2026) - **Home no longer promises a sale that is being held back.** During a storm warning, a flood hold, a pause or a power cut, my SigenEnergyManager plugin stands aside and does not sell at the peak price. Home still said "Selling from 4pm to 6:30pm" on the battery, and listed the sale under Coming up. The battery now says "The plan waits: a storm warning (yellow)", and the sale is gone from the list until the hold ends. The cheap charge stays on the list during a storm warning, because it still goes ahead. The words were wrong and the battery did the right thing all along. The checks missed it because no recording used to test the pages held a storm warning, and that case is now one of the tests.
-
-**3.111.0** (24-Dec-2026) - **Trips, a new page under History.** It shows a map of each trip somebody has made, under a sentence that says how long they were out and how far they went, with the places where they stopped. **Earlier** and **Later** go from one map to the next, a list holds them by week and month, with the maps of one time away in a single row, **Full screen** shows the picture alone and **Delete** removes a map after asking. A phone gets a picture shaped for it, with the stops in words underneath. The plugin draws no maps and collects no positions: something of your own has to save them in a folder called `Trip Maps` beside `Python Scripts`, and the guide gives the format in full. The page is in the list only when there is a map in that folder. Anyone who can use your dashboards can see the maps, but a guest link cannot, and they are never sent over the Indigo reflector, whatever your settings.
 
 ## Acknowledgements
 

@@ -1,6 +1,6 @@
 // Filename:    test_session_house_time.mjs
 // Description: Review 16-12-2026, findings 62 and 103. DashCalc.sessionRange
-//              and sessionEndTime give a booked Octopus session in the house's
+//              gives a booked Octopus session in the house's
 //              time when the plugin has said its zone, as Flow does, so a
 //              phone abroad reads the same hour on every page; and a booking
 //              six or more days away carries its date, so it cannot read as
@@ -47,7 +47,6 @@ const H = 3600e3;
 const C = world({ serverTz: "Europe/London" });
 check("today: the house's hours, whatever the device's zone",
       C.sessionRange(NOW + 6 * H, NOW + 7 * H, NOW) === "18:00-19:00");
-check("the end time in house time too", C.sessionEndTime(NOW + 7 * H) === "19:00");
 check("tomorrow carries the house's weekday", C.sessionRange(NOW + 25 * H, NOW + 26 * H, NOW) === "Thu 13:00-14:00");
 check("five days away: the weekday alone", C.sessionRange(NOW + 5 * 24 * H, NOW + 5 * 24 * H + H, NOW) === "Mon 12:00-13:00");
 check("six days away: the date as well", C.sessionRange(NOW + 6 * 24 * H, NOW + 6 * 24 * H + H, NOW) === "Tue 22 Dec 12:00-13:00");

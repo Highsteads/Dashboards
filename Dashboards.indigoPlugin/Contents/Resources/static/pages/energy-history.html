@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta name="indigo-page-name" content="Energy history">
+    <meta name="indigo-page-icon" content="chart.bar">
+    <meta name="indigo-page-description" content="Half hours, days and weeks of electricity">
+
+    <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Dashboards">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
+    <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
+    <link rel="apple-touch-icon" sizes="167x167" href="/public/dashboards/apple-touch-icon-167.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="/public/dashboards/apple-touch-icon-152.png">
+    <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
+    <title>Energy history · Dashboards</title>
+    <link rel="stylesheet" href="dashboards-theme.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
+    <style>
+        body { margin: 0; text-wrap: pretty; }
+        #history header, .d-choice { flex-wrap: wrap; }
+        .d-choice button { text-align: center; }
+        #when { align-self: flex-start; }
+        /* A usual day and the two weeks: either has the whole row where the other is not there. */
+        #parts > .d-col7:has(+ [hidden]), #parts > [hidden] + .d-col5 { grid-column: 1 / -1; }
+        /* The inverter's count, while it is closed, fills the room under the two weeks. Open, it has the whole row. */
+        @media (min-width: 1100px) {
+            #parts:has(> #o-usual:not([hidden]) + #o-weeks:not([hidden])):has(#sync:not([open])) { grid-template-rows: auto auto 1fr; }
+            #parts:has(> #o-usual:not([hidden]) + #o-weeks:not([hidden])):has(#sync:not([open])) > #o-usual { grid-row: span 2; }
+            #parts:has(> #o-usual:not([hidden]) + #o-weeks:not([hidden])):has(#sync:not([open])) > #o-sync { grid-column: span 5; }
+        }
+        @media (max-width: 699px) {
+            #when { align-self: stretch; display: flex; }
+            #when button { flex: 1 1 auto; padding: 0 6px; }
+        }
+        /* two bars of one length for one kWh; what the chart below them does not draw has its name beside its bar */
+        .e-sides { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; margin-bottom: 12px; }
+        .e-sides .d-split { height: 16px; margin: 0; forced-color-adjust: none; }
+        .e-sides .d-legend { grid-column: 2; }
+        .p-says { margin-bottom: 6px; }
+        .p-quiet { margin-top: 6px; }
+        [id^="ch-"]:not(:has([open])) + .p-quiet { margin-top: 0; }     /* the words that open its table have room of their own below them */
+        .p-how { padding-top: 0; }
+        p + .d-rows-box { margin-top: 12px; }
+        .e-later { color: var(--warn); }
+        .p-quiet a { color: var(--accent-text); text-decoration: underline; }
+        /* how much that is of the hundred, where it breaks no line */
+        @container (max-width: 27.99em) { .e-part { display: none; } }
+        @container (max-width: 37.99em) { .e-far { display: none; } }
+    </style>
+    <link rel="stylesheet" href="dashboards-chrome.css">
+</head>
+<body>
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
+<nav data-dn-row></nav>
+    <main class="d-page" id="content">
+        <div class="d-wrap" id="history">
+            <div class="d-answer">
+                <div class="d-over d-s">Energy history <span class="d-phone h-live" data-live><span id="ts"></span><span data-dn-live></span></span></div>
+                <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
+                <p id="ans-line">Asking the house</p>
+            </div>
+            <div class="d-choice" id="when" role="group" aria-label="How far back"></div>
+            <div class="d-grid" id="parts" hidden>
+                <div class="d-col12" id="o-where"></div>
+                <div class="d-col7" id="o-usual"></div>
+                <div class="d-col5" id="o-weeks"></div>
+                <div class="d-col12" id="o-sync"></div>
+            </div>
+        </div>
+    </main>
+
+    <script src="dashboards-auth.js"></script>
+    <script src="dashboards-gate.js"></script>
+    <script src="dashboard.js"></script>
+    <script src="dashboards-ui.js"></script>
+    <script src="energy-calc.js"></script>
+    <script src="energy-words.js"></script>
+    <script src="energy-feed.js"></script>
+    <script src="plan-view.js"></script>
+    <script src="home-view.js"></script>
+    <script src="energy-view.js"></script>
+    <script src="dashboards-charts.js"></script>
+    <script>
+    // The page asks and draws. The sums and the sentences are energy-view.js.
+    const MIN = 60000, LOOK_MS = 10000, AGAIN_MS = 30000, OLD_MS = 12 * MIN, MONTH = 720;
+    const TIMES = [[24, "24 hours"], [48, "48 hours"], [168, "7 days"], [MONTH, "30 days"]];
+    const HALVES = ["home_kwh", "pv_kwh", "import_kwh", "export_kwh", "charge_kwh", "discharge_kwh", "soc_start", "soc_end"];
+    const DAYS = ["pv_kwh", "home_kwh", "grid_import_kwh", "grid_export_kwh", "battery_charge_kwh", "battery_discharge_kwh"];
+    const el = id => document.getElementById(id), esc = s => DashUI.esc(s), asked = new URLSearchParams(location.search);
+    // What has been read, as energy-view.js wants it (its head says what each is).
+    const src = { status: null, statusAtMs: 0, statusErr: null, slots: null, slotHours: 0, slotsAt: 0, slotsErr: null, days: null, daysAt: 0, daysErr: null, first: null, partly: null, patterns: null, sync: null, savings: null };
+    let feed = null, auth = null, _liveness = null, _round = null, _syncOpen = false;
+    let _hours = (TIMES.find(t => String(t[0]) === asked.get("h")) || TIMES[0])[0], _shown = 0, _kind = asked.get("day") || "";
+
+    /* One question after the other, in this order: no more than one of the
+       longer replies is ever on its way, and what the reader waits for is first. */
+    const JOBS = [
+        { every: 5 * MIN, ask: async () => { const r = await feed.live({ pendingMs: 15000 }); src.status = r.data; src.statusAtMs = r.at; src.statusErr = null; }, fail: e => { src.statusErr = e; } },
+        // The half hours of a longer time than is shown, because the battery holds the sun of the days before.
+        { every: 5 * MIN, short: () => src.slotHours < span(), ask: async () => {
+            const hours = span(), r = await feed.history(hours, HALVES, { pendingMs: 15000 });
+            src.slots = r.data.slots || []; src.slotHours = hours; src.slotsAt = r.at; src.slotsErr = null; }, fail: e => { src.slotsErr = e; } },
+        // The thirty days, and the week of a year ago for the two weeks.
+        { every: 30 * MIN, first: () => _hours === MONTH, ask: async () => {
+            const r = await feed.daily(DAYS, [[0, 29], [364, 370]], { pendingMs: 15000 });
+            src.days = r.data.records || []; src.daysAt = r.at; src.first = r.first || null; src.partly = r.partly || null; src.daysErr = null; }, fail: e => { src.daysErr = e; } },
+        { every: 30 * MIN, ask: async () => { src.patterns = (await feed.get("day-patterns", {}, { pendingMs: 15000 })).data; } },
+        // Minutes to work out, and nothing else is asked meanwhile: so not waited for, but asked for again.
+        { every: 60 * MIN, when: () => _hours === MONTH, ask: async () => { src.savings = await DashUI.message("savingsReport", {}, { pendingMs: 3000 }); } },
+        { every: 60 * MIN, ask: async () => { src.sync = (await feed.get("export-sync", {}, { pendingMs: 15000 })).data; } }];
+    const span = () => (_hours === 24 || _hours === MONTH ? 96 : 168);
+    const due = job => (!job.when || job.when()) && (!(Date.now() < job.next) || (!!job.short && job.short() && !(Date.now() < job.again)));
+    const next = () => JOBS.find(job => job.first && job.first() && due(job)) || JOBS.find(due);
+
+    function start() {
+        feed = EnergyFeed.open();
+        auth = DashUI.authStrikes();
+        _liveness = DashUI.liveness({ staleAfterMs: OLD_MS });
+        document.addEventListener("click", e => {
+            const b = e.target.closest("[data-h],[data-day]");
+            if (b) { if (b.dataset.h) _hours = Number(b.dataset.h); else _kind = b.dataset.day; keep(); draw(); _round.run(); }
+        });
+        document.addEventListener("toggle", e => { if (e.target.id === "sync") _syncOpen = e.target.open; }, true);
+        narrow.addEventListener("change", draw);
+        draw();
+        _round = DashUI.poll(round, LOOK_MS);
+        setInterval(draw, MIN);
+    }
+    async function round() {
+        for (let job; !document.hidden && (job = next());) {
+            try {
+                await job.ask();
+                auth.ok(); _liveness.mark();
+                job.next = Date.now() + job.every;
+            } catch (e) {
+                if (e.auth) auth.fail(e);
+                if (job.fail) job.fail(e);
+                job.next = job.again = Date.now() + AGAIN_MS;
+            }
+            draw();
+        }
+    }
+    // Kept in the address, so that a link and Back show the same.
+    function keep() {
+        const q = new URLSearchParams(location.search);
+        if (_hours === TIMES[0][0]) q.delete("h"); else q.set("h", _hours);
+        if (_kind) q.set("day", _kind); else q.delete("day");
+        history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
+    }
+
+    // ── drawing ─────────────────────────────────────────────────────────
+    const narrow = matchMedia("(max-width: 699px)"), phone = () => narrow.matches;
+    // A figure stays on one line with its unit.
+    const say = text => esc(text).replace(/(\d) (kWh|kW|W|hours|days|minutes)\b/g, "$1\u00a0$2");
+    const strong = text => say(text).replace(/\d[\d,.]*(?:\u00a0(?:kWh|kW|W)|%)/, m => `<b class="d-b">${m}</b>`);
+    const button = (what, key, name, on, waits) => `<button type="button" data-${what}="${esc(key)}" aria-pressed="${on}"${waits ? ' class="d-waiting"' : ""}>${esc(name)}</button>`;
+    const line = html => (html ? `<p class="d-s d-dim p-quiet">${html}</p>` : "");
+    const section = (name, body, right) => `<section><header><h2>${name}</h2>${right || ""}</header><div class="d-card d-pad">${body}</div></section>`;
+    function put(id, html) { DashUI.draw(el(id), html); el(id).hidden = !html; }
+    function draw() { if (!document.hidden) DashUI.drawing(() => drawNow(Date.now())); }
+
+    /* What was read for one choice, as it is now; or as it was when it was last
+       read, if that is a while ago: the page was put away, or nothing answers. */
+    function told(hours, now) {
+        const month = hours === MONTH, at = month ? src.daysAt : src.slotsAt, err = month ? src.daysErr : src.slotsErr, late = at && now - at > (month ? 65 * MIN : OLD_MS);
+        const h = EnergyView.history(src, late ? at : now, hours, phone() ? { 48: 60, 168: 180 }[hours] : 0);
+        if (late && err && h.state === "ok") h.line = [h.line, EnergyView.causeSentence(err, src, now), "The figures below are from " + HomeView.sinceWords(at, now) + "."].filter(Boolean).join(" ");
+        return h;
+    }
+    function drawNow(now) {
+        let h = told(_hours, now);
+        // Until the time that was asked for is in, the one before it stands, and the choice says that it is on its way.
+        const waits = !!_shown && _shown !== _hours && (h.state === "waiting" || (_hours !== MONTH && JOBS[1].short() && !src.slotsErr));
+        if (waits) h = told(_shown, now); else if (h.state !== "waiting") _shown = _hours;
+        DashUI.draw(el("when"), TIMES.map(t => button("h", t[0], t[1], t[0] === _hours && !waits, t[0] === _hours && waits)).join(""));
+        if (h.state === "waiting") return;
+        DashUI.draw(el("ans-title"), say(h.say));
+        el("ans-title").className = h.state === "none" ? "d-later" : "";
+        DashUI.draw(el("ans-line"), say(h.line));
+        DashUI.steady(el("ans-title").parentNode);
+        el("parts").hidden = false;
+        drawWhere(h);
+        drawUsual(now);
+        put("o-weeks", weeksHtml(EnergyView.weeks(src, now)));
+        put("o-sync", syncHtml(EnergyView.sync(src, now)));
+    }
+
+    /* Where it came from and where it went: the totals as two bars, and under
+       them when it came and went. The names over the chart are those of both. */
+    const FROM = [["sun", "Sun", "--e-solar", "sun"], ["battery", "From the battery", "--e-battery", "given", "Battery out"], ["bought", "Bought", "--e-buy", "bought"], ["unknown", "", "--c-rest"]];
+    const TO = [["house", "House", "--e-home", "house"], ["battery", "Into the battery", "--bat-in", "taken", "Battery in"], ["sold", "Sold", "--e-sell", "sold"], ["lost", "", "--c-rest"]];
+    const both = (kinds, side) => kinds.map(k => ({ k, x: side.find(x => x.key === k[0]) })).filter(b => b.x);
+    function sideHtml(name, list) {
+        const ink = b => `--k:var(${b.k[2]})`, extra = list.filter(b => !b.k[3]);
+        return `<span class="d-s d-dim">${name}</span><div class="d-split">${list.filter(b => b.x.share > 0).map(b => `<i style="width:${b.x.share.toFixed(2)}%;${ink(b)}"></i>`).join("")}</div>`
+            + (extra.length ? `<p class="d-legend d-s">${extra.map(b => `<span><i class="d-key" style="${ink(b)}"></i>${esc(b.x.name)} ${esc(b.x.text)}</span>`).join("")}</p>` : "");
+    }
+    function drawWhere(h) {
+        const from = both(FROM, h.from), to = both(TO, h.to), wide = _shown === MONTH ? 0 : _shown === 168 ? (phone() ? 180 : 60) : _shown === 48 && phone() ? 60 : 30;
+        const each = { 0: "a day", 30: "half an hour", 60: "an hour", 180: "three hours" }[wide];
+        put("o-where", h.state !== "ok" ? "" : section("Where it came from and where it went",
+            `<div class="e-sides">${sideHtml("Came from", from)}${sideHtml("Went to", to)}</div><p class="sr-only" id="say-history">${esc(h.balance)}</p><div id="ch-history"></div>`
+            + line(`Each bar is ${each}: above the line what came in, below it what went out. ${h.gaps ? say(h.gaps) + " " : ""}<a href="timeline.html">History</a> has a day minute by minute.`)));
+        if (h.state !== "ok") return;
+        const mark = down => ({ x, k: [, name, colour, key, short] }) => key && ({ kind: "bars", name, short, colour, down, total: x.text, data: h.bars.map(b => ({ at: b.at, to: b.to, v: b[key] })) });
+        DashChart.show(el("ch-history"), { id: "history", name: "Where it came from and where it went", saysAt: "say-history", height: phone() ? 240 : 300, stack: true, x: { ...h.x, hours: 3 }, y: { unit: "kWh" },
+            marks: from.map(mark(false)).concat(to.map(mark(true))).filter(Boolean) });
+    }
+
+    /* A usual day. */
+    const short = name => name.replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*days\b/g, "$1");
+    function drawUsual(now) {
+        const u = EnergyView.usual(src, now, _kind);
+        // Its first sentence says what is planned, and what the house has done of it today stands beside that.
+        const end = u ? u.say.search(/\. [A-Z]/) + 1 || u.say.length : 0;
+        put("o-usual", u ? section("A usual day", `<p id="say-usual" class="p-says">${strong([u.say.slice(0, end), u.line].filter(Boolean).join(" "))}</p><div id="ch-usual"></div>${line(say(u.say.slice(end).trim()))}`,
+            u.kinds.length > 1 ? `<div class="d-choice" role="group" aria-label="Which days">${u.kinds.map(k => button("day", k.key, short(k.name), k.on)).join("")}</div>` : "") : "");
+        if (u) DashChart.show(el("ch-usual"), { id: "usual", name: "A usual day", saysAt: "say-usual", height: phone() ? 200 : 260, x: { from: u.hours[0].at, to: u.hours[u.hours.length - 1].to, until: now - 45 * MIN, hours: 3 }, y: { unit: "kWh" }, now: { at: now },
+            marks: [{ kind: "bars", name: "Today", colour: "--e-home", data: u.hours.map(x => ({ at: x.at, to: x.to, v: x.today })) },
+                { kind: "line", dash: true, name: "Usual", colour: "--text", data: u.hours.map(x => ({ at: x.at, to: x.to, v: x.usual })) }]
+                // The sentence compares this kind of day with it.
+                .concat(u.hours.some(x => x.everyday != null) ? { kind: "line", name: "Everyday pattern", colour: "--text-2", quiet: true, data: u.hours.map(x => ({ at: x.at, to: x.to, v: x.everyday })) } : []) });
+    }
+
+    const rowsHtml = (name, heads, rows, more = html => html) => `<div class="d-rows-box"><table class="d-rows" role="table" aria-label="${name}">${EnergyWords.table(heads.map(h => (h ? esc(h) : '<span class="sr-only">What</span>')), rows.map((r, i) => r.map((t, j) => more(say(t), i, j, r.length - 1))), true)}</table></div>`;
+    function weeksHtml(w) {
+        if (!w) return "";
+        const year = w.names.length > 2;
+        return section("This week and last week", `${rowsHtml("This week and last week", ["", ...w.names, "Difference"], w.rows.map(r => [r.name, r.now, r.before].concat(year ? r.year : [], r.change)),
+            (html, i, j, last) => (j === last && w.rows[i].part ? `${html}<span class="e-part${year ? " e-far" : ""}">, ${w.rows[i].part}</span>` : html))}${line(say(w.note))}`);
+    }
+    function syncHtml(s) {
+        if (!s) return "";
+        const apart = s.rows.filter(r => r.tone).length, much = Number(src.sync.tolerance_pct);
+        return `<details class="d-card d-fold" id="sync"${_syncOpen ? " open" : ""}><summary class="d-pad">The inverter\u2019s count against Octopus\u2019s${DashIcons.svg("next", 16)}</summary><div class="d-pad p-how"><p>${say(s.say)}</p>`
+            + (s.rows.length ? rowsHtml("Sold, day by day", ["Sold on", "The inverter", "Octopus", "Difference", "Verdict"], s.rows.map(r => [r.day, r.mine, r.theirs, r.change, r.verdict]))
+                + line(`These are the last days that Octopus has settled.${much > 0 ? ` More than ${much}% apart usually means that some of its half hours are missing.` : ""}`) : "") + `</div></details>`
+            + (apart && !_syncOpen ? `<p class="d-s e-later p-quiet">${apart === 1 ? "One day needs" : apart + " days need"} a look.</p>` : "");
+    }
+
+    // A guest's device has no key: this page is not offered to it.
+    if (!(window.INDIGO_CONFIG || {}).apiKey) location.href = "index.html";
+    else if (!(window.DashFeatures && DashFeatures.sigenAbsent("Energy history"))) start();     // else it is on its way to Home
+    </script>
+    <script src="a11y.js"></script>
+    <script src="standalone-nav.js"></script>
+    <i id="whole" hidden></i>
+</body>
+</html>

@@ -95,11 +95,6 @@ for (const f of ["menu.html", "alerts.html", "settings.html"]) {
     checkEq("Indigo's own list has each page under its title (F-185)", [pages.length > 20, wrong.map(([f]) => f)], [true, []]);
     checkEq("and none of them is called a hub", pages.filter(([, t]) => /\bhub\b/i.test((/name="indigo-page-description" content="([^"]*)"/.exec(t) || [])[1] || "hub")).map(([f]) => f), []);
 }
-{
-    // One rule fades the charger's buttons that cannot be pressed. The one being sent is not one of them (F-212).
-    const css = read("energy.html").match(/<style>[\s\S]*?<\/style>/)[0], fade = css.split("}").filter(r => /button:disabled/.test(r) && /opacity:\.\d/.test(r));
-    check("a charger button on its way is solid red, not faded with the rest", fade.length === 1 && fade[0].includes(":not(.d-waiting):not(.ev-busy)"), fade.join(" | "));
-}
 check("menu.html: Choose is drawn as Reset connection under it", /#device-row \.nav-btn \{ border-color: var\(--edge\); color: var\(--text\); \}/.test(read("menu.html")));
 
 check("settings.html: a date box is laid out so that Safari puts its text in the middle", /input\[type=date\]\{display:grid;align-items:center\}/.test(read("settings.html")));

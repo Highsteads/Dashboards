@@ -11,7 +11,7 @@
  *              the day's saving, for the Energy and Cost pages, F-024);
  *              1.11 (computeDayFlows: the energy flow split half hour by
  *              half hour, F-026);
- *              1.10 (sessionRange and sessionEndTime in house time, with the
+ *              1.10 (sessionRange in house time, with the
  *              date for a booking six or more days away, review 16-12-2026);
  *              1.9 (chargerBoostView + boost in chargerView — the car
  *              charger card's boost buttons, Dashboards 3.58.0)
@@ -72,11 +72,6 @@
        A comma in the thousands, as every page writes money (F-075). */
     var sign = a === '0.00' ? '' : (n < 0 ? '−' : (opts.signed ? '+' : ''));
     return sign + '£' + a.replace(/\B(?=(\d{3})+\.)/g, ',');
-  }
-
-  function fmtPct(v, dp) {
-    if (v === null || v === undefined || isNaN(Number(v))) return '—';
-    return Number(v).toFixed(dp === undefined ? 1 : dp) + '%';
   }
 
   /* Pence per kWh. Whole pence hid a half-penny rate — a 12.5p rate printed
@@ -314,97 +309,6 @@
     return out;
   }
 
-  /* ── half-hourly supply/sink balance ──
-     The old chart stacked Solar and Export on the positive side and Home and
-     Import on the negative. Export is a SUBSET of solar (and of battery
-     discharge), and import is a subset of what feeds home, so both stacks were
-     inflated — on a live day, 34.4 kWh generated and 12.5 exported drew a
-     positive stack reading nearly 47 kWh.
-
-     Sources up, sinks down. Battery flow is the half hour's own charge and
-     discharge, both of which can be more than nought. An older energy plugin
-     or an old row has neither, and then it is the change of level, which
-     nets one against the other and leaves out the losses. */
-  function buildBalanceSeries(slots, capacityKwh) {
-    var cap = capacityKwh || DEFAULT_CAPACITY_KWH;
-    var out = { solar: [], batteryOut: [], gridIn: [],
-                home: [], batteryIn: [], gridOut: [] };
-    (slots || []).forEach(function (s) {
-      s = s || {};                                 // a missing slot contributes zeros
-      if (s.missing) {                             // an empty place (withGaps) is no reading
-        Object.keys(out).forEach(function (k) { out[k].push(null); });
-        return;
-      }
-      var chg = num(s.charge_kwh), dis = num(s.discharge_kwh);
-      if (chg === null || dis === null) {
-        var bat = 0;
-        if (s.soc_start != null && s.soc_end != null) {
-          bat = (s.soc_end - s.soc_start) / 100 * cap;   // + charging, − discharging
-        }
-        chg = bat > 0 ? bat : 0;
-        dis = bat < 0 ? -bat : 0;
-      }
-      out.solar.push(s.pv_kwh || 0);
-      out.batteryOut.push(dis);
-      out.gridIn.push(s.import_kwh || 0);
-      out.home.push(-(s.home_kwh || 0));
-      out.batteryIn.push(chg ? -chg : 0);
-      out.gridOut.push(-(s.export_kwh || 0));
-    });
-    return out;
-  }
-
-  /* ── half hours nothing was written for (F-039) ──
-     A record runs from `start` to `t`. Where the next one starts more than ten
-     minutes after the last one ended, what was used in between is in no bar:
-     the chart gets an empty place for each half hour of it, and `gaps` says
-     how long it was. An older plugin sends no start, and then a record is
-     taken as half an hour. `at` reads a record's time as milliseconds. */
-  var HALF_HOUR_MS = 1800000, GAP_MS = 600000;
-  function withGaps(slots, at) {
-    var out = [], gaps = [], last = null;
-    (slots || []).forEach(function (s) {
-      var end = s ? at(s.t) : NaN, start = s && s.start ? at(s.start) : end - HALF_HOUR_MS;
-      if (last && start - last.end > GAP_MS) {
-        var ms = start - last.end;
-        gaps.push({ after: last.t, minutes: Math.round(ms / 60000) });
-        for (var n = Math.max(1, Math.round(ms / HALF_HOUR_MS)); n > 0; n--) out.push({ missing: true });
-      }
-      out.push(s);
-      if (isFinite(end)) last = { t: s.t, end: end };
-    });
-    return { slots: out, gaps: gaps };
-  }
-
-  /* ── SOC sparkline ──
-     A null slot used to be read as 0, which dropped the trace to the floor and
-     put a false "low 0%" in the caption. Nulls now break the line. */
-  function socSeries(slots) {
-    var pts = (slots || []).map(function (s) {
-      return (s && s.soc_end != null && !isNaN(Number(s.soc_end)))
-        ? Number(s.soc_end) : null;
-    });
-    var real = pts.filter(function (v) { return v !== null; });
-    return {
-      points: pts,
-      min: real.length ? Math.min.apply(null, real) : null,
-      max: real.length ? Math.max.apply(null, real) : null,
-      count: real.length,
-    };
-  }
-
-  /* The low and high for the sparkline's caption take in the level now: the
-     series is finished half hours, so a falling battery read above its own
-     low. A level that is missing is left out, never taken as nought. */
-  function socRange(series, live) {
-    var min = series.min, max = series.max;
-    if (min !== null && typeof live === 'number' && isFinite(live)) {
-      min = Math.min(min, live);
-      max = Math.max(max, live);
-    }
-    return { min: min, max: max };
-  }
-
   /* ── backup runtime ──
      How long the battery would hold the house up at the current draw. An
      estimate: the draw is a snapshot and solar is ignored. */
@@ -453,19 +357,6 @@
       if (rec && rec[field] != null) { sum += rec[field]; found++; }
     }
     return { sum: sum, found: found };
-  }
-
-  /* What was used and what was bought over a week, of the days on which both
-     are known: a day bought and not known to be used made a week look as if
-     more had been bought than used. */
-  function winShare(byDate, anchorMs, startBack) {
-    var used = 0, bought = 0, found = 0;
-    for (var i = 0; i < 7; i++) {
-      var rec = byDate.get(isoOffset(anchorMs, startBack + i));
-      if (!rec || rec.home_kwh == null || rec.grid_import_kwh == null || [].concat(rec.energy_unknown || []).indexOf('home') >= 0) continue;
-      used += rec.home_kwh; bought += rec.grid_import_kwh; found++;
-    }
-    return { used: used, bought: bought, found: found };
   }
 
   /* Money over a 7-day window, valued at each day's own saved rates.
@@ -563,37 +454,6 @@
     return isFinite(pct) ? pct : null;
   }
 
-  /* ── self-sufficiency ──
-     Share of what the house used that did NOT come off the grid. */
-  function selfSufficiency(homeKwh, importKwh) {
-    if (homeKwh == null || !(homeKwh > 0)) return null;
-    return Math.max(0, Math.min(100, (homeKwh - (importKwh || 0)) / homeKwh * 100));
-  }
-
-  /* ── why self-sufficiency is low (v3.40.0) ──
-     The figure counts every kWh off the grid against what the house used,
-     which is the point of it. But on a tariff that fills the battery from
-     the grid overnight, the grid can supply MORE than the house used in a
-     day, and the figure reads 0% on a sunny afternoon — correct, and no use
-     to anyone without the reason. Returns {short, long} words when a
-     grid-charged battery explains a low figure, or null when it does not.
-     ts: today_summary (home_kwh, import_kwh, battery_charge_kwh, self_suff). */
-  function selfSuffReason(ts) {
-    if (!ts) return null;
-    var home = num(ts.home_kwh), imp = num(ts.import_kwh), chg = num(ts.battery_charge_kwh);
-    var pct = ts.self_suff != null ? num(ts.self_suff) : selfSufficiency(home, imp);
-    if (home == null || imp == null || chg == null || pct == null) return null;
-    if (pct >= 50 || imp < 1 || chg < 1) return null;
-    var r = function (v) { return (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, ''); };
-    if (imp >= home) {
-      return { short: 'grid charged the battery',
-               long: 'The grid supplied ' + r(imp) + ' kWh while the house used ' + r(home) +
-                     ' kWh, because it also charged the battery. That energy runs the house later.' };
-    }
-    return { short: 'partly from charging the battery',
-             long: 'Some of the ' + r(imp) + ' kWh from the grid charged the battery, to run the house later.' };
-  }
-
   /* ── solar progress (v1.1): today's cumulative actual vs expected ──
 
      slots         /api/history slots (manager half-hours, local ISO `t`,
@@ -679,6 +539,24 @@
       high: Math.round(e * (1 + fraction) * 100) / 100,
     };
   }
+
+  /* The day's sun, one answer for Home, Now and Solar: {made, left, toCome, total}, null where it is not known.
+       left    what the hours of the forecast still hold by the clock. The manager's own remaining_kwh is as old as the
+               forecast, up to half an hour, and is for a house that has no hours.
+       toCome  the same as it is shown: under 10 kWh what was made and what is to come make the total, to the tenth. */
+  function sunToday(status, nowMin) {
+    var st = status || {}, s = st.solar || {}, made = num(s.actual_today_kwh), left = num(s.remaining_kwh), by = st.hourly_forecast || {};
+    var hours = Object.keys(by).filter(function (k) { return num(by[k]) > 0; }), tenth = function (v) { return Math.round(v * 10) / 10; };
+    if (hours.length) left = hours.reduce(function (t, k) { return t + num(by[k]) * Math.max(0, Math.min(1, (Number(k.slice(0, 2)) * 60 + 60 - nowMin) / 60)); }, 0);
+    var total = made !== null && left !== null && (hours.length || left > 0) ? made + left : null;
+    return { made: made, left: left, total: total, toCome: total !== null && tenth(total) < 10 ? Math.max(0, tenth(tenth(total) - tenth(made))) : left };
+  }
+
+  /* The least, in watts, that a sentence names beside the main thing: a sale, or
+     a second source of the house's power. Between one reading and the next the
+     meters of a battery that only runs the house stray by up to 150 W (24
+     December 2026), and the sentence changed with them. The figures have no such bar. */
+  var NAMED_W = 200;
 
   /* A forecast in kWh: one decimal under 10, where a whole number is a
      quarter out on a winter day, else a whole number. null when unknown. */
@@ -880,7 +758,7 @@
     if (volts > hi + OVER_A_LITTLE_V) { tone = 'bad'; note = 'well over the ' + hi.toFixed(0) + ' V limit, so selling may stop'; }
     else if (volts > hi) { tone = 'warn'; note = 'a little over the ' + hi.toFixed(0) + ' V limit'; }
     else if (volts > hi - 3) { tone = 'warn'; note = 'close to the ' + hi.toFixed(0) + ' V limit'; }
-    else if (volts < lo) { tone = 'bad'; note = 'below the statutory minimum'; }
+    else if (volts < lo) { tone = 'bad'; note = 'under the ' + lo.toFixed(0) + ' V limit'; }
     return { volts: volts, tone: tone, note: note,
              headroom: Math.round((hi - volts) * 100) / 100 };
   }
@@ -977,12 +855,6 @@
     return day + t(startMs) + '-' + t(endMs);
   }
 
-  function sessionEndTime(endMs) {
-    var he = houseClock(endMs);
-    if (he) return houseHm(he);
-    return new Date(endMs).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  }
-
   function savingSessions(oct, nowMs, lookaheadMs) {
     var ahead = lookaheadMs || SS_LOOKAHEAD_MS;
     var rows = (oct && oct.upcoming) || null;
@@ -1033,6 +905,9 @@
            nothing at all. A Happy Hour is BOOKED and booking spends a scarce
            token, so not having booked one is a decision, never a fault. */
         needsAttention: r.direction === SS_TURN_DOWN && !r.joined,
+        /* One that a person can still join: it has not begun, and Octopus has
+           places left. */
+        canJoin: r.direction === SS_TURN_DOWN && !r.joined && !live && !/^full$/i.test(r.capacity || ''),
       });
     }
     out.sort(function (a, b) { return a.startMs - b.startMs; });
@@ -1188,7 +1063,7 @@
            ' over the last ' + weeks + ' weeks.';
   }
 
-  /* Octopus reports a Power Down's usage as NET import: negative is export. */
+  /* Octopus reports a Saving Session's usage as NET import: negative is export. */
   function netKwhWords(v) {
     var n = num(v);
     if (n == null) return '\u2014';
@@ -1205,7 +1080,7 @@
   }
 
   function sessionKind(direction) {
-    if (direction === SS_TURN_DOWN) return 'Power Down';
+    if (direction === SS_TURN_DOWN) return 'Saving Session';
     if (direction === SS_HAPPY_HOUR) return 'Free hour';
     if (direction === 'TURN_UP') return 'Power Up';
     return 'Session "' + String(direction) + '"';
@@ -1570,23 +1445,22 @@
     BACKUP_RESERVE_PCT: BACKUP_RESERVE_PCT,
     londonDate: londonDate, dailyFiguresAreToday: dailyFiguresAreToday, dailyStates: dailyStates,
     num: num, fmtKw: fmtKw, fmtKwh: fmtKwh, gbp: gbp,
-    fmtPct: fmtPct, fmtPence: fmtPence,
+    fmtPence: fmtPence,
     tomorrowPrice: tomorrowPrice,
     computeFlows: computeFlows, computeDayFlows: computeDayFlows,
     batteryPart: batteryPart,
-    buildBalanceSeries: buildBalanceSeries, withGaps: withGaps,
-    socSeries: socSeries,
-    socRange: socRange,
+    
+    
+    
     backupRuntime: backupRuntime,
-    isoOffset: isoOffset, winSum: winSum, winShare: winShare, winMoney: winMoney, dayAverages: dayAverages,
+    isoOffset: isoOffset, winSum: winSum, winMoney: winMoney, dayAverages: dayAverages,
     latestStandingP: latestStandingP, latestUnitP: latestUnitP, latestExportP: latestExportP, pctDelta: pctDelta,
-    selfSufficiency: selfSufficiency,
-    selfSuffReason: selfSuffReason,
+    
     buildSolarProgress: buildSolarProgress,
     solarTypicalRange: solarTypicalRange,
     buildSolarHours: buildSolarHours,
     gridEventLines: gridEventLines,
-    fcKwh: fcKwh,
+    fcKwh: fcKwh, sunToday: sunToday, NAMED_W: NAMED_W,
     packBalanceText: packBalanceText,
     gridFrequencyState: gridFrequencyState,
     gridVoltageState: gridVoltageState,
@@ -1596,7 +1470,7 @@
     sessionHistoryRows: sessionHistoryRows, octopusSummary: octopusSummary, owedWords: owedWords,
     freeHourCreditLines: freeHourCreditLines,
     dayPattern: dayPattern, dayPatternCaption: dayPatternCaption, hourWords: hourWords,
-    sessionEndTime: sessionEndTime,
+    
     OCTOPOINTS_PER_PENNY: OCTOPOINTS_PER_PENNY,
     chargerDevices: chargerDevices, chargerView: chargerView,
     chargerModeButtons: chargerModeButtons, CHARGER_MODES: CHARGER_MODES,

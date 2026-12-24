@@ -14,7 +14,7 @@ import vm from "node:vm";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
-import { homeSources, houseContext } from "./lib/home.mjs";
+import { houseContext } from "./lib/home.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -63,17 +63,6 @@ check("stale: other states are kept", stale.batterySoc === "62");
 check("stale: the input is not changed", six.pvDailyKwh === "3.2");
 
 console.log("the pages consume it");
-const hub = homeSources();
-const energy = fs.readFileSync(path.join(PAGES, "energy.html"), "utf8");
-function extractFn(s, name) {
-    const start = s.indexOf("function " + name + "(");
-    let depth = 0;
-    for (let j = s.indexOf("{", start); j < s.length; j++) {
-        if (s[j] === "{") depth++;
-        else if (s[j] === "}") { depth--; if (!depth) return s.slice(start, j + 1); }
-    }
-    throw new Error("not found: " + name);
-}
 // Home's "Power now" (3.109.0): the same rule, run for real.
 {
     const at = Date.now();
@@ -87,10 +76,5 @@ function extractFn(s, name) {
     check("Home: today's figure is shown", /Solar today[\s\S]*?3\.2 kWh/.test(shown(C.londonDate(new Date(at)))));
     check("Home: yesterday's is not shown as today's", !/3\.2 kWh/.test(shown("2000-01-01")) && /Solar today/.test(shown("2000-01-01")));
 }
-check("energy page reads battery daily figures through dailyStates",
-      (energy.match(/DashCalc\.dailyStates\(/g) || []).length >= 2
-      && extractFn(energy, "redrawSankey").includes("DashCalc.dailyStates(inv.states)")
-      && !/inv\.states\.batteryDaily/.test(energy));
-
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

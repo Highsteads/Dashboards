@@ -185,7 +185,7 @@ check(!zero.includes("leaves out") && !zero.includes("may be a little high"), "n
 check(T.stepWords("nokit", lossy(1)).text.includes("That leaves out about 1 kWh lost"), "a small loss is still said");
 check(!T.stepWords("nokit", lossy(0.4)).text.includes("leaves out"), "under half a kWh is not");
 const n2 = T.notesCard(reply, lossy(306));
-check(n2.includes("so it is a little less than the Energy page's figure"), "the notes say why the two differ");
+check(n2.includes("The loss is measured from your own half-hourly records.") && !/Energy page/.test(n2), "the notes say how it is measured, and send nobody to a figure that no page shows");
 check(V.page(Object.assign({}, reply, { periods: { all: period({ lossKwh: 306 }) } }), "all", "nokit", false).includes("about 306 kWh lost in turning power round"), "the card under the sources says it too");
 
 const gap = (n) => T.notesCard(reply, Object.assign({}, period(), { noRecordDays: n }));

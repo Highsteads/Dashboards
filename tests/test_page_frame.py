@@ -196,3 +196,12 @@ def test_this_screens_row_rules_stay_on_this_screen():
     for sel in re.findall(r"([^{}]+)\{", css):
         for part in sel.split(","):
             assert not re.match(r"\.device-(name|controls)\b", part.strip()), part
+
+
+def test_paper_is_white_whatever_the_screen_is():
+    """Printed from a dark screen the words were pale grey: every dark value is for a screen."""
+    theme = (PAGES / "dashboards-theme.css").read_text(encoding="utf-8")
+    dark = [line for line in theme.splitlines() if line.startswith("@media") and "prefers-color-scheme: dark" in line]
+    assert len(dark) == 3 and all(line.startswith("@media screen and ") for line in dark), dark
+    assert re.search(r"@media print \{\s*:root \{ color-scheme: light; \}", theme)
+    assert re.search(r"sigenergy-flow-card \{[^}]*print-color-adjust: exact", (PAGES / "flow.html").read_text(encoding="utf-8"))

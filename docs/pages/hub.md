@@ -93,7 +93,8 @@ row of their own underneath. A tile can be:
   itself. A link to [Power flow](flow.md) shows how full the battery is.
 
 **Battery.** How full it is, with a mark on the bar at the level that the battery plan keeps back. The
-line underneath says what comes next, such as "About 20% at 2am, then it charges." Press it for
+line underneath says what comes next, such as "About 20% at 2am, then it charges.", or for what the
+plan waits: "The plan waits: a storm warning (yellow)." Coming up leaves out what is held back. Press it for
 [Energy](energy.md).
 
 **Better off today.** What you have saved today against buying everything from the grid, which is the same
@@ -145,7 +146,7 @@ on any connection. [This screen](menu.md#this-screen) has the same choice.
 
 **Car charger** (from 3.56.0, only when Indigo has a myenergi Zappi from the Zappi plugin). The
 charger's own status line, the power going into the car, the charge added, and whether the house
-battery is selling and the car waits for it. It opens the Car charger card on the [Energy](energy.md)
+battery is selling and the car waits for it. Press it for the [Car charger](charger.md)
 page. When the charger cannot be reached, or has not reported for ten minutes, it says which and shows
 no figures.
 
@@ -159,13 +160,14 @@ the Dahua Events plugin.
 
 **A notice** stands above everything while something is changing what the battery does: a power cut and
 the hours after it, a storm watch, a grid event, an Octopus session or free electricity. Press it for
-Energy.
+[Octopus sessions](sessions.md) if that is what it is about, and for [Battery health](battery.md) otherwise.
 
 ## On a wider screen
 
 A tablet held upright has the same parts one under another, with the whole of the picture and one part
 more. **Power now** gives the house, the battery, the grid and the sun at this moment, and today's solar
-against the forecast. A phone leaves it to Energy. "Not used" means less than 50 W. In weak light, when
+against the forecast. A phone leaves it to Energy. "Not used" means less than 50 W. The battery is said to be
+selling only from 200 W, as in the sentence on Energy. In weak light, when
 SigenEnergyManager says so, the solar watts are worked out from the arrays, as the inverter's own
 solar figure reads low then. The house watts are then that solar figure with the grid and battery added
 or taken off, so the four add up.
@@ -181,7 +183,7 @@ A part with nothing to show is left out, and what is left closes up.
 
 - **Without the SigenEnergyManager plugin** there is no Battery, Better off today or Power now, no chart
   and no notice. Coming up keeps the heating and the sun. In the list of sections
-  Money goes, and Energy keeps Plugs and Mains.
+  Money goes, and Energy keeps Plugs, Mains and, with a Zappi, the Car charger.
 - **Without cameras** there is no picture at the top and no Cameras part, and Cameras leaves the list of
   sections.
 - **Without zoned heating** the line under the sentence says nothing about radiators, and Coming up has
@@ -192,7 +194,7 @@ A part with nothing to show is left out, and what is left closes up.
 
 | Before | Now |
 |---|---|
-| The large power diagram and the hourly solar chart | [Energy](energy.md) |
+| The large power diagram and the hourly solar chart | [Power flow](flow.md) and [Solar](solar.md) |
 | The Doors & windows list | The sentence at the top, and [Night check](nightcheck.md) |
 | The wind's gusts, the pressure and the indoor reading | [Weather](ecowitt.md) |
 | How much of the system's cost has come back | [Savings](savings.md) |

@@ -564,6 +564,9 @@ console.log("\nwhich doors count is Night check's choice: until it is known noth
     guest.draw(house);
     checkEq("a guest is told of the house, not of its doors", [guest.el("ans-title").textContent, /open|shut|Cannot tell/.test(guest.el("ans-line").textContent)], ["Our House", false]);
     checkEq("the question it may not ask is not asked", put, 0);
+    // The charger's own page is not a guest's: the tile leads to the card on Now, and where there is no Now nowhere.
+    const tile = c => homePage({ config: { ...config, ...c } }).el("charger-card").getAttribute("href");
+    checkEq("the charger's tile leads a guest to its card on Now", [tile({ guestToken: "g" }), tile({ guestToken: "g", sigenAvailable: false }), tile({})], ["energy.html#ev-card", null, "charger.html"]);
     guest.el("card-money").hidden = true;               // as the page is sent
     guest.run("applySigenAvailability(); renderFirstFrame(false)");
     check("the waiting card is the battery's alone", !guest.el("card-battery").hidden && guest.el("card-money").hidden);
@@ -900,7 +903,7 @@ console.log("\nno money figure is never a bare dash");
     const words = cls => [...page.el("card-money").querySelectorAll(cls)].map(e => e.textContent);
     checkEq("no answer: said on a Mac and on a phone", [words(".d-extra"), words(".d-phone")], [["SigenEnergyManager is not answering."], ["SigenEnergyManager is not answering."]]);
     page.run("window.__SIGEN_AT = Date.now(); window.__SIGEN_DATA = { battery: { soc_pct: 62 } }; renderMoneyCard(Date.now())");
-    checkEq("an answer without the day's figures", words(".d-extra"), ["Today's figures are not ready yet."]);
+    checkEq("an answer without the day's figures", words(".d-extra"), ["Today\u2019s figures are not ready yet."]);
 }
 
 console.log("\nthe money adds up on a phone too, where there are no bars");

@@ -49,49 +49,6 @@ function bar() {
 globalThis.DashUI = { esc: s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;") };
 const said = words => `<h2>Nothing to show yet</h2><p class="muted">${words}</p>`;
 
-console.log("Energy");
-{
-    const src = read("energy.html");
-    const b = bar();
-    let marks = 0, drawThrows = null, tiles = 0;
-    const drawnIn = [];
-    const ctx = vm.createContext({
-        document: b.doc, console: { error() {}, warn() {} }, EnergyWords,
-        setText: (id, v) => { if (id === "ts") b.ts.textContent = v; },
-        _liveness: { mark: () => { marks++; } },
-        drawStatus: () => { drawnIn.push(b.main.waiting); if (drawThrows) throw drawThrows; },
-        fitFlow() {}, renderBattHealth: () => { tiles++; }, window: {},
-        sigenFetch: async () => { throw new Error("Failed to fetch"); },
-        _lastStatus: null, _statusBusy: false,
-    });
-    vm.runInContext("var _lastStatus = null, _statusBusy = false;\n" + fn(src, "function statusWords(") + "\n" + fn(src, "function showPage()") + "\n" + fn(src, "function update(d)")
-                    + "\n" + fn(src, "async function fetchStatus()"), ctx);
-    await vm.runInContext("fetchStatus()", ctx);
-    check("no first reading: the one card says what went wrong", b.card.innerHTML === said("The house is not answering."), b.card.innerHTML);
-    check("and it is said once, with the page still out of sight", b.ts.textContent === "" && b.main.waiting);
-    vm.runInContext("update({ error: 'the inverter <b> is off' })", ctx);
-    check("an error in place of a first reading is said there too", b.card.innerHTML === said("The inverter &lt;b> is off.") && b.main.waiting && b.ts.textContent === "");
-    ctx.window.__DEVICES = [];
-    drawThrows = new TypeError("x.toFixed is not a function");
-    vm.runInContext("update({ timestamp: '10:00:05' })", ctx);
-    check("a fault while drawing is said in the bar", b.ts.textContent === "A reading came, but this page could not draw it");
-    check("and the bar is not marked live", marks === 0);
-    check("the page is shown before it is drawn: its drawings measure the room they have", drawnIn.length === 1 && drawnIn[0] === false);
-    drawThrows = null;
-    vm.runInContext("_lastStatus = null", ctx);
-    vm.runInContext("update({ timestamp: '10:00:10' })", ctx);
-    check("a good reading clears the words and marks the page live", b.ts.textContent === "" && marks === 1);
-    // Half the battery's tiles need the status as well as the devices, and waited 20 seconds for the next read.
-    check("a first reading that comes after the devices draws the battery's tiles again", tiles === 1);
-    vm.runInContext("update({ timestamp: '10:00:12' })", ctx);
-    check("and only the first does", tiles === 1 && marks === 2);
-    vm.runInContext("update({ error: 'the manager is restarting' })", ctx);
-    check("an error after a reading is said in the bar, and the page stays", b.ts.textContent === "No reading: the manager is restarting" && !b.main.waiting);
-    marks = 1;
-    vm.runInContext("update({ timestamp: '10:00:15', flags: { modbus_connected: false } })", ctx);
-    check("readings held over with the inverter link down are not marked live", marks === 1 && /Inverter link down/.test(b.ts.textContent));
-}
-
 console.log("\nCost");
 {
     const src = read("cost.html");

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta name="indigo-page-name" content="Car charger">
+    <meta name="indigo-page-icon" content="ev.charger">
+    <meta name="indigo-page-description" content="The car charger, its mode and a boost">
+
+    <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Dashboards">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
+    <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
+    <link rel="apple-touch-icon" sizes="167x167" href="/public/dashboards/apple-touch-icon-167.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="/public/dashboards/apple-touch-icon-152.png">
+    <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
+    <title>Car charger · Dashboards</title>
+    <link rel="stylesheet" href="dashboards-theme.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
+    <style>
+        body { margin: 0; text-wrap: pretty; }
+        /* The parts two by two, in the order they are read; one left over keeps the line. On a tablet the buttons have it too. */
+        @media (min-width: 700px) {
+            .c-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .c-parts > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+        }
+        @media (min-width: 700px) and (max-width: 1099px) {
+            .c-parts > [data-part] { grid-column: 1 / -1; }
+        }
+    </style>
+    <link rel="stylesheet" href="dashboards-chrome.css">
+</head>
+<body>
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
+<nav data-dn-row></nav>
+    <main class="d-page" id="content">
+        <div class="d-wrap" id="charger">
+            <div class="d-answer">
+                <div class="d-over d-s">Car charger <span class="d-phone h-live" data-live><span id="ts"></span><span data-dn-live></span></span></div>
+                <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
+                <p id="ans-line">Asking the house</p>
+            </div>
+            <div class="d-stack" id="parts" hidden></div>
+        </div>
+    </main>
+
+    <script src="dashboards-auth.js"></script>
+    <script src="dashboards-gate.js"></script>
+    <script src="dashboard.js"></script>
+    <script src="dashboards-ui.js"></script>
+    <script src="dashboards-action.js"></script>
+    <script src="energy-calc.js"></script>
+    <script src="energy-words.js"></script>
+    <script src="charger-card.js"></script>
+    <script>
+    // The page reads and draws. What a reading means, every word and every
+    // press are charger-card.js, which Now shares.
+    const POLL_MS = 3000, OLD_MS = 15000, AGAIN_MS = 5000, BEGAN_MS = 5 * 60000, BACK_H = 36;
+    const CFG = window.INDIGO_CONFIG || {}, el = id => document.getElementById(id);
+    const _liveness = DashUI.liveness({ staleAfterMs: OLD_MS });
+    let indigo = null, _list = null, _goodAt = 0, _readAt = 0, _shownAt = Date.now(), _drawnAt = 0, _open = false;
+    const _began = {}, _beganAt = {};      // charger id -> when this charge began, and when that was last looked up
+
+    // A guest's device has no key, and this page is not offered to it: it has the charger on Now, where there is one.
+    if (!CFG.apiKey && CFG.guestToken && CFG.sigenAvailable !== false) location.replace("energy.html#ev-card");
+    else if (!CFG.apiKey) location.href = "index.html";
+    else start();
+
+    function start() {
+        indigo = new IndigoAPI();
+        // Three refusals in a row, not one, before the key is forgotten (DashUI.authStrikes).
+        const auth = DashUI.authStrikes();
+        indigo.onAuthFailure(auth.fail);
+        document.addEventListener("toggle", e => { if (e.target.dataset && e.target.dataset.fold) _open = e.target.open; }, true);
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) _shownAt = Date.now(); draw(); });
+        indigo.observeAll(take, POLL_MS, noReading, () => { auth.ok(); _goodAt = Date.now(); _liveness.mark(); });
+        // A list comes when something in the house has changed. The time since
+        // a press, and an old reading, are the page's own to see.
+        setInterval(() => { if (Date.now() - _drawnAt >= AGAIN_MS) draw(); }, 1000);
+    }
+
+    function take(devices) {
+        _list = devices;
+        _readAt = devices.readAt || devices.fromCache && _readAt || Date.now();
+        draw();
+        look();
+    }
+
+    // Nothing has ever been drawn: say why. observeAll goes on asking.
+    function noReading(err) {
+        if (_list || err && err.fromCache) return;
+        const words = /^(.*?\.)\s*(.*)$/.exec(DashUI.noReadingWords());
+        DashUI.draw(el("ans-title"), DashUI.esc(words[1]));
+        DashUI.draw(el("ans-line"), DashUI.esc(words[2]));
+    }
+
+    // When this charge began is worked out from the record of what has gone in,
+    // now and then, and only for a car that has had something.
+    async function look() {
+        for (const d of DashCalc.chargerDevices(_list)) {
+            const c = ChargerCard.read(d, heardAt());
+            if (!c.plugged || !(c.into >= 0.05)) { delete _began[c.id]; delete _beganAt[c.id]; continue; }
+            if (Date.now() - (_beganAt[c.id] || 0) < BEGAN_MS) continue;
+            _beganAt[c.id] = Date.now();
+            try {
+                const r = await indigo.getHistory(c.id, "sessionkwh", BACK_H, 432);
+                _began[c.id] = ChargerCard.began(r && r.points);
+                draw();
+            } catch (e) { /* no record is kept of it: the page says nothing of when */ }
+        }
+    }
+
+    const heardAt = () => Math.max(_goodAt, _readAt);
+    function draw() { if (_list && !document.hidden) DashUI.drawing(drawNow); }
+    function drawNow() {
+        _drawnAt = Date.now();
+        // Readings that have stopped are judged as they were when they were last heard, and say when that was.
+        const now = heardAt(), was = _drawnAt - Math.max(now, _shownAt) > OLD_MS ? ChargerCard.clock(now, _drawnAt) : "";
+        const says = ChargerCard.answer(_list, { now, was });
+        DashUI.draw(el("ans-title"), DashUI.esc(says.title));
+        el("ans-title").className = { bad: "d-bad", later: "d-later" }[says.tone] || "";
+        DashUI.draw(el("ans-line"), DashUI.esc(says.line));
+        DashUI.steady(el("ans-title").parentNode, _list.kept);
+        ChargerCard.draw(el("parts"), _list, { now, was, whole: true, indigo, then: draw, began: _began, battery: !!CFG.sigenDeviceId, open: _open });
+    }
+    </script>
+    <script src="a11y.js"></script>
+    <script src="standalone-nav.js"></script>
+    <i id="whole" hidden></i>
+</body>
+</html>

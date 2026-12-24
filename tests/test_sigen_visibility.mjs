@@ -104,13 +104,15 @@ console.log("\nthe list of pages — exactly the right ones go");
     const all = files({ sigenAvailable: true, levoitAvailable: true, recordings: true, trips: true });
     const hidden = cfg => all.filter(h => !files(cfg).includes(h)).sort();
     check("absent: energy, cost, flow, battery plan and savings are dropped",
-          JSON.stringify(hidden({ sigenAvailable: false, recordings: true, trips: true })) === JSON.stringify(["cost.html", "energy.html", "flow.html", "plan.html", "savings.html"]));
+          JSON.stringify(hidden({ sigenAvailable: false, recordings: true, trips: true })) === JSON.stringify(["battery.html", "cost.html", "energy-history.html", "energy.html", "flow.html", "plan.html", "savings.html", "sessions.html", "solar.html"]));
     check("present: nothing dropped", hidden({ sigenAvailable: true, recordings: true, trips: true }).length === 0);
     // 3.93.0: Recordings is the other way about: shown only when config.js says
     // a Synology login is set, so a missing key (an older plugin) hides it.
     check("no key: nothing dropped but Recordings and Trips", JSON.stringify(hidden({})) === '["recordings.html","trips.html"]');
     check("Recordings shows only when set up",
           hidden({ recordings: true, trips: true }).length === 0 && JSON.stringify(hidden({ recordings: false, trips: true })) === '["recordings.html"]');
+    // 3.112.0: the car charger's own page in the same way, only with a charger.
+    check("Car charger shows only with a charger", !all.includes("charger.html") && files({ charger: true }).includes("charger.html"));
     // 3.111.0: Trips in the same way, when there is a folder with a map in it.
     check("Trips shows only when there are maps", JSON.stringify(hidden({ recordings: true, trips: false })) === '["trips.html"]'
           && JSON.stringify(hidden({ recordings: true })) === '["trips.html"]');
@@ -229,9 +231,8 @@ console.log("\ntimeline.html — the Battery & solar lane goes without the plugi
 
 console.log("\nthe three pages guard their boot");
 {
-    const iE = energy.indexOf("DashFeatures.sigenAbsent('Energy')");
-    check("energy: the guard sits before the first poll starts",
-          iE > 0 && iE < energy.indexOf("fetchStatus();\n", iE) && iE < energy.indexOf("setInterval(fetchStatus"));
+    check("energy: it starts only behind the key and the guard",
+          (energy.match(/\bstart\(\)/g) || []).length === 2 && /if \(!IndigoAPI\.isConfigured\(\)\) location\.href = "index\.html";\s*else if \(!\(window\.DashFeatures && DashFeatures\.sigenAbsent\("Energy"\)\)\) start\(\);/.test(energy));
     const iC = cost.indexOf("DashFeatures.sigenAbsent('Cost')");
     check("cost: after the api-key redirect, before the poll",
           cost.indexOf("location.href = 'index.html'") < iC && iC < cost.indexOf("DashUI.poll(load, POLL_INTERVAL_MS)"));

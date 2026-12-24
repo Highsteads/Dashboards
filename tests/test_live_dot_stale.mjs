@@ -154,26 +154,23 @@ for (const [page, window] of [["index.html", 30000], ["energy.html", 30000],
                               ["cost.html", 90000], ["system-health.html", 90000]]) {
     const src = fs.readFileSync(path.join(PAGES, page), "utf8");
     const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-    // Home (3.109.0) has no top bar: the line over its answer is what is
+    // Home (3.109.0) and Energy (3.112.0) have no top bar: the line over its answer is what is
     // watched, and it carries no fixed "live" words of its own to go stale.
-    if (page === "index.html")
+    if (page === "index.html" || page === "energy.html")
         check(`${page}: its status line is watched (data-live), with the frame's place for the words`,
               /data-live><span id="ts"><\/span><span data-dn-live><\/span>/.test(src));
     else check(`${page}: its status line is watched (data-live)`, /class="topbar-status" data-live>/.test(src));
     check(`${page}: no fixed "live" or "every 30s" words left in it`, !/(·|&middot;)\s*(live|every)\b/.test(src));
     check(`${page}: it uses the shared helper with a ${window / 1000} s window`,
-          new RegExp(`DashUI\\.liveness\\(\\{\\s*staleAfterMs:\\s*${window}\\s*\\}\\)`).test(code));
+          new RegExp(`DashUI\\.liveness\\(\\{\\s*staleAfterMs:\\s*${window}\\s*\\}\\)`).test(code.replace("OLD_MS }", ((/\bOLD_MS = (\d+);/.exec(code) || [])[1] || "?") + " }")));
     const marks = code.split("_liveness.mark()").length - 1;
     check(`${page}: marked in exactly one place`, marks === 1, `found ${marks}`);
 }
 // Marked on data only: next to the line that stamps the time from a good reply.
 {
     const energy = fs.readFileSync(path.join(PAGES, "energy.html"), "utf8");
-    check("energy: an error reply returns before the mark",
-          /if \(d\.error\) \{\s*if \(_lastStatus\) statusWords\('No reading: ' \+ EnergyWords\.why\(d\.error\)\);\s*else EnergyWords\.noReading\(d\.error\);\s*return;\s*\}[\s\S]{0,1400}_liveness\.mark\(\)/.test(energy));
-    // 3.73.5: and not for readings held over from before the inverter link dropped.
-    check("energy: nor is a reply marked live while the inverter link is down",
-          /if \(!linkDown\) _liveness\.mark\(\);/.test(energy));
+    // 3.73.5: not for readings held over from before the inverter link dropped, and not for a reply that failed.
+    check("energy: marked once for each answer, and only while the power itself is live", /if \(read\.live && heard !== _marked\) \{ _marked = heard; _liveness\.mark\(\); \}/.test(energy));
     const cost = fs.readFileSync(path.join(PAGES, "cost.html"), "utf8");
     check("cost: an error reply returns before the mark",
           /if \(d && d\.error\) \{\s*if \(_costShown\) statusWords\('No reading: ' \+ EnergyWords\.why\(d\.error\)\);\s*else EnergyWords\.noReading\(d\.error\);\s*return;\s*\}[\s\S]{0,800}_liveness\.mark\(\)/.test(cost));

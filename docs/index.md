@@ -56,7 +56,7 @@ subscription and nothing else.
 | Have Claude Code do all the setting up for you, with no coding | [Start with nothing but Claude](no-coding-needed.md) |
 | Install the plugin, pair a browser and see your first rooms | [Getting started](getting-started.md) |
 | Know what moves, what you can tap, and how alerts and the PIN work | [Using the dashboards](using.md) |
-| Know what every card and tile on each page means — one page of notes for each of the 30 pages | [Every page](pages/index.md) |
+| Know what every card and tile on each page means — one page of notes for each of the 35 pages | [Every page](pages/index.md) |
 | Understand what goes on behind the scenes, in plain words | [How it works](how-it-works.md) |
 | Know what every setting does | [Configuration](configuration.md) |
 | Know what each item in the Plugins menu does | [The plugin menu](plugin-menu.md) |
@@ -83,14 +83,14 @@ examples on the way to the browser, so the pictures do not give the network away
 its own cameras. The Garage has the door itself — press Open and the button turns red, and
 stays so until the contact sensors show that the door has really moved.
 
-<img src="screenshots/energy.png" width="860" alt="The Energy page as it was before 3.109.0">
+<img src="screenshots/energy.png" width="860" alt="The Energy page as it was before 3.112.0">
 
-*The picture shows the layout before 3.109.0.*
+*The picture shows the layout before 3.112.0.*
 
-**The whole solar and battery picture.** The power flow at the top really flows — dots
-run between the sun, the battery, the house and the grid in the direction the energy is going, and
-turn round when the battery does. Below it are the solar panels against their forecast, where the day's energy
-went, the battery, the tariff and the day's totals.
+**The sun, the battery, the house and the grid.** Dots run between them in the direction the energy is
+going, and turn round when the battery does. The page in the picture had everything on it. Energy now says in a
+sentence what is going on and what comes next, with the day's sun and money, and the battery, the solar panels, the
+history, the car charger and the Octopus sessions have [a page each](pages/energy.md#what-left-energy-in-31120).
 
 <img src="screenshots/cost.png" width="860" alt="The Cost page as it was before 3.109.0">
 

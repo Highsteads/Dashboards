@@ -66,11 +66,35 @@ Paste that, with the setup check, into any request for help.
 | What you see | What it means | What to do |
 |---|---|---|
 | Money, and most of Energy, are missing from the list of sections | Those pages need the SigenEnergyManager plugin | Install or enable it. Dashboards notices within thirty seconds |
+| Power flow or Car charger is not in the list of sections | They are there only while you are on them | Open them from the foot of [Energy](pages/energy.md), or from [Every page](pages/menu.md#every-page). The Car charger is there only when the Zappi plugin has a charger |
+| Something that used to be on Energy is not there | The long page was divided in 3.112.0 | [What left Energy](pages/energy.md#what-left-energy-in-31120) says which page has it |
 | The Heating page has no boost and no summer shut-off | Both are EvoHomeControl's own, and a guest's device never has them | Install and enable EvoHomeControl. Temperatures and settings work with any thermostat without it |
 | The History page, a chart or the Meter page's history is empty | They read the SQL Logger's history database | Check the SQL Logger plugin is running, and that the history setting under Configure matches where it writes — SQLite unless you changed it. Run **Test History Connection**. A state that has never been logged is not offered for a chart |
 | The Wi-Fi page is empty | It shows what the UniFiHealth plugin reports | Install UniFiHealth 0.2.0 or later |
 | The Nights button is missing from the History page | It needs the `Presence_Watch.py` companion script | Copy it from the download's `scripts` folder into Indigo's `Python Scripts` folder and edit it for your rooms |
 | There is no **Trips** page in the list | It is there only when the `Trip Maps` folder, beside `Python Scripts`, holds a map: a real `.png` file, not a link, whose name does not begin with a dot | Check what saves your maps. After the first one, give the plugin half a minute and load a page again. See [Trips](pages/trips.md#the-folder-and-its-files) |
+
+## Energy pages
+
+The pages under Energy, and Octopus sessions, get their figures from SigenEnergyManager. When they cannot, the sentence at
+the top or the line under it says why, and the page goes on asking.
+
+| What the page says | What it means | What to do |
+|---|---|---|
+| "Nothing to show yet." | The page has had no figure since it was opened. The words after it say why | See the reason in the rows below |
+| "The figures are still being fetched." | SigenEnergyManager is slow to answer, as it can be for a minute after a restart | Nothing. The page asks again after fifteen seconds |
+| "SigenEnergyManager is not answering." | The plugin has stopped, is restarting or is stuck | Look at it under **Plugins** in Indigo, and restart it if it does not come back. Its own log lines say why it stopped |
+| The sentence is in the past, such as "The battery was running the house at 9:12am." | The figures stopped at that time, and nothing on the page is newer | See the reason in the line under it |
+| "The inverter is not answering." | SigenEnergyManager is running and cannot reach the inverter | Check that the inverter is on and on the network. The page shows its last figures until it answers |
+| "The Dashboards plugin is not answering." or "The house is not answering." | The page cannot reach this plugin, or nothing on the Mac answers | Wait half a minute if something has just been restarted. If not, see [Pages and pairing](#pages-and-pairing) |
+| "The house refused this device's key." | The key in this browser is an old one | Pair the browser again |
+| "The Dashboards plugin met a fault, and its log says what." | This plugin could not make the reply | Look in Indigo's event log. If it comes again, [open an issue](https://github.com/Highsteads/Dashboards/issues) with that line |
+| The battery plan "needs SigenEnergyManager 5.152.0 or later" | An older version makes no plan | Update SigenEnergyManager |
+| "This plan was made 40 minutes ago." | SigenEnergyManager makes a new one every five minutes, so it may have stopped planning | Look for its warnings in Indigo's event log |
+| "A usual day" is missing from Energy history | It needs SigenEnergyManager 5.122.0 or later | Update SigenEnergyManager |
+| "Nothing was recorded for ..." under a chart | SigenEnergyManager wrote no record then, because it or the inverter had stopped | Nothing. The gap stays empty |
+
+An older SigenEnergyManager works, and a card for a figure that it does not send is left out.
 
 ## Alerts
 

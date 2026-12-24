@@ -1,22 +1,30 @@
 /*
  * Filename:    flow-popups.js
- * Description: What the Flow page's battery and grid windows say (3.67.0).
- *              Pure: SigenEnergyManager's status in, a list of plain-English
- *              lines out, so the node test can drive every sentence. The page
- *              (flow.html) only draws them.
+ * Description: What Power flow's battery and grid windows say (3.67.0). Pure:
+ *              SigenEnergyManager's status in, a list of plain-English lines
+ *              out, so the node test can drive every sentence. The page
+ *              (flow.html) only draws them. The sentence at its head is
+ *              Energy's own (energy-view.js).
  *
  *              Written to the estate's notification rules: sentences, not
  *              key: value; every number with what it means; internal names
  *              translated, an unknown one shown in quotes rather than dropped;
  *              times as a person says them ("4pm", "6:58pm").
- * Author:      CliveS & Claude Opus 5.5
+ *
+ *              `was`: the reading is an old one, and this is when it came
+ *              ("9:12am"). Nothing then says "now".
+ * Author:      CliveS & Claude Opus 5.6
  * Date:        29-10-2026; 13-12-2026 (1.1, house time); 22-12-2026 (1.2,
  *              the battery at sunrise from the plan, and "not known yet" when
  *              only a sum without tonight's charge says it would run low);
  *              22-12-2026 (1.3, Octopus bookings by DashCalc.savingSessions,
- *              the rule Home and Energy use); 22-12-2026 (1.4, the packs by
- *              the rule Energy uses, a grid event and a storm in its words)
- * Version:     1.4
+ *              the rule Home and Energy use); 22-12-2026 (1.4, the modules by
+ *              the rule Energy uses, a grid event and a storm in its words);
+ *              24-12-2026 (1.5, an old reading with its time, under 50 W is
+ *              at rest, the names of the other pages and the ways to them;
+ *              after a power cut the end of the hold as the plan has it, the
+ *              battery's health in Battery health's words)
+ * Version:     1.5
  */
 (function (root) {
   'use strict';
@@ -27,6 +35,10 @@
     return isFinite(n) ? n : null;
   }
   function round(v, dp) { var f = Math.pow(10, dp || 0); return Math.round(v * f) / f; }
+  function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+
+  /* Less than this is said not to flow, as on every page that shows a power. */
+  var FLOWS_W = 50;
 
   /* 1.4 kW, 380 W */
   function power(w) {
@@ -81,6 +93,11 @@
     return d.d + ' ' + MONTHS[d.m] + (d.y !== n.y ? ' ' + d.y : '');
   }
   function timeOf(ms) { return clock(houseAt(ms).min); }
+  /* "9:12am", "9:12am yesterday", "9:12am on 22 December" */
+  function when(ms, nowMs) {
+    var d = dayWords(ms, nowMs);
+    return timeOf(ms) + (d === 'today' ? '' : (/\d/.test(d) ? ' on ' : ' ') + d);
+  }
   function hoursWords(h) {
     if (h >= 48) return 'about ' + Math.round(h / 24) + ' days';
     if (h >= 2) return 'about ' + Math.round(h) + ' hours';
@@ -152,12 +169,16 @@
     return { key: 'dawn', tone: dec.dawn_viable === false ? 'warn' : '', text: text };
   }
 
+  /* The first line of a window on an old reading. */
+  function oldLine(was) { return { key: 'was', tone: 'warn', text: 'No new reading has come since ' + was + '. This is how it stood then.' }; }
+
   /* ---- the battery ---------------------------------------------------- */
-  function batteryView(status, nowMs) {
+  /* `plan`: SigenEnergyManager's plan, where the page has one. */
+  function batteryView(status, nowMs, was, plan, sunrise) {
     var s = status || {};
     var bat = s.battery || {}, dec = s.decision || {}, home = s.home || {}, day = s.today_summary || {};
     var soc = num(bat.soc_pct), cap = num(bat.capacity_kwh), w = num(bat.power_w);
-    var lines = [];
+    var lines = was ? [oldLine(was)] : [];
     var headline = soc === null ? 'Battery' : 'Battery ' + Math.round(soc) + '%';
     var sub = (soc !== null && cap) ? (soc / 100 * cap).toFixed(1) + ' of ' + kwh(cap) + ' stored' : '';
 
@@ -170,15 +191,17 @@
     var doing = flux ? flux.doing
       : (DOING[dec.action] || (dec.action ? 'The manager says ' + quoted(dec.action) : 'No word from the manager'));
     var flow = w === null ? ''
-      : flux ? (w > 25 ? ', taking ' + power(w) : w < -25 ? ', giving ' + power(w) : ', resting')
-      : w > 25 ? (dec.action === 'self_consumption' ? ', and the solar is charging it at ' : ', charging at ') + power(w)
-      : w < -25 ? ', supplying ' + power(w) : ', resting';
+      : flux ? (w >= FLOWS_W ? ', taking ' + power(w) : w <= -FLOWS_W ? ', giving ' + power(w) : ', resting')
+      : w >= FLOWS_W ? (dec.action === 'self_consumption' ? ', and the solar is charging it at ' : ', charging at ') + power(w)
+      : w <= -FLOWS_W ? ', supplying ' + power(w) : ', resting';
     lines.push({ key: 'doing', text: doing + flow + '.' });
 
     // Will it last the night
     var dawn = num(dec.soc_at_dawn_kwh);
     // With no basis sent at all (an older plugin) only a figure makes a line.
-    if (dec.soc_at_dawn_basis || (dawn !== null && dec.soc_at_dawn_basis === undefined)) lines.push(dawnLine(dec, dawn, cap));
+    // While the plan waits (the mains off, a pause, a flood hold) the charge in this figure may not come: Battery plan's own words.
+    if (sunrise && sunrise.lasts === 'unknown' && dec.soc_at_dawn_basis === 'plan') lines.push({ key: 'dawn', tone: '', text: sunrise.say });
+    else if (dec.soc_at_dawn_basis || (dawn !== null && dec.soc_at_dawn_basis === undefined)) lines.push(dawnLine(dec, dawn, cap));
 
     // Backup time at the house's draw now
     var load = num(home.load_w);
@@ -188,21 +211,24 @@
         var hrs = usable / (load / 1000);
         lines.push({ key: 'backup', tone: hrs < 2 ? 'warn' : '',
                      text: 'In a power cut it would run the house for ' + hoursWords(hrs) +
-                           ' at the ' + power(load) + ' it is using now.' });
+                           ' at the ' + power(load) + (was ? ' it was using then.' : ' it is using now.') });
       }
     }
 
-    // Health
+    // Health, in the words of the page of that name
     var soh = num(bat.soh_pct), tmin = num(bat.temp_min_c), tmax = num(bat.temp_max_c);
-    var bal = (bat.pack_balance || {}).verdict, packs = num(bat.pack_count);
+    var bal = (bat.pack_balance || {}).verdict, modules = num(bat.pack_count);
     var health = [], balTone = '';
-    if (soh !== null) health.push('Health ' + Math.round(soh) + '%' + (soh >= 90 ? ', as good as new' : soh >= 80 ? ', normal wear' : ', worn'));
+    if (soh !== null) health.push('Health ' + Math.round(soh) + '%' + (soh >= 98 ? ', as good as new' : soh >= 90 ? ', good' : soh >= 80 ? ', a little worn' : ', worn'));
     if (tmin !== null && tmax !== null) {
       var t = 'cells between ' + Math.round(tmin) + ' and ' + Math.round(tmax) + ' degrees';
       var said = bal && root.DashCalc ? root.DashCalc.packBalanceText(bat.pack_balance) : null;
-      if (bal === 'even') t += (packs ? ', all ' + (packs === 4 ? 'four' : packs) + ' packs evenly matched' : ', packs evenly matched');
-      else if (said) { t += ', one' + said.text.slice(3).replace('°C', ' degrees'); balTone = said.tone; }
-      else if (bal && bal !== 'one_hot' && bal !== 'one_cold') { t += ', packs ' + quoted(bal); balTone = 'warn'; }
+      if (bal === 'even') t += (modules ? ', all ' + (modules === 4 ? 'four' : modules) + ' modules' : ', the modules') + ' evenly warm';
+      else if (said) {
+        var hot = bal === 'one_hot';
+        t += ', one module ' + num(hot ? bat.pack_balance.hot_gap_c : bat.pack_balance.cold_gap_c).toFixed(1) + ' degrees ' + (hot ? 'warmer' : 'colder') + ' than the others';
+        balTone = said.tone;
+      } else if (bal && bal !== 'one_hot' && bal !== 'one_cold') { t += ', modules ' + quoted(bal); balTone = 'warn'; }
       health.push(t);
     }
     if (health.length) lines.push({ key: 'health', tone: balTone, text: health.join('; ') + '.' });
@@ -212,9 +238,11 @@
     if (ch !== null && dis !== null) lines.push({ key: 'today', text: 'Today it has taken in ' + kwh(ch) + ' and given out ' + kwh(dis) + '.' });
 
     // Only when something unusual is going on
-    var vpp = s.vpp || {}, storm = s.storm || {}, cut = s.power_cut || {};
+    var vpp = s.vpp || {}, storm = s.storm || {}, cut = s.power_cut || {}, held = Date.parse((plan || {}).noSaleUntil);
     if (cut.ongoing) lines.push({ key: 'cut', tone: 'bad', text: 'Power cut: the battery is running the house.' });
-    else if (cut.lockout_active) {
+    // The plan knows when the hold ends, and that the sale at the peak waits for all of it: the sentence at the page's head.
+    else if (held > nowMs) lines.push({ key: 'lockout', tone: 'warn', text: 'Nothing is sold until ' + timeOf(held) + ', after the power cut.' });
+    else if (cut.lockout_active && cut.export_suppressed !== false) {
       var floor = num(cut.lockout_soc_floor);
       // SigenEnergyManager: export resumes early at the SOC floor, or once
       // today's solar can refill that reserve on its own.
@@ -230,10 +258,13 @@
                          (storm.export_suppressed ? (release !== null ? ', and nothing is sold below ' + Math.round(release) + '%' : ', and nothing is sold') : '') + '.' });
     }
     return { title: headline, sub: sub, lines: lines,
-             links: [{ href: 'energy.html', text: 'Battery and plan on the Energy page' }] };
+             links: [{ href: 'plan.html', text: 'Battery plan' }, { href: 'battery.html', text: 'Battery health' }] };
   }
 
   /* ---- tariff bands --------------------------------------------------- */
+  /* SigenEnergyManager's names for the hours of a tariff, as the pages say them. */
+  var RATES = { 'Off-peak': 'cheap rate', 'Peak': 'peak' };
+  function rate(label) { return RATES[label] || String(label).toLowerCase() + ' rate'; }
   /* The band now, when it ends and what follows, from SigenEnergyManager's
      tiers ({label, p, current, windows:[{start, end, current}]}). */
   function bands(side) {
@@ -286,29 +317,29 @@
   }
 
   /* ---- the grid ------------------------------------------------------- */
-  function gridView(status, nowMs) {
+  function gridView(status, nowMs, was) {
     var s = status || {};
     var grid = s.grid || {}, tariff = s.tariff || {}, econ = (s.economics || {}).today || {};
     var day = s.today_summary || {}, q = s.grid_quality || {}, cut = s.power_cut || {};
     var w = num(grid.power_w);
-    var lines = [];
-    var title = cut.ongoing ? 'Power cut' : w === null ? 'Grid' : w > 25 ? 'Buying ' + power(w) : w < -25 ? 'Selling ' + power(w) : 'Barely using the grid';
+    var lines = was ? [oldLine(was)] : [];
+    var title = cut.ongoing ? 'Power cut' : w === null ? 'Grid' : w >= FLOWS_W ? 'Buying ' + power(w) : w <= -FLOWS_W ? 'Selling ' + power(w) : 'Barely using the grid';
 
     // Price now and next
     var imp = tariff.import_side, exp = tariff.export_side;
     var b = bands(imp);
     if (b) {
       var sell = tierPrice(exp, b.now.label);
-      var t = b.now.label + ' rate now: ' + pence(num(b.now.p)) + ' a unit to buy' +
+      var t = cap(rate(b.now.label)) + (was ? ' at ' + was : ' now') + ': ' + pence(num(b.now.p)) + ' a unit to buy' +
               (sell !== null ? ' and ' + pence(sell) + ' to sell' : '') + ', until ' + clock(b.end) + '.';
       lines.push({ key: 'price', tone: /peak/i.test(b.now.label) && !/off/i.test(b.now.label) ? 'warn' : '', text: t });
       if (b.next) {
         var sellNext = tierPrice(exp, b.next.label);
-        lines.push({ key: 'next', text: 'Then ' + b.next.label.toLowerCase() + ': ' + pence(num(b.next.p)) + ' to buy' +
+        lines.push({ key: 'next', text: 'Then ' + rate(b.next.label) + ': ' + pence(num(b.next.p)) + ' to buy' +
                                         (sellNext !== null ? ' and ' + pence(sellNext) + ' to sell' : '') + '.' });
       }
     } else if (num(imp && imp.now_p) !== null) {
-      lines.push({ key: 'price', text: 'A unit costs ' + pence(num(imp.now_p)) + ' to buy now.' });
+      lines.push({ key: 'price', text: 'A unit ' + (was ? 'cost ' : 'costs ') + pence(num(imp.now_p)) + ' to buy ' + (was ? 'at ' + was : 'now') + '.' });
     }
 
     // Today, money and energy together
@@ -342,12 +373,10 @@
       var many = e.hours > 1;
       var kind = e.isHappyHour ? (many ? 'Free hours' : 'Free hour')
         : e.isTurnDown ? 'Saving Session (use less)'
-        : e.direction === 'TURN_UP' ? 'Power-up (use more)'
+        : e.direction === 'TURN_UP' ? 'Power Up (use more)'
         : quoted(e.direction || 'Octopus event');
-      var text = e.live
-        ? kind + ' running until ' + timeOf(e.endMs)
-        : kind + (e.joined ? ' booked ' : ' offered ') + dayWords(e.startMs, nowMs) + ', ' + timeOf(e.startMs) + ' to ' + timeOf(e.endMs);
-      lines.push({ key: 'session', text: text + (e.joined ? '.' : ', and not booked.') });
+      var text = kind + (e.live ? ' running until ' + timeOf(e.endMs) : ' ' + dayWords(e.startMs, nowMs) + ', ' + timeOf(e.startMs) + ' to ' + timeOf(e.endMs));
+      lines.push({ key: 'session', tone: e.needsAttention ? 'warn' : '', text: text + ', ' + (e.joined ? '' : 'not ') + (e.isHappyHour ? 'booked.' : 'joined.') });
     });
 
     // Power cuts
@@ -361,10 +390,11 @@
       }
     }
     return { title: title, sub: tariff.name || '', lines: lines,
-             links: [{ href: 'cost.html', text: 'What it costs, on the Cost page' }, { href: 'mains.html', text: 'Mains meters' }] };
+             links: [{ href: 'cost.html', text: 'Cost' }, { href: 'mains.html', text: 'Mains' }]
+               .concat(s.octopus_sessions ? [{ href: 'sessions.html', text: 'Octopus sessions' }] : []) };
   }
 
-  root.FlowPopups = { batteryView: batteryView, gridView: gridView,
+  root.FlowPopups = { when: when, batteryView: batteryView, gridView: gridView,
                       _t: { clock: clock, power: power, kwh: kwh, bands: bands, lastCut: lastCut,
                             durationWords: durationWords, dayWords: dayWords, hoursWords: hoursWords } };
 })(typeof window !== 'undefined' ? window : globalThis);

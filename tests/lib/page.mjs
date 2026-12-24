@@ -134,6 +134,7 @@ class El {
     get title() { return this.attrs.title || ""; } set title(v) { this.attrs.title = String(v); }
     get children() { return this.childNodes.filter(n => n.nodeType === 1); }
     get firstChild() { return this.childNodes[0] || null; }
+    get lastChild() { return this.childNodes[this.childNodes.length - 1] || null; }
     get parentElement() { return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null; }
     get ownerDocument() { return this.doc; }
     get isConnected() { let n = this; while (n.parentNode) n = n.parentNode; return n === this.doc.root; }
@@ -225,7 +226,7 @@ const STAND_INS = /^(config|dashboards-nav|dashboards-auth|dashboards-gate|dashb
 /* openPage("room.html", {...}) runs the page as far as its first question.
      html     markup to run in place of the page's own file: the shared controls
               belong to no one page
-     search   the address after the page's name, "?room=Hall"
+     search   the address after the page's name, "?room=Hall"; hash, "#part"
      config   what config.js would have said
      answer   (what, body, page) => the reply to a file ("rooms.json") or to a
               call of the plugin ("cameraStills"): an object, a number for an
@@ -237,7 +238,7 @@ const STAND_INS = /^(config|dashboards-nav|dashboards-auth|dashboards-gate|dashb
                         how wide the screen is
      stored   what this browser has kept from an earlier visit (localStorage)
      session  what this tab keeps from page to page, one store for them all */
-export async function openPage(name, { html: markup = "", search = "", config = {}, answer = () => 404, house = {}, at = Date.UTC(2026, 11, 22, 12, 0, 0), media = () => false, width = 390, stored = {}, session = null } = {}) {
+export async function openPage(name, { html: markup = "", search = "", hash = "", config = {}, answer = () => 404, house = {}, at = Date.UTC(2026, 11, 22, 12, 0, 0), media = () => false, width = 390, stored = {}, session = null } = {}) {
     const html = markup || read(name), clock = makeClock(at), commands = [], asked = [], warnings = [];
     const doc = { nodeType: 9, readyState: "complete", hidden: false, visibilityState: "visible", listeners: {}, title: "", cookie: "", width };
     doc.root = new El("#document", doc);
@@ -266,8 +267,8 @@ export async function openPage(name, { html: markup = "", search = "", config = 
         : k === "onAuthFailure" ? () => {}
         : k === "observeAll" ? (draw, ms, bad, good) => { page._draw = draw; page._bad = bad; page._good = good; }
         : async (...a) => { (/^get/.test(k) ? page.reads : commands).push([k, ...a]); return page.house[k] ? page.house[k](...a) : { success: true }; } });
-    const address = { pathname: "/public/dashboards/" + name, search, hash: "", host: "192.0.2.10:8176", hostname: "192.0.2.10", origin: "http://192.0.2.10:8176", protocol: "http:",
-        get href() { return page.went || this.origin + this.pathname + search; }, set href(v) { page.went = v; }, assign(v) { page.went = v; }, replace(v) { page.went = v; }, reload() { page.went = "reload"; } };
+    const address = { pathname: "/public/dashboards/" + name, search, hash, host: "192.0.2.10:8176", hostname: "192.0.2.10", origin: "http://192.0.2.10:8176", protocol: "http:",
+        get href() { return page.went || this.origin + this.pathname + search + hash; }, set href(v) { page.went = v; }, assign(v) { page.went = v; }, replace(v) { page.went = v; }, reload() { page.went = "reload"; } };
     const quiet = (...a) => { warnings.push(a.map(x => (x && x.message) || String(x)).join(" ")); };
     const win = {
         document: doc, location: address, history: { replaceState() {}, pushState() {} }, navigator: { userAgent: "", language: "en-GB", clipboard: {} }, localStorage: store(), sessionStorage: session || store(),

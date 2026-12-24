@@ -22,162 +22,176 @@
     <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
     <title>Power flow · Dashboards</title>
     <link rel="stylesheet" href="dashboards-theme.css">
-<link rel="stylesheet" href="dashboards-blocks.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: var(--font-ui); background: var(--page); color: var(--text); min-height: 100vh; }
-        sigenergy-flow-card { display: block; }
+        body { margin: 0; text-wrap: pretty; }
+        /* The picture is another author's card. Three of its names for a colour are
+           the theme's with other values: it is handed ours under these (flow-look.js). */
+        .flow-look { --fl-card: var(--card); --fl-line: var(--card-line); --fl-bar: var(--bar); }
+        sigenergy-flow-card { display: block; -webkit-print-color-adjust: exact; print-color-adjust: exact; }   /* its words are white on the photograph */
         sigenergy-flow-card[hidden] { display: none; }
-        #note { margin-bottom: 12px; }
-        .credit-links { display: flex; flex-wrap: wrap; gap: 0 24px; }
+        /* Its place, as large as it will be, until it is drawn. */
+        #place { container-type: inline-size; }
+        #shape { height: auto; aspect-ratio: 1160 / 673; border-radius: var(--r-card); }
+        @container (min-width: 58.01em) { #shape { width: calc(100% - 292px); min-height: 29.9em; } }     /* never shorter than the cards beside it */
+        @media (max-width: 599px) and (orientation: portrait) { #shape { aspect-ratio: 830 / 673; } }
+        .f-credit { display: flex; flex-wrap: wrap; gap: 0 24px; }
+        .f-credit p { flex: 0 0 100%; margin-bottom: 6px; }
 
         /* The battery's and the grid's windows (3.67.0): a line to a fact. */
-        .pop-sub { color: var(--text-2); font-size: var(--t-small); }
-        .pop-lines { list-style: none; }
-        .pop-lines li { padding: 10px 0; border-top: 1px solid var(--line); font-size: var(--t-body); line-height: 1.45; }
-        .pop-lines li:first-child { padding-top: 0; border-top: 0; }
-        .pop-lines li.warn { color: var(--warn); }
-        .pop-lines li.bad { color: var(--bad); }
-        .pop-links { display: flex; flex-wrap: wrap; gap: 0 24px; padding-top: 8px; border-top: 1px solid var(--line); }
+        .sheet {
+            width: min(460px, calc(100vw - 32px)); max-width: none; max-height: calc(100vh - 32px); margin: auto; padding: 0; overflow: hidden;
+            border: 1px solid var(--card-line); border-radius: var(--r-card); background: var(--card); color: var(--text);
+            -webkit-backdrop-filter: var(--card-blur); backdrop-filter: var(--card-blur); box-shadow: var(--lift-dialog);
+        }
+        @supports (max-height: 100dvh) { .sheet { max-height: calc(100dvh - 32px); } }
+        .sheet::backdrop { background: var(--scrim); }
+        .sheet[open] { display: flex; flex-direction: column; }
+        .pop-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 20px; border-bottom: 1px solid var(--line); }
+        .pop-head button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-control); color: var(--text-2); }
+        .pop-head button:hover { background: var(--inset); }
+        .pop-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px; }
+        .pop-body ul { list-style: none; margin: 0; padding: 0; }
+        .pop-body li { padding: 10px 0; border-top: 1px solid var(--line); }
+        .pop-body li:first-child { padding-top: 0; border-top: 0; }
+        .pop-body li.warn { color: var(--warn); }
+        .pop-body li.bad { color: var(--bad); }
+        .pop-ways { display: flex; flex-wrap: wrap; gap: 0 24px; padding-top: 8px; border-top: 1px solid var(--line); }
     </style>
-<link rel="stylesheet" href="energy-pages.css">
-<link rel="stylesheet" href="dashboards-chrome.css">
-<link rel="stylesheet" href="dashboards-bridge.css">
+    <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
-<body class="dn-narrow">
+<body>
 <nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
 <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-icons.js"></script>
 <script src="dashboards-nav.js"></script>
-<header class="topbar">
-    <div class="hdr-left"></div>
-    <div class="hdr-center">
-        <h1>Power flow</h1>
-        <span class="topbar-status" data-live></span>
-    </div>
-    <div class="hdr-right"></div>
-</header>
-    <div class="container flow-look">
-        <div id="note" class="card"><p class="muted">Reading the house&#8230;</p></div>
-        <sigenergy-flow-card id="card" hidden></sigenergy-flow-card>
-        <p class="note">
-            The picture is the Sigenergy Flow Card by Jean-Yves Avenard, with this plugin's own words and colours.
-            Its figures come from SigenEnergyManager, the car charger and the weather.
-        </p>
-        <div class="credit-links">
-            <a class="d-more" href="https://github.com/jyavenard/sigenergy-flow-card" target="_blank" rel="noopener">Sigenergy Flow Card<span class="go"></span></a>
-            <a class="d-more" href="sigenergy-flow-card.LICENSE.txt" target="_blank">Apache License 2.0<span class="go"></span></a>
+<nav data-dn-row></nav>
+    <main class="d-page" id="content">
+        <div class="d-wrap flow-look">
+            <div class="d-answer">
+                <div class="d-over d-s">Power flow <span class="d-phone h-live" data-live><span id="ts"></span><span data-dn-live></span></span></div>
+                <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
+                <p id="ans-line">Asking the house</p>
+            </div>
+            <p class="d-dim" id="note" hidden></p>
+            <div id="place">
+                <span class="d-skel" id="shape"></span>
+                <sigenergy-flow-card id="card" hidden></sigenergy-flow-card>
+            </div>
+            <div class="f-credit d-s d-dim" id="credit" hidden>
+                <p>The picture is the Sigenergy Flow Card by Jean-Yves Avenard, with this plugin's own words and colours.
+                   Its figures come from SigenEnergyManager, the car charger and the weather.</p>
+                <a class="d-more" href="https://github.com/jyavenard/sigenergy-flow-card" target="_blank" rel="noopener">Sigenergy Flow Card<span data-icon="next"></span></a>
+                <a class="d-more" href="sigenergy-flow-card.LICENSE.txt" target="_blank" rel="noopener">Apache License 2.0<span data-icon="next"></span></a>
+            </div>
         </div>
-    </div>
-    <dialog class="sheet" id="pop" aria-labelledby="pop-title">
-        <div class="modal-head">
-            <div><h2 id="pop-title"></h2><div class="pop-sub" id="pop-sub"></div></div>
-            <button class="modal-close" id="pop-close" type="button" aria-label="Close"><span data-icon="cross"></span></button>
+    </main>
+
+    <dialog class="d-page sheet" id="pop" aria-labelledby="pop-title">
+        <div class="pop-head">
+            <div><h2 id="pop-title"></h2><div class="d-s d-dim" id="pop-sub"></div></div>
+            <button id="pop-close" type="button" aria-label="Close"><span data-icon="cross"></span></button>
         </div>
-        <div class="modal-body">
-            <ul class="pop-lines" id="pop-lines"></ul>
-            <div class="pop-links" id="pop-links"></div>
-            <div class="note" id="pop-age"></div>
+        <div class="pop-body">
+            <ul id="pop-lines"></ul>
+            <div class="pop-ways" id="pop-links"></div>
+            <p class="d-s d-dim" id="pop-age"></p>
         </div>
     </dialog>
 
     <script src="dashboards-auth.js"></script>
-    <script src="dashboards-ui.js"></script>
     <script src="dashboards-gate.js"></script>
     <script src="dashboard.js"></script>
-    <script src="sigen-flow-bridge.js"></script>
+    <script src="dashboards-ui.js"></script>
+    <script src="dashboards-action.js"></script>
+    <script src="dashboards-controls.js"></script>
     <script src="energy-calc.js"></script>
     <script src="energy-words.js"></script>
+    <script src="plan-view.js"></script>
+    <script src="home-view.js"></script>
+    <script src="charger-card.js"></script>
+    <script src="energy-view.js"></script>
+    <script src="energy-feed.js"></script>
+    <script src="sigen-flow-bridge.js"></script>
     <script src="flow-popups.js"></script>
     <script src="flow-look.js"></script>
-    <script src="sigenergy-flow-card.js"></script>
     <script>
     "use strict";
-    const STATUS_EVERY_MS  = 5000;
-    const DEVICES_EVERY_MS = 10000;
-    const WEATHER_EVERY_MS = 10 * 60 * 1000;
-    const STRINGS_EVERY_MS = 5 * 60 * 1000;
+    /* The page asks, and hands what comes to the picture, another author's card.
+       The sentence over it is Energy's own (energy-view.js), so that two pages
+       cannot say different things of one moment; what the two windows say is
+       worked out in flow-popups.js. His file is the last and by far the largest:
+       the questions go out while it comes. */
+    const LIVE_MS = 5000, DEVICES_MS = 10000, WEATHER_MS = 10 * 60000, SLOW_MS = 5 * 60000;
+    const OLD_MS = 30000;                                // a light that runs along a wire says now: no older than this
+    const BACK_MS = 4000;                                // a page shown again after an hour has this long to ask
+    const PICTURE_MS = 600, SENTENCE_MS = 1500;          // the first picture and the first sentence wait no longer than this for the rest
+    const el = id => document.getElementById(id), esc = s => DashUI.esc(s), CFG = window.INDIGO_CONFIG || {};
+    // What has been read, as energy-view.js wants it (its head says what each is).
+    let _plan = null;
+    const src = { status: null, statusAtMs: 0, statusErr: null, plan: null, planErr: null, devices: [], device: null, readAtMs: 0, forecast: null };
+    const _came = { devices: false, weather: false };
+    let card = el("card"), figures = null, auth = null, bridge = null, _liveness = null;
+    let _begun = Date.now(), _shownAt = _begun, _strings = null, _stringDay = [], _fitted = null, _was = "", _pop = "";
 
-    let card = document.getElementById("card");
-    const note = document.getElementById("note");
-    let bridge = null, configured = false, devicesIn = false, stringDay = [], loadIds = "", fitted = null;
+    // A guest's device has no key, and this page is not offered to it: a favourite kept from before opens Now, with the power as it is.
+    if (!CFG.apiKey && CFG.guestToken) location.href = "energy.html";
+    else if (!CFG.apiKey) location.href = "index.html";
+    else if (!(window.DashFeatures && DashFeatures.sigenAbsent("Power flow"))) start();     // else it is on its way to Home
 
-    // Until the picture can be drawn a card says that it is coming, or why it is
-    // not. After that it says only when the picture is an old one.
-    const waiting = note.innerHTML;
-    function say(html) {
-        note.innerHTML = html || (configured ? "" : waiting);
-        note.hidden = !note.innerHTML;
-        card.hidden = !configured;
+    function start() {
+        figures = EnergyFeed.open();
+        auth = DashUI.authStrikes();
+        _liveness = DashUI.liveness({ staleAfterMs: OLD_MS });
+        bridge = new SigenFlowBridge.Bridge({ message: DashUI.message.bind(DashUI), feed: figures, wx: DashUI.wx,
+                                              ymdOf: ms => DashUI.serverNow(ms).ymd,
+                                              gapWords: (gaps, then) => EnergyWords.gapWords(gaps, DashUI.serverNow().ymd, then) });
+        wireCard();
+        const indigo = new IndigoAPI();
+        indigo.onAuthFailure(auth.fail);
+        indigo.observeAll(devices, DEVICES_MS, () => {}, () => { auth.ok(); src.readAtMs = Date.now(); });
+        DashUI.poll(pollStatus, LIVE_MS);
+        DashUI.poll(() => pollWeather().then(() => came("weather")), WEATHER_MS);
+        DashUI.poll(pollStrings, SLOW_MS);
+        _plan = DashUI.poll(pollPlan, SLOW_MS);
+        customElements.whenDefined("sigenergy-flow-card").then(feed);
+        setTimeout(feed, PICTURE_MS);
+        setTimeout(say, SENTENCE_MS);
+        // A reading grows old by the clock, and a question that hangs says nothing.
+        setInterval(say, LIVE_MS);
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) { _shownAt = Date.now(); setTimeout(say, BACK_MS + 50); } });
     }
 
-    // The card's own settings, made once the first reading AND the device
-    // list are in. setConfig empties the card's charts and the card only
-    // fetches them again for a new day, so when the strings or the HOME list
-    // change later the card is replaced by a fresh one, which fetches them.
-    function configure() {
-        const status = bridge.status;
-        if (!status || !devicesIn) return false;
-        const strings = ((status.solar || {}).strings || []).map((s, i) => s.label || ("PV" + (i + 1)));
-        const loads = SigenFlowBridge._t.homeLoads(bridge.devices).map(l => l.entity);
-        const key = strings.join("|") + "#" + loads.join(",");
-        if (configured && key === loadIds) return true;
-        if (configured) {
-            const fresh = document.createElement("sigenergy-flow-card");
-            fresh.id = "card";
-            card.replaceWith(fresh);
-            card = fresh;
-            wireCard();
-        }
-        loadIds = key;
-        const site = String((window.INDIGO_CONFIG || {}).siteName || "").trim();
-        card.setConfig({
-            title: "Sigenergy",
-            name: site && site !== "Dashboards" ? site : "",
-            pv_strings: strings.length ? strings : ["PV1", "PV2", "PV3", "PV4"],
-            home_entities: loads,
-            show_lifetime: false,
-        });
-        const first = !configured;
-        configured = true;
-        markTaps();
-        if (first) say("");
-        return true;
-    }
-    function feed() {
-        if (!configure()) return;
-        card.hass = bridge.hass(stringDay);
-        // At its size before the browser first measures it, so that a new picture is not laid out twice.
-        if (fitted !== card) { fitted = card; card._fitScene(); }
-        if (popKind) drawPop();
-    }
-
-    // The bar says when the picture has stopped updating (3.73.8). After the
-    // first reading a failed poll used to be silent: the picture went on
-    // showing the last flows under a time that no longer moved.
-    const _liveness = DashUI.liveness({ staleAfterMs: 30000 });
-    let _statusAt = 0;
+    // ── asking ──────────────────────────────────────────────────────────
     async function pollStatus() {
         try {
-            bridge.status = await DashUI.message("sigenApi", { path: "status", query: {} }, { pendingMs: 15000 });
-            _statusAt = Date.now();
-            say("");
-            _liveness.mark();
+            const r = await figures.live({ pendingMs: 15000 });
+            auth.ok();
+            src.status = bridge.status = r.data;
+            src.statusAtMs = bridge.statusAt = r.at;
+            if (src.statusErr && _plan) _plan.run();
+            src.statusErr = null;
+            // An answer that repeats what a silent inverter said last is not live.
+            if (EnergyView.readings(src, Date.now()).live) _liveness.mark();
             feed();
         } catch (e) {
-            const why = DashUI.esc(EnergyWords.whySentence(e));
-            if (!bridge.status) say(`<h2>Nothing to show yet</h2><p class="muted">${why}</p>`);
-            else if (Date.now() - _statusAt > 30000)
-                say(`<h2>No new reading from SigenEnergyManager since ${EnergyWords.at(DashUI.serverNow(_statusAt).min)}</h2>
-                     <p class="muted">${why} The picture shows the last one.</p>`);
+            if (e.auth) auth.fail(e);
+            src.statusErr = e;
+            say();
         }
+    }
+    function devices(list) {
+        src.devices = bridge.devices = list || [];
+        src.device = src.devices.find(d => String(d.id) === String(CFG.sigenDeviceId)) || null;
+        src.readAtMs = src.devices.readAt || Date.now();        // a list that this tab kept has its own time
+        came("devices");
     }
     async function pollWeather() {
         if (!DashUI.wantsForecast()) return;
         try {
             const r = await fetch("weather.json", { cache: "no-store", signal: DashUI.giveUp(8000) });
-            if (r.ok) bridge.weather = await r.json();
-        } catch (e) { /* no OpenWeatherMap key: the card simply shows no weather */ }
+            if (r.ok) src.forecast = bridge.weather = await r.json();
+        } catch (e) { /* no OpenWeatherMap key: the picture simply shows no weather */ }
     }
     async function pollStrings() {
         const d = await bridge._stringHours();
@@ -186,22 +200,72 @@
         hours.forEach(row => (row || []).forEach((v, i) => {
             if (v !== null && v !== undefined) sums[i] = (sums[i] || 0) + v;
         }));
-        stringDay = sums.map(v => Math.round(v * 100) / 100);
+        _stringDay = sums.map(v => Math.round(v * 100) / 100);
+    }
+    async function pollPlan() {
+        try { src.plan = (await figures.get("plan")).data; src.planErr = null; } catch (e) { src.planErr = e; }
+        say();
+        return !src.planErr;
+    }
+    // Later ones go in with the next status, so that a picture is of one moment.
+    function came(what) {
+        const first = !_came[what];
+        _came[what] = true;
+        if (first) feed();
+    }
+
+    // ── the picture ─────────────────────────────────────────────────────
+    // His card's own settings. setConfig empties its charts, and it only
+    // fetches them again for a new day, so when the sets of panels change it is
+    // replaced by a fresh one. What draws power now may change without that.
+    function configure() {
+        if (!bridge.status || !customElements.get("sigenergy-flow-card")) return false;
+        const strings = ((bridge.status.solar || {}).strings || []).map((s, i) => s.label || ("PV" + (i + 1)));
+        const key = strings.join("|");
+        if (_strings === key) return true;
+        // The first waits a moment for the weather and the devices: it knows night from day, and what is on, and nothing on it moves.
+        if (_strings === null && !(_came.devices && _came.weather) && Date.now() - _begun < PICTURE_MS) return false;
+        if (_strings !== null) {
+            const fresh = document.createElement("sigenergy-flow-card");
+            fresh.id = "card";
+            card.replaceWith(fresh);
+            card = fresh;
+            wireCard();
+        }
+        _strings = key;
+        const site = String(CFG.siteName || "").trim();
+        card.setConfig({
+            title: "Sigenergy",
+            name: site && site !== "Dashboards" ? site : "",
+            pv_strings: strings.length ? strings : ["PV1", "PV2", "PV3", "PV4"],
+            home_entities: loads(),
+            show_lifetime: false,
+        });
+        markTaps();
+        card.hidden = el("credit").hidden = false;
+        el("shape").hidden = true;
+        return true;
+    }
+    const loads = () => SigenFlowBridge._t.homeLoads(bridge.devices).map(l => l.entity);
+    function feed() {
+        if (configure()) {
+            card.hass = bridge.hass(_stringDay);
+            card.setLoads(loads());
+            // At its size before the browser first measures it, so that a new picture is not laid out twice.
+            if (_fitted !== card) { _fitted = card; card._fitScene(); }
+        }
+        say();
     }
 
     // His card opens Home Assistant's own details window for some taps. Here
     // the weather goes to the weather station page and the rest stay put.
     //
     // His card gives three readings no tap of their own, so the page catches
-    // taps on them (composedPath reaches into the open shadow root):
-    //   Car charger -> the charger's card on the Energy page, with its controls;
-    //   Battery     -> the battery's window (the % beside it is left to his own
-    //                  window on the level today);
-    //   Grid        -> the grid's window.
-    // The charger drawn on the garage wall is left out: it is about 10 by 36
-    // pixels and his scene draws another layer over it.
+    // taps on them (composedPath reaches into the open shadow root). The charger
+    // drawn on the garage wall is left as it is: it is about 10 by 36 pixels and
+    // his scene draws another layer over it.
     const TAPS = {
-        acNode:  { label: "Car charger: open its controls on the Energy page", go: () => { location.href = "energy.html#ev-card"; } },
+        acNode:  { label: "Car charger: open its page", go: () => { location.href = "charger.html"; } },
         battery: { label: "Battery: what it is doing and why", go: () => openPop("battery") },
         grid:    { label: "Grid: prices now and today", go: () => openPop("grid") },
     };
@@ -209,11 +273,10 @@
     // that holds the battery or grid reading.
     function tapNode(id) {
         const root = card.shadowRoot;
-        const el = root && root.getElementById(id);
-        return el ? (id === "acNode" ? el : el.closest(".node")) : null;
+        const at = root && root.getElementById(id);
+        return at ? (id === "acNode" ? at : at.closest(".node")) : null;
     }
     function tapTarget(path) {
-        if (path.some(el => el && el.id === "socButton")) return null;
         for (const id of Object.keys(TAPS)) {
             const node = tapNode(id);
             if (node && path.includes(node)) return id;
@@ -237,11 +300,15 @@
     }
     // setConfig rebuilds the card's insides, so this runs after each one: the
     // page's look on the card, and a pointer, a keyboard stop, a name and a
-    // chevron on each of the three, as his own Solar and Home carry.
+    // chevron on each of the three, as his own Solar and House carry.
     function markTaps() {
         const root = card.shadowRoot;
         if (!root) return;
         FlowLook.dress(root);
+        // His % beside the battery is a button of its own, inside the reading that is one now. Here it is words:
+        // what the battery held through the day opens from the card of its level.
+        const level = root.getElementById("socButton");
+        if (level) level.replaceWith(root.getElementById("soc"));
         for (const id of Object.keys(TAPS)) {
             const node = tapNode(id);
             if (!node) continue;
@@ -258,76 +325,62 @@
         }
     }
 
+    // ── what is said of it ──────────────────────────────────────────────
+    function say() {
+        const now = Date.now(), old = !!src.status && now - src.statusAtMs > OLD_MS;
+        if (document.hidden || (old && now - _shownAt < BACK_MS)) return;
+        DashUI.drawing(() => sayNow(now, old));
+    }
+    function sayNow(now, old) {
+        const read = EnergyView.readings(src, now);
+        // The picture is drawn from the status, and the battery's device may be ten seconds older or younger: of live readings the sentence has the picture's own.
+        const h = EnergyView.head(read.live && src.status && !old ? { ...src, device: null } : src, now), waits = !src.plan && !src.planErr && now - _begun < SENTENCE_MS;
+        if (h.state !== "waiting" && !waits) {
+            DashUI.draw(el("ans-title"), esc(h.say));
+            el("ans-title").className = { bad: "d-bad", later: "d-later" }[h.tone] || "";
+            DashUI.draw(el("ans-line"), esc(h.line));
+        }
+        // The picture is an old one sooner than the sentence is, and may be one while the battery's device is still heard.
+        _was = h.state === "old" ? FlowPopups.when(read.at || src.statusAtMs, now) : old ? FlowPopups.when(src.statusAtMs, now) : "";
+        DashNav.live("power", read.any && !read.live && read.at ? { at: read.at, stale: true } : null);
+        if (_strings !== null) card.setAsOf(_was ? "at " + _was : "");
+        const why = src.statusErr ? EnergyView.causeSentence(src.statusErr, src, now) : "";
+        const note = h.state === "old" || h.state === "none" || h.state === "waiting" ? "" : src.status ? (old ? `The picture is from ${_was}. ${why}` : "") : why;
+        DashUI.draw(el("note"), esc(note));
+        el("note").hidden = !note;
+        if (_pop) drawPop(now);
+    }
+
     // ── the battery's and the grid's windows ────────────────────────────
-    const pop = document.getElementById("pop");
-    let popKind = null, popFrom = null;
+    const pop = el("pop");
     function openPop(kind) {
-        if (!bridge || !bridge.status) return;
-        popKind = kind;
-        popFrom = document.activeElement;
-        drawPop();
+        if (!src.status) return;
+        _pop = kind;
+        drawPop(Date.now());
         if (!pop.open) pop.showModal();
     }
-    // Redrawn on every status poll while open, so it stays live.
-    function drawPop() {
-        const v = popKind === "battery" ? FlowPopups.batteryView(bridge.status, Date.now())
-                                        : FlowPopups.gridView(bridge.status, Date.now());
-        const esc = DashUI.esc;
-        document.getElementById("pop-title").textContent = v.title;
-        document.getElementById("pop-sub").textContent = v.sub || "";
-        document.getElementById("pop-lines").innerHTML = v.lines.length
-            ? v.lines.map(l => `<li class="${esc(l.tone || "")}">${esc(l.text)}</li>`).join("")
-            : "<li>SigenEnergyManager has not sent these figures yet.</li>";
-        document.getElementById("pop-links").innerHTML =
-            v.links.map(l => EnergyWords.more(l.href, l.text)).join("");
-        const at = EnergyWords.clock(String(bridge.status.timestamp || "").slice(0, 5));
-        document.getElementById("pop-age").textContent = at ? "SigenEnergyManager's reading at " + at + "." : "";
+    // Drawn again with each answer while it is open, so it stays live.
+    function drawPop(now) {
+        const v = _pop === "battery" ? FlowPopups.batteryView(src.status, now, _was, src.plan, EnergyView.dawn(src, now)) : FlowPopups.gridView(src.status, now, _was);
+        const at = _was ? "" : EnergyWords.clock(String(src.status.timestamp || "").slice(0, 5));
+        DashUI.draw(el("pop-title"), esc(v.title));
+        DashUI.draw(el("pop-sub"), esc(v.sub || ""));
+        DashUI.draw(el("pop-lines"), v.lines.length ? v.lines.map(l => `<li class="${esc(l.tone || "")}">${esc(l.text)}</li>`).join("")
+                                                    : "<li>SigenEnergyManager has not sent these figures yet.</li>");
+        DashUI.draw(el("pop-links"), v.links.map(l => `<a class="d-more" href="${esc(l.href)}">${esc(l.text)}${DashIcons.svg("next", 16)}</a>`).join(""));
+        DashUI.draw(el("pop-age"), at ? "SigenEnergyManager's reading at " + at + "." : "");
     }
-    function closePop() { if (pop.open) pop.close(); }
-    pop.addEventListener("close", () => {
-        popKind = null;
-        if (popFrom && typeof popFrom.focus === "function") popFrom.focus();
-    });
-    document.getElementById("pop-close").addEventListener("click", closePop);
+    pop.addEventListener("close", () => { _pop = ""; });
+    el("pop-close").addEventListener("click", () => pop.close());
     // A tap on the dimmed backdrop, outside the box, closes it too.
     pop.addEventListener("click", ev => {
         const r = pop.getBoundingClientRect();
-        if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) closePop();
+        if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) pop.close();
     });
-    wireCard();
-
-    if (!IndigoAPI.isConfigured()) {
-        location.href = "index.html";
-    } else if (window.DashFeatures && DashFeatures.sigenAbsent("Flow")) {
-        /* No SigenEnergyManager: the page is on its way back to Home, and there is nothing to poll. */
-        card.style.display = "none";
-    } else {
-        bridge = new SigenFlowBridge.Bridge({ message: DashUI.message.bind(DashUI), wx: DashUI.wx,
-                                              ymdOf: ms => DashUI.serverNow(ms).ymd,
-                                              gapWords: (gaps, then) => EnergyWords.gapWords(gaps, DashUI.serverNow().ymd, then) });
-        const indigo = new IndigoAPI();
-        const auth = DashUI.authStrikes();
-        indigo.onAuthFailure(auth.fail);
-        indigo.observeAll(d => {
-            bridge.devices = d || [];
-            const first = !devicesIn;
-            devicesIn = true;
-            if (first) feed();
-        }, DEVICES_EVERY_MS, () => {}, () => auth.ok());
-        // A slow device list must not hold the whole picture back: after a
-        // few seconds the card starts without the HOME list, and gains it
-        // (as a fresh card) when the list arrives.
-        setTimeout(() => { if (!devicesIn) { devicesIn = true; feed(); } }, 4000);
-        // Weather first, so the first picture already knows day from night.
-        pollWeather().then(() => {
-            DashUI.poll(pollStatus, STATUS_EVERY_MS);
-            DashUI.poll(pollWeather, WEATHER_EVERY_MS, { immediate: false });
-        });
-        DashUI.poll(pollStrings, STRINGS_EVERY_MS);
-    }
     </script>
+    <script src="sigenergy-flow-card.js"></script>
     <script src="a11y.js"></script>
     <script src="standalone-nav.js"></script>
-<i id="whole" hidden></i>
+    <i id="whole" hidden></i>
 </body>
 </html>

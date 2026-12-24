@@ -31,7 +31,7 @@ guest access to your own network and Tailscale.
 
 ## What a guest device can do
 
-View the pages that work without the API key: Home, every room, Weather, Air, Energy, Heating, the
+View the pages that work without the API key: Home, every room, Weather, Air, Energy (the first page of it, with what is going on now), Heating, the
 live cameras, What's on, Alerts, Wi-Fi and This screen. The menu leaves out the others. Opened by its
 address, one of those goes back to Home, or says that there is nothing to show. Control nothing: the
 switches are there, and a press on one brings up a box that says "This device has read-only guest

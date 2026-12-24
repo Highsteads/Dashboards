@@ -166,7 +166,7 @@ const lock = (id, name, states, more) => relay(id, name, states.lockState ? unde
         like.filter(d => p.T.isLock(d) !== (p.win.NightCheckView.candidates([d]).locks.length === 1)).map(d => d.name).join());
     // lock() has no words of its own: they are nightcheck-view.js's.
     const without = fs.readdirSync(PAGES).filter(f => f.endsWith(".html") && read(f).includes('"dashboards-controls.js"') && !read(f).includes('"nightcheck-view.js"'));
-    check("every page with the shared controls has Night check's words too, but one that uses them only for a time", without.every(f => !/\bDashTile\.(?!words\b)/.test(read(f))), without.join());
+    check("every page with the shared controls has Night check's words too, but one that uses them only for a time, or to say when a radiator changes", without.every(f => !/\bDashTile\.(?!words\b|zone\.setStatus\b)/.test(read(f))), without.join());
 }
 
 console.log("\na thing that must stay on (F-142)");

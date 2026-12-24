@@ -128,7 +128,9 @@
     // The plugin's own fault: the text is the program's, and the plugin has logged it.
     if (status === 500 && body.error) return 'the Dashboards plugin met a fault, and its log says what';
     if (!text || /^HTTP \d|^network error|failed to fetch|load failed|networkerror|timed out|abort|unexpected (?:token|end)|not valid json/i.test(text)) {
-      return 'the house is not answering';
+      // The gate has asked the web server itself: that answers, and the plugin does not.
+      var gate = root.DashGate;
+      return gate && typeof gate.reason === 'function' && gate.reason() === 'stopped' ? 'the Dashboards plugin is not answering' : 'the house is not answering';
     }
     return text;
   }

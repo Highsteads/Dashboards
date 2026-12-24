@@ -75,57 +75,10 @@ checkEq("nothing open", C.octopusSummary({ free_hour_credits: [{ state: "paid" }
 checkEq("the words for it", [C.owedWords(s1), C.owedWords(s2), C.owedWords({ openClaims: 0, owedP: 0, unknownClaims: 0 })],
         [["Being worked out", "waiting for the meter reading"], ["£2.65", "waiting for Octopus to credit it"], ["Nothing", "every free hour is settled"]]);
 
-console.log("\nthe page's words");
-const page = read("energy.html");
-for (const code of ["vpp_export", "saving_session", "happy_hour_import"]) {
-    check(`${code} has a label`, new RegExp(code + ":\\s+'[A-Z]").test(page));
-    check(`${code} has words in the Flow pop-up`, new RegExp(code + ":\\s+'[A-Z]").test(read("flow-popups.js")));
-}
-check("the VPP chip compares with the state the manager really sends", /=== 'active' \? 'warn'/.test(page) && !/'vpp_active'/.test(page));
-check("a failing Axle feed is not 'Standby'", /api_status && d\.vpp\.api_status !== 'OK'/.test(page) && /Feed failing/.test(page));
-check("readings from before the inverter link dropped are not stamped as live",
-      /const linkDown = !!\(d\.flags && d\.flags\.modbus_connected === false\);/.test(page) && /if \(!linkDown\) _liveness\.mark\(\);/.test(page));
-check("the Octopus card uses the shared words", /DashCalc\.owedWords\(sum\)/.test(page));
-
-console.log("\nweek on week, where the grid filled the battery");
-{
-    const from = page.indexOf("const _winSum = "), to = page.indexOf("document.querySelectorAll('#pm-tabs button')");
-    const els = {}, el = id => (els[id] = els[id] || { style: {}, innerHTML: "", textContent: "" });
-    const table = async week => {        // week: [home, import] for the last seven days, the seven before and the seven a year ago
-        const day = i => new Date(Date.parse("2030-06-30T12:00:00Z") - i * 86400000).toISOString().slice(0, 10), records = [];
-        for (let i = 370; i >= 0; i--) { const w = i < 7 ? 0 : i < 14 ? 1 : i >= 364 ? 2 : 1; records.push({ date: day(i), pv_kwh: 3, grid_export_kwh: 1, home_kwh: week[w][0] / 7, grid_import_kwh: week[w][1] / 7 }); }
-        const run = vm.createContext({ document: { hidden: false, getElementById: el }, DashCalc: C, Map, Date, Math, String, console,
-            EnergyWords: { table: (heads, rows) => JSON.stringify(rows) }, sigenFetch: async () => ({ ok: true, json: async () => ({ records }) }) });
-        vm.runInContext(page.slice(from, to), run);
-        await vm.runInContext("refreshWeekCompare()", run);
-        return JSON.parse(el("wow-table").innerHTML).find(r => r[0] === "Self-sufficiency").slice(1).map(c => c.trim());
-    };
-    const gaps = async (unknown, home) => {      // the newest day bought 60 kWh for the battery, and what the house used that day is not known
-        const day = i => new Date(Date.parse("2030-06-30T12:00:00Z") - i * 86400000).toISOString().slice(0, 10), records = [];
-        for (let i = 13; i >= 0; i--) records.push({ date: day(i), pv_kwh: 3, grid_export_kwh: 1, home_kwh: 20, grid_import_kwh: 10 });
-        Object.assign(records[13], { home_kwh: home, grid_import_kwh: 60, energy_unknown: unknown });
-        const run = vm.createContext({ document: { hidden: false, getElementById: el }, DashCalc: C, Map, Date, Math, String, console, EnergyWords: { table: (heads, rows) => JSON.stringify(rows) }, sigenFetch: async () => ({ ok: true, json: async () => ({ records }) }) });
-        vm.runInContext(page.slice(from, to), run); await vm.runInContext("refreshWeekCompare()", run);
-        return JSON.parse(el("wow-table").innerHTML).find(r => r[0] === "Self-sufficiency")[1].replace(/<[^>]+>/g, " ").trim().split(" ")[0];
-    };
-    checkEq("a day whose use is not known is left out of both sums", [await gaps([], null), await gaps(["home"], 0), await gaps(["home", "gridImport"], 0), await gaps([], 20)], ["50.0%", "50.0%", "50.0%", "14.3%"]);
-    const week = more => new Map(Array.from({ length: 7 }, (_, i) => ["2030-06-" + (24 + i), { home_kwh: 20, grid_import_kwh: 5, ...(i === 6 ? more : {}) }])), share = more => { const w = C.winShare(week(more), Date.parse("2030-06-30T12:00:00Z"), 0); return [w.used, w.bought, w.found]; };
-    checkEq("a day that bought nothing is a day like any other, and one whose buying is not known is not counted", [share({ grid_import_kwh: 0 }), share({ grid_import_kwh: null }), share({ home_kwh: null })], [[140, 30, 7], [120, 30, 6], [120, 30, 6]]);
-    checkEq("a week that used nothing has no share", (await table([[0, 0], [0, 0], [0, 0]])).map(c => c.replace(/<[^>]+>/g, "").trim()), ["&#8212;", "&#8212;", "&#8212;"]);
-    const words = "None: the grid also charged the battery", changed = '<span class="wow-delta';
-    checkEq("more was bought than used in both weeks: words and no nought, and no change from one", await table([[130, 210], [120, 200], [70, 35]]), [words, words, "50.0%"]);
-    const [now, before] = await table([[100, 40], [120, 200], [70, 35]]);
-    checkEq("nor a change from such a week to an ordinary one", [now, before], ["<strong>60.0%</strong>", words]);
-    const usual = await table([[100, 40], [100, 50], [70, 35]]);
-    check("two ordinary weeks are compared as before, and more of one's own is good", usual[0] === "<strong>60.0%</strong> " + changed + ' good">20% more</span>' && usual[1] === "50.0%", usual[0]);
-    checkEq("a week or a year ago with 3 kWh more bought than used", (await table([[100, 103], [100, 40], [70, 73]])).filter((_, i) => i !== 1), [words, words]);
-    checkEq("a house that bought all it used, with no battery to fill, reads nought", (await table([[100, 100], [100, 100], [70, 70]])).slice(1), ["0.0%", "0.0%"]);
-}
-
 /* ── the four figures of 22-12-2026 ─────────────────────────────────── */
 {
 const ok = checkOk;
-const energy = read("energy.html"), cost = read("cost.html"), hub = read("index.html");
+const cost = read("cost.html"), hub = read("index.html");
 function extractFn(src, name) {
     const start = src.indexOf(`function ${name}(`);
     if (start < 0) return `function ${name}() { throw new Error("${name} is not in the page"); }`;
@@ -268,118 +221,21 @@ attempt("settling against the counters can itself need the two moves", () => {
     ok(near(both.loss, 0) && near(both.unmet, 0), "so nothing is lost or untraced");
 });
 
-// ── the page: which split it draws, what it says, and redrawing ───────────
-const els = {};
-const el = (id) => (els[id] = els[id] || {
-    id, textContent: "", innerHTML: "", hidden: false, className: "", dataset: {}, style: {},
-    clientWidth: 600, setAttribute() {}, getAttribute: () => null, querySelectorAll: () => [],
-    classList: { toggle() {}, add() {}, remove() {} }, closest: () => null });
-const page = vm.createContext({
-    document: { getElementById: el }, DashCalc: C, console,
-    cssVar: (n, d) => d, esc: String, BATTERY_KWH: 35,
-    num: C.num, _findInverter: () => ({ states: { batteryDailyChargeKwh: "9", batteryDailyDischargeKwh: "9" } }),
-    _serverClock: () => ({ todayStr: DAY, nowMin: 1300 }),
-});
-attempt("the page draws from the half hours", () => {
-    vm.runInContext(`var _skSig = null, _solSlots = null, _lastStatus = { today_summary: ${JSON.stringify(SUM)} };\n`
-        + extractFn(energy, "drawnWidth") + extractFn(energy, "redrawSankey") + extractFn(energy, "renderSankey"), page);
-    page.redrawSankey();
-    ok(/best fit from the daily totals/.test(el("sk-note").textContent), "before the history arrives the note says best fit from the daily totals");
-    ok(/could not be traced/.test(el("sk-note").textContent), "and the day-level split is what is drawn");
-    page._solSlots = SLOTS;
-    page.redrawSankey();
-    ok(/half hour by half hour/.test(el("sk-note").textContent), "once it has arrived the note says half hour by half hour");
-    ok(!/could not be traced|Losses/.test(el("sk-note").textContent), "and nothing is lost or untraced");
-    // With no charge_kwh the change of level needs this battery's size, not the default.
-    page.BATTERY_KWH = 10;
-    page._solSlots = [[0, 90], [90, 10], [10, 0]].map(([a, b], i) => ({ ...SLOTS[i], charge_kwh: null, discharge_kwh: null, soc_start: a, soc_end: b }));
-    vm.runInContext("_skSig = null;", page);
-    page.redrawSankey();
-    ok(/half hour by half hour/.test(el("sk-note").textContent), "the page tells the split how big the battery is");
-    // 0.03 kWh over is rounding: no LOSSES node reading "0.0 kWh". 0.4 kWh over is shown.
-    const draw = (home) => {
-        vm.runInContext(`_skSig = null; _solSlots = null; _lastStatus = { today_summary: ${JSON.stringify({ pv_kwh: 0, import_kwh: 10, export_kwh: 0 })} };`, page);
-        page._lastStatus.today_summary.home_kwh = home;
-        page._lastStatus.today_summary.battery_charge_kwh = 0;
-        page._lastStatus.today_summary.battery_discharge_kwh = 0;
-        page.redrawSankey();
-        return el("sankey-svg").innerHTML;
-    };
-    ok(!/Losses/.test(draw(9.97)), "a loss too small for the note draws no node");
-    ok(/Losses/.test(draw(9.6)), "a real one still does");
-    // F-041: 0.03 kWh sold drew "Grid 0.0 kWh 0.1%" from about 9am to 4pm on most days.
-    const sold = kwh => {
-        vm.runInContext("_skSig = null; _solSlots = null; _lastStatus = { today_summary: " + JSON.stringify({ pv_kwh: 10, import_kwh: 0, export_kwh: kwh, home_kwh: 10 - kwh, battery_charge_kwh: 0, battery_discharge_kwh: 0 }) + " };", page);
-        page.redrawSankey();
-        return el("sankey-svg").innerHTML;
-    };
-    ok(!/Grid|>0\.0 kWh/.test(sold(0.03)) && /Home/.test(sold(0.03)), "next to nothing sold is no block, and its ribbon goes with it");
-    ok(/Grid/.test(sold(0.2)), "a fifth of a unit is one");
-});
-
-// ═══ Solar by hour: the server read nothing ═══════════════════════════════
-attempt("the hourly chart and its score line", () => {
-    const drawn = (stringHours, slots, nowMin) => {
-        let model = null;
-        const h = vm.createContext({
-            document: { getElementById: el, documentElement: { dataset: {} } }, DashCalc: C, console, esc: String, Date, JSON,
-            DashUI: { solarHoursChart: (svg, m) => { model = m; }, STRING_STACK_ORDER: [], STRING_COLOURS: [] },
-            _serverClock: () => ({ todayStr: DAY, nowMin }), _stringLabels: () => [], refreshStringHours() {},
-            _solStatus: { hourly_forecast: { "10:00": 1 } }, _solStringHours: stringHours, _solSlots: slots,
-        });
-        vm.runInContext("var _solStringAskedAt = 0, _solHoursModel = null, _solHoursSig = '';\n"
-            + extractFn(energy, "drawnWidth") + extractFn(energy, "renderSolarHours") + "renderSolarHours();", h);
-        return { ten: model.rows[10].total, score: el("sol-score").textContent };
-    };
-    const slots = [slot("10:30:00", 0.4, 0, 0, 0, 0, 0), slot("11:00:00", 0.4, 0, 0, 0, 0, 0)];
-    checkEq("empty lists: the half hours still draw the hour",
-            drawn({ date: DAY, hours: [], site: [] }, slots, 660).ten, 0.8);
-    checkEq("no reply yet: the same", drawn(null, slots, 660).ten, 0.8);
-    const site = Array(24).fill(null);
-    checkEq("a list from the server: its gap stays a gap", drawn({ date: DAY, hours: [], site }, slots, 660).ten, null);
-    checkEq("one hour is an hour", drawn(null, slots, 660).score,
-            "Level with or above the forecast in 0 of 1 daylight hour so far");
-    checkEq("two are hours",
-            drawn(null, slots.concat(slot("11:30:00", 0.3, 0, 0, 0, 0, 0)), 720).score,
-            "Level with or above the forecast in 1 of 2 daylight hours so far");
-});
-
-{
-    let redraws = 0, asked = [];
-    const charts = vm.createContext({
-        document: { hidden: false, getElementById: el }, console, currentRange: 24, _solSlots: null,
-        sigenFetch: async (p) => { asked.push(p); return { ok: true, json: async () => ({ slots: SLOTS }) }; },
-        renderSolarProgress() {}, renderSolarHours() {}, renderSocSparkline() {},
-        redrawSankey() { redraws++; }, chartWords() {},
-    });
-    vm.runInContext(extractFn(energy, "refreshCharts"), charts);
-    await charts.refreshCharts();
-    checkEq("the history reply redraws the flow, with no second request", [redraws, asked], [1, ["history"]]);
-}
-
 // ═══ Whose saving it is ═══════════════════════════════════════════════════
-ok(/<div class="hs-lab">Saved today<\/div>/.test(energy), "Energy's tile says Saved today");
 {
     // F-074: the day's averages were printed as if they were the prices now.
-    const told = (more) => {
-        const c = vm.createContext({ document: { getElementById: () => null }, DashCalc: C, fmtGbp: String, tweenNumber() {}, said: {}, setText(id, t) { c.said[id] = t; } });
-        vm.runInContext(extractFn(energy, "renderEconomics").replace("benefitEl.textContent = '\u2014';", ""), c);
-        c.renderEconomics("eco-", { solar_benefit_gbp: null, ...more });
-        return c.said["eco-rates"];
-    };
+    const told = C.dayAverages;
     checkEq("the averages say that they are averages", told({ import_rate_p: 15.63, import_cost_gbp: 5.01, export_rate_p: 28.95, export_revenue_gbp: 2.5 }),
-            "Average paid today 15.63p, average earned 28.95p. The standing charge and gas are on the Cost page.");
+            "Average paid today 15.63p, average earned 28.95p");
     // Just after midnight: bought and sold nothing, and the manager sends its bands averaged by the hour.
     checkEq("nothing sold yet has no average", told({ import_rate_p: 15.63, import_cost_gbp: 5.01, export_rate_p: 11.82, export_revenue_gbp: 0 }),
-            "Average paid today 15.63p. The standing charge and gas are on the Cost page.");
+            "Average paid today 15.63p");
     checkEq("nor has nothing at all", told({ import_rate_p: 25.63, import_cost_gbp: 0, export_rate_p: 11.82, export_revenue_gbp: 0 }), told({}));
     checkEq("sold and not bought", C.dayAverages({ import_rate_p: 25.63, import_cost_gbp: 0, export_rate_p: 28.95, export_revenue_gbp: 2.5 }), "Average earned today 28.95p");
     checkEq("a cost that is not known gives no average", C.dayAverages({ import_rate_p: 25.63, import_cost_gbp: null, export_rate_p: 28.95, export_revenue_gbp: undefined }), "");
     ok(/setText\('hero-rates', DashCalc\.dayAverages\(t\)\);/.test(cost), "Cost says them by the same rule");
-    checkEq("with neither known only the rest is said", told({}), "The standing charge and gas are on the Cost page.");
+    checkEq("with neither known nothing is said", told({}), "");
 }
-ok(/id="hs-benefit-sub">solar, battery and the cheap rate</.test(energy), "with solar, battery and the cheap rate under it");
-ok(!/from solar<|Benefit today|without solar|no solar<\/div>/.test(energy), "no words on Energy give it to the sun alone");
 ok(/<div class="hero-lab">saved today<\/div>/.test(cost), "Cost's hero says saved today");
 checkEq("Cost's two column heads", (cost.match(/<th>Saved<\/th>/g) || []).length, 2);
 ok(!/Solar benefit|by solar|solar savings|no solar behind/.test(cost), "no words on Cost give it to the sun alone");
@@ -443,20 +299,7 @@ attempt("the one sentence for the battery's part", () => {
     checkEq("an older plugin gets no line", [say(OLD), say(null), C.batteryPart(OLD).state], ["", "", "none"]);
     checkEq("the states", [UP, DOWN, FLAT, UNKNOWN, PART].map((e) => C.batteryPart(e).state),
             ["more", "less", "same", "unknown", "partial"]);
-    ok(!/in the battery than at midnight|The battery holds about/.test(energy + cost), "neither page writes its own copy");
-});
-
-attempt("Energy's money block", () => {
-    const r = vm.createContext({ document: { getElementById: el }, DashCalc: C,
-        setText: (i, v) => { el(i).textContent = v; }, fmtGbp: (v) => String(v),
-        tweenNumber: (e, v, o) => { e.textContent = (o.prefix || "") + v.toFixed(2); } });
-    vm.runInContext(extractFn(energy, "renderEconomics"), r);
-    r.renderEconomics("eco-", UP);
-    checkEq("the line is shown", [el("eco-batt").hidden, el("eco-batt").textContent],
-            [false, "Counts £3.57 for the 21.8 kWh more in the battery than at midnight."]);
-    r.renderEconomics("eco-", OLD);
-    checkEq("and hidden again for an older plugin", [el("eco-batt").hidden, el("eco-batt").textContent], [true, ""]);
-    ok(/id="eco-batt"[^>]*hidden><\/div>/.test(energy), "it starts hidden");
+    ok(!/in the battery than at midnight|The battery holds about/.test(cost), "Cost writes no copy of its own");
 });
 
 attempt("Cost's two halves", () => {
@@ -505,6 +348,7 @@ attempt("Cost's two halves", () => {
     checkEq("and it says why", p.battery, LATE);
     checkEq("no import half, no claim about what it includes", c.s({ ...UP, import_cost_gbp: null }).battery, "");
 
+    const els = {}, el = (id) => (els[id] = els[id] || { textContent: "", hidden: false, style: {}, classList: { toggle() {} } });
     const r = vm.createContext({ document: { getElementById: el }, DashCalc: C,
         setText: (i, v) => { el(i).textContent = v; }, setBar() {}, gbp: C.gbp,
         tweenNumber: (e, v, o2) => { e.textContent = (o2.prefix || "") + v.toFixed(2); } });
@@ -532,38 +376,6 @@ const LASTS = { ...BARE, dawn_viable: true, soc_at_dawn_kwh: 12.4, soc_at_dawn_p
 const OPEN  = { ...LASTS, dawn_viable: null, soc_at_dawn_kwh: 2.8, soc_at_dawn_pct: 8 };
 const NONE  = { action: "self_consumption", dawn_viable: null, soc_at_dawn_kwh: null, soc_at_dawn_pct: null,
                 dawn_at: RISE, soc_at_dawn_basis: null, soc_at_dawn_after_charge: null };
-
-attempt("Energy's sunrise row", () => {
-    const d = vm.createContext({ DashUI: UI });
-    vm.runInContext(extractFn(energy, "dawnRow") + "\nglobalThis.d = dawnRow;", d);
-    const row = (x) => { const r = d.d(x, 35.04); return [r.value, r.when]; };
-    checkEq("from the plan", row(PLAN), ["31.8 kWh, 91%", "at 8:29am, after the 2am charge"]);
-    checkEq("from the plan, nothing to buy", row({ ...PLAN, soc_at_dawn_after_charge: false }), ["31.8 kWh, 91%", "at 8:29am"]);
-    checkEq("no plan, and it lasts even with nothing bought", row(LASTS),
-            ["12.4 kWh, 35%", "at 8:29am, even without tonight’s charge"]);
-    checkEq("no plan, and no verdict: the figure is not the answer", row(OPEN),
-            ["not known yet", "without tonight’s charge it would be 2.8 kWh, 8%"]);
-    checkEq("a false with the charge left out is no verdict either", row({ ...OPEN, dawn_viable: false }),
-            ["not known yet", "without tonight’s charge it would be 2.8 kWh, 8%"]);
-    checkEq("nothing to say", [row(NONE), row({ ...NONE, soc_at_dawn_kwh: 2.8 })], [["—", ""], ["—", ""]]);
-    const EARLY = { ...OPEN, soc_at_dawn_kwh: null, soc_at_dawn_pct: null };
-    checkEq("no sum yet for the next sunrise", [row(EARLY), row({ ...EARLY, soc_at_dawn_basis: "plan" })],
-            [["not known yet", ""], ["not known yet", ""]]);
-    checkEq("an older plugin does not pass its sum off as the whole night", row(BARE),
-            ["0.3 kWh, 1%", "not counting any charge still to come"]);
-    checkEq("on the hour", row({ ...PLAN, dawn_at: "2026-12-22T08:00:00Z" })[1], "at 8am, after the 2am charge");
-    checkEq("the minutes keep their nought", row({ ...PLAN, dawn_at: "2026-12-22T08:05:00Z" })[1], "at 8:05am, after the 2am charge");
-    checkEq("half past noon is twelve, not nought", row({ ...PLAN, dawn_at: "2026-12-22T12:30:00Z" })[1], "at 12:30pm, after the 2am charge");
-    checkEq("unknown is a dash", row({ dawn_viable: null, soc_at_dawn_kwh: null, soc_at_dawn_basis: null }), ["—", ""]);
-    ok(!/>SOC at dawn</.test(energy) && />Battery at sunrise</.test(energy), "the row is named in plain words");
-});
-
-attempt("Energy's page puts it on the row", () => {
-    const d = vm.createContext({ DashUI: UI });
-    ok(/const rise = dawnRow\(d\.decision, BATTERY_KWH\);\s*setText\('dec-soc-dawn', rise\.value\);/.test(energy),
-          "the value goes to the row");
-    ok(/whenEl\.hidden = !rise\.when; whenEl\.textContent = rise\.when;/.test(energy), "and the time to the line under it");
-});
 
 attempt("the Flow page's pop-up", () => {
     const ctx = vm.createContext({ window: { DashUI: UI }, console, Date, Math, JSON });

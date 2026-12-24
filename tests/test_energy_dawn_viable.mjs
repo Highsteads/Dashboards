@@ -20,61 +20,6 @@ import { checkOk as check, checkEq as eqLabelFirst, done } from "./lib/check.mjs
 const checkEq = (got, want, label) => eqLabelFirst(label, got, want);
 const HERE  = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
-const src   = fs.readFileSync(path.join(PAGES, "energy.html"), "utf8");
-
-function grab(name) {
-    const start = src.indexOf(`function ${name}(`);
-    if (start < 0) return null;
-    let depth = 0, end = -1;
-    for (let j = src.indexOf("{", start); j < src.length; j++) {
-        if (src[j] === "{") depth++;
-        else if (src[j] === "}") { depth--; if (depth === 0) { end = j + 1; break; } }
-    }
-    return src.slice(start, end);
-}
-
-// ── the Energy page's "Dawn viable" row ────────────────────────────────────
-const fn = grab("dawnVerdict");
-check(fn !== null, "energy.html has a dawnVerdict function");
-if (fn !== null) {
-    const dawnVerdict = vm.runInNewContext(`(${fn})`);
-    const same = (got, text, cls, label) => {
-        checkEq(got.text, text, label + ": text");
-        checkEq(got.cls, cls, label + ": class");
-    };
-    same(dawnVerdict(true),  "Yes", "dv dawn-ok",   "true");
-    same(dawnVerdict(false), "No",  "dv dawn-warn", "false");
-    for (const [v, label] of [[null, "null"], [undefined, "missing"], ["", "blank"],
-                               ["True", "the text True"], ["False", "the text False"], [0, "nought"], [1, "one"]]) {
-        same(dawnVerdict(v), "—", "dv", label + " is a dash with no colour");
-    }
-}
-check(!src.includes("d.decision.dawn_viable ?"), "update() has no bare truth test on dawn_viable");
-check(src.includes("dawnVerdict(d.decision.dawn_viable, d.decision.soc_at_dawn_basis)"),
-      "update() reads the verdict through dawnVerdict, with the basis");
-
-// The row is "Lasts until sunrise" (22-12-2026). With a basis sent, a null is
-// "not known yet". With none sent, or a null one, it stays a dash.
-check(/>Lasts until sunrise</.test(src) && !/Dawn viable/.test(src), "the row and its help are named in plain words");
-if (fn !== null) {
-    const v = vm.runInNewContext(`(${fn})`);
-    const said = (value, basis) => [v(value, basis).text, v(value, basis).cls];
-    const rows = [
-        [true,  "plan",      "Yes",           "dv dawn-ok"],
-        [false, "plan",      "No",            "dv dawn-warn"],
-        [true,  "no-charge", "Yes",           "dv dawn-ok"],
-        [null,  "no-charge", "not known yet", "dv"],
-        [false, "no-charge", "not known yet", "dv"],
-        [null,  "plan",      "not known yet", "dv"],
-        [null,  null,        "\u2014",        "dv"],
-        [null,  undefined,   "\u2014",        "dv"],
-        [false, undefined,   "No",            "dv dawn-warn"],
-    ];
-    for (const [value, basis, text, cls] of rows) {
-        eqLabelFirst(`${value} with basis ${basis}`, said(value, basis), [text, cls]);
-    }
-}
-
 // ── the Flow page's battery pop-up ─────────────────────────────────────────
 const ctx = { window: {}, console, Date, Math, JSON };
 vm.createContext(ctx);

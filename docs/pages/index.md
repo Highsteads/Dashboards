@@ -6,7 +6,7 @@ has_children: true
 
 # Every page
 
-Twenty-six pages you use, plus four that hold the whole thing together. Every one is a plain HTML
+Thirty-one pages you use, plus four that hold the whole thing together. Every one is a plain HTML
 file, and those that show readings get them from Indigo with your API key. Each has a page of
 notes here: what is on it, where the numbers come from, how often it refreshes, what you can do,
 and the things worth knowing before you trust it.
@@ -26,11 +26,16 @@ under. Three have a shorter name there: Energy is **Now**, Cameras is **Live** a
 
 | Page | File | What it is for |
 |---|---|---|
-| [Energy](energy.md) | `energy.html` | The whole solar and battery picture. Needs SigenEnergyManager |
-| [Cost](cost.md) | `cost.html` | What the house costs to run, electricity and gas. Needs SigenEnergyManager |
-| [Power flow](flow.md) | `flow.html` | The house, live, drawn the way the Sigenergy app draws it. Needs SigenEnergyManager |
+| [Energy](energy.md) | `energy.html` | What the sun, the battery, the house and the grid are doing now, what happens next, and today's money. Needs SigenEnergyManager |
 | [Battery plan](plan.md) | `plan.html` | What the battery is planned to do over the next day, and why. Needs SigenEnergyManager |
+| [Battery health](battery.md) | `battery.html` | How the battery, the inverter and the mains are, and the power cuts. Needs SigenEnergyManager |
+| [Solar](solar.md) | `solar.html` | Today against the morning's forecast, tomorrow, and each set of panels. Needs SigenEnergyManager |
+| [Energy history](energy-history.md) | `energy-history.html` | Where the energy came from and where it went, a usual day, and this week beside last week. Needs SigenEnergyManager |
+| [Power flow](flow.md) | `flow.html` | The house, live, drawn the way the Sigenergy app draws it. Needs SigenEnergyManager |
+| [Car charger](charger.md) | `charger.html` | What the car and a myenergi Zappi are doing, with its mode and a boost. Needs the Zappi plugin |
+| [Cost](cost.md) | `cost.html` | What the house costs to run, electricity and gas. Needs SigenEnergyManager |
 | [Savings](savings.md) | `savings.html` | What the solar and battery have saved, step by step, and how far they have paid for themselves. Needs SigenEnergyManager |
+| [Octopus sessions](sessions.md) | `sessions.html` | Saving Sessions and free hours: what is booked, what is owed and what they have paid. Needs SigenEnergyManager |
 | [Plugs](plugs.md) | `plugs.html` | What each plug that measures its own energy costs a day, one by one and all together |
 | [Mains](mains.md) | `mains.html` | Every mains meter in the house and how far each disagrees with the others |
 | [Meter](meter.md) | `meter.html?id=N` | One meter in detail |

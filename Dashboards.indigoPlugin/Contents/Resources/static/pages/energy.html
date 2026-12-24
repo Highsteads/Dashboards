@@ -1,12 +1,16 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+    <meta charset="UTF-8">
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <meta name="indigo-page-name" content="Energy">
     <meta name="indigo-page-icon" content="bolt.fill">
     <meta name="indigo-page-description" content="Where the power comes from and goes, the battery and today's figures">
 
-    <!-- iOS / macOS Web App -->
+    <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
@@ -16,2421 +20,408 @@
     <link rel="apple-touch-icon" sizes="167x167" href="/public/dashboards/apple-touch-icon-167.png">
     <link rel="apple-touch-icon" sizes="152x152" href="/public/dashboards/apple-touch-icon-152.png">
     <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
+    <title>Energy · Dashboards</title>
+    <link rel="stylesheet" href="dashboards-theme.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
+    <style>
+        body { margin: 0; text-wrap: pretty; }
 
-<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
-<meta http-equiv="Pragma" content="no-cache">
-<meta http-equiv="Expires" content="0">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
-<title>Energy · Dashboards</title>
-<link rel="stylesheet" href="dashboards-theme.css">
-<link rel="stylesheet" href="dashboards-blocks.css">
-<style>
-/* ═══════════════════════════════════════════════════════════════
-   Energy. What the energy pages share (a group's title, the chooser,
-   the link onward, small figures, tables, help) is in energy-pages.css;
-   this is only what no other page has.
-   ═══════════════════════════════════════════════════════════════ */
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{overflow-x:hidden;width:100%;max-width:100vw}
-body{
-  background:var(--page);color:var(--text);
-  font-family:var(--font-ui);font-size:var(--t-body);line-height:1.45;
-  min-height:100vh;-webkit-overflow-scrolling:touch;
-}
-svg{max-width:100%}
+        /* what needs a person, under the sentence */
+        .n-look { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+        .n-look a { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 12px; border: 1px solid var(--warn-line); border-radius: var(--r-control); background: var(--warn-tint); color: var(--warn); }
+        .n-look .dsh-icon { width: 16px; height: 16px; }
 
-/* ── the notices above the first card: a card on the cards' own two lines ──
-   3.79.0: each notice carries its own tone. The bar used to take ONE colour
-   for everything in it, and its calm colour was the fault red, so a booked
-   free hour (good news) wore the same red as a real fault and a genuine fault
-   could hide among routine notices. Only a fault tints the card. */
-body.energy-page:has(> .dash-nav) > #alert-bar{
-  display:none;width:min(100% - 2 * var(--pad),var(--page-w));margin:0 auto 12px;padding:8px 20px;
-  background:var(--card);border:1px solid var(--card-line);border-radius:var(--r-card);
-  box-shadow:var(--card-lift);-webkit-backdrop-filter:var(--card-blur);backdrop-filter:var(--card-blur);
-}
-body.energy-page:has(> .dash-nav) > #alert-bar.bad{background:var(--bad-tint);border-color:var(--bad-line)}
-#alert-bar .ab-msg{display:flex;align-items:flex-start;gap:10px;padding:6px 0}
-#alert-bar .ab-msg + .ab-msg{border-top:1px solid var(--line)}
-#alert-bar .dsh-icon{flex:none;width:20px;height:20px;margin-top:1px}
-#alert-bar .ab-good{color:var(--good)}
-#alert-bar .ab-warn{color:var(--warn)}
-#alert-bar .ab-bad{color:var(--bad)}
+        /* the power now: power-picture.js. Its box is asked how wide it is, not the window. */
+        #power { container-type: inline-size; min-width: 0; }
+        .pp { --says: 7.5rem; position: relative; display: grid; grid-template-columns: 1fr 1fr; row-gap: 66px; max-width: 700px; margin: 0 auto; }
+        .pp-marks { display: contents; }
+        .pp-lines { position: absolute; inset: 0; pointer-events: none; }
+        .pp-lines svg { display: block; width: 100%; height: 100%; overflow: visible; }
+        .pp-lines path { stroke: var(--k); stroke-linecap: round; fill: none; }
+        .pp-way { stroke-width: 5; opacity: .3; }
+        .pp-dots { stroke-width: 7; stroke-dasharray: .1 15.9; }
+        .pp-lines .pp-tip { fill: var(--k); stroke-width: 2; stroke-linejoin: round; }
+        .pp-still .pp-dots { animation-play-state: paused; }
+        .pp-sun, .pp-from-sun { --k: var(--e-solar); }
+        .pp-grid, .pp-from-grid { --k: var(--e-buy); }
+        .pp-house { --k: var(--e-home); }
+        .pp-battery, .pp-from-battery { --k: var(--e-battery); }
+        .pp-sells { --k: var(--e-sell); }
+        .pp-mark { display: grid; align-items: center; gap: 10px; min-width: 0; }
+        .pp-sun, .pp-grid { grid-column: 1; grid-template-columns: var(--says) auto; justify-self: start; text-align: right; }
+        .pp-house, .pp-battery { grid-column: 2; grid-template-columns: auto var(--says); justify-self: end; }
+        .pp-sun, .pp-house { grid-row: 1; }
+        .pp-grid, .pp-battery { grid-row: 2; }
+        .pp-alone { grid-row: 1 / span 2; align-self: center; }
+        :is(.pp-sun, .pp-grid) .pp-ring { order: 1; }
+        .pp-ring { width: 56px; height: 56px; border-radius: 50%; border: 3px solid var(--line); display: grid; place-items: center; color: var(--text-2); }
+        .pp-on .pp-ring { border-color: var(--k); color: var(--text); }
+        .pp-ring .dsh-icon { width: 24px; height: 24px; }
+        .pp-says span { display: block; }
+        .pp-mark:not(.pp-on) .d-big { color: var(--text-2); font-weight: 400; }
+        @container (max-width: 34rem) {
+            .pp { --says: 4.5rem; row-gap: 60px; }
+            .pp-mark { gap: 8px; }
+            .pp-ring { width: 48px; height: 48px; }
+        }
+        /* the smallest phone, and large text: the words under their mark */
+        @container (max-width: 18.9rem) {
+            .pp { row-gap: 20px; }
+            .pp .pp-mark { grid-template-columns: minmax(0, 1fr); justify-items: center; justify-self: stretch; align-content: start; gap: 6px; text-align: center; }
+            .pp .pp-ring { order: 0; }
+        }
+        .pp-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 16px; min-height: 32px; margin-top: 14px; }
 
-/* ── layout ── */
-.main,.energy-today{display:flex;flex-direction:column;gap:12px}
-.main > *,.grid3 > *{min-width:0}
-/* Side by side where there is room; the last one takes a row it has to itself. */
-.grid3{display:flex;flex-wrap:wrap;gap:12px}
-.grid3>*{flex:1 1 280px}
-.card :is(h2,h3){margin-bottom:12px}
-.eco-sub{font-size:var(--t-small);color:var(--text-2)}
-.big{font-size:var(--t-answer);line-height:1.167;font-weight:600;font-variant-numeric:tabular-nums}
-.eco-divider{height:1px;background:var(--line);margin:18px 0}
+        /* a card that waits for its first answer */
+        .n-wait { min-height: 316px; }
+        #s-coming .n-wait { min-height: 282px; }
+        #s-money .n-wait { min-height: 200px; }
+        #s-source .n-wait { min-height: 280px; }
 
-/* ── live power flow ──
-   Title and chips share one wrapping flex row: placed over the title, a third
-   chip once grew leftwards until it sat on top of it on a phone. */
-.hero-chips{display:flex;gap:6px;flex-wrap:wrap}
-.flow-chip{padding:4px 11px;background:var(--inset);color:var(--text-2)}
-.flow-chip:empty{display:none}
-.flow-chip.ok{color:var(--good)}
-.flow-chip.warn{color:var(--warn)}
-.flow-chip.alert{color:var(--bad);background:var(--bad-tint)}
-/* The picture is DashUI.flowDiagram's; here is only the box it sits in and its
-   type. fitFlow() below keeps every word at its own size on a phone. */
-#flow-mount{max-width:520px;margin:12px auto 20px}
-#flow-mount .fdg-tile text{text-anchor:start}
-#flow-mount .fdg-tile .fdg-panel{fill:var(--card);stroke:var(--line);stroke-width:1}
-#flow-mount .fdg-tile .fdg-lab{font-size:var(--t-body);font-weight:600;fill:var(--text-2)}
-#flow-mount .fdg-tile .fdg-val{font-size:var(--t-figure);font-weight:600;fill:var(--text)}
-#flow-mount .fdg-tile .fdg-sub{font-size:var(--t-small);fill:var(--text-2)}
-#flow-mount .fdg-core{fill:var(--inset);stroke:var(--edge);stroke-width:1}
-#flow-mount .fdg-core-label{font-size:var(--t-caption);fill:var(--text-2);text-anchor:middle}
-#flow-mount .fdg-track{stroke:var(--edge);stroke-width:2;opacity:.7}
-#flow-mount .fdg-flow{stroke-linejoin:round;stroke-linecap:round}
-#flow-mount .fdg-hub{color:var(--text-2)}
-#flow-mount.small .fdg-core-label{display:none}   /* no room between the two lower tiles */
+        /* a quiet line under the figures or the drawing of a card */
+        .d-energy .d-card > p.d-dim { margin-top: 10px; }
+        /* a figure is never cut in two: what has no room beside the others goes under them */
+        #s-money .d-figs { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 14px; }
+        #s-money .d-figs > div { flex: 1 0 auto; white-space: nowrap; }
+        .d-energy .d-kv > span:last-child { white-space: nowrap; }
+        /* these colours are the reading itself, on paper and where the reader's own colours rule */
+        :is(.d-split, .d-kv) i { forced-color-adjust: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .d-over > .h-live { margin-left: 12px; }
 
-.hero-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-@media(max-width:760px){.hero-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.hs-lab,.hs-sub{font-size:var(--t-small);color:var(--text-2)}
-.hs-val{font-size:var(--t-figure);line-height:1.214;font-weight:600;margin:2px 0;font-variant-numeric:tabular-nums}
-
-/* ── today ── */
-.fc-meta{display:flex;gap:4px 20px;margin:12px 0;font-size:var(--t-small);color:var(--text-2);flex-wrap:wrap}
-.fc-meta strong{color:var(--text)}
-#sol-hours-svg,#sol-prog-svg,#sankey-svg{display:block;width:100%;height:auto;margin-top:12px}
-.sol-legend{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:var(--t-small);color:var(--text-2)}
-.sol-leg-item{display:inline-flex;align-items:center;gap:6px}
-.sol-leg-dot{width:10px;height:10px;border-radius:3px}
-.sol-score,.sol-range-note,.sk-note,.pvs-fingerprint{font-size:var(--t-small);color:var(--text-2);margin-top:8px}
-.sol-hour-detail{font-size:var(--t-small);margin-top:8px;padding:8px 12px;background:var(--inset);
-  border-radius:var(--r-control);font-variant-numeric:tabular-nums}
-.sol-prog-head{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;margin-top:22px}
-.sol-prog-head h3{margin:0}
-.sol-delta{font-size:var(--t-small);color:var(--text-2)}
-.sol-delta.ahead{color:var(--good)}
-.sol-delta.behind{color:var(--warn)}
-#sol-strings{margin-top:18px;display:grid;gap:8px}
-.pvs-row{display:grid;grid-template-columns:120px 1fr 70px 230px;gap:2px 12px;align-items:center;font-size:var(--t-small);font-variant-numeric:tabular-nums}
-.pvs-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pvs-row .track{margin:0}
-.pvs-row .track > *{background:var(--e-solar)}
-.pvs-w{font-weight:600;text-align:right}
-.pvs-sub{color:var(--text-2);text-align:right}
-@media(max-width:699px){.pvs-row{grid-template-columns:1fr auto}.pvs-row .track{grid-column:1/-1;grid-row:3}.pvs-sub{grid-column:1/-1;text-align:left}}
-.sk-lab{font-size:var(--t-small);font-weight:600;fill:var(--text)}
-.sk-kwh{font-size:var(--t-small);fill:var(--text)}
-.sk-pct{font-size:var(--t-caption);fill:var(--text-2)}
-#sankey-svg text{font-variant-numeric:tabular-nums}
-
-/* ── battery ── */
-.bat-wrap{display:flex;align-items:center;gap:16px 24px;margin:18px 0;flex-wrap:wrap}
-.soc-ring-wrap{flex:none;width:140px;height:140px;position:relative}
-.soc-ring-wrap svg{width:100%;height:100%;overflow:visible}
-#soc-ring{transition:stroke-dashoffset .8s cubic-bezier(.2,.7,.3,1),stroke .4s ease}
-.soc-centre{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.soc-pct{font-size:var(--t-figure);line-height:1.214;font-weight:600;font-variant-numeric:tabular-nums}
-.soc-kwh,.spark-cap{font-size:var(--t-small);color:var(--text-2);font-variant-numeric:tabular-nums}
-.bat-side{flex:1 1 140px;min-width:0}
-.bat-state{font-weight:600}
-.spark-wrap{margin:12px 0 4px}
-.spark-wrap svg{width:100%;height:56px;display:block}
-.spark-wrap svg:empty{display:none}
-
-/* ── the manager, the tariff, the system: a name and its value ── */
-.dl{display:flex;flex-direction:column;gap:8px}
-.dl-item{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
-.dl-item .dk{color:var(--text-2)}
-.dl-item .dv{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
-.dl-item .dawn-warn{color:var(--bad)}
-.action-badge{display:inline-block;padding:4px 12px;border-radius:var(--r-pill);background:var(--inset);font-size:var(--t-small);font-weight:600;margin-bottom:12px}
-.reason{font-size:var(--t-small);color:var(--text-2);line-height:1.5;margin-top:12px;overflow-wrap:anywhere;white-space:pre-line}
-.decision-trace{font-size:var(--t-small);margin:12px 0 6px;padding:10px 12px;background:var(--inset);border-radius:var(--r-control)}
-.tariff-rate{font-size:var(--t-figure);line-height:1.214;font-weight:600;font-variant-numeric:tabular-nums}
-.tariff-sub{font-size:var(--t-small);color:var(--text-2);margin-top:2px}
-.tariff-tmrw{margin-top:10px;font-size:var(--t-small);color:var(--text-2)}
-.tariff-tmrw + .tariff-tmrw{margin-top:4px}
-.tariff-tmrw span:first-child{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
-.tariff-tmrw .tmrw-up{color:var(--warn)}
-.tariff-tmrw .tmrw-down{color:var(--good)}
-.evt-list{font-size:var(--t-small);color:var(--text-2);line-height:1.7;font-variant-numeric:tabular-nums}
-.card-foot{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center;justify-content:space-between}
-
-/* ── Octopus sessions ── */
-.oct-list{margin-top:18px}
-.oct-list h4,.ev-name{font-size:var(--t-body);font-weight:600;margin-bottom:4px}
-.oct-line{display:flex;flex-wrap:wrap;gap:0 10px;font-size:var(--t-small);padding:7px 0;border-top:1px solid var(--line)}
-h4 + .oct-line{border-top:0}
-.oct-line.good b,#oct-history td.good{color:var(--good)}
-.oct-line.warn{color:var(--warn)}
-.oct-line .oct-sub{flex-basis:100%;color:var(--text-2)}
-#oct-history{margin-top:12px}
-#oct-more{margin-top:14px}
-#oct-history :is(th,td):nth-child(-n+3){text-align:left}
-
-/* ── history ── */
-.chart-wrap{position:relative;height:280px;margin-top:12px}
-@media(max-width:699px){.chart-wrap{height:240px}}
-.wow-delta{display:block;font-weight:400;color:var(--text-2)}
-.wow-delta.good{color:var(--good)}
-
-/* ── car charger ──
-   3.66.1: energy.html#ev-card (from Home and the Flow page) lands with the
-   heading clear of the top of the screen. */
-#ev-card{scroll-margin-top:16px}
-.ev-charger + .ev-charger{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
-.ev-headline{font-size:var(--t-title);font-weight:600;margin:2px 0 12px}
-.ev-headline.good{color:var(--good)}
-.ev-headline.warn{color:var(--warn)}
-.ev-choice{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
-.ev-choice > span{color:var(--text-2)}
-@media(max-width:360px){.ev-choice > span{flex-basis:100%}}
-@media(max-width:559px){#pat-tabs button{flex-basis:40%;padding-inline:4px}}
-@media(max-width:360px){#pat-tabs button{white-space:normal}}
-body .ev-choice button:disabled:not([aria-pressed="true"]):not(.d-waiting):not(.ev-busy){opacity:.45}      /* the one being sent stays solid red (F-212) */
-body .ev-choice button.ev-busy,body .ev-choice button.ev-busy[aria-pressed]{opacity:1;background:var(--waiting);color:var(--on-waiting);font-weight:600}
-
-</style>
-<link rel="stylesheet" href="energy-pages.css">
-<link rel="stylesheet" href="dashboards-chrome.css">
-<link rel="stylesheet" href="dashboards-bridge.css">
+        /* the ways on, across the page */
+        .d-energy > #s-doors { grid-column: 1 / -1; }
+        .d-energy .d-doors { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .d-door .n-later { color: var(--warn); }
+        @media (max-width: 1199px) { .d-energy #s-charger { order: 6; } }
+        #s-charger .d-more { font-size: var(--t-small); }
+        #s-coming .d-when > li:first-child { padding-top: 0; }
+        #s-coming .d-when > li:last-child { padding-bottom: 0; }
+        /* a tablet: the cards of facts two by two, the drawings across */
+        @media (min-width: 700px) and (max-width: 1199px) {
+            #energy .d-energy { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+            .d-energy > .d-stack > :is(#s-power, #s-plan, #s-charger) { grid-column: 1 / -1; }
+            .d-energy > .d-stack > #s-money { order: 2; }
+        }
+        /* a phone: two across, and one with very large text */
+        @media (max-width: 699px) { .d-energy .d-doors { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(8.5rem, 50% - 4px)), 1fr)); } }
+    </style>
+    <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
-<body class="energy-page">
+<body data-page="energy">
 <nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
 <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-icons.js"></script>
 <script src="dashboards-nav.js"></script>
-<header class="topbar">
-    <div class="hdr-left"></div>
-    <div class="hdr-center">
-        <h1>Energy</h1>
-        <span class="topbar-status" data-live><span class="ts" id="ts"></span></span>
-    </div>
-    <div class="hdr-right"></div>
-</header>
-
-<div id="alert-bar"></div>
-
-<main class="main no-reading">
-  <section class="card" id="no-reading"><p class="muted">Reading the house&#8217;s energy&#8230;</p></section>
-
-  <!-- ═══ HERO: live power flow ═══ -->
-  <section class="card hero">
-    <div class="card-head">
-      <h2 data-help-title="Live power flow" data-help="Where the energy is going right now: solar, battery, home and grid round the inverter. The dots move the way the power does. The figures are read again every 5 seconds.">Live power flow</h2>
-      <div class="hero-chips">
-        <span id="chip-grid" class="flow-chip ok" data-help-title="Grid status" data-help="On grid means the mains is there. Grid down means a power cut, with the battery and solar running the house. Selling held off means nothing is sold for a while after a power cut."></span>
-        <span id="chip-backup" class="flow-chip" style="display:none" data-help-title="Backup runtime" data-help="How long the battery would run the house in a power cut, at what the house is using right now. The last 5% of the battery is not counted. Sun would stretch it and heavier use would shorten it.">&#8212;</span>
-        <span id="chip-mode" class="flow-chip" data-help-title="System mode" data-help="What the battery manager is doing right now, as its own card further down says."></span>
-      </div>
-    </div>
-
-    <!-- Built by DashUI.flowDiagram (dashboards-ui.js) so the hub card can
-         draw the same diagram. Skeleton once, then attributes only. -->
-    <div id="flow-mount"></div>
-
-    <div class="hero-stats">
-      <div class="hs-tile" data-help-title="Self-sufficiency today" data-help="How much of what the house used today did not come from the grid: home use less import, as a share of home use. On a day the grid also charges the battery it can supply more than the house used, and this reads low or 0%; the line under it then says so. That energy runs the house later.">
-        <div class="hs-lab">Self-sufficiency</div>
-        <div class="hs-val" id="hs-ss">&#8212;</div>
-        <div class="hs-sub" id="hs-ss-sub">today</div>
-        <div class="track"><i id="hs-ss-bar" style="width:0%"></i></div>
-      </div>
-      <div class="hs-tile" data-help-title="Solar today" data-help="What the panels have made since midnight, with the corrected forecast for the whole day.">
-        <div class="hs-lab">Solar today</div>
-        <div class="hs-val" id="hs-pv">&#8212;</div>
-        <div class="hs-sub" id="hs-pv-sub">forecast &#8212;</div>
-        <div class="track"><i id="hs-pv-bar" style="width:0%;background:var(--e-solar)"></i></div>
-      </div>
-      <div class="hs-tile" data-help-title="Saved today" data-help="What today would have cost with everything bought from the grid, less what it did cost. Solar, the battery and buying at the cheap rate all count. A minus figure means today has cost more than that so far.">
-        <div class="hs-lab">Saved today</div>
-        <div class="hs-val" id="hs-benefit">&#8212;</div>
-        <div class="hs-sub" id="hs-benefit-sub">solar, battery and the cheap rate</div>
-      </div>
-      <div class="hs-tile" data-help-title="Battery" data-help="How full the battery is, and what it is doing right now.">
-        <div class="hs-lab">Battery</div>
-        <div class="hs-val" id="hs-soc">&#8212;</div>
-        <div class="hs-sub" id="hs-soc-sub">&#8212;</div>
-        <div class="track"><i id="hs-soc-bar" style="width:0%"></i></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ═══ TODAY ═══ -->
-  <h2 class="sec-label">Today</h2>
-  <div class="energy-today">
-      <!-- v2.97.0: Generation & forecast moved above Today's energy flow —
-           what the roof did today is the question this page is opened for,
-           and it was four cards down. The Battery fleet card was removed in
-           the same pass: the car's 12 V reading lives on the hub as a
-           favourite, and the house battery has a card of its own above. -->
-  <section class="card">
-    <h3 data-help-title="Solar" data-help="What the panels have made today against the corrected Open-Meteo forecast, then hour by hour, how well they did for their size, how good the forecast has been, and the total so far.">Generation &amp; forecast</h3>
-    <div>
-      <span class="big" id="sol-actual">&#8212;</span>
-      <span class="eco-sub">kWh today &nbsp;&middot;&nbsp; forecast <span id="sol-forecast">&#8212;</span> kWh</span>
-      <div class="track"><i id="sol-bar" style="width:0%;background:var(--e-solar)"></i></div>
-    </div>
-    <div class="fc-meta">
-      <span data-help-title="Remaining today" data-help="The corrected forecast from now until dusk, with the current hour counted only for the time still to run.">Remaining: <strong id="fc-rem">&#8212;</strong> kWh</span>
-      <span data-help-title="Expected total" data-help="Generated so far plus the forecast still to come. Higher than the forecast above means today is doing better than was forecast.">Expected total: <strong id="fc-exp">&#8212;</strong> kWh</span>
-      <span data-help-title="Tomorrow" data-help="The corrected forecast for tomorrow. Tonight's decisions to buy, or to make room, rest on it.">Tomorrow: <strong id="fc-tmrw">&#8212;</strong> kWh</span>
-      <span data-help-title="Correction" data-help="What the weather forecast is multiplied by, learned from this roof. 1.00 is spot on; above 1 means the forecast has been coming out too low.">Correction: <strong id="fc-bias">&#8212;</strong></span>
-    </div>
-    <!-- v2.79.0: the hourly chart. Elapsed hours are STACKED per-string
-         actuals (falling back to a plain site-total bar for hours with no
-         string history) with a dashed forecast tick per hour — the stack
-         topping or missing its tick IS the beat/miss verdict. Future hours
-         are the forecast, pale. Tap any hour for its breakdown. -->
-    <div class="sol-legend" id="sol-legend" style="display:none"></div>
-    <svg id="sol-hours-svg" viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Solar made in each hour of today, against the forecast"></svg>
-    <div class="sol-score" id="sol-score" style="display:none"></div>
-    <div class="sol-hour-detail" id="sol-hour-detail" style="display:none"></div>
-    <div class="sol-prog-head" id="sol-prog-head" style="display:none">
-      <h3 data-help-title="Today so far, against the forecast" data-help="The solid line is the solar banked so far today, climbing as the day progresses. The dashed line is where the corrected forecast said it would be, running on to dusk, so the gap between the lines is how far today is ahead of the forecast or behind it.">Today so far <span class="h2sub">against the forecast</span></h3>
-      <span class="sol-delta" id="sol-delta" style="display:none">&#8212;</span>
-    </div>
-    <svg id="sol-prog-svg" style="display:none" viewBox="0 0 600 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Solar banked so far today, against where the forecast said it would be"></svg>
-    <div class="sol-range-note" id="sol-range-note" style="display:none"></div>
-    <div class="eco-divider"></div>
-    <div class="mtiles">
-      <div class="mtile"><div class="mt-lab">Now</div><div class="mt-val" id="sol-now">&#8212;</div><div class="mt-sub">peak <span id="sol-peak">&#8212;</span></div></div>
-      <div class="mtile"><div class="mt-lab">Spare sun tomorrow</div><div class="mt-val" id="sol-surplus">&#8212;</div><div class="mt-sub">worth about &pound;<span id="sol-surplus-gbp">&#8212;</span></div></div>
-      <div class="mtile"><div class="mt-lab">Yield today</div><div class="mt-val" id="sol-yield">&#8212;</div><div class="mt-sub" id="sol-kwp">&#8212;</div></div>
-      <div class="mtile"><div class="mt-lab">Forecast accuracy</div><div class="mt-val" id="sol-accuracy">&#8212;</div><div class="mt-sub" id="sol-bias">&#8212;</div></div>
-      <div class="mtile"><div class="mt-lab">Lifetime</div><div class="mt-val" id="sol-lifetime">&#8212;</div><div class="mt-sub">total generated</div></div>
-    </div>
-    <!-- v2.78.0: live per-string strip. Hidden until the status payload
-         carries solar.strings (SigenEnergyManager v5.67.0+); bars scale to
-         each string's own kWp when the labels carry one, else to the
-         strongest string right now. -->
-    <div id="sol-strings" style="display:none" data-help-title="Per-string output" data-help="The power from each set of panels now, read from the inverter. Each bar is drawn against that set's own size when it is known, so a small one doing its best reads as full. The yields under them differ because the roofs face different ways and catch different shade: a low one is not a fault."></div>
-  </section>
-    <section class="card">
-      <h3 data-help-title="Today's energy flow" data-help="Where every kWh went since midnight: solar, the battery and the grid on the left; the home, the battery and the grid on the right. Ribbon width is proportional to energy. The totals are the day's own counters. The split between ribbons is worked out half hour by half hour when the record covers enough of the day, else from the totals alone. Either way it is an estimate.">Today&#8217;s energy flow <span class="h2sub" id="flow-sub">since midnight</span></h3>
-      <svg id="sankey-svg" viewBox="0 0 700 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Where today's energy came from and where it went"></svg>
-      <div class="sk-note" id="sk-note"></div>
-    </section>
-
-  </div>
-
-  <!-- ═══ BATTERY ═══ -->
-  <h2 class="sec-label">Battery</h2>
-    <section class="card">
-      <h3 data-help-title="Battery" data-help="How full the battery is (the ring), how that went over the last 24 hours, and what the inverter says of the battery's own health.">State &amp; health</h3>
-      <div class="bat-wrap">
-        <div class="soc-ring-wrap">
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <circle cx="50" cy="50" r="42" fill="none" stroke="var(--line)" stroke-width="5"/>
-            <circle id="soc-ring" cx="50" cy="50" r="42" fill="none" stroke="var(--e-battery)" stroke-width="5"
-              stroke-dasharray="263.9" stroke-dashoffset="263.9" stroke-linecap="round" transform="rotate(-90 50 50)"/>
-          </svg>
-          <div class="soc-centre">
-            <div class="soc-pct" id="soc-pct">&#8212;</div>
-            <div class="soc-kwh" id="soc-kwh">&#8212;</div>
-          </div>
+<nav data-dn-row></nav>
+    <main class="d-page" id="content">
+        <div class="d-wrap" id="energy">
+            <div class="d-answer">
+                <div class="d-over d-s"><span class="d-phone h-live" data-live><span id="ts"></span><span data-dn-live></span></span><span id="ans-over">Energy</span></div>
+                <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
+                <p id="ans-line">Asking the house</p>
+                <ul class="n-look d-s" id="notices" hidden></ul>
+            </div>
+            <div class="d-energy" id="parts">
+                <div class="d-stack">
+                    <section id="s-power">
+                        <header><h2 id="power-title">Power now</h2></header>
+                        <div class="d-card d-pad"><div id="power"></div><div class="pp-foot d-s" id="power-foot"></div></div>
+                    </section>
+                    <section id="s-plan" hidden></section>
+                    <section id="s-solar" hidden></section>
+                </div>
+                <div class="d-stack">
+                    <section id="s-coming" hidden></section>
+                    <section id="s-money" hidden></section>
+                    <section id="s-source" hidden></section>
+                    <section id="s-charger" hidden></section>
+                </div>
+                <section id="s-doors" hidden></section>
+            </div>
         </div>
-        <div class="bat-side">
-          <div class="bat-state" id="bat-state">&#8212;</div>
-          <div class="spark-wrap"><svg id="spark-soc" viewBox="0 0 200 40" preserveAspectRatio="none" role="img" aria-label="How full the battery was over the last 24 hours"></svg></div>
-          <div class="spark-cap" id="spark-soc-cap"></div>
-        </div>
-      </div>
-      <div class="mtiles" id="batt-health"><div class="muted">The battery&#8217;s own readings have not come yet.</div></div>
-    </section>
-
-  <!-- ═══ CAR CHARGER (v3.55.0) — only when the Zappi plugin has a device ═══ -->
-  <h2 class="sec-label" id="ev-label" style="display:none">Car charger</h2>
-  <section class="card" id="ev-card" style="display:none">
-    <h3 data-help-title="Car charger" data-help="The myenergi Zappi, as the Zappi plugin reports it: whether a car is plugged in, the charging mode, the power going into the car and what this session has added. While the house battery is selling to the grid, a car charging in Eco or Eco+ is made to wait, so that it never takes energy the tariff is paying for, and it goes on when the sale ends. House battery says whether that is so now. Readings are held back when the charger has not reported for ten minutes."><span id="ev-title">Charger</span></h3>
-    <div id="ev-body"></div>
-  </section>
-
-  <!-- ═══ MONEY ═══ -->
-  <h2 class="sec-label">Money</h2>
-  <section class="card">
-    <h3 data-help-title="Today's saving" data-help="What today would have cost with everything bought from the grid, less what it did cost. Solar, the battery and buying at the cheap rate all count. The Cost page has the whole bill, electric and gas, the month so far and the totals.">Saved today <span class="h2sub" id="saved-sub">solar, battery and the cheap rate</span></h3>
-    <div class="card-foot">
-      <div>
-        <div class="big" id="eco-benefit">&#8212;</div>
-        <div class="eco-sub">saved against a grid-only day</div>
-        <div class="eco-sub" id="eco-batt" data-help-title="The battery since midnight" data-help="What the battery holds now against what it held at midnight, valued at about the cheapest buying price today. It is part of the saving: the grid-only cost, less import paid, plus export earned, plus this, comes to the figure above, give or take a penny or two of rounding." hidden></div>
-      </div>
-      <a class="d-more" href="cost.html">Full breakdown on the Cost page<span class="go"></span></a>
-    </div>
-    <div class="mtiles" style="margin-top:14px">
-      <div class="mtile" data-help-title="Import paid" data-help="Units drawn from the grid today at today's unit rate. The standing charge is not in this figure — the Cost page's bill includes it.">
-        <div class="mt-lab">Import paid</div><div class="mt-val" id="eco-import">&#8212;</div><div class="mt-sub">units only</div>
-      </div>
-      <div class="mtile" data-help-title="Export earned" data-help="Units sent to the grid today at the export rate.">
-        <div class="mt-lab">Export earned</div><div class="mt-val" id="eco-export">&#8212;</div><div class="mt-sub">at the export rate</div>
-      </div>
-      <div class="mtile" data-help-title="Net grid" data-help="Export earnings minus import cost — energy only, before the standing charge and gas. The Cost page's &ldquo;Net after bill&rdquo; is the same day measured against the whole bill, so the two figures differ.">
-        <div class="mt-lab">Net grid</div><div class="mt-val" id="eco-net">&#8212;</div><div class="mt-sub">energy only</div>
-      </div>
-      <div class="mtile" data-help-title="Grid-only" data-help="What today's usage would have cost drawn entirely from the grid, each half hour at the price in force when the house used it. On a flat tariff that is the one unit rate.">
-        <div class="mt-lab">Grid-only would&#8217;ve cost</div><div class="mt-val" id="eco-nosolar">&#8212;</div><div class="mt-sub">same usage, all bought</div>
-      </div>
-    </div>
-    <div class="note" id="eco-rates">&#8212;</div>
-  </section>
-
-  <!-- v3.49.0: Octopus Saving Sessions and Weekend Happy Hours, in full -->
-  <section class="card" id="oct-card" style="display:none">
-    <h3 data-help-title="Octopus sessions" data-help="Octopus Power Downs and Weekend Happy Hours on this account, from Octopus's own records: what is coming up, how each Power Down was scored and what it paid, and what Octopus owes back for electricity used in a booked free hour. The plugin checks the account for that credit four times a day and keeps it here until it is paid. OctoPoints are worth an eighth of a penny each and become money when you redeem them in the Octopus app.">Octopus sessions <span class="h2sub">Power Downs and free hours</span></h3>
-    <div class="mtiles">
-      <div class="mtile" data-help-title="Free hours left" data-help="Weekend Happy Hour tokens on the account, as Octopus reports them. Two tokens buy one free hour; each Power Down you win earns one.">
-        <div class="mt-lab">Free hours left</div><div class="mt-val" id="oct-hours">&#8212;</div><div class="mt-sub" id="oct-tokens">&#8212;</div>
-      </div>
-      <div class="mtile" data-help-title="OctoPoints" data-help="The OctoPoints balance, shown as money. It only reaches the account when you redeem it in the Octopus app.">
-        <div class="mt-lab">OctoPoints</div><div class="mt-val" id="oct-points">&#8212;</div><div class="mt-sub">yours to redeem in the app</div>
-      </div>
-      <div class="mtile" data-help-title="Owed for free hours" data-help="What Octopus still has to credit for electricity used in booked free hours: up to 16 kWh an hour at the price in force at the time.">
-        <div class="mt-lab">Owed for free hours</div><div class="mt-val" id="oct-owed">&#8212;</div><div class="mt-sub" id="oct-owed-sub">&#8212;</div>
-      </div>
-    </div>
-    <div id="oct-credits"></div>
-    <div id="oct-upcoming"></div>
-    <div class="table-scroll"><table class="period-table table-stack" id="oct-history" role="table"></table></div>
-    <button type="button" class="d-btn" id="oct-more" aria-controls="oct-history" aria-expanded="false" hidden></button>
-  </section>
-
-  <!-- ═══ MANAGER ═══ -->
-  <h2 class="sec-label">Manager</h2>
-  <div class="grid3">
-    <section class="card">
-      <h3 data-help-title="Manager decision" data-help="What the battery manager is doing right now and why. It looks again every 60 seconds at how full the battery is, the time of day, the prices and tomorrow's forecast.">Manager decision</h3>
-      <div id="action-badge" class="action-badge">&#8212;</div>
-      <div class="dl">
-        <div class="dl-item"><span class="dk" data-help-title="Lasts until sunrise" data-help="Will the battery stay above its reserve until the sun comes up? This comes from the plan ahead, with any charge planned before then counted. Until Octopus has sent tomorrow’s prices, usually late in the morning, the plan goes by today’s. With no plan this says not known yet, but in the evening it can still say yes, if the battery would last with nothing bought.">Lasts until sunrise</span><span class="dv" id="dec-dawn">&#8212;</span></div>
-        <div class="dl-item"><span class="dk" data-help-title="Battery at sunrise" data-help="How much should be in the battery when the sun next comes up, from the plan ahead. Until Octopus has sent tomorrow’s prices, usually late in the morning, the plan goes by today’s. With no plan this says not known yet, but in the evening the figure is a simpler sum, which leaves out any charge still to come, and the line under it says so.">Battery at sunrise</span><span class="dv" id="dec-soc-dawn">&#8212;</span></div>
-        <div class="eco-sub" id="dec-dawn-when" style="text-align:right;margin-top:-4px" hidden></div>
-      </div>
-      <div class="reason" id="dec-reason">&#8212;</div>
-      <div class="decision-trace" id="decision-trace">Waiting for live energy flow&#8230;</div>
-      <!-- 3.80.0: the manager's plan for the next day has its own page -->
-      <a class="d-more" href="plan.html">The plan for the next day<span class="go"></span></a>
-    </section>
-
-    <section class="card">
-      <h3 data-help-title="Tariff" data-help="The import price per unit now. On a daily tariff such as Tracker, tomorrow's price appears once published; on a time-of-use tariff such as Flux the line shows the next price change instead. The Cost page lists every band.">Tariff</h3>
-      <div class="tariff-rate"><span id="tar-rate">&#8212;</span></div>
-      <div class="tariff-sub" id="tar-name">&#8212;</div>
-      <div class="tariff-tmrw" id="tar-tmrw-row">Tomorrow: <span id="tar-tmrw">&#8212;</span> <span id="tar-delta"></span></div>
-      <div class="tariff-tmrw" id="tar-next" hidden></div>
-      <div class="tariff-tmrw">Export: <span id="tar-exp">&#8212;</span>p <span id="tar-exp-kind">flat</span></div>
-    </section>
-
-    <section class="card">
-      <h3 data-help-title="System" data-help="Whether the inverter, the grid events service and the storm watch are answering, and the last power cuts.">System</h3>
-      <div class="dl">
-        <div class="dl-item"><span class="dk">Inverter link</span><span class="dv" id="sys-modbus">&#8212;</span></div>
-        <div class="dl-item"><span class="dk">Grid events</span><span class="dv" id="sys-vpp">&#8212;</span></div>
-        <div class="dl-item"><span class="dk">Storm watch</span><span class="dv" id="sys-storm">&#8212;</span></div>
-        <div class="dl-item"><span class="dk">Selling held off</span><span class="dv" id="sys-lockout">&#8212;</span></div>
-      </div>
-      <div class="eco-divider"></div>
-      <div class="mt-lab">Recent power cuts</div>
-      <div class="evt-list" id="sys-events">&#8212;</div>
-    </section>
-  </div>
-
-  <!-- ═══ ENVIRONMENT ═══ -->
-  <h2 class="sec-label">Environment</h2>
-  <section class="card">
-    <h3 data-help-title="Environmental benefits" data-help="Lifetime impact of the solar generated so far. CO₂ uses the UK grid average factor (0.207 kg CO₂e per kWh, DEFRA 2024) — a fair like-for-like against buying the same energy from the grid.">Environmental benefits <span class="h2sub">so far</span></h3>
-    <div style="margin-bottom:12px">
-      <span class="big" id="env-co2">&#8212;</span>
-      <span class="eco-sub">CO&#8322; avoided, against buying it from the grid</span>
-    </div>
-    <div class="mtiles">
-      <div class="mtile"><div class="mt-lab">Generated</div><div class="mt-val" id="env-kwh">&#8212;</div><div class="mt-sub">in all</div></div>
-      <div class="mtile"><div class="mt-lab">Tree-years</div><div class="mt-val" id="env-trees">&#8212;</div><div class="mt-sub">to take up as much CO&#8322;</div></div>
-      <div class="mtile"><div class="mt-lab">Coal avoided</div><div class="mt-val" id="env-coal">&#8212;</div><div class="mt-sub">burned for the same energy</div></div>
-      <div class="mtile"><div class="mt-lab">In an electric car</div><div class="mt-val" id="env-miles">&#8212;</div><div class="mt-sub">at 3.5 miles per kWh</div></div>
-    </div>
-  </section>
-
-  <!-- ═══ HISTORY ═══ -->
-  <h2 class="sec-label">History</h2>
-  <section class="card">
-    <div class="card-head">
-      <h3 data-help-title="Energy history" data-help="How much went each way in every half hour of the time chosen. Above the line is where the power came from: solar, the battery and the grid. Below it is where it went: the house, into the battery, and out to the grid. The two sides come to about the same in every half hour. To replay a day minute by minute, use the Timeline page.">Energy per half-hour</h3>
-      <div class="d-choice" id="pm-tabs" role="group" aria-label="How far back">
-        <button type="button" data-range="24" aria-pressed="true">24 hours</button>
-        <button type="button" data-range="48" aria-pressed="false">48 hours</button>
-        <button type="button" data-range="168" aria-pressed="false">7 days</button>
-      </div>
-    </div>
-    <p class="note">kWh in each half hour. Above the line is where it came from, below it is where it went.</p>
-    <div class="chart-wrap"><canvas id="chart-energy" role="img" aria-label="Energy in each half-hour over the chosen time: solar, the battery, bought from and sold to the grid, and used in the house"></canvas></div>
-    <p class="note" id="chart-energy-gaps" hidden></p>
-    <p class="note" id="chart-energy-words" hidden></p>
-  </section>
-  <section class="card">
-    <h3 data-help-title="Daily totals" data-help="Each of the last 30 days: solar, export, import and home. A cloudy spell shows at a glance.">Daily totals <span class="h2sub">last 30 days</span></h3>
-    <div class="chart-wrap"><canvas id="chart-daily" role="img" aria-label="Energy day by day for the last 30 days: solar, sold, bought and used in the house"></canvas></div>
-    <p class="note" id="chart-daily-words" hidden></p>
-  </section>
-  <section class="card" id="patterns-card" style="display:none">
-    <h3 data-help-title="Through the day" data-help="How much electricity the house uses in each hour of a typical day, for each kind of day. The bars are what the battery manager plans with, not a measurement: each kind of day's own pattern, worked out from the last 18 weeks. The dashed line is the everyday pattern, an average over the whole week, set to the same daily total, so the gap between them is what the day's own pattern changed. Tuesday to Friday are too alike to tell apart, so they share one pattern. A kind of day with fewer than six whole days recorded is planned from the everyday pattern until it has enough.">Through the day <span class="h2sub">how each kind of day uses electricity</span></h3>
-    <div class="d-choice" id="pat-tabs" role="group" aria-label="Kind of day"></div>
-    <p class="note" id="pat-caption" aria-live="polite"></p>
-    <div class="chart-wrap"><canvas id="chart-patterns" role="img" aria-label="Electricity used in each hour of the chosen kind of day, against the everyday pattern"></canvas></div>
-    <details class="fold"><summary>Show as a table<span class="go"></span></summary>
-      <div class="table-scroll"><table class="period-table" id="pat-table"></table></div>
-    </details>
-  </section>
-  <section class="card" id="wow-card" style="display:none">
-    <h3 data-help-title="Week on week" data-help="The last 7 recorded days against the 7 before, and against the same week last year, lined up by day of the week. Self-sufficiency is the share of home use not imported. The last column fills once there is a full year of records.">Week on week <span class="h2sub">and the same week last year</span></h3>
-    <div class="table-scroll">
-      <table class="period-table table-stack" id="wow-table" role="table"></table>
-    </div>
-    <div class="note" id="wow-note"></div>
-  </section>
-
-  <!-- ═══ RECORDS ═══ -->
-  <h2 class="sec-label">Records</h2>
-  <section class="card">
-    <h3 data-help-title="Export sync" data-help="What the inverter says was sold each day, against the half-hourly readings Octopus settled, for the last 7 fully settled days. More than 5% apart usually means Octopus is missing some half hours.">Export sync <span class="h2sub">Sigenergy against Octopus</span></h3>
-    <p class="note" id="exp-sync-meta" style="margin:-6px 0 8px">&#8212;</p>
-    <div class="table-scroll"><table class="period-table table-stack" id="exp-sync-table" role="table"></table></div>
-  </section>
-
-</main>
-
-<script src="chart.umd.min.js"></script>
-<script src="energy-calc.js"></script>
-<script src="dashboards-ui.js"></script>
-<script src="energy-words.js"></script>
-<script src="dashboards-auth.js"></script>
-<script src="dashboards-gate.js"></script>
-<script src="dashboard.js"></script>
-<script src="dashboards-alerts.js"></script>   <!-- 3.46.0: the Alerts rules fire from this page too -->
-
-<script>
-if (!IndigoAPI.isConfigured()) location.href = 'index.html';      // the form is there
-/* ════════════════════════════════════════════════════════════════
-   Data layer:
-   • Sigen manager API via the sigenApi proxy (refused over the reflector
-     when the Configure option to block it is ticked)
-   • Indigo /v2/api device poll for pack telemetry + fleet
-   ════════════════════════════════════════════════════════════════ */
-/* DashUI.message owns the gate, key and timeout (v3.28.0). The callers here
-   were written against a fetch Response, so this hands one back: ok + json()
-   for an answer, ok:false + status for a refusal. A pending reply is waited
-   for briefly — these pages keep their last render, and a long wait would
-   only overlap the next poll. Until the first reading there is no render to
-   keep, so that one is waited for (3.109.3). */
-async function sigenFetch(path, query) {
-  try {
-    const d = await DashUI.message('sigenApi', { path: path, query: query || {} },
-                                   { pendingMs: path === 'status' && !_lastStatus ? 20000 : 3000 });
-    return { ok: true, status: 200, json: async () => d };
-  } catch (e) {
-    if (e.status) return { ok: false, status: e.status, error: e, json: async () => e.body };
-    throw e;
-  }
-}
-
-/* Pack size arrives as battery.capacity_kwh from SigenEnergyManager v5.52.0.
-   This page used to hardcode 35.04, which is this house's pack and nobody
-   else's — every SOC-to-kWh figure and the backup estimate were wrong for any
-   other install. The constant is now only the fallback. */
-let BATTERY_KWH = DashCalc.DEFAULT_CAPACITY_KWH;
-/* The manager's codes in the words the Flow page's battery box uses. */
-const ACTION_LABELS = {
-  self_consumption: 'Running the house on its own',
-  start_import:     'Charging from the grid',
-  stop_import:      'Finishing a grid charge',
-  schedule_import:  'Waiting to charge from the grid',
-  start_export:     'Selling to the grid overnight',
-  stop_export:      'Finishing a sale',
-  solar_overflow:   'Selling the spare solar',
-  vpp_export:       'Selling for a grid event',
-  saving_session:   'Selling for a Saving Session',
-  happy_hour_import: 'Charging in a free hour',
-  unknown:          'Not known'
-};
-
-/* Formatters live in energy-calc.js so this page and cost.html agree, and so
-   they can be tested. fmtKw is adaptive now — it used to print 30 W as
-   "0.03 kW". */
-const fmtKw  = DashCalc.fmtKw;
-const fmtGbp = DashCalc.gbp;
-const num    = DashCalc.num;
-/* DOM helpers moved to dashboards-ui.js so the hub page shares them. Aliased
-   here rather than renaming several hundred call sites. */
-const setText = DashUI.setText;
-/* 3.70.2: the "Lasts until sunrise" row. SigenEnergyManager sends null while
-   it has no dawn forecast to judge (5.145.2), and a bare truth test drew that
-   as a red "No". Only a real true or false gets a word and a colour. With a
-   basis sent, no verdict is "not known yet". "no-charge" leaves tonight's
-   charge out, so only its yes is a verdict. */
-function dawnVerdict(v, basis) {
-  if (v === true) return { text: 'Yes', cls: 'dv dawn-ok' };
-  if (v === false && basis !== 'no-charge') return { text: 'No', cls: 'dv dawn-warn' };
-  return { text: basis ? 'not known yet' : '\u2014', cls: 'dv' };
-}
-/* The battery at sunrise (F-027). SigenEnergyManager takes it from the plan
-   ahead and says which it is. Where the plan stops short of sunrise the basis
-   is "no-charge": tonight's charge is left out, so the figure is the answer
-   only when the battery lasts even with nothing bought. A null basis means
-   there is nothing to say. An older one sends no basis at all, and its figure
-   is the manager's own sum, which leaves out any charge still to come: on a
-   winter evening that read 0.3 kWh with the battery due to be full. */
-function dawnRow(dec, capacityKwh) {
-  const kwh = dec ? dec.soc_at_dawn_kwh : null;
-  if (typeof kwh !== 'number' || !isFinite(kwh)) {
-    // A basis with no figure: there is no sum yet for the next sunrise.
-    return { value: dec && dec.soc_at_dawn_basis ? 'not known yet' : '\u2014', when: '' };
-  }
-  if (dec.soc_at_dawn_basis === null) return { value: '\u2014', when: '' };
-  let pct = dec.soc_at_dawn_pct;
-  if (typeof pct !== 'number') pct = capacityKwh > 0 ? kwh / capacityKwh * 100 : null;
-  const amount = kwh.toFixed(1) + ' kWh' + (pct === null ? '' : ', ' + Math.round(pct) + '%');
-  if (dec.soc_at_dawn_basis === 'no-charge' && dec.dawn_viable !== true) {
-    return { value: 'not known yet', when: 'without tonight\u2019s charge it would be ' + amount };
-  }
-  const words = [];
-  const ms = Date.parse(dec.dawn_at || '');
-  if (isFinite(ms)) {
-    const min = DashUI.serverNow(ms).min, h = Math.floor(min / 60), m = min % 60;
-    words.push('at ' + ((h % 12) || 12) + (m ? ':' + (m < 10 ? '0' : '') + m : '') + (h < 12 ? 'am' : 'pm'));
-  }
-  if (dec.soc_at_dawn_basis === 'no-charge') words.push('even without tonight\u2019s charge');
-  else if (dec.soc_at_dawn_basis !== 'plan') words.push('not counting any charge still to come');
-  else if (dec.soc_at_dawn_after_charge === true) words.push('after the 2am charge');
-  return { value: amount, when: words.join(', ') };
-}
-function esc(t) { return DashUI.esc(t); }   // v3.25.0: escapes quotes too
-/* A grid event's state in words. "pre_charging" is the manager's name for the
-   half hour before one starts, and nothing is charged for it. */
-function vppWords(st) { return String(st).toLowerCase() === 'pre_charging' ? 'about to start' : String(st).toLowerCase().replace(/_/g, ' '); }
-function _cap(t) { t = String(t).replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); }
-
-const cssVar = DashUI.cssVar;
-const tweenNumber = DashUI.tweenNumber;
-
-/* ── hero flow diagram ──
-   Built once here; updateFlow() below feeds it each poll. The colours it uses
-   come from the CSS variables, so a light/dark switch now reaches the legs —
-   they used to be frozen hex and stayed on the light palette in dark mode. */
-const heroFlow = DashUI.flowDiagram(document.getElementById('flow-mount'), { idPrefix: 'hero', compact: true });
-/* It is 440 units wide whatever room it has, so its words would shrink with it
-   on a phone. _flowK is its real width over 440, and each word is made that
-   much larger, so it reads at its own size. The sizes are worked out from the
-   theme and not read back from the words: with Reduce Motion on, a word still
-   answers with its last size for a moment after it is given a new one. */
-let _flowK = 1;
-function themePx(name) {
-  const v = cssVar(name);
-  return parseFloat(v) * (/rem/.test(v) ? parseFloat(getComputedStyle(document.documentElement).fontSize) : 1);
-}
-function fitFlow() {
-  const m = document.getElementById('flow-mount');
-  if (!m || !m.clientWidth) return;
-  _flowK = m.clientWidth / 440;
-  const small = _flowK < 0.95;
-  const size = (cls, name) => m.querySelectorAll(cls).forEach(el => {
-    el.style.fontSize = name ? (themePx(name) / _flowK).toFixed(1) + 'px' : '';
-  });
-  size('.fdg-lab', small ? '--t-small' : '--t-body');
-  size('.fdg-sub', small ? '--t-caption' : '--t-small');
-  size('.fdg-val', small ? '' : '--t-figure');
-  size('.fdg-core-label', '--t-caption');
-  m.classList.toggle('small', small);
-}
-fitFlow();
-
-/* The charts this page draws itself are drawn at the width they have, one
-   unit to the pixel, so a word in one is the size it says it is. */
-function drawnWidth(svg, otherwise) {
-  return Math.max(240, Math.round((svg && svg.clientWidth) || otherwise));
-}
-let _drawnFor = 0;
-function redrawDrawings() {
-  fitFlow();
-  if (window.innerWidth === _drawnFor) return;
-  _drawnFor = window.innerWidth;
-  redrawSankey(); renderSolarHours(); renderSolarProgress();
-}
-window.addEventListener('resize', redrawDrawings);
-
-/* ── Sankey ──
-   Allocation lives in energy-calc.js, where it can be tested. It now returns
-   the residual (`loss`) instead of dropping it, so the SOLAR node is never
-   drawn taller than the ribbons leaving it. */
-let _skSig = null;
-/* Draws from the last status and the inverter's daily counters. Also called
-   when the half hours arrive, which may be after the first status. */
-function redrawSankey() {
-  if (!_lastStatus) return;
-  const inv = _findInverter();
-  const invDay = inv ? DashCalc.dailyStates(inv.states) : null;
-  renderSankey(_lastStatus.today_summary,
-               invDay ? num(invDay.batteryDailyChargeKwh) : null,
-               invDay ? num(invDay.batteryDailyDischargeKwh) : null);
-}
-function renderSankey(summary, chg, dis) {
-  const svg = document.getElementById('sankey-svg');
-  if (!svg || !summary) return;
-  /* Split half hour by half hour from the history the charts already hold,
-     when it covers enough of today (F-026). */
-  const f = DashCalc.computeDayFlows(summary, chg, dis, _solSlots, _serverClock().todayStr, BATTERY_KWH);
-  const W = drawnWidth(svg, 700), H = 320;
-  const sig = JSON.stringify([f, W]);
-  if (sig === _skSig) return;
-  _skSig = sig;
-
-  const haveBat = (f.chg > 0.05 || f.dis > 0.05);
-  // Sources (left): Solar, Battery discharge, Grid import.
-  // Sinks (right): Battery charge, Home load, Grid export.
-  const sources = [
-    { key: 'solar', name: 'Solar',   val: f.pv,  col: cssVar('--e-solar') },
-    { key: 'bat',   name: 'Battery', val: haveBat ? f.dis : 0, col: cssVar('--e-battery') },
-    { key: 'grid',  name: 'Grid',    val: f.imp, col: cssVar('--e-buy') },
-  ].filter(n => n.val > 0.05);
-  /* Whatever a source cannot be matched to a sink is drawn as its own node
-     rather than quietly shortening the ribbons. On a typical day it is the
-     battery's round-trip loss plus inverter conversion — about 1.9 kWh on
-     35 kWh generated. Without it the SOLAR node stood taller than everything
-     leaving it and nothing on the page explained why. */
-  // Under 0.05 a block would read "0.0 kWh", so it is left out, on both sides.
-  const lossVal = haveBat && f.loss > 0.05 ? f.loss : 0;
-  const sinks = [
-    { key: 'batc',  name: 'Battery', val: haveBat ? f.chg : 0, col: cssVar('--e-battery') },
-    { key: 'load',  name: 'Home',    val: f.home, col: cssVar('--e-home') },
-    { key: 'gride', name: 'Grid',    val: f.exp,  col: cssVar('--e-sell') },
-    { key: 'loss',  name: 'Losses',  val: lossVal, col: cssVar('--text-2') },
-  ].filter(n => n.val > 0.05);
-
-  const flows = [
-    { from: 'solar', to: 'load',  val: f.s2l },
-    { from: 'solar', to: 'batc',  val: f.s2b },
-    { from: 'solar', to: 'gride', val: f.s2g },
-    { from: 'bat',   to: 'load',  val: haveBat ? f.b2l : 0 },
-    { from: 'bat',   to: 'gride', val: haveBat ? f.b2g : 0 },
-    { from: 'grid',  to: 'load',  val: f.g2l },
-    { from: 'grid',  to: 'batc',  val: f.g2b },
-    /* The residual is attributed to whichever sources were left unspent —
-       recomputed here so each ribbon leaves the node it actually came from. */
-    { from: 'solar', to: 'loss',  val: haveBat ? Math.max(0, f.pv  - f.s2l - f.s2b - f.s2g) : 0 },
-    { from: 'bat',   to: 'loss',  val: haveBat ? Math.max(0, f.dis - f.b2l - f.b2g) : 0 },
-    { from: 'grid',  to: 'loss',  val: haveBat ? Math.max(0, f.imp - f.g2l - f.g2b) : 0 },
-  ].filter(fl => fl.val > 0.01 && sources.some(n => n.key === fl.from) && sinks.some(n => n.key === fl.to));
-
-  if (!sources.length || !flows.length) {
-    svg.setAttribute('viewBox', '0 0 ' + W + ' 60');
-    svg.innerHTML = '<text x="' + (W / 2) + '" y="35" text-anchor="middle" style="fill:var(--text-2)" font-size="13">Nothing has flowed yet today</text>';
-    return;
-  }
-
-  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-  const top = 14, bot = 14, gap = 16;
-  const nodeW = 12, lx = W < 480 ? 70 : 90, rx = W - lx - nodeW;
-  const totIn  = sources.reduce((a, n) => a + n.val, 0);
-  const totOut = sinks.reduce((a, n) => a + n.val, 0);
-  const scale = (H - top - bot - gap * (Math.max(sources.length, sinks.length) - 1)) / Math.max(totIn, totOut, 0.01);
-
-  function layout(nodes) {
-    let y = top;
-    nodes.forEach(n => {
-      n.h = Math.max(4, n.val * scale);
-      n.y = y;
-      n.used = 0;         // running offset for ribbon attachment
-      y += n.h + gap;
-    });
-  }
-  layout(sources); layout(sinks);
-  /* Each label is three lines, so beside two small neighbours they are kept
-     44 apart rather than written over each other. */
-  function spread(nodes) {
-    nodes.forEach((n, i) => { n.cy = Math.max(n.y + n.h / 2, i ? nodes[i - 1].cy + 44 : 18); });
-    for (let i = nodes.length - 1; i >= 0; i--) {
-      nodes[i].cy = Math.min(nodes[i].cy, i === nodes.length - 1 ? H - 28 : nodes[i + 1].cy - 44);
-    }
-  }
-  spread(sources); spread(sinks);
-  const srcBy = {}, snkBy = {};
-  sources.forEach(n => srcBy[n.key] = n);
-  sinks.forEach(n => snkBy[n.key] = n);
-
-  let defs = '', ribbons = '', nodes = '', labels = '';
-  let gi = 0;
-  flows.forEach(fl => {
-    const s = srcBy[fl.from], t = snkBy[fl.to];
-    if (!s || !t) return;
-    const th = Math.max(2.5, fl.val * scale);
-    const sy = s.y + s.used; s.used += th;
-    const ty = t.y + t.used; t.used += th;
-    const x1 = lx + nodeW, x2 = rx;
-    const cx = (x1 + x2) / 2;
-    const gid = 'skg' + (gi++);
-    defs += '<linearGradient id="' + gid + '" x1="0" y1="0" x2="1" y2="0">'
-          + '<stop offset="0%" stop-color="' + s.col + '"/>'
-          + '<stop offset="100%" stop-color="' + t.col + '"/></linearGradient>';
-    ribbons += '<path d="M' + x1 + ',' + sy
-             + ' C' + cx + ',' + sy + ' ' + cx + ',' + ty + ' ' + x2 + ',' + ty
-             + ' L' + x2 + ',' + (ty + th)
-             + ' C' + cx + ',' + (ty + th) + ' ' + cx + ',' + (sy + th) + ' ' + x1 + ',' + (sy + th)
-             + ' Z" fill="url(#' + gid + ')" fill-opacity="0.45">'
-             + '<title>' + esc(fl.val.toFixed(2)) + ' kWh</title></path>';
-  });
-  sources.forEach(n => {
-    nodes += '<rect x="' + lx + '" y="' + n.y + '" width="' + nodeW + '" height="' + n.h + '" rx="4" fill="' + n.col + '"/>';
-    const cy = n.cy;
-    labels += '<text class="sk-lab" x="' + (lx - 8) + '" y="' + (cy - 6).toFixed(1) + '" text-anchor="end">' + n.name + '</text>'
-            + '<text class="sk-kwh" x="' + (lx - 8) + '" y="' + (cy + 9).toFixed(1) + '" text-anchor="end">' + n.val.toFixed(1) + ' kWh</text>'
-            + '<text class="sk-pct" x="' + (lx - 8) + '" y="' + (cy + 24).toFixed(1) + '" text-anchor="end">' + (totIn ? (n.val / totIn * 100).toFixed(1) : 0) + '%</text>';
-  });
-  sinks.forEach(n => {
-    nodes += '<rect x="' + rx + '" y="' + n.y + '" width="' + nodeW + '" height="' + n.h + '" rx="4" fill="' + n.col + '"/>';
-    const cy = n.cy;
-    labels += '<text class="sk-lab" x="' + (rx + nodeW + 8) + '" y="' + (cy - 6).toFixed(1) + '">' + n.name + '</text>'
-            + '<text class="sk-kwh" x="' + (rx + nodeW + 8) + '" y="' + (cy + 9).toFixed(1) + '">' + n.val.toFixed(1) + ' kWh</text>'
-            + '<text class="sk-pct" x="' + (rx + nodeW + 8) + '" y="' + (cy + 24).toFixed(1) + '">' + (totOut ? (n.val / totOut * 100).toFixed(1) : 0) + '%</text>';
-  });
-  svg.innerHTML = '<defs>' + defs + '</defs>' + ribbons + nodes + labels;
-
-  const note = document.getElementById('sk-note');
-  if (note) {
-    if (!haveBat) {
-      note.textContent = 'The battery\u2019s own counts have not come yet, so this shows solar, the grid and the home only.';
-    } else {
-      let t = 'The battery took in ' + f.chg.toFixed(1) + ' kWh and gave out ' + f.dis.toFixed(1)
-            + ' kWh today. Each side adds up to ' + f.totalIn.toFixed(1) + ' kWh.';
-      if (f.loss > 0.05) {
-        t += ' Losses ' + f.loss.toFixed(1) + ' kWh ('
-           + (f.loss / f.totalIn * 100).toFixed(1) + '%): what the battery and the inverter use up.';
-      }
-      if (f.unmet > 0.05) {
-        t += ' ' + f.unmet.toFixed(1) + ' kWh of use could not be traced to a source, which means the meters disagree.';
-      }
-      t += f.bySlot
-        ? ' The split between ribbons is worked out half hour by half hour and matched to the day\u2019s totals, not a metered figure.'
-        : ' The split between ribbons is a best fit from the daily totals, not a metered figure.';
-      note.textContent = t;
-    }
-  }
-}
-
-/* ── help tooltips (hover, desktop) ── */
-function _wireHelpTips() {
-  let tip = document.getElementById('help-tip');
-  if (!tip) {
-    tip = document.createElement('div');
-    tip.id = 'help-tip';
-    tip.className = 'help-tip';
-    document.body.appendChild(tip);
-  }
-  const showTip = (e) => {
-    const el = e.currentTarget;
-    const title = el.dataset.helpTitle || '';
-    const body = el.dataset.help || '';
-    tip.innerHTML = (title ? '<div class="help-tip-title">' + esc(title) + '</div>' : '') + esc(body);
-    tip.classList.add('help-tip-show');
-    moveTip(e);
-  };
-  const moveTip = (e) => {
-    const r = tip.getBoundingClientRect();
-    const margin = 12;
-    let x = e.clientX + 14, y = e.clientY + 14;
-    if (x + r.width > window.innerWidth - margin) x = window.innerWidth - r.width - margin;
-    if (y + r.height > window.innerHeight - margin) y = e.clientY - r.height - 14;
-    tip.style.left = Math.max(margin, x) + 'px';
-    tip.style.top = Math.max(margin, y) + 'px';
-  };
-  const hideTip = () => tip.classList.remove('help-tip-show');
-  document.querySelectorAll('[data-help]').forEach(el => {
-    if (el.dataset._helpWired) return;
-    el.dataset._helpWired = '1';
-    el.addEventListener('mouseenter', showTip);
-    el.addEventListener('mousemove', moveTip);
-    el.addEventListener('mouseleave', hideTip);
-  });
-}
-
-/* ── Octopus Saving Sessions ──────────────────────────────────────────
-   Reads octopus_sessions.upcoming, NOT the manager's `windows` list.
-   `windows` is filtered to JOINED turn-downs and happy hours because that is
-   what the battery is driven from, so a session you are NOT opted into is
-   absent from it entirely — and the banner would then go silent in the one
-   case that most needs saying out loud. `upcoming` carries every announced
-   session with its own `joined` flag.
-
-   The fallback to `windows` is for an older SigenEnergyManager that predates
-   `upcoming` (added there in v5.108.0). Every row in `windows` is joined by
-   construction, so labelling those rows joined cannot invent a false "opted
-   in" — the degraded mode loses the NOT-OPTED-IN warning rather than getting
-   it wrong. */
-
-/* The DECISION — which sessions matter, joined or not, what each is worth —
-   lives in DashCalc.savingSessions so this page and the hub cannot drift apart.
-   What stays here is only how THIS page words it. energy-calc.js is loaded by a
-   <script> tag above; a guarded call to a library a page never loads is a silent
-   no-op, and tests/test_shared_ui_present.mjs pins the tag. */
-
-/* Returns [{icon, text, warn}] in the shape the alert bar already uses — icon is
-   SVG MARKUP and must stay apart from the text, which is escaped. */
-function savingSessionAlerts(oct, nowMs) {
-  const out = [];
-  for (const r of DashCalc.savingSessions(oct, nowMs)) {
-    const when  = EnergyWords.times(r.live
-      ? 'until ' + DashCalc.sessionEndTime(r.endMs)
-      : DashCalc.sessionRange(r.startMs, r.endMs, nowMs));
-    const extra = r.pence > 0
-      ? ', ' + (r.pence >= 1 ? r.pence.toFixed(0) : r.pence.toFixed(1)) + 'p a kWh extra' : '';
-
-    if (r.isHappyHour) {
-      /* Only BOOKED free hours reach here — DashCalc.savingSessions leaves the
-         unbooked ones out — and a booked one is good news, so it never warns. */
-      out.push({ icon: I('money'), warn: false, tone: 'good',
-                 text: r.live ? ' Free hour on now, charging ' + when
-                              : (r.hours > 1 ? ' Free hours booked ' : ' Free hour booked ') + when });
-    } else if (r.isTurnDown) {
-      out.push({ icon: I('money'), warn: r.needsAttention,
-                 tone: r.needsAttention ? 'warn' : (r.joined ? 'good' : 'info'),
-                 text: r.joined
-                   ? (r.live ? ' Saving Session on now, selling ' + when
-                             : ' Saving Session ' + when + ', opted in' + extra)
-                   : ' Saving Session ' + when + ', not opted in' + extra });
-    } else {
-      /* TURN_UP, or a direction this page has never heard of. Both mean the
-         battery is not driven, and quoting an unknown value beats dropping it
-         so a new session type surfaces instead of vanishing. */
-      const name = r.direction === 'TURN_UP' ? 'Power Up' : 'Session "' + r.direction + '"';
-      out.push({ icon: I('money'), warn: false, tone: 'info',
-                 text: ' ' + name + ' ' + when + ': a call to use more, so the battery is left alone' });
-    }
-  }
-  return out;
-}
-
-/* ── alerts bar ── */
-function updateAlerts(d) {
-  const bar = document.getElementById('alert-bar');
-  /* Each entry is {icon, text} and the two MUST stay apart. I() returns SVG
-     MARKUP, and this bar was written with textContent, which escapes it — so
-     the moment any of these branches fired the user saw the raw
-     "<svg class=..." source printed across the page instead of an icon.
-     It went unnoticed because every branch here is an exception state: the VPP
-     one could not fire at all while the Axle feed was dead, and no storm has
-     hit since the icons landed in v2.51.0.
-     The split is what lets the icon through innerHTML while the text — which
-     carries API values like the event window and the storm level — is escaped.
-     Never concatenate them into one string: you would have to choose between an
-     escaped icon and unescaped API text, and both are wrong. */
-  const msgs = [];
-  if (d.vpp && d.vpp.active) {
-    msgs.push({icon: I('bolt'), tone: 'warn', text: ' Grid event on now: Axle has the battery'
-                                      + (d.vpp.event_str ? ', ' + EnergyWords.times(d.vpp.event_str) : '')});
-  } else if (d.vpp && (d.vpp.state === 'announced' || d.vpp.state === 'pre_charging')) {
-    msgs.push({icon: I('bolt'), tone: 'info', text: ' Grid event coming' + (d.vpp.event_str ? ': ' + EnergyWords.times(d.vpp.event_str) : '')});
-  }
-  /* Octopus Saving Sessions, in the same bar as the Axle VPP event above and
-     for the same reason: an announced window changes what the battery is about
-     to do, and it is worth nothing if nobody is told before it starts. */
-  for (const m of savingSessionAlerts(d.octopus_sessions, Date.now())) msgs.push(m);
-  /* v3.49.0: a free-hour credit that is late or short stays at the top of the
-     page until Octopus pays it. The normal wait for one lives in the card. */
-  const owedLate = ((d.octopus_sessions || {}).free_hour_credits || [])
-    .filter(c => c.state === 'late' || c.state === 'short');
-  if (owedLate.length) {
-    const owedP = owedLate.reduce((t, c) => t + (Number(c.owed_p) || 0), 0);
-    msgs.push({icon: I('money'), warn: true, tone: 'warn',
-               text: ' Octopus still owes ' + DashCalc.penceWords(owedP) + ' for free hours'});
-  }
-  if (d.storm && d.storm.level !== 'none') {
-    msgs.push({icon: I('storm'), text: ' Storm watch, ' + d.storm.level + ': more is kept in the battery until morning',
-               warn: true, tone: 'warn'});
-  }
-  if (d.flags && d.flags.import_active) msgs.push({icon: I('pylon'), text: ' Charging from the grid', tone: 'info'});
-  if (!d.flags || !d.flags.modbus_connected) msgs.push({icon: I('cross'), text: ' The inverter is not answering',
-                                                        warn: true, tone: 'bad'});
-  if (msgs.length) {
-    bar.style.display = 'block';
-    /* Carried as a flag, not sniffed out of the rendered text. The old test
-       matched the substrings "Storm" and "Modbus", so any new message had to
-       either contain one of those words or silently render in the calm colour —
-       and a NOT-OPTED-IN warning rendering as calm is the wrong way round. */
-    /* Each line wears its own tone (3.79.0); the bar's tint follows the worst
-       of them, and a message with no tone falls back on its warn flag. */
-    const tones = msgs.map(m => m.tone || (m.warn ? 'warn' : 'info'));
-    bar.className = tones.includes('bad') ? 'bad' : (tones.includes('warn') ? 'warn' : '');
-    bar.innerHTML = msgs.map((m, i) => '<span class="ab-msg ab-' + tones[i] + '">' + m.icon + esc(m.text) + '</span>').join('');
-  } else {
-    bar.style.display = 'none';
-    bar.innerHTML = '';
-  }
-}
-
-/* ── forecast bars ── */
-/* ── v2.79.0: stacked hourly solar chart (replaces the forecast-only bars;
-   the hub's Weather card keeps DashUI.forecastBars untouched). Row model is
-   the pure DashCalc.buildSolarHours; this only draws. ── */
-
-/* The drawing lives in dashboards-ui.js so this card and the hub's Solar ·
-   today block render the IDENTICAL chart at two sizes. Colours and stack
-   order live there too (STRING_COLOURS / STRING_STACK_ORDER, PV-input order
-   [West, East, South, Garage], mySigen's own palette). */
-const STRING_FALLBACK_NAMES = ['West', 'East', 'South', 'Garage'];
-function _stringLabels() {
-  const list = (_solStatus && _solStatus.solar && _solStatus.solar.strings) || [];
-  return STRING_FALLBACK_NAMES.map((fb, i) => {
-    const hit = list.find(x => x.n === i + 1);
-    return (hit && hit.label) ? hit.label : fb;
-  });
-}
-
-let _solStringHours = null;      // solarStringHours payload {date, hours, site}
-let _solStringAskedAt = 0;       // when a stale payload last made the page ask again
-let _solHoursModel = null;       // last built row model (for the tap detail)
-let _solHoursSig = '';
-
-function renderSolarHours() {
-  const svg = document.getElementById('sol-hours-svg');
-  if (!svg || !_solStatus) return;
-  const clk = _serverClock();
-  const todayStr = clk.todayStr, nowMin = clk.nowMin;
-  const fresh = (_solStringHours && _solStringHours.date === todayStr) ? _solStringHours : null;
-  // Yesterday's payload: drop it and ask again, at most once a minute.
-  if (_solStringHours && !fresh) {
-    _solStringHours = null;
-    if (Date.now() - _solStringAskedAt > 60000) { _solStringAskedAt = Date.now(); refreshStringHours(); }
-  }
-  // The half hours stand in when the server read nothing (empty lists).
-  const served = !!(fresh && fresh.site && fresh.site.length);
-  const model = DashCalc.buildSolarHours(fresh && fresh.hours, fresh && fresh.site,
-                                         served ? null : _solSlots, _solStatus.hourly_forecast,
-                                         nowMin, todayStr);
-  _solHoursModel = model;
-  const labels = _stringLabels();
-  const W = drawnWidth(svg, 600);
-  const sig = JSON.stringify([model.rows.map(r => [r.mode, r.total, r.parts ? 1 : 0, r.forecast]),
-                              model.won, model.played, labels, W,
-                              document.documentElement.dataset.theme || '']);
-  if (sig === _solHoursSig) return;
-  _solHoursSig = sig;
-
-  svg.setAttribute('viewBox', '0 0 ' + W + ' 240');
-  DashUI.solarHoursChart(svg, model, { stringLabels: labels, hitTargets: true, compact: W < 600 });
-  /* The shared chart writes its hours 00 to 22; here they are said. */
-  svg.querySelectorAll('text[text-anchor="middle"]').forEach(t => {
-    if (/^\d\d$/.test(t.textContent)) t.textContent = DashCalc.hourWords(Number(t.textContent));
-  });
-  svg.querySelectorAll('title').forEach(t => { t.textContent = EnergyWords.times(t.textContent).replace(' \u2014 ', ': '); });
-
-  const legend = document.getElementById('sol-legend');
-  if (legend) {
-    legend.innerHTML = DashUI.STRING_STACK_ORDER.map(idx =>
-      `<span class="sol-leg-item"><span class="sol-leg-dot" style="background:${DashUI.STRING_COLOURS[idx]}"></span>${esc(labels[idx])}</span>`
-    ).join('');
-    legend.style.display = '';
-  }
-  const score = document.getElementById('sol-score');
-  if (score) {
-    if (model.played > 0) {
-      score.textContent = `Level with or above the forecast in ${model.won} of ${model.played} daylight ${model.played === 1 ? 'hour' : 'hours'} so far`;
-      score.style.display = '';
-    } else {
-      score.style.display = 'none';
-    }
-  }
-}
-
-/* Tap an hour for its breakdown — delegated once; the SVG's innards are
-   rebuilt on every redraw, so state lives on the handler not the nodes. */
-let _solHoursWired = false;
-function _wireSolarHoursTap() {
-  if (_solHoursWired) return;
-  const svg = document.getElementById('sol-hours-svg');
-  const detail = document.getElementById('sol-hour-detail');
-  if (!svg || !detail) return;
-  _solHoursWired = true;
-  svg.addEventListener('click', ev => {
-    const h = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-h');
-    if (h == null || !_solHoursModel) return;
-    const r = _solHoursModel.rows[Number(h)];
-    if (!r) return;
-    const hh = DashCalc.hourWords(r.h);
-    let txt;
-    if (r.mode === 'future') {
-      txt = `${hh}: forecast ${r.forecast.toFixed(2)} kWh`;
-    } else if (r.parts) {
-      const labels = _stringLabels();
-      const bits = DashUI.STRING_STACK_ORDER.map(idx =>
-        `${labels[idx]} ${(r.parts[idx] || 0).toFixed(2)}`).join(' · ');
-      const d = r.total - r.forecast;
-      txt = `${hh}: ${bits} = ${r.total.toFixed(2)} kWh · forecast ${r.forecast.toFixed(2)} (${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)})`;
-    } else if (r.total != null) {
-      const d = r.total - r.forecast;
-      txt = `${hh}: ${r.total.toFixed(2)} kWh (all the panels, no figure for each set) · forecast ${r.forecast.toFixed(2)} (${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)})`;
-    } else {
-      txt = `${hh}: nothing recorded · forecast ${r.forecast.toFixed(2)} kWh`;
-    }
-    detail.textContent = txt;
-    detail.style.display = '';
-  });
-}
-
-/* Fetch today's per-string hours. Gated like every /message caller — an
-   ungated poll into a restarting plugin is the 5-minute IWS wedge. */
-async function refreshStringHours() {
-  if (document.hidden) return;
-  try {
-    // DashUI.message waits out a pending build (it runs on a worker since
-    // v3.25.0) and owns the gate, key and timeout (v3.28.0).
-    const d = await DashUI.message('solarStringHours', {}, { pendingMs: 15000 });
-    if (d && d.ok) {
-      _solStringHours = d;
-      renderSolarHours();
-    }
-  } catch (e) { /* chart degrades to site-total bars */ }
-}
-
-/* ── SOC sparkline ── */
-let _socSeries = null;      // the drawn series, for the caption
-
-function setSocCaption() {
-  const s = _socSeries;
-  if (!s) return;
-  const r = DashCalc.socRange(s, _lastStatus && _lastStatus.battery && _lastStatus.battery.soc_pct);
-  const gaps = s.points.length - s.count;
-  setText('spark-soc-cap', 'Last 24 hours: lowest ' + r.min.toFixed(0) + '%, highest ' + r.max.toFixed(0) + '%'
-    + (gaps ? ' (' + gaps + ' half hour' + (gaps === 1 ? '' : 's') + ' missing)' : ''));
-}
-
-function renderSocSparkline(slots) {
-  const svg = document.getElementById('spark-soc');
-  if (!svg) return;
-  const recent = slots.slice(-48);
-  _socSeries = null;
-  if (!recent.length) { svg.innerHTML = ''; setText('spark-soc-cap', ''); return; }
-  const W = 200, H = 40, P = 1;
-  /* A null slot used to be read as 0, which dropped the trace to the floor and
-     put a false "low 0%" in the caption. Nulls now break the line instead. */
-  const s = DashCalc.socSeries(recent);
-  if (!s.count) { svg.innerHTML = ''; setText('spark-soc-cap', 'no readings'); return; }
-  const xStep = (W - 2 * P) / Math.max(1, recent.length - 1);
-  const yMap = v => H - P - (v / 100) * (H - 2 * P);
-
-  /* Build one path segment per unbroken run of readings. */
-  const segs = [];
-  let cur = null;
-  s.points.forEach((v, i) => {
-    if (v === null) { cur = null; return; }
-    const x = (P + i * xStep).toFixed(1), y = yMap(v).toFixed(1);
-    if (cur === null) { cur = { d: 'M' + x + ' ' + y, x0: x, x1: x }; segs.push(cur); }
-    else { cur.d += ' L' + x + ' ' + y; cur.x1 = x; }
-  });
-  const line = segs.map(g => '<path d="' + g.d + '" fill="none" stroke="var(--e-battery)" stroke-width="2" vector-effect="non-scaling-stroke"/>').join('');
-  const fill = segs.map(g =>
-    '<path d="' + g.d + ' L' + g.x1 + ' ' + (H - P) + ' L' + g.x0 + ' ' + (H - P)
-    + ' Z" fill="var(--e-battery)" fill-opacity=".14"/>').join('');
-  svg.innerHTML = fill + line;
-  _socSeries = s;
-  setSocCaption();
-}
-
-/* ════════ main update ════════ */
-let _lastStatus = null;
-/* The battery's own reserve, from the battery manager's plan (the same figure
-   the Battery plan page draws). Asked once; until it answers, or if it does
-   not, DashUI.batteryColourName takes 20. */
-let _reservePct = null;
-async function loadReserve() {
-  try {
-    const plan = await DashUI.message('sigenApi', { path: 'plan', query: {} });
-    const pct = plan && (plan.ownReservePct != null ? plan.ownReservePct : plan.reservePct);
-    if (pct != null) { _reservePct = Number(pct); if (_lastStatus) drawStatus(_lastStatus); }
-  } catch (e) { /* the page's own default stands */ }
-}
-// 3.46.0: the page says it is out of date after six status polls
-// (five seconds apart) have brought nothing back (DashUI.liveness).
-const _liveness = DashUI.liveness({ staleAfterMs: 30000 });
-
-/* The head's quiet line holds only what went wrong: a good reading leaves it
-   empty, and the frame says "Live, 10:57pm" (dashboards-nav.js). */
-function statusWords(text) {
-  setText('ts', text);
-}
-
-/* The first reading puts the page in the place of the one card. The drawings
-   take the width they are given, so the page is shown before it is drawn. */
-function showPage() {
-  EnergyWords.firstReading();
-  fitFlow();
-}
-function update(d) {
-  if (d.error) {
-    if (_lastStatus) statusWords('No reading: ' + EnergyWords.why(d.error));
-    else EnergyWords.noReading(d.error);
-    return;
-  }
-  const first = !_lastStatus;
-  if (first) showPage();
-  _lastStatus = d;
-  /* With the inverter link down SigenEnergyManager goes on sending its last
-     known readings under a new timestamp. They are not live, so the page is
-     not marked live for them and says why (review 26-11-2026). */
-  const linkDown = !!(d.flags && d.flags.modbus_connected === false);
-  /* Drawn first, then the time and the live mark (review 16-12-2026): a fault
-     while drawing used to sit silent under a fresh time and a live mark. */
-  try {
-    drawStatus(d);
-    if (first && window.__DEVICES) renderBattHealth();   // half its tiles need the status too, and it may have come second
-  } catch (e) {
-    console.error('[energy] drawing failed:', e);
-    statusWords('A reading came, but this page could not draw it');
-    return;
-  }
-  statusWords(linkDown ? 'Inverter link down, last readings shown' : '');
-  if (!linkDown) _liveness.mark();
-}
-
-function drawStatus(d) {
-  /* Pack size from the plugin (v5.52.0+); the constant is only the fallback. */
-  if (d.battery && d.battery.capacity_kwh > 0 && BATTERY_KWH !== d.battery.capacity_kwh) {
-    // The balance chart was drawn with the default capacity before the first
-    // status reply landed, and nothing redrew it (v2.95.4).
-    BATTERY_KWH = d.battery.capacity_kwh;
-    try { refreshCharts(); } catch (_) {}
-  }
-  /* SOC stays NULL when the inverter has not reported one — never 0. A
-     partial Modbus read drops the key, and a fabricated 0% would paint a red
-     ring and an empty battery on a pack that is actually full. That is the
-     phantom-zero-SOC fault SigenEnergyManager v5.26.0 had to remove at
-     source; it must not reappear here in the display layer. The power
-     readings DO coerce to 0 — for a flow diagram "no reading" and "no flow"
-     draw the same, and it keeps the deadband arithmetic honest. */
-  const soc = (d.battery && d.battery.soc_pct != null) ? d.battery.soc_pct : null;
-  const socKnown = soc != null;
-  const batW = (d.battery && d.battery.power_w != null) ? d.battery.power_w : 0;
-  const pvW = (d.solar && d.solar.power_w != null) ? d.solar.power_w : 0;
-  const gridW = (d.grid && d.grid.power_w != null) ? d.grid.power_w : 0;
-  const homeW = (d.home && d.home.load_w != null) ? d.home.load_w : 0;
-  const s = d.today_summary || {};
-
-  /* Battery state and SOC colour — used by the hero stat strip and the
-     battery card lower down. Read from the palette, not frozen hex, so they
-     follow a light/dark switch like everything else. */
-  let batState = 'Idle';
-  if (batW > 30) batState = 'Charging';
-  if (batW < -30) batState = 'Discharging';
-  const socCol = !socKnown ? cssVar('--text-2')
-                           : cssVar(DashUI.batteryColourName(soc, _reservePct));
-
-  /* hero flow diagram — one call now; the module owns the drawing, the
-     directions, and the deadband. */
-  if (heroFlow) {
-    heroFlow.update({
-      pv: pvW, home: homeW, grid: gridW, bat: batW, soc: soc, reserve: _reservePct,
-      subs: {
-        pv:   'today ' + (s.pv_kwh   != null ? s.pv_kwh.toFixed(1)   + ' kWh' : '—'),
-        home: 'today ' + (s.home_kwh != null ? s.home_kwh.toFixed(1) + ' kWh' : '—'),
-        bat:  socKnown
-                ? (_flowK < 0.95 ? '' : soc.toFixed(1) + '% · ')        // a phone has the % in its tile below
-                  + (soc * BATTERY_KWH / 100).toFixed(1) + ' kWh stored'
-                : 'level unknown',
-      },
-    });
-  }
-
-  /* chips */
-  const chipGrid = document.getElementById('chip-grid');
-  if (chipGrid) {
-    const pcOngoing = d.power_cut && d.power_cut.ongoing;
-    const pcSuppressed = d.power_cut && d.power_cut.export_suppressed;
-    if (pcOngoing) { chipGrid.textContent = 'Grid down'; chipGrid.className = 'flow-chip alert'; }
-    else if (pcSuppressed) { chipGrid.textContent = 'Selling held off'; chipGrid.className = 'flow-chip warn'; }
-    else { chipGrid.textContent = 'On grid'; chipGrid.className = 'flow-chip ok'; }
-  }
-  /* Backup runtime (v2.44.0): stored energy above a 5% reserve floor divided
-     by the CURRENT house draw. Live estimate — daytime solar stretches it,
-     heavier usage shortens it (the chip's help text says so). */
-  const chipBackup = document.getElementById('chip-backup');
-  if (chipBackup) {
-    const r = DashCalc.backupRuntime(soc, homeW, BATTERY_KWH, DashCalc.BACKUP_RESERVE_PCT);
-    if (r) {
-      chipBackup.innerHTML = I('bolt') + ' ' + r.label + ' of backup';
-      chipBackup.className = 'flow-chip ' + r.state;
-      chipBackup.style.display = '';
-    } else {
-      chipBackup.style.display = 'none';
-    }
-  }
-  const chipMode = document.getElementById('chip-mode');
-  if (chipMode) {
-    const vppState = d.vpp && d.vpp.state;
-    const action = (d.decision && d.decision.action) || 'unknown';
-    let modeLabel, modeClass;
-    if (vppState && vppState.toLowerCase() !== 'idle') {
-      modeLabel = 'Grid event ' + vppWords(vppState);
-      modeClass = vppState.toLowerCase() === 'active' ? 'warn' : '';
-    } else if (DashUI.fluxDoing && DashUI.fluxDoing(d)) {
-      // The Flux controller has the inverter (3.74.0): say what IT is doing.
-      const fx = DashUI.fluxDoing(d);
-      modeLabel = fx.label;
-      modeClass = fx.cls;
-    } else {
-      modeLabel = ACTION_LABELS[action] || action;
-      modeClass = (action === 'self_consumption' || action === 'solar_overflow' || action === 'start_export')
-        ? 'ok' : (action.indexOf('import') !== -1 ? 'warn' : '');
-    }
-    chipMode.textContent = modeLabel;
-    chipMode.className = 'flow-chip ' + modeClass;
-  }
-
-  /* hero stat strip */
-  notePartialDay(!!s.partial);
-  if (s.self_suff != null) {
-    tweenNumber(document.getElementById('hs-ss'), s.self_suff, { decimals: 1, suffix: '%', duration: 700 });
-    const bar = document.getElementById('hs-ss-bar');
-    if (bar) bar.style.width = Math.min(100, s.self_suff) + '%';
-    // A low figure on a grid-charged-battery day says why (v3.40.0).
-    const why = DashCalc.selfSuffReason(s);
-    setText('hs-ss-sub', (s.partial ? 'part of today' : 'today') + (why ? ' · ' + why.short : ''));
-    const tile = document.getElementById('hs-ss').closest('.hs-tile');
-    if (tile) tile.title = why ? why.long : '';
-  }
-  if (s.pv_kwh != null) {
-    tweenNumber(document.getElementById('hs-pv'), s.pv_kwh, { decimals: 1, duration: 700 });
-    const fc = d.solar ? d.solar.today_kwh : null;
-    setText('hs-pv-sub', (s.partial ? 'kWh, part day' : 'kWh') + (fc != null ? ' · forecast ' + DashCalc.fcKwh(fc) : ''));
-    const bar = document.getElementById('hs-pv-bar');
-    if (bar && fc) bar.style.width = Math.max(0, Math.min(100, (s.pv_kwh / fc) * 100)) + '%';
-  }
-  const saved = d.economics && d.economics.today ? d.economics.today.solar_benefit_gbp : null;
-  const savedEl = document.getElementById('hs-benefit');
-  if (saved === null || saved === undefined) {
-    savedEl.textContent = '—';
-    delete savedEl.dataset._val;
-  } else {
-    tweenNumber(savedEl, Math.abs(saved), { decimals: 2, prefix: saved < 0 ? '−£' : '£', duration: 700 });
-  }
-  /* An unknown SOC reads as "—" everywhere, and the ring and bar empty to a
-     neutral grey rather than a red near-flat. tweenNumber coerces null to 0,
-     so it has to be stepped round rather than fed a null. */
-  const hsSoc = document.getElementById('hs-soc');
-  if (socKnown) tweenNumber(hsSoc, soc, { decimals: 1, suffix: '%', duration: 700 });
-  else { hsSoc.textContent = '—'; delete hsSoc.dataset._val; }
-  setText('hs-soc-sub', batState + (batState !== 'Idle' ? ' ' + fmtKw(Math.abs(batW)) : ''));
-  const hb = document.getElementById('hs-soc-bar');
-  if (hb) { hb.style.width = (socKnown ? soc : 0) + '%'; hb.style.background = socCol; }
-
-  /* battery card */
-  const ring = document.getElementById('soc-ring');
-  const circ = 263.9;
-  ring.style.strokeDashoffset = circ - ((socKnown ? soc : 0) / 100) * circ;
-  ring.style.stroke = socCol;
-  const socPct = document.getElementById('soc-pct');
-  if (socKnown) tweenNumber(socPct, soc, { decimals: 1, suffix: '%', duration: 700 });
-  else { socPct.textContent = '—'; delete socPct.dataset._val; }
-  setSocCaption();
-  setText('soc-kwh', socKnown ? (soc * BATTERY_KWH / 100).toFixed(1) + ' kWh' : '—');
-  const bs = document.getElementById('bat-state');
-  bs.textContent = batState + (batState !== 'Idle' ? ' · ' + fmtKw(Math.abs(batW)) : '');
-
-  /* sankey — uses charge/discharge from the device poll when available */
-  redrawSankey();
-
-  /* decision */
-  const action = (d.decision && d.decision.action) || 'unknown';
-  const badge = document.getElementById('action-badge');
-  // The same rule as the chip: Flux's own word while it holds the inverter.
-  const fxNow = DashUI.fluxDoing ? DashUI.fluxDoing(d) : null;
-  badge.textContent = fxNow ? fxNow.label : (ACTION_LABELS[action] || action);
-  if (d.decision) {
-    const dawnEl = document.getElementById('dec-dawn');
-    const dawn = dawnVerdict(d.decision.dawn_viable, d.decision.soc_at_dawn_basis);
-    dawnEl.textContent = dawn.text;
-    dawnEl.className = dawn.cls;
-    const rise = dawnRow(d.decision, BATTERY_KWH);
-    setText('dec-soc-dawn', rise.value);
-    const whenEl = document.getElementById('dec-dawn-when');
-    if (whenEl) { whenEl.hidden = !rise.when; whenEl.textContent = rise.when; }
-    setText('dec-reason', EnergyWords.reason((fxNow && fxNow.status) || d.decision.reason) || '—');
-  }
-  renderDecisionTrace(d);
-
-  /* tariff */
-  if (d.tariff) {
-    setText('tar-rate', d.tariff.today_p != null ? d.tariff.today_p.toFixed(2) + 'p' : '—');
-    setText('tar-name', d.tariff.name || '—');
-    document.getElementById('tar-name').title = d.tariff.product_code || '';
-    const tp = DashCalc.tomorrowPrice(d.tariff.today_p, d.tariff.tomorrow_p);
-    setText('tar-tmrw', tp.text);
-    /* A banded tariff (Flux) has no "tomorrow's price": say what comes next. */
-    const imp = d.tariff.import_side;
-    const banded = !!(imp && imp.banded && imp.tiers && imp.tiers.length);
-    const next = banded ? nextBand(imp.tiers) : null;
-    const tmrwRow = document.getElementById('tar-tmrw-row');
-    const nextRow = document.getElementById('tar-next');
-    if (tmrwRow) tmrwRow.hidden = banded;
-    if (nextRow) {
-      nextRow.hidden = !next;
-      nextRow.textContent = next ? ('From ' + EnergyWords.clock(next.start) + ': ' + DashCalc.fmtPence(next.p) + 'p (' + next.label + ')') : '';
-    }
-    const exSide = d.tariff.export_side;
-    setText('tar-exp-kind', exSide && exSide.banded ? 'now' : 'flat');
-    const delta = document.getElementById('tar-delta');
-    if (delta) { delta.textContent = tp.delta; delta.className = tp.cls; }
-    if (d.solar && d.solar.export_rate_p != null) setText('tar-exp', DashCalc.fmtPence(d.solar.export_rate_p));
-  }
-
-  /* system card */
-  const okBad = (ok, okTxt, badTxt) => '<span style="color:var(--' + (ok ? 'good' : 'bad') + ')">' + (ok ? okTxt : badTxt) + '</span>';
-  const sysModbus = document.getElementById('sys-modbus');
-  if (sysModbus) sysModbus.innerHTML = okBad(d.flags && d.flags.modbus_connected, 'Answering', 'Not answering');
-  const sysVpp = document.getElementById('sys-vpp');
-  if (sysVpp) {
-    const st = (d.vpp && d.vpp.state) || 'idle';
-    // "Nothing announced" and "the feed is dead" must not look alike: the
-    // manager sends the feed's health with the answer, and the hub reads it.
-    const feedBad = !!(d.vpp && d.vpp.api_status && d.vpp.api_status !== 'OK');
-    sysVpp.textContent = feedBad ? 'Feed failing' : (st === 'idle' ? 'None announced' : _cap(vppWords(st)));
-    sysVpp.title = feedBad ? String(d.vpp.api_status) : '';
-    sysVpp.style.color = (feedBad || (d.vpp && d.vpp.active)) ? 'var(--warn)' : '';
-  }
-  const sysStorm = document.getElementById('sys-storm');
-  if (sysStorm) {
-    const lvl = (d.storm && d.storm.level) || 'none';
-    sysStorm.textContent = lvl === 'none' ? 'Clear' : _cap(lvl);
-    sysStorm.style.color = lvl === 'none' ? '' : 'var(--warn)';
-  }
-  const sysLock = document.getElementById('sys-lockout');
-  if (sysLock) {
-    const supp = d.power_cut && d.power_cut.export_suppressed;
-    sysLock.textContent = supp ? 'Yes, keeping ' + (d.power_cut.lockout_soc_floor || '?') + '%' : 'No';
-    sysLock.style.color = supp ? 'var(--warn)' : '';
-  }
-  const evEl = document.getElementById('sys-events');
-  if (evEl && d.power_cut && Array.isArray(d.power_cut.events)) {
-    const evts = DashCalc.gridEventLines(d.power_cut.events, d.power_cut.ongoing,
-      (window.INDIGO_CONFIG || {}).serverTz, Date.now()).slice(0, 4);
-    evEl.innerHTML = evts.length ? evts.map(e => esc(e)).join('<br>') : 'None recorded';
-  }
-
-  /* solar card */
-  renderSolarCard(d);
-  _solStatus = d;
-  renderSolarHours();
-  _wireSolarHoursTap();
-  renderSolarProgress();
-
-  /* environment */
-  renderEnvironment(d);
-
-  /* economics */
-  if (d.economics) {
-    renderEconomics('eco-', d.economics.today);
-  }
-
-  renderOctopusCard(d.octopus_sessions);
-
-  updateAlerts(d);
-  _wireHelpTips();
-}
-
-/* ── v3.49.0: the Octopus sessions card ──
-   Words come from DashCalc (octopusSummary, freeHourCreditLines,
-   sessionHistoryRows) so they are tested; this only lays them out. Hidden until
-   the plugin has something to say — an older SigenEnergyManager publishes none
-   of these fields, and an empty card would read as "no sessions ever". */
-const OCT_LOOKAHEAD_MS = 8 * 24 * 3600 * 1000;
-/* The latest eight, as Savings does, and the rest for the asking: on a phone
-   each is a block of its own, and two dozen of them are three screens. */
-const OCT_SHOWN = 8;
-let _octAll = false, _octLast = null;
-function renderOctopusCard(oct) {
-  const card = document.getElementById('oct-card');
-  if (!card) return;
-  _octLast = oct = oct || {};
-  const now = Date.now();
-  const credits  = DashCalc.freeHourCreditLines(oct.free_hour_credits, now);
-  const history  = DashCalc.sessionHistoryRows(oct.history, now);
-  const upcoming = DashCalc.savingSessions(oct, now, OCT_LOOKAHEAD_MS);
-  const sum      = DashCalc.octopusSummary(oct);
-  if (!credits.length && !history.length && !upcoming.length && sum.tokens == null) {
-    card.style.display = 'none';
-    return;
-  }
-  card.style.display = '';
-  document.getElementById('oct-hours').textContent =
-    sum.hoursLeft == null ? '\u2014' : String(sum.hoursLeft);
-  document.getElementById('oct-tokens').textContent = sum.tokens == null ? 'not reported'
-    : sum.tokens + (sum.tokens === 1 ? ' token' : ' tokens') + ', two buy an hour';
-  document.getElementById('oct-points').textContent = sum.pointsText;
-  const owed = document.getElementById('oct-owed');
-  const owedSays = DashCalc.owedWords(sum);
-  owed.textContent = owedSays[0];
-  owed.className = 'mt-val' + (credits.some(c => c.cls === 'warn') ? ' warn' : '');
-  document.getElementById('oct-owed-sub').textContent = owedSays[1];
-
-  document.getElementById('oct-credits').innerHTML = credits.length
-    ? '<div class="oct-list"><h4>Free-hour credits</h4>' + credits.map(c =>
-        `<div class="oct-line ${c.cls}"><b>${esc(EnergyWords.times(c.head))}</b> ${esc(c.text)}`
-        + (c.others ? `<span class="oct-sub">${esc(c.others)}</span>` : '') + '</div>').join('')
-      + '</div>' : '';
-
-  document.getElementById('oct-upcoming').innerHTML = upcoming.length
-    ? '<div class="oct-list"><h4>Coming up</h4>' + upcoming.map(r => {
-        const when = EnergyWords.times(DashCalc.sessionRange(r.startMs, r.endMs, now));
-        const extra = r.pence > 0 ? ', ' + (r.pence >= 1 ? r.pence.toFixed(0) : r.pence.toFixed(1)) + 'p a kWh extra' : '';
-        let text, cls = '';
-        if (r.isHappyHour)     { text = (r.hours > 1 ? r.hours + ' free hours' : 'Free hour') + ', booked'; cls = 'good'; }
-        else if (r.isTurnDown) { text = r.joined ? 'Power Down, opted in' + extra
-                                                 : 'Power Down, not opted in' + extra;
-                                 cls = r.joined ? 'good' : 'warn'; }
-        else { text = (r.direction === 'TURN_UP' ? 'Power Up' : 'Session "' + r.direction + '"')
-                      + ', so the battery is left alone'; }
-        if (r.live) text += ', running now';
-        return `<div class="oct-line ${cls}"><b>${esc(when)}</b> ${esc(text)}</div>`;
-      }).join('') + '</div>' : '';
-
-  const more = document.getElementById('oct-more');
-  more.hidden = history.length <= OCT_SHOWN;
-  const says = _octAll ? 'Show the latest eight' : 'Show all ' + history.length;
-  if (more.textContent !== says) more.textContent = says;
-  more.setAttribute('aria-expanded', String(_octAll));
-
-  const table = document.getElementById('oct-history');
-  table.innerHTML = history.length
-    ? EnergyWords.table(['When', 'Session', 'Result', 'Usually', 'This time', 'Counted', 'Paid'],
-        (_octAll ? history : history.slice(0, OCT_SHOWN)).map(h => [esc(EnergyWords.times(h.when)), esc(h.kind),
-          { html: esc(h.result), attrs: ` class="${h.cls}" title="${esc(h.scored)}"` },
-          esc(h.usual), esc(h.actual), esc(h.counted), esc(h.reward)]), true)
-    : '';
-}
-
-document.getElementById('oct-more').addEventListener('click', () => {
-  _octAll = !_octAll;
-  renderOctopusCard(_octLast);
-  document.getElementById('oct-more').scrollIntoView({ block: 'nearest' });   // folded up, the button is far above
-});
-
-/* ── v2.78.0: cumulative actual-vs-expected solar progress ──
-   Data is married from two feeds the page already runs: today's half-hour
-   slots from /api/history (refreshCharts' 5-min cycle) and the status
-   payload's bias-corrected hourly_forecast + actual_today_kwh (5-s poll).
-   The maths lives in DashCalc.buildSolarProgress (energy-calc.js) so the
-   tests drive it; this function only draws. */
-let _solSlots = null;
-let _solStatus = null;
-let _solProgSig = '';
-
-function renderSolarProgress() {
-  const svg = document.getElementById('sol-prog-svg');
-  if (!svg || !_solStatus) return;
-  const s = _solStatus.solar || {};
-  const clk = _serverClock();
-  const todayStr = clk.todayStr, nowMin = clk.nowMin;
-  const p = DashCalc.buildSolarProgress(_solSlots, _solStatus.hourly_forecast,
-                                        s.actual_today_kwh, nowMin, todayStr);
-  if (p.expected.length < 2 && p.actual.length < 2) return;   // nothing to say yet
-  document.getElementById('sol-prog-head').style.display = svg.style.display = '';
-  const _fa = _solStatus.forecast_accuracy || {};
-  const typical = DashCalc.solarTypicalRange(p.expectedTotal, _fa.days > 0 ? _fa.mape_pct : null);
-  const W = drawnWidth(svg, 600), H = 170, padL = 8, padR = 8, padT = 16, padB = 22;
-  const sig = JSON.stringify([p.actual.length, p.actual[p.actual.length - 1],
-                              p.expectedTotal, p.deltaKwh, typical, W,
-                              document.documentElement.dataset.theme || '']);
-  if (sig === _solProgSig) return;
-  _solProgSig = sig;
-
-  const maxY = Math.max(p.expectedTotal, typical ? typical.high : 0,
-                        p.actual[p.actual.length - 1].kwh, 1) * 1.06;
-  const x = m => padL + (m / 1440) * (W - padL - padR);
-  const y = k => H - padB - (k / maxY) * (H - padT - padB);
-  const line = pts => pts.map(pt => x(pt.m).toFixed(1) + ',' + y(pt.kwh).toFixed(1)).join(' ');
-
-  let out = '';
-  [360, 720, 1080].forEach(m => {
-    out += `<line x1="${x(m).toFixed(1)}" y1="${padT}" x2="${x(m).toFixed(1)}" y2="${H - padB}" stroke="var(--line)" stroke-width="1"/>`
-         + `<text x="${x(m).toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="12" fill="var(--text-2)">${EnergyWords.at(m)}</text>`;
-  });
-  if (p.expected.length > 1) {
-    if (typical) {
-      const upper = p.expected.map(pt => ({ m: pt.m, kwh: pt.kwh * (1 + typical.fraction) }));
-      const lower = p.expected.slice().reverse().map(pt => ({ m: pt.m, kwh: Math.max(0, pt.kwh * (1 - typical.fraction)) }));
-      out += `<polygon points="${line(upper.concat(lower))}" fill="var(--e-solar)" fill-opacity=".14"/>`;
-    }
-    out += `<polyline points="${line(p.expected)}" fill="none" stroke="var(--text-2)" stroke-width="1.6" stroke-dasharray="5,4"/>`;
-    const end = p.expected[p.expected.length - 1];
-    out += `<text x="${Math.min(x(end.m), W - 4).toFixed(1)}" y="${Math.max(y(end.kwh) - 6, 10).toFixed(1)}" text-anchor="end" font-size="12" fill="var(--text-2)">${DashCalc.fcKwh(end.kwh)} kWh expected</text>`;
-  }
-  const rangeNote = document.getElementById('sol-range-note');
-  if (rangeNote) {
-    if (typical) {
-      rangeNote.textContent = `The shaded band is how far out a forecast usually is: ${typical.low.toFixed(1)} to ${typical.high.toFixed(1)} kWh today, going by ${Math.round(typical.fraction * 100)}% either way lately.`;
-      rangeNote.style.display = '';
-    } else rangeNote.style.display = 'none';
-  }
-  if (p.actual.length > 1) {
-    /* With no half-hour record of today there is a total and no shape: the dot
-       alone, not a straight line up from midnight. */
-    if (p.actual.length > 2) out += `<polyline points="${line(p.actual)}" fill="none" stroke="var(--e-solar)" stroke-width="2.6" stroke-linejoin="round"/>`;
-    const tip = p.actual[p.actual.length - 1];
-    out += `<circle cx="${x(tip.m).toFixed(1)}" cy="${y(tip.kwh).toFixed(1)}" r="3.4" fill="var(--e-solar)"/>`;
-  }
-  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-  svg.innerHTML = out;
-
-  const chip = document.getElementById('sol-delta');
-  if (chip) {
-    if (p.deltaKwh == null) {
-      chip.style.display = 'none';
-    } else {
-      const dv = p.deltaKwh;
-      chip.style.display = '';
-      chip.className = 'sol-delta' + (dv > 0.3 ? ' ahead' : (dv < -0.3 ? ' behind' : ''));
-      chip.textContent = Math.abs(dv) <= 0.3 ? 'on forecast'
-        : Math.abs(dv).toFixed(1) + ' kWh ' + (dv > 0 ? 'ahead' : 'behind');
-    }
-  }
-}
-
-function renderSolarCard(d) {
-  const s = d.solar || {}, ts = d.today_summary || {}, fa = d.forecast_accuracy || {};
-  const actual = s.actual_today_kwh, fc = s.today_kwh;
-  setText('sol-actual', actual != null ? actual.toFixed(1) : '—');
-  setText('sol-forecast', DashCalc.fcKwh(fc) || '—');
-  const bar = document.getElementById('sol-bar');
-  if (bar) bar.style.width = (fc ? Math.max(0, Math.min(100, Math.round((actual / fc) * 100))) : 0) + '%';
-  setText('fc-rem', s.remaining_kwh != null ? s.remaining_kwh.toFixed(1) : '—');
-  /* Expected end of day = generated so far + forecast still to come. Both are on
-     the bias-corrected scale, so this is directly comparable to the forecast. */
-  setText('fc-exp', (actual != null && s.remaining_kwh != null)
-    ? (actual + s.remaining_kwh).toFixed(1) : '—');
-  setText('fc-tmrw', DashCalc.fcKwh(s.tomorrow_kwh) || '—');
-  setText('fc-bias', s.bias_factor != null ? s.bias_factor : '—');
-  setText('sol-now', fmtKw(s.power_w));
-  setText('sol-peak', s.peak_w ? fmtKw(s.peak_w) + (s.peak_time ? ' at ' + EnergyWords.clock(s.peak_time) : '') : '—');
-  setText('sol-surplus', s.tomorrow_surplus_kwh != null ? Math.round(s.tomorrow_surplus_kwh) + ' kWh' : '—');
-  setText('sol-surplus-gbp', s.tomorrow_revenue_gbp != null ? s.tomorrow_revenue_gbp.toFixed(2) : '—');
-  setText('sol-yield', (actual != null && s.total_kwp) ? (actual / s.total_kwp).toFixed(2) + ' kWh/kWp' : '—');
-  const _nStr = Array.isArray(s.strings) ? s.strings.length : 0;
-  setText('sol-kwp', s.total_kwp ? s.total_kwp + ' kWp' + (_nStr ? ' in ' + _nStr + (_nStr === 1 ? ' set' : ' sets') : '') : '—');
-  // SEM publishes mape_pct 0.0 with days 0 before any accuracy history exists;
-  // "100%" off that is a number that means nothing (v2.95.3).
-  const haveAcc = !!(fa.days > 0);
-  setText('sol-accuracy', (haveAcc && fa.mape_pct != null) ? Math.max(0, Math.round(100 - fa.mape_pct)) + '%' : '—');
-  setText('sol-bias', haveAcc ? 'over ' + fa.days + (fa.days === 1 ? ' day' : ' days') + ', made ' + (fa.mean_factor != null ? fa.mean_factor.toFixed(2) : '1.00') + ' times the forecast' : 'no history yet');
-  setText('sol-lifetime', s.lifetime_kwh != null ? Math.round(s.lifetime_kwh).toLocaleString('en-GB') + ' kWh' : '—');
-
-  /* v2.78.0: per-string strip (SigenEnergyManager v5.67.0+). Bars scale to
-     each string's own kWp when the label carries one — a 2.85 kW string
-     pulling its weight reads full beside a 4.275 kW one — else to the
-     strongest string right now. Hidden entirely when the feed has none. */
-  const strip = document.getElementById('sol-strings');
-  if (strip) {
-    const list = Array.isArray(s.strings) ? s.strings : [];
-    if (!list.length) {
-      strip.style.display = 'none';
-    } else {
-      const maxW = Math.max(...list.map(x => x.w || 0), 1);
-      // v2.79.0: today's kWh per string, summed from the same endpoint that
-      // feeds the hourly chart. Absent (no history yet) = simply not shown.
-      const todayK = [0, 0, 0, 0];
-      let haveK = false;
-      if (_solStringHours && Array.isArray(_solStringHours.hours)
-          && _solStringHours.date === _serverClock().todayStr) {   // yesterday's kWh is not "today"
-        _solStringHours.hours.forEach(hh => {
-          if (Array.isArray(hh)) { haveK = true; hh.forEach((v, i) => { todayK[i] += v || 0; }); }
-        });
-      }
-      strip.innerHTML = list.map(x => {
-        const w = x.w || 0;
-        const pct = x.kwp ? Math.max(0, Math.min(100, Math.round(w / (x.kwp * 1000) * 100)))
-                          : Math.round(w / maxW * 100);
-        let sub = x.kwp ? pct + '% of ' + x.kwp + ' kWp'
-                        : (x.v != null ? x.v.toFixed(0) + ' V' : '—');
-        if (haveK && todayK[x.n - 1] > 0.005) {
-          sub += ' · ' + todayK[x.n - 1].toFixed(1) + ' kWh today';
+    </main>
+
+    <script src="dashboards-auth.js"></script>
+    <script src="dashboards-gate.js"></script>
+    <script src="dashboard.js"></script>
+    <script src="dashboards-ui.js"></script>
+    <script src="dashboards-charts.js"></script>
+    <script src="dashboards-action.js"></script>
+    <script src="dashboards-controls.js"></script>
+    <script src="energy-calc.js"></script>
+    <script src="energy-words.js"></script>
+    <script src="plan-view.js"></script>
+    <script src="home-view.js"></script>
+    <script src="charger-card.js"></script>
+    <script src="energy-view.js"></script>
+    <script src="energy-feed.js"></script>
+    <script src="power-picture.js"></script>
+    <script>
+    // The page asks and draws. Every sum and every sentence is EnergyView's
+    // (energy-view.js), which the other pages of Energy share, the charts are
+    // DashChart's, the car's card ChargerCard's.
+    "use strict";
+    const LIVE_MS = 5000, DEVICES_MS = 5000, HEATING_MS = 60000, SLOW_MS = 5 * 60000, FILES_MS = 10 * 60000;
+    const OLD_MS = 30000;                       // dots that run say "now": no older than this
+    const BACK_MS = 4000, WAIT_MS = 1500, DOORS_MS = 6000;       // a page shown again has this long to ask before a reading is called old; the first sentence waits this long for the plan, and the doors for the list of devices
+    const COLUMNS = ["home_kwh", "pv_kwh", "import_kwh", "export_kwh", "charge_kwh", "discharge_kwh", "soc_start", "soc_end"];
+    const CFG = window.INDIGO_CONFIG || {}, GUEST = !!CFG.guestToken;
+    const el = id => document.getElementById(id), esc = s => DashUI.esc(s), NEXT = DashIcons.svg("next", 16);
+    // What has been read, as energy-view.js wants it (its head says what each is).
+    const src = { status: null, statusAtMs: 0, statusErr: null, plan: null, planErr: null, slots: null, slotsErr: null, slotHours: 96, stringHours: null,
+                  devices: null, device: null, readAtMs: 0, forecast: null, roomsJson: null, laundry: null, guest: GUEST };
+    let feed = null, auth = null, indigo = null, _liveness = null, _begun = Date.now(), _shownAt = _begun, _silent = false, _marked = 0;
+    const _rest = [];
+    let _sought = GUEST && location.hash === "#ev-card";
+    const _open = {};                           // which folds of Coming up are open
+
+    function start() {
+        indigo = new IndigoAPI();
+        auth = DashUI.authStrikes();
+        _liveness = DashUI.liveness({ staleAfterMs: OLD_MS });
+        indigo.onAuthFailure(auth.fail);
+        draw();
+        indigo.observeAll(devices, DEVICES_MS, () => {}, () => { auth.ok(); src.readAtMs = Date.now(); });
+        if (!GUEST) {
+            feed = EnergyFeed.open();
+            DashUI.poll(askStatus, LIVE_MS);
+            _rest.push(DashUI.poll(() => ask("plan", feed.get("plan")), SLOW_MS),
+                       DashUI.poll(() => ask("slots", feed.history(src.slotHours, COLUMNS)), SLOW_MS));
+            DashUI.poll(askSun, SLOW_MS);
+            DashUI.poll(askFiles, FILES_MS);
+            if (CFG.heatingControls === true) DashUI.poll(askHeating, HEATING_MS);
+            if ((CFG.scripts || {}).laundry) DashUI.poll(askLaundry, FILES_MS);
         }
-        return '<div class="pvs-row"><span class="pvs-name">' + esc(x.label || ('PV' + x.n)) + '</span>'
-          + '<span class="track"><i style="width:' + pct + '%"></i></span>'
-          + '<span class="pvs-w">' + fmtKw(w) + '</span>'
-          + '<span class="pvs-sub">' + esc(sub) + '</span></div>';
-      }).join('') + (haveK ? '<div class="pvs-fingerprint">Yield today: '
-        + list.map(x => {
-          const k = todayK[x.n - 1];
-          return esc(x.label || ('PV' + x.n)) + ' ' + (x.kwp && k > 0.005
-            ? (k / x.kwp).toFixed(2) + ' kWh/kWp' : '—');
-        }).join(' · ') + '. The roofs face different ways and catch different shade, so a low one is not a fault.</div>' : '');
-      strip.style.display = '';
+        // A reading grows old by the clock, and a question that hangs says nothing.
+        setTimeout(draw, WAIT_MS);
+        setInterval(draw, LIVE_MS);
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) { _shownAt = Date.now(); setTimeout(draw, BACK_MS + 50); } });
     }
-  }
-}
 
-/* The SERVER's day and minutes-of-day (v2.95.3), not the viewer's clock — from
-   Perth at 17:00 the browser had most of the day's forecast already due while
-   London was at 09:00, and every solar verdict was wrong. The status payload
-   carries the server's local time; the string-hours payload its date. */
-/* SigenEnergyManager says when it could only count part of today (a counter
-   it had to start after midnight). The totals were shown as the whole day's
-   with nothing to say so (3.73.13). Pure: the words for the two headings. */
-function partialDayWords(partial) {
-  return partial
-    ? { flow: 'part of today only: the count started after midnight', saved: 'part of today only' }
-    : { flow: 'since midnight', saved: 'solar, battery and the cheap rate' };
-}
-function notePartialDay(partial) {
-  const w = partialDayWords(partial);
-  [['flow-sub', w.flow], ['saved-sub', w.saved]].forEach(function (p) {
-    const el = document.getElementById(p[0]);
-    if (!el) return;
-    if (el.textContent !== p[1]) el.textContent = p[1];
-    el.style.color = partial ? 'var(--warn)' : '';
-  });
-}
-
-function _serverClock() {
-  const now = new Date();
-  let todayStr = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0')
-               + '-' + String(now.getDate()).padStart(2, '0');
-  let nowMin = now.getHours() * 60 + now.getMinutes();
-  // Today's date comes from the house's own clock (3.73.13), never from the
-  // string-hours payload: that payload is the thing the date is used to
-  // judge, so "is this today's?" compared its date with itself and could not
-  // fail. A page left open over midnight went on calling yesterday's kWh
-  // today's, all day if the refresh kept failing.
-  const house = (window.DashUI && DashUI.serverNow) ? DashUI.serverNow() : null;
-  if (house && house.known) { todayStr = house.ymd; nowMin = house.min; }
-  else if (Array.isArray(_solSlots) && _solSlots.length) {
-    const t = String(_solSlots[_solSlots.length - 1].t || '');
-    if (/^\d{4}-\d{2}-\d{2}/.test(t)) todayStr = t.slice(0, 10);
-  }
-  const m = /^(\d{2}):(\d{2})/.exec(String((_solStatus || {}).timestamp || ''));
-  if (m) nowMin = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
-  return { todayStr, nowMin };
-}
-
-/* The band that starts next after the one marked current, from the plugin's
-   tiers ([{label, p, windows:[{start, end, current}]}]). Null if none is current. */
-function nextBand(tiers) {
-  let endAt = null;
-  tiers.forEach(function (t) { (t.windows || []).forEach(function (w) { if (w.current) endAt = w.end; }); });
-  if (endAt == null) return null;
-  let found = null;
-  tiers.forEach(function (t) { (t.windows || []).forEach(function (w) {
-    if (!w.current && w.start === endAt) found = { start: w.start, p: t.p, label: t.label };
-  }); });
-  return found;
-}
-
-function renderDecisionTrace(d) {
-  const el = document.getElementById('decision-trace');
-  if (!el) return;
-  // The real payload shape (v2.95.3): solar.power_w, home.load_w,
-  // battery.power_w (+ charging), grid.power_w (+ import). The old
-  // `live.home_w` keys never existed, so the trace only ever said "Solar".
-  const solar = num((d.solar || {}).power_w);
-  const home = num((d.home || {}).load_w);
-  const battery = num((d.battery || {}).power_w);
-  const grid = num((d.grid || {}).power_w);
-  const parts = [];
-  if (solar != null) parts.push('Solar ' + fmtKw(solar));
-  if (home != null) parts.push('home ' + fmtKw(home));
-  if (battery != null) parts.push('battery ' + (battery >= 0 ? 'charging ' : 'discharging ') + fmtKw(Math.abs(battery)));
-  if (grid != null) parts.push(grid >= 0 ? 'grid import ' + fmtKw(grid) : 'grid export ' + fmtKw(Math.abs(grid)));
-  const action = d.decision && d.decision.action;
-  const fxFlow = DashUI.fluxDoing ? DashUI.fluxDoing(d) : null;
-  const prefix = fxFlow ? fxFlow.label + ': ' : action ? (ACTION_LABELS[action] || action) + ': ' : 'Live flow: ';
-  el.textContent = parts.length ? prefix + parts.join(' · ') + '.' : 'Live flow is not available yet.';
-}
-
-/* CO₂ factor: UK grid average 0.207 kg CO₂e/kWh (DEFRA 2024 electricity factor). */
-const CO2_KG_PER_KWH = 0.207;
-const COAL_KG_PER_KWH = 0.4;       // standard-coal equivalent per kWh (industry convention)
-const TREE_KG_PER_YEAR = 21;       // one mature tree absorbs ~21 kg CO₂/yr
-const EV_MILES_PER_KWH = 3.5;
-function renderEnvironment(d) {
-  const life = d.solar ? d.solar.lifetime_kwh : null;
-  if (life == null) return;
-  const co2kg = life * CO2_KG_PER_KWH;
-  setText('env-co2', co2kg >= 1000 ? (co2kg / 1000).toFixed(2) + ' t' : Math.round(co2kg) + ' kg');
-  setText('env-kwh', life >= 1000 ? (life / 1000).toFixed(2) + ' MWh' : Math.round(life) + ' kWh');
-  setText('env-trees', Math.round(co2kg / TREE_KG_PER_YEAR).toLocaleString('en-GB'));
-  const coalkg = life * COAL_KG_PER_KWH;
-  setText('env-coal', coalkg >= 1000 ? (coalkg / 1000).toFixed(2) + ' t' : Math.round(coalkg) + ' kg');
-  setText('env-miles', Math.round(life * EV_MILES_PER_KWH).toLocaleString('en-GB') + ' mi');
-}
-
-/* ── economics renderers ── */
-function renderEconomics(prefix, econ) {
-  if (!econ) return;
-  const benefitEl = document.getElementById(prefix + 'benefit');
-  if (econ.solar_benefit_gbp === null) {
-    benefitEl.textContent = '—';
-  } else {
-    const v = econ.solar_benefit_gbp;
-    tweenNumber(benefitEl, Math.abs(v), { decimals: 2, prefix: v < 0 ? '−£' : '£', duration: 700 });
-  }
-  const battEl = document.getElementById(prefix + 'batt');
-  if (battEl) {
-    const words = DashCalc.batteryPart(econ).words;
-    battEl.hidden = !words;
-    battEl.textContent = words;
-  }
-  setText(prefix + 'import', fmtGbp(econ.import_cost_gbp));
-  setText(prefix + 'export', fmtGbp(econ.export_revenue_gbp));
-  setText(prefix + 'net', fmtGbp(econ.net_today_gbp));
-  setText(prefix + 'nosolar', fmtGbp(econ.no_solar_cost_gbp));
-  // The day's averages, as on Cost: the price now is on the Tariff card (F-074).
-  const averages = DashCalc.dayAverages(econ);
-  setText(prefix + 'rates', (averages ? averages + '. ' : '') + 'The standing charge and gas are on the Cost page.');
-}
-
-/* The whole-house bill cards, the month tiles and the 30-day chart moved to
-   cost.html in v2.46.0. They were a near-exact duplicate of that page, and the
-   two showed different figures under the same word "Net" — energy-only here,
-   after the full bill there. */
-
-/* Period totals and the calendar-month table moved to cost.html in v2.46.0.
-   They are money, the Cost page owns money, and keeping a second copy here
-   meant two tables with different columns claiming to show the same thing. */
-
-/* ════════ charts ════════ */
-let energyChart = null, dailyChart = null;
-let currentRange = 24;
-/* Read from the tokens so the charts follow light/dark with everything else —
-   these were hardcoded hex, so the charts kept their light-mode colours while
-   the page around them switched. Re-read on each draw rather than cached,
-   because the OS theme can change while the page is open. */
-function chartColours() {
-  return {
-    soc:   cssVar('--bat'),
-    pv:    cssVar('--solar'),
-    imp:   cssVar('--grid-imp'),
-    exp:   cssVar('--grid-exp'),
-    home:  cssVar('--home-load'),
-    bat:   cssVar('--bat'),
-    /* Battery charge is a sink; tint it so it reads apart from discharge. */
-    batIn: cssVar('--bat-in'),
-  };
-}
-
-const CHART_BASE = {
-  responsive: true, maintainAspectRatio: false,
-  animation: DashUI.chartAnimation(),
-  interaction: { mode: 'index', intersect: false },
-  scales: {
-    x: { ticks: { color: cssVar('--text-2'), maxRotation: 0, autoSkipPadding: 20 }, grid: { color: cssVar('--line') } },
-    y: { ticks: { color: cssVar('--text-2') }, grid: { color: cssVar('--line') } },
-  },
-  plugins: {
-    legend: { labels: { color: cssVar('--text-2'), font: { size: 12 }, usePointStyle: true, pointStyle: 'rectRounded', boxWidth: 10, padding: 16 } },
-    tooltip: { backgroundColor: cssVar('--text'), borderColor: cssVar('--line'),
-               borderWidth: 1, titleColor: cssVar('--page'), bodyColor: cssVar('--page'), padding: 12, cornerRadius: 9 },
-  },
-};
-function fmtT(iso) {
-  const d = new Date(iso.replace(' ', 'T'));
-  if (isNaN(d)) return iso.slice(11, 16);
-  const today = DashUI.houseDate(Date.now());
-  const at = EnergyWords.at(d.getHours() * 60 + d.getMinutes());
-  return d.toDateString() === today.toDateString() ? at : d.toLocaleDateString('en-GB', { weekday: 'short' }) + ' ' + at;
-}
-
-/* A chart whose records did not come says so in its own place: it used to
-   stand empty until the next time of asking. One already drawn stays. */
-function chartWords(id, words) {
-  const p = document.getElementById(id + '-words');
-  p.textContent = words;
-  p.hidden = !words;
-  document.getElementById(id).parentNode.hidden = !!words;
-}
-
-async function refreshCharts() {
-  if (document.hidden) return;
-  let d;
-  try {
-    const r = await sigenFetch('history', { hours: currentRange });
-    if (!r.ok) throw r.error;
-    d = await r.json();
-  } catch (e) {
-    if (!energyChart) chartWords('chart-energy', 'The half-hour records have not come: ' + EnergyWords.why(e) + '. This page asks again in half a minute.');
-    return false;
-  }
-  try {
-    chartWords('chart-energy', '');
-    const slots = d.slots || [];
-    _solSlots = slots;
-    redrawSankey();
-    renderSolarProgress();
-    renderSolarHours();
-    renderSocSparkline(slots);
-    const seen = DashCalc.withGaps(slots, t => DashUI.serverTime(t));
-    const labels = seen.slots.map(s => s.missing ? '' : fmtT(s.t));
-    const socEnd = slots.map(s => s.soc_end);
-    // average kW per half-hour slot = kWh × 2
-    const pvKw = slots.map(s => (s.pv_kwh || 0) * 2);
-
-    /* Skip the update when nothing changed: the 5-min poll mostly re-sees
-       identical slots. When something did, chartRender eases the bars. */
-    const _sig = JSON.stringify([BATTERY_KWH, labels[0], labels[labels.length - 1], socEnd[socEnd.length - 1],
-                                 pvKw.length, currentRange, document.documentElement.dataset.theme || ""]);
-    if (window._energySig === _sig && energyChart) return;
-    window._energySig = _sig;
-    const C = chartColours();
-
-    /* Half-hourly supply against sinks.
-       This used to stack Solar and Export upwards and Home and Import
-       downwards, which double-counted both sides: export is a SUBSET of solar
-       (and of battery discharge), and import is a subset of what feeds the
-       house. On a live day — 34.4 kWh generated, 12.5 exported — the positive
-       stack read nearly 47 kWh.
-
-       Sources go up, sinks go down, and the two cancel to roughly zero per
-       slot, less the battery's losses. Battery flow is each slot's own charge
-       and discharge, or its change of level from an older plugin. */
-    const bal = DashCalc.buildBalanceSeries(seen.slots, BATTERY_KWH);
-    const gaps = document.getElementById('chart-energy-gaps');
-    gaps.textContent = EnergyWords.gapWords(seen.gaps, DashUI.serverNow().ymd);
-    gaps.hidden = !seen.gaps.length;
-    // A record's time is its end, so the bar under the mouse says both ends of it.
-    const whole = s => s.start ? fmtT(s.start) + ' to ' + EnergyWords.clock(String(s.t).slice(11, 16)) : 'The half hour to ' + fmtT(s.t);
-    energyChart = DashUI.chartRender(document.getElementById('chart-energy'), {
-      type: 'bar',
-      data: { labels, datasets: [
-        { label: 'Solar',            data: bal.solar,      backgroundColor: C.pv,   stack: 'in' },
-        { label: 'Battery out',      data: bal.batteryOut, backgroundColor: C.bat,  stack: 'in' },
-        { label: 'Grid import',      data: bal.gridIn,     backgroundColor: C.imp,  stack: 'in' },
-        { label: 'Home use',         data: bal.home,       backgroundColor: C.home, stack: 'out' },
-        { label: 'Battery in',       data: bal.batteryIn,  backgroundColor: C.batIn, stack: 'out' },
-        { label: 'Grid export',      data: bal.gridOut,    backgroundColor: C.exp,  stack: 'out' },
-      ] },
-      options: { ...CHART_BASE,
-        plugins: { ...CHART_BASE.plugins,
-          tooltip: { ...CHART_BASE.plugins.tooltip,
-            filter: c => c.parsed.y != null,        // an empty place has nothing to say
-            callbacks: { title: (items) => items.length ? whole(seen.slots[items[0].dataIndex]) : '',
-              label: (c) => c.dataset.label + ': '
-              + Math.abs(c.parsed.y).toFixed(2) + ' kWh' } } },
-        scales: { ...CHART_BASE.scales,
-          x: { ...CHART_BASE.scales.x, stacked: true },
-          y: { ...CHART_BASE.scales.y, stacked: true,
-               ticks: { ...CHART_BASE.scales.y.ticks, callback: v => Math.abs(v) } },
-        } }
-    });
-  } catch (e) { /* charts reappear next refresh */ }
-}
-
-async function refreshDailyChart() {
-  if (document.hidden) return;
-  let d;
-  try {
-    const r = await sigenFetch('daily', { days: 30 });
-    if (!r.ok) throw r.error;
-    d = await r.json();
-  } catch (e) {
-    if (!dailyChart) chartWords('chart-daily', 'The daily totals have not come: ' + EnergyWords.why(e) + '. This page asks again in half a minute.');
-    return false;
-  }
-  try {
-    chartWords('chart-daily', '');
-    const records = d.records || [];
-    const labels = records.map(r2 => EnergyWords.day(r2.date));
-    const C = chartColours();
-    dailyChart = DashUI.chartRender(document.getElementById('chart-daily'), {
-      type: 'bar',
-      data: { labels, datasets: [
-        { label: 'Solar', data: records.map(r2 => r2.pv_kwh), backgroundColor: C.pv },
-        { label: 'Export', data: records.map(r2 => r2.grid_export_kwh), backgroundColor: C.exp },
-        { label: 'Import', data: records.map(r2 => r2.grid_import_kwh), backgroundColor: C.imp },
-        { label: 'Home', data: records.map(r2 => r2.home_kwh), backgroundColor: C.home },
-      ] },
-      options: { ...CHART_BASE,
-        scales: { ...CHART_BASE.scales,
-          y: { ...CHART_BASE.scales.y, title: { display: true, text: 'kWh per day', color: cssVar('--text-2') } },
-        } }
-    });
-  } catch (e) { /* silent */ }
-}
-
-/* ── through the day (v3.51.0) ──
-   SigenEnergyManager 5.122.0 publishes each kind of day's half-hourly use at
-   /api/day-patterns. The arithmetic and the wording live in energy-calc.js
-   (DashCalc.dayPattern / dayPatternCaption), where they are tested; this only
-   draws. The patterns change once a day, so the page asks every 30 minutes.
-   Colours: the bars are the house-use token the rest of the page uses for the
-   home; the everyday line is --text-secondary, deliberately neutral because it
-   is a reference, not a second series. It passes 3:1 against the card in both
-   themes; its colour-blind separation from the bars is in the 6-8 band, which
-   is carried by the second cues — bars against a dashed line, the legend and
-   the table view (validated 27-09-2026). */
-let patternsChart = null, _patPayload = null, _patKey = null;
-function _patHourLabel(h) { return DashCalc.hourWords(h); }
-function renderPatterns() {
-  const d = _patPayload;
-  const card = document.getElementById('patterns-card');
-  if (!d || !d.available || !(d.groups || []).length) { card.style.display = 'none'; return; }
-  card.style.display = '';
-  const groups = d.groups;
-  if (!_patKey || !groups.some(g => g.key === _patKey)) {
-    const today = groups.find(g => (g.weekdays || []).includes(d.today_weekday));
-    _patKey = (today || groups[0]).key;
-  }
-  const tabs = document.getElementById('pat-tabs');
-  tabs.innerHTML = groups.map(g =>
-    `<button type="button" data-key="${esc(g.key)}" aria-pressed="${g.key === _patKey}">${esc(g.label)}</button>`).join('');
-  tabs.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
-    _patKey = btn.dataset.key; renderPatterns();
-    const now = tabs.querySelector('[aria-pressed="true"]');   // the buttons are new: a keyboard keeps its place
-    if (now) now.focus({ preventScroll: true });
-  }));
-  const g = groups.find(x => x.key === _patKey);
-  const p = DashCalc.dayPattern(g);
-  if (!p) { card.style.display = 'none'; return; }
-  setText('pat-caption', DashCalc.dayPatternCaption(g, d));
-  const labels = p.hours.map((_, h) => _patHourLabel(h));
-  const C = chartColours();
-  const ref = cssVar('--text-2');
-  patternsChart = DashUI.chartRender(document.getElementById('chart-patterns'), {
-    type: 'bar',
-    data: { labels, datasets: [
-      { type: 'bar', label: g.label + (g.own_pattern ? ', planned' : ', everyday pattern'),
-        data: p.hours, backgroundColor: C.home, borderRadius: 4, borderSkipped: 'start', order: 2, pointStyle: 'rectRounded' },
-      { type: 'line', label: 'Everyday pattern', data: p.everyday, borderColor: ref,
-        backgroundColor: ref, borderWidth: 2, borderDash: [6, 4], pointRadius: 0, pointStyle: 'line',
-        pointHoverRadius: 4, tension: 0, order: 1, hidden: !g.own_pattern },   // straight: a curve would invent values between the hours
-    ] },
-    options: { ...CHART_BASE,
-      plugins: { ...CHART_BASE.plugins,
-        legend: { ...CHART_BASE.plugins.legend, display: !!g.own_pattern,
-                  labels: { ...CHART_BASE.plugins.legend.labels, pointStyle: undefined,   // each its own mark
-                            sort: (a, b) => a.datasetIndex - b.datasetIndex } },
-        tooltip: { ...CHART_BASE.plugins.tooltip, callbacks: {
-          title: items => items.length ? _patHourLabel(items[0].dataIndex) + ' to ' +
-                                         _patHourLabel(items[0].dataIndex + 1) : '',
-          label: item => ' ' + item.dataset.label + ': ' + DashCalc.fmtKwh(item.parsed.y, 2),
-        } } },
-      scales: { ...CHART_BASE.scales,
-        y: { ...CHART_BASE.scales.y, beginAtZero: true,
-             title: { display: true, text: 'kWh in the hour', color: cssVar('--text-2') } },
-      } }
-  });
-  let rows = '<tr><th scope="col">Hour</th><th scope="col">' + esc(g.label) + '</th>' +
-             (g.own_pattern ? '<th scope="col">Everyday pattern</th>' : '') + '</tr>';
-  p.hours.forEach((v, h) => {
-    rows += `<tr><td>${_patHourLabel(h)} to ${_patHourLabel(h + 1)}</td><td>${DashCalc.fmtKwh(v, 2)}</td>` +
-            (g.own_pattern ? `<td>${DashCalc.fmtKwh(p.everyday[h], 2)}</td>` : '') + '</tr>';
-  });
-  document.getElementById('pat-table').innerHTML = rows;
-}
-async function refreshPatterns() {
-  if (document.hidden) return;
-  try {
-    const r = await sigenFetch('day-patterns');
-    if (!r.ok) return r.status === 404;      // an older SigenEnergyManager has no such path: not asked again in half a minute
-    _patPayload = await r.json();
-    renderPatterns();
-  } catch (e) { return false; }
-}
-
-/* ── week-on-week compare (v2.43.0) ──
-   Last 7 recorded days vs the 7 before, plus the same week last year
-   (364-day offset keeps weekdays aligned). Computed page-side from the
-   daily endpoint; the year column stays "—" until the history is deep
-   enough (Sigen recording started 26-Mar-2026). */
-/* Week-on-week arithmetic comes from the shared, TESTED energy-calc.js —
-   this page carried private copies of isoOffset/winSum until v2.72.0, which
-   is exactly the drift the shared module exists to prevent. Only the chip
-   RENDERING lives here; the percentage itself is DashCalc.pctDelta. */
-const _winSum = (byDate, anchorMs, startBack, field) =>
-  DashCalc.winSum(byDate, anchorMs, startBack, field);
-function _deltaChip(cur, prev, higherIsGood) {
-  const pct = DashCalc.pctDelta(cur, prev);
-  if (pct == null) return '';
-  if (Math.abs(pct) < 0.5) return '<span class="wow-delta">the same</span>';
-  const up = pct > 0;
-  const good = (up === higherIsGood);
-  return `<span class="wow-delta ${good ? 'good' : 'bad'}">${Math.abs(pct).toFixed(0)}% ${up ? 'more' : 'less'}</span>`;
-}
-async function refreshWeekCompare() {
-  if (document.hidden) return;
-  try {
-    const r = await sigenFetch('daily', { days: 400 });
-    if (!r.ok) return false;
-    const records = (await r.json()).records || [];
-    if (records.length < 14) return;          // not enough for even week-on-week
-    const byDate = new Map(records.map(x => [x.date, x]));
-    const anchorMs = Date.parse(records[records.length - 1].date) + 43200000; // noon, DST-safe
-    const METRICS = [
-      { label: 'Solar',            field: 'pv_kwh',          unit: ' kWh', good: true  },
-      { label: 'Home use',         field: 'home_kwh',        unit: ' kWh', good: null  },
-      { label: 'Grid import',      field: 'grid_import_kwh', unit: ' kWh', good: false },
-      { label: 'Grid export',      field: 'grid_export_kwh', unit: ' kWh', good: true  },
-    ];
-    const yearProbe = _winSum(byDate, anchorMs, 364, 'pv_kwh');
-    const haveYear = yearProbe.found >= 5;
-    const days = w => (w.found && w.found < 7) ? ` (${w.found} recorded)` : '';
-    const curProbe = _winSum(byDate, anchorMs, 0, 'pv_kwh'), prevProbe = _winSum(byDate, anchorMs, 7, 'pv_kwh');
-    const heads = ['Measure', `Last 7 days${days(curProbe)}`, `The 7 before${days(prevProbe)}`, 'A year ago'];
-    const rows = [];
-    const fmt = v => v == null ? '&#8212;' : v.toFixed(1);
-    for (const m of METRICS) {
-      const cur  = _winSum(byDate, anchorMs, 0, m.field);
-      const prev = _winSum(byDate, anchorMs, 7, m.field);
-      const yr   = haveYear ? _winSum(byDate, anchorMs, 364, m.field) : null;
-      // No delta between windows of different length: a short window reads as a drop.
-      const chip = (m.good === null || cur.found !== prev.found) ? '' : _deltaChip(cur.sum, prev.found ? prev.sum : null, m.good);
-      rows.push([m.label, `<strong>${fmt(cur.found ? cur.sum : null)}${m.unit}</strong> ${chip}`,
-                 fmt(prev.found ? prev.sum : null) + m.unit, yr ? fmt(yr.sum) + m.unit : '&#8212;']);
+    // ── asking ──────────────────────────────────────────────────────────
+    async function askStatus() {
+        try {
+            const r = await feed.live({ pendingMs: 15000 });
+            auth.ok();
+            src.status = r.data;
+            src.statusAtMs = r.at;
+            if (src.statusErr) _rest.forEach(p => p.run());     // what failed with it is asked for again at once
+            src.statusErr = null;
+        } catch (e) {
+            if (e.auth) auth.fail(e);
+            src.statusErr = e;
+        }
+        draw();
     }
-    // Self-sufficiency % — share of home use NOT imported.
-    const ss = w => (w && w.found && w.used > 0) ? Math.max(0, (1 - w.bought / w.used) * 100) : null;
-    const [cur, prev, yr] = [0, 7, 364].map(back => back < 364 || haveYear ? DashCalc.winShare(byDate, anchorMs, back) : null);
-    const ssCur = ss(cur), ssPrev = ss(prev);
-    // More bought than used is a battery filled from the grid: a nought says nothing of the sun, nor does a change from one.
-    const filled = w => !!w && w.found > 0 && w.bought - w.used >= 0.1;
-    const ssFmt = w => ss(w) == null ? '&#8212;' : filled(w) ? 'None: the grid also charged the battery' : ss(w).toFixed(1) + '%';
-    rows.push(['Self-sufficiency', filled(cur) ? ssFmt(cur) : `<strong>${ssFmt(cur)}</strong> ${filled(prev) ? '' : _deltaChip(ssCur, ssPrev, true)}`,
-               ssFmt(prev), ssFmt(yr)]);
-    document.getElementById('wow-table').innerHTML = EnergyWords.table(heads, rows, true);
-    const note = document.getElementById('wow-note');
-    if (!haveYear) {
-      const first = records[0].date;
-      note.textContent = 'Last year\u2019s column fills once there is a full year of records. They began on '
-        + new Date(first + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + '.';
-    } else {
-      note.textContent = 'The same week last year is 364 days back, so the weekdays line up.';
+    // The sun by the hour as Solar shows it: the half hours come up to 33 minutes late, and stand in where this is not kept.
+    async function askSun() {
+        let r = null;
+        try { r = await DashUI.message("solarStringHours", {}, { pendingMs: 15000 }); } catch (e) { return false; }
+        if (r && r.ok) { src.stringHours = r; draw(); }
+        return true;
     }
-    document.getElementById('wow-card').style.display = '';
-  } catch (e) { return false; }      // optional card: never breaks the page
-}
-
-document.querySelectorAll('#pm-tabs button').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('#pm-tabs button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-    currentRange = parseInt(btn.dataset.range, 10);
-    refreshCharts();
-  });
-});
-
-/* ── export sync ── */
-async function refreshExportSync() {
-  if (document.hidden) return;
-  const table = document.getElementById('exp-sync-table');
-  if (!table) return;
-  const say = (words, rows) => { setText('exp-sync-meta', words); table.innerHTML = rows || ''; };
-  try {
-    const r = await sigenFetch('export-sync');
-    if (!r.ok) { say('The two could not be compared: ' + EnergyWords.why(r.error) + '.'); return r.status === 404; }
-    const d = await r.json();
-    if (!d.available) { say(d.reason || 'Switched off'); return; }
-    const signed = (v, dp) => EnergyWords.signed(v, dp);
-    const f2 = v => (v != null) ? v.toFixed(2) + ' kWh' : '—';
-    const verdict = {
-      ok: '<span style="color:var(--good)">' + I('check') + ' the same</span>',
-      drift: '<span style="color:var(--bad)">' + I('warn') + ' apart</span>',
-      unsettled: 'not settled yet',
-      fetch_error: '<span style="color:var(--warn)">could not be read</span>',
-      no_sigen_record: 'no record here'
-    };
-    const rows = (d.rows || []).map(row => [
-      esc(EnergyWords.day(row.date)), f2(row.sigen_kwh), f2(row.octopus_kwh), EnergyWords.signed(row.diff_kwh, 2, 'kWh'),
-      row.diff_pct != null ? signed(row.diff_pct, 1) + '%' : '—', String(row.slots || 0),
-      verdict[row.status] || esc(row.status)]);
-    const su = d.summary || {};
-    const parts = [];
-    if (su.days_compared) parts.push(su.days_compared + (su.days_compared === 1 ? ' day' : ' days') + ' compared');
-    if (su.days_unsettled) parts.push(su.days_unsettled + ' not settled yet');
-    if (su.avg_diff_pct != null) parts.push(signed(su.avg_diff_pct, 2) + '% on average');
-    if (su.worst) parts.push('furthest apart on ' + EnergyWords.day(su.worst.date) + ' at ' + signed(su.worst.diff_pct, 1) + '%');
-    say(rows.length ? (parts.length ? parts.join(', ') : 'Nothing to compare yet') : 'No settled days yet',
-        rows.length ? EnergyWords.table(['Day', 'Sigenergy', 'Octopus', 'Difference', 'Per cent', 'Half hours', 'Result'], rows, true) : '');
-  } catch (e) {
-    say('The two could not be compared: ' + EnergyWords.why(e) + '.');
-    return false;
-  }
-}
-
-/* ════════ device poll: pack telemetry + fleet (v2.18.0 pattern) ════════ */
-window.__DEVICES = null;
-function _findInverter() {
-  const ds = window.__DEVICES || [];
-  return ds.find(d => d.states && d.states.pvPowerWatts !== undefined && d.states.batterySoc !== undefined) || null;
-}
-async function refreshDevices() {
-  if (document.hidden) return;
-  try {
-    // Through the shared delta-aware client (dashboard.js), NOT a raw
-    // /v2/api/indigo.devices fetch — the full collection is ~685 KB here and
-    // this poll was re-downloading it every 20 s per open tab. The shared
-    // client's changedSince cache makes the steady-state cost a few hundred
-    // bytes, and the DashGate hook inside it covers plugin restarts too.
-    if (!window._energyIndigo) window._energyIndigo = new IndigoAPI();
-    const data = await window._energyIndigo.getDevices();
-    window.__DEVICES = Array.isArray(data) ? data : (data.devices || []);
-    renderBattHealth();
-    // Its own try: a fault drawing one card must not blank the other.
-    try { renderCharger(); } catch (e) { console.warn('car charger card:', e); }
-    redrawSankey();
-  } catch (_) { /* optional */ }
-}
-function _bhTile(lab, val, sub, cls) {
-  return '<div class="mtile"><div class="mt-lab">' + lab + '</div>'
-    + '<div class="mt-val' + (cls ? ' ' + cls : '') + '">' + val + '</div><div class="mt-sub">' + (sub || '') + '</div></div>';
-}
-function renderBattHealth() {
-  const el = document.getElementById('batt-health'); if (!el) return;
-  const inv = _findInverter();
-  if (!inv) { el.innerHTML = '<div class="muted">No battery was found among Indigo\u2019s devices.</div>'; return; }
-  const st = DashCalc.dailyStates(inv.states);
-  const soh = num(st.batterySoh), t = num(st.batteryTempC), tmax = num(st.batteryMaxTempC), tmin = num(st.batteryMinTempC);
-  const cell = num(st.batteryCellVoltage), chg = num(st.batteryDailyChargeKwh), dis = num(st.batteryDailyDischargeKwh);
-  let h = '';
-  h += _bhTile('State of health', soh == null ? '—' : soh.toFixed(0) + '%', 'of its size when new', (soh != null && soh < 90) ? 'warn' : '');
-  h += _bhTile('Battery temperature', t == null ? '—' : t.toFixed(1) + '°C',
-    (tmin != null && tmax != null) ? tmin.toFixed(0) + ' to ' + tmax.toFixed(0) + '°C inside' : '',
-    (t != null && (t > 45 || t < 2)) ? 'warn' : '');
-  /* v2.81.0 — the packs, as far as the inverter allows. It publishes no
-     per-pack registers, so the plugin infers the shape from the hottest,
-     coldest and average across the four; this tile words the verdict.
-     Absent when the figures can't support one — never a reassuring
-     "healthy" off a reading that could not be taken. */
-  /* _solStatus is this page's copy of the status payload — __SIGEN_DATA is
-     the HUB's global and does not exist here. */
-  const bal = (_solStatus && _solStatus.battery) ? _solStatus.battery.pack_balance : null;
-  const balTxt = DashCalc.packBalanceText(bal);
-  if (balTxt) {
-    const _spread = num(bal.spread_c);
-    h += _bhTile('Pack balance', _spread != null ? _spread.toFixed(1) + '°C' : '—',
-                 balTxt.text, balTxt.tone);
-  }
-  const gq = (_solStatus && _solStatus.grid_quality)
-    ? DashCalc.gridFrequencyState(_solStatus.grid_quality.frequency_hz) : null;
-  if (gq) {
-    h += _bhTile('Grid frequency', gq.text,
-                 (gq.offset === 0 ? 'on 50 Hz' :
-                  (gq.offset > 0 ? '+' : '−') + Math.abs(gq.offset).toFixed(2) + ' Hz from 50'),
-                 gq.tone);
-  }
-  /* v2.82.0 — the inverter's own diagnostics, named from the official
-     protocol. Insulation resistance is deliberately shown WITHOUT a verdict:
-     the manufacturer's fault threshold isn't in the public spec, so the
-     honest use is to watch it trend (the SQL Logger charts it) rather than
-     judge it against a number we'd be making up. The inverter's own alarm
-     covers the pass/fail question. */
-  /* v2.83.0 — the MEASURED grid voltage. Sitting near 253 V is why an
-     inverter curtails export, and the cause is the network, not the house. */
-  const gv = (_solStatus && _solStatus.grid_quality)
-    ? DashCalc.gridVoltageState(_solStatus.grid_quality.voltage_v,
-                                _solStatus.grid_quality.statutory_max_v,
-                                _solStatus.grid_quality.statutory_min_v) : null;
-  if (gv) {
-    h += _bhTile('Grid voltage', gv.volts.toFixed(1) + ' V', gv.note, gv.tone);
-  }
-  const ih = (_solStatus && _solStatus.inverter_health) || null;
-  if (ih) {
-    if (ih.pcs_temp_c != null) {
-      h += _bhTile('Inverter temperature', ih.pcs_temp_c.toFixed(1) + '°C', 'inside',
-                   ih.pcs_temp_c >= 80 ? 'warn' : '');
+    async function ask(what, asked) {
+        try {
+            const r = await asked;
+            src[what] = what === "slots" ? r.data.slots || [] : r.data;
+            src[what + "Err"] = null;
+        } catch (e) { src[what + "Err"] = e; }
+        draw();
+        return !src[what + "Err"];              // false is asked again sooner
     }
-    if (ih.insulation_mohm != null) {
-      h += _bhTile('Panel insulation', ih.insulation_mohm.toFixed(2) + ' MΩ', 'watch for a steady fall');
+    function devices(list) {
+        src.devices = list || [];
+        src.device = src.devices.find(d => String(d.id) === String(CFG.sigenDeviceId)) || null;
+        if (list.readAt) src.readAtMs = Math.max(src.readAtMs, list.readAt);
+        draw();
     }
-    if (ih.alarm) {
-      h += _bhTile('Inverter alarm', ih.alarm === 'clear' ? 'None' : 'Raised',
-                   ih.alarm === 'clear' ? 'no faults' : 'check the app',
-                   ih.alarm === 'clear' ? '' : 'warn');
+    // Coming up is Home's list, so it is made from all that Home makes it from.
+    async function askFiles() {
+        const read = async (file, wanted) => {
+            if (!wanted) return null;
+            try {
+                const r = await fetch(file + "?t=" + Date.now(), { cache: "no-store", signal: DashUI.giveUp(8000) });
+                return r.ok ? await r.json() : null;
+            } catch (e) { return null; }
+        };
+        const [rooms, weather] = await Promise.all([read("rooms.json", true), read("weather.json", DashUI.wantsForecast())]);
+        src.roomsJson = rooms || src.roomsJson;
+        src.forecast = weather || src.forecast;
+        draw();
     }
-  }
-  h += _bhTile('Cell voltage', cell == null ? '—' : cell.toFixed(3) + ' V', 'per cell');
-  h += _bhTile('Charged today', chg == null ? '—' : chg.toFixed(1) + ' kWh', 'into battery');
-  h += _bhTile('Discharged today', dis == null ? '—' : dis.toFixed(1) + ' kWh', 'from battery');
-  el.innerHTML = h;
-}
+    async function askHeating() {
+        let r = null;
+        try { r = await DashUI.message("evoHomeStatus", {}); } catch (e) { /* the timetable alone */ }
+        DashTile.zone.setStatus(r, HEATING_MS);
+        draw();
+    }
+    async function askLaundry() {
+        try { src.laundry = await DashUI.message("laundryPlan"); } catch (e) { return false; }
+        draw();
+    }
 
-/* v3.57.0: what each charger was last asked for ({mode, sentAt}) and any
-   error to show, keyed by device id. They live outside the card because the
-   20 s poll redraws it. */
-const _evPending = {};
-const _evSaid = {};
-const _evBoostPending = {};   // v3.58.0: {action, kwh, sentAt}
-const _evBoostSaid = {};
-let _evWired = false;
-/* The control PIN and guest block every other control goes through (review
-   02-10-2026): the charger buttons called the plugin directly, so putting a
-   charger on the PIN list in Settings did nothing here. True = go ahead. */
-async function _chargerGate(id, said) {
-  try {
-    if (!window._energyIndigo) window._energyIndigo = new IndigoAPI();
-    await window._energyIndigo.gateAny([id]);
-    return true;
-  } catch (e) {
-    const m = e && e.message ? e.message : String(e);
-    said[id] = /cancelled/i.test(m) ? 'Not sent: the control PIN is needed'
-             : /Incorrect PIN/.test(m) ? 'Incorrect PIN, nothing was sent'
-             : /read-only/.test(m) ? 'This device has read-only guest access'
-             : 'Not sent: ' + m;
-    renderCharger();
-    return false;
-  }
-}
-function _wireChargerButtons(body) {
-  if (_evWired) return;
-  _evWired = true;
-  body.addEventListener('click', async (ev) => {
-    const bb = ev.target.closest('button[data-ev-boost]');
-    if (bb && !bb.disabled) {
-      const id = Number(bb.dataset.evDev), what = bb.dataset.evBoost;
-      const kwh = what === 'start' ? Number(bb.dataset.evKwh) : null;
-      if (!await _chargerGate(id, _evBoostSaid)) return;
-      _evBoostPending[id] = { action: what, kwh, sentAt: Date.now() };
-      delete _evBoostSaid[id];
-      renderCharger();
-      try {
-        await DashUI.message('chargerBoost', what === 'start' ? { deviceId: id, action: what, kwh }
-                                                              : { deviceId: id, action: what });
-        setTimeout(refreshDevices, 7000);
-        setTimeout(refreshDevices, 16000);
-      } catch (e) {
-        delete _evBoostPending[id];
-        _evBoostSaid[id] = 'Could not send that: ' + (e && e.message ? e.message : e);
-        renderCharger();
-      }
-      return;
+    // ── drawing ─────────────────────────────────────────────────────────
+    const more = (href, text) => `<a class="d-more d-s" href="${href}">${esc(text)}${NEXT}</a>`;
+    const HEAD = { bad: "d-bad", later: "d-later" };
+    const section = (title, link, inner) => `<header><h2>${esc(title)}</h2>${link}</header><div class="d-card d-pad">${inner}</div>`;
+    const quiet = (...lines) => lines.filter(Boolean).map(t => `<p class="d-s d-dim">${esc(t)}</p>`).join("");
+    // What the sentence of a card is about is its first figure: "0.2 kWh of the 2.5 expected".
+    const bold = say => esc(say).replace(/\d[\d,.]* kWh/, "<b>$&</b>");
+    // Asked for and not answered yet: the card stands there empty, about as high as it will be, and nothing jumps when it fills.
+    const waits = (...what) => what.some(w => !src[w] && !src[w + "Err"]);
+    const empty = (title, link) => `<header><h2>${esc(title)}</h2>${link}</header><div class="d-card d-pad n-wait"><span class="d-skel h-skel-line"></span></div>`;
+    function put(id, html) {
+        el(id).hidden = !html;
+        DashUI.draw(el(id), html || "");
     }
-    const btn = ev.target.closest('button[data-ev-mode]');
-    if (!btn || btn.disabled) return;
-    const id = Number(btn.dataset.evDev), mode = btn.dataset.evMode;
-    if (!await _chargerGate(id, _evSaid)) return;
-    _evPending[id] = { mode, sentAt: Date.now() };
-    delete _evSaid[id];
-    renderCharger();
-    try {
-      await DashUI.message('chargerMode', { deviceId: id, mode });
-      // The Zappi plugin checks the charger about five seconds after a
-      // command; look again then, and once more in case it was slow.
-      setTimeout(refreshDevices, 7000);
-      setTimeout(refreshDevices, 16000);
-    } catch (e) {
-      delete _evPending[id];
-      _evSaid[id] = 'Could not send that: ' + (e && e.message ? e.message : e);
-      renderCharger();
+
+    function draw() {
+        const now = Date.now();
+        // Shown again after an hour away: the new reading is on its way, and nothing is called old before it has had its time.
+        if (document.hidden || (src.status && now - src.statusAtMs > OLD_MS && now - _shownAt < BACK_MS)) return;
+        // While SigenEnergyManager is silent the head says so, and a card with nothing in it but that is left out.
+        _silent = !GUEST && !!src.statusErr && !EnergyView.readings(src, now).st;
+        DashUI.drawing(() => {
+            part("ans-line", head, now);
+            part("power-foot", power, now);
+            if (GUEST) return;
+            part("s-coming", coming, now);
+            part("s-plan", level, now);
+            part("s-money", money, now);
+            part("s-solar", sun, now);
+            part("s-source", source, now);
+            part("s-doors", doors, now);
+        });
+        part("s-charger", charger, now);
     }
-  });
-}
-
-/* ════════ car charger (v3.55.0) ════════
-   DashCalc.chargerView does the deciding; this only draws it. The card and
-   its heading stay hidden unless a Zappi device exists, so a house without
-   the plugin never sees an empty card. */
-function renderCharger() {
-  const card = document.getElementById('ev-card'), label = document.getElementById('ev-label');
-  const body = document.getElementById('ev-body');
-  if (!card || !body) return;
-  const chargers = DashCalc.chargerDevices(window.__DEVICES);
-  const wasHidden = card.style.display === 'none';
-  card.style.display = label.style.display = chargers.length ? '' : 'none';
-  if (!chargers.length) return;
-  // The hub links here as energy.html#ev-card, but the card is hidden until
-  // this first poll, so the browser's own jump to it found nothing.
-  if (wasHidden && location.hash === '#ev-card') setTimeout(() => card.scrollIntoView({ block: 'start' }), 0);
-  // One charger: its own name is the card's title. Several: each block is named.
-  const title = document.getElementById('ev-title');
-  if (title) title.textContent = chargers.length === 1 ? (chargers[0].name || 'Charger') : 'Chargers';
-  const now = Date.now();
-  _wireChargerButtons(body);
-  body.innerHTML = chargers.map(dev => {
-    const v = DashCalc.chargerView(dev, now);
-    let h = '<div class="ev-charger">';
-    if (chargers.length > 1) h += '<h4 class="ev-name">' + esc(v.name) + '</h4>';
-    h += '<div class="ev-headline' + (v.tone ? ' ' + v.tone : '') + '">' + esc(v.headline) + '</div>';
-    if (v.tiles.length) {
-      h += '<div class="mtiles">' + v.tiles.map(x => _bhTile(esc(x.lab), esc(x.val), esc(x.sub), x.cls)).join('') + '</div>';
+    // A card that cannot be drawn says so in its own place, and takes no other with it.
+    function part(id, fn, now) {
+        try { fn(now); }
+        catch (e) { console.error(id, e); put(id, quiet("This part of the page could not be drawn.")); }
     }
-    // v3.57.0 mode buttons. The same segmented style as the chart ranges.
-    const mb = DashCalc.chargerModeButtons(v, _evPending[v.id], now);
-    h += '<div class="ev-choice"><div class="d-choice" role="group" aria-label="Charging mode">'
-       + mb.buttons.map(b => '<button type="button"' + (b.busy ? ' class="ev-busy"' : '')
-           + ' data-ev-dev="' + esc(v.id) + '" data-ev-mode="' + esc(b.mode) + '"'
-           + ' aria-pressed="' + (b.current ? 'true' : 'false') + '"' + (b.disabled ? ' disabled' : '') + '>'
-           + esc(b.label) + '</button>').join('')
-       + '</div></div>';
-    const said = _evSaid[v.id] || mb.note;
-    if (said) h += '<div class="note ev-mode-note" role="status">' + esc(said) + '</div>';
-    // v3.58.0 boost: amounts while none is set, Stop while one is.
-    const bv = DashCalc.chargerBoostView(v, _evBoostPending[v.id], now);
-    h += '<div class="ev-choice" role="group" aria-label="Boost"><span>Boost</span>';
-    if (bv.stop.show) {
-      h += '<button type="button" class="d-btn' + (bv.stop.busy ? ' d-waiting' : '') + '" data-ev-dev="' + esc(v.id)
-         + '" data-ev-boost="stop"' + (bv.stop.disabled ? ' disabled' : '') + '>Stop boost</button>';
-    } else {
-      h += bv.chips.map(c => '<button type="button" class="d-btn' + (c.busy ? ' d-waiting' : '') + '" data-ev-dev="'
-         + esc(v.id) + '" data-ev-boost="start" data-ev-kwh="' + c.kwh + '"' + (c.disabled ? ' disabled' : '') + '>'
-         + esc(c.label) + '</button>').join('');
+
+    function head(now) {
+        const h = EnergyView.head(src, now);
+        if (h.state === "waiting" || (!GUEST && waits("plan") && now - _begun < WAIT_MS)) return;
+        DashUI.draw(el("ans-over"), esc(h.over || "Energy"));
+        DashUI.draw(el("ans-title"), esc(h.say));
+        el("ans-title").className = HEAD[h.tone] || "";
+        // The device alone can still say what goes on: then its sentence is live, and the rest of the page is not.
+        const missed = _silent && h.state !== "old" && h.state !== "none" ? " " + EnergyView.causeSentence(src.statusErr, src, now) + " This page keeps asking." : "";
+        DashUI.draw(el("ans-line"), esc(h.line + missed).replace(/\d+%/g, "<b>$&</b>"));
+        put("notices", EnergyView.notices(src, now).map(n => `<li><a href="${n.href}">${DashIcons.svg("warn")}${esc(n.say)}</a></li>`).join(""));
+        DashUI.steady(el("ans-title").parentNode);
     }
-    h += '</div>';
-    const bsaid = _evBoostSaid[v.id] || bv.note;
-    if (bsaid) h += '<div class="note ev-mode-note" role="status">' + esc(bsaid) + '</div>';
-    if (v.note) h += '<div class="note">' + esc(v.note) + '</div>';
-    return h + '</div>';
-  }).join('');
-}
 
-/* ════════ boot ════════ */
-let _statusBusy = false;
-async function fetchStatus() {
-  // In-flight guard: the proxy's upstream timeout is deliberately 12 s, so a
-  // 5 s beat could stack three identical requests behind one slow fetch.
-  if (document.hidden || _statusBusy) return;
-  _statusBusy = true;
-  try {
-    const r = await sigenFetch('status');
-    if (!r.ok) throw r.error;
-    update(await r.json());
-  } catch (e) {
-    // The time of the last good reading stays put and the bar turns amber
-    // after 30 s (3.98.0). This used to replace it with "Fetch error: Failed
-    // to fetch", which hid how old the figures were behind a raw message.
-    console.warn('[energy] status poll failed:', e);
-    if (!_lastStatus) EnergyWords.noReading(e);
-  } finally {
-    _statusBusy = false;
-  }
-}
-if (window.DashFeatures && DashFeatures.sigenAbsent('Energy')) {
-  /* No SigenEnergyManager: the page is on its way back to Home, and there is
-     nothing to poll. */
-} else {
-  fetchStatus();
-  refreshStringHours();
-  loadReserve();
-  setInterval(fetchStatus, 5 * 1000);
-  refreshDevices();
-  setInterval(refreshDevices, 20 * 1000);
-  setInterval(refreshStringHours, 5 * 60 * 1000);
-  // Asked for the first time here, on a return to the page, and again in half a
-  // minute when nothing came: a card could stay empty for an hour after one lost
-  // answer (F-195). The four that change once a day are a third of a megabyte,
-  // so a return within five minutes makes do with what it has.
-  const DAILY = { backAfterMs: 5 * 60 * 1000 };
-  DashUI.poll(refreshCharts, 5 * 60 * 1000);
-  DashUI.poll(refreshDailyChart, 30 * 60 * 1000, DAILY);
-  DashUI.poll(refreshPatterns, 30 * 60 * 1000, DAILY);
-  DashUI.poll(refreshWeekCompare, 60 * 60 * 1000, DAILY);
-  DashUI.poll(refreshExportSync, 60 * 60 * 1000, DAILY);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) return;
-    fetchStatus(); refreshDevices(); refreshStringHours();
-  });
-}
-_wireHelpTips();
-</script>
+    function power(now) {
+        const read = EnergyView.readings(src, now), p = read.any || src.statusErr ? EnergyView.power(src, now) : null;
+        const at = p && !p.live && read.at ? HomeView.atWords(read.at, now) : "";
+        // The frame says "Live" of these readings alone: a manager that answers for an inverter that does not is not live.
+        // Marked once for each answer: this is drawn every few seconds, and "Live" must not run on by itself.
+        const heard = Math.max(src.statusAtMs, src.readAtMs);
+        if (read.live && heard !== _marked) { _marked = heard; _liveness.mark(); }
+        DashNav.live("power", read.any && !read.live && read.at ? { at: read.at, stale: true } : null);
+        DashUI.draw(el("power-title"), esc(at ? "Power " + at : "Power now"));
+        PowerPicture.draw(el("power"), p, { still: !p || !p.live });
+        // Since when nothing has been heard, and why, is what the head says.
+        const notes = p && p.live ? p.notes : [], inside = p && read.battery && !GUEST ? more("battery.html", "Inside the battery") : "";
+        DashUI.draw(el("power-foot"), notes.length || inside ? `<div class="d-dim">${notes.map(n => `<p>${esc(n)}</p>`).join("")}</div>` + inside : "");
+        el("power-foot").hidden = !!p && !notes.length && !inside;
+    }
 
-<script>
-const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
+    function coming(now) {
+        if (waits("status") || (now - _begun < WAIT_MS && waits("plan", "roomsJson"))) return put("s-coming", empty("Coming up", ""));
+        const list = EnergyView.coming(src, now);
+        put("s-coming", !list.length ? "" : section("Coming up", "", `<ul class="d-when d-s">` + list.map(c => {
+            const key = c.kind;                 // not its words: they count the rooms, and an open list is not shut because one has changed over
+            return `<li><span class="d-dim">${esc(c.when)}</span><div>${c.detail
+                ? `<details data-fold="${esc(key)}"${_open[key] ? " open" : ""}><summary>${esc(c.say)} <span class="d-more-w">Show&nbsp;all</span><span class="d-less-w">Hide</span></summary><div>`
+                    + c.detail.map(d => `<p>${esc(d.when)} ${esc(d.text)}</p>`).join("") + "</div></details>"
+                : esc(c.say)}</div></li>`;
+        }).join("") + "</ul>"));
+    }
 
-</script>
-<script src="a11y.js"></script>
-<script src="standalone-nav.js"></script>
-<i id="whole" hidden></i>
+    function level(now) {
+        const l = EnergyView.level(src, now), link = more("plan.html", "Battery plan");
+        if (!l) return put("s-plan", "");
+        if (waits("status", "slots", "plan")) return put("s-plan", empty("Today and tomorrow", link));
+        const first = l.ahead[0], last = l.past[l.past.length - 1], here = (first || last || {}).v, state = EnergyView.planState(src, now);
+        if (_silent && !first && l.past.length < 2) return put("s-plan", "");
+        // How low the plan goes stands in the head: here that half of the sentence is for a screen reader alone.
+        const cut = l.say.search(/The plan /), seen = cut < 0 ? l.say : l.say.slice(0, cut), ahead = cut < 0 ? "" : l.say.slice(cut);
+        put("s-plan", section(first ? "Today and tomorrow" : "The battery today", link, `<p id="level-says">${esc(seen)}${ahead ? `<span class="sr-only">${esc(ahead)}</span>` : ""}</p><div id="level"></div>`
+            + quiet(EnergyView.unsaid(state.note, EnergyView.head(src, now).line), src.slotsErr && EnergyView.causeSentence(src.slotsErr, src, now))));
+        // A turning point that is no lower or higher than now has no need of a name.
+        const turns = [l.low, l.high].filter(p => p && !(p === l.low ? p.v >= here - 0.5 : p.v <= here + 0.5));
+        DashChart.show(el("level"), {
+            id: "level", name: first ? "The battery until this time tomorrow" : "The battery so far today", saysAt: "level-says", height: 180, x: { from: l.from, to: l.to, hours: "bands" }, y: { unit: "%", from: 0, to: 100 },
+            bands: l.bands.map(b => ({ from: b.from, to: b.to, word: b.word, colour: b.kind === "cheap" ? "--e-buy" : "--e-sell" })),
+            levels: [l.reserve && { ...l.reserve, key: true }], points: turns.map(p => ({ at: p.at, v: p.v, word: p.word.replace(/ (tomorrow|tonight)$/, ""), colour: "--e-battery" })), now: { at: now, v: here, word: "Now" },
+            key: !!first, marks: [{ kind: "line", name: "Battery so far", colour: "--e-battery", data: l.past }, { kind: "line", dash: true, name: "The plan", colour: "--e-battery", data: l.ahead }].filter(m => m.data.length)
+        });
+    }
+
+    function money(now) {
+        const m = waits("status") ? null : EnergyView.money(src, now), link = more("cost.html", "Cost");
+        if (!m || (_silent && m.value == null && !m.paidText)) return put("s-money", waits("status") ? empty("Money today", link) : "");
+        const fig = (name, text, first) => `<div><span class="d-s d-dim">${esc(name)}</span><span class="${first ? "d-fig" : "d-big"}">${esc(text)}</span></div>`;
+        put("s-money", section("Money today", link, m.value == null && !m.paidText ? `<p>${esc(m.why)}</p>`
+            : `<div class="d-figs">${fig(m.title.replace(" today", " by"), m.figure, true)}${m.paidText ? fig(m.paidLabel, m.paidText) : ""}${m.gridAloneText ? fig("The grid alone", m.gridAloneText) : ""}</div>`
+              + quiet(m.battery, [m.trade, m.small].filter(Boolean).join(" "), m.partial)));
+    }
+
+    // What is over is held against what the morning promised, as on Solar.
+    const promised = h => (h.state === "past" && h.morning != null ? h.morning : h.forecast);
+    function sun(now) {
+        const s = EnergyView.solar(src, now), link = more("solar.html", "Solar");
+        if (!s || (_silent && !s.hours.length)) return put("s-solar", "");
+        if (waits("status", "slots")) return put("s-solar", empty("Solar today", link));
+        put("s-solar", section("Solar today", link, `<p>${bold(s.card || s.say)}</p>` + (s.hours.length ? `<div id="solar"></div>` + quiet(src.slotsErr && EnergyView.causeSentence(src.slotsErr, src, now)) : quiet(s.line))));
+        if (s.hours.length) DashChart.show(el("solar"), {
+            id: "solar", name: "The sun, hour by hour", height: 180, x: { from: s.from, to: s.to, hours: 3 }, y: { unit: "kWh" }, now: { at: now },
+            marks: [src.slotsErr && !src.slots ? null : { kind: "bars", name: "Made", colour: "--e-solar", data: s.hours.map(h => ({ at: h.at, to: h.to, v: h.made, open: h.state === "now" })) },
+                    { kind: "line", dash: true, name: "Forecast", colour: "--text", data: s.hours.map(h => ({ at: h.at, to: h.to, v: promised(h) })) }]
+        });
+    }
+
+    const KEYS = { battery: "--e-battery", grid: "--e-buy", sun: "--e-solar", unknown: "--edge" };
+    function source(now) {
+        const title = "Where the house\u2019s power came from";
+        if (waits("status", "slots")) return put("s-source", empty(title, ""));
+        const s = EnergyView.source(src, now), colour = p => `--k:var(${KEYS[p.key]})`;
+        put("s-source", !s || (_silent && s.state !== "ok") ? "" : section(title, "", s.state !== "ok" ? `<p>${esc(s.say)}</p>`
+            : `<p><b>${esc(s.usedText)}</b> used today</p><div class="d-split" aria-hidden="true">${s.parts.filter(p => p.kwh > 0).map(p => `<i style="${colour(p)};flex:${p.share}"></i>`).join("")}</div>`
+              + s.parts.map(p => `<div class="d-kv"><span><i class="d-key" style="${colour(p)}"></i>${esc(p.name)}</span><span>${esc(p.text)}</span></div>`).join("")
+              + quiet(s.own, s.also, s.partial, s.how)));
+    }
+
+    function charger(now) {
+        // Old readings are said as they were when they came, by the same clock as the page's own sentence.
+        const c = EnergyView.charger(src, now) || {};
+        ChargerCard.draw(el("s-charger"), src.devices || [], { now: c.now, was: c.was, indigo, then: () => part("s-charger", charger, Date.now()), battery: !!CFG.sigenDeviceId, look: GUEST });
+        if (!_sought || el("s-charger").hidden) return;
+        _sought = false;
+        el("s-charger").scrollIntoView({ block: "center" });       // a guest asked for the charger, and this is where it is
+    }
+
+    const TONES = { bad: "d-bad", later: "n-later" };
+    function doors(now) {
+        // Which doors there are goes by the status and by the list of devices: with both in hand none moves under a finger.
+        if (waits("status") || (!src.devices && now - _begun < DOORS_MS)) return;
+        put("s-doors", `<header><h2>More about energy</h2></header><div class="d-doors">` + EnergyView.doors(src, now).map(d =>
+            `<a class="d-card d-door" href="${d.href}"><span class="d-b">${esc(d.name)}</span>${NEXT}<span class="d-s ${TONES[d.tone] || "d-dim"}">${esc(d.say)}</span></a>`).join("") + "</div>");
+    }
+
+    document.addEventListener("toggle", e => { const k = e.target.dataset && e.target.dataset.fold; if (k) _open[k] = e.target.open; }, true);
+
+    // The charger has a page of its own since 3.112.0, and an address kept from before goes there: but a guest, who has the card here.
+    if (location.hash === "#ev-card" && !GUEST) location.replace("charger.html");
+    else if (!IndigoAPI.isConfigured()) location.href = "index.html";
+    else if (!(window.DashFeatures && DashFeatures.sigenAbsent("Energy"))) start();         // else it is on its way to Home
+    </script>
+    <script src="dashboards-alerts.js"></script>
+    <script src="a11y.js"></script>
+    <script src="standalone-nav.js"></script>
+    <i id="whole" hidden></i>
 </body>
 </html>

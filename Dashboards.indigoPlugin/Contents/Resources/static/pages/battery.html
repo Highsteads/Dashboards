@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta name="indigo-page-name" content="Battery health">
+    <meta name="indigo-page-icon" content="battery.100">
+    <meta name="indigo-page-description" content="How full it is, how it is keeping, the inverter and the mains">
+
+    <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Dashboards">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
+    <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
+    <link rel="apple-touch-icon" sizes="167x167" href="/public/dashboards/apple-touch-icon-167.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="/public/dashboards/apple-touch-icon-152.png">
+    <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
+    <title>Battery health · Dashboards</title>
+    <link rel="stylesheet" href="dashboards-theme.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
+    <style>
+        body { margin: 0; text-wrap: pretty; }
+        #ans-note.later, .later { color: var(--warn); }
+        /* A Mac has two columns that end near one another. Anything narrower has one list, with the two halves of the inverter together. */
+        @media (max-width: 1099px) {
+            #parts > .d-stack { display: contents; }
+            #parts section { grid-column: 1 / -1; }
+            #mains { order: 1; }
+            #cuts, #technical { order: 2; }
+        }
+        @media (min-width: 700px) and (max-width: 1099px) {
+            #parts:not(:has(#mains[hidden], #inverter[hidden])) :is(#inverter, #mains) { grid-column: span 6; }
+        }
+        #level.wait { height: 312px; }
+        @media (max-width: 699px) { #level.wait { height: 272px; } }
+        #missing { margin-top: 10px; }
+        .b-facts > div { padding: 10px 0; border-top: 1px solid var(--line); }
+        .b-facts > div:first-child { padding-top: 0; border-top: 0; }
+        .b-facts > div:last-child { padding-bottom: 0; }
+        .b-facts .d-kv { flex-wrap: wrap; row-gap: 0; padding: 0; border: 0; }
+        .b-facts .d-kv > span:first-child { flex: none; max-width: 100%; }
+        .b-facts .d-kv > span:last-child { flex: 1 1 auto; }
+        .b-cuts > * + *, .b-cuts > * + #cut-list { margin-top: 10px; }
+        /* a cut: when beside how long, or over it on a phone */
+        #cut-list { list-style: none; margin: 0; padding: 0; }
+        #cut-list > li { display: flex; flex-wrap: wrap; gap: 0 16px; padding: 9px 0; border-top: 1px solid var(--line); }
+        #cut-list:first-child > li:first-child { padding-top: 0; border-top: 0; }
+        #cut-list > li > :first-child { flex: none; min-width: min(100%, 11.5rem); }
+        #cut-list > li > :last-child { flex: 1 1 12rem; }
+        .b-own { padding-top: 0; }
+        @media (min-width: 1100px) {
+            #technical-text { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
+            #technical-text > div:nth-child(2) { padding-top: 0; border-top: 0; }
+        }
+    </style>
+    <link rel="stylesheet" href="dashboards-chrome.css">
+</head>
+<body>
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
+<nav data-dn-row></nav>
+    <main class="d-page" id="content">
+        <div class="d-wrap" id="battery">
+            <div class="d-answer">
+                <div class="d-over d-s">Battery health <span class="d-phone h-live" data-live><span id="ts"></span><span data-dn-live></span></span></div>
+                <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
+                <p id="ans-line">Asking the house</p>
+                <p id="ans-note" hidden></p>
+            </div>
+            <div class="d-grid" id="parts" hidden>
+                <section class="d-col12" id="day">
+                    <header><h2>The last 24 hours</h2></header>
+                    <div class="d-card d-pad"><div id="level"></div><p class="d-s d-dim" id="missing"></p></div>
+                </section>
+                <div class="d-col7 d-stack">
+                    <section id="health"></section>
+                    <section id="mains"></section>
+                </div>
+                <div class="d-col5 d-stack">
+                    <section id="inverter"></section>
+                    <section id="cuts"></section>
+                </div>
+                <details class="d-card d-fold d-col12" id="technical">
+                    <summary class="d-pad">Technical<span data-icon="next"></span></summary>
+                    <div class="d-pad b-own b-facts" id="technical-text"></div>
+                </details>
+            </div>
+        </div>
+    </main>
+
+    <script src="dashboards-auth.js"></script>
+    <script src="dashboards-gate.js"></script>
+    <script src="dashboard.js"></script>
+    <script src="dashboards-ui.js"></script>
+    <script src="dashboards-charts.js"></script>
+    <script src="energy-calc.js"></script>
+    <script src="energy-words.js"></script>
+    <script src="plan-view.js"></script>
+    <script src="home-view.js"></script>
+    <script src="energy-view.js"></script>
+    <script src="energy-feed.js"></script>
+    <script src="battery-page.js"></script>
+    <script>
+    // The page draws. The words and their tones are energy-view.js's, the asking battery-page.js's.
+    const V = EnergyView, DAY = 86400000, FIRST = 5, el = id => document.getElementById(id), esc = s => DashUI.esc(s);
+    const TONE = { later: "later", bad: "d-bad" };
+    const p = (cls, text) => (text ? `<p${cls ? ` class="${cls}"` : ""}>${esc(text)}</p>` : "");
+    const put = (id, html, whole) => { DashUI.draw(el(id), html); el(whole || id).hidden = !html; };
+    let _all = false, _again = null;
+
+    // A guest's device has no key: this page is not offered to it.
+    if (!(window.INDIGO_CONFIG || {}).apiKey) location.href = "index.html";
+    else BatteryPage.open("Battery health", (src, now) => { _again = () => draw(src, Date.now()); draw(src, now); });
+    document.addEventListener("click", e => {
+        if (!e.target.closest("#all") || !_again) return;
+        _all = !_all;
+        DashUI.drawing(_again);
+        if (!_all) el("all").scrollIntoView({ block: "nearest" });      // the list has closed over where the reader was
+    });
+
+    function draw(src, now) {
+        const b = V.battery(src, now);
+        if (!b || b.state === "waiting") return;
+        DashUI.draw(el("ans-title"), esc(b.say));
+        el("ans-title").className = { bad: "d-bad", later: "d-later" }[b.tone] || "";
+        DashUI.draw(el("ans-line"), esc(b.line));
+        put("ans-note", esc(b.old));
+        el("parts").hidden = b.state === "none";
+        DashUI.steady(el("ans-title").parentNode);
+        if (b.state === "none") return;
+        drawDay(V.level({ ...src, plan: null }, now, now - DAY), b.day, src, now);       // what is still to come is the other page's
+        put("health", facts("Its health", b.health));
+        put("inverter", facts("The inverter", b.inverter));
+        put("mains", facts("The mains", b.mains));
+        put("cuts", cutsHtml(b));
+        put("technical-text", b.technical.map(fact).join(""), "technical");
+    }
+
+    /* The level over a day and a night, and what went in and out of it today. */
+    function drawDay(l, day, src, now) {
+        const waits = !src.slots && !src.slotsErr, lost = !src.slots && src.slotsErr;
+        el("day").hidden = !l || !(waits || lost || l.past.length > 1);
+        if (el("day").hidden) return;
+        el("level").className = waits ? "wait" : "";
+        put("missing", lost || waits ? "" : esc(l.gaps));
+        if (lost) { DashUI.draw(el("level"), p("later", "The half hours could not be read. " + V.causeSentence(src.slotsErr, src, now)) + p("", day.moved)); return; }
+        // The sentence has their times.
+        const point = x => x && { at: x.atMs, v: x.pct, word: `${Math.round(x.pct)}%`, colour: "--e-battery" };
+        DashChart.show(el("level"), {
+            id: "level", name: "How full the battery was in the last 24 hours", says: [day.say.replace("In the last 24 hours b", "B"), day.moved].filter(Boolean).join(" "), height: innerWidth < 700 ? 200 : 260, empty: "", key: false,
+            x: { from: l.from, to: l.to, hours: 3 }, y: { unit: "%", from: 0, to: 100 },
+            points: [point(day.low), point(day.high)], marks: [{ kind: "line", name: "The battery", colour: "--e-battery", data: l.past }],
+        });
+    }
+
+    const fact = r => `<div><div class="d-kv"><span>${esc(r.name)}</span><span${TONE[r.tone] ? ` class="${TONE[r.tone]}"` : ""}>${esc(r.text)}</span></div>${p("d-s d-dim", r.note)}</div>`;
+    // A fact is not called what its card is.
+    const facts = (name, list) => (list.length ? `<header><h2>${name}</h2></header><div class="d-card d-pad b-facts">`
+        + list.map(r => fact(r.name === name ? { ...r, name: "Supply" } : r)).join("") + "</div>" : "");
+
+    function cutsHtml(b) {
+        const shown = _all ? b.cuts : b.cuts.slice(0, FIRST), more = b.cuts.length > FIRST;
+        const cut = c => `<li>${c.when ? `<span>${esc(c.when)}</span>` : ""}<span class="${TONE[c.tone] || "d-dim"}">${esc(c.say)}</span></li>`;
+        return `<header><h2>Power cuts</h2></header><div class="d-card d-pad b-cuts">${p("", b.backup).replace(/\d[\d.,]* (hours?|minutes)/, '<b class="d-b">$&</b>')}`
+            + (shown.length ? `<ul id="cut-list">${shown.map(cut).join("")}</ul>` : "<p>None on record.</p>")
+            + (more ? `<button type="button" class="d-btn" id="all" aria-controls="cut-list" aria-expanded="${_all}">${_all ? "Show the latest five" : `Show all ${b.cuts.length}`}</button>` : "")
+            + p("d-s d-dim", b.events) + "</div>";
+    }
+    </script>
+    <script src="a11y.js"></script>
+    <script src="standalone-nav.js"></script>
+    <i id="whole" hidden></i>
+</body>
+</html>

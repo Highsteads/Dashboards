@@ -130,7 +130,7 @@
                 <div class="d-stack">
                     <section id="s-coming" hidden></section>
                     <section id="s-power" hidden></section>
-                    <section id="charger-row" style="display:none"><a id="charger-card" class="d-card d-pad" href="energy.html#ev-card"></a></section>
+                    <section id="charger-row" style="display:none"><a id="charger-card" class="d-card d-pad" href="charger.html"></a></section>
                     <section id="s-weather" hidden></section>
                 </div>
             </div>
@@ -295,6 +295,11 @@
     // not to be called open meanwhile. It is never in a public file, and a
     // guest's device is never told it, so there Home does not judge.
     const NIGHT_KEPT = "dash_night_choice", GUEST = !!(window.INDIGO_CONFIG || {}).guestToken;
+    // The charger's own page is not offered to a guest: Now has the card, and where there is no Now the figures here are all there is.
+    if (GUEST) {
+        const card = document.getElementById("charger-card");
+        if ((window.INDIGO_CONFIG || {}).sigenAvailable === false) card.removeAttribute("href"); else card.href = "energy.html#ev-card";
+    }
     function keptNight() {
         try { return JSON.parse(localStorage.getItem(NIGHT_KEPT) || "null"); } catch (_) { return null; }
     }
@@ -1582,7 +1587,7 @@
 
     const spokenWhen = HomeView.spokenWhen;
     const CHEVRON = '<svg class="dsh-icon d-go" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>';
-    const PAGE_ICONS = { "flow.html": "pylon", "heating.html": "flame", "plan.html": "battery", "plugs.html": "plug", "nightcheck.html": "shield",
+    const PAGE_ICONS = { "flow.html": "pylon", "heating.html": "flame", "plan.html": "battery", "battery.html": "battery", "solar.html": "sun", "charger.html": "plug", "energy-history.html": "clock", "plugs.html": "plug", "nightcheck.html": "shield",
                          "scenes.html": "sparkle", "ecowitt.html": "cloudsun", "levoit.html": "purifier", "recordings.html": "film", "trips.html": "car",
                          "system-health.html": "health", "alerts.html": "bell", "wifi.html": "wifi" };     // else its section's
     // The line-set icon for a thing, by its kind and name, as the room pages

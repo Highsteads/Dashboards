@@ -1,16 +1,4 @@
 <!DOCTYPE html>
-<!--
-  Filename:    plan.html
-  Description: Battery plan: what SigenEnergyManager's Flux controller means to
-               do with the battery over the next day (3.80.0). The plan is its
-               own (/api/plan, 5.152.0 and later), fetched through the sigenApi
-               proxy; plan-view.js says it in the house's words and draws it.
-               The base styles are copied from mains.html, as every page
-               declares its own layout (see mains.html's header for why).
-  Author:      CliveS & Claude Opus 5.6
-  Date:        22-12-2026
-  Version:     1.2
--->
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -21,167 +9,197 @@
     <meta name="indigo-page-name" content="Battery plan">
     <meta name="indigo-page-icon" content="bolt">
     <meta name="indigo-page-description" content="What the battery is planned to do over the next day">
+
+    <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
+    <link rel="apple-touch-icon" sizes="167x167" href="/public/dashboards/apple-touch-icon-167.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="/public/dashboards/apple-touch-icon-152.png">
+    <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
     <title>Battery plan · Dashboards</title>
-<link rel="stylesheet" href="dashboards-theme.css">
-<link rel="stylesheet" href="dashboards-blocks.css">
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{overflow-x:hidden;width:100%;max-width:100vw}
-body{background:var(--page);color:var(--text);font-family:var(--font-ui);font-size:var(--t-body);min-height:100vh}
-.main{display:flex;flex-direction:column}
-.main > *{min-width:0}
-
-/* ── the verdict, and the plan in a few words under it ── */
-.hero-verdict{font-size:var(--t-title);font-weight:600;line-height:1.3}
-.hero-sub,.hero-note{margin-top:8px;color:var(--text-2);font-size:var(--t-small);line-height:1.45}
-.hero-note.warn{color:var(--warn);font-weight:600}
-.hero.old{border-color:var(--warn-line)}
-.hero-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-
-/* ── the picture: drawn at its real width, so 12 px is 12 px ── */
-.plan-chart{width:100%;height:auto;display:block}
-.plan-chart text{font-size:var(--t-caption);fill:var(--text-2);font-variant-numeric:tabular-nums}
-.plan-chart .band{opacity:.26}
-.plan-chart .grid{stroke:var(--line);stroke-width:1}
-.plan-chart .ylab{text-anchor:end}
-.plan-chart .reserve{stroke:var(--text-2);stroke-width:1.2;stroke-dasharray:2 4}
-.plan-chart .soc{fill:none;stroke:var(--text);stroke-width:2.2;stroke-linejoin:round}
-.plan-chart .lowest{fill:var(--card);stroke:var(--text);stroke-width:2}
-.plan-chart .lolab{font-weight:600;fill:var(--text)}
-/* The words that sit on the coloured bands get a halo in the page colour (3.97.0). */
-.plan-chart .rlab,.plan-chart .nowlab{paint-order:stroke;stroke:var(--page);stroke-width:3px;stroke-linejoin:round}
-.plan-chart .lolab{paint-order:stroke;stroke:var(--page);stroke-width:2px;stroke-linejoin:round}
-.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;color:var(--text-2);font-size:var(--t-small)}
-.legend .key{display:inline-flex;align-items:center;gap:6px}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:3px}
-
-/* ── step by step: the edge is the colour of its band above ── */
-.steps{list-style:none;display:flex;flex-direction:column;gap:12px}
-.step{border-left:4px solid var(--step,var(--line));padding:2px 0 2px 12px}
-.step-top{display:flex;justify-content:space-between;gap:10px;color:var(--text-2);font-size:var(--t-small);font-variant-numeric:tabular-nums}
-.step-when{font-weight:600;color:var(--text)}
-.step-top :last-child{white-space:nowrap}
-.step-what{margin-top:2px;line-height:1.4}
-.step .fold{margin-top:2px}
-.step .fold p{color:var(--text-2);font-size:var(--t-small);line-height:1.45}
-
-.kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);color:var(--text-2)}
-.kv:first-of-type{border-top:0;padding-top:0}
-.kv:last-child{padding-bottom:0}
-.kv b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
-.empty{color:var(--text-2);font-size:var(--t-small)}
-</style>
-<link rel="stylesheet" href="energy-pages.css">
-<link rel="stylesheet" href="dashboards-chrome.css">
-<link rel="stylesheet" href="dashboards-bridge.css">
+    <link rel="stylesheet" href="dashboards-theme.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
+    <style>
+        body { margin: 0; text-wrap: pretty; }
+        #ans-line.later, #ans-note.later, .later { color: var(--warn); }
+        /* On a Mac what the plan leaves out stands under the steps, beside the end of the longer column. */
+        @media (min-width: 1100px) {
+            #parts { grid-template-rows: auto auto 1fr; }
+            #parts > .d-col7 { grid-column: span 7; }
+            #parts > .d-col5 { grid-column: span 5; grid-row: span 2; }
+        }
+        /* On a tablet the sum has one side, and the rest of the night the other. */
+        @media (min-width: 700px) and (max-width: 1099px) {
+            #parts { grid-template-rows: auto auto auto 1fr; }
+            #tonight:not([hidden]) { display: contents; }
+            #charge, #dawn, #parts > #left { grid-column: span 6; }
+            #charge { grid-row: span 2; }
+        }
+        /* What has nothing beside it keeps the line, and with no steps the two cards share it. */
+        #parts > #next:has(+ [hidden]) { grid-column: 1 / -1; }
+        @media (min-width: 700px) {
+            #next[hidden] + #tonight:not([hidden]) { display: grid; grid-column: 1 / -1; grid-row: auto; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: var(--gap); }
+            #next[hidden] + #tonight > section { grid-column: auto; grid-row: auto; }
+        }
+        #until { margin-top: 10px; }
+        /* a step: when, and from what level to what, beside what it does; under one another where there is no room */
+        #steps, #own-text { container-type: inline-size; }
+        .p-steps > li { display: block; padding: 12px 0; }
+        .p-steps > li:first-child { padding-top: 0; }
+        .p-steps > li:last-child { padding-bottom: 0; }
+        .p-when { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; }
+        .p-now { color: var(--accent-text); }
+        @container (min-width: 32em) {
+            .p-steps > li { display: grid; grid-template-columns: 10.75rem minmax(0, 1fr); gap: 0 16px; }
+            .p-when { flex-direction: column; justify-content: flex-start; }
+        }
+        .p-sum > p + .d-kv { margin-top: 10px; }
+        .p-sum > .d-kv + p { margin-top: 10px; }
+        .p-left { margin: 0; padding: 0; list-style: none; }
+        .p-left > li + li { margin-top: 6px; }
+        .p-own { padding-top: 0; }
+    </style>
+    <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
-<body class="dn-narrow">
+<body>
 <nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
 <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-icons.js"></script>
 <script src="dashboards-nav.js"></script>
-<header class="topbar">
-    <div class="hdr-left"></div>
-    <div class="hdr-center">
-        <h1>Battery plan</h1>
-        <span class="topbar-status" id="freshness"></span>
-    </div>
-    <div class="hdr-right"></div>
-</header>
+<nav data-dn-row></nav>
+    <main class="d-page" id="content">
+        <div class="d-wrap" id="plan">
+            <div class="d-answer">
+                <div class="d-over d-s">Battery plan <span class="d-phone h-live" data-live><span id="ts"></span><span data-dn-live></span></span></div>
+                <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
+                <p id="ans-line">Asking the house</p>
+                <p id="ans-note" hidden></p>
+            </div>
+            <div class="d-grid" id="parts" hidden>
+                <section class="d-col12" id="ahead">
+                    <header><h2 id="ahead-name">The battery until this time tomorrow</h2></header>
+                    <div class="d-card d-pad"><div id="level"></div><p class="sr-only" id="level-says"></p><p class="d-s d-dim" id="until"></p></div>
+                </section>
+                <section class="d-col7" id="next">
+                    <header><h2>What it does next</h2></header>
+                    <div class="d-card d-pad" id="steps"></div>
+                </section>
+                <div class="d-col5 d-stack" id="tonight">
+                    <section id="charge"></section>
+                    <section id="dawn"></section>
+                </div>
+                <section class="d-col7" id="left">
+                    <header><h2>What the plan leaves out</h2></header>
+                    <div class="d-s d-dim" id="left-text"></div>
+                </section>
+                <details class="d-card d-fold d-col12" id="own">
+                    <summary class="d-pad">In the manager’s own words<span data-icon="next"></span></summary>
+                    <div class="d-pad p-own d-s" id="own-text"></div>
+                </details>
+            </div>
+        </div>
+    </main>
 
-<main class="main">
-  <div id="content" class="bridge-stack"><div class="card muted">Reading the plan&#8230;</div></div>
-</main>
+    <script src="dashboards-auth.js"></script>
+    <script src="dashboards-gate.js"></script>
+    <script src="dashboard.js"></script>
+    <script src="dashboards-ui.js"></script>
+    <script src="dashboards-charts.js"></script>
+    <script src="energy-calc.js"></script>
+    <script src="energy-words.js"></script>
+    <script src="plan-view.js"></script>
+    <script src="home-view.js"></script>
+    <script src="energy-view.js"></script>
+    <script src="energy-feed.js"></script>
+    <script src="battery-page.js"></script>
+    <script>
+    // The page draws. The words and the sums are energy-view.js's and plan-view.js's, the asking battery-page.js's.
+    const V = EnergyView, HOUR = 3600000, el = id => document.getElementById(id), esc = s => DashUI.esc(s);
+    const p = (cls, text) => (text ? `<p${cls ? ` class="${cls}"` : ""}>${esc(text)}</p>` : "");
+    const lead = (cls, text) => p(cls, text).replace(/\d[\d.,]*( more)? kWh/, '<b class="d-b">$&</b>');       // the card's first line, its figure in bold
+    const put = (id, html, whole) => { DashUI.draw(el(id), html); el(whole || id).hidden = !html; };
 
-<script src="dashboards-auth.js"></script>
-<script src="dashboards-ui.js"></script>
-<script src="dashboards-gate.js"></script>
-<script src="energy-words.js"></script>
-<script src="plan-view.js"></script>
-<script>
-const POLL_INTERVAL_MS = 60000;      // the manager makes a new plan every five minutes
+    // A guest's device has no key: this page is not offered to it.
+    if (!(window.INDIGO_CONFIG || {}).apiKey) location.href = "index.html";
+    else BatteryPage.open("Battery plan", (src, now) => {
+        // That there is no plan, and why, is the note's to say, and the sentence does not say it as well.
+        const plan = V.planState(src, now), top = V.head(plan && plan.state === "none" ? { ...src, plan: null, planErr: null } : src, now);
+        if (top.state === "waiting") return;
+        DashUI.draw(el("ans-title"), esc(top.say));
+        el("ans-title").className = { bad: "d-bad", later: "d-later" }[top.tone] || "";
+        el("ans-line").className = top.near ? "later" : "";         // it comes within three points of what is kept back
+        const known = top.state !== "none" && plan;
+        // What the note says of the plan the line leaves out: that it waits for a warning, say.
+        DashUI.draw(el("ans-line"), esc(V.unsaid(top.line, known ? plan.note : "")));
+        put("ans-note", known ? esc(plan.note) : "");
+        el("ans-note").className = known && plan.tone ? "later" : "";
+        el("parts").hidden = !known;
+        DashUI.steady(el("ans-title").parentNode);
+        if (!known) return;
+        const steps = V.steps(src, now), charge = V.charge(src, now), small = steps.length ? src.plan : null;
+        drawLevel(src, now, small ? PlanView.smallPrint({ ...small, notInPlan: [] }, now).join(" ") : "");
+        put("steps", steps.length ? `<ol class="d-when p-steps">${steps.map(s => stepHtml(s, charge)).join("")}</ol>` : "", "next");
+        put("charge", charge && (charge.state !== "unknown" || plan.tone) ? chargeHtml(charge, top.line) : "");
+        put("dawn", dawnHtml(V.dawn(src, now)));
+        el("tonight").hidden = el("charge").hidden && el("dawn").hidden;
+        const left = V.leftOut(small);
+        put("left-text", left.length ? `<ul class="p-left">${left.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : "", "left");
+        put("own-text", ownHtml(V.why(src, now), (src.plan || {}).madeAt, now), "own");
+    });
 
-if (!window.INDIGO_CONFIG || !window.INDIGO_CONFIG.apiKey) { location.href = "index.html"; }
-
-function esc(t) { return DashUI.esc(t); }
-function setTs() {
-    _lastGood = Date.now();
-    markFreshness();
-}
-
-/* The page says when it has stopped, on its own timer (as mains.html). */
-const STALE_AFTER_MS = 180000;          // three missed one-minute polls
-let _lastGood = 0;
-function freshness(ageMs) {
-    return { stale: ageMs > STALE_AFTER_MS };
-}
-function markFreshness() {
-    if (!_lastGood) return;
-    const stale = freshness(Date.now() - _lastGood).stale;
-    const down = window.DashGate && DashGate.reason && DashGate.reason() === "unreachable";
-    // The frame says it: "Live, 10:57pm", or the strip when readings stop.
-    if (window.DashNav) DashNav.live("page", { at: _lastGood, stale: stale, why: stale && down ? "unreachable" : "" });
-}
-setInterval(markFreshness, 5000);
-
-/* One writer: identical output touches nothing, and an opened "Why" stays open. */
-let _lastHtml = "";
-function paint(html) {
-    const host = document.getElementById("content");
-    if (!host || html === _lastHtml) return;
-    _lastHtml = html;
-    const opened = Array.from(host.querySelectorAll("details[open]")).map(d => d.id).filter(Boolean);
-    host.innerHTML = html;
-    for (const id of opened) {
-        const d = host.querySelector("#" + id);
-        if (d) d.open = true;
+    /* The level so far and to come. Its sentence is for who cannot see it: the page's own says the lowest, and the drawing names it. */
+    function drawLevel(src, now, small) {
+        const l = V.level(src, now);
+        el("ahead").hidden = !l || !(l.past.length > 1 || l.ahead.length);
+        if (el("ahead").hidden) return;
+        const name = !l.ahead.length ? "The battery today" : l.to - now > 23 * HOUR ? "The battery until this time tomorrow" : "The battery so far and to come";
+        // A lowest or a highest that does not go beyond what it holds now is no turn: it would stand on top of "Now".
+        const r = V.readings(src, now), held = r.live ? r.pct : null, beyond = (t, by) => t && (held === null || l.old || by > 0.5);
+        const turns = [beyond(l.low, held - (l.low || {}).v) ? l.low : null, beyond(l.high, (l.high || {}).v - held) ? l.high : null];
+        DashUI.draw(el("ahead-name"), esc(name));
+        const totals = V.planTotals(src, now);
+        DashUI.draw(el("level-says"), totals ? esc(l.say) : "");
+        DashChart.show(el("level"), {
+            id: "level", name, says: totals || l.say, saysAt: totals ? "level-says" : "", height: innerWidth < 700 ? 200 : 260,
+            x: { from: l.from, to: l.to, hours: "bands" }, y: { unit: "%", from: 0, to: 100 },
+            bands: l.bands.map(b => ({ from: b.from, to: b.to, word: b.word, colour: b.kind === "cheap" ? "--e-buy" : "--e-sell" })),
+            // The day stands over the drawing.
+            levels: [l.reserve], points: turns.map(t => t && { at: t.at, v: t.v, word: t.word.replace(/ (tomorrow|tonight)$/, ""), colour: t.tone ? "--warn" : "--e-battery" }),
+            now: { at: now, v: held, word: held === null ? "Now" : `Now ${Math.round(held)}%` },
+            marks: [l.past.length > 1 ? { kind: "line", name: "So far", colour: "--e-battery", data: l.past } : null,
+                    l.ahead.length ? { kind: "line", dash: true, name: "The plan", colour: "--e-battery", data: l.ahead } : null],
+        });
+        put("until", esc([l.gaps, small].filter(Boolean).join(" ")));
     }
-}
 
-/* The last plan read, kept so a failed read can draw it again against the
-   clock (review 16-12-2026): its age words and the "now" step move on, and a
-   line says it could not be refreshed, instead of a frozen plan. */
-let LAST_PLAN = null, LAST_FAIL = "", _chartW = 0;
-function redraw() {
-    if (!LAST_PLAN) return;
-    const draw = () => paint(PlanView.render(LAST_PLAN, Date.now(),
-        { width: _chartW, narrow: window.innerWidth < 600, refreshFailed: LAST_FAIL }));
-    draw();
-    // The picture is drawn at the width its card gives it, known once it is there.
-    const svg = document.querySelector("#content .plan-chart");
-    const w = svg ? Math.round(svg.getBoundingClientRect().width) : 0;
-    if (w && w !== _chartW) { _chartW = w; draw(); }
-}
-window.addEventListener("resize", redraw);
-async function tick() {
-    try {
-        const plan = await DashUI.message("sigenApi", { path: "plan", query: {} }, { pendingMs: 20000 });
-        LAST_PLAN = plan; LAST_FAIL = "";
-        redraw();
-        setTs();
-    } catch (e) {
-        console.error("[Plan] poll failed:", e);
-        LAST_FAIL = PlanView.failure(e);
-        if (LAST_PLAN) { redraw(); return; }
-        // No plan yet: the error card, repainted with each new reason. It has
-        // its own class so it never counts as a plan on screen (review
-        // 16-12-2026: the first reason used to stay for good).
-        paint(`<section class="card plan-error"><h2>No plan yet</h2>
-            <div class="empty">${esc(LAST_FAIL)}</div></section>`);
+    /* A step. Its reason does not begin with what it does over again, and the charge that stands beside the list as a sum has none. */
+    function stepHtml(s, charge) {
+        const summed = charge && charge.rows.length && s.key === String(charge.start), again = s.say.replace(/ at [\d.]+p$/, "") + ", ";
+        const why = s.why.startsWith(again) ? s.why.charAt(again.length).toUpperCase() + s.why.slice(again.length + 1) : s.why;
+        const when = s.now ? `<span class="d-b p-now">Now</span>, until ${esc(s.when.split(" to ").pop())}` : esc(s.when);
+        return `<li${s.now ? ' aria-current="step"' : ""}><div class="p-when"><span>${when}</span><span class="d-s d-dim">${esc(s.level)}</span></div>`
+            + `<div>${p("d-b", s.say)}${summed ? "" : p("d-s d-dim", why)}</div></li>`;
     }
-}
-// Between polls too, so a plan left on screen ages by the minute.
-setInterval(redraw, 60000);
-DashUI.poll(tick, POLL_INTERVAL_MS);
-</script>
-<script src="a11y.js"></script>
-<script src="standalone-nav.js"></script>
-<i id="whole" hidden></i>
+
+    const card = (name, body) => `<header><h2>${name}</h2></header><div class="d-card d-pad p-sum c-kvs">${body}</div>`;
+    const row = r => `<div class="d-kv${r.total ? " d-sum" : ""}"><span>${esc(r.label)}</span><span>${esc(r.text)}</span></div>`;
+    const chargeHtml = (c, told) => card("Tonight’s charge", lead("", c.say) + c.rows.map(row).join("") + c.notes.filter(n => !told.includes(n)).map(n => p("d-s d-dim", n)).join(""));
+    const dawnHtml = d => (d ? card("At sunrise", lead(d.tone ? "later" : "", d.say)) : "");
+
+    /* SigenEnergyManager's words as it wrote them, for who wants to know: the decision now, each step's reason, the plan told in full. */
+    function ownHtml(w, madeAt, now) {
+        if (!w) return "";
+        const at = Date.parse(madeAt || ""), rows = [["The decision now", [w.doing, w.reason].filter(Boolean).join(": ")], ...w.steps.map(s => [s.when, s.reason]),
+            ["The plan" + (at > 0 ? ", made at " + PlanView.when(at, now) : ""), [w.headline, ...w.sentences].filter(Boolean).join(" ")]].filter(r => r[1]);
+        return `<ol class="d-when p-steps">${rows.map(r => `<li><div>${esc(r[0])}</div><div class="d-dim">${esc(r[1])}</div></li>`).join("")}</ol>`;
+    }
+    </script>
+    <script src="a11y.js"></script>
+    <script src="standalone-nav.js"></script>
+    <i id="whole" hidden></i>
 </body>
 </html>

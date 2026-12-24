@@ -162,7 +162,7 @@ await section(async () => {
 });
 
 // ── [63] tomorrow's price, and [87] the dead summary writes ────────────────
-console.log("\n[63] [87] Energy and Cost: tomorrow's price clears when unpublished");
+console.log("\n[63] Cost: tomorrow's price clears when unpublished");
 await section(async () => {
     const ctx = { console, Math, Number, parseFloat, isNaN, String, Object, Array, Date, JSON };
     ctx.window = ctx; ctx.globalThis = ctx;
@@ -173,13 +173,12 @@ await section(async () => {
     checkEq("and a lower one how much it comes down", { ...T(25.3, 24.1) }, { text: "24.10p", delta: "down 1.2p", cls: "tmrw-down" });
     checkEq("after midnight, unpublished: no change and no 'TBDp'", { ...T(25.3, null) }, { text: "not published yet", delta: "", cls: "" });
     checkEq("the same price: no change", { ...T(25, 25.01) }, { text: "25.01p", delta: "", cls: "" });
-    for (const f of ["energy.html", "cost.html"]) {
+    for (const f of ["cost.html"]) {
         const c = code(f);
         check(`${f} draws the row from DashCalc.tomorrowPrice and always writes the arrow`,
               /DashCalc\.tomorrowPrice\(/.test(c) && /if \(delta\) \{ delta\.textContent = tp\.delta; delta\.className = tp\.cls; \}/.test(c));
         check(`${f} carries no static 'p' after the price`, !/id="tar-tmrw">&#8212;<\/(span|b)>p/.test(c));
     }
-    check("[87] energy.html writes no summary that no longer exists", !/sum-chg|sum-dis/.test(code("energy.html")));
 });
 
 // ── [65] Cost calendar year tabs ───────────────────────────────────────────

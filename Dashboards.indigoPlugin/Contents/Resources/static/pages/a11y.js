@@ -81,7 +81,7 @@
 
             // ── 7. Polite live regions for the messages that matter (NOT the
             //     per-second clock, which would be announced endlessly). ──
-            ["#alert-bar", "#save-msg", ".hero-verdict"].forEach(function (sel) {
+            ["#save-msg", ".hero-verdict"].forEach(function (sel) {
                 document.querySelectorAll(sel).forEach(function (el) {
                     if (!el.getAttribute("aria-live")) el.setAttribute("aria-live", "polite");
                 });

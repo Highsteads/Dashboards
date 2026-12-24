@@ -55,7 +55,7 @@ On the **Settings** page, under **Savings**, enter what the system cost, the dat
 
 ## Worth knowing
 
-- The house's figure from your meters includes what the battery system loses. The page measures that share from your own half-hourly records (the rise in the house's figure when charging starts or stops in the dark), takes it off, and says how much. It is measured, so say "about", and it is a little less than the Energy page's figure. With too little to measure it, nothing is taken off and the page says the saving may be a little high.
+- The house's figure from your meters includes what the battery system loses. The page measures that share from your own half-hourly records (the rise in the house's figure when charging starts or stops in the dark), takes it off, and says how much. It is measured, so say "about", and it is a little less than the figure on [Energy history](energy-history.md). With too little to measure it, nothing is taken off and the page says the saving may be a little high.
 - Electricity only: gas is not counted, and nor are battery wear or OctoPoints.
 - A day is priced half hour by half hour when its half hours cover at least 20 of its hours. A day with less, or recorded only as a daily total (before SigenEnergyManager kept half-hourly records), is estimated, and the page says how many there are.
 - A day with no record at all is not counted, and the page says how many there are.

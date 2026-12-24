@@ -7,7 +7,8 @@
 //              equals signs, times as a person says them.
 // Author:      CliveS & Claude Opus 5.5
 // Date:        29-10-2026
-// Version:     1.3 (22-12-2026, the packs, a grid event and a storm in the Energy page's words); 1.2 (Octopus bookings by the shared rule)
+// Version:     1.4 (24-12-2026, the head's sentence, old readings, 50 W, the names and the ways of the new pages);
+//              1.3 (22-12-2026, the packs, a grid event and a storm in the Energy page's words); 1.2 (Octopus bookings by the shared rule)
 //
 // Run: node tests/test_flow_popups.mjs   (exit 0 = pass)
 
@@ -98,7 +99,7 @@ checkEq(T.hoursWords(0.3), "about 20 minutes", "minutes of backup");
     checkEq(text(v)[0], "Running the house on its own, and the solar is charging it at 1.6 kW.", "what it is doing");
     check(text(v).includes("It should last until the sun comes up, with about 15.9 kWh (45%) left at dawn, not counting any charge still to come."), "dawn");
     check(text(v).some(t => /^In a power cut it would run the house for about 26 hours at the 763 W it is using now\.$/.test(t)), "backup time");
-    check(text(v).includes("Health 100%, as good as new; cells between 14 and 19 degrees, all four packs evenly matched."), "health");
+    check(text(v).includes("Health 100%, as good as new; cells between 14 and 19 degrees, all four modules evenly warm."), "health");
     check(text(v).includes("Today it has taken in 16.0 kWh and given out 4.4 kWh."), "today");
     check(!text(v).some(t => /power cut:|VPP|Storm/.test(t)), "nothing unusual: no alert lines");
 
@@ -109,14 +110,17 @@ checkEq(T.hoursWords(0.3), "about 20 minutes", "minutes of backup");
     check(text(short)[0] === "Charging from the grid, supplying 900 W.", "another mode, discharging");
     checkEq(short.lines.find(l => l.key === "dawn").tone, "warn", "running low before dawn is a warning");
     checkEq(short.lines.find(l => l.key === "backup").tone, "warn", "under two hours of backup is a warning");
-    check(text(short).some(t => /packs "uneven"/.test(t)), "an unknown pack verdict is quoted, not dropped");
-    // One pack warmer than the rest: the rule and the words Energy has (DashCalc.packBalanceText), amber only from 6 degrees.
-    const packs = gap => Q.batteryView({ ...STATUS, battery: { ...STATUS.battery, pack_balance: { verdict: "one_hot", hot_gap_c: gap } } }, NOW)
+    check(text(short).some(t => /modules "uneven"/.test(t)), "an unknown verdict on the modules is quoted, not dropped");
+    // One module warmer than the rest: the rule and the words of Battery health (DashCalc.packBalanceText), amber only from 6 degrees.
+    const modules = gap => Q.batteryView({ ...STATUS, battery: { ...STATUS.battery, pack_balance: { verdict: "one_hot", hot_gap_c: gap } } }, NOW)
         .lines.find(l => l.key === "health");
-    const warm = packs(3.2), hot = packs(7.5);
-    check(warm.text.endsWith("cells between 14 and 19 degrees, one pack 3.2 degrees above the others.") && warm.tone === "", "one pack a little warmer is said, and is no warning");
-    checkEq([hot.tone, /one pack 7\.5 degrees above/.test(hot.text)].join(), "warn,true", "from 6 degrees it is one");
-    checkEq(packs(null).text, "Health 100%, as good as new; cells between 14 and 19 degrees.", "with no figure nothing is said of the packs, and never the code");
+    const warm = modules(3.2), hot = modules(7.5);
+    check(warm.text.endsWith("cells between 14 and 19 degrees, one module 3.2 degrees warmer than the others.") && warm.tone === "", "one module a little warmer is said, and is no warning");
+    checkEq([hot.tone, /one module 7\.5 degrees warmer/.test(hot.text)].join(), "warn,true", "from 6 degrees it is one");
+    checkEq(modules(null).text, "Health 100%, as good as new; cells between 14 and 19 degrees.", "with no figure nothing is said of the modules, and never the code");
+    const cold = Q.batteryView({ ...STATUS, battery: { ...STATUS.battery, soh_pct: 93, pack_balance: { verdict: "one_cold", cold_gap_c: 6.2 } } }, NOW).lines.find(l => l.key === "health");
+    checkEq([cold.text, cold.tone].join(), "Health 93%, good; cells between 14 and 19 degrees, one module 6.2 degrees colder than the others.,warn", "a cold one too, and its health in Battery health's word");
+    check(!/\bpacks?\b/.test([warm, hot, cold].map(l => l.text).join() + text(short).join() + text(v).join()), "they are called modules, as on Battery health");
 
     const odd = P.batteryView({ ...STATUS, decision: { action: "brand_new_mode" } }, NOW);
     check(text(odd)[0].startsWith('The manager says "brand_new_mode"'), "an unknown mode is shown in quotes");
@@ -126,6 +130,13 @@ checkEq(T.hoursWords(0.3), "about 20 minutes", "minutes of backup");
                                    storm: { level: "amber", export_suppressed: true, export_release_pct: 85 } }, NOW);
     prose(alerts, "battery alerts");
     check(text(alerts).some(t => /selling is held off for a while as a precaution, until the battery reaches 85% or the day's solar can refill it/.test(t)), "lockout names both release rules");
+    // With a plan it is the sentence at the page's head, which knows the hour (EnergyView.head); without one, or once that hour is past, the level again.
+    const after = (plan, cut = {}) => (Q.batteryView({ ...STATUS, power_cut: { ...STATUS.power_cut, lockout_active: true, export_suppressed: true, ...cut } }, NOW, "", plan).lines.find(l => l.key === "lockout") || {}).text;
+    const until = ms => ({ noSaleUntil: new Date(NOW + ms).toISOString() }), HOUR = 3600000;
+    checkEq(after(until(3 * HOUR)), "Nothing is sold until 12:30pm, after the power cut.", "the plan knows when the hold ends");
+    check([null, {}, { noSaleUntil: null }, until(-HOUR)].every(p => /until the battery reaches 85%/.test(after(p))), "a house whose plan does not say has the level");
+    checkEq(after(null, { export_suppressed: false }), undefined, "and once selling is allowed again nothing holds it");
+    checkEq(after(until(HOUR), { ongoing: true }), undefined, "while the mains is off only that is said");
     check(text(alerts).includes("A grid event is on, and Axle has the battery, 7pm to 8pm."), "a grid event, in the Energy page's words");
     check(text(alerts).includes("Storm watch, amber: charge is being kept back in case the power goes, and nothing is sold below 85%."), "a storm, likewise");
     const cut = P.batteryView({ ...STATUS, power_cut: { ongoing: true } }, NOW);
@@ -189,15 +200,15 @@ checkEq(T.hoursWords(0.3), "about 20 minutes", "minutes of backup");
     const turn = { start: tomorrow, end, direction: "TURN_DOWN" };
     checkEq(events([{ ...turn, joined: true }]), [], "without the shared rule: nothing, not a guess");
     vm.runInContext(fs.readFileSync(path.join(PAGES, "energy-calc.js"), "utf8"), ctx);
-    checkEq(events([{ ...turn, joined: true }]), ["Saving Session (use less) booked tomorrow, 6pm to 7pm."], "booked session");
-    checkEq(events([turn]), ["Saving Session (use less) offered tomorrow, 6pm to 7pm, and not booked."], "a session nobody booked says so");
+    checkEq(events([{ ...turn, joined: true }]), ["Saving Session (use less) tomorrow, 6pm to 7pm, joined."], "one that is joined, by the name the Octopus sessions page has for it");
+    checkEq(events([turn]), ["Saving Session (use less) tomorrow, 6pm to 7pm, not joined."], "one that nobody has joined says so");
     checkEq(events([one(8, { joined: true }), one(9), one(10), one(11), one(15, { joined: true })]),
-            ["Free hour booked 31 October, 8am to 9am.", "Free hour booked 31 October, 3pm to 4pm."],
+            ["Free hour 31 October, 8am to 9am, booked.", "Free hour 31 October, 3pm to 4pm, booked."],
             "only the booked free hours, both of them, by a name a person knows");
-    checkEq(events([one(13, { joined: true }), one(14, { joined: true }), one(15)]), ["Free hours booked 31 October, 1pm to 3pm."], "two in a row are one line");
+    checkEq(events([one(13, { joined: true }), one(14, { joined: true }), one(15)]), ["Free hours 31 October, 1pm to 3pm, booked."], "two in a row are one line");
     checkEq(events([one(9), one(10)]), [], "free hours on offer and none booked: no line");
-    checkEq(events([one(8, { joined: true })], new Date(2026, 9, 31, 8, 20).getTime()), ["Free hour running until 9am."], "one under way");
-    checkEq(events([one(8, { joined: true, direction: "BRAND_NEW" })]).map(t => t.replace(/BRAND_NEW/, "x")), ['"x" booked 31 October, 8am to 9am.'],
+    checkEq(events([one(8, { joined: true })], new Date(2026, 9, 31, 8, 20).getTime()), ["Free hour running until 9am, booked."], "one under way");
+    checkEq(events([one(8, { joined: true, direction: "BRAND_NEW" })]).map(t => t.replace(/BRAND_NEW/, "x")), ['"x" 31 October, 8am to 9am, joined.'],
             "a kind nobody has met is shown in quotes, not dropped");
     check(PAGE.indexOf('src="energy-calc.js"') > 0 && PAGE.indexOf('src="energy-calc.js"') < PAGE.indexOf('src="flow-popups.js"'),
           "the page loads the shared rule before the pop-ups");
@@ -216,9 +227,53 @@ checkEq(T.hoursWords(0.3), "about 20 minutes", "minutes of backup");
     const page = fs.readFileSync(path.join(PAGES, "flow.html"), "utf8");
     check(page.includes('<script src="flow-popups.js"></script>'), "the page loads flow-popups.js");
     check(/FlowPopups\.batteryView/.test(page) && /FlowPopups\.gridView/.test(page), "the page uses both views");
-    check(/socButton/.test(page), "a tap on the battery % is left to his own history window");
     const card = fs.readFileSync(path.join(PAGES, "sigenergy-flow-card.js"), "utf8");
     check(card.includes('<strong id="battery">') && card.includes('<strong id="grid">'), "his card still names the readings battery and grid");
+}
+
+// ── the names of the other pages, and the ways to them (24-12-2026) ─────
+{
+    const at = (label, p, next) => text(P.gridView({ ...STATUS, tariff: { import_side: { tiers: [tier(label, p, [{ start: "05:00", end: "16:00", current: true }]), tier(next, 30, [{ start: "16:00", end: "19:00" }])] } } }, NOW)).slice(0, 2);
+    checkEq(at("Off-peak", 12.5, "Day"), ["Cheap rate now: 12.5p a unit to buy, until 4pm.", "Then day rate: 30p to buy."], "the hours of the tariff by the pages' own names");
+    checkEq(at("Peak", 32.5, "Off-peak"), ["Peak now: 32.5p a unit to buy, until 4pm.", "Then cheap rate: 30p to buy."], "the peak too");
+    checkEq(at("Night", 9, "Night 2"), ["Night rate now: 9p a unit to buy, until 4pm.", "Then night 2 rate: 30p to buy."], "one nobody has met keeps its own");
+    const ways = v => v.links.map(l => l.href + " " + l.text);
+    checkEq(ways(P.batteryView(STATUS, NOW)), ["plan.html Battery plan", "battery.html Battery health"], "from the battery");
+    checkEq(ways(P.gridView(STATUS, NOW)), ["cost.html Cost", "mains.html Mains", "sessions.html Octopus sessions"], "from the grid");
+    checkEq(ways(P.gridView({ ...STATUS, octopus_sessions: undefined }, NOW)), ["cost.html Cost", "mains.html Mains"], "a house without Octopus is not sent to its sessions");
+}
+
+// ── under 50 W nothing is said to flow, as on Home and in the picture ────
+{
+    const doing = (w, action = "self_consumption") => text(P.batteryView({ ...STATUS, battery: { ...STATUS.battery, power_w: w }, decision: { action } }, NOW))[0];
+    checkEq([doing(49), doing(-49)], ["Running the house on its own, resting.", "Running the house on its own, resting."], "49 W is a battery at rest");
+    checkEq([doing(50), doing(-50)], ["Running the house on its own, and the solar is charging it at 50 W.", "Running the house on its own, supplying 50 W."], "50 W is not");
+    const title = w => P.gridView({ ...STATUS, grid: { power_w: w } }, NOW).title;
+    checkEq([title(49), title(-49), title(50), title(-50)], ["Barely using the grid", "Barely using the grid", "Buying 50 W", "Selling 50 W"], "nor is the grid");
+}
+
+// ── an old reading says when it was, and nothing on it says now ──────────
+{
+    const was = "9:12am";
+    const old = [P.batteryView(STATUS, NOW, was), P.gridView(STATUS, NOW, was), P.gridView({ ...STATUS, tariff: { import_side: { now_p: 24.5 } } }, NOW, was)];
+    old.forEach(v => prose(v, "old"));
+    checkEq(old.map(v => text(v)[0]), Array(3).fill("No new reading has come since 9:12am. This is how it stood then."), "the first line says so");
+    checkEq(old.map(v => v.lines[0].tone), ["warn", "warn", "warn"], "in amber");
+    checkEq(old.flatMap(text).filter(t => /\bnow\b/i.test(t)), [], "no line says now");
+    check(text(old[0]).some(t => t.endsWith("at the 763 W it was using then.")), "what the house was using");
+    check(text(old[1])[1].startsWith("Day rate at 9:12am: 25.6p"), "the price of that time");
+    checkEq(text(old[2])[1], "A unit cost 24.5p to buy at 9:12am.", "and where there is only one");
+    checkEq(text(P.batteryView(STATUS, NOW)).filter(t => /No new reading/.test(t)), [], "a live one has no such line");
+}
+
+// ── a time with its day ──────────────────────────────────────────────────
+{
+    const hctx = { window: { INDIGO_CONFIG: { serverTz: "Europe/London" } }, console, Date, Math, JSON, Intl };
+    vm.createContext(hctx);
+    for (const f of ["dashboards-ui.js", "flow-popups.js"]) vm.runInContext(fs.readFileSync(path.join(PAGES, f), "utf8"), hctx);
+    const H = hctx.window.FlowPopups, now = Date.UTC(2026, 9, 29, 9, 30);
+    checkEq([[2026, 9, 29, 8, 12], [2026, 9, 28, 20, 0], [2026, 9, 21, 11, 0], [2025, 9, 21, 11, 0]].map(([y, m, d, h, min = 0]) => H.when(Date.UTC(y, m, d, h, min), now)),
+            ["8:12am", "8pm yesterday", "noon on 21 October", "noon on 21 October 2025"], "a time with its day, when it is another");
 }
 
 // ── House time (3.79.0) ───────────────────────────────────────────────────

@@ -27,6 +27,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { checkOk as check, done } from "./lib/check.mjs";
+import { NEVER, open as openBattery } from "./lib/battery-house.mjs";
 import { openPage } from "./lib/page.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -60,10 +61,10 @@ const strip = src => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/g
     check(words(7200000) === "2 hours", "2 hours", words(7200000));
 }
 
-// ── the five pages that read on their own timer (3.109.0) ──
+// ── the four pages that read on their own timer (3.109.0) ──
 // Each says when its last good reading was to the frame, which shows "Live,
 // 10:57pm" or the strip. Driven with a fake clock.
-const LIMITS = { "mains.html": 90000, "meter.html": 90000, "plan.html": 180000,
+const LIMITS = { "mains.html": 90000, "meter.html": 90000, 
                  "automation.html": 95000, "floorplan.html": 30000 };
 for (const [page, limit] of Object.entries(LIMITS)) {
     console.log(`\n${page}`);
@@ -107,6 +108,24 @@ for (const [page, limit] of Object.entries(LIMITS)) {
 
 check(/observeAll\([^\n]*setTs\(\)/.test(strip(fs.readFileSync(path.join(PAGES, "floorplan.html"), "utf8"))),
       "floorplan.html: setTs is called only from a poll that returned data");
+
+// ── Battery plan and Battery health (3.112.0) ──
+// Both ask through battery-page.js, which tells the frame through DashUI.liveness.
+for (const name of ["plan.html", "battery.html"]) {
+    console.log(`\n${name}`);
+    const p = await openBattery(name, { now: "2026-12-10 09:48" });
+    const told = () => (p.live.filter(l => l[1] && l[1].at).pop() || ["", { at: 0 }])[1];
+    check(told().stale === false && p.clock.now() - told().at < 1000, "a good reading is said, with its time", JSON.stringify(told()));
+    await p.pass(20000);
+    const last = told().at;
+    p.h.fails = { live: NEVER };
+    await p.pass(110000);
+    check(told().stale === false, "under the limit (2 minutes) it is not yet stale");
+    p.win.DashGate.reason = () => "unreachable";
+    await p.pass(20000);
+    check(told().stale === true && told().at >= last && told().why === "unreachable", "past it the page is out of date, naming that reading and why, with no answer to drive it", JSON.stringify(told()));
+    check(p.has("[data-dn-live]"), "the head has its quiet line for it");
+}
 
 // ── Night check and Every room (3.110.0) ──
 // Both ask through doors-page.js, and tell the frame through the shared

@@ -6,29 +6,48 @@ nav_order: 30
 
 # Battery plan — `plan.html`
 
-What the battery is planned to do over the next day, half hour by half hour, and why. Needs SigenEnergyManager 5.152.0 or later with its Flux strategy switched on. It is under **Energy** in the list of sections, and the Energy page's Manager decision card and the Coming up list on Home link to it.
+What the battery is planned to do over the next day, step by step, and why. Needs SigenEnergyManager 5.152.0 or later with its Flux strategy switched on. It is under **Energy** in the list of sections, and Energy, Night check, Octopus sessions, Power flow and Coming up on Home link to it.
 
-The plan is SigenEnergyManager's own. It works it out every five minutes from the battery level, the solar forecast, how the house usually uses electricity and the Flux prices, and this page only shows it. Nothing on the page changes what the battery does.
+The plan is SigenEnergyManager's own. It works it out every five minutes from the battery level, the solar forecast, how the house usually uses electricity and the prices, and this page only shows it. Nothing on the page changes what the battery does.
 
 ## Down the page
 
-**The headline**, in SigenEnergyManager's own words, such as "Running the house on its own until 4pm, then selling to the grid at the peak price". Under it: the battery level now, about when it will be full (or that it does not fill), its lowest point, and how much it will sell to the grid or buy from it. When the plan ends lower than its lowest turning point, a second chip says so (for example "Then 26% and still falling at the end"), as SigenEnergyManager's own headline does. Whichever figure comes within three points of the reserve turns amber.
+**The sentence.** What is going on now, until when, and what comes next, in the words that Energy uses. The line under it says how full the battery is and should be, its lowest point, when it charges and when it sells. It is amber when the plan takes the battery to within three points of what is kept back, and red when something is wrong, such as a power cut.
 
-**Battery level**: a line of the battery level from now to the end of the plan, with a coloured band behind it for each step, the reserve as a dashed line and the lowest point marked. Hours are the house's clock, so the plan reads the same on a phone set to another time zone.
+**The battery until this time tomorrow.** How full the battery has been since midnight as a line, and the plan as dashes. The cheap hours and the peak are pale bands with their prices, and the hours under the chart are those at which they begin and end. A dotted line marks what is kept back, and the lowest and highest points to come have their times beside them. Over it is what the plan adds up to: "In these 24 hours: 5 kWh of sun, 12 used in the house, 13 bought, 6 sold." Under it, in small print, is the time from which the plan goes by today's prices, while Octopus has not sent tomorrow's, and why the plan stops early if it does. Hours are the house's clock, so the plan reads the same on a phone set to another time zone.
 
-**Step by step**: each step with its times, what the battery does, the battery level at its start and end, and the energy it buys, sells or takes from the sun. A step that sends energy to the grid without being a sale says why: a grid event, or spare sun. Tap **Why** for SigenEnergyManager's reason, such as how much was spare to sell and at what margin.
+**What it does next.** Each step with its times, how full the battery is at its start and its end, what it does and why. The step that is on begins with **Now**. A level that goes down and comes up again says so, "80%, down to 70%, then 78%". A charge or a sale has its price. Power that goes to the grid without being a sale says why: a grid event, or spare sun.
 
-**Over the whole plan**: what the house uses, the sun forecast, and what is bought from and sold to the grid. A figure that did not come is a dash.
+**Tonight's charge.** How much will be bought and what it is for, as a short sum: for the house and what is promised, to sell at the peak, kept back in case more is used, and what the house uses meanwhile. Under it are the price and what it should cost. When the plan stops part of the way through the next cheap hours, as it does from 2am until a little after 5am if the battery is already full enough, the card gives only the time at which the next charge begins.
 
-**The small print**: the time from which the plan goes by today's prices, while Octopus has not sent tomorrow's (they come late in the morning), why it stops early if it does, and what it leaves out: the daytime manager's own moves outside the 2am and 4pm windows, grid events and free hours not announced yet, and tomorrow's prices where they differ from today's.
+**At sunrise.** Whether the battery lasts until sunrise, and how much should be in it then. Once this morning's sunrise has gone it is tomorrow's, and the time says so.
+
+**What the plan leaves out**, such as a grid event that has not been announced yet, or anything the manager decides by day.
+
+**In the manager's own words**, closed until you press it. SigenEnergyManager's own account of the decision it has just made, the reason for each step and the plan as a whole, with the time it was made. Read it before wondering why the battery does what it does.
 
 ## When there is no plan
 
-- With the Flux strategy off, or on another tariff, the page says there is no plan and gives SigenEnergyManager's reason.
+- With the Flux strategy off, or on another tariff, the page says there is no plan and gives SigenEnergyManager's reason. The chart is then called **The battery today** and shows only what has been.
 - When a new plan could not be made for a passing reason, such as a missed reading, the last good plan stays for up to half an hour and the page says why.
-- A plan more than 15 minutes old says how old it is, with the time it was made in place of "now". After an hour its top card turns amber. Read on a later day, the headline says when it was said, because its "tomorrow" is that day's.
+- A plan more than 15 minutes old says how old it is. After an hour the sentence no longer goes by it: it says only what is going on now, and the line under it says that the plan is out of date.
+- During a storm warning, a flood hold, a pause or a power cut SigenEnergyManager stands aside from its plan. The page says that the plan waits and for what, no step is marked as the one that is on, and each step that is held says "This waits:" and why.
+- A **storm warning** holds back only the sale. The cheap charge goes ahead, so tonight's charge stands with its price, and what it buys for the sale stays in the battery while the warning stands. In the cheap hours the page says "The sale waits", because the charge runs as planned.
+- A **flood hold, a pause and a power cut** hold back the charge as well. Then how much will be bought is not known, and nor is whether the battery lasts until sunrise. For a few minutes after the mains comes back the page says "The plan waits: the mains has only just come back", until SigenEnergyManager has made its next plan.
 - With a SigenEnergyManager older than 5.152.0 the page says which version it needs.
+- In a house with solar and no battery the page says that there is none to plan for.
 
 ## Where the numbers come from
 
-SigenEnergyManager's `/api/plan` (the same plan it writes to `forward_plan.json`), through the Dashboards plugin, every minute while the page is open.
+SigenEnergyManager's `/api/plan` (the same plan it writes to `forward_plan.json`), its status and its half-hourly records, through the Dashboards plugin.
+
+## Refresh
+
+What is going on now every 5 seconds, the plan every minute and the half hours every 5 minutes. Nothing is asked while the page is out of sight.
+
+## Worth knowing
+
+- Octopus sends tomorrow's prices late in the morning. Until then the plan goes by today's, which on Flux are nearly always the same, so the battery at sunrise is there all day.
+- For a minute or two after a restart there is no fresh plan, and all that is left is a simpler sum that leaves out the evening sale and tonight's charge. If the battery would last even so, the page says yes, "even without tonight's charge". If not, it says that it is not known yet, and gives the figure only as what it would be without the charge. SigenEnergyManager before 5.154.2 has no figure from sunrise until tomorrow's prices arrive.
+- In a house where SigenEnergyManager makes no plan at all the page gives that simpler sum, "not counting any charge still to come", and says no more than that the battery may not last.
+- The plan can only count what is known. A grid event or a free hour changes it as soon as it is booked.

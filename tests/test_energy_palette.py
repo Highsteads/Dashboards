@@ -34,8 +34,8 @@ NAMES = {"--solar": "--e-solar", "--bat": "--e-battery", "--grid-imp": "--e-buy"
 
 def _blocks(css):
     """(light :root body, dark :root body) of the theme file."""
-    light = css[css.index(":root"):css.index("@media (prefers-color-scheme: dark)")]
-    dark = css[css.index("@media (prefers-color-scheme: dark)"):]
+    light = css[css.index(":root"):css.index("@media screen and (prefers-color-scheme: dark)")]
+    dark = css[css.index("@media screen and (prefers-color-scheme: dark)"):]
     return light, dark
 
 

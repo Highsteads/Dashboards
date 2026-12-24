@@ -5,11 +5,11 @@
 //              time zone; no word on it is under 12 px; every colour of his
 //              that is not part of the photograph is one of the theme's; the
 //              page puts its look on each fresh card once, with the shared
-//              chooser in place of his list; and what the picture cannot show
-//              is said in a card of the page.
+//              chooser in place of his list. What the page does with it is in
+//              test_flow_page.mjs.
 // Author:      CliveS & Claude Opus 5.6
 // Date:        22-12-2026
-// Version:     1.0
+// Version:     1.1 (24-12-2026, the page in the new frame: the three names of a colour are its own, and what it does is tried in its own test)
 //
 // Run: node tests/test_flow_look.mjs   (exit 0 = pass)
 
@@ -21,7 +21,7 @@ import { check, checkEq, done } from "./lib/check.mjs";
 
 const PAGES = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
 const read = f => fs.readFileSync(path.join(PAGES, f), "utf8");
-const CARD = read("sigenergy-flow-card.js"), PAGE = read("flow.html"), FAMILY = read("energy-pages.css"), THEME = read("dashboards-theme.css");
+const CARD = read("sigenergy-flow-card.js"), PAGE = read("flow.html"), THEME = read("dashboards-theme.css");
 const cut = (from, to) => {
     const a = CARD.indexOf(from), b = CARD.indexOf(to, a);
     if (a < 0 || b < 0) throw new Error("not found in the card: " + from);
@@ -95,7 +95,7 @@ console.log("\nDays the battery was not recorded");
         return said;
     };
     checkEq("and so does the chart of today", await under("Nothing was recorded for 50 minutes after 6:30pm"),
-            "Above the line is where power came from, below it where it went. Nothing was recorded for 50 minutes after 6:30pm, and the lines run level there.");
+            "Above the line is where power came from, below it where it went. Nothing was recorded for 50 minutes after 6:30pm, so the lines have a gap there.");
     checkEq("nothing missing, nothing said", await under(""), "Above the line is where power came from, below it where it went.");
     checkEq("nor by a house that is only Home Assistant's", await under(undefined), "Above the line is where power came from, below it where it went.");
 }
@@ -112,7 +112,8 @@ class El {
     dispatchEvent(ev) { (this.on[ev.type] || []).forEach(f => f(ev)); }
     all() { return this.kids.flatMap(k => [k, ...k.all()]); }
     getElementById(id) { return this.all().find(e => e.id === id) || null; }
-    querySelector(c) { return this.all().find(e => (" " + e.className + " ").includes(" " + c.slice(1) + " ")) || null; }
+    querySelector(c) { return this.all().find(e => (c[0] === "." ? (" " + e.className + " ").includes(" " + c.slice(1) + " ") : e.tag === c)) || null; }
+    insertAdjacentHTML() {}
 }
 class Ev { constructor(type) { this.type = type; } }
 const win = { Event: Ev };
@@ -150,6 +151,21 @@ console.log("\nThe page's look, put on his card");
     checkEq("his own word for all time is what is sent", asked.join() + " / " + chosen(), "Year,Lifetime / All time");
 }
 
+console.log("\nThe ways on");
+{
+    const { shadow } = build(), make = tag => shadow.ownerDocument.createElement(tag), plain = shadow.querySelector.bind(shadow), boxes = {};
+    for (const at of [".sidebar .panel + .panel", ".chartpanel > .charthead", ".statpanel > .charthead", "#pvDialog > .dlg", "#homeDialog > .dlg"]) {
+        const box = boxes[at] = make("div");
+        box.className = at.slice(at.lastIndexOf(".") + 1);
+        box.appendChild(make("h3")); box.appendChild(make("p"));
+        check(at + " is in his card", at.match(/[.#][A-Za-z]+/g).every(n => new RegExp(n[0] === "#" ? `id="${n.slice(1)}"` : `class="[^"]*\\b${n.slice(1)}\\b`).test(CARD)));
+    }
+    shadow.querySelector = c => boxes[c] || plain(c);
+    LOOK.dress(shadow);
+    checkEq("beside a card's name, and at the foot of a window, the page that says more", Object.values(boxes).map(b => b.kids.map(k => (k.tag === "a" ? k.href + " " + k.textContent : k.tag)).join(", ")).join(" | "),
+            "h3, battery.html Battery health, p | h3, plan.html Battery plan, p | h3, energy-history.html Energy history, p | h3, p, solar.html Solar | h3, p, plugs.html Plugs");
+}
+
 console.log("\nIts sizes");
 {
     check("his own heading, with its clock, is out of sight: the page has a title", /^\.header \{ display: none; \}$/m.test(CSS) && /<div class="header">.*id="stamp"/.test(CARD));
@@ -179,8 +195,10 @@ console.log("\nIts colours");
     checkEq("by night as well", Object.keys(styles.night).filter(k => !(k in styles.day)).join(), "");
     const known = new Set([...THEME.matchAll(/(--[a-z0-9-]+)\s*:/g)].map(m => m[1]).concat(["--fl-card", "--fl-line", "--fl-bar"], [...theirs].map(k => "--" + k)));
     checkEq("and every name the look uses is one the theme has", [...new Set([...CSS.matchAll(/var\((--[a-z0-9-]+)/g)].map(m => m[1]))].filter(n => !known.has(n)).join(), "");
-    checkEq("the page hands in the three he has too", (FAMILY.match(/--fl-(?:card|line|bar): var\(--(?:card|card-line|bar)\)/g) || []).length, 3);
-    check("on the box his card is in", /<div class="container flow-look">/.test(PAGE) && /\.flow-look \{[^}]*--fl-card/.test(FAMILY));
+    checkEq("the page hands in the three he has too", (PAGE.match(/--fl-(?:card|line|bar): var\(--(?:card|card-line|bar)\)/g) || []).length, 3);
+    check("on the box his card is in", /<div class="d-wrap flow-look">/.test(PAGE) && /\.flow-look \{[^}]*--fl-card/.test(PAGE));
+    // White on the drive at the battery's figure was 3.8 to 1 on a phone: the shade is at its full depth up to there.
+    check("and deep enough for the readings at its foot", /linear-gradient\(to top, var\(--picture-shade\) 1[6-9]%, transparent 46%\)/.test(CSS));
     check("the photograph is shaded under its words, by night as by day", /(?:^|\n|\})\s*\.scene::after \{[^}]*var\(--picture-shade\)/.test(CSS) && !/:host\(\[day\]\) \.scene::after/.test(CSS));
 }
 
@@ -189,21 +207,8 @@ console.log("\nThe page");
     const at = f => PAGE.indexOf(`<script src="${f}"></script>`);
     check("the look and the words are there before his card", at("energy-words.js") > 0 && at("energy-words.js") < at("flow-popups.js") && at("flow-look.js") > 0 && at("flow-look.js") < at("sigenergy-flow-card.js"));
     check("each fresh card is dressed", /function markTaps\(\) \{\s*const root = card\.shadowRoot;\s*if \(!root\) return;\s*FlowLook\.dress\(root\);/.test(PAGE));
-    // Safari's engine reports a picture that the browser has to lay out twice, so each card is fitted once, by hand.
-    const feed = /function feed\(\) \{[\s\S]*?\n    \}\n/.exec(PAGE)[0], steps = [];
-    const drawing = name => ({ set hass(v) { steps.push(name + " " + v); }, _fitScene() { steps.push(name + " fitted"); } });
-    const ctx = vm.createContext({ card: drawing("one"), fitted: null, popKind: "", stringDay: [], ready: false, configure: () => ctx.ready, bridge: { hass: () => "fed" }, drawPop() { steps.push("window"); } });
-    vm.runInContext(feed + "\nthis.feed = feed;", ctx);
-    ctx.feed();
-    checkEq("nothing is drawn before it can be", steps.join(), "");
-    ctx.ready = true;
-    ctx.feed(); ctx.feed();
-    ctx.card = drawing("two"); ctx.popKind = "solar";
-    ctx.feed(); ctx.feed();
-    checkEq("each card is fitted once, straight after its first reading", steps.join(), "one fed,one fitted,one fed,two fed,two fitted,window,two fed,window");
-    check("no empty picture: it is out of sight until it can be drawn", /<sigenergy-flow-card id="card" hidden>/.test(PAGE) && /sigenergy-flow-card\[hidden\] \{ display: none; \}/.test(PAGE) && /card\.hidden = !configured;/.test(PAGE));
-    check("an old picture says since when, as a time", /No new reading from SigenEnergyManager since \$\{EnergyWords\.at\(DashUI\.serverNow\(_statusAt\)\.min\)\}/.test(PAGE));
-    check("a failure is a sentence, never a code", !/HTTP|\be\.(?:message|status)\b/.test(PAGE) && (PAGE.match(/EnergyWords\.whySentence\(e\)/g) || []).length === 1);
+    check("no empty picture: it is out of sight until it can be drawn", /<sigenergy-flow-card id="card" hidden>/.test(PAGE) && /sigenergy-flow-card\[hidden\] \{ display: none; \}/.test(PAGE));
+    check("a failure is a sentence, never a code", !/HTTP|\be\.(?:message|status)\b/.test(PAGE) && (PAGE.match(/EnergyWords\.whySentence\(|EnergyView\.causeSentence\(/g) || []).length === 1);
     check("the windows close with the shared cross", /id="pop-close"[^>]*aria-label="Close"><span data-icon="cross">/.test(PAGE) && /DashIcons\?\.svg\('cross', 20\)/.test(CARD) && /\.dsh-icon \{[^}]*stroke: currentColor/.test(CSS));
 }
 

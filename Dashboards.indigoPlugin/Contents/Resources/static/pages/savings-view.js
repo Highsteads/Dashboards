@@ -487,8 +487,7 @@
     if (p.lossKwh === null) {
       lines.push('The house\'s figure includes what the battery system loses, so the saving may be a little high.');
     } else if (lossWords(p)) {
-      lines.push(lossWords(p) + ' The loss is measured from your own half-hourly records, so it is a little less ' +
-        'than the Energy page\'s figure.');
+      lines.push(lossWords(p) + ' The loss is measured from your own half-hourly records.');
     }
     lines.push('Electricity only: gas is not counted. Battery wear is not counted either, and nor are OctoPoints.');
     if (d.rates && d.rates.fetched) {

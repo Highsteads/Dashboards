@@ -1,11 +1,11 @@
 /* Filename:    energy-pages.css
  * Description: What the energy family shares until each page is rebuilt on
- *              dashboards-blocks.css: Energy, Battery plan, Power flow, Plugs,
- *              Mains, Cost, Savings and one meter. A group's title on the
- *              cards' own edge, the quiet note beside a card's title, one way
- *              to choose a view, the link that leads on, the fold, the small
- *              figures several to a row, and the tables. It takes the place of
- *              energy-refresh.css and dashboard-refresh.css.
+ *              dashboards-blocks.css: Plugs, Mains, Cost, Savings and one
+ *              meter. A group's title on the cards' own edge, the quiet note
+ *              beside a card's title, one way to choose a view, the link that
+ *              leads on, the fold, the small figures several to a row, and the
+ *              tables. It takes the place of energy-refresh.css and
+ *              dashboard-refresh.css.
  *
  *              Linked between a page's own <style> and dashboards-chrome.css.
  *              dashboards-bridge.css comes after it, so a rule that has to win
@@ -37,7 +37,7 @@ body .d-choice button:disabled { cursor: default; }
 @media (max-width: 360px) { body .d-choice button { padding: 0 9px; } }
 
 /* ── before the first reading: one card in the place of the page ── */
-.no-reading > :not(#no-reading, #ev-card, #ev-label), .main:not(.no-reading) > #no-reading { display: none; }
+.no-reading > :not(#no-reading), .main:not(.no-reading) > #no-reading { display: none; }
 #no-reading p { margin: 0; }
 
 /* ── the figure a card leads with, and the words under it ── */
@@ -149,27 +149,6 @@ body .period-table { font-size: var(--t-small); }
     .table-stack .tdays::before { content: attr(data-l) ': '; display: inline; }
     .table-stack :is(td:first-child, td[colspan])::before, .table-stack td:empty { display: none; }
 }
-
-/* ── a window over the page: the same box as a room's and the weather's ── */
-.sheet {
-    width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); margin: auto; overflow: hidden;
-    border: 1px solid var(--card-line); border-radius: var(--r-card); background: var(--card); color: var(--text);
-    -webkit-backdrop-filter: var(--card-blur); backdrop-filter: var(--card-blur);
-}
-@supports (max-height: 100dvh) { .sheet { max-height: calc(100dvh - 32px); } }
-.sheet::backdrop { background: var(--scrim); }
-.sheet[open] { display: flex; flex-direction: column; }
-.modal-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 20px; border-bottom: 1px solid var(--line); }
-.modal-head h2 { font-size: var(--t-title); font-weight: 600; overflow-wrap: anywhere; }
-.modal-close { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: var(--r-control); background: none; color: var(--text-2); cursor: pointer; }
-.modal-close:hover { background: var(--inset); }
-.modal-close .dsh-icon { width: 20px; height: 20px; }
-.modal-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px; }
-
-/* ── Power flow's picture is another author's card, and three of its names for
-   a colour are the theme's names with other values: it is handed ours under
-   these (flow-look.js) ── */
-.flow-look { --fl-card: var(--card); --fl-line: var(--card-line); --fl-bar: var(--bar); }
 
 /* ── said to a screen reader, where a column's name says it to the eye ── */
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

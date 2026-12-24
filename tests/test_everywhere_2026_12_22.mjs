@@ -18,6 +18,8 @@ import { check, done } from "./lib/check.mjs";
 import { frame } from "./lib/navpage.mjs";
 import { openRoom } from "./lib/room_house.mjs";
 import { radiator } from "./lib/controls.mjs";
+import { house } from "./lib/energy-house.mjs";
+import { openPage } from "./lib/page.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = process.env.PAGES
@@ -149,7 +151,7 @@ const HOME_TZ = process.env.TZ;
 for (const zone of ["America/New_York", "Australia/Perth", "Europe/London"]) {
     process.env.TZ = zone;
     const t = s => "F-198 " + zone + ": " + s;
-    const w = world(LONDON, ["energy-calc.js", "dashboards-ui.js", "sigen-flow-bridge.js",
+    const w = world(LONDON, ["energy-calc.js", "dashboards-ui.js", "energy-feed.js", "sigen-flow-bridge.js",
                              "levoit-view.js", "dashboards-controls.js", "savings-view.js"]);
     const ui = w.DashUI, hd = ui.houseDate || (() => new Date(NaN));
     check(t("houseDate reads the house's hour and day"),
@@ -199,8 +201,14 @@ for (const zone of ["America/New_York", "Australia/Perth", "Europe/London"]) {
     check(t("Home says today by the house's day"),
           vm.runInContext("DashUI.houseDate = (f => ms => f(" + Date.UTC(2026, 11, 22, 23, 30) + "))(DashUI.houseDate);"
               + "HomeView.spokenWhen('2026-12-22 20:00:00')", hub) === "8pm today");
-    check(t("the highlighted solar hour is the house's"),
-          read("dashboards-ui.js").includes("Math.floor(serverNow().min / 60)"));
+    // Solar's bar of the hour that is running, at 1:10pm in the house.
+    const h = house({ now: "2026-12-22 13:10" }), sol = await openPage("solar.html", { at: h.now, config: { ...LONDON, sigenDeviceId: 900 }, house: { getDevice: () => h.src.device },
+        answer: (what, body) => (what !== "sigenApi" ? 404 : { stamp: "", whole: true, data: body.path === "history" ? { hours: 24, slots: h.src.slots.slice(-48) } : h.src.status }) });
+    let drawn = null;
+    sol.win.DashChart.show = (box, spec) => { if (spec.id === "solar") drawn = spec; };
+    await sol.pass(6000);
+    const open = drawn ? drawn.marks[0].data.filter(x => x.open).map(x => new Date(x.at).toISOString()) : null;
+    check(t("the solar hour that is running is the house's"), JSON.stringify(open) === '["2026-12-22T13:00:00.000Z"]', JSON.stringify(open));
 }
 // Fourteen hours ahead, noon on the reader's clock is still the day before in
 // the house.
@@ -213,7 +221,7 @@ for (const zone of ["America/New_York", "Australia/Perth", "Europe/London"]) {
 process.env.TZ = HOME_TZ || "Europe/London";
 // Every place that reads a moment out as words, in one list.
 {
-    const want = { "alerts.html": 2, "energy.html": 1, "system-health.html": 1, "meter.html": 3, "timeline.html": 1,
+    const want = { "alerts.html": 2, "system-health.html": 1, "meter.html": 3, "timeline.html": 1,
                    "cost.html": 1, "index.html": 3, "savings-view.js": 1, "heating-history.js": 1 };
     const short = Object.keys(want).filter(f => ((read(f) + (f === "index.html" ? read("home-view.js") : "")).match(/houseDate\(/g) || []).length < want[f]);
     check("F-198 every listed page reads moments on the house's clock " + short.join(" "), !short.length);

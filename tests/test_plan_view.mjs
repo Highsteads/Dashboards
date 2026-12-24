@@ -7,9 +7,12 @@
 //              charge and hold runs below are added by hand in the same shape,
 //              with the words forward_plan.ACTION_WORDS gives those actions; no
 //              live plan of that kind was to hand.
-// Author:      CliveS & Claude Opus 5.5
-// Date:        14-12-2026
-// Version:     1.1 (14-12-2026, after review: to_dict fixtures, low point, held plan, edges)
+// Author:      CliveS & Claude Opus 5.6
+// Date:        24-12-2026
+// Version:     1.2 (24-12-2026: a half goes up as on Home, where it went to the even number
+//              as in the manager's own sentence; tonight's charge as a sum; a reason that
+//              starts with its step's own figure)
+//              1.1 (14-12-2026, after review: to_dict fixtures, low point, held plan, edges)
 //
 // Run: node tests/test_plan_view.mjs   (exit 0 = pass)
 
@@ -48,40 +51,17 @@ check(rows[3].range === "7pm to 2am tomorrow", "the night run ends at 2am tomorr
 check(rows[0].figure === "about 1.8 kWh of sun", "the day run carries its sun: " + rows[0].figure);
 check(rows.every(r => r.reason.length > 0), "every step keeps its reason");
 
-const chips = P.chips(LIVE, NOW).map(c => c.text);
-check(chips[0] === "Battery 90% now", "90.5% reads 90%, halves to even as the manager says it: " + chips[0]);
-check(chips.includes("Does not fill"), "a plan that never fills says so");
-check(chips.includes("Falls to 20% by the end"), "falling all the way: no low point, the end instead: " + chips.join(" | "));
-check(chips.includes("Sells about 7 kWh") && !chips.some(c => /^Buys/.test(c)),
-      "sells, and buys nothing so no buy chip");
-
-// F-054: "now" was still said six hours on, beside "Full by 5am".
+// F-054: "now" was still said six hours on.
 {
-    const HOUR = 3600e3, old = P.chips(LIVE, MADE + 6 * HOUR).map(c => c.text);
-    check(old[0] === "Battery 90% at 7:57am", "a plan left on screen says when that was: " + old[0]);
-    check(P.chips(LIVE, MADE + 15 * 60000)[0].text === "Battery 90% now" && P.chips(LIVE, MADE + 16 * 60000)[0].text !== "Battery 90% now", "after a quarter of an hour");
-    const full = P.chips({ ...LIVE, summary: { ...LIVE.summary, fullNow: true } }, MADE + 6 * HOUR).map(c => c.text);
-    check(full.includes("Full at 7:57am"), "so does a full battery: " + full.join(" | "));
+    const HOUR = 3600e3;
     const said = svg => [/aria-label="([^"]*)"/.exec(svg)[1].split(",")[0], /class="nowlab"[^>]*>([^<]*)</.exec(svg)[1]].join(" / ");
-    check(said(P.chart(LIVE, NOW)) === "The battery level through the plan: 90% now / Now", "the picture says now while it is: " + said(P.chart(LIVE, NOW)));
-    check(said(P.chart(LIVE, MADE + 6 * HOUR)) === "The battery level through the plan: 90% at 7:57am / 7:57am", "and the time when it is not: " + said(P.chart(LIVE, MADE + 6 * HOUR)));
-    const top = at => /class="hero-verdict">(.*?)<\/div>/.exec(P.render(LIVE, at))[1];
-    check(top(NOW) === LIVE.headline, "the manager's sentence stands as it came: " + top(NOW));
-    check(top(MADE + 17 * HOUR).startsWith("At 7:57am yesterday: " + LIVE.headline[0].toLowerCase() + LIVE.headline.slice(1, 20)),
-          "read the next day, its 'tomorrow' is said to be yesterday's: " + top(MADE + 17 * HOUR));
-    check(said(P.chart(LIVE, MADE + 17 * HOUR)).endsWith(": 90% at 7:57am yesterday / 7:57am"), "the corner has the clock alone, whatever the day: " + said(P.chart(LIVE, MADE + 17 * HOUR)));
+    check(said(P.chart(LIVE, NOW)) === "The battery level through the plan: 91% now / Now", "the picture says now while it is: " + said(P.chart(LIVE, NOW)));
+    check(said(P.chart(LIVE, MADE + 6 * HOUR)) === "The battery level through the plan: 91% at 7:57am / 7:57am", "and the time when it is not: " + said(P.chart(LIVE, MADE + 6 * HOUR)));
+    check(said(P.chart(LIVE, MADE + 17 * HOUR)).endsWith(": 91% at 7:57am yesterday / 7:57am"), "the corner has the clock alone, whatever the day: " + said(P.chart(LIVE, MADE + 17 * HOUR)));
+    check(said(P.chart(LIVE, MADE + 15 * 60000)).endsWith("now / Now") && !said(P.chart(LIVE, MADE + 16 * 60000)).endsWith("Now"), "after a quarter of an hour");
     const { madeAt, ...undated } = LIVE;
-    check(P.chips(undated, NOW)[0].text === "Battery 90% now", "a plan with no time of its own is taken as it comes");
+    check(said(P.chart(undated, NOW)).endsWith(": 91% now / Now"), "a plan with no time of its own is taken as it comes");
 }
-// F-055: a total that did not come was "nothing", the same as a true nought.
-{
-    const s = P.totals({ summary: { houseKwh: null, pvKwh: "", importKwh: 0 } }).map(kv => kv[1]);
-    check(s.join(" | ") === "\u2014 | \u2014 | nothing | \u2014", "a missing total is a dash, and nought is still nothing: " + s.join(" | "));
-}
-
-const tot = P.totals(LIVE);
-check(tot[0][1] === "about 19 kWh" && tot[2][1] === "nothing" && tot[3][1] === "about 7 kWh",
-      "totals in words: " + JSON.stringify(tot));
 const notes = P.smallPrint(LIVE, NOW);
 check(notes[0] === "It stops at 2am tomorrow because the published Flux rates do not reach that time.",
       "why it stops: " + notes[0]);
@@ -90,7 +70,7 @@ check(/^It leaves out the daytime manager's .+, grid events .+ and tomorrow's pr
 
 // ── today's prices until tomorrow's arrive (SigenEnergyManager 5.154.2) ─────
 const onToday = P.smallPrint({ ...LIVE, stopped: "", pricesAssumedFrom: LIVE.summary.to }, NOW);
-check(onToday.length === 2 && onToday[0] === "No prices have come from Octopus beyond 2am tomorrow yet, so from then on it uses today's.",
+check(onToday.length === 2 && onToday[0] === "No prices have come from Octopus beyond 2am tomorrow yet, so from then on it uses today\u2019s.",
       "a plan on today's prices says so, and from when: " + onToday[0]);
 check(P.smallPrint({ ...LIVE, stopped: "", pricesAssumedFrom: null }, NOW).length === 1,
       "with tomorrow's prices out there is nothing to say about them");
@@ -98,12 +78,10 @@ check(P.smallPrint({ ...LIVE, stopped: "", pricesAssumedFrom: "<b>soon</b>" }, N
       "a time that cannot be read is left out, not shown");
 
 // ── the plain-English rules, over everything the page says ────────────────
-const page = P.render(LIVE, NOW);
-const words = strip(page);
+const words = rows.flatMap(r => [r.range, r.what, r.figure, r.soc, r.why]).concat(notes, strip(P.legend(LIVE)), strip(P.chart(LIVE, NOW))).join(" ");
 check(!/\|/.test(words) && !/\w=\w/.test(words), "no pipes or key=value in the page's words");
-check(!/\b\d{2}:\d{2}\b/.test(words.replace(/made [^ ]+/, "")), "no 24-hour clock times");
+check(!/\b\d{2}:\d{2}\b/.test(words), "no 24-hour clock times");
 check(!/\d+\.0 kWh/.test(words), "no 6.0 kWh");
-check(words.includes(LIVE.headline.slice(0, 40)), "the manager's own headline leads");
 
 // ── house time, not the phone's ───────────────────────────────────────────
 {
@@ -177,7 +155,6 @@ check(P.legend(LIVE).includes("Selling") && P.legend(LIVE).includes("Running on 
     check(r[4].figure === "buying about 27 kWh" || r[4].figure === "buying about 28 kWh", "a charge says what it buys: " + r[4].figure);
     check(r[4].range === "2am to 4:30am tomorrow", "the charge's times, tomorrow said once: " + r[4].range);
     check(r[5].soc === "stays at about 95%", "a hold says the level stays");
-    check(P.chips(p, NOW).some(c => c.text === "Buys about 28 kWh"), "a buy chip once it buys");
     check(P.legend(p).includes("Buying cheap") && P.legend(p).includes("Holding"), "legend gains the new actions");
 }
 
@@ -196,7 +173,6 @@ check(P.verdict(LIVE, NOW).state === "ok" && P.verdict(LIVE, NOW).text === "", "
     check(v.state === "ok" && /20 minutes ago/.test(v.text), "20 minutes old: said, not alarmed: " + v.text);
     const o = P.verdict(LIVE, MADE + 2 * 3600e3);
     check(o.state === "old" && /2 hours ago/.test(o.text), "two hours old: marked old");
-    check(/class="card hero old"/.test(P.render(LIVE, MADE + 2 * 3600e3)), "an old plan's top card is amber");
 }
 {
     const none = { version: 1, available: false, slots: [], runs: [], summary: null,
@@ -204,7 +180,6 @@ check(P.verdict(LIVE, NOW).state === "ok" && P.verdict(LIVE, NOW).text === "", "
     const v = P.verdict(none, NOW);
     check(v.state === "none" && v.text === "There is no plan at the moment: the Flux strategy is switched off.",
           "no plan says the manager's reason: " + v.text);
-    check(/No plan right now/.test(P.render(none, NOW)) && !/<svg/.test(P.render(none, NOW)), "no plan, no picture");
     check(P.verdict(null, NOW).state === "none", "nothing readable is no plan");
 }
 {
@@ -217,45 +192,34 @@ check(/5\.152\.0 or later/.test(P.failure({ status: 502, body: { error: "Sigener
       "an older manager (its 404, as the proxy passes it on) says what version is needed");
 check(/not installed/.test(P.failure({ status: 503, body: { reason: "sem_absent" } })), "no manager: said plainly");
 check(/not answering/.test(P.failure({ status: 502, body: {} })), "manager down: said plainly");
+check(/5\.152\.0 or later/.test(P.failure({ status: 503, body: { reason: "sem_older" } })), "an older manager, as the plugin names it from 3.112.0");
+check(/^Still asking/.test(P.failure({ status: 503, body: { reason: "sigen_pending", pending: true } })), "a slow manager is still being asked");
+{
+    // whether waiting can help: a page goes on asking only while it can
+    const cases = [[{ status: 503, body: { reason: "sem_absent" } }, true], [{ status: 503, body: { reason: "sem_older" } }, true], [{ status: 404 }, true], [{ status: 400 }, true],
+                   [{ status: 502, body: { detail: "HTTP Error 404: Not Found" } }, true], [{ status: 502, body: {} }, false], [{ status: 503, body: { reason: "sigen_pending", pending: true } }, false],
+                   [{ status: 500 }, false], [new Error("Failed to fetch"), false], [null, false]];
+    for (const [e, want] of cases) check(P.never(e) === want, `${want ? "no plan will ever come" : "a plan may still come"} after ${JSON.stringify(e && (e.status ? e : e.message))}`);
+}
 for (const e of [Object.assign(new Error("HTTP 500"), { status: 500 }), new Error("Failed to fetch"), null]) {
     check(P.failure(e) === "The house is not answering. Trying again shortly.", "no web server's words: " + P.failure(e));
-}
-check(/<details class="fold"[^>]*><summary>Why<span class="go"><\/span><\/summary>/.test(P.render(LIVE, NOW)), "Why folds as every other fold does");
-
-// ── escaping: the manager's text can never become markup ──────────────────
-{
-    const p = clone(LIVE);
-    p.headline = '<img src=x onerror="alert(1)">';
-    p.runs[0].reason = "<script>bad()</script>";
-    const h = P.render(p, NOW);
-    check(!/<img src=x/.test(h) && !/<script>bad/.test(h), "headline and reasons are escaped");
 }
 
 // ── the page and the server agree on the path ─────────────────────────────
 {
     const html = fs.readFileSync(path.join(PAGES, "plan.html"), "utf8");
     const py = fs.readFileSync(path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Server Plugin", "plugin.py"), "utf8");
-    check(/path: "plan"/.test(html) && /_SIGEN_ALLOWED_PATHS = frozenset\(\{[\s\S]*?"plan",[\s\S]*?\}\)/.test(py),
+    const asker = fs.readFileSync(path.join(PAGES, "battery-page.js"), "utf8");
+    check(/src="battery-page\.js"/.test(html) && /feed\.get\('plan'/.test(asker) && /_SIGEN_ALLOWED_PATHS = frozenset\(\{[\s\S]*?"plan",[\s\S]*?\}\)/.test(py),
           "plan.html asks for path plan, and the proxy allows it");
     check(/src="plan-view\.js"/.test(html) && /src="dashboards-gate\.js"/.test(html), "the page loads its view and the gate");
-    check(/href="plan\.html"/.test(fs.readFileSync(path.join(PAGES, "energy.html"), "utf8")), "Energy links to it");
+    check(/more\("plan\.html"/.test(fs.readFileSync(path.join(PAGES, "energy.html"), "utf8")), "Energy links to it");
 }
 
 // ── plans built by SigenEnergyManager's own to_dict (tools/make_plan_fixtures.py) ──
 const MADE_PLANS = JSON.parse(fs.readFileSync(path.join(HERE, "fixtures", "forward_plan_made.json"), "utf8"));
 {
     const p = MADE_PLANS.summer, now = Date.parse(p.madeAt) + 60000;
-    const c = P.chips(p, now).map(x => x.text + (x.cls ? "[" + x.cls + "]" : ""));
-    check(c.includes("About full by 11:30am[good]"), "about full by 11:30am: " + c.join(" | "));
-    check(c.includes("Lowest 81% at 8:30am") && c.includes("Then 26% and still falling at the end"),
-          "the low point where it turns, then the lower end, as the manager's headline says: " + c.join(" | "));
-    const tight = clone(p); tight.reservePct = 25;
-    const falls = clone(LIVE); falls.reservePct = 18;
-    check(P.chips(falls, NOW).some(x => x.text === "Falls to 20% by the end" && x.cls === "warn"),
-          "a plan falling to within three points of the reserve is amber");
-    check(P.chips(tight, now).some(x => x.text === "Then 26% and still falling at the end" && x.cls === "warn"),
-          "the amber goes on the end when the end is what nears the reserve");
-    check(!P.chips(tight, now).some(x => /^Lowest 81%/.test(x.text) && x.cls), "and not on a low point far above it");
     const r = P.runRows(p, now);
     check(r[0].figure === "about 24 kWh of sun and about 8 kWh of spare sun to the grid",
           "spare sun sold in a step that is not a sale is named: " + r[0].figure);
@@ -268,26 +232,15 @@ const MADE_PLANS = JSON.parse(fs.readFileSync(path.join(HERE, "fixtures", "forwa
           "times across midnight: " + r[1].range + " / " + r[2].range);
     check(r[2].figure === "buying about 39 kWh" && r[3].soc === "stays at about 89%", "charge and hold in words");
     check(r[3].figure === "about 0.8 kWh from the grid", "a hold's grid use, above the manager's 0.5 kWh bar");
-    check(P.chips(p, now).some(x => x.text === "Lowest 23% at 1:30am tomorrow"), "a low point tomorrow");
 }
 {
     const p = MADE_PLANS.full, now = Date.parse(p.madeAt) + 60000;
-    const c = P.chips(p, now).map(x => x.text);
-    check(c.includes("Full now") && c.includes("Lowest 100% now"), "full all day: " + c.join(" | "));
     const svg = P.chart(p, now), cy = Number(svg.match(/<circle class="lowest" cx="[^"]+" cy="([^"]+)"/)[1]);
     const ly = Number(svg.match(/<text class="lolab" x="[^"]+" y="([^"]+)"/)[1]);
     check(ly > cy, "a lowest point at the very top is labelled below it, inside the picture");
     check(ly >= 12 + 12 + 20, "and at least 20px under the 'now' label: " + ly);
     check(/lowest 100% now/.test(svg), "the picture's description says 'now' for a lowest point at the start");
 }
-{
-    const p = MADE_PLANS.summer, now = Date.parse(p.madeAt) + 60000;
-    check(P.chips(p, now).length === 5, "summer chips: now, full, lowest, then the end, sells");
-    const s2 = clone(p); s2.summary.lowestAt = s2.summary.from;
-    check(P.chips(s2, now).some(x => x.text === "Ends lower, at 26% and still falling"),
-          "lowest now but lower at the end says the end, as the manager does");
-}
-
 // ── words the reviewer asked to be pinned ─────────────────────────────────
 {
     const day = Date.UTC(2026, 11, 14, 12, 0);
@@ -306,15 +259,6 @@ const MADE_PLANS = JSON.parse(fs.readFileSync(path.join(HERE, "fixtures", "forwa
     check(/made 20 minutes ago: a new one could not be made because a reading was missed/.test(v.text) && !/stopped planning/.test(v.text),
           "a held plan past 15 minutes keeps its reason rather than 'may have stopped': " + v.text);
     check(/stopped planning/.test(old.text), "an unexplained old plan still says it may have stopped");
-}
-
-// ── escaping everywhere the manager's text lands ──────────────────────────
-{
-    const p = clone(LIVE);
-    p.heldBecause = "<b>held</b>"; p.stopped = "<i>stopped</i>"; p.notInPlan = ["<u>left</u>"];
-    p.runs[0].action = '"><script>x()</script>';
-    const h = P.render(p, NOW);
-    check(!/<b>held|<i>stopped|<u>left|<script>x/.test(h), "held reason, stop reason, left-out list and action are all escaped");
 }
 
 // ── the picture's edges ───────────────────────────────────────────────────
@@ -345,6 +289,134 @@ const MADE_PLANS = JSON.parse(fs.readFileSync(path.join(HERE, "fixtures", "forwa
     check(/x="630" y="[^"]+" text-anchor="end">midnight</.test(edge), "a label at the right edge is anchored inside it");
     check(/text-anchor="start">3pm</.test(P.chart(flat(Date.UTC(2026, 11, 14, 15, 0), 6), Date.UTC(2026, 11, 14, 15, 0))) ,
           "a plan starting on a mark labels its first moment, anchored inside the left edge");
+}
+
+// ── a reason with its step's own figure (F-052) ───────────────────────────
+// The manager's exact words (flux_strategy.py), with round figures of our own.
+const W = (() => {
+    const ctx = { INDIGO_CONFIG: { serverTz: "Europe/London" }, console };
+    ctx.window = ctx;
+    vm.createContext(ctx);
+    for (const f of ["dashboards-ui.js", "energy-words.js", "plan-view.js"]) vm.runInContext(fs.readFileSync(path.join(PAGES, f), "utf8"), ctx);
+    return ctx.PlanView;
+})();
+const T = "2026-12-14T";
+const step = (action, reason, o) => Object.assign({ action, reason, start: T + "02:00:00Z", end: T + "05:00:00Z", socStartPct: 20, socEndPct: 60,
+    pvKwh: 0, houseKwh: 3, importKwh: 0, exportKwh: 0, eventExportKwh: 0 }, o);
+const BUY = "cheap window - buying about 14.0 kWh at 15.5p to 60%, of which 2.0 kWh is what the house and its commitments need, and 8.0 kWh is for the peak window at a 10.6p margin, and 4.0 kWh is kept back as a margin";
+const same = (got, want, what) => check(got === want, what + (got === want ? "" : "\n       got  " + got + "\n       want " + want));
+{
+    const buy = step("charge", BUY, { importKwh: 17.02 });
+    same(W.why(buy), "Buys about 17 kWh: 14.0 goes into the battery and 3.0 runs the house meanwhile. Of the 14.0, 2.0 is for the house and what is promised, 8.0 is to sell at the peak and 4.0 is kept back in case more is used. What is sold gains 10.6p a kWh after losses and wear.",
+         "a charge says the meter's figure and the battery's, and how one makes the other");
+    const row = W.runRows({ runs: [buy] }, Date.parse(T + "01:00:00Z"))[0];
+    const level = (a, b) => W.runRows({ runs: [step("self", "", { socStartPct: a, socEndPct: b })] }, Date.parse(T + "01:00:00Z"))[0].soc;
+    same(level(77.6, 78.4), "stays at about 78%", "a step that ends where it began says so once");
+    same(level(77.4, 78.6), "77% to 79%", "and one that moves says both");
+    check(row.figure === "buying about 17 kWh" && row.why.startsWith("Buys about 17 kWh") && row.reason === BUY, "the step and its reason give one figure, and the manager's own words are kept: " + row.figure);
+    same(W.why(step("charge", BUY + ", and 3.0 kWh fills the battery because only about 2 kWh of sun is forecast for the day, leaving room for up to 9 kWh of free Happy Hour electricity later in the day. About 1.5 kWh of what is needed will not fit in the battery, so the house will import some of it at the day rate. About 2.0 kWh of it cannot be bought in the time left before 05:00", { importKwh: 17 })).split(". ").slice(-3).join(". "),
+         "It leaves room for up to 9 kWh of free electricity later in the day. About 1.5 kWh of what is needed will not fit in the battery, so the house will buy some at the day rate. About 2 kWh of it cannot be bought in the time that is left.",
+         "a free hour, what will not fit and what there is no time for are all told");
+    const dull = "cheap window - buying about 12.0 kWh at 15.5p to 95%, of which 2.0 kWh is what the house and its commitments need, and 10.0 kWh fills the battery because only about 2 kWh of sun is forecast for the day";
+    same(W.why(step("charge", dull, { importKwh: 15 })), "Buys about 15 kWh: 12.0 goes into the battery and 3.0 runs the house meanwhile. Of the 12.0, 2.0 is for the house and what is promised and 10.0 fills the battery, as only about 2 kWh of sun is forecast.",
+         "a dull day fills the battery, and it says so");
+    const least = "cheap window - buying about 9.0 kWh at 15.5p to 50%, of which 2.0 kWh is what the house and its commitments need, and 5.0 kWh of that is to bring the battery up to the 50% minimum. The time left and the charge rate fall about 2.5 kWh short of the 50% minimum by 05:00";
+    same(W.why(step("charge", least, { importKwh: 12 })), "Buys about 12 kWh: 9.0 goes into the battery and 3.0 runs the house meanwhile. Of the 9.0, 2.0 is for the house and what is promised, 5.0 brings the battery up to its 50% minimum and 2.0 is the rest. There is not time for all of it: the battery will be about 3 kWh short of its 50% minimum.",
+         "a part the manager leaves out has a line of its own, so the parts still make the whole");
+    same(W.why(step("charge", BUY, { importKwh: 25 })), "Buys about 25 kWh: 22.0 goes into the battery and 3.0 runs the house meanwhile. SigenEnergyManager\u2019s own sum: Cheap window: buying about 14.0 kWh at 15.5p to 60%, of which 2.0 kWh is what the house and its commitments need, and 8.0 kWh is for the peak window at a 10.6p margin, and 4.0 kWh is kept back as a margin.",
+         "a sum that is not this step's is shown as the manager's and not passed off as this one's");
+    same(W.why(step("charge", BUY, { importKwh: 13.7, houseKwh: 0.5, pvKwh: 0.8 })), "Buys about 14 kWh, and the sun adds 0.3: 14.0 goes into the battery. Of the 14.0, 2.0 is for the house and what is promised, 8.0 is to sell at the peak and 4.0 is kept back in case more is used. What is sold gains 10.6p a kWh after losses and wear.",
+         "a charge in the light, where the sun covers the house");
+    same(W.why(step("charge", "the winds are fair at 18:30", { importKwh: 9 })), "Buys about 9 kWh: 6.0 goes into the battery and 3.0 runs the house meanwhile. The winds are fair at 6:30pm.",
+         "words it has never met follow the step's figure and are not lost");
+    same(W.why(step("charge", "", { importKwh: 9 })), "", "a step without a reason has none made up for it");
+    check(W.why(step("charge", BUY, { importKwh: null })).startsWith("Cheap window: buying about 14.0 kWh"), "no figure for the step: the manager's words, and no 0 kWh");
+}
+{
+    const SELL = "peak window - about 9.4 kWh is spare above what the house needs before 2am, selling at 29.0p for a 10.6p margin after losses and wear, holding 51% back";
+    same(W.why(step("sell", SELL, { exportKwh: 8.0, socEndPct: 43 })), "Sells about 8.0 of the 9.4 kWh that is spare above what the house needs before 2am. At 29p that gains 10.6p a kWh after losses and wear. It leaves about 43% in the battery.",
+         "a sale says how much of what is spare it sells, and the level the step ends at");
+    same(W.why(step("sell", SELL, { exportKwh: 9.3, socEndPct: null })), "Sells about 9 kWh, all that is spare above what the house needs before 2am. At 29p that gains 10.6p a kWh after losses and wear. It begins by keeping 51% in the battery, and less as the evening goes on.",
+         "all of it, and no level where the plan gives none");
+    same(W.why(step("sell", SELL + ", and 2.0 kWh more for the Saving Session at 17:00 (including 1.5 kWh already promised to a grid event, which is paid separately and is not part of this sale)", { exportKwh: 9.5, eventExportKwh: 1.5, socEndPct: 43 })),
+         "Sells about 8.0 of the 9.4 kWh that is spare above what the house needs before 2am. At 29p that gains 10.6p a kWh after losses and wear. It leaves about 43% in the battery. Another 2 kWh waits for the Saving Session at 5pm. 1.5 kWh of what it holds is promised to a grid event, which is paid for apart.",
+         "what waits for a Saving Session, and what is promised to a grid event");
+}
+{
+    const no = w => W.why(step("house", "peak window, but " + w + ", so the battery runs the house", { houseKwh: 0.55 }));
+    same(no("the 0.3 kWh still spare is too little to be worth selling"), "The house uses about 0.6 kWh here. Nothing is sold, as the 0.3 kWh still spare is too little to be worth selling.", "a peak with nothing sold says why");
+    same(no("there is nothing spare above what the house and its commitments need before the cheap rate comes back"), "The house uses about 0.6 kWh here. Nothing is sold, as nothing is spare above what the house needs before the cheap rate comes back.", "nothing spare");
+    same(no("the 2.0 kWh spare is kept for the Saving Session at 17:30, so it sells then"), "The house uses about 0.6 kWh here. Nothing is sold, as the 2.0 kWh spare is kept for the Saving Session at 5:30pm, so it sells then.", "kept for a session, with the time as people say it");
+    same(W.why(step("house", "peak window, but selling does not cover what it cost to store, after losses and wear, and the roof is still generating, so the existing manager keeps the inverter and banks the solar", {})),
+         "The house uses about 3 kWh here. Nothing is sold, as selling does not cover what it cost to store, after losses and wear. The sun goes into the battery.", "the sun still shining at the peak");
+    same(W.why(step("hold", "the cheap window is open and the battery already holds everything the day ahead is forecast to need, leaving room for up to 6 kWh of free Happy Hour electricity later in the day", { importKwh: 3 })),
+         "The battery already holds all that the day ahead should need, so the grid runs the house, about 3 kWh. It leaves room for up to 6 kWh of free electricity later in the day.", "a hold says what the grid gives the house");
+    const out = "outside the Flux windows - the battery runs the house, and self consumption and solar overflow are the existing manager's job, so Flux is not holding the inverter";
+    const day = step("self", out, { start: T + "05:00:00Z", end: T + "16:00:00Z", houseKwh: 5, importKwh: 10 });
+    const plan = { runs: [day], slots: [["08:00", "08:30", 5], ["08:30", "09:00", 4.8], ["09:00", "09:30", 0.2]].map(([a, b, k]) => ({ start: T + a + ":00Z", end: T + b + ":00Z", importKwh: k })) };
+    const free = [{ startMs: Date.parse(T + "08:00:00Z"), endMs: Date.parse(T + "09:00:00Z") }];
+    same(W.runRows(plan, Date.parse(T + "05:00:00Z"), { free })[0].why, "The house uses about 5 kWh here. All of the 10 kWh from the grid comes in the free hours that are booked.",
+         "grid power in a booked free hour says that is what it is");
+    plan.slots[1].importKwh = 1; plan.slots[2].importKwh = 4;
+    check(/About 6 of the 10 kWh from the grid comes in the free hours/.test(W.runRows(plan, Date.parse(T + "05:00:00Z"), { free })[0].why), "and only as much of it as falls in them");
+    check(!/free hours/.test(W.runRows(plan, Date.parse(T + "05:00:00Z"))[0].why), "no free hour booked, nothing said of one");
+    // The ordinary step: one sentence, true of this step and not of every one.
+    const self = (o, p) => W.why(step("self", out, Object.assign({ houseKwh: 8 }, o)), p);
+    same(self({}), "The house uses about 8 kWh here, and the battery covers it.", "a night on the battery says no word of sun");
+    same(self({ pvKwh: 1.8 }), "The house uses about 8 kWh here, and the battery and the sun cover it.", "a day with sun");
+    same(self({ pvKwh: 1.8, houseKwh: null }), "The battery and the sun run the house.", "a step without the house's own figure");
+    same(self({ importKwh: 5, socEndPct: 15.4 }, { ownReservePct: 15, reservePct: 50 }), "The house uses about 8 kWh here. Once the battery is down to its 15%, the grid runs the house.",
+         "an empty battery: from there on the grid runs it, and it goes by the battery's own reserve");
+    same(self({ importKwh: 3, socEndPct: 40 }, { ownReservePct: 15 }), "The house uses about 8 kWh here, and about 3 kWh of it comes from the grid.", "some of it bought with the battery above its reserve");
+    same(self({ importKwh: 12, socEndPct: 80 }, { ownReservePct: 15 }), "The house uses about 8 kWh here. About 12 kWh comes from the grid.", "more bought than the house uses, and no free hour booked");
+}
+
+// ── tonight's charge: one figure, and a sum that adds up (F-032) ──────────
+{
+    const at = s => Date.parse(T + s + ":00Z"), HOUR = 3600e3;
+    const mk = (runs, o) => Object.assign({ available: true, madeAt: T + "01:00:00Z", slots: [{ start: T + "01:00:00Z", end: T + "05:00:00Z" }],
+        summary: { to: "2026-12-15T01:00:00Z" }, runs }, o);
+    const adds = c => {
+        const v = Object.fromEntries(c.rows.map(r => [r.key, r.kwh])), t = r => Math.round(r * 10);
+        const parts = c.rows.filter(r => !r.total && r.key !== "meanwhile").reduce((a, r) => a + t(r.kwh), 0);
+        return (!parts || parts === t(v.into)) && t(v.into) + t(v.meanwhile || 0) === t(v.bought == null ? v.into : v.bought);
+    };
+    let c = W.charge(mk([step("self", "", { start: T + "01:00:00Z", end: T + "02:00:00Z" }), step("charge", BUY, { importKwh: 17.02 })]), at("01:00"));
+    check(c.state === "ahead" && c.short === "Buys about 17 kWh from 2am" && c.say === "Buys about 17 kWh from 2am to 5am, for the house and a sale of about 8 kWh at the peak.", "tonight's charge, in short and in a sentence: " + c.say);
+    check(c.rows.map(r => r.key + " " + r.text).join(", ") === "house 2.0 kWh, sell 8.0 kWh, kept 4.0 kWh, into 14.0 kWh, meanwhile 3.0 kWh, bought 17.0 kWh" && adds(c), "its sum adds up as shown: " + c.rows.map(r => r.key + " " + r.text).join(", "));
+    check(W.runRows(mk([step("charge", BUY, { importKwh: 17.02 })]), at("01:00"))[0].figure.replace("buying ", "") === c.short.replace(/^Buys | from.*$/g, ""), "the same figure as the step's");
+    // Every split of a tenth: what is shown always adds up.
+    let bad = 0;
+    for (let i = 0; i < 400; i++) {
+        const h = (i % 37) / 10, a = (i % 53) / 10, k = (i % 41) / 10 + 0.3, sum = h + a + k + (i % 3 - 1) / 10;
+        const r = `cheap window - buying about ${sum.toFixed(1)} kWh at 15.5p to 60%, of which ${h.toFixed(1)} kWh is what the house and its commitments need` +
+            (a >= 0.5 ? `, and ${a.toFixed(1)} kWh is for the peak window at a 10.6p margin` : "") + `, and ${k.toFixed(1)} kWh is kept back as a margin`;
+        const x = W.charge(mk([step("charge", r, { importKwh: sum + 3 + (i % 7) / 100, houseKwh: 3 })]), at("01:00"));
+        if (!adds(x)) bad++;
+    }
+    check(bad === 0, "400 made-up charges, each a sum that adds up: " + bad + " do not");
+    c = W.charge(mk([step("charge", BUY.replace("14.0", "5.0").replace("8.0", "3.0").replace("4.0 kWh is kept", "0.0 kWh is kept"), { importKwh: 6.5, houseKwh: 1.5, start: T + "03:30:00Z" })], { madeAt: T + "03:30:00Z" }), at("03:32"));
+    check(c.state === "now" && c.short === "Buying about 7 more kWh by 5am" && adds(c), "while it charges, what is still to come: " + c.short);
+    c = W.charge(mk([step("self", "", { start: T + "01:00:00Z", end: "2026-12-15T01:00:00Z" })]), at("01:00"));
+    check(c.state === "none" && c.say === "No charge from the grid is planned." && !c.rows.length, "a plan with no charge says so");
+    c = W.charge(mk([step("hold", "x", {})]), at("01:00"));
+    check(c.say === "No charge is planned: the battery already holds what the day ahead should need.", "a hold says why there is none");
+    c = W.charge(mk([step("self", "", { end: T + "20:00:00Z" })], { stopped: "no prices beyond", summary: { to: T + "20:00:00Z" } }), at("01:00"));
+    check(c.say === "No charge is planned before 8pm, where the plan stops.", "a plan that stops short does not say there is none tonight: " + c.say);
+    for (const [p, what] of [[null, "no plan"], [mk([], { available: false }), "a plan that could not be made"], [mk([step("charge", BUY, { importKwh: 17 })], { madeAt: "2026-12-13T23:00:00Z" }), "a plan two hours old"]])
+        check(W.charge(p, at("01:00")).state === "unknown" && W.charge(p, at("01:00")).say === "", what + ": nothing is said, and nothing made up");
+    c = W.charge(mk([step("charge", BUY, { importKwh: 17, start: T + "02:00:00Z" })], { madeAt: T + "04:59:00Z" }), at("05:00"));
+    check(c.state === "none", "a charge that is over is not tonight's");
+    c = W.charge(mk([step("charge", BUY, { importKwh: 13.7, houseKwh: 0.3, pvKwh: 0.6 })]), at("01:00"));
+    check(c.rows.some(r => r.label === "Less what the sun gives meanwhile" && r.text === "\u22120.3 kWh") && adds(c), "a charge in the light: what the sun gives is taken off, and it still adds up: " + c.rows.map(r => r.key + " " + r.text).join(", "));
+}
+{
+    const near = (v, t, d) => W.addUp(v, t, d).reduce((a, b) => a + b, 0), r = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
+    check(JSON.stringify(W.addUp([8.4, 3.4, 1.4], 13.2, 0)) === "[9,3,1]" && near([0.05, 0.05, 0.05], 0.15, 1).toFixed(1) === "0.2", "figures rounded so that they add up as shown");
+    let off = 0;
+    for (let i = 1; i < 500; i++) { const v = [i * 0.37 % 9, i * 0.71 % 7, i * 0.13 % 3], t = v[0] + v[1] + v[2]; for (const d of [0, 1]) if (r(near(v, t, d), d) !== r(t, d) || W.addUp(v, t, d).some((x, k) => Math.abs(x - v[k]) > 1 / 10 ** d + 1e-9)) off++; }
+    check(off === 0, "and none is moved by more than its last figure: " + off);
+    check(JSON.stringify(W.addUp([0, 2.96, 0], 3, 1)) === "[0,3,0]" && JSON.stringify(W.addUp([], 3, 1)) === "[]", "a part that is nothing stays nothing");
 }
 
 done();

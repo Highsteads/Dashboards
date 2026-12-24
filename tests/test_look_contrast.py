@@ -195,11 +195,11 @@ def test_single_page_fixes_hold():
     blocks = _page("dashboards-blocks.css")
     assert ".d-row.d-fault .d-state{color:var(--bad)}" in blocks, "an open door says so in red"
     assert ".d-row.d-fault{background:var(--bad-tint)}" in blocks, "on a pale red row"
-    assert "socPct.style.color" not in _page("energy.html"), "the battery's figure is in the text colour, not a mix"
     assert ".note a,.muted a{color:var(--accent-text)}" in _page("cost.html")
     assert re.search(r"\.scene-btn \{\s*overflow-wrap: anywhere;", _page("scenes.html"))
     assert re.search(r"\.mc-name\{[^}]*overflow-wrap:anywhere", _page("mains.html"))
-    assert ".plan-chart .rlab,.plan-chart .nowlab{paint-order:stroke;stroke:var(--page)" in _page("plan.html")
+    # Battery plan draws with dashboards-charts.js since 3.112.0: that a word keeps clear of the lines is in test_charts.mjs
+    assert "dashboards-charts.js" in _page("plan.html") and "<svg" not in _page("plan.html")
     # History's names and figures are words, not lane colours, and its marks are drawn at full strength
     history = _page("timeline.html")
     assert "#now-chips .nc-dev{font:inherit;color:var(--text)" in history

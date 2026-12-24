@@ -36,17 +36,17 @@ check("an empty list says nothing", both(home({ upcoming: [] })) === "");
 check("an ended session says nothing", both(home(sess(-3, -2))) === "");
 
 let x = home(sess(2, 3));
-check("one to come is in Coming up, with its end", /A Saving Session tonight until 6pm, and you are opted in\. It pays 10p a kWh extra\./.test(x.coming), x.coming);
+check("one to come is in Coming up, with its end", /A Saving Session tonight until 6pm, and you have joined it\. It pays 10p a kWh extra\./.test(x.coming), x.coming);
 check("at the time it starts", /<span class="d-dim">5pm<\/span>/.test(x.coming));
 check("and nothing is shouted above the answer", x.banner === "");
 x = home(sess(2, 3, { joined: false }));
-check("not opted in is said", /You have not opted in\./.test(x.coming), x.coming);
+check("not opted in is said", /You have not joined it\./.test(x.coming), x.coming);
 
 x = home(sess(-0.5, 0.5));
 check("a running one is the notice", /A Saving Session is running until 3:30pm\./.test(x.banner), x.banner);
-check("as a warning, leading to Energy", /h-warn/.test(x.tone) && x.href === "energy.html");
+check("as a warning, leading to Octopus sessions", /h-warn/.test(x.tone) && x.href === "sessions.html");
 check("and is not repeated in Coming up", !/Saving Session/.test(x.coming));
-check("running and not opted in says both", /running until 3:30pm, and you have not opted in/.test(home(sess(-0.5, 0.5, { joined: false })).banner));
+check("running and not opted in says both", /running until 3:30pm, and you have not joined it/.test(home(sess(-0.5, 0.5, { joined: false })).banner));
 
 x = home(sess(2, 3, { direction: "WEEKEND_HAPPY_HOUR", joined: true }));
 check("a booked free hour is listed", /Free electricity tonight until 6pm\./.test(x.coming), x.coming);

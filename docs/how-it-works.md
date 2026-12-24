@@ -34,6 +34,27 @@ every five minutes, and a page asks for the whole list every fifteen. Where a pa
 give it directly, such as the server's own health, the history of a sensor or the plan for the washing machine,
 it asks the plugin, which works the answer out on the Indigo Mac and hands it back.
 
+Home and the pages under Energy and Money read the battery and the sun from my SigenEnergyManager plugin, and
+they do it through this one, so they work away from home as well. From 3.112.0 a page under Energy, and Octopus sessions, says which figures it needs and
+which it has already, and the reply is only what has changed since. Before that the whole of what SigenEnergyManager
+knows came every five seconds. In a minute of Energy that was about 340 KB, and it is now about 8 KB, which is felt
+on a phone away from home. How often each thing is asked for:
+
+| What | How often |
+|---|---|
+| The power, the battery's level and the day's figures | Every 5 seconds on Energy, Battery plan, Battery health, Solar and Power flow, and every 30 seconds on Home |
+| The battery plan | Every minute on Battery plan, every 5 minutes elsewhere |
+| The half hours and the sun by the hour | Every 5 minutes |
+| The days | Every half hour on Energy history |
+| The Octopus sessions | Every minute on their own page |
+
+A page that is out of sight asks for nothing. The Mac gets the figures from SigenEnergyManager once for all the pages
+that are open.
+
+One figure the plugin keeps for itself: the first solar forecast of each day. SigenEnergyManager makes its forecast
+again every half hour, so by the afternoon it always agrees with the day so far. The plugin takes the first one soon after
+12:45am, with no page open, and [Solar](pages/solar.md) holds the day against it. It is one small file for the one day.
+
 When you go from one page to the next, the first leaves its list in the browser's tab. The next one shows those
 readings at once and asks only for what has changed since. It gives the time they were read, or says "Checking"
 when that is more than a minute ago.

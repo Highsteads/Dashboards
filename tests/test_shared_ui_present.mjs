@@ -47,4 +47,14 @@ for (const f of pages) {
           "the calls are guarded, so a missing file fails silently");
 }
 
+// Safari before 16.4 cannot read a regular expression that looks behind itself,
+// and throws away the whole script it stands in: Battery plan never loaded on
+// an old iPad (3.112.0, before release). The guide promises iOS 16.
+console.log("\nevery page can be read by an old Safari");
+{
+    const files = fs.readdirSync(DIR, { recursive: true }).map(String).filter(f => /\.(html|js)$/.test(f));
+    const bad = files.filter(f => /\(\?<[=!]/.test(fs.readFileSync(path.join(DIR, f), "utf8")));
+    check("no page and no script looks behind in a pattern", files.length > 40 && !bad.length, bad.join(", "));
+}
+
 done();

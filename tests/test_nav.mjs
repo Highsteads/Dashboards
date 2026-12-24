@@ -19,7 +19,7 @@ import { check, done } from "./lib/check.mjs";
 import { frame, read, Node, PAGES } from "./lib/navpage.mjs";
 
 const Nav = createRequire(import.meta.url)(path.join(PAGES, "dashboards-nav.js"));
-const ALL = { sigenAvailable: true, levoitAvailable: true, recordings: true, trips: true };
+const ALL = { sigenAvailable: true, levoitAvailable: true, recordings: true, trips: true, charger: true };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const files = fs.readdirSync(PAGES).filter(f => f.endsWith(".html"));
 const redirects = files.filter(f => /http-equiv="refresh"/.test(read(f)));
@@ -50,7 +50,7 @@ const wrong = titled.filter(p => {
 }).map(p => p.href);
 check("each page is titled with its name from the list", wrong.length === 0, wrong.join());
 // A page that opens with its answer (3.110.0) has its name in the small line above it.
-const headed = titled.filter(p => !new RegExp(`<h1[^>]*>${p.name}</h1>|<div class="d-answer">\\s*<div class="d-over[^"]*">${p.name}[ <]`).test(read(p.href))).map(p => p.href);
+const headed = titled.filter(p => !new RegExp(`<h1[^>]*>${p.name}</h1>|<div class="d-answer">\\s*<div class="d-over[^"]*">(?:<span class="d-phone h-live"[^>]*>(?:<span[^>]*></span>)*</span><span[^>]*>)?${p.name}[ <]`).test(read(p.href))).map(p => p.href);
 check("and headed with it", headed.length === 0, headed.join());
 
 console.log("\nwhich place is marked");
@@ -81,14 +81,19 @@ console.log("\nthe frame as it is drawn");
           frame({ config: { siteName: "The Cottage" } }).one(".dn-site").textContent === "The Cottage");
     check("the chosen section is marked", same(p.current(".dn-sec"), ["Energy"]));
     check("its pages are under it", same(p.one(".dn-sub").children.map(a => a.textContent),
-          ["Now", "Battery plan", "Power flow", "Plugs", "Mains"]));
+          ["Now", "Battery plan", "Battery health", "Solar", "Energy history", "Plugs", "Mains"]));
     check("with the current one marked", same(p.current(".dn-sub .dn-page"), ["Mains"]));
     check("only the chosen section is opened out", p.all(".dn-sub").length === 1);
     const row = p.one("[data-dn-row]");
     check("a tablet and a phone have them as a row under the head", row && row.getAttribute("aria-label") === "Pages in Energy"
-          && row.children.length === 5 && p.body.childNodes[p.body.childNodes.indexOf(row) - 1].tagName === "HEADER");
+          && row.children.length === 7 && p.body.childNodes[p.body.childNodes.indexOf(row) - 1].tagName === "HEADER");
     check("with the current one marked there too", same(row.children.filter(a => a.hasAttribute("aria-current")).map(a => a.textContent), ["Mains"]));
     check("every icon is hidden from VoiceOver", p.all(".dn-ico").every(i => i.getAttribute("aria-hidden") === "true"));
+    // A page behind a door (3.112.0) is named here only while it is the one on the screen.
+    const flow = frame({ url: "/public/dashboards/flow.html", config: ALL }), names = n => n.children.map(a => a.textContent).join();
+    check("a door's page is in the list and the row while it is open, where it stands in the section", [flow.one(".dn-sub"), flow.one("[data-dn-row]")]
+          .every(n => names(n) === "Now,Battery plan,Battery health,Solar,Energy history,Power flow,Plugs,Mains") && same(flow.current(".dn-sub .dn-page"), ["Power flow"]));
+    check("and on Every page always", ["Power flow", "Car charger"].every(n => Nav.sections(ALL).find(s => s.key === "energy").pages.some(p => p.alone === n && p.door)));
     const detail = frame({ url: "/public/dashboards/meter.html", config: ALL });
     check("a page opened from another lights it, and says it is not that page",
           detail.one(".dn-sub .dn-page[aria-current]").textContent === "Mains"
@@ -112,6 +117,15 @@ const hrefs = (cfg, cams) => Nav.pages(cfg, cams).map(p => p.href);
 check("no inverter: no Money, and Energy keeps Plugs and Mains",
       !names({ sigenAvailable: false }).includes("Money")
       && same(Nav.sections({ sigenAvailable: false }).find(s => s.key === "energy").pages.map(p => p.href), ["plugs.html", "mains.html"]));
+check("a charger and no inverter: Energy still opens at Plugs, not at the door's page",
+      Nav.sections({ sigenAvailable: false, charger: true }).find(s => s.key === "energy").href === "plugs.html" && hrefs({ sigenAvailable: false, charger: true }).includes("charger.html"));
+{
+    // Now, which has their doors, is not there: a page that only a door leads to would be found by nobody.
+    const doors = c => Nav.sections(c).find(s => s.key === "energy").pages.filter(p => p.door).map(p => p.href);
+    check("a charger and no inverter: the lists name its page", same(doors({ sigenAvailable: false, charger: true }), []), doors({ sigenAvailable: false, charger: true }));
+    check("with an inverter Now has the door", same(doors(ALL), ["flow.html", "charger.html"]), doors(ALL));
+}
+check("no charger: no Car charger", !hrefs({}).includes("charger.html") && hrefs(ALL).includes("charger.html"));
 check("no purifier: no Air", !hrefs({ levoitAvailable: false }).includes("levoit.html") && hrefs({}).includes("levoit.html"));
 check("no recorder: no Recordings", !hrefs({}).includes("recordings.html") && hrefs(ALL).includes("recordings.html"));
 check("no folder of trip maps: no Trips, and with one it stands after History",
@@ -304,6 +318,17 @@ console.log("\na script or a sheet that did not arrive");
     check("a page that has come whole is not looked at again", c.said().length === 0 && c.w.length === 0);
     c = coming(); c.p.body.children.splice(c.p.body.children.indexOf(c.p.main), 1); c.second(10);
     check("broken off before the page has a place for it: said at the top of the page", c.said().length === 1 && c.p.body.children[0].has("dn-missing"));
+}
+
+console.log("\nthe row on a phone, and paper");
+{
+    const css = read("dashboards-chrome.css"), paper = (css.split("@media print {")[1] || "").split("\n}")[0];
+    // Energy's seven pages stand in two lines on a phone of 375 and more, whichever is chosen: by the letters' width, as Chrome and Safari draw them.
+    check("on a phone the places stand closer", /@media \(max-width: 699px\) \{ \.dn-row \{ gap: 6px; \} \.dn-row \.dn-page \{ padding: 0 12px; \} \}/.test(css));
+    check("on paper there is no frame, and no words that are for a keyboard", /\.dash-nav, \.dn-row, \.dn-panel, \.dn-stale, \.a11y-skip \{ display: none !important; \}/.test(paper), paper);
+    check("nor the room that the frame has", /body:has\(> \.dash-nav\) \{ min-height: 0; padding: 0;/.test(paper) && /:last-of-type \{ max-width: none; margin: 0; padding: 0; \}/.test(paper) && css.lastIndexOf("@media print") > css.indexOf("body:has(> .dash-nav) {"));
+    check("and no card is cut in two, nor a heading left behind", /\.d-card, \.d-tile, \.d-rad \{ break-inside: avoid; \}/.test(paper) && /h1, h2 \{ break-after: avoid; \}/.test(paper));
+    check("the bars whose colours are the reading keep them", /\n\.d-split,\.d-meter\{-webkit-print-color-adjust:exact;print-color-adjust:exact\}/.test(read("dashboards-blocks.css")) && /:is\(\.d-split, \.d-kv\) i \{[^}]*; print-color-adjust: exact;/.test(read("energy.html")));
 }
 
 console.log("\nif the script fails, the way home stays");

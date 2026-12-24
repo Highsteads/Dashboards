@@ -21,6 +21,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { checkOk as check, done } from "./lib/check.mjs";
+import { DOWN, open as openPlan } from "./lib/battery-house.mjs";
 import { openPage } from "./lib/page.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -174,25 +175,28 @@ vm.runInContext(read("plan-view.js"), pctx);
 const P = pctx.window.PlanView;
 const LIVE = JSON.parse(fs.readFileSync(path.join(HERE, "fixtures", "forward_plan_live.json"), "utf8"));
 const MADE = Date.parse(LIVE.madeAt);
-const strip = h => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 const nullNow = JSON.parse(JSON.stringify(LIVE));
-nullNow.summary.socNowPct = null;
-check(P.chips(nullNow, MADE).some(c => c.text === "Battery — now"), "94: a missing battery level is a dash, never 0%");
+nullNow.slots[0].socStartPct = null;
+check(/aria-label="The battery level through the plan: — now/.test(P.chart(nullNow, MADE)), "94: a missing battery level is a dash, never 0%");
 const gap = JSON.parse(JSON.stringify(LIVE));
 gap.slots[2].socEndPct = null;
 const svg = P.chart(gap, MADE, {});
 check((svg.match(/<polyline class="soc"/g) || []).length === 2, "94: a missing level leaves a gap in the line");
 check(!/lowest 0%/.test(svg), "94: the gap is never the lowest point");
 const later = MADE + 3 * 3600000;
-const aged = strip(P.render(LIVE, later, { refreshFailed: "SigenEnergyManager is not answering. Trying again shortly." }));
-check(/may have stopped planning/.test(aged) && /This plan could not be refreshed: SigenEnergyManager is not answering/.test(aged),
-      "48: a plan drawn again after a failure ages and says it could not be refreshed");
-check(!/could not be refreshed/.test(strip(P.render(LIVE, MADE + 60000, {}))), "48: a fresh plan says nothing of it");
+check(/may have stopped planning/.test(P.verdict(LIVE, later).text), "48: a plan drawn again after a failure ages");
 
-const PP = read("plan.html");
-check(/class="card plan-error"/.test(PP) && !/!el\.querySelector\("\.card"\)/.test(PP), "47: the error card is its own and is repainted");
-check(/refreshFailed: LAST_FAIL/.test(PP) && /setInterval\(redraw, 60000\)/.test(PP), "48: the last plan is drawn again against the clock");
-check(/function markFreshness\(\)/.test(PP) && /setInterval\(markFreshness, 5000\)/.test(PP), "67: the plan's status line still has its timer");
+// 47, 48 and 67 on the page itself, run whole since its new look.
+{
+    const p = await openPlan("plan.html", { now: "2026-12-10 09:48" }, { fails: { plan: DOWN } });
+    await p.pass(1500);
+    check(/SigenEnergyManager is not answering/.test(p.note()), "47: a plan that cannot be had says why");
+    p.h.fails = {}; await p.pass(35000);
+    check(p.note() === "" && p.all("#steps li").length === 5, "47: and the words go when it comes");
+    p.h.fails = { live: DOWN, plan: DOWN }; await p.pass(20 * 60000);
+    check(/made 21 minutes ago/.test(p.note()) && /could not be asked for again/.test(p.note()), "48: the last plan is drawn again against the clock");
+    check(p.live.filter(l => l[1] && l[1].at).pop()[1].stale === true, "67: and the frame is told that the page is out of date");
+}
 
 // ── Timeline ──────────────────────────────────────────────────────────────
 const TV = read("timeline-views.js");

@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta name="indigo-page-name" content="Solar">
+    <meta name="indigo-page-icon" content="sun.max">
+    <meta name="indigo-page-description" content="Today's sun against the forecast, tomorrow's, and each set of panels">
+
+    <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Dashboards">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
+    <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
+    <link rel="apple-touch-icon" sizes="167x167" href="/public/dashboards/apple-touch-icon-167.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="/public/dashboards/apple-touch-icon-152.png">
+    <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
+    <title>Solar · Dashboards</title>
+    <link rel="stylesheet" href="dashboards-theme.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
+    <style>
+        body { margin: 0; text-wrap: pretty; }
+        #solar header { flex-wrap: wrap; }
+        /* The running total, and the sets and tomorrow: either has the whole row where the other is not there. */
+        #parts > .d-col7:has(+ [hidden]), #parts > [hidden] + .d-col5 { grid-column: 1 / -1; }
+        /* A tablet: what is told in a sentence or two, side by side. */
+        @media (min-width: 700px) and (max-width: 1099px) {
+            #o-side { display: contents; }
+            #o-sets { grid-column: 1 / -1; }
+            #o-next, #o-since { grid-column: span 6; }
+            #parts:has(#o-next[hidden]) #o-since { grid-column: 1 / -1; }
+        }
+        .p-says { margin-bottom: 6px; }
+        .p-quiet { margin-top: 6px; }
+        [id^="ch-"]:not(:has([open])) + .p-quiet { margin-top: 0; }     /* the words that open its table have room of their own below them */
+        /* a set of panels: its name and what it gives, the part of its size that is, and its day */
+        .p-sets { list-style: none; margin: 0; padding: 0; }
+        .p-sets > li { padding: 12px 0; border-top: 1px solid var(--line); }
+        .p-sets > li:first-child { padding-top: 0; border-top: 0; }
+        .p-sets > li:last-child { padding-bottom: 0; }
+        .p-sets .d-kv { padding: 0; border: 0; flex-wrap: wrap; row-gap: 0; }
+        .p-sets .d-kv > span:first-child { color: var(--text); }
+        .p-sets .d-meter { forced-color-adjust: none; }
+        .p-since p + p { margin-top: 6px; }
+        @media (min-width: 1100px) {
+            .p-since { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; }
+            .p-since p + p { margin: 0; padding-left: 20px; border-left: 1px solid var(--line); }
+        }
+        .p-how { padding-top: 0; }
+        .p-how p + p { margin-top: 12px; }
+        .p-later { color: var(--warn); }
+    </style>
+    <link rel="stylesheet" href="dashboards-chrome.css">
+</head>
+<body>
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
+<nav data-dn-row></nav>
+    <main class="d-page" id="content">
+        <div class="d-wrap" id="solar">
+            <div class="d-answer">
+                <div class="d-over d-s">Solar <span class="d-phone h-live" data-live><span id="ts"></span><span data-dn-live></span></span></div>
+                <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
+                <p id="ans-line">Asking the house</p>
+            </div>
+            <div class="d-grid" id="parts" hidden>
+                <div class="d-col12" id="o-hours"></div>
+                <div class="d-col7" id="o-against"></div>
+                <div class="d-col5 d-stack" id="o-side">
+                    <div id="o-sets"></div>
+                    <div id="o-next"></div>
+                </div>
+                <div class="d-col12" id="o-since"></div>
+                <div class="d-col12" id="o-how"></div>
+            </div>
+        </div>
+    </main>
+
+    <script src="dashboards-auth.js"></script>
+    <script src="dashboards-gate.js"></script>
+    <script src="dashboard.js"></script>
+    <script src="dashboards-ui.js"></script>
+    <script src="energy-calc.js"></script>
+    <script src="energy-words.js"></script>
+    <script src="energy-feed.js"></script>
+    <script src="plan-view.js"></script>
+    <script src="home-view.js"></script>
+    <script src="energy-view.js"></script>
+    <script src="dashboards-charts.js"></script>
+    <script>
+    // The page asks and draws. Every sum and every sentence but the few that
+    // say how a picture is to be read is worked out in energy-view.js.
+    const LIVE_MS = 5000, HOURS_MS = 5 * 60000, WEATHER_MS = 30 * 60000, DEVICE_MS = 60000, OLD_MS = 30000;
+    const BACK_MS = 4000;                                // a page shown again after an hour has this long to ask
+    const CFG = window.INDIGO_CONFIG || {}, el = id => document.getElementById(id), esc = s => DashUI.esc(s);
+    // What has been read, as energy-view.js wants it (its head says what each is).
+    const src = { status: null, statusAtMs: 0, statusErr: null, stringHours: null, slots: null, slotHours: 0, forecast: null, device: null, readAtMs: 0 };
+    let feed = null, auth = null, _liveness = null, _shownAt = Date.now(), _deviceAt = 0, _howOpen = false;
+    let _each = new URLSearchParams(location.search).get("sets") === "each";
+
+    function start() {
+        feed = EnergyFeed.open();
+        auth = DashUI.authStrikes();
+        _liveness = DashUI.liveness({ staleAfterMs: OLD_MS });
+        document.addEventListener("click", e => { const b = e.target.closest("[data-sets]"); if (b) choose(b.dataset.sets === "each"); });
+        document.addEventListener("toggle", e => { if (e.target.id === "how") _howOpen = e.target.open; }, true);
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) { _shownAt = Date.now(); setTimeout(draw, BACK_MS + 50); } });
+        DashUI.poll(askLive, LIVE_MS);
+        DashUI.poll(askHours, HOURS_MS);
+        DashUI.poll(askWeather, WEATHER_MS);
+        narrow.addEventListener("change", draw);
+        // A reading grows old by the clock, and a question that hangs says nothing.
+        setInterval(draw, LIVE_MS);
+    }
+
+    // ── asking ──────────────────────────────────────────────────────────
+    async function askLive() {
+        try {
+            const r = await feed.live({ pendingMs: 15000 });
+            auth.ok();
+            src.status = r.data;
+            src.statusAtMs = r.at;
+            src.statusErr = null;
+        } catch (e) {
+            if (e.auth) auth.fail(e);
+            src.statusErr = e;
+        }
+        await askDevice();
+        if (!src.statusErr && EnergyView.readings(src, Date.now()).live) _liveness.mark();
+        draw();
+    }
+    /* The status does not say when the inverter was last heard. Its device
+       does, and is asked for only while the inverter is silent. */
+    async function askDevice() {
+        const silent = src.status && (src.status.flags || {}).modbus_connected === false;
+        if (!silent || src.statusErr) { if (!silent) src.device = null; return; }
+        if (!CFG.sigenDeviceId || Date.now() - _deviceAt < DEVICE_MS) return;
+        _deviceAt = Date.now();
+        try { src.device = await new IndigoAPI().getDevice(CFG.sigenDeviceId); src.readAtMs = Date.now(); } catch (e) { /* then without its time */ }
+    }
+    // What each set made in each hour. The half hours stand in where that is not kept, and draw the running total.
+    async function askHours() {
+        const got = await Promise.allSettled([
+            DashUI.message("solarStringHours", {}, { pendingMs: 15000 }),
+            feed.history(24, ["home_kwh", "pv_kwh", "import_kwh", "export_kwh"], { pendingMs: 15000 })]);
+        if (got[0].value && got[0].value.ok) src.stringHours = got[0].value;
+        if (got[1].value) { src.slots = got[1].value.data.slots || []; src.slotHours = 24; }
+        draw();
+        return got.every(g => g.status === "fulfilled");
+    }
+    // Sunrise and sunset, by which a dull day is told from a bright one.
+    async function askWeather() {
+        if (!DashUI.wantsForecast()) return;
+        try {
+            const r = await fetch("weather.json", { cache: "no-store", signal: DashUI.giveUp(8000) });
+            if (r.ok) src.forecast = await r.json();
+        } catch (e) { /* no OpenWeatherMap key: the page does without */ }
+    }
+
+    // ── drawing ─────────────────────────────────────────────────────────
+    const narrow = matchMedia("(max-width: 699px)");
+    // A figure stays on one line with its unit.
+    const say = text => esc(text).replace(/(\d) (kWh|kW|W|tonnes|miles|days|hours)\b/g, "$1\u00a0$2");
+    // The first figure of a sentence, with its unit, stands out.
+    const strong = text => say(text).replace(/\d[\d,.]*(?:\u00a0(?:kWh|kW|W|tonnes|miles)|%)/, m => `<b class="d-b">${m}</b>`);
+    const line = (text, cls) => (text ? `<p class="${cls || "d-s d-dim p-quiet"}">${say(text)}</p>` : "");
+    const section = (name, body, right) => `<section><header><h2>${name}</h2>${right || ""}</header><div class="d-card d-pad">${body}</div></section>`;
+    // A chart's own sentence, first in its card: the chart is told where it stands (saysAt), for those who hear the page.
+    const says = (id, text) => (text ? `<p id="say-${id}" class="p-says">${strong(text)}</p>` : "");
+    function put(id, html) { DashUI.draw(el(id), html); el(id).hidden = !html; }
+    function draw() {
+        const now = Date.now(), old = src.status && now - src.statusAtMs > OLD_MS;
+        if (document.hidden || (old && now - _shownAt < BACK_MS)) return;
+        DashUI.drawing(() => drawNow(now));
+    }
+    function drawNow(now) {
+        const read = EnergyView.readings(src, now);
+        DashNav.live("power", read.any && !read.live && read.at ? { at: read.at, stale: true } : null);
+        const s = EnergyView.solar(src, now);
+        if (s && s.state === "waiting") return;
+        DashUI.draw(el("ans-title"), say(s ? s.say : "There are no solar panels here."));
+        // Old figures, or none: amber, and red once it has lasted, as on the other pages of Energy.
+        el("ans-title").className = s && s.state !== "live" ? { bad: "d-bad", later: "d-later" }[EnergyView.readings(src, now).tone] || "" : "";
+        DashUI.draw(el("ans-line"), say(s ? [s.line, s.old].filter(Boolean).join(" ") : "SigenEnergyManager knows of none in this house."));
+        DashUI.steady(el("ans-title").parentNode);
+        const none = !s || s.state === "none";
+        el("parts").hidden = none;
+        if (none) return;
+        drawHours(s, now);
+        drawAgainst(s, now);
+        put("o-sets", s.sets.length > 1 ? setsHtml(s.sets, _each && apart(s)) : "");
+        put("o-next", s.tomorrow ? nextHtml(s) : "");
+        el("o-side").hidden = el("o-sets").hidden && el("o-next").hidden;
+        put("o-since", s.since ? section("Since it was put in", `<div class="p-since">${[s.since.say, s.since.air, s.since.miles].filter(Boolean).map(t => `<p>${strong(t)}</p>`).join("")}</div>`) : "");
+        put("o-how", howHtml(s));
+    }
+
+    // Both charts go from an hour before the first sun to an hour after the last, and name every third hour.
+    const across = s => ({ from: s.from, to: s.to, hours: 3 });
+    /* Hour by hour: all the panels together, or each set in a shade of its own. */
+    const shade = x => (/--[\w-]+/.exec(DashUI.STRING_COLOURS[Number(x.key) - 1] || "") || ["--c-rest"])[0];
+    const apart = s => s.sets.length > 1 && s.sets.some(x => x.byHour.some(v => v != null));
+    function drawHours(s, now) {
+        const split = apart(s), each = split && _each;
+        const button = (key, name) => `<button type="button" data-sets="${key}" aria-pressed="${each === (key === "each")}">${name}</button>`;
+        put("o-hours", section("Hour by hour", `${says("hours", s.most)}<div id="ch-hours"></div>${line(dashes(s))}`,
+            split ? `<div class="d-choice" role="group" aria-label="How the hours are shown">${button("all", "All together")}${button("each", "Each set")}</div>` : ""));
+        // Before the first sun nothing is kept set by set: where the panels made nothing, no set did.
+        const of = (y, x, i) => (y.byHour[i] == null && x.made === 0 ? 0 : y.byHour[i]);
+        const bar = (name, colour, v, total) => ({ kind: "bars", name, colour, total, data: s.hours.map((x, i) => ({ at: x.at, to: x.to, v: v(x, i), open: x.state === "now" })) });
+        const order = DashUI.STRING_STACK_ORDER.map(i => String(i + 1)), sets = s.sets.slice().sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+        const whole = s.hours.some((x, i) => x.made > 0 && sets.every(y => y.byHour[i] == null));       // an hour that is not known set by set
+        const made = !each ? [bar("Made", "--e-solar", x => x.made)]
+            : sets.map(y => bar(y.name, shade(y), (x, i) => of(y, x, i), y.kwhText.replace(/ today$/, "")))
+                .concat(whole ? bar("Not known by set", "--c-rest", (x, i) => (x.made > 0 && sets.every(y => y.byHour[i] == null) ? x.made : null)) : []);
+        DashChart.show(el("ch-hours"), { id: "solar", name: "The sun, hour by hour", saysAt: s.most ? "say-hours" : null, height: narrow.matches ? 200 : 260, stack: true, x: across(s), y: { unit: "kWh" }, now: { at: now },
+            marks: made.concat(!s.hours.some(x => promised(x) != null) ? [] : { kind: "line", dash: true, name: "Forecast", colour: "--text", data: s.hours.map(x => ({ at: x.at, to: x.to, v: promised(x) })) }) });
+    }
+    /* What is over is held against what the morning promised, and what is to come is told by the latest. */
+    const promised = x => (x.state === "past" && x.morning != null ? x.morning : x.forecast);
+    function dashes(s) {
+        const over = s.hours.some(x => x.state === "past" && x.morning != null), ahead = s.hours.some(x => x.state !== "past");
+        return over && ahead ? "The dashes are this morning\u2019s forecast for the hours that are over, and the latest one for those to come." : "";
+    }
+
+    function drawAgainst(s, now) {
+        const a = s.against;
+        put("o-against", a ? section(a.morning ? "Today against this morning\u2019s forecast" : "Today against the forecast",
+            `${says("against", [a.say, a.score].filter(Boolean).join(" "))}<div id="ch-against"></div>${line([a.range ? "The pale band is how far out the forecast usually is." : "", s.accuracy].filter(Boolean).join(" "))}`) : "");
+        if (a) DashChart.show(el("ch-against"), { id: "against", name: "The sun so far against the forecast", saysAt: "say-against", height: narrow.matches ? 200 : 260, x: across(s), y: { unit: "kWh" }, now: { at: now },
+            marks: [a.band.length ? { kind: "range", name: "Likely", colour: "--e-solar", data: a.band } : null,
+                { kind: "line", dash: true, name: "Forecast", colour: "--text-2", data: a.forecast }, a.made.length ? { kind: "line", name: "Made", colour: "--e-solar", data: a.made } : null].filter(Boolean) });
+    }
+
+    // The bars have the shades of the chart: the sun's own until each set is shown there by itself.
+    function setsHtml(list, each) {
+        return section("The sets of panels", `<ul class="p-sets">${list.map(x => `<li><p class="d-kv"><span><b class="d-b">${esc(x.name)}</b> ${say(x.size)}</span><span class="d-b">${say(x.text)}</span></p>`
+            + (x.share == null ? "" : `<div class="d-meter"><i style="width:${x.share}%;--k:var(${each ? shade(x) : "--e-solar"})"></i></div>`)
+            + line([x.kwhText, x.each].filter(Boolean).join(", "), "d-s d-dim") + (x.note ? `<p class="d-s d-b p-later">${esc(x.note)}</p>` : "") + `</li>`).join("")}</ul>`);
+    }
+
+    const nextHtml = s => section("Tomorrow", `<p>${strong(s.tomorrow.say)} ${say(s.tomorrow.likely)}</p>${line(s.tomorrow.spare)}${s.against ? "" : line(s.accuracy)}`);
+    function howHtml(s) {
+        const a = s.against, seen = a && a.morning ? [`This morning\u2019s forecast is the first of the day, read at ${a.seen}. SigenEnergyManager makes a new one every half hour.`] : [];
+        const all = s.made.concat(seen);
+        return all.length ? `<details class="d-card d-fold" id="how"${_howOpen ? " open" : ""}><summary class="d-pad">How the forecast is made${DashIcons.svg("next", 16)}</summary><div class="d-pad p-how">${all.map(t => `<p>${say(t)}</p>`).join("")}</div></details>` : "";
+    }
+
+    // Kept in the address, so that a link and Back show the same.
+    function choose(each) {
+        _each = each;
+        const q = new URLSearchParams(location.search);
+        if (each) q.set("sets", "each"); else q.delete("sets");
+        history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
+        draw();
+    }
+
+    // A guest's device has no key: this page is not offered to it.
+    if (!CFG.apiKey) location.href = "index.html";
+    else if (!(window.DashFeatures && DashFeatures.sigenAbsent("Solar"))) start();     // else it is on its way to Home
+    </script>
+    <script src="a11y.js"></script>
+    <script src="standalone-nav.js"></script>
+    <i id="whole" hidden></i>
+</body>
+</html>

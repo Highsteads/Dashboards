@@ -109,12 +109,6 @@ check("unknown mode shown in quotes", tile(v, "Mode").val === '"turbo"');
 check("unknown plug state shown in quotes", tile(v, "Car").val === '"docked"');
 check("fault", C.chargerView(zappi({ plugState: "fault" }), NOW).tone === "warn");
 
-// ── the page is wired to it ──
-const html = fs.readFileSync(path.join(PAGES, "energy.html"), "utf8");
-check("card is on the page, hidden to start", /<section class="card" id="ev-card" style="display:none">/.test(html));
-check("the title is the charger's own name, not a second \"Car charger\"", /<span id="ev-title">/.test(html) && /chargers\[0\]\.name/.test(html));
-check("the device poll draws it", /renderBattHealth\(\);[\s\S]{0,120}renderCharger\(\)/.test(html));
-
 // ── mode buttons (v3.57.0) ──
 let live = C.chargerView(zappi(), NOW);
 let mb = C.chargerModeButtons(live, null, NOW);
@@ -131,8 +125,6 @@ mb = C.chargerModeButtons(live, { mode: "fast", sentAt: NOW - C.CHARGER_CONFIRM_
 check("not confirmed in time: says so and allows another try", !mb.waiting && /not confirmed Fast/.test(mb.note) && !mb.buttons[0].disabled);
 mb = C.chargerModeButtons(C.chargerView(zappi({ online: false }), NOW), null, NOW);
 check("readings withheld -> every button off", mb.buttons.every((b) => b.disabled));
-check("the page sends chargerMode through DashUI.message", /DashUI\.message\('chargerMode', \{ deviceId: id, mode \}\)/.test(html));
-check("the page looks again after the plugin's check", /setTimeout\(refreshDevices, 7000\)/.test(html));
 
 // ── boost (v3.58.0) ──
 let bv = C.chargerBoostView(C.chargerView(zappi({ boostActive: false, boostKwh: 0 }), NOW), null, NOW);
@@ -166,7 +158,6 @@ bv = C.chargerBoostView(C.chargerView(zappi(), NOW), { action: "start", kwh: 5, 
 check("old Zappi plugin: shown as sent, never as confirmed", !bv.waiting && /cannot report a boost/.test(bv.note));
 bv = C.chargerBoostView(C.chargerView(zappi({ online: false, boostActive: true }), NOW), null, NOW);
 check("boost buttons off while the readings are held back", bv.chips.every((c) => c.disabled) && bv.stop.disabled);
-check("the page sends chargerBoost", /DashUI\.message\('chargerBoost'/.test(html));
 
 // ── the hub strip (v3.56.0), run from index.html itself ──
 const hub = fs.readFileSync(path.join(PAGES, "index.html"), "utf8");
@@ -206,42 +197,6 @@ check("hub: the status text is escaped", els["charger-card"].innerHTML.includes(
 hubCtx.renderChargerCard([zappi({ lastReport: stamp(5000) })], " at 6pm");
 check("hub: once the readings have stopped, the heading says when it was read", els["charger-card"].innerHTML.includes("<h3>Car charger at 6pm</h3>") && card.includes("<h3>Car charger</h3>"));
 check("hub: drawn on the device poll", /renderChargerCard\(devices, then, _lastUpdate\)/.test(hub));
-check("hub: links to the Energy page's card", /id="charger-card" class="d-card d-pad" href="energy\.html#ev-card"/.test(hub));
-check("energy: scrolls to the card when linked to it", /location\.hash === '#ev-card'/.test(html));
-
-// ── the control PIN (review 02-10-2026) ──
-// The charger buttons called the plugin directly, so a charger on the PIN
-// list asked for nothing. Drive the page's own click handler.
-async function pressCharger({ pinOk, boost }) {
-    const sent = [], gated = [];
-    const env = {
-        DashUI: { message: async (name, body) => { sent.push(name); return {}; } },
-        renderCharger: () => {}, refreshDevices: () => {}, setTimeout: () => {},
-        Number, String, Date,
-        IndigoAPI: class { async gateAny(ids) { gated.push(ids); if (!pinOk) throw new Error("PIN entry cancelled"); } },
-    };
-    env.window = env;
-    vm.createContext(env);
-    vm.runInContext("let _evWired = false; const _evPending = {}, _evSaid = {}, _evBoostPending = {}, _evBoostSaid = {};\n"
-                    + "async " + extractFn(html, "_chargerGate") + "\n" + extractFn(html, "_wireChargerButtons")
-                    + "\nthis._wire = _wireChargerButtons; this._said = () => [_evSaid, _evBoostSaid];", env);
-    let handler = null;
-    env._wire({ addEventListener: (t, fn) => { handler = fn; } });
-    const btn = boost ? { disabled: false, dataset: { evDev: "123", evBoost: "start", evKwh: "10" } }
-                      : { disabled: false, dataset: { evDev: "123", evMode: "fast" } };
-    const want = boost ? "button[data-ev-boost]" : "button[data-ev-mode]";
-    await handler({ target: { closest: (sel) => (sel === want ? btn : null) } });
-    return { sent, gated, said: env._said() };
-}
-for (const boost of [false, true]) {
-    const what = boost ? "boost" : "mode";
-    let r = await pressCharger({ pinOk: false, boost });
-    check(`PIN: ${what} asks the gate for that charger`, r.gated.length === 1 && r.gated[0][0] === 123);
-    check(`PIN: ${what} sends nothing when the PIN is refused`, r.sent.length === 0);
-    check(`PIN: ${what} says why`, /PIN is needed/.test((boost ? r.said[1] : r.said[0])[123] || ""));
-    r = await pressCharger({ pinOk: true, boost });
-    check(`PIN: ${what} goes through once the gate allows it`,
-          r.sent.length === 1 && r.sent[0] === (boost ? "chargerBoost" : "chargerMode"));
-}
+check("hub: links to the charger's own page (3.112.0)", /id="charger-card" class="d-card d-pad" href="charger\.html"/.test(hub));
 
 done();

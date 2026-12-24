@@ -81,13 +81,6 @@ test("the planned figure is not called what a day uses, or a measurement (F-040)
   }
 });
 
-test("the chart's key and its help say planned too (F-040)", () => {
-  const page = fs.readFileSync(path.join(path.dirname(SRC), "energy.html"), "utf8");
-  assert.match(page, /g\.own_pattern \? ', planned' : ', everyday pattern'/);
-  assert.match(page, /plans with, not a measurement/);
-  assert.doesNotMatch(page, /', measured'|pattern, measured from/);
-});
-
 test("a group of days is counted as 'of those days'", () => {
   const g = { ...sunday, key: "tue-fri", label: "Tuesdays to Fridays", weekdays: [1, 2, 3, 4],
               days_used: 63 };

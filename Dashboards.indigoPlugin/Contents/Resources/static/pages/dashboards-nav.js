@@ -26,7 +26,10 @@
 
   /* The sections, in order. A page's `needs` names an optional part of an
      install: without it the page is left out, and a section with no page left
-     goes with it. A section's address is the first page it has left. */
+     goes with it. A section's address is the first page it has left. A page
+     marked `door` opens from another page of its section and from Every page
+     (3.112.0): the list and the row under a section name it only while it is
+     the page on the screen, so that they stay short. */
   var SECTIONS = [
     { key: 'home', name: 'Home', icon: 'house', pages: [
       { href: 'index.html', name: 'Home', purpose: 'The house at a glance' },
@@ -42,13 +45,18 @@
     { key: 'energy', name: 'Energy', icon: 'bolt', pages: [
       { href: 'energy.html', name: 'Now', purpose: 'Solar, battery, grid', needs: 'sigen', alone: 'Energy', old: ['Energy'] },
       { href: 'plan.html', key: true, name: 'Battery plan', purpose: 'What the battery will do next', needs: 'sigen' },
-      { href: 'flow.html', key: true, name: 'Power flow', purpose: 'Where the power is going, live', needs: 'sigen', old: ['Flow', 'Sigenergy'] },
+      { href: 'battery.html', key: true, name: 'Battery health', purpose: 'The battery, the inverter and the mains', needs: 'sigen' },
+      { href: 'solar.html', key: true, name: 'Solar', purpose: 'Today against the forecast, tomorrow, each set of panels', needs: 'sigen' },
+      { href: 'energy-history.html', key: true, name: 'Energy history', purpose: 'Half hours, days and weeks', needs: 'sigen' },
+      { href: 'flow.html', key: true, door: true, name: 'Power flow', purpose: 'Where the power is going, live', needs: 'sigen', old: ['Flow', 'Sigenergy'] },
+      { href: 'charger.html', key: true, door: true, name: 'Car charger', purpose: 'Charging mode and boost', needs: 'charger' },
       { href: 'plugs.html', key: true, name: 'Plugs', purpose: 'What each plug costs a day' },
       { href: 'mains.html', key: true, name: 'Mains', purpose: 'Every 240 V meter, and how far to trust it', plain: 'Every 240 V meter' }
     ] },
     { key: 'money', name: 'Money', icon: 'money', pages: [
       { href: 'cost.html', key: true, name: 'Cost', purpose: 'Bills, export, savings', needs: 'sigen' },
-      { href: 'savings.html', key: true, name: 'Savings', purpose: 'What the solar and battery have saved', needs: 'sigen' }
+      { href: 'savings.html', key: true, name: 'Savings', purpose: 'What the solar and battery have saved', needs: 'sigen' },
+      { href: 'sessions.html', key: true, name: 'Octopus sessions', purpose: 'Saving Sessions, free hours and what they paid', needs: 'sigen' }
     ] },
     { key: 'heating', name: 'Heating', icon: 'thermo', pages: [
       { href: 'heating.html', name: 'Heating', purpose: 'Zones, schedules, boost' }
@@ -90,6 +98,7 @@
     if (need === 'levoit') return cfg.levoitAvailable !== false;
     if (need === 'recordings') return cfg.recordings === true;
     if (need === 'trips') return cfg.trips === true;
+    if (need === 'charger') return cfg.charger === true;
     // Only a list the plugin really published can say there is no camera.
     if (need === 'camera') return !(cams && Array.isArray(cams.hosts) && cams.hosts.length === 0);
     return true;
@@ -117,8 +126,10 @@
       if (s.needs && !has(s.needs, c, k)) return;
       var pages = s.pages.filter(function (p) { return !(guest && p.key) && (!p.needs || has(p.needs, c, k)); });
       if (!pages.length) return;
-      out.push({ key: s.key, name: s.name, icon: s.icon, href: pages[0].href, pages: pages.map(function (p) {
-        return { href: p.href, name: p.name, alone: p.alone || p.name, old: p.old || [],
+      var first = pages.filter(function (p) { return !p.door; })[0] || pages[0];
+      // The doors are on Now: a house without an inverter has not got it, and its lists name every page.
+      out.push({ key: s.key, name: s.name, icon: s.icon, href: first.href, pages: pages.map(function (p) {
+        return { href: p.href, name: p.name, alone: p.alone || p.name, old: p.old || [], door: !!p.door && has('sigen', c, k),
                  purpose: (p.plain && c.sigenAvailable === false) ? p.plain : p.purpose };
       }) });
     });
@@ -268,6 +279,11 @@
     return String(c.siteName || '').trim() || 'Dashboards';
   }
 
+  /* The pages named under a section: a door's page only while it is open. */
+  function shown(s, at) {
+    return s.pages.filter(function (p) { return !p.door || p.href === at.href; });
+  }
+
   /* One page's link in a section's own list or row. */
   function subLink(p, at) {
     var a = link(p.href, p.name, 'dn-page');
@@ -290,9 +306,10 @@
       a.setAttribute('data-section', s.key);
       if (s === mine) a.setAttribute('aria-current', at.href === s.href && !at.detail ? 'page' : 'true');
       box.appendChild(a);
-      if (s === mine && s.pages.length > 1) {
+      var under = s === mine ? shown(s, at) : [];
+      if (under.length > 1) {
         var sub = el('div', 'dn-sub');
-        s.pages.forEach(function (p) { sub.appendChild(subLink(p, at)); });
+        under.forEach(function (p) { sub.appendChild(subLink(p, at)); });
         box.appendChild(sub);
       }
     });
@@ -382,9 +399,10 @@
   function buildRow() {
     var at = here(), mine = null;
     sections().forEach(function (s) { if (s.key === at.section) mine = s; });
+    var under = mine ? shown(mine, at) : [];
     var slot = doc.querySelector('[data-dn-row]');
     var head = doc.querySelector('body > header.topbar');
-    if (!mine || mine.pages.length < 2 || (!slot && !head)) {
+    if (under.length < 2 || (!slot && !head)) {
       if (slot) slot.textContent = '';
       return;
     }
@@ -396,7 +414,7 @@
     slot.className = 'dn-row';
     slot.setAttribute('aria-label', 'Pages in ' + mine.name);
     slot.textContent = '';
-    mine.pages.forEach(function (p) { slot.appendChild(subLink(p, at)); });
+    under.forEach(function (p) { slot.appendChild(subLink(p, at)); });
   }
 
   /* The strip for a page that has stopped. Made empty with the frame, so that

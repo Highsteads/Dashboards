@@ -71,7 +71,7 @@ check("every other page file is in the list", files.filter(f => !notPages.includ
 // The list of pages (dashboards-nav.js) and this safety list are held together:
 // Open this device on offers the first and the second decides what it may open.
 const DashNav = (await import("node:module")).createRequire(import.meta.url)(path.join(PAGES, "dashboards-nav.js"));
-const EVERYTHING = { sigenAvailable: true, levoitAvailable: true, recordings: true, trips: true };
+const EVERYTHING = { sigenAvailable: true, levoitAvailable: true, recordings: true, trips: true, charger: true };
 const listed = DashNav.pages(EVERYTHING).map(p => p.href);
 check("the list of pages was read", listed.length >= 20, String(listed.length));
 const plain = listed.filter(h => !/[?#]/.test(h) && h !== "index.html");

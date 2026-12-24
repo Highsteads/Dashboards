@@ -17,9 +17,9 @@
 #              browser for live tiles, and a small HTTP server on port 8177
 #              for the WebRTC signalling and the bootstrap routes. Tiles that
 #              are not live poll the snapshots.
-# Author:      CliveS & Claude Opus 5.6 (3.111.2); Claude Opus 5.6 (3.111.1); Claude Opus 5.6 (3.111.0); Claude Opus 5.6 (3.110.3); Claude Opus 5.6 (3.110.2); Claude Opus 5.6 (3.110.1); Claude Opus 5.6 (3.110.0); Claude Opus 5.6 (3.109.4); Claude Opus 5.6 (3.109.3); Claude Opus 5.6 (3.109.2); Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
+# Author:      CliveS & Claude Opus 5.6 (3.112.0); Claude Opus 5.6 (3.111.2); Claude Opus 5.6 (3.111.1); Claude Opus 5.6 (3.111.0); Claude Opus 5.6 (3.110.3); Claude Opus 5.6 (3.110.2); Claude Opus 5.6 (3.110.1); Claude Opus 5.6 (3.110.0); Claude Opus 5.6 (3.109.4); Claude Opus 5.6 (3.109.3); Claude Opus 5.6 (3.109.2); Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
 # Date:        24-12-2026
-# Version:     3.111.2
+# Version:     3.112.0
 #
 # Version history: docs/changelog.md (what each release does, for users) and
 # `git log` (why, for developers). The per-version engineering notes that sat
@@ -82,7 +82,7 @@ LONGITUDE = secret("LONGITUDE", None)
 # ============================================================
 
 PLUGIN_ID         = "com.clives.indigoplugin.dashboards"
-PLUGIN_VERSION = "3.111.2"
+PLUGIN_VERSION = "3.112.0"
 
 import logging
 from dash_common import (  # noqa: E402
@@ -140,6 +140,7 @@ from config_mixin import ConfigMixin  # noqa: E402
 from doors_mixin import DoorsMixin  # noqa: E402
 from dash_util import as_bool01, is_lock  # noqa: E402
 from device_list import DeviceListMixin  # noqa: E402
+from energy_feed import TOO_OLD, EnergyFeedMixin, read_ask  # noqa: E402
 from health_mixin import HealthMixin  # noqa: E402
 from history_mixin import HistoryMixin  # noqa: E402
 from insights_mixin import InsightsMixin  # noqa: E402
@@ -158,7 +159,8 @@ from trips_mixin import TripsMixin  # noqa: E402
 
 class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, ScriptsMixin,
              CarbonMixin, InsightsMixin, MainsMixin, HistoryMixin, AlertsMixin,
-             PlugsMixin, SavingsMixin, RecordingsMixin, TripsMixin, DeviceListMixin, indigo.PluginBase):
+             PlugsMixin, SavingsMixin, RecordingsMixin, TripsMixin, DeviceListMixin, EnergyFeedMixin,
+             indigo.PluginBase):
     cameras       = ()          # the running camera list; __init__ sets it
     swap_out_host = ""
 
@@ -1204,6 +1206,7 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
                     step("change-ledger prune", self._prune_change_ledger)
                     step("feature flags", self._refresh_feature_flags)   # an optional plugin came or went
                     step("script ticker check", self._note_ticker)       # who runs the companion scripts
+                    step("first forecast", self._energy_tick)            # the day's, for Solar to go by
                     if cameras_on:
                         step("go2rtc supervisor", self._supervise_go2rtc)   # restart a crashed go2rtc
                     last["link"] = t0
@@ -2810,6 +2813,10 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
         its JSON. Path is allow-listed and the upstream host is fixed (no SSRF);
         only int hours/days/year query params are forwarded. Bearer-authed by
         IWS upstream.
+
+        A page that adds "part", "fields", "back" or "have" gets that part, or
+        what has changed, from energy_feed.py (F-045). Without them the reply
+        is SigenEnergyManager's own, to the letter.
         """
         _refused = self._refuse_reflector(action)
         if _refused:
@@ -2842,22 +2849,31 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
                 # int(inf) raises it (review 24-09-2026) — an IWS 500, not a 400.
                 except (TypeError, ValueError, OverflowError):
                     pass
+        try:
+            ask = read_ask(path, payload)
+        except ValueError as exc:
+            return self._evo_reply({"error": str(exc)}, status=400)
+        if ask and ask.back:
+            qs["days"] = ask.days
         url = f"{self._SIGEN_API_BASE}/{path}"
         if qs:
             url += "?" + urllib.parse.urlencode(qs)
 
         # No network I/O on the dispatch path (v3.18.0; on the shared pool
         # since v3.19.0). See the block above _offpath for what this replaced.
+        key, make = (self._energy_source(path, url, ask) if ask
+                     else (f"sigen:{url}", lambda: self._sigen_fetch(url)))
         state, payload = self._offpath_get(
-            f"sigen:{url}", lambda: self._sigen_fetch(url), self.SIGEN_FRESH_SECONDS,
-            wait=self.SIGEN_WAIT, lane="sigen")
+            key, make, self.SIGEN_FRESH_SECONDS, wait=self.SIGEN_WAIT, lane="sigen")
         if state == "fresh":
             return {
                 "status":  200,
                 "headers": {"Content-Type":  "application/json; charset=utf-8",
                             "Cache-Control": "no-store"},
-                "content": payload,
+                "content": payload.answer(ask) if ask else payload,
             }
+        if state == "failed" and ask and str(payload).startswith("HTTP Error 404"):
+            return self._evo_reply(TOO_OLD, status=503)
         if state == "failed":
             return self._evo_reply(
                 {"error": "Sigenergy data API unavailable", "detail": payload},

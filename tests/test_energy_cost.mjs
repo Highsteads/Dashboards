@@ -1,10 +1,10 @@
 // Filename:    test_energy_cost.mjs
 // Description: Node contract test for energy-calc.js — the shared arithmetic
 //              behind the Energy and Cost pages. Locks the v2.46.0 audit fixes:
-//              the half-hourly chart no longer double-counts export and import,
-//              the Sankey accounts for every kWh it draws, a null SOC slot no
-//              longer reads as 0%, and a history row with no saved standing
-//              charge falls back instead of billing £0.00.
+//              the Sankey accounts for every kWh it draws, and a history row
+//              with no saved standing charge falls back instead of billing
+//              £0.00. What the battery took and gave, and a level that was not
+//              read, are held in test_energy_view*.mjs, where they are worked out.
 // Author:      CliveS & Claude Opus 5
 // Date:        25-07-2026
 // Version:     1.0
@@ -101,135 +101,6 @@ test("flows: negative inputs are clamped, not propagated", () => {
     const f = C.computeFlows({ pv_kwh: -5, home_kwh: 3, import_kwh: 3, export_kwh: 0 }, 0, 0);
     near(f.pv, 0);
     near(f.g2l, 3);
-});
-
-/* ───────── buildBalanceSeries: sources up, sinks down ───────── */
-
-const SLOT = (pv, home, imp, exp, s0, s1) =>
-    ({ pv_kwh: pv, home_kwh: home, import_kwh: imp, export_kwh: exp,
-       soc_start: s0, soc_end: s1 });
-
-test("balance: half hours nothing was written for leave an empty place (F-039)", () => {
-    const same = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));       // the page's own arrays are of another realm
-    const at = t => Date.parse(t + "Z"), rec = (start, t, x) => ({ start, t, home_kwh: 0.5, pv_kwh: 0, import_kwh: 0, export_kwh: 0, charge_kwh: 0, discharge_kwh: 0.5, ...x });
-    const whole = [rec("2030-01-15T10:00:00", "2030-01-15T10:30:00"), rec("2030-01-15T10:30:00", "2030-01-15T10:35:10"), rec("2030-01-15T10:36:00", "2030-01-15T11:00:00")];
-    same(C.withGaps(whole, at), { slots: whole, gaps: [] });          // a restart of a minute is no gap
-    const cut = [whole[0], rec("2030-01-15T12:02:00", "2030-01-15T12:30:00")], g = C.withGaps(cut, at);
-    same(g.gaps, [{ after: "2030-01-15T10:30:00", minutes: 92 }]);
-    same(g.slots.map(s => !!s.missing), [false, true, true, true, false]);
-    const b = C.buildBalanceSeries(g.slots, 10);
-    same(b.batteryOut, [0.5, null, null, null, 0.5]);                  // empty, not nought
-    same(b.home, [-0.5, null, null, null, -0.5]);
-    // An older plugin sends no start: a record is taken as half an hour.
-    const old = cut.map(({ start, ...s }) => s);
-    same(C.withGaps(old, at).gaps, [{ after: "2030-01-15T10:30:00", minutes: 90 }]);
-    same(C.withGaps([{ t: null }, { t: "x" }], () => NaN).gaps, []);
-    same(C.withGaps(null, at), { slots: [], gaps: [] });
-});
-
-test("balance: export is not stacked on top of solar", () => {
-    // The old chart's positive stack was pv + exp. Here the positive stack is
-    // solar + battery discharge + import, and export sits on the NEGATIVE side.
-    const b = C.buildBalanceSeries([SLOT(4, 1, 0, 3, 50, 50)], 35.04);
-    near(b.solar[0], 4);
-    near(b.gridOut[0], -3);
-    assert.ok(b.gridOut[0] < 0, "export must be a sink");
-});
-
-test("balance: import is not stacked under home", () => {
-    const b = C.buildBalanceSeries([SLOT(0, 2, 2, 0, 50, 50)], 35.04);
-    near(b.gridIn[0], 2);      // a source, positive
-    near(b.home[0], -2);       // a sink, negative
-});
-
-test("balance: a balanced slot sums to zero", () => {
-    // 4 kWh solar: 1 to the house, 3 exported. Nothing from or to the battery.
-    const b = C.buildBalanceSeries([SLOT(4, 1, 0, 3, 50, 50)], 35.04);
-    const total = b.solar[0] + b.batteryOut[0] + b.gridIn[0]
-                + b.home[0] + b.batteryIn[0] + b.gridOut[0];
-    near(total, 0, 1e-9);
-});
-
-test("balance: a rising SOC is a sink, a falling SOC is a source", () => {
-    const cap = 35.04;
-    const up = C.buildBalanceSeries([SLOT(5, 0, 0, 0, 40, 50)], cap);
-    near(up.batteryIn[0], -(10 / 100 * cap));
-    near(up.batteryOut[0], 0);
-    const down = C.buildBalanceSeries([SLOT(0, 5, 0, 0, 50, 40)], cap);
-    near(down.batteryOut[0], 10 / 100 * cap);
-    near(down.batteryIn[0], 0);
-});
-
-test("balance: a battery slot balances end to end", () => {
-    const cap = 35.04;
-    const charge = 10 / 100 * cap;                        // 3.504 kWh
-    const b = C.buildBalanceSeries([SLOT(charge + 1, 1, 0, 0, 40, 50)], cap);
-    const total = b.solar[0] + b.batteryOut[0] + b.gridIn[0]
-                + b.home[0] + b.batteryIn[0] + b.gridOut[0];
-    near(total, 0, 1e-9);
-});
-
-test("balance: a missing SOC reading means no battery bar, not a wrong one", () => {
-    const b = C.buildBalanceSeries([SLOT(4, 4, 0, 0, null, null)], 35.04);
-    near(b.batteryIn[0], 0);
-    near(b.batteryOut[0], 0);
-});
-
-test("balance: capacity comes from the caller, not a constant", () => {
-    const small = C.buildBalanceSeries([SLOT(0, 0, 0, 0, 40, 50)], 10);
-    near(small.batteryIn[0], -1);          // 10% of 10 kWh
-});
-
-/* F-038: a half hour's own counters, where the plugin sends them. */
-const counted = (chg, dis) => Object.assign(SLOT(0, 0, 0, 0, 50, 60),
-                                            { charge_kwh: chg, discharge_kwh: dis });
-
-test("balance: the half hour's own charge and discharge, both at once", () => {
-    const b = C.buildBalanceSeries([counted(4.0, 0.5)], 35);
-    near(b.batteryIn[0], -4.0);
-    near(b.batteryOut[0], 0.5);
-});
-
-test("balance: counted noughts are noughts, not the change of level", () => {
-    const b = C.buildBalanceSeries([counted(0, 0)], 35);
-    near(b.batteryIn[0], 0);
-    near(b.batteryOut[0], 0);
-});
-
-test("balance: with either counter missing, the change of level", () => {
-    for (const slot of [counted(null, 0.5), counted(4.0, null), counted(undefined, undefined)]) {
-        const b = C.buildBalanceSeries([slot], 35);
-        near(b.batteryIn[0], -3.5);
-        near(b.batteryOut[0], 0);
-    }
-});
-
-/* ───────── socSeries: nulls break the line ───────── */
-
-test("soc: a null slot does not become 0%", () => {
-    const s = C.socSeries([{ soc_end: 80 }, { soc_end: null }, { soc_end: 75 }]);
-    assert.equal(s.points[1], null);
-    assert.equal(s.min, 75);            // NOT 0
-    assert.equal(s.max, 80);
-});
-
-test("soc: a missing field is treated as a gap", () => {
-    const s = C.socSeries([{ soc_end: 60 }, {}, { soc_end: 62 }]);
-    assert.equal(s.points[1], null);
-    assert.equal(s.count, 2);
-});
-
-test("soc: an all-null run reports nothing rather than zero", () => {
-    const s = C.socSeries([{ soc_end: null }, {}]);
-    assert.equal(s.min, null);
-    assert.equal(s.max, null);
-    assert.equal(s.count, 0);
-});
-
-test("soc: a genuine 0% is kept", () => {
-    const s = C.socSeries([{ soc_end: 0 }, { soc_end: 40 }]);
-    assert.equal(s.min, 0);
-    assert.equal(s.count, 2);
 });
 
 /* ───────── winMoney: the standing-charge fallback ───────── */
@@ -359,12 +230,9 @@ test("fmt: a half-penny rate is not rounded away", () => {
     assert.equal(C.fmtPence(null), "—");
 });
 
-test("fmt: kWh and percentages handle nulls", () => {
+test("fmt: kWh handle a null", () => {
     assert.equal(C.fmtKwh(12.34), "12.3 kWh");
     assert.equal(C.fmtKwh(null), "—");
-    assert.equal(C.fmtPct(99.64), "99.6%");
-    assert.equal(C.fmtPct(100), "100.0%");
-    assert.equal(C.fmtPct(null), "—");
 });
 
 /* ───────── backup runtime ───────── */
@@ -394,15 +262,6 @@ test("backup: no load means no honest estimate", () => {
 
 test("backup: a low runtime is flagged", () => {
     assert.equal(C.backupRuntime(10, 5000, 40, 5).state, "warn");
-});
-
-/* ───────── self-sufficiency ───────── */
-
-test("self-sufficiency: share of use that did not come off the grid", () => {
-    near(C.selfSufficiency(20, 0.08), (20 - 0.08) / 20 * 100);
-    assert.equal(C.selfSufficiency(0, 0), null);       // not 100% at 00:05
-    assert.equal(C.selfSufficiency(null, 1), null);
-    near(C.selfSufficiency(10, 20), 0);                // clamped, never negative
 });
 
 /* ───────── buildSolarProgress (v1.1): today vs the forecast ─────────

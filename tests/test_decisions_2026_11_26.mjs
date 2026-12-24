@@ -147,11 +147,9 @@ console.log("\nwhat the Flux controller is doing");
             "Charging from the grid on the cheap rate, taking 9.8 kW.");
     checkEq("a Flux sale", view({ battery: { soc_pct: 80, capacity_kwh: 35, power_w: -10000 }, decision: { action: "self_consumption" }, flux: { owns: true, mode: "export" } }),
             "Selling to the grid at the peak rate, giving 10 kW.");
-    const energy = read("energy.html"), hub = read("index.html");
-    check("the Energy page's chip, badge, reason and flow line ask the same question",
-          (energy.match(/DashUI\.fluxDoing/g) || []).length >= 4);
+    const hub = read("index.html");
     check("Home says what the battery is doing from the plan, not from its own guess",
-          /planLine\(plan, status, pct, nowMs\)/.test(read("home-view.js")) && !/Charging from solar/.test(hub));
+          /planLine\(plan, st, pct, nowMs\)/.test(read("home-view.js")) && !/Charging from solar/.test(hub));
 }
 
 console.log("\nsmall wording");

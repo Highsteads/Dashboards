@@ -90,6 +90,8 @@
 /* out of reach, which can wait: amber, as on Home's list */
 .d-tile.d-later{background:var(--warn-tint);border-color:var(--warn-line)}
 .d-tile.d-later .d-state,.d-tile.d-later .d-ring{color:var(--warn);border-color:var(--warn)}
+/* the sentence at the head of a page: a fault is red (.d-bad), and what can wait is amber */
+.d-answer h1.d-later{color:var(--warn)}
 .d-tile.d-waiting{background:var(--waiting);border-color:var(--waiting)}
 .d-tile.d-waiting *{color:var(--on-waiting);border-color:var(--on-waiting)}
 
@@ -143,6 +145,29 @@
 .d-choice{display:inline-flex;padding:2px;gap:2px;background:var(--inset);border-radius:11px}
 .d-choice button{min-height:28px;padding:0 14px;border:0;border-radius:var(--r-control);background:none}
 .d-choice button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);font-weight:600}
+.d-choice button.d-waiting{background:var(--waiting);color:var(--on-waiting);font-weight:600}
+.d-choice button[aria-disabled=true]:not(.d-waiting){color:var(--text-2);cursor:default}
+/* where the reader's own colours stand in for these, the chosen one keeps a mark */
+@media (forced-colors:active){.d-choice button:is([aria-pressed=true],.d-waiting){forced-color-adjust:none;background:Highlight;color:HighlightText}}
+
+/* the car charger, on its own page and on Now (charger-card.js): its modes stand four across, or two and two, never three and one */
+.c-pad{display:flex;flex-direction:column;gap:12px}
+.d-fold>.c-pad{padding-top:0}
+.c-quiet .c-pad>p{color:var(--text-2)}
+.c-parts{display:grid;gap:var(--gap) 20px}
+.c-parts>section{display:flex;flex-direction:column}
+.c-parts>section>.d-card{flex:1}
+.c-kvs>.d-kv:first-child{border-top:0;padding-top:0}
+.c-kvs>.d-kv:last-child{padding-bottom:0}
+/* too long for one line, on a small phone or at twice the size: the figure goes under its name */
+.c-kvs>.d-kv{flex-wrap:wrap;row-gap:0}
+.c-kvs>.d-kv>span:first-child{flex:none;max-width:100%}
+.c-kvs>.d-kv>span:last-child{flex:1 1 auto}
+.c-modes{display:flex;flex-wrap:wrap}
+.c-modes>span{display:flex;flex-wrap:wrap;flex:1 1 9.4rem;gap:2px}
+.c-modes button{flex:1 1 4.5rem;min-height:44px;padding:0 4px;text-align:center}
+.c-amounts{display:flex;flex-wrap:wrap;gap:8px}
+.c-amounts .d-btn{flex:1 1 5rem;min-height:44px;padding:0 8px}
 
 /* Home: the three answers */
 .d-top3{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--gap) 12px;align-items:stretch}
@@ -204,7 +229,8 @@
 
 /* charts */
 svg.d-chart{display:block;width:100%;overflow:visible}
-svg.d-chart text{font-size:var(--t-caption);fill:var(--text-2)}
+/* an edge of the card's own colour: a line or a band behind a word does not strike it through */
+svg.d-chart text{font-size:var(--t-caption);fill:var(--text-2);paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round}
 svg.d-chart text.d-t{fill:var(--text);font-weight:600}
 svg.d-chart text.d-n{font-size:var(--t-title);fill:var(--text);font-weight:600}
 .d-legend{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--text-2)}
@@ -302,6 +328,8 @@ details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
 @media (max-width:1099px){
   .d-more{min-height:44px;margin:-6px 0}
 }
+/* a page of Energy keeps its two columns down to 1100 */
+@media (min-width:1100px){#parts>.d-col7{grid-column:span 7}#parts>.d-col5{grid-column:span 5}}
 /* touch screens of any width get full-size targets */
 @media (pointer:coarse),(max-width:699px){
   .d-btn,.d-choice button,.d-look summary{min-height:44px}
@@ -467,3 +495,95 @@ details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
   body[data-page="home"] #content{padding-top:16px}
   body[data-page="home"] #home{row-gap:20px}
 }
+
+/* ── charts drawn by dashboards-charts.js (3.112.0) ──
+   The script gives every shape its place and its name (--k is its colour), and
+   this gives it its weight. The read-out takes the lines of the key, whose room
+   is always kept, so nothing moves when it comes. */
+.d-ch{position:relative;min-width:0}
+.d-ch-em{position:absolute;visibility:hidden;width:1em;height:1em;font-size:var(--t-caption)}
+.d-ch-none{color:var(--text-2)}
+.d-ch-top{display:grid;align-items:end;margin-bottom:8px;font-size:var(--t-small);line-height:1.385}
+.d-ch-top>*{grid-area:1/1;min-width:0}
+.d-ch-rest{align-self:start}
+.d-ch-says{font-size:var(--t-body);line-height:1.467}
+.d-ch-says+.d-ch-key:not(:empty){margin-top:6px}
+.d-ch-read{justify-self:start;max-width:100%;visibility:hidden}
+.d-ch-top.on>.d-ch-out{visibility:visible}
+.d-ch-top.on .d-ch-key,.d-ch-top.over .d-ch-says{opacity:0}
+.d-ch-read b{font-weight:600;color:var(--text)}
+.d-ch-v b{display:inline-grid;font-weight:600;white-space:nowrap}
+.d-ch-v b i{height:0;overflow:hidden;visibility:hidden;font-style:normal}
+.d-ch :is(.d-line,.d-dash){flex:none}
+.d-ch .d-dot{width:9px;height:9px;flex:none;border:2px solid var(--k);border-radius:var(--r-pill)}
+.d-ch .d-key.soft{opacity:.35}
+.d-ch-plot{position:relative;border-radius:5px;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.d-ch-plot *{pointer-events:none}
+.d-ch-ruler{position:absolute;top:0;left:0;height:0;overflow:hidden;visibility:hidden}
+.d-ch path{fill:none;stroke-linejoin:round;stroke-linecap:round}
+.d-ch :is(.fill,.soft,.band){fill:var(--k)}
+.d-ch :is(.soft,.band){opacity:.14}
+.d-ch .open{opacity:.5}
+.d-ch .line{stroke:var(--k);stroke-width:2.5}
+.d-ch .dash{stroke-dasharray:6 6}
+.d-ch .thin{stroke-width:1.5}
+.d-ch .ring{fill:var(--card);stroke:var(--k);stroke-width:2}
+.d-ch .grid{stroke:var(--line)}
+.d-ch .base{stroke:var(--edge)}
+.d-ch :is(.now,.level){stroke:var(--text-2)}
+.d-ch .level{stroke-dasharray:2 4}
+.d-ch .now-dot{fill:var(--text)}
+.d-ch .lost{fill:var(--inset)}
+.d-ch .read{stroke:var(--text)}
+.d-ch .read-col{fill:var(--text);opacity:.07}
+.d-ch .read-dot{fill:var(--k);stroke:var(--card);stroke-width:2}
+.d-ch-rows{max-height:320px;overflow:auto;overflow-wrap:normal}
+.d-ch-rows table{border-collapse:collapse;min-width:100%;font-size:var(--t-small)}
+.d-ch-rows :is(th,td){padding:6px 0 6px 14px;border-top:1px solid var(--line);text-align:right;font-weight:400}
+.d-ch-rows th:first-child{padding-left:0;text-align:left}
+.d-ch-rows thead th{position:sticky;top:0;border-top:0;background:linear-gradient(var(--card),var(--card)),var(--page);color:var(--text-2)}
+/* Open or closed, the fold has the room under its last line that a finger needs there. With nothing after the chart in its card, that room is part of the card's own foot. */
+.d-ch-fold{--room:max(0px,(44px - 1.467em)/2)}
+.d-ch-fold[open]{padding-bottom:var(--room)}
+.d-ch-rows tbody tr:last-child>*{padding-bottom:0}
+.d-ch-rows .tight :is(th,td){padding-left:6px}
+.d-ch-rows .tight th:first-child{padding-left:0;white-space:nowrap}
+.d-ch-rows .tight thead th{vertical-align:bottom}
+.d-ch-rows caption{text-align:left;color:var(--text-2);padding-bottom:6px}
+.d-ch-rows .d-ch-day th{color:var(--text-2)}
+:is(.d-pad>.d-ch,.d-pad>:nth-last-child(1 of :not(:empty,.sr-only,[hidden]))>.d-ch) .d-ch-fold{margin-bottom:calc(-1*var(--room))}
+/* the key keeps its colours where a browser takes them away */
+.d-ch i{forced-color-adjust:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@media (forced-colors:active){
+.d-ch svg.d-chart text{fill:CanvasText;stroke:Canvas}
+.d-ch :is(.grid,.base,.now,.level,.read){stroke:CanvasText}
+.d-ch .grid{opacity:.3}
+}
+@media print{
+.d-ch{break-inside:avoid}
+.d-ch-svg{height:auto}
+.d-ch-rows{max-height:none}
+.d-ch .d-fold:not([open]){display:none}
+}
+
+/* A table of words and figures (EnergyWords.table, stacked). Where it has no room its heads are the first to be told in two lines, and then each row is a few short lines. */
+.d-rows-box{container-type:inline-size}
+.d-rows{width:100%;border-collapse:collapse;font-size:var(--t-small);line-height:1.385}
+.d-rows :is(th,td){padding:9px 0 9px 12px;border-top:1px solid var(--line);font-weight:400;text-align:right;vertical-align:baseline;overflow-wrap:break-word}
+.d-rows th{border-top:0;padding-top:0;color:var(--text-2)}
+.d-rows :is(th,td):first-child{padding-left:0;text-align:left}
+@container (max-width:27.99em){.d-rows th:not(:first-child){width:1%}}
+@container (max-width:19.99em){
+.d-rows,.d-rows tbody{display:block}
+.d-rows thead{display:none}
+.d-rows tr{display:flex;flex-wrap:wrap;gap:2px 14px;padding:10px 0;border-top:1px solid var(--line)}
+.d-rows tr:first-child{padding-top:0;border-top:0}
+.d-rows td,.d-rows td:first-child{order:1;padding:0;border:0;text-align:left;color:var(--text-2)}
+.d-rows td:empty{display:none}
+.d-rows td::before{content:attr(data-l) " "}
+.d-rows td:is(:first-child,:last-child){flex:1 1 50%;order:0;color:var(--text)}
+.d-rows td:is(:first-child,:last-child)::before{content:none}
+.d-rows td:last-child{flex-basis:30%;text-align:right}
+}
+/* bars whose colours are the reading keep them on paper */
+.d-split,.d-meter{-webkit-print-color-adjust:exact;print-color-adjust:exact}

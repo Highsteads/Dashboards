@@ -22,7 +22,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
 const ctx = { window: {}, console, Intl, Date, Math, JSON };
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(PAGES, "sigen-flow-bridge.js"), "utf8"), ctx);
+for (const f of ["energy-feed.js", "sigen-flow-bridge.js"]) vm.runInContext(fs.readFileSync(path.join(PAGES, f), "utf8"), ctx);
 const B = ctx.window.SigenFlowBridge;
 const T = B._t;
 const E = B.E;
@@ -197,6 +197,17 @@ const SLOTS = [
     checkEq(mean[E.home].length, 1, "hourly means: both slots start in the midnight hour");
     checkEq(mean[E.home][0].mean, 900, "the hour's mean of 1 kW and 0.8 kW");
 }
+// Not every house is whole hours from UTC, and an hour is one of its own clock.
+{
+    const india = { INDIGO_CONFIG: { serverTz: "Asia/Kolkata" }, console, Intl, Date, Math, JSON };
+    india.window = india;
+    vm.createContext(india);
+    for (const f of ["dashboards-ui.js", "sigen-flow-bridge.js"]) vm.runInContext(fs.readFileSync(path.join(PAGES, f), "utf8"), india);
+    const t = india.SigenFlowBridge._t, midnight = Date.UTC(2026, 9, 28, 18, 30);
+    const got = t.statistics({ start_time: new Date(midnight).toISOString(), end_time: new Date(midnight + 86400e3).toISOString(),
+                               statistic_ids: [E.home], period: "hour", types: ["mean"] }, t.slotFigures(SLOTS), null);
+    checkEq(got[E.home].map(r => `${r.start - midnight}: ${r.mean}`).join(", "), "0: 900", "in a house in India the first hour of the day begins at its midnight");
+}
 
 // ── each record is divided by its own length ─────────────────────────────
 {
@@ -222,12 +233,29 @@ const SLOTS = [
     const over = T.slotFigures([{ start: "2026-10-28 23:59:00", t: stamp(0, 29), import_kwh: 1 }]);
     checkEq(T.statistics({ ...span, types: ["change"], statistic_ids: [E.statImport] }, over, null)[E.statImport].length, 1,
             "a record belongs to the day its middle is in");
-    // F-039: what was not written down, as the Energy page finds it.
-    const holed = T.slotFigures([rec([6, 0], [6, 30]), rec([6, 30], [7, 0]), rec([7, 9], [7, 30]), rec([8, 30], [9, 0]), rec([11, 0], [11, 30])]);
-    checkEq(JSON.stringify(T.gapsIn(holed, day.getTime(), next.getTime())), JSON.stringify([{ after: stamp(7, 30), minutes: 60 }, { after: stamp(9, 0), minutes: 120 }]),
-            "a gap is more than ten minutes between one record and the next, and is named by the record before it");
-    checkEq(T.gapsIn(holed, next.getTime(), next.getTime() + 86400e3).length, 0, "a day has only its own");
-    checkEq(T.statistics({ ...span, period: "5minute", types: ["change"], statistic_ids: [E.statImport] }, holed, null).gaps.length, 2, "a day's figures come with them");
+    // F-039: what was not written down. The plugin finds it, for every page alike, and sends it beside the half hours:
+    // this used to find it again. Here it is cut to the day, put into the lines and handed to the words.
+    const gap = (after, until, minutes) => ({ at: 0, after, until, minutes });
+    const missing = [gap(stamp(7, 30), stamp(8, 30), 60), gap(stamp(9, 0), stamp(11, 0), 120)];
+    const told = (list, from, to, now) => T.gapsIn(list, from.getTime(), to === Infinity ? to : to.getTime(), now).map(g => `${g.after.slice(5, 16)} ${g.minutes}${g.open ? " and on" : ""}`).join(", ");
+    checkEq(told(missing, day, next), "10-29T07:30 60, 10-29T09:00 120", "each is named by the record before it");
+    checkEq([told(missing, next, new Date(2026, 9, 31)), told(missing, new Date(2026, 9, 28), day)].join("|"), "|", "a day has only its own: neither the day after's nor the day before's");
+    const night = [gap("2026-10-28T22:30:12", stamp(3, 0), 270)];
+    checkEq([told(night, new Date(2026, 9, 28), day), told(night, day, next)].join(" / "), "10-28T22:30 90, 10-29T00:00 180".replace(", ", " / "), "one over midnight is told of both days, each with its part");
+    checkEq(told([gap(stamp(8, 0), null, 50)], day, Infinity, new Date(2026, 9, 29, 10, 0, 12).getTime()), "10-29T08:00 120 and on", "nothing written since: until now");
+    checkEq([told(undefined, day, next), told([gap("nonsense", stamp(8, 0), 5)], day, next)].join("|"), "|", "a plugin that does not tell, or a time that is none: nothing is said");
+    const holed = T.slotFigures([rec([7, 0], [7, 30]), rec([8, 30], [9, 0], { home_kwh: 0.4 }), rec([11, 0], [11, 30], { soc_end: 40 })]);
+    checkEq(T.statistics({ ...span, period: "5minute", types: ["change"], statistic_ids: [E.statImport] }, holed, null, missing).gaps.length, 2, "a day's figures come with them");
+    const lines = (id, figs, gaps, extra) => T.historyPeriod(`history/period/${encodeURIComponent(day.toISOString())}?filter_entity_id=${encodeURIComponent(id)}`, figs, extra || null, null, gaps)[0]
+        .map(p => `${new Date(p.last_changed).getHours()}:${String(new Date(p.last_changed).getMinutes()).padStart(2, "0")} ${p.state === "unavailable" ? "-" : p.state}`).join(", ");
+    checkEq(lines(E.home, holed, T.gapsIn(missing, day.getTime(), Infinity)),
+            "7:15 400, 7:30 -, 8:30 800, 8:45 800, 9:00 -, 11:00 400, 11:15 400", "a line stops where the record does, and goes on from where the next one begins, at that one's own figure");
+    checkEq(lines(E.soc, holed.map((f, i) => ({ ...f, soc: [60, 55, 40][i] })), T.gapsIn(missing, day.getTime(), Infinity)),
+            "7:30 60, 7:30 -, 9:00 55, 9:00 -, 11:30 40", "the battery's level is known at the end of a record, so it begins again there");
+    checkEq(lines(E.home, holed, []), "7:15 400, 8:45 800, 11:15 400", "with none told, the lines are as they were");
+    const known = Array(24).fill(null); for (const h of [8, 9, 12, 13]) known[h] = [0.1, 0.2, 0.3, 0.4];
+    checkEq(lines("sensor.sigen_inverter_pv1_power", holed, [], { hours: known }), "8:30 100, 9:30 100, 10:00 -, 12:00 100, 12:30 100, 13:30 100",
+            "a set of panels: an hour not known between two that are is a gap, and the hours before and after are not");
     check(!("gaps" in T.statistics({ start_time: new Date(2026, 9, 1).toISOString(), end_time: next.toISOString(), period: "day", types: ["change"], statistic_ids: [E.statImport] }, [], [])),
           "a longer time, answered by daily records, does not");
     // ── and the battery's own figures are used when both are sent ──
@@ -237,6 +265,12 @@ const SLOTS = [
     const half = T.slotFigures([{ t: stamp(1, 0), import_kwh: 4, home_kwh: 0.5, charge_kwh: null, discharge_kwh: 0.5 }])[0];
     checkEq([half.charge, half.discharge].join(), "3.5,0", "one missing: the balance, as before");
     check(/'5minute': 'half-hour'/.test(CARD) && !/'5-minute'/.test(CARD), "the line under the chart says half-hour data");
+}
+
+// ── a reading of now, or the last that came ──────────────────────────────
+{
+    const b = new B.Bridge({ message: () => Promise.resolve({}), wx: null }), now = at => { b.statusAt = at === null ? null : Date.now() - at; return b.hass().current(); };
+    checkEq([now(0), now(80000), now(100000), now(null)].join(), "true,true,false,true", "after a minute and a half the day's lines no longer run on to now; one that has no time is taken at its word");
 }
 
 // ── sunrise and sunset are the weather file's own ────────────────────────
@@ -382,12 +416,10 @@ const SLOTS = [
     const lic = fs.readFileSync(path.join(PAGES, "sigenergy-flow-card.LICENSE.txt"), "utf8");
     check(/Apache License\s+Version 2\.0/.test(lic), "licence file is the Apache 2.0 text");
     check(/Copyright 2025-2026 Jean-Yves Avenard/.test(CARD), "vendored card keeps its copyright header");
-    // 3.66.1: a tap on the AC charger opens the Zappi card on the Energy page.
+    // 3.66.1: a tap on the AC charger opens its controls, which have a page of their own since 24-12-2026.
     check(CARD.includes('id="acNode"'), "the card still names its charger reading acNode");
-    check(/acNode:\s*\{[^}]*energy\.html#ev-card/.test(page), "the page catches taps on acNode and opens the Zappi card");
+    check(/acNode:\s*\{[^}]*charger\.html/.test(page), "the page catches taps on acNode and opens the charger's page");
     check(/function configure\(\)[\s\S]*markTaps\(\);[\s\S]*return true;/.test(page), "the taps are marked after every setConfig");
-    const energy = fs.readFileSync(path.join(PAGES, "energy.html"), "utf8");
-    check(energy.includes('id="ev-card"') && /#ev-card\{scroll-margin-top:\d+px\}/.test(energy), "the Zappi card exists and clears the top bar");
 }
 
 done();
