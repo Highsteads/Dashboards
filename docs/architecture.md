@@ -100,12 +100,13 @@ The shared scripts. The first three load straight after `<body>`, so the frame i
   `evoHomeStatus` and `evoHomeAction`, `levoitControl` and `levoitEnergy`, `chargerMode` and
   `chargerBoost`, `automationLists` and `automationControl`, `applyColour`, `pulseRelay` and
   `pulseState` (a door that is a plain relay, 3.110.0), `verifyPin`, `cameraStills`
-  (where this install's camera pictures are), `watchCameras`, `recordings`, `deviceNames`,
+  (where this install's camera pictures are), `watchCameras`, `recordings`, `trips` and `tripDelete` (the maps in
+  the `Trip Maps` folder, never answered over the reflector, 3.111.0), `deviceNames`,
   `getDashboardsConfig` and `saveDashboardsConfig`, `burnSetupToken`, `alertRules`,
   `saveAlertRules` and `sendTestAlert` (the Alerts page, 3.47.0), and `mcp_tool_invoke`. The ones
   that change something (`saveDashboardsConfig`, `saveNightCheck`, `saveAlertRules`, `evoHomeAction`,
   `levoitControl`, `chargerMode`, `chargerBoost`, `automationControl`, `applyColour`, `pulseRelay`,
-  `laundryDeadline`, `verifyPin`, `watchCameras`, `burnSetupToken`, `sendTestAlert`) also refuse a request that is
+  `laundryDeadline`, `verifyPin`, `watchCameras`, `burnSetupToken`, `sendTestAlert`, `tripDelete`) also refuse a request that is
   not sent as `application/json`, so a plain HTML form on another website cannot reach them
   (3.46.0). None of them is reachable with a guest link.
 - **Indigo's change callbacks.** The plugin subscribes to device changes (and to variable changes
@@ -125,7 +126,8 @@ The shared scripts. The first three load straight after `<body>`, so the frame i
   id>/`, never served): `dashboards_config.json` (the Settings page's store, and the alert rules)
   with a `.bak` beside it, `guest_token.txt`, and `alert_firings.json`, the last fifty alert
   firings, so a restart does not lose them. All three are 0600.
-- **The plugin's proxy on port 8177** for guest pairing and WebRTC signalling. Live video
+- **The plugin's proxy on port 8177** for guest pairing, WebRTC signalling, recordings and the pictures of trip
+  maps, the last two by signed addresses that run out. Live video
   travels directly from go2rtc on port 8555, and the stills come from Indigo's web server. LAN and Tailscale only.
 - **The SQL Logger's history database**, read by primary-key range after a binary search for the
   row boundary — never by timestamp, because the `ts` column has no index and a timestamp filter
@@ -210,6 +212,7 @@ and `Actions.xml` still names the same callbacks:
 | `stay_on.py` | Which things must stay on and so get no switch on the pages: the words in a name that say so, and the user's own ticks, which win |
 | `savings_mixin.py`, `savings_model.py` | The Savings page: its readings and prices, and its sums |
 | `recordings_mixin.py` | The Recordings page: a day's recordings from a Synology Surveillance Station, played through the :8177 server so that the browser never holds the Synology login |
+| `trips_mixin.py` | The Trips page (3.111.0): the maps that something else saves in the `Trip Maps` folder beside `Python Scripts`, their words, signed addresses for their pictures on the :8177 server, and the delete |
 | `automation_lists.py` | The Automation page's variables, schedules and triggers, each said in plain words |
 | `doors_mixin.py`, `relay_pulse.py` | A door that is a plain relay: which doors are one, and one press of it, timed by the plugin on a thread of its own so that a phone locked in the middle cannot leave the relay on |
 | `heating_history.py` | A radiator's history and the heating controller's recorded decisions |

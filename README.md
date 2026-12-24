@@ -2,13 +2,13 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.110.3 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.111.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
-**[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 29 pages, and what to do when something goes wrong.
+**[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 30 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.110.3-5856d6" alt="Version 3.110.3">
+<img src="https://img.shields.io/badge/version-3.111.0-5856d6" alt="Version 3.111.0">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
-<img src="https://img.shields.io/badge/pages-29-0a84ff" alt="29 pages">
+<img src="https://img.shields.io/badge/pages-30-0a84ff" alt="30 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
 
 <img src="docs/screenshots/index.png" width="860" alt="Home as it was before 3.109.0 — whether anything needs a look, who is home, the heating, the battery and a strip of named camera pictures">
@@ -50,12 +50,13 @@ It needs Indigo 2025.2 and nothing else. Each of these adds to it, and a page th
 | **EvoHomeControl** | A boost, a bypass of the summer shut-off and a change that lasts for an hour, on the Heating page. With version 1.36.0 or later the page also says why a radiator is set as it is. Temperatures and settings work with any thermostat |
 | **UniFiHealth** 0.2.0 or later | The Wi-Fi pages |
 | The **Pushover** plugin and a Pushover user key | Alerts on your phone. Without it an alert can still go by email |
+| A script of your own that saves maps in the `Trip Maps` folder | The Trips page |
 | An **OpenWeatherMap** key | The day's forecast on Home, with its high and low, sunrise and sunset |
 | [Tailscale](https://tailscale.com) | The dashboards, live cameras included, away from home, with nothing opened up to the internet |
 
 ## The pages
 
-Twenty-five pages you use, plus four that hold the whole thing together (Every page, Settings, Setup and Guest). Each one has its own page of notes in the guide.
+Twenty-six pages you use, plus four that hold the whole thing together (Every page, Settings, Setup and Guest). Each one has its own page of notes in the guide.
 
 | Page | What it is for |
 |---|---|
@@ -75,6 +76,7 @@ Twenty-five pages you use, plus four that hold the whole thing together (Every p
 | **[Mains](docs/pages/mains.md)** | Every mains meter and how far each one disagrees with the others |
 | **[Meter](docs/pages/meter.md)** | One meter in detail — its live reading, its rank and its history |
 | **[History](docs/pages/timeline.md)** | A day replayed, presence night by night, a chart of anything recorded, and the house diary |
+| **[Trips](docs/pages/trips.md)** | A map of each trip, with where the stops were. Needs a script of your own that saves the maps |
 | **[Heating](docs/pages/heating.md)** | Every radiator: how warm the room is, what it is meant to be and what comes next, with minus and plus to change it. Each has its history on a page of its own |
 | **[Cameras](docs/pages/cameras.md)** | Live video or fresh stills, selected view or full grid, and full screen |
 | **[Recordings](docs/pages/recordings.md)** | Play back what the cameras recorded, a day at a time. Needs a Synology running Surveillance Station |
@@ -106,11 +108,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.111.0** (24-Dec-2026) - **Trips, a new page under History.** It shows a map of each trip somebody has made, under a sentence that says how long they were out and how far they went, with the places where they stopped. **Earlier** and **Later** go from one map to the next, a list holds them by week and month, with the maps of one time away in a single row, **Full screen** shows the picture alone and **Delete** removes a map after asking. A phone gets a picture shaped for it, with the stops in words underneath. The plugin draws no maps and collects no positions: something of your own has to save them in a folder called `Trip Maps` beside `Python Scripts`, and the guide gives the format in full. The page is in the list only when there is a map in that folder. Anyone who can use your dashboards can see the maps, but a guest link cannot, and they are never sent over the Indigo reflector, whatever your settings.
+
 **3.110.3** (23-Dec-2026) - **What a radiator's card says while a setting is changing.** Evohome's radiators take a few seconds, and sometimes up to three quarters of a minute, to show a setting that the heating controller has sent. For that time a card went by the old figure, so at a step of the timetable a room could read "Turned down to 19° for now". With my EvoHomeControl plugin 1.36.1 or later the card now goes by the setting that was sent. It gives the reason at once, such as an open window, and says in red when a radiator has not taken a setting after two minutes. "It is raised at the next check" could stand for up to five minutes on a room that was warm enough already, and now stands only where the heating will come on. On a mild day a room that is nearly there says so, beside the temperature that the heating aims for.
 
 **3.110.2** (23-Dec-2026) - **Two faults of layout on the new pages.** On a phone, and in the list of every room, what is on in a room now has the whole width of its card, under the name and the temperature. Beside the temperature there was no room for "Dehumidifier on", so its blue dot stood on a line of its own. On Heating there is a space between the changes ahead and the note under them.
-
-**3.110.1** (23-Dec-2026) - **The lines on the new pages, read against the house itself.** A line can be true of a plug or a radiator's valve and still mislead about the thing it belongs to. Every line on Home and on the new pages was read beside what one house was really doing, and more than seventy now say what they mean. **Heating** says which rule a radiator is set by, where EvoHomeControl 1.36.0 or later runs the heating: its timetable, what it aims for instead while it is mild or very cold outside, a Boost, a window or an outside door that is open, a sliding door that is shut, or nobody at home. It used to say "Turned down to 12° for now" for all of them. The changes to come, on Heating and on Home, are worked out by the same rules, so the two agree, and in the summer they give the date on which the radiators begin again. The Boost names the rooms it warms, and a heated floor says when it comes on next and shows in its history when it was on. **What's on**, **Night check** and **Every room** list the lights outside by themselves, and the button that turns the lights off leaves those alone. What's on names the biggest thing that is measured and says roughly how much goes to things with no meter. A purifier or a fire that names its plug shares one row with it, a relay that cannot measure is no longer said to use nothing, and a plug that its own setting holds on says "Stays on" and has no switch. **Night check** shows what the cameras saw in the last twelve hours, so the evening is still there after midnight, and tells of a freezer that is off. A lock that a room lists among its lights is no longer one of them, so the button for the lights cannot unlock it. A presence sensor says "Somebody there", and only a movement sensor says movement. **In a room**, the button for the lights leaves a fan alone, and the button for the TV no longer takes a heater with it because the room's name has TV in it. **On Home**, a room's card names a plug only while the thing on it is at work, and says whether a fire is heating or has only its flames on. A low battery is given with its percentage. What a day has cost once something has been sold reads "After sales", not "Paid". A battery that has slowed down or stopped is no longer said to be falling fast, and one that goes on falling after a stop is named again. **On Energy**, a week that filled the battery from the grid says so in place of 0.0%, a day on which the home's use is not known is left out of the week's self-sufficiency, and a supply voltage up to 3 V over the limit is amber, not red. An open page loads itself again when you change what must stay on.
 
 ## Acknowledgements
 

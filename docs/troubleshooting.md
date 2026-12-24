@@ -70,6 +70,7 @@ Paste that, with the setup check, into any request for help.
 | The History page, a chart or the Meter page's history is empty | They read the SQL Logger's history database | Check the SQL Logger plugin is running, and that the history setting under Configure matches where it writes — SQLite unless you changed it. Run **Test History Connection**. A state that has never been logged is not offered for a chart |
 | The Wi-Fi page is empty | It shows what the UniFiHealth plugin reports | Install UniFiHealth 0.2.0 or later |
 | The Nights button is missing from the History page | It needs the `Presence_Watch.py` companion script | Copy it from the download's `scripts` folder into Indigo's `Python Scripts` folder and edit it for your rooms |
+| There is no **Trips** page in the list | It is there only when the `Trip Maps` folder, beside `Python Scripts`, holds a map: a real `.png` file, not a link, whose name does not begin with a dot | Check what saves your maps. After the first one, give the plugin half a minute and load a page again. See [Trips](pages/trips.md#the-folder-and-its-files) |
 
 ## Alerts
 

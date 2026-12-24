@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta name="indigo-page-name" content="Trips">
+    <meta name="indigo-page-icon" content="map">
+    <meta name="indigo-page-description" content="A map of each trip, where the stops were">
+
+    <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Dashboards">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
+    <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
+    <link rel="apple-touch-icon" sizes="167x167" href="/public/dashboards/apple-touch-icon-167.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="/public/dashboards/apple-touch-icon-152.png">
+    <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
+    <title>Trips · Dashboards</title>
+    <link rel="stylesheet" href="dashboards-theme.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
+    <style>
+body { margin: 0; text-wrap: pretty; }
+/* The line above the sentence is shorter on a phone. */
+.t-short { display: none; }
+/* The picture, whole, and never taller than the window. */
+.t-map { position: relative; aspect-ratio: 7 / 5; max-height: calc(100dvh - var(--foot) - 16px); overflow: hidden; background: var(--inset); }
+.t-map img { display: block; width: 100%; height: 100%; object-fit: contain; cursor: pointer; }
+.t-map.t-wait img { visibility: hidden; }
+#map-says { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center; text-wrap: balance; }
+.t-main { display: grid; grid-template-columns: 1fr auto; gap: 16px; min-width: 0; }
+.t-main > :not(.t-acts) { grid-column: 1 / -1; justify-self: stretch; }
+.t-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.t-acts .d-btn { color: var(--accent-text); font-weight: 600; background: var(--card); }
+.t-acts .d-btn[aria-disabled="true"] { color: var(--text-2); font-weight: 400; }
+/* A stop has the number it has on the map, on red; home is an H on green. */
+.t-line { flex-wrap: wrap; min-height: 48px; row-gap: 0; }
+.t-line > .d-txt { flex: 1 1 6rem; }
+.t-line > .d-end { margin-left: auto; }
+.t-no { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--inset); font-size: var(--t-small); font-style: normal; font-weight: 600; }
+.t-no:empty { width: 8px; height: 8px; margin: 0 8px; background: var(--text-2); }
+.t-clock { padding: 0 16px 12px; }
+.t-stop { background: var(--waiting); color: var(--on-waiting); }
+.t-home { background: var(--good); color: var(--on-good); }
+/* The list. A journey is a row that opens. */
+#list section > .d-card { overflow: hidden; }
+.t-trip { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; min-height: 80px; padding: 9px 10px; text-align: left; text-wrap: balance; }
+.t-trip:focus-visible { outline-offset: -3px; }
+.t-trip > span > * { display: block; }
+.t-trip img { width: 84px; height: 60px; object-fit: cover; }
+.t-pic { height: 60px; border-radius: var(--r-control); overflow: hidden; background: var(--inset); }
+.d-page details > .t-trip { display: grid; gap: 12px; grid-template-columns: 84px minmax(0, 1fr) 16px; color: inherit; }
+#list details li { border-top: 1px solid var(--line); border-radius: 0; }
+.t-here:not([open]) { background: var(--tint); }
+.d-card.t-here { border-color: var(--tint-line); }
+#list .d-stack { gap: 10px; }
+/* What came of a press, just above the button (--over) and always in sight. */
+#note { bottom: clamp(var(--foot) + 16px, var(--over, var(--foot) + 92px), 100dvh - 100px); pointer-events: none; width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; white-space: normal; text-align: center; text-wrap: balance; }
+/* The picture alone, on the whole screen. */
+#full { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--picture-bg); }
+#full > div, #full img { display: block; width: 100%; height: 100%; }
+#full img { object-fit: contain; }
+#full .d-btn { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); }
+@media (min-width: 700px) { :is(#lines, #all-trips) { display: none; } }
+@media (min-width: 700px) and (max-width: 899px) {
+    #list :is(.d-stack, .d-list) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #list :is(li, details:not([open])) > .t-trip { height: 100%; }
+    #list :is(details[open], li:last-child:nth-child(odd)) { grid-column: 1 / -1; }
+}
+@media (min-width: 900px) {
+    #trips { display: grid; grid-template-columns: minmax(0, 1fr) 312px; gap: 20px; align-items: start; }
+    .t-main { position: sticky; top: 24px; }
+}
+@media (max-width: 699px) {
+    .t-map.t-tall { aspect-ratio: 39 / 43; }
+    .t-main { grid-template-columns: 100%; }
+    :is(#all-trips, #delete) { margin-left: auto; }
+    .t-short { display: inline; }
+    .t-long { display: none; }
+}
+    </style>
+    <link rel="stylesheet" href="dashboards-chrome.css">
+</head>
+<body>
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
+    <main class="d-page" id="content">
+        <div class="d-wrap">
+            <div class="d-answer">
+                <div class="d-over d-s">Trips<span id="week"></span> <span class="d-phone h-live" data-live><span data-dn-live></span></span></div>
+                <h1 id="ans-title" aria-live="polite" tabindex="-1"><span class="d-skel h-skel-title"></span></h1>
+                <p id="ans-line">Asking the house</p>
+            </div>
+            <div class="d-stack" id="trips" hidden>
+                <div class="t-main">
+                    <div class="d-card t-map t-wait" id="map">
+                        <img id="picture" alt="">
+                        <div id="map-says" role="status"></div>
+                    </div>
+                    <div class="t-acts">
+                        <button type="button" class="d-btn" id="earlier" onclick="step(1)">Earlier</button>
+                        <button type="button" class="d-btn" id="later" onclick="step(-1)">Later</button>
+                        <button type="button" class="d-btn" id="all-trips" onclick="allTrips()">All trips</button>
+                    </div>
+                    <div class="d-card" id="lines"></div>
+                    <div class="t-acts">
+                        <button type="button" class="d-btn" id="full-screen" onclick="fullScreen()">Full screen</button>
+                        <button type="button" class="d-btn" id="delete" onclick="deleteMap()">Delete</button>
+                    </div>
+                </div>
+                <div class="d-stack" id="list" tabindex="-1" role="region" aria-label="All trips"></div>
+            </div>
+        </div>
+        <p class="d-toast" id="note" role="status" hidden></p>
+    </main>
+
+    <dialog class="d-page" id="full" aria-label="The map alone" onclose="fullClosed()">
+        <div><img id="full-picture" alt=""><button type="button" class="d-btn" onclick="document.getElementById('full').close()">Close</button></div>
+    </dialog>
+
+    <script src="dashboards-auth.js"></script>
+    <script src="dashboards-gate.js"></script>
+    <script src="dashboards-ui.js"></script>
+    <script src="trips-view.js"></script>
+    <script>
+    // The page asks and draws. Every word is worked out in trips-view.js. The
+    // words come from a file, so they go in as text and never as markup.
+    const V = TripsView, POLL_MS = 120000, PAGE = 60, SLOW_MS = 600, NEVER_MS = 20000, SAID_MS = 8000, FETCHING = "Fetching the earlier trips";
+    const el = id => document.getElementById(id), PHONE = matchMedia("(max-width: 699px)");
+    let HAVE = { rows: [], more: false }, TRIPS = null, KEPT = Object.create(null), auth = null, live = null;
+    let wanted = new URLSearchParams(location.search).get("trip") || "", shown = null;       // no trip asked for: the newest
+
+    function start() {
+        auth = DashUI.authStrikes();
+        live = DashUI.liveness({ staleAfterMs: 3 * POLL_MS });
+        el("earlier").innerHTML = DashIcons.svg("back", 16) + "Earlier";
+        el("later").innerHTML = "Later" + DashIcons.svg("next", 16);
+        PHONE.addEventListener("change", draw);
+        DashUI.poll(ask, POLL_MS, { backAfterMs: 20000 });
+        // A new version of the pages is heard of sooner than the next question.
+        setInterval(() => { if (!document.hidden) DashGate.check().catch(() => {}); }, 30000);
+    }
+
+    // ── asking ──────────────────────────────────────────────────
+    let deleted = 0;
+    async function fetchTrips(body) {
+        const before = deleted, got = await DashUI.message("trips", body);
+        if (deleted !== before) return fetchTrips(body);      // it may still have the map that has gone since
+        if (!got || !Array.isArray(got.trips)) throw Object.assign(new Error("no trips"), { status: 200, body: got });
+        V.keep(KEPT, got.trips, Date.now());
+        return got;
+    }
+    /* The newest maps. False when nothing came, so that it is asked again soon. */
+    async function ask() {
+        try {
+            const got = await fetchTrips({ limit: PAGE });        // first the answer: the page may get older maps meanwhile
+            HAVE = V.merge(HAVE, got);
+            if (!TRIPS && wanted) await lookFor(wanted);
+        } catch (e) {
+            // The maps alone are refused over the reflector, so the frame's banner,
+            // which says that of every page, is not for this: the line below says it.
+            if (e.auth && !(e.body && e.body.reason === "reflector_blocked")) auth.fail(e);
+            if (TRIPS) return false;                 // what is drawn stands, and the frame says that it is old
+            const w = V.failure(e, DashUI.noReadingWords());
+            say(el("ans-title"), w.title);
+            say(el("ans-line"), w.line);
+            return false;
+        }
+        auth.ok();
+        live.mark();
+        took();
+    }
+    /* One such question at a time: a second press waits for the same answer. */
+    let fetching = null;
+    function older(limit) {
+        return fetching || (fetching = (async () => {
+            const got = await fetchTrips({ before: HAVE.rows[HAVE.rows.length - 1].id, limit }), ids = new Set(HAVE.rows.map(r => r.id));
+            HAVE = { rows: HAVE.rows.concat(got.trips.filter(r => !ids.has(r.id))), more: got.more === true && got.trips.length > 0 };
+        })().finally(() => { fetching = null; }));
+    }
+    /* A map whose address was kept may be far down the list. Its name begins with
+       its day, so it is not looked for among maps that are older by days. */
+    async function lookFor(id) {
+        const day = Date.parse(id.slice(0, 10)) / 1000, past = () => HAVE.rows[HAVE.rows.length - 1].when < day - 2 * 86400;
+        while (HAVE.more && !HAVE.rows.some(r => r.id === id) && !past()) await older(500);
+    }
+    function took() {
+        TRIPS = V.read(HAVE.rows);
+        if (wanted && !TRIPS.some(t => t.id === wanted)) {
+            wanted = "";
+            named("");
+            if (TRIPS.length) note("That map has gone. This is the newest.", null, SAID_MS);
+        }
+        draw();
+    }
+    async function earlierTrips(by) {
+        note("");
+        const had = HAVE.rows.length, slowly = setTimeout(() => note(FETCHING, by), SLOW_MS);
+        try { await older(PAGE); } catch (e) { note("The earlier trips did not come. " + why(e), by, SAID_MS); return false; } finally { clearTimeout(slowly); }
+        if (el("note").textContent === FETCHING) note("");       // and not what has been said since of something else
+        took();
+        // The last press takes the button away: the keyboard goes on from the first of the new ones.
+        const next = HAVE.rows[had], row = next && [...el("list").querySelectorAll("[data-id]")].find(b => b.dataset.id === next.id);
+        if (row) stay(row.closest("details:not([open])") ? row.closest("details").firstElementChild : row);
+        return true;
+    }
+    /* New addresses for every map the page has, the older ones too: those in use
+       have run out, or the plugin has been restarted, which ends them all. */
+    let refreshing = null;
+    function newAddresses() {
+        return refreshing || (refreshing = renew().finally(() => { refreshing = null; }));
+    }
+    async function renew() {
+        const before = deleted;
+        KEPT = Object.create(null);
+        try {
+            const got = await fetchTrips({ limit: PAGE });
+            while (got.more && got.trips.length && got.trips.length < HAVE.rows.length) {
+                const next = await fetchTrips({ before: got.trips[got.trips.length - 1].id, limit: 500 });
+                got.trips.push(...next.trips);
+                got.more = next.more === true && next.trips.length > 0;
+            }
+            if (deleted !== before) return renew();
+            HAVE = V.merge(HAVE, got);
+        } catch (e) { return; }                      // the picture says so, and the next question what else there is to say
+        took();
+    }
+    /* What had the keyboard's place has gone from the page: the place is `e`.
+       A browser takes the place from a hidden part only a moment later. */
+    function stay(e) {
+        const at = document.activeElement;
+        if (at === document.body || at.closest("[hidden]")) e.focus({ preventScroll: true });
+    }
+    const why = e => (e.body && e.body.error) || "The house did not answer. Try again.";
+
+    // ── drawing ─────────────────────────────────────────────────
+    const make = (tag, cls, ...kids) => {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        kids.filter(k => k || k === 0).forEach(k => e.append(k));
+        return e;
+    };
+    const set = (e, attrs) => { Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
+    const say = (box, ...kids) => DashUI.draw(box, make("div", "", ...kids).innerHTML);
+    const today = () => DashUI.serverNow().ymd;
+
+    function draw() {
+        if (TRIPS && !el("full").open) DashUI.drawing(drawNow);
+    }
+    function drawNow() {
+        const now = today(), week = V.weekWords(TRIPS, now);
+        shown = TRIPS.find(t => t.id === wanted) || TRIPS[0] || null;
+        el("trips").hidden = !shown;
+        if (!shown) {
+            say(el("week"));
+            say(el("ans-title"), "There are no trip maps yet.");
+            say(el("ans-line"));
+            return;
+        }
+        say(el("week"), ". ", make("span", "t-short", week.short), make("span", "t-long", week.all));
+        say(el("ans-title"), V.headline(shown, now));
+        say(el("ans-line"), ...V.under(shown, now).map(p => make(p.b ? "b" : "span", p.wide && shown.lines.length ? "d-wide" : "", p.t)));
+        say(el("lines"), shown.lines.length && make("ul", "d-list", ...shown.lines.map(l => make("li", "d-row t-line",
+            set(make("i", "t-no" + (l.mark === "H" ? " t-home" : l.mark ? " t-stop" : ""), l.mark), l.mark === "H" || !l.mark ? { "aria-hidden": "true" } : {}),
+            make("span", "d-txt d-b", l.text), l.time && make("span", "d-end d-dim", l.time)))),
+            shown.zone && make("p", "d-s d-dim t-clock", V.clockWords(shown)));
+        el("lines").hidden = !shown.lines.length;
+        // Neither the sentence nor the buttons under the map jump at each press.
+        DashUI.steady(el("ans-title").parentNode);
+        const at = TRIPS.indexOf(shown);
+        el("earlier").setAttribute("aria-disabled", String(at === TRIPS.length - 1 && !HAVE.more));
+        el("later").setAttribute("aria-disabled", String(at === 0));
+        say(el("list"), ...V.list(TRIPS, now, HAVE.more).map(g => make("section", "", make("header", "", make("h2", "", g.title)),
+            make("div", "d-stack", ...g.rows.map(r => (r.maps ? journey(r) : row(r, "d-card ")))))),
+            HAVE.more && set(make("button", "d-btn", "Show earlier trips"), { type: "button", onclick: "earlierTrips(this)" }));
+        drawPicture();
+    }
+    const thumb = src => make("span", "t-pic", src && set(make("img"), { src: url(src), alt: "", loading: "lazy" }));
+    function row(r, cls) {
+        const here = r.id === shown.id;
+        return set(make("button", cls + "t-trip" + (here ? " t-here" : ""), thumb(r.small),
+            make("span", "", make("span", "d-b", r.day), make("span", "d-s d-dim", r.times), make("span", "d-s d-dim", r.more))),
+            { type: "button", "data-id": r.id, ...(here ? { "aria-current": "true" } : {}) });
+    }
+    const OPEN = {};                                 // opened or closed by hand. Otherwise a journey is open while a map in it is shown
+    function journey(r) {
+        const here = r.maps.some(m => m.id === shown.id), arrow = make("span");
+        arrow.innerHTML = DashIcons.svg("next", 16);
+        const box = make("details", "d-card d-fold" + (here ? " t-here" : ""),
+            make("summary", "t-trip", thumb(r.small), make("span", "", make("span", "d-b", r.name), make("span", "d-s d-dim", r.days), make("span", "d-s d-dim", r.count)), arrow),
+            make("ul", "d-list", ...r.maps.map(m => make("li", "", row(m, "")))));
+        return set(box, { "data-journey": r.key, ...((OPEN[r.key] ?? here) ? { open: "" } : {}) });
+    }
+
+    // ── the picture ─────────────────────────────────────────────
+    const url = src => V.pictureUrl(src, location, window.CAMERA_CONFIG);
+    let asked = "", tried = "", slow = 0, never = 0;
+    function drawPicture() {
+        const phone = PHONE.matches && shown.phone, src = url(phone ? shown.phone : shown.big), pic = el("picture"), at = src.split("?")[0];
+        if (asked === at) return;                    // it is there or on its way: a new ticket alone fetches nothing
+        asked = at;
+        if (tried !== shown.id) { tried = ""; mapSays(""); }
+        el("map").classList.toggle("t-tall", !!phone);
+        el("map").classList.add("t-wait");
+        el("map").style.aspectRatio = "";
+        pic.alt = V.pictured(shown, today());
+        stopWaiting();
+        slow = setTimeout(() => mapSays("Fetching the map"), SLOW_MS);
+        never = setTimeout(wouldNot, NEVER_MS);
+        pic.src = src;
+    }
+    function stopWaiting() { clearTimeout(slow); clearTimeout(never); }
+    function mapSays(words, again) {
+        say(el("map-says"), words && make("p", "", words), again && set(make("button", "d-btn", "Try again"), { type: "button", onclick: "tryAgain()" }));
+        el("map-says").hidden = !words;
+    }
+    function wouldNot() {
+        stopWaiting();
+        mapSays("This map would not come. The connection may have dropped, or the map may have gone.", true);
+    }
+    async function tryAgain() {
+        tried = shown.id;
+        mapSays("Fetching the map");
+        await newAddresses();
+        asked = "";
+        draw();
+        stay(el("ans-title"));
+    }
+    // By pointer only: Full screen under it does the same for the keyboard and VoiceOver.
+    el("picture").addEventListener("click", fullScreen);
+    el("picture").addEventListener("load", () => {
+        const pic = el("picture");
+        stopWaiting();
+        tried = "";
+        mapSays("");
+        if (pic.naturalWidth) el("map").style.aspectRatio = pic.naturalWidth + " / " + pic.naturalHeight;
+        el("map").classList.remove("t-wait");
+    });
+    // Refused: once with a new address, and then it is said.
+    el("picture").addEventListener("error", () => {
+        if (!shown || !asked) return;
+        if (tried === shown.id) { wouldNot(); return; }
+        stopWaiting();
+        tryAgain();
+    });
+    // A small one that will not come leaves its place empty, and asks once for new addresses.
+    const LOST = new Set();
+    el("list").addEventListener("error", e => {
+        const at = e.target.closest("[data-id], [data-journey]"), id = at && (at.dataset.id || at.dataset.journey);
+        e.target.remove();
+        if (!id || LOST.has(id)) return;
+        LOST.add(id);
+        newAddresses();
+    }, true);
+
+    // ── pressed ─────────────────────────────────────────────────
+    /* Said until there is something else to say, or for so long: just above the
+       button that was pressed (by), which it may ask for again, or else at the
+       foot of the window. Behind the picture on the whole screen nobody would
+       see it, so it waits until that is closed. */
+    let noted = 0, unsaid = null;
+    function note(words, by, ms) {
+        if (ms && el("full").open) { unsaid = [words, by, ms]; return; }
+        const top = by ? by.getBoundingClientRect().top : 0;
+        clearTimeout(noted);
+        say(el("note"), words);
+        el("note").hidden = !words;
+        el("note").style.setProperty("--over", top > 100 ? window.innerHeight - top + 12 + "px" : "");
+        if (ms) noted = setTimeout(() => note(""), ms);
+    }
+    function named(id) { history.replaceState(null, "", location.pathname + (id ? "?trip=" + encodeURIComponent(id) : "")); }
+    function show(id) {
+        wanted = id;
+        named(id);
+        note("");
+        draw();
+    }
+    let chosen = 0;                                  // goes up as a map is chosen in the list
+    async function step(by) {
+        if (!shown) return;
+        const at = () => TRIPS.findIndex(t => t.id === shown.id) + by, asked = chosen;
+        if (at() >= TRIPS.length && HAVE.more && (!await earlierTrips(el("earlier")) || chosen !== asked)) return;
+        const t = TRIPS[at()], button = el(by > 0 ? "earlier" : "later"), top = () => button.getBoundingClientRect().top;
+        // The button stays under the finger, so that it can be pressed again and again.
+        if (t) DashUI.drawing(() => { const was = top(); show(t.id); if (top() !== was) window.scrollBy(0, top() - was); });
+    }
+    el("list").addEventListener("click", e => {
+        const fold = e.target.closest("summary");
+        if (fold) OPEN[fold.parentNode.dataset.journey] = !fold.parentNode.open;       // the browser opens or closes it after this
+        const b = e.target.closest("button[data-id]");
+        if (!b) return;
+        chosen++;
+        show(b.dataset.id);
+        // Where the list stands under the map, the map is out of sight.
+        if (window.innerWidth < 900) window.scrollTo(0, 0);
+    });
+    function allTrips() {
+        el("list").scrollIntoView();
+        el("list").focus({ preventScroll: true });
+    }
+    function fullScreen() {
+        if (!shown || el("map").classList.contains("t-wait")) return;
+        const box = el("full"), pic = el("full-picture");
+        pic.src = el("picture").src;
+        pic.alt = el("picture").alt;
+        box.showModal();
+        // The whole screen with a mouse. By touch the window will do: there two
+        // fingers make the picture larger, and an iPad would leave full screen.
+        const all = box.firstElementChild;
+        if (matchMedia("(pointer: fine)").matches && all.requestFullscreen) all.requestFullscreen().catch(() => {});
+    }
+    document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) el("full").close(); });
+    function fullClosed() {
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        draw();
+        if (unsaid) note(...unsaid);
+        unsaid = null;
+    }
+    async function deleteMap() {
+        const t = shown;
+        if (!t || !confirm("Delete this map for good?\n\n" + [V.dayOf(t, today()), V.times(t)].filter(Boolean).join(", "))) return;
+        note("Deleting the map", el("delete"));
+        try { await DashUI.message("tripDelete", { id: t.id }); }
+        catch (e) {
+            // Gone already is what was asked for. A 404 with no words is a plugin that cannot do it.
+            if (!(e.status === 404 && e.body && e.body.error)) { note("The map was not deleted. " + why(e), el("delete"), SAID_MS); return; }
+        }
+        deleted++;
+        // Another map may have been chosen while it went.
+        const at = TRIPS.findIndex(x => x.id === t.id), next = shown && shown.id !== t.id ? shown : TRIPS[at + 1] || TRIPS[at - 1];
+        HAVE = { rows: HAVE.rows.filter(r => r.id !== t.id), more: HAVE.more };
+        TRIPS = V.read(HAVE.rows);
+        show(next ? next.id : "");
+        stay(el("ans-title"));
+        ask();
+    }
+
+    if (!(window.INDIGO_CONFIG || {}).apiKey) location.href = "index.html";
+    else start();
+    </script>
+    <script src="a11y.js"></script>
+    <script src="standalone-nav.js"></script>
+<i id="whole" hidden></i>
+</body>
+</html>

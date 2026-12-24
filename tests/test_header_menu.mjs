@@ -15,7 +15,7 @@ import { check, done } from "./lib/check.mjs";
 import { frame, read } from "./lib/navpage.mjs";
 
 const CHROME = read("dashboards-chrome.css");
-const EVERYTHING = { recordings: true };
+const EVERYTHING = { recordings: true, trips: true };
 
 const p = frame({ url: "/public/dashboards/room.html", config: EVERYTHING });
 const more = p.one(".dn-more"), panel = p.doc.getElementById("dash-more");

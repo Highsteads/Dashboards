@@ -838,6 +838,18 @@ class CamerasMixin:
                     plugin_self._ss_stream(self, int(rid), ticket)
                     return
 
+                # Trip maps (3.111.0): one picture. The signed address comes
+                # from the Bearer-authenticated trips action; trusted sources
+                # only, and the guest tier has no such route.
+                if parsed.path.startswith("/trip/"):
+                    if not self._client_is_trusted():
+                        self.send_error(403, "forbidden")
+                        return
+                    from urllib.parse import parse_qs
+                    ticket = (parse_qs(parsed.query or "").get("t") or [""])[0]
+                    plugin_self._trip_picture(self, parsed.path[len("/trip/"):], ticket)
+                    return
+
                 # /mjpeg/<host> went in v3.36.0: live video is WebRTC, whose
                 # media never touches this process.
                 self.send_error(404, "not found")

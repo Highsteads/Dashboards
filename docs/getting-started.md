@@ -38,6 +38,7 @@ showing an empty chart:
 | **UniFiHealth** plugin (v0.2.0 or later) | The Wi-Fi pages |
 | **OpenWeatherMap** key | The day's forecast on Home, with sunrise and sunset |
 | A **Synology** running Surveillance Station, and a user of its own on it | The Recordings page: playing back what the cameras recorded (3.93.0). See [Recordings](pages/recordings.md) |
+| A script of your own that saves maps in the `Trip Maps` folder | The Trips page: a map of each trip (3.111.0). See [Trips](pages/trips.md) |
 | **Pushover** plugin and a user key | Alert rules sent to your phone (3.47.0). Without it a rule can still email you, through Indigo's own mail settings, or raise a browser notification. See [Alerts](using.md#alerts) |
 | **Pillow** and **qrcode** | Camera thumbnails and setup-link QR codes. These install themselves from `requirements.txt` the first time the plugin starts |
 | **The companion scripts** in `scripts/` | The Nights view on the History page, and the hourly error watch behind the Alerts page and the things to look at on Home. Copy the ones you want into Indigo's `Python Scripts` folder. The plugin picks them up on its next tick and logs which are missing at startup. See [How it works](how-it-works.md#companion-scripts) |
@@ -87,7 +88,7 @@ last page under **System** in the list of sections.
 
 ### Which networks are trusted
 
-Auto-seeding, guest pairing and live camera video all go through the plugin's port 8177, and from
+Auto-seeding, guest pairing, live camera video, recordings and the pictures of trip maps all go through the plugin's port 8177, and from
 3.60.0 that port answers only these:
 
 - **the Indigo Mac itself**

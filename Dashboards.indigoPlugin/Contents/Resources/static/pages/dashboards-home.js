@@ -36,7 +36,7 @@
     'history.html', 'laundry.html', 'levoit.html', 'mains.html', 'menu.html', 'meter.html',
     'nightcheck.html', 'plan.html', 'plugs.html', 'presence.html', 'recordings.html',
     'room.html', 'savings.html', 'scenes.html', 'settings.html', 'system-health.html',
-    'timeline.html', 'wifi-ap.html', 'wifi.html'];
+    'timeline.html', 'trips.html', 'wifi-ap.html', 'wifi.html'];
 
   function valid(href) {
     var m = SHAPE.exec(String(href || ''));

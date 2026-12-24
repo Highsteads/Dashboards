@@ -6,7 +6,7 @@ has_children: true
 
 # Every page
 
-Twenty-five pages you use, plus four that hold the whole thing together. Every one is a plain HTML
+Twenty-six pages you use, plus four that hold the whole thing together. Every one is a plain HTML
 file, and those that show readings get them from Indigo with your API key. Each has a page of
 notes here: what is on it, where the numbers come from, how often it refreshes, what you can do,
 and the things worth knowing before you trust it.
@@ -51,6 +51,7 @@ under. Three have a shorter name there: Energy is **Now**, Cameras is **Live** a
 | [Weather](ecowitt.md) | `ecowitt.html` | The weather station in full |
 | [Air](levoit.md) | `levoit.html` | Levoit air purifiers: air quality, PM2.5, fan, mode and filter. Needs the Levoit Purifier plugin |
 | [History](timeline.md) | `timeline.html` | Everything recorded: one day from end to end, presence night by night, a chart of any state, and the house diary |
+| [Trips](trips.md) | `trips.html` | A map of each trip, with where the stops were. Needs a script of your own that saves the maps |
 
 ## Keeping watch
 

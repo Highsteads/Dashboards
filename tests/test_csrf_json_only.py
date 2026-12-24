@@ -14,7 +14,8 @@
 #              pages out.
 # Author:      CliveS & Claude Opus 5.6
 # Date:        23-12-2026
-# Version:     1.3 (3.110.0: pulseRelay)
+# Version:     1.4 (3.111.0: tripDelete)
+#              1.3 (3.110.0: pulseRelay)
 #              1.2 (3.48.0: watchCameras)
 #              1.1 (3.47.0: every plugin module is scanned; the alert save and test)
 
@@ -96,7 +97,7 @@ def test_the_other_state_changing_handlers_refuse_a_form_too():
     for name in ("handleEvoHomeAction", "handleLaundryDeadline", "handleVerifyPin",
                  "handleApplyColour", "handleBurnSetupToken", "handleSaveAlertRules",
                  "handleSendTestAlert", "handleWatchCameras", "handleChargerMode", "handleChargerBoost",
-                 "handleLevoitControl", "handleAutomationControl", "handlePulseRelay"):
+                 "handleLevoitControl", "handleAutomationControl", "handlePulseRelay", "handleTripDelete"):
         reply = getattr(p, name)(Action("{}", form))
         assert reply["status"] == 415, name
 
@@ -113,7 +114,8 @@ def test_exactly_the_state_changing_handlers_are_guarded():
                        "handleVerifyPin", "handleApplyColour", "handleBurnSetupToken",
                        "handleSaveAlertRules", "handleSendTestAlert", "handleWatchCameras",
                        "handleChargerMode", "handleChargerBoost", "handleLevoitControl",
-                       "handleSaveNightCheck", "handleAutomationControl", "handlePulseRelay"}, guarded
+                       "handleSaveNightCheck", "handleAutomationControl", "handlePulseRelay",
+                       "handleTripDelete"}, guarded
 
 
 def test_every_page_post_to_the_plugin_says_json():

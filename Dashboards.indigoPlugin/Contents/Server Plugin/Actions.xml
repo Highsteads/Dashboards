@@ -253,6 +253,22 @@
         <CallbackMethod>handleRecordings</CallbackMethod>
     </Action>
 
+    <!-- POST /message/com.clives.indigoplugin.dashboards/trips/
+         Body {"before": "<id>", "limit": 60}, both optional. Lists the maps in
+         the Trip Maps folder, newest first, each with its words and signed
+         addresses for its pictures at /trip/ on :8177 (3.111.0). -->
+    <Action id="trips" uiPath="hidden">
+        <Name>Trips</Name>
+        <CallbackMethod>handleTrips</CallbackMethod>
+    </Action>
+
+    <!-- POST /message/com.clives.indigoplugin.dashboards/tripDelete/
+         Body: {"id": "<id>"}. Deletes that map's pictures and words (3.111.0). -->
+    <Action id="tripDelete" uiPath="hidden">
+        <Name>Delete Trip Map</Name>
+        <CallbackMethod>handleTripDelete</CallbackMethod>
+    </Action>
+
     <!-- Settings editor (v2.0.0). Both Bearer-authenticated by IWS upstream.
          getDashboardsConfig — effective config + device index for pickers
          saveDashboardsConfig — validate, persist dashboards_config.json,

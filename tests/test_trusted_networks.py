@@ -217,8 +217,9 @@ def test_every_credential_route_checks_the_source():
     calls = [n for n in ast.walk(tree)
              if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
              and n.func.attr == "_client_is_trusted"]
-    # /webrtc POST, /guest-bootstrap, /guest/*, /bootstrap, /recording/<id> (3.93.0)
-    assert len(calls) == 5
+    # /webrtc POST, /guest-bootstrap, /guest/*, /bootstrap, /recording/<id> (3.93.0),
+    # /trip/<signed> (3.111.0)
+    assert len(calls) == 6
 
 
 def test_handler_delegates_to_the_plugin_decision():

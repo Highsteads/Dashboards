@@ -89,7 +89,7 @@ check("and stays in the user's settings", ctx.window.INDIGO_CONFIG.favourites.fi
 {
     const icons = [];
     ctx.DashIcons = { has: () => false, svg: n => { icons.push(n); return ""; } };
-    const offered = ctx.DashNav.favouritePages({ levoitAvailable: true, recordingsAvailable: true }, undefined).filter(p => !/^menu/.test(p.href));
+    const offered = ctx.DashNav.favouritePages({ levoitAvailable: true, recordings: true, trips: true }, undefined).filter(p => !/^menu/.test(p.href));
     ctx.window.INDIGO_CONFIG.favourites = offered.map(p => ({ type: "page", page: p.href }));
     vm.runInContext("renderFavouritesCard([])", ctx);
     const said = p => (host.innerHTML.split('href="' + p.href + '"')[1] || "").split("</a>")[0];

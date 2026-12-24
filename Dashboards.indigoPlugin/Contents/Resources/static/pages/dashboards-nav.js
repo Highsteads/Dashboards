@@ -61,7 +61,8 @@
       { href: 'active.html', name: 'What\u2019s on', purpose: 'Everything you can switch, on or off', old: ['Active'] }
     ] },
     { key: 'history', name: 'History', icon: 'clock', pages: [
-      { href: 'timeline.html', key: true, name: 'History', purpose: 'Replay a day, nights, charts, diary', old: ['Timeline'] }
+      { href: 'timeline.html', key: true, name: 'History', purpose: 'Replay a day, nights, charts, diary', old: ['Timeline'] },
+      { href: 'trips.html', key: true, name: 'Trips', purpose: 'A map of each trip, where the stops were', needs: 'trips' }
     ] },
     { key: 'system', name: 'System', icon: 'gear', pages: [
       { href: 'system-health.html', key: true, name: 'Health', purpose: 'Server, plugins, devices, automation', old: ['System'] },
@@ -88,6 +89,7 @@
     if (need === 'sigen') return cfg.sigenAvailable !== false;
     if (need === 'levoit') return cfg.levoitAvailable !== false;
     if (need === 'recordings') return cfg.recordings === true;
+    if (need === 'trips') return cfg.trips === true;
     // Only a list the plugin really published can say there is no camera.
     if (need === 'camera') return !(cams && Array.isArray(cams.hosts) && cams.hosts.length === 0);
     return true;

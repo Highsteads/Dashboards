@@ -91,6 +91,9 @@ and shows the LAN address instead, and the plugin's own endpoints refuse a reque
 way, so no device data, history or camera list crosses it. It is off by default, because plenty of
 installs have no other way in, and it should go on the day you have Tailscale.
 
+The maps on the [Trips](pages/trips.md) page are never sent over the reflector, whatever that setting
+says, because they show where somebody has been.
+
 **What that switch cannot do.** The files under `/public/dashboards/` are served by Indigo's own web
 server, not by the plugin, and a plugin cannot stop Indigo serving them. Over the reflector, anyone
 who has the address can still fetch the pages themselves, `config.js` (the site name, your favourites,
@@ -155,7 +158,7 @@ but for the reasons above it is not the way to get this.
 | Port | Purpose | Auth |
 |---|---|---|
 | 8176 | Indigo Web Server — the pages are served here | None for the pages. API key for every data call |
-| 8177 | Plugin server — WebRTC set-up, pairing | None. Answers the Indigo Mac, Tailscale, the Mac's own network and any you add in Configure, nothing else |
+| 8177 | Plugin server — WebRTC set-up, pairing, recordings, trip map pictures | None to connect, and a signed address for a recording or a map. Answers the Indigo Mac, Tailscale, the Mac's own network and any you add in Configure, nothing else |
 | 1984 | go2rtc HTTP API | Loopback only |
 | 8554 | go2rtc RTSP republish | Loopback only |
 | 8555 | go2rtc WebRTC media (TCP and UDP) | None |

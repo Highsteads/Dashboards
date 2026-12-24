@@ -101,18 +101,21 @@ console.log("\nthe list of pages — exactly the right ones go");
     // list in dashboards-nav.js, so what an install has not got is decided once.
     const DashNav = (await import("node:module")).createRequire(import.meta.url)(path.join(PAGES, "dashboards-nav.js"));
     const files = cfg => DashNav.pages(cfg).map(p => p.href);
-    const all = files({ sigenAvailable: true, levoitAvailable: true, recordings: true });
+    const all = files({ sigenAvailable: true, levoitAvailable: true, recordings: true, trips: true });
     const hidden = cfg => all.filter(h => !files(cfg).includes(h)).sort();
     check("absent: energy, cost, flow, battery plan and savings are dropped",
-          JSON.stringify(hidden({ sigenAvailable: false, recordings: true })) === JSON.stringify(["cost.html", "energy.html", "flow.html", "plan.html", "savings.html"]));
-    check("present: nothing dropped", hidden({ sigenAvailable: true, recordings: true }).length === 0);
+          JSON.stringify(hidden({ sigenAvailable: false, recordings: true, trips: true })) === JSON.stringify(["cost.html", "energy.html", "flow.html", "plan.html", "savings.html"]));
+    check("present: nothing dropped", hidden({ sigenAvailable: true, recordings: true, trips: true }).length === 0);
     // 3.93.0: Recordings is the other way about: shown only when config.js says
     // a Synology login is set, so a missing key (an older plugin) hides it.
-    check("no key: nothing dropped but Recordings", JSON.stringify(hidden({})) === '["recordings.html"]');
+    check("no key: nothing dropped but Recordings and Trips", JSON.stringify(hidden({})) === '["recordings.html","trips.html"]');
     check("Recordings shows only when set up",
-          hidden({ recordings: true }).length === 0 && JSON.stringify(hidden({ recordings: false })) === '["recordings.html"]');
+          hidden({ recordings: true, trips: true }).length === 0 && JSON.stringify(hidden({ recordings: false, trips: true })) === '["recordings.html"]');
+    // 3.111.0: Trips in the same way, when there is a folder with a map in it.
+    check("Trips shows only when there are maps", JSON.stringify(hidden({ recordings: true, trips: false })) === '["trips.html"]'
+          && JSON.stringify(hidden({ recordings: true })) === '["trips.html"]');
     check("Air needs the Levoit Purifier plugin",
-          JSON.stringify(hidden({ levoitAvailable: false, recordings: true })) === '["levoit.html"]');
+          JSON.stringify(hidden({ levoitAvailable: false, recordings: true, trips: true })) === '["levoit.html"]');
     check("carbon and laundry are not pages in the list (v3.34.0: a card on Energy)",
           !all.includes("carbon.html") && !all.includes("laundry.html"));
     const names = cfg => DashNav.sections(cfg).map(s => s.name);

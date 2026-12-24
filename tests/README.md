@@ -341,6 +341,9 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_timeline_nights.mjs` | What the Nights view says about a night: no Up time while the |
 | `test_timeline_on_time.mjs` | What the Chart says of an on/off state and of the latest |
 | `test_timeline_views.mjs` | Timeline as the one history page (v3.33.0): the four tabs, the |
+| `test_trips.py` | Trips (3.111.0): the folder of trip maps, the trips and |
+| `test_trips_page.mjs` | The Trips page run whole (3.111.0) on made-up trips: the newest |
+| `test_trips_view.mjs` | The words and the list of the Trips page (trips-view.js, |
 | `test_true_of_the_thing.mjs` | Lines that were true of a plug or a valve and told the reader |
 | `test_trusted_networks.py` | DB-R1 (audit 05-10-2026). The :8177 server hands out the full |
 | `test_verify_pin.py` | handleVerifyPin — the control-PIN speed bump. Had no tests at |

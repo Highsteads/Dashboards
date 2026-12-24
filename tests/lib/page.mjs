@@ -229,7 +229,8 @@ const STAND_INS = /^(config|dashboards-nav|dashboards-auth|dashboards-gate|dashb
      config   what config.js would have said
      answer   (what, body, page) => the reply to a file ("rooms.json") or to a
               call of the plugin ("cameraStills"): an object, a number for an
-              HTTP status, or an Error for no answer at all
+              HTTP status (an object with `httpStatus` has both), or an Error
+              for no answer at all
      house    { turnOn(id) {...} }: what a command to the house does; a call
               with nothing here succeeds
      at, media, width   the time it is, in ms; (query) => whether it holds;
@@ -257,7 +258,7 @@ export async function openPage(name, { html: markup = "", search = "", config = 
         const given = new Promise((_, no) => signal && signal.addEventListener("abort", () => no(Object.assign(new Error("aborted"), { name: "AbortError" }))));
         const r = await Promise.race([page.answer(what, body, page), given]);
         if (r instanceof Error) throw r;
-        const status = typeof r === "number" ? r : 200;
+        const status = typeof r === "number" ? r : (r && r.httpStatus) || 200;
         return { ok: status < 300, status, headers: { get: () => null }, json: async () => { if (typeof r === "number") throw new Error("no body"); return structuredClone(r); }, text: async () => JSON.stringify(r) };
     };
     const store = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); }, clear: () => m.clear() }; };

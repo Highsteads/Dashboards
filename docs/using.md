@@ -32,12 +32,12 @@ From 3.109.0 every page has the same way round:
 | Heating | [Heating](pages/heating.md) |
 | Cameras | [Live](pages/cameras.md), [Recordings](pages/recordings.md) |
 | What's on | [What's on](pages/active.md) |
-| History | [History](pages/timeline.md) |
+| History | [History](pages/timeline.md), [Trips](pages/trips.md) |
 | System | [Health](pages/system-health.md), [Alerts](pages/alerts.md), [Wi-Fi](pages/wifi.md), [Automation](pages/automation.md), [Settings](pages/settings.md), [This screen](pages/menu.md#this-screen) |
 
 The list holds only what your house has. Money and the first three pages of Energy need
 SigenEnergyManager, the plugin for a Sigenergy battery. Air needs the Levoit Purifier plugin,
-Recordings needs [setting up](pages/recordings.md), and Cameras needs a camera. A section with no
+Recordings needs [setting up](pages/recordings.md), Trips needs [a map to show](pages/trips.md), and Cameras needs a camera. A section with no
 pages is left out, and the phone's bar gives its place to the next section.
 
 Home has no row of pages on a phone or a tablet, so press the sentence at the top of it for Night

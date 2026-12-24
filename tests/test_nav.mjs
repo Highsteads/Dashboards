@@ -19,7 +19,7 @@ import { check, done } from "./lib/check.mjs";
 import { frame, read, Node, PAGES } from "./lib/navpage.mjs";
 
 const Nav = createRequire(import.meta.url)(path.join(PAGES, "dashboards-nav.js"));
-const ALL = { sigenAvailable: true, levoitAvailable: true, recordings: true };
+const ALL = { sigenAvailable: true, levoitAvailable: true, recordings: true, trips: true };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const files = fs.readdirSync(PAGES).filter(f => f.endsWith(".html"));
 const redirects = files.filter(f => /http-equiv="refresh"/.test(read(f)));
@@ -114,6 +114,8 @@ check("no inverter: no Money, and Energy keeps Plugs and Mains",
       && same(Nav.sections({ sigenAvailable: false }).find(s => s.key === "energy").pages.map(p => p.href), ["plugs.html", "mains.html"]));
 check("no purifier: no Air", !hrefs({ levoitAvailable: false }).includes("levoit.html") && hrefs({}).includes("levoit.html"));
 check("no recorder: no Recordings", !hrefs({}).includes("recordings.html") && hrefs(ALL).includes("recordings.html"));
+check("no folder of trip maps: no Trips, and with one it stands after History",
+      !hrefs({}).includes("trips.html") && same(Nav.sections(ALL).find(s => s.key === "history").pages.map(p => p.name), ["History", "Trips"]));
 check("no camera in the plugin's own list: no Cameras", !names(ALL, { hosts: [] }).includes("Cameras"));
 check("a list it cannot read keeps them", names(ALL, undefined).includes("Cameras") && names(ALL, {}).includes("Cameras")
       && names(ALL, { hosts: ["a"] }).includes("Cameras"));

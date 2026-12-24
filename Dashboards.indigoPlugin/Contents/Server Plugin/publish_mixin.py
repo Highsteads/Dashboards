@@ -228,6 +228,9 @@ class PublishMixin:
             "levoitAvailable": self._plugin_present(LEVOIT_PLUGIN_ID),
             # 3.93.0: recordings playback is set up (a Synology login).
             "recordings":      self._ss_enabled(),
+            # 3.111.0: there is a trip map to show. Asked again by the 30 s
+            # tick, so the page appears without a restart.
+            "trips":           self._trips_enabled(),
             # v3.33.0: views and cards that draw what a companion script
             # writes hide when it is not installed, so a new user never
             # meets an empty page (Timeline's Nights view, the laundry plan).
