@@ -673,6 +673,26 @@ for (const [who, left] of [
     ["a storm warning (yellow)", ["2am The battery charges at the cheap rate, 15.5p."]],
     ["the manager is paused", []], ["flood prevention is holding a discharge floor", []], ["the grid is down and the house is running on the battery", []]])
     eq(H.coming({ plan: { ...cplan, standingAside: who }, status: cs }, NOW).map(x => x.when + " " + x.say), left, "what is still to come of the plan: " + (who || "nothing in the way"));
+/* A warning through a night and a day, as SigenEnergyManager tells it: the plan names it at every hour but
+   the cheap ones, when it is in charge itself and names nothing. The status has the level all along. */
+{
+    const warn = level => ({ ...cs, storm: { level, export_suppressed: false } }), T2 = at("2026-12-23T02:00:00Z"), T5 = at("2026-12-23T05:00:00Z");
+    const seen = (t, who, level, runs) => {
+        const plan = { ...cplan, madeAt: iso(t - 60000), standingAside: who, ...(runs ? { runs } : {}), summary: { ...cplan.summary, to: iso(t + 86400000) } };
+        return [H.battery(warn(level), plan, t, { statusAtMs: t }).line, H.coming({ plan, status: warn(level), statusAtMs: t }, t).map(x => x.when + " " + x.say)];
+    };
+    const word = "a storm warning (yellow)", waits = "The plan waits: a storm warning (yellow).", ends = "5am Charging ends at about 100%.";
+    eq(seen(T2 - 3600000, word, "yellow"), [waits, ["2am The battery charges at the cheap rate, 15.5p."]], "1am, under a warning");
+    eq(seen(T2 + 60000, word, "yellow"), ["Charging at the cheap rate until 5am.", [ends]], "2:01am, with the plan of 2am");
+    eq(seen(T2 + 3600000, "", "yellow"), ["Charging at the cheap rate until 5am.", [ends]], "3am: it charges, and no sale is promised");
+    eq(seen(T2 + 3600000, "", "amber", [run("hold", T2, T5, 98, 98), cplan.runs.find(r => r.action === "sell")]), ["Holding its charge until 5am.", []], "3am, full enough");
+    eq(seen(T2 + 3600000, "", "red", [run("self", T2, T5, 70, 66), cplan.runs.find(r => r.action === "sell")]), ["The plan waits: a storm warning (red).", []], "3am, with nothing to buy");
+    eq(seen(T5 + 60000, "", "yellow"), [waits, []], "5:01am, with the plan of 5am");
+    eq(seen(T5 + 3600000, word, "yellow"), [waits, []], "6am");
+    for (const none of ["none", "clear", "", null, undefined])
+        eq(seen(T2 + 3600000, "", none)[1].slice(-1), ["4pm The battery sells at the peak price, 27.5p, until 7pm."], "no warning, " + none + ": the sale stands");
+    eq(H.coming({ plan: { ...cplan, madeAt: iso(T2), standingAside: "the manager is paused" }, status: warn("yellow"), statusAtMs: T2 + 60000 }, T2 + 60000), [], "a pause holds the charge as well");
+}
 const short = { ...cplan, summary: { to: iso(at("2026-12-23T17:30:00Z")) },
     runs: [cplan.runs[0], run("sell", at("2026-12-23T16:00:00Z"), at("2026-12-23T17:30:00Z"), 80, 57)] };
 eq(H.coming({ plan: short, status: cs }, NOW).map(x => x.say).slice(-1), ["The battery sells at the peak price, 27.5p."],

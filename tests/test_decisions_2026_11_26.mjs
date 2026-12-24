@@ -151,7 +151,7 @@ console.log("\nwhat the Flux controller is doing");
     check("the Energy page's chip, badge, reason and flow line ask the same question",
           (energy.match(/DashUI\.fluxDoing/g) || []).length >= 4);
     check("Home says what the battery is doing from the plan, not from its own guess",
-          /planLine\(plan, pct, nowMs\)/.test(read("home-view.js")) && !/Charging from solar/.test(hub));
+          /planLine\(plan, status, pct, nowMs\)/.test(read("home-view.js")) && !/Charging from solar/.test(hub));
 }
 
 console.log("\nsmall wording");

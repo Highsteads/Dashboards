@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.111.1 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.111.2 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 30 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.111.1-5856d6" alt="Version 3.111.1">
+<img src="https://img.shields.io/badge/version-3.111.2-5856d6" alt="Version 3.111.2">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-30-0a84ff" alt="30 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -108,11 +108,11 @@ The [Getting started](https://highsteads.github.io/Dashboards/getting-started.ht
 
 ## What's new
 
+**3.111.2** (24-Dec-2026) - **Home keeps its word through the cheap hours of a storm warning too.** 3.111.1 stopped Home promising a sale that a storm warning holds back, but it went by the battery plan alone. From 2am to 5am my SigenEnergyManager plugin charges the battery through a warning and does not name the warning in the plan, so for those three hours, and for a few minutes after them, Home promised the 4pm sale again. It now asks the warning itself as well. While the battery charges it says "Charging at the cheap rate until 5am", with the level it should reach, and no sale is listed on Home or on Night check until the warning ends. The words were wrong and the battery held the sale back all along. The tests now go through a warning hour by hour.
+
 **3.111.1** (24-Dec-2026) - **Home no longer promises a sale that is being held back.** During a storm warning, a flood hold, a pause or a power cut, my SigenEnergyManager plugin stands aside and does not sell at the peak price. Home still said "Selling from 4pm to 6:30pm" on the battery, and listed the sale under Coming up. The battery now says "The plan waits: a storm warning (yellow)", and the sale is gone from the list until the hold ends. The cheap charge stays on the list during a storm warning, because it still goes ahead. The words were wrong and the battery did the right thing all along. The checks missed it because no recording used to test the pages held a storm warning, and that case is now one of the tests.
 
 **3.111.0** (24-Dec-2026) - **Trips, a new page under History.** It shows a map of each trip somebody has made, under a sentence that says how long they were out and how far they went, with the places where they stopped. **Earlier** and **Later** go from one map to the next, a list holds them by week and month, with the maps of one time away in a single row, **Full screen** shows the picture alone and **Delete** removes a map after asking. A phone gets a picture shaped for it, with the stops in words underneath. The plugin draws no maps and collects no positions: something of your own has to save them in a folder called `Trip Maps` beside `Python Scripts`, and the guide gives the format in full. The page is in the list only when there is a map in that folder. Anyone who can use your dashboards can see the maps, but a guest link cannot, and they are never sent over the Indigo reflector, whatever your settings.
-
-**3.110.3** (23-Dec-2026) - **What a radiator's card says while a setting is changing.** Evohome's radiators take a few seconds, and sometimes up to three quarters of a minute, to show a setting that the heating controller has sent. For that time a card went by the old figure, so at a step of the timetable a room could read "Turned down to 19° for now". With my EvoHomeControl plugin 1.36.1 or later the card now goes by the setting that was sent. It gives the reason at once, such as an open window, and says in red when a radiator has not taken a setting after two minutes. "It is raised at the next check" could stand for up to five minutes on a room that was warm enough already, and now stands only where the heating will come on. On a mild day a room that is nearly there says so, beside the temperature that the heating aims for.
 
 ## Acknowledgements
 

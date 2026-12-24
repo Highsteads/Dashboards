@@ -733,14 +733,23 @@
     }
     function aboutPct(v) { const n = finite(v); return n == null ? "" : Math.round(n) + "%"; }
 
-    function planLine(plan, pct, nowMs) {
+    /* Why nothing is sold, "a storm warning (yellow)", or ''. In the cheap hours
+       SigenEnergyManager charges through a warning, and so names none in the
+       plan, though the sale still waits for it: its status knows. */
+    function saleWaits(plan, status) {
+        const level = String(((status || {}).storm || {}).level || "").toLowerCase();
+        return window.PlanView.aside(plan) || (["", "none", "clear"].includes(level) ? "" : "a storm warning (" + level + ")");
+    }
+    // `status`: the manager's own while it is fresh, else null.
+    function planLine(plan, status, pct, nowMs) {
         const PV = window.PlanView;
         if (!plan) return "The battery plan has not arrived.";
         const v = PV.verdict(plan, nowMs);
         if (v.state === "none") return "There is no battery plan at the moment.";
         if (v.state === "old") return "The battery plan is out of date.";
-        if (PV.aside(plan)) return "The plan waits: " + PV.aside(plan) + ".";
-        const now = runAt(plan, nowMs);
+        const waits = saleWaits(plan, status), now = runAt(plan, nowMs);
+        // A warning holds the sale alone: the cheap charge goes on.
+        if (waits && !(/warning/.test(waits) && now && (now.action === "charge" || now.action === "hold"))) return "The plan waits: " + waits + ".";
         const later = (plan.runs || []).filter(r => Date.parse(r.start) > nowMs + 5 * MIN_MS);
         const at = iso => clockAt(Date.parse(iso));
         const horizon = Date.parse((plan.summary || {}).to);
@@ -792,7 +801,7 @@
         let pct = st && st.battery ? finite(st.battery.soc_pct) : null;
         if (pct == null) pct = finite(s.batterySoc);
         const reserve = plan ? finite(plan.ownReservePct) : null;
-        const line = why || (pct == null ? "No reading from the battery." : old || opts.guest ? "" : planLine(plan, pct, nowMs));
+        const line = why || (pct == null ? "No reading from the battery." : old || opts.guest ? "" : planLine(plan, st, pct, nowMs));
         return { pct, pctText: pct == null ? "\u2014" : Math.round(pct) + "%", reservePct: reserve,
                  low: pct != null && reserve != null && !why && !old && pct <= reserve + 3,
                  line, old, known: pct != null && !why, stale: !!why || old || pct == null, href: "energy.html" };
@@ -1233,14 +1242,17 @@
 
     function planLines(plan, status, nowMs, add) {
         if (!plan || window.PlanView.verdict(plan, nowMs).state !== "ok") return;
-        const aside = window.PlanView.aside(plan), warned = /warning/.test(aside);
-        if (aside && !warned) return;
+        const waits = saleWaits(plan, status), warned = /warning/.test(waits);
+        if (waits && !warned) return;
+        // Under a warning the level is sure only to the end of the charge that is on.
+        const on = warned && (plan.runs || []).find(r => r.action === "charge" && Date.parse(r.start) <= nowMs && Date.parse(r.end) > nowMs);
+        const sure = !warned ? Infinity : on ? Date.parse(on.end) : 0;
         const s = plan.summary || {};
         const horizon = Date.parse(s.to);
         // Full is the plan's own word, at the plan's own time, whether the
         // charge or the sun fills it.
         const full = s.fullNow ? nowMs : Date.parse(s.fullAt);
-        if (!warned && full > nowMs + 5 * MIN_MS) add(full, "The battery is about full.", { href: "plan.html" });
+        if (full <= sure && full > nowMs + 5 * MIN_MS) add(full, "The battery is about full.", { href: "plan.html" });
         for (const r of plan.runs || []) {
             const a = Date.parse(r.start), b = Date.parse(r.end);
             // A run cut off where the plan stops has not ended there, so no
@@ -1250,7 +1262,7 @@
                 const p = priceAt(status, "import_side", a);
                 if (a > nowMs + 5 * MIN_MS) add(a, "The battery charges at the cheap rate" + (p ? ", " + p : "") + ".", { href: "plan.html" });
                 const end = finite(r.socEndPct);
-                if (!warned && end != null && !cut && !(full <= b)) add(b, "Charging ends at about " + Math.round(end) + "%.", { href: "plan.html" });
+                if (b <= sure && end != null && !cut && !(full <= b)) add(b, "Charging ends at about " + Math.round(end) + "%.", { href: "plan.html" });
             } else if (!warned && r.action === "sell" && a > nowMs + 5 * MIN_MS) {
                 const p = priceAt(status, "export_side", a);
                 add(a, "The battery sells at the peak price" + (p ? ", " + p : "") + (cut ? "" : ", until " + clockAt(b)) + ".", { href: "plan.html" });
