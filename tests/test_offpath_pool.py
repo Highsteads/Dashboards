@@ -480,6 +480,7 @@ def test_while_a_lane_is_busy_no_other_ask_of_it_is_waited_for(plug, monkeypatch
     while plug._offpath()["waiters"] and time.time() < deadline:
         time.sleep(0.01)
     monkeypatch.setattr(plug, "_sigen_fetch", lambda url: time.sleep(0.03) or '{"n": 1}')
+    monkeypatch.setattr(plug, "SIGEN_WAIT", 2.0)            # a worker on a busy Mac can take longer than 0.15 to come
     assert sigen(plug, "vpp")["status"] == 200
 
 

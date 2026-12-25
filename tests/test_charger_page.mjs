@@ -23,7 +23,7 @@ const WAIT = "Asking the charger for Fast", LATE = "The charger has not confirme
     checkEq("the boosts can be pressed though no car is there, as before", [p.all('[data-part="501:boost"] button').map(b => b.words), p.off()], [["5 kWh", "10 kWh", "20 kWh"], []]);
     check("the charger's own timer", /by its own timer: 2am for 3 hours every day\./.test(p.part("boost")));
     checkEq("without a car there is no charge to speak of", p.card("This time"), "");
-    check("the battery holds nothing back", /^It is not selling to the grid, so nothing is held back\. A car in Eco/.test(p.card("The house battery")));
+    check("the battery holds nothing back", /^It is not selling to the grid, so the car need not wait for it\. A car in Eco/.test(p.card("The house battery")));
     checkEq("no record is asked for without a car", p.looked(), []);
 }
 {

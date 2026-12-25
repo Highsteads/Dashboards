@@ -200,8 +200,8 @@
         return parts.length ? "Last cycle: " + parts.join(", ") + "." : "";
     }
     /* An air purifier, read only: its own page has its switches. */
-    function purifier(d, room) {
-        const v = window.LevoitView.view(d), quiet = v.online ? null : { why: v.error ? "error" : "not answering", words: v.why || window.LevoitView.offWords(v.error), fault: !v.why };
+    function purifier(d, room, now) {
+        const v = window.LevoitView.view(d, now), quiet = v.online ? null : { why: v.error ? "error" : "not answering", words: v.why || window.LevoitView.offWords(v.error), fault: !v.why };
         const mode = !v.on ? "Off" : v.mode === "manual" && v.fan > 0 ? "On, speed " + v.fan : "On" + (/^(unknown|manual|)$/.test(v.mode) ? "" : ", " + v.mode);
         return { draw: "line", d, key: "line:" + d.id, name: label(d.name, room), icon: "purifier", quiet, on: v.online && v.on, fault: !!quiet && quiet.fault, words: quiet ? quiet.words : mode,
                  also: quiet || v.band === "unknown" ? "" : "The air is " + v.bandWords.toLowerCase() + ".", end: quiet || v.pm25 == null ? "" : "PM2.5 " + v.pm25 };
@@ -252,7 +252,7 @@
         const plugs = each(take("plugs"), "row", "plug", null, true), switches = each(take("switches"), "row", "thing", () => ({ other: true }), true);
         const sensors = each(take("motion"), "sensor", "sensor", d => sensorStand(d, now, T.gauge(d))).concat(each(take("sensors"), "sensor", "sensor", d => sensorStand(d, now, T.forFigures(d))));
         const hosts = new Set(), cameras = def.cameras.filter(c => c && c.host && !hosts.has(c.host) && hosts.add(c.host)).map(c => ({ draw: "camera", name: c.name || "Camera", host: c.host }));
-        const air = window.LevoitView ? window.LevoitView.purifiers(there("extras").filter(d => !taken.has(d.id))).map(d => purifier(d, name)) : [];
+        const air = window.LevoitView ? window.LevoitView.purifiers(there("extras").filter(d => !taken.has(d.id))).map(d => purifier(d, name, now)) : [];
 
         const ajar = doors.concat(locks, openings), fans = lamps.filter(x => x.fan).length, groups = [];
         const add = (key, title, items) => { if (items.length) groups.push({ key, title, items: apart(items) }); };
@@ -566,7 +566,8 @@
     }
 
     /* ── one device's sheet ────────────────────────────────────────── */
-    /* Its plain readings, then what it is: {now: [[name, value]], about}. */
+    /* Its plain readings, then what it is: {now: [[name, value]], about, measures}.
+       measures: it is a sensor that sends a temperature or a humidity. */
     function details(d, now) {
         const T = window.DashTile, U = window.DashUI, s = d.states || {}, cls = String(d["class"] || "").replace("indigo.", ""), rows = [];
         const add = (name, value) => { if (value != null && value !== "") rows.push([name, String(value)]); };
@@ -613,7 +614,7 @@
         add("Last heard from", heard ? cap(T.words.ago(now - heard)) : "");
         add("Last changed", isFinite(changed) ? cap(T.words.ago(now - changed)) : "");
         const about = [["Name in Indigo", d.name], ["Model", d.model], ["Kind", cls.replace(/Device$/, "")], ["Plugin", String(d.pluginId || "").replace(/^com\./, "") || "Indigo itself"], ["Device ID", d.id]];
-        return { now: rows, about: about.filter(x => x[1] != null && x[1] !== "").map(x => [x[0], String(x[1])]) };
+        return { now: rows, measures: !/Thermostat/.test(cls) && rows.some(r => r[0] === "Temperature" || r[0] === "Humidity"), about: about.filter(x => x[1] != null && x[1] !== "").map(x => [x[0], String(x[1])]) };
     }
     /* Everything it says, by name. record is DashUI.recordText's, so that a
        password among its states is never shown. */

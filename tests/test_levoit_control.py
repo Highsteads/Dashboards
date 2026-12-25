@@ -246,11 +246,11 @@ def test_tokens_agree_with_the_air_page():
     """The page sends exactly the commands the handler knows, through
     levoitControl, and its fallback lists and state names are the handler's."""
     plugin = load_plugin_module()
-    html = open(os.path.join(PAGES, "levoit.html"), encoding="utf-8").read()
+    cards = open(os.path.join(PAGES, "air-card.js"), encoding="utf-8").read()
     view = open(os.path.join(PAGES, "levoit-view.js"), encoding="utf-8").read()
-    sent = set(re.findall(r'data-cmd="(\w+)"', html)) | set(re.findall(r'data-switch="(\w+)"', html))
+    sent = set(re.findall(r'(?:choice|toggle)\(v, "(\w+)"', cards))
     assert sent == set(plugin.LEVOIT_COMMANDS)
-    assert "DashUI.message(\"levoitControl\"" in html
+    assert "DashUI.message(\"levoitControl\"" in cards
     modes = re.search(r"var MODES = \[(.*?)\];", view).group(1)
     assert re.findall(r"\['(\w+)',", modes) == list(plugin.LEVOIT_COMMANDS["mode"][2])
     prefs = re.search(r"var AUTO_PREFS = \[(.*?)\];", view).group(1)
@@ -260,8 +260,8 @@ def test_tokens_agree_with_the_air_page():
     states = dict(re.findall(r"(\w+): '(supported\w+)'", view))
     assert states == dash_common().LEVOIT_LIST_STATES
     # The page draws each purifier's own lists, never the fixed ones.
-    assert "v.modes.map(" in html and "v.fanLevels.map(" in html and "v.autoPrefs.map(" in html
-    assert "V.MODES.map(" not in html and "V.FAN_LEVELS.map(" not in html and "V.AUTO_PREFS.map(" not in html
+    assert "v.modes" in cards and "v.fanLevels.map(" in cards and "v.autoPrefs" in cards
+    assert ".MODES" not in cards and ".FAN_LEVELS" not in cards and ".AUTO_PREFS" not in cards
 
 
 # ── against the Levoit plugin itself ──
@@ -341,6 +341,40 @@ def test_levoit_flag_is_published(monkeypatch):
     flags = p._feature_flags()
     assert flags["levoitAvailable"] is True and LEVOIT in seen
     assert plugin.LEVOIT_PLUGIN_ID == LEVOIT
+
+
+def test_weather_flag_needs_a_station_or_a_forecast():
+    """The Weather page is in the lists where it has something to say."""
+    load_plugin_module()
+    p = bare_plugin()
+    p._sigen_available = lambda: False
+    p._companion_scripts_installed = lambda: {}
+    p._catalog_published = lambda: False
+    got = []
+    for station, forecast in ((True, False), (False, True), (False, False)):
+        p._plugin_present = lambda pid, there=station: there and pid == "com.clives.indigoplugin.ecowitt"
+        p._forecast_wanted = lambda there=forecast: there
+        flags = p._feature_flags()
+        got.append((flags["weather"], flags["forecast"]))
+    assert got == [(True, False), (True, True), (False, False)]
+
+
+@pytest.mark.parametrize("states, there", [
+    ({"windSpeed": 3, "windGust": 5}, True), ({"rainDaily": 0}, True),
+    ({"windSpeed": 3}, False), ({"onOffState": True}, False)])
+def test_weather_flag_knows_another_plugins_station(monkeypatch, states, there):
+    """The page finds a station by its states, whoever owns it."""
+    plugin = load_plugin_module()
+    p = bare_plugin()
+    p._sigen_available = lambda: False
+    p._companion_scripts_installed = lambda: {}
+    p._catalog_published = p._forecast_wanted = lambda: False
+    p._plugin_present = lambda pid: False
+    lamp = _dev(1, "Lamp", "org.example.lamps", "lamp", states={"onOffState": True})
+    monkeypatch.setattr(plugin.indigo, "devices", [lamp, _dev(2, "Garden", "org.example.weather", "station", states=states)], raising=False)
+    assert p._feature_flags()["weather"] is there
+    monkeypatch.setattr(plugin.indigo, "devices", None, raising=False)
+    assert p._station_here() is there, "while the devices cannot be listed, what was said last stands"
 
 
 # ── power and running cost (levoitEnergy) ──
@@ -544,7 +578,7 @@ def test_energy_action_is_declared_and_the_page_uses_it():
     action = next(a for a in root.iter("Action") if a.get("id") == "levoitEnergy")
     assert action.get("uiPath") == "hidden" and action.find("CallbackMethod").text == "handleLevoitEnergy"
     html = open(os.path.join(PAGES, "levoit.html"), encoding="utf-8").read()
-    assert 'DashUI.message("levoitEnergy"' in html and "function energyBlock(v)" in html
+    assert 'DashUI.message("levoitEnergy"' in html and "AirCard.running(" in html
 
 
 def test_a_first_reading_that_cannot_be_a_days_use_is_left_out():

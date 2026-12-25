@@ -193,7 +193,7 @@
     /* ── how far to trust it ───────────────────────────────────────── */
     /* { says: [..], wrong, told } ; wrong opens it. volts: what series() made of
        them, or null; told: when they stopped is in says, and need not follow. */
-    function trust(d, c, sigen, volts) {
+    function trust(d, c, sigen, volts, now) {
         const m = d.meter, says = [];
         if (!m && !(c && c.disagrees)) return null;
         const wrong = !!(c && c.disagrees) || !!(m && m.voltsImplausible && !m.voltsNote);
@@ -208,7 +208,8 @@
         else if (!o) says.push("It has not sent enough volts yet to compare with the inverter.");
         else {
             const days = d.offsetDays || 7, V = W().signed;
-            says.push("Over " + (days === 7 ? "seven days" : many(days, "day")) + " its volts were " + (Math.abs(o.mean) < 0.005 ? "level with the inverter" : Math.abs(o.mean).toFixed(2) + " V " + (o.mean > 0 ? "higher" : "lower") + " than the inverter") + " on average, from " + V(o.min, 2) + " to " + V(o.max, 2, "V") + ".");
+            says.push("Over " + (days === 7 ? "seven days" : many(days, "day")) + " its volts were " + (Math.abs(o.mean) < 0.005 ? "level with the inverter" : Math.abs(o.mean).toFixed(2) + " V " + (o.mean > 0 ? "higher" : "lower") + " than the inverter") + " on average, from " + V(o.min, 2) + " to " + V(o.max, 2, "V") + "."
+                + (W().oldDay(d.offsetGenerated, now) && " They were compared " + W().oldDay(d.offsetGenerated, now) + "."));
             says.push("Neither is calibrated, so that is the distance between two instruments and not this one\u2019s error. Its volts are shown just as it sent them.");
         }
         return { says, wrong, told };

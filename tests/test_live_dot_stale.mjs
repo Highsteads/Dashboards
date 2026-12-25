@@ -17,6 +17,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { openAir, openWeather, station } from "./lib/weather-air.mjs";
 import { check, done } from "./lib/check.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -202,8 +203,8 @@ for (const [page, window] of [["index.html", 30000], ["energy.html", 30000],
           bar.cad.innerHTML === "&middot; Next 2s", bar.cad.innerHTML);
 }
 
-// ── 3.98.0: four pages that sat at "Next 0s" through an outage ──
-for (const page of ["ecowitt.html", "levoit.html", "wifi.html", "wifi-ap.html"]) {
+// ── 3.98.0: four pages that sat at "Next 0s" through an outage; Weather and Air have the new look's form of it ──
+for (const page of ["wifi.html", "wifi-ap.html"]) {
     const src = fs.readFileSync(path.join(PAGES, page), "utf8");
     const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
     check(`${page}: its status line is watched (data-live)`, /class="topbar-status" data-live>/.test(src));
@@ -212,10 +213,16 @@ for (const page of ["ecowitt.html", "levoit.html", "wifi.html", "wifi-ap.html"])
           /function markRefreshed\(\) \{[^}]*_liveness\.mark\(\)/.test(code)
           && code.split("_liveness.mark()").length - 1 === 1);
 }
-for (const page of ["ecowitt.html", "levoit.html"]) {
-    const src = fs.readFileSync(path.join(PAGES, page), "utf8");
-    check(`${page}: a failed poll leaves readings already shown on screen`,
-          /if \(e && e\.fromCache\) return;[\s\S]{0,600}if \(_lastUpdate && e instanceof IndigoAPIError\)[^\n]*return;/.test(src));
+for (const [page, open, first] of [["ecowitt.html", () => openWeather(), p => p.show(station())], ["levoit.html", () => openAir(), p => p.beat()]]) {
+    const src = fs.readFileSync(path.join(PAGES, page), "utf8"), p = await open();
+    check(`${page}: it uses the shared helper, marked only where a good poll is recorded`,
+          /DashUI\.liveness\(\{\s*staleAfterMs:\s*OLD_MS\s*\}\)/.test(src) && /OLD_MS = 15000/.test(src) && src.split("_liveness.mark()").length - 1 === 1 && /_goodAt = Date\.now\(\); _liveness\.mark\(\);/.test(src));
+    await first(p);
+    const good = p.says();
+    await p.noAnswer(); await p.pass(1000);
+    check(`${page}: a failed poll leaves readings already shown on screen`, good[0] && p.says().join() === good.join(), p.says().join(" "));
+    await p.pass(60000);
+    check(`${page}: and an outage is told in the past`, /^The house last answered at/.test(p.says()[0]), p.says().join(" "));
     check(`${page}: no bare "Connection error" banner`, !/Connection error/.test(src));
 }
 // review 16-12-2026 (61) held the bottom line to the top one; 3.109.0 took the

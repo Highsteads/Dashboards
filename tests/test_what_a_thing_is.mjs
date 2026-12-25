@@ -15,7 +15,7 @@ import { check, checkEq, checkIs, done } from "./lib/check.mjs";
 import { HOUR, NOW, openControls, relay, sensor, stamp } from "./lib/controls.mjs";
 import { openRoom } from "./lib/room_house.mjs";
 
-const p = await openControls({ devices: [], draw: () => "", scripts: ["nightcheck-view", "floorplan-view", "plan-view", "home-view", "doors-view"] });
+const p = await openControls({ devices: [], draw: () => "", scripts: ["nightcheck-view", "floorplan-view", "plan-view", "weather-view", "home-view", "doors-view"] });
 const T = p.win.DashTile, H = p.win.HomeView, D = p.win.DoorsView, FP = p.win.FloorPlanView, W = T.words;
 const plug = (id, name, watts, more = {}) => relay(id, name, true, watts == null ? {} : { powerWatts: watts, voltage: 241 }, more);
 const saying = (config, f) => { Object.assign(p.win.INDIGO_CONFIG, config); try { return f(); } finally { Object.keys(config).forEach(k => delete p.win.INDIGO_CONFIG[k]); } };
@@ -103,7 +103,7 @@ console.log("\na button for several");
 
 console.log("\na sensor placed on the plan");
 {
-    const says = d => /<title>([^<]*)</.exec(FP.svg({ width: 100, height: 100, rooms: [{ room: "Den", points: [[0, 0], [90, 0], [90, 90], [0, 90]] }], marks: [{ id: d.id, at: [50, 50], kind: "motion" }] }, {}, { scale: 1, now: NOW, byId: { [d.id]: d } }))[1];
+    const says = d => /<title>([^<]*)</.exec(FP.svg({ width: 100, height: 100, rooms: [{ room: "Den", points: [[0, 0], [90, 0], [90, 90], [0, 90]] }], marks: [{ id: d.id, at: [50, 50], kind: "motion" }] }, {}, { scale: 1, now: NOW, byId: { [d.id]: d } }).html)[1];
     const door = on => sensor(1, "Den Door Contact Sensor", on, {}, { deviceTypeId: "z2mContactSensor" }), leak = on => sensor(1, "Den Leak Sensor", on, {});
     checkEq("has the words of its kind: a leak sensor sees no movement", [door(true), door(false), leak(true), leak(false), sensor(1, "Den Motion", true, {}), sensor(1, "Den Presence", false, {}), leak(null)].map(says),
         ["Den Door Contact Sensor: open", "Den Door Contact Sensor: shut", "Den Leak Sensor: wet", "Den Leak Sensor: dry", "Den Motion: movement", "Den Presence: nobody seen", "Den Leak Sensor: not reading"]);

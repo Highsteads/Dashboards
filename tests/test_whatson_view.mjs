@@ -26,7 +26,7 @@ ctx.window = ctx;
 vm.createContext(ctx);
 vm.runInContext(`Date.now = () => ${NOW};`, ctx);
 for (const f of ["dashboards-ui.js", "dashboards-action.js", "dashboards-controls.js", "energy-calc.js", "nightcheck-view.js",
-                 "floorplan-view.js", "plan-view.js", "home-view.js", "whatson-view.js"]) {
+                 "floorplan-view.js", "plan-view.js", "weather-view.js", "home-view.js", "whatson-view.js"]) {
     vm.runInContext(fs.readFileSync(path.join(PAGES, f), "utf8"), ctx, { filename: f });
 }
 const V = ctx.WhatsOnView;

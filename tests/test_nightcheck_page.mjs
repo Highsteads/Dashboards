@@ -112,7 +112,7 @@ const ready = async o => (await open(o)).beat();
     eq("the lights, without the fire, which cannot say whether it is on", p.rows("lights"), ["Hall Light On at 60%", "Kitchen Light On at 80%", "Study Lamp On"]);
     eq("who is at home, in Home's words", p.text("#n-people p"), "Sam is at home, Alex is out.");
     eq("the cameras, newest first, each to its recording", p.all("#n-seen a").map(a => [a.words, a.getAttribute("href")]),
-        [["8:01pm Drive: a vehicle", "recordings.html?camera=192.0.2.7&date=2026-12-22&seen=20:01:05"], ["6:22pm Drive: someone", "recordings.html?camera=192.0.2.7&date=2026-12-22&seen=18:22:10"]]);
+        [["8:01pm Drive: a vehicle", "recordings.html?camera=192.0.2.7&date=2026-12-22&seen=20:01:05"], ["6:22pm Drive: somebody", "recordings.html?camera=192.0.2.7&date=2026-12-22&seen=18:22:10"]]);
     eq("nothing is sent to the house, and nothing warns", [p.sent(), p.warnings], [[], []]);
 }
 {
@@ -282,7 +282,7 @@ const ready = async o => (await open(o)).beat();
     const p = await open({ at: three, devices: HOUSE().filter(d => d.id < 50).concat(at("2026-12-22 23:48:56")) });
     await p.beat();
     await p.pass(100);
-    eq("after midnight the evening before is there still", p.all("#n-seen a").map(a => [a.words, a.getAttribute("href")]), [["11:48pm Drive: someone", "recordings.html?camera=192.0.2.7&date=2026-12-22&seen=23:48:56"]]);
+    eq("after midnight the evening before is there still", p.all("#n-seen a").map(a => [a.words, a.getAttribute("href")]), [["11:48pm Drive: somebody", "recordings.html?camera=192.0.2.7&date=2026-12-22&seen=23:48:56"]]);
     p.at.none = HOUSE().filter(d => d.id < 50).concat(at("2026-12-20 10:00:00"));
     await p.beat(p.at.none);
     // Not that they have seen nobody: a camera plugin that stopped days ago leaves the very same readings behind.

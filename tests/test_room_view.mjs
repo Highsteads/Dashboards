@@ -17,7 +17,7 @@ import { NOW, MIN, HOUR, stamp, relay, sensor, dimmer, lamp, colourLamp, radiato
 import * as house from "./lib/room_house.mjs";
 
 const FILES = ["dashboards-icons", "dashboards-ui", "dashboards-action", "dashboards-controls", "capabilities", "energy-calc", "nightcheck-view", "floorplan-view",
-               "plan-view", "levoit-view", "home-view", "room-view"];
+               "plan-view", "levoit-view", "weather-view", "home-view", "room-view"];
 const p = await openPage("view", { at: NOW, config: house.config,
     html: `<!doctype html><html><head><title>x</title></head><body><main id="box"></main>${FILES.map(f => `<script src="${f}.js"></script>`).join("")}</body></html>` });
 const V = p.win.RoomView, T = p.win.DashTile;

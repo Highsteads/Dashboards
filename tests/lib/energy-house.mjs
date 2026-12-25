@@ -33,7 +33,7 @@ export const PAGES = path.join(path.dirname(fileURLToPath(import.meta.url)), "..
                                "Contents", "Resources", "static", "pages");
 /* What a page under Energy loads before it draws, in this order. */
 export const FILES = ["dashboards-action.js", "dashboards-controls.js", "dashboards-ui.js", "energy-calc.js",
-                      "energy-words.js", "plan-view.js", "home-view.js", "energy-view.js"];
+                      "energy-words.js", "plan-view.js", "weather-view.js", "home-view.js", "energy-view.js"];
 export const HOUR = 3600000, HALF = 1800000, DAY = 86400000;
 
 /* ── the house's clock ────────────────────────────────────────────────── */

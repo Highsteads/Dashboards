@@ -49,7 +49,7 @@ def test_the_last_line_of_a_page_is_the_mark_that_it_came_whole(name):
 
 
 def test_the_pages_that_open_with_their_answer():
-    assert {"index.html", "heating.html", "room.html", "active.html", "nightcheck.html"} <= set(ANSWERS), ANSWERS
+    assert {"index.html", "heating.html", "room.html", "active.html", "nightcheck.html", "cameras.html", "recordings.html"} <= set(ANSWERS), ANSWERS
 
 
 @pytest.mark.parametrize("name", ANSWERS)
@@ -163,8 +163,11 @@ def test_a_browser_with_no_key_is_told_where_to_pair(name):
     s, _ = _body(name)
     if name in ("index.html", "menu.html"):
         return                    # the form is on Home; Every page is a list
-    if name == "cameras.html":    # live video needs no key at home, so it stays
-        assert 'id="unpaired" hidden' in s and 'href="index.html">Pair it on Home</a>' in s
+    # These two say it in the sentence they open with (test_cameras_page.mjs,
+    # test_recordings_page.mjs). Neither shows a picture without a key.
+    if name in ("cameras.html", "recordings.html"):
+        words = (PAGES / name.replace(".html", "-view.js")).read_text(encoding="utf-8")
+        assert "This device is not paired" in words and "location.href" not in s
         return
     assert re.search(r"(isConfigured\(\)|\.apiKey)\)\s*\{?\s*location\.href = [\"']index\.html[\"']", s), f"{name} shows an empty page instead"
 
@@ -183,8 +186,9 @@ def test_the_frame_sheet_sets_no_value_of_the_theme_and_imports_nothing():
 
 
 def test_fixed_things_at_the_foot_clear_the_bar():
-    for name, rule in (("scenes.html", "bottom: calc(var(--foot) + 24px)"), ("settings.html", "bottom: var(--foot)")):
-        assert rule in _styles((PAGES / name).read_text(encoding="utf-8")), name
+    # Scenes had a notice of its own there until 3.114.0: its rows say it now.
+    assert "bottom: var(--foot)" in _styles((PAGES / "settings.html").read_text(encoding="utf-8"))
+    assert "position: fixed" not in _styles((PAGES / "scenes.html").read_text(encoding="utf-8"))
     css = (PAGES / "dashboards-chrome.css").read_text(encoding="utf-8")
     assert "--foot: calc(63px + env(safe-area-inset-bottom" in css
 

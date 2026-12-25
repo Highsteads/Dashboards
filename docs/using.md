@@ -32,12 +32,12 @@ From 3.109.0 every page has the same way round:
 | Heating | [Heating](pages/heating.md) |
 | Cameras | [Live](pages/cameras.md), [Recordings](pages/recordings.md) |
 | What's on | [What's on](pages/active.md) |
-| History | [History](pages/timeline.md), [Trips](pages/trips.md) |
+| History | [Day](pages/timeline.md#day), [Nights](pages/timeline.md#nights), [Chart](pages/timeline.md#chart), [Diary](pages/timeline.md#diary), [Trips](pages/trips.md) |
 | System | [Health](pages/system-health.md), [Alerts](pages/alerts.md), [Wi-Fi](pages/wifi.md), [Automation](pages/automation.md), [Settings](pages/settings.md), [This screen](pages/menu.md#this-screen) |
 
 The list holds only what your house has. Money and all of Energy but
 the Car charger and Plugs need SigenEnergyManager, the plugin for a Sigenergy battery. The Car charger needs the
-Zappi plugin. Air needs the Levoit Purifier plugin,
+Zappi plugin. Weather needs an Ecowitt station or a forecast, Air needs the Levoit Purifier plugin,
 Recordings needs [setting up](pages/recordings.md), Trips needs [a map to show](pages/trips.md), and Cameras needs a camera. A section with no
 pages is left out, and the phone's bar gives its place to the next section.
 
@@ -83,7 +83,8 @@ Solar, Power flow and Cameras wait half a minute, and Battery plan and Battery h
 less often, such as Money, The whole bill, Paid on top, Energy history and Plugs, wait longer. The check has
 a timer of its own, because a page that has stopped asking cannot be trusted to notice that it has.
 
-Every page, This screen, Scenes and Settings show no readings, so they have no such words.
+Every page, This screen and Settings show no readings, so they have no such words. Nor has Scenes, unless one of its scenes
+opens or closes a door, and then it waits half a minute.
 
 ## The two looks
 
@@ -120,7 +121,8 @@ lock is red for any reason that keeps it from being read.
 
 Energy has five colours of its own: amber for the sun, green for the battery, red for what you buy,
 blue for what you sell and purple for what the house uses. A temperature on the floor plan
-is blue under 16°, plain from 16° to 21°, amber from 21° to 24° and red from 24°.
+is blue below 16°, amber from 21° and red from 24°, and plain between 16° and 21°. In Fahrenheit those are 61°, 70° and 75°.
+One that was read at a radiator is grey.
 
 ## Things that move
 
@@ -174,7 +176,7 @@ because a line drawn across it would be a guess, and a nought would be wrong.
 
 A screen reader reads the sentence above the chart, and each time with its figures as you press the arrows.
 
-The charts on Air, History and a radiator's page are still the older kind, with no table. Tap them,
+The charts on History and a radiator's page are still the older kind, with no table. Tap them,
 or move the mouse over them, for the figures. Power flow has the charts that came with its card.
 
 ## What opens what
@@ -224,11 +226,14 @@ or move the mouse over them, for the figures. Power flow has the charts that cam
 | Power flow | Battery, Grid, Solar or House | a window with more about it, and links to the pages that say the rest |
 | Room | More colours on a lamp | the full colour picker |
 | Room | the small *i* on a device | what Indigo knows about it |
-| Weather | the small *i* on a sensor | what Indigo knows about it |
+| Weather | **Solar panels now** | Solar |
+| Weather | the small *i* on a sensor, in About the station | what Indigo knows about it |
+| Air | **What it uses and costs** | the page of the purifier's plug |
 | Cameras | a camera | it moves to the large place at the top, live if the connection allows |
 | Cameras | Selected camera, or All cameras | one camera large, or all of them alike |
-| Cameras | the icons on a picture | that camera over the full screen, a copy of the picture, its recordings |
-| Cameras | Details | addresses and connection figures |
+| Cameras | the icons on a picture, on a touch screen the large one | that camera over the full screen, a copy of the picture, its recordings |
+| Cameras | How the pictures come | addresses and connection figures |
+| Recordings | a sighting among every camera's | that camera's day, playing from just before it. Back brings the list again |
 | Battery plan, Battery health, Solar, Energy history, Car charger, Paid on top, Heating, Meter, Health, Settings | a fold | the detail underneath, which stays open while you are on the page |
 
 A favourite on Home opens nothing. It acts as soon as you press it, unless it is a link to a page or a
@@ -275,7 +280,7 @@ after ten seconds, or as soon as the device shows what you asked for after all.
 A button for several things says beside it how many did not go, "1 of 3 failed", or how many did, "2 of 3 went
 off".
 
-A favourite on Home and a button on Scenes have no line under them, so the words lie over them: "Failed" with the
+A favourite on Home has no line under it, so the words lie over it: "Failed" with the
 reason in red, or "No confirmation" in amber. Press it again to try again. On a door the first tap only puts the
 words away.
 
@@ -291,7 +296,7 @@ A **guest-paired** browser is shown the pages that work without the API key: Hom
 weather, the air, the energy now with the car charger on it, the heating, the live cameras, what's on, the alerts and the
 Wi-Fi. It can control nothing, and a press on a switch brings up a box that says so. As it holds no
 key, that is not a matter of the interface politely hiding buttons. It can still read every device's
-state and watch the cameras live, so treat a guest link as a view of the house, see
+state and watch the cameras, live or as pictures, so treat a guest link as a view of the house, see
 [Guest devices](remote-access.md#guest-devices).
 
 ## A radiator's three temperatures

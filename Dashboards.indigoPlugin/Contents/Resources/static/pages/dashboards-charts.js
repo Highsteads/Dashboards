@@ -13,12 +13,15 @@
  *                     or 'bands' for where the bands begin and end, or begin.
  *                     `head`: what a place is called over its table, where
  *                     it is not a Day: 'Week from'.
- *              y      { from, to, unit, dp, ticks, say(v) }, only what matters
+ *              y      { from, to, unit, dp, ticks, say(v), and `words`
+ *                     if the axis says it so too }, only what matters
  *              marks  { kind, name, colour: '--e-solar', data, total }: line
  *                     (dash: true for a plan), area, range, points or bars
  *                     (down: true below nought). `total` is for the key alone,
  *                     `short` for the head of a table on a phone, and a `quiet`
- *                     line is a thin one.
+ *                     line is a thin one. `step`: each figure holds until
+ *                     the next, so no time between two of them is missing.
+ *                     `key: false` leaves it out of the key.
  *              levels a dotted line; `key: true` where the picture is too low
  *                     for its word.
  *              data   { at, v }, `to` for a bar, `open: true` if it still runs,
@@ -81,7 +84,7 @@
   /* As the pages write it: 62%, 1.24 kWh, 42p, £1.64. On the axis (1, or 2 for
      its top) it is round, and a unit such as kWh is said once, by the top one. */
   function say(y, v, axis) {
-    if (y.say && !axis) return y.say(v);
+    if (y.say && (y.words || !axis)) return y.say(v);
     const a = Math.abs(v), money = y.unit === POUND, pence = money && a < .995 && (a || !axis || y.pence), n = pence ? a * 100 : a, unit = pence ? 'p' : money ? '' : y.unit || '';
     const round = y.unit === 'p' || (axis && (pence || !money)), dp = pence ? 0 : money ? ((axis ? a % 1 : a < 100) ? 2 : 0) : y.dp;
     const t = !n ? '0' : round ? String(Number(n.toFixed(axis ? 6 : dp))) : n.toFixed(dp);
@@ -190,7 +193,7 @@
   /* A line in pieces, and its gaps: it ends where a figure is missing, or did
      not come when it was due, and the gap goes on to the next, or to `end`. */
   function piecesOf(m, items, usual, end) {
-    const far = m.gap || (usual && !m.dash ? usual * 1.9 : Infinity), pieces = [[]], gaps = [];
+    const far = m.gap || (usual && !m.dash && !m.step ? usual * 1.9 : Infinity), pieces = [[]], gaps = [];
     let from = null;
     items.forEach((e, i) => {
       const was = items[i - 1];
@@ -221,8 +224,13 @@
       over.forEach(s => { s.got[n] = s.got[n] || { v: null }; });
       if (!over.length && to > at) stops.push({ at, to, got: [], gap: true });
     }));
-    stops.forEach(s => { s.gone = !s.got.some(e => e && e.v !== null); });
-    return stops.sort((a, b) => a.at - b.at);
+    stops.sort((a, b) => a.at - b.at);
+    stops.forEach((s, i) => {
+      marks.forEach((m, n) => { if (m.step && i) s.got[n] = s.got[n] || stops[i - 1].got[n]; });
+      s.gone = !s.got.some(e => e && e.v !== null);
+      if (marks.every(m => m.step) && stops[i + 1]) s.to = stops[i + 1].at;        // it is told from when to when
+    });
+    return stops;
   }
 
   /* ---- drawing ---- */
@@ -352,7 +360,7 @@
         return path('fill', d, m.colour) + (half && path('fill open', half, m.colour));
       }
       m.pieces.forEach(p => {
-        const pts = p.map(e => [mid(e), Y(e.v)]), way = go(pts), foot = r1(Y(clamp(0, lo, hi)));
+        const at = p.map(e => [mid(e), Y(e.v)]), pts = m.step ? at.flatMap(([x, h], i) => (i ? [[x, at[i - 1][1]], [x, h]] : [[x, h]])) : at, way = go(pts), foot = r1(Y(clamp(0, lo, hi)));
         if (m.kind === 'area') d += path('soft', `M${r1(pts[0][0])} ${foot}L${way}V${foot}z`, m.colour);
         if (m.kind === 'range') d += path('soft', `M${way}L${go(p.map(e => [mid(e), Y(e.low)]).reverse())}z`, m.colour);
         // one reading between two gaps is a dot: a line of no length, with round ends
@@ -403,7 +411,7 @@
     if (small) return;
     c.says.hidden = !s.says;
     put(c.says, esc(s.says));
-    put(c.key, s.key === false ? '' : marks.filter(m => !m.unnamed).concat(spare).map(m => `<span>${sign(m)}${[m.name, m.total].filter(t => t || t === 0).map(esc).join(' ')}</span>`).join(''));
+    put(c.key, s.key === false ? '' : marks.filter(m => !m.unnamed && m.key !== false).concat(spare).map(m => `<span>${sign(m)}${[m.name, m.total].filter(t => t || t === 0).map(esc).join(' ')}</span>`).join(''));
     put(c.ghost, readHtml(v, { name: longest(stops.map(p => p.name)), says: v.widest }));      // its room is always kept
     put(c.sum, `Show as a table<span class="sr-only">: ${esc(s.name)}</span>${root.DashIcons ? root.DashIcons.svg('next', 16) : ''}`);
     table(c);

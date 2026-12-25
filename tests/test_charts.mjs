@@ -51,6 +51,21 @@ await part("A figure that is missing", async () => {
     checkEq("one reading between two gaps is still there, as a dot", p.parts("line").map(e => /h\.01$/.test(e.getAttribute("d"))), [true, true, false]);
 });
 
+await part("A value that holds until it is changed", async () => {
+    const p = await chartPage(), set = [0, 2, 3, 9, 12].map((h, i) => ({ at: at(h), v: [40, 60, 40, 80, 80][i] }));
+    p.show(line(set, { step: true }));
+    const l = p.lines();
+    check("is square: flat to the next change, then straight up or down", l.length === 1 && l[0].length === 9 && l[0].every((q, i) => !i || q[0] === l[0][i - 1][0] || q[1] === l[0][i - 1][1]), JSON.stringify(l));
+    checkEq("the table says from when to when", (await p.rows()).slice(1).map(r => r.join(" ")), ["Midnight to 2am 40%", "2am to 3am 60%", "3am to 9am 40%", "9am to noon 80%", "Noon 80%"]);
+    const x = (l[0][3][0] + l[0].at(-1)[0]) / 2;
+    check("and a finger in the middle of a stretch reads that stretch, not the change nearest to it", (await p.mouse(x)).startsWith("3am to 9am"), p.reading());
+    p.show(line([...set.slice(0, 3), { at: at(5), v: null }, ...set.slice(3)], { step: true }));
+    checkEq("a time with no record is still a gap", p.lines().map(q => q.at(-1)[0] - q[0][0] > 0), [true, true]);
+    // Beside a line of another kind each keeps its own places, and what holds is told at every one of them.
+    p.show({ ...line(set, { step: true, name: "Set" }), marks: [...line(set, { step: true, name: "Set" }).marks, { kind: "line", name: "Room", colour: "--c-1", data: hourly([50, 51, 52, 53, 54, 55]) }] });
+    checkEq("beside a reading it is told at each of its times", (await p.rows()).slice(1, 7).map(r => r.join(" ")), ["Midnight 40% 50%", "1am 40% 51%", "2am 60% 52%", "3am 40% 53%", "4am 40% 54%", "5am 40% 55%"]);
+});
+
 await part("Bars that are missing, and bars still to come", async () => {
     const p = await chartPage(), day = Array(24).fill(1).map((v, h) => (h === 4 || h === 5 ? null : h > 14 ? null : h === 7 ? 0 : v));
     p.show(bars(day));
@@ -372,7 +387,7 @@ await part("The box and the reader's text change size", async () => {
 
 await part("The script itself", async () => {
     const js = read("dashboards-charts.js"), code = js.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, ""), css = read("dashboards-blocks.css").split("charts drawn by dashboards-charts.js")[1] || "";
-    check("is small enough to go with every page", Buffer.byteLength(js) < 39000, `${Buffer.byteLength(js)} bytes`);
+    check("is small enough to go with every page", Buffer.byteLength(js) < 39500, `${Buffer.byteLength(js)} bytes`);
     check("has no look-behind, which Safari 16 cannot read", !/\(\?<[=!]/.test(code));
     check("asks nothing of the network and has no canvas", !/fetch\(|XMLHttpRequest|import\(|getContext|https?:\/\/(?!www\.w3\.org)/.test(code));
     check("has no colour of its own", !/#[0-9a-f]{3,8}\b|rgba?\(|hsl/i.test(code));

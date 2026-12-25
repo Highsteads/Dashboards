@@ -18,7 +18,7 @@ import { HOUR, MIN, NOW, openControls, radiator, relay, stamp, unanswered, week 
 import { openRoom } from "./lib/room_house.mjs";
 import { read } from "./lib/page.mjs";
 
-const p = await openControls({ devices: [], draw: () => "", scripts: ["home-view", "heating-view"] });
+const p = await openControls({ devices: [], draw: () => "", scripts: ["weather-view", "home-view", "heating-view"] });
 const V = p.win.HeatingView, T = p.win.DashTile, Z = T.zone;
 const status = more => ({ ok: true, serverNow: NOW / 1000, boostExpiry: null, boostHours: null, boostRooms: [], handHolds: [], summerExpiry: null, ...more });
 const HOLD = { zoneMode: "temporary override", zoneOverrideUntil: stamp(NOW + 100 * MIN) };
@@ -118,7 +118,7 @@ console.log("\nthe room's page and its card say the same");
     const page = async things => { const r = await openRoom(def, things, {}); await r.pass(300); return r.text("#ans-title"); };
     const ctx = { INDIGO_CONFIG: { serverTz: "Europe/London" }, console, setTimeout, clearTimeout };
     ctx.window = ctx; vm.createContext(ctx); vm.runInContext(`Date.now = () => ${NOW};`, ctx);
-    ["dashboards-ui", "dashboards-action", "dashboards-controls", "nightcheck-view", "floorplan-view", "plan-view", "home-view"].forEach(f => vm.runInContext(read(f + ".js"), ctx, { filename: f }));
+    ["dashboards-ui", "dashboards-action", "dashboards-controls", "nightcheck-view", "floorplan-view", "plan-view", "weather-view", "home-view"].forEach(f => vm.runInContext(read(f + ".js"), ctx, { filename: f }));
     const card = things => ctx.HomeView.rooms(things, { rooms: { Den: def } }, { nowMs: NOW })[0].say;
     checkEq("everything at rest", [await page([tv(true, 14), bar(true, 5), lampOff]), card([tv(true, 14), bar(true, 5), lampOff])], ["The light is off, and the TV is on standby.", "All off"]);
     checkEq("a lamp is on beside it", [await page([tv(true, 14), bar(true, 5), lampOn]), card([tv(true, 14), bar(true, 5), lampOn])], ["The light is on.", "1 light on"]);

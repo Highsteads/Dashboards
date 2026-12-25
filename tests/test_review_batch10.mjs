@@ -76,19 +76,12 @@ console.log("\ncamera health: the first read of the file");
     checkEq("a healthy file seen by a wrong clock waits one read", S.feed(file(300), now).state, "checking");
     checkEq("then is believed when the file has been written again", S.feed(file(296), now + 4000).state, "ok");
     check("the hub reads again in four seconds", /if \(v\.state === "checking" && !_camRecheck\) \{\s*_camRecheck = setTimeout\(/.test(hub));
-    check("so does the Cameras page", /if \(v\.state === "checking"\) \{[\s\S]{0,260}el\.textContent = "checking";[\s\S]{0,80}_healthLastFetch = Date\.now\(\) - 30000 \+ 4000;/.test(cams));
+    check("so does the Cameras page", /if \(_camHealth\.state === "checking"\) _healthLastFetch = Date\.now\(\) - 30000 \+ 4000;/.test(cams));
 }
 
 console.log("\ncamera health: never checked is not healthy");
 {
-    const c = { console };
-    vm.createContext(c);
-    vm.runInContext(extractFn(cams, "cameraHealthWords") + "\nglobalThis.W = cameraHealthWords;", c);
-    checkEq("all checked and well", c.W(0, 0, 0), "all answering");
-    checkEq("three never checked", c.W(0, 0, 3), "3 not checked");
-    checkEq("offline still comes first", c.W(1, 2, 3), "1 camera offline");
-    checkEq("then retrying", c.W(0, 2, 3), "2 cameras retrying");
-    check("the page counts them", /const unchecked = rows\.filter\(x => !x \|\| x\.state === "unknown"\)\.length;/.test(cams));
+    // The Cameras page's own words for it are held by test_cameras_view.mjs.
     check("the hub lists the cameras as checked only when every one has an answer",
           /!Object\.values\(src\.cams\)\.some\(x => !x \|\| x\.state === "unknown"\)\) checked\.push\(ATT_NAMES\.cams\);/.test(
               fs.readFileSync(path.join(PAGES, "home-view.js"), "utf8")));

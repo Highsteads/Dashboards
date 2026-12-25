@@ -193,7 +193,7 @@
         drawCost(c);
         const volts = drawDay(now);
         drawPresent(now);
-        drawTrust(c, volts);
+        drawTrust(c, volts, now);
         const kvs = rows => `<div class="m-kvs">${rows.map(kv).join("")}</div>`;
         const which = V.identity(_d), cond = V.condition(_d), all = V.readings(_d), set = V.settings(_d);
         put("o-condition", cond.length ? fold("condition", "Energy and condition", "", kvs(cond)) : "");
@@ -241,8 +241,8 @@
         const p = V.present(_d, V.old(_readAt, now));
         put("o-now", p && (p.rows.length || p.says) ? section(p.title, (p.rows.length ? `<div class="m-kvs">${p.rows.map(kv).join("")}</div>` : "") + (p.says ? (p.rows.length ? line(esc(p.says)) : `<p>${esc(p.says)}</p>`) : "")) : "");
     }
-    function drawTrust(c, volts) {
-        const t = V.trust(_d, c, sigen(), volts);
+    function drawTrust(c, volts, now) {
+        const t = V.trust(_d, c, sigen(), volts, now);
         if (!t) { put("o-trust", ""); return; }
         put("o-trust", fold("trust", "How far to trust it", "", t.says.map((x, i) => `<p${t.wrong && !i ? ' class="m-late"' : ""}>${say(x)}</p>`).join("")
             + (!volts || t.told ? "" : volts.none ? `<p>Its volts: ${say(volts.none.charAt(0).toLowerCase() + volts.none.slice(1))}</p>` : `<p id="say-volts">Its volts were between ${say(volts.low.toFixed(1) + " V")} and ${say(volts.high.toFixed(1) + " V")} in the last 24 hours.</p><div id="ch-volts"></div>${line(esc(volts.gap))}`), t.wrong));

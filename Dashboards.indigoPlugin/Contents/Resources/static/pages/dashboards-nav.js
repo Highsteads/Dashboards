@@ -37,9 +37,9 @@
     ] },
     { key: 'rooms', name: 'Rooms', icon: 'lounge', pages: [
       { href: 'menu.html?g=rooms', name: 'Every room', purpose: 'Lights, sensors and windows, room by room', old: ['Rooms'] },
-      { href: 'floorplan.html', key: true, name: 'Floor plan', purpose: 'Every room at a glance' },
-      { href: 'scenes.html', key: true, name: 'Scenes', purpose: 'Run an action group' },
-      { href: 'ecowitt.html', name: 'Weather', purpose: 'The weather station', old: ['Ecowitt'] },
+      { href: 'floorplan.html', key: true, name: 'Floor plan', purpose: 'Every room at a glance', needs: 'floorPlan' },
+      { href: 'scenes.html', key: true, name: 'Scenes', purpose: 'Run an action group', needs: 'scenes' },
+      { href: 'ecowitt.html', name: 'Weather', purpose: 'Outside, wind, rain and sun', needs: 'weather', old: ['Ecowitt'] },
       { href: 'levoit.html', name: 'Air', purpose: 'Purifier, air quality, filter', needs: 'levoit' }
     ] },
     { key: 'energy', name: 'Energy', icon: 'bolt', pages: [
@@ -68,7 +68,10 @@
       { href: 'active.html', name: 'What\u2019s on', purpose: 'Everything you can switch, on or off', old: ['Active'] }
     ] },
     { key: 'history', name: 'History', icon: 'clock', pages: [
-      { href: 'timeline.html', key: true, name: 'History', purpose: 'Replay a day, nights, charts, diary', old: ['Timeline'] },
+      { href: 'timeline.html', key: true, name: 'Day', purpose: 'Replay a day', alone: 'History', old: ['Timeline'] },
+      { href: 'timeline.html?view=nights', key: true, name: 'Nights', purpose: 'Who the bedroom sensors saw', needs: 'presence' },
+      { href: 'timeline.html?view=chart', key: true, name: 'Chart', purpose: 'Anything the house has recorded, drawn', alone: 'Chart a reading', old: ['Graphs'] },
+      { href: 'timeline.html?view=diary', key: true, name: 'Diary', purpose: 'Locks, doors, leaks and alarms', alone: 'House diary', old: ['Activity'] },
       { href: 'trips.html', key: true, name: 'Trips', purpose: 'A map of each trip, where the stops were', needs: 'trips' }
     ] },
     { key: 'system', name: 'System', icon: 'gear', pages: [
@@ -90,7 +93,7 @@
   /* Every page that only sends you on, and the page it opens. A favourite that still names one is drawn as the one it
      opens, and so is "Open this device on"; a wall panel set to open on one is at home there (panelAtHome). */
   var MOVED = { 'mains.html': 'plugs.html', 'cost.html': 'money.html', 'savings.html': 'money.html', 'carbon.html': 'energy.html', 'laundry.html': 'energy.html',
-    'activity.html': 'timeline.html', 'history.html': 'timeline.html', 'presence.html': 'timeline.html' };
+    'activity.html': 'timeline.html?view=diary', 'history.html': 'timeline.html?view=chart', 'presence.html': 'timeline.html?view=nights' };
 
   /* The bar at a phone's foot: the first four of these that exist, then More. */
   var BAR = ['home', 'rooms', 'energy', 'cameras', 'heating', 'whatson', 'history'];
@@ -102,9 +105,16 @@
     // Only a plugin that has read the figures for some hours says that there is nothing: until then the page is there.
     if (need === 'paid') return cfg.sigenAvailable !== false && cfg.paidOnTop !== false;
     if (need === 'levoit') return cfg.levoitAvailable !== false;
+    // A weather station, or a forecast: with neither the page has nothing to say. A plugin that does not say leaves it there.
+    if (need === 'weather') return cfg.weather !== false;
     if (need === 'recordings') return cfg.recordings === true;
     if (need === 'trips') return cfg.trips === true;
+    // The script that watches the rooms by night. An older plugin says nothing of it.
+    if (need === 'presence') return (cfg.scripts || {}).presence !== false;
     if (need === 'charger') return cfg.charger === true;
+    // A plugin before 3.114.0 does not say: both pages stay.
+    if (need === 'floorPlan') return cfg.floorPlan !== false;
+    if (need === 'scenes') return cfg.scenes !== false;
     // Only a list the plugin really published can say there is no camera.
     if (need === 'camera') return !(cams && Array.isArray(cams.hosts) && cams.hosts.length === 0);
     return true;
@@ -184,6 +194,10 @@
       if (/(^|[?&])g=rooms(&|$)/.test(q)) href = 'menu.html?g=rooms';
       else if (String(hash || '') === '#screen') href = 'menu.html#screen';
       else return { section: '', href: 'menu.html', detail: false };
+    } else if (file === 'timeline.html') {
+      // Four pages in one file. One that this house has not got is the first of them, as it is on the page itself.
+      var view = (/(?:^|[?&])view=(nights|chart|diary)(?:&|$)/.exec(q) || [])[1];
+      if (view && (view !== 'nights' || has('presence', root.INDIGO_CONFIG || {}))) href += '?view=' + view;
     } else if (DETAILS[file]) {
       href = DETAILS[file];
       detail = true;

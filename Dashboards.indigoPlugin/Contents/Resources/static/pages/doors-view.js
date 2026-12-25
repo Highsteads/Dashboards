@@ -215,6 +215,8 @@
         } else if (a.kind === "open") says = [doors, lights];
         else if (a.kind === "shut") says = h.lit.length || h.outside ? [lights, lower(doors)] : [doors, lights];
         else says = [lights || movementWords(h) || (a.kind === "unknown" ? doors : "")];
+        // Rooms are counted without the drive and the garden, so what is on there is said beneath.
+        if (h.lit.length && h.outside && says.includes(lights)) line.push({ t: (line.length ? " " : "") + (h.outside > 1 ? NC.cap(NC.count(h.outside)) + " lights are on outside." : "A light is on outside.") });
         const title = says.filter(Boolean).join(", and ") || NC.count(h.rooms) + (h.rooms === 1 ? " room" : " rooms");
         return { kind: a.kind, title: NC.cap(title) + ".", line };
     }
@@ -392,7 +394,7 @@
         });
         const bells = rows.filter(r => r.bell), rest = rows.filter(r => !r.bell).slice(0, Math.max(0, SEEN_MOST - bells.length));
         return bells.concat(rest).sort((a, b) => b.at - a.at)
-            .map(r => ({ name: window.NightCheckView.joinAnd(r.by) + (!r.kind ? "" : r.kind === "vehicle" ? ": a vehicle" : ": someone"), when: r.when, href: r.href }));
+            .map(r => ({ name: window.NightCheckView.joinAnd(r.by) + (r.kind ? ": " + window.DashUI.sawWords(r.kind) : ""), when: r.when, href: r.href }));
     }
 
     const API = { times, since, heard, movement, tiles, house, inRoom, roomsAnswer, notRunning, nightAnswer, openerOf, nightRows, listTitle, restWords,

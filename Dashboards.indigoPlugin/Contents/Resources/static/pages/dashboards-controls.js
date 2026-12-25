@@ -1418,12 +1418,12 @@
     var cls = 'd-row' + (r.on ? ' d-on' : '') + (r.fault ? ' d-fault' : r.later ? ' d-later' : '');
     var tag = r.tag || 'li', name = esc(r.name);
     return '<' + tag + ' class="' + cls + '"' + (r.key && !r.tag ? ' data-dsh-act-key="' + esc(r.key) + '"' : '') + '>' +
-      '<span class="d-ico">' + icon(r.icon) + '</span>' +
+      (r.icon === null ? '' : '<span class="d-ico">' + icon(r.icon) + '</span>') +
       '<span class="d-txt">' + (r.href ? '<a class="d-b d-name" href="' + esc(r.href) + '">' + name + '</a>' : '<span class="d-b">' + name + '</span>') +
-        (r.words || r.low ? '<span class="d-s d-state' + (r.waiting ? ' d-wait-word' : r.bad ? ' d-bad' : r.lively ? '' : ' d-dim') + '">' + esc(r.words) +
+        (r.words || r.low || r.icon === null ? '<span class="d-s d-state' + (r.waiting ? ' d-wait-word' : r.bad ? ' d-bad' : r.lively ? '' : ' d-dim') + '">' + esc(r.words) +
           (r.low ? (r.words ? '. ' : '') + '<span class="d-bad">' + esc(r.low) + '</span>' : '') + '</span>' : '') +
         (r.also ? '<span class="d-s d-dim">' + esc(r.also) + '</span>' : '') +
-        '<span class="d-s d-note"></span></span>' +
+        '<span class="d-s d-note' + (r.note ? ' d-bad">' + esc(r.note) : '">') + '</span></span>' +
       endHtml(r.end) + (r.info ? infoHtml(r.info, r.name) : '') + (r.tail || '') + '</' + tag + '>';
   }
   /* At the right of a row: one thing small, or a figure over a small one. */
@@ -1959,6 +1959,7 @@
       out.action = Number(t.intent === 'open' ? cfg.openAction : t.intent === 'close' ? cfg.closeAction : 0) || 0;
       out.moving = /^(opening|closing|moving)$/.test(t.key);
       out.bad = !out.moving && t.key !== 'closed';
+      out.sure = /^(closed|open|unlocked)$/.test(t.key);
       out.words = t.key === 'unknown' ? 'No reading' : t.key === 'stuck' ? 'Stuck part way. Check it.' : t.label.replace(/…$/, '');
       return out;
     }
@@ -1992,6 +1993,22 @@
     return rowHtml({ name: name, words: wait ? 'Checking' : r.words, waiting: !wait && r.moving, fault: !wait && r.bad,
       also: o.also || r.also || (r.set ? '' : 'It cannot be opened from here: no opener is set up.'),
       icon: o.icon || (/garage/i.test(name) ? 'garage' : cfg.lockId ? 'lock' : 'door'), info: o.info ? cfg.deviceId || cfg.statusContactId || cfg.id : 0, key: r.key, tail: button });
+  }
+  /* What a door says, for a sentence: { words, intent, bad,
+     moving, sure: it is known how the door stands, key }. */
+  function doorReads(cfg, byId, now) {
+    return readDoor(cfg, function (id) { return (id && byId && byId[id]) || null; }, now || Date.now());
+  }
+  /* A row of scenes. A scene has no state, so the row has no picture, no button
+     of it is drawn as chosen, and its line is there for a press to speak in.
+     o: { name, words, note: what went wrong, key, act: the id of the button that
+     is red while its press is on its way, buttons: [{ id, label, say }] } */
+  function scene(o) {
+    return rowHtml({ name: o.name, words: o.words || '', note: o.note, icon: null, key: o.key, tail:
+      '<span class="d-btns">' + o.buttons.map(function (b, i) {
+        return '<button type="button" class="d-btn"' + ((o.act == null ? i === 0 : b.id === o.act) ? ' data-act' : '') + ' data-id="' + Number(b.id) +
+          '" aria-label="' + esc(b.say) + '" onclick="runScene(this)"' + inBold(b.label) + '</button>';
+      }).join('') + '</span>' });
   }
   function pressDoor(el) {
     var A = root.DashAction, key = keyOf(el), num = function (n) { return Number(el.getAttribute('data-' + n)) || 0; };
@@ -2119,6 +2136,8 @@
     lock: lock,
     isLock: isLock,
     door: door,
+    doorReads: doorReads,
+    scene: scene,
     always: always,
     mustStayOn: mustStayOn, lockedOn: lockedOn, tellsPresence: tellsPresence,
     line: line,

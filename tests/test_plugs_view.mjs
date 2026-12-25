@@ -231,7 +231,9 @@ console.log("the volts, one against another");
     checkEq("what cannot be right first, then the furthest out", plain(v.rows.map(r => [r.name, r.volts, r.words, r.bad])), [["Odd Plug", "12.0 V", "12 V, which cannot be right while it is working", true], ["Fridge Plug", "241.2 V", "1.20 V high", false],
         ["Kettle Plug", "239.1 V", "0.90 V low", false], ["Pump Plug", "240.6 V", "0.60 V high", false], ["Desk Lamp", "240.0 V", "level", false]]);
     checkEq("how far apart they are, for the closed part's head", v.head, "The voltages they read are 2.1 V apart");
-    const none = V.volts(house(THINGS, { house: null }).meters({}));
+    const made = h => { const r = house(THINGS).meters({}); r.offsets.generated = NOON / 1000 - h * 3600; const x = V.volts(r, NOON); return [(/inverter( [^,]+)?, sat/.exec(x.says[0]) || [])[1] || "", x.old]; };
+    checkEq("the comparison says its day once it is old, and is worth asking for again (F-009)", [1, 7, 13, 60, 24 * 20].map(made), [["", false], ["", true], [" yesterday", true], [" on Sunday", true], [" on 2 Dec", true]]);
+    const none = V.volts(house(THINGS, { house: null }).meters({}), NOON);
     check("no inverter to compare with", /There is no inverter to compare them with/.test(none.says.join(" ")));
 }
 

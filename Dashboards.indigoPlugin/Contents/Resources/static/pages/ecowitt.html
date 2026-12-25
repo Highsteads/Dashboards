@@ -9,7 +9,7 @@
     <meta name="indigo-page-name" content="Weather">
     <meta name="indigo-page-icon" content="cloud.sun.fill">
     <meta name="indigo-page-description" content="The weather station: wind, rain, sun and the indoor sensors">
-    
+
     <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -22,495 +22,201 @@
     <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
     <title>Weather · Dashboards</title>
     <link rel="stylesheet" href="dashboards-theme.css">
-<link rel="stylesheet" href="dashboards-blocks.css">
-    <link rel="stylesheet" href="dashboards-controls.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: var(--font-ui); background: var(--bg); color: var(--text); min-height: 100vh; }
-
-        /* Three cards across on a Mac, two on a tablet, one on a phone. */
-        .wx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 12px; }
-        .wx-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-        .wx-head h2 { font-size: var(--t-title); }
-        .wx-head .info-btn { flex: none; margin-right: -4px; }
-        .info-btn svg, .wx-from svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-        .wx-head + .d-kv { margin-top: 4px; }
-        :is(.wx-head, .detail-group-title) + .d-kv { border-top: 0; }
-        .wx-now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; margin: 2px 0 8px; color: var(--text-2); }
-        .wx-now .d-fig { color: var(--text); font-variant-numeric: tabular-nums; }
-        /* Where the wind comes from: the arrow points there. */
-        .wx-from { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: var(--t-small); }
-        .d-kv > :first-child { flex: 1; min-width: 0; }
-        .d-kv > :last-child { flex: none; max-width: 72%; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-        /* A reading that is not live: its figures go quiet, the reason does not (F-118). */
-        .wx-old { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; color: var(--warn); }
-        .wx-card.stale :is(.d-fig, .d-kv > :last-child) { color: var(--text-2); }
-
-        /* The details of one sensor: the browser's own dialog, which keeps the
-           keyboard inside it (F-119). The same box as a room's. */
-        .sheet {
-            width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 32px); margin: auto; overflow: hidden;
-            border: 1px solid var(--card-line); border-radius: var(--r-card); background: var(--card); color: var(--text);
-            -webkit-backdrop-filter: var(--card-blur); backdrop-filter: var(--card-blur);
+        body { margin: 0; text-wrap: pretty; }
+        /* The cards two by two, with their feet level; one left over has the line. */
+        @media (min-width: 700px) {
+            #cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            #cards > :last-child:nth-child(odd) { grid-column: 1 / -1; }
         }
-        .sheet::backdrop { background: var(--scrim); }
-        .sheet[open] { display: flex; flex-direction: column; }
-        .modal-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 20px; border-bottom: 1px solid var(--line); }
-        .modal-head h2 { font-size: var(--t-title); overflow-wrap: anywhere; }
-        .modal-close { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: var(--r-control); background: none; color: var(--text-2); cursor: pointer; }
-        .modal-close:hover { background: var(--inset); }
-        .modal-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px; display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
-        .detail-group-title { margin: 16px 0 2px; }
-        .detail-group-title:first-child { margin-top: 0; }
-        .raw-toggle { align-self: flex-start; color: inherit; font: inherit; cursor: pointer; }
-        .raw-json {
-            flex: none; max-height: 320px; overflow: auto; padding: 10px 12px; border-radius: var(--r-control); background: var(--inset);
-            font-family: var(--font-mono); font-size: var(--t-small); line-height: 1.45; white-space: pre;
-        }
-
-        .wx-note { color: var(--text-2); text-align: center; text-wrap: balance; }
-        .loading { padding: 60px 20px; color: var(--text-2); text-align: center; }
-        .spinner {
-            width: 24px; height: 24px; margin: 0 auto 12px; border: 3px solid var(--trough);
-            border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite;
-        }
-        @keyframes spin { to { transform: rotate(360deg); } }
+        .w-fig { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; margin-bottom: 8px; }
+        .w-fig:last-child { margin-bottom: 0; }
+        .w-from { color: var(--text-2); }
+        #cards .d-kv:last-child { padding-bottom: 0; }
+        /* Too long for one line, in large text: the figure goes under its name, whole, as in .c-kvs. */
+        #cards .d-kv { flex-wrap: wrap; row-gap: 0; }
+        #cards .d-kv > :first-child { flex: none; max-width: 100%; }
+        #cards .d-kv > :last-child { flex: 1 1 auto; justify-content: flex-end; }
+        #cards a.d-kv { color: inherit; }
+        #cards a.d-kv > :last-child { display: inline-flex; align-items: center; gap: 2px; color: var(--accent-text); }
+        #cards a.d-kv:hover > :last-child { text-decoration: underline; text-underline-offset: 3px; }
+        @media (pointer: coarse) { #cards a.d-kv:last-child { padding-block: 11px; margin-bottom: -11px; } }
+        /* Figures of an earlier time are grey, and the card says of when they are. */
+        .w-old .d-fig, .w-old:not(.w-sun) .d-kv > span:last-child { color: var(--text-2); }
+        .w-warn { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--warn); font-weight: 600; }
+        .d-answer > p.w-low { color: var(--warn); font-weight: 600; }
+        .w-says { margin-bottom: 6px; }
+        #about .d-row { padding-inline: 0; }
+        #about .d-pad { padding-top: 0; }
+        #about summary.d-pad { padding-top: 18px; }
+        #about .d-list { margin-top: 14px; border-top: 1px solid var(--line); }
     </style>
-<link rel="stylesheet" href="dashboards-chrome.css">
-<link rel="stylesheet" href="dashboards-bridge.css">
+    <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
-<body class="dn-narrow">
+<body>
 <nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
 <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-icons.js"></script>
 <script src="dashboards-nav.js"></script>
-    <!-- The details of one sensor: opened by the i on its card. -->
-    <dialog id="details-modal" class="sheet" aria-labelledby="details-modal-title" onclose="detailsClosed()" onclick="if(event.target===this)closeDeviceDetails()">
-        <div class="modal-head">
-            <h2 id="details-modal-title">Sensor</h2>
-            <button class="modal-close" aria-label="Close" onclick="closeDeviceDetails()"><span data-icon="cross"></span></button>
+<nav data-dn-row></nav>
+    <main class="d-page" id="content">
+        <div class="d-wrap" id="weather">
+            <div class="d-answer">
+                <div class="d-over d-s">Weather <span class="d-phone h-live" data-live><span id="ts"></span><span data-dn-live></span></span></div>
+                <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
+                <p id="ans-line">Asking the house</p>
+                <p id="ans-low" class="w-low" hidden></p>
+            </div>
+            <div class="d-stack" id="parts" hidden>
+                <div class="c-parts" id="cards"></div>
+                <div id="day" hidden></div>
+                <div id="others" hidden></div>
+                <div id="about" hidden></div>
+            </div>
         </div>
-        <div class="modal-body">
-            <div id="details-curated"></div>
-            <button class="d-btn raw-toggle" onclick="toggleRawDetails()" id="raw-toggle-btn">Show the full record</button>
-            <pre class="raw-json" id="details-raw" hidden></pre>
-        </div>
-    </dialog>
-
-<header class="topbar">
-    <div class="hdr-left"></div>
-    <div class="hdr-center">
-        <h1>Weather</h1>
-        <span class="topbar-status" data-live></span>
-    </div>
-    <div class="hdr-right"></div>
-</header>
-    <div class="container">
-        <div id="content">
-            <div class="loading"><div class="spinner"></div><p>Reading the weather station…</p></div>
-        </div>
-    </div>
+    </main>
 
     <script src="dashboards-auth.js"></script>
-    <script src="dashboards-ui.js"></script>
     <script src="dashboards-gate.js"></script>
     <script src="dashboard.js"></script>
+    <script src="dashboards-ui.js"></script>
+    <script src="dashboards-action.js"></script>
+    <script src="dashboards-controls.js"></script>
+    <script src="weather-view.js"></script>
+    <script src="device-sheet.js"></script>
+    <script src="timeline-views.js"></script>
+    <script src="dashboards-charts.js"></script>
     <script>
-    // Each good poll is marked. The frame says when (dashboards-nav.js), and
-    // says so across the page when the readings stop.
-    const POLL_INTERVAL_MS = 3000;
-    let _lastUpdate = 0;
-    const _liveness = DashUI.liveness({ staleAfterMs: 15000 });
-    function markRefreshed() {
-        _lastUpdate = Date.now();
-        _liveness.mark();
-    }
-
-    // Ecowitt sensors resolved by STATE SIGNATURE (the Ecowitt plugin's own
-    // state vocabulary), not hardcoded device ids — the ids that used to sit
-    // here were one house's and made the page blank everywhere else.
-    function _findBySig(devices, required, preferName) {
-        const hits = devices.filter(d => {
-            const s = d.states || {};
-            return required.every(k => s[k] !== undefined);
-        });
-        if (hits.length > 1 && preferName) {
-            const named = hits.find(d => preferName.test(d.name || ""));
-            if (named) return named;
-        }
-        return hits[0] || null;
-    }
-    // Total solar array rating (kWp) for the v2.18.0 solar-vs-PV cross-check —
-    // compares live PV output against how bright it is outside, as a rough
-    // shading / panel-health sanity check. Read from the config store's
-    // optional `arrayKwp` key (Settings → raw JSON); 0 hides the cross-check.
-    // The irradiance sensor is horizontal and panels are tilted, so the % is
-    // a guide, not gospel.
-    const ARRAY_KWP = parseFloat((window.INDIGO_CONFIG || {}).arrayKwp) || 0;
-
-    // Units (v2.95.1). The Ecowitt plugin publishes each reading in the unit
-    // its Configure dialog chose, and names that unit in a sibling state
-    // (windSpeedUnit, temperatureUnit, pressureRelativeUnit, rainUnit). This
-    // page used to assume m/s and °C and hPa and convert wind with a fixed
-    // m/s factor — the plugin's DEFAULT wind unit is km/h, so every other user
-    // saw a 20 km/h breeze printed as 44.7 mph. Rain becomes mm, wind becomes
-    // mph (the two readings a UK reader wants in imperial and metric
-    // respectively); temperature and pressure are shown as published, with
-    // the published label.
-    // The rules themselves live in DashUI.wx, shared with the hub's
-    // Weather card, which had kept the old m/s assumption.
-    const IN_TO_MM  = 25.4;
-    const windMph   = DashUI.wx.windMph;
-    const tempUnit  = DashUI.wx.tempUnit;
-    const pressUnit = DashUI.wx.pressUnit;
-
-    let indigo = null;
-
-    if (!IndigoAPI.isConfigured()) {
-        location.href = "index.html";
-    } else {
-        start();
-    }
+    // The page asks and draws. What a reading means and every sentence are
+    // weather-view.js, which Home's Weather card shares. It sends no command.
+    const POLL_MS = 3000, OLD_MS = 15000, AGAIN_MS = 30000, FORECAST_MS = 30 * 60000, DAY_MS = 5 * 60000, WEEK_MS = 6 * 3600000;
+    const BACK_MS = 4000, FIRST_MS = 3000;               // a page shown again has this long to ask, and the first drawing waits this long for the forecast
+    const CFG = window.INDIGO_CONFIG || {}, GUEST = !!CFG.guestToken, el = id => document.getElementById(id), esc = s => DashUI.esc(s);
+    const _liveness = DashUI.liveness({ staleAfterMs: OLD_MS }), _began = Date.now();
+    let indigo = null, _list = null, _drawn = false, _readAt = 0, _goodAt = 0, _shownAt = Date.now(), _aboutOpen = false;
+    let _forecast = null, _forecastAsked = false, _day = null, _weekFrom = "", _read = null, _polls = false;
 
     function start() {
         indigo = new IndigoAPI();
-        // Three consecutive refusals, not one, before the key is forgotten;
-        // a reflector refusal is shown, never counted (DashUI.authStrikes).
+        // Three refusals in a row, not one, before the key is forgotten; a reflector refusal is shown, never counted (DashUI.authStrikes).
         const auth = DashUI.authStrikes();
         indigo.onAuthFailure(auth.fail);
-        // The error banner REPLACES #content, and the change-callback only
-        // fires when device JSON changes — so one failed tick used to wedge
-        // the page on its error banner until the next estate-wide change.
-        // onOk (every successful poll) clears the banner by re-rendering.
-        let _errShown = false;
-        indigo.observeAll(d => render(d), POLL_INTERVAL_MS, e => {
-            // The last known readings while the plugin restarts: keep them on
-            // screen; the "Updated" clock going stale says they are not live.
-            if (e && e.fromCache) return;
-            // Readings already on screen stay there: the top bar turns amber
-            // when they stop being fresh (3.98.0). One failed poll on a
-            // patchy phone signal used to wipe the whole page.
-            // Only a failed POLL is kept quiet; a fault drawing the page still
-            // shows (review 15-12-2026).
-            if (_lastUpdate && e instanceof IndigoAPIError) { console.warn("[ecowitt] tick failed:", e); return; }
-            _errShown = true;
-            _drawn = "";
-            const c = document.getElementById("content");
-            if (c) c.innerHTML = e instanceof IndigoAPIError
-                ? `<p class="d-card d-pad wx-note">${/^Network error/.test(e.message || "")
-                    ? "No reading yet. There is no answer from the house." : "No reading yet. The house could not give one."} This page asks again every few seconds.</p>`
-                : `<p class="d-card d-pad wx-note">This page could not show the reading. Loading it again may help.</p>`;
-            console.error("[ecowitt] tick failed:", e);
-        }, d => {
-            auth.ok();
-            markRefreshed();
-            if (_errShown) { _errShown = false; render(d); }
-        });
+        DeviceSheet.bind({ device: id => (_list || []).find(d => d.id === Number(id)), name: d => d.name || "Sensor", now: heardAt, indigo: () => indigo, guest: GUEST, record: !GUEST,
+            needs: ["nightcheck-view.js", "floorplan-view.js", "room-view.js"] });
+        document.addEventListener("toggle", e => { if (e.target.id === "about-fold") _aboutOpen = e.target.open; }, true);
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) { _shownAt = Date.now(); draw(); setTimeout(draw, BACK_MS + 50); } });
+        narrow.addEventListener("change", draw);
+        indigo.observeAll(take, POLL_MS, noReading, () => { auth.ok(); _goodAt = Date.now(); _liveness.mark(); });
+        DashUI.poll(askForecast, FORECAST_MS);
+        // The device list comes when something in the house has changed. An age is the page's own to see (F-198).
+        setInterval(draw, AGAIN_MS);
     }
 
-    function formatWhen(iso) { return DashUI.ago(iso); }   // v3.28.0: one wording, rounding down
-
-    function num(s, key, scale = 1) {
-        if (!s) return null;
-        const v = parseFloat(s[key]);
-        return isNaN(v) ? null : v * scale;
+    // ── asking ──────────────────────────────────────────────────────────
+    function take(devices) {
+        _list = devices;
+        _readAt = devices.readAt || devices.fromCache && _readAt || Date.now();
+        draw();
+        if (_polls || devices.fromCache) return;
+        _polls = true;                                   // now it is known which sensors there are
+        DashUI.poll(askDay, DAY_MS);
+        DashUI.poll(askWeek, WEEK_MS);
     }
-    function compass(deg) {
-        if (deg == null || isNaN(deg)) return "";
-        const dirs = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
-        return dirs[Math.round(((deg % 360) / 22.5)) % 16];
+    // Nothing has ever been drawn: say why. A failed poll leaves readings that are shown where they are.
+    function noReading(err) {
+        if (_list || err && err.fromCache) return;
+        const words = /^(.*?\.)\s*(.*)$/.exec(DashUI.noReadingWords());
+        DashUI.draw(el("ans-title"), esc(words[1]));
+        DashUI.draw(el("ans-line"), esc(words[2]));
+    }
+    async function askForecast() {
+        // After midnight the file is still yesterday's until the plugin fetches again: then it is looked for sooner.
+        const ofToday = () => !_forecast || !WeatherView.freshWeather(_forecast, Date.now()) || !!WeatherView.todaysWeather(_forecast, Date.now());
+        try {
+            if (!DashUI.wantsForecast()) return true;
+            const r = await fetch("weather.json", { cache: "no-store", signal: DashUI.giveUp(8000) });
+            if (r.ok) _forecast = await r.json();
+        } catch (e) { /* no OpenWeatherMap key: the page does without */ } finally { _forecastAsked = true; draw(); }
+        return ofToday();
+    }
+    // A house with no SQL Logger, or a guest who is refused, has no records: then there is no chart, and nothing is said of it.
+    // 25 hours, for the day on which the clocks go back is that long.
+    async function askDay() {
+        const d = _read && _read.outdoor;
+        if (!d) return true;
+        try { _day = await indigo.getHistory(d.id, "temperature", 25, 300); } catch (e) { return false; }
+        draw();
+        return true;
+    }
+    // On which day the station's week began is seen in its records.
+    async function askWeek() {
+        const d = _read && _read.rain;
+        if (!d) return true;
+        try { _weekFrom = WeatherView.resetDay(await indigo.getHistory(d.id, "rainweekly", 360, 1000)) || _weekFrom; } catch (e) { return false; }
+        draw();
+        return true;
     }
 
-    // Asked every few seconds, and any device in the house can bring a new
-    // answer: a page that would read the same is left alone (F-202), and one
-    // that is drawn again gives the keyboard its place back (F-203).
-    let _drawn = "";
-    function draw(html) {
-        if (html === _drawn) return;
-        const on = document.activeElement, id = on && on.dataset && on.dataset.detailsId;
-        const content = document.getElementById("content");
-        content.innerHTML = _drawn = html;
-        if (id) detailsButton(id);
-    }
-    function detailsButton(id) {
-        const b = document.querySelector(`#content [data-details-id="${id}"]`);
-        if (b) b.focus({ preventScroll: true });
-    }
-
-    function render(devices) {
-        window.__lastDevices = devices;
-        const wind    = _findBySig(devices, ["windSpeed", "windGust"]);
-        const rain    = _findBySig(devices, ["rainDaily"]);
-        const solar   = _findBySig(devices, ["solarRadiation", "uvIndex"]);
-        const indoor  = _findBySig(devices, ["temperature", "pressureRelative"], /indoor/i);
-        const gateway = _findBySig(devices, ["stationType", "connectionStatus"]);
-        const outdoor = _findBySig(devices.filter(d => d !== indoor),
-                                   ["temperature", "humidity", "dewPoint"], /outdoor/i);
-
-        if (!(wind || rain || solar || indoor || gateway || outdoor)) {
-            draw('<p class="d-card d-pad wx-note">No weather station found. Install the Ecowitt plugin, or check that its devices are enabled in Indigo.</p>');
-            return;
+    // ── drawing ─────────────────────────────────────────────────────────
+    const narrow = matchMedia("(max-width: 699px)");
+    const heardAt = () => Math.max(_goodAt, _readAt);
+    // A figure stays on one line with its unit.
+    const say = text => esc(text).replace(/(\d) (mph|mm|kWh|kW|W|kPa|hPa|degrees?)(?![a-z])/g, "$1\u00a0$2");
+    const section = (name, body) => `<section><header><h2>${name}</h2></header>${body}</section>`;
+    function put(id, html) { DashUI.draw(el(id), html); el(id).hidden = !html; }
+    function draw() {
+        if (!_list || document.hidden || (!_forecastAsked && Date.now() - _began < FIRST_MS)) return;
+        // A fault in the drawing is said once, where nothing has been drawn: what is there already stays.
+        try { DashUI.drawing(drawNow); _drawn = true; } catch (e) {
+            console.error("[weather]", e);
+            if (!_drawn) { DashUI.draw(el("ans-title"), "This page could not show the reading."); DashUI.draw(el("ans-line"), "Loading it again may help."); }
         }
-        let html = '<div class="wx-grid">';
-        if (outdoor) html += renderOutdoor(outdoor);
-        if (wind)    html += renderWind(wind);
-        if (rain)    html += renderRain(rain);
-        // Find the Sigen inverter's live PV output for the solar-vs-PV cross-check.
-        // Not without SigenEnergyManager (3.48.3): an inverter device can
-        // outlive its plugin, and its frozen reading would then earn a
-        // "Solar panels now" row explaining a system this house may not have.
-        const sigen = (window.INDIGO_CONFIG || {}).sigenAvailable === false ? null
-            : devices.find(x => x.states && x.states.pvPowerWatts !== undefined);
-        if (solar)   html += renderSolar(solar, sigenPv(sigen, Date.now()));
-        if (indoor)  html += renderIndoor(indoor);
-        if (gateway) html += renderGateway(gateway);
-        draw(html + '</div>');
+    }
+    function drawNow() {
+        const now = Date.now(), heard = heardAt(), was = now - Math.max(heard, _shownAt) > OLD_MS ? DashTile.words.at(heard, now) : "";
+        const r = _read = WeatherView.read(_list, _forecast, { now, asOf: heard, was, look: GUEST, weekFrom: _weekFrom, arrayKwp: parseFloat(CFG.arrayKwp) || 0,
+            panels: CFG.sigenAvailable === false ? null : WeatherView.panels(_list, heard) });
+        DashUI.draw(el("ans-title"), say(r.answer.title));
+        el("ans-title").className = r.answer.tone === "later" ? "d-later" : "";
+        DashUI.draw(el("ans-line"), say(r.answer.line));
+        put("ans-low", say(r.low));
+        DashUI.steady(el("ans-title").parentNode, _list.kept);
+        el("parts").hidden = r.none;
+        if (r.none) return;
+        put("cards", r.cards.map(card).join(""));
+        put("others", r.others.length ? section("Inside and other sensors", `<ul class="d-card d-list">${r.others.map(o => DashTile.line({ name: o.name, words: o.words, icon: o.icon, fault: o.fault, later: o.later, key: "sensor-" + o.id })).join("")}</ul>`) : "");
+        drawDay(now);
+        put("about", aboutHtml(r.about));
+        DeviceSheet.fill();
     }
 
-    // ── Card renderers ────────────────────────────────────────
-    // now: the figure the card leads with, its unit, and what stands beside it.
-    function weatherCard(deviceId, title, now, metaRows) {
-        // Freshness (v2.95.3): the plugin publishes deviceOnline and lastUpdate
-        // on every sensor. A reading from a gateway that dropped off wi-fi an
-        // hour ago is not weather; the card goes quiet and says when it last spoke.
-        const dev = (window.__lastDevices || []).find(x => x.id === deviceId);
-        const st = (dev && dev.states) || {};
-        // The rule is DashUI.wx.freshness now (3.73.12), shared with the hub,
-        // and it reads the time in the server's zone and counts a device in error.
-        const fr = DashUI.wx.freshness(dev, Date.now());
-        const stale = fr.stale;
-        const old = !stale ? "" : fr.why === "disabled" ? "Disabled in Indigo"
-                  : fr.why === "error" ? "Reporting an error"
-                  : fr.at != null ? "Last report " + DashUI.ago(Math.max(0, Date.now() - fr.at), { words: true }) + " ago"
-                  : fr.why === "offline" ? "Offline" : "No report yet";
-        return `
-            <section class="d-card d-pad wx-card${stale ? " stale" : ""}" aria-labelledby="wx-${deviceId}">
-                <div class="wx-head">
-                    <h2 id="wx-${deviceId}">${escapeHtml(title)}</h2>
-                    <button class="info-btn" aria-label="Details for ${escapeHtml((dev && dev.name) || title)}" data-details-id="${deviceId}"
-                            onclick="openDeviceDetails(${deviceId})">${INFO}</button>
-                </div>
-                ${old ? `<p class="wx-old">${DashIcons.svg("warn", 18)}<span>${escapeHtml(old)}</span></p>` : ""}
-                ${now ? `<p class="wx-now">${now[0] == null ? "No reading" : `<span class="d-fig">${now[0]}</span> <span>${now[1]}</span>`}${now[2] || ""}</p>` : ""}
-                ${(metaRows || []).map(r => `<div class="d-kv"><span>${escapeHtml(r[0])}</span><span>${r[1]}</span></div>`).join("")}
-            </section>`;
+    const row = ([name, value, href]) => (href ? `<a class="d-kv" href="${href}"><span>${esc(name)}</span><span>${say(value)}${DashIcons.svg("next", 16)}</span></a>`
+        : `<div class="d-kv"><span>${esc(name)}</span><span>${say(value)}</span></div>`);
+    function card(c) {
+        const beside = c.beside && `<span class="w-from">${esc(c.beside)}</span>`;
+        return `<section><header><h2>${esc(c.title)}</h2></header><div class="d-card d-pad${c.old ? " w-old" : ""}${c.key === "sun" ? " w-sun" : ""}">`
+            + (c.old ? `<p class="w-warn">${DashIcons.svg("warn", 18)}<span>${esc(c.old)}</span></p>` : "")
+            + `<p class="w-fig">${c.fig ? `<span class="d-fig">${say(c.fig)}</span>${beside}` : "No reading"}</p>${c.rows.map(row).join("")}</div></section>`;
     }
-    // Two drawings the shared set does not have.
-    const INFO = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 11.2v5M12 7.8v.01"/></svg>';
-    const arrow = deg => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:rotate(${Math.round(deg)}deg)"><path d="M12 20V4M6 10l6-6 6 6"/></svg>`;
-
-    function renderOutdoor(d) {
-        const s = d.states || {};
-        const t  = num(s, "temperature");
-        const h  = num(s, "humidity");
-        const dp = num(s, "dewPoint");
-        const vpd = num(s, "vpd");
-        const fl = num(s, "feelsLike");
-        const tu  = tempUnit(s);
-        return weatherCard(d.id, "Outside", [DashUI.deg(t), tu], [
-            // Show "feels like" only when it differs meaningfully from the actual temp.
-            (fl != null && t != null && Math.abs(fl - t) >= 0.5) ? ["Feels like", DashUI.deg(fl) + " " + tu] : null,
-            h   != null ? ["Humidity",  h.toFixed(0) + "%"]   : null,
-            dp  != null ? ["Dew point", DashUI.deg(dp) + " " + tu] : null,
-            // How much more water the air could hold: near nought is damp air.
-            vpd != null ? ["Air dryness (VPD)", vpd.toFixed(2) + " kPa"] : null,
-        ].filter(Boolean));
+    function drawDay(now) {
+        const d = _day && _read.outdoor ? WeatherView.daySoFar(_day, now) : null;
+        put("day", d ? section("The day so far", `<div class="d-card d-pad"><p id="say-day" class="w-says">${say(d.says)}</p><div id="ch-day"></div></div>`) : "");
+        if (d) DashChart.show(el("ch-day"), { id: "day", name: "Outside today", saysAt: "say-day", height: narrow.matches ? 180 : 220, x: { from: d.from, to: d.to }, y: { unit: "\u00b0", dp: 1, ...d.scale }, now: { at: now },
+            marks: [{ kind: "line", name: "Temperature", colour: "--text", data: d.data, gap: Infinity }] });
+    }
+    // What the instruments say in their own words, and each sensor's battery.
+    function aboutHtml(a) {
+        if (!a.rows.length && !a.sensors.length) return "";
+        return `<div class="d-card"><details class="d-fold" id="about-fold"${_aboutOpen ? " open" : ""}><summary class="d-pad">About the station${DashIcons.svg("next", 16)}</summary><div class="d-pad"><div class="c-kvs">${a.rows.map(row).join("")}</div>`
+            + `<ul class="d-list">${a.sensors.map(s => DashTile.line({ name: s.name, words: s.words, icon: "health", info: s.id, later: s.low, key: "about-" + s.id })).join("")}</ul></div></details></div>`;
     }
 
-    function renderIndoor(d) {
-        const s = d.states || {};
-        const t  = num(s, "temperature");
-        const h  = num(s, "humidity");
-        const pr = num(s, "pressureRelative") ?? num(s, "pressureAbsolute");
-        const tu  = tempUnit(s);
-        const pu = pressUnit(s);
-        return weatherCard(d.id, "Inside", [DashUI.deg(t), tu], [
-            h  != null ? ["Humidity", h.toFixed(0) + "%"] : null,
-            pr != null ? [DashUI.wx.pressLabel(s), (pu === "hPa" ? pr.toFixed(0) : pr.toFixed(2)) + " " + escapeHtml(pu)] : null,
-        ].filter(Boolean));
-    }
-
-    function renderWind(d) {
-        const s = d.states || {};
-        const wu      = s.windSpeedUnit || "";
-        const speed   = windMph(num(s, "windSpeed"), wu);
-        const gust    = windMph(num(s, "windGust"), wu);
-        const maxG    = windMph(num(s, "maxDailyGust"), wu);
-        const deg     = parseFloat(s.windDirection);
-        const dirCard = s.windDirectionCardinal || compass(deg);
-        const fmtMph  = v => v == null ? "—" : v.toFixed(1) + " mph";
-        // The arrow points to where the wind comes from, as the words say.
-        const from = isNaN(deg) ? "" : ` <span class="wx-from">${arrow(deg)}from ${escapeHtml(dirCard || "")}, ${Math.round(deg)}°</span>`;
-        return weatherCard(d.id, "Wind", [speed == null ? null : speed.toFixed(1), "mph", from], [
-            gust != null ? ["Gust", fmtMph(gust)] : null,
-            maxG != null ? ["Strongest gust today", fmtMph(maxG)] : null,
-        ].filter(Boolean));
-    }
-
-    function renderRain(d) {
-        const s = d.states || {};
-        // Sensor reports inches — convert to mm for UK readability.
-        const unit = (s.rainUnit || "").toLowerCase() === "in" ? IN_TO_MM : 1;
-        const daily   = num(s, "rainDaily",   unit);
-        const event   = num(s, "rainEvent",   unit);
-        const weekly  = num(s, "rainWeekly",  unit);
-        const monthly = num(s, "rainMonthly", unit);
-        const yearly  = num(s, "rainYearly",  unit);
-        const rate    = num(s, "rainRate",    unit);
-        return weatherCard(d.id, "Rain", [daily == null ? null : daily.toFixed(1), "mm today"], [
-            rate    != null && rate > 0 ? ["Falling now", rate.toFixed(2) + " mm an hour"] : null,
-            event   != null ? ["This shower", event.toFixed(1) + " mm"] : null,
-            weekly  != null ? ["This week",  weekly.toFixed(1)  + " mm"] : null,
-            monthly != null ? ["This month", monthly.toFixed(1) + " mm"] : null,
-            yearly  != null ? ["This year",  yearly.toFixed(0)  + " mm"] : null,
-        ].filter(Boolean));
-    }
-
-    // The inverter's PV reading, or why it cannot be trusted now. A device
-    // state is its LAST value: with SigenEnergyManager stopped or the device
-    // disabled, "Solar panels now" froze, and the share of the sun worked out
-    // from it could tell of a panel fault that was not there. Indigo stamps lastSuccessfulComm
-    // on every state write and the plugin writes every few seconds, so ten
-    // quiet minutes means nothing is arriving.
-    const SIGEN_STALE_MS = 10 * 60 * 1000;
-    function sigenPv(dev, nowMs) {
-        if (!dev) return null;
-        const w = parseFloat((dev.states || {}).pvPowerWatts);
-        if (dev.enabled === false) return { w: null, why: "the inverter device is disabled" };
-        if (String(dev.errorState || "").trim()) return { w: null, why: "the inverter reports an error" };
-        const at = DashUI.serverTime(dev.lastSuccessfulComm);
-        if (isFinite(at) && nowMs - at > SIGEN_STALE_MS) return { w: null, why: "no reading from the inverter lately" };
-        return isNaN(w) ? null : { w, why: "" };
-    }
-    function renderSolar(d, pv) {
-        const sigenPvW = pv ? pv.w : null;
-        const s = d.states || {};
-        const watts = num(s, "solarRadiation");   // W/m² irradiance
-        const uv    = num(s, "uvIndex");
-        const rows = [ uv != null ? ["UV index", uvLabel(uv)] : null ];
-        // Solar-vs-PV cross-check: how the panels are doing against how bright it
-        // is. A low % in bright sun hints at shading or a string fault.
-        if (sigenPvW != null && !isNaN(sigenPvW)) {
-            rows.push(["Solar panels now", (sigenPvW / 1000).toFixed(2) + " kW"]);
-            if (ARRAY_KWP > 0 && watts != null && watts > 50) {
-                const potentialW = (watts / 1000) * ARRAY_KWP * 1000;
-                const ratio = potentialW > 0 ? Math.round(sigenPvW / potentialW * 100) : null;
-                // No colour: panels held back at the export limit or by a full
-                // battery look the same as shaded ones (F-148). Above 130% the
-                // sun is too low for the flat sensor and the figure says nothing.
-                if (ratio != null && ratio <= 130) rows.push(["Of what this sun could give", ratio + "%"]);
-            }
-        } else if (pv && pv.why) {
-            rows.push(["Solar panels now", `<span class="d-dim">${escapeHtml(pv.why)}</span>`]);
-        }
-        return weatherCard(d.id, "Sun", [watts == null ? null : watts.toFixed(0), "W/m²"], rows.filter(Boolean));
-    }
-    function uvLabel(uv) {
-        let level;
-        if      (uv < 3)  level = "low";
-        else if (uv < 6)  level = "moderate";
-        else if (uv < 8)  level = "high";
-        else if (uv < 11) level = "very high";
-        else              level = "extreme";
-        return `${uv.toFixed(0)}, ${level}`;
-    }
-
-    function renderGateway(d) {
-        const s = d.states || {};
-        const runtimeSecs = parseFloat(s.runtime);
-        const upStr = isNaN(runtimeSecs) ? null : formatUptime(runtimeSecs);
-        const every = parseFloat(s.interval);
-        // The instrument's own words are kept for its own card (F-149).
-        return weatherCard(d.id, "About the station", null, [
-            s.stationType ? ["Station", breaks(s.stationType)] : null,
-            s.model     ? ["Model",       breaks(s.model)] : null,
-            s.frequency ? ["Radio",       escapeHtml(String(s.frequency).replace(/^(\d+)\s*M$/i, "$1 MHz"))] : null,
-            upStr       ? ["Running for", escapeHtml(upStr)] : null,
-            s.interval  ? ["Sends every", escapeHtml(isNaN(every) ? s.interval : every + (every === 1 ? " second" : " seconds"))] : null,
-        ].filter(Boolean));
-    }
-    function formatUptime(sec) {
-        if (sec < 60)         return Math.round(sec) + " s";
-        const m = Math.floor(sec / 60);
-        if (m < 60)           return m + "m";
-        const h = Math.floor(m / 60);
-        if (h < 48)           return h + "h " + (m % 60) + "m";
-        const days = Math.floor(h / 24);
-        return days + "d " + (h % 24) + "h";
-    }
-
-    let _detailsOf = null;          // what the list has of the device whose panel is open
-    function openDeviceDetails(deviceId) {
-        const dev = (window.__lastDevices || []).find(d => d.id === deviceId);
-        if (!dev) return;
-        document.getElementById("details-modal-title").textContent = dev.name || "Sensor";
-        document.getElementById("details-curated").innerHTML = renderCuratedDetails(dev);
-        document.getElementById("details-raw").textContent = DashUI.recordText(dev);
-        _detailsOf = dev;
-        document.getElementById("details-raw").hidden = true;
-        document.getElementById("raw-toggle-btn").textContent = "Show the full record";
-        _openedFor = deviceId;
-        document.getElementById("details-modal").showModal();
-    }
-    function closeDeviceDetails() { document.getElementById("details-modal").close(); }
-    // The cards may have been drawn again behind it: the same button is found
-    // and given the keyboard's place back.
-    let _openedFor = null;
-    function detailsClosed() { if (_openedFor != null) detailsButton(_openedFor); _openedFor = null; }
-    function toggleRawDetails() {
-        const raw = document.getElementById("details-raw");
-        const btn = document.getElementById("raw-toggle-btn");
-        raw.hidden = !raw.hidden;
-        btn.textContent = raw.hidden ? "Show the full record" : "Hide the full record";
-        if (!raw.hidden) DashUI.wholeRecord(raw, indigo, _detailsOf);
-    }
-    function _detailRow(k, v) {
-        const safeK = escapeHtml(String(k));
-        const safeV = breaks(String(v == null || v === "" ? "—" : v));
-        return `<div class="d-kv"><span>${safeK}</span><span>${safeV}</span></div>`;
-    }
-    function _detailGroup(title) {
-        return `<h3 class="detail-group-title">${escapeHtml(title)}</h3>`;
-    }
-    function renderCuratedDetails(d) {
-        const cls = (d.class || "").replace("indigo.", "");
-        const s = d.states || {};
-        let out = "";
-        // Identity
-        out += _detailGroup("Identity");
-        out += _detailRow("Name", d.name);
-        out += _detailRow("Type", cls);
-        out += _detailRow("Model", d.model);
-        out += _detailRow("Device ID", d.id);
-        out += _detailRow("Plugin", (d.pluginId || "").replace(/^com\./, ""));
-        // Status & timing
-        out += _detailGroup("Status");
-        if (d.onState != null) out += _detailRow("State", d.onState ? "On" : "Off");
-        if (d.errorState)      out += _detailRow("Error", d.errorState);
-        out += _detailRow("Last changed", formatWhen(d.lastChanged));
-        if (s.availability)    out += _detailRow("Availability", s.availability);
-        if (/Sensor/.test(cls)) {
-
-            out += _detailGroup("Sensor");
-            if (s.battery != null)     out += _detailRow("Battery", s.battery + "%");
-            if (d.batteryLevel != null) out += _detailRow("Battery level", d.batteryLevel + "%");
-            if (s.linkQuality != null) out += _detailRow("Link quality", s.linkQuality + " / 255");
-            if (s.temperature != null) out += _detailRow("Temperature", s.temperature + " °C");
-            if (s.humidity != null)    out += _detailRow("Humidity", s.humidity + "%");
-            if (s.illuminance != null) out += _detailRow("Illuminance", s.illuminance + " lux");
-        }
-        return out;
-    }
-
-    function escapeHtml(t) { return DashUI.esc(t); }   // v3.25.0: escapes quotes too
-    // A long name of the kind machines use breaks after its dots, not in a word.
-    function breaks(t) { return escapeHtml(t).replace(/[._]/g, "$&<wbr>"); }
+    if (!IndigoAPI.isConfigured()) location.href = "index.html";
+    else start();
     </script>
-
-
-<script src="a11y.js"></script>
-
-<script src="standalone-nav.js"></script>
-<i id="whole" hidden></i>
+    <script src="a11y.js"></script>
+    <script src="standalone-nav.js"></script>
+    <i id="whole" hidden></i>
 </body>
 </html>

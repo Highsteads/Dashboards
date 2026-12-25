@@ -86,7 +86,7 @@ console.log("Every page, Every room, This screen");
     const set = async kept => { const p = await open("menu.html", { hash: "#screen", store: { dashboards_home: kept } }), sel = p.el("home-choice");
         return [sel.value, /shows ([^.]*)\./.exec(p.el("home-note").textContent)[1], p.store.dashboards_home]; };
     checkEq("the choice has the name of the page that opens, and is kept as it was", [await set("cost.html"), await set("savings.html"), await set("mains.html"), await set("presence.html"), await set("cameras.html")],
-            [["money.html", "Money", "cost.html"], ["money.html", "Money", "savings.html"], ["plugs.html", "Plugs", "mains.html"], ["timeline.html", "History", "presence.html"], ["cameras.html", "Cameras", "cameras.html"]]);
+            [["money.html", "Money", "cost.html"], ["money.html", "Money", "savings.html"], ["plugs.html", "Plugs", "mains.html"], ["timeline.html?view=nights", "Nights", "presence.html"], ["cameras.html", "Cameras", "cameras.html"]]);
 }
 for (const f of ["menu.html", "alerts.html", "settings.html"]) {
     const css = read(f).match(/<style>[\s\S]*?<\/style>/)[0].replace(/\s+/g, "");

@@ -39,7 +39,8 @@ Under **Rooms** in the list: every room at once, live, in the tiles that Home ha
 one sentence, worked out from the readings: which rooms have lights on, and the doors and windows in the
 words that Home uses, such as "The Hall light is on, and everything is shut." The garden, the drive and other
 places outside are not counted among the rooms with lights on. When nothing else is lit it says "Only the
-outside lights are on, and everything is shut." Water found comes before all of that. The line under it says
+outside lights are on, and everything is shut." When something is, the line under it says how many are on
+outside. Water found comes before all of that. The line under it says
 how warm the house is on average, with the coldest and the warmest room, and how many radiators are heating.
 
 Each tile has the room's name, its temperature, what is on, what is open and whether somebody is there. It
@@ -92,7 +93,8 @@ icon on the iPhone's Home Screen, or from a notification. **Home** in the list s
 page. So does any page of the dashboards that leads back to Home, a tab that has already shown the
 dashboards, and an address ending `index.html?hub=1`. A wall panel left alone goes back to the chosen page,
 even from the usual Home page, and treats it as its Home: it goes back to the top of it and loads it again
-after six hours. A page that has since become part of another has the name of that one: Cost is now Money.
+after six hours. Each page of History can be chosen but Trips: Day, Nights, Chart and Diary (3.114.0).
+A page that has since become part of another has the name of that one: Cost is now Money.
 Leave it on **The usual Home page** for no change. An icon on the iPhone's Home Screen
 keeps its own choice, separate from Safari's.
 

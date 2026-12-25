@@ -23,14 +23,12 @@ directly has no lasting effect — the next restart overwrites it from source. T
 folder is version-dependent (`Indigo 2025.2`), so find it with `indigo.server.getInstallFolderPath()`
 rather than typing it.
 
-The shared style sheets, in the order a page links them. A page's own styles come after `dashboards-controls.css`,
-or after `dashboards-blocks.css` where that one is not used:
+The shared style sheets, in the order a page links them. A page's own styles come after `dashboards-blocks.css`:
 
 | File | What it holds |
 |---|---|
 | `dashboards-theme.css` | Every colour, size, corner and gap, each with one name, in light and dark (3.109.0). Glass is set at the foot of this file and changes values only, so the two looks share one layout |
 | `dashboards-blocks.css` | The blocks a page is built from: the sentence at the top, cards, tiles, rows, radiators, buttons, figures, pictures and folds. Every name in it starts with `d-` |
-| `dashboards-controls.css` | Two controls for two pages: the round *i* button on the Weather page and the on/off switch on the Air page |
 | `dashboards-chrome.css` | The frame: the list at the left, the rail, the bar at the foot of a phone, the page's heading and its width |
 | `dashboards-bridge.css` | Gives the class names on pages that have not been rebuilt on the blocks the same look. It goes when the last of those pages has been |
 
@@ -39,7 +37,7 @@ The shared scripts. The first three load straight after `<body>`, so the frame i
 
 | File | What it holds |
 |---|---|
-| `config.js` | Written by the plugin at startup and whenever a feature flag changes: the API base URL, the site name, your favourites and links, the camera list, the colour presets, what must stay on (`mustStayOn`), from how many watts a thing counts as running (`runsAbove`, 3.113.0), the plug an air purifier or a radio-controlled fire is on (`poweredBy`), and flags such as `heatingControls`, `sigenAvailable`, `charger` (the Zappi plugin has a charger, 3.112.0), `paidOnTop` (false once SigenEnergyManager's replies have had no session, free hour or grid event for three hours, 3.113.0) and `forecast`. The last is false where no weather key and place are set, and then no page asks for `weather.json`, which is never written there (3.110.0). Never a credential |
+| `config.js` | Written by the plugin at startup and whenever a feature flag changes: the API base URL, the site name, your favourites and links, the camera list, the colour presets, what must stay on (`mustStayOn`), from how many watts a thing counts as running (`runsAbove`, 3.113.0), the plug an air purifier or a radio-controlled fire is on (`poweredBy`), and flags such as `heatingControls`, `sigenAvailable`, `weather` (an Ecowitt station or a forecast, 3.114.0), `charger` (the Zappi plugin has a charger, 3.112.0), `paidOnTop` (false once SigenEnergyManager's replies have had no session, free hour or grid event for three hours, 3.113.0) and `forecast`. The last is false where no weather key and place are set, and then no page asks for `weather.json`, which is never written there (3.110.0). Never a credential |
 | `dashboards-icons.js` | The icon set |
 | `dashboards-nav.js` | `DashNav`: the one list of pages, and the frame built from it (3.109.0). Every page in the list has its section, its name, its purpose and the optional plugin it needs. Every page, the page favourites in Settings and the *Open this device on* list all read it. It also draws the "Live, 6:20pm" words and the strip for a page that is out of date. Driven by `tests/test_nav.mjs` |
 | `dashboards-auth.js` | Merges the browser's stored API key in, refuses the reflector when asked to, and publishes `DashFeatures`, which says whether SigenEnergyManager is present. Where `config.js` did not come it says so at the top of the page and asks for it again, on every page but Settings, and goes by the last lists it had of what asks for the PIN and what must stay on, which it keeps in the browser under `dash_careful` (3.110.0, `tests/test_settings_file_again.mjs`). Reset connection clears them with the key. `DashPageLine` says where such a line stands |
@@ -58,6 +56,9 @@ The shared scripts. The first three load straight after `<body>`, so the frame i
 | `power-picture.js` | Power now on Energy: the four round marks, the lines between them and the dots |
 | `battery-page.js` | What Battery plan and Battery health both ask for, and when to draw again. Driven by `tests/test_battery_page.mjs` |
 | `charger-card.js` | The car charger's words, mode buttons and boost, shared by the Car charger page and Energy. Power flow and its reading use its words. Driven by `tests/test_charger_card.mjs` |
+| `weather-view.js` | What the weather is, in words (3.114.0): Home's Weather card, Night check's rain and wind, and the whole of Weather. DOM-free. A page that loads `home-view.js` loads it first. Driven by `tests/test_weather_view.mjs` |
+| `air-card.js` | The Air page's words, controls, filter and cost, and the sums of its chart (3.114.0). Driven by `tests/test_air_card.mjs` |
+| `device-sheet.js` | The window behind a small *i*: what a device says, and its full record. Shared by a room and Weather (3.114.0). Driven by `tests/test_record_text.mjs` and `tests/test_look_weather.mjs` |
 | `energy-words.js` | Times, dates and a reading that did not come, said the same way on every page under Energy and Money |
 | `home-view.js`, `doors-view.js`, `room-view.js`, `heating-view.js`, `nightcheck-view.js`, `whatson-view.js`, `floorplan-view.js`, `plan-view.js`, `money-view.js`, `bill-view.js`, `timeline-views.js` and the other `-view.js` files | A page's words and sums, kept apart from its HTML so that a Node test can drive them. Home uses four of them, so that what it says of a room, a door or the battery is what the page with the detail says |
 | `doors-page.js`, `every-room.js` | `DoorsPage`: what Night check and Every room both ask of the house, how old each answer is, and when to draw again (3.110.0). `every-room.js` is Every room itself, which `menu.html` loads for that view alone. Driven by `tests/test_nightcheck_page.mjs` and `tests/test_every_room.mjs` |
@@ -65,7 +66,7 @@ The shared scripts. The first three load straight after `<body>`, so the frame i
 | `sigenergy-flow-card.js`, `sigen-flow-bridge.js`, `flow-popups.js`, `flow-look.js` | The Power flow page: Jean-Yves Avenard's card (Apache-2.0), the readings it is given, the words in its windows, and the sheet that puts it in this plugin's look |
 | `dashboards-home.js` | The page that this browser opens on |
 | `a11y.js`, `standalone-nav.js`, `sw.js` | Accessibility polish, keeping links inside the home-screen app, and the service worker that raises notifications |
-| `chart.umd.min.js` | [Chart.js](https://www.chartjs.org) (MIT), bundled so charts work with no internet. From 3.113.0 only Air, History and a radiator's page use it |
+| `chart.umd.min.js` | [Chart.js](https://www.chartjs.org) (MIT), bundled so charts work with no internet. From 3.114.0 only a radiator's page uses it |
 
 ## Where the data comes from
 
@@ -110,7 +111,8 @@ The shared scripts. The first three load straight after `<body>`, so the frame i
   `carbonAdvisor`, `timelineDay`, `historyQuery`, `mainsMeters` and `mainsMeter`, `homeInsights`,
   `lowBatteries`,
   `activityFeed`, `logErrors`, `presenceData`, `solarStringHours`, `laundryPlan` and
-  `laundryDeadline`, `plugCosts`, `savingsReport`, `nightCheck` and `saveNightCheck`, `floorPlan`,
+  `laundryDeadline`, `plugCosts`, `savingsReport`, `nightCheck` and `saveNightCheck`, `floorPlan`, `scenes`
+  (the action groups by folder, a public file until 3.114.0),
   `evoHomeStatus` and `evoHomeAction`, `levoitControl` and `levoitEnergy`, `chargerMode` and
   `chargerBoost`, `automationLists` and `automationControl`, `applyColour`, `pulseRelay` and
   `pulseState` (a door that is a plain relay, 3.110.0), `verifyPin`, `cameraStills`
@@ -129,7 +131,7 @@ The shared scripts. The first three load straight after `<body>`, so the frame i
   callback, and the Pushover and email sending is handed to the plugin's own alert thread, so a
   slow mail server or a stopped Pushover plugin never holds Indigo up.
 - **Files the plugin writes** under `/public/dashboards/`: `config.js`, `rooms.json`, `weather.json`,
-  `scenes.json`, `streams.json` (each camera's health, for the camera pages), the camera stills and thumbnails (in a `stills-<token>` folder that only the
+  `streams.json` (each camera's health, for the camera pages), the camera stills and thumbnails (in a `stills-<token>` folder that only the
   Bearer-authenticated `cameraStills` action names), and `changed.stamp` — the liveness stamp,
   rewritten every two seconds and flipped to "stopping" on shutdown. A static file cannot stall the
   web server, which is why the gate reads that rather than asking the plugin. The stamp also says
@@ -143,7 +145,8 @@ The shared scripts. The first three load straight after `<body>`, so the frame i
   which the next day's replaces. All are 0600.
 - **The plugin's proxy on port 8177** for guest pairing, WebRTC signalling, recordings and the pictures of trip
   maps, the last two by signed addresses that run out. Live video
-  travels directly from go2rtc on port 8555, and the stills come from Indigo's web server. LAN and Tailscale only.
+  travels directly from go2rtc on port 8555, and the stills come from Indigo's web server, except to a guest's
+  device, which is handed each one here (`/guest/still/<host>`, 3.114.0). LAN and Tailscale only.
 - **The SQL Logger's history database**, read by primary-key range after a binary search for the
   row boundary — never by timestamp, because the `ts` column has no index and a timestamp filter
   would scan the whole table. Long sweeps run on a background thread with a cached reply, a request

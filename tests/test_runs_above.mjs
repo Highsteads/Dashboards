@@ -24,7 +24,7 @@ function world(runsAbove) {
     vm.createContext(ctx);
     vm.runInContext(`Date.now = () => ${NOW};`, ctx);
     for (const f of ["dashboards-ui.js", "dashboards-action.js", "dashboards-controls.js", "energy-calc.js", "nightcheck-view.js",
-                     "floorplan-view.js", "plan-view.js", "home-view.js", "whatson-view.js"]) vm.runInContext(read(f), ctx, { filename: f });
+                     "floorplan-view.js", "plan-view.js", "weather-view.js", "home-view.js", "whatson-view.js"]) vm.runInContext(read(f), ctx, { filename: f });
     return ctx;
 }
 const plug = (id, name, w, more = {}) => ({ id, name, class: "indigo.RelayDevice", enabled: true, errorState: "", onState: true,

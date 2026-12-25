@@ -27,6 +27,7 @@ from dash_common import (
     CAMERA_THUMB_WIDTH,
     CHARGER_PLUGIN_ID,
     COLOUR_PRESETS,
+    ECOWITT_PLUGIN_ID,
     LEVOIT_PLUGIN_ID,
     LIVE_POOL_MAX,
     LIVE_POOL_SIZE,
@@ -213,6 +214,19 @@ class PublishMixin:
         except Exception:
             return False
 
+    def _station_here(self):
+        """Is there a weather station by another plugin? The page finds one by
+        the states it sends (weather-view.js, station), whoever owns it. Asked
+        last, so only a house with neither the Ecowitt plugin nor a forecast
+        goes through its devices. While they cannot be listed, what was said
+        last stands."""
+        try:
+            self._station_seen = any("rainDaily" in dev.states or ("windSpeed" in dev.states and "windGust" in dev.states)
+                                     for dev in indigo.devices)
+        except Exception as exc:
+            self.logger.debug(f"[Config] a weather station: the devices could not be listed ({exc})")
+        return bool(getattr(self, "_station_seen", False))
+
     def _sigen_available(self):
         """Is SigenEnergyManager here? The Energy and Money pages (with
         the When to run it card), the hub's Energy card, the sigenApi proxy and the laundry scheduler all
@@ -229,6 +243,8 @@ class PublishMixin:
             # 3.63.0: the Air page draws Levoit Purifier devices; its menu
             # tile is dropped on an install without that plugin.
             "levoitAvailable": self._plugin_present(LEVOIT_PLUGIN_ID),
+            # The Weather page has something to say: a station, or a forecast.
+            "weather":         self._plugin_present(ECOWITT_PLUGIN_ID) or self._forecast_wanted() or self._station_here(),
             # 3.112.0: the car charger has a page of its own.
             "charger":         self._plugin_present(CHARGER_PLUGIN_ID),
             # 3.93.0: recordings playback is set up (a Synology login).
@@ -236,6 +252,11 @@ class PublishMixin:
             # 3.111.0: there is a trip map to show. Asked again by the 30 s
             # tick, so the page appears without a restart.
             "trips":           self._trips_enabled(),
+            # 3.114.0: Floor plan and Scenes leave the menu of a house that has
+            # nothing for them. A drawing with a mistake counts as one, for the
+            # page says what the mistake is, and scenes not read yet as some.
+            "floorPlan":       bool((getattr(self, "cfg_store", None) or {}).get("floorPlan")),
+            "scenes":          getattr(self, "_scenes_copy", None) is None or bool(self._scenes_copy["folders"]),
             # v3.33.0: views and cards that draw what a companion script
             # writes hide when it is not installed, so a new user never
             # meets an empty page (Timeline's Nights view, the laundry plan).
@@ -323,7 +344,8 @@ class PublishMixin:
             return False
         for key, label in (("sigenAvailable", "SigenEnergyManager"),
                            ("heatingControls", "EvoHomeControl"),
-                           ("levoitAvailable", "Levoit Purifier")):
+                           ("levoitAvailable", "Levoit Purifier"),
+                           ("weather", "A weather station or forecast")):
             if flags.get(key) != last.get(key):
                 self.logger.info(f"[Config] {label} is now "
                                  f"{'present' if flags.get(key) else 'absent'} — "

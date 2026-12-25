@@ -963,6 +963,7 @@ class MainsMixin:
                 "states": self._mains_states(dev.states),
                 "offset": offset,
                 "offsetDays": offsets.get("days"),
+                "offsetGenerated": offsets.get("generated"),
                 "offsetBuilding": bool(offsets.get("building")),
                 "spread": offsets.get("spread"),
                 "reference": ref,

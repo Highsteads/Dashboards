@@ -21,7 +21,7 @@ const PAGES = path.join(path.dirname(fileURLToPath(import.meta.url)), "..",
                         "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
 const src = fs.readFileSync(path.join(PAGES, "cameras.html"), "utf8");
 const css = src.slice(src.indexOf("<style>"), src.indexOf("</style>")).replace(/\/\*[\s\S]*?\*\//g, "");
-const head = src.slice(src.indexOf('<header class="topbar">'), src.indexOf("</header>"));
+const head = src.slice(src.indexOf('<div class="c-head">'), src.indexOf('<div class="grid" id="grid">'));
 function fn(name) {
     const start = src.search(new RegExp("(async\\s+)?function\\s+" + name + "\\s*\\("));
     if (start < 0) throw new Error("not found: " + name);
@@ -34,11 +34,11 @@ function fn(name) {
 }
 const classes = () => { const c = new Set(); return { add: x => c.add(x), remove: x => c.delete(x), contains: x => c.has(x) }; };
 
-console.log("\nthe top of the page");
-check("the layout switch is the shared one, beside the title",
+console.log("\nthe top of the page (what it says: test_cameras_view.mjs, test_cameras_page.mjs)");
+check("the layout switch is the shared one, beside the sentence",
       /<div class="view-controls d-choice" id="view-controls" role="group" aria-label="Camera layout">/.test(head));
 checkEq("and says which is chosen", (head.match(/aria-pressed="(true|false)"/g) || []), ['aria-pressed="true"', 'aria-pressed="false"']);
-check("nothing but the live words stands under the title", /<span class="topbar-status" data-live><\/span>/.test(head));
+check("the frame has its place beside the page's name", /<div class="d-over d-s">Cameras <span class="d-phone h-live" data-live><span data-dn-live><\/span><\/span><\/div>/.test(head));
 
 console.log("\nno character stands in for an icon");
 {
@@ -65,6 +65,8 @@ console.log("\nhow old a picture is, as a person says it");
     checkEq("one second", c.W(1900, 0), "Picture 1 second old");
     checkEq("a few", c.W(12000, 0), "Picture 12 seconds old");
     checkEq("a minute or more is given as its time", c.W(60000, 777), "Picture from clock 777");
+    checkEq("one that nobody has dated is as old as its coming here, in the same words", [c.W(400, 0, true), c.W(1900, 0, true), c.W(2000, 0, true), c.W(59900, 0, true), c.W(60000, 777, true)],
+        ["Picture just received", "Picture just received", "Picture received 2 seconds ago", "Picture received 59 seconds ago", "Picture received at clock 777"]);
     checkEq("the first picture counts if it is recent", c.N(0, 59000), true);
     checkEq("a camera that stopped an hour ago does not make the page live", c.N(0, 3600000), false);
     checkEq("one that replaces another always counts", c.N(1, 3600000), true);
@@ -92,7 +94,7 @@ console.log("\na tile without a picture says why, in words");
 {
     const words = why => {
         const st = { stillFails: 2, frameEl: { classList: classes(), dataset: {} }, dotEl: { classList: classes() } };
-        const c = {}; vm.createContext(c); vm.runInContext(fn("_stillFailed") + "\nglobalThis.F = _stillFailed;", c);
+        const c = { _turnedAway() {} }; vm.createContext(c); vm.runInContext(fn("_stillFailed") + "\nglobalThis.F = _stillFailed;", c);
         c.F(st, why);
         return [st.frameEl.dataset.err, st.dotEl.classList.contains("bad")];
     };
@@ -122,10 +124,10 @@ console.log("\nstill pictures, when this device has chosen them");
     check("and its link is not measured for video", /window\.DashRTC && !\(typeof stillsOnly === "function" && stillsOnly\(\)\)\s*\? DashRTC\.measure/.test(src));
 }
 
-console.log("\nthe connection, in Details");
+console.log("\nthe connection, in How the pictures come");
 {
     const make = over => {
-        const els = { "link-policy": {}, "link-tiles": {}, "page-build": {} };
+        const els = { "link-policy": {}, "page-build": {} };
         const c = Object.assign({ Math, hosts: Array(8).fill("cam"), LINK: "home", POLL_MS: 2000, REFLECTOR_POLL_MS: 10000, REMOTE_POLL_MS: 1000,
             LAST_RTT: 18, LAST_MBPS: 270, RTT_TUNNEL_MS: 150, LIVE_POOL_SIZE: 6, WEBRTC_FOCUS: false, _lastPresence: null, PAGE_BUILD: "9.9.9",
             stillsOnly: () => false, document: { getElementById: id => els[id] || null } }, over);
@@ -133,23 +135,19 @@ console.log("\nthe connection, in Details");
         vm.runInContext(fn("renderPolicy") + "\nrenderPolicy(18.4);", c);
         return Object.values(els).map(e => (e.textContent || "").replace(/\u00a0/g, " "));
     };
-    checkEq("at home", make({}), ["Home network, 18 ms away, 270 Mbit/s", "6 live, 2 as stills, every 2 seconds", "9.9.9"]);
+    checkEq("at home", make({}), ["Home network, 18 ms away, 270 Mbit/s", "9.9.9"]);
     checkEq("over the VPN, one live", make({ LINK: "vpn", LIVE_POOL_SIZE: 0, WEBRTC_FOCUS: true, LAST_MBPS: null }),
-            ["VPN, near, 18 ms away", "1 live, 7 as stills, every second", "9.9.9"]);
-    checkEq("stills by choice", make({ LIVE_POOL_SIZE: 0, stillsOnly: () => true })[1], "8 as stills, every 2 seconds, no live video, as chosen on this device");
-    checkEq("one camera", make({ hosts: ["cam"], LIVE_POOL_SIZE: 0 })[1], "1 as a still, every 2 seconds");
+            ["VPN, near, 18 ms away", "9.9.9"]);
 }
 
 console.log("\nnothing is pinned over the pictures");
 {
     const fixed = [...css.matchAll(/([^{}]+)\{[^{}]*position:\s*(fixed|sticky)/g)].map(m => m[1].trim());
     checkEq("only a picture shown full screen covers the page", fixed, [".cam.camera-expanded"]);
-    check("Details opens in the page, clear of the phone's bar", /\.camera-diagnostics \{[^}]*scroll-margin-bottom: calc\(var\(--foot\) \+ 16px\)/.test(css));
-    check("words on a small picture stand clear of its buttons", /\.grid \.cam \.cam-frame::after, \.grid \.cam \.placeholder \{ padding: 40px/.test(css)
-          && /\.grid\.has-focus \.focused \.cam-frame::after, \.grid\.has-focus \.focused \.placeholder \{ padding: 12px/.test(css));
+    check("on a touch screen the buttons are on the large picture only, and on one that fills the screen", /@media \(hover: none\), \(pointer: coarse\) \{[^@]*\.grid \.cam:not\(\.focused\):not\(\.camera-expanded\) \.cam-toolbar, \.grid\.all-cameras \.cam:not\(\.camera-expanded\) \.cam-toolbar \{ display: none; \}/.test(css));
     check("with all the cameras shown, the chosen one is set out like the rest", /\.has-focus \.focused \.cam-meta \.name \{ flex: 1 1 auto; \}/.test(css) && !/\.cam\.focused \.cam-meta/.test(css));
     check("the large picture fills its card in Safari too, which narrows a height held to 70vh", /\.cam-frame \{[^}]*width: 100%; aspect-ratio: 16 \/ 9;/.test(css));
-    const touch = css.slice(css.indexOf("@media (hover: none), (pointer: coarse), (max-width: 699px)"));
+    const touch = css.slice(css.indexOf("@media (hover: none), (pointer: coarse) {"));
     check("each button on a picture is 44px to a finger", /\.cam-btn \{ width: 44px; height: 44px; \}/.test(touch));
 }
 
@@ -178,23 +176,16 @@ console.log("\na camera named in the address (Home's picture opens this page wit
         const tiles = {}, camState = {};
         for (const h of ["cam1", "cam2", "cam3"]) { tiles[h] = { classList: classes() }; camState[h] = { frameEl: { closest: () => tiles[h] } }; }
         const grid = { classList: classes() };
+        let told = null;
         const c = { URLSearchParams, hosts: ["cam1", "cam2", "cam3"], camState, focusedHost: null, buildGrid() {}, loadStills() {}, setCameraView() {},
-                    window: { location: { search } }, document: { body: { classList: classes() }, getElementById: id => (id === "grid" ? grid : { addEventListener() {} }) } };
+                    window: { location: { search } }, document: { body: { classList: classes() }, getElementById: id => (id === "grid" ? grid : { addEventListener() {} }) }, tellChosen: (h, byHand) => { told = [h, byHand]; } };
         vm.createContext(c); vm.runInContext(fn("initialCamera") + "\n(function () {\n" + src.slice(from, upTo) + "\n})();", c);
-        return [c.focusedHost, Object.keys(tiles).filter(h => tiles[h].classList.contains("focused")).join(), grid.classList.contains("has-focus")];
+        return [c.focusedHost, Object.keys(tiles).filter(h => tiles[h].classList.contains("focused")).join(), grid.classList.contains("has-focus"), told];
     };
-    checkEq("that camera is the one shown large", opened("?camera=cam3"), ["cam3", "cam3", true]);
-    checkEq("the first one is, when none is named", opened(""), ["cam1", "cam1", true]);
-    checkEq("and when the one named is not a camera here", opened("?camera=nobody"), ["cam1", "cam1", true]);
+    checkEq("that camera is the one shown large", opened("?camera=cam3"), ["cam3", "cam3", true, ["cam3", true]]);
+    checkEq("the first one is, when none is named, and nobody has chosen it", opened(""), ["cam1", "cam1", true, ["cam1", false]]);
+    checkEq("and when the one named is not a camera here", opened("?camera=nobody"), ["cam1", "cam1", true, ["cam1", false]]);
     check("the large one takes the first row, whichever it is", /\.grid\.has-focus \.cam\.focused \{ grid-column: 1 \/ -1; grid-row: 1; \}/.test(css));
-}
-
-console.log("\na house with no cameras yet");
-{
-    const boot = src.slice(src.indexOf("    if (!hosts.length) {"), src.indexOf("    } else {\n        buildGrid();"));
-    check("no switch and no count of nothing", /"view-controls"\)\.hidden = true;[\s\S]*"cam-foot"\)\.hidden = true;/.test(boot)
-          && /\.view-controls\[hidden\], \.cam-foot\[hidden\] \{ display: none; \}/.test(css));
-    check("a list that did not arrive is not called an empty one", /INDIGO_CONFIG_MISSING\s*\?[\s\S]*did not arrive[\s\S]*:[\s\S]*No cameras yet/.test(boot));
 }
 
 done();

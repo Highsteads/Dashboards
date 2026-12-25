@@ -257,8 +257,8 @@ h3 { margin-top: 14px; }
     const heading = (title, right) => `<header><h2>${title}</h2>${right || ""}</header>`;
     const card = rows => `<ul class="d-card d-list">${rows}</ul>`;
     // One thing's row, as every page draws it. It is named whole to a screen reader where the row leaves its room out.
-    // Of a thing that measures itself, its name leads to what it uses and costs. A guest is not offered that page.
-    const pageOf = t => (!GUEST && t.watts != null ? "meter.html?id=" + t.id : "");
+    // Of a thing that measures itself, its name leads to what it uses and costs, of any other to when it was on. A guest is offered neither.
+    const pageOf = t => (GUEST ? "" : t.watts != null ? "meter.html?id=" + t.id : DashUI.historyHref(t.id, "onoffstate"));
     function row(t, o) {
         const html = DashTile.lamp(t.d, { name: t.short, icon: t.light ? "bulb" : "", colours: false, byDesign: WhatsOnView.byDesign(t), href: pageOf(t), ...o });
         const name = o && o.name || t.short;

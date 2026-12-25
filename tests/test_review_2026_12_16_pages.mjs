@@ -23,6 +23,7 @@ import { fileURLToPath } from "node:url";
 import { checkOk as check, done } from "./lib/check.mjs";
 import { DOWN, open as openPlan } from "./lib/battery-house.mjs";
 import { openPage } from "./lib/page.mjs";
+import { openHistory } from "./lib/history.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -199,10 +200,13 @@ check(/may have stopped planning/.test(P.verdict(LIVE, later).text), "48: a plan
 }
 
 // ── Timeline ──────────────────────────────────────────────────────────────
-const TV = read("timeline-views.js");
-check(/const TIME_HEAD = "Time \(this device\)"/.test(TV) && (TV.match(/csvText\(\[TIME_HEAD, "Time \(UTC\)"/g) || []).length === 3,
-      "91: every CSV heads its first column with whose clock it is");
-check(/prettyFor\(series\[i\]\.id, series\[i\]\.state\)/.test(TV) && !/want\[i - 1\]/.test(TV),
-      "95: each axis title comes from its own series");
+// 91's file is read in test_timeline_compare.mjs: every file heads its first column with whose clock it is.
+{
+    const p = await openHistory({ view: "chart", search: "device=7&state=setpointheat" });
+    await p.press(".c-add"); await p.set("#c-xdev0", "Hall Lamp"); await p.press(".c-add");
+    await p.set("#c-xdev1", "Loft");
+    check(p.charts().length === 2 && p.charts()[0].marks.map(m => m.name).join() === "Hall Radiator, set to,Loft, temperature" && p.charts()[1].y.say(1) === "on",
+          "95: each scale is that of its own readings, whichever place they were added in");
+}
 
 done();

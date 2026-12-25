@@ -121,6 +121,9 @@ class Devices(list):
     def __getitem__(self, dev_id):
         return next(d for d in self if d.id == dev_id)
 
+    def __contains__(self, dev_id):
+        return any(d.id == dev_id for d in self)
+
 
 @pytest.fixture
 def house(monkeypatch):
@@ -175,6 +178,17 @@ def test_without_brief_the_meters_come_whole(house):
     p._mains_offsets_if_sigen = lambda: {"ok": True, "meters": {}}
     whole = ask({})[1]
     assert whole["offsets"] == {"ok": True, "meters": {}} and "volts" in whole["meters"][0] and "brief" not in whole
+
+
+def test_a_meters_page_is_told_when_its_volts_were_compared(house):
+    """An old comparison is handed back while a new one is made, so the page must know its age (F-009)."""
+    p, _ = house
+    p._mains_identity = lambda dev: {}
+    p._mains_offsets_if_sigen = lambda: {"ok": True, "generated": 1700000000.0, "days": 7, "meters": {"1": {"mean": 0.4}}}
+    told = p._mains_detail(1)
+    assert told["offset"] == {"mean": 0.4} and told["offsetGenerated"] == 1700000000.0
+    p._mains_offsets_if_sigen = lambda: None
+    assert p._mains_detail(1)["offsetGenerated"] is None
 
 
 def test_no_window_of_the_plugins_names_the_page_that_has_gone():

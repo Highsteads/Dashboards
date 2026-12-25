@@ -48,7 +48,7 @@ async function advance(ms) {
 }
 
 const sent = [];
-let failNext = false;
+let failNext = false, failAlways = false;
 const doc = { hidden: false, createElement: () => ({ style: {} }), documentElement: {} };
 const w = {
     document: doc,
@@ -63,6 +63,7 @@ const w = {
         if (!/\/message\//.test(url)) return { status: 304, ok: false, headers: { get: () => null } };
         const name = url.split("/").filter(Boolean).pop();
         sent.push({ name, body: JSON.parse(opts.body), at: clock });
+        if (failAlways) return { status: 401, ok: false, headers: { get: () => null }, json: async () => ({}), text: async () => "" };
         if (failNext) { failNext = false; throw new Error("network down"); }
         return { status: 200, ok: true, headers: { get: () => "application/json" },
                  json: async () => ({ ok: true }), text: async () => '{"ok":true}' };
@@ -133,6 +134,21 @@ const failedAt = reports().length;
 DashUI.noteStillWanted("192.0.2.12");
 await advance(10100);
 check("the next ping goes out after a failure", reports().length > failedAt);
+
+console.log("\na report that is always refused is asked for no more often than one that is not");
+{
+    await advance(30000);                           // let everything lapse
+    const from = reports().length;
+    failAlways = true;
+    for (let i = 0; i < 40; i++) { DashUI.noteStillWanted("192.0.2.14"); await advance(250); }
+    checkEq("ten seconds of stills wanted, and no answer", reports().length - from <= 2, true);
+    failAlways = false;
+    await advance(10100);
+    DashUI.noteStillWanted("192.0.2.14"); await advance(10100);
+    check("and it is told as soon as the ping gets through", JSON.stringify(reports().at(-1).body).includes("192.0.2.14"));
+    const n = reports().length; DashUI.noteStillWanted("192.0.2.15"); await advance(400);
+    checkEq("after which a new camera is told of at once again", reports().length, n + 1);
+}
 
 console.log("\nrefreshStill feeds it");
 const before = reports().length;

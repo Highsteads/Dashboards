@@ -238,6 +238,7 @@ def test_missing_file_is_reported_not_raised_raw():
     ok, detail = db.check()
     assert ok is False
     assert "SQL Logger database not found" in detail
+    assert not detail.rstrip().endswith(("?", ".")), "the pages put it at the end of a sentence of their own"
 
 
 def test_epoch_fragment_actually_runs(db):

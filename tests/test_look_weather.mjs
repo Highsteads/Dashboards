@@ -1,149 +1,191 @@
 // Filename:    test_look_weather.mjs
-// Description: The Weather page in the new look (22-12-2026). One check for
-//              each fault mended in that round that a machine can see: the
-//              instrument's own words shown to a person (F-149), figures
-//              coloured blue, amber and red when nothing was chosen or wrong
-//              (F-148), rows that ran out of their card (F-150), a card of old
-//              readings too faint to read (F-118), a details box that left the
-//              keyboard behind it (F-119), and a page drawn again when nothing
-//              on it had changed (F-202, F-203). Every name is made up.
+// Description: The Weather page (ecowitt.html), run whole in a made-up house.
+//              First the faults mended on 22-12-2026, held in the page as it is
+//              now: no figure is coloured (F-148), the instrument's words stay
+//              out of the way (F-149), a card of old readings can be read
+//              (F-118), the details keep the keyboard and give it back (F-119),
+//              and a page that would read the same is not drawn again (F-202,
+//              F-203). Then what is new on 24-12-2026: it opens with its answer,
+//              and says so in each of the ways a house can lack something. It
+//              sends no command. The sentences themselves are held by
+//              test_weather_view.mjs. Every name is made up.
 // Author:      CliveS & Claude Opus 5.6
-// Date:        22-12-2026
-// Version:     1.0
+// Date:        24-12-2026
+// Version:     2.0
 //
 // Run: node tests/test_look_weather.mjs   (exit 0 = pass)
 
-import fs from "node:fs";
-import path from "node:path";
-import vm from "node:vm";
-import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { read } from "./lib/page.mjs";
+import { HOUR, MIN, NOW, eco, forecast, inverter, openWeather, stamp, station } from "./lib/weather-air.mjs";
 
-const PAGES = path.join(path.dirname(fileURLToPath(import.meta.url)), "..",
-                        "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
-const page = fs.readFileSync(path.join(PAGES, "ecowitt.html"), "utf8");
-const css = page.slice(page.indexOf("<style>"), page.indexOf("</style>")).replace(/\/\*[\s\S]*?\*\//g, "");
-const script = page.slice(page.indexOf("<script>\n") + 9, page.lastIndexOf("</script>", page.indexOf('<script src="a11y.js">')));
-const code = page.replace(/<!--[\s\S]*?-->/g, "").replace(/^\s*\/\/.*$/gm, "");
-const plain = html => String(html).replace(/<wbr>/g, "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+const source = read("ecowitt.html"), style = /<style>([\s\S]*?)<\/style>/.exec(source)[1].replace(/\/\*[\s\S]*?\*\//g, "");
+const midnight = Date.UTC(2026, 11, 22) / 1000, pt = (h, v) => ({ t: midnight + h * 3600, last: v, lastT: midnight + h * 3600, avg: v, min: v, max: v });
+const DAY = { ok: true, hours: 24, bucketSeconds: 300, now: NOW / 1000, before: { v: 9.4, t: midnight - 100 }, points: [pt(1, 9.1), pt(5, 8.6), pt(9, 10), pt(11, 12.2)] };
+const WEEK = { ok: true, hours: 360, before: { v: 12 }, points: [{ t: midnight - 2 * 86400 + 60, last: 0, lastT: midnight - 2 * 86400 + 60, avg: 0, min: 0, max: 0 }] };
 
-// ── the page's own script, over a stub world ───────────────────────────────
-function world() {
-    const made = [], hooks = {}, boxes = {};
-    const button = id => ({ dataset: { detailsId: String(id) }, focus() { ctx.document.activeElement = this; } });
-    const make = id => boxes[id] || (boxes[id] = { id, textContent: "", hidden: false, _html: "", open: false,
-        get innerHTML() { return this._html; },
-        set innerHTML(v) { this._html = v; if (id === "content") { made.push(v); ctx.document.activeElement = null; } },
-        showModal() { this.open = true; }, close() { this.open = false; } });
-    const ctx = {
-        console: { log() {}, warn() {}, error() {} }, location: {}, INDIGO_CONFIG: { arrayKwp: 10 },
-        document: { getElementById: make, activeElement: null,
-                    querySelector: s => { const m = /data-details-id="(\d+)"/.exec(s);
-                        return m && make("content")._html.includes(`data-details-id="${m[1]}"`) ? button(m[1]) : null; } },
-        IndigoAPIError: class extends Error {}, DashIcons: { svg: name => `<svg ${name}></svg>` },
-    };
-    ctx.window = ctx;
-    vm.createContext(ctx);
-    vm.runInContext(fs.readFileSync(path.join(PAGES, "dashboards-ui.js"), "utf8"), ctx);
-    ctx.DashUI.liveness = () => ({ mark() {} });
-    ctx.DashUI.authStrikes = () => ({ fail() {}, ok() {} });
-    ctx.IndigoAPI = class { static isConfigured() { return true; } onAuthFailure() {} async getDevice() { throw new Error("no answer"); }
-        observeAll(cb, ms, bad, ok) { Object.assign(hooks, { cb, bad, ok }); } };
-    vm.runInContext(script, ctx);
-    return { ctx, hooks, made, boxes, button, html: () => boxes.content._html,
-             card: name => { const m = boxes.content._html.split("<section").find(c => c.includes(`>${name}</h2>`)); return m ? plain("<" + m) : ""; } };
-}
-const now = () => new Date().toLocaleString("sv");
-const station = (over = {}) => {
-    const dev = (id, name, states, extra) => Object.assign({ id, name, enabled: true, errorState: "", class: "indigo.Device",
-        lastChanged: now(), states: Object.assign({ deviceOnline: true, lastUpdate: now() }, states) }, extra);
-    return [
-        dev(1, "Garden Outdoor", { temperature: "3.8", temperatureUnit: "degC", humidity: "91", dewPoint: "2.4", vpd: "0.07", feelsLike: "3.8" }, over.outdoor),
-        dev(2, "Garden Wind", { windSpeed: "2", windGust: "4", maxDailyGust: "9", windDirection: "250", windDirectionCardinal: "WSW", windSpeedUnit: "m/s" }, over.wind),
-        dev(3, "Garden Rain", { rainDaily: "0.2", rainEvent: "1.4", rainWeekly: "8", rainMonthly: "33", rainYearly: "666", rainRate: over.rate || "0", rainUnit: "mm" }, over.rain),
-        dev(4, "Garden Sun", { solarRadiation: over.sun || "0", uvIndex: "8" }, over.solar),
-        dev(5, "Kitchen Indoor", { temperature: "31.5", temperatureUnit: "degC", humidity: "49", pressureAbsolute: "981", pressureRelative: "981", pressureRelativeUnit: "hPa" }, over.indoor),
-        dev(6, "Station", { stationType: "EasyStation_V5", model: "HP0000_Pro_V1", connectionStatus: "Live", frequency: "868M", interval: "8", runtime: "79200" }, over.gateway),
-        { id: 7, name: "Inverter", enabled: true, errorState: "", lastSuccessfulComm: now(), states: { pvPowerWatts: over.pv || "0" } },
-    ];
-};
-
-console.log("\nthe six cards");
+console.log("\na house with a station");
 {
-    const w = world();
-    w.hooks.cb(station());
-    checkEq("one grid, each card with a heading of its own", [...w.html().matchAll(/<h2 id="wx-\d+">([^<]+)</g)].map(m => m[1]),
-            ["Outside", "Wind", "Rain", "Sun", "Inside", "About the station"]);
-    check("Outside", w.card("Outside") === "Outside 3.8 °C Humidity 91% Dew point 2.4 °C Air dryness (VPD) 0.07 kPa", w.card("Outside"));
-    check("Wind says where it comes from", w.card("Wind") === "Wind 4.5 mph from WSW, 250° Gust 8.9 mph Strongest gust today 20.1 mph", w.card("Wind"));
-    check("and its arrow is a drawing turned that way", /<svg[^>]*aria-hidden="true" style="transform:rotate\(250deg\)">/.test(w.html()) && !/[\u2190-\u21ff\u24d8\u00d7]|&#9432;/.test(code));
-    check("Rain", w.card("Rain") === "Rain 0.2 mm today This shower 1.4 mm This week 8.0 mm This month 33.0 mm This year 666 mm", w.card("Rain"));
-    check("Sun", w.card("Sun") === "Sun 0 W/m² UV index 8, very high Solar panels now 0.00 kW", w.card("Sun"));
-    check("Inside", w.card("Inside") === "Inside 31.5 °C Humidity 49% Pressure at the house 981 hPa", w.card("Inside"));
-    check("the instrument's words are kept for its own card, and are words (F-149)",
-          w.card("About the station") === "About the station Station EasyStation_V5 Model HP0000_Pro_V1 Radio 868 MHz Running for 22h 0m Sends every 8 seconds", w.card("About the station"));
-    check("each details button says whose they are", /aria-label="Details for Garden Wind" data-details-id="2"/.test(w.html()));
-    w.hooks.cb(station({ rate: "1.25", sun: "700", pv: "3500" }));
-    check("rain falling now is said first", /today Falling now 1\.25 mm an hour This shower/.test(w.card("Rain")), w.card("Rain"));
-    check("the panels against the sun", /Solar panels now 3\.50 kW Of what this sun could give 50%/.test(w.card("Sun")), w.card("Sun"));
-    w.hooks.cb(station({ sun: "100", pv: "3500" }));
-    check("not when the figure means nothing, in low sun (F-148)", /Solar panels now 3\.50 kW$/.test(w.card("Sun")), w.card("Sun"));
+    const p = await openWeather({ records: { temperature: DAY, rainweekly: WEEK } });
+    checkEq("before the first reading it says that it asks", p.says(), ["", "Asking the house"]);
+    await p.show(station().concat(inverter(3500)));
+    checkEq("it opens with its answer", p.says(), ["11 degrees and dry.", "Light rain is forecast today, 11 to 13 degrees. The sun sets at 3:42pm."]);
+    checkEq("four cards, each with its name", p.cards(), ["Outside", "Wind", "Rain", "Sun"]);
+    checkEq("Outside", p.card("Outside"), "11.4\u00b0 Humidity 91% Dew point 10.0\u00b0 Pressure at the house 981 hPa");
+    // An arrow that points to where the wind comes from is read by half the world as where it goes (24-12-2026).
+    checkEq("the wind has its words, and no arrow to be read the wrong way", [/^4 mph from the west-south-west /.test(p.card("Wind")), p.all("#cards .w-fig svg").length], [true, 0]);
+    checkEq("what is outside stands together: the day's chart comes before the sensors inside", p.one("#parts").children.map(c => c.id), ["cards", "day", "others", "about"]);
+    check("a temperature is written one way in every figure", !/\u00b0\s*[CF]|\d \u00b0/.test(p.text("main")) && /Inside 20\.5\u00b0, 49%/.test(p.text("#others")), p.text("#others"));
+    check("the week begins on the day its records show (F-151)", /Since Sunday 8\.0 mm/.test(p.card("Rain")), p.card("Rain"));
+    checkEq("the panels lead to Solar", p.all("#cards a").map(a => [a.getAttribute("href"), a.words]), [["solar.html", "Solar panels now 3.5 kW"]]);
+    checkEq("the day so far has its sentence", p.text("#say-day"), "Today it has been between 9 and 12 degrees, coldest at 5am.");
+    checkEq("and its chart, named by that sentence", [p.drawn.day.saysAt, p.drawn.day.x.from, p.drawn.day.marks.length], ["say-day", midnight * 1000, 1]);
+    checkEq("what is asked of the records", p.reads.filter(r => r[0] === "getHistory").map(r => r.slice(1)), [[1, "temperature", 25, 300], [3, "rainweekly", 360, 1000]]);
+    check("the instruments' words are in the fold and nowhere before it (F-149)", !/VPD|868|W on each|250\u00b0/.test(p.text("#cards") + p.text("#others") + p.says().join()) && /Radio 868 MHz.*Wind direction 250\u00b0.*VPD/.test(p.text("#about")), p.text("#about"));
+    checkEq("a row for each sensor there, with a way to its readings", p.all("#about .d-i").map(b => b.getAttribute("aria-label")), ["Garden Outdoor", "Garden Rain", "Garden Sun", "Garden Wind", "Kitchen Indoor", "Station"].map(n => "Details for " + n));
+    checkEq("it sends no command", p.commands, []);
+    checkEq("and asks the plugin for nothing", p.asked, [["weather.json"]]);
 }
-check("no figure is coloured: cold is not a choice, and warm is not a fault (F-148)", !/class="(bad|warn|cold|hot)|\.(cold|hot|warm)\b/.test(page));
-check("a long value wraps inside its card, with a gap before it (F-150)", /\.d-kv > :last-child \{[^}]*max-width: 72%; overflow-wrap: anywhere;/.test(css) && /\.d-kv > :first-child \{ flex: 1; min-width: 0; \}/.test(css));
+check("no figure is coloured: cold is not a choice, and warm is not a fault (F-148)", !/--(bad|accent|good)\b/.test(style.replace("var(--accent-text)", "")) && !/opacity/.test(style));
+check("the page has its main part, the room row, and no old sheet", /<main class="d-page"/.test(source) && /<nav data-dn-row>/.test(source) && !/dashboards-(bridge|controls)\.css|dn-narrow/.test(source));
 
-check("and breaks after a dot, not inside a word", vm.runInNewContext("escapeHtml = String; " + /function breaks\(t\) \{.*\}/.exec(page)[0] + "; breaks('a.b_c')") === "a.<wbr>b_<wbr>c");
+// In large text the figure goes under its name, and its unit is not broken in two.
+check("a row too long for its line wraps between the name and the figure", /#cards \.d-kv \{ flex-wrap: wrap;/.test(style) && /#cards \.d-kv > :first-child \{ flex: none; max-width: 100%; \}/.test(style) && /#cards \.d-kv > :last-child \{ flex: 1 1 auto; justify-content: flex-end; \}/.test(style));
 
-console.log("\na station that has stopped");
+console.log("\nthe sheet of a sensor");
 {
-    const w = world();
-    const at = new Date(Date.now() - 5 * 3600e3).toLocaleString("sv");
-    const old = station(); old[0].states.lastUpdate = at; old[1].enabled = false; old[2].errorState = "no signal";
-    old[4].states.deviceOnline = false; old[4].states.temperature = ""; delete old[4].states.lastUpdate;
-    w.hooks.cb(old);
-    check("how long ago, in words", /^Outside Last report 5 hours ago 3\.8 °C/.test(w.card("Outside")), w.card("Outside"));
-    check("why, otherwise", /^Wind Disabled in Indigo/.test(w.card("Wind")) && /^Rain Reporting an error/.test(w.card("Rain")) && /^Inside Offline No reading/.test(w.card("Inside")));
-    check("the others say nothing of it", !/report|Offline|Disabled/.test(w.card("Sun") + w.card("About the station")));
-    check("the card is not faded: its words must be read (F-118)", !/opacity/.test(css) && /\.wx-old \{[^}]*color: var\(--warn\)/.test(css));
-    const w2 = world(); w2.hooks.cb([]);
-    check("no station at all says what to do", /^No weather station found\. Install the Ecowitt plugin/.test(plain(w2.html())), plain(w2.html()));
+    const css = read("dashboards-blocks.css");
+    check("the way to the cost wraps in it too, so that large text does not send the sheet sideways", /:is\(\.r-sheet,\.a-run\) \.d-more\{white-space:normal\}/.test(css));
+    check("its rows wrap whole too, and its Close is never cut into letters", /\.r-sheet \.d-kv\{flex-wrap:wrap;/.test(css) && /\.r-sheet \.d-kv>span:first-child\{flex:none;max-width:100%\}/.test(css) && /\.r-sheet>header>\.d-btn\{flex:none\}/.test(css));
+    const p = await openWeather({ config: { apiKey: "made-up" } }), shown = () => ["#details-what", "#details-about", "#details-all"].map(s => !p.one(s).hidden);
+    await p.show(station());
+    check("what only the sheet needs is not fetched with the page", !/src="(nightcheck-view|floorplan-view|room-view)\.js"/.test(source) && !p.win.RoomView);
+    await p.press('#about [data-details-id="3"]');
+    checkEq("opened, it says at once what it is of", [p.one("#details").open, p.text("#details-title"), p.text("#details-now"), shown()], [true, "Garden Rain", "Fetching the readings", [false, false, false]]);
+    checkEq("  and fetches them, each after the last", await p.fetched(), ["nightcheck-view.js", "floorplan-view.js", "room-view.js"]);
+    check("  then it has the readings", shown().every(Boolean) && /33/.test(p.text("#details-readings")), p.text("#details"));
+    await p.readings(station({ rain: { rainMonthly: "47" } }));
+    check("a sheet that is open follows a new reading", /47/.test(p.text("#details-readings")) && !/\b33\b/.test(p.text("#details-readings")), p.text("#details-readings"));
+    await p.press("#details header button");
+    await p.press('#about [data-details-id="2"]');
+    checkEq("the next one has it all, and asks for nothing", [p.text("#details-title"), await p.fetched(), shown()], ["Garden Wind", [], [true, true, true]]);
+}
+{
+    const p = await openWeather({ config: { apiKey: "made-up" } });
+    await p.show(station());
+    await p.press('#about [data-details-id="3"]');
+    await p.fetched({ fail: true });
+    checkEq("scripts that do not come are told in words", p.text("#details-now"), "The readings could not be fetched. Close this and open it again.");
+    await p.readings(station({ rain: { rainMonthly: "47" } }));
+    checkEq("  which stand while the page goes on", [p.text("#details-now"), await p.fetched()], ["The readings could not be fetched. Close this and open it again.", []]);
+    await p.press("#details header button");
+    await p.press('#about [data-details-id="3"]');
+    checkEq("  and opened again it asks again", [(await p.fetched()).length, /47/.test(p.text("#details-readings"))], [3, true]);
+}
+
+console.log("\nthe day's chart");
+{
+    const units = async unit => { const p = await openWeather({ records: { temperature: DAY } }); await p.show(station({ outdoor: { temperatureUnit: unit } })); return p.drawn.day.y.unit; };
+    checkEq("is in degrees as every figure is, whichever the station measures in", [await units("degF"), await units("degC")], ["\u00b0", "\u00b0"]);
+}
+
+console.log("\nafter midnight");
+{
+    // The forecast was written at 11:40pm. The page is opened at 11:50pm and stands open.
+    const day = Date.UTC(2026, 11, 22, 23, 50), sky = forecast({ _writeTs: (day - 10 * MIN) / 1000 });
+    let file = sky, asked = 0;
+    const p = await openWeather({ at: day, sky: () => (asked++, structuredClone(file)) });
+    await p.show(station({}, day));
+    check("until then it is today's", /^Light rain is forecast today/.test(p.says()[1]), p.says()[1]);
+    const before = asked;
+    await p.pass(45 * MIN);
+    await p.readings(station({}, day + 45 * MIN));
+    checkEq("then yesterday's is not told as today's, but for its sun, a day on", [p.says(), p.card("Sun")], [["11 degrees and dry.", "The sun rises at 8:17am."], "Sunrise 8:17am today Sunset 3:42pm UV 0, low"]);
+    check("  and the new one is looked for sooner than the half hour", asked - before > 10, asked - before);
+    file = forecast({ _writeTs: (day + 46 * MIN) / 1000, today_summary: "clear sky" });
+    await p.pass(MIN);
+    await p.readings(station({}, day + 46 * MIN));
+    check("  so that it is told within a minute", /^Clear sky is forecast today/.test(p.says()[1]), p.says()[1]);
+    const now = asked;
+    await p.pass(10 * MIN);
+    checkEq("  and then it is left alone again", asked, now);
+}
+
+console.log("\nan old reading");
+{
+    const p = await openWeather({ sky: null }), list = station({ outdoor: { lastUpdate: stamp(NOW - 40 * MIN) }, rain: { batteryLow: true } });
+    await p.show(list);
+    check("the card says how old, and its figures go grey", /^Last report 40 minutes ago 11\.4/.test(p.card("Outside")) && p.all("#cards .w-old").length === 1 && /\.w-old \.d-fig[^{]*\{ color: var\(--text-2\)/.test(style), p.card("Outside"));
+    check("not so faint that it cannot be read (F-118)", /\.w-warn \{[^}]*color: var\(--warn\)/.test(style));
+    checkEq("a low battery is under the answer", [p.text("#ans-low"), p.one("#ans-low").hidden], ["The rain gauge\u2019s battery is low.", false]);
+    await p.pass(5 * MIN);
+    check("its age goes on though nothing in the house has changed", /Last report 45 minutes ago/.test(p.card("Outside")), p.card("Outside"));
+    checkEq("and the house's silence is told in the past", p.says()[0], "The house last answered at noon.");
+    check("what was read is still there", p.cards().length === 4);
+}
+
+console.log("\na house without");
+{
+    const p = await openWeather({ sky: forecast() });
+    await p.show([]);
+    checkEq("a station: the forecast is the answer", p.says(), ["Light rain today, 11 to 13 degrees.", "From the forecast. This page has found no weather station that it can read. The sun sets at 3:42pm."]);
+    checkEq("with the one card it can fill", [p.cards(), p.one("#day").hidden, p.one("#about").hidden, p.one("#others").hidden], [["Sun"], true, true, true]);
+    const q = await openWeather({ sky: null });
+    await q.show([]);
+    checkEq("a forecast too: what to do", [...q.says(), q.one("#parts").hidden], ["This page has found no weather station that it can read.", "Install the Ecowitt plugin, or check that its devices are enabled in Indigo.", true]);
+    const r = await openWeather({ sky: null, records: { temperature: new Error("no SQL Logger") } });
+    await r.show(station());
+    checkEq("records: no chart, and no words of it", [r.one("#day").hidden, r.text("#day")], [true, ""]);
+    const s = await openWeather({ sky: null, config: { sigenAvailable: false } });
+    await s.show(station().concat(inverter(3500)));
+    check("Sigenergy Manager: a leftover inverter is not believed", !/panels/.test(s.text("#parts")));
+    const t = await openWeather({ sky: null });
+    await t.show(station().concat(inverter(3500, NOW - 20 * MIN)));
+    check("a live inverter: why there is no figure", /Solar panels now No reading from the inverter lately/.test(t.card("Sun")), t.card("Sun"));
+}
+
+console.log("\na guest");
+{
+    const p = await openWeather({ config: { guestToken: "made-up" } });
+    await p.show(station().concat(inverter(3500)));
+    checkEq("has the page, but for the panels, whose page they have not got", [p.cards().length, p.all("#cards a").length, /Solar panels/.test(p.text("main"))], [4, 0, false]);
+    p.run("openDeviceDetails(3)");
+    await p.fetched();
+    checkEq("and the readings of a sensor, without its full record", [p.one("#details").open, p.text("#details-title"), p.one("#details-record").hidden], [true, "Garden Rain", true]);
 }
 
 console.log("\na reading that does not come");
 {
-    const w = world(), Err = w.ctx.IndigoAPIError;
-    w.hooks.bad(new Err("HTTP 503"));
-    check("is said in words, with no code", plain(w.html()) === "No reading yet. The house could not give one. This page asks again every few seconds.", plain(w.html()));
-    w.hooks.bad(new Err("Network error: Failed to fetch"));
-    check("and why, when nothing answers", /There is no answer from the house\./.test(plain(w.html())));
-    w.hooks.ok(station());
-    check("the next good one draws the page", /Outside 3\.8/.test(w.card("Outside")));
-    w.hooks.bad(new Err("HTTP 503"));
-    check("and one that fails after that leaves it", /Outside 3\.8/.test(w.card("Outside")));
+    const p = await openWeather();
+    await p.noAnswer();
+    checkEq("is said in words, with no code", p.says(), ["Cannot reach the house yet.", "Trying again."]);
+    await p.show(station());
+    checkEq("the next good one draws the page", p.says()[0], "11 degrees and dry.");
+    await p.noAnswer();
+    checkEq("and one that fails after that leaves it", p.says()[0], "11 degrees and dry.");
+    const q = await openWeather();
+    q.win.WeatherView.read = () => { throw new Error("made-up fault"); };
+    await q.show(station());
+    checkEq("a fault in the drawing is not a page that waits for ever", q.says(), ["This page could not show the reading.", "Loading it again may help."]);
 }
 
 console.log("\nthe keyboard's place");
 {
-    const w = world();
-    w.hooks.cb(station());
-    const n = w.made.length;
-    w.hooks.cb(station().concat({ id: 9, name: "Lamp", states: {} }));
-    check("a page that would read the same is not drawn again (F-202)", w.made.length === n);
-    w.ctx.document.activeElement = w.button(2);
-    const next = station(); next[0].states.temperature = "4.1";
-    w.hooks.cb(next);
-    check("one that is drawn again gives the keyboard its place back (F-203)", w.made.length === n + 1 && w.ctx.document.activeElement && w.ctx.document.activeElement.dataset.detailsId === "2");
-    w.ctx.openDeviceDetails(3);
-    const box = w.boxes["details-modal"];
-    check("the details are the browser's own dialog, which keeps the keyboard in it (F-119)", box.open && /<dialog id="details-modal"[^>]*aria-labelledby="details-modal-title" onclose="detailsClosed\(\)"/.test(page)
-          && w.boxes["details-modal-title"].textContent === "Garden Rain");
-    next[0].states.temperature = "4.2"; w.hooks.cb(next);
-    w.ctx.closeDeviceDetails(); w.ctx.detailsClosed();
-    check("closing it gives the place back to the button it came from", !box.open && w.ctx.document.activeElement.dataset.detailsId === "3");
-    w.ctx.document.activeElement = null; w.ctx.detailsClosed();
-    check("and only once", w.ctx.document.activeElement === null);
-    check("the whole record is a button away, and its words follow", w.boxes["raw-toggle-btn"].textContent === "Show the full record" && w.boxes["details-raw"].hidden === true
-          && (w.ctx.toggleRawDetails(), w.boxes["raw-toggle-btn"].textContent === "Hide the full record" && w.boxes["details-raw"].hidden === false));
+    const p = await openWeather();
+    await p.show(station());
+    const was = ["#cards", "#others", "#about"].map(s => p.one(s).children[0]);
+    await p.readings(station().concat({ id: 90, name: "Lamp", states: {} }));
+    check("a page that would read the same is not drawn again (F-202)", ["#cards", "#others", "#about"].every((s, i) => p.one(s).children[0] === was[i]));
+    p.one('#about [data-details-id="2"]').focus();
+    await p.readings(station({ gateway: { model: "HP0001" } }));
+    checkEq("one that is drawn again gives the keyboard its place back (F-203)", p.doc.activeElement.getAttribute("data-details-id"), "2");
+    p.one('#about [data-details-id="3"]').focus();
+    await p.press('#about [data-details-id="3"]');
+    await p.fetched();
+    checkEq("the details are the browser's own dialog, which keeps the keyboard in it (F-119)", [p.one("#details").localName, p.one("#details").open, p.one("#details").getAttribute("aria-labelledby"), p.text("#details-title")], ["dialog", true, "details-title", "Garden Rain"]);
+    check("it says what the sensor reads", /rain/i.test(p.text("#details-readings")), p.text("#details-readings").slice(0, 200));
+    await p.press("#details header button");
+    checkEq("closing it gives the place back to the button it came from", [p.one("#details").open, p.doc.activeElement.getAttribute("data-details-id")], [false, "3"]);
 }
 
 done();

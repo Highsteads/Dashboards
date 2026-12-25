@@ -16,13 +16,11 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { at as clockAt, openHistory } from "./lib/history.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DIR = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
 const SRC = fs.readFileSync(path.join(DIR, "timeline-views.js"), "utf8");
-// The page's own rounding, taken from the shared script.
-const deg = vm.runInNewContext("(" + /function deg\(v, places\) \{[\s\S]*?\n  \}/.exec(
-    fs.readFileSync(path.join(DIR, "dashboards-ui.js"), "utf8"))[0] + ")", { isFinite, Math });
 
 const lib = { console, Date, Math, String, Number, Object, JSON, isFinite };
 lib.window = lib; lib.globalThis = lib; vm.createContext(lib);
@@ -32,7 +30,7 @@ for (const f of SHARED) vm.runInContext(fs.readFileSync(path.join(DIR, f), "utf8
 vm.runInContext(SRC, lib);
 const T = lib.TimelineViews._t;
 const plain = v => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
-const words = (...a) => (T.onWords ? T.onWords(...a).replace(/<[^>]+>/g, "") : "(no onWords)");
+const words = (...a) => { const w = T.onWords(...a); return w.did + (w.share && ` (${w.share})`) + (w.missing && ". " + w.missing.replace(/\.$/, "")); };
 
 console.log("\nthe last reading is Latest, and holds after its slot");
 {
@@ -76,22 +74,22 @@ console.log("\nno record: a break in the line");
 console.log("\nthe words");
 {
     const t = (times, onSeconds, knownSeconds = 86400, spanSeconds = 86400) => ({ times, onSeconds, knownSeconds, spanSeconds });
-    checkEq("a door", words(t(5, 301), true), "open 5 times, 5 minutes in all");
-    checkEq("something on, with its share", words(t(12, 19500), false), "on 12 times, 5 hours 25 minutes in all (23% of the time)");
+    checkEq("a door", words(t(5, 301), true), "open five times, 5 minutes in all");
+    checkEq("something on, with its share", words(t(12, 19500), false), "on twelve times, 5 hours 25 minutes in all (23% of the time)");
     checkEq("once", words(t(1, 40), true), "open once, under a minute in all");
-    checkEq("one minute, one hour", words(t(2, 3660), false), "on 2 times, 1 hour 1 minute in all (4% of the time)");
+    checkEq("one minute, one hour", words(t(2, 3660), false), "on twice, 1 hour 1 minute in all (4% of the time)");
     checkEq("never", words(t(0, 0), false), "not on at all");
     checkEq("all of it", words(t(1, 86400), false), "on the whole time");
-    checkEq("nearly all of it is not 100%", words(t(2, 86300), false), "on 2 times, 23 hours 58 minutes in all (over 99% of the time)");
-    checkEq("days", words(t(9, 262800, 604800, 604800), false), "on 9 times, 3 days 1 hour in all (43% of the time)");
+    checkEq("nearly all of it is not 100%", words(t(2, 86300), false), "on twice, 23 hours 58 minutes in all (over 99% of the time)");
+    checkEq("days", words(t(9, 262800, 604800, 604800), false), "on nine times, 3 days 1 hour in all (43% of the time)");
     checkEq("between one and two days is said in hours", words(t(3, 129600, 604800, 604800), false),
-            "on 3 times, 36 hours in all (21% of the time)");
+            "on three times, 36 hours in all (21% of the time)");
     checkEq("from two days it is said in days", words(t(3, 172800, 604800, 604800), false),
-            "on 3 times, 2 days in all (29% of the time)");
+            "on three times, 2 days in all (29% of the time)");
     checkEq("a little time with no record goes unsaid", words(t(0, 0, 85600), false), "not on at all");
     checkEq("more than a little is said", words(t(1, 600, 81400), false),
             "on once, 10 minutes in all. No record for 1 hour 23 minutes of this time");
-    checkEq("nothing known", words(t(0, 0, 0), false), "no record for this time");
+    checkEq("nothing known, and nothing claimed", words(t(0, 0, 0), false), "");
 }
 
 console.log("\nwhich states are a door or window opening");
@@ -120,55 +118,15 @@ console.log("\nwhich states are a door or window opening");
             SHARED.map(f => where(f) > 0 && where(f) < where("timeline-views.js")), [true, true]);
 }
 
-console.log("\nwhat a scale calls its two levels");
-{
-    const w = (...o) => plain(T.scaleWords && T.scaleWords(o));
-    checkEq("a door", w(true), { off: "shut", on: "open", title: "open/shut" });
-    checkEq("anything else", w(false), { off: "off", on: "on", title: "on/off" });
-    checkEq("two doors", w(true, true), { off: "shut", on: "open", title: "open/shut" });
-    checkEq("a door and a lamp on one scale", w(true, false),
-            { off: "off or shut", on: "on or open", title: "on/off, open/shut" });
+// The Chart page itself, for one device, then compared, then with another beside it.
+const now = clockAt("18:47") / 1000;
+async function chart(reply, dev, state, { compare = false, other = null } = {}) {
+    const p = await openHistory({ view: "chart", search: `device=${dev.id}&state=${state}`, devices: other ? [dev, other] : [dev],
+        kept: () => ({ states: [state], types: {} }), history: (t, id, st, h, m, off) => reply(off || 0, id) });
+    if (compare) await p.press(".c-cmp");
+    if (other) { await p.press(".c-add"); await p.set("#c-xdev0", other.name); }
+    return Object.assign(p, { spec: n => p.charts()[n || 0], line: (n, k) => p.charts()[n || 0].marks.filter(m => m.kind !== "range")[k || 0], ends: n => { const y = p.charts()[n || 0].y; return [y.say(0), y.say(1)]; } });
 }
-
-// The Chart view itself, with a stub page, for one device and then compared.
-// with: another device to put on the same chart.
-async function chartView(reply, dev, state, compare, other) {
-    const stubs = {}, handlers = {};
-    const stub = sel => ({ innerHTML: "", textContent: "", value: "", hidden: false, disabled: false, dataset: {},
-                           classList: { toggle() {} }, setAttribute() {}, focus() {},
-                           addEventListener(ev, fn) { handlers[sel + ":" + ev] = fn; } });
-    const el = { innerHTML: "", querySelector: s => (stubs[s] = stubs[s] || stub(s)), querySelectorAll: () => [] };
-    const drawn = [];
-    const ctx = {
-        console, Date, Promise, Object, JSON, Math, String, Number, isFinite, parseFloat,
-        document: { documentElement: {} },
-        getComputedStyle: () => ({ getPropertyValue: () => "#123456" }),
-        DashUI: { esc: s => String(s == null ? "" : s), ago: () => "5 min ago", deg, message: async () => ({}), poll: () => ({ stop() {} }),
-                  chartRender: (cv, cfg) => { drawn.push(cfg); return { destroy() {} }; } },
-        reply, devs: other ? [dev, other] : [dev],
-    };
-    ctx.window = ctx; vm.createContext(ctx);
-    vm.runInContext(`class IndigoAPI {
-        async getDevices() { return devs.slice(); }
-        async getHistoryStates() { return { states: ["${state}"], types: {} }; }
-        async getHistory(id, st, h, m, offset) { return reply(offset || 0, id); }
-    }`, ctx);
-    for (const f of SHARED) vm.runInContext(fs.readFileSync(path.join(DIR, f), "utf8"), ctx);
-    vm.runInContext(SRC, ctx);
-    const view = ctx.TimelineViews.chart(el, () => {});
-    await view.open(dev.id, state);
-    await new Promise(r => setTimeout(r, 20));
-    if (compare) { handlers[".c-cmp:click"](); await new Promise(r => setTimeout(r, 20)); }
-    if (other) {
-        handlers[".c-add:click"]();
-        handlers[".c-extras:change"]({ target: { value: other.name, classList: { contains: c => c === "c-xdev" },
-                                                 closest: () => ({ dataset: { i: "0" } }) } });
-        await new Promise(r => setTimeout(r, 30));
-    }
-    return { text: stubs[".stats"].innerHTML.replace(/<[^>]+>/g, ""), cfg: drawn[drawn.length - 1] };
-}
-
-const now = Math.floor(Date.now() / 1000);
 const doorReply = offset => ({
     ok: true, type: "bool", hours: 24, offsetHours: offset, now: now - offset * 3600, bucketSeconds: 360,
     before: { t: now - 90000 - offset * 3600, v: 0 },
@@ -176,65 +134,55 @@ const doorReply = offset => ({
     onoff: { times: offset ? 2 : 5, onSeconds: offset ? 120 : 301, knownSeconds: 86400, spanSeconds: 86400 },
 });
 const door = { id: 7, name: "Front Door Contact Sensor", class: "indigo.SensorDevice", deviceTypeId: "z2mSensor", onState: false, states: { onOffState: false } };
+const lamp = { id: 8, name: "Hall Lamp", class: "indigo.DimmerDevice", states: { onOffState: false } };
 
-console.log("\nthe Chart view");
+console.log("\nthe Chart page");
 {
-    const alone = await chartView(doorReply, door, "onoffstate", false);
-    check("says what the door did", alone.text.includes("Open 5 times, 5 minutes in all"), alone.text);
-    check("and what it is now", alone.text.includes("Last shut, recorded 5 min ago"), alone.text);
-    const set = alone.cfg.data.datasets[0];
-    const low = set.data.map(p => p.y).filter(y => y > 0);
-    checkEq("a short opening is still drawn high enough to see", low.length && Math.min(...low), 0.08);
-    const tip = alone.cfg.options.plugins.tooltip.callbacks.label;
-    checkEq("the tooltip says it was open for part of the slot",
-            tip && tip({ parsed: { y: 0.08 }, dataset: { label: "onOffState" } }), "onOffState: open for part of this time");
-    const both = await chartView(doorReply, door, "onoffstate", true);
-    check("with Compare the figures are the same", both.text.includes("open 5 times, 5 minutes in all, now shut"), both.text);
-    check("and the period before has its own", both.text.includes("the day before: open 2 times, 2 minutes in all"), both.text);
-    const label = both.cfg.options.plugins.tooltip.callbacks.label;
-    checkEq("the compared tooltip too", label({ datasetIndex: 0, parsed: { y: 0.3 } }),
-            "Front Door Contact Sensor onOffState: open for part of this time");
-    const ends = axis => [axis.ticks.callback(0), axis.ticks.callback(1)];
-    checkEq("the door's scale says shut and open", ends(alone.cfg.options.scales.y), ["shut", "open"]);
-    checkEq("and so when compared", ends(both.cfg.options.scales.y), ["shut", "open"]);
-    checkEq("with the same words as its title", both.cfg.options.scales.y.title.text, "open/shut");
-    const lamp = { id: 8, name: "Hall Lamp", class: "indigo.DimmerDevice", states: { onOffState: false } };
-    const plainLamp = await chartView(doorReply, lamp, "onoffstate", false);
-    checkEq("a lamp's scale says off and on", ends(plainLamp.cfg.options.scales.y), ["off", "on"]);
-    const mixed = await chartView(doorReply, door, "onoffstate", false, lamp);
-    checkEq("a door and a lamp sharing a scale: both pairs", ends(mixed.cfg.options.scales.y), ["off or shut", "on or open"]);
-    checkEq("and a title saying both", mixed.cfg.options.scales.y.title.text, "on/off, open/shut");
-    const old = await chartView(offset => Object.assign(doorReply(offset), { onoff: undefined }), door, "onoffstate", false);
-    check("an older plugin's figure for a door says open", old.text.includes("Open for "), old.text);
-    const meter = { id: 9, name: "House", class: "indigo.SensorDevice", states: { watts: 1 } };
+    const alone = await chart(doorReply, door, "onoffstate");
+    checkEq("says what the door did, and what it is now", alone.says(), ["Front Door was open five times, 5 minutes in all, in the last 24 hours.", "Now shut, recorded 11 hours ago."]);
+    const line = alone.line(), low = line.data.map(p => p.v).filter(v => v > 0);
+    checkEq("a short opening is still drawn high enough to see", Math.min(...low), 0.08);
+    checkEq("it is a square step, and nothing cuts it", [line.step, line.gap], [true, Infinity]);
+    checkEq("the read-out says it was open for part of the time", alone.spec().y.say(0.08), "open for part of this time");
+    const both = await chart(doorReply, door, "onoffstate", { compare: true });
+    checkEq("with Compare the figures are the same, and the day before has its own", both.of(".c-figs .d-kv"), ["Open or shut open five times, 5 minutes in all, now shut", "The day before open twice, 2 minutes in all"]);
+    checkEq("one chart, the day before a thin dashed line", [both.charts().length, both.line(0, 1).dash, both.line(0, 1).quiet, both.line(0, 1).colour === both.line(0, 0).colour], [1, true, true, true]);
+    checkEq("the door's scale says shut and open", [alone.ends(), both.ends()], [["shut", "open"], ["shut", "open"]]);
+    checkEq("a lamp's says off and on", (await chart(doorReply, lamp, "onoffstate")).ends(), ["off", "on"]);
+    const mixed = await chart(doorReply, door, "onoffstate", { other: lamp });
+    checkEq("a door and a lamp have a chart each, with its own words", [mixed.charts().length, mixed.ends(0), mixed.ends(1)], [2, ["shut", "open"], ["off", "on"]]);
+    checkEq("and the same hours", mixed.spec(0).x, mixed.spec(1).x);
+    check("the words stand up its side", /<text[^>]*>open<\/text>/.test(alone.one(".d-ch-svg").innerHTML) && /<text[^>]*>shut<\/text>/.test(alone.one(".d-ch-svg").innerHTML));
+    const old = await chart(offset => Object.assign(doorReply(offset), { onoff: undefined }), door, "onoffstate");
+    check("without the totals it says for how much of the time", /was open for \d+% of the last 24 hours\.$/.test(old.says()[0]), old.says()[0]);
+    const meter = { id: 9, name: "House Meter", class: "indigo.SensorDevice", states: { watts: 1, "watts.ui": "1102 W" } };
     const power = () => ({ ok: true, type: "int", hours: 24, offsetHours: 0, now, bucketSeconds: 360, before: null,
                            points: [{ t: now - 7200, avg: 795, min: 400, max: 1500, last: 1102, lastT: now - 7000 }] });
-    const one = await chartView(power, meter, "watts", false);
-    check("Latest is the last reading", one.text.includes("Latest 1102.0"), one.text);
-    const two = await chartView(power, meter, "watts", true);
-    check("and the same with Compare", two.text.includes("latest 1102.0"), two.text);
+    const one = await chart(power, meter, "watts");
+    checkEq("the last reading, not the average of its time", one.says()[0], "House Meter\u2019s watts is 1,102 W.");
+    const two = await chart(power, meter, "watts", { compare: true });
+    check("and the same with Compare", /latest 1,102 W/.test(two.of(".c-figs .d-kv")[0]), two.of(".c-figs .d-kv").join());
 }
 
 console.log("\na setting is a step at each change (21-12 review)");
 {
-    const at = s => now - 20000 + s;
+    const then = s => now - 20000 + s;
     const pt = (t, v) => ({ t, avg: v, min: v, max: v, n: 1, last: v, lastT: t });
     const reply = () => ({ ok: true, held: true, type: "float", hours: 24, offsetHours: 0, now, bucketSeconds: 360,
-                           before: { t: now - 100000, v: 12 }, points: [pt(at(100), 18), pt(at(130), 12), pt(at(9000), 18)] });
-    const rad = { id: 9, name: "Hall Radiator", states: { setpointHeat: 18 } };
-    const one = (await chartView(reply, rad, "setpointheat", false)).cfg.data.datasets;
-    checkEq("one line, no min and max band", one.length, 1);
-    checkEq("square steps, no smoothing", [one[0].stepped, one[0].tension], ["before", 0]);
-    const held = (set, t) => set.data.filter(p => p.x <= t * 1000).at(-1).y;
-    checkEq("half way between two changes it is still the old setting", held(one[0], at(5000)), 12);
-    const temp = { id: 10, name: "Hall Temp", states: { temperature: 1 } };
+                           before: { t: now - 100000, v: 12 }, points: [pt(then(100), 18), pt(then(130), 12), pt(then(9000), 18)] });
+    const rad = { id: 9, name: "Hall Radiator", states: { setpointHeat: 18, "setpointHeat.ui": "18.0 °C" } }, temp = { id: 10, name: "Loft", states: { temperature: 1, "temperature.ui": "1.0 °C" } };
+    const one = await chart(reply, rad, "setpointheat");
+    checkEq("one line, square, no lowest and highest", [one.spec().marks.length, one.line().step], [1, true]);
+    const held = (m, t) => m.data.filter(p => p.at <= t * 1000).at(-1).v;
+    checkEq("half way between two changes it is still the old setting", held(one.line(), then(5000)), 12);
     // the second reading is an ordinary one, so only the first's changes are kept
-    const mixed = (off, id) => (id === 10 ? Object.assign(reply(), { held: false, points: [pt(at(9000), 17)] }) : reply());
-    const two = (await chartView(mixed, rad, "setpointheat", false, { id: 10, name: temp.name })).cfg.data.datasets;
-    checkEq("with another reading it is still a step", [two[0].stepped, two[0].tension], ["before", 0]);
-    checkEq("and the ordinary one beside it is as before", [two[1].stepped, two[1].tension], [false, 0.25]);
-    check("and a change 30 seconds long is not sampled away", two[0].data.some(p => p.x === at(100) * 1000 && p.y === 18),
-          JSON.stringify(two[0].data.filter(p => p.y === 18).length));
+    const p = await openHistory({ view: "chart", search: "device=9&state=setpointheat", devices: [rad, temp], kept: id => ({ states: [id === 9 ? "setpointheat" : "temperature"], types: {} }),
+        history: (t, id) => (id === 10 ? Object.assign(reply(), { held: false, points: [pt(then(9000), 17)] }) : reply()) });
+    await p.press(".c-add"); await p.set("#c-xdev0", "Loft");
+    const two = p.charts();
+    checkEq("both are degrees: one chart, two colours", [two.length, new Set(two[0].marks.map(m => m.colour)).size], [1, 2]);
+    checkEq("the setting is still a step, and the ordinary one is not", two[0].marks.map(m => m.step), [true, false]);
+    check("and a change 30 seconds long is not sampled away", two[0].marks[0].data.some(d => d.at === then(100) * 1000 && d.v === 18), JSON.stringify(two[0].marks[0].data));
 }
 
 done();

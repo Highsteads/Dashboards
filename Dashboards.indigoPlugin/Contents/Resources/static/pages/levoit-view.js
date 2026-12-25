@@ -1,8 +1,13 @@
 /* Filename:    levoit-view.js
  * Description: The Air page's decisions, kept out of the HTML so a node test
  *              can check them: which devices are purifiers, what each reading
- *              means, and whether a control the page pressed has taken.
- *              levoit.html only draws what this returns.
+ *              means, and whether a control the page pressed has taken. The
+ *              words and the drawing are air-card.js. A room's row asks here
+ *              too (room-view.js), so both go by one rule: a reading older
+ *              than half an hour is not one of now, whatever the purifier's
+ *              own "online" says, because nothing clears that when the Levoit
+ *              plugin stops. It can still be pressed: that plugin may have been
+ *              told to look only once an hour, and it answers for itself.
  *
  *              The devices are the Levoit Purifier plugin's, found by STATE
  *              SIGNATURE (pm25 + filterLife + fanLevel), never by id, so the
@@ -15,9 +20,8 @@
  *              same rule on the server, which never trusts this page;
  *              tests/fixtures/levoit_lists.json pins the two together.
  * Author:      CliveS & Claude Opus 5.6
- * Date:        22-12-2026, 1.3: why a purifier or a press is not answered, and
- *              times, in the words a person would use
- * Version:     1.3
+ * Date:        24-12-2026, 1.4: a reading grows old
+ * Version:     1.4
  */
 
 (function (root) {
@@ -36,6 +40,7 @@
   var MODE_LABELS = { auto: 'Auto', manual: 'Manual', sleep: 'Sleep', pet: 'Pet', turbo: 'Turbo' };
   var AUTO_PREF_LABELS = { default: 'Default', efficient: 'Efficient', quiet: 'Quiet' };
   var FILTER_LOW = 10;          // the plugin warns below this too
+  var OLD_MS = 30 * 60000;      // the plugin asks once a minute, and waits at most a quarter of an hour after failures
   var CONFIRM_MS = 45000;       // a press not seen in the states by then is "not confirmed"
 
   // The purifier's own 1-4 verdict. The band picks the colour; the words are
@@ -123,13 +128,17 @@
     return BANDS[int(airQuality, 0)] || { band: 'unknown', words: 'Not known yet' };
   }
 
-  function view(d) {
+  /* nowMs: when the device list was read; without one, now. */
+  function view(d, nowMs) {
     var s = (d && d.states) || {};
     // A purifier disabled in Indigo keeps deviceOnline true for good: the
     // Levoit plugin only clears it from its own poll, which has stopped. It
     // was drawn online, in live colours, with working controls (3.73.6).
     var disabled = !!d && d.enabled === false;
-    var online = truthy(s.deviceOnline) && !(d && d.errorState) && !disabled;
+    var reached = truthy(s.deviceOnline) && !(d && d.errorState) && !disabled;
+    var now = nowMs > 0 ? nowMs : Date.now(), heard = heardAt(s.lastUpdate, now);
+    var old = reached && heard !== null && now - heard > OLD_MS;
+    var online = reached && !old;
     // Read at least once? Indigo creates the Integer states at 0, so before
     // the first reading a filter life of 0 and a PM2.5 of 0 are not readings.
     var everRead = !!String(s.lastUpdate || '').trim();
@@ -146,10 +155,14 @@
       name: d.name || 'Air purifier',
       on: on,
       online: online,
+      reached: reached,         // it can be pressed: by its own word it is there, however old that is
       error: (d && d.errorState) || '',
       pm25: (s.pm25 === undefined || s.pm25 === null || s.pm25 === '' || (!everRead && int(s.pm25, 0) === 0))
         ? null : int(s.pm25, null),
-      why: disabled ? 'Disabled in Indigo' : '',
+      why: disabled ? 'Disabled in Indigo' : old ? 'Last heard ' + updatedWords(s.lastUpdate, now) : '',
+      disabled: disabled,
+      old: old,                 // it calls itself online, and has said nothing for half an hour
+      heard: heard,             // ms, or null before the first reading
       band: online ? air.band : 'unknown',
       bandWords: air.words,
       mode: mode,
@@ -167,20 +180,28 @@
     };
   }
 
-  /* What the states must read for a press to count as done. The Levoit
-     plugin reads the purifier back after VeSync accepts a command, so the
-     states move once the purifier has really changed. */
-  function confirmed(v, press) {
-    if (!press) return true;
+  /* Whether the states read as a press asked. The Levoit plugin reads the
+     purifier back after VeSync accepts a command, so the states move once the
+     purifier has really changed. */
+  function shows(v, press) {
     switch (press.command) {
       case 'power':          return v.on === press.value;
-      case 'fanSpeed':       return v.fan === Number(press.value) && v.on;
-      case 'mode':           return v.mode === press.value;
+      case 'fanSpeed':       return v.fan === Number(press.value) && v.on && v.mode === 'manual';   // Auto may be at that speed already
+      case 'mode':           return v.mode === press.value && v.on;      // a mode switches it on
       case 'autoPreference': return v.autoPref === press.value;
       case 'childLock':      return v.childLock === (press.value === 'on');
       case 'display':        return v.display === (press.value === 'on');
       default:               return true;
     }
+  }
+
+  /* Whether a press is done. from: the reading that was there when it was
+     pressed, where that reading may already have shown what was asked (one
+     press taken back by another, or a reading that has grown old). Then only a
+     newer one tells. */
+  function confirmed(v, press) {
+    if (!press) return true;
+    return shows(v, press) && (press.from === undefined || press.from !== v.lastUpdate);
   }
 
   /* 'waiting' while a press is in flight, 'late' once CONFIRM_MS has passed
@@ -191,14 +212,19 @@
     return (nowMs - press.sentAt) > CONFIRM_MS ? 'late' : 'waiting';
   }
 
-  /* "Updated 2 minutes ago" from the plugin's lastUpdate ("2026-10-24 13:30:05",
-     local time). Plain words, rounded down; '' when there is no stamp. */
-  function updatedWords(lastUpdate, nowMs) {
+  /* The plugin's lastUpdate ("2026-10-24 13:30:05", local time) in ms, or null. */
+  function heardAt(lastUpdate, nowMs) {
     var m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)$/.exec(String(lastUpdate || ''));
-    if (!m) return '';
+    if (!m) return null;
     // The server's clock, so an age is right on a device in another zone.
-    var t = root.DashUI && root.DashUI.serverTime ? root.DashUI.serverTime(m[0], nowMs)
+    return root.DashUI && root.DashUI.serverTime ? root.DashUI.serverTime(m[0], nowMs)
       : new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime();
+  }
+
+  /* "2 minutes ago". Plain words, rounded down; '' when there is no stamp. */
+  function updatedWords(lastUpdate, nowMs) {
+    var t = heardAt(lastUpdate, nowMs);
+    if (t === null) return '';
     var secs = Math.max(0, Math.floor((nowMs - t) / 1000));
     if (secs < 60) return 'just now';
     var mins = Math.floor(secs / 60);
@@ -230,18 +256,11 @@
     return 'Could not send that: ' + m;
   }
 
-  /* A time as a person says it: "2:05pm", "4pm", "noon", "midnight". */
-  function clock(d) {
-    var h = d.getHours(), m = d.getMinutes();
-    if (!m && h % 12 === 0) return h ? 'noon' : 'midnight';
-    return ((h % 12) || 12) + (m ? ':' + (m < 10 ? '0' : '') + m : '') + (h < 12 ? 'am' : 'pm');
-  }
-
   root.LevoitView = {
-    purifiers: purifiers, view: view, airBand: airBand, confirmed: confirmed,
+    purifiers: purifiers, view: view, airBand: airBand, shows: shows, confirmed: confirmed,
     pressStatus: pressStatus, updatedWords: updatedWords, lists: lists,
-    offWords: offWords, whyNot: whyNot, clock: clock,
+    offWords: offWords, whyNot: whyNot,
     MODES: MODES, AUTO_PREFS: AUTO_PREFS, FAN_LEVELS: FAN_LEVELS, LIST_STATES: LIST_STATES,
-    FILTER_LOW: FILTER_LOW, CONFIRM_MS: CONFIRM_MS, SIGNATURE: SIGNATURE,
+    FILTER_LOW: FILTER_LOW, CONFIRM_MS: CONFIRM_MS, OLD_MS: OLD_MS, SIGNATURE: SIGNATURE,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

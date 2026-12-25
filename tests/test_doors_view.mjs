@@ -156,6 +156,10 @@ checkEq("two in one room", sentence(inHouse().map(d => (d.id === 11 || d.id === 
     checkEq("only the lights outside are on, and that is what it says", sentence(list({}, true, true), { json })[0], "Only the outside lights are on, and everything is shut.");
     checkEq("one of them", sentence(list({}, true, false), { json })[0], "Only an outside light is on, and everything is shut.");
     checkEq("with lights on indoors the rooms are counted without the drive and the garden", sentence(list({ lit: true }, true, true), { json })[0], "Two rooms have lights on, and everything is shut.");
+    const under = (o, drive, garden) => sentence(list(o, drive, garden), { json })[1];
+    checkEq("and what is on outside is said under them, once", [under({ lit: true }, true, true), under({ lit: true }, true, false), under({ lit: true, open: true }, true, true), under({ lit: true }, false, false), under({}, true, true)].map(w => (w.match(/[^.]*\blights? (?:are|is) on outside\.$/) || [""])[0].trim()),
+        ["Two lights are on outside.", "A light is on outside.", "Two lights are on outside.", "", ""]);
+    checkEq("but water has the page to itself", sentence(list({ lit: true }, true, true).concat(mover(3, "Study Leak Sensor", true, { states: { water_leak: true } })), { json: { rooms: { ...json.rooms, Study: { motion: [1, 3], windows: [4], lights: [10] } } } }).map(w => /outside/.test(w) || w)[1], "");
     checkEq("and what is open goes first as ever", sentence(list({ open: true }, true, true), { json })[0], "The study window is open, and only the outside lights are on.");
     checkEq("\u201conly\u201d is not said while a light cannot be read", [sentence(list({}, true, true).map(d => (d.id === 10 ? { ...d, errorState: "offline" } : d)), { json })[0],
         sentence(list({}, true, null, { errorState: "offline" }), { json })[0]], ["The outside lights are on, and everything is shut.", "An outside light is on, and everything is shut."]);
@@ -278,23 +282,23 @@ checkEq("the words over the rest", [rest(["locks", "garages", "openings"]), rest
     const cam = (name, t, o) => Object.assign({ id: 1, name, enabled: true, deviceTypeId: "dahuaDetection", address: "192.0.2.7", states: { lastDetection: t } }, o);
     const seen = V.lastSeen([cam("Drive Person", "2026-12-22 09:05:09"), cam("Drive Vehicle", "2026-12-22 19:30:00"), cam("Old", "2026-12-21 23:00:00"), cam("Off", "2026-12-22 12:00:00", { enabled: false }), cam("Never", "")], NOW);
     checkEq("what the cameras last saw, the newest first, each with its recording", seen.map(x => [x.name, x.when, x.href]), [
-        ["Drive: a vehicle", "7:30pm", "recordings.html?camera=192.0.2.7&date=2026-12-22&seen=19:30:00"], ["Drive: someone", "9:05am", "recordings.html?camera=192.0.2.7&date=2026-12-22&seen=09:05:09"]]);
+        ["Drive: a vehicle", "7:30pm", "recordings.html?camera=192.0.2.7&date=2026-12-22&seen=19:30:00"], ["Drive: somebody", "9:05am", "recordings.html?camera=192.0.2.7&date=2026-12-22&seen=09:05:09"]]);
     const say = (name, names, address) => V.lastSeen([cam(name, "2026-12-22 18:05:09", address ? { address } : {})], NOW, names)[0].name;
     checkEq("in words, by the camera's own name where the house gives it one", [say("Drive Person", { "192.0.2.7": "Front gate camera" }), say("Porch Doorbell"), say("Porch human detection"), say("Vehicle"), say("Yard Tripwire"), say("Personal store Person")],
-        ["Front gate: someone", "Porch Doorbell: pressed", "Porch: someone", "Camera: a vehicle", "Yard Tripwire", "Personal store: someone"]);
+        ["Front gate: somebody", "Porch Doorbell: pressed", "Porch: somebody", "Camera: a vehicle", "Yard Tripwire", "Personal store: somebody"]);
     const nine = Array.from({ length: 9 }, (_, i) => cam("C" + i, `2026-12-22 1${i}:00:00`));
     checkEq("six at most", V.lastSeen(nine, NOW).length, 6);
 
     // By the calendar day the page forgot at midnight who was on the drive at 11:48pm (3.110.1).
     const NIGHT = Date.UTC(2026, 11, 23, 3, 0, 0), when = (list, at) => V.lastSeen(list, at).map(x => x.when + " " + x.name);
-    checkEq("at 3am the evening before is there still, and its recording is of the right day", V.lastSeen([cam("Drive Person", "2026-12-22 23:48:56")], NIGHT).map(x => [x.when, x.name, /date=([^&]*)/.exec(x.href)[1]]), [["11:48pm", "Drive: someone", "2026-12-22"]]);
-    checkEq("twelve hours, and no longer", when([cam("Drive Person", "2026-12-22 15:00:00"), cam("Yard Person", "2026-12-22 14:59:59")], NIGHT), ["3pm Drive: someone"]);
-    checkEq("a wall screen whose clock is five minutes slow still shows who is there", when([cam("Drive Person", "2026-12-22 21:05:00")], NOW), ["9:05pm Drive: someone"]);
+    checkEq("at 3am the evening before is there still, and its recording is of the right day", V.lastSeen([cam("Drive Person", "2026-12-22 23:48:56")], NIGHT).map(x => [x.when, x.name, /date=([^&]*)/.exec(x.href)[1]]), [["11:48pm", "Drive: somebody", "2026-12-22"]]);
+    checkEq("twelve hours, and no longer", when([cam("Drive Person", "2026-12-22 15:00:00"), cam("Yard Person", "2026-12-22 14:59:59")], NIGHT), ["3pm Drive: somebody"]);
+    checkEq("a wall screen whose clock is five minutes slow still shows who is there", when([cam("Drive Person", "2026-12-22 21:05:00")], NOW), ["9:05pm Drive: somebody"]);
     // One car on the drive took two of the six rows, or three.
     checkEq("the same kind of thing within a minute is one row, with the newest's recording", V.lastSeen([cam("Porch Vehicle", "2026-12-22 16:29:20", { address: "192.0.2.8" }), cam("Drive Vehicle", "2026-12-22 16:30:09"), cam("Yard Vehicle", "2026-12-22 16:29:09")], NOW)
         .map(x => [x.when, x.name, x.href]), [["4:30pm", "Drive, Porch and Yard: a vehicle", "recordings.html?camera=192.0.2.7&date=2026-12-22&seen=16:30:09"]]);
     checkEq("61 seconds apart they are two, and so are a person and a vehicle", when([cam("Porch Vehicle", "2026-12-22 16:29:08"), cam("Drive Vehicle", "2026-12-22 16:30:09"), cam("Drive Person", "2026-12-22 16:30:09")], NOW),
-        ["4:30pm Drive: a vehicle", "4:30pm Drive: someone", "4:29pm Porch: a vehicle"]);
+        ["4:30pm Drive: a vehicle", "4:30pm Drive: somebody", "4:29pm Porch: a vehicle"]);
     checkEq("two at the very same moment stand by name, and one camera is named once", when([cam("Porch Vehicle", "2026-12-22 16:30:09"), cam("Drive Vehicle", "2026-12-22 16:30:09"), cam("Drive vehicle rule 2", "2026-12-22 16:30:01")], NOW), ["4:30pm Drive and Porch: a vehicle"]);
     checkEq("the doorbell keeps its row, in the place of the oldest, and is not said to be pressed twice", when(nine.concat(cam("Doorbell Pressed", "2026-12-22 09:52:11")), NOW),
         ["6pm C8", "5pm C7", "4pm C6", "3pm C5", "2pm C4", "9:52am Doorbell: pressed"]);

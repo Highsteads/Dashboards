@@ -72,8 +72,9 @@ Under Must stay on, On, not running and Off, a list of four or more is folded be
 open stays open until you leave the page. In the other parts, of more than fourteen the first twelve are shown
 and the rest are folded.
 
-The name of a thing that measures its power leads to [its own page](meter.md), with what it uses and costs. A
-guest's device has no such page, and there the name is only a name.
+The name of a thing that measures its power leads to [its own page](meter.md), with what it uses and costs. Any
+other name leads to its [chart](timeline.md#chart), with when it was on and for how long. A
+guest's device has neither, and there the name is only a name.
 
 ## What a press does
 

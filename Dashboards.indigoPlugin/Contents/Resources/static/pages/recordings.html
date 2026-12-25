@@ -40,137 +40,131 @@
 /* put() keeps the reader's place when a list grows */
 html{-webkit-text-size-adjust:100%;overflow-anchor:none}
 html,body{overflow-x:hidden;width:100%;max-width:100vw}
-body{
-  background:var(--bg);color:var(--text);font-family:var(--font-ui);font-size:var(--t-body);
-  min-height:100vh;-webkit-overflow-scrolling:touch;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
-}
-
-/* --cx is the card's own padding at the sides, so a row can reach its edges */
-.main{display:flex;flex-direction:column;gap:12px;--cx:20px}
-@media (max-width:699px),(pointer:coarse){.main{--cx:16px}}
-.main > *{min-width:0}
-#setup:empty,.daynav [hidden],.seen-filter:empty{display:none}
-.card h2{margin-bottom:12px;display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-.card h2 .pill{font-size:var(--t-small);font-weight:400;color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap}
-.empty{color:var(--text-2);padding:4px 0}
-#look-again{margin-top:12px}
-.note{font-size:var(--t-small);color:var(--text-2);margin-top:12px;line-height:1.5}
-.loading{text-align:center;padding:48px 20px;color:var(--text-2)}
-.spinner{width:24px;height:24px;border:3px solid var(--trough);border-top-color:var(--accent);
-  border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
-@keyframes spin{to{transform:rotate(360deg)}}
+body{background:var(--bg);color:var(--text);font-family:var(--font-ui);min-height:100vh}
 
 /* ── which camera, which day, which time ── */
-.cams,.seen-filter{display:flex;flex-wrap:wrap;gap:8px}
-.seen-filter{margin-bottom:12px}
-.cam-chip{font:inherit;padding:0 14px;cursor:pointer}
-.cam-chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
-.daynav{display:flex;align-items:center;gap:8px;margin-top:16px}
-.daynav .step{width:44px;padding:0;justify-content:center;flex:none}
+.r-pick{display:flex;flex-direction:column;gap:16px}
+.r-when,.daynav,.goto{display:flex;align-items:center;gap:8px}
+.r-when{flex-wrap:wrap;justify-content:space-between;gap:12px 24px}
+.daynav{flex:1 1 300px;min-width:0}
+.daynav .d-btn{flex:none}
+.daynav .step{width:44px;min-height:44px;padding:0}
 #next [data-icon]{transform:scaleX(-1)}
-.daynav .day{flex:1;min-width:0;padding-left:4px;font-weight:600;line-height:1.3;text-wrap:balance}
-.daynav button:disabled{color:var(--text-2);background:none;cursor:default}
-.goto{display:flex;align-items:center;gap:8px 12px;margin-top:16px;color:var(--text-2);flex-wrap:wrap}
-.goto input{font:inherit;padding:0 10px;border-radius:var(--r-control);border:1px solid var(--edge);background:var(--card);color:var(--text)}
-:where(.goto input){min-height:36px}
-.goto-msg{font-size:var(--t-small)}
-.goto[hidden]{display:none}
+.daynav .day,.seen-filter{overflow-wrap:normal}      /* a word is never cut in two */
+.daynav .day{padding:0 8px 0 4px;font-size:var(--t-title);font-weight:600;line-height:1.3;text-wrap:balance}
+.goto{flex-wrap:wrap;color:var(--text-2)}
+.goto label{margin-right:4px}
+.goto input{min-height:36px;padding:0 10px;border:1px solid var(--edge);border-radius:var(--r-control);background:var(--card);color:var(--text)}
+.goto .d-btn{color:var(--text)}
+.goto-msg{flex:1 0 100%}
+.goto-msg:empty,.seen-filter:empty{display:none}
 
-/* ── the player ── */
-.player{display:none;scroll-margin-top:calc(16px + env(safe-area-inset-top, 0px))}
+/* ── a camera's day: the player and what was recorded, with what was seen at
+      the side; on a phone and a tablet the player, what was seen, what was
+      recorded. Every camera's day is the one list. ── */
+.r-lists[data-every] > .r-left{display:none}
+.r-lists[data-every] > .r-right{grid-column:span 8}
+@media (max-width:1099px){
+  .r-lists > .d-stack{display:contents}
+  .r-lists section{grid-column:1/-1}
+  #list-card{order:1}
+}
+.player{display:none;scroll-margin:calc(16px + env(safe-area-inset-top,0px)) 0 16px}
 .player.on{display:block}
-.player video{width:100%;max-height:70vh;aspect-ratio:auto 16/9;background:var(--picture-bg);border-radius:var(--r-control);display:block}
-.player .cap{color:var(--text-2);margin-top:10px;display:flex;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
-.player .cap b{color:var(--text)}
+.player > .d-card{overflow:hidden}
+.player video{display:block;width:100%;max-height:70vh;aspect-ratio:auto 16/9;background:var(--picture-bg)}
+.player .cap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;color:var(--text-2)}
+.player .cap b{color:var(--text);font-weight:600}
 .player .perr{color:var(--bad)}
 .player .perr:not(:empty){margin-top:8px}
 
 /* ── the two lists: a row plays its recording, and the page scrolls (F-137) ── */
-.seen,.clips{margin:0 calc(-1 * var(--cx))}
-.seen > .empty,.clips > .empty{padding:4px var(--cx)}
-.seen-row,.clip{font:inherit;display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:8px var(--cx);
-  text-align:left;cursor:pointer;background:none;border:0;border-top:1px solid var(--line);color:var(--text);font-variant-numeric:tabular-nums}
-.seen-row:first-child,.clip:first-child{border-top:0}
-.seen-row:disabled{cursor:default;color:var(--text-2)}
-.clip.playing{background:var(--tint)}
-@media (hover:hover){.clip:not(.playing):hover,.seen-row:not(:disabled):hover{background:var(--inset)}}
-.seen-row:focus-visible,.clip:focus-visible{outline-offset:-2px}
-.seen-time{flex:none;width:68px}
-.seen-txt,.clip-time{flex:1;min-width:0}
-.seen-txt{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px}
-.seen-cam{font-weight:600;min-width:124px}
-.seen-what{display:inline-flex;flex-wrap:wrap;align-items:center;gap:0 8px}
-.seen-more,.seen-none,.clip-seen,.clip-len{font-size:var(--t-small);color:var(--text-2)}
-.seen-none,.clip-len{flex:none}
+.r-seen{flex-wrap:wrap}
+.r-seen .d-s{margin-left:6px;font-weight:400;color:var(--text-2)}
+.empty{color:var(--text-2)}
+button.d-row{width:100%}
+button.d-row:disabled{cursor:default;color:var(--text-2)}
+button.d-row:focus-visible{outline-offset:-2px}
+.clip[aria-current]{background:var(--tint)}
+@media (hover:hover){button.d-row:not(:disabled,[aria-current]):hover{background:var(--inset)}}
+.seen-time{flex:none;min-width:64px}
+.d-row .d-s{color:var(--text-2)}
+.gap,.seen-from{min-height:44px;color:var(--warn)}
 .kind-icon,.go{flex:none;display:inline-flex;color:var(--text-2)}
-.kind-icon .dsh-icon{width:18px;height:18px}
-.go .dsh-icon{width:16px;height:16px;transform:scaleX(-1)}
-@media (max-width:699px),(pointer:coarse){.goto input{font-size:var(--t-title)}}      /* under 16 px an iPhone zooms the page in to type (F-184) */
+.d-page .go .dsh-icon{width:16px;height:16px;transform:scaleX(-1)}
+@media (max-width:699px),(pointer:coarse){.goto input{min-height:44px;font-size:var(--t-title)}}      /* under 16 px an iPhone zooms the page in to type (F-184) */
 @media (max-width:699px){
   .goto label{flex-basis:100%}
-  .seen-cam{min-width:0}
-  .seen-more{flex-basis:100%}
-  .seen-what:first-child + .seen-more{padding-left:26px}      /* under the word, not its icon */
+  .goto{flex:1 0 100%}
+  .r-pick{gap:24px}      /* the row of cameras gives 8 px of it back */
 }
-.clip-time{font-weight:600}
-.clip-seen{display:block;font-weight:400}
-.clip-len{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.rec-dot{width:8px;height:8px;border-radius:50%;background:var(--good)}
-.gap,.seen-from{font-size:var(--t-small);color:var(--warn);padding:8px var(--cx);border-top:1px solid var(--line)}
-.seen-from{border-top:0}
-.seen-from + .seen-row{border-top:1px solid var(--line)}
+@media (max-width:359px){.seen-filter button{padding:0 10px}}
 </style>
 <link rel="stylesheet" href="dashboards-chrome.css">
-<link rel="stylesheet" href="dashboards-bridge.css">
 </head>
-<body class="dn-narrow">
+<body class="dn-cameras">
 <nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
 <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-icons.js"></script>
 <script src="dashboards-nav.js"></script>
-<header class="topbar">
-    <div class="hdr-left"></div>
-    <div class="hdr-center">
-        <h1>Recordings</h1>
-        <span class="topbar-status" id="freshness" data-live></span>
+<nav data-dn-row></nav>
+<main class="d-page" id="content">
+<div class="d-wrap">
+  <div class="d-answer">
+    <div class="d-over d-s">Recordings <span class="d-phone h-live" data-live><span data-dn-live></span></span></div>
+    <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
+    <p id="ans-line">Asking the Synology.</p>
+    <p class="sr-only" id="said" role="status"></p>
+  </div>
+  <div class="r-pick" id="pick" hidden>
+    <div class="d-switcher" id="cams" role="group" aria-label="Camera"></div>
+    <div class="r-when">
+      <div class="daynav">
+        <button type="button" class="d-btn step" id="prev" aria-label="The day before"><span data-icon="back"></span></button>
+        <button type="button" class="d-btn step" id="next" aria-label="The day after"><span data-icon="back"></span></button>
+        <span class="day" id="day" aria-live="polite">&#8212;</span>
+        <button type="button" class="d-btn" id="today" hidden>Today</button>
+      </div>
+      <form class="goto" id="goto">
+        <label for="goto-time">Go to a time</label>
+        <input type="time" id="goto-time" required>
+        <button type="submit" class="d-btn">Play from there</button>
+        <span class="goto-msg d-s" id="goto-msg" aria-live="polite"></span>
+      </form>
     </div>
-    <div class="hdr-right"></div>
-</header>
-
-<main class="main">
-  <div id="setup"><div class="loading"><div class="spinner"></div><p>Connecting&#8230;</p></div></div>
-  <section class="card" id="pick" hidden>
-    <h2>Camera</h2>
-    <div class="cams" id="cams" role="group" aria-label="Camera"></div>
-    <div class="daynav">
-      <button type="button" class="nav-btn step" id="prev" aria-label="The day before"><span data-icon="back"></span></button>
-      <button type="button" class="nav-btn step" id="next" aria-label="The day after"><span data-icon="back"></span></button>
-      <span class="day" id="day" aria-live="polite">&#8212;</span>
-      <button type="button" class="nav-btn" id="today" hidden>Today</button>
+  </div>
+  <div class="d-grid r-lists" id="lists" hidden>
+    <div class="d-stack d-col8 r-left">
+      <section class="player" id="player" aria-label="The recording playing">
+        <div class="d-card">
+          <video id="video" controls playsinline muted preload="metadata"></video>
+          <div class="d-pad">
+            <div class="cap"><b id="cap"></b><span id="at"></span></div>
+            <div class="perr" id="perr" role="alert"></div>
+          </div>
+        </div>
+      </section>
+      <section id="list-card" hidden>
+        <header><h2>Recorded</h2><span class="d-s" id="count"></span></header>
+        <div class="d-card d-list" id="clips"></div>
+      </section>
     </div>
-    <form class="goto" id="goto">
-      <label for="goto-time">Go to a time</label>
-      <input type="time" id="goto-time" required>
-      <button type="submit" class="nav-btn">Play from there</button>
-      <span class="goto-msg" id="goto-msg" aria-live="polite"></span>
-    </form>
-  </section>
-  <section class="card player" id="player">
-    <video id="video" controls playsinline muted preload="metadata"></video>
-    <div class="cap"><b id="cap"></b><span id="at"></span></div>
-    <div class="perr" id="perr" role="alert"></div>
-  </section>
-  <section class="card" id="seen-card" hidden>
-    <h2><span id="seen-title">Seen by the camera</span><span class="pill" id="seen-count"></span></h2>
-    <div class="seen-filter" id="seen-filter" role="group" aria-label="Show"></div>
-    <div class="seen" id="seen"></div>
-    <p class="note"><span id="seen-who">The camera's</span> own person and vehicle detection. Tap one to play the recording from a few seconds before it; the same thing seen again within two minutes is kept as one line. Only what was seen while the camera's detection was being listened to is here.</p>
-  </section>
-  <section class="card" id="list-card" hidden>
-    <h2><span>Recorded</span><span class="pill" id="count"></span></h2>
-    <div class="clips" id="clips"></div>
-    <p class="note">Each recording is a block of up to an hour. Tap one to play it; the bar under the picture moves through it. How long recordings are kept is set on the Synology, camera by camera.</p>
-  </section>
+    <div class="d-stack d-col4 r-right">
+      <section id="seen-card" hidden>
+        <header class="r-seen"><h2>Seen <span class="d-s" id="seen-count"></span></h2>
+          <div class="d-choice seen-filter" id="seen-filter" role="group" aria-label="Show"></div></header>
+        <div class="d-card d-list" id="seen"></div>
+      </section>
+    </div>
+  </div>
+  <details class="d-card d-fold" id="notes" hidden>
+    <summary class="d-pad">What these lists are <svg class="dsh-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></summary>
+    <div class="d-pad d-fold-in">
+      <p>Seen is the camera&#8217;s own person and vehicle detection. Tap one to play the recording from a few seconds before it. The same thing seen again within two minutes is kept as one line. What a camera saw while Indigo was not running is not here.</p>
+      <p>Recorded is what the Synology keeps, in blocks of up to an hour. Tap one to play it, and move through it with the bar under the picture. How long recordings are kept is set on the Synology, camera by camera.</p>
+    </div>
+  </details>
+</div>
 </main>
 
 <script src="dashboards-auth.js"></script>
@@ -185,8 +179,8 @@ setInterval(function () {
 </script>
 <script>
 "use strict";
-if (!window.INDIGO_CONFIG || !window.INDIGO_CONFIG.apiKey) { location.href = "index.html"; }
-
+const GUEST = !!(window.INDIGO_CONFIG || {}).guestToken && !(window.INDIGO_CONFIG || {}).apiKey;
+const KEY = !!(window.INDIGO_CONFIG || {}).apiKey;      // without one nothing is asked, and the page says why
 const RV = window.RecordingsView;
 const CAMCFG = window.CAMERA_CONFIG || {};
 const REFRESH_MS = RV.REFRESH_MS;    // today's list grows by one recording an hour
@@ -197,10 +191,8 @@ function staleMs() { return 3.5 * cadenceMs(); }
 const RETRY_MS = 30000;              // a failed first question is asked again
 const $ = id => document.getElementById(id);
 
-const params = new URLSearchParams(location.search);
 let cameras = [];                    // [{host, name}]
-let host = params.get("camera") || "";
-let dayYmd = params.get("date") || "";
+let host = "", dayYmd = "";          // from the address (readAddress)
 let day = null;                      // the plugin's answer for host + dayYmd
 let playing = null;                  // the clip in the player
 let pendingSeek = null;              // seconds into the clip, once it can seek
@@ -218,8 +210,10 @@ let skewMs = 0;                      // the plugin's clock less this device's
 let lastGood = 0;                    // when the last good answer came (this device's clock)
 let lastAsked = 0;                   // when the list was last asked for (this device's clock)
 let retryTimer = null;
-const live = window.DashUI && DashUI.liveness
-    ? DashUI.liveness({ bars: ["freshness"], staleAfterMs: staleMs }) : null;
+let state = "asking";                // what the sentence is about (RecordingsView.answer)
+let failed = null;                   // { why, first, silent, refused, reflector } while nothing could be read
+let readAt = 0;                      // the plugin's own time of the last good answer
+const live = window.DashUI && DashUI.liveness ? DashUI.liveness({ staleAfterMs: staleMs }) : null;
 /* The house's clock: the plugin sends its own "now" with every answer, so a
    phone whose clock is wrong does not move where "now" is. */
 function nowMs() { return Date.now() + skewMs; }
@@ -228,6 +222,8 @@ function stale() { return !!lastGood && Date.now() - lastGood > staleMs(); }
 function noteAnswer(r) {
     if (r && typeof r.now === "number" && isFinite(r.now)) skewMs = r.now * 1000 - Date.now();
     lastGood = Date.now();
+    readAt = nowSec();
+    failed = null;
     if (live) live.mark();
 }
 function every() { return host === ALL; }
@@ -256,30 +252,70 @@ function put(id, html) {
 /* The frame's own "Live" and "Cameras" lead to the camera shown here. */
 function tieLive() {
     const to = "cameras.html" + (host && !every() ? "?camera=" + encodeURIComponent(host) : "");
-    document.querySelectorAll('#dash-nav a[href^="cameras.html"], .dn-row a[href^="cameras.html"]')
-        .forEach(a => a.setAttribute("href", to));
+    document.querySelectorAll("#dash-nav a, .dn-row a").forEach(a => {
+        if (/^cameras\.html/.test(a.getAttribute("href"))) a.setAttribute("href", to);
+    });
 }
 document.addEventListener("DOMContentLoaded", tieLive);      // the row under the title is built then
 
 function today() { return RV.houseAt(nowMs()).ymd; }
-function keepAddress() {
+/* The address holds the camera and the day. A sighting pressed among every
+   camera's is a step (push), so that Back brings them all again; any other
+   move only puts the address right. */
+function readAddress() {
+    const q = new URLSearchParams(location.search);
+    host = q.get("camera") || "";
+    dayYmd = q.get("date") || "";
+    return q;
+}
+function keepAddress(push) {
     const q = new URLSearchParams();
     if (host) q.set("camera", host);
     if (dayYmd && dayYmd !== today()) q.set("date", dayYmd);
-    history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : ""));
+    const to = location.pathname + (q.toString() ? "?" + q : "");
+    if (push) history.pushState(null, "", to); else history.replaceState(null, "", to);
     tieLive();
 }
-function setupCard(title, text) {
-    $("setup").innerHTML = `<section class="card"><h2>${RV.esc(title)}</h2><div class="empty">${text}</div></section>`;
+
+/* The sentence. Everything the page has to say of itself is said there; the
+   lists hold only rows. aloud: read out as well, once the reader's own step
+   has been answered, but not when a list is looked at again. */
+function sayAnswer(aloud) {
+    const a = RV.answer(Object.assign({
+        guest: GUEST, key: KEY, state, every: every(), name: camName(host), dayYmd, todayYmd: today(), day, nowSec: nowSec(),
+        names: Object.fromEntries(cameras.map(c => [c.host, c.name])), swapped: swappedFrom, everyWorks: every(),
+        stale: stale(), readAt, blocked: !!RV.blockedHere(window.DashUI && DashUI.linkClass ? DashUI.linkClass() : "home"),
+    }, failed));
+    $("ans-title").className = a.tone ? "d-" + a.tone : "";
+    put("ans-title", a.title ? RV.esc(a.title) : '<span class="d-skel h-skel-title"></span>');
+    put("ans-line", (a.link ? `<a class="d-link" href="${a.link.href}">${RV.esc(a.link.text)}</a>. ` : "") + RV.esc(a.line) +
+        (a.again ? ' <button type="button" class="d-link" id="look-again">Look again</button>' : ""));
+    $("ans-line").hidden = !a.link && !a.line && !a.again;
+    $("count").textContent = day && !every() ? RV.clipCount(day, a) : "";
+    if (aloud) $("said").textContent = (a.title ? a.title + " " : "") + (a.link ? a.link.text + ". " : "") + a.line;
+}
+function fail(e, first) {
+    const status = e && e.status;
+    state = "failed";
+    failed = { why: RV.failure(e), first: !!first, silent: !status && !!(e && e.body && e.body.error), refused: status === 401 || status === 403, reflector: DashUI.isReflectorRefusal(e) };
+    $("lists").hidden = true;
+    sayAnswer(true);
 }
 
 function drawCameras() {
     put("cams", (allWorks
-        ? `<button type="button" class="cam-chip" data-host="${ALL}" aria-pressed="${every()}">All cameras</button>` : "") +
+        ? `<button type="button" data-host="${ALL}" aria-pressed="${every()}">All cameras</button>` : "") +
         cameras.map(c =>
-        `<button type="button" class="cam-chip" data-host="${RV.esc(c.host)}" aria-pressed="${c.host === host}">${RV.esc(c.name)}</button>`
+        `<button type="button" data-host="${RV.esc(c.host)}" aria-pressed="${c.host === host}">${RV.esc(c.name)}</button>`
     ).join(""));
+    // On a phone the row scrolls: the camera chosen stands in the middle of it.
+    const row = $("cams"), at = row.querySelector("[aria-pressed=true]");
+    if (!at || shownHost === host || !(row.scrollWidth > row.clientWidth)) return;
+    shownHost = host;
+    const a = at.getBoundingClientRect(), b = row.getBoundingClientRect();
+    row.scrollLeft += a.left + a.width / 2 - b.left - b.width / 2;
 }
+let shownHost = null;
 let oldestByHost = {};               // the oldest recording kept, from each day's answer
 function oldestYmd() {
     const o = oldestByHost[host];
@@ -295,27 +331,27 @@ function drawDay() {
     $("prev").disabled = every()
         ? !!(day && day.all && day.detectionsFrom && day.detectionsFrom >= day.dayStart)
         : !!old && dayYmd <= old;
-    $("seen-title").textContent = every() ? "Seen by every camera" : "Seen by the camera";
-    $("seen-who").textContent = every() ? "Each camera's" : "The camera's";
+    if (every()) $("lists").setAttribute("data-every", ""); else $("lists").removeAttribute("data-every");
 }
 function drawSeen() {
-    // A read that failed is said (review 16-12-2026); only "nothing records
-    // sightings here" leaves the card out.
-    if (!day || (!day.detections && day.detectionsWhy !== "unreadable")) { $("seen-card").hidden = true; return; }
-    if (seenKind !== "all" && !RV.kindsSeen(day.detections).includes(seenKind)) seenKind = "all";
-    $("seen-card").hidden = false;
+    // A read that failed is said (review 16-12-2026). The card is left out where
+    // nothing records sightings, and where the sentence above has said it all.
+    if (day && seenKind !== "all" && !RV.kindsSeen(day.detections).includes(seenKind)) seenKind = "all";
+    const list = day ? RV.seenHtml(day, seenKind, nowSec(), Object.fromEntries(cameras.map(c => [c.host, c.name]))) : "";
+    $("seen-card").hidden = !list;
+    if (!list) return;
     put("seen-filter", RV.filterHtml(day, seenKind));
-    put("seen", RV.seenHtml(day, seenKind, nowSec(), Object.fromEntries(cameras.map(c => [c.host, c.name]))));
-    $("seen-count").textContent = day.detections ? RV.seenCount(day, seenKind) : "";
+    put("seen", list);
+    // the sentence has the whole day's count; one kind's stands here
+    $("seen-count").textContent = day.detections && seenKind !== "all" ? RV.seenCount(day, seenKind) : "";
 }
 function drawList() {
+    $("lists").hidden = !day;
     drawSeen();
     $("goto").hidden = every();          // a time needs one camera
     if (!day || every()) { $("list-card").hidden = true; return; }
     $("list-card").hidden = false;
     put("clips", RV.listHtml(day, playing && playing.id, nowSec(), stale()));
-    const n = (day.clips || []).length;
-    $("count").textContent = n === 1 ? "1 recording" : n + " recordings";
 }
 
 /* The plugin answers "pending" while it asks the Synology (off its shared
@@ -328,16 +364,19 @@ async function loadDay(opts) {
     opts = opts || {};
     const mine = ++asking;
     lastAsked = Date.now();
-    if (!opts.quiet) followToday = dayYmd === today();
-    if (!opts.quiet) { day = null; seenKind = "all"; $("seen-card").hidden = true; }
-    if (!opts.quiet && every()) { $("list-card").hidden = true; $("goto").hidden = true; }
-    if (!opts.quiet && !every()) { put("clips", '<div class="empty">Reading the Synology&#8230;</div>'); $("count").textContent = ""; $("list-card").hidden = false; }
-    drawCameras(); drawDay(); keepAddress();
+    if (!opts.quiet) {
+        followToday = dayYmd === today();
+        day = null; seenKind = "all"; failed = null; state = "asking";
+        $("lists").hidden = true;
+        $("goto").hidden = every();      // a time needs one camera
+    }
+    keepAddress(opts.push); drawCameras(); drawDay();
+    if (!opts.quiet) sayAnswer();
     try {
         const r = await ask(every() ? { all: true, date: dayYmd } : { host, date: dayYmd }, () => {
             if (opts.quiet || mine !== asking) return;
-            if (every()) { $("seen-card").hidden = false; put("seen", '<div class="empty">Waiting for the history&#8230; It can take up to 45 seconds.</div>'); }
-            else put("clips", '<div class="empty">Waiting for the Synology to answer&#8230; It can take up to 45 seconds.</div>');
+            state = "waiting";
+            sayAnswer(true);
         });
         if (mine !== asking) return;
         if (!r.ok) throw { body: r };
@@ -346,35 +385,33 @@ async function loadDay(opts) {
             // Nothing records the cameras' sightings here: go to a camera.
             allWorks = false;
             host = cameras[0].host;
-            if (swappedFrom) {
-                // The note said every camera's day: say which camera it is.
-                $("setup").innerHTML = `<section class="card"><div class="empty">${RV.esc(swappedFrom)} has no recordings on the Synology, so here is ${RV.esc(cameras[0].name)}.</div></section>`;
-            }
             return loadDay(opts);
         }
         if (every() && !r.detections) {
             // The history could not be read this time: stay, say so, and let
             // the next refresh try again, a minute on, whatever the day.
             lastAsked = 0;
-            if (opts.quiet && day) return;
-            day = r;
+            if (opts.quiet && day) { sayAnswer(); return; }
+            day = r; state = "day";
             drawDay();
-            $("seen-card").hidden = false;
-            put("seen-filter", "");
-            put("seen", '<div class="empty">The sightings could not be read just now. They will be tried again in a minute.</div>');
-            $("seen-count").textContent = "";
+            sayAnswer(true);
             return;
         }
-        day = r;
+        day = r; state = "day";
         if (r.oldest) oldestByHost[host] = r.oldest;
         drawDay();
         drawList();
+        sayAnswer(!opts.quiet);
+        if (opts.row) {                  // back among every camera's: at the row that was pressed
+            const was = [...$("seen").querySelectorAll("button")].find(b => nameOf(b) === opts.row);
+            if (was) { was.scrollIntoView({ block: "center" }); was.focus({ preventScroll: true }); }
+        }
         if (opts.at != null) playAt(opts.at);
         if (opts.seenAt != null) {
             const hit = RV.detectionStart(day.clips, opts.seenAt, nowSec());
             if (hit) play(hit.clip, hit.offset);
             else {
-                $("goto-msg").textContent = RV.nothingWords(day, camName(host), true);
+                $("goto-msg").textContent = RV.nothingWords(day, camName(host), opts.seenAt);
                 $("goto").scrollIntoView({ block: "nearest" });      // the row pressed was far below it
             }
         }
@@ -385,18 +422,9 @@ async function loadDay(opts) {
         // says "now" (review 16-12-2026). A failed read is asked again at
         // the next minute's tick, a past day too (3.106.1).
         lastAsked = 0;
-        if (opts.quiet && day) { drawList(); return; }
+        if (opts.quiet && day) { drawList(); sayAnswer(); return; }
         console.error("[Recordings] list failed:", e);
-        if (every()) {
-            $("seen-card").hidden = false;
-            put("seen-filter", "");
-            put("seen", `<div class="empty">${RV.esc(RV.failure(e))} It will be asked again in a minute.</div>`);
-            $("seen-count").textContent = "";
-            return;
-        }
-        $("list-card").hidden = false;
-        put("clips", `<div class="empty">${RV.esc(RV.failure(e))} It will be asked again in a minute.</div>`);
-        $("count").textContent = "";
+        fail(e);
     }
 }
 
@@ -424,12 +452,12 @@ function play(clip, offset, again) {
     drawList();
     // no glide for a reader who has asked for less motion (F-208)
     const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!again) $("player").scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+    if (!again) $("player").scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "nearest" });
 }
 function playAt(sec) {
     const hit = day && RV.clipAt(day.clips, sec, nowSec());
     if (!hit) {
-        $("goto-msg").textContent = RV.nothingWords(day, "", true);
+        $("goto-msg").textContent = RV.nothingWords(day, "", sec);
         return false;
     }
     $("goto-msg").textContent = "";
@@ -466,11 +494,10 @@ $("video").addEventListener("error", async () => {
 });
 
 $("cams").addEventListener("click", e => {
-    const b = e.target.closest(".cam-chip");
+    const b = e.target.closest("[data-host]");
     if (!b || b.dataset.host === host) return;
     host = b.dataset.host;
-    $("setup").innerHTML = "";           // a "no recordings for that camera" note no longer applies
-    swappedFrom = "";
+    swappedFrom = "";                    // a "no recordings from that camera" note no longer applies
     const old = oldestYmd();
     if (old && dayYmd < old) dayYmd = old;
     stopPlayer();
@@ -489,12 +516,26 @@ $("seen").addEventListener("click", e => {
         // To that camera's day, playing from just before the sighting.
         if (!cameras.some(c => c.host === b.dataset.host)) return;
         host = b.dataset.host;
+        swappedFrom = "";
+        pressed = nameOf(b);
         stopPlayer();
-        loadDay({ seenAt: Number(b.dataset.at) });
+        loadDay({ seenAt: Number(b.dataset.at), push: true });
         return;
     }
     const hit = RV.detectionStart(day.clips, Number(b.dataset.at), nowSec());
     if (hit) play(hit.clip, hit.offset);
+});
+/* Back to every camera's day from a sighting pressed there, or forward again. */
+let pressed = null;
+window.addEventListener("popstate", () => {
+    if (!started) return;
+    stopPlayer();
+    const named = settle(readAddress());
+    loadDay(Object.assign(named, { row: every() ? pressed : null }));
+});
+$("ans-line").addEventListener("click", e => {
+    if (!e.target.closest("#look-again")) return;
+    start({ refresh: true }).then(() => { if (started) $("cams").querySelector("button").focus(); });     // the button has gone
 });
 $("seen-filter").addEventListener("click", e => {
     const b = e.target.closest("[data-kind]");
@@ -522,8 +563,8 @@ function stopPlayer() {
 /* A first question that fails is asked again on a timer (review
    16-12-2026): a page opened from an alert link during a blip used to stay
    on "Not reading" for good. */
-function failedStart(text) {
-    setupCard("The recordings could not be read", RV.esc(text) + " Trying again in half a minute.");
+function failedStart(e) {
+    fail(e, true);
     clearTimeout(retryTimer);
     retryTimer = setTimeout(() => start(), RETRY_MS);
 }
@@ -533,33 +574,26 @@ async function start(opts) {
     let r;
     try {
         r = await ask(opts.refresh ? { refresh: true } : {}, () => {
-            $("setup").innerHTML = '<div class="loading"><div class="spinner"></div><p>Waiting for the Synology to answer&#8230;<br>It can take up to 45 seconds.</p></div>';
+            state = "waiting"; failed = null;
+            sayAnswer(true);
         });
     } catch (e) {
-        failedStart(RV.failure(e));
+        failedStart(e);
         return;
     }
-    if (!r.enabled) {
-        setupCard("Recordings are not set up",
-            "To play back recordings, give the plugin a Synology Surveillance Station user that may view and play back: " +
-            "SYNOLOGY_SS_URL, SYNOLOGY_SS_USER and SYNOLOGY_SS_PASSWORD in IndigoSecrets.py, or the Synology fields in " +
-            "Plugins &gt; Dashboards &gt; Configure. Then restart the plugin.");
-        return;
-    }
-    if (!r.ok) { failedStart(r.error || "The Synology did not answer."); return; }
+    if (!r.enabled) { state = "off"; failed = null; sayAnswer(true); return; }
+    if (!r.ok) { failedStart({ body: { error: r.error || "The Synology did not answer." } }); return; }
     noteAnswer(r);
     cameras = r.cameras || [];
-    if (!cameras.length) {
-        setupCard("No recordings", "The Synology has no recordings for any of the dashboards' cameras, or its user may not see them. " +
-            "Check the user's privilege profile in Surveillance Station, then look again. " +
-            '<button type="button" class="nav-btn" id="look-again">Look again</button>');
-        $("look-again").addEventListener("click", () => start({ refresh: true }));
-        return;
-    }
-    $("setup").innerHTML = "";
+    if (!cameras.length) { state = "none"; sayAnswer(true); return; }
     $("pick").hidden = false;
+    $("notes").hidden = false;
     started = true;
-
+    await loadDay(settle(named));
+}
+/* The camera, the day and the moment an address names, made good: what to play
+   once the day is read, as loadDay takes it. */
+function settle(params) {
     // A camera the Synology does not record (the doorbell): its moment means
     // nothing on another camera, so show every camera's day instead, or the
     // first camera's with no moment where sightings are not kept.
@@ -570,7 +604,6 @@ async function start(opts) {
         swapped = true;
         swappedFrom = named;
         $("goto-msg").textContent = "";
-        $("setup").innerHTML = `<section class="card"><div class="empty">${RV.esc(named)} has no recordings on the Synology, so here is ${allWorks ? "what every camera saw that day" : RV.esc(cameras[0].name)}.</div></section>`;
         host = allWorks ? ALL : cameras[0].host;
     }
     if (!every() && !cameras.some(c => c.host === host)) host = cameras[0].host;
@@ -585,7 +618,7 @@ async function start(opts) {
         const exact = RV.momentOnDay(params.get("at"), dayYmd);
         seen = !isNaN(exact) ? exact : (params.get("seen") ? RV.timeOnDay(dayYmd, params.get("seen")) : NaN);
     }
-    await loadDay({ at: isNaN(at) ? null : at, seenAt: isNaN(seen) ? null : seen });
+    return { at: isNaN(at) ? null : at, seenAt: isNaN(seen) ? null : seen };
 }
 
 /* Look again each minute while the page is on screen: today's list grows,
@@ -600,11 +633,13 @@ setInterval(() => {
     const t = today();
     if (followToday && dayYmd !== t) { dayYmd = t; loadDay(); return; }
     drawDay();
+    sayAnswer();
     if (!RV.dueAgain(lastAsked, Date.now(), cadenceMs())) return;
     loadDay({ quiet: !!day });
 }, REFRESH_MS);
 
-start();
+const named = readAddress();         // read once: a later try may not have the moment to play
+if (KEY) start(); else sayAnswer();
 </script>
 <script src="a11y.js"></script>
 <script src="standalone-nav.js"></script>

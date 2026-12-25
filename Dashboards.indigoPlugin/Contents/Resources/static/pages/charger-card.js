@@ -152,7 +152,7 @@
     function guard(c) {
         const mode = c.v.mode, sells = "It is selling to the grid";
         switch (c.guard) {
-            case "watching":  return "It is not selling to the grid, so nothing is held back.";
+            case "watching":  return "It is not selling to the grid, so the car need not wait for it.";
             case "arming":    return "It has begun to sell to the grid. The car is about to be held back.";
             case "paused":    return sells + ", so the car is held back until the sale ends.";
             case "exporting": return !c.plugged ? sells + ". There is no car to hold back."

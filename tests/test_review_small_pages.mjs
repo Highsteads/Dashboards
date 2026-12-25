@@ -61,7 +61,7 @@ console.log("\nEvery room");
 
 console.log("\nthe hub's forecast");
 {
-    const hub = read("index.html") + "\n" + read("home-view.js");
+    const hub = read("index.html") + "\n" + read("weather-view.js");
     const ctx = vm.createContext({});
     vm.runInContext("const WEATHER_MAX_AGE_S = 3 * 3600;\n" + extractFn(hub, "freshWeather") + "\nglobalThis.f = freshWeather;", ctx);
     const now = 1795650000000;

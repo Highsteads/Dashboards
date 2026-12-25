@@ -22,8 +22,7 @@ const PAGES = path.join(path.dirname(fileURLToPath(import.meta.url)), "..",
 const read = f => fs.readFileSync(path.join(PAGES, f), "utf8");
 const src = read("recordings.html");
 const css = src.slice(src.indexOf("<style>"), src.indexOf("</style>")).replace(/\/\*[\s\S]*?\*\//g, "");
-const head = src.slice(src.indexOf('<header class="topbar">'), src.indexOf("</header>"));
-const body = src.slice(src.indexOf('<main class="main">'), src.indexOf("</main>"));
+const body = src.slice(src.indexOf('<main class="d-page"'), src.indexOf("</main>"));
 function fn(name) {
     const start = src.search(new RegExp("(async\\s+)?function\\s+" + name + "\\s*\\("));
     if (start < 0) throw new Error("not found: " + name);
@@ -43,12 +42,12 @@ vm.runInContext(read("recordings-view.js"), ui);
 const RV = ui.window.RecordingsView;
 
 console.log("\nthe frame gives the way back");
-check("no link of the page's own in the head", !/<a /.test(head));
+check("no link of the page's own, no top bar and no bridge", !/<a |topbar/.test(body) && !/dashboards-bridge/.test(src));
 {
-    const links = [{ href: "cameras.html" }, { href: "cameras.html?camera=192.0.2.8" }];
-    links.forEach(l => { l.setAttribute = (k, v) => { l[k] = v; }; });
+    const links = [{ href: "cameras.html" }, { href: "cameras.html?camera=192.0.2.8" }], home = { href: "index.html", getAttribute: () => "index.html" };
+    links.forEach(l => { l.setAttribute = (k, v) => { l[k] = v; }; l.getAttribute = k => l[k]; });
     const c = { host: "192.0.2.9", every: () => c.host === "all", encodeURIComponent,
-                document: { querySelectorAll: () => links, addEventListener() {} } };
+                document: { querySelectorAll: () => [home, ...links], addEventListener() {} } };
     vm.createContext(c);
     vm.runInContext(fn("tieLive"), c);
     c.tieLive();
@@ -111,7 +110,7 @@ check("nothing scrolls inside the page", !/overflow-y|overflow:\s*auto|scrollTop
 
 console.log("\nwhich day");
 {
-    const el = {}, $ = id => el[id] || (el[id] = { focus() { focused = id; } });
+    const el = {}, $ = id => el[id] || (el[id] = { focus() { focused = id; }, setAttribute() { this.every = true; }, removeAttribute() { this.every = false; } });
     let focused = null;
     const c = { $, today: () => "2026-12-14", oldestYmd: () => null, dayYmd: "2026-12-12", day: null, every: () => false,
                 RV, document: { get activeElement() { return el.today; } } };
@@ -119,19 +118,18 @@ console.log("\nwhich day");
     vm.runInContext(fn("drawDay"), c);
     c.drawDay();
     checkEq("a day further back has a way to today", [el.day.textContent, el.today.hidden, el.next.disabled], ["Saturday 12 December", false, false]);
-    check("the card names one camera", el["seen-title"].textContent === "Seen by the camera" && focused === null);
+    check("one camera has its lists side by side", el.lists.every === false && focused === null);
     c.dayYmd = "2026-12-14"; c.drawDay();
     checkEq("today needs none", [el.day.textContent, el.today.hidden, el.next.disabled], ["Today", true, true]);
     checkEq("and the keyboard is not left on a button that has gone", focused, "prev");
 }
 
 console.log("\nwaiting, and no answer");
-checkEq("every wait says how long it can be", (src.match(/It can take up to 45 seconds\./g) || []).length, 3);
+checkEq("a wait says how long it can be", RV.answer({ key: true, state: "waiting" }).line, "Asking the Synology. It can take up to 45 seconds.");
 check("which is what the page waits", /pendingMs: 45000/.test(src));
 for (const status of [500, 503, 0])
     checkEq(`no code for a person (${status})`, RV.failure({ status }), "The Dashboards plugin did not answer.");
-check("a day that failed says when it is asked again", (src.match(/RV\.failure\(e\)\)\} It will be asked again in a minute\./g) || []).length === 2);
-check("a wait or a note that has gone leaves no gap", /#setup:empty[^{]*\{display:none\}/.test(css));
+checkEq("a day that failed says when it is asked again", RV.answer({ key: true, state: "failed", why: "It did not answer." }).line, "It did not answer. It will be asked again in a minute.");
 
 console.log("\nplaying");
 {
@@ -147,10 +145,10 @@ console.log("\nplaying");
         c.play({ src: "/r" }, 0);
         return how;
     };
-    checkEq("the page glides to the player", run(false), { behavior: "smooth", block: "start" });
-    checkEq("but not for a reader who asked for less motion (F-208)", run(true), { behavior: "auto", block: "start" });
+    checkEq("the page glides to the player", run(false), { behavior: "smooth", block: "nearest" });
+    checkEq("but not for a reader who asked for less motion (F-208)", run(true), { behavior: "auto", block: "nearest" });
 }
 check("the player's box does not jump when the picture arrives", /\.player video\{[^}]*aspect-ratio:auto 16\/9/.test(css));
-check("a phone does not zoom in for the time box, nor when it is held on its side (F-184)", /@media \(max-width:699px\),\(pointer:coarse\)\{\.goto input\{font-size:var\(--t-title\)\}\}/.test(css));
+check("a phone does not zoom in for the time box, nor when it is held on its side (F-184)", /@media \(max-width:699px\),\(pointer:coarse\)\{\.goto input\{min-height:44px;font-size:var\(--t-title\)\}\}/.test(css));
 
 done();

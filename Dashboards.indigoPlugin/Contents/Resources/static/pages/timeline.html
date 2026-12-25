@@ -1,291 +1,249 @@
 <!DOCTYPE html>
 <!--
   Filename:    timeline.html
-  Description: The house's recorded history on one page (v3.33.0). Four views:
-               Day    — replay a day: presence, lights, doors, heating, battery
-               Nights — presence-sensor tracks night by night (was presence.html)
-               Chart  — graph any recorded state (was history.html, "Graphs")
-               Diary  — locks, doors, leaks and restarts (was Activity's diary)
-               ?view=nights|chart|diary opens a view; ?view=chart&device=<id>
-               &state=<name> opens a chart. The old page names redirect here.
-  Author:      CliveS & Claude Opus 5.5
-  Date:        14-12-2026
-  Version:     2.1
+  Description: The History section's pages, all five but Trips, in one file:
+               Day     replay a day: presence, lights, doors, heating, battery
+                       (?date=2026-12-24&at=18:42, a day and a moment of it)
+               ?view=nights   the presence sensors night by night
+               ?view=chart    any recorded reading (&device=<id>&state=<name>)
+               ?view=diary    locks, doors, leaks and restarts (&date=)
+               Day is drawn here; its words, and the other three whole, are in
+               timeline-views.js. The old page names redirect here.
+  Author:      CliveS & Claude Opus 5.6
+  Date:        24-12-2026
+  Version:     3.0
 -->
 <html lang="en-GB">
 <head>
-<meta charset="UTF-8">
+    <meta charset="UTF-8">
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <meta name="indigo-page-name" content="History">
     <meta name="indigo-page-icon" content="clock.arrow.circlepath">
-    <meta name="indigo-page-description" content="The house's recorded history: replay a day, presence night by night, chart any state, and the house diary">
+    <meta name="indigo-page-description" content="The house's recorded history: replay a day, presence night by night, chart any reading, and the house diary">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
-<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
-<title>History · Dashboards</title>
-<link rel="stylesheet" href="dashboards-theme.css">
-<link rel="stylesheet" href="dashboards-blocks.css">
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{overflow-x:hidden;width:100%;max-width:100vw}
-body{background:var(--bg);color:var(--text);font-family:var(--font-ui);font-size:var(--t-body);min-height:100vh;-webkit-overflow-scrolling:touch}
-.main,.tl-view,.n-rooms{display:flex;flex-direction:column;gap:12px}
-.main [hidden],.n-rooms:empty{display:none}
-.muted,.empty,.hint,.note{color:var(--text-2);text-wrap:pretty}
-.hint,.note{font-size:var(--t-small);line-height:1.5;margin-top:12px}
-.loading{display:grid;place-content:center;min-height:290px;text-align:center;text-wrap:balance;color:var(--text-2)}
-.spinner{width:24px;height:24px;border:3px solid var(--trough);border-top-color:var(--accent);border-radius:50%;
-  animation:spin .8s linear infinite;margin:0 auto 12px}
-@keyframes spin{to{transform:rotate(360deg)}}
-
-/* the four views: beside the title, and under it on a phone */
-.d-choice button{background:none;border:0;color:inherit;font:inherit;white-space:nowrap;cursor:pointer}
-@media (max-width:699px){
-  #tl-head{grid-template-areas:"back back" "title title" "own own"}
-  #tl-head .hdr-right{justify-self:stretch;margin-top:12px}
-  #tl-head .topbar-status{min-height:18px}      /* so nothing moves when its words come */
-  .d-choice{display:flex;flex:1}
-  .d-choice button{flex:1;padding:0 4px}
-}
+    <title>History · Dashboards</title>
+    <link rel="stylesheet" href="dashboards-theme.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
+    <style>
+body{margin:0;text-wrap:pretty}
+.t-view{display:flex;flex-direction:column;gap:20px;--lab:max(128px,8rem)}
+.t-wait{visibility:hidden}      /* another day is on its way: the room of the last one is kept */
+.n-after{margin-top:12px}
+.t-view .d-when>li{grid-template-columns:minmax(4.75rem,max-content) minmax(0,1fr)}      /* "12:59pm" */
+.t-view .d-when>li>:first-child,#now-time{white-space:nowrap}
+.t-under{display:block}
+#ans-line.t-old,#ans-line .t-old{color:var(--warn)}
 
 /* which day, or which night */
-.daynav{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.daynav .step{width:44px;padding:0;justify-content:center;flex:none}
-.daynav .after .dsh-icon{transform:scaleX(-1)}
-.daynav .day{flex:1 1 112px;min-width:0;padding-left:4px;font-weight:600;line-height:1.3;text-wrap:balance}
-.daynav .day small{display:block;font-size:var(--t-small);font-weight:400;color:var(--text-2)}
-.daynav [hidden] + small{font-size:inherit;font-weight:inherit;color:inherit}
-.daynav button:disabled{color:var(--text-2);background:none;cursor:default}
+.t-when{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.t-step{width:44px;padding:0}
+.t-when input{min-width:9.5rem;color:var(--text);font:inherit;font-variant-numeric:tabular-nums}
+.t-day{min-width:12rem;text-align:center;font-weight:600}
 
-/* ── Day ── */
-.tl-view{--lab:116px}
-.now-time{font-size:var(--t-answer);font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
-.now-sub{font-size:var(--t-small);color:var(--text-2);margin-top:2px}
-#now-chips{margin-top:12px;font-variant-numeric:tabular-nums}
-.now-row{display:grid;grid-template-columns:18px 128px 56px minmax(0,1fr);gap:0 10px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)}
-.now-row .dsh-icon{width:18px;height:18px;position:relative;top:4px;color:var(--text-2)}     /* on its name's own line */
-.now-who{color:var(--text-2)}
-#now-chips .nc-dev{font:inherit;color:var(--text);background:none;border:0;padding:0;cursor:pointer;text-align:left;
-  text-decoration:underline;text-decoration-color:var(--edge);text-underline-offset:4px}
-#now-chips .nc-dev:hover{color:var(--accent-text)}
+/* a line of time: a name, and a bar beside it */
+.t-lane{display:grid;grid-template-columns:var(--lab) minmax(0,1fr);gap:4px 12px;align-items:center;margin-top:10px}
+.t-lane:first-child{margin-top:0}
+.t-lab{font-size:var(--t-small);line-height:1.3;min-width:0;overflow-wrap:anywhere}
+.t-track{position:relative;height:24px;background:var(--inset);border-radius:var(--r-xs);overflow:hidden;font-size:var(--t-small)}
+.t-track.thin,.mini{height:12px}
+.t-track .none{padding-left:10px;line-height:24px;color:var(--text-2)}
+.seg{position:absolute;top:0;bottom:0;border-radius:3px;min-width:2px}      /* a door open for ten seconds is there to be seen */
+.t-marks{position:relative;height:18px;font-size:var(--t-caption);color:var(--text-2);white-space:nowrap}
+.t-marks span{position:absolute;transform:translateX(-50%)}
+.t-foot{margin-top:4px}
+.t-marks .at-0{transform:none}
+.t-marks .at-1{transform:translateX(-100%)}
+
+/* Day: the moment */
+#now-time{font-size:var(--t-figure);line-height:1.214;font-variant-numeric:tabular-nums}
+#now-chips{padding:4px 20px}
+@media (min-width:1100px){#now-card{position:sticky;top:20px}}      /* beside the bars, however many are open */
+.t-mom{border-top:1px solid var(--line)}
+.t-mom:first-child{border-top:0}
+.t-mom>:is(summary,.t-row){display:grid;grid-template-columns:20px minmax(0,1fr) auto 16px;gap:0 12px;align-items:center;min-height:56px;padding:6px 0;color:var(--text)}
+.t-mom>summary{list-style:none;cursor:pointer}
+.t-mom>summary::-webkit-details-marker{display:none}
+.t-mom>summary>.dsh-icon:last-child{width:16px;height:16px;color:var(--text-2);transform:rotate(90deg)}
+.t-mom[open]>summary>.dsh-icon:last-child{transform:rotate(-90deg)}
+.t-mom .d-s,.t-mom .d-b{display:block}
+.t-mom .d-b{font-variant-numeric:tabular-nums}
+.t-mom[open]>summary .d-s{display:none}      /* the names stand under it, each a link */
+.t-names{list-style:none;margin:0;padding:0 0 8px 32px}
+.t-names a{display:flex;align-items:center;min-height:36px;color:var(--accent-text)}
+
+/* Day: the bars */
 .tl-wrap{position:relative;user-select:none;-webkit-user-select:none;touch-action:pan-y;cursor:pointer}
-.tl-lanes{display:grid;gap:12px}
-.lane,.tl-axis{display:grid;grid-template-columns:var(--lab) minmax(0,1fr);gap:12px;align-items:center}
-.lane-lab{font-size:var(--t-small);font-weight:600;line-height:1.3}
+button.t-lab{display:grid;grid-template-columns:minmax(0,1fr) 16px;align-items:center;min-height:44px;padding:0;border:0;background:none;color:var(--text);font-family:inherit;text-align:left;font-weight:600;cursor:pointer}
+button.t-lab .dsh-icon{width:16px;height:16px;color:var(--text-2);transform:rotate(90deg)}
+button.t-lab[aria-expanded=true] .dsh-icon{transform:rotate(-90deg)}
 .lane-n{display:block;font-size:var(--t-caption);font-weight:400;color:var(--text-2)}
-.lane-key{display:flex;align-items:center;gap:6px}
-.lane-key i{width:10px;height:10px;border-radius:3px;background:var(--e-solar)}
-.lane-key i.line{height:3px;background:var(--e-battery)}
-.lane-track{position:relative;height:28px;background:var(--inset);border-radius:var(--r-xs);overflow:hidden}
-.lane-track .empty{padding-left:10px;font-size:var(--t-small);line-height:28px}
-.energy-lane .lane-track{height:64px}
-#view-day .seg{position:absolute;top:3px;bottom:3px;border-radius:3px;opacity:.9}
+.lane-key{display:flex;align-items:center;gap:6px;font-weight:600;line-height:1.5}
+.lane-key i.line{width:10px;height:3px}
+.t-open{padding:0 0 10px}
+.t-dev{align-items:start;margin-top:0;padding:4px 0}
+.t-dev>a{color:var(--accent-text);min-height:28px;display:flex;align-items:center}
+.t-dev>.t-track{align-self:center}
+.t-dev>div:last-child{grid-column:2;margin-top:-4px;position:relative;z-index:2;justify-self:start;background:var(--card)}      /* the slider's line breaks round the words */
+.t-dev .d-fold>summary{min-height:28px}
+.energy-lane .t-track{height:64px}
 /* On since more than a week before the day shown: hatched, as a doubt. */
-#view-day .seg.old{opacity:.75;background-image:repeating-linear-gradient(135deg,transparent 0 5px,var(--scrim) 5px 8px)}
+.seg.old{opacity:.75;background-image:repeating-linear-gradient(135deg,transparent 0 5px,var(--scrim) 5px 8px)}
 #energy-svg{position:absolute;inset:0;width:100%;height:100%}
-.tl-axis{margin-top:6px}
-.axis-marks{position:relative;height:18px;font-size:var(--t-caption);color:var(--text-2);white-space:nowrap}
-.axis-marks span{position:absolute;transform:translateX(-50%)}
-.axis-marks span:first-child{transform:none}
-.axis-marks span:last-child{transform:translateX(-100%)}
 .scrubline{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--accent);z-index:1}
 .scrubline::before{content:"";position:absolute;top:-6px;left:-4px;width:10px;height:10px;border-radius:50%;background:inherit}
-.stale-db{color:var(--warn);margin-bottom:16px}
+.t-marks.day{container-type:inline-size}
+.t-marks.day span:first-child{transform:none}
+.t-marks.day span:last-child{transform:translateX(-100%)}
+@container (max-width:50em){.t-marks.day :is(:nth-child(2),:nth-last-child(2)){display:none}}      /* 3am and 9pm would touch midnight */
+@container (max-width:27.5em){.t-marks .x{display:none}}
+@container (max-width:13em){.t-marks.day span:not(:nth-child(5)){display:none}}      /* only noon: a phone, with words twice as large */
 
-/* ── Nights ── */
-.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:var(--t-small);color:var(--text-2)}
-.legend span{display:inline-flex;align-items:center;gap:6px}
-.sw{width:12px;height:12px;border-radius:3px}
-#view-nights .roomhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}
-#view-nights .win{font-size:var(--t-small);color:var(--text-2)}
-#view-nights .trow,#view-nights .srow{display:flex;align-items:center;gap:12px}
-#view-nights .trow{margin:8px 0}
-#view-nights .rlab{width:var(--lab);flex:none;font-size:var(--t-small);color:var(--text-2);line-height:1.3;overflow-wrap:anywhere}
-#view-nights .rlab.bold{color:var(--text);font-weight:600}
-#view-nights .trk,#view-nights .mini{position:relative;flex:1;height:18px;border-radius:var(--r-xs);background:var(--trough);overflow:hidden}
-#view-nights .trk.big{height:24px}
-#view-nights .seg{position:absolute;top:0;bottom:0;border-radius:3px}
-#view-nights .nowline{position:absolute;top:0;bottom:0;width:2px;background:var(--text);z-index:3}
-#view-nights .future{position:absolute;top:0;bottom:0;right:0;background:var(--card);opacity:.55;z-index:2}
-#view-nights .actstrip{position:relative;flex:1;height:20px}
-#view-nights .abar{position:absolute;bottom:0;background:var(--c-rest);border-radius:1px}
-#view-nights .axis{position:relative;height:18px;font-size:var(--t-caption);color:var(--text-2);margin-left:calc(var(--lab) + 12px);white-space:nowrap}
-#view-nights .axis span{position:absolute}
-#view-nights .mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 16px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-#view-nights :is(.l,.s){font-size:var(--t-small);color:var(--text-2)}
-#view-nights .v{font-size:var(--t-title);font-weight:600;font-variant-numeric:tabular-nums;text-wrap:balance}
-#view-nights .sens{font-size:var(--t-small);color:var(--text-2);margin-top:12px;line-height:1.6;font-variant-numeric:tabular-nums}
-#view-nights .sens b,.note b{color:var(--text)}
-.nb{white-space:nowrap}
-.note:is(.ok,.warn){padding-left:24px}
-.note .dsh-icon{width:16px;height:16px;vertical-align:-3px;margin:0 8px 0 -24px}
-.note.warn .dsh-icon{color:var(--warn)}
-.note.ok .dsh-icon{color:var(--good)}
-#view-nights .striplab{font-size:var(--t-small);margin:16px 0 4px}
-#view-nights .srow{font:inherit;width:100%;min-height:32px;background:none;border:0;border-top:1px solid var(--line);text-align:left;cursor:pointer}
-#view-nights .srow[aria-pressed="true"] .rlab{color:var(--accent-text);font-weight:600}
-#view-nights .mini{height:10px}
+/* Nights */
+.n-heads,.n-night{display:grid;grid-template-columns:var(--lab) repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px;align-items:center}
+.n-heads{padding-bottom:8px;hyphens:auto}
+.n-night{width:100%;min-height:36px;padding:0;border:0;border-top:1px solid var(--line);background:none;color:inherit;font-family:inherit;text-align:left;cursor:pointer}
+.n-night[aria-pressed=true] .t-lab{color:var(--accent-text);font-weight:600}
+.mini{position:relative;display:block;background:var(--trough);border-radius:var(--r-xs);overflow:hidden}
+.n-rooms .t-track{background:var(--trough)}
+.n-night .n-blank,.n-rooms .n-blank{background:none;outline:1px solid var(--line);outline-offset:-1px}      /* no sensor said: not the grey of nobody seen */
+.nowline{position:absolute;top:0;bottom:0;width:2px;background:var(--text);z-index:3}
+.future{position:absolute;top:0;bottom:0;right:0;background:var(--card);opacity:.55;z-index:2}
+.actstrip{position:relative;height:20px}
+.abar{position:absolute;bottom:0;background:var(--c-rest);border-radius:1px}
+.n-figs{overflow:hidden;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(8.5rem,50% - 12px)),1fr));gap:0 24px;margin-top:12px} /* two across while names fit */
+.n-rooms .d-kv>span:first-child{overflow-wrap:break-word}
+.n-figs .d-kv{flex-wrap:wrap;row-gap:0;margin-top:-1px} /* cuts off the top line */
+.n-figs .d-kv>span:last-child{flex:1 1 auto}
 
-/* ── Chart ── */
-#view-chart .pickers{display:grid;grid-template-columns:2fr 1fr;gap:12px}
-#view-chart label{display:block;font-size:var(--t-small);color:var(--text-2);margin-bottom:4px}
-#view-chart :is(input,select){width:100%;padding:0 10px;font:inherit;color:var(--text);background:var(--card);border:1px solid var(--edge);border-radius:var(--r-control)}
-#view-chart :is(input,select):disabled{color:var(--text-2);background:none}
-:where(#view-chart) :where(input){min-height:36px}
-#view-chart select{height:36px}      /* Safari takes no notice of min-height here */
-#view-chart .ranges{display:flex;width:fit-content;margin-top:12px}
-#view-chart .c-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-#view-chart .range-chip{padding:0 14px;cursor:pointer}
-#view-chart .range-chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
-#view-chart .range-chip:disabled{color:var(--text-2);background:none;cursor:default}
-#view-chart .c-extra{grid-template-columns:2fr 1fr auto;margin-top:12px;align-items:end}
-#view-chart .chart-wrap{position:relative;height:46vh;min-height:280px}
-#view-chart .stats{display:flex;gap:4px 20px;flex-wrap:wrap;color:var(--text-2);font-variant-numeric:tabular-nums}
-#view-chart .stats:not(:empty){margin-top:12px}
-#view-chart .stats b{color:var(--text)}
-#view-chart .stats .bad{color:var(--bad)}
+/* Chart */
+.pickers{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+.pickers label{display:block;font-size:var(--t-small);color:var(--text-2);margin-bottom:4px}
+.pickers :is(input,select){width:100%;height:36px;padding:0 10px;font:inherit;color:var(--text);background:var(--card);border:1px solid var(--edge);border-radius:var(--r-control)}
+.pickers select:disabled{color:var(--text-2);background:none}
+.c-extra{grid-template-columns:2fr 1fr auto;margin-top:12px;align-items:end}
+.ranges{margin-top:14px;width:fit-content;max-width:100%;flex-wrap:wrap}
+.ranges button{text-align:center}
+.c-none :is(.ranges,.c-tools){display:none}
+.c-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.c-line{display:none;align-items:center;justify-content:space-between;gap:12px}
+.c-line button{border:0;background:none;padding:0}
+.c-charts{display:flex;flex-direction:column;gap:var(--gap)}
+.c-charts:empty,.c-last:empty{display:none}
+.c-figs:not(:empty){margin-top:8px}
 
-/* ── Diary ── */
-#view-diary h2{margin-bottom:8px}
-#view-diary h2 small{display:block;font-size:var(--t-small);font-weight:400;color:var(--text-2)}
-#view-diary .row{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
-#view-diary .rt{flex:none;width:68px;color:var(--text-2);font-variant-numeric:tabular-nums}
-#view-diary .dsh-icon{flex:none;width:18px;height:18px;margin-top:2px;color:var(--text-2)}
-#view-diary .bd{flex:1;min-width:0;overflow-wrap:anywhere}
-#view-diary .s{font-size:var(--t-small);color:var(--text-2)}
+/* Diary */
+.t-said{display:flex;gap:10px;min-width:0;overflow-wrap:anywhere}
+.t-said .dsh-icon{width:18px;height:18px;margin-top:2px;color:var(--text-2)}
+.is-bad .t-said,.is-bad .dsh-icon{color:var(--warn)}
+.d-fold>.d-when{padding-bottom:4px}
+.d-when+.d-fold{border-top:1px solid var(--line)}
+.t-note>p{margin:0 0 8px}
 
-@media (max-width:899px){.axis-marks :is(:nth-child(2),:nth-last-child(2)){display:none}}      /* 3am and 9pm would touch midnight */
+/* The bars are the page: on paper, and where a reader has a high contrast of their own, they keep their colours. */
+.t-view :is(.t-track,.mini,.actstrip,.scrubline,.d-key){-webkit-print-color-adjust:exact;print-color-adjust:exact;forced-color-adjust:none}
+@media print{.scrubline{display:none}}      /* it stands by the screen's width */
+
 @media (max-width:699px),(pointer:coarse){
-  #now-chips .nc-dev{padding-block:13px;margin-block:-4px}      /* 44 px to touch, in a line of words */
-  #view-nights .srow{min-height:44px}
-  #view-chart select{height:44px}
-  #view-chart :is(input,select){font-size:var(--t-title)}      /* under 16 px an iPhone zooms the page in to type (F-184) */
+  .t-names a,.t-dev>a,.n-night,.t-dev .d-fold>summary{min-height:44px}
+  .pickers :is(input,select){height:44px;font-size:var(--t-title)}      /* under 16 px an iPhone zooms the page in to type (F-184) */
+  .t-when input{font-size:var(--t-title)}
 }
 @media (max-width:699px){
-  .tl-view{--lab:92px}
-  #view-nights{--lab:78px}
-  .now-row{grid-template-columns:18px minmax(0,1fr) auto}
-  .now-who{grid-column:2 / -1}
-  .axis-marks .x,#view-nights .axis .x{display:none}
-  #view-nights .mgrid{grid-template-columns:repeat(2,1fr)}
-  #view-chart :is(.pickers,.c-extra){grid-template-columns:1fr}
-  #view-chart .ranges{width:auto}
+  .t-view{--lab:max(88px,5.5rem)}
+  #now-chips{padding:4px 16px}
+  .t-day{flex:1;min-width:0}
+  .t-when input{flex:1 1 10rem}      /* the whole date, and Today under it where there is no room */
+  .t-dev>div:last-child{grid-column:1/-1}
+  .pickers,.c-extra{grid-template-columns:minmax(0,1fr)}
+  .ranges{display:flex;width:auto}
+  .ranges button{flex:auto;padding:0 4px}
+  .c-folded .c-line{display:flex}
+  .c-folded .c-fields{display:none}
 }
-@media (max-width:360px){
-  #view-chart .ranges{font-size:var(--t-small)}
-  #view-chart .ranges button{flex:auto}      /* "24 hours" is longer than "7 days" */
-  #view-nights .axis span:not(:first-child,:last-child){display:none}
-}
-</style>
-<link rel="stylesheet" href="dashboards-chrome.css">
-<link rel="stylesheet" href="dashboards-bridge.css">
+@media (max-width:359px){.ranges button{font-size:var(--t-small);white-space:nowrap}}
+    </style>
+    <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
 <body>
 <nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
 <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-icons.js"></script>
 <script src="dashboards-nav.js"></script>
-<header class="topbar" id="tl-head">
-    <div class="hdr-left"></div>
-    <div class="hdr-center">
-        <h1>History</h1>
-        <span class="topbar-status"><span id="status"></span></span>
-    </div>
-    <div class="hdr-right">
-        <div class="tl-tabs d-choice" role="group" aria-label="Views of the history">
-            <button type="button" class="tl-tab" data-view="day" aria-pressed="true">Day</button>
-            <button type="button" class="tl-tab" data-view="nights" aria-pressed="false">Nights</button>
-            <button type="button" class="tl-tab" data-view="chart" aria-pressed="false">Chart</button>
-            <button type="button" class="tl-tab" data-view="diary" aria-pressed="false">Diary</button>
+<nav data-dn-row></nav>
+    <main class="d-page" id="content">
+        <div class="d-wrap">
+            <div class="d-answer">
+                <div class="d-over d-s"><span class="d-phone h-live" data-live><span data-dn-live></span></span><span id="over">History</span></div>
+                <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
+                <p id="ans-line"></p>
+            </div>
+            <div class="t-view" id="view"></div>
         </div>
-    </div>
-</header>
+    </main>
 
-<main class="main">
-  <div class="tl-view" id="view-day">
-    <section class="card daynav" aria-label="Which day">
-      <button type="button" class="nav-btn step" id="prev" aria-label="The day before"><span data-icon="back"></span></button>
-      <button type="button" class="nav-btn step after" id="next" aria-label="The day after"><span data-icon="back"></span></button>
-      <span class="day" aria-live="polite"><span id="dlab">&#8212;</span><small id="dsub"></small></span>
-      <button type="button" class="nav-btn" id="today" hidden>Today</button>
-    </section>
-
-    <section class="card" id="now-card" aria-label="The moment shown" hidden>
-      <div class="now-time" id="now-time">&#8212;</div>
-      <div class="now-sub" id="now-sub"></div>
-      <div id="now-chips"></div>
-    </section>
-
-    <section class="card" id="tl-body" aria-label="The whole day">
-      <div class="loading"><div class="spinner"></div><p>Reading the day&#8230;</p></div>
-    </section>
-  </div>
-  <div class="tl-view" id="view-nights" hidden></div>
-  <div class="tl-view" id="view-chart" hidden></div>
-  <div class="tl-view" id="view-diary" hidden></div>
-</main>
-
-<script src="chart.umd.min.js"></script>
-<script src="dashboards-auth.js"></script>
+    <script src="dashboards-auth.js"></script>
     <script src="dashboards-ui.js"></script>
-<script src="dashboards-gate.js"></script>
-<script src="dashboard.js"></script>
-<script src="dashboards-action.js"></script>   <!-- the tile module needs it first -->
-<script src="dashboards-controls.js"></script> <!-- DashTile.isContact -->
-<script src="nightcheck-view.js"></script>     <!-- which devices are a door or window -->
-<script src="timeline-views.js"></script>
+    <script src="dashboards-gate.js"></script>
+    <script src="dashboard.js"></script>
+    <script src="dashboards-action.js"></script>   <!-- the tile module needs it first -->
+    <script src="dashboards-controls.js"></script> <!-- DashTile.isContact -->
+    <script src="nightcheck-view.js"></script>     <!-- which devices are a door or window -->
+    <script src="dashboards-charts.js"></script>
+    <script src="timeline-views.js"></script>
 <script>
 const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
-/* The quiet line's own words, and for the frame the reading on screen, which it
-   dates ("Live, 6:48pm") or, once an ask has failed, calls out of date.
-   read.builtAt is in seconds. A day that has ended is never out of date. */
-function setStatus(words, read, failed){
-  document.getElementById("status").textContent = words;
+const T = TimelineViews.day, W = TimelineViews.words;
+/* For the frame, the reading on screen, which it dates ("Live, 6:48pm") or,
+   once an ask has failed, calls out of date. read.builtAt is in seconds. A day
+   that has ended is never out of date. */
+function live(read, failed){
   if (!window.DashNav || !DashNav.live) return;
   const gate = window.DashGate;
   const away = failed && gate && typeof gate.reason === "function" && gate.reason() === "unreachable";
   const dated = read && read.builtAt > 0 && !(read.builtMin >= 1440);
   DashNav.live("history", dated ? { at: read.builtAt * 1000, stale: !!failed, why: away ? "unreachable" : "" } : null);
 }
+/* The page's sentence, a part at a time: { over, h1, line, wrong, old }. No h1
+   yet: its place is kept. Its full stop is put on here. wrong: the sentence is that something is not well.
+   old: the line is that what stands here is old. bad: what of it could not be read. */
+let _said = {};
+function answer(a){
+  if (a.h1 !== undefined) _said = { over: _said.over };
+  Object.assign(_said, a);
+  const h1 = document.getElementById("ans-title"), line = document.getElementById("ans-line");
+  document.getElementById("over").textContent = _said.over || "History";
+  DashUI.draw(h1, _said.h1 ? esc(_said.h1.replace(/[^.!?]$/, "$&.")) : '<span class="d-skel h-skel-title"></span>');
+  h1.className = _said.wrong ? "d-later" : "";
+  DashUI.draw(line, [esc(_said.line || ""), _said.bad ? `<span class="t-old">${esc(_said.bad)}</span>` : ""].filter(Boolean).join(" "));
+  line.className = _said.old ? "t-old" : "";
+  DashUI.steady(h1.parentNode, !_said.h1);
+}
 
 // ── Day ────────────────────────────────────────────────────────────────
 // The server builds a day on a worker (plugin 3.19.0), so the first ask for a
 // day answers 503 + pending; DashUI.message waits for it rather than reporting
 // an error the user cannot act on, and owns the gate, key and timeout (v3.28.0).
-// A bad date comes back as the server's own words.
-// quiet: a refresh of a day already on screen, which must stay there.
-function fetchDay(date, quiet) {
-  return DashUI.message("timelineDay", { date }, { pendingMs: 20000, onWait: () => {
-    if (quiet) return;
-    // Not yet built: the last day's moment must not stand under this one's name.
-    document.getElementById("now-card").hidden = true;
-    document.getElementById("tl-body").innerHTML =
-      '<div class="loading"><div class="spinner"></div><p>Reading the day… It can take up to 20 seconds.</p></div>';
-  } });
+async function fetchDay(date) {
+  const day = await W.ask("timelineDay", { date }, { pendingMs: 20000 });
+  if (!day || day.ok === false) throw Object.assign(new Error((day && day.error) || ""), { body: day || {} });
+  return day;
 }
 function esc(s){ return DashUI.esc(s); }
 function pad(n){ return String(n).padStart(2,"0"); }
-/* A minute of the day as a person says it: "6:48pm", "noon", "midnight". */
-function hm(min){
-  const m = Math.round(Math.max(0, Math.min(1440, min)));      // round first: 59.6 used to print "00:60"
-  const h = Math.floor(m/60) % 24, mm = m % 60;
-  if (!mm && h % 12 === 0) return h ? "noon" : "midnight";
-  return ((h % 12) || 12) + (mm ? ":" + pad(mm) : "") + (h < 12 ? "am" : "pm");
-}
+function hm(min){ return W.minute(min); }      // a minute of the day as a person says it
 function ymd(d){ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
 
 // The house's date and minute, not this device's (3.73.13): see DashUI.serverNow.
-function houseNow(){
-  if (window.DashUI && DashUI.serverNow) return DashUI.serverNow();
-  const d = new Date();
-  return { ymd: ymd(d), min: d.getHours()*60 + d.getMinutes() };
-}
-// A Date for the house's today, at noon so stepping a day never trips on a clock change.
-function houseToday(){ const p = houseNow().ymd.split("-").map(Number); return new Date(p[0], p[1]-1, p[2], 12); }
+function houseNow(){ return DashUI.serverNow(); }
+// A Date at noon, so stepping a day never trips on a clock change.
+function noonOf(day){ const p = day.split("-").map(Number); return new Date(p[0], p[1]-1, p[2], 12); }
+function houseToday(){ return noonOf(houseNow().ymd); }
 let selDate = houseToday();
 let DAY = null;          // last fetched payload
 // The server sends each lane a typed colour; the page draws it from the theme's
@@ -293,28 +251,8 @@ let DAY = null;          // last fetched payload
 const LANE_COLOURS = {presence:"var(--c-2)", lights:"var(--c-1)", doors:"var(--c-4)", heating:"var(--c-3)"};
 function laneColour(l){ return LANE_COLOURS[l.key] || l.colour; }
 let playMin = null;      // current playhead minute (null = end/now)
+let atAsked = null;      // the minute the address asked for, until its day is in
 
-function dayLabel(d){
-  const today = houseToday(); today.setHours(0,0,0,0);
-  const dd = new Date(d); dd.setHours(0,0,0,0);
-  const diff = Math.round((today - dd)/86400000);
-  const base = d.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
-  return base + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(d.getFullYear()) : "") + (diff===0?" · Today":diff===1?" · Yesterday":"");
-}
-
-/* Pure: what to say about a span that was already running at midnight.
-   {words, old}. old once the last recorded change is over a week before the
-   day shown. */
-const CARRY_OLD_DAYS = 7;
-function carriedSince(dev, span, dayStartS){
-  const since = Number(dev && dev.onSince);
-  if (!(since > 0) || !span || span[0] !== 0 || !(dayStartS > since)) return { words: "", old: false };
-  const then = (typeof DashUI !== "undefined" && DashUI.houseDate) ? DashUI.houseDate(since * 1000) : new Date(since * 1000);
-  const when = then.toLocaleDateString("en-GB", { day: "numeric", month: "short" })
-    + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(then.getFullYear()) : "");
-  const old = (dayStartS - since) / 86400 > CARRY_OLD_DAYS;
-  return { words: ` · on since ${when}` + (old ? ", nothing recorded since" : ""), old };
-}
 /* Pure: the sentence for a history file that has stopped being written. */
 function historyStaleWords(ageS){
   const a = Number(ageS);
@@ -323,77 +261,106 @@ function historyStaleWords(ageS){
   return `The history database was last written to ${days} day${days === 1 ? "" : "s"} ago, so nothing after that is shown. The SQL Logger may be recording somewhere else.`;
 }
 
-// Beside each lane: how many were used at some time that day, not now (F-166).
-const LANE_USED = {presence:"seen", lights:"used", doors:"opened", heating:"heated"};
-function laneCount(l){
-  return l.devices.length ? l.devices.length + " " + (LANE_USED[l.key] || "used") + (ymd(selDate) === houseNow().ymd ? " today" : "") : "";
-}
+/* A kind the house has none of is left out. An older plugin does not say how many it has. */
+function lanesShown(){ return (DAY.lanes || []).filter(l => l.devices.length || (l.has === undefined ? l.key === "heating" : l.has > 0)); }
+const NOBODY = {presence:"Nobody seen", lights:"None on", doors:"None open", heating:"None heating"};
+const openLanes = new Set(), openNames = new Set();      // what the reader has unfolded
 
 /* The day being asked for is named at once, not when its answer comes. */
+let paintDays = null;
 function nameDay(){
-  const today = houseNow().ymd, on = ymd(selDate);
-  const [date, word] = dayLabel(selDate).split(" \u00b7 ");      // "Today" over its date; any other day by its date alone
-  document.getElementById("dlab").textContent = word || date;
-  document.getElementById("dsub").textContent = word ? date : "";
-  document.getElementById("next").disabled = on >= today;
-  document.getElementById("today").hidden = on === today;
+  const on = ymd(selDate), day = T.dateWords(on);
+  paintDays(on);
+  answer({ over: DAY && DAY.date === on && DAY.builtMin < 1440 && !stopped() ? day + ", up to " + hm(limitMin()) : day });
 }
+/* Is the day drawn one of which nothing was recorded, the history having stopped before it? */
+const stopped = () => !!DAY && !!T.lastWritten(DAY, ymd(selDate));
+function sayDay(){
+  const old = historyStaleWords(DAY.historyAgeSeconds), a = T.answer(DAY, ymd(selDate), limitMin());
+  answer({ h1: a.h1, line: old || a.line, old: !!old });
+}
+
+function segsHtml(lane, dev, limit, dayStartS){
+  const since = T.carriedSince(dev, dayStartS), colour = laneColour(lane);
+  return T.known(dev, limit).map(([from, end, until]) => {
+    // The view stops where the day's record stops (3.73.8): a device that
+    // is on now came from the server as a span to midnight, and was drawn
+    // across hours nobody has read yet.
+    // A span the day opened with is hatched once that is more than a week back,
+    // when "on all day" most likely means the device stopped being recorded
+    // while it was on (3.73.13).
+    return `<i class="seg${from === 0 && since.old ? " old" : ""}" style="left:${from/1440*100}%;width:${(end-from)/1440*100}%;background:${colour}" title="${esc(dev.name)}, ${hm(from)} to ${until > limit && limit < 1440 ? "now" : hm(until)}"></i>`;
+  }).join("");
+}
+/* One device's day under its lane: its bar, and its times in words. */
+function deviceHtml(lane, dev, limit, dayStartS){
+  const times = T.spansWords(dev, limit), since = T.carriedSince(dev, dayStartS);
+  // "on since 25 Nov until 8:59am", "open all day, since 22 Dec"
+  if (since.when && limit < 1) times[0] = `${lane.key === "doors" ? "open" : "on"} since ${since.when}`;      // the day has only begun
+  else if (since.when){
+    const until = times[0].startsWith("until");
+    times[0] = (until ? `${lane.key === "doors" ? "open" : "on"} since ${since.when} ${times[0]}` : `${times[0]}, since ${since.when}`) + (since.old ? ", with nothing recorded " + (until ? "between" : "since") : "");
+  }
+  const words = times.length > 6 ? `<details class="d-fold" data-times="${esc(dev.id)}"${openNames.has("times" + dev.id) ? " open" : ""}><summary>${esc(T.spansTotal(dev, limit))}${I("next")}</summary><p>${esc(times.join(", "))}</p></details>` : esc(W.cap(times.join(", ") || "just now"));
+  const to = historyLink(lane, dev), name = esc(W.name(dev.name));
+  return `<div class="t-lane t-dev">${to ? `<a class="t-lab" href="${esc(to)}">${name}</a>` : `<span class="t-lab">${name}</span>`}<div class="t-track thin" aria-hidden="true">${segsHtml(lane, dev, limit, dayStartS)}</div><div class="d-s d-dim">${words}</div></div>`;
+}
+/* A garage door has a state of its own for it, which the plugin names. */
+const historyLink = (lane, dev) => DashUI.historyHref(dev.id, dev.state !== undefined ? dev.state : lane.key === "heating" ? "" : "onoffstate");
 
 function render(){
   nameDay();
-  const body = document.getElementById("tl-body");
-  document.getElementById("now-card").hidden = !DAY || !DAY.ok;
-  if (!DAY || !DAY.ok){ body.innerHTML = '<p class="empty">No data for this day.</p>'; return; }
-
-  const lanes = (DAY.lanes||[]).filter(l => l.devices.length || l.key==="heating");
-  const limit = limitMin();
+  saidOn = houseNow().ymd;
+  const body = document.getElementById("tl-body"), parts = document.getElementById("parts");
+  parts.hidden = !DAY || !DAY.ok;
+  if (parts.hidden) return;
+  parts.classList.remove("t-wait");
+  sayDay();
+  const lanes = lanesShown(), limit = limitMin(), energy = !!(DAY.energy && DAY.energy.points.length);
+  parts.hidden = !lanes.length && !energy;
+  if (parts.hidden) return;
   // The house's midnight, so a span's age is right from another time zone.
-  const dayStartS = ((typeof DashUI !== "undefined" && DashUI.serverTime) ? DashUI.serverTime(ymd(selDate) + " 00:00")
-    : new Date(selDate.getFullYear(), selDate.getMonth(), selDate.getDate()).getTime()) / 1000;
+  const dayStartS = DashUI.serverTime(ymd(selDate) + " 00:00") / 1000;
 
-  const staleDb = historyStaleWords(DAY.historyAgeSeconds);
-  let h = (staleDb ? `<p class="stale-db" role="status">${esc(staleDb)}</p>` : "")
-        + '<div class="tl-wrap" id="tlwrap"><div class="tl-lanes" id="tllanes">';
+  let h = '<div class="tl-wrap" id="tlwrap"><div id="tllanes">';
   for (const lane of lanes){
-    let segs = "";
-    for (const dev of lane.devices){
-      for (const s of dev.spans){
-        // The view stops where the day's record stops (3.73.8): a device that
-        // is on now came from the server as a span to midnight, and was drawn
-        // across hours nobody has read yet.
-        const end = Math.min(s[1], limit);
-        if (end <= s[0]) continue;
-        const x = (s[0]/1440*100), w = ((end-s[0])/1440*100);
-        // A span the day opened with: say since when, and hatch it once that
-        // is more than a week back, when "on all day" most likely means the
-        // device stopped being recorded while it was on (3.73.13).
-        const since = carriedSince(dev, s, dayStartS);
-        segs += `<div class="seg${since.old ? " old" : ""}" style="left:${x}%;width:${w}%;background:${laneColour(lane)}" title="${esc(dev.name)}, ${hm(s[0])} to ${s[1] > limit && limit < 1440 ? "now" : hm(s[1])}${since.words ? esc(since.words) : ""}"></div>`;
-      }
-    }
-    if (!lane.devices.length) segs = `<div class="empty">None ${ymd(selDate) === houseNow().ymd ? "today" : "that day"}</div>`;
-    h += `<div class="lane">
-      <div class="lane-lab">${esc(lane.label)}<span class="lane-n">${laneCount(lane)}</span></div>
-      <div class="lane-track">${segs}</div></div>`;
+    const open = openLanes.has(lane.key), n = lane.devices.length;
+    const label = `<span>${esc(lane.label)}${n ? `<span class="lane-n">${T.laneCount(lane, limit)}</span>` : ""}</span>`;
+    h += `<div class="t-lane lane">` + (n ? `<button type="button" class="t-lab" data-lane="${esc(lane.key)}" aria-expanded="${open}" aria-controls="open-${esc(lane.key)}">${label}${I("next")}</button>` : `<div class="t-lab d-b">${label}</div>`)
+      + `<div class="t-track lane-track">${n ? lane.devices.map(d => segsHtml(lane, d, limit, dayStartS)).join("") : `<div class="none">${stopped() ? "Not recorded" : "None " + (ymd(selDate) === houseNow().ymd ? "today" : "that day")}</div>`}</div></div>`
+      + `<div class="t-open" id="open-${esc(lane.key)}"${open ? "" : " hidden"}>${lane.devices.map(d => deviceHtml(lane, d, limit, dayStartS)).join("")}</div>`;
   }
-  if (DAY.energy && DAY.energy.points.length){
-    h += `<div class="lane energy-lane">
-      <div class="lane-lab"><span class="lane-key"><i class="line"></i>Battery</span><span class="lane-key"><i></i>Solar</span></div>
-      <div class="lane-track"><svg id="energy-svg" role="img" aria-label="The battery's level and the sun's power through the day" viewBox="0 0 1000 64" preserveAspectRatio="none"></svg></div></div>`;
+  const says = energy ? T.energyWords(DAY.energy.points, limit) : "";
+  if (energy){
+    h += `<div class="t-lane lane energy-lane">
+      <div class="t-lab"><span class="lane-key"><i class="d-key line" style="--k:var(--e-battery)"></i>Battery</span><span class="lane-key"><i class="d-key" style="--k:var(--e-solar)"></i>Solar</span></div>
+      <div class="t-track lane-track"><svg id="energy-svg" role="img" aria-label="${esc("The battery and the sun through the day. " + says)}" viewBox="0 0 1000 64" preserveAspectRatio="none"></svg></div></div>`;
   }
   h += `</div><div class="scrubline" id="scrub" role="slider" tabindex="0" aria-label="Time of day" aria-valuemin="0" hidden></div></div>`;
-  h += '<div class="tl-axis"><div></div><div class="axis-marks">';
+  h += '<div class="t-lane t-foot" aria-hidden="true"><div></div><div class="t-marks day">';
   // A phone has room for 6am, noon and 6pm.
   for (let hh=0; hh<=24; hh+=3) h += `<span${hh % 6 || hh % 24 === 0 ? ' class="x"' : ""} style="left:${hh/24*100}%">${hm(hh*60)}</span>`;
   h += '</div></div>';
-  h += '<p class="hint">Drag along the bars to see any moment of the day. A name above opens its chart.</p>';
+  if (says) h += `<p class="d-s d-dim n-after">${esc(says)}</p>`;
+  // Only a kind that something was on of has a name to press.
+  const opens = lanes.filter(l => l.devices.length), such = opens.find(l => l.key === "lights") || opens[0];
+  h += `<p class="d-s d-dim n-after">Drag along the bars to see any moment of the day.${such ? ` Press a name, such as ${esc(such.label)}, to see each one by itself.` : ""}</p>`;
   const held = document.activeElement && document.activeElement.id === "scrub";
-  body.innerHTML = h;
-
-  drawEnergy();
-  wireScrub();
-  setPlayhead(playMin == null ? limit : playMin);
+  if (DashUI.draw(body, h)){
+    drawEnergy();
+    wireScrub();
+  }
+  setPlayhead(atAsked != null ? atAsked : playMin == null ? limit : playMin);
+  atAsked = null;
   if (held) document.getElementById("scrub").focus({ preventScroll: true });
+  DashUI.draw(document.getElementById("doors"), doorsHtml());
+}
+/* Where else this day is told. Energy history knows how far back, not which day. */
+function doorsHtml(){
+  const on = ymd(selDate), ago = T.daysAgo(on), door = (href, name, words) => `<a class="d-card d-door" href="${esc(href)}"><span class="d-b">${name}</span>${I("next")}<span class="d-s d-dim">${words}</span></a>`;
+  const hours = [24, 48, 168, 720].find(h => h >= (ago + 1) * 24);
+  return door("timeline.html?view=diary" + (ago ? "&date=" + on : ""), "The diary for this day", "Locks, the garage door, leaks and alarms")
+    + (hours && (window.INDIGO_CONFIG || {}).sigenAvailable !== false ? door("energy-history.html" + (hours > 24 ? "?h=" + hours : ""), "Energy history", "Where the power came from and went") : "");
 }
 
 /* The Battery & solar lane and its chips are Sigenergy data (3.48.6). Without
@@ -449,6 +416,12 @@ function energyAt(min){
   }
   return { soc, pv };
 }
+/* The sun's figure is written as it changes, so from midnight to the day's first
+   it is last evening's nought. A first one that is high was missed, not dark. */
+function beforeSun(min){
+  const sun = DAY.energy.points.find(p => p.pv != null);
+  return !!sun && sun.m > min && sun.pv < T.missed;
+}
 
 function setPlayhead(min){
   const read = limitMin();                     // the playhead cannot go past what was read
@@ -472,44 +445,54 @@ function setPlayhead(min){
   const isToday = ymd(selDate)===hn.ymd;
   document.getElementById("now-sub").textContent =
     replayDay(selDate) + asAtWords(isToday, hn.min, read);
-  const chips = [];
-  for (const lane of (DAY.lanes||[])){
-    const active = lane.devices.filter(d => d.spans.some(s => playMin>=s[0] && playMin<s[1]));
-    if (active.length){
-      // Each name opens that device on the Chart view (v3.33.0).
-      const names = active.slice(0,4).map(d => `<button class="nc-dev" data-dev="${esc(d.id)}">${esc(shortName(d.name))}</button>`).join(", ")
-                  + (active.length>4?` and ${active.length-4} more`:"");
-      chips.push(nowRow(laneIcon(lane.key), esc(lane.label), active.length, names));
-    }
-  }
+  // The same rows at every moment, so nothing moves under a finger.
+  const rows = lanesShown().map(lane => {
+    const on = lane.devices.filter(d => d.spans.some(s => playMin>=s[0] && playMin<s[1])), icon = laneIcon(lane.key), label = esc(lane.label);
+    if (!on.length) return `<div class="t-mom">${momentRow(icon, label, stopped() ? "Not recorded" : NOBODY[lane.key] || "None", "")}</div>`;
+    const names = on.map(d => W.name(d.name)), said = names.length > 3 ? names.slice(0,2).join(", ") + ` and ${names.length-2} more` : names.join(", ");
+    return `<details class="t-mom" data-names="${esc(lane.key)}"${openNames.has(lane.key) ? " open" : ""}>${momentRow(icon, label, said, on.length, true)}<ul class="t-names">`
+      + on.map(d => `<li><a class="nc-dev" href="${esc(historyLink(lane, d))}">${esc(W.name(d.name))}</a></li>`).join("") + `</ul></details>`;
+  });
   const e = energyAt(playMin);
   if (e){
-    if (e.soc!=null) chips.push(nowRow(I("battery"), "Battery", e.soc + "%"));
-    if (e.pv!=null)  chips.push(nowRow(I("sun"), "Solar", e.pv>=1000?(e.pv/1000).toFixed(1)+" kW":e.pv+" W"));
+    const has = key => DAY.energy.points.some(p => p[key] != null), row = (icon, name, figure) => rows.push(`<div class="t-mom">${momentRow(I(icon), name, "", figure)}</div>`);
+    if (has("soc")) row("battery", "Battery", e.soc != null ? Math.round(e.soc) + "%" : "not recorded");
+    if (has("pv"))  row("sun", "Solar", e.pv != null ? T.wattWords(e.pv) : beforeSun(playMin) ? "none yet" : "not recorded");
   }
-  if (!chips.length) chips.push('<p class="muted">Quiet: nothing was on, open or in use.</p>');
-  document.getElementById("now-chips").innerHTML = chips.join("");
+  DashUI.draw(document.getElementById("now-chips"), rows.join(""));
 }
-/* One thing at the moment shown: its icon, name, count or figure, and who. */
-function nowRow(icon, name, figure, who){
-  return `<div class="now-row">${icon} <span>${name}</span> <b>${figure}</b>${who ? ` <span class="now-who">${who}</span>` : ""}</div>`;
+/* One thing at the moment shown: its icon, name, who or what, and the count or figure. */
+function momentRow(icon, name, who, figure, opens){
+  const tag = opens ? "summary" : "div";
+  return `<${tag} class="t-row">${icon}<span><span>${name}</span>${who ? `<span class="d-s d-dim">${esc(who)}</span>` : ""}</span><span class="d-b">${figure}</span>${opens ? I("next") : ""}</${tag}>`;
 }
-// " · now" only at the end of a day read in the last few minutes. At the end
-// of an older reading, say when that was.
 /* The day under the replay time, with its year when it is not this one. */
-function replayDay(d){
-  return d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})
-    + (typeof DashUI !== "undefined" && DashUI.yearTail ? DashUI.yearTail(d.getFullYear()) : "");
-}
+function replayDay(d){ return T.shortDate(ymd(d)); }
+// " · now" only at the end of a day read in the last few minutes. At the end
+// of an older reading, say when that was. A day after the history stopped has
+// only what was on or open when it did.
 function asAtWords(isToday, houseMin, limit){
+  if (stopped()) return " · last known";
   if (playMin < limit - 1) return "";
   const built = DAY && typeof DAY.builtMin === "number";
   if (isToday && (!built || houseMin - DAY.builtMin <= 6)) return " · now";
   return built && limit < 1440 ? " · as at " + hm(limit) : "";
 }
 function laneIcon(k){ return I(k==="presence"?"walk":k==="lights"?"bulb":k==="doors"?"window":k==="heating"?"flame":"") || I("clock"); }
-function shortName(n){ return String(n).replace(/\s+(Presence Sensor|Motion Sensor|Contact Sensor|Sensor|Radiator|Light|Lights|Plug)$/i,"").trim() || n; }
 
+/* The day and the moment are kept in the address, so that a link, a reload and
+   Back show them again. The end of a day is not a moment: it is where it opens. */
+let _keepLater = 0;
+function keepPlace(){
+  clearTimeout(_keepLater);
+  const on = ymd(selDate), m = Math.round(playMin);
+  const end = !DAY || playMin == null || playMin >= Math.min(limitMin(), 1439) - 1;
+  W.keep({ date: on === houseNow().ymd ? "" : on, at: end ? "" : pad(Math.floor(m/60)) + ":" + pad(m%60) });
+}
+function minuteAsked(s){
+  const m = /^(\d{1,2}):(\d\d)$/.exec(String(s || ""));
+  return m && +m[1] < 24 && +m[2] < 60 ? +m[1]*60 + +m[2] : null;
+}
 function wireScrub(){
   const wrap = document.getElementById("tlwrap");
   const lanes = document.getElementById("tllanes");
@@ -523,9 +506,10 @@ function wireScrub(){
     return Math.max(0, Math.min(1440, (clientX - tr.left)/tr.width*1440));
   };
   const onMove = (x) => setPlayhead(toMin(x));
-  wrap.addEventListener("pointerdown", e => { dragging=scrubbing=true; wrap.setPointerCapture(e.pointerId); onMove(e.clientX); });
+  // A press on a name is for what it opens, not for the time under it.
+  wrap.addEventListener("pointerdown", e => { if (e.target.closest("a,button,summary")) return; dragging=scrubbing=true; wrap.setPointerCapture(e.pointerId); onMove(e.clientX); });
   wrap.addEventListener("pointermove", e => { if (dragging) onMove(e.clientX); });
-  wrap.addEventListener("pointerup",   () => { dragging=scrubbing=false; });
+  wrap.addEventListener("pointerup",   () => { if (dragging) keepPlace(); dragging=scrubbing=false; });
   wrap.addEventListener("pointercancel", () => { dragging=scrubbing=false; });
   // The same from the keyboard: five minutes a press, an hour with Page Up and Down.
   const STEP = {ArrowLeft:-5, ArrowDown:-5, ArrowRight:5, ArrowUp:5, PageDown:-60, PageUp:60, Home:-1440, End:1440};
@@ -533,36 +517,46 @@ function wireScrub(){
     if (!STEP[e.key]) return;
     e.preventDefault();
     setPlayhead(playMin + STEP[e.key]);
+    clearTimeout(_keepLater);
+    _keepLater = setTimeout(keepPlace, 400);
   });
-  if (!window._tlResizeWired && (window._tlResizeWired = true))
-    window.addEventListener("resize", () => { if (DAY) setPlayhead(playMin==null?0:playMin); });
 }
 
-let dayLoaded = false;
+let dayLoaded = false, saidOn = "";      // the day on which the page last said "today" and "yesterday"
 let scrubbing = false;   // a finger is on the timeline
 // Paging quickly between days overlaps loads, and a cold day can answer
 // long after a cached one asked later. Only the newest ask may draw, or one
 // day's spans land under another day's heading.
 let _loadSeq = 0;
+let _unread = "";        // the day that could not be read: asked for again, and said to be so until it comes
+let _soon = 0, dayPoll = null;
 async function load(){
-  const want = ymd(selDate), token = ++_loadSeq;
+  const want = ymd(selDate), token = ++_loadSeq, again = _unread === want;
   const current = () => token === _loadSeq && want === ymd(selDate);
-  setStatus("");
-  document.getElementById("tl-body").innerHTML = '<div class="loading"><div class="spinner"></div><p>Reading the day…</p></div>';
+  clearTimeout(_soon);
+  live(null);
+  if (!again) answer({ h1: "", line: "" });
+  document.getElementById("parts").classList.add("t-wait");
+  const calm = again ? () => {} : W.patience(a => { if (current()) answer(a); }, "Reading the day. It can take up to 20 seconds.");
   try {
     const day = await fetchDay(want);
+    calm();
     if (!current()) return;
     DAY = dayForThisHouse(day);
     playMin = null;
+    _unread = "";
     render();
     dayLoaded = true;
-    if (currentView === "day") setStatus("", DAY);
+    live(stopped() ? null : DAY);
   } catch(e){
+    calm();
     if (!current()) return;
-    // Nothing is known of this day: opening the tab again asks again.
-    DAY = null; dayLoaded = false;
-    document.getElementById("now-card").hidden = true;
-    document.getElementById("tl-body").innerHTML = `<p class="empty">Couldn't load the day: ${esc(TimelineViews.why(e))}.</p>`;
+    // Nothing is known of this day. It is asked for again in half a minute,
+    // unless the plugin has said that there is none.
+    DAY = null; dayLoaded = false; _unread = want;
+    document.getElementById("parts").hidden = true;
+    answer(W.trouble(e, "The day"));
+    if (!e || e.status !== 400) _soon = setTimeout(() => dayPoll.run(), 30000);
   }
 }
 
@@ -571,15 +565,18 @@ async function load(){
 // the new day after midnight; one that was put somewhere is left there.
 let _refreshing = false;
 async function refreshDay(){
-  if (_refreshing || currentView !== "day" || !dayLoaded || scrubbing) return;
-  if (!DAY || DAY.date !== ymd(selDate) || !(DAY.builtMin < 1440)) return;
+  if (_refreshing || scrubbing) return;
+  if (!dayLoaded) return load();              // it could not be read: ask again
+  if (!DAY || DAY.date !== ymd(selDate)) return;
+  // A day gone by is not read again, but left open over midnight it is no longer yesterday.
+  if (!(DAY.builtMin < 1440)) return saidOn === houseNow().ymd ? undefined : DashUI.drawing(render);
   const token = _loadSeq;
   const following = () => playMin >= DAY.builtMin - 1;
   const today = houseNow().ymd;
   const want = following() && today > DAY.date ? today : DAY.date;
   _refreshing = true;
   try {
-    const day = await fetchDay(want, true);
+    const day = await fetchDay(want);
     // A date picked meanwhile wins, and nothing is redrawn under a finger.
     if (token !== _loadSeq || scrubbing) return;
     const follow = following();
@@ -590,100 +587,75 @@ async function refreshDay(){
     DAY = dayForThisHouse(day);
     if (follow) playMin = null;
     render();
-    if (currentView === "day") setStatus("", DAY);
+    live(stopped() ? null : DAY);
   } catch(e){
     if (token !== _loadSeq) return;
     // What is drawn has only grown older: the card must stop saying "now",
     // and after midnight the date is no longer "Today".
     if (!scrubbing) render();
-    if (currentView === "day") setStatus("", DAY, true);
+    live(DAY, true);
   } finally { _refreshing = false; }
 }
 
-function openDay(){ nameDay(); load(); }
-document.getElementById("prev").addEventListener("click", ()=>{ selDate.setDate(selDate.getDate()-1); openDay(); });
-document.getElementById("next").addEventListener("click", ()=>{ if (ymd(selDate) < houseNow().ymd){ selDate.setDate(selDate.getDate()+1); openDay(); } });
-document.getElementById("today").addEventListener("click", ()=>{
-  const prev = document.getElementById("prev");
-  if (document.activeElement === document.getElementById("today")) prev.focus();      // the button goes with the press
-  selDate = houseToday(); openDay();
-});
-document.getElementById("now-chips").addEventListener("click", e => {
-  const b = e.target.closest(".nc-dev");
-  if (b) openChart(parseInt(b.dataset.dev, 10));
-});
+function openDay(day){ if (day) selDate = noonOf(day); atAsked = playMin = null; _unread = ""; nameDay(); keepPlace(); return load(); }
 
-// ── Views ──────────────────────────────────────────────────────────────
-const VIEWS = ["day", "nights", "chart", "diary"];
-let currentView = null;
-// Day is the page's own inline view; the other three come from timeline-views.js
-// and are built the first time their tab opens.
-const mounted = {
-  day: { show(){
-    if (!dayLoaded) return openDay();
-    setStatus("", DAY);
-    if (DAY && Date.now()/1000 - DAY.builtAt > 300) refreshDay();
-  }, hide(){} },
-};
-
-// Nights needs Presence_Watch.py. An install without it never sees the tab
-// (v3.33.0), rather than a view that can only say "no data".
-function viewAvailable(v){
-  if (v !== "nights") return true;
-  const s = (window.INDIGO_CONFIG || {}).scripts || {};
-  return s.presence !== false;
+/* A wall panel shows now: a day, or a moment, that somebody left it on goes back
+   to the end of today once nobody has touched it for ten minutes. */
+const LEFT_MS = 600000;
+let _touched = Date.now();
+function panelBack(now){
+  if (document.documentElement.dataset.panel !== "on" || now - _touched < LEFT_MS || scrubbing || !DAY) return;
+  const today = houseNow().ymd;
+  if (ymd(selDate) !== today) return openDay(today);
+  if (playMin < limitMin() - 1){ setPlayhead(limitMin()); keepPlace(); }
 }
 
-function view(name){
-  return mounted[name] || (mounted[name] = TimelineViews[name](document.getElementById("view-" + name), (words, read, failed) => {
-    if (currentView === name) setStatus(words, read, failed);
-  }));
+function showDay(el, q){
+  el.innerHTML = `<div class="d-days"></div>
+    <div class="d-grid" id="parts" hidden>
+      <section class="d-col5" id="now-card" aria-label="The moment shown"><header><h2 id="now-time"></h2><span class="d-s d-dim" id="now-sub"></span></header><div class="d-card" id="now-chips"></div></section>
+      <section class="d-col7"><header><h2>The whole day</h2></header><div class="d-card d-pad" id="tl-body"></div></section>
+      <div class="d-col12 d-doors" id="doors"></div>
+    </div>`;
+  paintDays = T.row(el.querySelector(".d-days"), openDay);
+  const day = T.asked(q.get("date"));
+  if (day) selDate = noonOf(day);
+  nameDay();
+  const at = minuteAsked(q.get("at"));
+  el.addEventListener("click", e => {
+    const b = e.target.closest("button[data-lane]");
+    if (!b) return;
+    const open = b.getAttribute("aria-expanded") !== "true";
+    openLanes[open ? "add" : "delete"](b.dataset.lane);
+    b.setAttribute("aria-expanded", String(open));
+    document.getElementById("open-" + b.dataset.lane).hidden = !open;
+  });
+  el.addEventListener("toggle", e => {
+    const d = e.target.dataset, k = d.names || (d.times && "times" + d.times);
+    if (k) openNames[e.target.open ? "add" : "delete"](k);
+  }, true);
+  window.addEventListener("resize", () => { if (DAY) setPlayhead(playMin==null?0:playMin); });
+  ["pointerdown", "keydown"].forEach(n => document.addEventListener(n, () => { _touched = Date.now(); }, true));
+  setInterval(() => panelBack(Date.now()), 30000);
+  atAsked = at;
+  dayPoll = DashUI.poll(refreshDay, 300000);
 }
 
-function show(name, keepUrl){
-  if (!VIEWS.includes(name) || !viewAvailable(name)) name = "day";
-  if (currentView && currentView !== name) view(currentView).hide();
-  currentView = name;
-  for (const v of VIEWS){
-    document.getElementById("view-" + v).hidden = (v !== name);
-    document.querySelector(`.tl-tab[data-view="${v}"]`).setAttribute("aria-pressed", String(v === name));
-  }
-  setStatus("");
-  try { view(name).show(); }
-  catch (e) { setStatus("This view could not start."); console.error(e); }
-  if (!keepUrl){
-    const u = new URL(location.href);
-    u.search = name === "day" ? "" : "?view=" + name;
-    history.replaceState(null, "", u);
-  }
-  if (name === "day" && dayLoaded) requestAnimationFrame(() => setPlayhead(playMin == null ? 0 : playMin));
+// ── Which page ─────────────────────────────────────────────────────────
+// Each is an address of its own (3.114.0), so one is drawn and Back is the
+// browser's. Nights needs Presence_Watch.py: without it, and for an address
+// that is no page, it is the Day.
+const NAMES = { day: "History", nights: "Nights", chart: "Chart", diary: "House diary" };
+function start(){
+  const q = new URLSearchParams(location.search), asked = q.get("view"), el = document.getElementById("view");
+  const nights = ((window.INDIGO_CONFIG || {}).scripts || {}).presence !== false;
+  const view = Object.keys(NAMES).includes(asked) && (asked !== "nights" || nights) ? asked : "day";
+  document.title = NAMES[view] + " \u00b7 Dashboards";
+  if (view === "day") return showDay(el, q);
+  TimelineViews[view](el, live, answer).show(parseInt(q.get("device"), 10), q.get("state"));
 }
-
-function openChart(deviceId, state){
-  if (!deviceId) return;
-  show("chart", true);
-  const u = new URL(location.href);
-  u.search = "?view=chart&device=" + deviceId + (state ? "&state=" + encodeURIComponent(state) : "");
-  history.replaceState(null, "", u);
-  try { view("chart").open(deviceId, state); }
-  catch (e) { setStatus("The chart could not start."); console.error(e); }
-}
-
-document.querySelector(".tl-tabs").addEventListener("click", e => {
-  const t = e.target.closest(".tl-tab");
-  if (t) show(t.dataset.view);
-});
-
 if (!window.INDIGO_CONFIG || !window.INDIGO_CONFIG.apiKey) location.href = "index.html";
-else {
-  document.querySelector('.tl-tab[data-view="nights"]').hidden = !viewAvailable("nights");
-  const qp = new URLSearchParams(location.search);
-  const want = qp.get("view") || "day";
-  const dev = parseInt(qp.get("device"), 10);
-  if (want === "chart" && dev) openChart(dev, qp.get("state"));
-  else show(want, true);
-  DashUI.poll(refreshDay, 300000, { immediate: false });
-}
+else start();
 </script>
 <script src="a11y.js"></script>
 <script src="standalone-nav.js"></script>

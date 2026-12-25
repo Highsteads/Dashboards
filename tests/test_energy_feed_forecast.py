@@ -22,7 +22,7 @@ from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
-from conftest import SP, bare_plugin, load_plugin_module
+from conftest import SP, answered, bare_plugin, load_plugin_module
 
 if SP not in sys.path:
     sys.path.insert(0, SP)
@@ -76,10 +76,18 @@ def plug(clock, tmp_path):
 
     def look(who=p):
         who._offpath()["cache"].clear()
-        return json.loads(who.handleSigenApi(Ask())["content"])["data"]["first_forecast"]
+        return json.loads(answered(lambda: who.handleSigenApi(Ask()))["content"])["data"]["first_forecast"]
     p.look = look
     yield p
     p._stop_offpath_workers()
+
+
+def test_an_answer_that_comes_late_is_waited_for_as_a_page_does(plug):
+    """These tests asked once, and one of them failed when the Mac was busy."""
+    at_once = plug._sigen_fetch
+    plug._sigen_fetch = lambda url: time.sleep(plug.SIGEN_WAIT * 2) or at_once(url)
+    assert plug.look()["kwh"] == 8.0
+    assert len(plug.asked) == 1, "asked again of the plugin, and once of the battery manager"
 
 
 def restarted(p):

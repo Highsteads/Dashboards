@@ -23,9 +23,11 @@
  *                  shown as a quiet day; an old answer stops saying "now".
  *                - (1.4, 3.106.1) a past day is asked again every ten
  *                  minutes, not every minute (refreshEvery, dueAgain).
- * Author:      CliveS & Claude Opus 5.5
- * Date:        14-12-2026
- * Version:     1.4
+ *                - (1.5, the new look) the sentence the page opens with
+ *                  (answer), and rows in the blocks every page uses.
+ * Author:      CliveS & Claude Opus 5.6
+ * Date:        24-12-2026
+ * Version:     1.5
  */
 (function (root) {
   'use strict';
@@ -156,16 +158,23 @@
   function beforeKept(day) {
     return !!(day && day.oldest && day.dayEnd && day.dayEnd <= day.oldest);
   }
-  /* What to say when nothing was recorded at a moment (atTime) or all day.
-     Plain text: the caller escapes it for HTML. */
+  /* What to say when nothing was recorded at a moment (atTime: its epoch
+     seconds, or true) or all day. Plain text: the caller escapes it for HTML. */
   function nothingWords(day, name, atTime) {
     if (beforeKept(day)) {
       return 'The Synology no longer keeps ' + (name ? name + "'s" : "this camera's") +
         ' recordings from that day. The oldest it keeps are from ' + inSentence(dayWordsAt(day.oldest)) + '.';
     }
+    if (typeof atTime === 'number' && day && day.oldest && atTime < day.oldest) {
+      return 'The Synology no longer keeps ' + (name ? name + "'s" : "this camera's") +
+        ' recordings from that time. The oldest it keeps are from ' + clockAt(day.oldest) + '.';
+    }
     return atTime ? 'Nothing was recorded at that time' + (name ? ' on ' + name : '') + '.'
                   : 'Nothing was recorded on this camera that day.';
   }
+
+  /* The Synology begins a new recording on the hour: only another length is news. */
+  function usual(c) { return lengthWords(c.stop - c.start) === 'an hour'; }
 
   /* The day's list: each clip a button, each gap a quiet line, oldest at
      the bottom so the most recent is nearest the player. `stale` (the
@@ -175,21 +184,18 @@
     var clips = (day && day.clips) || [], gaps = (day && day.gaps) || [];
     var groups = groupDetections(day && day.detections);
     if (!clips.length) {
-      return '<div class="empty">' + esc(nothingWords(day)) + '</div>';
+      return '<div class="d-pad empty">' + esc(nothingWords(day)) + '</div>';
     }
     var rows = clips.map(function (c) {
+      var held = clipSummary(c, groups, nowSec).replace(/^./, function (l) { return l.toUpperCase(); });
       return { at: c.start, html:
-        '<button type="button" class="clip' + (c.id === playingId ? ' playing' : '') +
-        '" data-clip="' + esc(c.id) + '"' + (c.id === playingId ? ' aria-current="true"' : '') + '>' +
-        '<span class="clip-time">' + esc(clipRange(c, stale)) +
-          (clipSummary(c, groups, nowSec) ? '<span class="clip-seen">' + esc(clipSummary(c, groups, nowSec)) + '</span>' : '') +
-        '</span>' +
-        '<span class="clip-len">' + (c.recording && !stale ? '<span class="rec-dot"></span>still recording'
-                                     : c.recording ? 'recording when last heard'
-                                     : esc(lengthWords(c.stop - c.start))) + '</span>' + go() +
+        '<button type="button" class="d-row clip" data-clip="' + esc(c.id) + '"' + (c.id === playingId ? ' aria-current="true"' : '') + '>' +
+        '<span class="d-txt"><span>' + esc(clipRange(c, stale)) + '</span>' + (held ? '<span class="d-s">' + esc(held) + '</span>' : '') + '</span>' +
+        '<span class="d-end d-s">' + (c.recording ? (stale ? 'recording when last heard' : 'still recording')
+                                      : usual(c) ? '' : esc(lengthWords(c.stop - c.start))) + '</span>' + go() +
         '</button>' };
     }).concat(gaps.map(function (g) {
-      return { at: g.from, html: '<div class="gap">Nothing recorded from ' + esc(clockAt(g.from)) +
+      return { at: g.from, html: '<div class="d-row d-later gap">Nothing recorded from ' + esc(clockAt(g.from)) +
                ' to ' + esc(clockAt(g.to)) + ' (' + esc(lengthWords(g.to - g.from)) + ')</div>' };
     }));
     rows.sort(function (a, b) { return b.at - a.at; });
@@ -201,7 +207,7 @@
 
   /* ── what the camera saw (1.1) ─────────────────────────────────────── */
   var KIND = {
-    person:   { one: 'person', many: 'people', label: 'Person', filter: 'People', icon: 'person' },
+    person:   { one: 'person', many: 'people', filter: 'People', icon: 'person' },
     vehicle:  { one: 'vehicle', many: 'vehicles', label: 'Vehicle', filter: 'Vehicles', icon: 'car' },
     doorbell: { one: 'doorbell press', many: 'doorbell presses', label: 'Doorbell pressed', filter: 'Doorbell', icon: 'bell' }
   };
@@ -232,18 +238,18 @@
   function countWords(n) {
     return ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] || String(n);
   }
-  /* "twice within a minute", "five times within 3 minutes" */
+  /* "twice in a minute", "five times in 3 minutes" */
   function againWords(g) {
     var mins = Math.max(1, Math.ceil((g.last - g.at) / 60));
-    return timesWords(g.count) + ' within ' +
+    return timesWords(g.count) + ' in ' +
       (mins === 1 ? 'a minute' : mins + ' minutes');
   }
   /* What one clip holds, by visits (a visit is the same kind seen again
-     within two minutes, so it counts sightings, not heads): "people twice
+     within two minutes, so it counts sightings, not heads): "somebody twice
      and a vehicle", or ''. A visit running across the start of the clip
      counts in it too. */
-  var ONCE = { person: 'a person', vehicle: 'a vehicle', doorbell: 'the doorbell' };
-  var OFTEN = { person: 'people', vehicle: 'vehicles', doorbell: 'the doorbell' };
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function held(k) { return root.DashUI.sawWords(k) || 'the doorbell'; }        // the word is one for every page
   function timesWords(n) { return n === 2 ? 'twice' : countWords(n) + ' times'; }
   function clipSummary(clip, groups, nowSec) {
     if (!clip) return '';
@@ -253,7 +259,7 @@
       var n = (groups || []).filter(function (g) {
         return g.kind === k && g.last >= clip.start && g.at < stop;
       }).length;
-      if (n) parts.push(n === 1 ? ONCE[k] : OFTEN[k] + ' ' + timesWords(n));
+      if (n) parts.push(held(k) + (n > 1 ? ' ' + timesWords(n) : ''));
     });
     if (parts.length < 2) return parts.join('');
     return parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
@@ -270,55 +276,57 @@
   /* The list of what was seen, newest first, filtered to one kind or 'all'.
      For every camera's day (day.all) each line names its camera (names:
      host -> name) and none is greyed: that camera's recordings are asked
-     for when the line is tapped. */
+     for when the line is tapped. What the sentence at the head has said
+     (answer(), below) is not said again: '' when there is no more to tell,
+     and the page leaves the card out. */
   function seenHtml(day, kind, nowSec, names) {
     var every = !!(day && day.all);
     var dets = day && day.detections;
     if (!dets) {
       // Nothing to list. A read that failed says so; nothing recording
       // sightings at all leaves the card out (the page hides it).
-      return day && day.detectionsWhy === 'unreadable'
-        ? '<div class="empty">The sightings could not be read just now. They will be tried again in a minute.</div>'
+      return day && day.detectionsWhy === 'unreadable' && !every
+        ? '<div class="d-pad empty">The sightings could not be read just now. They will be asked for again in a minute.</div>'
         : '';
     }
     var from = day.detectionsFrom;
+    var when = day.dayStart && nowSec >= day.dayStart && nowSec < day.dayEnd ? 'today' : 'that day';
     if (from && day.dayEnd && from >= day.dayEnd) {
-      return '<div class="empty">Sightings are not kept from that far back. The oldest are from ' +
+      return every ? '' : '<div class="d-pad empty">Sightings are not kept from that far back. The oldest are from ' +
         esc(inSentence(dayWordsAt(from))) + '.</div>';
     }
     var later = every ? day.detectionsLatestFrom : from;
     var partly = later && day.dayStart && later > day.dayStart && later < day.dayEnd
-      ? '<div class="seen-from">' + (every ? "Some cameras' sightings" : 'Sightings') +
-        ' that day are kept only from ' + esc(clockAt(later)) + '.</div>' : '';
+      ? '<div class="d-row d-later seen-from">' + (every ? "Some cameras' sightings" : 'Sightings') +
+        ' ' + when + ' are kept only from ' + esc(clockAt(later)) + '.</div>' : '';
     if (every && later && day.dayEnd && later >= day.dayEnd && from && from < day.dayEnd) {
       // One camera's history starts after this day: its absence is not a
       // quiet day either.
-      partly += '<div class="seen-from">Some cameras\' sightings are not kept from that far back.</div>';
-    }
-    if (day.detectionsPartial) {
-      partly += '<div class="seen-from">' + (every ? 'Not every camera could be read in time'
-                                                   : 'Not all of the camera\'s sightings could be read') +
-        ', so this list may be missing some.</div>';
+      partly += '<div class="d-row d-later seen-from">Some cameras\' sightings are not kept from that far back.</div>';
     }
     var groups = groupDetections(dets).filter(function (g) {
       return kind === 'all' || !kind || g.kind === kind;
     });
+    if (day.detectionsPartial && !(every && !groupDetections(dets).length)) {
+      partly += '<div class="d-row d-later seen-from">' + (every ? 'Not every camera could be read in time'
+                                                   : 'Not all of the camera\'s sightings could be read') +
+        ', so this list may be missing some.</div>';
+    }
     if (!groups.length) {
-      return partly + '<div class="empty">' + (kind && kind !== 'all' && KIND[kind]
-        ? 'No ' + esc(KIND[kind].many) + ' seen that day.'
-        : every ? 'No camera saw people or vehicles that day.'
-                : 'No people or vehicles were seen that day.') + '</div>';
+      var one = kind && kind !== 'all' && KIND[kind];
+      if (!one && (every || ((day.clips || []).length && !partly))) return partly;
+      return partly + '<div class="d-pad empty">' + (one ? 'No ' + esc(KIND[kind].many) + ' seen ' + when + '.'
+        : 'No people or vehicles were seen ' + when + '.') + '</div>';
     }
     groups.sort(function (a, b) { return b.at - a.at; });
     return partly + groups.map(function (g) {
       var k = KIND[g.kind], hit = every || detectionStart(day.clips, g.at, nowSec);
-      var cam = every ? '<span class="seen-cam">' + esc((names && names[g.host]) || g.host || '') + '</span>' : '';
-      var more = g.count > 1 ? ' <span class="seen-more">' + esc(againWords(g)) + '</span>' : '';
-      return '<button type="button" class="seen-row kind-' + esc(g.kind) + '" data-at="' + esc(g.at) + '"' +
+      var under = every ? (names && names[g.host]) || g.host || '' : '';
+      return '<button type="button" class="d-row seen-row kind-' + esc(g.kind) + '" data-at="' + esc(g.at) + '"' +
         (every ? ' data-host="' + esc(g.host || '') + '"' : '') + (hit ? '' : ' disabled') + '>' +
-        '<span class="seen-time">' + esc(clockSecs(g.at).replace(/:\d\d(?=[ap]m$)/, '')) + '</span>' +
-        '<span class="seen-txt">' + cam + '<span class="seen-what">' + icon(k.icon, 'kind-icon') + esc(k.label) + '</span>' + more + '</span>' +
-        (hit ? go() : '<span class="seen-none">not recorded</span>') +
+        '<span class="seen-time">' + esc(clockAt(g.at)) + '</span>' + icon(k.icon, 'kind-icon') +
+        '<span class="d-txt"><span>' + esc(k.label || cap(held(g.kind))) + (g.count > 1 ? ', <span class="d-s">' + esc(againWords(g)) + '</span>' : '') + '</span>' + (under ? '<span class="d-s">' + esc(under) + '</span>' : '') + '</span>' +
+        (hit ? go() : '<span class="d-end d-s">' + (day.oldest && g.at < day.oldest ? 'not kept' : 'not recorded') + '</span>') +
         '</button>';
     }).join('');
   }
@@ -339,9 +347,107 @@
     var kinds = kindsSeen(day && day.detections);
     if (kinds.length < 2) return '';
     return ['all'].concat(kinds).map(function (k) {
-      return '<button type="button" class="cam-chip" data-kind="' + esc(k) + '" aria-pressed="' +
+      return '<button type="button" data-kind="' + esc(k) + '" aria-pressed="' +
         ((kind || 'all') === k) + '">' + esc(k === 'all' ? 'All' : KIND[k].filter) + '</button>';
     }).join('');
+  }
+
+  /* ── the sentence the page opens with (1.5) ────────────────────────── */
+  /* "the Gate camera"; a name that says "camera" itself does not get it twice. */
+  function called(name) {
+    var said = String(name || '').trim().replace(/^the\s+/i, '').replace(/\s+(camera|cam)$/i, '') || 'chosen';
+    return (/^\S+['\u2019]s\b/i.test(said) ? '' : 'the ') + said + ' camera';
+  }
+  /* "today", "yesterday", "on Tuesday 22 December" */
+  function onDay(ymd, todayYmd) {
+    var w = inSentence(dayWords(ymd, todayYmd));
+    return /^(today|yesterday)$/.test(w) ? w : 'on ' + w;
+  }
+  function plenty(n, one) { return n + ' ' + one + (n === 1 ? '' : 's'); }
+  /* "19 recordings, none missing." and what is missing where something is. The
+     gaps leave out what the Synology has deleted for room, so a day that it
+     keeps in part is said to be one: "9 recordings, kept only from 3pm." */
+  function heldWords(day) {
+    var n = ((day && day.clips) || []).length, gaps = (day && day.gaps) || [];
+    if (!n) return '';
+    var part = day.oldest && day.dayStart && day.oldest - day.dayStart >= 60;
+    var held = plenty(n, 'recording') + (part ? ', kept only from ' + clockAt(day.oldest) : '');
+    if (!gaps.length) return held + (part ? '.' : ', none missing.');
+    return held + (gaps.length > 1 ? ', with ' + gaps.length + ' gaps.'
+      : '. Nothing was recorded from ' + clockAt(gaps[0].from) + ' to ' + clockAt(gaps[0].to) + '.');
+  }
+  /* { title, line, tone: "bad", "later" or "", link: { href, text } or null,
+       again: true for the button Look again }. title null: not known yet; the
+       full stop at its end is put on here.
+     The count is of visits, as the list counts them, for the whole day.
+     s: { guest, key     what this device holds
+          state   "asking", "waiting" (it said it needs a while), "off" (not set
+                  up), "none" (no camera on it), "failed" (nothing to show) or "day"
+          why     the failure in words; refused: the key was turned away;
+          reflector  the house does not answer over the Indigo reflector;
+          first   the failure was of the page's first question
+          silent  it was the Synology that failed, not the plugin
+          every, name, names, dayYmd, todayYmd, day, nowSec
+          swapped, everyWorks   the camera asked for, which is not recorded, and
+                                whether every camera is shown in its place
+          stale, readAt   the answer is old; epoch seconds of the last one
+          blocked  recordings cannot be played over this link }              */
+  function answer(s) {
+    function say(title, line, tone, more) {
+      var a = { title: title && title + '.', line: line || '', tone: tone || '', link: null, again: false };
+      for (var k in more || {}) a[k] = more[k];
+      return a;
+    }
+    var pair = { href: 'index.html', text: 'Pair it on Home' };
+    if (s.guest) return say('Recordings are not shown on a guest\u2019s device', 'It has no key to ask for them.');
+    if (!s.key) return say('This device is not paired', '', '', { link: pair });
+    if (s.reflector) return say('Recordings are not shown over the Indigo reflector', 'Open this page at home or over Tailscale.');
+    if (s.refused) return say('The house refused this device\u2019s key', '', 'bad', { link: { href: 'index.html', text: 'Pair it again on Home' } });
+    if (s.state === 'off') return say('Recordings are not set up', 'Give the plugin a Synology user that may play back, under Plugins, Dashboards, Configure in Indigo. Then restart the plugin.');
+    if (s.state === 'none') return say('The Synology has no recordings from these cameras', 'Its user may not be allowed to see them.', '', { again: true });
+    if (s.state === 'failed') return say(s.silent ? 'The Synology is not answering' : 'The recordings could not be read',
+      String(s.why).replace(/^./, function (c) { return c.toUpperCase(); }).replace(/[^.!?]$/, '$&.') + (s.first ? ' Trying again in half a minute.' : ' It will be asked again in a minute.'), 'bad');
+    if (s.state !== 'day' || !s.day) return say(null, (s.every && s.dayYmd ? 'Reading what the cameras saw.' : 'Asking the Synology.') + (s.state === 'waiting' ? ' It can take up to 45 seconds.' : ''));
+
+    var day = s.day, when = onDay(s.dayYmd, s.todayYmd), who = called(s.name), dets = day.detections;
+    var groups = groupDetections(dets), n = groups.length, from = day.detectionsFrom, a;
+    var late = s.every ? day.detectionsLatestFrom : from;
+    var tooOld = !!(from && day.dayEnd && from >= day.dayEnd);                       // kept only from a later day
+    var part = !!(late && day.dayStart && late > day.dayStart) || !!day.detectionsPartial;   // some of it is not known
+    var clips = (day.clips || []).length;
+    if (n) {
+      // The newest is the row at the top of the list, at that row's own time.
+      var last = groups.reduce(function (m, g) { return g.at > m.at ? g : m; }), press = last.kind === 'doorbell';
+      a = say((day.detectionsPartial ? 'At least ' : '') + plenty(n, 'sighting') + (s.every ? '' : ' by ' + who) + ' ' + when,
+        s.every ? 'The last was ' + (press ? 'a press of the doorbell' : 'a ' + KIND[last.kind].one) + ' at ' + clockAt(last.at) + (last.host ? (press ? ', on ' : ', seen by ') + called((s.names || {})[last.host] || last.host) : '') + '.'
+                : clips ? heldWords(day) : nothingWords(day));
+    } else if (s.every && !dets) {
+      a = say('The sightings could not be read', 'They will be asked for again in a minute.', 'bad');
+    } else if (s.every && tooOld) {
+      a = say('Sightings are not kept from that far back', 'The oldest are from ' + inSentence(dayWordsAt(from)) + '.');
+    } else if (s.every && day.detectionsPartial) {
+      a = say('Not every camera could be read', 'Those that could saw no person and no vehicle ' + when + '. They will be asked again in a minute.', 'later');
+    } else if (s.every && part) {
+      a = say('Only part of that day is kept', 'In what is kept, no camera saw a person or a vehicle.');
+    } else if (s.every) {
+      a = say('Nothing seen ' + when, 'No camera saw a person or a vehicle.');
+    } else if (!clips) {
+      a = say('Nothing recorded by ' + who + ' ' + when, beforeKept(day) ? nothingWords(day) : '');
+    } else if (dets && !tooOld && !part) {
+      a = say('Nothing seen by ' + who + ' ' + when, heldWords(day));
+    } else {
+      a = say(plenty(clips, 'recording') + ' from ' + who + ' ' + when, heldWords(day).replace(/^\d+ recordings?[.,] ?/, '').replace(/^./, function (c) { return c.toUpperCase(); }));
+    }
+    if (s.stale && s.readAt) { a.line = 'Last read at ' + clockAt(s.readAt) + '.'; if (!a.tone) a.tone = 'later'; }
+    if (s.swapped) a.line = s.swapped + ' has no recordings on the Synology, so here is ' + (s.everyWorks ? 'every camera.' : who + '.');
+    if (s.blocked) a.line += (a.line ? ' ' : '') + 'They play only at home or over Tailscale.';
+    return a;
+  }
+
+  /* How many recordings, over their list: "" where the sentence says it already. */
+  function clipCount(day, a) {
+    var words = plenty(((day && day.clips) || []).length, 'recording');
+    return (a.title + ' ' + a.line).indexOf(words) >= 0 ? '' : words;
   }
 
   /* What the player's caption says. */
@@ -421,6 +527,10 @@
     beforeKept: beforeKept,
     nothingWords: nothingWords,
     blockedHere: blockedHere,
+    answer: answer,
+    called: called,
+    heldWords: heldWords,
+    clipCount: clipCount,
     caption: caption,
     failure: failure,
     streamUrl: streamUrl,

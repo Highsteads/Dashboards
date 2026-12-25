@@ -129,7 +129,7 @@
     const el = id => document.getElementById(id), esc = s => DashUI.esc(s);
     let _watts = null, _wattsAt = 0, _wattsErr = null, _costs = null, _costsErr = null, _rooms = null, _whole = null, _wholeErr = null;
     let _by = (BY.find(b => b[0] === new URLSearchParams(location.search).get("by")) || BY[4])[0], _held = null, _all = false, _allVolts = false;
-    let _auth = null, _liveness = null, _costsPoll = null, _wattsPoll = null, _wholePoll = null;
+    let _auth = null, _liveness = null, _costsPoll = null, _wattsPoll = null, _wholePoll = null, _newer = false;
     const _open = new Set(location.hash === "#meters" ? ["meters"] : []);
 
     /* What they take now is asked for first and every half minute; what they
@@ -155,7 +155,10 @@
     async function askWhole() {
         try { _whole = await DashUI.message("mainsMeters", {}); _wholeErr = null; } catch (e) { _wholeErr = e; }
         draw();
-        return !_wholeErr && !(_whole.offsets && _whole.offsets.building);
+        // An old comparison sets a new one going: that is asked for once, in half a minute.
+        const again = !_wholeErr && !_newer && V.volts(_whole, Date.now()).old;
+        _newer = again;
+        return !_wholeErr && !again && !(_whole.offsets && _whole.offsets.building);
     }
     async function askRooms() {
         try {
@@ -283,7 +286,7 @@
     const foldHtml = (id, f, after) => (f ? fold(id, f.title, f.count && f.count.replace(" ", "\u00a0"), f.says.map(t => `<p>${say(t)}</p>`).join("") + (after || "")) : "");
     function metersHtml() {
         if (!_watts || !_watts.list.length) return "";
-        const v = V.volts(_whole);
+        const v = V.volts(_whole, Date.now());
         if (!v) return fold("meters", "Check the meters", "", `<p>${_wholeErr ? esc(EnergyWords.whySentence(_wholeErr)) : "Asking the house"}</p>`);
         const shown = _allVolts ? v.rows : v.rows.slice(0, v.first), rest = v.rows.length - v.first;
         const row = r => `<li><a class="d-b" href="meter.html?id=${r.id}">${esc(r.name)}</a>${r.bad ? `<span class="p-late">${say(r.words)}</span>` : `<span>${say(r.volts)}</span><span class="d-dim">${say(r.words)}</span>`}</li>`;

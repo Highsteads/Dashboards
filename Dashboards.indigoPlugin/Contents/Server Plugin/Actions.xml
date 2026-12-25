@@ -8,6 +8,13 @@
         <CallbackMethod>handleFloorPlan</CallbackMethod>
     </Action>
 
+    <!-- POST /message/com.clives.indigoplugin.dashboards/scenes/
+         Read-only: the action groups that the Scenes page lists (3.114.0). -->
+    <Action id="scenes" uiPath="hidden">
+        <Name>Scenes</Name>
+        <CallbackMethod>handleScenes</CallbackMethod>
+    </Action>
+
     <!-- POST /message/com.clives.indigoplugin.dashboards/deviceNames/
          Read-only: the names offered by "Whose device is this?" (3.100.0). -->
     <Action id="deviceNames" uiPath="hidden">

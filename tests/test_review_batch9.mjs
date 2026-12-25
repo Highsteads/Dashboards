@@ -137,7 +137,8 @@ console.log("\nweather station: one rule for the hub and the Ecowitt page");
                    states: { temperature: 3.1, humidity: 80, dewPoint: 1, deviceOnline: true, lastUpdate: "2026-11-26 07:00:00" } }];
     const said = h.run("HomeView.weather(null, __D, Date.now())");
     check("Home asks before it prints", said && said.temp === null && /not live/.test(said.stale), JSON.stringify(said));
-    check("the Ecowitt page uses the same rule", /const fr = DashUI\.wx\.freshness\(dev, Date\.now\(\)\);\s*const stale = fr\.stale;/.test(read("ecowitt.html")));
+    h.ctx.__at = now;
+    check("the Ecowitt page uses the same rule", h.run('WeatherView.read(__D, null, { now: __at }).cards[0].old') === "Last report 5 hours ago", h.run('WeatherView.read(__D, null, { now: __at }).cards[0].old'));
 }
 
 console.log("\nWi-Fi: an access point that has dropped, a controller that is not answering");

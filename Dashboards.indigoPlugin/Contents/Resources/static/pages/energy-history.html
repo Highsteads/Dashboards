@@ -88,6 +88,7 @@
     <script src="energy-words.js"></script>
     <script src="energy-feed.js"></script>
     <script src="plan-view.js"></script>
+    <script src="weather-view.js"></script>
     <script src="home-view.js"></script>
     <script src="energy-view.js"></script>
     <script src="dashboards-charts.js"></script>
@@ -206,12 +207,17 @@
         return `<span class="d-s d-dim">${name}</span><div class="d-split">${list.filter(b => b.x.share > 0).map(b => `<i style="width:${b.x.share.toFixed(2)}%;${ink(b)}"></i>`).join("")}</div>`
             + (extra.length ? `<p class="d-legend d-s">${extra.map(b => `<span><i class="d-key" style="${ink(b)}"></i>${esc(b.x.name)} ${esc(b.x.text)}</span>`).join("")}</p>` : "");
     }
+    /* A day by the minute. Of the last 24 hours the day most of them are in: yesterday until noon. */
+    function dayLink(h) {
+        const mid = _shown === 24 && h.x && h.x.to > h.x.from ? DashUI.serverNow((h.x.from + h.x.to) / 2).ymd : "", was = mid && mid !== DashUI.serverNow().ymd;
+        return `<a href="timeline.html${was ? "?date=" + mid : ""}">History</a> has ${!mid ? "a day" : was ? "yesterday" : "today"}`;
+    }
     function drawWhere(h) {
         const from = both(FROM, h.from), to = both(TO, h.to), wide = _shown === MONTH ? 0 : _shown === 168 ? (phone() ? 180 : 60) : _shown === 48 && phone() ? 60 : 30;
         const each = { 0: "a day", 30: "half an hour", 60: "an hour", 180: "three hours" }[wide];
         put("o-where", h.state !== "ok" ? "" : section("Where it came from and where it went",
             `<div class="e-sides">${sideHtml("Came from", from)}${sideHtml("Went to", to)}</div><p class="sr-only" id="say-history">${esc(h.balance)}</p><div id="ch-history"></div>`
-            + line(`Each bar is ${each}: above the line what came in, below it what went out. ${h.gaps ? say(h.gaps) + " " : ""}<a href="timeline.html">History</a> has a day minute by minute.`)));
+            + line(`Each bar is ${each}: above the line what came in, below it what went out. ${h.gaps ? say(h.gaps) + " " : ""}${dayLink(h)} minute by minute.`)));
         if (h.state !== "ok") return;
         const mark = down => ({ x, k: [, name, colour, key, short] }) => key && ({ kind: "bars", name, short, colour, down, total: x.text, data: h.bars.map(b => ({ at: b.at, to: b.to, v: b[key] })) });
         DashChart.show(el("ch-history"), { id: "history", name: "Where it came from and where it went", saysAt: "say-history", height: phone() ? 240 : 300, stack: true, x: { ...h.x, hours: 3 }, y: { unit: "kWh" },

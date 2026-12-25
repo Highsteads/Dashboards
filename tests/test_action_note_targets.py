@@ -8,8 +8,8 @@
 #              Active page never loaded the script, so every one of those
 #              failure messages vanished. This cross-checks every page.
 # Author:      CliveS & Claude Opus 5.6
-# Date:        23-09-2026, 22-12-2026, 23-12-2026
-# Version:     1.4 (a row, a lamp and a radiator carry the key the shared controls
+# Date:        23-09-2026, 22-12-2026, 23-12-2026, 24-12-2026
+# Version:     1.5 (the Scenes page's rows; 1.4: a row, a lamp and a radiator carry the key the shared controls
 #              made for them; the old tile, which had its own written out, has gone)
 import re
 from pathlib import Path
@@ -54,6 +54,8 @@ def test_every_note_has_somewhere_to_land(page):
     assert "dashboards-action.js" in src, f"{page} sends DashAction notes but never loads dashboards-action.js"
     sent = set(NOTE_RE.findall(src))
     keyed = set(KEY_RE.findall(src)) | set(ROW_KEY_RE.findall(src))
+    if "DashTile.scene({" in src and "key: p.key || r.key" in src:
+        keyed.add("scene")          # the Scenes page gives its row the key of the last press in it (tests/test_scenes_page.mjs)
     missing = sent - keyed
     assert not missing, f"{page} sends notes to key prefixes no element carries: {sorted(missing)}"
 

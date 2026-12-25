@@ -16,6 +16,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { COST, NOW as NOON, openAir, plug, purifier as purifierOf } from "./lib/weather-air.mjs";
 import { check, checkEq, done } from "./lib/check.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -48,33 +49,35 @@ checkEq("several are sorted by name",
         ["Bedroom", "Study"]);
 
 // ── reading one ──
-const v = V.view(purifier());
+const v = V.view(purifier(), NOW);
 checkEq("PM2.5", v.pm25, 4);
 checkEq("band from the purifier's own verdict", [v.band, v.bandWords], ["good", "Excellent"]);
-checkEq("moderate", V.view(purifier({ airQuality: 3 })).band, "moderate");
-checkEq("poor", [V.view(purifier({ airQuality: 4 })).band, V.view(purifier({ airQuality: 4 })).bandWords], ["poor", "Poor"]);
-checkEq("unknown verdict", [V.view(purifier({ airQuality: 0 })).band, V.view(purifier({ airQuality: 0 })).bandWords],
+checkEq("moderate", V.view(purifier({ airQuality: 3 }), NOW).band, "moderate");
+checkEq("poor", [V.view(purifier({ airQuality: 4 }), NOW).band, V.view(purifier({ airQuality: 4 }), NOW).bandWords], ["poor", "Poor"]);
+checkEq("unknown verdict", [V.view(purifier({ airQuality: 0 }), NOW).band, V.view(purifier({ airQuality: 0 }), NOW).bandWords],
         ["unknown", "Not known yet"]);
-checkEq("offline is grey whatever the last verdict", V.view(purifier({ deviceOnline: false })).band, "unknown");
-check("an error state is offline too", !V.view(purifier({}, { errorState: "offline" })).online);
-checkEq("on comes from the relay's onState", V.view(purifier({}, { onState: false })).on, false);
-checkEq("filter low under 10%", [V.view(purifier({ filterLife: 9 })).filterLow, V.view(purifier({ filterLife: 10 })).filterLow],
+checkEq("offline is grey whatever the last verdict", V.view(purifier({ deviceOnline: false }), NOW).band, "unknown");
+check("an error state is offline too", !V.view(purifier({}, { errorState: "offline" }), NOW).online);
+checkEq("on comes from the relay's onState", V.view(purifier({}, { onState: false }), NOW).on, false);
+checkEq("filter low under 10%", [V.view(purifier({ filterLife: 9 }), NOW).filterLow, V.view(purifier({ filterLife: 10 }), NOW).filterLow],
         [true, false]);
-checkEq("filter clamped", V.view(purifier({ filterLife: 140 })).filter, 100);
-checkEq("string booleans are read too", [V.view(purifier({ childLock: "True" })).childLock,
-                                         V.view(purifier({ displayOn: "False" })).display], [true, false]);
-checkEq("a missing PM2.5 is null, not 0", V.view(purifier({ pm25: "" })).pm25, null);
+checkEq("filter clamped", V.view(purifier({ filterLife: 140 }), NOW).filter, 100);
+checkEq("string booleans are read too", [V.view(purifier({ childLock: "True" }), NOW).childLock,
+                                         V.view(purifier({ displayOn: "False" }), NOW).display], [true, false]);
+checkEq("a missing PM2.5 is null, not 0", V.view(purifier({ pm25: "" }), NOW).pm25, null);
 
 // ── presses ──
 const sent = (command, value, ago = 0) => ({ command, value, sentAt: NOW - ago });
 function sent0(command, value) { return sent(command, value); }
-check("fan speed confirmed when the state reads it", V.confirmed(V.view(purifier({ fanLevel: 3 })), sent("fanSpeed", "3")));
+check("fan speed confirmed when the state reads it", V.confirmed(V.view(purifier({ fanLevel: 3, mode: "manual" }), NOW), sent("fanSpeed", "3")));
+check("  but not while Auto happens to run at it: a speed puts the purifier in manual", !V.confirmed(V.view(purifier({ fanLevel: 3, mode: "auto" }), NOW), sent("fanSpeed", "3")));
+check("a press that takes another back is not done by the reading that was there", !V.confirmed(v, { ...sent("mode", "auto"), from: v.lastUpdate }) && V.confirmed(v, { ...sent("mode", "auto"), from: "2026-10-24 13:29:05" }));
 check("fan speed not yet", !V.confirmed(v, sent("fanSpeed", "3")));
-check("mode", V.confirmed(V.view(purifier({ mode: "sleep" })), sent("mode", "sleep")));
+check("mode", V.confirmed(V.view(purifier({ mode: "sleep" }), NOW), sent("mode", "sleep")));
 check("auto setting", V.confirmed(v, sent("autoPreference", "efficient")));
-check("child lock on", V.confirmed(V.view(purifier({ childLock: true })), sent("childLock", "on")));
-check("display off", V.confirmed(V.view(purifier({ displayOn: false })), sent("display", "off")));
-check("power off", V.confirmed(V.view(purifier({}, { onState: false })), sent("power", false)));
+check("child lock on", V.confirmed(V.view(purifier({ childLock: true }), NOW), sent("childLock", "on")));
+check("display off", V.confirmed(V.view(purifier({ displayOn: false }), NOW), sent("display", "off")));
+check("power off", V.confirmed(V.view(purifier({}, { onState: false }), NOW), sent("power", false)));
 checkEq("waiting inside 45 s", V.pressStatus(v, sent("mode", "sleep", 10000), NOW), "waiting");
 checkEq("late after 45 s", V.pressStatus(v, sent("mode", "sleep", 46000), NOW), "late");
 checkEq("nothing to say once it has taken", V.pressStatus(v, sent("mode", "auto", 46000), NOW), null);
@@ -105,20 +108,20 @@ const caseStates = name => LISTS.cases.find(c => c.name.startsWith(name)).states
 
 // The house's Core 400S: with lists published or not, the page is as before.
 for (const st of [{}, caseStates("Core 400S")]) {
-    const c4 = V.view(purifier(st));
+    const c4 = V.view(purifier(st), NOW);
     checkEq("Core 400S modes, labelled as before", c4.modes, [["auto", "Auto"], ["manual", "Manual"], ["sleep", "Sleep"]]);
     checkEq("Core 400S speeds", [c4.fanLevels, c4.fanMax], [[1, 2, 3, 4], 4]);
     checkEq("Core 400S automatic settings", c4.autoPrefs, [["default", "Default"], ["efficient", "Efficient"], ["quiet", "Quiet"]]);
 }
-const vital = V.view(purifier(caseStates("Vital 100S")));
+const vital = V.view(purifier(caseStates("Vital 100S")), NOW);
 checkEq("Vital 100S offers pet mode", vital.modes.map(m => m[1]), ["Auto", "Manual", "Sleep", "Pet"]);
-const everest = V.view(purifier(Object.assign({ mode: "turbo", fanLevel: 3 }, caseStates("Everest Air"))));
+const everest = V.view(purifier(Object.assign({ mode: "turbo", fanLevel: 3 }, caseStates("Everest Air"))), NOW);
 checkEq("Everest Air offers turbo and three speeds", [everest.modes.map(m => m[1]), everest.fanLevels, everest.fanMax],
         [["Auto", "Manual", "Sleep", "Turbo"], [1, 2, 3], 3]);
 check("turbo is confirmed when the state reads it", V.confirmed(everest, sent0("mode", "turbo")));
-check("pet is confirmed when the state reads it", V.confirmed(V.view(purifier(Object.assign({ mode: "pet" }, caseStates("Vital 100S")))), sent0("mode", "pet")));
-checkEq("Core 200S has no automatic mode", V.view(purifier(caseStates("Core 200S"))).modes.map(m => m[0]), ["manual", "sleep"]);
-checkEq("LV-PUR131S has no automatic settings to offer", V.view(purifier(caseStates("LV-PUR131S"))).autoPrefs, []);
+check("pet is confirmed when the state reads it", V.confirmed(V.view(purifier(Object.assign({ mode: "pet" }, caseStates("Vital 100S"))), NOW), sent0("mode", "pet")));
+checkEq("Core 200S has no automatic mode", V.view(purifier(caseStates("Core 200S")), NOW).modes.map(m => m[0]), ["manual", "sleep"]);
+checkEq("LV-PUR131S has no automatic settings to offer", V.view(purifier(caseStates("LV-PUR131S")), NOW).autoPrefs, []);
 checkEq("a mode the page has no word for shows its own name", V.lists({ supportedModes: "auto,fresh_air", supportedFanLevels: "1" }).modes,
         [["auto", "Auto"], ["fresh_air", "Fresh air"]]);
 checkEq("a mode named after an Object property gets its own label, not the prototype's",
@@ -129,18 +132,18 @@ checkEq("an automatic setting named constructor is labelled as a word",
         [["constructor", "Constructor"]]);
 check("states reading None fall back to the fixed lists",
       V.lists({ supportedModes: "None", supportedFanLevels: "None" }).published === false
-      && V.view(purifier({ supportedModes: "None", supportedFanLevels: "None" })).modes.map(m => m[0]).join() === "auto,manual,sleep");
-check("each list is the purifier's own, not shared", V.view(purifier(caseStates("Vital 100S"))).modes !== V.MODES
-      && V.view(purifier()).modes !== V.MODES);
+      && V.view(purifier({ supportedModes: "None", supportedFanLevels: "None" }), NOW).modes.map(m => m[0]).join() === "auto,manual,sleep");
+check("each list is the purifier's own, not shared", V.view(purifier(caseStates("Vital 100S")), NOW).modes !== V.MODES
+      && V.view(purifier(), NOW).modes !== V.MODES);
 
 // ── the page sends only what the server allows ──
-const html = fs.readFileSync(path.join(PAGES, "levoit.html"), "utf8");
-check("page loads its view and the chart", html.includes('<script src="levoit-view.js">') && html.includes('<script src="chart.umd.min.js">'));
-check("power goes through turnOn / turnOff", /indigo\.turnOn\(id\)/.test(html) && /indigo\.turnOff\(id\)/.test(html));
-check("every other control goes through levoitControl", html.includes('DashUI.message("levoitControl"'));
-check("controls pass the PIN / guest gate first", /indigo\.gateAny\(\[id\]\)/.test(html));
-check("device names are escaped", html.includes("esc(v.name)") && html.includes("esc(d.name)"));
-check("no device id is hard-coded", !/deviceId:\s*\d/.test(html));
+// What each control sends is seen on the page run whole, in test_air_card.mjs.
+const html = fs.readFileSync(path.join(PAGES, "levoit.html"), "utf8"), cards = fs.readFileSync(path.join(PAGES, "air-card.js"), "utf8");
+check("page loads its view, the cards and the shared chart, and no library", ["levoit-view.js", "air-card.js", "dashboards-charts.js"].every(f => html.includes('<script src="' + f + '">')) && !html.includes("chart.umd.min.js"));
+check("power goes through turnOn / turnOff", /indigo\.turnOn\(id\)/.test(cards) && /indigo\.turnOff\(id\)/.test(cards));
+check("every other control goes through levoitControl", cards.includes('DashUI.message("levoitControl"'));
+check("controls pass the PIN / guest gate first", cards.indexOf("indigo.gateAny([id])") > 0 && cards.indexOf("indigo.gateAny([id])") < cards.indexOf('DashUI.message("levoitControl"'));
+check("no device id is hard-coded", !/deviceId:\s*\d/.test(html + cards));
 
 // ── the list of pages ──
 const DashNav = (await import("node:module")).createRequire(import.meta.url)(path.join(PAGES, "dashboards-nav.js"));
@@ -152,101 +155,46 @@ const icons = fs.readFileSync(path.join(PAGES, "dashboards-icons.js"), "utf8");
 check("the purifier icon exists", /\n\s*purifier:\s*'M/.test(icons));
 
 // ── press feedback (CliveS, 24-10-2026: red and blue, no dotted outline) ──
-// The colours are the shared button's since the new look (22-12-2026); what
-// each button is given is checked on the drawn card, below.
 const blocks = fs.readFileSync(path.join(PAGES, "dashboards-blocks.css"), "utf8");
-check("the selected setting is solid blue", /\.d-btn\[aria-pressed=true\]\{background:var\(--accent\)/.test(blocks));
-check("a pressed button is solid red", /\.d-btn\.d-waiting\{background:var\(--waiting\)/.test(blocks));
-check("a flicked switch is red while it waits", /\.toggle\.waiting \.slider/.test(html));
-check("no dotted or dashed outline", !/dashed|dotted/.test(html));
-check("a repeat of the press on its way is ignored", /const busy = \(_press\[id\] \|\| \{\}\)\[command\];/.test(html) && /busy && String\(busy\.value\) === String\(value\)/.test(html));
-check("each control keeps its own press, so two quick presses both stay red", /\(_press\[id\] = _press\[id\] \|\| \{\}\)\[command\] =/.test(html));
+check("the selected setting is solid blue", /\.d-choice button\[aria-pressed=true\][^{}]*\{[^}]*var\(--accent\)/.test(blocks));
+check("a pressed button is solid red", /\.d-choice button\.d-waiting[^{}]*\{[^}]*var\(--waiting\)/.test(blocks));
+check("a flicked switch is red while it waits", /\.d-sw\.d-waiting[^{}]*\{[^}]*var\(--waiting\)/.test(blocks));
+check("no dotted or dashed outline", !/dashed|dotted/.test(html + cards));
 
 // ── the page draws each purifier's own lists (3.77.0) ──
-check("modes, speeds and automatic settings come from the purifier's view",
-      html.includes("v.modes.map(") && html.includes("v.fanLevels.map(") && html.includes("v.autoPrefs.map("));
-check("never from the fixed lists", !/V\.(MODES|FAN_LEVELS|AUTO_PREFS)\.map\(/.test(html));
-check("the speed note counts the purifier's own speeds", html.includes("of ${v.fanMax}") && !html.includes(" of 4. "));
-check("no automatic-settings row for a purifier without any", /v\.autoPrefs\.length/.test(html));
+check("never from the fixed lists", !/\.(MODES|FAN_LEVELS|AUTO_PREFS)\b/.test(html + cards));
+const page = await openAir([]);
+const drawn = async (states, more) => { page.devices.splice(0, 1, purifierOf(states, more)); await page.beat(); return page; };
+const names = command => page.all(`[data-air="${command}"]`).map(b => b.words);
+await drawn({ supportedModes: "auto,manual", supportedFanLevels: "", supportedAutoPreferences: "" });
+check("published lists with no speeds draw no speed row", !page.text("#set-4300").includes("Fan speed") && !page.text("#set-4300").includes("of 0"));
+checkEq("and still draw the modes", names("mode"), ["Auto", "Manual"]);
+check("no automatic-settings row for a purifier without any", !page.text("#set-4300").includes("How it runs in Auto"));
+await drawn({ supportedModes: "", supportedFanLevels: "1,2,3", supportedAutoPreferences: "" });
+check("published lists with no modes draw no mode row", !/ Mode /.test(page.text("#set-4300")) && page.text("#set-4300").includes("Fan speed"));
+checkEq("the speeds are the purifier's own, and so is the count of them", [names("fanSpeed"), /speed 2 of 3\./.test(page.text("#set-4300"))], [["1", "2", "3"], true]);
+await drawn(caseStates("Core 400S"));
+check("a Core 400S card has both rows and counts to 4", / Mode /.test(page.text("#set-4300")) && page.text("#set-4300").includes("speed 2 of 4."));
 
-// ── the card itself, drawn by the page's own mainCard ──
-function pageFunction(name) {
-    const i = html.indexOf(`    function ${name}(`);
-    return html.slice(i, html.indexOf("\n    }\n", i) + 7);
-}
-const cardCtx = { V };
-vm.createContext(cardCtx);
-vm.runInContext("const _said = {}; function esc(s) { return String(s); }\n" + pageFunction("mainCard")
-                + "\nthis.mainCard = mainCard;", cardCtx);
-const card = states => cardCtx.mainCard(V.view(purifier(Object.assign({ mode: "auto" }, states))), {});
-const noSpeeds = card({ supportedModes: "auto,manual", supportedFanLevels: "", supportedAutoPreferences: "" });
-check("published lists with no speeds draw no speed row", !noSpeeds.includes("Fan speed") && !noSpeeds.includes(" of 0"));
-check("and still draw the modes", noSpeeds.includes('data-val="manual"'));
-const noModes = card({ supportedModes: "", supportedFanLevels: "1,2,3", supportedAutoPreferences: "" });
-check("published lists with no modes draw no mode row", !noModes.includes(">Mode<") && noModes.includes("Fan speed"));
-const core400 = card(caseStates("Core 400S"));
-check("a Core 400S card has both rows and counts to 4",
-      core400.includes(">Mode<") && core400.includes("Fan speed") && core400.includes("speed 2 of 4."));
-
-const drawnButtons = (states, pending) => Object.fromEntries([...cardCtx.mainCard(V.view(purifier(Object.assign({ mode: "auto" }, states))), pending || {})
-    .matchAll(/<button class="([^"]*)" data-cmd="mode" data-val="(\w+)"[^>]*aria-pressed="(\w+)"/g)].map(m => [m[2], (m[1].includes("d-waiting") ? "red" : "") + (m[3] === "true" ? "blue" : "")]));
-checkEq("the setting it is on is the blue one", drawnButtons({}), { auto: "blue", manual: "", sleep: "" });
-checkEq("a press on its way is red, and nothing in its row is blue", drawnButtons({}, { mode: { command: "mode", value: "manual", sentAt: 0 } }),
-        { auto: "", manual: "red", sleep: "" });
-
-// A week with a day at no known price has only part of a price: show the energy.
-vm.runInContext("const _energy = {}; var window = {}; function esc(s) { return String(s); }\n" + pageFunction("money") + "\n" + pageFunction("kwh")
-    + "\n" + pageFunction("energyBlock"), ctx);
-const reply = unpriced => ({ plug: { id: 5, name: "Plug" }, today: null, rate: null,
-    week: { kwh: 2.5, pence: 30, since: null, unpriced } });
-vm.runInContext("_energy[1] = " + JSON.stringify(reply(true)), ctx);
-const part = vm.runInContext("energyBlock({ id: 1 })", ctx);
-check("an unpriced week shows its energy", part.includes(">2.5 kWh<") && !part.includes("30p"), part);
-vm.runInContext("_energy[1] = " + JSON.stringify(reply(false)), ctx);
-const whole = vm.runInContext("energyBlock({ id: 1 })", ctx);
-check("a priced week shows the money and the energy", whole.includes(">30p<") && whole.includes("2.5 kWh"), whole);
+// ── a week that is not whole ──
+const week = async more => (await openAirWith(more)).text("#run-4300");
+const openAirWith = async more => { const p = await openAir([purifierOf(), plug()], { cost: { ...COST, week: { kwh: 2.5, pence: 30, since: "", ...more } } }); await p.beat(); await p.pass(100); return p; };
+check("an unpriced week shows its energy", /last 7 days 2\.5 kWh /.test(await week({ unpriced: true })));
+const whole = await week({ unpriced: false });
+check("a priced week shows the money and the energy", /last 7 days 30p, 2\.5 kWh /.test(whole), whole);
 check("a whole week says nothing about missing days", !whole.includes("not recorded"), whole);
-const gapped = n => { const r = reply(false); r.week.missing = n;
-    vm.runInContext("_energy[1] = " + JSON.stringify(r), ctx); return vm.runInContext("energyBlock({ id: 1 })", ctx); };
-check("one unrecorded day is said", gapped(1).includes("2.5 kWh, 1 day not recorded<"), gapped(1));
-check("and two", gapped(2).includes("2.5 kWh, 2 days not recorded<"), gapped(2));
+check("one unrecorded day is said", /1 day was not recorded/.test(await week({ missing: 1 })));
+check("and two", /2 days were not recorded/.test(await week({ missing: 2 })));
 
-// Each PM2.5 point stands at the middle of its own slot on a time axis; the
-// points used to be spread evenly, so a gap moved every later one.
-async function chart(res, hours) {
-    let config = null;
-    const el = { hidden: false, textContent: "" };
-    const chartCtx = vm.createContext({ console, Date, Math, V,
-        indigo: { getHistory: async () => res }, document: { getElementById: () => el, documentElement: {} },
-        getComputedStyle: () => ({ getPropertyValue: () => "#000" }), DashUI: { chartRender: (_c, cfg) => { config = cfg; } } });
-    vm.runInContext("const _histAt = {}, _histReq = {}, _hours = { 1: " + hours + " }; \n"
-        + html.slice(html.indexOf("    async function loadHistory("), html.indexOf("\n    </script>", html.indexOf("async function loadHistory("))), chartCtx);
-    await vm.runInContext("loadHistory(1)", chartCtx);
-    return config;
+// ── the chart: a reading stands where it was read, and a week is a week ──
+{
+    const end = NOON / 1000, pt = (ago, v) => ({ t: end - ago, last: v, lastT: end - ago, avg: v, min: v - 1, max: v + 1 });
+    const spec = async (points, search = "") => { const p = await openAir([purifierOf()], { search, records: { pm25: hours => ({ ok: true, hours, bucketSeconds: hours * 15, now: end, points }) } }); await p.beat(); await p.pass(100); return p.drawn["dust-4300"]; };
+    const day = await spec([pt(20 * 3600, 3), pt(3600, 9)]), line = day.marks[1].data;
+    checkEq("the chart runs from a day ago to now", [day.x.from, day.x.to], [(end - 86400) * 1000, end * 1000]);
+    check("nothing is drawn from before the first reading", line.filter(x => x.at < (end - 20.5 * 3600) * 1000).every(x => x.v === null) && line.some(x => x.v !== null));
+    check("a change is drawn at its own hour, not spread evenly", line.find(x => x.at > (end - 3000) * 1000).v === 9 && line.filter(x => x.at < (end - 5400) * 1000 && x.v !== null).every(x => x.v === 3));
+    checkEq("a week from a week ago", (await spec([pt(20 * 3600, 3)], "?days=7")).x.from, (end - 7 * 86400) * 1000);
 }
-const now = 1000000;
-const series = { now, bucketSeconds: 360, points: [{ t: 0, avg: 3, min: 2, max: 4 }, { t: 3600, avg: 5, min: 4, max: 6 },
-                                                   { t: now - 100, avg: 1, min: 1, max: 1 }] };
-const drawn = await chart(series, 24);
-const xs = drawn.data.datasets[2].data.map(p => p.x);
-check("points stand at the middle of their slots", JSON.stringify(xs.slice(0, 2)) === "[180000,3780000]", JSON.stringify(xs));
-check("and never past now", xs[2] === now * 1000, xs[2]);
-check("all three lines share the times", drawn.data.datasets.every(d => d.data.map(p => p.x).join() === xs.join()));
-check("with their own values", drawn.data.datasets[0].data[1].y === 6 && drawn.data.datasets[1].data[1].y === 4
-      && drawn.data.datasets[2].data[1].y === 5);
-const axis = drawn.options.scales.x;
-check("on a time axis over the range asked for", axis.type === "linear" && !drawn.data.labels
-      && axis.min === (now - 24 * 3600) * 1000 && axis.max === now * 1000);
-const at = new Date(2026, 11, 21, 14, 5).getTime();
-check("a day's ticks are times", axis.ticks.callback(at) === "2:05pm", axis.ticks.callback(at));
-const marks = span => { const scale = { min: at - span * 3600e3, max: at, ticks: [] };
-    return { scale, build: c => { c.options.scales.x.afterBuildTicks(scale); return scale.ticks.map(t => new Date(t.value)); } }; };
-const hourly = marks(24).build(drawn);
-check("ticks stand on whole fourth hours", hourly.length === 6 && hourly.every(d => d.getMinutes() === 0 && d.getHours() % 4 === 0),
-      hourly.join());
-const daily = marks(168).build(await chart(series, 168));
-check("and on midnights over a week", daily.length === 7 && daily.every(d => d.getHours() === 0 && d.getMinutes() === 0), daily.join());
-check("the tooltip says when", drawn.options.plugins.tooltip.callbacks.title([{ parsed: { x: at } }]) === "Mon 21 Dec, 2:05pm");
-check("a week's ticks are dates", (await chart(series, 168)).options.scales.x.ticks.callback(at) === "21 Dec");
 
 done("levoit view");

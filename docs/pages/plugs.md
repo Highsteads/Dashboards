@@ -39,7 +39,7 @@ A plug that has since been disabled or deleted keeps its past days in the totals
 
 **Disabled in Indigo.** Only there when a meter is. What it last sent is not counted.
 
-**Check the meters.** How far apart the voltages are that the meters read. They are all on the same mains, so they should read the same, and none of them is calibrated. Each one that sends its volts is compared with the inverter over seven days, in averages of ten minutes, and the furthest out come first: "2.21 V high". Nothing is corrected, because the inverter is only the best instrument there is and not the truth. A voltage that cannot be right, such as 0 V from a plug that is working, is amber and comes first of all. Without SigenEnergyManager each meter's own volts are all there is.
+**Check the meters.** How far apart the voltages are that the meters read. They are all on the same mains, so they should read the same, and none of them is calibrated. Each one that sends its volts is compared with the inverter over seven days, in averages of ten minutes, and the furthest out come first: "2.21 V high". The comparison is made again every few hours while somebody looks. One that is more than twelve hours old says the day it was made (from 3.114.0), and a new one is made as you look. Nothing is corrected, because the inverter is only the best instrument there is and not the truth. A voltage that cannot be right, such as 0 V from a plug that is working, is amber and comes first of all. Without SigenEnergyManager each meter's own volts are all there is.
 
 **How the cost is worked out.** Why it is that rate, and which totals hold a meter that disagrees with its watts.
 

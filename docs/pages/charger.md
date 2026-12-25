@@ -27,7 +27,7 @@ The page is in the list of sections only while you are on it. Open it from the c
 
 **This time.** What has gone into the car since it was plugged in, and when that began.
 
-**The house battery.** Whether the battery is selling to the grid, and whether the car is held back for it. A car in Eco or Eco+ waits while the battery sells, so that it never takes energy that the tariff is paying for, and goes on a few minutes after the sale ends. Fast and a boost never wait, and neither does a mode that you choose during the sale. The Zappi plugin does this, and where it is switched off there the page says so.
+**The house battery.** Whether the battery is selling to the grid, and whether the car is held back for it. A car in Eco or Eco+ waits while the battery sells, so that it never takes energy that the tariff is paying for, and goes on a few minutes after the sale ends. When nothing is sold it says that the car need not wait. Fast and a boost never wait, and neither does a mode that you choose during the sale. The Zappi plugin does this, and where it is switched off there the page says so.
 
 **About the charger**, closed until you press it: where the readings come from and how fresh they are.
 

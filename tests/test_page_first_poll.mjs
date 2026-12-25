@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { openAir, openWeather, station } from "./lib/weather-air.mjs";
 import { check, done } from "./lib/check.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -65,7 +66,7 @@ for (const [page, esc] of [["wifi.html", "escapeHtml"], ["wifi-ap.html", "escape
     t.hooks.onOk({});
     check(page + ": the next good poll draws the page", t.rendered() === 1);
 }
-for (const [page, esc] of [["wifi.html", "escapeHtml"], ["wifi-ap.html", "escapeHtml"], ["ecowitt.html", "escapeHtml"], ["levoit.html", "esc"]]) {
+for (const [page, esc] of [["wifi.html", "escapeHtml"], ["wifi-ap.html", "escapeHtml"]]) {
     const t = drive(page, esc);
     t.ctx._lastUpdate = 1;
     t.content.innerHTML = "readings";
@@ -74,5 +75,19 @@ for (const [page, esc] of [["wifi.html", "escapeHtml"], ["wifi-ap.html", "escape
     t.hooks.onErr(new TypeError("a.map is not a function"));
     check(page + ": a fault drawing the page is headed as one", /This page could not show the reading\./.test(t.content.innerHTML)
           && !/No reading yet/.test(t.content.innerHTML) && !/asks again/.test(t.content.innerHTML));
+}
+// Weather and Air are run whole (24-12-2026).
+for (const [page, open, first, view, fault] of [["ecowitt.html", () => openWeather(), p => p.show(station()), "WeatherView", "read"], ["levoit.html", () => openAir(), p => p.beat(), "AirCard", "read"]]) {
+    const p = await open();
+    await p.noAnswer();
+    check(page + ": a first poll that fails says so, with no code", p.says().join(" ") === "Cannot reach the house yet. Trying again.", p.says().join(" "));
+    await first(p);
+    const shown = p.text("main");
+    await p.noAnswer(); await p.pass(1000);
+    check(page + ": a failed poll after readings keeps them", shown.length > 200 && p.text("main") === shown);
+    const q = await open();
+    q.win[view][fault] = () => { throw new TypeError("a.map is not a function"); };
+    await first(q);
+    check(page + ": a fault drawing the page is headed as one", /This page could not show the reading\./.test(q.says()[0]) && !/Cannot reach|Trying again|not a function/.test(q.text("main")), q.says().join(" "));
 }
 done();

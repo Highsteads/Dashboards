@@ -1011,7 +1011,7 @@ console.log("\nwhat the cameras saw today, each in its own words");
     h.ctx.__now = NOW;
     checkEq("a bell is pressed by nobody's camera, and a doorbell's camera that saw somebody saw somebody",
             h.run("sightings(__d, __now).map(r => r.when + ': ' + r.say)"),
-            ["4:05pm: A vehicle was seen by the Side Gate camera.", "noon: The doorbell was pressed.", "midnight: Someone was seen by the Doorbell camera."]);
+            ["4:05pm: A vehicle was seen by the Side Gate camera.", "noon: The doorbell was pressed.", "midnight: Somebody was seen by the Doorbell camera."]);
     checkEq("the same under the picture, at noon", h.run("lastSeenWords('192.0.2.20', __d.slice(0, 1), __now)"), "Doorbell pressed at noon");
     checkEq("and at midnight", h.run("lastSeenWords('192.0.2.21', __d, __now)"), "Person seen at midnight");
     h.ctx.__d = [seen(6, "Drive Person", "192.0.2.22", ""), seen(7, "Yard Person", "192.0.2.23", "2026-12-21 23:59:00"), seen(8, "Gate Tripwire", "192.0.2.24", "2026-12-22 12:00:05")];

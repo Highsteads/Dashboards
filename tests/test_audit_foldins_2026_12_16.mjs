@@ -111,9 +111,9 @@ check(RV.dueAgain(1000, 1000 + 599000, 600000) && RV.dueAgain(1000, 1000 + 61000
 const rp = read("recordings.html");
 check(/if \(!RV\.dueAgain\(lastAsked, Date\.now\(\), cadenceMs\(\)\)\) return;\s*loadDay\(\{ quiet: !!day \}\);/.test(rp) &&
       /const mine = \+\+asking;\s*lastAsked = Date\.now\(\);/.test(rp), "6: the page asks only when due, and notes each ask");
-check(/\} catch \(e\) \{\s*if \(mine !== asking\) return;[\s\S]{0,400}lastAsked = 0;\s*if \(opts\.quiet && day\) \{ drawList\(\); return; \}/.test(rp),
+check(/\} catch \(e\) \{\s*if \(mine !== asking\) return;[\s\S]{0,400}lastAsked = 0;\s*if \(opts\.quiet && day\) \{ drawList\(\); sayAnswer\(\); return; \}/.test(rp),
       "6: a failed read is asked again at the next minute, before the quiet early return");
-check(/if \(every\(\) && !r\.detections\) \{[\s\S]{0,200}lastAsked = 0;\s*if \(opts\.quiet && day\) return;/.test(rp),
+check(/if \(every\(\) && !r\.detections\) \{[\s\S]{0,200}lastAsked = 0;\s*if \(opts\.quiet && day\) \{ sayAnswer\(\); return; \}/.test(rp),
       "6: so is a sightings read that failed");
 check(/function staleMs\(\) \{ return 3\.5 \* cadenceMs\(\); \}/.test(rp) && /staleAfterMs: staleMs \}/.test(rp) &&
       /Date\.now\(\) - lastGood > staleMs\(\)/.test(rp), "6: the list is old after three of its own refreshes are missed");

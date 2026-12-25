@@ -191,7 +191,7 @@ class El {
     get clientWidth() { return this.doc.width; }
     // A pen that measures: every letter 0.55 of the size asked for.
     getContext() { return { font: "", measureText(s) { return { width: String(s).length * 0.55 * parseFloat((/([\d.]+)px/.exec(this.font) || [0, 16])[1]) }; }, beginPath() {}, arc() {}, fill() {} }; }
-    getBoundingClientRect() { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
+    getBoundingClientRect() { return this.rect || { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
     getClientRects() { return this.hidden ? [] : [this.getBoundingClientRect()]; }
 }
 
@@ -263,15 +263,19 @@ export async function openPage(name, { html: markup = "", search = "", hash = ""
         return { ok: status < 300, status, headers: { get: () => null }, json: async () => { if (typeof r === "number") throw new Error("no body"); return structuredClone(r); }, text: async () => JSON.stringify(r) };
     };
     const store = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); }, clear: () => m.clear() }; };
+    const refused = [];
     const api = new Proxy({}, { get: (_, k) => typeof k !== "string" || k === "then" ? undefined : k === "_guest" ? false
-        : k === "onAuthFailure" ? () => {}
+        : k === "onAuthFailure" ? f => { refused.push(f); }
         : k === "observeAll" ? (draw, ms, bad, good) => { page._draw = draw; page._bad = bad; page._good = good; }
-        : async (...a) => { (/^get/.test(k) ? page.reads : commands).push([k, ...a]); return page.house[k] ? page.house[k](...a) : { success: true }; } });
+        : async (...a) => { (/^get/.test(k) ? page.reads : commands).push([k, ...a]);
+            // As the shipped client does: a refusal is told to whoever listens for one, and thrown.
+            try { return page.house[k] ? await page.house[k](...a) : { success: true }; }
+            catch (e) { if (e && (e.status === 401 || e.status === 403)) refused.forEach(f => f(e)); throw e; } } });
     const address = { pathname: "/public/dashboards/" + name, search, hash, host: "192.0.2.10:8176", hostname: "192.0.2.10", origin: "http://192.0.2.10:8176", protocol: "http:",
         get href() { return page.went || this.origin + this.pathname + search + hash; }, set href(v) { page.went = v; }, assign(v) { page.went = v; }, replace(v) { page.went = v; }, reload() { page.went = "reload"; } };
     const quiet = (...a) => { warnings.push(a.map(x => (x && x.message) || String(x)).join(" ")); };
     const win = {
-        document: doc, location: address, history: { replaceState() {}, pushState() {} }, navigator: { userAgent: "", language: "en-GB", clipboard: {} }, localStorage: store(), sessionStorage: session || store(),
+        document: doc, location: address, history: { replaceState(a, b, u) { page.kept = String(u); }, pushState() {} }, navigator: { userAgent: "", language: "en-GB", clipboard: {} }, localStorage: store(), sessionStorage: session || store(),
         INDIGO_CONFIG: Object.assign({ baseURL: address.origin, apiKey: "test", serverTz: "Europe/London" }, config), listeners: {}, innerWidth: width, innerHeight: 844, devicePixelRatio: 1,
         console: { log() {}, info() {}, debug() {}, warn: quiet, error: quiet }, Date: PageDate, setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout, setInterval: clock.setInterval, clearInterval: clock.clearInterval,
         requestAnimationFrame: f => clock.setTimeout(() => f(clock.now()), 16), cancelAnimationFrame: clock.clearTimeout, performance: { now: () => clock.now() },

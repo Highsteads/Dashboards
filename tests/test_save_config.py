@@ -499,7 +499,7 @@ def test_a_swap_out_left_at_its_default_needs_no_restart():
 
 
 def test_a_save_whose_page_rebuild_failed_says_so():
-    """The store is written, then config.js, rooms.json and scenes.json are
+    """The store is written, then config.js, rooms.json and the scenes are
     rebuilt. One of those failing used to be a log line only, and the reply
     still let the page say 'live on the pages now'."""
     p, _ = make_plugin()

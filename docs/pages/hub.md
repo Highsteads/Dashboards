@@ -157,9 +157,9 @@ page. When the charger cannot be reached, or has not reported for ten minutes, i
 no figures.
 
 **Weather.** The temperature, the wind, the rain today, the humidity and the UV index from your own
-weather station, with the forecast's words for the day, today's range and the times of sunrise and
+weather station, with the forecast's words for the day, today's range (until sunset) and the times of sunrise and
 sunset. "Feels like" is there only when it differs from the temperature by a degree or more. Press the
-card for [Weather](ecowitt.md).
+card for [Weather](ecowitt.md), which reads the same station by the same rules.
 
 **Earlier today.** The last three people, vehicles and doorbell presses that the cameras saw today, from
 the Dahua Events plugin.

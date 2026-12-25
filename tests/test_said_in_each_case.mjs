@@ -14,7 +14,7 @@ import { check, checkEq, checkIs, done } from "./lib/check.mjs";
 import { HOUR, MIN, NOW, openControls, radiator, relay, sensor, stamp } from "./lib/controls.mjs";
 import { openRoom } from "./lib/room_house.mjs";
 
-const p = await openControls({ devices: [], draw: () => "", scripts: ["energy-calc", "energy-words", "nightcheck-view", "floorplan-view", "plan-view", "home-view", "doors-view", "whatson-view", "flow-popups"] });
+const p = await openControls({ devices: [], draw: () => "", scripts: ["energy-calc", "energy-words", "nightcheck-view", "floorplan-view", "plan-view", "weather-view", "home-view", "doors-view", "whatson-view", "flow-popups"] });
 const T = p.win.DashTile, H = p.win.HomeView, D = p.win.DoorsView, FP = p.win.FloorPlanView, V = p.win.WhatsOnView, W = p.win.EnergyWords;
 const plug = (id, name, watts, more = {}) => relay(id, name, true, { powerWatts: watts, voltage: 241 }, more), offline = { errorState: "offline" };
 const lock = relay(9, "Den Back Lock", true, { lockState: "locked" }, { deviceTypeId: "lock", isLock: true, supportsLock: true, subType: "Lock" });
@@ -88,7 +88,7 @@ console.log("\nNight check");
     checkEq("a lamp known only by what was last sent to it is not on the list, however its number is written", [1, "1"].map(id => D.lightsOn([lamp(1, "Hall Lamp", true), lamp(2, "Porch Light", true)], { rooms: { Hall: { lights: [1, 2], openLoop: [id] } } }, null, NOW).map(x => x.name)), [["Porch Light"], ["Porch Light"]]);
     const cam = (name, t) => ({ id: 1, name, enabled: true, deviceTypeId: "dahuaDetection", address: "192.0.2.7", states: { lastDetection: t } });
     checkEq("a time that has not come is no sighting", [D.lastSeen([cam("Drive Person", stamp(NOW + 13 * HOUR))], NOW, {}).length, D.lastSeen([cam("Drive Person", stamp(NOW - HOUR))], NOW, {}).length], [0, 1]);
-    checkEq("somebody seen at the doorbell has not pressed it", D.lastSeen([cam("Doorbell Person", stamp(NOW - HOUR))], NOW, {}).map(x => x.name), ["Doorbell: someone"]);
+    checkEq("somebody seen at the doorbell has not pressed it", D.lastSeen([cam("Doorbell Person", stamp(NOW - HOUR))], NOW, {}).map(x => x.name), ["Doorbell: somebody"]);
     const def = { rooms: { Hall: { motion: [5] }, Study: { motion: [6] } } }, say = (a, b) => { const list = [a, b], byId = { 5: a, 6: b }, rooms = H.rooms(list, def, { nowMs: NOW }); return D.roomsAnswer({ kind: "site", title: "Home", line: [] }, D.house(rooms, def, byId, when, NOW), rooms).title; };
     const longAgo = on => { const d = sensor(5, "Hall Presence", on, { lastSeen: NOW - 5 * HOUR }); return [D.movement({ motion: [5] }, { 5: d }, when, NOW), card([d], { motion: [5] })]; };
     checkEq("a sensor that has said nothing for hours still says that somebody is there, as on Home, and no longer that nobody is", [longAgo(true)[0], longAgo(true)[1], longAgo(false)[0]], [{ now: true, there: true }, "Occupied", null]);

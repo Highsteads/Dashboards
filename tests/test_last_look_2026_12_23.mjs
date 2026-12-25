@@ -38,12 +38,16 @@ function rules(files = [], config = {}) {
     ctx.window = ctx;
     vm.createContext(ctx);
     vm.runInContext(`Date.now = () => ${NOW};`, ctx);
-    ["dashboards-ui", "dashboards-action", "dashboards-controls", "nightcheck-view", "floorplan-view", "plan-view", "home-view", ...files].forEach(f => vm.runInContext(read(f + ".js"), ctx, { filename: f }));
+    ["dashboards-ui", "dashboards-action", "dashboards-controls", "nightcheck-view", "floorplan-view", "plan-view", "weather-view", "home-view", ...files].forEach(f => vm.runInContext(read(f + ".js"), ctx, { filename: f }));
     return ctx;
 }
 const card = (devices, room, { config, setup = { openings: [], locks: [], garages: [] } } = {}) =>
     rules([], config).HomeView.rooms(devices, { rooms: { Hall: room } }, { nowMs: NOW, setup })[0];
-const plan = (devices, room, config) => { const V = rules([], config).FloorPlanView; return V.words(V.summarise(room, Object.fromEntries(devices.map(d => [d.id, d])), { room: "Hall", now: NOW })); };
+// What the Floor plan writes in the room's outline: it is drawn from the card's own entry (3.114.0).
+const plan = (devices, room, config) => {
+    const H = rules([], config), hall = H.HomeView.rooms(devices, { rooms: { Hall: room } }, { nowMs: NOW, setup: { openings: [], locks: [], garages: [] } })[0];
+    return [...H.FloorPlanView.svg({ width: 600, height: 400, rooms: [{ room: "Hall", points: [[0, 0], [600, 0], [600, 400], [0, 400]] }] }, { Hall: hall }, { scale: 1, now: NOW }).html.matchAll(/<text [^>]*>(.*?)<\/text>/g)].slice(1).map(m => m[1].replace(/<[^>]+>/g, "")).join(", ");
+};
 
 console.log("\none that can wait does not hide one that cannot (figures 1 and 2)");
 {
@@ -74,7 +78,7 @@ console.log("\na washing machine and a fridge are told of on the card (the card 
     checkEq("well: nothing is said", [card([monitor(), plug], room).fault, card([monitor(), plug], room).say], [false, "All off"]);
     const bad = card([monitor({ health: "notRunning", status: "The compressor has not run" }), plug], room);
     checkEq("one that needs a look is red, by its own name", [bad.fault, bad.say], [true, "Fridge-Freezer needs a look"]);
-    checkIs("and the Floor plan says so too", plan([monitor({ health: "notRunning" }), plug], room), "the fridge-freezer needs a look");
+    checkIs("and the Floor plan says so too", plan([monitor({ health: "notRunning" }), plug], room), "Fridge-Freezer needs a look");
     checkEq("a meter fault is that, and not a device in error", [card([broken(monitor({ health: "meterFault" })), plug], room).say], ["Fridge-Freezer needs a look"]);
     const quiet = card([monitor(), mute(plug)], room), page = await openRoom(room, [monitor(), mute(plug)]);
     check("a fridge that says nothing is never off with its machine: red on the card", quiet.fault && /not answering/.test(quiet.say), quiet.say);
@@ -99,9 +103,9 @@ console.log("\nfavourites are red for what their rooms are red for (figures 3 an
 console.log("\none name, once (figures 4 and 5)");
 {
     const parts = plan([radiator(1, "Hall Radiator", 18, 19), radiator(2, "Hall Stairs Radiator", 17, 19)], { radiators: [1, 2] });
-    check("the Floor plan does not say \"radiator radiator\"", !/radiator radiator/.test(parts) && /stairs radiator 17/.test(parts), parts);
+    check("the Floor plan does not say \"radiator radiator\"", !/radiator radiator/.test(parts) && /18\.0\u00b0 and 17\.0\u00b0 at radiators/.test(parts), parts);
     const mixed = plan([radiator(1, "Hall Radiator", 18, 19), wall(2, "Hall Thermostat", 17, 19)], { radiators: [1, 2] });
-    check("nor calls a wall thermostat a radiator", !/thermostat radiator|radiator radiator/.test(mixed) && /thermostat 17/.test(mixed), mixed);
+    check("nor calls a wall thermostat a radiator", !/thermostat radiator|radiator radiator/.test(mixed) && /18\.0\u00b0 at radiator and 17\.0\u00b0 at thermostat/.test(mixed), mixed);
     const p = await openRoom({ radiators: [1] }, [broken(wall(1, "Hall Thermostat", 19, 18))]);
     check("nor does the room's own sentence", /The thermostat is not answering\./.test(p.text("#ans-title")), p.text("#ans-title"));
 }
@@ -128,7 +132,7 @@ console.log("\na house that cools (figures 11, eyes 5)");
     const none = await title([cooler(1, "Hall Thermostat", false), cooler(2, "Study Thermostat", false)]);
     checkIs("and when neither runs, that the heating does not", none[0], "The heating is not running.");
     checkIs("the room's card", card([cooler(1, "Hall Thermostat", true)], { radiators: [1] }).say, "Cooling");
-    check("the Floor plan", /and cooling$/.test(plan([cooler(1, "Hall Thermostat", true)], { radiators: [1] })), plan([cooler(1, "Hall Thermostat", true)], { radiators: [1] }));
+    check("the Floor plan", /Cooling$/.test(plan([cooler(1, "Hall Thermostat", true)], { radiators: [1] })), plan([cooler(1, "Hall Thermostat", true)], { radiators: [1] }));
     const link = async (d, controls) => (await openRoom({ radiators: [1] }, [d], { config: { heatingControls: controls } })).one("#g-heating .d-more").words;
     checkEq("the way to the rest of them is named for what is there", [await link(cooler(1, "Hall Thermostat", true), false), await link(radiator(1, "Hall Radiator", 19, 18), false)], ["All heating", "All radiators"]);
 }

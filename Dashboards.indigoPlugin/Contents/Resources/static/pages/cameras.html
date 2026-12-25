@@ -22,170 +22,191 @@
     <link rel="stylesheet" href="dashboards-theme.css">
 <link rel="stylesheet" href="dashboards-blocks.css">
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: var(--font-ui);
-            background: var(--bg); color: var(--text);
-            min-height: 100vh; -webkit-overflow-scrolling: touch;
-        }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    font-family: var(--font-ui);
+    background: var(--bg); color: var(--text);
+    min-height: 100vh; -webkit-overflow-scrolling: touch;
+}
 
-        /* One large picture or all of them alike, beside the title. */
-        .view-controls button { background: none; border: 0; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
-        .view-controls[hidden], .cam-foot[hidden] { display: none; }
-        @media (max-width: 699px) { .view-controls .vc-rest { display: none; } }
-        /* on a tablet the 44px buttons do not push the pictures down */
-        @media (min-width: 700px) { header.topbar .hdr-right { height: 34px; } }
+/* One large picture or all alike: the choice stands beside the sentence on a
+   Mac, and on a phone or a tablet in the row with Live and Recordings. */
+.c-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
+.c-head > .dn-row { flex: 0 1 auto; width: auto; max-width: none; margin: 0; padding: 0; }
+.c-head > .d-answer { flex: 1 1 0; }
+.c-says:empty { display: none; }
+.view-controls { flex: none; }
+.view-controls button { white-space: nowrap; }
+.view-controls .vc-rest { white-space: pre; }
+@media (max-width: 1099px) {
+    #content { padding-top: var(--pad); }
+    .c-head:not(:has(> .dn-row:empty)) > .d-answer { order: 1; flex-basis: 100%; }
+    .c-head > .dn-row { flex-wrap: nowrap; }
+    .c-head > .dn-row, .view-controls { align-self: center; }
+    .view-controls { margin-left: auto; }
+}
+@media (max-width: 699px) {
+    .c-page { gap: 12px; }
+    .c-head { gap: 12px 6px; }
+    .view-controls .vc-rest { display: none; }
+}
+@media (max-width: 374px) { .view-controls button, #content .dn-page { padding: 0 8px; } }
 
-        /* The chosen camera across the full width, the rest in rows under it. */
-        .grid { display: grid; gap: var(--gap); grid-template-columns: repeat(4, minmax(0, 1fr)); }
-        @media (max-width: 900px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-        @media (max-width: 600px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }
-        .grid.has-focus .cam.focused { grid-column: 1 / -1; grid-row: 1; }
-        .cam {
-            display: flex; flex-direction: column; overflow: hidden; scroll-margin-top: 16px;
-            background: var(--card); border: 1px solid var(--card-line); border-radius: var(--r-card);
-            box-shadow: var(--card-lift);
-            -webkit-backdrop-filter: var(--card-blur); backdrop-filter: var(--card-blur);
-        }
-        .cam.focused .cam-frame { max-height: 70vh; }
-        .cam:fullscreen, .cam.camera-expanded { background: var(--picture-bg); color: var(--picture-text); border: 0; border-radius: 0; }
-        .cam:fullscreen .cam-frame, .cam.camera-expanded .cam-frame { flex: 1; max-height: none; min-height: 0; }
-        .cam:fullscreen img, .cam:fullscreen video, .cam.camera-expanded img, .cam.camera-expanded video { object-fit: contain; }
-        .cam:fullscreen .cam-toolbar, .cam.camera-expanded .cam-toolbar { opacity: 1; pointer-events: auto; }
-        /* the words under a full-screen picture are light on its dark ground */
-        .cam:fullscreen .cam-meta span, .cam.camera-expanded .cam-meta span { color: var(--picture-text); }
-        .cam.camera-expanded { position: fixed; inset: 0; z-index: 100; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-        body.camera-expanded-open { overflow: hidden; }
+/* The chosen camera across the full width, the rest in rows under it. */
+.grid { display: grid; gap: var(--gap); grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }
+.grid.has-focus .cam.focused { grid-column: 1 / -1; grid-row: 1; }
+/* A Mac: the others two across at its right, all on the first screen; the
+   ninth small one and after flow under it. */
+@media (min-width: 1280px) {
+    .grid.has-focus { grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: start; gap: 16px; }
+    .grid.has-focus .cam.focused { grid-column: 1 / span 4; grid-row: 1 / span 4; }
+    .grid.has-focus:is([data-n="2"], [data-n="3"]) .cam:not(.focused) { grid-column: span 2; }
+    .cam.focused { scroll-margin-top: 100vh; }      /* choosing one goes to the top */
+}
+/* One camera has the page, no wider than shows the whole of its picture. */
+.grid[data-n="1"], [data-n="1"] + .c-how { max-width: calc(70vh * 16 / 9); }
+.grid[data-n="1"] { grid-template-columns: minmax(0, 1fr); }
+.grid[data-n="1"].has-focus .cam.focused { grid-column: 1; }
+.cam {
+    display: flex; flex-direction: column; overflow: hidden; scroll-margin-top: 16px;
+    background: var(--card); border: 1px solid var(--card-line); border-radius: var(--r-card);
+    box-shadow: var(--card-lift);
+    -webkit-backdrop-filter: var(--card-blur); backdrop-filter: var(--card-blur);
+}
+/* With all of them alike, the blue line says which one is chosen. */
+.grid.all-cameras .cam.focused:not(.camera-expanded) { border-color: var(--accent); outline: 1px solid var(--accent); }
+.cam.focused .cam-frame { max-height: 70vh; }
+.cam:fullscreen, .cam.camera-expanded { background: var(--picture-bg); color: var(--picture-text); border: 0; border-radius: 0; }
+.cam:fullscreen .cam-frame, .cam.camera-expanded .cam-frame { flex: 1; max-height: none; min-height: 0; }
+.cam:fullscreen img, .cam:fullscreen video, .cam.camera-expanded img, .cam.camera-expanded video { object-fit: contain; }
+.cam:fullscreen .cam-toolbar, .cam.camera-expanded .cam-toolbar { opacity: 1; pointer-events: auto; }
+/* the words under a full-screen picture are light on its dark ground */
+.cam:fullscreen .cam-meta span, .cam.camera-expanded .cam-meta span { color: var(--picture-text); }
+.cam.camera-expanded { position: fixed; inset: 0; z-index: 100; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+body.camera-expanded-open { overflow: hidden; }
 
-        /* ── a picture ── */
-        .cam-frame {
-            position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden;     /* the width: Safari narrows a picture held to 70vh */
-            background: var(--picture-bg);
-            -webkit-touch-callout: none; user-select: none;     /* iOS: no long-press menu */
-        }
-        .cam-frame img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
-        .cam-frame video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
-        /* the whole picture is the button that shows it large */
-        .cam-pick { position: absolute; inset: 0; z-index: 4; width: 100%; border: 0; background: none; cursor: pointer; }
-        .cam-pick:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
-        /* words laid over a picture, or on its dark ground while there is none */
-        .cam-frame.paused::after, .cam-frame.error::after, .cam-frame.connecting.has-image::after, body.idle-paused .cam-frame::after,
-        .cam-frame .placeholder {
-            position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-            padding: 12px; text-align: center; font-size: var(--t-small); font-weight: 600;
-            background: var(--picture-shade); color: var(--picture-text); pointer-events: none;
-        }
-        .cam-frame .placeholder, .cam-frame.error::after { background: var(--picture-bg); }
-        .cam-frame.has-image .placeholder { display: none; }
-        .cam-frame.paused::after { content: "Paused"; }
-        .cam-frame.connecting.has-image::after { content: "Connecting…"; }
-        .cam-frame.error::after { content: attr(data-err); }
-        body.idle-paused .cam-frame::after { content: "Paused. Tap to carry on"; z-index: 3; }
+/* ── a picture ── */
+.cam-frame {
+    position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden;     /* or Safari narrows one held to 70vh */
+    background: var(--picture-bg);
+    -webkit-touch-callout: none; user-select: none;     /* iOS: no long-press menu */
+}
+.cam-frame img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.cam-frame video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+/* the whole picture is the button that shows it large */
+.cam-pick { position: absolute; inset: 0; z-index: 4; width: 100%; border: 0; background: none; cursor: pointer; }
+.cam-pick:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+/* words laid over a picture, or on its dark ground while there is none */
+.cam-frame.paused::after, .cam-frame.error::after, .cam-frame.connecting.has-image::after, body.idle-paused .cam-frame::after,
+.cam-frame .placeholder {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    padding: 12px; text-align: center; font-size: var(--t-small); font-weight: 600;
+    background: var(--picture-shade); color: var(--picture-text); pointer-events: none;
+}
+.cam-frame .placeholder, .cam-frame.error::after { background: var(--picture-bg); }
+.cam-frame.has-image .placeholder { display: none; }
+.cam-frame.paused::after { content: "Paused"; }
+.cam-frame.connecting.has-image::after { content: "Connecting…"; }
+.cam-frame.error::after { content: attr(data-err); }
+body.idle-paused .cam-frame::after { content: "Paused. Tap to carry on"; z-index: 3; }
 
-        /* The buttons on a picture: with a mouse when the pointer or the
-           keyboard is on it, always on a touch screen. */
-        .cam-toolbar {
-            position: absolute; z-index: 5; top: 8px; right: 8px; display: flex; gap: 4px;
-            opacity: 0; pointer-events: none; transition: opacity .15s;
-        }
-        .cam-frame:hover .cam-toolbar, .cam-frame:focus-within .cam-toolbar { opacity: 1; pointer-events: auto; }
-        .cam-btn {
-            position: relative; z-index: 0; width: 32px; height: 32px; border: 0; border-radius: var(--r-control);
-            display: inline-flex; align-items: center; justify-content: center;
-            background: none; color: var(--picture-text); cursor: pointer;
-        }
-        .cam-btn::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: var(--r-control); background: var(--picture-shade); }
-        .cam-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-        .cam-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
-        /* a 32px mark in a 44px place to touch */
-        @media (hover: none), (pointer: coarse), (max-width: 699px) {
-            .cam-toolbar { top: 0; right: 0; gap: 0; opacity: 1; pointer-events: auto; }
-            .cam-btn { width: 44px; height: 44px; }
-            .cam-btn::before { inset: 6px; }
-            /* words on a small picture stand clear of the buttons */
-            .grid .cam .cam-frame::after, .grid .cam .placeholder { padding: 40px 8px 6px; }
-            .grid.has-focus .focused .cam-frame::after, .grid.has-focus .focused .placeholder { padding: 12px; }
-        }
+/* The buttons on a picture: with a mouse when the pointer or the keyboard is
+   on it; on a touch screen on the large picture only, because three covered
+   most of a small one. */
+.cam-toolbar {
+    position: absolute; z-index: 5; top: 8px; right: 8px; display: flex; gap: 4px;
+    opacity: 0; pointer-events: none; transition: opacity .15s;
+}
+.cam-frame:hover .cam-toolbar, .cam-frame:focus-within .cam-toolbar { opacity: 1; pointer-events: auto; }
+.cam-btn {
+    position: relative; z-index: 0; width: 32px; height: 32px; border: 0; border-radius: var(--r-control);
+    display: inline-flex; align-items: center; justify-content: center;
+    background: none; color: var(--picture-text); cursor: pointer;
+}
+.cam-btn::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: var(--r-control); background: var(--picture-shade); }
+.cam-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cam-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+/* a 32px mark in a 44px place to touch */
+@media (hover: none), (pointer: coarse) {
+    .cam-toolbar { top: 0; right: 0; gap: 0; opacity: 1; pointer-events: auto; }
+    .cam-btn { width: 44px; height: 44px; }
+    .cam-btn::before { inset: 6px; }
+    .grid .cam:not(.focused):not(.camera-expanded) .cam-toolbar, .grid.all-cameras .cam:not(.camera-expanded) .cam-toolbar { display: none; }
+}
 
-        /* ── the words under a picture ── */
-        .cam-meta {
-            display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; padding: 8px 14px 10px;
-            font-size: var(--t-small); line-height: 1.385; color: var(--text-2); font-variant-numeric: tabular-nums;
-        }
-        .cam-meta .name { flex-basis: 100%; color: var(--text); font-size: var(--t-body); font-weight: 600; overflow-wrap: anywhere; }
-        .has-focus .focused .cam-meta .name { flex: 1 1 auto; }
-        .cam-meta .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--text-2); margin-right: 7px; vertical-align: 1px; }
-        .cam-meta .dot.ok    { background: var(--good); }
-        .cam-meta .dot.stale { background: var(--warn); }   /* nothing new for 10 s */
-        .cam-meta .dot.bad   { background: var(--bad); }
-        .cam-meta .age:empty { display: none; }
-        .cam-meta .age.old { color: var(--warn); font-weight: 600; }
-        /* What went wrong is always said; how a picture comes is for Details. */
-        .cam-meta .mode:is(:empty, [data-mode="webrtc"], [data-mode="paused"]) { display: none; }   /* said already */
-        .cam-meta .mode[data-mode="still"] { color: var(--warn); font-weight: 600; }
-        .cam-meta .mode[data-mode="off"] { color: var(--bad); font-weight: 600; }
-        body:not(.camera-details) .cam-meta :is(.every, .bw, .host), .cam-meta .every:empty { display: none; }
-        .cam-meta .host { overflow-wrap: anywhere; }
+/* ── the words under a picture ── */
+.cam-meta {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; padding: 8px 14px 10px;
+    font-size: var(--t-small); line-height: 1.385; color: var(--text-2); font-variant-numeric: tabular-nums;
+}
+.cam-meta .name { flex-basis: 100%; color: var(--text); font-size: var(--t-body); font-weight: 600; }
+.has-focus .focused .cam-meta .name { flex: 1 1 auto; }
+.cam-meta .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--text-2); margin-right: 7px; vertical-align: 1px; }
+.cam-meta .dot.ok    { background: var(--good); }
+.cam-meta .dot.stale { background: var(--warn); }   /* nothing new for 10 s */
+.cam-meta .dot.bad   { background: var(--bad); }
+.cam-meta .age:empty { display: none; }
+.cam-meta .age.old { color: var(--warn); font-weight: 600; }
+/* What went wrong is always said; how a picture comes is for Details. */
+.cam-meta .mode:is(:empty, [data-mode="webrtc"], [data-mode="paused"]) { display: none; }   /* said already */
+.cam-meta .mode[data-mode="still"] { color: var(--warn); font-weight: 600; }
+.cam-meta .mode[data-mode="off"] { color: var(--bad); font-weight: 600; }
+body:not(.camera-details) .cam-meta :is(.every, .bw, .host), .cam-meta .every:empty { display: none; }
 
-        /* ── the line under the pictures, and Details ──
-           The line may not wrap (v2.99.1): it used to carry the data rate and
-           grew by a row whenever the figure gained a digit. */
-        .cam-foot { margin-top: 16px; font-size: var(--t-small); color: var(--text-2); font-variant-numeric: tabular-nums; }
-        .camera-footer-row { display: flex; align-items: center; gap: 12px; min-height: 44px; }
-        .foot-line { flex: 1; min-width: 0; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        #unpaired { margin-bottom: 12px; }
-        .camera-diagnostics { display: none; margin-top: 8px; max-width: 560px; scroll-margin-bottom: calc(var(--foot) + 16px); }
-        body.camera-details .camera-diagnostics { display: block; }
-        #total-bw-bot { display: inline-block; min-width: 7.5ch; }      /* "1023 kB/s" and "12.3 MB/s" both fit */
-        .pair-btn { border: 0; background: none; color: var(--accent-text); font: inherit; text-align: right; overflow-wrap: anywhere; cursor: pointer; }
-        @media (pointer: coarse), (max-width: 699px) { .pair-btn { min-height: 44px; margin: -12px 0; min-width: 44px; } }
-        #live-tap { display: block; margin-top: 8px; }
-        #live-tap[hidden] { display: none; }
-        .config-warn p { margin-top: 6px; color: var(--text-2); }
-        .config-warn a { color: var(--accent-text); }
+/* ── how the pictures come, folded away at the foot ── */
+.c-in .d-kv > span:first-child { flex: none; }
+.c-in .d-kv > :last-child { min-width: 0; text-align: right; }
+#total-bw-bot { display: inline-block; min-width: 7.5ch; }      /* "1023 kB/s" and "12.3 MB/s" both fit */
+.c-pair { color: var(--accent-text); }
+@media (pointer: coarse), (max-width: 699px) { .c-pair { min-height: 44px; margin: -12px 0; min-width: 44px; } }
+#pair-list:empty { display: none; }
+#pair-list p { padding: 8px 0; }
+#pair-list .d-list { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+#pair-list button { width: 100%; min-height: 44px; padding: 8px 12px; }
+#pair-list button[aria-pressed="true"] { background: var(--tint); font-weight: 600; }
 </style>
 <link rel="stylesheet" href="dashboards-chrome.css">
-<link rel="stylesheet" href="dashboards-bridge.css">
 </head>
 <body class="dn-cameras">
 <nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
 <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-icons.js"></script>
 <script src="dashboards-nav.js"></script>
-<header class="topbar">
-    <div class="hdr-left"></div>
-    <div class="hdr-center">
-        <h1>Cameras</h1>
-        <span class="topbar-status" data-live></span>
-    </div>
-    <div class="hdr-right">
-        <div class="view-controls d-choice" id="view-controls" role="group" aria-label="Camera layout">
-            <button type="button" id="view-focus" aria-pressed="true" aria-label="Selected camera">Selected<span class="vc-rest"> camera</span></button>
-            <button type="button" id="view-all" aria-pressed="false" aria-label="All cameras">All<span class="vc-rest"> cameras</span></button>
+<main class="d-page" id="content">
+    <div class="d-wrap c-page">
+        <div class="c-head">
+            <nav data-dn-row></nav>
+            <div class="d-answer">
+                <div class="d-over d-s">Cameras <span class="d-phone h-live" data-live><span data-dn-live></span></span></div>
+                <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
+                <p id="ans-line">Checking the cameras</p>
+                <p id="ans-pictures" class="c-says" aria-live="polite"></p>
+            </div>
+            <div class="view-controls d-choice" id="view-controls" role="group" aria-label="Camera layout">
+                <button type="button" id="view-focus" aria-pressed="true" aria-label="Selected camera">Selected<span class="vc-rest"> camera</span></button>
+                <button type="button" id="view-all" aria-pressed="false" aria-label="All cameras">All<span class="vc-rest"> cameras</span></button>
+            </div>
         </div>
+        <div class="grid" id="grid"></div>
+        <details class="d-card d-fold c-how" id="camera-details">
+            <summary class="d-pad">How the pictures come <svg class="dsh-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></summary>
+            <div class="d-pad d-fold-in c-in">
+                <div class="c-kvs">
+                    <div class="d-kv"><span>Last picture</span><span id="ts-bot">—</span></div>
+                    <div class="d-kv"><span>Coming to this page</span><span id="total-bw-bot">—</span></div>
+                    <div class="d-kv" id="policy-row"><span>Connection</span><span id="link-policy">—</span></div>
+                    <div class="d-kv"><span>Dashboards version</span><span id="page-build">—</span></div>
+                    <div class="d-kv" id="pair-row"><span>This device is</span><button type="button" id="pair-device" class="c-pair" aria-expanded="false" aria-controls="pair-list">not set</button></div>
+                    <div id="pair-list" role="status"></div>
+                </div>
+                <p>Live is the camera’s own video, a second or so behind it. The rest are pictures, and each says how old it is.</p>
+                <p>On an iPhone or iPad the live video starts by itself only with Auto-Play Video Previews on, in Settings, under Accessibility, Motion.</p>
+            </div>
+        </details>
     </div>
-</header>
-
-    <div class="container">
-        <div id="warn"></div>
-        <p class="d-s" id="unpaired" hidden>This browser is not paired yet, so it can show only live video. <a class="d-link" href="index.html">Pair it on Home</a></p>
-        <main class="grid" id="grid"></main>
-    <div class="cam-foot" id="cam-foot">
-        <div class="camera-footer-row">
-            <span class="foot-line"><span id="grid-cam-count">0 cameras</span> · <span id="camera-health-bot">checking</span></span>
-            <button type="button" id="camera-details" class="nav-btn" aria-expanded="false" aria-controls="camera-diagnostics">Details</button>
-        </div>
-        <div id="camera-diagnostics" class="camera-diagnostics d-card d-pad">
-            <div class="d-kv"><span>Last picture</span><span id="ts-bot">—</span></div>
-            <div class="d-kv"><span>Coming to this page</span><span id="total-bw-bot">—</span></div>
-            <div class="d-kv"><span>Pictures</span><span id="link-tiles">—</span></div>
-            <div class="d-kv"><span>Connection</span><span id="link-policy">—</span></div>
-            <div class="d-kv"><span>Dashboards version</span><span id="page-build">—</span></div>
-            <div class="d-kv"><span>This device is</span><button type="button" id="pair-device" class="pair-btn">not set</button></div>
-        </div>
-        <span id="live-tap" hidden>Tap anywhere to start live video. On iPhone or iPad, check Auto-Play Video Previews in Settings, Accessibility, Motion.</span>
-    </div>
-    </div>
+</main>
 
 
     <!-- Plugin-generated config (CAMERA_CONFIG holds hosts, names, slugs). -->
@@ -205,9 +226,8 @@
          30 seconds while the page is on screen; dashboards-gate.js reloads it
          once when the server's camera list or build differs from this page's. -->
     <script src="dashboards-gate.js"></script>
+    <script src="cameras-view.js"></script>
     <script>
-    // Not sent on to Home, as other pages do: at home the live video needs no key.
-    (function (c) { if (!c.apiKey && !c.guestToken) document.getElementById("unpaired").hidden = false; })(window.INDIGO_CONFIG || {});
     setInterval(function () {
         if (!document.hidden && window.DashGate) window.DashGate.check().catch(function () {});
     }, 30000);
@@ -232,7 +252,9 @@
 
     const cfg          = window.CAMERA_CONFIG || {};
     // 3.93.0: recordings playback is set up (a Synology login in the plugin).
-    const RECORDINGS   = !!(window.INDIGO_CONFIG || {}).recordings;
+    // Not for a guest's device, which holds no key to ask for them.
+    const GUEST        = !!(window.INDIGO_CONFIG || {}).guestToken && !(window.INDIGO_CONFIG || {}).apiKey;
+    const RECORDINGS   = !!(window.INDIGO_CONFIG || {}).recordings && !GUEST;
     const hosts        = cfg.hosts || [];
     const names        = cfg.names || {};
     const slugs        = cfg.slugs || {};
@@ -376,19 +398,50 @@
         document.getElementById("view-focus").setAttribute("aria-pressed", String(!allCamerasView));
         document.getElementById("view-all").setAttribute("aria-pressed", String(allCamerasView));
     }
+    // Which camera is chosen: to a screen reader, and once somebody has chosen
+    // one (or came here with one) to the address, so that a reload keeps it,
+    // and to the list's way to Recordings.
+    function tellChosen(host, byHand) {
+        for (const h of hosts) {
+            const pick = camState[h] && camState[h].frameEl.querySelector(".cam-pick");
+            if (pick) pick.setAttribute("aria-pressed", String(h === host));
+        }
+        if (!byHand) return;
+        const to = "?camera=" + encodeURIComponent(host);
+        history.replaceState(null, "", location.pathname + to);
+        document.querySelectorAll("#dash-nav a, .dn-row a").forEach(a => {
+            if (/^recordings\.html/.test(a.getAttribute("href"))) a.setAttribute("href", "recordings.html" + to);
+        });
+    }
+    // While a camera fills the screen nothing else takes the keyboard or is
+    // read out: everything beside it, all the way up, is put aside. Returns
+    // what was, so that closing lets go of just that.
+    function putAside(el) {
+        const aside = [];
+        for (let at = el; at && at.parentNode && at !== document.body; at = at.parentNode) {
+            for (const other of at.parentNode.children || []) {
+                if (other !== at && !other.inert) { other.inert = true; aside.push(other); }
+            }
+        }
+        return aside;
+    }
     function closeCameraFullscreen() {
-        if (expandedCamera) expandedCamera.classList.remove("camera-expanded");
+        const was = expandedCamera;
+        if (was) was.classList.remove("camera-expanded");
         expandedCamera = null;
         document.body.classList.remove("camera-expanded-open");
+        if (was) { (was._aside || []).forEach(el => { el.inert = false; }); was._aside = null; }
         if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
         document.querySelectorAll('[data-action="full"]').forEach(b => {
             b.innerHTML = camIcon("full"); b.title = "Full screen";
             if (b._name) b.setAttribute("aria-label", b._name);        // "Garden, full screen" again
         });
+        // Back to where it was opened from.
+        if (was && was._fromAll) { was._fromAll = false; setCameraView(true); }
         if (fullscreenReturnFocus) fullscreenReturnFocus.focus({ preventScroll: true });
         fullscreenReturnFocus = null;
     }
-    function openCameraFullscreen(host) {
+    function openCameraFullscreen(host, fromAll) {
         const st = camState[host];
         if (!st) return;
         const wrap = st.frameEl.closest(".cam");
@@ -396,12 +449,14 @@
         closeCameraFullscreen();
         fullscreenReturnFocus = document.activeElement;
         expandedCamera = wrap;
+        wrap._fromAll = !!fromAll;
         wrap.classList.add("camera-expanded");
         document.body.classList.add("camera-expanded-open");
         const button = wrap.querySelector('[data-action="full"]');
         button._name = button.getAttribute("aria-label");
         button.innerHTML = camIcon("cross"); button.setAttribute("aria-label", "Close full screen"); button.title = "Close full screen";
         button.focus({ preventScroll: true });
+        if (typeof putAside === "function") wrap._aside = putAside(wrap);
         // The in-page expansion works on iPhones without the Fullscreen API too.
         if (wrap.requestFullscreen) {
             try { Promise.resolve(wrap.requestFullscreen()).catch(() => {}); } catch (e) { /* keep in-page expansion */ }
@@ -416,7 +471,9 @@
     // call is in its temporal dead zone — the resulting ReferenceError killed
     // the ENTIRE page script on every fresh load of v2.64.0. The footer, the
     // grid, everything: one dead variable, no cameras at all.
-    let _lastPresence = null;      // for the footer, so the reason is visible
+    let _lastPresence = null;      // for the connection's row, so the reason is visible
+    let _measured = false, _camHealth = null, _camReadAt = 0;      // for the words over the pictures; written once at boot too
+    const _openedAt = Date.now(), MEASURE_MS = 20000;
 
     // ── Frame age ──────────────────────────────────────────────
     // How old is the picture on screen? The skew-free source would be the
@@ -591,14 +648,13 @@
     // answer when someone asks whether the phone has the current page.
     const PAGE_BUILD = window.DASHBOARDS_BUILD || "?";
 
-    // State the policy in Details. "Cameras stop when I'm away" was reported
+    // State the connection in "How the pictures come". "Cameras stop when I'm away" was reported
     // three times, and each round began by not knowing which connection class
     // the phone had decided on, nor whether it was even running the new page.
     // Both are now readable on the device itself, which is where the answer is.
     function renderPolicy(rttMs) {
         const el = document.getElementById("link-policy");
         if (!el) return;
-        const still = LINK === "home" ? POLL_MS : LINK === "reflector" ? REFLECTOR_POLL_MS : REMOTE_POLL_MS;
         // Name the BAND, not just the class — "VPN" reading the same at 116 ms
         // and 245 ms is what made this hard to see from a screenshot.
         let label = { home: "Home network", vpn: "VPN", reflector: "Through the Indigo reflector" }[LINK] || LINK;
@@ -619,17 +675,12 @@
         if (LAST_MBPS != null) bits.push(`${Math.round(LAST_MBPS)}\u00a0Mbit/s`);
         el.textContent = bits.join(", ");
 
-        const live   = LIVE_POOL_SIZE + (WEBRTC_FOCUS ? 1 : 0);
-        const stills = Math.max(hosts.length - live, 0);
-        const tiles  = document.getElementById("link-tiles");
-        const every  = still === 1000 ? "every second" : `every ${still / 1000} seconds`;
-        if (tiles) tiles.textContent = [live ? `${live} live` : "",
-            stills ? `${stills} as ${stills === 1 ? "a still" : "stills"}, ${every}` : "",
-            stillsOnly() ? "no live video, as chosen on this device" : ""].filter(Boolean).join(", ") || "none";
         const build = document.getElementById("page-build");
         if (build) build.textContent = PAGE_BUILD;
+        // Asked with the round trip only once the connection has been timed.
+        if (rttMs !== undefined) _measured = true;
+        if (typeof sayHow === "function") sayHow();
     }
-    renderPolicy();
 
     // ── Client-side stall watchdog (slow-link fallback) ────────
     // A live tile is judged by what the viewer can see: the <video> clock has
@@ -667,9 +718,11 @@
         }
         if (_live && _liveAt > _liveTold) { _liveTold = _liveAt; _live.mark(); }
     }
-    // How old a picture is, as a person says it; past a minute, its time.
-    function pictureWords(ageMs, takenMs) {
+    // How old a picture is, as a person says it; past a minute, its time. Where
+    // nobody knows when it was taken (undated), when it came here.
+    function pictureWords(ageMs, takenMs, undated) {
         const s = Math.floor(ageMs / 1000);
+        if (undated) return "Picture " + (s < 2 ? "just received" : s < 60 ? `received ${s} seconds ago` : "received at " + clockWords(takenMs));
         if (s >= 60) return "Picture from " + clockWords(takenMs);
         if (s < 1) return "Picture just taken";
         return `Picture ${s} second${s === 1 ? "" : "s"} old`;
@@ -709,8 +762,7 @@
                 } else if (st.lastFrameAt) {
                     // No usable Last-Modified on this frame — the honest
                     // answer is a lower bound: at least as old as our hold.
-                    const s = Math.floor((now - st.lastFrameAt) / 1000);
-                    txt = `Received ${s} second${s === 1 ? "" : "s"} ago`;
+                    txt = pictureWords(now - st.lastFrameAt, st.lastFrameAt, true);
                 }
             }
             // The skew tell. A frame cannot be received before it was
@@ -857,14 +909,8 @@
     // origin each, so a page with six live tiles could not even send the
     // signalling request for a seventh. Kept as its own name because the
     // pool, the retry ladder and the focus hand-over all speak of "live".
-    // The footer's "tap to start" line, shown while any stream is waiting
-    // for a tap and gone once none is.
-    function _liveTapNote() {
-        const el = document.getElementById("live-tap");
-        const waiting = Object.values(camState).some(st => st && st.needsTap)
-            || !!(window.DashRTC && DashRTC.blockedCount && DashRTC.blockedCount() > 0);
-        if (el) el.hidden = !waiting;
-    }
+    // "Tap anywhere to start the live video", while any stream waits for a tap.
+    function _liveTapNote() { sayHow(); }
     /* May this tile open live video when the page is tapped? The same answer
        the layout gives: the focused tile where only one stream is allowed,
        else a tile the live pool has room for. */
@@ -1350,6 +1396,7 @@
                 if (s && s.mode === "still" && !s.paused) startStill(h);
             }
         }
+        if (typeof tellChosen === "function") tellChosen(host, true);
     }
 
     // ── Grid construction ──────────────────────────────────────
@@ -1363,7 +1410,7 @@
             wrap.dataset.host = host;
             wrap.innerHTML = `
                 <div class="cam-frame">
-                    <button type="button" class="cam-pick" aria-label="Show ${escAttr(name)} large"></button>
+                    <button type="button" class="cam-pick" aria-pressed="false" aria-label="Show ${escAttr(name)} large"></button>
                     <div class="cam-toolbar">
                         <button type="button" class="cam-btn" data-action="full" title="Full screen" aria-label="${escAttr(name)}, full screen">${camIcon("full")}</button>
                         <button type="button" class="cam-btn" data-action="snap" title="Snapshot" aria-label="Snapshot of ${escAttr(name)}">${camIcon("snap")}</button>
@@ -1376,7 +1423,7 @@
                     <span class="name"><span class="dot"></span>${escAttr(name)}</span>
                     <span class="age"></span>
                     <span class="bw">— kB/s</span>
-                    <span class="mode"></span><span class="every"></span><span class="host">${escAttr(host)}</span>
+                    <span class="mode"></span><span class="every"></span>${GUEST ? "" : `<span class="host">${escAttr(host)}</span>`}
                 </div>`;
             grid.appendChild(wrap);
 
@@ -1438,7 +1485,8 @@
             });
 
             wrap.querySelector('[data-action="full"]').addEventListener("click", e => {
-                e.stopPropagation(); focusTile(host); openCameraFullscreen(host);
+                const all = allCamerasView;              // choosing one leaves All cameras
+                e.stopPropagation(); focusTile(host); openCameraFullscreen(host, all);
             });
             // Snapshot and fullscreen are explicit actions, independent of selection.
             wrap.querySelector('[data-action="snap"]').addEventListener("click", (e) => {
@@ -1449,7 +1497,7 @@
             const recLink = wrap.querySelector('[data-action="rec"]');
             if (recLink) recLink.addEventListener("click", e => e.stopPropagation());
         }
-        document.getElementById("grid-cam-count").textContent = hosts.length + (hosts.length === 1 ? " camera" : " cameras");
+        grid.dataset.n = hosts.length;
     }
 
     // ── Re-layout / pause all ──────────────────────────────────
@@ -1505,52 +1553,78 @@
     // the last "health OK" on screen through the whole outage.
     const _camTracker = window.DashUI && DashUI.cameraHealthTracker ? DashUI.cameraHealthTracker() : null;
     function paintCameraStatus(data) {
-        const el = document.getElementById("camera-health-bot");
-        if (!el) return;
-        const v = _camTracker ? _camTracker.feed(data, Date.now())
-                              : { state: "ok", health: data && data._cameraHealth };
-        if (v.state === "down") {
-            el.textContent = "camera service down";
-            el.style.color = "var(--bad)";
-            return;
-        }
-        if (v.state === "checking") {
-            // The first read, not yet seen to be still written (3.73.12):
-            // read again in about four seconds instead of thirty.
-            el.textContent = "checking";
-            el.style.color = "";
+        if (!data && window.DashGate) DashGate.check().then(sayAnswer, () => {});      // which of the two is away?
+        // One reading that did not come does not take back the last.
+        if (!data && _camHealth && _camHealth.state === "ok" && Date.now() - _camReadAt < 60000) {
             _healthLastFetch = Date.now() - 30000 + 4000;
             return;
         }
-        if (v.state !== "ok") {
-            el.textContent = "health not known";
-            el.style.color = "var(--warn)";
-            return;
+        if (data) _camReadAt = Date.now();
+        _camHealth = _camTracker ? _camTracker.feed(data, Date.now())
+                                 : { state: "ok", health: data && data._cameraHealth };
+        // The first read, not yet seen to be still written (3.73.12): read
+        // again in about four seconds instead of thirty.
+        if (_camHealth.state === "checking") _healthLastFetch = Date.now() - 30000 + 4000;
+        sayAnswer();
+    }
+
+    // ── The words over the pictures ────────────────────────────
+    // cameras-view.js makes them. Written only when they change.
+    function write(id, html) {
+        const el = document.getElementById(id);
+        if (el && el._was !== html) { el._was = html; el.innerHTML = html; }
+    }
+    function sayAnswer() {
+        const c = window.INDIGO_CONFIG || {};
+        const a = CamerasView.answer({
+            missing: !!window.INDIGO_CONFIG_MISSING, hosts, names, guest: GUEST, key: !!c.apiKey,
+            refused: stillsState === "none" && !!(window.DashUI && DashUI.stillsRefused && DashUI.stillsRefused()),
+            reason: window.DashGate ? DashGate.reason() : "", health: _camHealth,
+        }, Date.now());
+        if (a.title) {
+            document.getElementById("ans-title").className = a.tone ? "d-" + a.tone : "";
+            write("ans-title", escAttr(a.title));
         }
-        paintCameraHealth(v.health);
+        const link = a.link ? `<a class="d-link" href="${a.link.href}">${escAttr(a.link.text)}</a>. ` : "";
+        write("ans-line", link + escAttr(a.line));
+        document.getElementById("ans-line").hidden = !link && !a.line;
+        _picturesCome = !a.title || a.pictures;
+        sayHow();
+        return a;
     }
-    /* Pure: the footer's health words. Offline first, then retrying, then
-       any camera not yet checked; "all answering" only when every one is. */
-    function cameraHealthWords(offline, retrying, unchecked) {
-        return offline ? `${offline} camera${offline === 1 ? "" : "s"} offline`
-            : retrying ? `${retrying} camera${retrying === 1 ? "" : "s"} retrying`
-            : unchecked ? `${unchecked} not checked`
-            : "all answering";
+    // How the pictures come and, if they are not live, why. Not under a
+    // sentence that says none can be shown; but a page that has stopped by
+    // itself says how to go on.
+    let _picturesCome = true;
+    function sayHow() {
+        if (!_picturesCome && !_idlePaused) { write("ans-pictures", ""); return; }
+        const tiles = hosts.map(h => camState[h]).filter(Boolean), playing = st => st.mode === "webrtc" && !st.paused;
+        const p = CamerasView.pictures({
+            count: tiles.length, link: LINK, guest: GUEST, idle: _idlePaused,
+            everyMs: LINK === "home" ? POLL_MS : LINK === "reflector" ? REFLECTOR_POLL_MS : REMOTE_POLL_MS,
+            chosen: stillsOnly(), canPlay: "RTCPeerConnection" in window, offered: !!cfg.webrtcPath && poolAllowed() > 0,
+            entitled: LIVE_POOL_SIZE + (WEBRTC_FOCUS ? 1 : 0),
+            live: tiles.filter(st => playing(st) && st.webrtcGotFrame).length,
+            starting: tiles.filter(st => playing(st) && !st.webrtcGotFrame).length,
+            tap: tiles.some(st => st.needsTap) || !!(window.DashRTC && DashRTC.blockedCount && DashRTC.blockedCount() > 0),
+            measuring: !_measured && Date.now() - _openedAt < MEASURE_MS,
+            mbps: LAST_MBPS, needMbps: window.DashRTC && DashRTC.needMbps ? DashRTC.needMbps(1) : 2.8,
+            noStills: stillsState === "none",
+        });
+        write("ans-pictures", escAttr(p.text) + (p.live ? ' <button type="button" class="d-link" id="play-live">Play live video</button>' : ""));
     }
-    function paintCameraHealth(health) {
-        const el = document.getElementById("camera-health-bot");
-        if (!el || !health || typeof health !== "object") return;
-        const rows = Object.values(health);
-        if (!rows.length) return;
-        const offline = rows.filter(x => x && x.state === "offline").length;
-        const retrying = rows.filter(x => x && x.state === "retrying").length;
-        // Not checked is not healthy (3.73.12): with the idle check switched
-        // off, a camera nobody is watching is never asked for a picture.
-        const unchecked = rows.filter(x => !x || x.state === "unknown").length;
-        el.textContent = cameraHealthWords(offline, retrying, unchecked);
-        el.style.color = offline ? "var(--bad)" : retrying ? "var(--warn)" : unchecked ? "" : "var(--good)";
+    function poolAllowed() { return Number.isFinite(+cfg.livePoolSize) ? Math.max(0, +cfg.livePoolSize) : 6; }
+    // This device chose pictures (here, on Home or on This screen): live again.
+    function playLive() {
+        try { localStorage.removeItem("dash_cam_stills"); } catch (e) { /* private mode: nothing was kept */ }
+        _measured = false;
+        measureAndApply();               // lays the pictures out again when its answer is live video
+        sayHow();
+        const line = document.getElementById("ans-pictures");      // the button has gone: the keyboard stays here
+        line.tabIndex = -1;
+        line.focus();
     }
-    /* The one place that writes the page's data rate, a row in Details. */
+    /* The one place that writes the page's data rate, a row in the fold. */
     function _setBw(rate) {
         const bot = document.getElementById("total-bw-bot");
         if (bot) bot.textContent = rate;
@@ -1810,6 +1884,17 @@
                 late: "Its picture is taking too long", unreachable: "Can’t reach the house" }[why] || "No picture";
             if (st.dotEl) st.dotEl.classList.add("bad");
         }
+        if (why === "refused") _turnedAway();
+    }
+    // A guest's link was replaced while the page stood open: each picture is
+    // refused, and only the list of them says that it is the link. So it is
+    // asked for again, once a minute at most.
+    let _listAskedAt = 0;
+    function _turnedAway() {
+        if (!GUEST || stillsState !== "ok" || Date.now() - _listAskedAt < 60000 || !(window.DashUI && DashUI.forgetStills)) return;
+        _listAskedAt = Date.now();
+        DashUI.forgetStills();
+        loadStills();
     }
     // The picture location could not be had: say so on the tile
     // rather than show a broken image or fetch a guessed public name.
@@ -1936,41 +2021,46 @@
         btn.textContent = p ? p.name : "not set";
         btn.setAttribute("aria-label", "This device is " + btn.textContent + ". Change");
     }
+    // The phones found, on the page under the row: press one, or none of them.
+    let _phones = null;
+    function drawPhones(words) {
+        const mine = pairedPresenceId();
+        const row = d => `<li><button type="button" class="d-row" data-phone="${escAttr(d.id)}" aria-pressed="${String((mine ? String(mine.id) : "") === String(d.id))}">${escAttr(d.name)}</button></li>`;
+        write("pair-list", words ? `<p>${escAttr(words)}</p>`
+            : _phones ? `<ul class="d-list">${_phones.concat({ id: "", name: "None of these" }).map(row).join("")}</ul>` : "");
+        document.getElementById("pair-device").setAttribute("aria-expanded", String(!!(words || _phones)));
+    }
     async function choosePresenceDevice() {
+        if (_phones) { _phones = null; drawPhones(); return; }       // pressed again: put away
         const key = (window.INDIGO_CONFIG || {}).apiKey;
-        if (!key) { alert("Connect this browser to Indigo first, on Home."); return; }
-        let devices = [];
+        if (!key) return;
+        drawPhones("Reading the list");
         try {
             const r = await fetch("/v2/api/indigo.devices", { signal: DashUI.giveUp(15000),
                 headers: { Authorization: "Bearer " + key, Accept: "application/json" } });
             if (!r.ok) throw new Error("HTTP " + r.status);
             const all = await r.json();
-            // Anything exposing a `presence` state qualifies, so this is not
-            // tied to one plugin — another presence source would appear here too.
-            devices = (Array.isArray(all) ? all : []).filter(d =>
-                d && d.states && d.states.presence != null);
+            // Anything whose `presence` says home or away qualifies, so this is not
+            // tied to one plugin. A motion sensor has a state of that name too, and
+            // it is a yes or a no: the list once held every sensor in the house.
+            const found = (Array.isArray(all) ? all : []).filter(d => d && d.states && /^(home|away|not[_ ]home|unknown)$/i.test(d.states.presence));
+            if (!found.length) { drawPhones("No phones were found. The UniFi Health plugin makes one for each phone it follows."); return; }
+            _phones = found.map(d => ({ id: d.id, name: d.name }));
+            drawPhones();
         } catch (e) {
             console.warn("[cameras] device list: " + e.message);
-            alert("Could not read the list of devices from Indigo. Try again in a minute.");
-            return;
+            drawPhones("The list could not be read. Try again in a minute.");
         }
-        if (!devices.length) {
-            alert("No phones were found. The UniFi Health plugin makes one for each phone it follows.");
-            return;
-        }
-        const lines = devices.map((d, i) => (i + 1) + ". " + d.name).join("\n");
-        const pick = prompt("Which of these is this device?\n\n" + lines
-            + "\n\nEnter a number, or 0 to forget the setting.", "1");
-        if (pick == null) return;
-        const n = parseInt(pick, 10);
-        if (n === 0) {
-            try { localStorage.removeItem(PRESENCE_KEY); } catch (e) {}
-        } else if (n >= 1 && n <= devices.length) {
-            const d = devices[n - 1];
-            try {
-                localStorage.setItem(PRESENCE_KEY, JSON.stringify({ id: d.id, name: d.name }));
-            } catch (e) {}
-        } else { return; }
+    }
+    function pairWith(id) {
+        const d = (_phones || []).find(x => String(x.id) === id);
+        try {
+            if (d) localStorage.setItem(PRESENCE_KEY, JSON.stringify({ id: d.id, name: d.name }));
+            else localStorage.removeItem(PRESENCE_KEY);
+        } catch (e) { /* private mode: nothing is kept */ }
+        drawPhones();                    // the list is drawn anew: the keyboard goes back to where it was
+        const row = [...document.querySelectorAll("#pair-list [data-phone]")].find(b => b.dataset.phone === id);
+        if (row) row.focus();
         renderPairButton();
         if (window.DashUI && DashUI.forgetRtt) DashUI.forgetRtt();
         measureAndApply();
@@ -2019,16 +2109,12 @@
     }
 
     // ── Boot ──────────────────────────────────────────────────
-    if (!hosts.length) {
-        // Nothing to choose between, count or explain.
+    const PAIRED = GUEST || !!(window.INDIGO_CONFIG || {}).apiKey;
+    if (!hosts.length || !PAIRED) {
+        // Nothing to choose between or explain; the sentence says why.
         document.getElementById("view-controls").hidden = true;
-        document.getElementById("cam-foot").hidden = true;
-        document.getElementById("warn").innerHTML = window.INDIGO_CONFIG_MISSING
-            ? `<div class="card config-warn"><h2>The list of cameras did not arrive</h2>
-                 <p>The house did not send its settings.</p></div>`
-            : `<div class="card config-warn"><h2>No cameras yet</h2>
-                 <p>Add them in <a href="settings.html">Settings</a>. Their user name and password go in the
-                 plugin’s own Configure window in Indigo. Then restart the plugin.</p></div>`;
+        document.getElementById("camera-details").hidden = true;
+        sayAnswer();
     } else {
         buildGrid();
         loadStills();
@@ -2043,12 +2129,12 @@
         if (wrap) wrap.classList.add("focused");
         document.getElementById("view-focus").addEventListener("click", () => setCameraView(false));
         document.getElementById("view-all").addEventListener("click", () => setCameraView(true));
-        document.getElementById("camera-details").addEventListener("click", e => {
-            const open = document.body.classList.toggle("camera-details");
-            e.currentTarget.setAttribute("aria-expanded", String(open));
-            // It opens under the button, which stands at the foot of the page.
-            if (open) document.getElementById("camera-diagnostics").scrollIntoView({ block: "nearest" });
-        });
+        // One camera: nothing to choose between.
+        document.getElementById("view-controls").hidden = hosts.length === 1;
+        const asked = new URLSearchParams(window.location.search);
+        tellChosen(focusedHost, [asked.get("camera"), asked.get("focus")].includes(focusedHost));
+        // Open, each picture also says how it comes.
+        document.getElementById("camera-details").addEventListener("toggle", e => { document.body.classList.toggle("camera-details", e.currentTarget.open); });
         // Initial layout under the BOOT policy — the cached measured verdict,
         // or conservative all-stills when there isn't a fresh one (see
         // bootPolicy). measureAndApply below corrects it within a second or
@@ -2060,15 +2146,20 @@
         }
         startBandwidthPoll();
         startStallWatchdog();
-        // Tap the diagnostic policy line to toggle the extra clock-skew tell.
-        const policyLine = document.getElementById("link-policy");
+        // Tap the connection's row to toggle the extra clock-skew tell.
+        const policyLine = document.getElementById("policy-row");
         if (policyLine) policyLine.addEventListener("click", () => {
             try { localStorage.setItem("dash_cam_debug", debugAges() ? "0" : "1"); } catch (e) {}
             tickAges();
         });
         renderPairButton();
-        const pairBtn = document.getElementById("pair-device");
-        if (pairBtn) pairBtn.addEventListener("click", choosePresenceDevice);
+        document.getElementById("pair-row").hidden = GUEST;
+        document.getElementById("pair-device").addEventListener("click", choosePresenceDevice);
+        document.getElementById("pair-list").addEventListener("click", e => { const b = e.target.closest("[data-phone]"); if (b) pairWith(b.dataset.phone); });
+        document.getElementById("ans-pictures").addEventListener("click", e => { if (e.target.closest("#play-live")) playLive(); });
+        renderPolicy();
+        sayAnswer();
+        setInterval(() => { if (!document.hidden) sayAnswer(); }, 1000);
 
         // Now MEASURE the link and correct the boot policy. Booting
         // conservative means this is usually an UPGRADE (stills → the live

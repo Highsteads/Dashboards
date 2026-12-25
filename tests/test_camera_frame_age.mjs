@@ -133,7 +133,7 @@ console.log("\nrendering");
     const ages = fn("tickAges");
     check(!/host\s*!==\s*focusedHost/.test(ages), "every tile shows freshness without debug");
     check(/st\.lastChangeAt/.test(ages) && /Video stopped/.test(ages), "live freshness follows visible frame progress");
-    check(/Received /.test(ages), "undated pictures say when received, not an invented capture age");
+    check(/pictureWords\(now - st\.lastFrameAt, st\.lastFrameAt, true\)/.test(ages) && !/Received /.test(ages), "undated pictures say when received, not an invented capture age");
     check(/tickRefreshStatus\(\);\s*tickAges\(\);/.test(code),
           "the age ticker runs on the same 1 s beat as the clock");
     check(/dash_cam_debug/.test(code) && /policyLine\.addEventListener\(["']click["']/.test(code),

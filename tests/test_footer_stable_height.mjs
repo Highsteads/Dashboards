@@ -31,21 +31,14 @@ import { check, done } from "./lib/check.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const src = fs.readFileSync(path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
                                       "Resources", "static", "pages", "cameras.html"), "utf8");
-console.log("\nthe footer's top line is one line, always");
-check("the status row is wrapped in .foot-line",
-      /<span class="foot-line"><span id="grid-cam-count">/.test(src));
-check("and .foot-line cannot wrap",
-      /\.foot-line\s*\{[^}]*white-space:\s*nowrap/.test(src),
-      "a wrap adds a line to a sticky bar, which shoves the grid");
-check("overflowing text is clipped rather than reflowed",
-      /\.foot-line\s*\{[^}]*text-overflow:\s*ellipsis/.test(src));
+console.log("\nthe rate stands in a row that keeps its width");
 check("the rate reserves the width of its longest value",
       /#total-bw-bot\s*\{[^}]*min-width:\s*[\d.]+ch/.test(src),
       "so the characters before it do not shuffle as it changes");
 
 console.log("\none owner for the readout");
 check("_setBw exists", /function _setBw\(rate\)/.test(src));
-check("it writes the row in Details", /bot\.textContent = rate;/.test(src));
+check("it writes the row in the fold", /bot\.textContent = rate;/.test(src));
 check("nothing else writes it", (src.match(/getElementById\("total-bw-bot"\)/g) || []).length === 1,
       "two writers is how the two readouts drifted apart");
 check("and no figure that moves every second stands beside the title", !/id="total-bw"/.test(src));
@@ -55,9 +48,8 @@ const setters = src.match(/_setBw\(/g) || [];
 check("every measurement path goes through it", setters.length === 2,
       `found ${setters.length} references (definition + 1 call site)`);
 
-console.log("\nand the wording stays short enough to fit a phone");
-check("health reads 'all answering', and does not say 'camera' again",
-      /: "all answering";/.test(src) && !/"(all )?cameras? (health OK|answering)"/.test(src),
-      "the row already says '9 cameras', so the second 'camera' only cost width");
+console.log("\nand nothing over the pictures moves by itself");
+check("how the pictures come is one quiet line, in cameras-view.js, with no figure that ticks",
+      !/_setBw|rateWords|kB\/s/.test(fs.readFileSync(path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages", "cameras-view.js"), "utf8")));
 
 done();

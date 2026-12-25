@@ -28,7 +28,7 @@ from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
-from conftest import SP, bare_plugin, load_plugin_module
+from conftest import SP, answered, bare_plugin, load_plugin_module
 
 if SP not in sys.path:
     sys.path.insert(0, SP)
@@ -108,10 +108,12 @@ def house(tmp_path, monkeypatch):
     p._savings_ask = lambda again: None         # what today is compared with is test_money_today.py's
     p._start_offpath_workers()
 
-    def ask(path="status", again=True, **body):
+    def ask(path="status", again=True, once=False, **body):
         if again:                               # as if the last answer were 2.5 seconds old
             p._offpath()["cache"].clear()
-        r = p.handleSigenApi(Action({"path": path, **body}))
+        def one():
+            return p.handleSigenApi(Action({"path": path, **body}))
+        r = one() if once else answered(one)
         ask.text = r["content"]
         return r["status"], json.loads(r["content"])
     yield ask, p, sem
@@ -150,7 +152,7 @@ def test_the_old_reply_is_not_even_read(house):
     """What a page of today gets does not hang on whether it can be cut."""
     ask, p, sem = house
     sem.replies["status"] = '{"battery": NaN, broken'
-    assert p.handleSigenApi(Action({"path": "status"}))["content"] == '{"battery": NaN, broken'
+    assert answered(lambda: p.handleSigenApi(Action({"path": "status"})))["content"] == '{"battery": NaN, broken'
 
 
 # ── the status in parts ───────────────────────────────────────────────────
@@ -448,7 +450,7 @@ def test_a_slow_one_is_said_at_once_and_a_stopped_one_too(house, body):
     for path in sem.replies:
         sem.replies[path] = lambda: go.wait(8) and "{}"
     t0 = time.time()
-    status, r = ask(**body)
+    status, r = ask(once=True, **body)
     assert time.time() - t0 < 1.0
     assert status == 503 and r["pending"] is True and r["reason"] == "sigen_pending" and " " in r["error"]
     go.set()
@@ -457,7 +459,7 @@ def test_a_slow_one_is_said_at_once_and_a_stopped_one_too(house, body):
     deadline = time.time() + 5
     while status != 502 and time.time() < deadline:
         time.sleep(0.02)
-        status, r = ask(**body)
+        status, r = ask(once=True, **body)
     assert status == 502 and " " in r["error"] and "Connection refused" in r["detail"]
 
 

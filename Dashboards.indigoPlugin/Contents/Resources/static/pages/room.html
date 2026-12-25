@@ -56,20 +56,9 @@ ul + .r-more { border-top: 1px solid var(--line); }
     #g-cameras .d-cams { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #g-cameras .d-cams:is([data-n="1"], [data-n="3"], [data-n="5"]) > :first-child { grid-column: 1 / -1; }
 }
-/* A device's readings, and a lamp's colour. */
-.r-sheet {
-    margin: auto; box-sizing: border-box; width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); overflow-y: auto;
-    padding: 20px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card);
-    -webkit-backdrop-filter: var(--card-blur); backdrop-filter: var(--card-blur); box-shadow: var(--lift-dialog);
-}
-.r-sheet::backdrop { background: var(--scrim); }
-.r-sheet > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
-.r-sheet h3 { margin: 20px 0 8px; font: inherit; font-weight: 600; }
-.r-sheet .d-kv > span:first-child { flex: none; }
-.r-sheet .d-kv > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+/* A lamp's colour, on the sheet of a device's readings (.r-sheet, dashboards-blocks.css). */
 .r-sheet .d-dimmer { padding: 0; }
 .r-sheet .d-dimmer + .d-kv { padding-top: 0; border: 0; }
-.r-sheet pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 var(--t-small)/1.45 ui-monospace, monospace; }
 .r-sheet input[type="color"] { width: 100%; height: 88px; margin: 12px 0 8px; padding: 0; border: 0; background: none; }
 .r-ends { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
     </style>
@@ -96,17 +85,7 @@ ul + .r-more { border-top: 1px solid var(--line); }
         </div>
     </main>
 
-    <dialog class="d-page r-sheet" id="details" aria-labelledby="details-title" onclose="sheetClosed()" onpointerdown="beside(event)" onclick="beside(event)">
-        <header><h2 id="details-title"></h2><button type="button" class="d-btn" onclick="document.getElementById('details').close()">Close</button></header>
-        <div id="details-now"></div>
-        <p id="details-cost" hidden></p>
-        <h3>What it is</h3>
-        <div id="details-about"></div>
-        <details class="d-fold" id="details-all"><summary><span>All readings</span></summary><div id="details-readings"></div></details>
-        <details class="d-fold" id="details-record" ontoggle="fullRecord()"><summary><span>The full record</span></summary><pre id="details-raw"></pre></details>
-    </dialog>
-
-    <dialog class="d-page r-sheet" id="colour" aria-labelledby="colour-title" onclose="sheetClosed()" onpointerdown="beside(event)" onclick="beside(event)">
+    <dialog class="d-page r-sheet" id="colour" aria-labelledby="colour-title" onclose="DeviceSheet.closed()" onpointerdown="DeviceSheet.beside(event)" onclick="DeviceSheet.beside(event)">
         <header><h2 id="colour-title"></h2></header>
         <div class="d-choice" role="group" aria-label="White or a colour">
             <button type="button" id="colour-white" aria-pressed="true" onclick="pickColour({ mode: 'white' })">White</button>
@@ -135,6 +114,7 @@ ul + .r-more { border-top: 1px solid var(--line); }
     <script src="floorplan-view.js"></script>
     <script src="levoit-view.js"></script>
     <script src="room-view.js"></script>
+    <script src="device-sheet.js"></script>
     <script>
     // Each good poll is marked. The frame says when (dashboards-nav.js), and
     // says so across the page when the readings stop.
@@ -314,7 +294,7 @@ ul + .r-more { border-top: 1px solid var(--line); }
         (head.offsetHeight ? [head] : [box("ans-title"), box("ans-line")]).forEach(e => DashUI.steady(e, devices.kept));
         DashUI.draw(box("head-act"), all ? DashTile.bulk(all) : "");
         drawGroups(r);
-        if (box("details").open) fillDetails();
+        DeviceSheet.fill();
         DashAction.repaint();
     }
 
@@ -429,54 +409,9 @@ ul + .r-more { border-top: 1px solid var(--line); }
 
     // ── the two sheets ────────────────────────────────────────────────────
     const device = id => (window.__lastDevices || []).find(d => d.id === Number(id));
-    let _from = null, _shown = 0, _colour = null;
-    // The keyboard goes back to where it was, though the row was drawn again.
-    function openSheet(id) {
-        _from = DashUI.placeOf(box("content"), document.activeElement);
-        if (!box(id).open) box(id).showModal();
-    }
-    function sheetClosed() {
-        const el = _from && _from();
-        _from = null;
-        if (el) el.focus({ preventScroll: true });
-    }
-    // A press on the dimmed page beside a sheet shuts it. Its own edge and the gaps between its parts are the sheet,
-    // and a press that begins in it is not one beside it: whoever marks words to copy may let go of them out there.
-    let _beside = false;
-    function beside(e) {
-        const sheet = e.currentTarget, b = sheet.getBoundingClientRect(), began = _beside;
-        _beside = e.target === sheet && (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom);
-        if (e.type === "click" && began && _beside) sheet.close();
-    }
-
-    function openDeviceDetails(id) {
-        const d = device(id);
-        if (!d) return;
-        _shown = d.id;
-        ["details-all", "details-record"].forEach(f => box(f).removeAttribute("open"));
-        box("details-raw").textContent = "";
-        box("details-title").textContent = RoomView.nameOf(_room, d);
-        fillDetails();
-        openSheet("details");
-    }
-    // A long name with dots in it breaks at a dot.
-    const breaks = v => esc(v).replace(/\.(?=[a-z])/g, ".<wbr>");
-    const pairs = list => list.map(p => `<div class="d-kv"><span>${esc(p[0])}</span><span>${breaks(p[1])}</span></div>`).join("");
-    function fillDetails() {
-        const d = device(_shown);
-        if (!d) return;
-        const says = RoomView.details(d, readAt());
-        DashUI.draw(box("details-now"), pairs(says.now));
-        // A guest is not offered what things cost.
-        box("details-cost").hidden = GUEST || DashTile.watts(d) == null;
-        DashUI.draw(box("details-cost"), `<a class="d-more" href="meter.html?id=${Number(d.id)}">What it uses and costs${DashIcons.svg("next", 16)}</a>`);
-        DashUI.draw(box("details-about"), pairs(says.about));
-        DashUI.draw(box("details-readings"), pairs(RoomView.readings(DashUI.recordText(d))));
-    }
-    function fullRecord() {
-        const d = device(_shown);
-        if (d && box("details-record").open) DashUI.wholeRecord(box("details-raw"), indigo, d);
-    }
+    let _colour = null;
+    // The readings of a device: device-sheet.js, which Weather has too.
+    DeviceSheet.bind({ device, name: d => RoomView.nameOf(_room, d), now: () => readAt(), indigo: () => indigo, guest: GUEST });
 
     // White, from warm to cool, or a colour. The lamp's brightness stays as it is.
     function openColorPicker(id) {
@@ -487,7 +422,7 @@ ul + .r-more { border-top: 1px solid var(--line); }
         box("colour-white").hidden = d.supportsWhiteTemperature === false;
         box("colour-any").hidden = d.supportsRGB === false;
         pickColour(RoomView.colourOf(d));
-        openSheet("colour");
+        DeviceSheet.show("colour");
     }
     function pickColour(what) {
         const c = Object.assign(_colour, what), white = c.mode === "white", slider = box("ct-slider");

@@ -61,6 +61,10 @@ const want = {
     "wifi-ap.html?id=1": ["system", "wifi.html", true], "heating.html": ["heating", "heating.html"],
     "heating.html?zone=4": ["heating", "heating.html", true], "menu.html#screen": ["system", "menu.html#screen"],
     "menu.html": ["", "menu.html"], "menu.html?g=tools": ["", "menu.html"], "energy.html#x": ["energy", "energy.html"],
+    // History is four pages in one file (3.114.0). An address it does not know is a day, as the page itself has it.
+    "timeline.html": ["history", "timeline.html"], "timeline.html?date=2026-12-20&at=18:42": ["history", "timeline.html"],
+    "timeline.html?view=nights": ["history", "timeline.html?view=nights"], "timeline.html?view=diary&date=2026-12-20": ["history", "timeline.html?view=diary"],
+    "timeline.html?view=chart&device=1&state=x": ["history", "timeline.html?view=chart"], "timeline.html?view=nonsense": ["history", "timeline.html"], "timeline.html?view=chartist": ["history", "timeline.html"],
 };
 for (const [address, [section, href, detail]] of Object.entries(want)) {
     const u = new URL("/public/dashboards/" + address, "http://192.0.2.10");
@@ -96,6 +100,10 @@ console.log("\nthe frame as it is drawn");
     const flow = frame({ url: "/public/dashboards/flow.html", config: ALL }), names = n => n.children.map(a => a.textContent).join();
     check("a door's page is in the list and the row while it is open, where it stands in the section", [flow.one(".dn-sub"), flow.one("[data-dn-row]")]
           .every(n => names(n) === "Now,Battery plan,Battery health,Solar,Energy history,Power flow,Plugs") && same(flow.current(".dn-sub .dn-page"), ["Power flow"]));
+    // Under 1100 px there is no other way from one page of Rooms to the next.
+    const roomsPages = Nav.sections(ALL).find(s => s.key === "rooms").pages.map(p => p.href.replace(/[?#].*$/, ""));
+    const rowless = roomsPages.filter(f => !/<header class="topbar"/.test(read(f)) && !/<nav data-dn-row><\/nav>\s*<main/.test(read(f)));
+    check("every page of Rooms has a place for the row: a head, or a slot above the page", roomsPages.length > 3 && !rowless.length, rowless.join());
     check("and on Every page always", ["Power flow", "Car charger"].every(n => Nav.sections(ALL).find(s => s.key === "energy").pages.some(p => p.alone === n && p.door)));
     const detail = frame({ url: "/public/dashboards/meter.html", config: ALL });
     check("a page opened from another lights it, and says it is not that page",
@@ -128,24 +136,42 @@ check("a charger and no inverter: Energy still opens at Plugs, not at the door's
     check("a charger and no inverter: the lists name its page", same(doors({ sigenAvailable: false, charger: true }), []), doors({ sigenAvailable: false, charger: true }));
     check("with an inverter Now has the door", same(doors(ALL), ["flow.html", "charger.html"]), doors(ALL));
 }
+check("nothing drawn and no scenes: neither page is in the menu, and a plugin that does not say keeps both",
+      same(["floorplan.html", "scenes.html"].map(h => [{ floorPlan: false }, { scenes: false }, {}].map(c => hrefs(c).includes(h)).join()), ["false,true,true", "true,false,true"]));
 check("no charger: no Car charger", !hrefs({}).includes("charger.html") && hrefs(ALL).includes("charger.html"));
 check("nothing paid on top: no such page, and until the plugin says so it is there",
       !hrefs({ ...ALL, paidOnTop: false }).includes("sessions.html") && hrefs({ ...ALL, paidOnTop: true }).includes("sessions.html") && hrefs(ALL).includes("sessions.html")
       && !hrefs({ sigenAvailable: false, paidOnTop: true }).includes("sessions.html"));
 check("Paid on top is found by its old name", same(Nav.pages(ALL).find(p => p.href === "sessions.html").old, ["Octopus sessions"]) && Nav.page("sessions.html").name === "Paid on top");
 check("no purifier: no Air", !hrefs({ levoitAvailable: false }).includes("levoit.html") && hrefs({}).includes("levoit.html"));
+check("no weather station and no forecast: no Weather, and until the plugin says so it is there",
+      !hrefs({ weather: false }).includes("ecowitt.html") && hrefs({ weather: true }).includes("ecowitt.html") && hrefs({}).includes("ecowitt.html"));
 check("no recorder: no Recordings", !hrefs({}).includes("recordings.html") && hrefs(ALL).includes("recordings.html"));
-check("no folder of trip maps: no Trips, and with one it stands after History",
-      !hrefs({}).includes("trips.html") && same(Nav.sections(ALL).find(s => s.key === "history").pages.map(p => p.name), ["History", "Trips"]));
+{
+    const history = (cfg, key = "name") => Nav.sections(cfg).find(s => s.key === "history").pages.map(p => p[key]);
+    check("History has a page for each of its four views, and the maps of the trips last", same(history(ALL), ["Day", "Nights", "Chart", "Diary", "Trips"]), history(ALL).join());
+    check("no folder of trip maps: no Trips", same(history({}), ["Day", "Nights", "Chart", "Diary"]));
+    check("no watch of the rooms by night: no Nights, and an older plugin that does not say keeps it",
+          same(history({ scripts: { presence: false } }), ["Day", "Chart", "Diary"]) && same(history({ scripts: {} }), ["Day", "Nights", "Chart", "Diary"]));
+    const root = frame({ url: "/public/dashboards/timeline.html?view=nights", config: { scripts: { presence: false } } });
+    check("and its address, typed in, is marked as the day that the page then shows", same(root.current(".dn-sub .dn-page"), ["Day"]));
+    check("by itself each has a name that says what it is", same(history(ALL, "alone"), ["History", "Nights", "Chart a reading", "House diary", "Trips"]));
+    check("and is found by the name it had", ["Timeline", "Graphs", "Activity"].every((old, i) => Nav.pages(ALL).find(p => p.old.includes(old)).href === ["timeline.html", "timeline.html?view=chart", "timeline.html?view=diary"][i]));
+    check("a guest is offered none of them", !Nav.sections({ ...ALL, guestToken: "g" }).some(s => s.key === "history"));
+    check("the three old addresses still open the view they had", ["history.html?view=chart", "presence.html?view=nights", "activity.html?view=diary"]
+          .every(a => { const [f, q] = a.split("?"); return read(f).includes("timeline.html") && read(f).includes(q); }));
+    const nights = frame({ url: "/public/dashboards/timeline.html?view=nights", config: ALL });
+    check("each marks itself, in the list and in the row", [".dn-sub .dn-page", "[data-dn-row] a"].every(w => same(nights.current(w), ["Nights"])));
+}
 check("no camera in the plugin's own list: no Cameras", !names(ALL, { hosts: [] }).includes("Cameras"));
 check("a list it cannot read keeps them", names(ALL, undefined).includes("Cameras") && names(ALL, {}).includes("Cameras")
       && names(ALL, { hosts: ["a"] }).includes("Cameras"));
 check("favourites offer what there is, without Home or This screen", (() => {
     const f = Nav.favouritePages({ sigenAvailable: false }).map(p => p.href);
     return f.includes("menu.html") && f.includes("menu.html?g=rooms") && f.includes("nightcheck.html")
-        && !f.includes("energy.html") && !f.includes("index.html") && !f.includes("menu.html#screen");
+        && f.includes("timeline.html?view=chart") && !f.includes("energy.html") && !f.includes("index.html") && !f.includes("menu.html#screen");
 })());
-check("a favourite pinned to a page not offered keeps its name", Nav.page("plan.html").name === "Battery plan" && Nav.page("cost.html").name === "Money" && Nav.page("gone.html") === null);
+check("a favourite pinned to a page not offered keeps its name", Nav.page("plan.html").name === "Battery plan" && Nav.page("cost.html").name === "Money" && Nav.page("timeline.html").name === "History" && Nav.page("gone.html") === null);
 
 console.log("\na guest's device");
 {
@@ -220,7 +246,7 @@ check("one has stopped: the strip, whatever another waits for", Nav.liveWords([{
     p.DashNav.live("page", { at: Date.now(), stale: false });
     const slots = () => p.all("[data-dn-live]");
     check("live is said at the foot of the list and in the head", slots().length === 2
-          && slots().every(e => /^Live, \d{1,2}(:\d\d)?[ap]m$/.test(e.textContent) && !e.has("dn-old") && e.querySelector(".dn-dot")));
+          && slots().every(e => /^Live, (noon|midnight|\d{1,2}(:\d\d)?[ap]m)$/.test(e.textContent) && !e.has("dn-old") && e.querySelector(".dn-dot")));
     p.DashNav.live("page", { at: Date.now() - 600000, stale: true });
     check("stopped: the strip says so and the dots turn", /^Out of date\. Last reading /.test(s.textContent) && slots().every(e => e.has("dn-old")));
     p.DashNav.live("page", { at: Date.now(), stale: false });
@@ -336,7 +362,8 @@ console.log("\nthe row on a phone, and paper");
     check("nor the room that the frame has", /body:has\(> \.dash-nav\) \{ min-height: 0; padding: 0;/.test(paper) && /:last-of-type \{ max-width: none; margin: 0; padding: 0; \}/.test(paper) && css.lastIndexOf("@media print") > css.indexOf("body:has(> .dash-nav) {"));
     check("and no card is cut in two, nor a heading left behind", /\.d-card, \.d-tile, \.d-rad \{ break-inside: avoid; \}/.test(paper) && /h1, h2 \{ break-after: avoid; \}/.test(paper));
     // A card of thirty meters was kept whole, so the first sheet had a headline and nothing under it (plugs 21).
-    check("but a card with a long list goes on over the edge, between two rows", /\.d-card:has\(:is\(tbody, \.d-list\) > :nth-child\(9\)\) \{ break-inside: auto; \}/.test(paper) && /\.d-page tr, \.d-page \.d-row \{ break-inside: avoid; \}/.test(paper) && /\.d-page thead:has\(button\) \{ display: table-row-group; \}/.test(paper));
+    check("but a card with a long list goes on over the edge, between two rows", /\.d-card:has\(:is\(tbody, \.d-list\) > :nth-child\(9\)\), \.d-card\.d-list:has\(> :nth-child\(9\)\) \{ break-inside: auto; \}/.test(paper) && /\.d-page tr, \.d-page \.d-row \{ break-inside: avoid; \}/.test(paper) && /\.d-page thead:has\(button\) \{ display: table-row-group; \}/.test(paper));
+    check("the floor plan leaves room on the sheet for the sentence and its key", /\n    \.fp \{ max-height: 1[4-7]\dmm; \}/.test(paper) && read("floorplan.html").indexOf("dashboards-chrome.css") > read("floorplan.html").indexOf("</style>"));
     check("and the heading a list is in order of is still told from the rest", /\[aria-sort\] > button \{ -webkit-print-color-adjust: exact/.test(paper));
     check("the bars whose colours are the reading keep them", /\n\.d-split,\.d-meter\{-webkit-print-color-adjust:exact;print-color-adjust:exact\}/.test(read("dashboards-blocks.css")) && /:is\(\.d-split, \.d-kv\) i \{[^}]*; print-color-adjust: exact;/.test(read("energy.html")));
 }

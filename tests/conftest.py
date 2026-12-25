@@ -11,6 +11,7 @@
 
 import os
 import sys
+import time
 import types
 from unittest.mock import MagicMock
 from unittest.mock import _deleted as _MOCK_DELETED
@@ -152,6 +153,19 @@ def bare_plugin():
     p.logger = MagicMock()
     p.pluginPrefs = {}
     return p
+
+
+def answered(ask, within=10.0):
+    """What a page has in the end. The plugin waits for a worker only a moment
+    (SIGEN_WAIT is 0.15 seconds) and then says "pending", and the page asks
+    again. On a Mac with every core taken the worker may come later than that,
+    so a test that asks once is a test of how busy the Mac is."""
+    until = time.time() + within
+    while True:
+        reply = ask()
+        if '"pending"' not in reply["content"] or time.time() > until:
+            return reply
+        time.sleep(0.01)
 
 
 class _FakeDevBase:

@@ -67,7 +67,7 @@ check("session", tile(v, "This session").val === "0.0 kWh");
 const battery = (o) => { const t = tile(C.chargerView(zappi(o), NOW), "House battery"); return t.val + ", " + t.sub; };
 check("the battery sells and no car is there", battery({}) === "Selling, no car to hold back", battery({}));
 check("the battery sells and the car is let be", battery({ plugState: "connected", mode: "fast" }) === "Selling, the car is not held back");
-check("the battery is not selling", battery({ guardState: "watching", plugState: "connected" }) === "Not selling, the car is not held back");
+check("the battery is not selling", battery({ guardState: "watching", plugState: "connected" }) === "Not selling, so the car need not wait for it");
 check("the car is about to wait", battery({ guardState: "arming", plugState: "charging" }) === "Selling, the car is about to wait");
 check("the plugin's own word for it is on no tile", !["off", "unknown", "watching", "exporting", "arming", "paused"].some(g => /guard|watching|export|arming/i.test(battery({ guardState: g }))));
 check("a word the plugin adds later is shown, not lost", battery({ guardState: "resting" }).startsWith('"resting"'));

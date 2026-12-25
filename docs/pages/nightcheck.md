@@ -51,7 +51,7 @@ about the heating counts the rooms that change and says by when, and **Show all*
 reads **Hide** while they are shown. **Battery plan** opens [that page](plan.md).
 
 **Last seen by the cameras.** Who or what the DahuaEvents camera sensors last saw in the last 12 hours, the
-newest first and six at most, such as "11:48pm Drive: someone". Each is a link that plays the recording from
+newest first and six at most, such as "11:48pm Drive: somebody". Each is a link that plays the recording from
 just before. Cameras that saw the same kind of thing within a minute share one row, "4:30pm Drive and Porch:
 a vehicle". A press of the doorbell keeps its row, however many are newer. When there was none the part is left
 out.

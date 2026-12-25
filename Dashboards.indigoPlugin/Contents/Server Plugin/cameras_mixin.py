@@ -6,8 +6,11 @@
 #              stream and camera-health files the Cameras page reads.
 #              Split out of plugin.py in v3.32.0; Plugin inherits it.
 # Author:      CliveS & Claude Opus 5.5; Claude Opus 5.6 (1.4)
-# Date:        23-12-2026
-# Version:     1.4 (3.110.0: go2rtc that dies soon after each start is left
+# Date:        25-12-2026
+# Version:     1.5 (a guest's device is handed the camera pictures themselves
+#              on this port, /guest/cameraStills and /guest/still/<camera>;
+#              a page that hangs up first is no fault)
+#              1.4 (3.110.0: go2rtc that dies soon after each start is left
 #              longer each time, and said once, F-136)
 #              1.3 (3.48.0: stills only while a page is showing them —
 #              watchCameras, per-camera due times, an idle health check)
@@ -23,6 +26,7 @@ except ImportError:
 import json
 import os
 import shutil
+import sys
 import threading
 import time
 from datetime import datetime
@@ -539,7 +543,9 @@ class CamerasMixin:
                     self.send_response(204)
                     self._echo_same_host_origin()
                     self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
-                    self.send_header("Access-Control-Allow-Headers", "X-Guest-Token")
+                    # If-Modified-Since: a camera picture that has not
+                    # changed is answered with a 304 and no body.
+                    self.send_header("Access-Control-Allow-Headers", "X-Guest-Token, If-Modified-Since")
                     self.send_header("Access-Control-Max-Age", "86400")
                     self.end_headers()
                     return
@@ -552,6 +558,47 @@ class CamerasMixin:
                 self.send_header("Access-Control-Allow-Headers", "Content-Type")
                 self.send_header("Access-Control-Max-Age", "86400")
                 self.end_headers()
+
+            def _picture_refused(self, code, why):
+                """A guest's picture, refused so that the page can read why:
+                401 the link is no good, 404 there is no such picture. The
+                page is on another port, and a browser hides the status of an
+                answer without the header, which send_error() does not send.
+                Nothing but the status is said, and only to a page of this
+                same machine."""
+                self.send_response(code, why)
+                self._echo_same_host_origin()
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def _guest_still(self, asked, width):
+                """One camera's newest picture for a guest, read on this
+                connection's own thread. do_GET has checked the token and the
+                address. 304 with no body when the guest has it already."""
+                path = plugin_self._guest_still_path(asked, width)
+                try:
+                    if path is None:
+                        raise FileNotFoundError
+                    with open(path, "rb") as f:
+                        # Of the file that is open: the poller puts a new one
+                        # in its place while this one is being read.
+                        made = self.date_time_string(int(os.fstat(f.fileno()).st_mtime))
+                        same = self.headers.get("If-Modified-Since") == made
+                        body = b"" if same else f.read()
+                except OSError:
+                    self._picture_refused(404, "no such picture")
+                    return
+                self.send_response(304 if same else 200)
+                self._echo_same_host_origin()
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Last-Modified", made)
+                if not same:
+                    self.send_header("Content-Type", "image/jpeg")
+                    self.send_header("Content-Disposition", 'attachment; filename="camera.jpg"')
+                    self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
 
             def do_POST(self):
                 if self._host_refused():
@@ -647,10 +694,19 @@ class CamerasMixin:
                                 or (qs.get("token") or [""])[0] or "")
                     import hmac
                     tok = plugin_self.guest_token or ""
-                    if not (self._client_is_trusted() and tok
+                    trusted = self._client_is_trusted()
+                    if not (trusted and tok
                             and hmac.compare_digest(str(supplied).encode("utf-8"),
                                                     str(tok).encode("utf-8"))):   # constant-time (v2.38.0); bytes so non-ASCII cannot raise
-                        self.send_error(401, "guest token required")
+                        # Readable for the pictures alone, and not where the
+                        # address is what is wrong. A page that reads a 401 on
+                        # the house's figures forgets its key and opens Home,
+                        # and a guest's device, which has none, would do that
+                        # for ever.
+                        if trusted and parsed.path.startswith(("/guest/still/", "/guest/cameraStills")):
+                            self._picture_refused(401, "guest token required")
+                        else:
+                            self.send_error(401, "guest token required")
                         return
 
                     def _send_json(payload_bytes, status=200):
@@ -703,6 +759,17 @@ class CamerasMixin:
                             _send_json(json.dumps({"ok": False, "pending": True,
                                                    "error": "the chart is still being built"}
                                                   ).encode("utf-8"), status=503)
+                        return
+
+                    # The cameras' pictures. A guest is never told the name
+                    # of the stills' folder, which would open them to anybody
+                    # it was passed on to, through the reflector as well: it
+                    # is handed the picture itself, here, behind the token.
+                    if sub == "cameraStills":
+                        _send_json(json.dumps(plugin_self._guest_stills_list()).encode("utf-8"))
+                        return
+                    if sub.startswith("still/"):
+                        self._guest_still(sub[len("still/"):], (qs.get("w") or ["full"])[0])
                         return
 
                     # Read-only passthroughs to IWS (server-side Bearer).
@@ -862,6 +929,13 @@ class CamerasMixin:
             # now and then, and that camera said "Live video failed" for a
             # minute (measured 22-12-2026).
             request_queue_size  = 64
+
+            def handle_error(self, request, client_address):
+                """A page that is left or reloaded hangs up on the pictures it
+                had asked for. That is no fault, and each one put a whole
+                traceback in the plugin's error output. Any other is told."""
+                if not isinstance(sys.exc_info()[1], ConnectionError):
+                    super().handle_error(request, client_address)
 
         try:
             srv = _Server(("0.0.0.0", PROXY_PORT), _Handler)
@@ -1622,8 +1696,18 @@ class CamerasMixin:
                                     "error": f"hosts must be a list of at most "
                                              f"{CAMERA_WATCH_HOSTS_MAX} camera hosts"},
                                    status=400)
-        known = {c.get("host") for c in (getattr(self, "cameras", None) or ())
-                 if isinstance(c, dict)}
+        return self._evo_reply({"ok": True, "watching": self._mark_watched(hosts),
+                                "ttlSeconds": CAMERA_WATCH_TTL_S})
+
+    def _camera_hosts(self):
+        """The configured cameras, in the order of the list."""
+        return [c["host"] for c in (getattr(self, "cameras", None) or ())
+                if isinstance(c, dict) and c.get("host")]
+
+    def _mark_watched(self, hosts):
+        """Keep these cameras fresh until CAMERA_WATCH_TTL_S from now. How
+        many of them are configured; the others are passed over."""
+        known = set(self._camera_hosts())
         now = time.time()
         watch = self._cam_watch()
         states = self.__dict__.setdefault("_cam_state", {})
@@ -1639,8 +1723,28 @@ class CamerasMixin:
                     st["due_now"] = True
             watch[host] = now + CAMERA_WATCH_TTL_S
             taken += 1
-        return self._evo_reply({"ok": True, "watching": taken,
-                                "ttlSeconds": CAMERA_WATCH_TTL_S})
+        return taken
+
+    # A guest's pictures. The folder of the stills is for a browser with the
+    # key; a guest asks the plugin's own port for each picture.
+    def _guest_stills_list(self):
+        """GET /guest/cameraStills: which cameras there are and the way to
+        ask for each, in the shape of handleCameraStills. No token in it."""
+        return {"ok": True, "cameras": self._camera_hosts(),
+                "imagePattern": "/guest/still/{host}?w=full",
+                "thumbPattern": "/guest/still/{host}?w=thumb"}
+
+    def _guest_still_path(self, asked, width):
+        """The file that holds what a guest asked for, or None. The words of
+        the request only choose from the cameras that there are: no part of
+        them reaches the disk. Asking for a camera's picture is watching it."""
+        from urllib.parse import unquote
+        where = {"full": self._cam_jpg_path, "thumb": self._cam_thumb_path}.get(width)
+        host = next((h for h in self._camera_hosts() if h == unquote(asked)), None)
+        if where is None or host is None:
+            return None
+        self._mark_watched([host])
+        return where(host)
 
     def _stills_idle_seconds(self):
         """How often an unwatched camera is checked, in seconds (0 = never),

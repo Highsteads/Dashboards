@@ -17,9 +17,9 @@
 #              browser for live tiles, and a small HTTP server on port 8177
 #              for the WebRTC signalling and the bootstrap routes. Tiles that
 #              are not live poll the snapshots.
-# Author:      CliveS & Claude Opus 5.6 (3.113.0); Claude Opus 5.6 (3.112.0); Claude Opus 5.6 (3.111.2); Claude Opus 5.6 (3.111.1); Claude Opus 5.6 (3.111.0); Claude Opus 5.6 (3.110.3); Claude Opus 5.6 (3.110.2); Claude Opus 5.6 (3.110.1); Claude Opus 5.6 (3.110.0); Claude Opus 5.6 (3.109.4); Claude Opus 5.6 (3.109.3); Claude Opus 5.6 (3.109.2); Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
-# Date:        24-12-2026
-# Version:     3.113.0
+# Author:      CliveS & Claude Opus 5.6 (3.114.0); Claude Opus 5.6 (3.113.0); Claude Opus 5.6 (3.112.0); Claude Opus 5.6 (3.111.2); Claude Opus 5.6 (3.111.1); Claude Opus 5.6 (3.111.0); Claude Opus 5.6 (3.110.3); Claude Opus 5.6 (3.110.2); Claude Opus 5.6 (3.110.1); Claude Opus 5.6 (3.110.0); Claude Opus 5.6 (3.109.4); Claude Opus 5.6 (3.109.3); Claude Opus 5.6 (3.109.2); Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
+# Date:        25-12-2026
+# Version:     3.114.0
 #
 # Version history: docs/changelog.md (what each release does, for users) and
 # `git log` (why, for developers). The per-version engineering notes that sat
@@ -82,7 +82,7 @@ LONGITUDE = secret("LONGITUDE", None)
 # ============================================================
 
 PLUGIN_ID         = "com.clives.indigoplugin.dashboards"
-PLUGIN_VERSION = "3.113.0"
+PLUGIN_VERSION = "3.114.0"
 
 import logging
 from dash_common import (  # noqa: E402
@@ -90,6 +90,7 @@ from dash_common import (  # noqa: E402
     clean_floor_plan,
     clean_device_names,
     clean_night_check,
+    is_garage_door,
     is_not_used,
     _safe_int_list,
     CAMERA_POLL_SECONDS,
@@ -359,10 +360,14 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
         except Exception:
             return set()
 
+    # The first line of a description, no longer than a row can show.
+    _SCENE_ABOUT_MAX = 120
+
     def _build_scenes_json(self):
-        """Write scenes.json — every Indigo action group grouped by its folder,
-        minus anything on the hide-list. The scenes page renders this directly;
-        execution goes browser → /v2/api/command (indigo.actionGroup.execute)."""
+        """Read Indigo's action groups into the copy that the scenes message
+        sends: by folder, without those on the hide-list, which are counted and
+        never named. Until 3.114.0 this was scenes.json in /public, where
+        anybody on the network could read the names with no key (F-218)."""
         try:
             hidden = self._hidden_scenes()
             folder_names = {}
@@ -371,25 +376,44 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
                     folder_names[f.id] = f.name
             except Exception:
                 pass
-            groups = {}
+            groups, out = {}, 0
             for ag in indigo.actionGroups:
-                folder = folder_names.get(ag.folderId, "") or "General"
+                folder = folder_names.get(ag.folderId, "")
+                # A scene in no folder has always been hidden as folder:General.
                 if (ag.name in hidden or str(ag.id) in hidden
-                        or f"folder:{folder}" in hidden):
+                        or f"folder:{folder or 'General'}" in hidden):
+                    out += 1
                     continue
-                groups.setdefault(folder, []).append({"id": ag.id, "name": ag.name})
-            payload = {
+                about = getattr(ag, "description", "")
+                lines = about.strip().splitlines() if isinstance(about, str) else []
+                about = lines[0].strip() if lines else ""
+                if len(about) > self._SCENE_ABOUT_MAX:
+                    about = about[:self._SCENE_ABOUT_MAX - 1].rstrip() + "\u2026"
+                groups.setdefault(folder, []).append({"id": ag.id, "name": ag.name, "about": about})
+            # Built whole, then put in place: a page may be reading the old one.
+            self._scenes_copy = {
                 "folders": [
-                    {"name": name,
+                    {"name": name, "folder": bool(name),
                      "scenes": sorted(items, key=lambda s: s["name"].lower())}
-                    for name, items in sorted(groups.items(), key=lambda kv: kv[0].lower())
+                    for name, items in sorted(groups.items(), key=lambda kv: (not kv[0], kv[0].lower()))
                 ],
-                "_writeTs": time.time(),
+                "hidden": out,
             }
-            path = os.path.join(self._public_dashboards_dir(), "scenes.json")
-            self._write_json_if_changed(path, payload)
         except Exception as exc:
-            log(f"[Scenes] scenes.json write failed: {exc}", level="WARNING")
+            log(f"[Scenes] the action groups could not be read: {exc}", level="WARNING")
+
+    def _remove_public_scenes(self):
+        """Take out the scenes.json that a version before 3.114.0 left in
+        /public (F-218). The page sync leaves every .json alone, so it has to
+        go by name."""
+        try:
+            path = os.path.join(self._public_dashboards_dir(), "scenes.json")
+            if os.path.isfile(path):
+                os.remove(path)
+                self.logger.info("[Scenes] removed the public scenes.json: the names of the "
+                                 "action groups go to a signed-in browser only now")
+        except OSError as exc:
+            self.logger.warning(f"[Scenes] could not remove the public scenes.json: {exc}")
 
     # --------------------------------------------------------
     # Rooms map (Lights / Motion / Radiators / Windows / Extras)
@@ -759,11 +783,10 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
     def _write_json_if_changed(self, path, payload, indent=None):
         """Write a rebuilt JSON file only when its content moved (v3.27.0).
 
-        rooms.json and scenes.json are rebuilt every 30 s and were rewritten
-        every time, because the `_writeTs` stamp inside them always changed.
-        Nothing reads that stamp on either file, so it is left out of the
-        comparison: the file, and its mtime, now change when the rooms or
-        scenes do. A missing file is always written."""
+        rooms.json is rebuilt every 30 s and was rewritten every time, because
+        the `_writeTs` stamp inside it always changed. Nothing reads that
+        stamp, so it is left out of the comparison: the file, and its mtime,
+        now change when the rooms do. A missing file is always written."""
         body = {k: v for k, v in payload.items() if k != "_writeTs"}
         sig = json.dumps(body, sort_keys=True)
         memo = self.__dict__.setdefault("_json_written", {})
@@ -1177,7 +1200,7 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
             # Seed immediately, isolated like everything else (these three used
             # to run bare, so one bad value killed the loop before it began).
             step("rooms.json", self._build_rooms_json)
-            step("scenes.json", self._build_scenes_json)
+            step("scenes", self._build_scenes_json)
             step("script ticker check", self._note_ticker)
             scripts_here = not getattr(self, "_scripts_elsewhere", False)
             if scripts_here:
@@ -1201,7 +1224,7 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
                     step("camera poll", self._poll_cameras_once)
                 if t0 - last["link"] > 30.0:
                     step("rooms.json", self._build_rooms_json)          # folder moves/renames
-                    step("scenes.json", self._build_scenes_json)        # action groups change rarely
+                    step("scenes", self._build_scenes_json)             # action groups change rarely
                     step("setup-link sweep", self._cleanup_setup_links)
                     step("change-ledger prune", self._prune_change_ledger)
                     step("feature flags", self._refresh_feature_flags)   # an optional plugin came or went
@@ -1298,6 +1321,7 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
                                  "/public/dashboards/presence.json")
         except OSError as exc:
             self.logger.warning(f"[Presence] could not remove legacy presence.json: {exc}")
+        self._remove_public_scenes()
         # v3.13.2: the page builder was retired in v2.9.0 and its server side is
         # gone now too. It used to publish an always-empty custom-pages.json (and
         # any saved <slug>.page.json) into /public on every start; take the
@@ -2303,6 +2327,19 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
         self._floor_plan_warned = note
         return self._evo_reply({"ok": True, "plan": plan})
 
+    def handleScenes(self, action, dev=None, callerWaitingForResult=True):
+        """POST /message/com.clives.indigoplugin.dashboards/scenes/  (3.114.0)
+        The Scenes page's list, from the copy that the 30 s tick keeps, so that
+        no page's asking makes Indigo list its action groups."""
+        _, reply = self._request_body(action)
+        if reply:
+            return reply
+        copy = getattr(self, "_scenes_copy", None)
+        if copy is None:
+            return self._evo_reply({"ok": False, "pending": True,
+                                    "error": "the scenes have not been read yet"}, status=503)
+        return self._evo_reply(dict(copy, ok=True))
+
     def handleDeviceNames(self, action, dev=None, callerWaitingForResult=True):
         """POST /message/com.clives.indigoplugin.dashboards/deviceNames/  (3.100.0)
         The names offered by "Whose device is this?", from the settings store.
@@ -2960,6 +2997,7 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
         """POST /message/com.clives.indigoplugin.dashboards/activityFeed/
         Body: {"date": "YYYY-MM-DD"} for the Diary of a day gone by (default: today).
         Returns {alerts, diary, diaryDay, diarySince, diaryFrom, automation}.
+        A row of the diary says what it counts for (`done`, see house_diary.py).
         Each section is defensive."""
         params, _reply = self._request_body(action)
         if _reply:
@@ -3087,7 +3125,11 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
 
     @staticmethod
     def _activity_clip(text, most):
-        return (text[:most - 1] + "…") if len(text) > most else text
+        """No longer than `most`, and never cut in the middle of a word."""
+        if len(text) <= most:
+            return text
+        room = text[:most - 2]
+        return (room if text[most - 2].isspace() else room.rsplit(None, 1)[0]).rstrip() + " …"
 
     def _diary_lines(self, day, listed):
         """(rows, oldest, exact) for the Diary of a day: the day's own log file,
@@ -3121,7 +3163,7 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
             for dev in indigo.devices:
                 if is_lock(dev):
                     locks[dev.name] = str(dev.address or "")
-                elif "doorState" in dev.states and "garage" in f"{dev.deviceTypeId} {dev.name}".lower():
+                elif is_garage_door(dev):
                     garages.add(dev.pluginId)
             names = {indigo.server.getPlugin(pid).pluginDisplayName for pid in garages}
             found = ({n for n in names if n}, locks)

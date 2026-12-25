@@ -103,3 +103,28 @@ def test_one_failing_task_does_not_starve_the_others(monkeypatch):
     p.runConcurrentThread()
     assert ran["scenes"] >= 1 and ran["logwatch"] >= 1 and ran["sweep"] >= 1, ran
     assert p._step_failures["rooms.json"] >= 1
+
+
+def test_the_list_of_scenes_is_read_again_every_half_minute(monkeypatch):
+    """3.114.0: the Scenes page is sent the copy that this loop keeps, so a
+    scene added in Indigo is there a minute later, without a restart."""
+    plugin = load_plugin_module()
+    p = bare_plugin()
+    p.cam_user = p.cam_pass = ""
+    p.cameras = []
+    monkeypatch.setattr(plugin, "log", lambda *a, **k: None)
+    now, read_at = [1_000_000.0], []
+    monkeypatch.setattr(plugin.time, "time", lambda: now[0])
+    p._build_rooms_json = lambda: None
+    p._build_scenes_json = lambda: read_at.append(now[0] - 1_000_000.0)
+    p._ticker_running = lambda: True
+    p._cleanup_setup_links = p._prune_change_ledger = p._refresh_feature_flags = lambda: None
+
+    def sleep(seconds):
+        now[0] += 31
+        if now[0] > 1_000_000.0 + 100:
+            p.stopThread = True
+            raise p.StopThread()
+    p.sleep = sleep
+    p.runConcurrentThread()
+    assert read_at == [0.0, 0.0, 31.0, 62.0, 93.0], read_at

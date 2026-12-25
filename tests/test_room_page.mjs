@@ -433,6 +433,18 @@ await part("A page that is opened, left, and looked at again", async () => {
     checkEq("once and twice is no reason to forget the key, three times is", [seen, r.went], [[0, 0, 1], "index.html"]);
 });
 
+await part("From a sensor's sheet to its history (3.114.0)", async () => {
+    const sheet = async (p, id) => { p.run(`openDeviceDetails(${id})`); return [p.one("#details-past").hidden, p.one("#details-past a").getAttribute("href")]; };
+    const found = devices.filter(d => !/Thermostat/.test(d.class || "") && d.states && d.states.temperature != null && d.states.humidity != null)[0];
+    const name = Object.keys(rooms).find(r => JSON.stringify(rooms[r]).includes(String(found.id))), p = await open(name);
+    checkEq("what sends a temperature leads to its chart, which picks the reading itself", await sheet(p, found.id), [false, "timeline.html?view=chart&device=" + found.id]);
+    const lamp = devices.find(d => /Dimmer/.test(d.class || ""));
+    checkIs("a lamp's sheet has no such link", (await sheet(p, lamp.id))[0], true);
+    checkIs("nor has a radiator's: its history is on Heating", (await sheet(p, 110))[0], true);
+    const g = await open(name, { config: { guestToken: "test" } });
+    checkEq("a guest is not offered it", await sheet(g, found.id), [true, ""]);
+});
+
 await part("A guest, and the keyboard", async () => {
     const g = await open("Utility Room", { config: { guestToken: "test" } });
     checkEq("a guest is told of no page he cannot open", [g.has("#ans-line a"), line(g), asks(g, "nightCheck")], [false, "", 0]);

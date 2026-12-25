@@ -22,6 +22,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { openAir, purifier } from "./lib/weather-air.mjs";
 import { check, checkEq, done } from "./lib/check.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -37,9 +38,10 @@ console.log("Air page: what the purifier's tile believes");
     const dev = (st, extra) => Object.assign({ id: 1, name: "Purifier", enabled: true, errorState: "", onState: true,
         states: Object.assign({ deviceOnline: true, mode: "auto", airQuality: 1, pm25: 3, filterLife: 81, fanLevel: 2,
                                 lastUpdate: "2026-11-26 00:10:00" }, st) }, extra);
-    const live = V.view(dev({}));
+    const AT = new Date(2026, 10, 26, 0, 10, 30).getTime();
+    const live = V.view(dev({}), AT);
     checkEq("a live purifier reads as before", [live.online, live.pm25, live.filter, live.filterLow, live.why], [true, 3, 81, false, ""]);
-    const off = V.view(dev({}, { enabled: false }));
+    const off = V.view(dev({}, { enabled: false }), AT);
     checkEq("a disabled purifier is not online, and says why", [off.online, off.band, off.why], [false, "unknown", "Disabled in Indigo"]);
     const never = V.view(dev({ filterLife: 0, pm25: 0, lastUpdate: "" }));
     checkEq("a purifier never read has no filter figure and no PM2.5", [never.filter, never.filterLow, never.pm25], [null, false, null]);
@@ -48,12 +50,14 @@ console.log("Air page: what the purifier's tile believes");
     checkEq("a filter that really is low still says so", [worn.filter, worn.filterLow], [4, true]);
     const zero = V.view(dev({ filterLife: 0 }));
     checkEq("a filter read as 0 after a real reading is 0", [zero.filter, zero.filterLow], [0, true]);
-    const page = read("levoit.html");
-    check("the page says so when there is no figure, and gives no warning", /v\.filter === null \? "Not read yet" : v\.filter \+ "%"/.test(page));
-    check("the 5-second timer leaves a connection error alone", /if \(!_errShown && window\.__lastDevices\) render\(window\.__lastDevices\);/.test(page));
-    check("a slower reply for another range is dropped", /if \(mine !== _histReq\[id\] \|\| hours !== \(_hours\[id\] \|\| 24\)\) return;/.test(page));
-    check("a chart that could not be loaded says so", /Could not load the chart/.test(page));
-    check("a disabled purifier's line says so", /v\.why/.test(page));
+    const seen = async d => { const p = await openAir([d]); await p.beat(); await p.pass(100); return p; };
+    const blank = await seen(purifier({ filterLife: 0, pm25: 0, lastUpdate: "" }));
+    check("the page says so when there is no figure, and gives no warning", /^Filter Not read yet/.test(blank.text("#run-4300")) && !/Time to order/.test(blank.text("main")), blank.text("#run-4300"));
+    const lost = await openAir();
+    await lost.noAnswer(); await lost.pass(20000);
+    checkEq("the 5-second timer leaves a connection error alone", lost.says(), ["Cannot reach the house yet.", "Trying again."]);
+    // A slower reply for another range, and a chart that could not be loaded, are in test_look_air.mjs.
+    check("a disabled purifier's line says so", /Disabled in Indigo/.test((await seen(purifier({}, { enabled: false }))).part("power")));
 }
 
 console.log("\none refused poll is one strike");

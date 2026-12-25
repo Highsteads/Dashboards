@@ -36,7 +36,7 @@ function extractFn(s, name) {
 // sentence at the top (HomeView.answer) says what the hub chip used to.
 const ctx = { INDIGO_CONFIG: {}, console, setTimeout, clearTimeout };
 ctx.window = ctx; vm.createContext(ctx);
-["dashboards-ui", "dashboards-action", "dashboards-controls", "home-view"].forEach(f => vm.runInContext(read(f + ".js"), ctx, { filename: f }));
+["dashboards-ui", "dashboards-action", "dashboards-controls", "weather-view", "home-view"].forEach(f => vm.runInContext(read(f + ".js"), ctx, { filename: f }));
 const chip = (devices, rooms = null) => JSON.parse(JSON.stringify(ctx.HomeView.fireHeaterChip(devices, rooms)));
 
 const FIRE = 614164061;

@@ -119,6 +119,14 @@ async function open(devices, { rooms = ROOMS, config = {}, house = {}, ...rest }
     eq("and once the house has been read again the rest is said as it is", p.says()[1], "The biggest that is measured is the fish tank, at 185 W. About 610 W is going to things that do not measure it.");
 }
 
+/* ── where a name leads (3.114.0) ────────────────────────────────── */
+{
+    const p = await (await open(HOUSE())).beat(), to = id => p.row(id).querySelector("a.d-name");
+    eq("what measures its power: what it costs", to(31).getAttribute("href"), "meter.html?id=31");
+    eq("a lamp that does not: when it was on", to(3).getAttribute("href"), "timeline.html?view=chart&device=3&state=onoffstate");
+    eq("the switch beside it is as it was", [p.sw(3).getAttribute("onclick"), p.sw(3).closest("a")], ["DashTile.flip(this)", null]);
+}
+
 /* ── what must stay on (F-142) ───────────────────────────────────── */
 {
     const p = await (await open(HOUSE())).beat();
@@ -138,6 +146,7 @@ async function open(devices, { rooms = ROOMS, config = {}, house = {}, ...rest }
 }
 {
     const p = await (await open(HOUSE(), { config: { guestToken: "guest" } })).beat();
+    eq("nor to a meter, nor to the history of anything", p.all("#groups a[href]").map(e => e.getAttribute("href")).filter(h => /meter|timeline/.test(h)), []);
     check("a guest is not sent to Settings", !p.has('a[href="settings.html#stay-on"]') && p.has("#g-always .d-kv"));
 }
 {

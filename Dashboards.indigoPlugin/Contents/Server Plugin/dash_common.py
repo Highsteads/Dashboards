@@ -224,6 +224,22 @@ def is_not_used(name):
     return bool(_NOT_USED_RE.search(str(name or "")))
 
 
+def is_garage_door(dev):
+    """A garage door, as the pages know one: a doorState, and garage in the type
+    or the name. A washing machine has a doorState too."""
+    return "doorState" in dev.states and "garage" in f"{dev.deviceTypeId} {dev.name}".lower()
+
+
+# What a doorState says of the door. On its way counts as open, as it does on the
+# Night check page; "unknown" and any other word say nothing, so what was known stands.
+_DOOR_WORDS = {"closed": 0, "shut": 0, "open": 1, "opening": 1, "closing": 1, "moving": 1, "stuck": 1}
+
+
+def door_open01(value):
+    """1 for open, 0 for shut, None for a word that does not tell."""
+    return _DOOR_WORDS.get(str(value or "").strip().lower())
+
+
 def clean_floor_plan(raw, dropped=None):
     """(plan or None, error). The store's floorPlan key, cleaned for the page:
     {"width": w, "height": h, "rooms": [{"room", "label", "points", "at"?, "size"?}],
@@ -1075,6 +1091,10 @@ CHARGER_MODES        = ("fast", "eco", "ecoPlus", "stopped")
 # the Zappi plugin takes 1-99 kWh (zappi_api._kwh). 3.58.0.
 CHARGER_BOOST_MODES  = ("eco", "ecoPlus")
 CHARGER_BOOST_MAX_KWH = 99
+
+# The weather station: the Weather page reads the Ecowitt plugin's devices by
+# their states. Used only to say whether that page has anything to show.
+ECOWITT_PLUGIN_ID    = "com.clives.indigoplugin.ecowitt"
 
 # Air purifier (3.63.0): the Levoit Purifier plugin owns its devices and its
 # actions; the levoitControl handler only checks and forwards. Each command is

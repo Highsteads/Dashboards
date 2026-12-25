@@ -305,7 +305,7 @@
 
     /* "Check the meters", from the whole reply: every meter's volts against the
        inverter's. { head, says, rows: [{ id, name, volts, words, tone }], first } */
-    function volts(reply) {
+    function volts(reply, now) {
         if (!reply || !Array.isArray(reply.meters)) return null;
         const off = (reply.offsets && reply.offsets.meters) || {}, ref = reply.reference, V = window.EnergyWords;
         const out = reply.meters.filter(m => m.enabled !== false && (num(m.volts) !== null || off[m.id])).map(m => {
@@ -315,13 +315,15 @@
         });
         out.sort((a, b) => b.bad - a.bad || Math.abs(b.off || 0) - Math.abs(a.off || 0) || byName(a, b));
         const s = reply.offsets && reply.offsets.spread, days = (reply.offsets && reply.offsets.days) || 7, building = !!(reply.offsets && reply.offsets.building);
+        // The plugin hands back the comparison it has while it makes a new one: one that is old says when it was made (F-009).
+        const made = Number(reply.offsets && reply.offsets.generated) || 0, on = V.oldDay(made, now);
         const says = ["Every meter here is on the same mains, so they should all read the same volts."];
         if (!ref) says.push("There is no inverter to compare them with, so only each meter\u2019s own volts are shown.");
         else if (s) {
-            says[0] += " Over " + (days === 7 ? "seven days " : many(days, "day") + " ") + s.meters + " of them, compared with the inverter, sat from " + apart(s.low) + " to " + apart(s.high) + ".";
+            says[0] += " Over " + (days === 7 ? "seven days " : many(days, "day") + " ") + s.meters + " of them, compared with the inverter" + (on && " " + on) + ", sat from " + apart(s.low) + " to " + apart(s.high) + ".";
             says.push("None is corrected: the inverter is only the best instrument here, not the truth.");
         } else says.push(building ? "They are being compared with the inverter over a week, which takes a moment." : "There are not enough readings yet to compare them with the inverter.");
-        return { head: s ? "The voltages they read are " + V.signed(s.spread, 1, "V").replace("+", "") + " apart" : "", says, rows: out, first: out.length > VOLTS_FIRST + 2 ? VOLTS_FIRST : out.length, building };
+        return { head: s ? "The voltages they read are " + V.signed(s.spread, 1, "V").replace("+", "") + " apart" : "", says, rows: out, first: out.length > VOLTS_FIRST + 2 ? VOLTS_FIRST : out.length, building, old: made > 0 && now - made * 1000 > 6 * 3600000 };
     }
     const apart = v => (Math.abs(v) < 0.005 ? "level" : Math.abs(v).toFixed(2) + " V " + (v > 0 ? "high" : "low"));
 

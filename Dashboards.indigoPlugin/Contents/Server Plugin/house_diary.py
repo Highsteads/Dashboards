@@ -5,8 +5,8 @@
 #              event log, read from the dated file Indigo keeps. No Indigo in
 #              here: plugin.py _activity_events hands in what it must ask.
 # Author:      CliveS & Claude Opus 5.6
-# Date:        23-12-2026
-# Version:     1.0
+# Date:        24-12-2026
+# Version:     1.1 (3.114.0: each row says what it counts for)
 
 import os
 import re
@@ -62,6 +62,9 @@ _GARAGE_RE = re.compile(
     r"^(?:[^:,]{1,80}: )?\W?(?:the )?(?:[\w'-]+ ){0,3}?garage door\W{0,2}\s"
     r"(?:(?:is|was|has been|has) (?:now |still )?(?P<state>open(?:ed)?|closed|shut|stuck)\b"
     r"|(?P<event>opened|closed|shut|stuck)(?=\s*(?:$|[.,;!]|at\b|by\b|from\b|after\b)))", re.I)
+
+# Told of a door that was open before: a reminder, not an opening.
+_STILL_RE = re.compile(r"\b(?:has been|is still) open\b|\bopen\b\W{0,3}(?:for \d|as it was before)", re.I)
 
 Said = namedtuple("Said", "epoch clock src level msg")
 
@@ -167,11 +170,14 @@ def kind(src, msg):
 
 def _done(what, msg):
     """What happened: "unlock", "lock", "relock" or "jam" at a lock, "open",
-    "shut" or "stuck" at a garage door. None for any other line of theirs, such
-    as a code that was set or an answer to "is it locked?"."""
+    "shut" or "stuck" at a garage door, and "still" where a line only reminds that
+    the door is open. None for any other line of theirs, such as a code that was
+    set or an answer to "is it locked?"."""
     if what == "garage":
         m = _GARAGE_RE.match(msg)
         word = (m["state"] or m["event"]).lower()
+        if word == "open" and _STILL_RE.search(msg):
+            return "still"
         return "open" if word.startswith("open") else "stuck" if word == "stuck" else "shut"
     if what != "lock" or _ANSWER_RE.search(msg):
         return None
@@ -219,6 +225,9 @@ def entries(rows, day, shown, doors=lambda: ((), {}), most=ROWS_MOST):
     Each use of a lock, and each time a garage door opens, shuts or sticks, is
     a row at its own time. Any other line is joined with those of exactly the
     same words, so that the words on a row always belong to the time on it.
+
+    `done` on a row is what it counts for (see _done), and "none" where it is no
+    use of a door: the page counts by that and never by the words (3.114.0).
     """
     uses, joined, owners, locks = [], {}, None, {}
 
@@ -256,7 +265,9 @@ def entries(rows, day, shown, doors=lambda: ((), {}), most=ROWS_MOST):
     newest_first = sorted(joined.values(), key=lambda j: -j[0])
     out = []
     for _, line, what, count in newest_first[:most]:
+        done = _done(what, line.msg)
         cat = "lock" if what == "garage" else what
         out.append({"time": line.clock, "epoch": line.epoch, "src": line.src, "level": line.level,
-                    "msg": shown(line.msg, cat == "lock"), "cat": cat, "count": count})
+                    "msg": shown(line.msg, cat == "lock"), "cat": cat, "count": count,
+                    "done": {None: "none", "still": "none"}.get(done, done)})
     return out, len(newest_first) > most

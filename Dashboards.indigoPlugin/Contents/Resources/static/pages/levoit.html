@@ -22,508 +22,218 @@
     <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
     <title>Air · Dashboards</title>
     <link rel="stylesheet" href="dashboards-theme.css">
-<link rel="stylesheet" href="dashboards-blocks.css">
-    <link rel="stylesheet" href="dashboards-controls.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: var(--font-ui); background: var(--bg); color: var(--text); min-height: 100vh; }
-
-        /* One purifier: its controls and its other figures side by side on a
-           Mac, one under the other on a phone, and its chart under both. */
-        .pur { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 12px; align-items: start; }
-        .pur + .pur { margin-top: 28px; }
-        .pur-wide { grid-column: 1 / -1; }
-        .pur-part { display: flex; flex-direction: column; gap: 16px; }
-        .pur-head, .ctl-head, .sw-row, .chart-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-        .pur-head > :first-child { min-width: 0; overflow-wrap: anywhere; }
-        .pur h3 { font-size: var(--t-small); font-weight: 400; color: var(--text-2); }
-        .pur h2, .pur .chart-head h3 { font-size: var(--t-title); font-weight: 600; line-height: 1.412; color: var(--text); }
-        .pur b { font-weight: 600; font-variant-numeric: tabular-nums; }
-        .bad { color: var(--bad); }
-        .good { color: var(--good); }
-        .caution { color: var(--warn); }
-
-        .aq { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 28px; }
-        .aq span { display: block; }
-        .pur .d-figs span { text-wrap: balance; }
-
-        /* CliveS, 24-10-2026: the setting the purifier is on is solid blue, and
-           a button just pressed turns solid red at once and stays red until the
-           purifier shows it, so nobody presses twice. The colours are .d-btn's. */
-        .ctl-head { margin-bottom: 6px; min-height: 18px; }
-        .seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(58px, 1fr)); gap: 6px; }
-        .seg .d-btn { padding: 0 2px; color: var(--text); font: inherit; cursor: pointer; }
-        .seg .d-btn[aria-pressed=true] { color: var(--on-accent); font-weight: 600; }
-        .seg .d-btn.d-waiting { color: var(--on-waiting); font-weight: 600; }
-        .seg .d-btn:disabled { cursor: not-allowed; }
-        .seg .d-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-        .toggle.waiting .slider, .toggle.waiting input:checked + .slider { background: var(--waiting); }
-        .ctl-note { margin-top: 6px; }
-        .sw-row { min-height: 48px; border-top: 1px solid var(--line); }
-        .sw-row > :first-child { flex: 1; }
-        /* What came of a press: heard as well as seen, and no gap when there is nothing to say. */
-        .said:not(:empty) { margin-top: 12px; }
-        .said.quiet { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
-
-        .chart-head .d-choice button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
-        .chart-head .d-choice button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
-        .chart-box { position: relative; height: 200px; margin-top: 12px; }
-        .chart-box canvas[hidden] { display: none !important; }      /* the chart library sets a display of its own */
-        .chart-note { padding: 40px 8px; }
-        .chart-note, .pur-note { color: var(--text-2); text-align: center; text-wrap: balance; }
-        .loading { padding: 60px 20px; color: var(--text-2); text-align: center; }
-        .spinner {
-            width: 24px; height: 24px; margin: 0 auto 12px; border: 3px solid var(--trough);
-            border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite;
+        body { margin: 0; text-wrap: pretty; }
+        #pur { display: flex; flex-direction: column; gap: calc(var(--gap) * 2); }
+        .c-parts, .a-side { display: grid; gap: var(--gap) 20px; align-content: start; }
+        /* On a Mac the filter and the dust stand beside the purifier, whose card ends with its last setting. */
+        @media (min-width: 900px) {
+            .c-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .c-parts > section { align-self: start; }
+            .a-side { grid-template-rows: auto 1fr; align-content: stretch; }
+            .a-side > section { display: flex; }
+            .a-side > section > .d-card { flex: 1; }
+            .a-side > section:has([hidden]) > .d-card { flex: none; }      /* only words in it, so no taller than they are */
         }
-        @keyframes spin { to { transform: rotate(360deg); } }
+        /* the purifier: its row, its figure, and a part for each setting */
+        .a-set { display: flex; flex-direction: column; gap: 16px; }
+        .a-part > * + * { margin-top: 6px; }
+        .a-part > h3 { margin: 0; font-weight: 400; }
+        .a-part > .d-choice { display: flex; }
+        .a-part > .d-note { display: block; }
+        .a-row { display: flex; align-items: center; gap: 14px; min-height: 44px; }
+        .a-row > .d-txt { flex: 1; min-width: 0; }
+        .a-row > .d-txt > span { display: block; overflow-wrap: anywhere; }
+        .a-row > .d-sw { margin-right: -4px; }
+        .a-part + .a-part:has(.a-row) { padding-top: 8px; border-top: 1px solid var(--line); }
+        .a-part:has(.a-row) + .a-part:has(.a-row) { margin-top: -8px; }
+        .a-fig { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 12px; }
+        .a-late { color: var(--warn); }
+        .a-first { padding-top: 0; border-top: 0; }
+        .a-run { display: flex; flex-direction: column; gap: 12px; }
+        .a-run > .d-more { align-self: flex-start; min-height: 44px; margin-block: -6px; }
+        .a-run .c-pad { gap: 6px; }
+        .a-run .d-fold { border-top: 1px solid var(--line); margin-bottom: -12px; }
+        .a-run .d-fold > .c-pad { padding-bottom: 12px; }
+        .a-says { margin-bottom: 6px; }
+        @media (pointer: coarse) { #pur .d-choice button { min-height: 44px; } }
     </style>
-<link rel="stylesheet" href="dashboards-chrome.css">
-<link rel="stylesheet" href="dashboards-bridge.css">
+    <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
-<body class="dn-narrow">
+<body>
 <nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
 <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-icons.js"></script>
 <script src="dashboards-nav.js"></script>
-<header class="topbar">
-    <div class="hdr-left"></div>
-    <div class="hdr-center">
-        <h1>Air</h1>
-        <span class="topbar-status" data-live></span>
-    </div>
-    <div class="hdr-right"></div>
-</header>
-    <div class="container">
-        <div id="content">
-            <div class="loading"><div class="spinner"></div><p>Reading the air purifier…</p></div>
+<nav data-dn-row></nav>
+    <main class="d-page" id="content">
+        <div class="d-wrap" id="air">
+            <div class="d-answer">
+                <div class="d-over d-s">Air <span class="d-phone h-live" data-live><span id="ts"></span><span data-dn-live></span></span></div>
+                <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
+                <p id="ans-line">Asking the house</p>
+            </div>
+            <div class="d-stack" id="pur" hidden></div>
+            <div id="others" hidden></div>
         </div>
-    </div>
+    </main>
 
     <script src="dashboards-auth.js"></script>
-    <script src="dashboards-ui.js"></script>
     <script src="dashboards-gate.js"></script>
     <script src="dashboard.js"></script>
+    <script src="dashboards-ui.js"></script>
+    <script src="dashboards-action.js"></script>
+    <script src="dashboards-controls.js"></script>
+    <script src="energy-words.js"></script>
+    <script src="timeline-views.js"></script>
+    <script src="whatson-view.js"></script>
+    <script src="plugs-view.js"></script>
+    <script src="weather-view.js"></script>
     <script src="levoit-view.js"></script>
-    <script src="chart.umd.min.js"></script>
+    <script src="air-card.js"></script>
+    <script src="dashboards-charts.js"></script>
     <script>
-    "use strict";
-    // Each good poll is marked. The frame says when (dashboards-nav.js), and
-    // says so across the page when the readings stop.
-    const POLL_INTERVAL_MS = 3000;
-    const HISTORY_EVERY_MS = 5 * 60 * 1000;   // the chart's line moves slowly
-    const V = window.LevoitView;
-    let _lastUpdate = 0;
-    const _liveness = DashUI.liveness({ staleAfterMs: 15000 });
-    function markRefreshed() { _lastUpdate = Date.now(); _liveness.mark(); }
-
-    const esc = t => DashUI.esc(t);
-    let indigo = null;
-    let _ids = "";                // the purifier ids the page was last built for
-    let _drawn = {};              // card id -> what it holds now
-    const _press = {};            // dev id -> {command: {command, value, sentAt}}, one per control
-    const _said = {};             // dev id -> what came of a press, when there is something to say
-    const _hours = {};            // dev id -> chart range in hours
-    const _histAt = {};           // dev id -> when the chart was last fetched
-    const _energy = {};           // dev id -> the levoitEnergy reply: its plug, kWh and cost
-    const _energyAt = {};         // dev id -> when that was last asked for
-    const ENERGY_EVERY_MS = 2 * 60 * 1000;   // the plug logs its energy about once a minute
-
-    if (!IndigoAPI.isConfigured()) {
-        location.href = "index.html";
-    } else {
-        start();
-    }
+    // The page asks, and lays out. What a reading means is levoit-view.js, and
+    // the words, the cards and every press are air-card.js.
+    const POLL_MS = 3000, OLD_MS = 15000, AGAIN_MS = 5000, COST_MS = 2 * 60000, DUST_MS = 5 * 60000, BACK_MS = 4000;
+    const CFG = window.INDIGO_CONFIG || {}, GUEST = !!CFG.guestToken, el = id => document.getElementById(id), esc = s => DashUI.esc(s);
+    const _liveness = DashUI.liveness({ staleAfterMs: OLD_MS });
+    let indigo = null, _list = null, _drawn = false, _readAt = 0, _goodAt = 0, _shownAt = Date.now(), _built = "", _polls = null;
+    let _days = new URLSearchParams(location.search).get("days") === "7" ? 7 : 1;
+    const _cost = {}, _dust = {}, _dustReq = {}, _open = {};      // by purifier: levoitEnergy's reply; the chart, or why there is none; the newest request; its notes
 
     function start() {
         indigo = new IndigoAPI();
+        // Three refusals in a row, not one, before the key is forgotten (DashUI.authStrikes).
         const auth = DashUI.authStrikes();
         indigo.onAuthFailure(auth.fail);
-        let _errShown = false;
-        indigo.observeAll(d => render(d), POLL_INTERVAL_MS, e => {
-            if (e && e.fromCache) return;      // keep the last readings while the plugin restarts
-            // Readings already on screen stay there; the top bar turns amber
-            // when they stop being fresh (3.98.0). One failed poll used to
-            // wipe the page.
-            if (_lastUpdate && e instanceof IndigoAPIError) return;   // a failed poll, not a drawing fault
-            _errShown = true;
-            const c = document.getElementById("content");
-            if (c) c.innerHTML = e instanceof IndigoAPIError
-                ? `<p class="d-card d-pad pur-note">${/^Network error/.test(e.message || "")
-                    ? "No reading yet. There is no answer from the house." : "No reading yet. The house could not give one."} This page asks again every few seconds.</p>`
-                : `<p class="d-card d-pad pur-note">This page could not show the reading. Loading it again may help.</p>`;
-            _ids = "";
-            console.error("[levoit] tick failed:", e);
-        }, d => {
-            auth.ok();
-            markRefreshed();
-            if (_errShown) { _errShown = false; render(d); }
-        });
-        // A press waiting for confirmation needs its note to move on to "not
-        // confirmed" even if nothing on the purifier changes.
-        // Not over a connection error: this timer used to paint the cards
-        // back five seconds after the error was shown, as though all was well.
-        setInterval(() => { if (!_errShown && window.__lastDevices) render(window.__lastDevices); }, 5000);
+        document.addEventListener("toggle", e => { if (e.target.dataset && e.target.dataset.fold) _open[e.target.dataset.fold] = e.target.open; }, true);
+        document.addEventListener("click", e => { const b = e.target.closest("[data-days]"); if (b) choose(Number(b.dataset.days)); });
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) { _shownAt = Date.now(); draw(); setTimeout(draw, BACK_MS + 50); } });
+        indigo.observeAll(take, POLL_MS, noReading, () => { auth.ok(); _goodAt = Date.now(); _liveness.mark(); });
+        // The time since a press, and an old reading, are the page's own to see.
+        setInterval(draw, AGAIN_MS);
     }
 
-    // Asked every few seconds: a card that would read the same is left alone
-    // (F-202), and one drawn again gives the keyboard its place back (F-203).
-    function put(id, html) {
-        if (_drawn[id] === html) return;
-        const box = document.getElementById(id), on = document.activeElement;
-        const place = on && box.contains(on) ? placeOf(on.dataset) : "";
-        box.innerHTML = _drawn[id] = html;
-        const back = place && box.querySelector(place);
-        if (back) back.focus({ preventScroll: true });
+    // ── asking ──────────────────────────────────────────────────────────
+    function take(devices) {
+        _list = devices;
+        _readAt = devices.readAt || devices.fromCache && _readAt || Date.now();
+        draw();
+        if (devices.fromCache || !purifiers().length) return;
+        const ids = purifiers().map(d => d.id).join();
+        if (_polls && _polls.ids === ids) return;
+        if (_polls) _polls.each.forEach(p => p.run());           // another purifier: it is asked about at once
+        else _polls = { each: [DashUI.poll(askDust, DUST_MS)].concat(GUEST ? [] : DashUI.poll(askCost, COST_MS)) };
+        _polls.ids = ids;
     }
-    // The control the keyboard is on, in words that find it again.
-    function placeOf(data) {
-        return data.cmd ? `[data-cmd="${data.cmd}"][data-val="${data.val}"]`
-            : data.power ? "[data-power]" : data.switch ? `[data-switch="${data.switch}"]` : "";
+    const purifiers = () => LevoitView.purifiers(_list || []);
+    // Nothing has ever been drawn: say why. A failed poll leaves readings that are shown where they are.
+    function noReading(err) {
+        if (_list || err && err.fromCache) return;
+        const words = /^(.*?\.)\s*(.*)$/.exec(DashUI.noReadingWords());
+        DashUI.draw(el("ans-title"), esc(words[1]));
+        DashUI.draw(el("ans-line"), esc(words[2]));
     }
-
-    function render(devices) {
-        window.__lastDevices = devices;
-        const list = V.purifiers(devices);
-        const content = document.getElementById("content");
-        if (!list.length) {
-            _ids = "";
-            content.innerHTML = `<p class="d-card d-pad pur-note">No air purifier found. This page shows purifiers added with
-                the Levoit Purifier plugin. Install that plugin, give it your VeSync sign-in, then add a Levoit Air Purifier device in Indigo.</p>`;
-            return;
+    // What its plug has used, and what that costs. The figures there are stay while a new answer does not come.
+    async function askCost() {
+        let all = true;
+        for (const d of purifiers()) {
+            try { _cost[d.id] = await DashUI.message("levoitEnergy", { deviceId: d.id }); }
+            catch (e) { all = false; if (e.status === 503 && !_cost[d.id]) _cost[d.id] = "working"; }
         }
-        const ids = list.map(d => d.id).join(",");
-        if (ids !== _ids) {
-            // Built once per set of purifiers, so the charts keep their canvas.
-            _ids = ids;
-            _drawn = {};
-            content.innerHTML = list.map(d => `
-                <section class="pur" id="pur-${d.id}" aria-label="${esc(d.name)}">
-                    <div class="d-card d-pad"><div class="pur-part" id="pur-${d.id}-main"></div><p class="d-s said" id="pur-${d.id}-said" role="status"></p></div>
-                    <div class="d-card d-pad pur-part" id="pur-${d.id}-more"></div>
-                    <div class="d-card d-pad pur-wide">
-                        <div class="chart-head">
-                            <h3>Fine dust</h3>
-                            <div class="d-choice" role="group" aria-label="How far back" data-dev="${d.id}">${[[24, "Day"], [168, "Week"]].map(([h, word]) =>
-                                `<button data-h="${h}" aria-pressed="${h === (_hours[d.id] || 24)}">${word}</button>`).join("")}</div>
-                        </div>
-                        <div class="chart-box"><canvas id="pur-${d.id}-chart" aria-label="Fine dust (PM2.5) over time" role="img" hidden></canvas>
-                            <p class="d-s chart-note" id="pur-${d.id}-chartnote">Reading the chart…</p></div>
-                    </div>
-                </section>`).join("");
-            list.forEach(d => { _histAt[d.id] = 0; });
-        }
-        const now = Date.now();
-        for (const d of list) {
-            const v = V.view(d);
-            // Each control's press stays red until the purifier shows it, so two
-            // quick presses (a fan speed, then the display) both stay red.
-            const pending = {};
-            for (const [command, press] of Object.entries(_press[v.id] || {})) {
-                const status = V.pressStatus(v, press, now);
-                if (status === null) {
-                    delete _press[v.id][command];
-                    if (press.lateSaid) delete _said[v.id];      // it has landed: "has not shown it yet" is over
-                    continue;
-                }
-                if (status === "late" && !press.lateSaid) {
-                    press.lateSaid = true;
-                    _said[v.id] = "The purifier has not shown that change yet. VeSync may be slow; it will show when it lands.";
-                }
-                pending[command] = press;
-            }
-            put(`pur-${v.id}-main`, mainCard(v, pending));
-            put(`pur-${v.id}-more`, moreCard(v, pending));
-            say(v.id, Object.keys(pending).length > 0);
-            if (now - (_histAt[v.id] || 0) > HISTORY_EVERY_MS) loadHistory(v.id);
-            if (now - (_energyAt[v.id] || 0) > ENERGY_EVERY_MS) loadEnergy(v.id);
-        }
+        draw();
+        return all;
     }
-
-    // What came of a press. A press on its way is said beside its own control;
-    // here it is only heard, so the page does not move under the finger.
-    function say(id, waiting) {
-        const box = document.getElementById(`pur-${id}-said`), words = _said[id] || (waiting ? "Sent, waiting for the purifier to show it." : "");
-        if (box.textContent !== words) box.textContent = words;
-        box.className = "d-s said" + (!_said[id] ? " quiet" : /not shown/.test(words) ? " caution" : " bad");
+    async function askDust() {
+        const got = await Promise.all(purifiers().map(d => askOne(d.id)));
+        return got.every(Boolean);
     }
-
-    function mainCard(v, pending) {
-        // While a press is on its way, its group shows only the button pressed,
-        // in red; once the purifier shows it, the setting goes back to blue.
-        const cls = (command, key) => pending[command] && String(pending[command].value) === String(key) ? " d-waiting" : "";
-        const set = (command, selected) => !pending[command] && selected;
-        const waits = command => pending[command] ? '<span class="d-s d-wait-word">Sent, waiting</span>' : "";
-        const heard = v.lastUpdate ? V.updatedWords(v.lastUpdate, Date.now()) : "";
-        const powerWaiting = !!pending.power;
-        const sub = powerWaiting ? waits("power")
-            : !v.online ? `<p class="d-s bad">${esc(v.why || V.offWords(v.error))}${heard ? ", last heard " + esc(heard) : ""}</p>`
-            : `<p class="d-s d-dim">${heard ? "Read " + esc(heard) : "Waiting for its first reading"}</p>`;
-        const locked = !v.online ? " disabled" : "";
-        // The purifier's own modes, speeds and automatic settings (3.77.0):
-        // pet on a Vital 100S, turbo on an Everest Air, three speeds on a Core 200S.
-        const modes = v.modes.map(([key, label]) =>
-            `<button class="d-btn${cls("mode", key)}" data-cmd="mode" data-val="${key}"${locked}
-                     aria-pressed="${set("mode", v.on && v.mode === key)}">${label}</button>`).join("");
-        const fans = v.fanLevels.map(n =>
-            `<button class="d-btn${cls("fanSpeed", n)}" data-cmd="fanSpeed" data-val="${n}"${locked}
-                     aria-label="Fan speed ${n}" aria-pressed="${set("fanSpeed", v.on && v.fan === n && v.mode === "manual")}">${n}</button>`).join("");
-        const row = (command, name, buttons, note) => `
-            <div><div class="ctl-head"><h3>${name}</h3>${waits(command)}</div>
-                <div class="seg" role="group" aria-label="${name}" data-dev="${v.id}">${buttons}</div>${note ? `
-                <p class="d-s d-dim ctl-note">${note}</p>` : ""}</div>`;
-        // A row with nothing in it is not drawn: published lists with no modes
-        // or no speeds (a Core 400S always has both, so its card is unchanged).
-        const modeRow = v.modes.length ? row("mode", "Mode", modes) : "";
-        const fanRow = v.fanLevels.length ? row("fanSpeed", "Fan speed", fans, v.on && v.mode !== "manual"
-            ? (v.fan ? `Running at speed ${v.fan} of ${v.fanMax}. ` : "") + "Choosing a speed switches to manual." : "") : "";
-        const prefs = v.mode === "auto" && v.on && v.autoPrefs.length ? row("autoPreference", "How it runs in Auto", v.autoPrefs.map(([key, label]) =>
-            `<button class="d-btn${cls("autoPreference", key)}" data-cmd="autoPreference" data-val="${key}"${locked}
-                     aria-pressed="${set("autoPreference", v.autoPref === key)}">${label}</button>`).join("")) : "";
-        // While an on/off press is on its way, the switch shows where it was
-        // put, not where the purifier still is; the line by it says it is waiting.
-        const powerShown = powerWaiting ? pending.power.value : v.on;
-        // Colour is for the air now: a reading from before it stopped, or from
-        // before it was last heard, stands in grey.
-        const now = v.on && v.online;
-        const colour = now && { good: "good", moderate: "caution", poor: "bad" }[v.band] || "d-dim";
-        return `
-            <div class="pur-head">
-                <div><h2>${esc(v.name)}</h2>${sub}</div>
-                <label class="toggle${powerWaiting ? " waiting" : ""}" aria-label="Power">
-                    <input type="checkbox" data-power="${v.id}" ${powerShown ? "checked" : ""}${locked}>
-                    <span class="slider"></span>
-                </label>
-            </div>
-            <div>
-                <div class="aq">
-                    <div>${v.pm25 === null ? '<span class="d-big">No reading</span>' : `<b class="d-fig${now ? "" : " d-dim"}">${v.pm25}</b>`}<span class="d-s d-dim">Fine dust (PM2.5), µg/m³</span></div>
-                    <div><b class="d-big ${colour}">${esc(v.bandWords)}</b><span class="d-s d-dim">Air quality</span></div>
-                </div>${v.on ? "" : `
-                <p class="d-s d-dim ctl-note">Switched off, so this is the last reading before it stopped.</p>`}
-            </div>
-            ${modeRow}
-            ${fanRow}
-            ${prefs}`;
-    }
-
-    function moreCard(v, pending) {
-        const locked = !v.online ? " disabled" : "";
-        // A switch just flicked shows where it was put, in red, until the purifier shows it.
-        const sw = (command, actual) => {
-            const waiting = !!pending[command];
-            const on = waiting ? pending[command].value === "on" : actual;
-            return { cls: waiting ? " waiting" : "", checked: on ? "checked" : "", word: waiting ? '<span class="d-s d-wait-word">Sent, waiting</span>' : "" };
-        };
-        const lock = sw("childLock", v.childLock), disp = sw("display", v.display);
-        return `
-            <div>
-                <div class="ctl-head"><h3>Filter life</h3><b>${v.filter === null ? "Not read yet" : v.filter + "%"}</b></div>
-                <div class="d-meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v.filter === null ? 0 : v.filter}"
-                     aria-label="Filter life"${v.filter === null ? ' aria-valuetext="not read yet"' : ""} style="--k:var(--${v.filterLow ? "warn" : "text-2"})"><i style="width:${v.filter === null ? 0 : v.filter}%"></i></div>
-                ${v.filterLow ? `<p class="d-s caution">Time to order a new filter.</p>` : ""}
-            </div>
-            ${energyBlock(v)}
-            <div>
-                <div class="sw-row"><span>Child lock</span>${lock.word}
-                    <label class="toggle${lock.cls}" aria-label="Child lock"><input type="checkbox" data-switch="childLock" data-dev="${v.id}" ${lock.checked}${locked}><span class="slider"></span></label></div>
-                <div class="sw-row"><span>Display light</span>${disp.word}
-                    <label class="toggle${disp.cls}" aria-label="Display light"><input type="checkbox" data-switch="display" data-dev="${v.id}" ${disp.checked}${locked}><span class="slider"></span></label></div>
-            </div>`;
-    }
-
-    // ── controls ──
-    async function gate(id) {
-        try { await indigo.gateAny([id]); return true; }
+    async function askOne(id) {
+        // Only the newest request may draw: a slower Day once landed under Week.
+        const mine = _dustReq[id] = (_dustReq[id] || 0) + 1, days = _days, asked = Date.now();
+        let pm = null, why = "";
+        try { pm = await indigo.getHistory(id, "pm25", days * 24, 240); }
         catch (e) {
-            const m = e && e.message ? e.message : String(e);
-            _said[id] = /cancelled/i.test(m) ? "Not sent: the control PIN is needed"
-                      : /Incorrect PIN/.test(m) ? "Incorrect PIN, nothing was sent"
-                      : /read-only/.test(m) ? "This device has read-only guest access"
-                      : V.whyNot(e);
-            return false;
+            why = /SQL Logger/.test(String((e.body && e.body.error) || "")) ? "The chart needs Indigo\u2019s SQL Logger plugin. Everything else works without it."
+                : "Could not load the chart. It is tried again shortly.";
         }
+        // When it was switched off, it measured nothing. Without that record the line is drawn whole.
+        let power = null;
+        if (pm && mine === _dustReq[id]) try { power = await indigo.getHistory(id, "onOffState", days * 24, 240); } catch (e) { /* as above */ }
+        if (mine !== _dustReq[id]) return true;
+        // A chart that is there stays when the next one does not come.
+        if (pm || !_dust[id] || _dust[id].days !== days || _dust[id].why) _dust[id] = { pm, power, why, days, asked };
+        draw();
+        return !!pm;
+    }
+    // Kept in the address, so that a link and Back show the same.
+    function choose(days) {
+        if (days === _days) return;
+        _days = days;
+        const q = new URLSearchParams(location.search);
+        if (days === 7) q.set("days", "7"); else q.delete("days");
+        history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
+        purifiers().forEach(d => askOne(d.id));
+        draw();
     }
 
-    async function send(id, command, value) {
-        // The same press again while the first is still on its way changes
-        // nothing; the red button already says it is being done.
-        const busy = (_press[id] || {})[command];
-        if (busy && String(busy.value) === String(value)
-            && Date.now() - busy.sentAt < V.CONFIRM_MS) return;
-        // Recorded BEFORE the PIN gate is asked, so a second tap arriving while
-        // the gate is answering is already a repeat.
-        (_press[id] = _press[id] || {})[command] = { command, value, sentAt: Date.now() };
-        if (command !== "power" && !await gate(id)) {
-            delete _press[id][command];
-            render(window.__lastDevices || []);
-            return;
-        }
-        delete _said[id];
-        render(window.__lastDevices || []);
-        try {
-            if (command === "power") await (value ? indigo.turnOn(id) : indigo.turnOff(id));
-            else await DashUI.message("levoitControl", { deviceId: id, command, value: String(value) });
-        } catch (e) {
-            delete (_press[id] || {})[command];
-            _said[id] = V.whyNot(e);
-            render(window.__lastDevices || []);
+    // ── drawing ─────────────────────────────────────────────────────────
+    const heardAt = () => Math.max(_goodAt, _readAt);
+    function draw() {
+        if (!_list || document.hidden) return;
+        // A fault in the drawing is said once, where nothing has been drawn: what is there already stays.
+        try { DashUI.drawing(drawNow); _drawn = true; } catch (e) {
+            console.error("[air]", e);
+            if (!_drawn) { DashUI.draw(el("ans-title"), "This page could not show the reading."); DashUI.draw(el("ans-line"), "Loading it again may help."); }
         }
     }
-
-    document.getElementById("content").addEventListener("click", ev => {
-        const chip = ev.target.closest(".d-choice button");
-        if (chip) {
-            const id = Number(chip.parentElement.dataset.dev);
-            chip.parentElement.querySelectorAll("button").forEach(c => c.setAttribute("aria-pressed", String(c === chip)));
-            _hours[id] = Number(chip.dataset.h);
-            loadHistory(id);
-            return;
-        }
-        const btn = ev.target.closest("button[data-cmd]");
-        if (!btn || btn.disabled) return;
-        const id = Number(btn.closest("[data-dev]").dataset.dev);
-        send(id, btn.dataset.cmd, btn.dataset.val);
-    });
-    document.getElementById("content").addEventListener("change", ev => {
-        const box = ev.target;
-        _drawn = {};                       // a switch moved by hand is no longer as it was drawn
-        if (box.dataset.power) { send(Number(box.dataset.power), "power", box.checked); return; }
-        if (box.dataset.switch) send(Number(box.dataset.dev), box.dataset.switch, box.checked ? "on" : "off");
-    });
-
-    // ── power and cost, from the plug it runs from ──
-    // Priced at Flux's cheap 2-5am rate: the purifier runs from the battery,
-    // which is filled at that rate (CliveS, 24-10-2026). The server does the
-    // adding up (levoitEnergy); the watts come live from the plug's device.
-    function money(pence) {
-        if (pence === null || pence === undefined) return "";
-        return pence < 100 ? (pence < 10 ? pence.toFixed(1) : Math.round(pence)) + "p" : "\u00a3" + (pence / 100).toFixed(2);
-    }
-    function kwh(x) {
-        if (x === null || x === undefined) return "Not known";
-        return (x < 1 ? x.toFixed(2) : x.toFixed(1)) + " kWh";
-    }
-    function energyBlock(v) {
-        const e = _energy[v.id];
-        if (!e || !e.plug) return "";
-        const plug = (window.__lastDevices || []).find(d => d.id === e.plug.id);
-        // A plug that is disabled, in error or off the network keeps its last
-        // watts, which were shown as "now" (3.73.8).
-        const plugLive = !!plug && plug.enabled !== false && !String(plug.errorState || "").trim()
-            && String((plug.states || {}).deviceOnline).toLowerCase() !== "false";
-        const w = plugLive && plug.states ? parseFloat(plug.states.powerWatts) : NaN;
-        const watts = isNaN(w) ? "Not known" : (w < 10 ? w.toFixed(1) : Math.round(w)) + " W";
-        const t = e.today || {}, wk = e.week;
-        // A week with a day at no known rate has only part of a price: show the energy.
-        const wkMoney = wk && !wk.unpriced ? money(wk.pence) : "";
-        const gaps = (wk && wk.missing) || 0;
-        const missed = gaps ? ", " + gaps + (gaps === 1 ? " day" : " days") + " not recorded" : "";
-        const note = e.rate
-            ? `Priced at ${esc(e.rate.words)}, as the battery it runs from is filled then.`
-            : "No tariff prices are published, so only the energy is shown.";
-        const cell = (value, words) => `<span><b class="d-big">${value}</b><span class="d-s d-dim">${words}</span></span>`;
-        return `<div>
-            <div class="ctl-head"><h3>Power and cost</h3></div>
-            <div class="d-figs">
-                ${cell(watts, "now")}
-                ${cell(money(t.pence) || kwh(t.kwh), "today" + (money(t.pence) ? ", " + kwh(t.kwh) : ""))}
-                ${cell(wk ? (wkMoney || kwh(wk.kwh)) : "Not known", (wk && wk.since ? "since " + esc(wk.since) : "last 7 days") + (wkMoney ? ", " + kwh(wk.kwh) : "") + missed)}
-            </div>
-            <p class="d-s d-dim ctl-note">${note} Measured by ${esc(e.plug.name)}.</p>
-        </div>`;
-    }
-    async function loadEnergy(id) {
-        _energyAt[id] = Date.now();
-        try {
-            _energy[id] = await DashUI.message("levoitEnergy", { deviceId: id });
-        } catch (e) {
-            return;                       // keep the last figures; the next round asks again
-        }
-        if (window.__lastDevices) render(window.__lastDevices);
-    }
-
-    // ── PM2.5 history ──
-    const _histReq = {};          // purifier id -> number of the newest chart request
-    async function loadHistory(id) {
-        _histAt[id] = Date.now();
-        const hours = _hours[id] || 24;
-        // Only the newest request for this purifier may draw: a slower Day
-        // reply used to land under the Week chip.
-        const mine = _histReq[id] = (_histReq[id] || 0) + 1;
-        const canvas = document.getElementById(`pur-${id}-chart`);
-        const note = document.getElementById(`pur-${id}-chartnote`);
-        if (!canvas) return;
-        const say = text => { note.textContent = text; note.hidden = false; canvas.hidden = true; };
-        let res;
-        try { res = await indigo.getHistory(id, "pm25", hours, 240); }
-        catch (e) {
-            if (mine !== _histReq[id]) return;
-            const noDb = /SQL Logger/.test(String((e.body && e.body.error) || ""));
-            // A failure is not "nothing recorded": say what happened.
-            say(noDb ? "The chart needs Indigo's SQL Logger plugin. Everything else works without it."
-                     : "Could not load the chart. It is tried again shortly.");
-            return;
-        }
-        if (mine !== _histReq[id] || hours !== (_hours[id] || 24)) return;
-        const pts = (res && res.points) || [];
-        if (!pts.length) { say("Nothing recorded in this range yet."); return; }
-        note.hidden = true; canvas.hidden = false;
-        // A time axis, each point at the middle of its own slot: a slot with no
-        // row means no change, so the line runs on across it at the right slope.
-        const now = res.now || Date.now() / 1000, half = (res.bucketSeconds || 0) / 2;
-        const line = field => pts.map(p => ({ x: Math.min(p.t + half, now) * 1000, y: p[field] }));
-        const known = field => pts.map(p => p[field]).filter(v => typeof v === "number" && isFinite(v));
-        const low = known("min"), high = known("max");
-        canvas.ariaLabel = `Fine dust (PM2.5) over the last ${hours <= 48 ? "day" : "week"}.`
-            + (low.length && high.length ? ` Lowest ${Math.min(...low)}, highest ${Math.max(...high)} micrograms in a cubic metre.` : "");
-        const css = getComputedStyle(document.documentElement);
-        const accent = css.getPropertyValue("--accent").trim();
-        const muted = css.getPropertyValue("--text-secondary").trim();
-        const grid = css.getPropertyValue("--border").trim();
-        DashUI.chartRender(canvas, {
-            type: "line",
-            data: { datasets: [
-                { label: "Highest", data: line("max"), borderWidth: 0, pointRadius: 0, fill: "+1", backgroundColor: accent + "22" },
-                { label: "Lowest", data: line("min"), borderWidth: 0, pointRadius: 0, fill: false },
-                { label: "Average", data: line("avg"), borderColor: accent, borderWidth: 2, pointRadius: 0, tension: 0.25, fill: false },
-            ] },
-            options: {
-                responsive: true, maintainAspectRatio: false,
-                interaction: { mode: "index", intersect: false },
-                plugins: { legend: { display: false }, tooltip: { callbacks: { title: items => {
-                    if (!items.length) return "";
-                    const d = new Date(items[0].parsed.x);
-                    return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "") + ", " + V.clock(d);
-                } } } },
-                scales: {
-                    x: { type: "linear", min: (now - hours * 3600) * 1000, max: now * 1000, grid: { display: false },
-                         // Whole hours or midnights: round numbers of milliseconds are odd times.
-                         afterBuildTicks: axis => {
-                             const marks = [], d = new Date(axis.min);
-                             d.setHours(hours <= 48 ? d.getHours() : 0, 0, 0, 0);
-                             while (d.getTime() <= axis.max) {
-                                 if (d.getTime() >= axis.min && (hours > 48 || d.getHours() % 4 === 0))
-                                     marks.push({ value: d.getTime() });
-                                 if (hours > 48) d.setDate(d.getDate() + 1); else d.setHours(d.getHours() + 1);
-                             }
-                             axis.ticks = marks;
-                         },
-                         ticks: { autoSkip: true, autoSkipPadding: 8, maxRotation: 0, color: muted, callback: v => {
-                             const d = new Date(v);
-                             return hours <= 48 ? V.clock(d) : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); } } },
-                    // PM2.5 cannot go below zero; the smoothed line must not suggest it does.
-                    y: { min: 0, ticks: { color: muted, maxTicksLimit: 5 }, grid: { color: grid } },
-                },
-            },
+    function drawNow() {
+        const now = Date.now(), heard = heardAt(), was = now - Math.max(heard, _shownAt) > OLD_MS ? DashTile.words.at(heard, now) : "";
+        const list = AirCard.read(_list, heard), says = AirCard.answer(list, { now: heard, was, look: GUEST }), device = id => _list.find(d => d.id === id);
+        DashUI.draw(el("ans-title"), esc(says.title));
+        el("ans-title").className = says.tone === "later" ? "d-later" : "";
+        DashUI.draw(el("ans-line"), esc(says.line));
+        DashUI.steady(el("ans-title").parentNode, _list.kept);
+        build(list);
+        list.forEach(v => {
+            const cost = _cost[v.id], plug = cost && cost.plug;
+            AirCard.controls(el("set-" + v.id), v, { now: heard, look: GUEST, device: device(v.id), indigo, then: draw });
+            DashUI.draw(el("run-" + v.id), AirCard.running(v, { now: heard, look: GUEST, cost, plug: plug ? device(plug.id) : null, open: _open[v.id] }));
+            drawDust(v.id, now);
         });
+        const air = WeatherView.airSensors(_list, now, heard);
+        DashUI.draw(el("others"), !air.length ? "" : `<section><header><h2>${list.length ? "Other air sensors" : "Air sensors"}</h2></header><ul class="d-card d-list">${air.map(a => DashTile.line({ name: a.name, words: a.words, icon: a.icon, later: a.later })).join("")}</ul></section>`);
+        el("others").hidden = !air.length;
     }
+    // Laid out once for these purifiers, so that a chart keeps its place.
+    function build(list) {
+        const now = JSON.stringify(list.map(v => [v.id, v.name]));
+        if (now === _built) return;
+        _built = now;
+        const many = list.length > 1, h = many ? "h3" : "h2";
+        el("pur").innerHTML = list.map(v => `<div class="c-parts">`
+            + `<section><header><h2>${many ? esc(v.name) : "The purifier"}</h2></header><div class="d-card d-pad a-set" id="set-${v.id}"></div></section>`
+            + `<div class="a-side"><section><header><${h}>${GUEST ? "The filter" : "Filter and cost"}</${h}></header><div class="d-card d-pad a-run" id="run-${v.id}"></div></section>`
+            + `<section><header><${h}>Fine dust</${h}><div class="d-choice" role="group" aria-label="How far back">${[[1, "Day"], [7, "Week"]].map(([d, word]) => `<button type="button" data-days="${d}">${word}</button>`).join("")}</div></header>`
+            + `<div class="d-card d-pad"><p id="say-${v.id}" class="a-says">Reading the chart</p><div id="ch-${v.id}"></div></div></section></div></div>`).join("");
+        el("pur").hidden = !list.length;
+    }
+    function drawDust(id, now) {
+        const got = _dust[id], here = got && got.days === _days, c = here && got.pm ? AirCard.dust(got.pm, got.power, got.asked) : null;
+        document.querySelectorAll("[data-days]").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.days) === _days)));
+        DashUI.draw(el("say-" + id), esc(!here ? "Reading the chart" : got.why || (c ? c.says : "Nothing recorded in this range yet.")));
+        el("ch-" + id).hidden = !c;
+        if (c) DashChart.show(el("ch-" + id), { id: "dust-" + id, name: "Fine dust (PM2.5), micrograms in a cubic metre", saysAt: "say-" + id, height: 180, x: { from: c.from, to: c.to }, y: { from: 0, dp: 0 },
+            marks: [{ kind: "range", name: "Lowest to highest", colour: "--text-2", data: c.data, gap: Infinity }, { kind: "line", name: "Average", colour: "--text", data: c.data, gap: Infinity }] });
+    }
+
+    if (!IndigoAPI.isConfigured()) location.href = "index.html";
+    else start();
     </script>
-
-
-<script src="a11y.js"></script>
-
-<script src="standalone-nav.js"></script>
-<i id="whole" hidden></i>
+    <script src="a11y.js"></script>
+    <script src="standalone-nav.js"></script>
+    <i id="whole" hidden></i>
 </body>
 </html>

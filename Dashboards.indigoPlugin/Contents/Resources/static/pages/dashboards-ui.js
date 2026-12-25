@@ -335,6 +335,10 @@
     else if (box.offsetHeight) box.style.minHeight = Math.max(parseFloat(box.style.minHeight) || 0, box.offsetHeight) + 'px';
   }
 
+  /* What a camera saw, as every page says it: Home, Night check and Recordings. */
+  var SAW = { person: 'somebody', vehicle: 'a vehicle' };
+  function sawWords(kind) { return SAW[kind] || ''; }
+
   /* When the figures on a page were worked out, by the house's clock: "4:38pm"
      and "6pm", with its day when that is not today, and its year when it is another one. */
   function asAt(ms) {
@@ -342,6 +346,13 @@
     return (d.toDateString() === houseDate(Date.now()).toDateString() ? ''
       : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + yearTail(d.getFullYear()) + ' ') +
       ((h % 12) || 12) + (d.getMinutes() ? ':' + ('0' + d.getMinutes()).slice(-2) : '') + (h < 12 ? 'am' : 'pm');
+  }
+
+  /* Where the history of a device is drawn, and of one of its states: '' for a
+     guest, whose link does not open History, so that no page offers it. */
+  function historyHref(id, state) {
+    if (!Number(id) || (root.INDIGO_CONFIG || {}).guestToken) return '';
+    return 'timeline.html?view=chart&device=' + Number(id) + (state ? '&state=' + encodeURIComponent(state) : '');
   }
 
   /* ' 2026' when that year is not the house's current one, else ''. For a
@@ -1257,17 +1268,47 @@
      cameraStills action says what it is. ONE ask per page, shared by every
      caller. Resolves to {imagePattern, thumbPattern} or null — and null
      means "show no picture", never "guess the old public name". A failure is
-     not remembered, so a page can ask again later. */
-  var _stillsAsk = null;
+     not remembered, so a page can ask again later.
+
+     A guest's device holds no key and is never told that folder. It asks the
+     plugin's own port, at home only, which hands it each picture itself; the
+     patterns then carry that port's address and the guest's mark. */
+  function guestMark() {
+    var c = root.INDIGO_CONFIG || {};
+    return !c.apiKey && c.guestToken ? String(c.guestToken) : '';
+  }
+  function guestStills(mark) {
+    // The reflector does not carry that port.
+    if (!root.fetch || !root.location || linkClass() === 'reflector') return Promise.resolve(null);
+    var base = root.location.protocol + '//' + root.location.hostname + ':' + ((root.CAMERA_CONFIG || {}).proxyPort || 8177);
+    var ctrl = root.AbortController ? new root.AbortController() : null;
+    var timer = ctrl ? root.setTimeout(function () { ctrl.abort(); }, 20000) : null;
+    var done = function () { if (timer) root.clearTimeout(timer); };
+    var full = function (p) { return typeof p === 'string' && p ? base + p + '&token=' + encodeURIComponent(mark) : p; };
+    return Promise.resolve(root.fetch(base + '/guest/cameraStills', { cache: 'no-store', headers: { 'X-Guest-Token': mark }, signal: ctrl ? ctrl.signal : undefined }))
+      .then(function (r) { if (!r.ok) { var e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return r.json(); })
+      .then(function (d) { done(); return d && { ok: d.ok, imagePattern: full(d.imagePattern), thumbPattern: full(d.thumbPattern) }; },
+            function (e) { done(); throw e; });
+  }
+  var _stillsAsk = null, _stillsNo = false;
+  /* The last ask was turned away: this device's key or guest link is no good. */
+  function stillsRefused() { return _stillsNo; }
+  /* The next cameraStills() asks the house again, whatever it said last. */
+  function forgetStills() { _stillsAsk = null; }
   function cameraStills() {
     if (_stillsAsk) return _stillsAsk;
-    var p = message('cameraStills', {}, { pendingMs: 20000 }).then(function (d) {
+    var mark = guestMark();
+    _stillsNo = false;
+    var p = (mark ? guestStills(mark) : message('cameraStills', {}, { pendingMs: 20000 })).then(function (d) {
       if (!d || d.ok === false || typeof d.imagePattern !== 'string' || !d.imagePattern
           || d.imagePattern.indexOf('{host}') < 0) return null;
       var thumb = (typeof d.thumbPattern === 'string' && d.thumbPattern.indexOf('{host}') >= 0)
         ? d.thumbPattern : d.imagePattern;
       return { imagePattern: d.imagePattern, thumbPattern: thumb };
-    }, function () { return null; });
+    }, function (e) {
+      _stillsNo = !!e && e.status === 401;
+      return null;
+    });
     _stillsAsk = p;
     p.then(function (v) { if (!v && _stillsAsk === p) _stillsAsk = null; });
     return p;
@@ -1358,7 +1399,7 @@
   var WATCH_PING_MS = 10000, WATCH_FORGET_MS = 15000, WATCH_SOON_MS = 250;
   var _watchSeen = {};          // host -> when a still for it was last fetched
   var _watchSent = {};          // hosts named in the last report
-  var _watchTimer = null, _watchSoon = null, _watchBusy = false;
+  var _watchTimer = null, _watchSoon = null, _watchBusy = false, _watchFailed = false;
   /* The camera host a still's address is for: cam-<host>.jpg or
      cam-<host>-thumb.jpg, the names the plugin writes. null otherwise. */
   function stillHost(url) {
@@ -1373,6 +1414,8 @@
   }
   function reportWatching() {
     if (_watchSoon) { clearTimeout(_watchSoon); _watchSoon = null; }
+    // The port that hands a guest its pictures sees each one being asked for.
+    if (guestMark()) return Promise.resolve(false);
     if (_watchBusy || (doc && doc.hidden)) return Promise.resolve(false);
     var hosts = watchedHosts(Date.now());
     if (!hosts.length) return Promise.resolve(false);
@@ -1381,9 +1424,11 @@
     hosts.forEach(function (h) { sent[h] = true; });
     return message('watchCameras', { hosts: hosts }, { timeoutMs: 8000 })
       .then(function () { _watchSent = sent; return true; },
-            function () { return false; })   // an older plugin, a restart: the next ping tries again
-      .then(function (ok) {
+            function () { return false; })   // an older plugin, a restart, a refused key: the next ping tries again,
+      .then(function (ok) {                  // and nothing before it, or it was asked four times a second
         _watchBusy = false;
+        _watchFailed = !ok;
+        if (!ok) return ok;
         // A camera that turned up while this was in flight is not in it.
         if (watchedHosts(Date.now()).some(function (h) { return !_watchSent[h]; })) {
           _watchSoon = setTimeout(reportWatching, WATCH_SOON_MS);
@@ -1399,7 +1444,7 @@
     if (!host) return;
     _watchSeen[host] = Date.now();
     if (!_watchTimer) _watchTimer = setInterval(reportWatching, WATCH_PING_MS);
-    if (!_watchSent[host] && !_watchSoon && !_watchBusy) {
+    if (!_watchSent[host] && !_watchSoon && !_watchBusy && !_watchFailed) {
       _watchSoon = setTimeout(reportWatching, WATCH_SOON_MS);
     }
   }
@@ -1841,7 +1886,7 @@
   function panelHomeChoice() {
     try {
       var v = root.localStorage && root.localStorage.getItem('dashboards_home');
-      if (!/^[a-z0-9][a-z0-9-]*\.html(\?room=[^&#]+)?$/.test(String(v || ''))) return '';
+      if (!/^[a-z0-9][a-z0-9-]*\.html(\?room=[^&#]+|\?view=(?:nights|chart|diary))?$/.test(String(v || ''))) return '';
       // Where dashboards-home.js is loaded (the Home page), its own full
       // check decides (review 16-12-2026): a stored page that has gone, or a
       // room page with no room, is no choice, or a wall panel on the Home
@@ -1853,22 +1898,24 @@
 
   /* Is this the page this screen opens on? The file must match; for a room
      page, the room too, compared decoded (a browser may spell the address
-     differently: Jane's Room arrives as Jane%27s%20Room). Other parts of the
+     differently: Jane's Room arrives as Jane%27s%20Room), and for History,
+     which of its pages (3.114.0). Other parts of the
      address are ignored, as a page such as Recordings adds its own. */
   function panelAtHome() {
     var h = panelHomeChoice();
     if (!h) return false;
-    var q = h.indexOf('?room=');
-    var file = q < 0 ? h : h.slice(0, q);
     // A page that has moved is on the screen as the one it opens (dashboards-nav.js), and
     // without this the panel went looking for it at every idle time (3.113.0).
-    file = ((root.DashNav && root.DashNav.MOVED) || {})[file] || file;
+    h = ((root.DashNav && root.DashNav.MOVED) || {})[h] || h;
+    var q = h.indexOf('?'), file = q < 0 ? h : h.slice(0, q);
     if (panelFile() !== file) return false;
-    if (q < 0) return true;
     try {
-      var want = decodeURIComponent(h.slice(q + 6));
-      var have = new URLSearchParams(String((root.location && root.location.search) || '')).get('room');
-      return have === want;
+      var have = new URLSearchParams(String((root.location && root.location.search) || ''));
+      if (file === 'timeline.html') {
+        var view = have.get('view');
+        return (/^(nights|chart|diary)$/.test(view) ? view : '') === h.slice(q < 0 ? h.length : q + 6);
+      }
+      return q < 0 || have.get('room') === decodeURIComponent(h.slice(q + 6));
     } catch (e) { return false; }
   }
 
@@ -2315,7 +2362,9 @@
     steady: steady,
     placeOf: placeOf,
     asAt: asAt,
+    sawWords: sawWords,
     yearTail: yearTail,
+    historyHref: historyHref,
     fluxDoing: fluxDoing,
     noteOpenSince: noteOpenSince,
     openFor: openFor,
@@ -2333,6 +2382,8 @@
     authStrikes: authStrikes,
     isReflectorRefusal: isReflectorRefusal,
     cameraStills: cameraStills,
+    stillsRefused: stillsRefused,
+    forgetStills: forgetStills,
     stillUrl: stillUrl,
     stillPollMs: stillPollMs,
     refreshStill: refreshStill,

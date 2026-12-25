@@ -17,7 +17,7 @@
 import { check, checkEq, checkIs, done } from "./lib/check.mjs";
 import { DAY, HOUR, MIN, NOW, openControls, radiator, stamp, week } from "./lib/controls.mjs";
 
-const p = await openControls({ devices: [], draw: () => "", scripts: ["home-view", "heating-view"] });
+const p = await openControls({ devices: [], draw: () => "", scripts: ["weather-view", "home-view", "heating-view"] });
 const V = p.win.HeatingView, Z = p.win.DashTile.zone;
 const HOT = { hvacHeaterIsOn: true, heatDemand: 60 }, SILENT = { trvStatus: "silent" };
 const words = line => line.map(x => x.t).join("");

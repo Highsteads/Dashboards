@@ -481,7 +481,9 @@ def test_the_worker_ticks_when_nothing_else_happens(monkeypatch, tmp_path):
     ticks.clear()
     th.start()
     import time as _t
-    _t.sleep(0.1)
+    until = _t.time() + 10                      # two ticks take 0.02 seconds, or far longer on a busy Mac
+    while len(ticks) < 2 and _t.time() < until:
+        _t.sleep(0.01)
     st["queue"].put(None)
     th.join(1)
     assert len(ticks) >= 2                       # on an empty queue

@@ -70,7 +70,8 @@ check(text.indexOf("2:30am to now") < text.indexOf("Nothing recorded") &&
       text.indexOf("Nothing recorded") < text.indexOf("1am to 2am"), "newest first, the gap in its place: " + text);
 check(/2:30am to now still recording/.test(text), "the running recording says so");
 check(/Nothing recorded from 2am to 2:30am \(30 minutes\)/.test(text), "the gap is said with its length");
-check(/midnight to 1am an hour/.test(text), "a finished hour says its length");
+check(/midnight to 1am(?! an hour)/.test(text) && !/an hour/.test(text), "an hour is how long they all are, and is not said: " + text);
+check(/3am to 3:20am 20 minutes/.test(strip(R.listHtml({ clips: [{ id: 5, start: at("2026-12-14T03:00:00Z"), stop: at("2026-12-14T03:20:00Z"), src: "/x" }] }))), "a shorter one says so");
 check((html.match(/aria-current="true"/g) || []).length === 1 && /data-clip="12"[^>]*aria-current/.test(html),
       "the one playing is marked, and only it");
 check(strip(R.listHtml({ clips: [], gaps: [] })) === "Nothing was recorded on this camera that day.", "an empty day");
@@ -139,11 +140,11 @@ check(/not signed in/.test(R.failure({ status: 401 })), "no key");
     check(g.length === 5, "repeats of one kind close together are one visit; an unknown kind is left out");
     const visit = g.find(x => x.at === d0 + 3700);
     check(visit && visit.count === 3 && visit.last === d0 + 3900, "a vehicle in between does not split the visit");
-    check(R.againWords(visit) === "three times within 4 minutes" &&
-          R.againWords({ at: 0, last: 40, count: 2 }) === "twice within a minute", "repeats said in words");
-    check(R.clipSummary(seen.clips[0], g) === "people twice and a vehicle", "a clip says what it holds, by visits");
+    check(R.againWords(visit) === "three times in 4 minutes" &&
+          R.againWords({ at: 0, last: 40, count: 2 }) === "twice in a minute", "repeats said in words");
+    check(R.clipSummary(seen.clips[0], g) === "somebody twice and a vehicle", "a clip says what it holds, by visits");
     check(R.clipSummary(seen.clips[1], g, d0 + 7400) === "the doorbell", "the running clip counts up to now");
-    check(R.clipSummary({ start: d0 + 3800, stop: d0 + 3850 }, g) === "a person",
+    check(R.clipSummary({ start: d0 + 3800, stop: d0 + 3850 }, g) === "somebody",
           "a visit running across the start of a clip counts in it");
     check(R.clipSummary({ start: d0, stop: d0 + 10, recording: false }, g) === "", "and nothing when nothing");
     const hit = R.detectionStart(seen.clips, d0 + 3700, d0 + 7400);
@@ -153,8 +154,8 @@ check(/not signed in/.test(R.failure({ status: 401 })), "no key");
           "two seconds into a recording: from its start, not the end of the one before");
     check(R.detectionStart(seen.clips, d0 + 600, d0 + 7400) === null, "nothing recorded, nothing to play");
     const html = R.seenHtml(seen, "all", d0 + 7400), text = strip(html);
-    check(text.indexOf("Doorbell pressed") < text.indexOf("Person"), "newest first");
-    check(/1:01am Person three times within 4 minutes/.test(text), "time, kind and repeats");
+    check(text.indexOf("Doorbell pressed") < text.indexOf("Somebody"), "newest first");
+    check(/1:01am Somebody, three times in 4 minutes/.test(text), "time, kind and repeats");
     check(/data-at="\d+" disabled>[\s\S]*not recorded/.test(html) && (html.match(/disabled/g) || []).length === 1,
           "only the one with no recording is greyed, and says so");
     check(!/smoke/.test(html), "an unknown kind is not shown");
@@ -179,19 +180,18 @@ check(/not signed in/.test(R.failure({ status: 401 })), "no key");
           /data-kind="doorbell"/.test(R.filterHtml(seen, "all")), "a filter chip for each kind seen");
     check(R.filterHtml({ detections: [{ at: 1, kind: "person" }] }, "all") === "", "no filter for a single kind");
     const listed = strip(R.listHtml(seen, null, d0 + 7400));
-    check(/1am to 2am people twice and a vehicle an hour/.test(listed), "the recordings list carries the summary");
+    check(/1am to 2am Somebody twice and a vehicle(?! an hour)/.test(listed), "the recordings list carries the summary");
 }
 check(/seen-row[\s\S]{0,600}RV\.detectionStart\(day\.clips, Number\(b\.dataset\.at\)/.test(page),
       "a tap on a sighting plays from it");
 check(/id="seen-card" hidden/.test(page) &&
-      /!day\.detections && day\.detectionsWhy !== "unreadable"\)\) \{ \$\("seen-card"\)\.hidden = true/.test(page),
-      "the card shows only when the plugin sent detections, or says their read failed");
-check(/if \(!opts\.quiet\) \{ day = null; seenKind = "all"/.test(page), "another camera or day starts on All");
+      /\$\("seen-card"\)\.hidden = !list;/.test(page), "the card shows only when there is something in it to say");
+check(/if \(!opts\.quiet\) \{[\s\S]{0,80}day = null; seenKind = "all"/.test(page), "another camera or day starts on All");
 check(/RV\.seenCount\(day, seenKind\)/.test(page), "the corner follows the filter");
 // The list scrolls with the page since the new look (it had a box of its own):
 // put() is run in test_look_recordings.mjs, and a row's name is all its data.
 check(/const nameOf = b => JSON\.stringify\(Object\.assign\(\{\}, b\.dataset\)\)/.test(page) &&
-      /put\("seen", RV\.seenHtml\(/.test(page), "a refresh keeps the row the reader was on, camera and all");
+      /put\("seen", list\)/.test(page), "a refresh keeps the row the reader was on, camera and all");
 
 // ── every camera's day (3.95.0) ──────────────────────────────────────────
 {
@@ -207,25 +207,34 @@ check(/const nameOf = b => JSON\.stringify\(Object\.assign\(\{\}, b\.dataset\)\)
     check(g.length === 3 && g.find(x => x.host === "192.0.2.1").count === 2,
           "visits are each camera's own: two cameras at once are two lines");
     const html = R.seenHtml(all, "all", d0 + 9000, names), text = strip(html);
-    check(/2:00am 192\.0\.2\.9 Vehicle/.test(text), "a camera with no name shows its address");
-    check(/1:00am Front &lt;Door&gt; Person/.test(text) && !html.includes("<Door>"),
+    check(/2am Vehicle 192\.0\.2\.9/.test(text), "a camera with no name shows its address");
+    check(/1am Somebody Front &lt;Door&gt;/.test(text) && !html.includes("<Door>"),
           "each line names its camera, escaped");
-    check(/1:00am Drive Person twice within a minute/.test(text), "with its repeats");
+    check(/1am Somebody, twice in a minute Drive/.test(text), "with its repeats");
     check(!/disabled/.test(html), "nothing greyed: a camera's recordings are asked for on a tap");
     check((html.match(/data-host="192\.0\.2\.1"/g) || []).length === 1, "each line carries its camera's address");
-    check(strip(R.seenHtml({ all: true, detections: [] }, "all")) === "No camera saw people or vehicles that day.",
-          "an empty day for every camera says so");
+    // The sentence at the head says that nothing was seen, so the list under it does not: a list with no more to tell is "".
+    const day = over => ({ all: true, dayStart: d0, dayEnd: d0 + 86400, detections: [], ...over }), at9 = d0 + 9 * 3600, says = (over, now = at9) => strip(R.seenHtml(day(over), "all", now, names));
+    check([says({}), says({ detections: null, detectionsWhy: "unreadable" }), says({ detectionsPartial: true }), says({ detectionsFrom: d0 + 90000 })].join() === ",,,",
+          "every camera, and nothing in the list: nothing is said a second time");
+    check(says({ detectionsLatestFrom: d0 + 3 * 3600 }) === "Some cameras\u2019 sightings today are kept only from 3am.".replace("\u2019", "'"), "from when they are kept is one thing more, and is said alone");
+    check(says({ detectionsLatestFrom: d0 + 3 * 3600 }, d0 + 200000) === "Some cameras' sightings that day are kept only from 3am.", "and of a day gone by as that day");
+    const mine = over => strip(R.seenHtml({ clips: [{ id: 1, start: d0, stop: d0 + 3600 }], dayStart: d0, dayEnd: d0 + 86400, detections: [], ...over }, "all", at9));
+    check(mine({}) === "", "one camera with recordings and nothing seen: the sentence has it");
+    check(mine({ clips: [] }) === "No people or vehicles were seen today.", "with nothing recorded the sentence is of that, and the list says that nobody was seen");
+    check(/^The sightings could not be read just now/.test(mine({ detections: null, detectionsWhy: "unreadable" })) && /^Sightings are not kept/.test(mine({ detectionsFrom: d0 + 90000 })) && /^Sightings today are kept only from 3am\. No people or vehicles were seen today\.$/.test(mine({ detectionsFrom: d0 + 3 * 3600 })),
+          "one camera's sentence is of its recordings, so what is wrong with the sightings is still said");
     const one = R.seenHtml({ clips: [], detections: [{ at: d0, kind: "person" }] }, "all", d0, names);
-    check(!/data-host|seen-cam/.test(one), "one camera's list names no camera");
+    check(!/data-host/.test(one), "one camera's list names no camera");
 }
 check(/data-host="\$\{ALL\}" aria-pressed="\$\{every\(\)\}">All cameras</.test(page), "an All cameras choice first");
 check(/every\(\) \? \{ all: true, date: dayYmd \}/.test(page), "which asks for every camera's day");
 check(/every\(\) && !r\.detections && r\.detectionsWhy === "none" && !opts\.quiet\)[\s\S]{0,200}allWorks = false;[\s\S]{0,80}host = cameras\[0\]\.host/.test(page),
       "and goes to a camera where nothing records sightings");
-check(/host = b\.dataset\.host;[\s\S]{0,80}loadDay\(\{ seenAt: Number\(b\.dataset\.at\) \}\)/.test(page),
+check(/host = b\.dataset\.host;[\s\S]{0,160}loadDay\(\{ seenAt: Number\(b\.dataset\.at\), push: true \}\)/.test(page),
       "a tap opens that camera's day at the sighting");
 check(/if \(!host \|\| host === ALL\) host = ALL;/.test(page), "the page opens on every camera's day");
-check(/\.goto\[hidden\]\{display:none\}/.test(page) && /\$\("goto"\)\.hidden = every\(\)/.test(page),
+check(/\$\("goto"\)\.hidden = every\(\)/.test(page),
       "Go to a time, which needs one camera, is hidden for every camera");
 
 // ── 3.95.0 review fixes and muted playback ───────────────────────────────
@@ -233,7 +242,7 @@ check(/\.goto\[hidden\]\{display:none\}/.test(page) && /\$\("goto"\)\.hidden = e
     const d0 = at("2026-12-14T00:00:00Z");
     const base = { all: true, dayStart: d0, dayEnd: d0 + 86400, detections: [{ at: d0 + 40000, kind: "person", host: "a" }] };
     check(/^Some cameras' sightings that day are kept only from 3am\./.test(strip(R.seenHtml(
-          Object.assign({}, base, { detectionsFrom: d0 - 9, detectionsLatestFrom: d0 + 10800 }), "all", d0))),
+          Object.assign({}, base, { detectionsFrom: d0 - 9, detectionsLatestFrom: d0 + 10800 }), "all", d0 + 86400))),
           "every camera's day says when one camera's sightings start late");
     check(/may be missing some/.test(R.seenHtml(Object.assign({}, base, { detectionsPartial: true }), "all", d0)),
           "and when not every camera could be read in time");
@@ -245,14 +254,11 @@ check(/<video id="video" controls playsinline muted /.test(page) && /video\.mute
       "playback starts muted, and the sound once turned on stays on for the visit");
 check(/const exact = RV\.momentOnDay\(params\.get\("at"\), dayYmd\);/.test(page) &&
       /seen = !isNaN\(exact\) \? exact : \(params\.get\("seen"\) \? RV\.timeOnDay\(dayYmd, params\.get\("seen"\)\) : NaN\);/.test(page) &&
-      /await loadDay\(\{ at: isNaN\(at\) \? null : at, seenAt: isNaN\(seen\) \? null : seen \}\)/.test(page),
+      /return \{ at: isNaN\(at\) \? null : at, seenAt: isNaN\(seen\) \? null : seen \};/.test(page) && /await loadDay\(settle\(named\)\)/.test(page),
       "an alert's link (?at=, else ?seen=) plays from just before that moment, as a tapped sighting does");
 check(/if \(!every\(\) && !swapped\) \{/.test(page) && /!every\(\) && !swapped \? RV\.timeOnDay\(dayYmd, params\.get\("time"\)\)/.test(page) &&
       /host = allWorks \? ALL : cameras\[0\]\.host;/.test(page),
       "a camera with no recordings (the doorbell) opens every camera's day, and its moment is not played on another camera");
-check(/The sightings could not be read just now/.test(page), "a history that cannot be read keeps All cameras and says so");
-check(/if \(!opts\.quiet && every\(\)\) \{ \$\("list-card"\)\.hidden = true; \$\("goto"\)\.hidden = true; \}/.test(page),
-      "a camera's list goes at once when All cameras is chosen");
 
 // ── the proxy address ────────────────────────────────────────────────────
 check(R.streamUrl("/recording/5?t=x", { protocol: "http:", hostname: "192.0.2.1" }, { proxyPort: 8177 })
@@ -302,7 +308,7 @@ check(!listed({}).includes("recordings.html") && !listed({ recordings: false }).
           { clips: [], detections: [{ at: d0, kind: "person" }], detectionsPartial: true }, "all", d0))),
           "one camera's partial list says so");
     check(/Not every camera could be read in time, so this list may be missing some\./.test(strip(R.seenHtml(
-          { all: true, detections: [], detectionsPartial: true }, "all", d0))), "every camera's too, without a semicolon");
+          { all: true, detections: [{ at: d0, kind: "person" }], detectionsPartial: true }, "all", d0))), "every camera's too, without a semicolon");
     check(/could not be read just now/.test(R.seenHtml({ clips: [], detections: null, detectionsWhy: "unreadable" }, "all")),
           "a sightings read that failed is said, not a hidden card");
     check(R.seenHtml({ clips: [], detections: null, detectionsWhy: "none" }, "all") === "",
@@ -327,26 +333,20 @@ check(/const blocked = RV\.blockedHere\(window\.DashUI && DashUI\.linkClass \? D
       "over the reflector a tap says why instead of loading the video");
 // 4: past midnight the page follows today
 check(/if \(followToday && dayYmd !== t\) \{ dayYmd = t; loadDay\(\); return; \}/.test(page) &&
-      /if \(!opts\.quiet\) followToday = dayYmd === today\(\);/.test(page),
+      /if \(!opts\.quiet\) \{\s*followToday = dayYmd === today\(\);/.test(page),
       "a page showing today moves to the new day at midnight");
-check(/setInterval\(\(\) => \{\s*if \(document\.hidden \|\| !started\) return;[\s\S]{0,200}drawDay\(\);\s*if \(!RV\.dueAgain\(lastAsked, Date\.now\(\), cadenceMs\(\)\)\) return;\s*loadDay\(\{ quiet: !!day \}\);/.test(page),
+check(/setInterval\(\(\) => \{\s*if \(document\.hidden \|\| !started\) return;[\s\S]{0,200}drawDay\(\);\s*sayAnswer\(\);\s*if \(!RV\.dueAgain\(lastAsked, Date\.now\(\), cadenceMs\(\)\)\) return;\s*loadDay\(\{ quiet: !!day \}\);/.test(page),
       "and every day shown is looked at again when due (today each minute), its heading redrawn");
 // 5: liveness and a retried start
-check(/class="topbar-status" id="freshness" data-live><\/span>/.test(page) &&
-      /DashUI\.liveness\(\{ bars: \["freshness"\], staleAfterMs: staleMs \}\)/.test(page) &&
-      /function noteAnswer\(r\)[\s\S]{0,200}live\.mark\(\)/.test(page), "the top bar turns amber when the list is old");
-check(/if \(opts\.quiet && day\) \{ drawList\(\); return; \}/.test(page), "a failed refresh redraws, so an old list stops saying now");
-check(/function failedStart\(text\)[\s\S]{0,200}setTimeout\(\(\) => start\(\), RETRY_MS\)/.test(page) &&
+check(/class="d-phone h-live" data-live><span data-dn-live>/.test(page) &&
+      /DashUI\.liveness\(\{ staleAfterMs: staleMs \}\)/.test(page) &&
+      /function noteAnswer\(r\)[\s\S]{0,200}live\.mark\(\)/.test(page), "the line at the foot of the list of pages turns amber when the list is old");
+check(/if \(opts\.quiet && day\) \{ drawList\(\); sayAnswer\(\); return; \}/.test(page), "a failed refresh redraws, so an old list stops saying now");
+check(/function failedStart\(e\)[\s\S]{0,200}setTimeout\(\(\) => start\(\), RETRY_MS\)/.test(page) &&
       (page.match(/failedStart\(/g) || []).length >= 3, "a failed first question is asked again");
-// 27: Look again
-check(/id="look-again"[\s\S]{0,200}start\(\{ refresh: true \}\)/.test(page) && /opts\.refresh \? \{ refresh: true \} : \{\}/.test(page),
-      "No recordings has a Look again that asks the Synology afresh");
 // 1: waiting for the Synology
 check(/DashUI\.message\("recordings", body, \{ pendingMs: 45000, onWait: onWait \}\)/.test(page) &&
-      /Waiting for the Synology to answer/.test(page), "the page waits for a slow Synology and says so");
-// 25: the swap note names the camera shown
-check(/if \(swappedFrom\) \{[\s\S]{0,200}has no recordings on the Synology, so here is \$\{RV\.esc\(cameras\[0\]\.name\)\}/.test(page),
-      "the note names the camera shown when every camera's day is not there");
+      /It can take up to 45 seconds/.test(fs.readFileSync(path.join(PAGES, "recordings-view.js"), "utf8")), "the page waits for a slow Synology and says so");
 // 78: the house's clock
 check(!/Date\.now\(\) \/ 1000/.test(page) && /skewMs = r\.now \* 1000 - Date\.now\(\)/.test(page),
       "every 'now' on the page is the plugin's, not the phone's");

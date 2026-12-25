@@ -61,10 +61,12 @@ const strip = src => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/g
     check(words(7200000) === "2 hours", "2 hours", words(7200000));
 }
 
-// ── the two pages that read on a timer of their own (3.109.0) ──
-// Each says when its last good reading was to the frame, which shows "Live,
+// ── the page that reads on a timer of its own (3.109.0) ──
+// The Floor plan was the other one until 3.114.0: doors-page.js tells for it now,
+// as for Night check, and test_floorplan_page.mjs reads what it tells.
+// It says when its last good reading was to the frame, which shows "Live,
 // 10:57pm" or the strip. Driven with a fake clock.
-const LIMITS = { "automation.html": 95000, "floorplan.html": 30000 };
+const LIMITS = { "automation.html": 95000 };
 for (const [page, limit] of Object.entries(LIMITS)) {
     console.log(`\n${page}`);
     const src = fs.readFileSync(path.join(PAGES, page), "utf8");
@@ -102,9 +104,6 @@ for (const [page, limit] of Object.entries(LIMITS)) {
     check(/class="topbar-status" id="freshness"><\/span>/.test(src), "the head has its quiet line for it");
     check(!/every 30s|every minute|every few seconds|not updating for/.test(code), "no wording of its own is left");
 }
-
-check(/observeAll\([^\n]*setTs\(\)/.test(strip(fs.readFileSync(path.join(PAGES, "floorplan.html"), "utf8"))),
-      "floorplan.html: setTs is called only from a poll that returned data");
 
 // ── Battery plan and Battery health (3.112.0) ──
 // Both ask through battery-page.js, which tells the frame through DashUI.liveness.

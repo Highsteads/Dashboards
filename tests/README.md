@@ -32,6 +32,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_action_rows.mjs` | What a press came to, said in a row (dashboards-action.js 1.4). |
 | `test_action_watch.mjs` | Contract test for DashAction — how the dashboard's control |
 | `test_actions_xml_comments.py` | Each endpoint comment in Actions.xml sits above the action it |
+| `test_air_card.mjs` | The Air page's words and presses (air-card.js, levoit-view.js), |
 | `test_alert_callbacks.py` | The alert rules fire from Indigo's own change callbacks, with |
 | `test_alert_delivery.py` | How a fired alert rule reaches the owner (3.47.0): Pushover |
 | `test_alert_endpoints.py` | The Alerts page's endpoints (3.47.0). alertRules hands the page |
@@ -66,6 +67,8 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_camera_watch.mjs` | Pages tell the plugin which cameras they are showing (3.48.0), |
 | `test_camera_watch.py` | Stills only while a page is showing them (3.48.0). The poller |
 | `test_camera_webrtc.mjs` | Contract test for the away-from-home WebRTC focused tile |
+| `test_cameras_page.mjs` | The Cameras page, run whole with made-up cameras: what it says |
+| `test_cameras_view.mjs` | What the Cameras page says (cameras-view.js): the sentence for |
 | `test_capabilities.mjs` | The catalogue of device kinds (capabilities.js), which a room's |
 | `test_capture_rename.py` | capture_screenshots.py --rename (v1.3): people's names are |
 | `test_car_charger.mjs` | Node contract test for DashCalc.chargerDevices / chargerView, |
@@ -141,6 +144,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_fire_heater_line.mjs` | Contract test for what a room says of its fire (v3.21.0). |
 | `test_first_pairing.mjs` | A browser that holds no key asks the house for one. The question |
 | `test_floor_plan.py` | The floor plan's server side (3.81.0): the floorPlan setting is |
+| `test_floorplan_page.mjs` | The Floor plan (floorplan.html, 3.114.0), run whole with a made-up |
 | `test_floorplan_view.mjs` | Node contract test for FloorPlanView (floorplan-view.js), the |
 | `test_flow_card.mjs` | What Dashboards changed in Power flow's picture for the new |
 | `test_flow_chart_steps.mjs` | The Flow page's power chart draws steps, not sloped lines (06-Dec-2026): half-hour averages joined by straight |
@@ -159,7 +163,9 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_go2rtc_orphan_guard.py` | The go2rtc orphan guard finds an orphan whatever binary ran it |
 | `test_go2rtc_supervise.py` | The go2rtc supervisor must keep trying after a FAILED restart. |
 | `test_grid_events.mjs` | Grid events were listed as the plugin logs them: two lines a cut, in UTC. |
+| `test_guest_cameras.mjs` | A guest's device sees the cameras. It holds no key, so it was |
 | `test_guest_scrub.py` | A guest-token holder must never receive plugin props. The |
+| `test_guest_stills.py` | A guest's device is handed the camera pictures themselves on |
 | `test_guest_variables.py` | A guest reads only the Indigo variables it is allowed (3.46.0). |
 | `test_harness_patch_restore.py` | The stub indigo must survive the undo of a monkeypatch, which |
 | `test_header_menu.mjs` | More, the way to everything a phone's bar has no room for. It |
@@ -208,12 +214,12 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_live_dot_stale.mjs` | The top bar's "· live" can say it is not (3.46.0). The hub, |
 | `test_live_pool_size.py` | config.js publishes the SAVED livePoolSize (3.46.0). Settings |
 | `test_log_watch_alive.py` | The plugin ticks Log_Error_Watch.py hourly, so the plugin is |
-| `test_look_air.mjs` | The Air page in the new look (22-12-2026). One check for each |
+| `test_look_air.mjs` | The Air page (levoit.html) as it is drawn, run whole in a |
 | `test_look_cameras.mjs` | The Cameras page in the new look (22-12-2026). One check for |
 | `test_look_contrast.py` | Words that read in every look. Reads the one sheet of values |
-| `test_look_history.mjs` | The History page in the new look (22-12-2026), all four views. |
+| `test_look_history.mjs` | The History section's pages in the new look (3.114.0), each run |
 | `test_look_recordings.mjs` | The Recordings page in the new look (22-12-2026). One check for |
-| `test_look_weather.mjs` | The Weather page in the new look (22-12-2026). One check for |
+| `test_look_weather.mjs` | The Weather page (ecowitt.html), run whole in a made-up house. |
 | `test_mains_meters.py` | Contract tests for the Mains instrument page's pure helpers |
 | `test_mains_reference_quality.py` | The Mains page's reference and offsets (review 24-09-2026): |
 | `test_mcp_manifest.py` | The plugin-provided MCP tool contract (v3.12.0), checked from |
@@ -274,6 +280,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_record_tour.py` | tools/record_tour.py: the tour script names real pages, the |
 | `test_recordings.py` | Recordings playback (3.93.0): the Synology client, the |
 | `test_recordings_3_106_2.py` | Dashboards 3.106.2, the two small leftovers of the 16-Dec review |
+| `test_recordings_page.mjs` | The Recordings page: the sentence it opens with, one check for |
 | `test_recordings_review_2026_12_16.py` | Regression tests for the Recordings findings of the Dashboards |
 | `test_recordings_view.mjs` | Node contract test for RecordingsView (recordings-view.js), the |
 | `test_reflector_block.mjs` | Contract test for "refuse the reflector" (v3.1.0). Indigo |
@@ -319,6 +326,9 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_said_in_each_case.mjs` | One case for each small change to the pages' words that no test |
 | `test_save_config.py` | Contract test for Plugin.handleSaveDashboardsConfig — the settings |
 | `test_savings.py` | Contract test for the Savings page (3.71.0): what the solar and |
+| `test_scenes_message.py` | The Scenes page's list (3.114.0): the action groups by folder, |
+| `test_scenes_page.mjs` | The Scenes page (scenes.html, 3.114.0), run whole with a made-up |
+| `test_scenes_view.mjs` | Which scene stands in which row, and what the Scenes page says |
 | `test_script_sys_exit.py` | sys.exit() in a companion script raises SystemExit, which is a |
 | `test_script_ticker_handover.py` | v3.31.0 — while the Script Ticker plugin is RUNNING, Dashboards |
 | `test_scripts_match_live.py` | The companion scripts this repo ships in scripts/ must be the |
@@ -364,9 +374,9 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_timeline_clock_change.py` | On the two clock-change days the Timeline and the solar hours |
 | `test_timeline_compare.mjs` | The Timeline chart's compare, extra readings and Download |
 | `test_timeline_energy.py` | The Timeline's battery and solar trace. Each point is the average |
-| `test_timeline_nights.mjs` | What the Nights view says about a night: no Up time while the |
+| `test_timeline_nights.mjs` | What the Nights view says about a night: no time of getting up while the |
 | `test_timeline_on_time.mjs` | What the Chart says of an on/off state and of the latest |
-| `test_timeline_views.mjs` | Timeline as the one history page (v3.33.0): the four tabs, the |
+| `test_timeline_views.mjs` | History's page (v3.33.0; four addresses of one page since |
 | `test_trips.py` | Trips (3.111.0): the folder of trip maps, the trips and |
 | `test_trips_page.mjs` | The Trips page run whole (3.111.0) on made-up trips: the newest |
 | `test_trips_view.mjs` | The words and the list of the Trips page (trips-view.js, |
@@ -376,6 +386,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_version_consistency.py` | Fails when the version signals disagree — the bundle's |
 | `test_wall_panel.mjs` | Wall-panel mode (3.78.0, competitor review wave 3). Drives the |
 | `test_weather_thread_restart.py` | The weather thread: never two of them, and quicker tries after a failed fetch |
+| `test_weather_view.mjs` | What the weather is, in words (weather-view.js): the sentence at |
 | `test_webrtc_route.py` | Contract tests for the WHEP signalling forward (v2.68.0) — |
 | `test_what_a_thing_is.mjs` | The rules that say what a thing is and how it is told, which |
 | `test_whatson_page.mjs` | What's on (active.html), run whole in a made-up house: which |

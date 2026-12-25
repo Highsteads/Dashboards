@@ -36,7 +36,7 @@ showing an empty chart:
 | **SigenEnergyManager** plugin | The Energy, Battery plan, Battery health, Solar, Energy history, Power flow, Money, The whole bill and Paid on top pages, and the battery and solar on Home. Without it the list of sections leaves those pages out, Home leaves out its battery and money cards, and a bookmark to one of them opens Home instead. Plugs still lists every meter, without the figures that need the inverter: what nothing measures, and how far out each meter's voltage is |
 | **EvoHomeControl** plugin | A boost, a bypass of the summer shut-off and a change that lasts for an hour, on the Heating page. With version 1.36.0 or later the page also says why a radiator is set as it is. Temperatures and settings work with any thermostat |
 | **UniFiHealth** plugin (v0.2.0 or later) | The Wi-Fi pages |
-| **OpenWeatherMap** key | The day's forecast on Home, with sunrise and sunset |
+| **OpenWeatherMap** key | The day's forecast on Home and Weather, with sunrise and sunset |
 | A **Synology** running Surveillance Station, and a user of its own on it | The Recordings page: playing back what the cameras recorded (3.93.0). See [Recordings](pages/recordings.md) |
 | A script of your own that saves maps in the `Trip Maps` folder | The Trips page: a map of each trip (3.111.0). See [Trips](pages/trips.md) |
 | **Pushover** plugin and a user key | Alert rules sent to your phone (3.47.0). Without it a rule can still email you, through Indigo's own mail settings, or raise a browser notification. See [Alerts](using.md#alerts) |

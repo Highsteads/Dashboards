@@ -70,7 +70,7 @@ console.log("\nWhat a mode does");
 console.log("\nWhy the car is held back, or is not");
 {
     const why = (guardState, st = {}, make = car) => C.guard(read(make({ guardState, ...st })));
-    checkEq("nothing is sold", why("watching"), "It is not selling to the grid, so nothing is held back.");
+    checkEq("nothing is sold", why("watching"), "It is not selling to the grid, so the car need not wait for it.");
     checkEq("a sale begins", why("arming"), "It has begun to sell to the grid. The car is about to be held back.");
     checkEq("held", why("paused"), "It is selling to the grid, so the car is held back until the sale ends.");
     checkEq("a sale, and the car charges all the same", [why("exporting", { mode: "fast" }), why("exporting", { mode: "eco", boostActive: true, boostKwh: 5 }), why("exporting", { mode: "stopped" }), why("exporting", { mode: "eco" })],

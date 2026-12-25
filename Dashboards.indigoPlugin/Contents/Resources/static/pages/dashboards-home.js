@@ -14,8 +14,9 @@
  *              top bar still opens the usual Home page. index.html?home=1
  *              (what a wall panel left alone goes back to) always moves on.
  * Author:      CliveS & Claude Opus 5.5
- * Date:        15-12-2026
- * Version:     1.3 (3.102.0: the Automation page);
+ * Date:        24-12-2026
+ * Version:     1.4 (3.114.0: History's Nights, Chart and Diary);
+ *              1.3 (3.102.0: the Automation page);
  *              1.2 (the Home page says it is moving on);
  *              1.1 (the review: only pages that exist, a room page needs its room)
  */
@@ -25,12 +26,13 @@
   var KEY = 'dashboards_home';
   var SEEN = 'dashboards_home_seen';   // sessionStorage: this tab has opened once
 
-  // A page of the dashboards, with at most a room name. Only the pages that
+  // A page of the dashboards, with at most a room name or a page of History. Only the pages that
   // exist (a test holds this list to the files and the Menu page's tiles),
   // so a page renamed in a later release reads as no choice rather than
   // sending a Home Screen app, which has no address bar, to a missing page.
   // Never Home itself, the first-run setup or the guest page.
-  var SHAPE = /^([a-z0-9][a-z0-9-]*\.html)(\?room=[^&#]+)?$/;
+  // History is one file with four pages, told apart by ?view= (3.114.0).
+  var SHAPE = /^([a-z0-9][a-z0-9-]*\.html)(\?room=[^&#]+|\?view=(?:nights|chart|diary))?$/;
   var PAGES = ['active.html', 'activity.html', 'alerts.html', 'automation.html', 'battery.html',
     'bill.html', 'cameras.html', 'carbon.html', 'charger.html', 'cost.html', 'ecowitt.html',
     'energy-history.html', 'energy.html', 'floorplan.html', 'flow.html', 'heating.html',
@@ -42,9 +44,10 @@
   function valid(href) {
     var m = SHAPE.exec(String(href || ''));
     if (!m || PAGES.indexOf(m[1]) < 0) return false;
-    // A room page needs its room, and only a room page has one.
-    if ((m[1] === 'room.html') !== Boolean(m[2])) return false;
-    if (m[2]) { try { decodeURIComponent(m[2].slice(6)); } catch (e) { return false; } }
+    // A room page needs its room, and only a room page has one; only History has views.
+    var room = /^\?room=/.test(m[2] || '');
+    if ((m[1] === 'room.html') !== room || (m[2] && !room && m[1] !== 'timeline.html')) return false;
+    if (room) { try { decodeURIComponent(m[2].slice(6)); } catch (e) { return false; } }
     return true;
   }
 

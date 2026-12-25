@@ -43,8 +43,8 @@ correct that. Each room shows what has been set for it, as in "2 doors, 1 applia
 in a field searches the device list. A door that follows a door device, such as one from the
 Garage Door plugin, shows only its label here, and saving leaves the rest of it as it was.
 
-**Scenes.** Every action group with a tick to hide it from the Scenes page, and a per-folder tick
-that hides the whole folder.
+**Scenes.** Every action group with a tick to hide it from the [Scenes](scenes.md) page, and a per-folder tick
+that hides the whole folder. The page says at its foot how many are hidden.
 
 **Heating and sensors.** A tick for any thermostat that does not measure a room's air, such as an
 underfloor probe: it keeps its card on the Heating page, under Floor heating or Other thermostats, and is left

@@ -15,7 +15,9 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { openAir, plug, purifier } from "./lib/weather-air.mjs";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { TODAY, day, openHistory } from "./lib/history.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -54,23 +56,21 @@ console.log("\nFlow: the page says when it has stopped updating");
 
 console.log("\nTimeline: today's view stops at now");
 {
-    const tl = read("timeline.html");
-    const grab = name => { const i = tl.indexOf("function " + name + "("); let d = 0;
-        for (let j = tl.indexOf("{", i); j < tl.length; j++) { if (tl[j] === "{") d++; else if (tl[j] === "}" && --d === 0) return tl.slice(i, j + 1); } };
-    const ctx = vm.createContext({ console, window: {} });    // no DashUI: houseNow falls back to this clock
-    vm.runInContext("var selDate = new Date(); var DAY = { energy: { points: [{ m: 0, soc: 40 }, { m: 60, soc: 50 }] } };" +
-        "function ymd(d) { return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }\n" + grab("houseNow") + grab("limitMin") + grab("energyAt"), ctx);
-    const nowM = new Date().getHours() * 60 + new Date().getMinutes();
-    checkEq("a minute that has happened has its reading", vm.runInContext("energyAt(0).soc", ctx), 40);
-    if (nowM < 1430) checkEq("a minute that has not happened has none", vm.runInContext("energyAt(" + (nowM + 5) + ")", ctx), null);
-    vm.runInContext("selDate = new Date(2026, 0, 5);", ctx);
-    checkEq("a past day is read to its end", vm.runInContext("energyAt(1439).soc", ctx), 50);
-    check("a span is drawn no further than now", /const end = Math\.min\(s\[1\], limit\);\s*if \(end <= s\[0\]\) continue;/.test(tl));
-    check("the playhead cannot be put past now", /playMin = Math\.max\(0, Math\.min\(limit, min\)\);/.test(tl));
+    // An older plugin, which does not say how far it has read: 6:47pm is minute 1127.
+    const p = await openHistory({ day: date => ({ ...day(date, 1440), builtMin: undefined, energy: { points: [{ m: 0, soc: 40 }, { m: 60, soc: 50 }] } }) });
+    checkEq("a minute that has happened has its reading, one that has not has none", p.run("[energyAt(0).soc, energyAt(1132)]").join(), "40,");
+    const ends = p.all("#tl-body .seg").map(s => { const [l, w] = s.getAttribute("style").match(/[\d.]+(?=%)/g).map(Number); return (l + w) * 14.4; });
+    check("a span is drawn no further than now", Math.max(...ends) <= 1127.01, String(Math.max(...ends)));
+    p.run("setPlayhead(1439)");
+    checkEq("the playhead cannot be put past now", p.text("#now-time"), "6:47pm");
+    await p.press("#prev");
+    checkEq("a past day is read to its end", p.run("energyAt(1439).soc"), 50);
 }
 
 console.log("\nAir: a plug that is not answering has no 'now'");
-check("the purifier plug's watts are shown only while the plug is live",
-      /const w = plugLive && plug\.states \? parseFloat\(plug\.states\.powerWatts\) : NaN;/.test(read("levoit.html")));
+{
+    const now = async states => { const p = await openAir([purifier(), plug(states)]); await p.beat(); await p.pass(100); return /Using now ([^T]*) Today/.exec(p.text("#run-4300"))[1]; };
+    checkEq("the purifier plug's watts are shown only while the plug is live", [await now({}), /W/.test(await now({ deviceOnline: false }))], ["4 W", false]);
+}
 
 done();

@@ -20,6 +20,7 @@ import { openRoom } from "./lib/room_house.mjs";
 import { radiator } from "./lib/controls.mjs";
 import { house } from "./lib/energy-house.mjs";
 import { openPage } from "./lib/page.mjs";
+import { day as histDay, night, nights, openHistory } from "./lib/history.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = process.env.PAGES
@@ -69,13 +70,12 @@ function world(cfg, files, extra) {
     check("F-147 an empty state is not a nought",
           label({ pressureAbsolute: "", pressureRelative: "" }) === "Pressure");
 
-    const eco = world({});
-    eco.weatherCard = (id, name, head, rows) => rows;
-    vm.runInContext("var escapeHtml = DashUI.esc, pressUnit = DashUI.wx.pressUnit;"
-        + "var tempUnit = DashUI.wx.tempUnit, tempC = DashUI.wx.tempC; function tempClass(){return ''}"
-        + fn(read("ecowitt.html"), "num") + fn(read("ecowitt.html"), "renderIndoor"), eco);
-    const row = states => (eco.renderIndoor({ id: 1, states }).filter(r => /Pressure/.test(r[0]))[0] || []).join(": ");
-    check("F-147 weather page names it", row({ pressureAbsolute: "979.3", pressureRelative: "979.3" }) === "Pressure at the house: 979 hPa");
+    // The Weather page draws what weather-view.js reads, which Home's card shares (24-12-2026).
+    // It has a clock of its own, or the station's last report is read in the zone of whoever runs this, and is hours old in Auckland.
+    const eco = world({ serverTz: "Europe/London" }, ["dashboards-ui.js", "dashboards-action.js", "dashboards-controls.js", "weather-view.js"]);
+    const row = states => (eco.WeatherView.read([{ id: 1, enabled: true, errorState: "", states: { temperature: "9", temperatureUnit: "degC", humidity: "80", vpd: "0.1", dewPoint: "5", feelsLike: "9", lastUpdate: "2026-12-22 11:59:30" } },
+        { id: 2, enabled: true, errorState: "", states: { temperature: "20", pressureAbsolute: "", pressureRelative: "", lastUpdate: "2026-12-22 11:59:30", ...states } }], null, { now: Date.UTC(2026, 11, 22, 12) }).cards[0].rows.filter(r => /Pressure/.test(r[0]))[0] || []).join(": ");
+    check("F-147 weather page names it", row({ pressureAbsolute: "979.3", pressureRelative: "979.3" }) === "Pressure at the house: 979 hPa", row({ pressureAbsolute: "979.3", pressureRelative: "979.3" }));
     check("F-147 weather page shows the absolute figure when it is all there is",
           row({ pressureAbsolute: "967", pressureRelative: "" }) === "Pressure at the house: 967 hPa");
     check("F-147 no pressure, no row", row({ pressureAbsolute: "", pressureRelative: "" }) === "");
@@ -137,7 +137,7 @@ function wifi() {
     });
     check("F-010 no page waits without end for an answer", open.length === 0, open.join(" "));
     check("F-010 every page that reads the rooms gives up on them in the end",
-          readers.length >= 6 && readers.every(([, c]) => /signal: (DashUI\.giveUp\(8000\)|stop\.signal)/.test(c)));
+          readers.length >= 6 && readers.every(([, c]) => /signal: (DashUI\.giveUp\([38]000\)|stop\.signal)/.test(c)));      // three seconds on Scenes, whose buttons wait for it
     const gave = [], w = world({}, null, { AbortSignal: { timeout: ms => (gave.push(ms), "a signal") } });
     check("F-010 after the time given", w.DashUI.giveUp(8000) === "a signal" && gave[0] === 8000);
     check("F-010 and a browser without that waits, as before", world({}, null, { AbortSignal: undefined }).DashUI.giveUp(8000) === undefined);
@@ -184,13 +184,13 @@ for (const zone of ["America/New_York", "Australia/Perth", "Europe/London"]) {
     w.DashTile.zone.setHolds([{ id: 5, until: Date.UTC(2026, 11, 22, 14, 5) / 1000 }]);
     const held = w.DashTile.radiator(radiator(5, "Hall", 17, 19), { now: now22 });
     check(t("a hand hold ends at the house's time"), />Held until 2:05pm, then 17°\.</.test(held), held);
-    const heat = world(LONDON, ["dashboards-ui.js", "dashboards-action.js", "dashboards-controls.js", "home-view.js", "heating-view.js"]);
+    const heat = world(LONDON, ["dashboards-ui.js", "dashboards-action.js", "dashboards-controls.js", "weather-view.js", "home-view.js", "heating-view.js"]);
     const boost = heat.HeatingView.answer({ list: [], now: at17 - 1800000, status: { boost: { endsMs: at17, leftMs: 1800000 } }, rooms: [] }).title;
     check(t("a heating boost ends at the house's time"), boost === "Boost is on until 5pm.", boost);
     const met = world(LONDON, ["dashboards-ui.js", "dashboards-action.js", "dashboards-controls.js", "energy-words.js", "whatson-view.js", "plugs-view.js", "meter-view.js"]);
     const lastAt = at => met.MeterView.wattsWords({ low: 5, high: 5, lastAt: at }, 1);
     check(t("a meter's last reading is at the house's time"), lastAt(at17 - 86400000) === "5 W all through. Its last reading was at 5pm yesterday.", lastAt(at17 - 86400000));
-    const hub = world(LONDON, ["energy-calc.js", "dashboards-ui.js", "plan-view.js"]);
+    const hub = world(LONDON, ["energy-calc.js", "dashboards-ui.js", "plan-view.js", "weather-view.js"]);
     vm.runInContext(read("home-view.js"), hub);
     // Booked for 3pm to 4pm today and 11pm to midnight, read at 9am in the house.
     const free = (h) => ({ start: iso(2026, 11, 22, h), end: iso(2026, 11, 22, h + 1), direction: "WEEKEND_HAPPY_HOUR", joined: true, points: 0 });
@@ -221,8 +221,7 @@ for (const zone of ["America/New_York", "Australia/Perth", "Europe/London"]) {
 process.env.TZ = HOME_TZ || "Europe/London";
 // Every place that reads a moment out as words, in one list.
 {
-    const want = { "alerts.html": 2, "system-health.html": 1, "timeline.html": 1,
-                   "index.html": 3, "heating-history.js": 1 };
+    const want = { "alerts.html": 2, "system-health.html": 1, "index.html": 3, "heating-history.js": 1 };
     const short = Object.keys(want).filter(f => ((read(f) + (f === "index.html" ? read("home-view.js") : "")).match(/houseDate\(/g) || []).length < want[f]);
     check("F-198 every listed page reads moments on the house's clock " + short.join(" "), !short.length);
     check("F-198 the Timeline measures from the house's midnight",
@@ -233,7 +232,7 @@ process.env.TZ = HOME_TZ || "Europe/London";
 {
     process.env.TZ = "Europe/London";
     const jan = Date.UTC(2027, 0, 2, 12, 0), dec = Date.UTC(2026, 11, 22, 12, 0);
-    const w = world(LONDON, ["dashboards-ui.js", "energy-calc.js", "energy-words.js", "plan-view.js", "home-view.js", "energy-view.js", "money-view.js", "recordings-view.js", "flow-popups.js"]);
+    const w = world(LONDON, ["dashboards-ui.js", "energy-calc.js", "energy-words.js", "plan-view.js", "weather-view.js", "home-view.js", "energy-view.js", "money-view.js", "recordings-view.js", "flow-popups.js"]);
     const tail = w.DashUI.yearTail || (() => undefined);
     check("F-199 no year for this year", tail(2027, jan) === "" && tail("2026", dec) === "");
     check("F-199 a year for another", tail("2026", jan) === " 2026");
@@ -272,19 +271,16 @@ process.env.TZ = HOME_TZ || "Europe/London";
     check("F-200 today's: the time alone, as a person says it", when(new Date(2026, 11, 22, 0, 5), today) === "12:05am" && when(new Date(2026, 11, 22, 12, 30), today) === "12:30pm");
     check("F-199 both alert lists use it", (read("alerts.html").match(/alertWhen\(/g) || []).length === 3);
 
-    // The one-line makers of a date, run against a house clock a year on.
-    const later = world(LONDON);
-    later.DashUI.yearTail = y => (Number(y) === 2027 ? "" : " " + y);
-    vm.runInContext("var pad=n=>String(n).padStart(2,'0'); var esc=DashUI.esc; var CARRY_OLD_DAYS=7;"
-        + "function has(v){return v!=null&&v!==''} function num(v,p){return Number(v).toFixed(p)}"
-        + "function houseToday(){return new Date(2027,0,2,12)}" + fn(read("timeline.html"), "dayLabel")
-        + fn(read("timeline.html"), "carriedSince") + ["clockWords", "timeWords"].map(n => fn(read("timeline-views.js"), n)).join("")
-        + fn(read("timeline-views.js"), "presenceAge").replace("PRESENCE_OLD_S", "0"), later);
     // Plugs and a meter's own page have theirs in test_plugs_view.mjs and test_meter_page.mjs, on New Year's Day.
-    check("F-199 the Timeline's day", /2026/.test(later.dayLabel(new Date(2026, 11, 20, 12))));
-    check("F-199 the Timeline's on since",
-          /2026/.test(later.carriedSince({ onSince: Date.UTC(2026, 11, 1) / 1000 }, [0, 10], Date.UTC(2027, 0, 2) / 1000).words));
-    check("F-199 presence last built", /2026/.test(later.presenceAge({ ageSeconds: 99999, generatedLocal: "2026-12-20 10:00" }).words));
+    let jan2;
+    {
+        const p = await openHistory({ now: Date.UTC(2027, 0, 2, 12), search: "date=2026-12-20", day: (d, page) => histDay(d, 1440) });
+        check("F-199 the Timeline's day", p.over() === "Sunday 20 December 2026" && p.text("#now-sub") === "Sun 20 Dec 2026", p.over() + " | " + p.text("#now-sub"));
+        jan2 = p.win.TimelineViews._t;
+        const since = p.win.TimelineViews.day.carriedSince({ onSince: Date.UTC(2026, 11, 1) / 1000, spans: [[0, 10]] }, Date.UTC(2027, 0, 2) / 1000);
+        check("F-199 the Timeline's on since", since.when === "1 Dec 2026", since.when);
+    }
+    check("F-199 presence last built", /2026/.test(jan2.presenceAge({ ageSeconds: 99999, generatedLocal: "2026-12-20 10:00" }).words));
     check("F-199 the rest of the pages ask",
           ["system-health.html", "timeline-views.js"].every(f => /yearTail\(/.test(read(f))));
     process.env.TZ = HOME_TZ || "Europe/London";
@@ -293,7 +289,7 @@ process.env.TZ = HOME_TZ || "Europe/London";
 // ── one reading, one figure ────────────────────────────────────────────
 {
     // The Heating page's words are the shared controls' own since 3.110.0: a set temperature by whole, a reading by say.
-    const heat = world(LONDON, ["dashboards-ui.js", "dashboards-action.js", "dashboards-controls.js", "home-view.js", "heating-view.js"]);
+    const heat = world(LONDON, ["dashboards-ui.js", "dashboards-action.js", "dashboards-controls.js", "weather-view.js", "home-view.js", "heating-view.js"]);
     const line = set => heat.HeatingView.boostRooms({ boostRooms: [{ id: 1, room: "Hall", held: "a window is open", requested: set }] }, [], at17).lines[0].words;
     check("boost wording rounds a half as the tiles do", /17\.5° was sent/.test(line(17.45)) && !/-0/.test(line("-0.04")), line(17.45) + " " + line("-0.04"));
     check("boost wording keeps a whole number whole, and says nothing of a figure that is not there",
@@ -364,17 +360,6 @@ process.env.TZ = HOME_TZ || "Europe/London";
     process.env.TZ = HOME_TZ || "Europe/London";
 }
 
-// The line under the Timeline's replay time.
-{
-    const w = world(LONDON);
-    w.DashUI.yearTail = y => (Number(y) === 2027 ? "" : " " + y);
-    vm.runInContext(fn(read("timeline.html"), "replayDay"), w);
-    check("replay line carries an old year", /^Thu,? 31 Dec 2026$/.test(String(w.replayDay(new Date(2026, 11, 31, 12)))));
-    check("replay line: none for this year", !/2027/.test(String(w.replayDay(new Date(2027, 0, 1, 12)))));
-    check("replay line is what the page shows",
-          read("timeline.html").includes("replayDay(selDate) + asAtWords("));
-}
-
 // A key the house does not know is a refusal, on every page, not a house that is away.
 {
     const w = world(LONDON, ["energy-calc.js", "dashboards-ui.js", "timeline-views.js"]);
@@ -386,17 +371,7 @@ process.env.TZ = HOME_TZ || "Europe/London";
 }
 // Nights, once the watch has stopped: the night is named by its date and year.
 {
-    const bits = {};
-    const bit = () => ({ textContent: "", innerHTML: "", addEventListener() {} });
-    const el = { innerHTML: "", querySelector: s => (bits[s] = bits[s] || bit()), querySelectorAll: () => [] };
-    const w = world(LONDON, ["timeline-views.js"], { DashUI: {
-        yearTail: y => (Number(y) === 2027 ? "" : " " + y), esc: String,
-        message: async () => ({ dates: ["2026-12-20"], labels: {}, rooms: {}, ageSeconds: 9e6 }),
-        poll: f => { f(); return { stop() {} }; } } });
-    const views = w.TimelineViews;
-    views.nights(el, () => {}).show();
-    await new Promise(r => setTimeout(r, 20));
-    check("a stale night's short date has its year", / 2026$/.test((bits[".n-dlabel"] || {}).textContent || ""));
-    check("and its long date", / 2026$/.test((bits[".n-dsub"] || {}).textContent || ""));
+    const p = await openHistory({ view: "nights", now: Date.UTC(2027, 0, 2, 12), nights: nights({ snug: { "2026-12-21": night() } }, { dates: ["2026-12-21"], ageSeconds: 9e6 }) });
+    check("a stale night has its year", /Monday 21 December 2026/.test(p.text("main")), p.text("main").slice(0, 200));
 }
 done();

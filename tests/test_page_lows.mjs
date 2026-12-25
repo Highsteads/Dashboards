@@ -21,6 +21,7 @@ import { lamp, openControls, radiator, relay, sensor } from "./lib/controls.mjs"
 import { houseContext, homeView } from "./lib/home.mjs";
 import { HOUR, MIN, NOW as NOON, stamp as at } from "./lib/controls.mjs";
 import { openHeating } from "./lib/heating.mjs";
+import { day, openHistory } from "./lib/history.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -250,36 +251,17 @@ await section(async () => {
 // ── [69] Timeline: a late day does not draw under another day's label ──────
 console.log("\n[69] Timeline: only the day selected now is drawn");
 await section(async () => {
-    const src = code("timeline.html");
-    const waits = {}, drawn = [];
-    const body = { innerHTML: "" };
-    const ctx = {
-        console, Promise, Date, String, Object,
-        document: { getElementById: () => body },
-        window: { INDIGO_CONFIG: {} },      // 3.48.6: load() passes each day through dayForThisHouse
-        setStatus() {}, esc, currentView: "day",
-        fetchDay: d => new Promise((res, rej) => { waits[d] = { res, rej }; }),
-    };
-    vm.createContext(ctx);
-    vm.runInContext("function pad(n){ return String(n).padStart(2, '0'); }\n" + extractFn(src, "ymd")
-        + "\nlet selDate = new Date(2026, 8, 20); let DAY = null; let playMin = null; let dayLoaded = false;"
-        + "\nfunction render(){ drawnDays.push(DAY.date + ' under ' + ymd(selDate)); }\n"
-        + (src.match(/let _loadSeq = 0;/) || [""])[0] + "\n" + extractFn(src, "dayForThisHouse") + "\n" + extractFn(src, "load")
-        + "\nglobalThis.__t = { load, back(){ selDate.setDate(selDate.getDate() - 1); return load(); } };", Object.assign(ctx, { drawnDays: drawn }));
-    const a = ctx.__t.load();                 // the 20th, cold
-    const b = ctx.__t.back();                 // then the 19th, cached
-    waits["2026-09-19"].res({ date: "2026-09-19" });
-    await b;
-    waits["2026-09-20"].res({ date: "2026-09-20" });
-    await a;
-    checkEq("the late 20th is dropped; the 19th stays under its own label", drawn, ["2026-09-19 under 2026-09-19"]);
-    const c = ctx.__t.back();                 // the 18th fails, but a newer ask has already gone
-    const d = ctx.__t.back();
-    waits["2026-09-17"].res({ date: "2026-09-17" });
-    await d;
-    waits["2026-09-18"].rej(new Error("timeout"));
-    await c;
-    check("a stale error does not replace the newer day", !/Couldn't load/.test(body.innerHTML));
+    const waits = {};
+    const p = await openHistory({ day: date => new Promise(ok => { waits[date] = ok; }) });
+    await p.press("#prev");                                 // the 22nd is cold; the 21st is asked for
+    waits["2026-12-21"](day("2026-12-21", 1440)); await p.pass(1);
+    waits["2026-12-22"](day("2026-12-22", 1000)); await p.pass(1);
+    checkEq("the late 22nd is dropped; the 21st stays under its own name", [p.run("DAY.date"), p.over()], ["2026-12-21", "Monday 21 December"]);
+    await p.press("#prev"); await p.press("#prev");         // the 20th fails, but a newer ask has already gone
+    waits["2026-12-19"](day("2026-12-19", 1440)); await p.pass(1);
+    const said = p.says();
+    waits["2026-12-20"](new Error("timed out")); await p.pass(1);
+    checkEq("a stale error does not replace the newer day", [p.says(), p.over(), p.one("#parts").hidden], [said, "Saturday 19 December", false]);
 });
 
 // ── [73] Heating: the headline figures leave out stale and disabled zones ──
@@ -356,25 +338,19 @@ await section(async () => {
 // ── [77] Weather: Solar now only from a live inverter ─────────────────────
 console.log("\n[77] Weather: the panels' figures only from a live inverter reading");
 await section(async () => {
-    const src = code("ecowitt.html");
-    const ctx = { Date, String, parseFloat, isFinite, isNaN, Math, escapeHtml: esc, ARRAY_KWP: 14,
-                  DashUI: { serverTime: v => Date.parse(String(v || "").replace(" ", "T")) },
-                  num: (s, k) => (s[k] == null ? null : Number(s[k])), uvLabel: u => String(u),
-                  weatherCard: (id, t, head, rows) => rows.map(r => r.join(": ")).join(" | ") };
-    vm.createContext(ctx);
-    vm.runInContext("const SIGEN_STALE_MS = 10 * 60 * 1000;\n" + extractFn(src, "sigenPv") + "\n" + extractFn(src, "renderSolar")
-        + "\nglobalThis.__s = { sigenPv, renderSolar };", ctx);
-    const now = Date.parse("2026-09-24T12:00:00");
-    const solar = { id: 1, states: { solarRadiation: 700, uvIndex: 4 } };
-    const inv = extra => ({ states: { pvPowerWatts: "2000" }, enabled: true, lastSuccessfulComm: "2026-09-24 11:59:50", ...extra });
-    const live = ctx.__s.renderSolar(solar, ctx.__s.sigenPv(inv({}), now));
-    check("a live inverter gives its output and the share of the sun", /Solar panels now: 2\.00 kW/.test(live) && /Of what this sun could give: 20%/.test(live), live);
-    const off = ctx.__s.renderSolar(solar, ctx.__s.sigenPv(inv({ enabled: false }), now));
-    check("a disabled inverter shows no frozen figure and no ratio", !/2\.00 kW/.test(off) && !/this sun/.test(off) && /disabled/.test(off), off);
-    const old = ctx.__s.renderSolar(solar, ctx.__s.sigenPv(inv({ lastSuccessfulComm: "2026-09-24 10:00:00" }), now));
-    check("nor does one that has sent nothing for two hours", !/2\.00 kW/.test(old) && !/this sun/.test(old), old);
-    const err = ctx.__s.renderSolar(solar, ctx.__s.sigenPv(inv({ errorState: "comm" }), now));
-    check("nor one in error", !/this sun/.test(err) && /error/.test(err));
+    const p = await openControls({ devices: [], draw: () => "", scripts: ["weather-view"] }), W = p.win.WeatherView;
+    const now = Date.UTC(2026, 8, 24, 11), told = "2026-09-24 11:59:50";
+    const inv = extra => ({ id: 2, states: { pvPowerWatts: "2000" }, enabled: true, errorState: "", lastSuccessfulComm: told, ...extra });
+    const solar = i => { const r = W.read([{ id: 1, enabled: true, errorState: "", states: { solarRadiation: 700, uvIndex: 4, lastUpdate: told } }], null, { now, arrayKwp: 14, panels: W.panels([i], now) });
+        return r.cards.concat({ rows: r.about.rows }).flatMap(c => c.rows).map(x => x.slice(0, 2).join(": ")).join(" | "); };
+    const live = solar(inv({}));
+    check("a live inverter gives its output and the share of the sun", /Solar panels now: 2\.0 kW/.test(live) && /Of what this sun could give: 20%/.test(live), live);
+    const off = solar(inv({ enabled: false }));
+    check("a disabled inverter shows no frozen figure and no ratio", !/2\.0 kW/.test(off) && !/this sun/.test(off) && /disabled/.test(off), off);
+    const old = solar(inv({ lastSuccessfulComm: "2026-09-24 10:00:00" }));
+    check("nor does one that has sent nothing for two hours", !/2\.0 kW/.test(old) && !/this sun/.test(old), old);
+    const err = solar(inv({ errorState: "comm" }));
+    check("nor one in error", !/this sun/.test(err) && /error/.test(err), err);
 });
 
 // ── [78] setup link: blocked storage says so, and the token is burned ─────

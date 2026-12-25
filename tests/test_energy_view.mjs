@@ -424,7 +424,7 @@ console.log("Coming up, and the doors");
     const h = house({ now: NOON }), up = h.E.coming(h.src, h.now), home = h.ctx.HomeView.coming({ status: h.src.status, statusAtMs: h.src.statusAtMs, plan: h.src.plan, forecast: h.src.forecast, roomsJson: h.src.roomsJson, laundry: h.src.laundry }, h.now);
     checkEq("the same lines as on Home", up.map(x => [x.when, x.say]), plain(home).map(x => [x.when, x.say]));
     checkEq("each leads to its page", up.map(x => x.href), ["solar.html", "plan.html", "plan.html", "plan.html"]);
-    const { src, now } = sourceOf({ now: NOON }), more = load(now, "Europe/London", {}, ["dashboards-action.js", "dashboards-icons.js", "dashboards-controls.js", "dashboards-ui.js", "energy-calc.js", "energy-words.js", "plan-view.js", "room-view.js", "home-view.js", "energy-view.js"]);
+    const { src, now } = sourceOf({ now: NOON }), more = load(now, "Europe/London", {}, ["dashboards-action.js", "dashboards-icons.js", "dashboards-controls.js", "dashboards-ui.js", "energy-calc.js", "energy-words.js", "plan-view.js", "room-view.js", "weather-view.js", "home-view.js", "energy-view.js"]);
     checkEq("with all of Home's scripts as with the short list", plain(more.EnergyView.coming(src, now)), plain(up));
     checkEq("each door has one live line", h.E.doors(h.src, h.now).map(d => [d.name, d.say, d.href]), [["Battery plan", "Lasts until sunrise, with 72% left", "plan.html"], ["Battery health", "As good as new, 18.0°", "battery.html"], ["Solar", "About 4.8 kWh tomorrow", "solar.html"],
         ["Energy history", "Yesterday 20 kWh bought, 5.0 sold", "energy-history.html"], ["Power flow", "The house used most around 6am", "flow.html"]]);

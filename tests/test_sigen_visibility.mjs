@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { inverter, openWeather, station } from "./lib/weather-air.mjs";
 import { check, done } from "./lib/check.mjs";
 import { houseContext } from "./lib/home.mjs";
 
@@ -118,6 +119,8 @@ console.log("\nthe list of pages — exactly the right ones go");
           && JSON.stringify(hidden({ recordings: true })) === '["trips.html"]');
     check("Air needs the Levoit Purifier plugin",
           JSON.stringify(hidden({ levoitAvailable: false, recordings: true, trips: true })) === '["levoit.html"]');
+    check("Weather needs a station or a forecast, and an older plugin that does not say keeps it",
+          JSON.stringify(hidden({ weather: false, recordings: true, trips: true })) === '["ecowitt.html"]');
     check("carbon and laundry are not pages in the list (v3.34.0: a card on Energy)",
           !all.includes("carbon.html") && !all.includes("laundry.html"));
     const names = cfg => DashNav.sections(cfg).map(s => s.name);
@@ -167,9 +170,9 @@ console.log("\nindex.html — Home leaves out its energy cards, quietly");
 
 console.log("\nelsewhere the leftover inverter device is not believed either (3.48.3)");
 {
-    const eco = read("ecowitt.html");
-    check("ecowitt: no 'Solar now' row from a leftover inverter device without the plugin",
-          /const sigen = \(window\.INDIGO_CONFIG \|\| \{\}\)\.sigenAvailable === false \? null\s*: devices\.find\(x => x\.states && x\.states\.pvPowerWatts !== undefined\);/.test(eco));
+    const list = station().concat(inverter(3500));
+    const row = async sigenAvailable => { const p = await openWeather({ config: { sigenAvailable } }); await p.show(list); return /Solar panels now/.test(p.card("Sun")); };
+    check("Weather: no row of the panels from a leftover inverter device without the plugin", !(await row(false)) && await row(true));
 }
 
 // Plugs (with Mains in it) and a meter's own page without the inverter: test_plugs_view.mjs, "where it goes now",

@@ -59,8 +59,8 @@ def test_include_and_hide_still_work():
 
 
 def test_a_rebuilt_json_file_is_written_only_when_it_changes(tmp_path):
-    """v3.27.0: rooms.json and scenes.json were rewritten every 30 s because
-    the _writeTs inside them always moved. Now only a real change writes."""
+    """v3.27.0: rooms.json was rewritten every 30 s because the _writeTs
+    inside it always moved. Now only a real change writes."""
     p = bare_plugin()
     writes = []
     p._write_atomic = lambda path, data: (writes.append(path), open(path, "wb").write(data))

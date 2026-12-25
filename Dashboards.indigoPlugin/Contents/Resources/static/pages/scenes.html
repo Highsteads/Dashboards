@@ -1,13 +1,16 @@
 <!DOCTYPE html>
 <!--
   Filename:    scenes.html
-  Description: Scenes page — every Indigo action group as a tappable button,
-               grouped by Indigo folder. Driven by the plugin-generated
-               scenes.json; execution goes straight to the Indigo REST API
-               (indigo.actionGroup.execute).
-  Author:      CliveS & Claude Fable 5
-  Date:        14-12-2026
-  Version:     1.1
+  Description: Scenes: every action group in Indigo that is not hidden, by
+               folder, with a button for each. A scene runs as soon as it is
+               pressed, and its row says what became of the press. One that
+               opens or closes a door stands on that door's own row, which says
+               how the door is and offers the way it can go; the other way is in
+               the fold under it. The list comes from the plugin's scenes
+               message. The rows and the words: scenes-view.js.
+  Author:      CliveS & Claude Opus 5.6
+  Date:        24-12-2026
+  Version:     2.0
 -->
 <html lang="en">
 <head>
@@ -19,186 +22,247 @@
     <meta name="indigo-page-name" content="Scenes">
     <meta name="indigo-page-icon" content="sparkles">
     <meta name="indigo-page-description" content="Run an action group">
-
-    <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
-    <link rel="apple-touch-icon" sizes="167x167" href="/public/dashboards/apple-touch-icon-167.png">
-    <link rel="apple-touch-icon" sizes="152x152" href="/public/dashboards/apple-touch-icon-152.png">
-    <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
     <title>Scenes · Dashboards</title>
     <link rel="stylesheet" href="dashboards-theme.css">
-<link rel="stylesheet" href="dashboards-blocks.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: var(--font-ui); background: var(--page); color: var(--text); min-height: 100vh; }
-
-        .folder { margin-bottom: 16px; }
-        .folder h2 { margin: 8px 0; overflow-wrap: anywhere; }
-        .scene-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 220px), 1fr)); gap: 10px; }
-        .scene-btn {
-            overflow-wrap: anywhere;   /* one long word still stays inside its button (3.97.0) */
-            min-height: 58px; padding: 12px 14px;
-            border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card);
-            color: var(--text); font: inherit; font-weight: 600; line-height: 1.3; text-align: left; cursor: pointer;
-        }
-        .scene-btn:active { background: var(--inset); }
-        /* DashAction's cover: red while a press is on its way, then pale,
-           with what came of it in words. */
-        .scene-grid .dsh-act .dsh-act-veil { background: var(--waiting); color: var(--on-waiting); animation: none; }
-        .scene-grid .dsh-act-done .dsh-act-veil { background: var(--good-tint); color: var(--good); }
-        .scene-grid .dsh-act-error .dsh-act-veil { background: var(--bad-tint); color: var(--bad); }
-        .scene-grid .dsh-act-timeout .dsh-act-veil { background: var(--warn-tint); color: var(--warn); }
-        #toast {
-            position: fixed; left: 50%; transform: translateX(-50%); z-index: 30;
-            bottom: calc(var(--foot) + 24px);
-            width: max-content; max-width: min(86vw, 480px); padding: 10px 18px; border-radius: var(--r-control);
-            background: var(--text); color: var(--page); font-weight: 600; text-align: center; overflow-wrap: anywhere;
-            opacity: 0; pointer-events: none; transition: opacity .25s;
-        }
-        #toast.show { opacity: 1; }
+body { margin: 0; text-wrap: pretty; }
+/* The buttons of a row, under its name where they have no room beside it. */
+.d-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+#scenes .d-row:has(.d-btns) { flex-wrap: wrap; }
+#scenes .d-row:has(.d-btns) > .d-txt { flex: 1 1 7rem; }
+#scenes .d-btn { min-width: 60px; }
+#scenes h2 + .d-card { overflow: hidden; }
+/* What a door's row does not offer, folded away under the row's own words. */
+.s-fold { margin-top: -12px; }
+.s-fold summary { margin-left: 70px; }
+.s-fold .d-row { border-radius: 0; }
+.s-fold .d-row:first-child { border-top: 1px solid var(--line); }
+@media (max-width: 699px) { .s-fold summary { margin-left: 64px; } }
     </style>
-<link rel="stylesheet" href="dashboards-chrome.css">
-<link rel="stylesheet" href="dashboards-bridge.css">
+    <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
-<body class="dn-narrow">
+<body>
 <nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
 <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-icons.js"></script>
 <script src="dashboards-nav.js"></script>
-<header class="topbar">
-    <div class="hdr-left"></div>
-    <div class="hdr-center">
-        <h1>Scenes</h1>
-        <div class="topbar-status" id="status">&nbsp;</div>
+<nav data-dn-row></nav>
+<main class="d-page" id="content">
+    <div class="d-wrap" id="page">
+        <div class="d-answer">
+            <div class="d-over d-s">Scenes <span class="d-phone h-live" data-live><span data-dn-live></span></span></div>
+            <h1 id="ans-title" aria-live="polite"><span class="d-skel h-skel-title"></span></h1>
+            <p id="ans-line"><span class="d-skel h-skel-line"></span></p>
+        </div>
+        <div id="scenes"></div>
+        <p class="d-s d-dim" id="foot"></p>
     </div>
-    <div class="hdr-right"></div>
-</header>
+</main>
 
-    <main id="content"><p class="card">Reading the scenes&hellip;</p></main>
-    <div id="toast" role="status"></div>
+<script src="dashboards-auth.js"></script>
+<script src="dashboards-ui.js"></script>
+<script src="dashboards-gate.js"></script>
+<script src="dashboard.js"></script>
+<script src="dashboards-action.js"></script>
+<script src="dashboards-controls.js"></script>
+<script src="energy-calc.js"></script>
+<script src="nightcheck-view.js"></script>
+<script src="floorplan-view.js"></script>
+<script src="plan-view.js"></script>
+<script src="weather-view.js"></script>
+<script src="home-view.js"></script>
+<script src="scenes-view.js"></script>
+<script>
+"use strict";
+const V = ScenesView, CFG = window.INDIGO_CONFIG || {}, GUEST = !!CFG.guestToken, esc = s => DashUI.esc(s);
+const EVERY_MS = 60000, AGAIN_MS = 10000, ASKING_MS = 2000;
+const DOORS_MS = 3000, STALE_MS = 30000, BACK_MS = 5000;       // as Every room and Night check ask, give up on a reading, and wait when shown again
+const box = id => document.getElementById(id), put = (id, html) => DashUI.draw(box(id), html);
 
-    <!-- Plugin-generated config + browser-stored key merge. -->
-    <script src="dashboards-auth.js"></script>
-    <script src="dashboards-ui.js"></script>
-    <!-- dashboard.js was MISSING here from v2.73.0 (commit 3b5c000, 31-Jul-2026)
-         until v2.75.0: that release swapped this page's hand-rolled fetch for
-         IndigoAPI but never added the script, so every scene press threw
-         ReferenceError straight into the catch and toasted "failed". The gate
-         goes with it — DashAction's watcher polls /message/, and an ungated
-         poll into a restarting plugin is what wedges IWS for five minutes. -->
-    <script src="dashboards-gate.js"></script>
-    <script src="dashboard.js"></script>
-    <script src="dashboards-action.js"></script>
-    <script>
-    "use strict";
-    (function () {
-        const CFG = window.INDIGO_CONFIG || {};
-        if (!CFG.baseURL || !CFG.apiKey) {
-            location.href = "index.html";   // pair via the hub's Connect form first
+const LOST = "No answer from the house, so it may not have been done.";
+
+let list = null, rooms = null, model = null, missed = false;
+let refused = "";                              // why the house would not give the list, in its own words
+let byId = null, readAt = 0, backAt = 0;       // the devices, asked for only where a door has a row; and when the page was shown again
+const pressed = {}, folds = {};                // by a scene's id: its last press and what became of it; and the folds that are open
+let indigo = null, turn = 0;
+const bootAt = Date.now(), auth = DashUI.authStrikes();
+
+// As many columns as .d-cols has at this width (dashboards-blocks.css).
+const wide = q => !!(window.matchMedia && window.matchMedia(q).matches);
+const fit = () => (wide("(min-width: 1200px)") ? 3 : wide("(min-width: 700px)") ? 2 : 1);
+let across = 0;
+
+/* ── drawing ─────────────────────────────────────────────────────── */
+const doorName = d => d.cfg.label || (byId && byId[d.id] && byId[d.id].name) || "Door";
+const known = () => !!readAt && Date.now() - readAt <= STALE_MS;
+// Shown again after a while: what was read then stands until the house has
+// answered, five seconds at most. A press from the fold goes by known() alone.
+const held = () => !!readAt && backAt - readAt > STALE_MS && Date.now() - backAt < BACK_MS;
+const fresh = () => known() || held(), judgedAt = () => (held() ? readAt : Date.now());
+const NOT_KNOWN = { words: "", intent: null, bad: false, moving: false, sure: false };
+const readsOf = d => (fresh() ? DashTile.doorReads(d.cfg, byId, judgedAt()) : NOT_KNOWN);
+
+/* The last press among a row's scenes: the one its line speaks of. Each press
+   has a key of its own, so that another button of the row can be pressed while
+   the first is still on its way. */
+const lastOf = ids => ids.map(id => pressed[id]).filter(Boolean).sort((a, b) => b.turn - a.turn)[0] || {};
+function sceneRow(r) {
+    const p = lastOf(r.buttons.map(b => b.id)), sent = p.sentAt ? "Sent " + DashTile.words.at(p.sentAt, Date.now()) : "";
+    return DashTile.scene({ name: r.name, words: sent || r.about, note: p.note, key: p.key || r.key, act: p.id, buttons: r.buttons });
+}
+/* No answer came to a press, and now the door stands as was asked: what the row
+   said of it has come untrue. Not where the door stood so before the press. */
+function seen(d, reads) {
+    d.scenes.forEach(s => {
+        const p = pressed[s.id];
+        if (p && p.note === LOST && p.stood !== s.way && V.stands(reads) === s.way) p.note = "";
+    });
+}
+/* A door's own row, and in the fold under it whatever that row does not offer. */
+function doorRow(d) {
+    const reads = readsOf(d), name = doorName(d);
+    seen(d, reads);
+    const rest = d.scenes.filter(s => !fresh() || s.way !== reads.intent);
+    const row = fresh() ? DashTile.door(d.cfg, byId, { room: d.room, name, now: judgedAt() })
+        : DashTile.line({ name, icon: /garage/i.test(name) ? "garage" : d.cfg.lockId ? "lock" : "door", key: "door:unread:" + d.id, fault: !!readAt,
+                          words: readAt ? "No reading since " + DashTile.words.since(readAt) : "Checking" });
+    if (!rest.length) return row;
+    return row + `<li class="s-fold"><details class="d-fold" data-fold="${d.id}"${folds[d.id] ? " open" : ""}><summary>${V.foldWords(rest.map(s => s.way))}<span class="sr-only">: ${esc(name)}</span>${DashIcons.svg("next")}</summary>`
+        + `<ul class="d-list">${rest.map(s => sceneRow(Object.assign({ buttons: [{ id: s.id, label: "Run", say: "Run " + s.name }] }, s))).join("")}</ul></details></li>`;
+}
+
+function say(title, line) { put("ans-title", esc(title)); put("ans-line", esc(line || "")); box("ans-line").hidden = !line; }
+
+function draw() {
+    if (!model) {
+        if (!missed) {                         // nothing asked has answered yet: the two grey bars stand, and soon it says so
+            if (Date.now() - bootAt > ASKING_MS) put("ans-line", "Asking the house");
             return;
         }
+        if (refused) return say(refused, "");
+        const words = /^(.*?\.)\s*(.*)$/.exec(DashUI.noReadingWords());
+        return say(words[1], words[2]);
+    }
+    const doors = model.cards.flatMap(c => c.doors).map(d => ({ name: doorName(d), reads: readsOf(d) }));
+    const a = model.total ? V.answer(model, doors) : V.none(model);
+    say(a.title, refused || (missed ? "Cannot reach the house. Trying again." : a.line));
+    // Under one another in as many columns as there is room for: in rows of three, a long card left a hole under the short ones beside it.
+    const card = c => { const id = "s-" + model.cards.indexOf(c); return `<section aria-labelledby="${id}"><h2 id="${id}">${esc(c.name)}</h2><div class="d-card"><ul class="d-list">`
+        + c.doors.map(doorRow).join("") + c.rows.map(sceneRow).join("") + `</ul></div></section>`; };
+    const cards = V.columns(model.cards, across = fit()).map(col => `<div class="d-stack">${col.map(card).join("")}</div>`).join("");
+    put("scenes", cards ? `<div class="d-cols">${cards}</div>` : a.settings ? `<p><a class="d-btn" href="settings.html">Open Settings</a></p>` : "");
+    put("foot", model.total ? `${esc(V.hiddenWords(model.hidden))} In <a class="d-link" href="settings.html">Settings</a> you can hide a scene, or put one on Home under Favourites.` : "");
+    DashAction.repaint();                      // a press on its way is painted on the row that was built anew
+}
 
-        const esc = s => String(s == null ? "" : s)
-            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-
-        // A name is shown with its underscores as spaces (F-145): stored as
-        // Kitchen_Spot_Lights_Off it broke in the middle of a word.
-        const plain = s => String(s == null ? "" : s).replace(/_+/g, " ").trim();
-
-        let toastTimer = null;
-        function toast(msg) {
-            const t = document.getElementById("toast");
-            t.textContent = msg;
-            t.classList.add("show");
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+/* ── a press ─────────────────────────────────────────────────────── */
+/* It goes at once: pressing it is the choice. Only a door that the page cannot
+   answer for asks first, and only from the fold under its row. */
+async function runScene(button) {
+    const idOf = b => Number(b.getAttribute("data-id")), id = idOf(button);
+    const last = lastOf([...button.closest("[data-dsh-act-key]").querySelectorAll("button")].map(idOf));
+    if (last.id === id && DashAction.pending(last.key)) return;             // the same button, still on its way
+    const fold = button.closest("[data-fold]"), door = fold && model.cards.flatMap(c => c.doors).find(d => String(d.id) === fold.getAttribute("data-fold"));
+    let stood = "";
+    if (door) {
+        const reads = known() ? readsOf(door) : NOT_KNOWN;
+        stood = V.stands(reads);
+        if (!reads.sure || DashAction.pending(reads.key)) {
+            if (!confirm(V.ask(door.scenes.find(s => s.id === id).way, doorName(door), reads))) return;
         }
-
-        async function executeScene(id, name, btn) {
-            // Through the shared client, not a hand-rolled fetch — the raw call
-            // bypassed every guard in IndigoAPI._cmd (PIN speed-bump, guest
-            // read-only refusal).
-            if (!window._scenesApi) window._scenesApi = new IndigoAPI();
-            // DashAction takes the button over and, where the scene has a watch
-            // configured (the doors), holds it until the sensors confirm the
-            // thing actually happened. The toast stays as the secondary channel
-            // — it reads at a glance from across the room, where the button
-            // does not.
-            const ok = await DashAction.run({
-                api:      window._scenesApi,
-                key:      "scene:" + id,
-                actionId: id,
-                title:    name,
-                sentText: "Sent"
-            });
-            // run() answers false from its re-entry guard when the same scene
-            // is still being watched — a second tap is "already running", not
-            // a failure (v2.95.3).
-            if (ok === false && DashAction.pending && DashAction.pending("scene:" + id)) {
-                toast(`${name} is already running`);
-            } else {
-                toast(ok ? `${name}: sent` : `${name} did not go through`);
-            }
+    }
+    const mine = pressed[id] = { id, turn: ++turn, key: "scene:" + id + ":" + turn, stood }, key = mine.key;
+    draw();
+    const name = button.getAttribute("aria-label").replace(/^Run /, "");
+    const sent = DashAction.run({ api: indigo, key, actionId: id, title: name, sentText: "Sent", exec: async () => {
+        try { return await indigo.executeActionGroup(id); } catch (e) {
+            if (e && !e.status && e.sent !== false && /^network error/i.test(e.message || "")) e.row = LOST;
+            throw e;
         }
+    } });
+    let why = "";
+    if (!await sent) why = [...document.querySelectorAll("[data-dsh-act-key]")].filter(r => r.getAttribute("data-dsh-act-key") === key)
+        .map(r => r.querySelector(".d-note").textContent)[0] || LOST;
+    // The page keeps what became of it until the row is pressed again: the shared words go after some seconds.
+    if (why) mine.note = why; else mine.sentAt = Date.now();
+    if (!DashAction.pending(key)) DashAction.forget(key);        // a door that is watched goes on saying how far it is
+    if (!why) DashAction.aloud(name + ". Sent.");
+    draw();
+}
 
-        function render(data) {
-            const main = document.getElementById("content");
-            const folders = (data && data.folders) || [];
-            const total = folders.reduce((n, f) => n + f.scenes.length, 0);
-            const many = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-            document.getElementById("status").textContent =
-                total ? `${many(total, "scene")} in ${many(folders.length, "folder")}` : "";
-            const html = !total ? `<p class="card">There are no scenes to show.
-                    Hidden scenes are chosen on the Settings page.</p>` : folders.map(f => `
-                <section class="folder">
-                    <h2>${esc(plain(f.name))}</h2>
-                    <div class="scene-grid">
-                        ${f.scenes.map(s => `
-                            <button class="scene-btn" data-id="${s.id}" data-name="${esc(plain(s.name))}" data-dsh-act-key="scene:${s.id}">
-                                ${esc(plain(s.name))}
-                            </button>`).join("")}
-                    </div>
-                </section>`).join("");
-            if (html === drawn) return;     // the same list: leave the buttons, and the keyboard's place, alone
-            drawn = html;
-            main.innerHTML = html;
-            main.querySelectorAll(".scene-btn").forEach(btn => {
-                btn.addEventListener("click", () =>
-                    executeScene(parseInt(btn.dataset.id, 10), btn.dataset.name, btn));
-            });
-            // This page reloads itself every 60 s; a door watch can easily
-            // outlive that, so repaint the takeover onto the rebuilt buttons.
-            DashAction.repaint();
-        }
+/* ── asking ──────────────────────────────────────────────────────── */
+let again = 0, doorsAsked = false;
+function make() {
+    if (!list) return;
+    model = V.page(list, rooms, CFG.favourites);
+    if (!doorsAsked && model.cards.some(c => c.doors.length)) watchDoors();
+    DashUI.drawing(draw);
+}
+async function askScenes() {
+    clearTimeout(again);
+    try {
+        list = await DashUI.message("scenes", {});
+        missed = false;
+        refused = "";
+        auth.ok();
+    } catch (e) {
+        missed = true;
+        refused = V.refused(e);
+        if (refused) auth.fail(e);             // three in a row lead to pairing; one for the reflector is told how to get in
+        if (!DashUI.isReflectorRefusal(e)) again = setTimeout(() => reader.run(), AGAIN_MS);
+        DashUI.drawing(draw);
+        return true;                           // asked again here
+    }
+    // Which folders are rooms, and the doors in them. Without it the folders stand by name.
+    try {
+        const r = await fetch("rooms.json?t=" + Date.now(), { cache: "no-store", signal: DashUI.giveUp(3000) });
+        if (r.ok) rooms = await r.json();
+    } catch (_) { /* the one read before still stands */ }
+    make();
+    return true;
+}
+function watchDoors() {
+    doorsAsked = true;
+    const alive = DashUI.liveness({ staleAfterMs: STALE_MS });
+    const take = devices => { byId = {}; devices.forEach(d => { byId[d.id] = d; }); };
+    indigo.observeAll(devices => { if (!devices.kept) { readAt = readAt || Date.now(); take(devices); draw(); } }, DOORS_MS, () => {}, devices => {
+        const back = !fresh();
+        auth.ok();
+        readAt = Date.now();
+        take(devices);
+        alive.mark();
+        if (back) draw();
+    });
+    setInterval(() => { if (!document.hidden) draw(); }, 5000);  // a reading grows old by itself
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) { backAt = Date.now(); setTimeout(draw, BACK_MS + 100); } });
+}
 
-        // One failed read used to empty the page for a minute and say the
-        // plugin must be restarted (F-144). The list already drawn stays, and
-        // it is asked for again after ten seconds.
-        let drawn = "", again = null;
-        async function load() {
-            clearTimeout(again);
-            try {
-                const res = await fetch("scenes.json", { cache: "no-store", signal: DashUI.giveUp(8000) });
-                if (!res.ok) throw new Error("HTTP " + res.status);
-                render(await res.json());
-            } catch (e) {
-                if (drawn) document.getElementById("status").textContent = "Cannot reach the house. Trying again.";
-                else document.getElementById("content").innerHTML = `<p class="card">${DashUI.noReadingWords()}</p>`;
-                again = setTimeout(() => reader.run(), 10000);
-            }
-        }
-
-        const reader = DashUI.poll(load, 60000);   // folders/groups change rarely; pauses in a hidden tab (v3.28.0)
-    })();
-    </script>
-    <script src="a11y.js"></script>
-    <script src="standalone-nav.js"></script>
+let reader = null;
+if (GUEST) {
+    say("A guest cannot run scenes.", "This device was let in to look, not to switch.");
+    put("scenes", `<p><a class="d-btn" href="index.html">Go to Home</a></p>`);
+} else if (!IndigoAPI.isConfigured()) {
+    location.href = "index.html";
+} else {
+    indigo = new IndigoAPI();
+    indigo.onAuthFailure(auth.fail);
+    DashTile.bind(indigo, draw);
+    window.addEventListener("resize", () => { if (across && fit() !== across) draw(); });      // an iPad was turned
+    document.addEventListener("toggle", e => { const f = e.target.dataset && e.target.dataset.fold; if (f) folds[f] = e.target.open; }, true);
+    reader = DashUI.poll(askScenes, EVERY_MS);
+    setTimeout(draw, ASKING_MS + 100);
+}
+</script>
+<script src="a11y.js"></script>
+<script src="standalone-nav.js"></script>
 <i id="whole" hidden></i>
 </body>
 </html>

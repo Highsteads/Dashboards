@@ -18,6 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { openWeather, station } from "./lib/weather-air.mjs";
 import { check, checkEq, done } from "./lib/check.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -90,6 +91,10 @@ checkEq("one that is low now is", words({ low_batt_history: false, low_battery: 
 check("the page draws both from it", /\$\{lowBattWords\(dev\)\.span\}/.test(page) && /\$\{lowBattWords\(dev\)\.none\}/.test(page));
 
 console.log("\nweather page");
-check("the pressure unit is escaped before it reaches the page", /" " \+ escapeHtml\(pu\)/.test(read("ecowitt.html")));
+{
+    const p = await openWeather({ sky: null });
+    await p.show(station({ indoor: { pressureRelativeUnit: "<b>hPa</b>" } }));
+    check("the pressure unit is escaped before it reaches the page", p.one("#cards").innerHTML.includes("981.00 &lt;b&gt;hPa&lt;/b&gt;") && !p.has("#cards b"), p.card("Outside"));
+}
 
 done();

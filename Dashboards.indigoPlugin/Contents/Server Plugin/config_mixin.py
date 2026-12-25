@@ -543,7 +543,7 @@ class ConfigMixin:
             devices = [{"id": d.id, "name": d.name,
                         "folder": folder_names.get(d.folderId, "")}
                        for d in all_devs]
-            # Full action-group list (UNfiltered — scenes.json excludes hidden
+            # Full action-group list (unfiltered: the Scenes page leaves out hidden
             # entries, so the editor needs this to be able to un-hide them).
             ag_folders = {}
             try:

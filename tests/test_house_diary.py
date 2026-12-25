@@ -17,7 +17,9 @@
 #                 says open, shut or stuck.
 #              4. One use of a lock is one row, by whichever line names the door,
 #                 and two uses are two, however close. Its clock is no row.
-#              5. A day gone by can be asked for; a day with no log says so.
+#              5. A row says what it counts for: an opening, an unlocking, a jam or
+#                 nothing. A reminder that a door is open is no opening.
+#              6. A day gone by can be asked for; a day with no log says so.
 # Author:      CliveS & Claude Opus 5.6
 # Date:        23-12-2026
 # Version:     1.0
@@ -26,6 +28,7 @@ import json
 import sys
 import types
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from conftest import bare_plugin, load_plugin_module
@@ -151,8 +154,8 @@ def test_a_line_is_known_by_what_it_says(source, message, want):
 @pytest.mark.parametrize("message,done", [
     ("Left Door: Garage door is open.", "open"),
     ("Left Door: Garage door is open", "open"),
-    ("Left Door: Garage door is open, as it was before its position was lost.", "open"),
-    ("Left Door: Garage door has been open for 30 minutes. Nobody is home.", "open"),
+    ("Left Door: Garage door is open, as it was before its position was lost.", "still"),
+    ("Left Door: Garage door has been open for 30 minutes. Nobody is home.", "still"),
     ("Left Door: Garage door is closed.", "shut"),
     ("Left Door: Garage door is stuck part-way, and it has not been seen shut for 20 minutes.", "stuck"),
     ("The garage door is now shut", "shut"),
@@ -295,6 +298,24 @@ def test_an_unlocking_and_a_locking_are_never_one():
 def test_what_a_lock_answers_is_not_a_use_of_it():
     asked = [(f"0{h}:00:00", "Lock Manager", "Status: Door is locked [Node: 12]") for h in (7, 8, 9)]
     assert [(e["time"], e["count"]) for e in _rows(*asked)] == [("09:00", 3)]
+
+
+SAID = json.loads((Path(__file__).parent / "lib" / "diary_lines.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("line", SAID, ids=lambda x: x["msg"][:50])
+def test_a_row_says_what_it_counts_for(line):
+    """The page counts by this alone. tests/test_look_history.mjs holds the page's
+    own rule, for an older plugin that does not send it, to the same lines."""
+    assert [e["done"] for e in _rows(("08:58:00", line["src"], line["msg"]))] == [line["done"]]
+
+
+def test_a_reminder_that_a_door_is_open_is_a_row_and_no_opening():
+    out = _rows(("10:00:00", "Garage Doors", "Left Door: Garage door is open."),
+                ("10:15:00", "Garage Doors Warning", "Left Door: Garage door has been open for 15 minutes."),
+                ("10:15:10", "Garage Doors", "Left Door: Garage door is open."))
+    assert [(e["time"], e["done"]) for e in out] == [("10:15", "open"), ("10:15", "none"), ("10:00", "open")]
+    assert [e["done"] for e in _rows(("11:41:00", "Leak Watch", "Leak Watch started, watching 1 leak sensor"))] == ["none"]
 
 
 def test_the_clock_of_a_lock_is_no_row():
@@ -443,3 +464,12 @@ def test_a_fault_in_the_events_leaves_the_automation_list(house):
     house.p._activity_events = lambda day: 1 / 0
     out = _ask(house)["obj"]
     assert out["ok"] is True and out["diary"] == [] and out["automation"] == {"next": [1]}
+
+
+def test_a_message_cut_short_ends_with_a_whole_word():
+    p = bare_plugin()
+    assert p._activity_clip("a short one", 20) == "a short one"
+    assert p._activity_clip("check that the wording is right", 22) == "check that the …"
+    assert p._activity_clip("check that the wording is right", 16) == "check that the …"
+    assert p._activity_clip("x" * 40, 20) == "x" * 18 + " …"
+    assert all(len(p._activity_clip("some words of a long message " * 9, n)) <= n for n in range(12, 230))

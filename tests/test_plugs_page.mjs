@@ -167,6 +167,10 @@ console.log("Mains, as a part of this page");
     await p.pass(11 * MIN);
     checkEq("shut again, it stops asking", p.asked.filter(a => a[0] === "mainsMeters" && !a[1].brief).length, before);
     const old = await openPlugs(house(), { hash: "#meters" });
+    const kept = house(); kept.meters = (m => b => { const r = m.call(kept, b); if (r.offsets) r.offsets.generated = NOON / 1000 - 40 * 3600; return r; })(kept.meters);
+    const late = await openPlugs(kept, { hash: "#meters" }), whole = () => late.asked.filter(a => a[0] === "mainsMeters" && !a[1].brief).length;
+    await late.pass(31000); const twice = whole(); await late.pass(120000);
+    checkEq("an old comparison is asked for once more, not for ever (F-009)", [twice, whole()], [2, 2]);
     check("the old page's address opens it", old.one("#meters").hasAttribute("open") && old.asked.some(a => a[0] === "mainsMeters" && !a[1].brief));
     check("which every old bookmark, favourite and opening page is sent to", /<meta http-equiv="refresh" content="0; ?url=plugs\.html#meters">/.test(read("mains.html")) && /location\.replace\("plugs\.html(?:\?[^"]*)?#meters"\)/.test(read("mains.html")) && read("mains.html").includes('href="plugs.html#meters"'), read("mains.html").slice(0, 700));
 }

@@ -47,12 +47,13 @@ console.log("\nthe pages that show one");
 const listed = { states: { passkey: "MADE-UP-1", temperature: 9 } }, whole = { ...listed, ownerProps: { serverPassword: "MADE-UP-2", port: 25 } };
 const at = new Date(Date.UTC(2026, 11, 22, 11, 59)).toISOString();
 const dev = (id, name, o) => Object.assign({ id, name, class: "indigo.SensorDevice", enabled: true, errorState: "", onState: false, lastChanged: at, deviceTypeId: "" }, o);
+const RECORD = "{ const f = document.getElementById('details-record'); if (f.open) f.removeAttribute('open'); else f.setAttribute('open', ''); DeviceSheet.record(); }";
 const PAGE = {
     "room.html": { search: "?room=Hall", box: "#details-raw", open: "openDeviceDetails(1)",
-        more: "{ const f = document.getElementById('details-record'); if (f.open) f.removeAttribute('open'); else f.setAttribute('open', ''); fullRecord(); }",
+        more: RECORD,
         answer: what => what === "rooms.json" ? { rooms: { Hall: { motion: [1] } } } : 503,
         dev: more => dev(1, "Hall Presence Sensor", more) },
-    "ecowitt.html": { box: "#details-raw", open: "openDeviceDetails(1)", more: "toggleRawDetails()", answer: () => 503,
+    "ecowitt.html": { box: "#details-raw", open: "openDeviceDetails(1)", more: RECORD, answer: () => 503,
         dev: more => dev(1, "Garden Station", { ...more, states: { ...more.states, stationType: "Made_V1", model: "Made_V1" } }) },
     "wifi-ap.html": { search: "?id=1", box: "#raw-json", open: "", more: "toggleRaw()", answer: () => 503,
         dev: more => dev(1, "UniFi AP Shed", { ...more, deviceTypeId: "unifiAP", onState: true }) },

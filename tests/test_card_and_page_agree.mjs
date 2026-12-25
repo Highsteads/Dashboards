@@ -87,7 +87,7 @@ function rules(config) {
     ctx.window = ctx;
     vm.createContext(ctx);
     vm.runInContext(`Date.now = () => ${NOW};`, ctx);
-    ["dashboards-ui", "dashboards-action", "dashboards-controls", "nightcheck-view", "floorplan-view", "plan-view", "home-view"].forEach(f => vm.runInContext(read(f + ".js"), ctx, { filename: f }));
+    ["dashboards-ui", "dashboards-action", "dashboards-controls", "nightcheck-view", "floorplan-view", "plan-view", "weather-view", "home-view"].forEach(f => vm.runInContext(read(f + ".js"), ctx, { filename: f }));
     return ctx;
 }
 const SILENT = /not answer|cannot tell|no answer|not reading|need a look|needs a look/i;

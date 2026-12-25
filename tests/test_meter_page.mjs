@@ -159,12 +159,14 @@ console.log("how far to trust it");
 {
     const p = await open(), t = words(p.text("#trust"));
     check("closed while there is nothing wrong", !p.one("#trust").hasAttribute("open"));
-    check("how far its volts are from the inverter's", /Over seven days its volts were 1\.31 V higher than the inverter on average, from \+?0\.80 to \+?1\.90 V\./.test(t), t);
+    check("how far its volts are from the inverter's", /Over seven days its volts were 1\.31 V higher than the inverter on average, from \+?0\.80 to \+?1\.90 V\. Neither/.test(t), t);
+    const old = await open(reply({}, { top: { offsetGenerated: S - 20 * 3600 } }));
+    check("and an old comparison says its day (F-009)", /1\.90 V\. They were compared yesterday\./.test(words(old.text("#o-trust"))), words(old.text("#o-trust")));
     check("which is no error of this one's", /Neither is calibrated/.test(t));
     const alone = await open(reply(), { config: { sigenAvailable: false } });
     check("no inverter: said, and nothing else is said of one", /There is no inverter here to compare its volts with\./.test(alone.text("#trust")) && !/inverter|reference/i.test(alone.text("#meter").replace(/There is no inverter here to compare its volts with\./, "")), alone.text("#trust"));
     // Volts that stopped a month ago: told once, and not that there are not enough of them yet (eyes 9 g).
-    const old = { ok: true, now: S, hours: 24, bucketSeconds: 480, points: [], before: { t: S - 29 * 86400 - 60, v: 246.5 } }, gone = more => open(reply({ volts: null, voltsNote: "none for over a week" }, { top: { offset: null } }), { fails: { voltage: old }, ...more });
+    const oldVolts = { ok: true, now: S, hours: 24, bucketSeconds: 480, points: [], before: { t: S - 29 * 86400 - 60, v: 246.5 } }, gone = more => open(reply({ volts: null, voltsNote: "none for over a week" }, { top: { offset: null } }), { fails: { voltage: oldVolts }, ...more });
     checkEq("volts that stopped long ago: when, how many, and nothing said twice", words((await gone()).text("#trust")).replace("How far to trust it", "").trim(), "It last sent its volts 29 days ago (246.5 V), so they cannot be compared with the inverter.");
     checkEq("with no inverter, when they stopped is all there is", words((await gone({ config: { sigenAvailable: false } })).text("#trust")).replace("How far to trust it", "").trim(), "There is no inverter here to compare its volts with. Its volts: nothing was logged in the last 24 hours. The last reading was 246.5 V, 29 days ago.");
     const fresh = await open(reply({}, { top: { offset: null } }));

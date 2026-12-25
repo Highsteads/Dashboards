@@ -20,7 +20,10 @@ Camera → RTSP (H.264) → go2rtc ──WebRTC :8555──→ Browser <video>  
 The stills live in a private folder under `/public/dashboards/`, named by a secret the plugin
 makes for each install. The web server hands out anything in `/public` to anyone who asks, so the
 name is the protection: only a browser holding the API key is told it, by the plugin's
-`cameraStills` action, and nothing anonymous (not `config.js`, not any page) contains it. In earlier
+`cameraStills` action, and nothing anonymous (not `config.js`, not any page) contains it. A device
+paired with a guest link holds no key and is not told it either: from 3.114.0 the plugin hands such a
+device each picture itself, on its own port 8177 (`/guest/still/<host>`), which the reflector does not
+reach. In earlier
 versions the pictures were `cam-<host>.jpg` straight in `/public/dashboards/`, and `config.js` spelled
 out the pattern, so anyone who could reach the web server could watch every camera. The plugin
 deletes those old files, and any folder left by an earlier secret, when it starts.
@@ -107,7 +110,8 @@ Under each picture on the Cameras page is the camera's name and what the tile is
   instead, "Picture from 6:05pm". A tile that could not hold its live video drops to stills, says "Slow
   link" or "Live video failed", and tries live again after a minute, then less often.
 
-**Details**, at the foot of the page, says how many tiles are live and how often the stills come.
+The line under the sentence at the top says how many tiles are live, how often the stills come and, when
+nothing is live, why.
 
 Whether a tile goes live depends on how fast the connection is, not on where you are. The page
 shows stills until it has timed the connection, by downloading a few full-size stills from the
@@ -116,7 +120,7 @@ needs, up to `livePoolSize` (default six): a fast link gets them all, a slower o
 one gets stills everywhere. Over the Indigo reflector nothing is live, however fast, because it
 fronts neither video port and Indigo's servers would carry every byte. The timing is kept for three
 minutes and taken again after that when you come back to the page, or at once where the browser
-says the network has changed. In Details, the row **This device is** tells the page which phone or
+says the network has changed. Under **How the pictures come**, at the foot of the page, the row **This device is** tells the page which phone or
 tablet this is, from the ones that the UniFi Health plugin follows. The page can then tell when it is on
 the house Wi-Fi, which sets how often the stills refresh.
 
@@ -127,7 +131,7 @@ Over the reflector, ten idle minutes pause the page. Tap anywhere to resume.
 A live tile on substream 2 is roughly 1 Mbit/s and a mainstream one about 1.5. Six live tiles
 measured about 1 MB/s together, so the pages allow 1.4 Mbit/s a tile and want twice that spare
 before going live: about 11 Mbit/s for four pictures on Home and 17 for six on the Cameras page. The
-Cameras page gives a figure in kB/s in Details, **Coming to this page**, counted from what this browser
+Cameras page gives a figure in kB/s under **How the pictures come**, **Coming to this page**, counted from what this browser
 actually receives, so the number is visible before it becomes a phone bill. Over the Indigo reflector the pages poll at a
 tenth of the home rate, and the pages and the plugin can refuse the reflector (Indigo's web server
 still serves the static files there, stills included to anyone who knows their folder), see
@@ -147,8 +151,8 @@ under the cameras on Home, or choose it on [This screen](pages/menu.md#this-scre
 Home shows each camera's name and how old its picture is, and stops video and picture requests when the
 cameras have been off screen for two seconds. A camera with a `room` in its entry also appears on that room's
 page, as a still that does not stream. Tap a picture and the Cameras page opens with that camera large, using
-one available live slot. Cameras offers Selected camera and All cameras layouts, full screen, and a Details
-button for addresses and connection figures.
+one available live slot. Cameras offers Selected camera and All cameras layouts, full screen, and addresses and
+connection figures under **How the pictures come**.
 
 ## Camera makes
 

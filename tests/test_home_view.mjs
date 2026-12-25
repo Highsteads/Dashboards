@@ -29,7 +29,7 @@ function load(now) {
     vm.createContext(ctx);
     vm.runInContext(`Date.now = () => ${now};`, ctx);
     for (const f of ["dashboards-ui.js", "dashboards-action.js", "dashboards-controls.js", "energy-calc.js",
-                     "nightcheck-view.js", "floorplan-view.js", "plan-view.js", "home-view.js"]) {
+                     "nightcheck-view.js", "floorplan-view.js", "plan-view.js", "weather-view.js", "home-view.js"]) {
         vm.runInContext(fs.readFileSync(path.join(PAGES, f), "utf8"), ctx, { filename: f });
     }
     return ctx;
@@ -467,7 +467,9 @@ const fc = { _writeTs: NOW / 1000 - 600, sunrise: at("2026-12-22T08:30:00Z") / 1
              today_min: 3, today_max: 6.6, today_summary: "Clear Sky", now_uvi: 0, now_conditions: "Clear Sky" };
 let w = H.weather(fc, wx(), NOW);
 eq([w.tempText, w.source, w.sourceNote, w.wind, w.rain, w.humidity, w.sky, w.sunrise, w.sunset],
-   ["2.6°", "station", "", "11 mph WSW", "Dry", "91%", "Clear sky today, 3° to 7°.", "8:30am", "3:38pm"], "station first");
+   ["2.6°", "station", "", "11 mph WSW", "Dry", "91%", "Clear sky today.", "8:30am", "3:38pm"], "station first");
+// NOW is 5:37pm, after sunset, when the station has measured what the day was.
+eq(H.weather({ ...fc, sunset: NOW / 1000 + 60 }, wx(), NOW).sky, "Clear sky today, 3° to 7°.", "the forecast's range, until sunset");
 eq([w.uv, w.uvNote], ["0", "forecast"], "F-018: a forecast UV says it is one");
 check(w.feels !== "" && w.feels !== w.tempText, "wind chill said when it differs");
 eq(H.weather(fc, wx({ temperature: "-0.04" }), NOW).tempText, "0.0°", "F-133: never -0");

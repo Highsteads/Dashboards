@@ -10,8 +10,9 @@
 #              Plugin inherits it. The cache lifetimes (HISTORY_TTL and the
 #              rest) stay on Plugin beside the off-path pool they belong to.
 # Author:      CliveS & Claude Opus 5.5
-# Date:        23-09-2026
-# Version:     1.3 (22-12-2026: each slot of a series carries its last value and when; an
+# Date:        25-12-2026
+# Version:     1.4 (a day begins with the last word that tells, not with "unknown")
+#              1.3 (22-12-2026: each slot of a series carries its last value and when; an
 #              on/off state is measured by time on, not by a count of records)
 #              1.2 (review 16-12-2026: a compare of whole days lines up the same clock
 #              time across a clock change; a number too long for a float is refused cleanly)
@@ -39,6 +40,7 @@ except ImportError:
 # folder on sys.path; it is repeated here so this module stands on its own.
 _sys.path.insert(0, "/Library/Application Support/Perceptive Automation")
 from dash_secrets import as_text, is_secret_name, secret
+from dash_common import door_open01, is_garage_door, is_not_used
 HISTORY_PG_HOST = secret("HISTORY_PG_HOST")
 HISTORY_PG_PORT = secret("HISTORY_PG_PORT")
 HISTORY_PG_USER = secret("HISTORY_PG_USER")
@@ -630,7 +632,20 @@ class HistoryMixin:
                 out.append([round(cs, 1) if cs else 0, ce if ce == 1440 else round(ce, 1)])
         return out
 
-    def _timeline_active_spans(self, hist, conn, dev_id, col, bounds, info=None):
+    def _timeline_garage_doors(self):
+        """The garage doors, by id. No room lists them among its windows, so the
+        Day left them out of what was opened (3.114.0)."""
+        try:
+            return [d.id for d in indigo.devices
+                    if d.enabled and is_garage_door(d) and not is_not_used(d.name)]
+        except Exception as exc:
+            self.logger.debug(f"[Timeline] the garage doors could not be listed: {exc}")
+            return []
+
+    # How many rows before the day are looked at for a word that tells.
+    CARRY_ROWS = 20
+
+    def _timeline_active_spans(self, hist, conn, dev_id, col, bounds, info=None, reads=None):
         """Return active spans [[startMin, endMin], ...] (minutes from local
         midnight, 0-1440) for a device's boolean column on the given day.
         `bounds` = (start_epoch, start_utc, end_utc). Filters on the RAW ts
@@ -653,15 +668,24 @@ class HistoryMixin:
         # through a month of days.
         if lo is not None:
             carry = conn.execute(
-                f'SELECT "{col}", {hist.epoch()} FROM "{table}" '
+                f'SELECT "{col}", {hist.epoch()}, id FROM "{table}" '
                 f'WHERE id < ? AND "{col}" IS NOT NULL '
                 f'ORDER BY id DESC LIMIT 1', (lo,)).fetchone()
         else:
             carry = conn.execute(
-                f'SELECT "{col}", {hist.epoch()} FROM "{table}" '
+                f'SELECT "{col}", {hist.epoch()}, id FROM "{table}" '
                 f'WHERE "{col}" IS NOT NULL AND ts < ? '
                 f'ORDER BY ts DESC LIMIT 1', (start_utc,)).fetchone()
-        state = self._as_bool01(carry[0]) if carry else 0
+        reads = reads or self._as_bool01
+        if carry and reads(carry[0]) is None:
+            # A word that does not tell, such as the "unknown" of a plugin just
+            # started again: what was known before it stands, as it does within
+            # the day. The few rows next to it, by the key: never a search.
+            carry = next((row for row in conn.execute(
+                f'SELECT "{col}", {hist.epoch()} FROM "{table}" '
+                f'WHERE id < ? ORDER BY id DESC LIMIT {self.CARRY_ROWS}', (int(carry[2]),)).fetchall()
+                if reads(row[0]) is not None), None)
+        state = reads(carry[0]) if carry else 0
         # When the state the day opens with was recorded (3.73.13). A device
         # that stopped logging while it was on is drawn on from midnight every
         # day after; the page can now say since when.
@@ -679,7 +703,9 @@ class HistoryMixin:
         # put on the clock (see _clock_of).
         spans, open_at = [], (0 if state else None)
         for mn, v in rows:
-            b = self._as_bool01(v)
+            b = reads(v)
+            if b is None:                            # a word that does not tell: what was known stands
+                continue
             mn = max(0.0, float(mn))
             if b and open_at is None:
                 open_at = mn
@@ -752,23 +778,34 @@ class HistoryMixin:
                 ids = []
                 for r in rooms.values():
                     ids += (r.get(cat) or [])
+                garages = self._timeline_garage_doors() if key == "doors" else []
+                ids += garages
                 rows = []
                 for dev_id in dict.fromkeys(ids):     # de-dup, keep order
-                    real = has_col(dev_id, col)
+                    # A garage door says it in words, in a column of its own.
+                    cols = hist.column_names(conn, dev_id) if dev_id in garages else []
+                    garage = "doorstate" in cols
+                    real = "doorstate" if garage else has_col(dev_id, col)
                     if not real:
                         continue
                     info = {}
-                    spans = self._timeline_active_spans(hist, conn, dev_id, real, bounds, info)
+                    spans = self._timeline_active_spans(hist, conn, dev_id, real, bounds, info,
+                                                        door_open01 if garage else None)
                     if spans:
                         row = {"id": dev_id,
                                "name": self._device_name(dev_id),
                                "spans": spans}
+                        if garage:
+                            # The state its chart can draw: words cannot be.
+                            row["state"] = "doorstate_open" if "doorstate_open" in cols else ""
                         if info.get("onSince") and spans[0][0] == 0:
                             row["onSince"] = info["onSince"]
                         rows.append(row)
                 rows.sort(key=lambda x: x["name"].lower())
-                lanes.append({"key": key, "label": label,
-                              "colour": colour, "devices": rows})
+                # `has`: how many devices of this kind the rooms list. With none,
+                # "none today" would be said of something the house has not got.
+                lanes.append({"key": key, "label": label, "colour": colour,
+                              "has": len(dict.fromkeys(ids)), "devices": rows})
 
             energy = self._timeline_energy(hist, conn, bounds)
         finally:

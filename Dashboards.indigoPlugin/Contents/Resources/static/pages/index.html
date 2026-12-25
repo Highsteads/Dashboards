@@ -149,6 +149,7 @@
     <script src="nightcheck-view.js"></script>
     <script src="floorplan-view.js"></script>
     <script src="plan-view.js"></script>
+    <script src="weather-view.js"></script>
     <script src="home-view.js"></script>
     <script src="energy-feed.js"></script>
     <script>
@@ -837,7 +838,7 @@
             const { kind, bell, camera } = tells(d);
             if (!m || m[1] !== today || !(kind || bell)) return;
             const h = +m[2], min = +m[3];
-            const say = bell ? "The doorbell was pressed" : kind === "vehicle" ? "A vehicle was seen" : "Someone was seen";
+            const say = bell ? "The doorbell was pressed" : HomeView.tools.cap(DashUI.sawWords(kind)) + " was seen";
             out.push({ sort: m[2] + m[3] + (m[4] || "00"),
                        when: timeOfDay(h, min),
                        say: say + (bell ? "" : " by the " + camera + " camera") + "." });

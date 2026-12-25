@@ -338,15 +338,9 @@ for (const page of ["room.html", "active.html", "heating.html"]) {
     check(`${page} links the sheet of what it draws`, src.includes('href="dashboards-blocks.css"') && !src.includes("dashboards-controls.css"));
 }
 {
-    // What is left of the old sheet is for two pages that draw a control of
-    // their own: the round i of the Weather page and the switch of the Air page.
-    const css = read("dashboards-controls.css").replace(/\/\*[\s\S]*?\*\//g, "");
-    const chosen = css.match(/[^{}]+(?=\{)/g).flatMap(s => s.split(",")).map(s => s.trim());
-    checkEq("two pages link the old sheet", fs.readdirSync(PAGES).filter(f => /\.(html|js)$/.test(f) && read(f).includes('"dashboards-controls.css"')), ["ecowitt.html", "levoit.html"]);
-    check("it has what those two draw, and nothing else", chosen.every(s => /^\.(info-btn|toggle)(?![\w-])/.test(s)) && /class="info-btn"/.test(read("ecowitt.html")) && /<label class="toggle\$\{/.test(read("levoit.html")), chosen.join(" | "));
-    for (const sel of [".info-btn", ".toggle", ".toggle .slider", ".toggle input:checked + .slider", ".toggle.waiting input + .slider"]) {
-        check(`the stylesheet has ${sel}`, css.includes(sel + " {"));
-    }
+    // The old sheet went with the round i of Weather and the switch of Air (24-12-2026).
+    check("no page links the old sheet, and it is gone", !fs.existsSync(path.join(PAGES, "dashboards-controls.css"))
+        && !fs.readdirSync(PAGES).some(f => /\.(html|js|css)$/.test(f) && read(f).includes("dashboards-controls.css")));
     const blocks = read("dashboards-blocks.css");
     for (const sel of [".d-row", ".d-sw", ".d-rad", ".d-figs", ".d-step"]) {
         check(`the sheet of the blocks has ${sel}`, new RegExp("^\\" + sel + " ?\\{", "m").test(blocks));

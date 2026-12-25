@@ -68,6 +68,17 @@
     return Number(p[3]) + ' ' + SHORT[Number(p[2]) - 1] + yearTail(p[1], nowMs);
   }
 
+  /* The day a thing was worked out, for one that may be old: "" within twelve
+     hours, else "yesterday", "on Tuesday" or "on 2 Dec" by the house's clock.
+     sec: epoch seconds. */
+  function oldDay(sec, nowMs) {
+    var ms = Number(sec) * 1000;
+    if (!(ms > 0) || nowMs - ms <= 12 * 3600000) return '';
+    var ymd = root.DashUI.serverNow(ms).ymd, on = Date.parse(ymd), ago = Math.round((Date.parse(root.DashUI.serverNow(nowMs).ymd) - on) / 86400000);
+    if (ago < 1) return 'earlier today';
+    if (ago === 1) return 'yesterday';
+    return 'on ' + (ago < 7 ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date(on).getUTCDay()] : day(ymd, nowMs));
+  }
   /* "2026-12-22 18:38:54" -> "6:38pm" on the day itself (todayIso), else
      "6:38pm on 21 Dec". */
   function stamp(text, todayIso, nowMs) {
@@ -189,7 +200,7 @@
   }
 
   root.EnergyWords = {
-    at: at, clock: clock, times: times, day: day, stamp: stamp, span: span, wait: wait, gapWords: gapWords, signed: signed, minus: minus,
+    at: at, clock: clock, times: times, day: day, oldDay: oldDay, stamp: stamp, span: span, wait: wait, gapWords: gapWords, signed: signed, minus: minus,
     why: why, whySentence: whySentence, reason: reason, table: table,
     keepFocus: keepFocus, FEED_UNREAD: FEED_UNREAD
   };

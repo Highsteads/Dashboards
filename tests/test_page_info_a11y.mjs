@@ -53,7 +53,7 @@ console.log("\n[89] Cameras: a tile is a named button that works from the keyboa
     // one with the Full screen, Snapshot and Recordings buttons inside it,
     // which a screen reader may leave out.
     check("the picture is a button", /<button type="button" class="cam-pick"/.test(grid));
-    check("named for its camera", /class="cam-pick" aria-label="Show \$\{escAttr\(name\)\} large"><\/button>/.test(grid));
+    check("named for its camera", /class="cam-pick" aria-pressed="false" aria-label="Show \$\{escAttr\(name\)\} large"><\/button>/.test(grid));
     check("and the frame round it is not a button too", !/class="cam-frame"[^>]*(role|tabindex)=/.test(grid));
     check("the caption shows the camera's name", /<span class="name"><span class="dot"><\/span>\$\{escAttr\(name\)\}<\/span>/.test(grid));
     check("a press on it, by mouse, finger or key, shows that camera large",

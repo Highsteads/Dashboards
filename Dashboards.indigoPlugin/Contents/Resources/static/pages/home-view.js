@@ -12,12 +12,14 @@
  *              No rule is written twice. What is open is Night check's rule
  *              (nightcheck-view.js), a room's state the floor plan's
  *              (floorplan-view.js), the battery's steps the plan page's
- *              (plan-view.js), a radiator's heat its card's (DashTile), and
- *              the functions that came from index.html are here as they were.
+ *              (plan-view.js), a radiator's heat its card's (DashTile), the
+ *              weather the Weather page's (weather-view.js), and the functions
+ *              that came from index.html are here as they were.
  *
  *              Needs, loaded first: dashboards-action.js, dashboards-controls.js,
  *              dashboards-ui.js, energy-calc.js, nightcheck-view.js,
- *              floorplan-view.js, plan-view.js.
+ *              floorplan-view.js, plan-view.js; and weather-view.js before the
+ *              weather is asked for.
  * Author:      CliveS & Claude Opus 5.6
  * Date:        24-12-2026
  * Version:     1.1 (3.113.0: money() is today against the standard tariff, and
@@ -187,37 +189,10 @@
         const shown = Math.round(solar.power_w);
         return { pv: shown, home: Math.max(0, shown + grid - batt) };
     }
-    const WEATHER_MAX_AGE_S = 3 * 3600;
-    function freshWeather(j, nowMs) {
-        if (!j || typeof j !== "object") return null;
-        const at = Number(j._writeTs);
-        if (isFinite(at) && at > 0 && nowMs / 1000 - at > WEATHER_MAX_AGE_S) return null;
-        return j;
-    }
-    // Wind chill (UK Met Office formula): only valid when T < 10°C and wind > 4.8 km/h.
-    // Outside that range "feels like" is essentially the actual temp, so we return null
-    // to suppress the line rather than print misleading data.
-    function windChill(tempC, windMph) {
-        if (!isFinite(tempC) || !isFinite(windMph) || tempC >= 10 || windMph < 3) return null;
-        const v = windMph * 1.609344;                    // → km/h
-        const fl = 13.12 + 0.6215 * tempC - 11.37 * Math.pow(v, 0.16) + 0.3965 * tempC * Math.pow(v, 0.16);
-        return fl;
-    }
-    // Ecowitt sensors found by STATE SIGNATURE, not hardcoded device ids —
-    // the ids that used to sit here were this author's house and nobody
-    // else's, so the card read "Ecowitt unavailable" on every other install.
-    // The signature is the Ecowitt plugin's own state vocabulary.
-    function findBySignature(devices, required, preferName) {
-        const hits = devices.filter(d => {
-            const s = d.states || {};
-            return required.every(k => s[k] !== undefined);
-        });
-        if (hits.length > 1 && preferName) {
-            const named = hits.find(d => preferName.test(d.name || ""));
-            if (named) return named;
-        }
-        return hits[0] || null;
-    }
+    /* The weather's own rules are weather-view.js's, which the Weather page
+       shares. Asked for when they are used, by the names they had here. */
+    const itsWeather = name => (...a) => window.WeatherView[name](...a);
+    const freshWeather = itsWeather("freshWeather"), windChill = itsWeather("windChill"), findBySignature = itsWeather("findBySignature"), weather = itsWeather("weather");
     // v3.23.0: a reading whose value is a bare local timestamp
     // ("2026-09-22 13:00:30", the shape Indigo plugins write for "last
     // seen" / "last detection") is said the way a person says it — "1pm
@@ -963,76 +938,6 @@
         };
     }
 
-    /* ── weather ───────────────────────────────────────────────────── */
-    function station(devices) {
-        const list = devices || [];
-        const indoor = findBySignature(list, ["temperature", "pressureRelative"], /indoor/i);
-        return {
-            outdoor: findBySignature(list.filter(d => d !== indoor), ["temperature", "humidity", "dewPoint"], /outdoor/i),
-            wind: findBySignature(list, ["windSpeed", "windGust"]),
-            rain: findBySignature(list, ["rainDaily"]),
-            uv: findBySignature(list, ["uvIndex"]),
-        };
-    }
-    /* readAt: when the device list was read; the station is judged as it was then. */
-    function weather(forecast, devices, nowMs, readAt) {
-        const fc = freshWeather(forecast, nowMs);
-        const st = station(devices);
-        if (!fc && !st.outdoor) return null;
-        const WX = window.DashUI.wx, read = asRead(readAt, nowMs);
-        const out = { temp: null, tempText: "", unit: "\u00b0C", source: "forecast", sourceNote: "", sky: "", wind: "",
-                      rain: "", feels: "", humidity: "", uv: "", uvNote: "", sunrise: "", sunset: "", stale: "" };
-        if (st.outdoor) {
-            const live = WX.freshness(st.outdoor, read);
-            if (live.stale) out.stale = "The weather station is not live: " + live.words + ".";
-            else {
-                const o = st.outdoor.states || {};
-                const t = finite(o.temperature);
-                out.source = "station";
-                out.unit = WX.tempUnit(o);
-                if (t != null) { out.temp = t; out.tempText = deg(t) + "\u00b0"; }
-                const hum = finite(o.humidity);
-                if (hum != null) out.humidity = Math.round(hum) + "%";
-                const w = (st.wind || {}).states;
-                if (w && !WX.freshness(st.wind, read).stale) {
-                    const mph = WX.windMph(finite(w.windSpeed), w.windSpeedUnit);
-                    const dir = w.windDirectionCardinal || w.windCardinal || "";
-                    if (mph != null) out.wind = Math.round(mph) === 0 ? "Calm" : Math.round(mph) + " mph" + (dir ? " " + dir : "");
-                    const chill = windChill(WX.tempC(t, o), mph);
-                    if (chill != null && t != null) {
-                        const shown = out.unit === "\u00b0F" ? chill * 1.8 + 32 : chill;
-                        if (Math.abs(shown - t) >= 1) out.feels = deg(shown) + "\u00b0";
-                    }
-                }
-                const r = (st.rain || {}).states;
-                if (r && !WX.freshness(st.rain, read).stale) {
-                    const mm = WX.rainMm(finite(r.rainDaily), r.rainUnit);
-                    if (mm != null) out.rain = mm > 0 ? mm.toFixed(1) + " mm" : "Dry";
-                }
-                const uv = st.uv && !WX.freshness(st.uv, read).stale ? finite((st.uv.states || {}).uvIndex) : null;
-                if (uv != null) out.uv = String(Math.round(uv));
-            }
-        }
-        if (fc) {
-            if (out.source === "forecast") {
-                // The forecast file carries no temperature for now, so none
-                // is shown: today's range is in the sky line.
-                out.sourceNote = "From the forecast";
-            }
-            if (!out.uv && finite(fc.now_uvi) != null) { out.uv = String(Math.round(fc.now_uvi)); out.uvNote = "forecast"; }
-            const words = String(fc.today_summary || fc.now_conditions || "");
-            const hi = finite(fc.today_max), lo = finite(fc.today_min);
-            const range = hi != null && lo != null ? deg(lo, 0) + "\u00b0 to " + deg(hi, 0) + "\u00b0" : "";
-            const sky = words ? words.charAt(0).toUpperCase() + words.slice(1).toLowerCase() + " today" : "";
-            out.sky = sky && range ? sky + ", " + range + "." : sky ? sky + "." : range ? "Today " + range + "." : "";
-            if (finite(fc.sunrise)) out.sunrise = clockAt(fc.sunrise * 1000);
-            if (finite(fc.sunset)) out.sunset = clockAt(fc.sunset * 1000);
-        } else {
-            out.source = "station";
-        }
-        return out;
-    }
-
     /* ── rooms ─────────────────────────────────────────────────────── */
     const outdoor = name => window.DashTile.outdoor(name);
     const UNHEATED = /\b(garage|shed|loft|attic|workshop|greenhouse|cellar|outbuilding|car ?port)\b/i;
@@ -1198,8 +1103,21 @@
         // front of the line stands beside the thing it means.
         const rank = x => (x.tone === "bad" ? 0 : x.tone === "on" ? 1 : 2);
         const shown = states.slice(0, 2).sort((a, b) => rank(a) - rank(b));
+        // What the Floor plan draws besides the words of the tile, judged once,
+        // here, so that the picture cannot say another thing than the tile. A
+        // valve's figure is not the room's, and has no colour of cold or warm.
+        // unit: what this room's own figures tell of the house's; oneUnit() settles it, and colours them.
+        const figures = [s.temp].concat((s.parts || []).map(p => p.temp)).filter(t => t != null);
+        const saysF = figures.some(t => t > NO_ROOM_C) || (def.radiators || []).concat(def.sensors || [], def.motion || []).some(id => byId[id] && T.temp.unit(byId[id]) === "F");
+        const drawn = {
+            lit: s.lightsOn > 0 || !!s.fire, wet: s.wet > 0, moving: s.moving, humidity: s.humidity, unit: !figures.length ? "" : saysF ? "F" : "C",
+            seen: s.seen, open: s.openIds.filter((id, i) => counts[i]), alarm: s.unlocked.length + s.jammed.length + s.stopped.length + s.needsLook.length > 0,
+            mute: mute.map(x => (x.d ? { id: Number(x.d.id), name: x.d.name } : { id: 0, name: "A door's sensor" })), band: "",
+            parts: parts ? parts.map((p, i) => ({ id: Number(s.parts[i].id), text: p.text, temp: p.temp, grey: s.parts[i].valve !== false, band: "" })) : null,
+            partsText,
+        };
         return {
-            name, href: "room.html?room=" + encodeURIComponent(name),
+            name, href: "room.html?room=" + encodeURIComponent(name), drawn,
             temp: s.temp, tempText: s.temp == null ? "" : deg(s.temp) + "\u00b0", tempFrom: from,
             marked: from === "radiator", saysRadiator, atRadiators: parts, outside,
             unheated: UNHEATED.test(name) && !radiators, wet: !!s.wet,
@@ -1212,6 +1130,22 @@
             quiet: quiet.map(d => ({ id: d.id, name: d.name, red: mute.some(x => x.d === d && !canWait(x)), battery: T.isContact(d) || ["battery", "trvBattery", "batteryLevel", "batteryLow"].some(k => (d.states || {})[k] != null),
                                      byDesign: plugs.includes(d) && T.withMachine(T.quiet(d, now), T.mustStayOn(d), d.name) })),
         };
+    }
+    /* Degrees are of one kind in a house. Only some devices say which, so the
+       rooms settle it between them: one is Fahrenheit where a device says so, or
+       where its figure is too high for a room in Celsius, and as most of them are
+       so is the house. A cupboard with a hot tank does not decide it alone.
+       Celsius or Fahrenheit in the settings goes before all that. */
+    const NO_ROOM_C = 45;
+    function oneUnit(list) {
+        const T = window.DashTile, tell = list.filter(r => r.drawn.unit), F = tell.filter(r => r.drawn.unit === "F").length;
+        const unit = (window.INDIGO_CONFIG || {}).temperatureUnit ? T.temp.unit(null) : F && F * 2 >= tell.length ? "F" : "C";
+        const band = v => { const t = Number(deg(v)); return v == null ? "" : T.zone.tempClass(unit === "F" ? (t - 32) / 1.8 : t); };
+        list.forEach(r => {
+            r.drawn.unit = unit;
+            r.drawn.band = r.marked ? "" : band(r.temp);
+            (r.drawn.parts || []).forEach(p => { p.band = p.grey ? "" : band(p.temp); });
+        });
     }
     const lower = s => (/^[A-Z][a-z]/.test(s) || /^A /.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 
@@ -1273,10 +1207,13 @@
         const byId = {};
         devices.forEach(d => { byId[d.id] = d; });
         const all = (roomsJson && roomsJson.rooms) || {};
-        return Object.keys(all)
+        const list = Object.keys(all)
             .filter(n => SECTIONS.some(k => ((all[n] || {})[k] || []).length))
             .sort(roomOrder)
             .map(n => roomOne(n, all[n], byId, opts));
+        oneUnit(list);
+        list.outside = opts.outside || null;           // for the Floor plan, whose walls hold openings that no room lists
+        return list;
     }
 
     /* ── coming up ─────────────────────────────────────────────────── */
@@ -1371,12 +1308,7 @@
     function sunLine(forecast, status, nowMs, add) {
         const fc = freshWeather(forecast, nowMs);
         if (!fc) return;
-        const next = v => {
-            let t = finite(v) ? v * 1000 : null;
-            if (t != null && t <= nowMs) t += DAY_MS;
-            return t != null && t > nowMs ? t : null;
-        };
-        const rise = next(fc.sunrise), set = next(fc.sunset);
+        const next = itsWeather("nextSun"), rise = next(fc.sunrise, nowMs), set = next(fc.sunset, nowMs);
         const solar = (status && status.solar) || {};
         if (rise != null && (set == null || rise < set)) {
             const today = ymdAt(rise) === ymdAt(nowMs);
@@ -1520,7 +1452,7 @@
         // moved from index.html
         attentionItems, attentionUnchecked, ATT_MAX_AGE_MS, ATT_NAMES, SIGEN_API_STALE_MS, SIGEN_DEVICE_STALE_MS,
         energyFreshness, shownPair, fireHeaterChip, asBool,
-        freshWeather, WEATHER_MAX_AGE_S, windChill, findBySignature, spokenWhen,
+        freshWeather, windChill, findBySignature, spokenWhen,
         _windChill: windChill, _findBySignature: findBySignature,
         // for energy-view.js, so that a rule or a word of Home's is not written twice
         tools: { finite, cap, joinAnd, clockAt, ymdAt, pounds, fresh, listOld, silentPlugin, notLive, statesOf, gridEvent },

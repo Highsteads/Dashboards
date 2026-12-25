@@ -218,19 +218,29 @@ check("and so with a room page stored without its room: " + went.join(), went.jo
 went = await idleReturn(panelOn({ dashboards_home: "room.html?room=Kitchen" }), "index.html", "", true);
 check("a real choice still sends it on: " + went.join(), went.join() === "index.html?home=1");
 
+// ── History is one file with four pages (3.114.0) ──
+const viewsOf = DashNav.SECTIONS.find(s => s.key === "history").pages.map(p => p.href).filter(h => h.startsWith("timeline.html"));
+for (const h of viewsOf) check(`${h} can be what a screen opens on`, viewsOf.length === 4 && H.valid(h));
+for (const h of ["timeline.html?view=trips", "timeline.html?view=", "timeline.html?view=nights&date=2026-12-20", "energy.html?view=nights", "room.html?view=nights", "timeline.html?room=Kitchen"])
+    check(`and ${h} cannot`, !H.valid(h));
+const onHistory = async (choice, search) => (await idleReturn(panelOn({ dashboards_home: choice }), "timeline.html", search)).join();
+check("a wall panel that opens on Nights is at home there, on whichever night", await onHistory("timeline.html?view=nights", "?view=nights") === "top" && await onHistory("timeline.html?view=nights", "?view=nights&date=2026-12-20") === "top");
+check("and not on the Day or the Diary", await onHistory("timeline.html?view=nights", "") === "index.html?home=1" && await onHistory("timeline.html?view=nights", "?view=diary") === "index.html?home=1");
+check("one that opens on the Day is at home on any day, and not on Nights", await onHistory("timeline.html", "?date=2026-12-20") === "top" && await onHistory("timeline.html", "?view=nights") === "index.html?home=1");
+
 // ── a page that was chosen and has moved since (3.113.0) ──
 // The panel stood on Money and looked for cost.html: it left for Home at every idle time, and its night clock never stayed.
 const NAV = { MOVED: DashNav.MOVED, close() {} };
-const sentTo = f => (/location\.replace\("([a-z-]+\.html)/.exec(fs.readFileSync(path.join(PAGES, f), "utf8")) || [])[1];
+const sentTo = f => (/location\.replace\("([a-z-]+\.html(?:\?view=[a-z]+)?)/.exec(fs.readFileSync(path.join(PAGES, f), "utf8")) || [])[1];
 check("every page that only sends you on is in the list of those that moved, with the page it opens: " + stubs.join(),
       stubs.length >= 8 && stubs.every(f => sentTo(f) && DashNav.MOVED[f] === sentTo(f)) && Object.keys(DashNav.MOVED).every(f => stubs.includes(f)));
 for (const f of stubs) {
-    went = await idleReturn(panelOn({ dashboards_home: f }), sentTo(f), "", false, NAV);
+    went = await idleReturn(panelOn({ dashboards_home: f }), ...sentTo(f).split(/(?=\?)/).concat("").slice(0, 2), false, NAV);
     check(`a wall panel set to open on ${f} is at home on ${sentTo(f)}: ${went.join()}`, went.join() === "top");
 }
 went = await idleReturn(panelOn({ dashboards_home: "cost.html" }), "plugs.html", "", false, NAV);
 check("and on no other page", went.join() === "index.html?home=1");
 check("the panel's own reading of the choice has the same shape as dashboards-home.js",
-      UI_SRC.includes("/^[a-z0-9][a-z0-9-]*\\.html(\\?room=[^&#]+)?$/") && HOME_SRC.includes("/^([a-z0-9][a-z0-9-]*\\.html)(\\?room=[^&#]+)?$/"));
+      UI_SRC.includes("/^[a-z0-9][a-z0-9-]*\\.html(\\?room=[^&#]+|\\?view=(?:nights|chart|diary))?$/") && HOME_SRC.includes("/^([a-z0-9][a-z0-9-]*\\.html)(\\?room=[^&#]+|\\?view=(?:nights|chart|diary))?$/"));
 
 done();

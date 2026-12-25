@@ -6,8 +6,8 @@
 #              minutes), and _timeline_active_spans against a fixture history DB
 #              (carry-in state, span open/close, still-active-at-day-end).
 # Author:      CliveS & Claude Fable 5
-# Date:        15-07-2026
-# Version:     1.0
+# Date:        25-12-2026
+# Version:     1.1 (what was known before midnight, past a word that does not tell)
 
 import calendar
 import os
@@ -131,6 +131,20 @@ def test_the_built_minute_is_clock_time_on_the_day_the_clocks_go_back(tmp_path, 
     assert out["builtMin"] == 960, "17 hours after midnight, and 16:00 on the clock"
 
 
+def test_a_lane_says_how_many_of_its_kind_the_house_has(tmp_path, monkeypatch):
+    """The Day page says "none today" of a kind the house has, and nothing of one it has not (3.114.0)."""
+    (tmp_path / "rooms.json").write_text(
+        '{"rooms": {"Hall": {"windows": [1, 2], "lights": []}, "Study": {"windows": [2, 3], "motion": [4]}}}', encoding="utf-8")
+    p = bare_plugin()
+    monkeypatch.setattr(p, "_history", lambda: _NoRows(), raising=False)
+    monkeypatch.setattr(p, "_public_dashboards_dir", lambda: str(tmp_path), raising=False)
+    monkeypatch.setattr(p, "_timeline_energy", lambda *a: None, raising=False)
+    lanes = {x["key"]: x for x in p._timeline_day("2026-07-10")["lanes"]}
+    assert {k: x["has"] for k, x in lanes.items()} == {"presence": 1, "lights": 0, "doors": 3, "heating": 0}, \
+        "a door that two rooms list is one door, and one with no record is still there"
+    assert not any(x["devices"] for x in lanes.values())
+
+
 # -- the diary joins only identical lines (21-12 review), and never two uses of
 #    a lock (F-165: the morning's unlockings were hidden in the evening's row) ----
 
@@ -166,3 +180,128 @@ def test_the_diary_keeps_each_line_with_its_own_time(monkeypatch):
         ("Door locked manually [Node: 44]", "Hall Lock", 1, at(2)),
         ("Door locked manually [Node: 44]", "Hall Lock", 1, at(1)),
         ('Started plugin "Example 1.2.0"', "Application", 1, at(0))]
+
+
+# -- a garage door on the Day (3.114.0) ---------------------------------------
+
+def _garage_day(tmp_path, monkeypatch, devices, tables, windows=()):
+    """The doors lane of 10 July. tables: {id: (columns, [(ts, *values)])}."""
+    import types
+    from conftest import load_plugin_module
+    load_plugin_module()
+    path = tmp_path / "day.sqlite"
+    db = sqlite3.connect(str(path))
+    for dev_id, (cols, rows) in tables.items():
+        db.execute(f"CREATE TABLE device_history_{dev_id} (id INTEGER PRIMARY KEY, ts TEXT, {', '.join(cols)})")
+        for row in rows:
+            db.execute(f"INSERT INTO device_history_{dev_id} (ts, {', '.join(cols)}) VALUES ({', '.join('?' * len(row))})", row)
+    db.commit()
+    db.close()
+    hist = _hdb.HistoryDB(backend="sqlite", sqlite_path=str(path))
+    (tmp_path / "rooms.json").write_text('{"rooms": {"Hall": {"windows": %s}}}' % list(windows), encoding="utf-8")
+    p = bare_plugin()
+    monkeypatch.setattr(p, "_history", lambda: hist, raising=False)
+    monkeypatch.setattr(p, "_public_dashboards_dir", lambda: str(tmp_path), raising=False)
+    monkeypatch.setattr(p, "_timeline_energy", lambda *a: None, raising=False)
+    made = [types.SimpleNamespace(id=i, name=name, enabled=on, deviceTypeId=kind, states=states)
+            for i, name, on, kind, states in devices]
+
+    class Devices(dict):
+        def __iter__(self):
+            return iter(made)
+    monkeypatch.setattr(_sys.modules["indigo"], "devices", Devices({d.id: d for d in made}))
+    monkeypatch.setattr(time, "time", lambda: time.mktime(time.strptime("2026-07-12 09:00:00", "%Y-%m-%d %H:%M:%S")))
+    old = os.environ.get("TZ")
+    os.environ["TZ"] = "UTC"
+    time.tzset()
+    try:
+        return next(x for x in p._timeline_day("2026-07-10")["lanes"] if x["key"] == "doors")
+    finally:
+        if old is None:
+            os.environ.pop("TZ", None)
+        else:
+            os.environ["TZ"] = old
+        time.tzset()
+
+
+WORDS = [("2026-07-09 22:00:00", "closed", "false"), ("2026-07-10 12:07:00", "opening", "false"),
+         ("2026-07-10 12:08:00", "open", "true"), ("2026-07-10 12:09:00", "unknown", "false"),
+         ("2026-07-10 12:12:00", "closing", "false"), ("2026-07-10 12:13:00", "closed", "false")]
+DOOR = {"doorState": "closed"}
+
+
+def test_a_garage_door_is_among_the_doors_though_no_room_lists_it(tmp_path, monkeypatch):
+    lane = _garage_day(tmp_path, monkeypatch,
+                       [(5, "Left Door", True, "garageDoor", DOOR), (6, "Washer", True, "washer", DOOR),
+                        (7, "Old Garage Door NOT USED", True, "garageDoor", DOOR), (8, "Spare Garage Door", False, "garageDoor", DOOR)],
+                       {i: (["doorstate", "doorstate_open"], WORDS) for i in (5, 6, 7, 8)})
+    assert [(d["id"], d["spans"], d["state"]) for d in lane["devices"]] == [(5, [[727.0, 733.0]], "doorstate_open")], \
+        "open from the moment it moves until it is shut, and a word that does not tell changes nothing"
+    assert lane["has"] == 1
+
+
+def test_a_garage_door_that_a_room_lists_as_well_is_there_once(tmp_path, monkeypatch):
+    lane = _garage_day(tmp_path, monkeypatch, [(5, "Garage Door", True, "relay", DOOR)], {5: (["doorstate"], [r[:2] for r in WORDS])}, [5])
+    assert [(d["id"], d["state"]) for d in lane["devices"]] == [(5, "")], "and no state is named that its chart could not draw"
+    assert lane["has"] == 1
+
+
+def test_a_garage_door_left_open_overnight_and_one_never_recorded(tmp_path, monkeypatch):
+    lane = _garage_day(tmp_path, monkeypatch, [(5, "Garage Door", True, "relay", DOOR), (9, "Garage Side Door", True, "relay", DOOR)],
+                       {5: (["doorstate"], [("2026-07-09 22:00:00", "open"), ("2026-07-10 01:00:00", "closed")])})
+    assert [(d["id"], d["spans"]) for d in lane["devices"]] == [(5, [[0, 60.0]])] and lane["has"] == 2
+
+
+def _carried(rows, tmp_path, monkeypatch, asked=None):
+    """The one garage door's row of 10 July, from what was written before and in it."""
+    if asked is not None:
+        real = _hdb.HistoryDB.connect
+
+        def connect(self):
+            conn = real(self)
+            conn._sq.set_trace_callback(asked.append)
+            return conn
+        monkeypatch.setattr(_hdb.HistoryDB, "connect", connect)
+    lane = _garage_day(tmp_path, monkeypatch, [(5, "Garage Door", True, "relay", DOOR)], {5: (["doorstate"], rows)})
+    return [(d["spans"], d.get("onSince")) for d in lane["devices"]]
+
+
+OPEN_9PM = _epoch_utc("2026-07-09 21:00:00")
+
+
+@pytest.mark.parametrize("words", [["unknown"], ["", "unknown", None, "unknown"]])
+def test_what_was_known_before_midnight_stands_though_the_last_word_does_not_tell(tmp_path, monkeypatch, words):
+    """The plugin was started again at ten to midnight: the door still stood open."""
+    late = [(f"2026-07-09 23:5{i}:00", w) for i, w in enumerate(words)]
+    assert _carried([("2026-07-09 21:00:00", "open")] + late + [("2026-07-10 09:00:00", "closed")], tmp_path, monkeypatch) == \
+        [([[0, 540.0]], OPEN_9PM)]
+    # The newest word that tells, and not an older one.
+    (tmp_path / "shut").mkdir()
+    assert _carried([("2026-07-09 20:00:00", "open"), ("2026-07-09 21:00:00", "closed")] + late, tmp_path / "shut", monkeypatch) == []
+
+
+def test_so_does_it_where_nothing_was_written_on_the_day_itself(tmp_path, monkeypatch):
+    assert _carried([("2026-07-09 21:00:00", "open"), ("2026-07-09 23:50:00", "unknown")], tmp_path, monkeypatch) == [([[0, 1440]], OPEN_9PM)]
+
+
+def test_it_looks_back_over_a_few_rows_and_never_the_whole_history(tmp_path, monkeypatch):
+    """The history is one file that the whole house writes to: a long read stops it."""
+    asked = []
+    rows = [("2026-07-08 21:00:00", "open")] + [(f"2026-07-09 {i // 60:02d}:{i % 60:02d}:00", "unknown") for i in range(300)]
+    assert _carried(rows + [("2026-07-10 09:00:00", "closed")], tmp_path, monkeypatch, asked) == [], "too far back to go by"
+    back = [q for q in asked if "ORDER BY id DESC LIMIT" in q and '"doorstate"' in q]
+    assert len(back) == 2, back
+    assert "WHERE id < 301 ORDER BY id DESC LIMIT 20" in " ".join(back[1].split()), "by the key, from the row that did not tell"
+    # Where the word does tell, one row is read, as ever.
+    asked.clear()
+    (tmp_path / "plain").mkdir()
+    _carried([("2026-07-09 21:00:00", "open"), ("2026-07-10 09:00:00", "closed")], tmp_path / "plain", monkeypatch, asked)
+    assert len([q for q in asked if "ORDER BY id DESC LIMIT" in q and '"doorstate"' in q]) == 1
+
+
+def test_what_a_door_says_of_itself():
+    from conftest import load_plugin_module
+    load_plugin_module()
+    import dash_common as c
+    assert [c.door_open01(w) for w in ("open", "Opening", "closing", "moving", "stuck", "closed", "shut", "unknown", "", None)] == \
+        [1, 1, 1, 1, 1, 0, 0, None, None, None]

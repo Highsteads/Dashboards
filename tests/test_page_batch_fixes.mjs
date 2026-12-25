@@ -29,15 +29,12 @@ import { openRoom } from "./lib/room_house.mjs";
 import { relay, sensor } from "./lib/controls.mjs";
 import { houseContext } from "./lib/home.mjs";
 import { openPage } from "./lib/page.mjs";
+import { openHistory, series } from "./lib/history.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
 const read = f => fs.readFileSync(path.join(PAGES, f), "utf8");
 const code = f => read(f).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-
-// The page's own rounding, taken from the shared script.
-const deg = vm.runInNewContext("(" + /function deg\(v, places\) \{[\s\S]*?\n  \}/.exec(fs.readFileSync(
-    new URL("../Dashboards.indigoPlugin/Contents/Resources/static/pages/dashboards-ui.js", import.meta.url), "utf8"))[0] + ")", { isFinite, Math });
 
 function extractFn(s, name) {
     const start = s.search(new RegExp("(async\\s+)?function\\s+" + name + "\\s*\\("));
@@ -52,43 +49,14 @@ function extractFn(s, name) {
 
 console.log("\nTimeline chart: the newest request paints, whatever order replies land in");
 {
-    const stubs = {}, handlers = {};
-    const stub = sel => ({ innerHTML: "", textContent: "", value: "", hidden: false, disabled: false,
-        addEventListener: (t, fn) => { handlers[sel + ":" + t] = fn; }, classList: { toggle() {} }, dataset: {} });
-    const el = { innerHTML: "", querySelector: sel => (stubs[sel] = stubs[sel] || stub(sel)), querySelectorAll: () => [] };
     const pending = [];
-    const ctx = {
-        console, Date, Promise, Object, JSON, Math, String, Number, isFinite, parseFloat,
-        document: { documentElement: {} },
-        getComputedStyle: () => ({ getPropertyValue: () => "#123456" }),
-        DashUI: { esc: s => String(s == null ? "" : s), reducedMotion: () => true, message: async () => ({}), deg,
-                  poll: () => ({ stop() {} }), chartRender: () => ({ destroy() {} }) },
-        pending,
-    };
-    ctx.window = ctx;
-    vm.createContext(ctx);
-    vm.runInContext(`class IndigoAPI {
-        async getDevices() { return [{ id: 7, name: "Hall Temp", states: { temperature: 1 } }]; }
-        async getHistoryStates(id) { return { states: ["temperature"], types: {} }; }
-        getHistory(id, st, h) { return new Promise(res => pending.push({ h, res })); }
-    }`, ctx);
-    vm.runInContext(read("timeline-views.js"), ctx);
-    const view = ctx.TimelineViews.chart(el, () => {});
-    const opening = view.open(7, "temperature");
-    await new Promise(r => setTimeout(r, 10));
-    const tNow = Math.floor(Date.now() / 1000) - 600;                       // inside any range asked for (3.73.13)
-    pending.shift().res({ hours: 24, points: [{ t: tNow, avg: 1, min: 1, max: 1 }] });   // the first 24 h draw
-    await opening;
-    const chip = h => ({ closest: () => ({ dataset: { h: String(h) } }) });
-    handlers[".ranges:click"]({ target: chip(720) });                      // slow 30-day ask
-    handlers[".ranges:click"]({ target: chip(24) });                       // then back to 24 h
-    const slow = pending.find(p => p.h === 720), quick = pending.find(p => p.h === 24);
-    quick.res({ hours: 24, points: [{ t: tNow, avg: 24, min: 24, max: 24 }] });
-    await new Promise(r => setTimeout(r, 5));
-    slow.res({ hours: 720, points: [{ t: tNow, avg: 720, min: 720, max: 720 }] });
-    await new Promise(r => setTimeout(r, 5));
-    check("the 24 h reply stays on screen after the older 30-day one lands",
-          /Latest <b>24\.0<\/b>/.test(stubs[".stats"].innerHTML), stubs[".stats"].innerHTML);
+    const p = await openHistory({ view: "chart", search: "device=10", history: (now, id, st, h) => new Promise(ok => pending.push({ h, reply: () => { const r = series(now, id, st, h); r.points[0].last = h; ok(r); } })) });
+    pending.shift().reply(); await p.pass(1);                       // the first 24 hours draw
+    await p.press('[data-h="720"]');                                // slow 30-day ask
+    await p.press('[data-h="24"]');                                 // then back to 24 hours
+    const [slow, quick] = pending;
+    quick.reply(); await p.pass(1); slow.reply(); await p.pass(1);
+    check("the 24 h reply stays on screen after the older 30-day one lands", slow.h === 720 && /24\.0\u00b0\. .* in the last 24 hours\./.test(p.says().join(" ")), p.says().join(" "));
 }
 
 console.log("\na room's page: a disabled or errored device is not shown as live");
@@ -171,10 +139,11 @@ console.log("\nwiring: one auth counter, one stills location, one stale rule");
           /DashUI\.stillPollMs\(link\)/.test(room) && /thumbPattern/.test(room) && /DashUI\.idleGuard\(/.test(room));
     check("the hub uses the same poll rule", /DashUI\.stillPollMs\(link\)/.test(hub));
     check("the hub reads camera health through the tracker", /_camTracker\.feed\(/.test(hub) && /camService/.test(hub));
-    check("so does the Cameras page", /_camTracker\.feed\(/.test(code("cameras.html")) && /camera service down/.test(code("cameras.html")));
-    check("the hub weather card uses the shared units", /DashUI\.wx/.test(hub) && !/windUnit === "m\/s"/.test(hub)
+    check("so does the Cameras page", /_camTracker\.feed\(/.test(code("cameras.html")) && /The camera service has stopped/.test(code("cameras-view.js")));
+    const weather = code("weather-view.js");
+    check("the hub weather card uses the Weather page's own reading, in the shared units", /WeatherView/.test(hub) && !/DashUI\.wx/.test(hub) && /\.wx\b/.test(weather) && !/windUnit === "m\/s"/.test(hub)
           && !/rainRateMm/.test(hub) && !/toFixed\(0\) \+ " hPa"|\} hPa\$\{/.test(hub));
-    check("Ecowitt uses the same rules, not a copy", /DashUI\.wx\.windMph/.test(code("ecowitt.html")) && !/WIND_TO_MPH/.test(code("ecowitt.html")));
+    check("Ecowitt uses the same rules, not a copy", /WeatherView\.read\(/.test(code("ecowitt.html")) && /\.windMph\(/.test(weather) && !/WIND_TO_MPH/.test(code("ecowitt.html") + weather));
     check("both WiFi pages use the one stale rule",
           /DashUI\.unifiStale\(/.test(code("wifi.html")) && /DashUI\.unifiStale\(/.test(code("wifi-ap.html")));
 }

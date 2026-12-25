@@ -48,7 +48,7 @@ assert(/only when it changes/.test(box.HeatingHistory.gapsHelp(false)));
 const page=name=>fs.readFileSync(new URL('../Dashboards.indigoPlugin/Contents/Resources/static/pages/'+name,import.meta.url),'utf8');
 // The house's clock is given, so that the times come out alike whatever clock the machine has.
 const ui={INDIGO_CONFIG:{serverTz:'Europe/London'},Date,Number,Set,Map,Math,JSON,String,Intl,console,setTimeout,clearTimeout,parseFloat,parseInt,isNaN,isFinite};vm.createContext(ui);
-for(const f of ['dashboards-ui.js','dashboards-action.js','dashboards-controls.js','home-view.js','heating-view.js','heating-history.js']) vm.runInContext(page(f),ui);
+for(const f of ['dashboards-ui.js','dashboards-action.js','dashboards-controls.js','weather-view.js','home-view.js','heating-view.js','heating-history.js']) vm.runInContext(page(f),ui);
 const H=ui.HeatingHistory, end=Date.UTC(2026,11,22,12)/1000, start=end-86400;
 const day=(series,o)=>H.plot({start,end,gapSeconds:90000,...o,series:{temperatureinput1:[p(start-60,16),p(start+43200,21.5)],setpointheat:[p(start-60,19),p(end-3600,16)],hvacheaterison:[p(start-60,0),p(start+3600,1),p(start+3600+22860,0)],...series}});
 const words=(view,range=24,where='at the radiator',valve=true)=>H.says(view,range,where,valve);

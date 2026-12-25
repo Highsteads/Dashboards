@@ -1,7 +1,7 @@
 // Filename:    test_rooms_pages.mjs
 // Description: The rooms pages, each run whole in a stand-in page.
-//              A room, Heating, What's on, Scenes, Night check and the Floor
-//              plan, run by lib/page.mjs. What each says before a reading,
+//              A room, Heating, What's on, Night check and the Floor plan, run
+//              by lib/page.mjs. What each says before a reading,
 //              when the house does not answer and when it comes back; that a
 //              press sends what it always sent; that the keyboard keeps its
 //              place; and the words the 22-12-2026 mending gave them.
@@ -402,39 +402,6 @@ await part("What's on: what it says", async () => {
     checkEq("a house with none says so", answer(), "There are no lights or switches to show. Whatever Indigo can switch on and off is listed here.");
 });
 
-// ── Scenes ──────────────────────────────────────────────────────────────────
-const SCENES = { folders: [{ name: "Evening", scenes: [{ id: 71, name: "Movie_Night__late" }, { id: 72, name: "All off" }] }, { name: "Garden_Lights", scenes: [{ id: 73, name: "Path" }] }] };
-await part("Scenes: a list that fails, and comes back", async () => {
-    let list = () => FAILED;
-    const p = await openPage("scenes.html", { answer: house({ "scenes.json": () => list() }) });
-    checkEq("nothing yet is said", p.text("#content"), "Cannot reach the house yet. Trying again.");
-    list = () => SCENES;
-    await p.pass(10500);
-    checkEq("and asked for again after ten seconds", p.all(".scene-btn").map(b => b.words), ["Movie Night late", "All off", "Path"]);
-    checkEq("with how many there are", p.text("#status"), "3 scenes in 2 folders");
-    const button = p.one(".scene-btn");
-    button.focus();
-    list = () => 503;
-    await p.pass(60500);
-    checkEq("a reading that fails later leaves the list, and says so", [p.all(".scene-btn").length, p.text("#status")], [3, "Cannot reach the house. Trying again."]);
-    list = () => SCENES;
-    await p.pass(10500);
-    check("the same list back touches neither the buttons nor the keyboard's place", p.one(".scene-btn") === button && p.doc.activeElement === button);
-    checkEq("and the count is back", p.text("#status"), "3 scenes in 2 folders");
-    await p.press(button);
-    checkEq("a press sends the scene's own number", p.commands, [["executeActionGroup", 71]]);
-    checkEq("and says its name as it is shown", p.text("#toast"), "Movie Night late: sent");
-    p.house.executeActionGroup = async () => { throw new Error("down"); };
-    await p.press(p.button("Path"));
-    checkEq("or that it did not go", p.text("#toast"), "Path did not go through");
-    list = () => ({ folders: [{ name: "Evening", scenes: [{ id: 71, name: "One" }] }] });
-    await p.pass(60500);
-    checkEq("one is one", p.text("#status"), "1 scene in 1 folder");
-    list = () => ({ folders: [] });
-    await p.pass(60500);
-    checkEq("none says where they are chosen", [p.text("#content"), p.text("#status")], ["There are no scenes to show. Hidden scenes are chosen on the Settings page.", ""]);
-});
-
 // ── Night check ─────────────────────────────────────────────────────────────
 const DOORS = () => [dev(1, "Kitchen Window Contact Sensor", "Sensor", { deviceTypeId: "z2mContactSensor" }), dev(2, "Back Door Contact Sensor", "Sensor", { deviceTypeId: "z2mContactSensor", errorState: "timeout" }),
     dev(4, "Front Door Lock", "Relay", { onState: true, deviceTypeId: "doorLock", states: { lockState: "locked" } })];
@@ -452,7 +419,7 @@ await part("Night check: the answer, its reasons and the choice", async () => {
     checkEq("shut, locked, and why one cannot be read", [row("Kitchen Window"), row("Back Door"), row("Front Door Lock")], ["Shut", "The device reports an error", "Locked"]);
     checkEq("which stands first, and in the answer", [p.all("#n-first .d-b").map(b => b.words), answer()], [["Back Door"], "Cannot tell if the house is shut. No answer from the back door. Everything else is shut."]);
     checkEq("what a camera saw opens the recording there", [p.one("#n-seen a").words, p.one("#n-seen a").getAttribute("href")],
-        ["10:05am Drive: someone", "recordings.html?camera=192.0.2.50&date=2026-12-22&seen=10:05:09"]);
+        ["10:05am Drive: somebody", "recordings.html?camera=192.0.2.50&date=2026-12-22&seen=10:05:09"]);
     await p.readings(DOORS().map(d => d.id === 2 ? { ...d, enabled: false } : d));
     checkEq("one switched off says that", row("Back Door"), "Disabled in Indigo");
     const open = async () => { p.one("#choose-open").focus(); await p.press("#choose-open"); };
@@ -474,31 +441,6 @@ await part("Night check: the answer, its reasons and the choice", async () => {
     await p.press("#choose-save");
     checkEq("a save sends what is ticked, against the list it was read from", p.asked.filter(a => a[0] === "saveNightCheck").pop()[1], { setup: { openings: [1], locks: [4], garages: [] }, rev: 7 });
     check("and closes the list", p.one("#chooser").innerHTML === "" && p.doc.activeElement === p.one("#choose-open"));
-});
-
-// ── the Floor plan ──────────────────────────────────────────────────────────
-await part("Floor plan: with a plan, without one, and with one that failed", async () => {
-    const plan = { width: 1000, height: 600, rooms: [{ name: "Hall", points: [[0, 0], [600, 0], [600, 600], [0, 600]] }] };
-    let rooms = () => FAILED, answer = () => ({ ok: true, plan });
-    const p = await openPage("floorplan.html", { answer: house({ "rooms.json": () => rooms(), floorPlan: () => answer() }) });
-    checkEq("no room list yet is said", p.text("#content"), "Cannot reach the house yet. Trying again.");
-    rooms = () => ROOMS;
-    await p.pass(10500);
-    await p.readings(HALL());
-    check("then the picture and the rooms, side by side where there is room", p.has("svg.fp") && p.one("#content").classList.contains("two"));
-    const line = () => p.all(".rooms li").find(l => l.querySelector(".rname").words === "Hall").querySelector(".rtext").words;
-    check("a room's line starts with a capital and has one and", /^[A-Z]/.test(line()) && (line().match(/ and /g) || []).length === 1, line());
-    check("every mark in the key has words", p.all(".legend .key").every(k => k.words.length > 6));
-    answer = () => FAILED;
-    const q = await openPage("floorplan.html", { answer: house({ "rooms.json": ROOMS, floorPlan: () => answer() }) });
-    check("a plan that did not come is not called one never drawn", /^The plan could not be shown The house did not send it\. This page goes on asking\./.test(q.text("#content")), q.text("#content").slice(0, 90));
-    check("and the list is not squeezed into half the page", !q.one("#content").classList.contains("two"));
-    answer = () => ({ ok: true, plan: null, error: "width is missing" });
-    await q.pass(61000);
-    check("a mistake in it is given", /There is a mistake in the plan on the Settings page: width is missing\./.test(q.text("#content")));
-    answer = () => ({ ok: true, plan });
-    await q.pass(61000);
-    check("and it is drawn once it is right", q.has("svg.fp"));
 });
 
 // ── readings that have stopped ──────────────────────────────────────────────
@@ -535,16 +477,16 @@ await part("Readings that have stopped: every sensor is judged as it was last re
         openings: [{ id: 21, from: [0, 100], to: [0, 200] }, { id: 24, from: [0, 300], to: [0, 400] }], marks: [{ id: 22, at: [300, 500] }] };   // 24 is in no room's list
     const fp = await openPage("floorplan.html", { config, answer: house({ "rooms.json": rooms, floorPlan: { ok: true, plan } }) });
     await fp.readings(last());
-    const shown = () => [fp.text(".rooms .rtext"), fp.all(".fp-opening.shut").length, fp.all(".fp-dev.unread").length, fp.all("p.note").length];
-    const quiet = ["All quiet, 20.5\u00b0 and 50% humidity", 2, 0, 0];
+    const count = s => fp.all(s).length, shown = () => [fp.text("#f-rooms .d-room"), count(".fp-opening.shut"), count(".fp-opening.unsure"), count(".fp-dev.unread"), /Not reading/.test(fp.text("#f-plan"))];
+    const quiet = ["Hall Quiet, 50% humidity 20.5\u00b0", 2, 0, 0, false];
     checkEq("Floor plan, live: the room, the openings on the wall, the sensor in its place, and no note", shown(), quiet);
     for (const more of [9, 5]) {
         fp.clock.sleep(more * HOUR);
         await fp.pass(60500);
-        checkEq(`drawn again ${more} hours on, it is as it was`, shown(), quiet);
+        checkEq(`drawn again ${more} hours on, it is as it was, and no door is drawn as sure`, shown(), ["Hall Quiet, 50% humidity 20.5\u00b0", 0, 2, 0, false]);
     }
     await fp.readings(last());
-    checkEq("and says so of what is still silent when they come back", shown(), ["4 devices not reading", 0, 1, 2]);
+    checkEq("and says so of what is still silent when they come back", shown(), ["Hall 4 devices not answering", 0, 0, 1, true]);
 
     // Here the porch door is among the room's other sensors, not its windows.
     const hall = await room({ config }, { "rooms.json": { rooms: { Hall: { ...rooms.rooms.Hall, sensors: [23, 24] } } } });
@@ -572,14 +514,9 @@ await part("Colours and sizes a picture cannot be asked about", async () => {
     check("on a larger screen no picture is under 220 px wide, and four stand two by two until they fit in one row",
         /\n#g-cameras \.d-cams \{ grid-template-columns: repeat\(auto-fit, minmax\(220px, 1fr\)\); \}/.test(css("room.html"))
         && /#g-cameras \.d-cams\[data-n="4"\] \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/.test(under(1199)));
-    check("the key of the plan has a word for each kind of sensor", read("floorplan.html").includes('<i class="move"></i>Occupied, or movement</span>'));
-    check("movement on the plan is the blue of on, in the picture and in its key", /\.fp-move\{fill:var\(--accent\)/.test(css("floorplan.html")) && /\.legend i\.move\{background:var\(--accent\)/.test(css("floorplan.html"))
-        && /\.fp-dev\.motion\.on\{fill:var\(--accent\)/.test(css("floorplan.html")));
-    // A line of 16 px text is 18 px at the least: 13 px above and below it makes 44.
-    const tall = (f, rx) => { const m = rx.exec(css(f)); return !!m && Number(m[1]) >= 13; };
-    check("a row that is a link is 44 px under a finger", /#n-seen a \{[^}]*min-height: 44px;/.test(css("nightcheck.html")) && tall("floorplan.html", /\.rooms a\{padding:(\d+)px 0\}\}/));
-    for (const f of ["scenes.html"])           // a room and What's on say it in the row itself (test_room_page.mjs, test_whatson_page.mjs)
-        check(`a press that failed is pale red with red words (${f})`, /\.dsh-act-error \.dsh-act-veil\s*\{[^}]*background: var\(--bad-tint\)[^}]*color: var\(--bad\)/.test(css(f)));
+    check("a row that is a link is 44 px under a finger", /#n-seen a \{[^}]*min-height: 44px;/.test(css("nightcheck.html")));
+    // the Floor plan has a test of its own (test_floorplan_page.mjs)
+    // a press that failed is said in its own row on every one of these pages now (test_scenes_page.mjs, test_room_page.mjs, test_whatson_page.mjs)
 });
 
 done();

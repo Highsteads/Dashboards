@@ -136,6 +136,21 @@ a.d-name:hover{text-decoration-color:currentColor}
 .d-sw[aria-checked=true] i::after{left:23px}
 .d-sw.d-waiting i{background:var(--waiting);box-shadow:none}
 .d-sw.d-waiting i::after{left:13px}
+/* out of reach: it shows where it was left, and is not blue */
+.d-sw[aria-disabled=true]:not(.d-waiting){cursor:default}
+.d-sw[aria-disabled=true]:not(.d-waiting) i{background:var(--trough);box-shadow:inset 0 0 0 1px var(--edge)}
+/* where it stood when it was last heard is not where it stands: grey, though it can be pressed (Air) */
+.d-sw.a-was[aria-checked] i{background:var(--trough);outline:1px solid var(--edge);outline-offset:-1px}
+/* where the reader's own colours stand in for these, the browser takes away grounds and shadows, and a switch is made of nothing else:
+   it is drawn in the reader's colours. On is filled; a press on its way is filled with the knob half way */
+@media (forced-colors:active){
+.d-sw i{forced-color-adjust:none;background:Canvas!important;box-shadow:inset 0 0 0 2px CanvasText!important;outline:0!important}
+.d-sw i::after{background:CanvasText;box-shadow:none}
+.d-sw:is([aria-checked=true]:not([aria-disabled=true],.a-was),.d-waiting) i{background:Highlight!important;box-shadow:none!important}
+.d-sw:is([aria-checked=true]:not([aria-disabled=true],.a-was),.d-waiting) i::after{background:HighlightText}
+.d-sw[aria-disabled=true]:not(.d-waiting) i{box-shadow:inset 0 0 0 2px GrayText!important}
+.d-sw[aria-disabled=true]:not(.d-waiting) i::after{background:GrayText}
+}
 .d-wait-word{color:var(--bad)!important;font-weight:600}
 /* what a press came to has a line of its own; the round i is small to see and 44 px to touch */
 .d-page .d-note:empty{display:none}
@@ -158,6 +173,7 @@ a.d-name:hover{text-decoration-color:currentColor}
 .d-bulk{display:inline-flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px 12px;margin:-2px 0;text-align:right}
 .d-choice{display:inline-flex;padding:2px;gap:2px;background:var(--inset);border-radius:11px}
 .d-choice button{min-height:28px;padding:0 14px;border:0;border-radius:var(--r-control);background:none}
+section>header .d-choice button{overflow-wrap:normal}           /* in large text a heading beside it breaks between words, and Day and Week stay whole */
 .d-choice button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);font-weight:600}
 .d-choice button.d-waiting{background:var(--waiting);color:var(--on-waiting);font-weight:600}
 .d-choice button[aria-disabled=true]:not(.d-waiting){color:var(--text-2);cursor:default}
@@ -192,6 +208,7 @@ a.d-name:hover{text-decoration-color:currentColor}
 .d-meter{position:relative;height:8px;border-radius:99px;background:var(--trough);margin:6px 0 6px}
 .d-meter i{display:block;height:100%;border-radius:99px;background:var(--k)}
 .d-meter u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--text-2)}
+@media (forced-colors:active){.d-meter{forced-color-adjust:none}}
 .d-bars{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;margin-top:4px}
 .d-bars i{display:block;height:10px;border-radius:3px;background:var(--trough)}
 .d-bars i.d-paid{background:var(--text-2)}
@@ -265,6 +282,11 @@ details.d-fold>summary .dsh-icon{width:16px;height:16px;transform:rotate(90deg)}
 details.d-fold>summary>.dsh-icon{flex:none}
 details.d-fold>summary>.d-count{color:var(--text-2);overflow-wrap:normal}
 details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
+/* what a card that is one fold holds: a few quiet lines */
+.d-fold>.d-fold-in{display:flex;flex-direction:column;gap:10px;padding-top:0}
+.d-fold-in>p{color:var(--text-2);max-width:720px}
+/* the one under the cameras is as wide as the large picture, or as three of the small ones (cameras.html) */
+@media (min-width:1280px){.c-how{max-width:calc(200%/3 - 5px)}.all-cameras+.c-how{max-width:calc(75% - var(--gap)/4)}}
 .d-doors{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .d-door{display:grid;grid-template-columns:minmax(0,1fr) 16px;align-content:start;gap:2px 8px;padding:14px 16px;background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-color:var(--line)}
 .d-door .dsh-icon{width:16px;height:16px;color:var(--text-2)}
@@ -302,8 +324,8 @@ details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
 .d-step output.d-waiting,.d-dimmer output.d-waiting{background:var(--waiting);color:var(--on-waiting);border-radius:var(--r-control)}
 .d-btn:is(:disabled,[aria-disabled=true]):not(.d-waiting){border-color:var(--line);color:var(--text-2);background:transparent;cursor:default}
 .d-switcher{display:flex;flex-wrap:wrap;gap:8px}
-.d-switcher a{flex:none;display:flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r-control);background:var(--card)}
-.d-switcher a[aria-current]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.d-switcher :is(a,button){flex:none;display:flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r-control);background:var(--card)}
+.d-switcher :is(a[aria-current],button[aria-pressed=true]){background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
 .d-zones{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(9.9rem,33.3% - 8px),1fr));gap:12px}
 .z-none .d-choice,.z-none .d-card>:not(#heat-status){display:none}
 .d-zones .d-rad{background:var(--card);border:1px solid var(--card-line);border-radius:var(--r-card);box-shadow:var(--card-lift);backdrop-filter:var(--card-blur);-webkit-backdrop-filter:var(--card-blur)}
@@ -615,3 +637,16 @@ details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
 }
 /* bars whose colours are the reading keep them on paper */
 .d-split,.d-meter{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+
+/* ---- what Indigo knows of one device (device-sheet.js), and a lamp's colour in a room ---- */
+.r-sheet{margin:auto;box-sizing:border-box;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px);overflow-y:auto;padding:20px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);-webkit-backdrop-filter:var(--card-blur);backdrop-filter:var(--card-blur);box-shadow:var(--lift-dialog)}
+.r-sheet::backdrop{background:var(--scrim)}
+.r-sheet>header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px}
+.r-sheet>header>.d-btn{flex:none}
+.r-sheet h3{margin:20px 0 8px;font:inherit;font-weight:600}
+.r-sheet .d-kv{flex-wrap:wrap;row-gap:0}
+.r-sheet .d-kv>span:first-child{flex:none;max-width:100%}
+.r-sheet .d-kv>span:last-child{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+/* in large text the way to another page wraps, or it sends the sheet, or Air, off the side */
+:is(.r-sheet,.a-run) .d-more{white-space:normal}
+.r-sheet pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:400 var(--t-small)/1.45 ui-monospace,monospace}

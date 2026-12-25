@@ -1190,7 +1190,7 @@
     } else if (guard === 'exporting') {
       g.val = 'Selling'; g.sub = plugged ? 'the car is not held back' : 'no car to hold back';
     } else if (guard === 'watching') {
-      g.val = 'Not selling'; g.sub = 'the car is not held back'; g.cls = 'good';
+      g.val = 'Not selling'; g.sub = 'so the car need not wait for it'; g.cls = 'good';
     } else if (guard === 'unknown') {
       g.val = 'No reading'; g.sub = 'it may be selling'; g.cls = 'warn';
     } else if (guard === 'off') {

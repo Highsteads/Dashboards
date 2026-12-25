@@ -190,20 +190,21 @@ def test_single_page_fixes_hold():
         "the placeholder sits on a dark frame in every look and needs light words"
     # a rule whose device has gone: red words on pale red, never white on solid
     assert ".badge.bad{background:var(--bad-tint);color:var(--bad)}" in _page("alerts.html")
-    assert re.search(r'\.cam-chip\[aria-pressed="true"\]\{[^}]*color:var\(--on-accent', _page("recordings.html"))
     # a room draws the shared rows since 3.110.0: which door is red is in test_room_door_device.mjs
     blocks = _page("dashboards-blocks.css")
+    assert re.search(r"\.d-switcher :is\([^{]*button\[aria-pressed=true\]\)\{[^}]*color:var\(--on-accent", blocks), "the camera chosen on Recordings"
     assert ".d-row.d-fault .d-state{color:var(--bad)}" in blocks, "an open door says so in red"
     assert ".d-row.d-fault{background:var(--bad-tint)}" in blocks, "on a pale red row"
     # Cost's links in small print went with Cost: a link in a card is the shared one, on Money too.
     assert re.search(r"\.d-more\s*\{[^}]*color:\s*var\(--accent-text\)", blocks)
-    assert re.search(r"\.scene-btn \{\s*overflow-wrap: anywhere;", _page("scenes.html"))
+    # Scenes draws the shared rows since 3.114.0, whose words all break: .d-page itself says so.
+    assert re.search(r"\.d-page\{[^}]*overflow-wrap:anywhere", blocks)
     # A plug's long name breaks rather than push the figures off the phone: the shared row does it since 3.113.0.
     assert re.search(r"\.p-table :is\(th, td\):first-child \{[^}]*white-space: normal", _page("plugs.html"))
     # Battery plan draws with dashboards-charts.js since 3.112.0: that a word keeps clear of the lines is in test_charts.mjs
     assert "dashboards-charts.js" in _page("plan.html") and "<svg" not in _page("plan.html")
     # History's names and figures are words, not lane colours, and its marks are drawn at full strength
     history = _page("timeline.html")
-    assert "#now-chips .nc-dev{font:inherit;color:var(--text)" in history
+    assert re.search(r"\.t-names a\{[^}]*color:var\(--accent-text\)", history) and re.search(r"\.t-dev>a\{color:var\(--accent-text\)", history)
     assert re.search(r"\.abar\{[^}]*background:var\(--c-rest\)[^}]*\}", history) and not re.search(r"\.abar\{[^}]*opacity", history)
-    assert re.search(r"\.lane-track\{[^}]*background:var\(--inset\)", history), "presence at nine tenths is under 3:1 on --trough"
+    assert re.search(r"\.t-track\{[^}]*background:var\(--inset\)", history), "presence at nine tenths is under 3:1 on --trough"

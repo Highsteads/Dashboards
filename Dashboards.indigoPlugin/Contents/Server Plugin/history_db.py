@@ -413,7 +413,7 @@ class HistoryDB:
             import sqlite3
             if not self.sqlite_path or not os.path.isfile(self.sqlite_path):
                 raise HistoryUnavailable(
-                    "SQL Logger database not found — is the SQL Logger plugin enabled?")
+                    "SQL Logger database not found, so the SQL Logger plugin is probably off")
             # Read-only URI AND query_only: the first stops us writing, the
             # second stops a stray statement trying. The history DB is
             # journal_mode=delete, so a write lock here would stall the logger.

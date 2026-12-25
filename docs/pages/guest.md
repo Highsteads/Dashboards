@@ -41,8 +41,9 @@ A guest device cannot switch anything: it holds no API key, so that is not a mat
 interface politely hiding buttons. It is not a private view, though. It reads every device's name
 and state through the plugin (all but a state named as a password, a key or a pairing code), which
 tells whoever holds it who is home, which doors and windows are
-open and when the house is empty, and it can watch the cameras live. Still pictures need the API key,
-so where there is no live video a guest sees no picture. The house's address on the internet and the names of the devices on its Wi-Fi are left out of what it is sent, from 3.113.0. Indigo variables are hidden from it unless you name them in `guestVariables` (Settings → Raw JSON, none by default, from 3.46.0). So
+open and when the house is empty, and it can watch the cameras, live or as still pictures, at home and
+over Tailscale. It is not told where the pictures are kept, and it cannot see the recordings. Until 3.114.0
+still pictures needed the API key, so a guest often saw black boxes. The house's address on the internet and the names of the devices on its Wi-Fi are left out of what it is sent, from 3.113.0. Indigo variables are hidden from it unless you name them in `guestVariables` (Settings → Raw JSON, none by default, from 3.46.0). So
 give a guest link to a device you would let watch the house, not to anyone passing through, and
 withdraw it with **Plugins → Dashboards → Rotate Guest Link and Camera-Stills Folder**, which cuts
 off every guest device at once.

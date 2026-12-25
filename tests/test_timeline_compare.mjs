@@ -20,6 +20,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { openHistory, series } from "./lib/history.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DIR = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -29,7 +30,7 @@ const DASH = read("dashboard.js");
 
 const ctx = { console, Date, Promise, Object, JSON, Math, String, Number, isFinite, parseFloat,
     document: { documentElement: {} }, getComputedStyle: () => ({ getPropertyValue: () => "" }),
-    DashUI: { esc: s => String(s) } };
+    DashUI: { esc: s => String(s), serverNow: ms => { const t = new Date(ms).toISOString(); return { ymd: t.slice(0, 10), min: +t.slice(11, 13) * 60 + +t.slice(14, 16) }; } } };
 ctx.window = ctx; vm.createContext(ctx);
 vm.runInContext(SRC, ctx);
 const T = ctx.TimelineViews._t;
@@ -78,13 +79,6 @@ check("a switch on for a quarter of the time", T.timeMean([{ t: 0, v: 1 }, { t: 
 check("unknown time is left out, not counted as zero", T.timeMean([{ t: 0, v: null }, { t: 100, v: 4 }, { t: 200, v: 4 }]) === 4);
 check("nothing known is no average", T.timeMean([{ t: 0, v: null }, { t: 100, v: null }]) === null && T.timeMean([]) === null);
 
-console.log("\none axis per kind of reading");
-checkEq("the same state shares the left axis", plain(T.axisIds([{ state: "temperature" }, { state: "temperature" }])), ["y", "y"]);
-checkEq("another state gets its own", plain(T.axisIds([{ state: "temperature" }, { state: "lux" }, { state: "temperature" }])), ["y", "y1", "y"]);
-checkEq("every switch shares one on/off axis", plain(T.axisIds([{ state: "temperature" }, { state: "onoffstate", bool: true }, { state: "x", bool: true }])), ["y", "y1", "y1"]);
-checkEq("a switch first keeps the left axis", plain(T.axisIds([{ state: "onoffstate", bool: true }, { state: "temperature" }])), ["y", "y1"]);
-check("never more axes than readings", new Set(T.axisIds([{ state: "a" }, { state: "b" }, { state: "c" }])).size === 3);
-
 console.log("\nthe spreadsheet");
 check("numbers as numbers, rounded", T.csvCell(19.12345) === "19.123" && T.csvCell(-3) === "-3" && T.csvCell(0) === "0");
 check("no value is an empty cell", T.csvCell(null) === "" && T.csvCell(undefined) === "" && T.csvCell(NaN) === "");
@@ -95,27 +89,63 @@ for (const bad of ["=1+1", "+1", "-1", "@SUM(A1)", "\tx"]) {
 check("rows end with CRLF, header first", T.csvText(["Time", "A"], [["t", 1]]) === "Time,A\r\nt,1\r\n");
 check("a file name is plain", /^timeline-hall-lamp-on-off-\d{4}-\d{2}-\d{2}\.csv$/.test(T.fileName("Hall Lamp: on/off!", 1_800_000_000)));
 check("an empty label still names the file", /^timeline-chart-/.test(T.fileName("", 1_800_000_000)));
-check("local time, to the minute", /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(T.localStamp(1_800_000_000)));
+check("the house's time, to the minute", T.houseStamp(1_800_000_000) === "2027-01-15 08:00", T.houseStamp(1_800_000_000));
 
-console.log("\nthe wiring");
-const code = SRC.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-check("the period before is asked with offsetHours equal to the window",
-      /api\.getHistory\(current\.id, current\.state, hours, undefined, hours\)/.test(code));
-check("dashboard.js sends offsetHours only when there is one",
-      /if \(off\) q\.offsetHours = off;/.test(DASH) && /\(off \? "&offsetHours=" \+ off : ""\)/.test(DASH));
-check("a failed extra reading is caught, so the main chart still draws",
-      /\.catch\(e => \(\{ __err: /.test(code));
-check("only the newest request paints", /if \(seq !== drawSeq\) return;\s*\/\/[^\n]*\n\s*const S = chartSeries|if \(seq !== drawSeq\) return;/.test(code));
-check("one chart is rebuilt when it changes between one and several readings",
-      /chartMode !== "single"\) \{ chart\.destroy\(\)/.test(code) && /chartMode !== "multi"\) \{ chart\.destroy\(\)/.test(code));
-check("at most two more readings", /const MAX_EXTRAS = 2;/.test(code) && /extras\.length >= MAX_EXTRAS/.test(code));
-check("a pick has its own ticket, so a draw cannot strand the state menu",
-      /const seq = \+\+pickSeq;/.test(code) && /if \(seq !== pickSeq\) return;/.test(code));
-check("Download is built from what is drawn, carried-in values included",
-      /pts\.map\(p => \[localStamp\(p\.t\), utcStamp\(p\.t\)/.test(code) && !/res\.points \|\| \[\]\)\.map\(p => \[localStamp/.test(code));
-check("typing in another reading survives a redraw", /\.typed = e\.target\.value/.test(code) && /x\.typed != null \? x\.typed/.test(code));
-check("focus goes to Add a reading after Remove", /\$\("\.c-add"\)\.focus\(\)/.test(code));
-check("names on the page go through esc", /esc\(s\.label\)/.test(code) && /esc\(joinLabels\(failed\)\)/.test(code));
-check("Download is off until there is something drawn", /class="range-chip c-dl" disabled/.test(SRC) && /\$\("\.c-dl"\)\.disabled = !x;/.test(code));
+console.log("\nwhat the page asks for, and what it does with the answers");
+const SERIES = p => p.reads.filter(r => r[0] === "getHistory").map(r => r.slice(1));
+const file = async p => { let kept = null; p.win.Blob = class { constructor(parts) { kept = parts.join(""); } }; p.win.URL.createObjectURL = () => "blob:x"; p.win.URL.revokeObjectURL = () => {}; await p.press(".c-dl"); return kept; };
+{
+    const p = await openHistory({ view: "chart", search: "device=7&state=setpointheat" });
+    checkEq("the readings of the device, then the one that was chosen", p.reads, [["getDevices"], ["getHistoryStates", 7], ["getHistory", 7, "setpointheat", 24]]);
+    await p.press(".c-cmp");
+    checkEq("the period before is asked with an offset equal to the window", SERIES(p).slice(1), [[7, "setpointheat", 24], [7, "setpointheat", 24, undefined, 24]]);
+    await p.press('[data-h="168"]');
+    checkEq("a longer time moves both", [SERIES(p).slice(3), p.text(".c-cmp")], [[[7, "setpointheat", 168], [7, "setpointheat", 168, undefined, 168]], "Compare with the week before"]);
+    check("dashboard.js sends offsetHours only when there is one", /if \(off\) q\.offsetHours = off;/.test(DASH) && /\(off \? "&offsetHours=" \+ off : ""\)/.test(DASH));
+    checkEq("the address has the device and the reading", p.address(), "/public/dashboards/timeline.html?view=chart&device=7&state=setpointheat");
+}
+{
+    // Another reading that fails costs only itself.
+    const p = await openHistory({ view: "chart", search: "device=7", history: (now, id, ...a) => { if (id === 10) throw new Error("HTTP 500"); return series(now, id, ...a); } });
+    await p.press(".c-add");
+    check("Add a reading puts the reader in its box", p.doc.activeElement.id === "c-xdev0");
+    p.one("#c-xdev0").value = "Lo"; p.doc.fire(p.one("#c-xdev0"), "input"); await p.press(".c-add");
+    checkEq("what was half typed survives a second one, and there is no third", [p.one("#c-xdev0").value, p.one(".c-add").disabled], ["Lo", true]);
+    await p.press(p.all(".c-rm")[1]);
+    check("after Remove the place is Add a reading", p.doc.activeElement === p.one(".c-add"));
+    await p.set("#c-xdev0", "Loft");
+    check("one that fails is said, and the first is still drawn", /Loft\u2019s temperature could not be read\. The Dashboards plugin could not answer\.$/.test(p.says()[1]) && p.charts().length === 1, p.says()[1]);
+    checkEq("only what could not be read is amber, not the age beside it", [p.one("#ans-line").classList.contains("t-old"), p.of("#ans-line .t-old")], [false, ["Loft\u2019s temperature could not be read. The Dashboards plugin could not answer."]]);
+}
+{
+    // Thirty days take longer than the six hours that were asked for after them.
+    const p = await openHistory({ view: "chart", search: "device=7", history: async (now, id, st, h, ...a) => { if (h === 720) await new Promise(r => p.clock.setTimeout(r, 6000)); return series(now, id, st, h, ...a); } });
+    await p.press('[data-h="720"]');
+    checkEq("while it is asked for, the choice says so and the old chart stays", [p.all(".ranges .d-waiting").map(b => b.words), p.charts().length], [["30 days"], 1]);
+    await p.pass(2100);
+    check("after two seconds so does the page", /^Reading the history\./.test(p.says()[1]), p.says()[1]);
+    await p.press('[data-h="6"]'); await p.pass(10000);
+    checkEq("only the newest answer is drawn", [p.charts()[0].name, p.of('.ranges [aria-pressed="true"]')], ["Hall Radiator, temperature, the last 6 hours", ["6 hours"]]);
+}
+{
+    const one = await openHistory({ view: "chart", search: "device=7" });
+    checkEq("the file: the house's time, the exact time, and what is drawn, the value before it included", (await file(one)).split("\r\n").slice(0, 3),
+        ["\ufeffTime (the house),Time (UTC),Hall Radiator temperatureInput1 average,Lowest,Highest", "2026-12-21 18:47,2026-12-21T18:47:00Z,16,16,16", "2026-12-22 16:47,2026-12-22T16:47:00Z,17,16,18"]);
+    const lamp = await openHistory({ view: "chart", search: "device=8" });
+    checkEq("a switch: the share of the time on", (await file(lamp)).split("\r\n")[0], "\ufeffTime (the house),Time (UTC),\"Hall Lamp onOffState (share of the time on, 0 to 1)\"");
+    await one.press(".c-cmp");
+    checkEq("two: a column each", (await file(one)).split("\r\n")[0], '\ufeffTime (the house),Time (UTC),Hall Radiator temperatureInput1,"Hall Radiator temperatureInput1, the day before"');
+    const none = await openHistory({ view: "chart" });
+    check("Download is off until there is something drawn", none.one(".c-dl").disabled && !one.one(".c-dl").disabled);
+    // The house in London, the reader in New York and in Tokyo: the file goes by the house, winter and summer.
+    const home = process.env.TZ;
+    for (const zone of ["America/New_York", "Asia/Tokyo"]) {
+        process.env.TZ = zone;
+        const row = async now => (await file(await openHistory({ view: "chart", search: "device=7", now }))).split("\r\n")[2].slice(0, 37);
+        checkEq(`a reader in ${zone}, in winter`, await row(Date.UTC(2026, 11, 22, 18, 47)), "2026-12-22 16:47,2026-12-22T16:47:00Z");
+        checkEq("and in summer, when the house is an hour on from the exact time", await row(Date.UTC(2026, 6, 1, 11)), "2026-07-01 10:00,2026-07-01T09:00:00Z");
+    }
+    if (home === undefined) delete process.env.TZ; else process.env.TZ = home;
+}
 
 done();

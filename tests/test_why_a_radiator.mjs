@@ -16,7 +16,7 @@
 import { check, checkEq, checkIs, done } from "./lib/check.mjs";
 import { DAY, HOUR, MIN, NOW, openControls, radiator, stamp, week } from "./lib/controls.mjs";
 
-const p = await openControls({ devices: [], draw: () => "", scripts: ["plan-view", "home-view", "heating-view"] });
+const p = await openControls({ devices: [], draw: () => "", scripts: ["plan-view", "weather-view", "home-view", "heating-view"] });
 const V = p.win.HeatingView, T = p.win.DashTile, Z = T.zone, H = p.win.HomeView;
 const at = ms => ms / 1000;
 // As the controller writes one: the rule behind it is the reason itself, unless that is a window, the room's warmth or a hand.

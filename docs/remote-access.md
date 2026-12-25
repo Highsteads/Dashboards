@@ -75,7 +75,8 @@ out to their servers and back. Neither looked remote to me.
 
 **The pictures are not public.** Everything in `/public` is served to anyone who can reach the web
 server, the reflector included, so the camera stills sit in a folder named by a secret the plugin
-makes for each install. Only a browser holding the API key is told that name. In earlier versions they were
+makes for each install. Only a browser holding the API key is told that name. A guest's device is not: the
+plugin hands it each picture itself on port 8177, which the reflector does not carry. In earlier versions they were
 `cam-<host>.jpg` in the open folder, and anyone with the reflector address could watch them. If you
 think the name has got out, **Plugins → Dashboards → Rotate Guest Link and Camera-Stills Folder**
 picks a new one and deletes the old folder (it also un-pairs every guest device), reload any open
@@ -97,7 +98,7 @@ says, because they show where somebody has been.
 **What that switch cannot do.** The files under `/public/dashboards/` are served by Indigo's own web
 server, not by the plugin, and a plugin cannot stop Indigo serving them. Over the reflector, anyone
 who has the address can still fetch the pages themselves, `config.js` (the site name, your favourites,
-the camera names and addresses, never a credential), `rooms.json`, `scenes.json` and `weather.json`, the camera pictures
+the camera names and addresses, never a credential), `rooms.json` and `weather.json`, the camera pictures
 to anyone who knows the secret folder's name, and a one-time setup link during the ten minutes
 before it is used or expires. Indigo's own REST API also still answers there, to anyone holding the
 API key. The only way to close all of that is to switch the reflector off in Indigo itself, which
@@ -123,7 +124,8 @@ interface politely hiding buttons. It is not a private view, though. It reads ev
 and state through the plugin, and what each has recorded. Left out are any state named as a password,
 a key, a PIN or a door or pairing code, and the mail that an Email+ device has collected (from
 3.109.1 the recorded history of such a state as well). The rest tells whoever holds it who is home,
-which doors and windows are open and when the house is empty, and it can watch the cameras live.
+which doors and windows are open and when the house is empty, and it can watch the cameras, live or as
+pictures (from 3.114.0), but not what they recorded.
 Indigo variables are hidden from it unless you name them in `guestVariables` (Settings → Raw JSON,
 none by default, from 3.46.0). So give a guest link to a device you would let watch the house, not to
 anyone passing through, and withdraw it with **Plugins → Dashboards → Rotate Guest Link and

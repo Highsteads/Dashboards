@@ -46,17 +46,17 @@ under. Three have a shorter name there: Energy is **Now**, Cameras is **Live** a
 | Page | File | What it is for |
 |---|---|---|
 | [Night check](nightcheck.md) | `nightcheck.html` | Is the house shut? What is open and what to do about it, every window and door, the lights still on, who is at home, what the house does until 7am, and what the cameras last saw today |
-| [Floor plan](floorplan.md) | `floorplan.html` | The house from above, each room coloured by its lights, open windows and doors, movement and temperature. Tap a room to open it |
+| [Floor plan](floorplan.md) | `floorplan.html` | Every room with a picture: the house from above, each room with its temperature and what goes on in it. Press a room to open it. In the menu once you have drawn a plan |
 | [Room](room.md) | `room.html?room=Name` | One room end to end: how warm it is, what is on and what is open, with a switch for each thing that has one |
 | [Heating](heating.md) | `heating.html` | Which radiators are heating, how warm each room is and what it is meant to be at, with a change for an hour, a boost and what the timetable does next |
 | [Cameras](cameras.md) | `cameras.html` | Every camera, live where the connection is fast enough. Tap one to enlarge it |
 | [Recordings](recordings.md) | `recordings.html` | Play back what the cameras recorded, a day at a time. Needs a Synology running Surveillance Station |
 | [What's on](active.md) | `active.html` | Which lights are on, what is drawing power, what must stay on, and everything else that can be switched, each in a group of its own |
 | [Automation](automation.md) | `automation.html` | Every variable, schedule and trigger in plain lists, with a search box. Run or switch a schedule or trigger. Variables can only be read |
-| [Scenes](scenes.md) | `scenes.html` | Every Indigo action group as a button, grouped by folder |
-| [Weather](ecowitt.md) | `ecowitt.html` | The weather station in full |
-| [Air](levoit.md) | `levoit.html` | Levoit air purifiers: air quality, PM2.5, fan, mode and filter. Needs the Levoit Purifier plugin |
-| [History](timeline.md) | `timeline.html` | Everything recorded: one day from end to end, presence night by night, a chart of any state, and the house diary |
+| [Scenes](scenes.md) | `scenes.html` | Every Indigo action group as a button, room by room, with a door's scenes on the door's own row |
+| [Weather](ecowitt.md) | `ecowitt.html` | What it is like outside in one sentence, then the wind, the rain, the sun and the day so far. Needs an Ecowitt weather station or a forecast |
+| [Air](levoit.md) | `levoit.html` | How the air is, and the Levoit air purifiers: fine dust, fan, mode, filter and cost. Needs the Levoit Purifier plugin |
+| [History](timeline.md) | `timeline.html` | Everything recorded, in four pages: Day, one day from end to end; Nights, presence night by night; Chart, any reading; and the Diary of the house, for any day |
 | [Trips](trips.md) | `trips.html` | A map of each trip, with where the stops were. Needs a script of your own that saves the maps |
 
 ## Keeping watch

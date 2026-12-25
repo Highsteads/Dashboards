@@ -28,7 +28,7 @@ console.log("Money says when it has stopped updating");
 
 console.log("\nwording that had gone out of date");
 check("the Energy menu tile no longer promises the removed card", !/when to run it/i.test(read("menu.html")));
-check("the Scenes page points at Settings for hidden scenes", /Hidden scenes are chosen on the Settings page\./.test(read("scenes.html")) && !/DASHBOARDS_HIDDEN_SCENES/.test(read("scenes.html")));
+check("the Scenes page points at Settings for hidden scenes", /href="settings\.html">Settings<\/a> you can hide a scene/.test(read("scenes.html")) && !/DASHBOARDS_HIDDEN_SCENES/.test(read("scenes.html")));
 check("a meter's day does not call its last logged figure 'now'", /Its last reading was at /.test(read("meter-view.js")));
 
 done();
