@@ -6,7 +6,7 @@ nav_order: 28
 
 # Plugs — `plugs.html`
 
-![Plugs, in a made-up house: eight plugs with what each takes now and what it cost today, yesterday, in 7 days and in 30, and a bar for each day](../screenshots/plugs.png)
+![Plugs, in my own house: the twelve dearest plugs, with what each takes now and what it cost today, yesterday, in 7 days and in 30](../screenshots/plugs.png)
 
 What every plug takes now, and what it has cost today, yesterday, over the last 7 days and over the last 30. It finds them itself: Shelly plugs added with ShellyDirect, Zigbee plugs added with the Zigbee2MQTT Bridge, ESPHome power monitors, and any other switch or dimmer that keeps Indigo's own energy total, such as a Z-Wave plug. So it is not only plugs: a metered wall switch, a dimmer and the switch on a heating circuit are here too. A meter that cannot switch anything, such as one for the whole house, is left off, and so is a Shelly relay with no power monitoring. It is under **Energy** in the list of sections.
 

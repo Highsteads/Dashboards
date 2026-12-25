@@ -11,8 +11,8 @@ file, and those that show readings get them from Indigo with your API key. Each 
 notes here: what is on it, where the numbers come from, how often it refreshes, what you can do,
 and the things worth knowing before you trust it.
 
-The pictures are of the pages themselves with a made-up house behind them, so every name and figure in them agrees with the
-others and none of them is real.
+The pictures are of my own house, just as it was late on Christmas afternoon, taken a few minutes apart. Only the map on
+[Trips](trips.md) is made up, because a real one would say where I live and when I was out.
 
 [Using the dashboards](../using.md#home-and-one-way-round) shows the section of the list that each page is
 under. Three have a shorter name there: Energy is **Now**, Cameras is **Live** and System health is

@@ -12,7 +12,7 @@ One meter: what it costs, what it has done in the last 24 hours, what it reads n
 meter.html?id=123456
 ```
 
-![One meter, in a made-up house: a computer's plug, with what it cost each day for a month, its watts over the last 24 hours, and its volts and current now](../screenshots/meter-detail.png)
+![One meter, in my own house: the fridge-freezer's plug, with what it cost each day for a month, its watts over the last 24 hours, and its volts and current now](../screenshots/meter-detail.png)
 
 **Plugs**, at the top, goes back to the list. If you came from there it is as you left it, with the figure you chose and the rows you opened.
 

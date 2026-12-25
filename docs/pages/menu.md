@@ -6,7 +6,7 @@ nav_order: 2
 
 # Every page and This screen — `menu.html`
 
-![Every page, in a made-up house: each section of the list with its pages and what each one is for](../screenshots/menu.png)
+![Every page, in my own house: each section of the list with its pages and what each one is for](../screenshots/menu.png)
 
 Before 3.109.0 this was the Menu. The [list of sections](../using.md#home-and-one-way-round) now does that
 job on every page, and this file holds three pages:
@@ -36,7 +36,7 @@ opens in a new tab.
 
 ## Every room
 
-![Every room, in a made-up house: ten tiles, each with the room's temperature and what is on in it](../screenshots/rooms.png)
+![Every room, in my own house: fifteen tiles, each with the room's temperature and what is on in it](../screenshots/rooms.png)
 
 Under **Rooms** in the list: every room at once, live, in the tiles that Home has (3.110.0). At the top is
 one sentence, worked out from the readings: which rooms have lights on, and the doors and windows in the
@@ -71,7 +71,7 @@ it is not given the record of the day, so a quiet room says "Quiet" without the 
 
 ## This screen
 
-![This screen, in a made-up house: the look, the size of the text, the wall panel, the page this device opens on, and the version](../screenshots/screen.png)
+![This screen, in my own house: the look, the size of the text, the wall panel, the page this device opens on, and the version](../screenshots/screen.png)
 
 The choices that belong to one device: a phone, a tablet on the wall, a laptop. Each browser keeps its
 own, and nothing here changes any other screen, as the line at the top says. It is the last page under **System** in the list, and

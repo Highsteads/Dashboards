@@ -6,7 +6,7 @@ nav_order: 14
 
 # Weather — `ecowitt.html`
 
-![Weather, in a made-up house: the temperature outside now and over the day, with the wind, the rain, the sun and the air indoors](../screenshots/ecowitt.png)
+![Weather, at my own house: the temperature outside now and over the day, with the wind, the rain, the sun and the air indoors](../screenshots/ecowitt.png)
 
 What it is like outside now, from your own weather station, with the forecast's words for the day. It is under **Rooms** in the list of sections, where there is a weather station (the Ecowitt plugin, or any device with the same states) or a forecast (an OpenWeatherMap key and the house's place, see [Configuration](../configuration.md)). With neither, the list leaves the page out.
 

@@ -6,7 +6,7 @@ nav_order: 39
 
 # Car charger — `charger.html`
 
-![Car charger, in a made-up house: the car is plugged in and waits for spare sun, with the four charging modes and three sizes of boost](../screenshots/charger.png)
+![Car charger, in my own house: no car is plugged in, with the four charging modes and three sizes of boost](../screenshots/charger.png)
 
 What the car and the charger are doing, with the charger's mode and a boost. It is for a myenergi Zappi that Indigo reads through the Zappi plugin, and does not need SigenEnergyManager. Until 3.112.0 it was a card on the Energy page.
 

@@ -4,9 +4,10 @@
 //              to do: every action that switches, saves or sends is refused and
 //              kept. One moment is told the same way by every reply: the
 //              devices, the energy, the plugs, the chart, the nights, the PIN
-//              and the money agree, by day and in the evening, and the words
-//              under two of the pictures count what is in them. No address
-//              in it could be a real one.
+//              and the money agree, by day and in the evening. No address in it
+//              could be a real one. (The guide's pictures are of the real house
+//              since 25-12-2026, tools/real_house, so its captions are not
+//              counted here.)
 // Author:      CliveS & Claude Opus 5.6
 // Date:        25-12-2026
 // Version:     1.0
@@ -116,10 +117,4 @@ console.log("\nthe pictures");
 const pages = new Set(fs.readdirSync(new URL("../Dashboards.indigoPlugin/Contents/Resources/static/pages/", HERE)));
 checkEq("each is of a page that there is", Object.entries(SHOTS).filter(([, s]) => !pages.has(s.page.replace(/[?#].*/, ""))).map(([n]) => n), []);
 checkEq("the guide holds those and no others", fs.readdirSync(new URL("../docs/screenshots/", HERE)).filter(f => !f.startsWith(".")).sort(), Object.keys(SHOTS).map(n => n + ".png").sort());
-const alt = (page, picture) => fs.readFileSync(new URL(`../docs/pages/${page}.md`, HERE), "utf8").match(new RegExp(`!\\[([^\\]]*)\\]\\(\\.\\./screenshots/${picture}\\.png`))[1], WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
-{
-    const lit = evening.list.filter(d => d.deviceTypeId === "z2mLight" && d.onState), outside = lit.filter(d => /^Garden/.test(d.name)).length, schedules = day.answer("automationLists").schedules, off = schedules.filter(s => !s.enabled).length;
-    check("Night check's words count its lights", alt("nightcheck", "nightcheck").includes(`the ${WORDS[lit.length - outside]} lights that are on indoors and the ${WORDS[outside]} outside`), `${lit.length} on, ${outside} outside`);
-    check("Automation's words count its schedules", alt("automation", "automation").includes(`${WORDS[schedules.length]} schedules by folder`) && alt("automation", "automation").toLowerCase().includes(`${WORDS[off]} of them is switched off`), `${schedules.length}, ${off} off`);
-}
 done("the guide's made-up house");

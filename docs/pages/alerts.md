@@ -6,7 +6,7 @@ nav_order: 18
 
 # Alerts — `alerts.html`
 
-![Alerts, in a made-up house: five rules, each with its switch and what it reads now, and the last three alerts](../screenshots/alerts.png)
+![Alerts, in my own house: three rules, each with its switch, and the last eight alerts](../screenshots/alerts.png)
 
 Two different things are on this page, and it keeps them apart: the alert rules you choose, and, in a
 house that has it, a watch of Indigo's error log, made every hour. Both run on the Indigo server. From 3.47.0

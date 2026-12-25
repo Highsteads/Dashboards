@@ -6,7 +6,7 @@ nav_order: 3
 
 # Energy — `energy.html`
 
-![Energy, in a made-up house: the sun running the house and filling the battery, with what comes next, the day's money, the battery's plan and the solar forecast](../screenshots/energy.png)
+![Energy, in my own house: the battery running the house and selling to the grid, with what comes next, the day's money, the battery's plan and the solar forecast](../screenshots/energy.png)
 
 What the sun, the battery, the house and the grid are doing at this moment, what happens next, and how the day has gone.
 The list calls it **Now**, under Energy, and the Battery card on Home opens it. **Needs the SigenEnergyManager plugin.**

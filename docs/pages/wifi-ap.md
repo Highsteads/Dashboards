@@ -6,7 +6,7 @@ nav_order: 21
 
 # Access point — `wifi-ap.html?id=N`
 
-![One access point, in a made-up house: the devices on it, its two bands, and the box and its cable](../screenshots/wifi-ap-detail.png)
+![One access point, in my own house: the devices on it, its three bands, and the box and its cable](../screenshots/wifi-ap-detail.png)
 
 One access point, with everything on it. Press its row on the [Wi-Fi page](wifi.md) to come here. The small link
 above the sentence goes back. The number at the end of the address is the access point's device id in Indigo.

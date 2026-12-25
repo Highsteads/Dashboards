@@ -6,7 +6,7 @@ nav_order: 32
 
 # Recordings — `recordings.html`
 
-![Recordings, in a made-up house: the day's seven sightings, each with its time, what was seen and the camera that saw it](../screenshots/recordings.png)
+![Recordings, in my own house: the day's 21 sightings, each with its time, what was seen and the camera that saw it](../screenshots/recordings.png)
 
 Play back what the cameras recorded, one camera and one day at a time. Needs a Synology NAS running Surveillance Station that records the cameras. It is under **Cameras** in the list of sections, and each picture on the Cameras page has a small Recordings button that opens that camera's recordings.
 

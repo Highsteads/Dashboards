@@ -57,7 +57,7 @@ so old bookmarks still work. In 3.112.0 the long Energy page was divided, and
 
 ## Find
 
-![Find, in a made-up house, with "kitchen" typed: the room first, then its radiator, lights and sensors](screenshots/find.png)
+![Find, in my own house, with "kitchen" typed: the room first, then its plugs, lights and radiator](screenshots/find.png)
 
 **Find** takes you to a thing by its name (3.115.0). It stands at the top of the list on a Mac and at the top
 of the rail on a tablet. On a phone it is the first row under **More**, and it is on Every page as well. With a
@@ -114,7 +114,7 @@ opens or closes a door, and then it waits half a minute.
 
 ## The two looks
 
-![Home in the evening on a device set to dark, in a made-up house](screenshots/index-dark.png)
+![Home on a device set to dark, in my own house](screenshots/index-dark.png)
 
 The plain look is new in 3.109.0: cards with one thin line round them, on a plain background, and one
 blue. **Glass** has the same layout, with see-through cards over a soft coloured background. Choose

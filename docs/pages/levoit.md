@@ -6,7 +6,7 @@ nav_order: 26
 
 # Air — `levoit.html`
 
-![Air, in a made-up house: the air is excellent, with the purifier's fan, its filter, and the fine dust over the last day](../screenshots/levoit.png)
+![Air, in my own house: the air is excellent, with the purifier's fan, its filter, and the fine dust over the last day](../screenshots/levoit.png)
 
 How the air is, and the Levoit air purifiers that clean it, added to Indigo with the [Levoit Purifier plugin](https://github.com/Highsteads/Levoit). The page finds every purifier by the states that plugin writes, so it shows every purifier on any install. It is under **Rooms** in the list of sections, and only where that plugin is installed.
 

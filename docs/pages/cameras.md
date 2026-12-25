@@ -6,7 +6,7 @@ nav_order: 11
 
 # Cameras — `cameras.html`
 
-![Cameras, in a made-up house: the drive camera, large, and four more beside it. They are drawings, where a real house has live video](../screenshots/cameras.png)
+![Cameras, in my own house after dark: the garage camera, large, and seven more beside it, six of the eight as live video](../screenshots/cameras.png)
 
 The page opens with one sentence, such as "All 8 cameras are answering." or "The Gate camera is not answering.",
 and the line under it says how the pictures come: "6 live, and 2 as pictures every 2 seconds". Where nothing is

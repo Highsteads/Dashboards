@@ -6,7 +6,7 @@ nav_order: 12
 
 # What's on — `active.html`
 
-![What's on, in a made-up house: the study desk lamp with its dimmer, what draws power now, the three things that must stay on, and three plugs that are on and drawing nothing](../screenshots/active.png)
+![What's on, in my own house: six lights on indoors and four outside, what draws power now, what must stay on, and three things that are on and drawing nothing](../screenshots/active.png)
 
 Which lights are on, what is drawing power, and everything else in the house that can be switched. When you
 want to turn something off and cannot remember which room it counts as, this is the page. The layout described

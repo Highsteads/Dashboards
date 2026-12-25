@@ -6,7 +6,7 @@ nav_order: 30
 
 # Battery plan — `plan.html`
 
-![Battery plan, in a made-up house: the battery's level until this time tomorrow, what it does next step by step, and what tonight's charge will cost](../screenshots/plan.png)
+![Battery plan, in my own house: the battery's level until this time tomorrow, what it does next step by step, and what tonight's charge will cost](../screenshots/plan.png)
 
 What the battery is planned to do over the next day, step by step, and why. Needs SigenEnergyManager 5.152.0 or later with its Flux strategy switched on. It is under **Energy** in the list of sections, and Energy, Night check, Paid on top, Power flow and Coming up on Home link to it.
 

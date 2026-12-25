@@ -286,6 +286,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_pulse_relay.py` | A door that is a plain relay, from the page's side (3.110.0): |
 | `test_pv_string_sanity.py` | The solarStringHours reader must reject the impossible |
 | `test_radiator_card.mjs` | A radiator's card (dashboards-controls.js 3.0). It used to show |
+| `test_real_house_proxy.py` | The tool that takes the guide's pictures of the live house may |
 | `test_record_text.mjs` | A page's full record names a password, a key or a pairing code |
 | `test_record_tour.py` | tools/record_tour.py: the tour script names real pages, the |
 | `test_recordings.py` | Recordings playback (3.93.0): the Synology client, the |

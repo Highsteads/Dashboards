@@ -18,8 +18,8 @@
 #              1.3 (--rename OLD=NEW for people's names; MACs rewritten; header
 #              lookup made case-insensitive — API replies were never being scrubbed)
 #
-# THE GUIDE'S PICTURES are no longer taken with this: they are of a made-up house,
-# from tools/guide_house. The film still uses this file as its proxy.
+# THE GUIDE'S PICTURES are no longer taken with this, but by tools/real_house,
+# which uses its Sanitiser. The film still uses this file as its proxy.
 #
 # WHY THIS EXISTS
 # The Settings page shows the camera hosts, the router admin link and any

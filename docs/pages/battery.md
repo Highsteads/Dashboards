@@ -6,7 +6,7 @@ nav_order: 36
 
 # Battery health — `battery.html`
 
-![Battery health, in a made-up house: the battery's level over the last 24 hours, then the battery, the mains and the inverter, a word beside each figure](../screenshots/battery.png)
+![Battery health, in my own house: the battery's level over the last 24 hours, then the battery, the mains, the inverter and the last power cuts](../screenshots/battery.png)
 
 How the battery, the inverter and the mains are, each figure with a word that says whether it is good. Needs SigenEnergyManager. It is under **Energy** in the list of sections, and **Inside the battery** on Energy opens it. Until 3.112.0 most of this was on the Energy page.
 

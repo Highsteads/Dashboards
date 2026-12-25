@@ -6,7 +6,7 @@ nav_order: 33
 
 # Night check — `nightcheck.html`
 
-![Night check, in a made-up house in the evening: nine doors, windows and locks, all shut, the five lights that are on indoors and the one outside, and who is at home](../screenshots/nightcheck.png)
+![Night check, in my own house: sixteen doors, windows and locks, all shut, the six lights that are on indoors, and who is at home](../screenshots/nightcheck.png)
 
 Is the house shut, and if not, what needs doing? It is a page for a look before bed, or when you are away.
 It is under **Home** in the list of sections, and the sentence at the top of Home opens it too. The layout

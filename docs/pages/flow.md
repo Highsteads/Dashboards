@@ -6,7 +6,7 @@ nav_order: 27
 
 # Power flow — `flow.html`
 
-![Power flow, in a made-up house: the card's own picture of a house, with the power of the panels, the battery, the grid, the charger and the house on it, and the day's totals and chart](../screenshots/flow.png)
+![Power flow, in my own house: the card's own picture of a house, with the real power of the panels, the battery, the grid, the charger and the house on it, and the day's totals and chart](../screenshots/flow.png)
 
 The house, live, drawn the way the Sigenergy app draws it: a picture of a house with solar panels, a SigenStor battery, a gateway and a car charger, with power moving between them. Open it from the foot of [Energy](energy.md), or from Every page. It is in the list of sections only while you are on it, and only where SigenEnergyManager is installed, because its figures come from that plugin.
 

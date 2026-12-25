@@ -6,7 +6,7 @@ nav_order: 15
 
 # History — `timeline.html`
 
-![History, a day in a made-up house: presence, lights, doors and heating as rows of bars from midnight, with the battery and the sun under them](../screenshots/timeline.png)
+![History, a day in my own house: presence, lights, doors and heating as rows of bars from midnight, with the battery and the sun under them](../screenshots/timeline.png)
 
 Everything the house has recorded. **History** in the list of sections has five pages, in a row at the top:
 **Day** shows one day from end to end, **Nights** the presence sensors night by night, **Chart** draws any
@@ -77,7 +77,7 @@ at" that time instead of "now".
 
 ## Nights
 
-![Nights, in a made-up house: when somebody was in the living room and in bedroom 1, over the last six nights](../screenshots/nights.png)
+![Nights, in my own house: when somebody was in the living room and in bedroom 1, over the last seven nights](../screenshots/nights.png)
 
 Rooms with more than one presence sensor, drawn as timelines so you can see not only whether the
 room was occupied but whether the sensors agreed about it. It exists because a radar sensor that
@@ -136,7 +136,7 @@ Asked for again every two minutes while the page is open.
 
 ## Chart
 
-![Chart, in a made-up house: the kitchen's temperature over the last 24 hours](../screenshots/chart.png)
+![Chart, in my own house: the kitchen's temperature over the last 24 hours](../screenshots/chart.png)
 
 Pick a device, one of its readings and a length of time (6 hours, 24 hours, 7 days or 30 days), and get a
 chart: the average as a line, with a lighter band for the lowest and highest, so a spike stays a spike. The key names the band where it is to be seen beside the line. **The sentence** is the
@@ -195,7 +195,7 @@ that many hours ago, bounded by row id at both ends. Timestamps are stored in UT
 
 ## Diary
 
-![Diary, in a made-up house: when the front door was locked and unlocked, the garage door, the doorbell and the washing](../screenshots/diary.png)
+![Diary, in my own house: when the front door was locked and unlocked, and the garage door opened and closed](../screenshots/diary.png)
 
 The notable lines from the Indigo event log, newest first: each use of a lock and its door codes, the
 garage door, leaks and alarms. Plugins that started are counted, in a fold at the end, "Two plugins were started, nine times in all": a new version is the same plugin. Today is asked for again every

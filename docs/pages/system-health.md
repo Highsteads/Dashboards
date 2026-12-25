@@ -6,7 +6,7 @@ nav_order: 19
 
 # System health — `system-health.html`
 
-![Health, in a made-up house: everything is running, with the Mac's space and memory, what is coming up, and the schedules and triggers](../screenshots/system-health.png)
+![Health, in my own house: one battery is running low, with the Mac's space and memory, what is coming up, and the schedules and triggers](../screenshots/system-health.png)
 
 Is the server well, is it running out of anything, and is any device in trouble. In the list of sections it is
 **Health**, under **System**. Everything on it is worked out on the server, so it works away from home too. A

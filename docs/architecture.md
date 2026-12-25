@@ -213,7 +213,7 @@ Dashboards/
 ├── docs/                          this site (GitHub Pages), with its pictures in screenshots/
 ├── scripts/                       the companion scripts and their tests
 ├── tests/                         the contract-test suite
-├── tools/                         preflight, the film, and guide_house/, which takes the guide's pictures
+├── tools/                         preflight, the film, and real_house/, which takes the guide's pictures
 └── README.md                      the front page
 ```
 

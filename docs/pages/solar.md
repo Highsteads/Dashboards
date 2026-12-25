@@ -6,7 +6,7 @@ nav_order: 37
 
 # Solar — `solar.html`
 
-![Solar, in a made-up house: the day's sun hour by hour against the forecast, today so far, and the two sets of panels](../screenshots/solar.png)
+![Solar, in my own house in December: the day's sun hour by hour against the forecast, today so far, and the four sets of panels](../screenshots/solar.png)
 
 What the sun has made today against what was forecast, what tomorrow should bring, and how each set of panels is doing. Needs SigenEnergyManager. It is under **Energy** in the list of sections, and the solar card on Energy opens it.
 

@@ -314,11 +314,14 @@ def test_every_public_screenshot_is_used_somewhere():
     assert used <= shots, f"pictures that are not there: {sorted(used - shots)}"
 
 
-def test_every_picture_says_that_the_house_is_made_up():
-    # 25-12-2026: they are taken of tools/guide_house, and a reader who cannot see them is told so too.
+def test_every_picture_says_whose_house_it_is():
+    # 25-12-2026, at CliveS's word: they are of the real house (tools/real_house), and only the
+    # map of a trip is made up. A reader who cannot see them is told so too.
     pictures = _pictures()
     assert len(pictures) >= 43
-    assert [p[:2] for p in pictures if "made-up" not in p[2] or len(p[2]) < 40] == []
+    assert [p[:2] for p in pictures if len(p[2]) < 40] == []
+    assert {p[1] for p in pictures if "made-up" in p[2]} == {"trips.png"}
+    assert [p[:2] for p in pictures if p[1] != "trips.png" and "my own house" not in p[2]] == []
 
 
 # Cost and Savings went in 3.113.0; Setup and Guest are one card, seen for a second as a device is paired.

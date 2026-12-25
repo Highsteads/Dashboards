@@ -1,6 +1,9 @@
 # The made-up house of the guide's pictures
 
-Every picture in `docs/screenshots` is of a house that does not exist. The pages are the ones in the bundle, as
+**The guide's pictures are now of the real house, from `tools/real_house`.** Only `trips.png` is still taken here,
+because a real map says where the house is and when nobody was in it.
+
+The house here does not exist. The pages are the ones in the bundle, as
 they stand, and this tool gives them a house to show: ten rooms, 67 devices, five drawn cameras, a battery, two
 roofs of panels and a car, at half past two on a bright Wednesday in April, and again at half past eight that
 evening. No reading, name, plan, bill or map in it comes from a real home.

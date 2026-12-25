@@ -6,7 +6,7 @@ nav_order: 20
 
 # Wi-Fi — `wifi.html`
 
-![Wi-Fi, in a made-up house: the speed of the internet, three access points, what the devices use, and how many neighbours are on each channel](../screenshots/wifi.png)
+![Wi-Fi, in my own house: the speed of the internet, seven access points, what the devices use, and how many neighbours are on each channel](../screenshots/wifi.png)
 
 Is the internet working, is every access point working, and which device has the worst connection. It is under
 **System** in the list of sections. **Needs the UniFiHealth plugin** (v0.2.0 or later). Nothing here talks to the

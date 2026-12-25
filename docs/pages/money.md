@@ -6,7 +6,7 @@ nav_order: 41
 
 # Money — `money.html`
 
-![Money, in a made-up house: what today has cost beside the standard tariff, how the last 30 days add up, and how much of the cost of the panels and battery has come back](../screenshots/money.png)
+![Money, in my own house: what today has cost beside the standard tariff, how the last 30 days add up, and how much of the cost of the panels and battery has come back](../screenshots/money.png)
 
 What electricity has cost, and how much better off the house is with its panels, its battery and its tariff. It took the place of **Cost** and **Savings** in 3.113.0, which had the same figures worked out two ways. An old bookmark, favourite or Home Screen icon of either still opens it, and one of Savings opens it at what has been saved since the first day.
 

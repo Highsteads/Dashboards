@@ -6,7 +6,7 @@ nav_order: 13
 
 # Scenes — `scenes.html`
 
-![Scenes, in a made-up house: every action group as a button, in its own folder](../screenshots/scenes.png)
+![Scenes, in my own house: every action group as a button, in its own room](../screenshots/scenes.png)
 
 Every Indigo action group as a button, in its own folder. The page is under **Rooms** in the list of sections, and
 a guest does not see it.

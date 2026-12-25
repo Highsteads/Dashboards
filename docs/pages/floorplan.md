@@ -6,7 +6,7 @@ nav_order: 31
 
 # Floor plan — `floorplan.html`
 
-![Floor plan, in a made-up house: a simple drawing with each room's temperature on it, and the same rooms as tiles beside it](../screenshots/floorplan.png)
+![Floor plan, of my own house: the plan with each room's temperature on it and the rooms with a light on in amber, and the same rooms as tiles beside it](../screenshots/floorplan.png)
 
 The house from above. The page opens with the sentence that [Every room](menu.md#every-room) has, then your own
 drawing with each room's figure and what goes on in it, and the same rooms as tiles beside it, or under it on a

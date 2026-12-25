@@ -6,7 +6,7 @@ nav_order: 34
 
 # Automation — `automation.html`
 
-![Automation, in a made-up house: eight schedules by folder, with when each runs next and buttons to run it or switch it off. One of them is switched off](../screenshots/automation.png)
+![Automation, in my own house: the schedules by folder, with when each runs next and buttons to run it or switch it off](../screenshots/automation.png)
 
 Every Indigo variable, schedule and trigger in plain lists, so you can see what the house is set to
 do without the Indigo client (3.102.0), and run or switch a schedule or trigger (3.103.0). It is

@@ -6,7 +6,7 @@ nav_order: 40
 
 # Paid on top — `sessions.html`
 
-![Paid on top, in a made-up house: a free hour booked for Sunday, what there is to collect, and what was paid](../screenshots/sessions.png)
+![Paid on top, in my own house: what there is to collect, and what was paid for free hours, Saving Sessions and grid events](../screenshots/sessions.png)
 
 What the house is paid over and above selling at the ordinary price: Axle's grid events, and Octopus's Saving Sessions and free hours. What is coming, what there is to collect, and every payment there has been. It is under **Money** in the list of sections, and until 3.113.0 it was called Octopus sessions and had only Octopus's part. An old bookmark still opens it.
 

@@ -6,7 +6,7 @@ nav_order: 42
 
 # The whole bill — `bill.html`
 
-![The whole bill, in a made-up house: today, yesterday and the day before, the month so far, the last two weeks, and Octopus's last bill beside this page's figure for it](../screenshots/bill.png)
+![The whole bill, in my own house: today, yesterday and the day before, the month so far, the last two weeks, and Octopus's last bill beside this page's figure for it](../screenshots/bill.png)
 
 What Octopus charges the house, electricity and gas together with both standing charges, less what was sold and what came back for free hours. It has what the Cost page had until 3.113.0, and beside it the bills that Octopus has really sent.
 

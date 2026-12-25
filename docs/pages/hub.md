@@ -6,16 +6,16 @@ nav_order: 1
 
 # Home — `index.html`
 
-![Home, in a made-up house: everything is shut and locked, with the battery, the day's money, six favourites, the garage camera, every room and what is coming up](../screenshots/index.png)
+![Home, in my own house on Christmas Day: everything is shut and locked, with the battery, the day's money, the favourites, the garage camera live, every room and what is coming up](../screenshots/index.png)
 
 The page every other page hangs off, and the one to keep open on a phone, laptop or tablet. The first
 screen says whether the house is shut and locked, how warm it is and whether anything needs a look,
 and shows one camera and your favourites. Further down is what is coming up and how each room is.
 Press a card to open the page that has the detail. Before 3.109.0 this page was called the Hub.
 
-The same page on a phone in the afternoon, and on one with the Glass look in the evening:
+The same page on a phone, and on one with the Glass look and set to dark:
 
-<img src="../screenshots/index-phone.png" width="36%" alt="Home on a phone, in a made-up house: the sentence, the garage camera, six favourites, the battery and the day's money"> <img src="../screenshots/index-glass.png" width="36%" alt="Home on a phone with the Glass look, in the same made-up house in the evening: see-through cards on a dark, softly coloured background">
+<img src="../screenshots/index-phone.png" width="36%" alt="Home on a phone, in my own house: the sentence, the garage camera live and the favourites"> <img src="../screenshots/index-glass.png" width="36%" alt="Home on a phone with the Glass look, in my own house at the same time: see-through cards on a dark, softly coloured background">
 
 ## Down the page
 

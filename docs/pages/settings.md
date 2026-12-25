@@ -6,7 +6,7 @@ nav_order: 23
 
 # Settings — `settings.html`
 
-![Settings, in a made-up house: the parts of the page at the left, and Home's six favourites open beside them](../screenshots/settings.png)
+![Settings, in my own house: the parts of the page at the left, and Home's favourites open beside them](../screenshots/settings.png)
 
 Everything the plugin's pages read from configuration, editable in the browser. It is under **System** in the
 list of sections. Save writes to `dashboards_config.json` in the plugin's Preferences folder, which from
