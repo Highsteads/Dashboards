@@ -117,7 +117,7 @@
     let _all = false, _again = null;
 
     // A guest's device has no key: this page is not offered to it.
-    if (!(window.INDIGO_CONFIG || {}).apiKey) location.href = "index.html";
+    if (!(window.INDIGO_CONFIG || {}).apiKey) DashPair.need();
     else BatteryPage.open("Battery health", (src, now) => { _again = () => draw(src, Date.now()); draw(src, now); });
     document.addEventListener("click", e => {
         if (!e.target.closest("#all") || !_again) return;

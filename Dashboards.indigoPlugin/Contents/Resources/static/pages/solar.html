@@ -264,7 +264,7 @@
     }
 
     // A guest's device has no key: this page is not offered to it.
-    if (!CFG.apiKey) location.href = "index.html";
+    if (!CFG.apiKey) DashPair.need();
     else if (!(window.DashFeatures && DashFeatures.sigenAbsent("Solar"))) start();     // else it is on its way to Home
     </script>
     <script src="a11y.js"></script>

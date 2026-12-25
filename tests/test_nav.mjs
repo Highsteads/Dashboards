@@ -176,11 +176,13 @@ check("a favourite pinned to a page not offered keeps its name", Nav.page("plan.
 console.log("\na guest's device");
 {
     // A page that needs the key itself sends a guest back to Home without a word.
-    const back = listed.map(p => p.href).filter(h => /\.apiKey\)\s*\{?\s*location\.href/.test(read(h.replace(/[?#].*$/, ""))));
+    const back = listed.map(p => p.href).filter(h => /\.apiKey\)\s*\{?\s*(?:DashPair\.need\(\)|location\.href)/.test(read(h.replace(/[?#].*$/, ""))));
     const left = hrefs({ ...ALL, guestToken: "g" });
     check("is offered no page that sends it back", back.length >= 10 && !back.some(h => left.includes(h)), back.filter(h => left.includes(h)).join());
-    check("nor one that would say only that it has no key", !["flow.html", "plugs.html", "money.html", "bill.html"].some(h => left.includes(h)));
-    check("and every page that it may read", ["index.html", "menu.html?g=rooms", "ecowitt.html", "levoit.html", "energy.html", "heating.html", "cameras.html", "active.html", "alerts.html", "wifi.html", "menu.html#screen"].every(h => left.includes(h)), left.join());
+    check("nor one that would say only that it has no key", !["flow.html", "plugs.html", "money.html", "bill.html", "alerts.html"].some(h => left.includes(h)));
+    // 3.115.0: they name every phone in the house, and the address the world sees it by.
+    check("nor the Wi-Fi pages, and one that is typed in says why (test_health_view.mjs opens each)", !["wifi.html", "system-health.html"].some(h => left.includes(h)) && ["wifi.html", "wifi-ap.html", "system-health.html"].every(f => /if \(!_cfg\.apiKey && _cfg\.guestToken\) \{[\s\S]{0,300}\} else if \(!_cfg\.apiKey\) DashPair\.need\(\);/.test(read(f))));
+    check("and every page that it may read", ["index.html", "menu.html?g=rooms", "ecowitt.html", "levoit.html", "energy.html", "heating.html", "cameras.html", "active.html", "menu.html#screen"].every(h => left.includes(h)), left.join());
     const drawn = store => frame({ url: "/public/dashboards/index.html", config: ALL, store }).all(".dn-sec").map(a => a.textContent);
     check("the frame knows it from what the browser keeps, before the settings are read", !drawn({ dash_guest: "g" }).includes("Money") && drawn({}).includes("Money"));
     check("a browser with a key of its own is no guest", drawn({ dash_guest: "g", indigo_config: '{"apiKey":"k"}' }).includes("Money"));
@@ -357,7 +359,9 @@ console.log("\nthe row on a phone, and paper");
 {
     const css = read("dashboards-chrome.css"), paper = (css.split("@media print {")[1] || "").split("\n}")[0];
     // Energy's seven pages stand in two lines on a phone of 375 and more, whichever is chosen: by the letters' width, as Chrome and Safari draw them.
-    check("on a phone the places stand closer", /@media \(max-width: 699px\) \{ \.dn-row \{ gap: 6px; \} \.dn-row \.dn-page \{ padding: 0 12px; \} \}/.test(css));
+    check("on a phone the places stand closer", /@media \(max-width: 699px\) \{\s*\.dn-row \{ gap: 8px 6px; \}\s*\.dn-row \.dn-page \{ position: relative; min-height: 36px; padding: 0 12px; \}/.test(css));
+    // 36 and its edge's own pixel, and 5 beyond that each way from inside the edge: 44. Two lines 8 apart do not lie over one another.
+    check("and are lower there, with 44 to touch and no two over one another", /\.dn-row \.dn-page::after \{ content: ''; position: absolute; inset: -5px 0; \}/.test(css));
     check("on paper there is no frame, and no words that are for a keyboard", /\.dash-nav, \.dn-row, \.dn-panel, \.dn-stale, \.a11y-skip \{ display: none !important; \}/.test(paper), paper);
     check("nor the room that the frame has", /body:has\(> \.dash-nav\) \{ min-height: 0; padding: 0;/.test(paper) && /:last-of-type \{ max-width: none; margin: 0; padding: 0; \}/.test(paper) && css.lastIndexOf("@media print") > css.indexOf("body:has(> .dash-nav) {"));
     check("and no card is cut in two, nor a heading left behind", /\.d-card, \.d-tile, \.d-rad \{ break-inside: avoid; \}/.test(paper) && /h1, h2 \{ break-after: avoid; \}/.test(paper));
@@ -365,6 +369,7 @@ console.log("\nthe row on a phone, and paper");
     check("but a card with a long list goes on over the edge, between two rows", /\.d-card:has\(:is\(tbody, \.d-list\) > :nth-child\(9\)\), \.d-card\.d-list:has\(> :nth-child\(9\)\) \{ break-inside: auto; \}/.test(paper) && /\.d-page tr, \.d-page \.d-row \{ break-inside: avoid; \}/.test(paper) && /\.d-page thead:has\(button\) \{ display: table-row-group; \}/.test(paper));
     check("the floor plan leaves room on the sheet for the sentence and its key", /\n    \.fp \{ max-height: 1[4-7]\dmm; \}/.test(paper) && read("floorplan.html").indexOf("dashboards-chrome.css") > read("floorplan.html").indexOf("</style>"));
     check("and the heading a list is in order of is still told from the rest", /\[aria-sort\] > button \{ -webkit-print-color-adjust: exact/.test(paper));
+    check("and a switch still shows whether it is on", /\n    \.d-sw i \{ -webkit-print-color-adjust: exact; print-color-adjust: exact; \}/.test(paper));
     check("the bars whose colours are the reading keep them", /\n\.d-split,\.d-meter\{-webkit-print-color-adjust:exact;print-color-adjust:exact\}/.test(read("dashboards-blocks.css")) && /:is\(\.d-split, \.d-kv\) i \{[^}]*; print-color-adjust: exact;/.test(read("energy.html")));
 }
 

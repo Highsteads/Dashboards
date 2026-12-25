@@ -142,7 +142,7 @@ export function makeDocument(html) {
     body.isRoot = true;
     body.innerHTML = html;
     const listeners = {};
-    return { body, head: new El("head"), hidden: false, readyState: "complete", activeElement: null,
+    return { body, head: new El("head"), documentElement: new El("html"), hidden: false, readyState: "complete", activeElement: null,
              createElement: tag => new El(tag), createElementNS: (_, tag) => new El(tag),
              getElementById: id => body.querySelector("#" + id), querySelector: s => body.querySelector(s), querySelectorAll: s => body.querySelectorAll(s),
              addEventListener(t, f) { (listeners[t] ||= []).push(f); }, removeEventListener() {},

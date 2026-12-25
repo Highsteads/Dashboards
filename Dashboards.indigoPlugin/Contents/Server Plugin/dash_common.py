@@ -490,7 +490,7 @@ def clean_floor_plan(raw, dropped=None):
 # The Night check page (3.99.0): which windows and doors to the outside, which
 # locks and which garage doors answer "is the house shut?". Device ids only.
 # Kept in the settings store as `nightCheck`, set from the page's own chooser
-# or the Settings page's Raw JSON box, and sent by the hidden nightCheck
+# or the Settings page's text box, and sent by the hidden nightCheck
 # action behind the API key. Absent, the page counts every window and door
 # sensor, every lock and every garage door, and says it has not been chosen.
 NIGHT_CHECK_KINDS = ("openings", "locks", "garages")

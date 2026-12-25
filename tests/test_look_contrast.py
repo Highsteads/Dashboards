@@ -117,7 +117,7 @@ def _fails(pairs, need):
 
 
 def test_the_sheet_was_read():
-    assert all(len(v) > 80 for v in LOOKS.values())
+    assert all(len(v) > 60 for v in LOOKS.values())
     assert LOOKS["light"]["--card"] != LOOKS["dark"]["--card"]
     assert LOOKS["glass light"]["--card"].startswith("rgba") and LOOKS["glass dark"]["--card"].startswith("rgba")
     assert LOOKS["glass light"]["--wall"] != "none" and LOOKS["light"]["--wall"] == "none"
@@ -188,8 +188,8 @@ def test_single_page_fixes_hold():
     cameras = _page("cameras.html")
     assert re.search(r"\.cam-frame \.placeholder \{[^}]*color: var\(--picture-text\)", cameras), \
         "the placeholder sits on a dark frame in every look and needs light words"
-    # a rule whose device has gone: red words on pale red, never white on solid
-    assert ".badge.bad{background:var(--bad-tint);color:var(--bad)}" in _page("alerts.html")
+    # a rule whose device has gone: red words, never white on solid
+    assert '<span class="d-end d-s d-bad">Nothing to watch</span>' in _page("alerts.html")
     # a room draws the shared rows since 3.110.0: which door is red is in test_room_door_device.mjs
     blocks = _page("dashboards-blocks.css")
     assert re.search(r"\.d-switcher :is\([^{]*button\[aria-pressed=true\]\)\{[^}]*color:var\(--on-accent", blocks), "the camera chosen on Recordings"

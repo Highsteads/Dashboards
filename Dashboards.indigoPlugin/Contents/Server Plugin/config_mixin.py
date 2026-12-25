@@ -612,8 +612,8 @@ class ConfigMixin:
             return self._evo_reply(
                 {"ok": False, "stale": True,
                  "error": "the settings have changed since this page was opened, so nothing "
-                          "was saved. Press Reload to see them as they are now, then make "
-                          "your change again"}, status=409)
+                          "was saved. Open Settings again to see them as they are now, then "
+                          "make your change again"}, status=409)
         return self._apply_config(cfg)
 
     def _config_rev(self):
@@ -626,7 +626,7 @@ class ConfigMixin:
     @staticmethod
     def _thermostats_for_settings(devices):
         """[{id, name}] for the devices the Heating page draws as zones: the
-        ones with a heat setpoint. For the Settings card's floor-probe ticks."""
+        ones with a heat setpoint. For Settings' floor-probe ticks."""
         out = []
         for d in devices:
             try:
@@ -636,6 +636,21 @@ class ConfigMixin:
             except Exception:
                 continue
         return sorted(out, key=lambda x: x["name"].lower())
+
+    @staticmethod
+    def _noting(entries, kept, kind, dropped):
+        """Each of `entries`, and after it a line in `dropped` if the loop left
+        it out of `kept`: "link: <its title>". What the pages cannot use is
+        left out of a save without failing it, and the reply says which, or the
+        person who typed it believes it was saved (3.115.0)."""
+        for entry in entries:
+            had = len(kept)
+            yield entry
+            if len(kept) == had:
+                about = entry if isinstance(entry, dict) else {}
+                name = next((str(about[k]).strip() for k in ("label", "title", "room", "page")
+                             if str(about.get(k) or "").strip()), "one without a name")
+                dropped.append(f"{kind}: {name[:40]}")
 
     def _apply_config(self, cfg):
         """_apply_config_checked, with any fault it did not foresee answered as
@@ -806,7 +821,7 @@ class ConfigMixin:
             if not isinstance(nrt, list):
                 return self._evo_reply({"ok": False, "error": "notRoomTemp must be a list of device ids"}, status=400)
             clean["notRoomTemp"] = sorted(set(_safe_int_list(nrt)))
-        # 3.81.0: the floor plan, set through the Raw JSON box. An empty one
+        # 3.81.0: the floor plan, set through the text of all the settings. An empty one
         # removes it; a bad one is refused with the part named.
         if "floorPlan" in cfg:
             fp, fp_err = clean_floor_plan(cfg.get("floorPlan"))
@@ -894,7 +909,8 @@ class ConfigMixin:
                     continue           # a row without a device id is dropped, like a bad favourite
             clean["vehicles"] = out_v
         # Favourites (v2.10.0): list of {type:"device"|"scene", id:int, label?}.
-        # Anything malformed is silently dropped rather than failing the save.
+        # Anything malformed is dropped rather than failing the save, and the
+        # reply names it.
         # v2.76.0 adds {type:"door", id:<door device>, openAction:int,
         # closeAction:int, label?, state?} — the hub's state-driven door tile.
         def _opt_int(v):
@@ -906,8 +922,9 @@ class ConfigMixin:
 
         favs_in = cfg.get("favourites")
         favs_clean = []
+        dropped = []                     # what is left out, for the reply
         if isinstance(favs_in, list):
-            for f in favs_in:
+            for f in self._noting(favs_in, favs_clean, "favourite", dropped):
                 if not isinstance(f, dict):
                     continue
                 ftype = f.get("type")
@@ -1041,7 +1058,7 @@ class ConfigMixin:
         links_kept = {str(l.get("url") or "") for l in (self.cfg_store or {}).get("customLinks") or ()
                       if isinstance(l, dict)}
         if isinstance(links_in, list):
-            for l in links_in:
+            for l in self._noting(links_in, links_clean, "link", dropped):
                 if not isinstance(l, dict):
                     continue
                 title = str(l.get("title") or "").strip()
@@ -1131,6 +1148,8 @@ class ConfigMixin:
                 f"open Plugins > Dashboards > Configure and press Save, then restart the plugin.")
         reply = {"ok": True, "cameraRestartNeeded": camera_restart,
                  "cameraLoginWithheld": withheld, "refreshed": not refresh_failed}
+        if dropped:
+            reply["dropped"] = dropped[:20]
         if refresh_failed:
             reply["refreshError"] = "; ".join(refresh_failed)[:300]
         return self._evo_reply(reply)

@@ -12,117 +12,46 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { settings, FULL } from "./lib/settings-house.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
 const read = f => fs.readFileSync(path.join(PAGES, f), "utf8");
 
-function extractFn(s, name) {
-    const start = s.search(new RegExp("function\\s+" + name + "\\s*\\("));
-    if (start < 0) return `function ${name}() { throw new Error("${name} is not on the page"); }`;
-    let depth = 0;
-    for (let j = s.indexOf("{", s.indexOf(")", start)); j < s.length; j++) {
-        if (s[j] === "{") depth++;
-        else if (s[j] === "}") { depth--; if (!depth) return s.slice(start, j + 1); }
-    }
-    throw new Error("unbalanced: " + name);
-}
-const esc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
-
-// Just enough of a page for the Settings card: el() builds real nodes from the
-// card's own markup, so rows are drawn, pressed and read as the browser would.
-function node(tag, attrs) {
-    const n = { tag, attrs, kids: [], parent: null, on: {} };
-    const walk = x => x.kids.flatMap(k => [k, ...walk(k)]);
-    const hit = sel => x => sel[0] === "#" ? x.attrs.id === sel.slice(1) : (x.attrs.class || "").split(" ").includes(sel.slice(1));
-    n.querySelector = sel => walk(n).find(hit(sel)) || null;
-    n.querySelectorAll = sel => walk(n).filter(hit(sel));
-    n.appendChild = k => { k.parent = n; n.kids.push(k); return k; };
-    n.remove = () => { n.parent.kids.splice(n.parent.kids.indexOf(n), 1); };
-    n.addEventListener = (ev, fn) => { n.on[ev] = fn; };
-    let chosen = null;
-    Object.defineProperty(n, "value", {
-        set: v => { chosen = String(v); },
-        get: () => {
-            if (chosen !== null) return chosen;
-            const options = n.kids.filter(k => k.tag === "option");
-            const o = options.find(k => "selected" in k.attrs) || options[0];
-            return o ? o.attrs.value : "";
-        },
-    });
-    return n;
-}
-function el(html) {
-    const root = node("root", {});
-    let at = root;
-    for (const [, close, tag, rest] of html.matchAll(/<(\/?)([a-z0-9]+)([^<>]*)>/gi)) {
-        if (close) { at = at.parent; continue; }
-        const attrs = {};
-        for (const [, k, v] of rest.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) attrs[k] = v === undefined ? "" : v;
-        const n = at.appendChild(node(tag, attrs));
-        if (tag !== "input" && tag !== "br") at = n;
-    }
-    return root.kids[0];
-}
-
 console.log("Settings keeps the pairs through a save");
 {
-    const src = read("settings.html");
-    const meters = [{ id: 1, name: "Power Station Plug" }, { id: 2, name: "Disk Station Plug" }, { id: 3, name: "Router Plug" }];
-    const ctx = vm.createContext({ console, esc, el, cfg: {}, window: { _meterDevices: meters }, DEVNAMES: { 9: "Old Plug" } });
-    for (const fn of ["fedByName", "fedByOptions", "fedByRow", "renderFedBy", "collectFedBy"]) vm.runInContext(extractFn(src, fn), ctx);
-    const plain = v => JSON.parse(JSON.stringify(v ?? null));
-    const draw = stored => { ctx.cfg = { meterFedBy: stored }; return vm.runInContext("renderFedBy()", ctx); };
-    const collect = root => { ctx.root = root; return plain(vm.runInContext("collectFedBy(root)", ctx)); };
-    const rows = card => card.querySelectorAll(".fedby-row");
-    const press = n => n.on.click();
-    const set = (row, child, parent) => { row.querySelector(".fedby-child").value = child; row.querySelector(".fedby-parent").value = parent; };
+    const base = Object.assign({}, FULL, { meterFedBy: { 105: 104, 110: 105, 109: 104 } });
+    const page = set => settings(Object.assign({}, base, set === undefined ? {} : { meterFedBy: set }));
+    const rows = p => p.all("#fedby-list .fedby-row"), set = async (p, r, child, parent) => { await p.type(r.querySelector(".fedby-child"), child); await p.type(r.querySelector(".fedby-parent"), parent); };
+    const p = await page();
+    checkEq("the stored pairs are drawn", rows(p).map(r => [r.querySelector(".fedby-child").value, r.querySelector(".fedby-parent").value]), [["105", "104"], ["109", "104"], ["110", "105"]]);
+    check("a stored device that is no meter now is still offered, and chosen", rows(p)[1].querySelector(".fedby-child").selectedOptions[0].textContent === "Freezer, not a meter now");
+    await p.press("#fedby-add");
+    check("Add puts a blank row there", rows(p).length === 4);
+    checkEq("which is no change by itself", p.win.SettingsForm.changed(), []);
+    await set(p, rows(p)[3], "104", "110");
+    await p.save();
+    check("a circle is named in plain words", p.saves().length === 0 && /(Boiler plug|Kettle|Television) is fed round in a circle/.test(p.bar()), p.bar());
+    check("with no key's name or number", !/meterFedBy|\b\d+\b/.test(p.bar()), p.bar());
+    await p.press(rows(p)[3].querySelector(".s-gone"));
+    checkEq("Remove takes the row off", [rows(p).length, p.win.SettingsForm.changed()], [3, []]);
+    await p.press(rows(p)[0].querySelector(".s-gone"));
+    await p.save();
+    checkEq("and its pair", p.last().meterFedBy, { 109: 104, 110: 105 });
 
-    checkEq("no card, so the stored pairs ride through", collect({ querySelector: () => null }), null);
-    checkEq("nothing stored collects as nothing", collect(draw(undefined)), {});
-    const stored = { 2: 1, 3: 2, 9: 1 };
-    const card = draw(stored);
-    checkEq("the stored marks are drawn and collected back unchanged", collect(card), stored);
-    press(card.querySelector("#fedby-add"));
-    check("Add puts a blank row on the card", rows(card).length === 4);
-    checkEq("and a blank row is left out", collect(card), stored);
-    set(rows(card)[3], "1", "3");
-    let said = "";
-    try { collect(card); } catch (e) { said = e.message; }
-    check("a circle is named in plain words", /(Power Station|Disk Station|Router) Plug is fed round in a circle/.test(said), said);
-    check("with no key name or id", !/meterFedBy|device \d|\b\d+\b/.test(said), said);
-    press(rows(card)[3].querySelector(".fedby-del"));
-    checkEq("Remove takes the row off", collect(card), stored);
-    press(rows(card)[0].querySelector(".fedby-del"));
-    checkEq("and its mark", collect(card), { 3: 2, 9: 1 });
-
-    const bad = (label, child, parent, words) => {
-        const c = draw({});
-        press(c.querySelector("#fedby-add"));
-        set(rows(c)[0], child, parent);
-        let got = "";
-        try { collect(c); } catch (e) { got = e.message; }
-        check(label, got.includes(words), got);
+    const bad = async (label, child, parent, words, stored = {}) => {
+        const q = await page(stored);
+        await q.press("#fedby-add");
+        await set(q, rows(q).at(-1), child, parent);
+        await q.save();
+        check(label, q.bar().includes(words) && !q.saves().length, q.bar());
     };
-    bad("half a row is refused, not dropped", "2", "", "choose both");
-    bad("so is the other half", "", "1", "choose both");
-    bad("a meter fed by itself is named", "2", "2", "Disk Station Plug cannot be fed by itself");
-    const two = draw({ 2: 1 });
-    press(two.querySelector("#fedby-add"));
-    set(rows(two)[1], "2", "3");
-    said = "";
-    try { collect(two); } catch (e) { said = e.message; }
-    check("one meter, two feeders, is refused", said.includes("two others"), said);
-    ctx.c = "9";
-    check("a stored device that has gone is still offered, and chosen",
-          vm.runInContext("fedByOptions(c)", ctx).includes('<option value="9" selected>Old Plug (not a meter now)</option>'));
-
-    check("the card is on the page", /main\.appendChild\(renderFedBy\(\)\)/.test(src));
-    check("and the save sends it", /const fedBy = collectFedBy\(main\);/.test(src) && /\{ meterFedBy: fedBy \}/.test(src));
-    check("with the list from the server", /window\._meterDevices = Array\.isArray\(res\.meterDevices\)/.test(src));
+    await bad("half a row is refused, not dropped", "105", "", "Choose both meters in each row");
+    await bad("so is the other half", "", "104", "Choose both meters in each row");
+    await bad("a meter fed by itself is named", "105", "105", "Kettle cannot be fed by itself");
+    await bad("one meter, two feeders, is refused", "105", "110", "Kettle cannot be fed by two others", { 105: 104 });
 }
 
 done();

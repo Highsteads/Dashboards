@@ -3,123 +3,119 @@
 //              change (3.73.4, review 26-11-2026). Relatives of the door
 //              fault fixed in 3.73.3:
 //                - a pulse door stored without pulseMs / openWhenContactOnState
-//                  had both written from the FORM's defaults (2000 ms, "on
+//                  had both written from the form's defaults (2000 ms, "on
 //                  means open"), which are the opposite of the room page's
 //                  (1500 ms, off means open): any Save inverted the tile;
 //                - a door favourite whose action group or lock had gone from
 //                  Indigo was deleted by any Save;
 //                - a scene favourite whose action group had gone was saved
 //                  with the picker's "(not found ...)" text as its label;
-//                - text typed in the Raw JSON box was thrown away by Save;
-//                - "+ Add room override" for a room that already had a panel
-//                  added a blank one, and Save then wiped that room's lists.
-//              Runs the shipped settings.html functions.
-// Author:      CliveS & Claude Fable 5.2
-// Date:        26-11-2026
-// Version:     1.0
+//                - text typed in the box with all the settings was thrown away;
+//                - adding settings for a room that already had some added a
+//                  blank panel, and Save then wiped that room's lists.
+//              Since 3.115.0 it drives the page itself: what is touched is
+//              typed in the page, and what is checked is what Save sent.
+//              That an untouched part goes back whole is in
+//              test_settings_same_bytes.mjs.
+// Author:      CliveS & Claude Fable 5.2; Claude Opus 5.6 (2.0)
+// Date:        24-12-2026
+// Version:     2.0
 //
 // Run: node tests/test_settings_save_keeps.mjs   (exit 0 = pass)
 
 import fs from "node:fs";
 import path from "node:path";
-import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
 import { openRoom } from "./lib/room_house.mjs";
 import { relay, sensor } from "./lib/controls.mjs";
+import { settings, FULL, GONE, clone } from "./lib/settings-house.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
-const src = fs.readFileSync(path.join(PAGES, "settings.html"), "utf8");
-const doors = fs.readFileSync(path.join(PAGES, "..", "..", "..", "Server Plugin", "doors_mixin.py"), "utf8");
-
-function extractFn(s, name) {
-    const start = s.search(new RegExp("function\\s+" + name + "\\s*\\("));
-    if (start < 0) throw new Error("not found: " + name);
-    let depth = 0;
-    for (let j = s.indexOf("{", start); j < s.length; j++) {
-        if (s[j] === "{") depth++;
-        else if (s[j] === "}") { depth--; if (!depth) return s.slice(start, j + 1); }
-    }
-    throw new Error("unbalanced: " + name);
-}
-const esc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
-const ctx = vm.createContext({ console, esc, window: {},
-    strToIds: s => String(s || "").split(",").map(x => parseInt(x.trim(), 10)).filter(n => !isNaN(n)),
-    GROUPS: [{ id: 1, name: "Open Garage" }, { id: 2, name: "Close Garage" }],
-    DEVICES: [{ id: 50, name: "Front Door Lock" }], FAV_PAGES: [] });
-for (const fn of ["doorFromRow", "doorActionOptions", "doorLockOptions", "favOptionsHtml", "collectFavourites",
-                  "rawUnapplied", "findRoomPanel"]) vm.runInContext(extractFn(src, fn), ctx);
-const run = (expr, vars) => { Object.assign(ctx, vars); return JSON.parse(JSON.stringify(vm.runInContext(expr, ctx))); };
+const doors = fs.readFileSync(path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Server Plugin", "doors_mixin.py"), "utf8");
 
 console.log("a pulse door keeps what it was stored with");
-const doorRow = (stored, f) => ({ dataset: { orig: JSON.stringify(stored) }, querySelector: sel => ({
-    ".d-label": { value: f.label }, ".d-relays": { value: f.relays }, ".d-pulse": { value: f.pulse },
-    ".d-contact": { value: f.contact }, ".d-openon": { checked: f.openOn } }[sel] || null) });
-const BARE = { label: "Side Gate", relayIds: [11], statusContactId: 33 };
-// The plugin has timed the pulse since 3.110.0, and a door's row reads the sensor.
-check("the form shows the plugin's own pulse default",
-      /door\.pulseMs \|\| 1500/.test(src) && /^    PULSE_MS\s*=\s*1500\b/m.test(doors));
-const says = async (stored, on) => (await openRoom({ doors: [{ ...BARE, pulseRelay: 11, ...stored }] }, [relay(11, "Side Gate Opener", false), sensor(33, "Side Gate Sensor", on)])).one("#g-openings .d-state").words;
-check("and ticks 'on means open' only where it was stored so", /door\.openWhenContactOnState === true \? "checked"/.test(src));
+const BARE = { label: "Side Gate", relayIds: [102], statusContactId: 108 };
+/* The page on one door in the Hall, with the row open. Gives back the door that Save sends. */
+async function door(stored, edit) {
+    const p = await settings(Object.assign(clone(FULL), { roomExtras: { Hall: { doors: [stored] } } }));
+    const li = await p.openRow(p.rows("rooms").find(r => r.dataset.room === "Hall"));
+    await edit(p, li);
+    await p.save();
+    return ((p.last() || { roomExtras: { Hall: {} } }).roomExtras.Hall.doors || [])[0];
+}
+const field = (li, c) => li.querySelector("." + c);
+{
+    // The plugin has timed the pulse since 3.110.0, and a door's row reads the sensor.
+    const p = await settings(Object.assign(clone(FULL), { roomExtras: { Hall: { doors: [BARE] } } }));
+    const li = await p.openRow(p.rows("rooms").find(r => r.dataset.room === "Hall"));
+    check("the form shows the plugin's own pulse default, in seconds", field(li, "d-pulse").value === "1.5" && /^    PULSE_MS\s*=\s*1500\b/m.test(doors));
+    checkEq("and ticks 'open when its sensor is on' only where it was stored so", field(li, "d-openon").checked, false);
+}
+const says = async (stored, on) => (await openRoom({ doors: [{ label: "Side Gate", relayIds: [11], statusContactId: 33, pulseRelay: 11, ...stored }] }, [relay(11, "Side Gate Opener", false), sensor(33, "Side Gate Sensor", on)])).one("#g-openings .d-state").words;
 checkEq("as a room's page reads it", [await says({}, true), await says({}, false), await says({ openWhenContactOnState: true }, true), await says({ openWhenContactOnState: true }, false)],
         ["Shut", "Open", "Open", "Shut"]);
-checkEq("an unchanged row saves the door as it was stored",
-        run("doorFromRow(r)", { r: doorRow(BARE, { label: "Side Gate", relays: "11", pulse: "1500", contact: "33", openOn: false }) }), BARE);
-checkEq("a key this page has never heard of survives",
-        run("doorFromRow(r)", { r: doorRow({ ...BARE, zz: [1] }, { label: "Side Gate", relays: "11", pulse: "1500", contact: "33", openOn: false }) }).zz, [1]);
-checkEq("ticking the box is saved",
-        run("doorFromRow(r)", { r: doorRow(BARE, { label: "Side Gate", relays: "11", pulse: "1500", contact: "33", openOn: true }) }).openWhenContactOnState, true);
-checkEq("a changed pulse is saved",
-        run("doorFromRow(r)", { r: doorRow(BARE, { label: "Side Gate", relays: "11", pulse: "900", contact: "33", openOn: false }) }).pulseMs, 900);
-const FULL = { ...BARE, pulseMs: 2000, openWhenContactOnState: true };
-checkEq("a door stored with both keeps both",
-        run("doorFromRow(r)", { r: doorRow(FULL, { label: "Side Gate", relays: "11", pulse: "2000", contact: "33", openOn: true }) }), FULL);
-checkEq("unticking a stored true is saved as false",
-        run("doorFromRow(r)", { r: doorRow(FULL, { label: "Side Gate", relays: "11", pulse: "2000", contact: "33", openOn: false }) }).openWhenContactOnState, false);
-checkEq("clearing the contact removes it",
-        "statusContactId" in run("doorFromRow(r)", { r: doorRow(BARE, { label: "Side Gate", relays: "11", pulse: "1500", contact: "", openOn: false }) }), false);
+checkEq("a door whose label is changed has nothing else written into it", await door(BARE, (p, li) => p.type(field(li, "d-label"), "Side Gate 2")), { ...BARE, label: "Side Gate 2" });
+checkEq("a key this page has never heard of survives", (await door({ ...BARE, zz: [1] }, (p, li) => p.type(field(li, "d-label"), "X"))).zz, [1]);
+checkEq("ticking the box is saved", (await door(BARE, (p, li) => p.type(field(li, "d-openon"), true))).openWhenContactOnState, true);
+checkEq("a changed pulse is saved, in thousandths as it always was", (await door(BARE, (p, li) => p.type(field(li, "d-pulse"), "0.9"))).pulseMs, 900);
+const BOTH = { ...BARE, pulseMs: 2000, openWhenContactOnState: true };
+checkEq("a door stored with both keeps both", await door(BOTH, (p, li) => p.type(field(li, "d-label"), "X")), { ...BOTH, label: "X" });
+checkEq("unticking a stored true is saved as false", (await door(BOTH, (p, li) => p.type(field(li, "d-openon"), false))).openWhenContactOnState, false);
+checkEq("clearing the sensor removes it", "statusContactId" in await door(BARE, (p, li) => p.press(li.querySelector(".d-contact [data-i]"))), false);
 
 console.log("\na door favourite keeps an action group or lock Indigo no longer lists");
-const act = vm.runInContext("doorActionOptions(999)", ctx);
-check("the action picker keeps the id selected", /<option value="999" selected>/.test(act) && /not found/.test(act), act.slice(0, 160));
-check("a known action adds no such option", !/not found/.test(vm.runInContext("doorActionOptions(1)", ctx)));
-check("nor does an unset one", !/not found/.test(vm.runInContext('doorActionOptions(undefined)', ctx)));
-const lock = vm.runInContext("doorLockOptions(888)", ctx);
-check("the lock picker keeps the id selected", /<option value="888" selected>/.test(lock) && /not found/.test(lock));
-check("a known lock adds no such option", !/not found/.test(vm.runInContext("doorLockOptions(50)", ctx)));
+{
+    const p = await settings(GONE), li = await p.openRow(p.rows("favourites")[2]);
+    const at = c => { const s = li.querySelector(".fav-" + c), o = s.selectedOptions[0]; return [s.value, o.textContent]; };
+    checkEq("the scenes keep the number, chosen, and say what is wrong", [at("open"), at("close"), at("lock")], [["904", "Scene 904, not in Indigo now"], ["905", "Scene 905, not in Indigo now"], ["906", "Device 906, not in Indigo now"]]);
+    await p.type(li.querySelector(".fav-label"), "Old door");
+    await p.save();
+    checkEq("and its label can be changed with nothing lost", p.last().favourites[2], { type: "door", id: 903, openAction: 904, closeAction: 905, lockId: 906, label: "Old door" });
+    const ok = await settings(FULL), good = await ok.openRow(ok.rows("favourites")[3]);
+    check("scenes and a lock that are there add no such line", !/not in Indigo now/.test(good.textContent));
+}
 
 console.log("\na scene favourite whose action group has gone is not renamed to the warning");
-const pick = vm.runInContext('favOptionsHtml("scene", 77)', ctx);
-check("the not-found option is marked", /<option value="scene:77" selected data-missing="1">/.test(pick), pick.slice(0, 200));
-const favRow = { dataset: { state: "" }, querySelector: sel => ({
-    ".fav-pick": { value: "scene:77", selectedOptions: [{ text: "(not found: scene #77 — pick another, or it stays as is)", dataset: { missing: "1" } }] },
-    ".fav-label": { value: "" } }[sel] || null) };
-checkEq("it is saved as it was, with no label made up",
-        run("collectFavourites(root)", { root: { querySelectorAll: () => [favRow] } }), [{ type: "scene", id: 77 }]);
-const liveRow = { dataset: { state: "" }, querySelector: sel => ({
-    ".fav-pick": { value: "scene:1", selectedOptions: [{ text: " Open Garage ", dataset: {} }] },
-    ".fav-label": { value: "" } }[sel] || null) };
-checkEq("a scene that exists still takes its own name",
-        run("collectFavourites(root)", { root: { querySelectorAll: () => [liveRow] } }), [{ type: "scene", id: 1, label: "Open Garage" }]);
+{
+    const p = await settings(GONE), li = await p.openRow(p.rows("favourites")[1]);
+    checkEq("it stays chosen, and says so", [li.querySelector(".fav-pick").value, li.querySelector(".fav-pick").selectedOptions[0].dataset.missing], ["scene:902", "1"]);
+    await p.type(li.querySelector(".fav-label"), "Film"); await p.type(li.querySelector(".fav-label"), " ");
+    await p.press(li.querySelector(".s-up"));
+    await p.save();
+    checkEq("moved, it goes back as it was, with no label made up", p.last().favourites[0], { type: "scene", id: 902 });
+    const q = await settings(FULL);
+    await q.press("#favourites .s-add");
+    await q.type(q.rows("favourites").at(-1).querySelector(".fav-pick"), "scene:204");
+    await q.save();
+    checkEq("a scene that exists takes its own name", q.last().favourites.at(-1), { type: "scene", id: 204, label: "Film" });
+}
 
-console.log("\nthe Raw JSON box");
-ctx.window._rawWritten = '{"a":1}';
-checkEq("untouched", vm.runInContext("rawUnapplied({ value: '{\"a\":1}' })", ctx), false);
-checkEq("typed in and not applied", vm.runInContext("rawUnapplied({ value: '{\"a\":2}' })", ctx), true);
-checkEq("no box at all", vm.runInContext("rawUnapplied(null)", ctx), false);
-check("Save refuses while it holds unapplied changes", /if \(rawUnapplied\(document\.getElementById\("raw-json"\)\)\) \{\s*msg\("Not saved/.test(src));
-check("the page records what it wrote into the box, both times",
-      (src.match(/window\._rawWritten = ta\.value;/g) || []).length === 2);
-check("the hint no longer promises the box is what gets saved", !/The full config as it will be saved\./.test(src));
+console.log("\nthe text of all the settings");
+{
+    const p = await settings(FULL), raw = p.el("raw-json");
+    await p.at("#experts");
+    checkEq("untouched, it is what the form holds", [JSON.parse(raw.value).siteName, p.win.SettingsForm.textWaits()], ["The Mill", false]);
+    await p.type("#site-name-in", "Another"); await p.at("#name"); await p.at("#experts");
+    checkEq("and it follows the form", JSON.parse(raw.value).siteName, "Another");
+    raw.value += " "; await raw.fire("input");
+    await p.save();
+    checkEq("Save refuses while it holds changes that are not in the form", [p.saves().length, /^Not saved\. The text under All the settings as text has changes that are not in the form\./.test(p.bar())], [0, true]);
+    await p.press("#raw-from");
+    await p.save();
+    checkEq("Fill from the form drops them, and Save goes", [p.saves().length, p.last().siteName], [1, "Another"]);
+}
 
-console.log("\na room cannot be given two panels");
-const panels = [{ dataset: { room: "Living Room" } }, { dataset: { room: "Hall" } }];
-ctx.list = { querySelectorAll: () => panels };
-checkEq("the same name finds its panel", vm.runInContext('findRoomPanel(list, "Hall")', ctx).dataset.room, "Hall");
-checkEq("so does the name in another case, with spaces", vm.runInContext('findRoomPanel(list, " living room ")', ctx).dataset.room, "Living Room");
-checkEq("a new room finds none", vm.runInContext('findRoomPanel(list, "Garage")', ctx), null);
-check("+ Add room override opens the panel it finds instead of adding one",
-      /const have = findRoomPanel\(list, want\);\s*if \(have\) \{/.test(src));
+console.log("\na room cannot be given two sets of settings");
+{
+    const p = await settings(FULL);
+    const add = async name => { p.win.prompt = () => name; await p.press("#rooms .s-add"); return p.rows("rooms").length; };
+    const before = p.rows("rooms").length;
+    checkEq("its own name, or in another case with spaces, opens the one there is", [await add("Hall"), await add(" HALL ")], [before, before]);
+    check("and it is open", p.rows("rooms").find(r => r.dataset.room === "Hall").querySelector("details").open);
+    checkEq("nothing typed, and nothing is added", [await add("  "), await add(null)], [before, before]);
+    checkEq("a new room is added", await add("Cellar"), before + 1);
+    checkEq("and is no change until something is put in it", p.win.SettingsForm.changed(), []);
+}
 
-done();
+done("a Save changes only what it was asked to");

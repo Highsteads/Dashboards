@@ -8,7 +8,7 @@
 #              real server class, with made-up cameras.
 # Author:      CliveS & Claude Opus 5.6
 # Date:        25-12-2026
-# Version:     1.1 (a device that hangs up before its answer)
+# Version:     1.2 (a file that may not be read is a real fault)
 
 import http.client
 import json
@@ -213,9 +213,10 @@ def test_a_device_that_hangs_up_first_is_no_fault(port, capsys, path, token, wai
     assert get(port, "/guest/still/cam-1?w=full")[0] == 200, "and the next one is answered"
 
 
-def test_a_real_fault_is_still_told(port, capsys):
+@pytest.mark.parametrize("fault", [ValueError("a real fault"), PermissionError(13, "a real fault")])
+def test_a_real_fault_is_still_told(port, capsys, fault):
     def broken(*a):
-        raise ValueError("a real fault")
+        raise fault
     port._guest_still_path = broken
     with pytest.raises((http.client.HTTPException, OSError)):
         get(port, "/guest/still/cam-1?w=full")
@@ -224,4 +225,4 @@ def test_a_real_fault_is_still_told(port, capsys):
         if err:
             break
         time.sleep(0.05)
-    assert "ValueError: a real fault" in err
+    assert type(fault).__name__ in err and "a real fault" in err

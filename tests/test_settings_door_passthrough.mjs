@@ -1,103 +1,68 @@
 // Filename:    test_settings_door_passthrough.mjs
-// Description: Contract test for the Settings page carrying a room door it
-//              cannot edit (3.73.3).
+// Description: The Settings page carries a room's door that it cannot edit
+//              (3.73.3).
 //
-//              THE BUG THIS LOCKS SHUT
-//              A room door that follows a door device is stored as
-//              {label, deviceId, openAction, closeAction}. The Settings form
-//              only knew pulse doors (label, relays, pulse, status contact)
-//              and rebuilt every door from those fields, so ANY Save - one
-//              made to change a favourite, say - rewrote the door as a pulse
-//              door with no relays, and the room page read "Not set up".
-//              It happened twice on the live house before it was traced.
-//
+//              The fault this locks shut: a door that follows a door device is
+//              stored as {label, deviceId, openAction, closeAction}. The form
+//              knew only pulse doors and rebuilt every door from those boxes,
+//              so any Save, one made to change a favourite, say, rewrote it as
+//              a pulse door with no relays, and the room read "Not set up".
 //              A form must carry what it cannot draw.
-// Author:      CliveS & Claude Fable 5.2
-// Date:        25-11-2026
-// Version:     1.0
+//
+//              3.115.0: it drives the page itself. Its label can now be
+//              cleared, as every other label can: until then an emptied box
+//              brought the old label back without a word.
+// Author:      CliveS & Claude Fable 5.2; Claude Opus 5.6 (2.0)
+// Date:        24-12-2026
+// Version:     2.0
 //
 // Run: node tests/test_settings_door_passthrough.mjs   (exit 0 = pass)
 
-import fs from "node:fs";
-import path from "node:path";
-import vm from "node:vm";
-import { fileURLToPath } from "node:url";
-import { checkOk, done } from "./lib/check.mjs";
+import { check, checkEq, done } from "./lib/check.mjs";
+import { settings, FULL, clone, words } from "./lib/settings-house.mjs";
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const PAGE = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
-                       "Resources", "static", "pages", "settings.html");
-const src = fs.readFileSync(PAGE, "utf8");
-
-function extractFn(s, name) {
-    const start = s.search(new RegExp("function\\s+" + name + "\\s*\\("));
-    if (start < 0) throw new Error("not found: " + name);
-    let depth = 0;
-    for (let j = s.indexOf("{", start); j < s.length; j++) {
-        if (s[j] === "{") depth++;
-        else if (s[j] === "}") { depth--; if (!depth) return s.slice(start, j + 1); }
-    }
-    throw new Error("unbalanced: " + name);
+const STATE = { label: "Garage Door", deviceId: 103, openAction: 203, closeAction: 202 };
+async function edit(doors, change) {
+    const p = await settings(Object.assign(clone(FULL), { roomExtras: { Hall: { doors: clone(doors) } } }));
+    const li = await p.openRow(p.rows("rooms").find(r => r.dataset.room === "Hall"));
+    await change(p, li);
+    await p.save();
+    return p.last() && p.last().roomExtras.Hall && p.last().roomExtras.Hall.doors;
 }
+const label = (n, to) => (p, li) => p.type(li.querySelectorAll(".d-label")[n], to);
 
-const ctx = vm.createContext({ console });
-vm.runInContext("var strToIds = s => String(s || '').split(/[\\s,]+/).map(Number).filter(n => n > 0);", ctx);
-vm.runInContext(extractFn(src, "doorFromRow"), ctx);
+console.log("a door that follows a door device survives a Save");
+checkEq("beside a door that is changed, it is saved as it was stored", (await edit([STATE, { label: "Gate", relayIds: [102] }], label(1, "Side gate")))[0], STATE);
+checkEq("only its label follows the form", await edit([STATE], label(0, "  Big Door ")), [{ ...STATE, label: "Big Door" }]);
+checkEq("a cleared label is cleared, and the door is still there", await edit([STATE], label(0, "")), [{ deviceId: 103, openAction: 203, closeAction: 202 }]);
+checkEq("a key this page has never heard of survives too", (await edit([{ ...STATE, somethingNewer: [1, 2] }], label(0, "X")))[0], { ...STATE, label: "X", somethingNewer: [1, 2] });
+await edit([STATE], async (p, li) => {
+    const b = li.querySelector(".doors > .s-set");
+    checkEq("it says what it follows, and has no relay to fill in", [/Follows Big door\. Opens with Open up and closes with Close up\./.test(words(b)), !!b.querySelector(".d-relays")], [true, false]);
+});
 
-// A row is only asked for its dataset and its fields.
-function row(fields, raw) {
-    return { dataset: raw === undefined ? {} : { raw },
-             querySelector: sel => (sel in fields ? fields[sel] : null) };
+console.log("\na pulse door is built from the form");
+const fresh = change => edit([], async (p, li) => { await p.press(li.querySelectorAll(".s-more")[0]); await change(p, li.querySelector(".doors > .s-set")); });
+const relays = (p, b, names) => p.type(b.querySelector(".d-relays .s-find"), names);
+// 1.5 seconds and "off means open" are what a room assumes when a door stores
+// neither, so a new door at those values stores neither (3.73.4).
+checkEq("every box is read, and a room's own defaults are not written", await fresh(async (p, b) => { await p.type(b.querySelector(".d-label"), "Side Gate"); await relays(p, b, "Gate relay, Lamp"); await p.type(b.querySelector(".d-contact .s-find"), "Gate sensor"); }),
+        [{ label: "Side Gate", relayIds: [102, 101], statusContactId: 108 }]);
+checkEq("a blank pulse is left to the room's own", await fresh(async (p, b) => { await p.type(b.querySelector(".d-label"), "Side Gate"); await relays(p, b, "102"); await p.type(b.querySelector(".d-pulse"), ""); }), [{ label: "Side Gate", relayIds: [102] }]);
+{
+    const p = await settings(Object.assign(clone(FULL), { roomExtras: { Hall: { tv: [110] } } }));
+    const li = await p.openRow(p.rows("rooms").find(r => r.dataset.room === "Hall"));
+    await p.press(li.querySelectorAll(".s-more")[0]);
+    await p.type("#site-name-in", "X");
+    await p.save();
+    checkEq("a door nobody filled in is left out", p.last().roomExtras.Hall, { tv: [110] });
 }
-function collect(r) {
-    ctx.__r = r;
-    return JSON.parse(JSON.stringify(vm.runInContext("doorFromRow(__r)", ctx)));
+{
+    const p = await settings(FULL), li = await p.openRow(p.rows("rooms").find(r => r.dataset.room === "Hall"));
+    await p.press(li.querySelectorAll(".s-more")[0]);
+    const b = li.querySelectorAll(".doors > .s-set").at(-1);
+    await p.type(b.querySelector(".d-openon"), true);
+    await p.save();
+    check("one half filled in is refused in words, and nothing goes", !p.saves().length && p.bar() === "Not saved. A door has no label and no relay. Fill it in, or remove it.", p.bar());
 }
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-
-console.log("settings: a door that follows a door device survives a Save");
-
-const STATE = { label: "Garage Door", deviceId: 1001, openAction: 2001, closeAction: 2002 };
-
-let got = collect(row({ ".d-label": { value: "Garage Door" } }, JSON.stringify(STATE)));
-checkOk(same(got, STATE), "the door is saved exactly as it was stored", JSON.stringify(got));
-
-got = collect(row({ ".d-label": { value: "  Big Door " } }, JSON.stringify(STATE)));
-checkOk(same(got, { ...STATE, label: "Big Door" }), "only its label follows the form", JSON.stringify(got));
-
-got = collect(row({ ".d-label": { value: "" } }, JSON.stringify(STATE)));
-checkOk(same(got, STATE), "a blanked label does not remove the door or its label", JSON.stringify(got));
-
-got = collect(row({ ".d-label": { value: "X" } }, JSON.stringify({ ...STATE, somethingNewer: [1, 2] })));
-checkOk(same(got.somethingNewer, [1, 2]) && got.deviceId === 1001, "a key this page has never heard of survives too");
-
-console.log("a pulse door is still built from the form");
-
-const pulse = fields => row({ ".d-label": { value: "Side Gate" }, ".d-relays": { value: "11, 12" },
-                              ".d-pulse": { value: "1500" }, ".d-contact": { value: "33" },
-                              ".d-openon": { checked: false }, ...fields });
-got = collect(pulse({}));
-// 1500 ms and "off means open" are what the room page assumes when a door
-// stores neither, so a new door at those values stores neither (3.73.4).
-checkOk(same(got, { label: "Side Gate", relayIds: [11, 12], statusContactId: 33 }),
-        "every field is read, and the room page's own defaults are not written", JSON.stringify(got));
-
-got = collect(pulse({ ".d-pulse": { value: "" }, ".d-contact": { value: "" } }));
-checkOk(!("pulseMs" in got) && !("statusContactId" in got), "a blank pulse is left to the room page's default and a blank contact is left out", JSON.stringify(got));
-
-ctx.__r = row({ ".d-label": { value: "" }, ".d-relays": { value: "" }, ".d-pulse": { value: "2000" },
-                ".d-contact": { value: "" }, ".d-openon": { checked: true } });
-checkOk(vm.runInContext("doorFromRow(__r)", ctx) === null, "an empty row is dropped");
-
-got = collect(row({ ".d-label": { value: "Gate" }, ".d-relays": { value: "5" }, ".d-pulse": { value: "900" },
-                    ".d-contact": { value: "" }, ".d-openon": { checked: true } }, "not json"));
-checkOk(got.label === "Gate" && same(got.relayIds, [5]), "unreadable carried data falls back to the form");
-
-console.log("the page uses it");
-
-checkOk(/const door = doorFromRow\(r\);\s*if \(door\) doors\.push\(door\);/.test(src),
-        "collectRooms asks doorFromRow for every door row");
-checkOk(/if \(door && door\.deviceId\) \{[\s\S]{0,1400}?s\.dataset\.raw = JSON\.stringify\(door\);/.test(src),
-        "a door with a device is drawn as a row that carries the whole door");
-
-done();
+done("a room's doors");

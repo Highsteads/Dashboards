@@ -63,6 +63,7 @@
     --good:       #1f6f43;
     --good-tint:  #e4f2ea;
     --good-line:  #b5d9c4;
+    --on-good:    #ffffff;     /* words on a solid --good, as on Trips' place marks */
 
     /* ── the energy colours ──
        Change these here and every chart, ribbon and flow leg follows.
@@ -138,46 +139,6 @@
     --card-blur: none;
     --card-lift: 0 0 0 transparent;
     --wall:      none;
-
-    /* ── old names ──
-       What pages not yet rebuilt still say. Each is one of the names above; no
-       new work uses them, and they go when the last page has moved. */
-    --bg:             var(--page);
-    --card-bg:        var(--card);
-    --card-bg-alt:    var(--inset);
-    --border:         var(--line);
-    --border-soft:    var(--line);
-    --track:          var(--trough);
-    --off-color:      var(--edge);
-    --text-secondary: var(--text-2);
-    --text-muted:     var(--text-2);
-    --on-color:       var(--good);
-    --on-good:        #ffffff;
-    --ok:             var(--good);
-    --green:          var(--good);
-    --soc:            var(--e-battery);
-    --err:            var(--bad);
-    --red:            var(--bad);
-    --amber:          var(--warn);
-    --now:            var(--bad);
-    --sel-blue:       var(--accent);
-    --wait-red:       var(--waiting);
-    --solar:          var(--e-solar);
-    --bat:            var(--e-battery);
-    --bat-chg:        var(--e-battery);
-    --bat-dis:        var(--e-battery);
-    --grid-imp:       var(--e-buy);
-    --grid-exp:       var(--e-sell);
-    --home-load:      var(--e-home);
-    --chart-export:   var(--e-sell);
-    --chart-bill:     var(--c-rest);
-    --move:           var(--c-2);
-    --shadow:         none;
-    --shadow-hover:   none;
-    --hero-grad:      none;
-    --money-grad:     none;
-    --r-xs: 4px;  --r-sm: var(--r-control);  --r-md: var(--r-control);
-    --r-lg: var(--r-card);  --r-xl: var(--r-card);
 }
 
 /* Paper is white: the dark values are for screens. */
@@ -215,6 +176,7 @@
         --good:       #81d5a5;
         --good-tint:  #16301f;
         --good-line:  #2c5a3e;
+        --on-good:    #0b2a17;
 
         --e-solar:      #c77912;
         --e-battery:    #27a36c;
@@ -228,8 +190,6 @@
         --c-rest: #93a1b0;
         --roof-south: #5462de;  --roof-east: #11a8da;  --roof-west: #098041;  --roof-garage: #c58f48;
         --step-1: #1757ac;  --step-2: #2370cd;  --step-3: #338ced;  --step-4: #6aabf1;  --step-5: #9dc8f7;
-
-        --on-good:    #0b2a17;
     }
 }
 

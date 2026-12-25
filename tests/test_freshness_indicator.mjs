@@ -101,7 +101,7 @@ for (const [page, limit] of Object.entries(LIMITS)) {
     // Its own timer: a poll that has died cannot report that it has died.
     check(/setInterval\(markFreshness,\s*\d+\)/.test(code), "it is driven by its own timer, not by the poll");
     check(code.split("_lastGood = Date.now()").length - 1 === 1, "only setTs resets the clock");
-    check(/class="topbar-status" id="freshness"><\/span>/.test(src), "the head has its quiet line for it");
+    check(/data-live><span data-dn-live><\/span>/.test(src), "the head has its quiet line for it");
     check(!/every 30s|every minute|every few seconds|not updating for/.test(code), "no wording of its own is left");
 }
 

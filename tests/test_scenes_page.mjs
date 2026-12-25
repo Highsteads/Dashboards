@@ -178,6 +178,7 @@ await part("a door", async () => {
     const n = p.commands.length;
     await p.readings(HOUSE({ fault: "no answer" }));
     checkEq("not to be read: why, no press beside it, and it is the sentence", [/error|answer/i.test(p.says("Garage door")[0]), p.buttons("Garage door"), fold(), p.title()], [true, [], ["Open or close it anyway: Garage door"], "Cannot tell if the garage door is shut."]);
+    checkIs("and the line does not promise that nothing is asked", p.line(), "Eight scenes, by room.");
     await p.press_("Garage Force Open", "Run");
     checkEq("it asks, and a no sends nothing", [p.asks, p.commands.length - n], [["Open the garage door? The page cannot tell whether it is open now."], 0]);
     p.yes = true;
@@ -195,9 +196,12 @@ await part("a door", async () => {
     checkEq("one that is moving asks as well", p.asks.slice(asked), ["Close the garage door? It is moving now."]);
     await p.readings(HOUSE({ garage: "stuck" }));
     checkEq("one that is stuck is not one that nobody can tell of", [p.title(), p.says("Garage door")[0], p.buttons("Garage door")], ["The garage door is stuck part way.", "Stuck part way. Check it.", ["Close"]]);
+    checkIs("nor of that one that a press runs at once", p.line(), "Eight scenes, by room.");
     await p.press_("Garage Force Open", "Run");
     checkIs("and the question says so", p.asks[asked + 1], "Open the garage door? It is stuck part way.");
     p.asks.length = 2;
+    await p.readings(HOUSE({ garage: "unknown", lock: "False" }));
+    checkEq("nor while another door has the sentence", [p.title(), p.line()], ["The front door is unlocked.", "Eight scenes, by room."]);
 
     await p.readings(HOUSE());
     await p.pass(45000);

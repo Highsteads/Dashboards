@@ -74,7 +74,7 @@ console.log("Home");
     eq("a favourite at rest reads On, idle", [idle(SET, boiler(6)), idle(SET, boiler(54)), idle(PLAIN, boiler(6)), idle(PLAIN, boiler(0.4))], [true, false, false, true]);
 }
 
-console.log("the card in Settings");
+console.log("its part in Settings");
 {
     const METERS = [{ id: 1, name: "Boiler Plug" }, { id: 2, name: "Charger <Plug>" }];
     const page = set => open("settings.html", { config: { baseURL: "http://192.0.2.10:8176" }, answers: {
@@ -84,7 +84,7 @@ console.log("the card in Settings");
     const rows = p => p.all("#runs-list .runs-row");
     const p = await page({ 1: 20 });
     eq("the figure that is set is drawn", [rows(p).length, rows(p)[0].querySelector(".runs-watts").getAttribute("value")], [1, "20"]);
-    check("in the words of the pages", /counts as running above/.test(words(rows(p)[0])));
+    check("in the words of the pages", /Counts as running above/.test(words(rows(p)[0])));
     const fill = (r, id, w) => { r.querySelector(".runs-id").value = id; r.querySelector(".runs-watts").value = w; };
     fill(rows(p)[0], "1", "20");
     await p.el("runs-add").click();
@@ -98,11 +98,11 @@ console.log("the card in Settings");
     for (const [id, w, why] of [["2", "0", "nought"], ["2", "2.5", "half a watt"], ["2", "3001", "more than a socket gives"], ["2", "", "no figure"], ["", "9", "no thing"], ["1", "30", "two figures"]]) {
         fill(rows(p)[1], id, w);
         await save(p);
-        check(`${why}: refused, and nothing is sent`, saves() === before && /What counts as running/.test(words(p.el("save-msg"))));
+        check(`${why}: refused, and nothing is sent`, saves() === before && /What counts as running|whole watts from 1 to 3000/.test(words(p.el("save-no"))) && !p.el("save-no").hidden, words(p.el("save-no")));
     }
-    await rows(p)[1].querySelector(".fedby-del").click();
-    await rows(p)[0].querySelector(".fedby-del").click();
+    await rows(p)[1].querySelector(".s-gone").click();
+    await rows(p)[0].querySelector(".s-gone").click();
     eq("taking them away sends none, which removes the setting", (await save(p)).runsAbove, {});
-    check("the card has a name to be linked to", words(p.el("runs-above")).startsWith("What counts as running"));
+    check("the part has a name to be linked to", words(p.el("runs-above")).startsWith("What counts as running"));
 }
 done();

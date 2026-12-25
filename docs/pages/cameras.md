@@ -6,9 +6,7 @@ nav_order: 11
 
 # Cameras — `cameras.html`
 
-![The Cameras page as it was before 3.65.0](../screenshots/cameras.png)
-
-*The picture shows the layout before 3.109.0.*
+![Cameras, in a made-up house: the drive camera, large, and four more beside it. They are drawings, where a real house has live video](../screenshots/cameras.png)
 
 The page opens with one sentence, such as "All 8 cameras are answering." or "The Gate camera is not answering.",
 and the line under it says how the pictures come: "6 live, and 2 as pictures every 2 seconds". Where nothing is
@@ -27,16 +25,16 @@ opened from Home or a room starts chosen.
 
 | Sentence | What it means |
 |---|---|
-| All 8 cameras are answering | The plugin has had a picture from each of them lately |
-| The Gate camera is not answering | No picture has come from it, and the line under it says since when |
-| The Gate camera has missed a picture | One did not come. It is being asked again |
-| 7 of the 8 cameras are answering | One has not been checked yet, usually just after a restart |
-| The camera service has stopped | go2rtc is not running. The plugin starts it again |
-| The cameras have not been checked lately | The plugin's own check is old, so nobody can say |
-| The cameras cannot be reached | The house is not answering this device at all |
-| This device is not paired | It holds no key. Pair it on Home |
-| This guest link no longer works | The link was replaced after this device was paired. Pair it with a new one. A page that was open at the time says so within a minute or so |
-| No cameras yet | None is set up. Add one in [Settings](settings.md) |
+| All 8 cameras are answering. | The plugin has had a picture from each of them lately |
+| The Gate camera is not answering. | No picture has come from it, and the line under it says since when |
+| The Gate camera has missed a picture. | One did not come. It is being asked again |
+| 7 of the 8 cameras are answering. | One has not been checked yet, usually just after a restart |
+| The camera service has stopped. | go2rtc is not running. The plugin starts it again |
+| The cameras have not been checked lately. | The plugin's own check is old, so nobody can say |
+| The cameras cannot be reached. | The house is not answering this device at all |
+| This device is not paired. | It holds no key. Pair it on Home |
+| This guest link no longer works. | The link was replaced after this device was paired. Pair it with a new one. A page that was open at the time says so within a minute or so |
+| No cameras yet. | None is set up. Add one in [Settings](settings.md) |
 
 ## What the pictures tell you
 

@@ -15,16 +15,16 @@
         "sel": "button.fav-tile",
         "has": "Garage"
       },
-      "text": "closed"
+      "text": "shut"
     },
     "spot lights": {
       "page": "room.html?room=Kitchen",
       "spec": {
         "within": {
-          "sel": ".light-card",
+          "sel": ".d-row",
           "has": "Spot Lights"
         },
-        "sel": "label.toggle"
+        "sel": "[role='switch']"
       },
       "checked": false
     },
@@ -32,10 +32,10 @@
       "page": "room.html?room=Kitchen",
       "spec": {
         "within": {
-          "sel": ".light-card",
+          "sel": ".d-row",
           "has": "Cupboard Lights"
         },
-        "sel": "label.toggle"
+        "sel": "[role='switch']"
       },
       "checked": false
     }
@@ -66,7 +66,7 @@
       "start": "top",
       "beats": [
         {
-          "say": "This is the hub, the page that lives on my iPhone, laptop and iPad. It answers one question first: is the house all right?"
+          "say": "This is Home, the page that lives on my iPhone, laptop and iPad. It answers one question first: is the house all right?"
         },
         {
           "say": "The pills say who is home, how many radiators are calling for heat, and whether anything needs a look.",
@@ -186,13 +186,13 @@
           ]
         },
         {
-          "say": "Back to the hub.",
+          "say": "Back to Home.",
           "hold": 0.4,
           "do": [
             [
               "press",
               {
-                "sel": "a.nav-btn",
+                "sel": "a.dn-sec",
                 "has": "Home"
               },
               {
@@ -212,7 +212,7 @@
       "garagefix": true,
       "beats": [
         {
-          "say": "The hub's tile now reads Closing, and the live camera strip shows the door still on its way down.",
+          "say": "The tile on Home now reads Closing, and the live camera strip shows the door still on its way down.",
           "hold": 6.5,
           "do": [
             [
@@ -260,7 +260,7 @@
           ]
         },
         {
-          "say": "Tap any camera on the hub,",
+          "say": "Tap any camera on Home,",
           "hold": 1.8,
           "do": [
             [
@@ -326,7 +326,7 @@
             [
               "press",
               {
-                "sel": "a.nav-btn",
+                "sel": "a.dn-sec",
                 "has": "Home"
               },
               {
@@ -348,7 +348,7 @@
       "lead_in": 0.4,
       "beats": [
         {
-          "say": "Further down the hub are the power flow, today's solar and the weather station. More on the energy in a moment.",
+          "say": "Further down Home are the power flow, today's solar and the weather station. More on the energy in a moment.",
           "to": {
             "sel": "#energy-detail"
           },
@@ -403,7 +403,7 @@
           "offset": 110
         },
         {
-          "say": "Setup holds the settings, and any web page can be added as a tile, such as the UniFi controller, so one menu leads to everything.",
+          "say": "Settings is under System, and any web page can be added as a tile, such as the UniFi controller, so one menu leads to everything.",
           "hold": 3.5,
           "do": [
             [
@@ -441,7 +441,7 @@
             [
               "press",
               {
-                "sel": "a.nav-btn",
+                "sel": "a.dn-sec",
                 "has": "Rooms"
               },
               {
@@ -792,7 +792,7 @@
       "start": "top",
       "beats": [
         {
-          "say": "Alerts gathers the errors in Indigo's log, and lets you add your own rules, sent by Pushover or email.",
+          "say": "Alerts watches what you ask it to, tells you by Pushover or email, and lists the new errors in Indigo's log.",
           "to": 200
         }
       ]
@@ -803,7 +803,7 @@
       "start": "top",
       "beats": [
         {
-          "say": "WiFi shows every access point and every client, and flags a crowded channel or an old device slowing the rest down.",
+          "say": "WiFi says whether the internet and every access point are working, and which devices have the weakest connection.",
           "to": 260
         }
       ]
@@ -847,7 +847,7 @@
         "settings.png",
         "alerts.png",
         "menu.png",
-        "cost.png",
+        "money.png",
         "system-health.png",
         "scenes.png",
         "wifi.png",

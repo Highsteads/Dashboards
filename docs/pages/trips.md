@@ -6,6 +6,8 @@ nav_order: 35
 
 # Trips — `trips.html`
 
+![Trips: a made-up map of a morning out, with two stops, and earlier trips at the side. No place on it is real](../screenshots/trips.png)
+
 A map of each trip somebody has made, with how long they were out, how far they went and where they stopped. It is the last of the five pages under **History**.
 
 **The plugin draws no maps and collects no positions.** It shows what is put in one folder on the Indigo Mac. Something else has to save the maps there: a script of your own, fed by whatever knows where your phone has been. Mine come from such a script, which is not part of this plugin. The format is [below](#the-folder-and-its-files), in full, so that anybody can write one.

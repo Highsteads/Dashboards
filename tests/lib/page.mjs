@@ -61,7 +61,7 @@ function parse(html, doc, into) {
     }
 }
 
-// tag, #id, .class, [attr], [attr="v"], :checked, :not(...), joined by spaces or >
+// tag, #id, .class, [attr], [attr="v"], [attr~="v"], :checked, :not(...), joined by spaces or >
 function compound(el, sel) {
     let rest = sel;
     const eat = rx => { const m = rx.exec(rest); if (m) rest = rest.slice(m[0].length); return m; };
@@ -70,9 +70,9 @@ function compound(el, sel) {
     while (rest) {
         if ((m = eat(/^#([\w-]+)/))) { if (el.id !== m[1]) return false; }
         else if ((m = eat(/^\.([\w-]+)/))) { if (!el.classList.contains(m[1])) return false; }
-        else if ((m = eat(/^\[([\w-]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\]/))) {
-            const v = el.getAttribute(m[1]), want = m[2] ?? m[3] ?? m[4];
-            if (v === null || (want !== undefined && v !== want)) return false;
+        else if ((m = eat(/^\[([\w-]+)(?:(~?)=(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\]/))) {
+            const v = el.getAttribute(m[1]), want = m[3] ?? m[4] ?? m[5];
+            if (v === null || (want !== undefined && (m[2] ? !v.split(/\s+/).includes(want) : v !== want))) return false;
         } else if (eat(/^:checked/)) { if (!el.checked) return false; }
         else if ((m = eat(/^:not\(([^()]+)\)/))) { if (compound(el, m[1])) return false; }
         else throw new Error("the stand-in page does not know the selector " + sel);
@@ -122,6 +122,7 @@ class El {
     get hidden() { return this.hasAttribute("hidden"); } set hidden(v) { v ? this.setAttribute("hidden", "") : this.removeAttribute("hidden"); }
     get disabled() { return this.hasAttribute("disabled"); } set disabled(v) { v ? this.setAttribute("disabled", "") : this.removeAttribute("disabled"); }
     get open() { return this.hasAttribute("open"); }
+    set open(v) { if (!!v === this.open) return; if (v) this.setAttribute("open", ""); else this.removeAttribute("open"); if (this.localName === "details") this.doc.fire(this, "toggle"); }
     get checked() { return this._checked ?? this.hasAttribute("checked"); } set checked(v) { this._checked = !!v; }
     get value() {
         if (this._value !== undefined) return this._value;
@@ -252,6 +253,7 @@ export async function openPage(name, { html: markup = "", search = "", hash = ""
     });
     doc.activeElement = doc.body;
 
+    const watching = new Set();
     const page = { name, doc, clock, commands, reads: [], asked, warnings, went: "", answer, house, live: [], media };
     class PageDate extends Date { constructor(...a) { if (a.length) super(...a); else super(clock.now()); } static now() { return clock.now(); } }
     const reply = async (what, body, signal) => {
@@ -283,9 +285,11 @@ export async function openPage(name, { html: markup = "", search = "", hash = ""
         matchMedia: q => ({ get matches() { return !!page.media(q); }, addEventListener() {}, removeEventListener() {} }),
         getComputedStyle: () => ({ getPropertyValue: () => "#123456" }), AbortController, URL, URLSearchParams, structuredClone, Intl, TextEncoder,
         addEventListener(t, f) { (this.listeners[t] ||= []).push(f); }, removeEventListener() {},
-        ResizeObserver: class { observe() {} disconnect() {} }, IntersectionObserver: class { observe() {} disconnect() {} }, MutationObserver: class { observe() {} disconnect() {} },
+        ResizeObserver: class { observe() {} disconnect() {} }, IntersectionObserver: class { observe() {} disconnect() {} }, MutationObserver: class { constructor(f) { this.look = f; } observe() { watching.add(this); } disconnect() { watching.delete(this); } },
         IndigoAPI: class { constructor() { return api; } static isConfigured() { return true; } static isNotUsed(d) { return /\bnot\s+used\b/i.test(String((d && d.name) || "")); } },
         DashGate: { check: async () => "up", reason: () => "" }, DashNav: { live: (k, v) => page.live.push([k, v]), rooms() {} },
+        // What it keeps on the way, and where that leads, is in test_first_pairing.mjs.
+        DashPair: { need() { address.href = "index.html"; }, keep() { page.asksBack = true; } },
     };
     Object.entries(stored).forEach(([k, v]) => win.localStorage.setItem(k, v));
     win.window = win; win.self = win; win.globalThis = win;
@@ -336,6 +340,8 @@ export async function openPage(name, { html: markup = "", search = "", hash = ""
         async readings(d) { if (!page._draw) throw new Error(name + " has not asked for the devices"); const list = structuredClone(d); if (page._good) page._good(list); page._draw(list); await settle(); },
         async noAnswer(e = new Error("Network error: Failed to fetch")) { if (!page._bad) throw new Error(name + " has not asked for the devices"); page._bad(e); await settle(); },
         pass: ms => clock.pass(ms),
+        // What a browser does after each change of the page: whoever watches it is told.
+        async changed() { for (const w of [...watching]) w.look([]); await settle(); },
     });
     // The page's own script tags, in the order they stand, and then those it has added to itself.
     const ran = new Set();

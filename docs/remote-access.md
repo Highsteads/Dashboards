@@ -126,7 +126,7 @@ a key, a PIN or a door or pairing code, and the mail that an Email+ device has c
 3.109.1 the recorded history of such a state as well). The rest tells whoever holds it who is home,
 which doors and windows are open and when the house is empty, and it can watch the cameras, live or as
 pictures (from 3.114.0), but not what they recorded.
-Indigo variables are hidden from it unless you name them in `guestVariables` (Settings → Raw JSON,
+Indigo variables are hidden from it unless you name them in `guestVariables` (in Settings, under All the settings as text,
 none by default, from 3.46.0). So give a guest link to a device you would let watch the house, not to
 anyone passing through, and withdraw it with **Plugins → Dashboards → Rotate Guest Link and
 Camera-Stills Folder**, which cuts off every guest device at once.

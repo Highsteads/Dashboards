@@ -143,7 +143,7 @@
         // What a press does is said once: under the title that says it, only that nothing is asked first. A door the page cannot answer for does ask.
         const one = model.total === 1, sure = model.cards.reduce((n, c) => n + c.doors.length, 0) <= known.length;
         return { title: title || (one ? "Press the scene to run it." : "Press a scene to run it."),
-                 line: many + (title ? (one ? " It runs" : " Each runs") + " as soon as you press it." : sure ? " You are not asked first." : "") };
+                 line: many + (!sure ? "" : title ? (one ? " It runs" : " Each runs") + " as soon as you press it." : " You are not asked first.") };
     }
 
     /* The fold under a door's row, by what it holds: ["close"], ["close", "open"]. */

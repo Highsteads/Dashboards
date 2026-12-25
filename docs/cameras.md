@@ -263,7 +263,7 @@ any address that is new.
 
 A camera whose address is not on the list is still streamed, but with no login, so a real camera
 refuses it and its tile stays empty. The log says which camera and why, and so does the Settings
-page's Cameras card. When you have added or changed a camera yourself: open Configure, press Save,
+page under Cameras. When you have added or changed a camera yourself: open Configure, press Save,
 and restart the plugin. The first start of 3.46.0 approves every camera already running, so nothing
 changes for an existing install.
 

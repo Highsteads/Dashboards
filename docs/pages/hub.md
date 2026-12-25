@@ -6,14 +6,16 @@ nav_order: 1
 
 # Home — `index.html`
 
-![Home as it was before 3.109.0](../screenshots/index.png)
-
-*The picture shows the layout before 3.109.0.*
+![Home, in a made-up house: everything is shut and locked, with the battery, the day's money, six favourites, the garage camera, every room and what is coming up](../screenshots/index.png)
 
 The page every other page hangs off, and the one to keep open on a phone, laptop or tablet. The first
 screen says whether the house is shut and locked, how warm it is and whether anything needs a look,
 and shows one camera and your favourites. Further down is what is coming up and how each room is.
 Press a card to open the page that has the detail. Before 3.109.0 this page was called the Hub.
+
+The same page on a phone in the afternoon, and on one with the Glass look in the evening:
+
+<img src="../screenshots/index-phone.png" width="36%" alt="Home on a phone, in a made-up house: the sentence, the garage camera, six favourites, the battery and the day's money"> <img src="../screenshots/index-glass.png" width="36%" alt="Home on a phone with the Glass look, in the same made-up house in the evening: see-through cards on a dark, softly coloured background">
 
 ## Down the page
 
@@ -63,7 +65,9 @@ failed, or when a window or a door that counts, a lock, a radiator or a thing th
 answer. It is amber when it can all wait, as a low battery or a lamp out of reach can. A low battery is
 shown with how low it is. The end of the list says what was checked and what could not be checked just now,
 and names a device that has only gone quiet, with no error from its plugin, such as a lamp switched off at
-the wall. A plug that is off with its machine is not named. A battery list more than ten minutes old is not
+the wall. A plug that is off with its machine is not named. The Indigo log is not
+called checked when the hourly check of it has stopped or left nothing to read, and is not mentioned in a house where
+that check has never run, as on [Alerts](alerts.md). A battery list more than ten minutes old is not
 counted as checked, and a new one is asked for. "Not everything checked" means that nothing was found, but
 one of the checks could not be made.
 

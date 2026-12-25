@@ -60,8 +60,8 @@ def test_a_door_code_in_a_lock_log_line_is_masked():
 def test_a_switched_off_door_code_trigger_is_listed_without_its_code():
     load_plugin_module()
     safe = bare_plugin()._safe_automation_name
-    assert safe("Lock Jane Front Door Unlock Code (2) 4471") == "Lock Jane Front Door Unlock Code (2)"
-    assert safe("Lock Clive Front Door Unlock Code (1) main") == "Lock Clive Front Door Unlock Code (1) main"
+    assert safe("Lock Guest Front Door Unlock Code (2) 4471") == "Lock Guest Front Door Unlock Code (2)"
+    assert safe("Lock Owner Front Door Unlock Code (1) main") == "Lock Owner Front Door Unlock Code (1) main"
     assert safe("Kitchen Light Off If All Occupancy Sensors OFF") == "Kitchen Light Off If All Occupancy Sensors OFF"
 
 

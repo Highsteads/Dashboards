@@ -225,7 +225,7 @@ def _batteries_with(tmp_path, monkeypatch, **readings):
     for i, (name, rows) in enumerate(readings.items(), 5):
         db.execute(f'CREATE TABLE device_history_{i} (id INTEGER PRIMARY KEY, ts TIMESTAMP, "batterylevel" INTEGER)')
         for days, pct in rows:
-            ts = datetime.fromtimestamp(time.time() - days * 86400 - 60, timezone.utc)
+            ts = datetime.fromtimestamp(time.time() - days * 86400, timezone.utc)      # a minute less is a day less, just after midnight
             db.execute(f'INSERT INTO device_history_{i} (ts, "batterylevel") VALUES (?, ?)',
                        (ts.strftime("%Y-%m-%d %H:%M:%S"), pct))
         devs.append(SimpleNamespace(id=i, name=name, enabled=True, errorState="",

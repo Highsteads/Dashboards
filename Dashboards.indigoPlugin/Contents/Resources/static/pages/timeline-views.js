@@ -313,10 +313,11 @@
         return root.DashUI.serverTime(data.generatedLocal) / 1000 || 0;
     }
     // The file counts real minutes from the start of the window. On the two
-    // nights the clocks change it says where, and by how much.
+    // nights the clocks change it says where, and by how much. Cut to the
+    // minute, as minuteWords does for the Day and as the Diary writes it.
     function nightMinute(room, m, night) {
         const c = night && night.clock;
-        return (((Math.round(room.window.startMinOfDay + m + (c && m >= c.changeMin ? c.shiftMin : 0))) % 1440) + 1440) % 1440;
+        return (((Math.floor(room.window.startMinOfDay + m + (c && m >= c.changeMin ? c.shiftMin : 0))) % 1440) + 1440) % 1440;
     }
     const nightClock = (room, m, night) => minuteWords(nightMinute(room, m, night));
     const nightSpan = (room, night) => (night && night.spanMin) || room.window.spanMin;
@@ -329,14 +330,20 @@
     }
     /* Pure: the whole hours of a night, thinned so that they stand as far apart
        as their words need and always evenly. width: of the bars, and type: how
-       large the words are, in pixels ("midnight" is 4.7 of it with its gap). */
+       large the words are, in pixels ("midnight" is 4.1 of it, "10pm" 2.7, "8pm"
+       2.1, and the gap .6). The first and the last word stand inside the bar's ends. */
+    const markSide = at => (at < 3 ? 0 : at > 97 ? 1 : .5);
     function hourMarks(room, night, width, type) {
         const span = nightSpan(room, night), all = [];
         for (let o = 0; o <= span; o++) if (nightMinute(room, o, night) % 60 === 0) all.push(o);
-        const apart = width * 60 / span, step = [1, 2, 3, 4, 6].find(k => k * apart >= 4.7 * (type || 12)) || 12;
-        // By the clock: 10pm, midnight, 2am.
-        const first = Math.max(0, all.slice(0, step).findIndex(o => nightMinute(room, o, night) / 60 % step === 0));
-        return all.filter((o, i) => i >= first && (i - first) % step === 0).map(o => ({ at: 100 * o / span, words: nightClock(room, o, night) }));
+        const every = step => {
+            // By the clock: 10pm, midnight, 2am.
+            const first = Math.max(0, all.slice(0, step).findIndex(o => nightMinute(room, o, night) / 60 % step === 0));
+            return all.filter((o, i) => i >= first && (i - first) % step === 0).map(o => ({ at: 100 * o / span, words: nightClock(room, o, night) }));
+        };
+        const px = type || 12, long = m => ({ 3: 2.1, 4: 2.7 }[m.words.length] || 4.1) * px, left = m => m.at / 100 * width - long(m) * markSide(m.at);
+        const clear = list => list.every((m, i) => !i || left(m) - left(list[i - 1]) - long(list[i - 1]) >= .6 * px);
+        return every([1, 2, 3, 4, 6].find(k => clear(every(k))) || 12);
     }
     /* A night still being watched is tonight after midnight too, until 5am: from then on people call it last night. */
     const MORNING = 300;
@@ -476,8 +483,8 @@
             const g = (night.both.green || []).reduce((sum, x) => sum + x[1] - x[0], 0), a = (night.both.amber || []).reduce((sum, x) => sum + x[1] - x[0], 0);
             html += trackRow(all, silent ? `${all}: no data yet` : `${all}: ${minutesWords(g)} seen by every sensor, ${minutesWords(a)} not by every one`, bothHtml(night.both, span), night, span, true, silent);
             if (night.activity) html += `<div class="t-lane"><span class="t-lab">Movement</span><div class="actstrip" aria-hidden="true">${activityHtml(night.activity, span)}</div></div>`;
-            html += `<div class="t-lane t-foot" aria-hidden="true"><span class="t-lab"></span><div class="t-marks">${hourMarks(room, night, wide, type).map(m => `<span${m.at < 3 ? ' class="at-0"' : m.at > 97 ? ' class="at-1"' : ""} style="left:${m.at.toFixed(2)}%">${m.words}</span>`).join("")}</div></div>`;
-            html += `<div class="n-figs">` + kv("First seen", s.firstSeenMin != null ? nightClock(room, s.firstSeenMin, night) : silent ? "not known" : "nobody seen") + kv("Left the room", lastClearWords(room, night))
+            html += `<div class="t-lane t-foot" aria-hidden="true"><span class="t-lab"></span><div class="t-marks">${hourMarks(room, night, wide, type).map(m => `<span${markSide(m.at) === .5 ? "" : ` class="at-${markSide(m.at)}"`} style="left:${m.at.toFixed(2)}%">${m.words}</span>`).join("")}</div></div>`;
+            html += `<div class="n-figs">` + kv("First seen", s.firstSeenMin != null ? nightClock(room, s.firstSeenMin, night) : silent ? "not known" : "nobody seen") + (night.sleep && night.sleep.upState !== "wait" ? "" : kv("Left the room", lastClearWords(room, night)))      // beside a time in Night ended it was a second time for leaving
                 + kv("Somebody there", s.occMin ? `${short(s.occMin)}, ${s.occPct}%${soFar}` : silent ? "not known" : "not at all")
                 + (s.bothPresent ? kv("Sensors disagreed", s.disagreeMin ? short(s.disagreeMin) : "0m") : kv("Sensors", `${s.reportingCount ?? 1} of ${s.sensorCount ?? order.length}`));
             const sl = night.sleep;
@@ -487,7 +494,7 @@
             if (missing.length) html += `<p class="d-dim n-after">${missing.length === order.length ? "" : `${cap(numberWord(order.length - missing.length))} of ${numberWord(order.length)} sensors reporting. `}${esc(cap(joinLabels(missing.map(sid => labels[sid]))))} ${missing.length === 1 ? "has" : "have"} no data for this night yet.</p>`;
             html += `<details class="d-fold" data-room="${esc(key)}"${openRooms.has(key) ? " open" : ""}><summary>Each sensor${I("next")}</summary><div>`
                 + order.map(sid => kv(esc(labels[sid]), st(sid).hasData ? `${short(st(sid).occMin)}, ${st(sid).occPct}%${soFar}` : "no data yet", st(sid).hasData ? `${some(st(sid).transitions, "change")}, longest ${short(st(sid).longestHold)}` : "")).join("")
-                + (sl && sl.upState ? `<p class="d-s d-dim n-after">The night begins with the first stay of half an hour or more, and ends when the room is left for the day. A break is three minutes or more with nobody seen, and does not end it.</p>` : "") + `</div></details>`;
+                + (sl && sl.upState ? `<p class="d-s d-dim n-after">The night begins with the first stay of half an hour or more, and ends when the room is left for the day. A break is three minutes or more with nobody seen, begun before ${esc(timeWords(room.window.end))}, and does not end the night.</p>` : "") + `</div></details>`;
             return html + `</div></section>`;
         }
         /* The newest night with something in it: until a watch begins, tonight has nothing to show. */
@@ -500,10 +507,11 @@
             // The labels ("Tonight", "Last night") are written by the script when it
             // runs. Once it has stopped they are wrong, so the night is named by its date.
             STALE = age.old;
-            // The bars themselves, without the card's sides and their names, which grow with the reader's text.
-            const box = el.clientWidth || root.innerWidth || 800, css = root.getComputedStyle ? root.getComputedStyle($("i.t-marks")) : {};
+            // The bars themselves, without the card's sides and their names (--lab), which grow with the reader's text. The menu
+            // stands beside the page, so whether two rooms share a row (d-col6) goes by the window, and how wide by the page.
+            const win = root.innerWidth || 800, box = el.clientWidth || win, css = root.getComputedStyle ? root.getComputedStyle($("i.t-marks")) : {};
             type = parseFloat(css.fontSize) || 12;
-            wide = (box >= 1100 ? (box - 20) / 2 : box) - 42 - (parseFloat(css.width) || (box < 700 ? 88 : 128));
+            wide = (win >= 1200 ? (box - 20) / 2 : box) - 42 - 12 - Math.max(...(win < 700 ? [88, 5.5 * type / .75] : [128, 8 * type / .75]));
             $(".t-when").hidden = false;
             $(".n-day").textContent = dateWords(selDate);
             $(".n-next").disabled = idx <= 0;

@@ -23,6 +23,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { open } from "./lib/syspage.mjs";
 import { houseContext, homeView } from "./lib/home.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -100,7 +101,7 @@ console.log("\nhub: nothing is vouched for until its source has answered");
             H.attentionUnchecked(Object.assign({}, fresh, { devices: now - 45000 }), now, all).map(u => u.key), ["devices"]);
     check("no words of the pill claim all is well", !/All well/.test(hub));
     check("a reply that the log could not be read is not a clean log",
-          /if \(d\.ok === false\) \{ LOGFEED = null; renderAttention\(\); return; \}/.test(hub));
+          /if \(d\.ok === false\) \{ LOGFEED = null; _attAt\.log = 0; renderAttention\(\); return; \}/.test(hub));
     check("an install with no SQL Logger is not kept waiting for insights",
           /if \(!\(ins && ins\.ok === false\)\) expect\.push\("insights"\);/.test(hub));
     check("the page is looked at on a timer, for when every source stops",
@@ -143,31 +144,25 @@ console.log("\nweather station: one rule for the hub and the Ecowitt page");
 
 console.log("\nWi-Fi: an access point that has dropped, a controller that is not answering");
 {
-    const src = read("wifi.html");
-    const c = { console, String, formatWhen: v => v ? "5m ago" : "", escapeHtml: s => String(s),
-                fmtNum: v => (v == null || v === "" ? "—" : String(v)), num: v => (v == null || v === "" ? null : Number(v)),
-                latClass: () => "", loadClass: () => "" };
-    vm.createContext(c);
-    vm.runInContext(extractFn(src, "speedTestWords") + extractFn(src, "controllerStaleNote") + extractFn(src, "staleSub") + extractFn(src, "renderInternet")
-        + "\nglobalThis.N = controllerStaleNote; globalThis.I = renderInternet;", c);
-    const ctl = (st, extra) => Object.assign({ enabled: true, errorState: "", lastChanged: "x",
+    // The words are wifi-view.js since 3.115.0.
+    const { win } = await open("wifi.html"), V = win.WifiView, now = Date.UTC(2026, 10, 26, 12);
+    const ctl = (st, extra) => Object.assign({ id: 1, name: "C", deviceTypeId: "unifiController", enabled: true, errorState: "", lastChanged: "2026-11-26T11:55:00",
         states: Object.assign({ status: "Connected", wanStatus: "ok", speedtestDown: 900 }, st) }, extra);
-    checkEq("a connected controller: no note", c.N(ctl({})), "");
-    checkEq("a controller that is not answering", c.N(ctl({ status: "Sign-in refused" })), "Not live: the controller is not answering, last read 5m ago");
-    check("a disabled one", /disabled in Indigo/.test(c.N(ctl({}, { enabled: false }))));
-    check("live: Internet reads Online in green", /m-val good">Online</.test(c.I(ctl({}))));
-    const stale = c.I(ctl({ status: "Not connected" }));
-    check("not answering: no green Online", !/Online/.test(stale) && !/\bgood\b/.test(stale) && /Not known/.test(stale), stale);
-    check("and it says the speeds are from the last test", /last test/.test(stale) && /Not live: the controller is not answering/.test(stale));
-    const ap = extractFn(src, "renderAP");
-    check("an offline AP's bands are left out", /const off = !stale && !online;\s*if \(off\) bands = "";/.test(ap));
-    check("and its clients and uptime", /concat\(off \? \[\] : \[count\(s\.numClients/.test(ap) && /\$\{off \? `<div class="ap-meta warn">\$\{formatWhen\(d\.lastChanged\) \? "Stopped answering "/.test(ap));
-    check("no wireless or wired count is invented", /\$\{wireless \?\? "—"\} wireless · \$\{wired \?\? "—"\} wired/.test(src));
-    const one = read("wifi-ap.html");
-    check("the AP's own page: dashes for an AP that has dropped", /\$\{off \? '—' : \(s\.numClients \?\? '—'\)\}/.test(one)
-          && /\$\{off \? '—' : uptimeUi\(s\.uptimeSeconds\)\}/.test(one));
-    check("and no client list", /if \(!off\) html \+= renderClients\(s\);/.test(one));
-    check("an uptime never reported is a dash, not 0d 0h 0m", /function uptimeUi\(s\) \{ const n = num\(s\); if \(n === null\) return "—";/.test(one));
+    const read1 = c => V.read([c], now);
+    checkEq("a connected controller: nothing has stopped", V.tools.stopped(ctl({})), "");
+    checkEq("a controller that is not answering", [read1(ctl({ status: "Sign-in refused" })).title, read1(ctl({ status: "Sign-in refused" })).line], ["The Wi-Fi readings have stopped", "The controller is not answering, last read 11:55am."]);
+    checkEq("a disabled one, and one in error", [V.tools.stopped(ctl({}, { enabled: false })), V.tools.stopped(ctl({}, { errorState: "x" }))], ["The controller is switched off in Indigo", "The controller is in error"]);
+    checkEq("live: the internet is said to be working, and the Wi-Fi with an access point that answers", [read1(ctl({})).title, V.read([ctl({}), { id: 3, name: "UniFi AP Den", deviceTypeId: "unifiAP", enabled: true, errorState: "", onState: true, lastChanged: "2026-11-26T11:55:00", states: {} }], now).title], ["The internet is working", "The internet and the Wi-Fi are working"]);
+    const stale = read1(ctl({ status: "Not connected" }));
+    check("not answering: nothing says working, and every figure is marked old", !/working/.test(JSON.stringify(stale)) && stale.internet.figs.every(f => f[2] === "later"), JSON.stringify(stale.internet));
+    check("and it says the speeds are from the last test", /last test/.test(stale.internet.say));
+    const ap = (more, st) => Object.assign({ id: 2, name: "UniFi AP Shed", deviceTypeId: "unifiAP", enabled: true, errorState: "", onState: false, lastChanged: "2026-11-26T11:00:00", states: Object.assign({ numClients: 4, uptimeSeconds: 90000, clientsJson: '[{"n":"x"}]' }, st) }, more);
+    const row = V.read([ctl({}), ap()], now).aps[0];
+    checkEq("an offline AP: no clients, and since when", [row.count, row.say], ["", "Offline, stopped answering 1 hour ago"]);
+    check("no wireless or wired count is invented", !/by cable/.test(V.read([ctl({ numWireless: 5 })], now).line) && V.read([ctl({})], now).line === "", V.read([ctl({})], now).line);
+    const one = V.point(2, [ctl({}), ap()], now);
+    check("the AP's own page: no count and no uptime for an AP that has dropped", one.title === "The Shed access point is offline" && one.line === "It stopped answering 1 hour ago." && one.clients === null, JSON.stringify([one.title, one.line]));
+    check("an uptime never reported is left out, not 0 minutes", V.point(2, [ctl({}), ap({ onState: true }, { uptimeSeconds: undefined })], now).line === "4 devices.");
 }
 
 done();

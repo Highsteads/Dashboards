@@ -381,7 +381,7 @@
         if (waits("status", "slots")) return put("s-solar", empty("Solar today", link));
         put("s-solar", section("Solar today", link, `<p>${bold(s.card || s.say)}</p>` + (s.hours.length ? `<div id="solar"></div>` + quiet(src.slotsErr && EnergyView.causeSentence(src.slotsErr, src, now)) : quiet(s.line))));
         if (s.hours.length) DashChart.show(el("solar"), {
-            id: "solar", name: "The sun, hour by hour", height: 180, x: { from: s.from, to: s.to, hours: 3 }, y: { unit: "kWh" }, now: { at: now },
+            id: "solar", name: "The sun, hour by hour", height: 180, paper: .46, x: { from: s.from, to: s.to, hours: 3 }, y: { unit: "kWh" }, now: { at: now },
             marks: [src.slotsErr && !src.slots ? null : { kind: "bars", name: "Made", colour: "--e-solar", data: s.hours.map(h => ({ at: h.at, to: h.to, v: h.made, open: h.state === "now" })) },
                     { kind: "line", dash: true, name: "Forecast", colour: "--text", data: s.hours.map(h => ({ at: h.at, to: h.to, v: promised(h) })) }]
         });
@@ -419,7 +419,7 @@
 
     // The charger has a page of its own since 3.112.0, and an address kept from before goes there: but a guest, who has the card here.
     if (location.hash === "#ev-card" && !GUEST) location.replace("charger.html");
-    else if (!IndigoAPI.isConfigured()) location.href = "index.html";
+    else if (!IndigoAPI.isConfigured()) DashPair.need();
     else if (!(window.DashFeatures && DashFeatures.sigenAbsent("Energy"))) start();         // else it is on its way to Home
     </script>
     <script src="dashboards-alerts.js"></script>

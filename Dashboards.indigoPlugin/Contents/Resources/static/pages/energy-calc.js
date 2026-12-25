@@ -1300,7 +1300,6 @@
   }
 
   var API = {
-    DEFAULT_CAPACITY_KWH: DEFAULT_CAPACITY_KWH,
     BACKUP_RESERVE_PCT: BACKUP_RESERVE_PCT,
     londonDate: londonDate, dailyFiguresAreToday: dailyFiguresAreToday, dailyStates: dailyStates,
     num: num, fmtKw: fmtKw, fmtKwh: fmtKwh, gbp: gbp,
@@ -1326,7 +1325,7 @@
     chargerDevices: chargerDevices, chargerView: chargerView,
     chargerModeButtons: chargerModeButtons, CHARGER_MODES: CHARGER_MODES,
     CHARGER_CONFIRM_MS: CHARGER_CONFIRM_MS,
-    chargerBoostView: chargerBoostView, CHARGER_BOOST_KWH: CHARGER_BOOST_KWH,
+    chargerBoostView: chargerBoostView,
     CHARGER_STALE_MS: CHARGER_STALE_MS,
   };
   root.DashCalc = API;

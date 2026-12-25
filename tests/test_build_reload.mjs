@@ -254,17 +254,17 @@ for (const file of ["settings.html", "alerts.html"]) {
             win.DashUI.message = async (n, q) => { now += 3000; stamp.ts++; await win.DashGate.check(); return ask(n, q); };
         },
     });
-    const line = () => { const l = s.one('header [role="status"]'); return l ? words(l) : null; };
+    const line = () => { const l = s.all('main [role="status"]').find(n => /updated/.test(n.textContent)); return l ? words(l) : null; };
     checkEq("Settings opens with nothing said of an update", line(), null);
     stamp.build = "3.45.8";
     await s.el("save-btn").click(); await settle();
     now += 1000; if (step) step(); await settle();
     checkEq("a save under way when the plugin is updated is answered", [s.el("save-msg").textContent, s.went], ["Saved. The pages use it now.", []]);
-    checkEq("and the update is said under the title", line(), "Dashboards has been updated. Reload when you have finished. Reload");
-    const box = s.one("main input:not([type=checkbox])");
+    checkEq("and the update is said above it all", line(), "Dashboards has been updated. Reload when you have finished. Reload");
+    const box = s.el("site-name-in");
     box.value += " x"; await box.fire("input");
     let kept = false;
-    await s.one('header [role="status"] a').fire("click", { preventDefault() { kept = true; } });
+    await s.all('main [role="status"]').find(n => /updated/.test(n.textContent)).querySelector("a").fire("click", { preventDefault() { kept = true; } });
     checkEq("Reload asks first about a change that is not saved", [kept, s.asked], [true, ["You have changes that are not saved. Leave this page and lose them?"]]);
 }
 

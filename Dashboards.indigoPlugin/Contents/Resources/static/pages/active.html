@@ -24,25 +24,17 @@
     <link rel="stylesheet" href="dashboards-theme.css">
     <link rel="stylesheet" href="dashboards-blocks.css">
     <!-- Of two columns the second is what draws power; what must stay on, is idle or off stands under the first.
-         Headings side by side are of one height, so that the cards under them begin on one line. A narrow column
-         has the total under its heading, on one line or two. A row of "Using power now" is a name and its watts,
-         a bar under both, and the switch. -->
+         Headings side by side are of one height, so that the cards under them begin on one line. The total is the
+         first line in its card, as beside it. A row of "Using power now" is a name and its watts, a bar under both,
+         and the switch. -->
     <style>
 body { margin: 0; text-wrap: pretty; }
 #groups { grid-template: auto 1fr / repeat(auto-fit, minmax(min(290px, 100%), 1fr)); row-gap: inherit; }
 #groups > * { max-width: 570px; container-type: inline-size; }
-#g-using h2 { flex: none; }
-#g-using header > span { margin: -11px 0; text-align: right; }
-#g-using header span span { display: inline-block; }
 @media (pointer: coarse), (max-width: 1439px) { #groups section:nth-child(1 of :not([hidden])) > header { min-height: 44px; } }
-@container (max-width: 369px) {
-    @media (min-width: 700px) { #groups section:nth-child(1 of :not([hidden])) > header { min-height: 60px; padding-top: 16px; } }
-    #groups #g-using > header { display: grid; gap: 0; align-content: end; padding: 0; }
-    #g-using header > span { margin: 0; text-align: left; }
-}
 @media (max-width: 1189px) {
     #groups > :nth-child(2) { grid-row: span 2; }
-    #groups > :not([hidden]) + :not([hidden]) + div > * > header:first-child { min-height: 0; padding: 0; }
+    #groups > :not([hidden]) + :not([hidden]) + div > * > header:first-child { min-height: 0; }
 }
 
 .w-use { --k: var(--e-home); display: grid; grid: auto / minmax(0, 1fr) auto 52px; gap: 4px 14px; }
@@ -56,9 +48,10 @@ body { margin: 0; text-wrap: pretty; }
 
 .w-card { padding-top: 16px; }
 .w-card .d-pad { padding-block: 0; }
+.w-sum.d-pad { padding-block: 16px 0; }
 .w-card div + .d-pad { padding-block: 8px 4px; }
-.w-card > :is(ul, div) { margin-top: 8px; }
-.w-card > :is(ul, div, div + p), ul + .w-card, .d-fold > :not(summary) { border-top: 1px solid var(--line); }
+.w-card > :is(ul, div), .w-sum + ul { margin-top: 8px; }
+.w-card > :is(ul, div, div + p), ul + .w-card, .w-sum + ul, .d-fold > :not(summary) { border-top: 1px solid var(--line); }
 h3 { margin-top: 14px; }
 #locks span { white-space: normal; }
     </style>
@@ -135,7 +128,7 @@ h3 { margin-top: 14px; }
     const isHeld = () => Date.now() - _touchedAt < QUIET_MS;
 
     if (!IndigoAPI.isConfigured()) {
-        location.href = "index.html";
+        DashPair.need();
     } else {
         start();
     }
@@ -168,6 +161,7 @@ h3 { margin-top: 14px; }
         setTimeout(draw, ROOMS_WAIT_MS);
         indigo.observeAll(take, POLL_INTERVAL_MS, noReading, () => { auth.ok(); markRefreshed(); });
         setInterval(beat, 1000);
+        DashUI.arrive();
     }
 
     // The rooms the plugin wrote: which things are lights, and where each is.
@@ -255,7 +249,7 @@ h3 { margin-top: 14px; }
     }
 
     const heading = (title, right) => `<header><h2>${title}</h2>${right || ""}</header>`;
-    const card = rows => `<ul class="d-card d-list">${rows}</ul>`;
+    const card = (rows, top) => (top ? `<div class="d-card">${top}<ul class="d-list">${rows}</ul></div>` : `<ul class="d-card d-list">${rows}</ul>`);
     // One thing's row, as every page draws it. It is named whole to a screen reader where the row leaves its room out.
     // Of a thing that measures itself, its name leads to what it uses and costs, of any other to when it was on. A guest is offered neither.
     const pageOf = t => (GUEST ? "" : t.watts != null ? "meter.html?id=" + t.id : DashUI.historyHref(t.id, "onoffstate"));
@@ -273,11 +267,11 @@ h3 { margin-top: 14px; }
     // Its words, and its list: folded away when it is long.
     const words = (says, name, list, inside, of) => `<div class="d-card w-card">${says}${WhatsOnView.folds(list) ? fold(name, inside, of) : inside}</div>`;
     const says = text => `<p class="d-pad">${esc(text)}</p>`;
-    // A list as long as it takes, but for a very long one: its first twelve, and the rest in a fold.
-    function listed(name, list, draw, said) {
+    // A list as long as it takes, but for a very long one: its first twelve, and the rest in a fold. top: what is said over it, inside the card.
+    function listed(name, list, draw, said, top) {
         const { first, rest } = WhatsOnView.split(list);
-        if (!rest.length) return card(first.map(draw).join(""));
-        return `<div class="d-card"><ul class="d-list">${first.map(draw).join("")}</ul><div class="w-card">${says(said(rest))}`
+        if (!rest.length) return card(first.map(draw).join(""), top);
+        return `<div class="d-card">${top || ""}<ul class="d-list">${first.map(draw).join("")}</ul><div class="w-card">${says(said(rest))}`
             + fold(name, `<ul class="d-list">${rest.map(draw).join("")}</ul>`, "the rest") + `</div></div>`;
     }
 
@@ -308,13 +302,12 @@ h3 { margin-top: 14px; }
             return row(t, { end: [DashTile.words.watts(t.watts), null] }).replace("d-row", "d-row w-use")
                 .replace(/<\/\w+>$/, end => `<span class="d-meter" aria-hidden="true"><i style="width:${pct}%"></i></span>${end}`);
         };
-        return heading("Using power now", sum ? `<span class="d-s d-dim"><span>${esc(sum.words)}${sum.house ? `,</span> <span>${esc(sum.house)}` : ""}</span></span>` : "")
-            + listed("using", g.using, draw, WhatsOnView.restWords) + (also ? `<p class="d-s d-dim">${also}</p>` : "");
+        return heading("Using power now") + listed("using", g.using, draw, WhatsOnView.restWords, sum && `<p class="w-sum d-pad">${esc(sum.words)}${sum.house ? ", " + esc(sum.house) : ""}.</p>`) + (also ? `<p class="d-s d-dim">${also}</p>` : "");
     }
     function always(list) {
         if (!list.length) return "";
         // One held on by its own setting is called by its whole name: it is the plug that is meant.
-        const lines = list.map(t => `<div class="d-kv" role="listitem"><span>${pageOf(t) ? `<a class="d-name" href="${pageOf(t)}">${esc(t.must ? t.short : t.name)}</a>` : esc(t.must ? t.short : t.name)}</span><span>${esc(WhatsOnView.usesWords(t))}</span></div>`).join("");
+        const lines = list.map(t => `<div class="d-kv" role="listitem" data-d="${t.id}"><span>${pageOf(t) ? `<a class="d-name" href="${pageOf(t)}">${esc(t.must ? t.short : t.name)}</a>` : esc(t.must ? t.short : t.name)}</span><span>${esc(WhatsOnView.usesWords(t))}</span></div>`).join("");
         const link = !list.some(t => t.must) ? "" : `<br><a class="d-more" href="settings.html#stay-on">Change this in Settings${DashIcons.svg("next", 16)}</a>`;
         const note = GUEST ? "" : `<p class="d-s d-dim d-pad">${esc(WhatsOnView.alwaysNote(list))}${link}</p>`;
         return heading("Must stay on") + words(says(WhatsOnView.alwaysWords(list)), "always", list,

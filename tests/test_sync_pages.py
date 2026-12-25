@@ -31,6 +31,7 @@ def _setup(tmp_path, monkeypatch):
     (src / "manifest.json").write_text("{}", encoding="utf-8")
     # what the public dir held before this sync
     (dst / "old.html").write_text("<html>gone</html>", encoding="utf-8")     # no longer in the bundle
+    (dst / "dashboards-bridge.css").write_text("/* old sheet */", encoding="utf-8")   # went in 3.115.0
     (dst / "config.js").write_text("window.INDIGO_CONFIG={}", encoding="utf-8")   # written by the plugin
     (dst / "video-rtc.js").write_text("// go2rtc", encoding="utf-8")            # mirrored by versions before 3.26.0
     (dst / "rooms.json").write_text("{}", encoding="utf-8")                      # runtime data
@@ -48,6 +49,7 @@ def test_bundle_pages_are_copied_and_stale_ones_swept(tmp_path, monkeypatch):
     assert (dst / "index.html").read_text(encoding="utf-8") == "<html>new</html>"
     assert (dst / "dashboards-ui.js").exists()
     assert not (dst / "old.html").exists(), "a page the bundle no longer ships must be swept"
+    assert not (dst / "dashboards-bridge.css").exists(), "nor a sheet it no longer ships"
 
 
 def test_runtime_artefacts_survive_the_sweep(tmp_path, monkeypatch):

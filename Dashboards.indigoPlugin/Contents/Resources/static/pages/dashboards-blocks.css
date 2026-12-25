@@ -11,8 +11,10 @@
  *              the frame round the page is in dashboards-chrome.css. The glass
  *              look changes values only, so there is no rule for it here.
  * Author:      CliveS & Claude Opus 5.6
- * Date:        23-12-2026
- * Version:     1.1
+ *              The one part that needs no d-page is at the head of the foot:
+ *              what every page has (type on controls, two weights, a dialog).
+ * Date:        24-12-2026
+ * Version:     1.2
  */
 
 /* the page */
@@ -67,6 +69,9 @@ code{overflow-wrap:anywhere}
 .d-stack{display:flex;flex-direction:column;gap:28px;min-width:0}
 :where(.d-page) section{min-width:0;display:flex;flex-direction:column;gap:8px}
 :where(.d-page) section>header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px}
+/* words at one end of a line and a way on at the other */
+.d-ends{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.d-ends>.d-more{flex:none;margin-left:auto}
 .d-more{color:var(--accent-text);display:inline-flex;align-items:center;gap:2px;min-height:32px;white-space:nowrap}
 .d-card{background:var(--card);border:1px solid var(--card-line);border-radius:var(--r-card);box-shadow:var(--card-lift);backdrop-filter:var(--card-blur);-webkit-backdrop-filter:var(--card-blur)}
 .d-pad{padding:18px 20px}
@@ -82,7 +87,10 @@ code{overflow-wrap:anywhere}
 .d-tile .d-ring{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--edge);color:var(--text)}
 .d-tile .d-ring .dsh-icon{width:18px;height:18px}
 .d-tile .d-go{width:16px;height:16px}
-.d-tile .d-name{display:block;font-weight:600;line-height:1.1875rem}
+/* The words of a tile grow with the text only until the longest of them fills it (--fit, set by the page), and are never under 12 px. One too long even then is hyphenated. */
+.d-tile :is(.d-name,.d-state){font-size:max(12px,min(var(--t-small),var(--fit,100vw)))}
+.d-tile .d-long{hyphens:auto}
+.d-tile .d-name{display:block;font-weight:600;line-height:min(1.1875rem,1.55em)}
 .d-tile .d-state{display:block;color:var(--text-2)}
 .d-tile.d-way{background:transparent;box-shadow:none;border-color:var(--line);backdrop-filter:none}
 .d-tile.d-on{background:var(--tint);border-color:var(--tint-line)}
@@ -104,6 +112,8 @@ code{overflow-wrap:anywhere}
 .d-row:first-child{border-top:0}
 .d-row>.d-txt{flex:1;min-width:0}
 .d-row .d-txt>span{display:block}
+/* the row that is chosen, where forced colours take its blue away */
+@media (forced-colors:active){.d-row[aria-current]{outline:2px solid Highlight;outline-offset:-2px}}
 /* a name that leads to the thing's own page: 44 px to touch, with the line under it, and in a list of figures its row */
 @media (pointer:coarse){.d-txt>a.d-name{position:relative;z-index:1;padding:9px 0 17px}.d-kv a.d-name{display:inline-flex;align-items:center;min-height:44px;margin:-7px 0}}
 a.d-name{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
@@ -278,11 +288,14 @@ details.d-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:c
 details.d-fold>summary::-webkit-details-marker{display:none}
 details.d-fold>summary .dsh-icon{width:16px;height:16px;transform:rotate(90deg)}
 /* a fold that is a card has its arrow at the far edge, with a count beside it if there is one; "Show them", in a card of other things, has it after the word */
-:is(details.d-card.d-fold,.d-card>details.d-fold:only-child)>summary.d-pad>:is(.d-count,.dsh-icon:not(.d-count+*),[data-icon]){margin-left:auto}
+:is(details.d-card.d-fold,.d-card>details.d-fold:only-child)>summary.d-pad>:is(.d-count,:is(.dsh-icon,[data-icon]):not(.d-count+*)){margin-left:auto}
 details.d-fold>summary>.dsh-icon{flex:none}
 details.d-fold>summary>.d-count{color:var(--text-2);overflow-wrap:normal}
 details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
 /* what a card that is one fold holds: a few quiet lines */
+/* one that holds the rows of a folder: <details class="d-card d-fold d-folder"><summary class="d-pad"><h2>Hall</h2><span class="d-s d-count">12</span><span data-icon="next"></span></summary><ul class="d-list"> */
+.d-folder>.d-list{border-top:1px solid var(--line)}
+.d-stack:has(>.d-folder){gap:12px}
 .d-fold>.d-fold-in{display:flex;flex-direction:column;gap:10px;padding-top:0}
 .d-fold-in>p{color:var(--text-2);max-width:720px}
 /* the one under the cameras is as wide as the large picture, or as three of the small ones (cameras.html) */
@@ -306,7 +319,7 @@ details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
 .d-presets .d-btn{padding:0 10px}
 .d-rad{padding:14px 20px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
 .d-rad:first-child{border-top:0}
-.d-rad .d-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.d-rad .d-h{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 12px}
 .d-rad .d-h>span:last-child:not(.d-name){white-space:nowrap;flex:none}
 /* the ways to its own page: the name, with a mark that it is one, and the valve's figure. They are 44 px to touch and grow upwards, away from minus and plus (F-128) */
 .d-rad .d-name{display:flex;align-items:center;min-width:0;position:relative;z-index:1}
@@ -330,7 +343,7 @@ details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
 .z-none .d-choice,.z-none .d-card>:not(#heat-status){display:none}
 .d-zones .d-rad{background:var(--card);border:1px solid var(--card-line);border-radius:var(--r-card);box-shadow:var(--card-lift);backdrop-filter:var(--card-blur);-webkit-backdrop-filter:var(--card-blur)}
 .d-zones .d-rad.d-heat{border-color:var(--text-2)}
-.d-zones .d-rad>.d-h{gap:8px}
+.d-zones .d-rad>.d-h{column-gap:8px}
 @media (min-width:1190px){.d-zones .d-rad{padding-inline:18px}}
 .d-flame{display:inline-flex;align-items:center;gap:5px;font-weight:600}
 .d-flame .dsh-icon{width:16px;height:16px}
@@ -372,6 +385,9 @@ details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
 }
 /* a page of Energy keeps its two columns down to 1100 */
 @media (min-width:1100px){#parts>.d-col7{grid-column:span 7}#parts>.d-col5{grid-column:span 5}}
+/* a long column at the side of two short ones, one under the other: <section class="d-col5 d-side">, second of the three.
+   Only while it is there: alone, the third has the whole width. */
+@media (min-width:1100px){#parts:has(>.d-side){grid-template-rows:auto 1fr}#parts>.d-side{grid-area:1/8/span 2/-1}#parts>.d-side:not([hidden])+section{grid-column:span 7}}
 /* touch screens of any width get full-size targets */
 @media (pointer:coarse),(max-width:699px){
   .d-btn,.d-choice button,.d-look summary{min-height:44px}
@@ -391,7 +407,7 @@ details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
   .d-stack{gap:20px}
   .d-tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
   .d-tile{padding:10px 9px;min-height:104px;gap:4px}
-  .d-tile .d-name,.d-tile .d-state{overflow-wrap:break-word}.d-tile .d-name{hyphens:auto}
+  .d-tile .d-name,.d-tile .d-state{overflow-wrap:break-word}
   .d-pad{padding:14px 16px}
   .d-row{padding:8px 16px;gap:12px}
   /* phone: sentence, picture, favourites, then the two figures */
@@ -425,6 +441,10 @@ details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
   .d-zones .d-rad>p{grid-column:1;grid-row:3}
   .d-zones .d-rad>.d-foot,.d-zones .d-rad>.d-note{grid-column:1/-1;grid-row:auto}
   .d-doors{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+/* in a row that wraps the small words go under its switch or button, not squeezed beside it */
+.d-row>.d-under{display:contents}
+.d-under>:first-child{flex:1 1 130px}
+.d-under>.d-dim{order:1;flex:1 1 100%}
 }
 
 /* a room's tile: a thing said in it is not broken in two, and a list of every
@@ -437,7 +457,7 @@ details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
 .d-room>.d-t{grid-column:2;grid-row:1}
 .d-room>span:first-child>.d-dim,.d-room>.d-also{grid-column:1/-1}
 .d-all>.d-room>span:first-child{display:contents}
-.d-all>.d-room{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;align-items:start;gap:0 8px}
+.d-all>.d-room{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(calc(var(--t-title)*1.412),auto);align-content:start;align-items:start;gap:0 8px}
 @media (min-width:700px){.d-rooms.d-all{grid-template-columns:repeat(auto-fill,minmax(max(9.9rem,33.3% - 6px),1fr))}}
 @media (min-width:1100px){.d-rooms.d-all{grid-template-columns:repeat(auto-fill,minmax(max(9.9rem,25% - 7px),1fr))}}
 
@@ -510,12 +530,12 @@ details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
 .d-peek span.d-s{align-items:baseline}
 @media (prefers-reduced-motion:reduce){.home-cam-frame video{transition:none}}
 
-#config-form{max-width:400px;margin:48px auto;padding:24px;background:var(--card);border:1px solid var(--card-line);border-radius:var(--r-card)}
-#config-form h2{font-size:var(--t-title)}
-#config-form label{display:block;margin-top:12px;color:var(--text-2)}
-#config-form input{display:block;width:100%;min-height:44px;margin-top:4px;padding:0 10px;border:1px solid var(--edge);border-radius:var(--r-control);background:var(--page);color:var(--text)}
-#config-form button{width:100%;min-height:44px;margin-top:16px;border:0;border-radius:var(--r-control);background:var(--accent);color:var(--on-accent);font-weight:600;text-align:center}
-#config-form p{margin-top:8px;color:var(--text-2)}
+/* a page that stands alone, with no frame round it: Connect on Home, Setup, a guest's. <main class="d-page d-alone"> */
+.d-alone{--pad:16px;box-sizing:border-box;width:min(432px,100%);margin:0 auto;padding-top:min(12vh,96px)}
+body:has(>.d-alone){margin:0}
+.d-alone .d-wrap{gap:16px}
+.d-alone .d-card.d-pad{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.d-alone .d-field,.d-alone .d-primary{width:100%}
 
 /* the battery plan's chart on a very wide screen (PlanView's own drawing) */
 .d-plan .plan-chart{display:block;width:100%;height:auto;margin-top:8px}
@@ -650,3 +670,72 @@ details.d-fold[open]>summary .dsh-icon{transform:rotate(-90deg)}
 /* in large text the way to another page wraps, or it sends the sheet, or Air, off the side */
 :is(.r-sheet,.a-run) .d-more{white-space:normal}
 .r-sheet pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:400 var(--t-small)/1.45 ui-monospace,monospace}
+
+/* ══ What every page has, built of blocks or not ═════════════════════════
+   The page's own type on every control (F-211), two weights (the browser's
+   bold is a third), a ring on a slider that the keyboard holds, and the
+   shadow of a dialog. A page's own single class still has the last word. */
+:root :where(button,input,select,textarea){font-family:inherit}
+:root input[type="range"]:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+:root :where(b,strong,th,h1,h2,h3,h4){font-weight:600}
+:root :where(dialog){box-shadow:var(--lift-dialog)}
+
+/* a box to type or choose in, its name over it: <label class="d-field"><span>Name</span><input></label>.
+   16 px words or more, under which an iPhone zooms in. A refused one has aria-invalid and a .d-bad line under it. */
+.d-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.d-field>:where(span,label):first-child{color:var(--text-2)}
+.d-field>:where(input:not([type="checkbox"],[type="radio"],[type="range"]),select,textarea){box-sizing:border-box;width:100%;min-width:0;min-height:36px;margin:0;padding:5px 12px;background-color:var(--inset);border:1px solid var(--edge);border-radius:var(--r-control);color:var(--text);font:400 var(--t-title)/1.412 var(--font-ui)}
+.d-field>:where(input[type="search"]){-webkit-appearance:none;appearance:none}
+.d-field>:where(textarea){min-height:8em;resize:vertical}
+/* one to search in, beside a .d-choice and as high: <div class="d-field d-seek"><span data-icon="search"></span><input type="search" aria-label="Search" placeholder="Search"></div> */
+.d-seek{position:relative}
+.d-seek>.dsh-icon,.d-seek>[data-icon]{position:absolute;left:10px;top:calc(50% - 8px);width:16px;height:16px;pointer-events:none}
+.d-seek>input{flex:1;padding:3px 12px 3px 34px}
+@media (min-width:700px) and (pointer:fine){.d-seek>input{min-height:32px}}
+.d-field>:where(input[type="date"]){display:grid;align-items:center}
+.d-field>:where(select:not([multiple],[size])){-webkit-appearance:none;appearance:none;height:max(36px,calc(1.412em + 12px));padding-right:34px;text-overflow:ellipsis;background-image:linear-gradient(45deg,transparent 50%,var(--text-2) 50%),linear-gradient(135deg,var(--text-2) 50%,transparent 50%);background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+.d-field>:is(input,select,textarea):is([readonly],:disabled){background-color:transparent;border-color:var(--line);color:var(--text-2)}
+.d-field>[aria-invalid="true"]{border-color:var(--bad)}
+@media (forced-colors:active){.d-field>:where(select:not([multiple],[size])){-webkit-appearance:auto;appearance:auto}}
+
+/* a tick with its words: <label class="d-tick"><input type="checkbox"><span>Email</span></label>, several in a .d-ticks.
+   With d-row as well it is a row of a list. A tick, not a switch: a switch happens now, a tick waits for Save. */
+:where(.d-tick){display:flex;align-items:center;gap:12px;min-height:36px;min-width:0;cursor:pointer}
+.d-tick>input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--accent)}
+.d-tick>span{min-width:0}
+.d-tick>span>span{display:block}
+.d-ticks{display:flex;flex-wrap:wrap;gap:0 20px}
+
+/* the one button that does what a form or a dialog is for */
+.d-btn.d-primary:not(.d-waiting,:disabled,[aria-disabled="true"]){background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+
+/* what is changed and not saved, held above the foot of the screen; hidden when nothing is.
+   The last child of the .d-wrap: <div class="d-save" hidden><p role="status"></p><button class="d-btn">Undo</button><button class="d-btn d-primary">Save</button></div> */
+.d-save{position:sticky;bottom:calc(var(--foot,0px) + 8px);z-index:8;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 12px;min-width:0;padding:10px 10px 10px 20px;background:var(--bar);border:1px solid var(--edge);border-radius:var(--r-card);box-shadow:var(--card-lift);-webkit-backdrop-filter:var(--card-blur);backdrop-filter:var(--card-blur)}
+.d-save[hidden]{display:none}
+.d-save>:where(p){flex:1 1 12rem;min-width:0;margin:0}
+/* what the keyboard brings into view stops above the bar */
+html:has(.d-save:not([hidden])){scroll-padding-bottom:calc(var(--foot,0px) + 88px)}
+
+/* a question or a small form over the page: <dialog class="d-page d-dialog" aria-labelledby="…">, opened with
+   showModal(); its buttons last, in a .d-acts, the safe one first */
+.d-dialog{box-sizing:border-box;margin:auto;width:min(420px,calc(100vw - 32px));max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px);overflow-y:auto;overscroll-behavior:contain;padding:20px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:var(--r-card);-webkit-backdrop-filter:var(--card-blur);backdrop-filter:var(--card-blur);box-shadow:var(--lift-dialog)}
+.d-dialog::backdrop{background:var(--scrim)}
+.d-dialog[open]{display:flex;flex-direction:column;gap:12px}
+.d-dialog>*{flex:none}
+.d-acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+
+/* the row DashUI.arrive() has brought you to */
+.d-arrived.d-arrived{outline:2px solid var(--accent);outline-offset:-2px}
+
+@media (max-width:699px),(pointer:coarse){
+  /* Safari ignores min-height on a list to choose from */
+  :root :where(select:not([multiple],[size])){height:44px}
+  .d-field>:where(input:not([type="checkbox"],[type="radio"],[type="range"]),select){min-height:44px}
+  /* as high as a box typed in beside it, at every size of text */
+  .d-field>:where(select:not([multiple],[size])){height:max(44px,calc(1.412em + 12px))}
+  :where(.d-tick){min-height:44px}
+}
+
+/* A menu's longest choice does not widen the page, as it did in Safari with large text. */
+#panel-row select { overflow: hidden; }

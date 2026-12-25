@@ -15,7 +15,9 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { open as openSystem } from "./lib/syspage.mjs";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { settings, FULL, clone } from "./lib/settings-house.mjs";
 import { openRoom } from "./lib/room_house.mjs";
 import { lamp, openControls, radiator, relay, sensor } from "./lib/controls.mjs";
 import { houseContext, homeView } from "./lib/home.mjs";
@@ -30,8 +32,6 @@ const read = f => fs.readFileSync(path.join(PAGES, f), "utf8");
 const deg = vm.runInNewContext("(" + read("dashboards-ui.js").match(/  function deg\(v, places\) \{[\s\S]*?\n  \}/)[0] + ")");
 const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 const code = f => strip(read(f));
-const esc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 function extractFn(s, name) {
     const start = s.search(new RegExp("(async\\s+)?function\\s+" + name + "\\s*\\("));
@@ -283,55 +283,40 @@ await section(async () => {
     check("an enabled one is", /12\.3\u00b0 outside/.test(p.says().join(" ")), p.says().join(" "));
 });
 
-// ── [74] [75] Settings: the camera hint and the swap-out list ──────────────
-console.log("\n[74] [75] Settings: host hint, and the swap-out list follows the rows");
+// ── [74] [75] Settings: the camera hint and the camera no page swaps now ───
+console.log("\n[74] [75] Settings: address hint, and the two lists of cameras follow the rows");
 await section(async () => {
-    const src = read("settings.html");
-    check("[74] the hint no longer invites a port the server refuses",
-          !/IP\[:port\]/.test(src) && /IP address or plain hostname \(no port\)/.test(src));
-    const ctx = { console, esc };
-    vm.createContext(ctx);
-    vm.runInContext(extractFn(src, "swapOptionsHtml") + "\n" + extractFn(src, "collectCameras")
-        + "\nglobalThis.__s = { swapOptionsHtml, collectCameras };", ctx);
-    const h = ctx.__s.swapOptionsHtml([{ host: "10.0.0.7", name: "Drive" }], "10.0.0.5");
-    check("[75] a swap host that is gone is not kept selected", !/selected/.test(h) && /Drive \(10\.0\.0\.7\)/.test(h), h);
-    check("[75] one still present stays selected", /value="10\.0\.0\.7" selected/.test(ctx.__s.swapOptionsHtml([{ host: "10.0.0.7", name: "Drive" }], "10.0.0.7")));
-    const row = (host, name, main = false) => ({ querySelector: q => ({ ".c-host": { value: host }, ".c-name": { value: name },
-        ".c-vendor": { value: "dahua" }, ".c-rtsp": { value: "" }, ".c-stream": { value: "" }, ".c-rooms": { value: "" }, ".c-main": { checked: main } })[q] });
-    const root = { querySelectorAll: () => [row("10.0.0.7", "Drive")], querySelector: () => ({ value: "10.0.0.5" }) };
-    checkEq("[75] collecting drops a swap host no camera has", ctx.__s.collectCameras(root).swap, "");
-    const body = strip(src);
-    check("[75] editing a host or name, adding and deleting all rebuild the list",
-          /\.c-del"\)\.addEventListener\("click", \(\) => \{ tr\.remove\(\); rebuildSwap\(\); \}\)/.test(body)
-          && /camRow\(\{ vendor: "dahua" \}\)\);\s*rebuildSwap\(\);/.test(body)
-          && /matches\("\.c-host, \.c-name"\)\) rebuildSwap\(\)/.test(body));
+    const p = await settings(Object.assign(clone(FULL), { swapOutHost: "192.0.2.99" }));
+    const words = sel => p.all(sel + " option").map(o => o.textContent), row = async n => p.openRow(p.rows("cameras")[n]);
+    check("[74] the help says the address has no port, which the server refuses", /The address is the camera\u2019s own on your network, with no port\./.test(p.part("cameras").textContent));
+    checkEq("[75] a camera that is gone is not kept chosen", [p.el("swap-out").value, words("#swap-out")], ["", ["The last in the list", "Porch", "Drive", "Shed"]]);
+    checkEq("[75] one still there stays chosen", [p.el("home-picture").value, words("#home-picture")], ["192.0.2.22", ["The first one on Home", "Porch", "Drive", "Shed", "No picture"]]);
+    const drive = await row(1);
+    await p.type(drive.querySelector(".c-name"), "Gate"); await p.type(drive.querySelector(".c-host"), "192.0.2.77");
+    checkEq("[75] another name or address is in both at once, and the choice goes with the camera", [words("#swap-out")[2], words("#home-picture")[2], p.el("home-picture").value], ["Gate", "Gate", "192.0.2.77"]);
+    await p.press("#cameras .s-add"); await p.type(p.rows("cameras")[3].querySelector(".c-name"), "Yard"); await p.type(p.rows("cameras")[3].querySelector(".c-host"), "192.0.2.30");
+    checkEq("[75] so is one that is added", words("#home-picture").at(-2), "Yard");
+    await p.press(drive.querySelector(".s-del"));
+    checkEq("[75] and one taken away is out of both, with nothing chosen in its place", [words("#home-picture"), p.el("home-picture").value], [["The first one on Home", "Porch", "Shed", "Yard", "No picture"], ""]);
 });
 
 // ── [76] System Health: crashed and disabled apart, folds kept open ────────
 console.log("\n[76] System Health: the census says stopped and disabled apart, and folds stay open");
 await section(async () => {
-    const src = code("system-health.html");
-    const ctx = { WeakMap, Array };
-    vm.createContext(ctx);
-    vm.runInContext("const _painted = new WeakMap();\n" + extractFn(src, "paint") + "\nglobalThis.__p = paint;", ctx);
-    let writes = 0;
-    const folds = { a: { id: "sh-census", open: true } };
-    const host = {
-        _h: "", set innerHTML(v) { this._h = v; writes++; folds.a = { id: "sh-census", open: false }; }, get innerHTML() { return this._h; },
-        querySelectorAll: () => Object.values(folds).filter(d => d.open),
-        querySelector: sel => (sel === "#sh-census" ? folds.a : null),
-    };
-    ctx.__p(host, "<details id=\"sh-census\">x</details>");
-    folds.a.open = true;                                   // the reader opens the fold
-    ctx.__p(host, "<details id=\"sh-census\">x</details>");
-    check("an unchanged section is not rewritten", writes === 1);
-    ctx.__p(host, "<details id=\"sh-census\">y</details>");
-    check("a changed one is, and the open fold stays open", writes === 2 && folds.a.open === true);
-    const r = extractFn(src, "render");
-    check("the census counts stopped and disabled apart",
-          /\$\{crashed\} stopped/.test(r) && /\$\{disabled\} disabled/.test(r) && !/crashed \+ disabled/.test(r));
-    check("every writer goes through paint", !/\.innerHTML\s*=/.test(src.replace(extractFn(src, "paint"), "")),
-          (src.replace(extractFn(src, "paint"), "").match(/.{40}\.innerHTML\s*=.{20}/g) || []).join(" | "));
+    const src = code("system-health.html"), at = Date.UTC(2026, 11, 22, 18, 33) / 1000;
+    const house = n => ({ ok: true, now: at, mac: { error: "x" }, storage: {}, services: { error: "x" }, devices: { total: 9, enabled: 9, in_error: [], low_battery: [], by_plugin: [
+        { plugin: "a", name: "Fans", count: 8, enabled: 8, running: false, pluginEnabled: true }, { plugin: "b", name: "Old", count: n, enabled: 1, running: false, pluginEnabled: false }] } });
+    const p = await openSystem("system-health.html", { answers: { systemHealth: house(1), activityFeed: { ok: true, automation: { counts: {} } } } });
+    await p.poll();
+    const table = p.one("#census table"), fold = p.el("sh-census");
+    fold.open = true;                                      // the reader opens the fold
+    await p.poll(); await p.poll(); await p.poll();
+    check("an unchanged section is not rewritten, through three polls", p.one("#census table") === table && fold.open);
+    p.answers.systemHealth = house(2);
+    await p.poll();
+    check("a changed one is, and the open fold stays open", p.one("#census table") !== table && p.el("sh-census") === fold && fold.open === true);
+    checkEq("the census counts stopped and switched off apart", p.one("#sh-census .d-count").textContent, "1 stopped, 1 switched off");
+    check("every writer goes through DashUI.draw", !/\.innerHTML\s*=/.test(src), (src.match(/.{40}\.innerHTML\s*=.{20}/g) || []).join(" | "));
     check("every fold has an id to be found again by", !/<details(?![^>]*\bid=)/.test(src));
 });
 
@@ -374,7 +359,8 @@ await section(async () => {
     vm.createContext(ctx);
     vm.runInContext(script, ctx);
     await tick(20);
-    check("the reader is told storage is blocked, not left on the spinner", /Could not save the pairing/.test(card.innerHTML), card.innerHTML.slice(0, 120));
+    check("the reader is told storage is blocked, not left on the spinner", /<h1>Could not save the pairing\.<\/h1>/.test(card.innerHTML), card.innerHTML.slice(0, 120));
+    check("the menu item for a fresh link has the name that Indigo's menu gives it", card.innerHTML.replace(/\s+/g, " ").includes("choose Generate One-Time Setup Link (+QR) in Indigo's Plugins menu"));
     check("and the one-time token is still burned", posts.some(u => /burnSetupToken/.test(u)));
     check("run() has a backstop catch", /run\(\)\.catch\(/.test(strip(src)));
 });

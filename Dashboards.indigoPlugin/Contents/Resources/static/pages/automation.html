@@ -6,14 +6,16 @@
                now and Switch on/off on schedules and triggers, the switches
                asked first (3.103.1: Run now goes at once), the PIN checked
                by the plugin; variables read only.
+               3.115.0: opens on Schedules, or on the list this browser had last,
+               with an answer (what runs next, what is switched off), a choice of
+               the switched-off ones, and a row that opens to what its face leaves
+               out. A list of more than 40 stands with its folders shut.
                The plugin builds the lists (automation_lists.py, hidden action
                automationLists, behind the API key) and says each schedule and
-               trigger in words; automation-view.js does the searching and the
-               words for the next run. The base styles are copied from
-               nightcheck.html, as every page declares its own layout.
-  Author:      CliveS & Claude Opus 5.5
-  Date:        15-12-2026
-  Version:     1.0
+               trigger in words; every other word is in automation-view.js.
+  Author:      CliveS & Claude Opus 5.5; Claude Opus 5.6 (2.0)
+  Date:        25-12-2026
+  Version:     2.0
 -->
 <html lang="en">
 <head>
@@ -35,63 +37,72 @@
 <link rel="stylesheet" href="dashboards-theme.css">
 <link rel="stylesheet" href="dashboards-blocks.css">
 <style>
-body{font-family:var(--font-ui)}
-main{display:flex;flex-direction:column;gap:12px}
-main > *{min-width:0}
-button,input{font:inherit;color:inherit;box-sizing:border-box;margin:0}
-button{cursor:pointer}
-.d-choice{align-self:flex-start;max-width:100%}
-.d-choice button{border:0;background:none}
-.n{font-weight:400;font-variant-numeric:tabular-nums}
-#search{width:100%;min-height:36px;padding:0 12px;border:1px solid var(--edge);border-radius:var(--r-control);background:var(--card)}
-::placeholder{color:var(--text-2);opacity:1}
-.count,.note{margin:0;color:var(--text-2);font-size:var(--t-small);line-height:1.45}
-.count:empty{margin-top:-12px}
-.card h2{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0}
-.card h2 .n{color:var(--text-2);font-size:var(--t-small)}
-
-/* one variable, schedule or trigger */
-.rows{list-style:none;margin:0;padding:0}
-.row{padding:12px 0;border-top:1px solid var(--line);font-size:var(--t-small);line-height:1.45;overflow-wrap:anywhere}
-.row:first-child{border-top:0;padding-top:8px}
-.row:last-child{padding-bottom:0}
-.row-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-.row-name{font-size:var(--t-body);font-weight:600}
-.row-next,.row-desc,.row-val.empty,.off .row-name,.off .row-when{color:var(--text-2)}
-.row-val{white-space:pre-wrap;font-variant-numeric:tabular-nums}
-.badge{flex:none;padding:1px 9px;border-radius:var(--r-pill);background:var(--inset);color:var(--text-2);font-size:var(--t-caption);font-weight:600}
-.row-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:var(--t-body)}
-.d-btn:disabled{opacity:1}
-.row-said{margin-top:8px}
-.row-said.bad{color:var(--bad)}
-
-@media (max-width:699px),(pointer:coarse){#search{min-height:44px;font-size:var(--t-title)}}
-@media (max-width:699px){.d-choice{display:flex;align-self:stretch}.d-choice button{flex:auto;padding:0 6px;white-space:nowrap}}
-@media (max-width:359px){.d-choice button{font-size:var(--t-small)}}
+body{margin:0;text-wrap:pretty}
+/* the tabs, the choice beside two of them, and the search */
+.u-bar{display:flex;flex-wrap:wrap;align-items:stretch;gap:12px}
+.u-bar .d-field{flex:1 1 16rem;max-width:26rem}
+#content .d-cols{grid-template-columns:repeat(2,minmax(0,1fr))}
+#content header .d-count{color:var(--text-2)}
+#content .d-txt>span{text-wrap:pretty;overflow-wrap:anywhere}
+.u-off .d-b{color:var(--text-2)}
+.u-row{flex-wrap:wrap;min-height:44px}
+.u-row>.d-txt{flex:1 1 13rem}
+.u-row>.d-end{max-width:55%;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.u-val{white-space:pre-wrap;font-variant-numeric:tabular-nums}
+.u-acts{display:flex;gap:8px;flex:none}
+/* a row that opens: its words are the button, and what it leaves out is under them */
+#content .u-open>summary{color:var(--text);gap:12px;flex-wrap:nowrap}
+#content .u-open>summary>.d-end{color:var(--text)}
+.u-open>summary>[data-icon],.u-open>summary>.dsh-icon{color:var(--text-2)}
+.u-open:not([open]) .u-long{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.u-under{padding:0 20px 12px}
+.u-desc{padding:0 20px}
+.u-desc>summary{align-items:flex-start;padding:0 0 12px}
+.u-desc .u-long{flex:1;min-width:0;overflow-wrap:anywhere}
+@media (max-width:1099px){.u-acts{flex-basis:100%}}
+@media (max-width:699px){
+ #content .d-cols{grid-template-columns:minmax(0,1fr)}
+ .u-bar>.d-choice{flex:1 1 100%;flex-wrap:wrap}
+ .u-bar>.d-choice button{flex:auto;padding:0 6px;text-align:center}
+ .u-bar .d-field{max-width:none}
+ .u-under{padding:0 16px 12px}
+ .u-desc{padding:0 16px}
+}
 </style>
 <link rel="stylesheet" href="dashboards-chrome.css">
-<link rel="stylesheet" href="dashboards-bridge.css">
 </head>
-<body class="dn-narrow">
+<body>
 <nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
 <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-icons.js"></script>
 <script src="dashboards-nav.js"></script>
-<header class="topbar">
-    <div class="hdr-left"></div>
-    <div class="hdr-center">
-        <h1>Automation</h1>
-        <span class="topbar-status" id="freshness"></span>
+<nav data-dn-row></nav>
+<main class="d-page">
+    <div class="d-wrap">
+        <div class="d-answer">
+            <div class="d-over d-s">Automation <span class="d-phone h-live" data-live><span data-dn-live></span></span></div>
+            <h1 id="ans-title">Reading the lists.</h1>
+            <p id="ans-line"></p>
+        </div>
+        <div class="u-bar" id="bar">
+            <div class="d-choice" id="tabs" role="group" aria-label="What to list">
+                <button type="button" data-kind="variables" aria-pressed="false">Variables <span class="n"></span></button>
+                <button type="button" data-kind="schedules" aria-pressed="false">Schedules <span class="n"></span></button>
+                <button type="button" data-kind="triggers" aria-pressed="false">Triggers <span class="n"></span></button>
+            </div>
+            <div class="d-choice" id="which" role="group" aria-label="Which of them" hidden>
+                <button type="button" data-which="all" aria-pressed="true">All</button>
+                <button type="button" data-which="off" aria-pressed="false">Switched off</button>
+            </div>
+            <div class="d-field d-seek"><span data-icon="search"></span><input id="search" type="search" aria-label="Search" placeholder="Search" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+        </div>
+        <p class="d-s d-dim" id="count" aria-live="polite" hidden></p>
+        <div id="content"></div>
+        <details class="d-card d-fold" id="note-fold" hidden>
+            <summary class="d-pad">What is not here<span data-icon="next"></span></summary>
+            <div class="d-pad d-fold-in"><p id="note"></p></div>
+        </details>
     </div>
-    <div class="hdr-right"></div>
-</header>
-
-<main class="main">
-  <div class="d-choice" id="tabs" role="group" aria-label="What to list"></div>
-  <input id="search" type="search" placeholder="Search" aria-label="Search the list" autocomplete="off" autocapitalize="off" spellcheck="false">
-  <div class="count" id="count" aria-live="polite"></div>
-  <div id="content" class="bridge-stack"><p class="card d-dim" role="status">Waiting for the lists.</p></div>
-  <p class="note" id="note"></p>
 </main>
 
 <script src="dashboards-auth.js"></script>
@@ -102,11 +113,13 @@ button{cursor:pointer}
 const EVERY_MS = 30000;
 const STALE_AFTER_MS = 95000;             // three missed reads
 const V = window.AutomationView;
-const LABELS = { variables: "Variables", schedules: "Schedules", triggers: "Triggers" };
+const LONG = 80;                          // letters: about two lines of a phone
+const CFG = window.INDIGO_CONFIG || {}, GUEST = !CFG.apiKey && !!CFG.guestToken;
+if (!GUEST && !CFG.apiKey) DashPair.need();
 
-if (!window.INDIGO_CONFIG || !window.INDIGO_CONFIG.apiKey) { location.href = "index.html"; }
-
+const $ = id => document.getElementById(id);
 function esc(t) { return DashUI.esc(t); }
+const capital = t => t.charAt(0).toUpperCase() + t.slice(1);
 
 let _lastGood = 0;
 function setTs() {
@@ -122,21 +135,18 @@ function markFreshness() {
 }
 setInterval(markFreshness, 5000);
 
-const params = new URLSearchParams(location.search);
-let SHOW = V.KINDS.includes(params.get("show")) ? params.get("show") : "variables";
-let LISTS = null, ERR = "";
+/* The list that the address names, else the one this browser had last, else what runs next. */
+const LAST_KEY = "dash_automation_list";
+function lastList() { try { return localStorage.getItem(LAST_KEY); } catch (e) { return null; } }
+let SHOW = [new URLSearchParams(location.search).get("show"), lastList()].find(k => V.KINDS.includes(k)) || "schedules";
+let LISTS = null, READ_AT = 0, LOST = null;
 const STATUS = new Map();                 // "schedules:<id>" -> {busy, text, bad, t}
 const SAID_FOR_MS = 60000;                // a result line is forgotten after a minute
 let PIN = null;                           // asked once a visit, only when one is set
 
-/* Why a question got no answer, in words: the gate's own, or the plugin's own,
-   or that nobody answered. Never a bare "HTTP 503". */
-function why(e) {
-    if (e.auth) return "the house refused this device's key";
-    return e.sent === false || (e.status && !/^HTTP /.test(e.message)) ? e.message.replace(/\.$/, "") : "the house did not answer";
-}
-const capital = t => t.charAt(0).toUpperCase() + t.slice(1);
-
+const folds = new Set();                  // the rows and the folders that are open, by kind and id or name
+const FOLD_OVER = 40;                     // a list longer than this has its folders shut
+let OFF_ONLY = false;                     // All, or Switched off
 /* What the list in view cannot show, and what its buttons do. */
 function noteWords() {
     if (SHOW === "variables") return "Variables can be read here, not changed. Any set not to show in remote clients is left out.";
@@ -156,115 +166,124 @@ function today() {
 function now() {
     // The house's date and minute of the day, so "Next run" and "Sent at"
     // read on the same clock on a phone abroad (review 16-12-2026).
-    if (DashUI.serverNow) { try { return DashUI.serverNow(Date.now()); } catch (_) {} }
-    const d = new Date();
-    return { ymd: today(), min: d.getHours() * 60 + d.getMinutes() };
+    const ms = Date.now(), d = new Date(ms);
+    if (DashUI.serverNow) { try { return Object.assign({}, DashUI.serverNow(ms), { ms }); } catch (_) {} }
+    return { ymd: today(), min: d.getHours() * 60 + d.getMinutes(), ms };
 }
 
-/* The tab buttons are made once and then only marked (review 16-12-2026):
-   rebuilding them on every poll took the keyboard focus off a tab. */
 function paintTabs() {
-    const box = document.getElementById("tabs");
-    if (!box.querySelector("button[data-kind]")) {
-        box.innerHTML = V.KINDS.map(k =>
-            `<button type="button" data-kind="${k}" aria-pressed="false">${LABELS[k]} <span class="n"></span></button>`).join("");
-    }
-    V.KINDS.forEach(k => {
-        const b = box.querySelector(`button[data-kind="${k}"]`);
-        if (!b) return;
-        const on = k === SHOW, n = LISTS ? String((LISTS[k] || []).length) : "";
-        if (b.getAttribute("aria-pressed") !== String(on)) b.setAttribute("aria-pressed", String(on));
-        const span = b.querySelector(".n");
-        if (span && span.textContent !== n) span.textContent = n;
+    document.querySelectorAll("#tabs button").forEach(b => {
+        const k = b.dataset.kind, n = LISTS ? String((LISTS[k] || []).length) : "", span = b.querySelector(".n");
+        b.setAttribute("aria-pressed", String(k === SHOW));
+        if (span.textContent !== n) span.textContent = n;
     });
+    $("which").hidden = !LISTS || SHOW === "variables";
+    document.querySelectorAll("#which button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.which === "off") === OFF_ONLY)));
 }
 
+/* Is it open? Written in what is drawn: opened afterwards, it was shut for a moment, and the page jumped. */
+const shown = k => (folds.has(k) ? " open" : "");
+
+/* A variable: its value beside the name while that is short, under it when it is not.
+   One with more to say than its face shows opens. */
+function variableHtml(r, day) {
+    const v = V.valueWords(r), t = V.storedTime(r, Date.now()), row = "variables:" + r.id;
+    // A moment a script stored as a bare number (F-180) is said as a time, and the number is a press away.
+    const face = t == null ? v.text : capital(V.momentWords(DashUI.serverNow(t), day.ymd));
+    const beside = face.length <= 24 && !/\n/.test(face), long = !beside && face.length > LONG || /\n[^]*\n/.test(face), more = String(r.description || "");
+    const kept = (t == null ? "" : `<p>Kept as ${esc(v.text)}, a computer\u2019s way of writing that moment.</p>`) + (v.cut ? "<p>Only the start of a long value is shown.</p>" : "");
+    const opens = kept || long || more.length > LONG;
+    const words = `<span class="d-txt"><span class="d-b">${esc(r.name)}</span>${beside ? "" : `<span class="d-s u-val${long ? " u-long" : ""}">${esc(face)}</span>`}`
+        + `${r.readOnly ? '<span class="d-s d-dim">Read only</span>' : ""}${more ? `<span class="d-s d-dim${more.length > LONG ? " u-long" : ""}">${esc(more)}</span>` : ""}</span>`
+        + (beside ? `<span class="d-end${v.empty ? " d-dim" : ""}">${esc(face)}</span>` : "");
+    return `<li class="d-lamp">${opens ? `<details class="d-fold u-open" data-row="${row}"${shown(row)}><summary class="d-row u-row" id="r-${row}">${words}<span data-icon="next"></span></summary>${kept ? `<div class="d-fold-in d-s u-under">${kept}</div>` : ""}</details>`
+        : `<div class="d-row u-row">${words}</div>`}</li>`;
+}
+
+/* A schedule or a trigger, with its two buttons in sight. */
 function rowHtml(r, kind, day) {
-    const off = kind !== "variables" && !r.enabled;
-    let top = `<div class="row-top"><span class="row-name">${esc(r.name)}</span>`;
-    if (off) top += `<span class="badge">Off</span>`;
-    if (kind === "variables" && r.readOnly) top += `<span class="badge">Read only</span>`;
-    top += "</div>";
-    let more = "";
-    if (kind === "variables") {
-        const v = V.valueWords(r), t = V.storedTime(r, Date.now());
-        // A moment a script stored as a bare number (F-180): when it was, and the number.
-        if (t != null) more += `<div class="row-val">${esc(capital(V.momentWords(DashUI.serverNow(t), day.ymd)))}</div><div class="row-desc">Stored as ${esc(v.text)}</div>`;
-        else more += `<div class="row-val${v.empty ? " empty" : ""}">${esc(v.text)}</div>`;
-        if (v.cut) more += `<div class="row-desc">Only the start of a long value is shown.</div>`;
-    } else {
-        more += `<div class="row-when">${esc(r.when)}</div>`;
-        if (kind === "schedules") {
-            more += `<div class="row-next">${off ? "Off, so it will not run." : "Next run: " + esc(V.nextWords(r.next, day.ymd, day.min)) + "."}</div>`;
-        }
-    }
-    if (r.description) more += `<div class="row-desc">${esc(r.description)}</div>`;
-    if (kind !== "variables") {
-        const st = STATUS.get(kind + ":" + r.id) || {};
-        const flip = r.enabled ? "off" : "on";
-        // The one that was pressed is red until the plugin answers.
-        const btn = (op, words) => {
-            const sent = st.busy && st.op === op;
-            return `<button type="button" class="d-btn${sent ? " d-waiting" : ""}" data-op="${op}" data-id="${r.id}" aria-label="${words}, ${esc(r.name)}"`
-                + `${sent ? ' aria-disabled="true"' : st.busy ? " disabled" : ""}>${words}</button>`;
-        };
-        more += `<div class="row-acts">${btn("run", "Run now")}${btn(flip, "Switch " + flip)}</div>`;
-        if (st.busy) more += `<div class="row-said" role="status">Sending&#8230;</div>`;
-        else if (st.text) more += `<div class="row-said${st.bad ? " bad" : ""}" role="status">${esc(st.text)}</div>`;
-    }
-    return `<li class="row${off ? " off" : ""}">${top}${more}</li>`;
+    const st = STATUS.get(kind + ":" + r.id) || {}, flip = r.enabled ? "off" : "on", more = String(r.description || ""), long = more.length > LONG;
+    // The one that was pressed is red until the plugin answers.
+    const btn = (op, words) => {
+        const sent = st.busy && st.op === op;
+        return `<button type="button" class="d-btn${sent ? " d-waiting" : ""}" id="b-${kind}-${r.id}-${op === "run" ? "run" : "flip"}" data-op="${op}" data-id="${r.id}" aria-label="${words}, ${esc(r.name)}"`
+            + `${sent ? ' aria-disabled="true"' : st.busy ? " disabled" : ""}>${words}</button>`;
+    };
+    return `<li class="d-lamp${r.enabled ? "" : " u-off"}"><div class="d-row u-row"><div class="d-txt"><span><span class="d-b">${esc(r.name)}</span>${r.enabled ? "" : ' <span class="d-s d-dim">Off</span>'}</span>`
+        + `<span class="d-s${r.enabled ? "" : " d-dim"}">${esc(r.when)}${kind === "schedules" ? " " + esc(V.dueWords(r, day.ymd, day.min, day.ms)) : ""}</span>`
+        + `${more && !long ? `<span class="d-s d-dim">${esc(more)}</span>` : ""}</div><div class="u-acts">${btn("run", "Run now")}${btn(flip, "Switch " + flip)}</div></div>`
+        + (long ? `<details class="d-fold u-open u-desc" data-row="${kind}:${r.id}"${shown(kind + ":" + r.id)}><summary id="r-${kind}-${r.id}"><span class="d-s d-dim u-long">${esc(more)}</span><span data-icon="next"></span></summary></details>` : "")
+        + (st.busy ? '<p class="d-s u-under" role="status">Sending&#8230;</p>' : st.text ? `<p class="d-s u-under${st.bad ? " d-bad" : ""}" role="status">${esc(st.text)}</p>` : "") + "</li>";
 }
 
-let _lastHtml = "";
-function render() {
+/* The folders in two columns of about the same length, in their own order: down one, then the other.
+   Shut ones count alike, so that opening one moves none to the other column. */
+function columns(groups, one, shut) {
+    const size = g => (shut ? 1 : g.rows.length + 1), total = groups.reduce((n, g) => n + size(g), 0), cols = [[], []];
+    let had = 0;
+    groups.forEach(g => { cols[cols[1].length || (had && had + size(g) / 2 > total / 2) ? 1 : 0].push(g); had += size(g); });
+    return cols.filter(c => c.length).map(c => `<div class="d-stack">${c.map(one).join("")}</div>`).join("");
+}
+
+function render() { DashUI.drawing(paint); }
+function paint() {
+    const day = now(), refused = !LISTS && DashUI.keyRefused(LOST);
+    const why = !LOST ? "" : LISTS ? DashUI.oldWords(LOST, READ_AT, Date.now()) : DashUI.whyWords(LOST), a = V.answer(SHOW, LISTS, why, day);
     paintTabs();
-    const content = document.getElementById("content"), count = document.getElementById("count");
-    if (!LISTS) {
-        if (ERR) content.innerHTML = `<p class="card d-dim" role="status">${esc(capital(ERR))}, so there are no lists to show. This page asks again every 30 seconds.</p>`;
-        return;
-    }
-    document.getElementById("note").textContent = noteWords();
-    const q = document.getElementById("search").value;
-    const all = LISTS[SHOW] || [], rows = V.filter(all, SHOW, q);
-    count.textContent = V.countWords(rows.length, all.length, SHOW)
-        + (LISTS.hidden ? ". " + LISTS.hidden + (LISTS.hidden === 1 ? " item is" : " items are") + " set not to show in remote clients and left out" : "")
-        + (LISTS.unread ? ". " + LISTS.unread + (LISTS.unread === 1 ? " item" : " items") + " could not be read and " + (LISTS.unread === 1 ? "is" : "are") + " left out" : "")
-        + (ERR ? ". The last read failed, so this may be out of date: " + ERR + "." : "");
-    const day = now();
-    const html = rows.length
-        ? V.groups(rows).map(g => `<section class="card"><h2>${esc(g.folder || "No folder")} <span class="n">${g.rows.length}</span></h2>`
-            + `<ul class="rows">${g.rows.map(r => rowHtml(r, SHOW, day)).join("")}</ul></section>`).join("")
-        : `<p class="card d-dim">${all.length ? "Nothing matches that search." : "There are no " + SHOW + "."}</p>`;
-    if (html === _lastHtml) return;
+    $("ans-title").textContent = refused ? capital(why) + "." : a.h1;
+    DashUI.draw($("ans-line"), refused ? DashUI.SIGN_IN : esc(a.line));
+    if (!LISTS) return;
+    $("note-fold").hidden = false;
+    $("note").textContent = noteWords();
+    const q = $("search").value, all = LISTS[SHOW] || [], off = OFF_ONLY && SHOW !== "variables";
+    // Among the switched-off ones, a row pressed here stays while it has something to say of the press.
+    const rows = V.filter(off ? all.filter(r => !r.enabled || (STATUS.get(SHOW + ":" + r.id) || {}).here) : all, SHOW, q), count = $("count");
+    count.textContent = [q.trim() || off ? V.countWords(rows.length, all.length, SHOW) + "." : "", V.leftOut(LISTS)].filter(Boolean).join(" ");
+    count.hidden = !count.textContent;
+    const content = $("content");
     // Text being selected in the list is left alone until it is let go
     // (review 16-12-2026): a value changing elsewhere replaced the whole list
     // and dropped the selection. The next poll or keystroke draws it.
     const sel = window.getSelection ? window.getSelection() : null;
     if (sel && !sel.isCollapsed && sel.anchorNode && content.contains(sel.anchorNode)) return;
-    // A row button with the keyboard focus gets it back after the redraw.
-    const act = document.activeElement;
-    const keep = act && content.contains(act) && act.matches && act.matches("button[data-op]")
-        ? { id: act.getAttribute("data-id"), op: act.getAttribute("data-op") } : null;
-    content.innerHTML = html; _lastHtml = html;
-    if (keep) {
-        const b = content.querySelector(`button[data-id="${keep.id}"][data-op="${keep.op}"]`)
-            || content.querySelector(`button[data-id="${keep.id}"]${keep.op === "run" ? "" : ':not([data-op="run"])'}`);
-        if (b) b.focus();
-    }
+    // What a search finds is always in sight.
+    const byFolder = V.groups(rows), shut = rows.length > FOLD_OVER && byFolder.length > 1 && !q.trim();
+    const list = g => `<ul class="d-list">${g.rows.map(r => (SHOW === "variables" ? variableHtml(r, day) : rowHtml(r, SHOW, day))).join("")}</ul>`;
+    const head = g => `<h2>${esc(g.folder || "No folder")}</h2><span class="d-s d-count">${g.rows.length}</span>`;
+    const folder = g => {
+        const k = `${SHOW} in ${g.folder}`;
+        return shut ? `<details class="d-card d-fold d-folder" data-row="${esc(k)}"${shown(k)}><summary class="d-pad" data-id="${esc(k)}">${head(g)}<span data-icon="next"></span></summary>${list(g)}</details>`
+            : `<section><header>${head(g)}</header><div class="d-card">${list(g)}</div></section>`;
+    };
+    const html = rows.length ? `<div class="d-cols">${columns(byFolder, folder, shut)}</div>`
+        : `<p class="d-card d-pad d-dim">${!all.length ? "There are no " + SHOW + "." : off && !q.trim() ? "None is switched off." : "Nothing matches that search."}</p>`;
+    DashUI.draw(content, html);
 }
 
-document.getElementById("tabs").addEventListener("click", e => {
+/* Another list, or the other choice: a row kept for its words is not kept any more. */
+function letGo() { STATUS.forEach(st => { st.here = false; }); }
+$("tabs").addEventListener("click", e => {
     const b = e.target.closest("button[data-kind]");
     if (!b) return;
     SHOW = b.getAttribute("data-kind");
+    letGo();
+    try { localStorage.setItem(LAST_KEY, SHOW); } catch (e) { /* it opens on Schedules */ }
     const u = new URL(location.href);
     u.searchParams.set("show", SHOW);
     history.replaceState(null, "", u.pathname + u.search);
     render();
 });
-document.getElementById("search").addEventListener("input", render);
+$("which").addEventListener("click", e => {
+    const b = e.target.closest("button[data-which]");
+    if (b) { OFF_ONLY = b.dataset.which === "off"; letGo(); render(); }
+});
+$("search").addEventListener("input", render);
+$("content").addEventListener("toggle", e => {
+    const k = e.target.dataset && e.target.dataset.row;
+    if (k) { if (e.target.open) folds.add(k); else folds.delete(k); }
+}, true);
 
-document.getElementById("content").addEventListener("click", async e => {
+$("content").addEventListener("click", async e => {
     const b = e.target.closest("button[data-op]");
     if (!b || b.disabled || !LISTS) return;
     const kind = SHOW, op = b.getAttribute("data-op"), id = Number(b.getAttribute("data-id"));
@@ -281,7 +300,7 @@ document.getElementById("content").addEventListener("click", async e => {
         if (p == null) return;
         PIN = p;
     }
-    STATUS.set(key, { busy: true, op });
+    STATUS.set(key, { busy: true, op, here: OFF_ONLY });
     render();
     let reply;
     try {
@@ -296,13 +315,13 @@ document.getElementById("content").addEventListener("click", async e => {
         reply = V.notSent(err, down)
             ? { ok: false, error: "Not sent: " + ((err && err.message) || "no connection") + ". Nothing happened, so it is safe to press again." }
             : err && err.status === 0 ? { ok: false, unsure: true }
-            : { ok: false, error: capital(why(err || {})) + "." };
+            : { ok: false, error: capital(DashUI.whyWords(err || {})) + "." };
     }
     if (reply && reply.pinWrong) PIN = null;
     if (reply && typeof reply.enabled === "boolean") row.enabled = reply.enabled;
-    STATUS.set(key, Object.assign(V.doneWords(op, reply, V.minuteWords(now().min)), { t: Date.now() }));
+    STATUS.set(key, Object.assign(V.doneWords(op, reply, V.minuteWords(now().min)), { t: Date.now(), here: STATUS.get(key).here }));
     render();
-    const nb = document.querySelector(`button[data-id="${id}"][data-op="run"]`);
+    const nb = $(`b-${kind}-${id}-run`);
     if (nb && document.activeElement === document.body) nb.focus();
     if (reply && (reply.ok || reply.unsure)) load();
 });
@@ -311,16 +330,21 @@ async function load() {
     try {
         const r = await DashUI.message("automationLists", {});
         if (!r || r.ok !== true) throw Object.assign(new Error((r && r.error) || "the house did not answer"), { sent: false });
-        LISTS = r; ERR = "";
-        const now = Date.now();
-        for (const [k, st] of STATUS) if (!st.busy && now - (st.t || 0) > SAID_FOR_MS) STATUS.delete(k);
+        LISTS = r; READ_AT = Date.now(); LOST = null;
+        // One that is in sight only for its words waits for the keyboard to leave it.
+        const now = Date.now(), held = document.activeElement && document.activeElement.id || "", at = k => "b-" + k.replace(":", "-") + "-";
+        for (const [k, st] of STATUS) if (!st.busy && now - (st.t || 0) > SAID_FOR_MS && !(st.here && held.startsWith(at(k)))) STATUS.delete(k);
         setTs();
     } catch (e) {
-        ERR = why(e || {});
+        LOST = e || {};
     }
     render();
 }
-DashUI.poll(load, EVERY_MS);
+if (GUEST) {
+    $("ans-title").textContent = "This page needs the house\u2019s own key.";
+    $("ans-line").textContent = "A guest\u2019s device cannot see it.";
+    $("bar").hidden = true;
+} else if (CFG.apiKey) DashUI.poll(load, EVERY_MS);
 </script>
 <script src="a11y.js"></script>
 <script src="standalone-nav.js"></script>

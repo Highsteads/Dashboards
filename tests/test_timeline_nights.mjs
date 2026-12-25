@@ -27,8 +27,8 @@ function night(over = {}, sleep = {}, summary = {}) {
     }, over);
 }
 
-async function draw(n, extra = {}, width = 1000) {
-    const room = { title: "Bed", window: { start: "20:30", end: "08:00", startMinOfDay: 1230, spanMin: 690 },
+async function draw(n, extra = {}, width = 1000, end = "08:00") {
+    const room = { title: "Bed", window: { start: "20:30", end, startMinOfDay: 1230, spanMin: 690 },
                    sensorOrder: ["a"], sensorLabels: { a: "Wall" }, sensorStatus: {}, byDate: { "2026-12-10": n } };
     const p = await openHistory({ view: "nights", now: at("09:00", "2026-12-11"), width, nights: Object.assign({ ok: true, dates: ["2026-12-10"],
         labels: { "2026-12-10": "Last night" }, generatedLocal: "2026-12-11 09:00:00", rooms: { bed: room } }, extra) });
@@ -47,13 +47,16 @@ console.log("\na finished night");
     const { tiles, fold } = await draw(night());
     checkEq("Night ended is the time the file gives, past the end of the watch", tiles["Night ended"], "9:39am");
     checkEq("How long has no qualifier once Night ended is known", tiles["How long"], "12h 29m");
-    checkEq("Left the room has no time when the watch ended first", tiles["Left the room"], "after 8am");
+    check("one time for leaving and no other beside it: the last time it emptied before 8am is not the end of the night", !("Left the room" in tiles), Object.keys(tiles).join());
     checkEq("a whole night's share is not 'so far'", tiles["Somebody there"], "11h, 96%");
     checkEq("the rule is said on the page, shortly", fold,
             "The night begins with the first stay of half an hour or more, and ends when the room is left for the day. " +
-            "A break is three minutes or more with nobody seen, and does not end it.");
-    const clear = await draw(night({}, {}, { openAtEnd: false, lastClearMin: 660 }));
-    checkEq("a room left before the end keeps its time", clear.tiles["Left the room"], "7:30am");
+            "A break is three minutes or more with nobody seen, begun before 8am, and does not end the night.");
+    check("and goes by the hour that room's watch ends", (await draw(night(), {}, 1000, "07:00")).fold.includes("begun before 7am, and"));
+    checkEq("a room with no night of its own keeps the time it was left", (await draw(night({}, null, { openAtEnd: false, lastClearMin: 660 }))).tiles["Left the room"], "7:30am");
+    checkEq("and has none when the watch ended first", (await draw(night({}, null))).tiles["Left the room"], "after 8am");
+    // The Diary's line is cut to the minute, and so is this: 142.7 minutes after 8:30pm is 10:52pm and 42 seconds.
+    checkEq("a time is cut to its minute, as the Day and the Diary have it", (await draw(night({}, { settledMin: 142.7 }))).tiles["Night began"], "10:52pm");
 }
 
 console.log("\ntime out of the room, under How long");
@@ -85,14 +88,17 @@ console.log("\na running night");
     checkEq("no time of getting up while still there", tiles["Night ended"], "not yet");
     checkEq("How long is so far", tiles["How long"], "1h 48m so far");
     checkEq("Somebody there is a share so far", tiles["Somebody there"], "1h 48m, 73% so far");
-    checkEq("Left the room says not yet", tiles["Left the room"], "not yet");
+    const snug = extra => draw(night({ live: true, nowMin: 147 }, null, { pctSoFar: true, occMin: 108, occPct: 73 }), extra);
+    checkEq("Left the room says not yet", (await snug()).tiles["Left the room"], "not yet");
     check("each sensor's share is so far too", /Wall 10h, 87% so far/.test(words));
     const wait = await running("wait");
     checkEq("just left: no time that could be taken back", wait.tiles["Night ended"], "too soon to say");
+    checkEq("so the time it was left is told until then", (await draw(night({ live: true, nowMin: 635 }, { upState: "wait", upMin: 620 }, { openAtEnd: false, lastClearMin: 620 }))).tiles["Left the room"], "6:50am");
+    check("but not while somebody is there: Night ended says not yet", !("Left the room" in tiles), Object.keys(tiles).join());
     checkEq("and How long is still so far", wait.tiles["How long"], "1h 48m so far");
     const old = await running("there", { ageSeconds: 7200 });
     checkEq("a stopped watch cannot say anyone is still there", old.tiles["Night ended"], "not known");
-    checkEq("nor for Left the room", old.tiles["Left the room"], "not known");
+    checkEq("nor for Left the room", (await snug({ ageSeconds: 7200 })).tiles["Left the room"], "not known");
     checkEq("and How long is only a floor", old.tiles["How long"], "at least 1h 48m");
 }
 
@@ -113,6 +119,15 @@ console.log("\neach hour mark stands at its own time, and none is left out of th
     checkEq("where 11pm would touch midnight, every second hour", hours(530).slice(0, 3), ["10pm 13.04", "midnight 30.43", "2am 47.83"]);
     checkEq("a phone has every third, by the clock", marks(await draw(night(), {}, 390)), ["9pm 4.35", "midnight 30.43", "3am 56.52", "6am 82.61"]);
     for (const w of [320, 390, 768, 1100, 1440, 1920]) check(`they stand evenly at ${w}`, even(await draw(night(), {}, w)), marks(await draw(night(), {}, w)).join());
+    // The window has the menu beside the page, and from 1200 the rooms stand two across: the bars of one were 308 wide where 11pm ran into midnight.
+    const beside = async (win, page, px = 12) => { const d = await draw(night(), {}, win); d.p.doc.width = page; d.p.win.getComputedStyle = () => ({ fontSize: px + "px", getPropertyValue: () => "" }); (d.p.win.listeners.resize || []).forEach(f => f()); return marks(d); };
+    // As Chrome draws them "midnight" is 4 of the letters' size, "10pm" 2.7 and "8pm" 2.1; the first and the last stand inside the ends.
+    const edges = (m, bars, px) => { const [word, at] = m.split(" "), long = ({ 3: 2.1, 4: 2.7 }[word.length] || 4) * px, left = at / 100 * bars - long * (at < 3 ? 0 : at > 97 ? 1 : .5); return [left, left + long]; };
+    const apart = (list, bars, px) => list.every((m, i) => !i || edges(m, bars, px)[0] - edges(list[i - 1], bars, px)[1] >= 3);
+    for (const [win, page, px, bars] of [[1200, 920, 12, 268], [1280, 1000, 12, 308], [1280, 1000, 24, 180], [1366, 1086, 12, 351], [1440, 1160, 12, 388], [1440, 1160, 24, 260], [820, 696, 12, 514], [820, 696, 24, 386], [390, 354, 12, 212], [390, 354, 24, 124]]) {
+        const list = await beside(win, page, px);
+        check(`at ${win} with letters of ${px} no two hours touch`, list.length && apart(list, bars, px), list.join());
+    }
     const short = await draw(night({ spanMin: 300 }, { upMin: 300, inBedMin: 200 }, { lastClearMin: 300 }));
     checkEq("300 minutes: hourly, 20% apart", marks(short).map(m => m.split(" ")[1]), ["10.00", "30.00", "50.00", "70.00", "90.00"]);
 }
@@ -124,7 +139,7 @@ console.log("\nthe clock-change nights (real minutes in, clock times out)");
         { settledMin: 30, upMin: 750, inBedMin: 720 }, { firstSeenMin: 30, openAtEnd: false, lastClearMin: 750 }));
     checkEq("before the change the clock is unshifted", back.tiles["Night began"], "9pm");
     checkEq("after it, an hour earlier", back.tiles["Night ended"], "8am");
-    checkEq("Left the room too", back.tiles["Left the room"], "8am");
+    checkEq("Left the room too", (await draw(night({ spanMin: 750, clock: { changeMin: 330, shiftMin: -60 } }, null, { openAtEnd: false, lastClearMin: 750 }))).tiles["Left the room"], "8am");
     check("the track is drawn over the night's own length", back.html.includes("left:4.00%;width:88.00%"), back.html.slice(0, 600));
     checkEq("the hour that comes twice is marked twice, and the axis ends at 8am", [back.p.of(".t-marks span").filter(w => w === "1am").length, back.p.of(".t-marks span").at(-1)], [2, "8am"]);
     // 27 March 2027: an hour is skipped at minute 270.
@@ -147,7 +162,8 @@ console.log("\na file from an older Presence_Watch.py");
     const { p, tiles, html } = await draw(n);
     checkEq("Night ended as before", tiles["Night ended"], "8am");
     checkEq("How long as before", tiles["How long"], "10h 50m");
-    checkEq("Left the room as before", tiles["Left the room"], "8am");
+    delete n.sleep;
+    checkEq("Left the room as before, where there is no night of its own", (await draw(n)).tiles["Left the room"], "8am");
     checkEq("Somebody there as before", tiles["Somebody there"], "11h, 96%");
     check("no rule it does not follow", !/The night begins with|with nobody seen/.test(p.one(".n-rooms").textContent));
     check("the track still draws", html.includes('left:4.35%'), html.slice(0, 600));

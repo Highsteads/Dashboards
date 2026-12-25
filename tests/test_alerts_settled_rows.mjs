@@ -1,7 +1,6 @@
 // Filename:    test_alerts_settled_rows.mjs
-// Description: Node contract test for alerts.html's log-watch row renderer.
-//              Extracts the real render() out of the shipped page and drives it
-//              against a stub DOM, so this locks what ships rather than a copy.
+// Description: What the Alerts page draws for a line of the event log, over
+//              the shipped page run whole (test_alerts_page.mjs has the rest).
 //
 //              WHY IT EXISTS (18-09-2026): until today Log_Error_Watch MUTED
 //              every "internal server error" IWS raised, because a plugin
@@ -17,92 +16,54 @@
 //              have painted every cascade row bright red with no marker — the
 //              exact noise the rule exists to remove, arriving by a different
 //              door. Three things are pinned:
-//                1. a settled row (muted, answered or explained) has a grey dot
-//                   and says WHICH of the three it is;
+//                1. a settled row (muted, answered, explained or, from 3.115.0,
+//                   accepted) is under a fold and says WHICH of them it is;
 //                2. an ordinary error is still red and says none of them;
 //                3. the reason text is ESCAPED — it reaches the page from a
 //                   rule label through innerHTML.
-// Author:      CliveS & Claude Opus 5
-// Date:        18-09-2026
-// Version:     1.0
+// Author:      CliveS & Claude Opus 5; Claude Opus 5.6 (2.0)
+// Date:        24-12-2026
+// Version:     2.0
 //
 // Run: node tests/test_alerts_settled_rows.mjs   (exit 0 = pass)
 
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { check, done } from "./lib/check.mjs";
+import { checkEq, check, done } from "./lib/check.mjs";
+import { alertsPage, log, row, words } from "./lib/alerts_house.mjs";
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SRC  = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents",
-                       "Resources", "static", "pages", "alerts.html");
-const src  = fs.readFileSync(SRC, "utf8");
-
-function grab(name) {
-    const start = src.indexOf(`function ${name}(`);
-    if (start < 0) throw new Error(`could not find function ${name} in alerts.html`);
-    let depth = 0, end = -1;
-    for (let j = src.indexOf("{", start); j < src.length; j++) {
-        if (src[j] === "{") depth++;
-        else if (src[j] === "}") { depth--; if (depth === 0) { end = j + 1; break; } }
-    }
-    return src.slice(start, end);
+/* The block of the page over one row, as the hourly check writes it. */
+async function paint(more) {
+    const p = await alertsPage({}, { answers: { logErrors: log([row(Object.assign({ message: "internal server error for request /x", count: 3 }, more))]) } });
+    await p.poll();
+    const place = id => ({ n: p.all(`#${id} li`).length, says: words(p.el(id)), red: p.all(`#${id} .d-bad`).length, html: p.html(id) });
+    return { fresh: place("logwatch-rows"), settled: place("logwatch-settled"), fold: p.el("logwatch-old").hidden, says: words(p.el("logwatch-meta")) };
 }
 
-// ── stub DOM ───────────────────────────────────────────────────────────────
-const meta = { textContent: "", innerHTML: "" };
-const body = { textContent: "", innerHTML: "" };
-const $ = (id) => (id === "logwatch-meta" ? meta : id === "logwatch-rows" ? body : null);
-const esc = (s) => String(s).replace(/[&<>"']/g, c => (
-    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const shortTime = (s) => String(s || "");
+console.log("alerts.html: settled rows are folded away, not red, and say which they are");
 
-const render = new Function("$", "esc", "shortTime",
-    grab("render") + "; return render;")($, esc, shortTime);
-
-// ── helpers ────────────────────────────────────────────────────────────────
-function paint(row) {
-    body.innerHTML = "";
-    render({ feed: { rows: [Object.assign(
-        { source: "Web Server", message: "internal server error for request /x",
-          level: "error", count: 3, last: "12:32" }, row)],
-        errors: 0, warnings: 0, generatedLocal: "12:46" } });
-    return body.innerHTML;
+// 1. each settled kind names itself, and is not among the new ones
+for (const [flag, word] of [["muted", "muted"], ["recovered", "answered"], ["explained", "explained"], ["accepted", "accepted"]]) {
+    const r = await paint({ [flag]: true });
+    checkEq(`${flag}: under the fold, not among the new`, [r.fresh.n, r.settled.n, r.fold], [0, 1, false]);
+    check(`${flag}: says "${word}"`, new RegExp(`Error, ${word}\\.`).test(r.settled.says), r.settled.says);
+    checkEq(`${flag}: nothing red, and nothing new`, [r.settled.red, r.says], [0, "Nothing new in the log."]);
 }
 
-const GREY = 'class="dot"', RED = 'class="dot bad"';
-
-console.log("alerts.html — settled rows carry a pill and are not red");
-
-// 1. each settled kind is greyed and names itself
-for (const [flag, pill] of [["muted", "muted"], ["recovered", "answered"],
-                            ["explained", "explained"]]) {
-    const html = paint({ [flag]: true });
-    check(`${flag} row is greyed`,       html.includes(GREY));
-    check(`${flag} row says "${pill}"`,  html.includes(`>${pill}</span>`));
-    check(`${flag} row is not red`,      !html.includes(RED));
-}
-
-// 2. an ordinary error keeps its red dot and gains no pill
+// 2. an ordinary error is red and says none of them
 {
-    const html = paint({});
-    check("plain error is red, and says so in a word", html.includes(RED) && html.includes("· error · 3 times"));
-    check("plain error has no pill",     !/>(muted|answered|explained)</.test(html));
-    check("plain error is not greyed",   !html.includes(GREY));
+    const r = await paint({});
+    check("plain error is red, and says so in a word", r.fresh.red === 1 && /Error\. Web Server, 3 times/.test(r.fresh.says), r.fresh.says);
+    checkEq("plain error is not under the fold, which is not there", [r.settled.n, r.fold], [0, true]);
+    check("and says none of the four", !/muted|answered|explained|accepted/.test(r.fresh.says));
 }
 
 // 3. the explained reason is shown, and escaped
 {
-    const html = paint({ explained: true, reason: "IWS wedge after a plugin restart" });
-    check("reason is shown",             html.includes("IWS wedge after a plugin restart"));
-    const bad = paint({ explained: true, reason: '<img src=x onerror="alert(1)">' });
-    check("reason is escaped",           !bad.includes("<img") && bad.includes("&lt;img"));
+    check("reason is shown", /explained: a wedge after a plugin restart\./.test((await paint({ explained: true, reason: "a wedge after a plugin restart" })).settled.says));
+    const bad = await paint({ explained: true, reason: '<img src=x onerror="alert(1)">' });
+    check("reason is escaped", !bad.settled.html.includes("<img") && bad.settled.html.includes("&lt;img"), bad.settled.html);
 }
 
-// 4. a row with no reason must not print a stray separator
-{
-    const html = paint({ explained: true, reason: "" });
-    check("no reason, no dangling dot",  !/explained<\/span>\s*·\s*·/.test(html));
-}
+// 4. no reason leaves no stray mark behind
+check("no reason, no dangling colon", /Error, explained\. Web Server/.test((await paint({ explained: true, reason: "" })).settled.says));
 
 done();

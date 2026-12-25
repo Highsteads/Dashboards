@@ -62,7 +62,7 @@ def test_a_save_must_carry_the_revision_the_page_loaded():
     assert rev == repr(1795700000.5)
 
     status, body = _post(p, {"config": {"siteName": "Old tab"}})                  # a page from before the check
-    assert status == 409 and body["stale"] is True and "Reload" in body["error"]
+    assert status == 409 and body["stale"] is True and "Open Settings again" in body["error"]
     status, body = _post(p, {"config": {"siteName": "Old tab"}, "rev": "1795600000.0"})
     assert status == 409
     assert saved == [], "nothing is written by a refused save"

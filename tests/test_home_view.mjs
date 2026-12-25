@@ -29,7 +29,7 @@ function load(now) {
     vm.createContext(ctx);
     vm.runInContext(`Date.now = () => ${now};`, ctx);
     for (const f of ["dashboards-ui.js", "dashboards-action.js", "dashboards-controls.js", "energy-calc.js",
-                     "nightcheck-view.js", "floorplan-view.js", "plan-view.js", "weather-view.js", "home-view.js"]) {
+                     "nightcheck-view.js", "floorplan-view.js", "plan-view.js", "weather-view.js", "alerts-view.js", "home-view.js"]) {
         vm.runInContext(fs.readFileSync(path.join(PAGES, f), "utf8"), ctx, { filename: f });
     }
     return ctx;
@@ -275,7 +275,7 @@ eq(H.things(src({ devices: doors().concat(dev(73, "Old Plug", { errorState: "unr
 eq(later({ battery: { ok: true, items: [{ name: "Door Sensor" }], history: true, threshold: 20 } }), "warn", "a battery running low is not: have a look when you can");
 eq(later({ insights: { ok: true, generated: NOW / 1000 - 60, checked: {}, insights: [{ level: "info", title: "Warmer than usual", detail: "" }] } }), "warn", "nor is something unusual");
 eq(later({ devices: err, battery: { ok: true, items: [{ name: "Door Sensor" }], history: true, threshold: 20 } }), "bad", "one failure among them is enough");
-eq(later({ log: { errors: 1, rows: [] } }), "bad", "an error in the log is a failure");
+eq(later({ log: { errors: 1, rows: [{ level: "error", source: "Web Server", message: "gone" }] } }), "bad", "an error in the log is a failure");
 eq(H.things(src({ devices: doors({ window: true }) }), [1], [{ id: 1, words: "the kitchen window is open", since: "" }]).items, [],
    "what the sentence names is not listed again");
 t = H.things(src({ devices: err }), [1]);

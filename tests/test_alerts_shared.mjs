@@ -94,6 +94,10 @@ function server() {
         n++;
         check(`ruleKey ${c.expect}`, A.ruleKey(c.rule) === c.expect, A.ruleKey(c.rule));
     }
+    for (const c of CASES.readingLabel) {
+        n++;
+        check(`readingLabel ${c.state}`, A.readingLabel(c.state) === c.expect, A.readingLabel(c.state));
+    }
     for (const c of CASES.cooldown) {
         n++;
         const fresh = tab(throwingStorage).A;       // its own in-memory record
@@ -223,24 +227,9 @@ function server() {
     check("clearing them after a move works", A.clearLegacy() === true && store.getItem("dash_alerts") === null);
 }
 
-// ── what the page says about the channels and a firing ──
+// ── what the page says of a rule (the rest is in alerts-view.js, test_alerts_view.mjs) ──
 {
     const { A } = tab(sharedStorage());
-    check("Pushover ready", A.channelLine("pushover", { ready: true, status: "ready" }) === "Pushover: ready");
-    check("Pushover plugin not running", A.channelLine("pushover", { ready: false, status: "plugin not running" }) === "Pushover: plugin not running");
-    check("Pushover no user key", A.channelLine("pushover", { ready: false, status: "no user key" }) === "Pushover: no user key");
-    check("email from IndigoSecrets", A.channelLine("email", { ready: true, source: "secrets" }) === "Email: ready (IndigoSecrets address)");
-    check("a firing's outcome per channel",
-          A.firingOutcome({ delivered: ["pushover"], failed: [{ channel: "email", reason: "no address" }], channels: ["pushover", "email", "browser"] })
-          === "pushover sent · email failed (no address) · browser");
-    // 3.78.0
-    check("a kept-back firing says so first",
-          A.firingOutcome({ held: "kept back: outside the hours set on the rule", channels: [], delivered: [], failed: [] })
-          .startsWith("kept back: outside the hours"));
-    check("an old rule's summary is unchanged", A.ruleSummary({ cond: "on" }) === "turns on");
-    check("a number rule's summary",
-          A.ruleSummary({ kind: "variable", cond: "below", limit: 20, hold: 90, priority: -1 })
-          === "goes below 20 · for 1 hour and 30 minutes · quiet");
     check("clock words as a person says them",
           ["22:00", "06:30", "00:00", "12:00", "12:05", "x"].map(A.clockWords).join(",")
           === "10pm,6:30am,midnight,noon,12:05pm,x");

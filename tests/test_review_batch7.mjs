@@ -4,7 +4,8 @@
 //                  drew every flow at nought for up to half a minute each
 //                  time the phone was unlocked;
 //                - the Alerts page kept "could not be asked for the rules" up
-//                  after the plugin answered, and left an unsaved tick showing.
+//                  after the plugin answered, and left an unsaved tick showing
+//                  (3.115.0: pressed for real in test_alerts_page.mjs).
 // Author:      CliveS & Claude Fable 5.2
 // Date:        26-11-2026
 // Version:     1.0
@@ -24,10 +25,5 @@ console.log("hub: coming back to the page asks for the Sigen reading at once");
 const hub = read("index.html");
 check("the visibility handler asks before it draws",
       /if \(document\.hidden\) \{ _hubStopAllLive\(\); return; \}[\s\S]{0,420}try \{ _refreshSigen\(\); \} catch \(_\) \{[^}]*\}[\s\S]{0,260}?loadSummary\(\);/.test(hub));
-
-console.log("\nAlerts page: messages follow what is true");
-const alerts = read("alerts.html");
-check("a load that works clears an earlier 'could not be asked'", /if \(_loadFailed\) \{ _loadFailed = false; say\("rules-msg", ""\); \}/.test(alerts));
-check("a save that fails puts the controls back", /try \{ paint\(\); \} catch \(_\) \{[^}]*\}\s*say\(where, "Not saved: " \+ why\(e\) \+ "\.", true\);/.test(alerts));
 
 done();

@@ -52,11 +52,11 @@ check(A.minuteWords(0) === "12:00am" && A.minuteWords(22 * 60 + 52) === "10:52pm
 const AP = read("automation.html");
 check(/V\.notSent\(err, down\)/.test(AP) && /Not sent: /.test(AP), "32: the page uses notSent and says Not sent");
 check(/V\.minuteWords\(now\(\)\.min\)/.test(AP) && !/V\.clockWords\(new Date\(\)\)/.test(AP), "83: the stamp is the house's clock");
-check(/V\.nextWords\(r\.next, day\.ymd, day\.min\)/.test(AP), "81: the page passes the house's minute");
-check(/LISTS\.hidden/.test(AP), "82: the hidden count is said");
-check(/if \(!box\.querySelector\("button\[data-kind\]"\)\)/.test(AP) && !/box\.innerHTML = V\.KINDS\.map\(k => \{/.test(AP),
+check(/V\.dueWords\(r, day\.ymd, day\.min, day\.ms\)/.test(AP) && A.dueWords({ enabled: true, next: "2026-12-16T09:00:00" }, "2026-12-16", 14 * 60) === "No time planned: it was due today at 9am.", "81: the page passes the house's minute, and the moment");
+check(/V\.leftOut\(LISTS\)/.test(AP) && /^2 items are set not to show/.test(A.leftOut({ hidden: 2 })), "82: the hidden count is said");
+check((AP.match(/<button type="button" data-kind="/g) || []).length === 3 && !/\$\("tabs"\)\.innerHTML/.test(AP),
       "36: the tab buttons are made once");
-check(/sel\.isCollapsed/.test(AP) && /b\.focus\(\)/.test(AP), "36: a selection is kept and a row button gets its focus back");
+check(/sel\.isCollapsed/.test(AP) && /DashUI\.draw\(content, html\)/.test(AP), "36: a selection is kept and a row button gets its focus back");
 
 // ── isContact (shared, dashboards-controls.js) ────────────────────────────
 const ctx = { window: { INDIGO_CONFIG: { serverTz: "Europe/London", contactSilent: { hours: 24 } } }, console, Date, Math, JSON, Intl, setTimeout, clearTimeout };

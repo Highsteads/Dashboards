@@ -26,8 +26,8 @@ check("shut at first", !isOpen() && panel.hidden === true);
 p.press(more); check("More opens it", isOpen());
 p.press(more); check("More again shuts it", !isOpen());
 const words = panel.children.map(a => a.textContent);
-check("it holds the sections the bar has not, then Every page and This screen",
-      words.join() === "Money,Heating,What’s on,History,System,Every page,This screen", words.join());
+check("it holds Find, the sections the bar has not, then Every page and This screen",
+      words.join() === "Find a page, a room or a thing,Money,Heating,What’s on,History,System,Every page,This screen", words.join());
 check("each with an icon", panel.children.every(a => a.querySelector(".dn-ico")));
 p.press(more); p.press(panel.children[0]);
 check("a choice shuts it", !isOpen());

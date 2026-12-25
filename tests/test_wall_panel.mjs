@@ -137,6 +137,8 @@ check("a page with no top bar is left alone", !t.doc.documentElement.hasAttribut
 // ── panelPlan ──
 const P = load().ui.panelPlan;
 const ON = { on: true, idle: 5, night: "22:00-07:00" };
+// All day but one minute, as the end minute is out: which minute goes by the clock, or this fails when it runs at 11:59pm.
+const allDay = new Date().getMinutes() < 45 ? "00:00-23:59" : "00:30-00:29";
 const base = { now: 10 * 60000, last: 0, file: "room.html", loadedAt: 0, visible: true, typing: false,
                minutes: 12 * 60, returned: false };
 const plan = (s, over) => JSON.stringify(P(s, Object.assign({}, base, over)));
@@ -174,7 +176,7 @@ check("an idle page goes to Home", t.went.join() === "index.html");
 t.ui._panelCheck();
 check("and only once until it is touched", t.went.length === 1);
 
-t = load({ file: "index.html", store: storage({ dashboards_panel: '{"on":true,"idle":5,"night":"00:00-23:59"}' }) });
+t = load({ file: "index.html", store: storage({ dashboards_panel: JSON.stringify({ on: true, idle: 5, night: allDay }) }) });
 t.ui._panelState.last = Date.now() - 6 * 60000;
 t.ui._panelCheck();
 const clock = t.doc.getElementById("dash-night");
@@ -198,6 +200,44 @@ for (const [el, want] of [[{ tagName: "SELECT" }, 1], [{ tagName: "INPUT", type:
           t.went.length === want);
 }
 
+// Find has the cursor from the moment it opens (3.115.0): left open, it held
+// the panel off Home for good, and a box stands above the night clock.
+{
+    const idle = (file, night, more = {}) => {
+        const p = load({ file, store: storage({ dashboards_panel: JSON.stringify({ on: true, idle: 5, night }) }) });
+        const dialog = (id, stays) => { const d = new El("dialog"); d.id = id; d.open = true; d.close = () => { if (stays) throw new Error("no"); d.open = false; }; p.doc.body.appendChild(d); return d; };
+        p.doc.querySelectorAll = sel => (sel === "dialog[open]" ? p.doc.body.children.filter(c => c.tagName === "DIALOG" && c.open) : []);
+        if (more.find) { p.find = dialog("dash-find"); const i = new El("input"); i.type = "search"; Object.defineProperty(i, "type", { value: "search" }); p.find.appendChild(i); p.doc.activeElement = i; }
+        if (more.sheet) p.sheet = dialog("some-sheet", more.stays);
+        p.ui._panelState.last = Date.now() - (more.minutes ?? 6) * 60000;
+        p.ui._panelCheck();
+        return p;
+    };
+    const ALL = allDay;
+    let p = idle("energy.html", "", { find: true });
+    check("Find left open does not keep the panel from Home, and is shut", p.went.join() === "index.html" && !p.find.open);
+    p = idle("energy.html", "", { find: true, minutes: 2 });
+    check("while it is in use it stays, and so does the page", p.find.open && p.went.length === 0);
+    p = idle("index.html", ALL, { sheet: true });
+    check("a sheet left open is shut before the night clock comes, not left standing on it", !p.sheet.open && !!p.doc.getElementById("dash-night"));
+    p = idle("settings.html", ALL, { find: true, sheet: true });
+    check("where words may be unsaved only Find is shut, and the clock waits", !p.find.open && p.sheet.open && !p.doc.getElementById("dash-night") && p.went.length === 0);
+    p = idle("settings.html", ALL, { find: true });
+    check("with nothing else open there the clock comes", !p.find.open && !!p.doc.getElementById("dash-night"));
+}
+
+// The night clock and its hours go by the house's clock, not the tablet's.
+{
+    const p = load({ file: "index.html", store: storage({ dashboards_panel: '{"on":true,"idle":5,"night":"22:00-07:00"}' }) });
+    const at = Date.UTC(2026, 6, 10, 21, 30);              // 10:30pm in London, whatever the tablet says
+    p.win.INDIGO_CONFIG = { serverTz: "Europe/London" };
+    p.win.Date = class extends Date { constructor(...a) { super(...(a.length ? a : [at])); } static now() { return at; } };
+    p.ui._panelState.last = at - 6 * 60000;
+    p.ui._panelCheck();
+    const c = p.doc.getElementById("dash-night");
+    check("10:30pm at the house is night, and is what the clock says", !!c && c.children[0].textContent === "10:30pm", c && c.children[0].textContent);
+}
+
 // The server must answer before the panel leaves the page.
 {
     t = load({ file: "energy.html", store: storage({ dashboards_panel: '{"on":true,"idle":5,"night":""}' }) });
@@ -215,7 +255,7 @@ for (const [el, want] of [[{ tagName: "SELECT" }, 1], [{ tagName: "INPUT", type:
 
 // The night clock keeps going while the server does not answer (second review).
 {
-    t = load({ file: "energy.html", store: storage({ dashboards_panel: '{"on":true,"idle":5,"night":"00:00-23:59"}' }) });
+    t = load({ file: "energy.html", store: storage({ dashboards_panel: JSON.stringify({ on: true, idle: 5, night: allDay }) }) });
     t.win.fetch = () => Promise.reject(new Error("down"));
     t.ui._panelState.last = Date.now() - 6 * 60000;
     t.ui._panelCheck();

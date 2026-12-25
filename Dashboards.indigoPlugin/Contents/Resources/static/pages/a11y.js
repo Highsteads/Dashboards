@@ -64,7 +64,7 @@
             var hasWord = function (el) {
                 return ((el.textContent || "").replace(/[^\p{L}\p{N}]/gu, "").length) > 0;
             };
-            document.querySelectorAll("button, a[role='button'], a.nav-btn, .cam-btn, .info-btn")
+            document.querySelectorAll("button, a[role='button'], .cam-btn, .info-btn")
                 .forEach(function (el) {
                     if (el.getAttribute("aria-label") || el.getAttribute("aria-labelledby")) return;
                     if (hasWord(el)) return;              // has real visible text — already named

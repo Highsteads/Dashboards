@@ -6,6 +6,8 @@ nav_order: 33
 
 # Night check — `nightcheck.html`
 
+![Night check, in a made-up house in the evening: nine doors, windows and locks, all shut, the five lights that are on indoors and the one outside, and who is at home](../screenshots/nightcheck.png)
+
 Is the house shut, and if not, what needs doing? It is a page for a look before bed, or when you are away.
 It is under **Home** in the list of sections, and the sentence at the top of Home opens it too. The layout
 described here is new in 3.110.0.
@@ -85,7 +87,7 @@ list is open, the page keeps your ticks and says so at the top, and loads itself
 If a chosen device is later deleted, the page says that a chosen sensor is gone, with a button that opens
 the list, and no longer says that everything is shut. Choose again to put the list right.
 
-The settings can also be set in **Settings → Raw JSON**:
+The settings can also be set in Settings, in **All the settings as text**:
 
 ```json
 "nightCheck": {"openings": [111, 222], "locks": [333], "garages": [444]}

@@ -11,10 +11,12 @@
 #              where the site is. Nothing here can name a house.
 #              1.1: the architecture page names every request the plugin
 #              answers. 1.2: a link to a heading finds the heading, and the
-#              notes on Settings have every card of that page.
-# Author:      CliveS & Claude Fable 5.1; Claude Opus 5.6 (1.1, 1.2)
-# Date:        11-09-2026; 23-12-2026 (1.1, 1.2)
-# Version:     1.2
+#              notes on Settings have every card of that page. 1.3: each
+#              page's notes have a picture of it, no picture is left over, and
+#              each one's words say that the house in it is made up.
+# Author:      CliveS & Claude Fable 5.1; Claude Opus 5.6 (1.1 to 1.3)
+# Date:        11-09-2026; 23-12-2026 (1.1, 1.2); 25-12-2026 (1.3)
+# Version:     1.3
 
 import re
 import subprocess
@@ -172,11 +174,12 @@ def test_the_architecture_page_names_every_request_the_plugin_answers():
     assert not missing, f"docs/architecture.md does not name {', '.join(missing)}"
 
 
-def test_the_notes_on_settings_have_every_card():
-    """A setting nobody wrote about is one nobody finds: each card of the page is
+def test_the_notes_on_settings_have_every_part():
+    """A setting nobody wrote about is one nobody finds: each part of the page is
     named in bold in its notes, in the page's own words."""
-    cards = re.findall(r"<h2>([^<]+)</h2>", (PAGES / "settings.html").read_text(encoding="utf-8"))
-    assert len(cards) >= 12, f"the cards were not read: {cards}"
+    form = (PAGES / "settings-form.js").read_text(encoding="utf-8")
+    cards = re.findall(r'name: "([^"]+)"', form[form.index("const PARTS"):form.index("];", form.index("const PARTS"))])
+    assert len(cards) == 16, f"the parts were not read: {cards}"
     text = (DOCS / "pages/settings.md").read_text(encoding="utf-8")
     missing = [c for c in cards if f"**{c}" not in text]
     assert not missing, f"docs/pages/settings.md has nothing on {', '.join(missing)}"
@@ -290,10 +293,40 @@ def test_the_link_scan_is_not_vacuous():
     assert sum(1 for _ in _local_targets(DOCS / "index.md")) >= 10
 
 
-def test_every_public_screenshot_is_used_somewhere():
-    used = set()
+def _pictures():
+    """(page, file name, alt text) for each picture of docs/screenshots that the guide or the README shows."""
+    out = []
     for path in [README] + sorted(DOCS.rglob("*.md")):
-        used |= {Path(t).name for t in _local_targets(path) if t.endswith(".png")}
-    shots = {p.name for p in (DOCS / "screenshots").glob("*.png")}
+        text = path.read_text(encoding="utf-8")
+        found = [(m.group(2), m.group(1)) for m in re.finditer(r"!\[([^\]]*)\]\(([^)\s]+)", text)]
+        for tag in re.findall(r"<img\b[^>]*>", text):
+            src, alt = re.search(r'\bsrc="([^"]*)"', tag), re.search(r'\balt="([^"]*)"', tag)
+            found.append((src.group(1) if src else "", alt.group(1) if alt else ""))
+        out += [(path.relative_to(ROOT), Path(src).name, alt) for src, alt in found if "screenshots/" in src]
+    return out
+
+
+def test_every_public_screenshot_is_used_somewhere():
+    used = {name for _, name, _ in _pictures()}
+    shots = {p.name for p in (DOCS / "screenshots").iterdir() if not p.name.startswith(".")}
     assert shots, "no screenshots"
     assert shots <= used, f"screenshots nothing references: {sorted(shots - used)}"
+    assert used <= shots, f"pictures that are not there: {sorted(used - shots)}"
+
+
+def test_every_picture_says_that_the_house_is_made_up():
+    # 25-12-2026: they are taken of tools/guide_house, and a reader who cannot see them is told so too.
+    pictures = _pictures()
+    assert len(pictures) >= 43
+    assert [p[:2] for p in pictures if "made-up" not in p[2] or len(p[2]) < 40] == []
+
+
+# Cost and Savings went in 3.113.0; Setup and Guest are one card, seen for a second as a device is paired.
+_NO_PICTURE = {"index", "cost", "savings", "setup", "guest"}
+
+
+def test_every_page_of_the_guide_has_its_picture():
+    shown = {str(page) for page, _, _ in _pictures()}
+    pages = {str(p.relative_to(ROOT)) for p in (DOCS / "pages").glob("*.md") if p.stem not in _NO_PICTURE}
+    assert len(pages) >= 30
+    assert pages - shown == set()

@@ -194,8 +194,8 @@ async function open(oct, { ledger: l = ledger(), vpp = ok(), list = paid, ...res
         return { stamp: "", whole: true, data: body.part === "live" ? { vpp: h.vpp } : oct };
     } });
     await p.pass(200);
-    return Object.assign(p, { h, title: () => p.text("#ans-title"), rows: () => (p.has("#rows") ? p.all("#rows tbody tr").map(r => r.querySelectorAll("td").map(c => c.words)) : []),
-        heads: () => p.all("#rows th").map(t => t.words), kinds: () => p.all("#kinds button").map(b => b.words + (b.getAttribute("aria-pressed") === "true" ? "*" : "")), asks: name => p.asked.filter(a => a[0] === name || (a[1] && a[1].path === name)).length });
+    return Object.assign(p, { h, title: () => p.text("#ans-title"), rows: () => (p.has("#rows") ? p.all("#rows tbody tr").map(r => r.children.map(c => c.words)) : []),
+        heads: () => p.all("#rows thead th").map(t => t.words), kinds: () => p.all("#kinds button").map(b => b.words + (b.getAttribute("aria-pressed") === "true" ? "*" : "")), asks: name => p.asked.filter(a => a[0] === name || (a[1] && a[1].path === name)).length });
 }
 const many = report(Array.from({ length: 12 }, (_, i) => payment("grid_event", `2026-11-${String(i + 1).padStart(2, "0")}`, 1 + i, hours(`2026-11-${String(i + 1).padStart(2, "0")} 18:00`))).concat(EXTRAS));
 {

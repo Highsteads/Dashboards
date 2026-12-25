@@ -39,14 +39,17 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_alert_level_rules.py` | The 3.78.0 alert rules (competitor review wave 3): a number |
 | `test_alert_recording_link.py` | Alerts that open the recording (3.96.0): an alert on a camera's |
 | `test_alert_rules_engine.py` | The alert rules are judged by the plugin now (3.47.0), in a |
+| `test_alerts_page.mjs` | The Alerts page of 3.115.0, run whole over a made-up house. |
 | `test_alerts_page_server.mjs` | alerts.html edits the rules in the PLUGIN (3.47.0), not in |
-| `test_alerts_settled_rows.mjs` | Node contract test for alerts.html's log-watch row renderer. |
+| `test_alerts_settled_rows.mjs` | What the Alerts page draws for a line of the event log, over |
 | `test_alerts_shared.mjs` | The Alerts rules as the pages see them (2.0, 3.47.0). The |
+| `test_alerts_view.mjs` | The words of the Alerts page (alerts-view.js): the sentence at |
 | `test_apply_colour.py` | Contract test for Plugin.handleApplyColour — the v2.94.0 endpoint |
 | `test_atomic_write_cleanup.py` | _write_atomic and _copy_atomic leave no temp file behind when |
 | `test_audit_foldins_2026_12_16.mjs` | Regression tests for the audit fold-ins of 3.106.1 (the |
 | `test_audit_foldins_2026_12_16.py` | Regression tests for the server-side audit fold-ins of 3.106.1: |
 | `test_automation_lists.py` | The Automation page's server side (3.102.0): schedules and |
+| `test_automation_page.mjs` | The Automation page of 3.115.0, run whole over a made-up house. |
 | `test_automation_view.mjs` | The Automation page (3.102.0). Drives the shipped |
 | `test_battery_page.mjs` | Battery health, whole, on made-up houses: how it is and how full, |
 | `test_battery_pct.py` | Truth-table test for Plugin._battery_pct — the estate's three |
@@ -92,6 +95,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_command_guards.py` | applyColour must refuse a command Indigo would swallow |
 | `test_config_js_no_secrets.py` | Pins the plugin's single most important security invariant: |
 | `test_config_store_unreadable.py` | A dashboards_config.json that is PRESENT but will not parse is |
+| `test_contact_silence_agrees.mjs` | Which door and window sensors have gone silent, by the pages' own rule |
 | `test_control_press.mjs` | A press on a shared control (dashboards-controls.js 3.0): a |
 | `test_control_rows.mjs` | What the shared controls draw for each kind of thing |
 | `test_csrf_json_only.py` | The endpoints that change something insist on |
@@ -140,6 +144,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_fav_room_shortcuts.mjs` | Contract test for room shortcuts in the Favourites card |
 | `test_fav_savings_tile.mjs` | The hub's Savings tile shows the amount saved (3.71.1). |
 | `test_fav_spoken_when.mjs` | Contract test for spokenWhen() (v3.23.0) — a reading favourite |
+| `test_find.mjs` | Find (3.115.0), driven by the shipped files. What is found and |
 | `test_fire_heater_chip.mjs` | Contract test for the hub's fire-heater chip (index.html |
 | `test_fire_heater_line.mjs` | Contract test for what a room says of its fire (v3.21.0). |
 | `test_first_pairing.mjs` | A browser that holds no key asks the house for one. The question |
@@ -163,12 +168,16 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_go2rtc_orphan_guard.py` | The go2rtc orphan guard finds an orphan whatever binary ran it |
 | `test_go2rtc_supervise.py` | The go2rtc supervisor must keep trying after a FAILED restart. |
 | `test_grid_events.mjs` | Grid events were listed as the plugin logs them: two lines a cut, in UTC. |
+| `test_ground.mjs` | The shared parts the last pages of the new look stand on |
 | `test_guest_cameras.mjs` | A guest's device sees the cameras. It holds no key, so it was |
 | `test_guest_scrub.py` | A guest-token holder must never receive plugin props. The |
 | `test_guest_stills.py` | A guest's device is handed the camera pictures themselves on |
 | `test_guest_variables.py` | A guest reads only the Indigo variables it is allowed (3.46.0). |
+| `test_guide_house.mjs` | The made-up house of the guide's pictures (tools/guide_house). |
 | `test_harness_patch_restore.py` | The stub indigo must survive the undo of a monkeypatch, which |
 | `test_header_menu.mjs` | More, the way to everything a phone's bar has no room for. It |
+| `test_health_sends.py` | What the Health page is sent (3.115.0): which door and window sensors have |
+| `test_health_view.mjs` | Health in the new look (3.115.0): the words and rows that |
 | `test_heating_boost_pin.mjs` | The Heating page's boost and force buttons go through the PIN |
 | `test_heating_boost_rooms.mjs` | The Heating page says, room by room, what a running boost asked for, whether |
 | `test_heating_history.mjs` | Real heating plot transformations: sparse changes, unknowns and clocks. |
@@ -213,6 +222,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_live_bandwidth.mjs` | Contract test for live camera video decided by MEASURED |
 | `test_live_dot_stale.mjs` | The top bar's "· live" can say it is not (3.46.0). The hub, |
 | `test_live_pool_size.py` | config.js publishes the SAVED livePoolSize (3.46.0). Settings |
+| `test_log_news.mjs` | logNews (alerts-view.js), the one count of what is new in the |
 | `test_log_watch_alive.py` | The plugin ticks Log_Error_Watch.py hourly, so the plugin is |
 | `test_look_air.mjs` | The Air page (levoit.html) as it is drawn, run whole in a |
 | `test_look_cameras.mjs` | The Cameras page in the new look (22-12-2026). One check for |
@@ -338,10 +348,13 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_session_house_time.mjs` | Review 16-12-2026, findings 62 and 103. DashCalc.sessionRange |
 | `test_sessions_page.mjs` | Paid on top, whole, on made-up sessions: what it |
 | `test_sessions_view.mjs` | Octopus's part of the words of Paid on top (sessions-view.js) on |
-| `test_settings_door_passthrough.mjs` | Contract test for the Settings page carrying a room door it |
-| `test_settings_fav_passthrough.mjs` | Contract test for the settings editor carrying favourites it |
+| `test_settings_door_passthrough.mjs` | The Settings page carries a room's door that it cannot edit |
+| `test_settings_fav_passthrough.mjs` | The Settings page carries favourites it cannot draw. |
 | `test_settings_file_again.mjs` | A page whose settings file did not come says so and tries again |
-| `test_settings_other_camera.mjs` | The Settings page's camera table and the "other" make (3.52.0). |
+| `test_settings_mends.mjs` | The Settings page as people really use it (3.115.0): a device's |
+| `test_settings_other_camera.mjs` | The Settings page's cameras and the "other" make (3.52.0). An |
+| `test_settings_page.mjs` | The Settings page itself (3.115.0): the sentence at the top, the |
+| `test_settings_same_bytes.mjs` | A Save on the Settings page sends back what came, but for what |
 | `test_settings_save_keeps.mjs` | A Settings Save must not change what it was not asked to |
 | `test_shared_ui_present.mjs` | Every user-facing page must load dashboards-ui.js (v2.97.0). |
 | `test_shutdown_budget.py` | shutdown() must not wait on the snapshot pool. Until 2.95.1 |
@@ -350,6 +363,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_sigen_flow_bridge.mjs` | Node contract test for SigenFlowBridge (sigen-flow-bridge.js), |
 | `test_sigen_paths.py` | Every SigenEnergyManager path a page asks the sigenApi proxy for |
 | `test_sigen_visibility.mjs` | The browser half of "the Sigenergy pages hide themselves when |
+| `test_sisters.mjs` | The pages rebuilt in 3.115.0, opened side by side in the same |
 | `test_small_forecast.mjs` | A forecast under 10 kWh shows one decimal: "forecast 2" for 1.59 kWh was |
 | `test_snapshot_conditional.mjs` | Contract test for the camera still-refresh mechanism — the |
 | `test_snapshot_failure_wording.py` | A snapshot warning must say what went wrong in words a person |
@@ -358,15 +372,16 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_solar_string_hours.py` | Contract tests for Plugin._string_hours_payload — the pure half |
 | `test_stamp_gate.mjs` | Node contract test for dashboards-gate.js (v2.70.0) — the |
 | `test_stay_on.py` | The things that must stay on, which the pages give no switch |
-| `test_stay_on_page.mjs` | The Settings card "Must stay on" (3.110.0): what it ticks when |
+| `test_stay_on_page.mjs` | The part of Settings "Must stay on" (3.110.0): what it ticks when |
 | `test_still_conditional_refresh.mjs` | The hub strip and the room tiles added a ?_t= cache-buster to |
 | `test_streams_health_always.py` | streams.json is the only carrier of _cameraHealth, and it was |
 | `test_sync_pages.py` | _sync_pages_to_public — the startup copy of the bundle's pages |
 | `test_system_health_census.py` | System Health (review 24-09-2026): |
-| `test_system_health_truth.mjs` | The System page must not say "All systems healthy" over a |
+| `test_system_health_truth.mjs` | The System page must not say that everything is running over a |
 | `test_system_pages.mjs` | The System pages in the new look (round two of 3.109.0): Every |
 | `test_tap_guard.mjs` | Contract test for the tap guard and press feedback in |
 | `test_test_index.py` | tests/README.md lists every test file (v3.25.0). It had fallen |
+| `test_text_size.mjs` | The size of the text (3.115.0), and what else a screen has |
 | `test_tick_script.py` | The shared companion-script runner (v2.95.2) and the poller's |
 | `test_tiles_not_live.mjs` | A tile must not show a reading nobody has measured (3.73.4). |
 | `test_timeline.py` | Contract test for the timeline-replay helpers (v2.40.0): |
@@ -392,3 +407,4 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_whatson_page.mjs` | What's on (active.html), run whole in a made-up house: which |
 | `test_whatson_view.mjs` | Node contract test for WhatsOnView (whatson-view.js), the words |
 | `test_why_a_radiator.mjs` | What the heating controller says of its own settings (EvoHomeControl |
+| `test_wifi_view.mjs` | Wi-Fi and an access point in the new look (3.115.0): the words |

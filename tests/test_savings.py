@@ -29,6 +29,7 @@
 
 import json
 import os
+import time
 import types
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
@@ -534,6 +535,32 @@ def test_the_handler_answers_from_its_own_lane():
     assert json.loads(p.handleSavingsReport(action)["content"])["reason"] == "sem_absent"
 
 
+def test_a_build_that_comes_right_while_the_page_asks():
+    """The answer reads what the last build left twice, and a build on another
+    thread cleared it in between: the page was told that the plugin had failed."""
+    mods()
+    p, seen = bare_plugin(), []
+    p._sigen_available = lambda: True
+    p._evo_reply = lambda payload, status=200: {"status": status, **payload}
+    action = types.SimpleNamespace(props={"request_body": "{}", "headers": {"Content-Type": "application/json"}})
+    failed = {"error": "no prices", "times": 1, "why": "failed"}
+
+    class Clearing(type(p)):
+        """The build clears what failed just after the nth look at it."""
+        @property
+        def _savings_failed(self):
+            seen.append(1)
+            return failed if len(seen) <= self.looks else None
+    p.__class__ = Clearing
+    p._offpath_get = lambda *a, **k: ("failed", "no prices")
+    p._savings_reply, p._savings_next = (time.time(), {"ok": True, "at": 1}), 0
+    for looks in range(5):
+        seen.clear()
+        p.looks = looks
+        out = p.handleSavingsReport(action)
+        assert out["status"] in (200, 500) and out.get("behind", "failed") == "failed", looks
+
+
 def test_a_price_list_that_stays_out_of_reach_is_said_once_in_each_spell(tmp_path):
     """The loop builds every hour, with a good copy in use."""
     mods()
@@ -591,10 +618,10 @@ def test_page_action_menu_and_settings_agree():
     html = open(os.path.join(PAGES, "money.html"), encoding="utf-8").read()
     assert 'DashUI.message("savingsReport"' in html and 'src="money-view.js"' in html
     assert "href: 'money.html'" in open(os.path.join(PAGES, "dashboards-nav.js"), encoding="utf-8").read()
-    settings = open(os.path.join(PAGES, "settings.html"), encoding="utf-8").read()
+    settings = open(os.path.join(PAGES, "settings-form.js"), encoding="utf-8").read()
     M, _ = mods()
     for key in list(M.SAVINGS_NUMBERS) + ["installDate"]:
-        assert f"{key}:" in settings, key
+        assert f'["{key}", ' in settings, key
 
 
 # ---- 9: a gap in the half hours loses nothing (3.108.0) ----------------------

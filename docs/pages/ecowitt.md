@@ -6,9 +6,7 @@ nav_order: 14
 
 # Weather — `ecowitt.html`
 
-![The Weather page as it was before 3.109.0](../screenshots/ecowitt.png)
-
-*The picture shows the layout before 3.109.0.*
+![Weather, in a made-up house: the temperature outside now and over the day, with the wind, the rain, the sun and the air indoors](../screenshots/ecowitt.png)
 
 What it is like outside now, from your own weather station, with the forecast's words for the day. It is under **Rooms** in the list of sections, where there is a weather station (the Ecowitt plugin, or any device with the same states) or a forecast (an OpenWeatherMap key and the house's place, see [Configuration](../configuration.md)). With neither, the list leaves the page out.
 
@@ -22,7 +20,7 @@ What it is like outside now, from your own weather station, with the forecast's 
 
 **Rain.** Today's total, then this week, this month and this year. While it is raining there is a row for how fast it is falling, and one for this shower. When it has stopped the shower is called the last one. The row for the week says on which day your station begins its week, as in "Since Sunday", once the page has seen that in the station's own records.
 
-**Sun.** The UV index in a figure and a word, sunrise and sunset, and what the solar panels are making now (not on a guest's device). In the dark, when the UV index is nought, it leads with the next sunrise instead. Tomorrow's is worked out from today's, so it can be a minute or two out. Where the station has no sun sensor the UV index is the forecast's, and says so. Press the row about the panels for [Solar](solar.md). It needs SigenEnergyManager.
+**Sun.** The UV index in a figure and a word, sunrise and sunset, and what the solar panels are making now (not on a guest's device). In the dark, when the UV index is nought, it leads with the next sunrise instead. Tomorrow's is the time that the battery plan goes by, so it is the same here, on Home, on Night check and on [Battery plan](plan.md). Without SigenEnergyManager it is worked out from today's two times, to within a minute. In the week of an equinox that cannot be done, and it says "about". Where the station has no sun sensor the UV index is the forecast's, and says so. Press the row about the panels for [Solar](solar.md). It needs SigenEnergyManager.
 
 **The day so far.** The temperature outside since midnight, with a sentence of the same: "Today it has been between 9 and 12 degrees, coldest at 5am." A day that has hardly moved reads "It has been about 11 degrees so far today.", and its scale is never less than two degrees high. It comes from the SQL Logger, and without that plugin the page has no chart.
 
@@ -44,11 +42,11 @@ A forecast that is more than three hours old is left out, and so is yesterday's 
 
 ## Where the data comes from
 
-Indigo devices published by the weather plugin, found by the states they have, read through `/v2/api`. The forecast is `weather.json`, which the plugin fetches from OpenWeatherMap once an hour for Home as well. What a reading means is in one file, `weather-view.js`, which [Home](hub.md)'s Weather card and [Night check](nightcheck.md) use too, so they cannot disagree. Units are read from the plugin's own unit states. Wind is shown in miles an hour and rain in millimetres, whichever the station sends, and temperatures in the station's own degrees, Celsius or Fahrenheit, as 11.4° on every page. An unrecognised unit shows nothing rather than a wrong number.
+Indigo devices published by the weather plugin, found by the states they have, read through `/v2/api`. The forecast is `weather.json`, which the plugin fetches from OpenWeatherMap once an hour for Home as well. Tomorrow's sunrise is SigenEnergyManager's, by way of the plugin. What a reading means is in one file, `weather-view.js`, which [Home](hub.md)'s Weather card and [Night check](nightcheck.md) use too, so they cannot disagree. Units are read from the plugin's own unit states. Wind is shown in miles an hour and rain in millimetres, whichever the station sends, and temperatures in the station's own degrees, Celsius or Fahrenheit, as 11.4° on every page. An unrecognised unit shows nothing rather than a wrong number.
 
 ## Refresh
 
-Every 3 s. The station itself reports at its own interval, which About the station gives. The chart is asked for every five minutes and the forecast every half hour.
+Every 3 s. The station itself reports at its own interval, which About the station gives. The chart is asked for every five minutes, the forecast every half hour, and the battery plan's sunrise every five minutes.
 
 ## What you can do here
 

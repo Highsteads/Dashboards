@@ -198,10 +198,10 @@ console.log("\ntimeline.html — the Battery & solar lane goes without the plugi
 console.log("\nthe four pages guard their boot");
 {
     check("energy: it starts only behind the key and the guard",
-          (energy.match(/\bstart\(\)/g) || []).length === 2 && /if \(!IndigoAPI\.isConfigured\(\)\) location\.href = "index\.html";\s*else if \(!\(window\.DashFeatures && DashFeatures\.sigenAbsent\("Energy"\)\)\) start\(\);/.test(energy));
+          (energy.match(/\bstart\(\)/g) || []).length === 2 && /if \(!IndigoAPI\.isConfigured\(\)\) DashPair\.need\(\);\s*else if \(!\(window\.DashFeatures && DashFeatures\.sigenAbsent\("Energy"\)\)\) start\(\);/.test(energy));
     for (const [page, src, name] of [["money", money, "Money"], ["bill", bill, "The whole bill"]])
         check(`${page}: it starts only behind the key and the guard`, (src.match(/\bstart\(\)/g) || []).length === 2
-              && src.includes(`if (!(window.INDIGO_CONFIG || {}).apiKey) location.href = "index.html";\n    else if (!(window.DashFeatures && DashFeatures.sigenAbsent("${name}"))) start();`));
+              && src.includes(`if (!(window.INDIGO_CONFIG || {}).apiKey) DashPair.need();\n    else if (!(window.DashFeatures && DashFeatures.sigenAbsent("${name}"))) start();`));
     check("each page loads the auth shim (where DashFeatures lives)",
           [energy, money, bill].every(p => /<script src="dashboards-auth\.js">/.test(p)));
 }

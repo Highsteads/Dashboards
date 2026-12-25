@@ -1,12 +1,12 @@
 // Filename:    test_stay_on_page.mjs
-// Description: The Settings card "Must stay on" (3.110.0): what it ticks when
+// Description: The part of Settings "Must stay on" (3.110.0): what it ticks when
 //              nobody has said anything, what a save then sends, and that a
 //              device the user has unticked stays unticked. The whole page is
 //              opened, with made-up answers from the house. What the server
 //              does with it is in test_stay_on.py.
 // Author:      CliveS & Claude Opus 5.6
-// Date:        23-12-2026
-// Version:     1.0
+// Date:        24-12-2026
+// Version:     1.1 (Settings one part at a time, 3.115.0)
 //
 // Run: node tests/test_stay_on_page.mjs   (exit 0 = pass)
 import { check, checkEq, done } from "./lib/check.mjs";
@@ -37,19 +37,20 @@ console.log("nobody has said anything: the plugin's own answer is ticked");
     check("in a fold that starts shut", p.el("stay-on-rest").closest("details") && !p.el("stay-on-rest").closest("details").open);
     check("the card has a heading of its own", words(p.el("stay-on")).startsWith("Must stay on"));
     check("and nothing is there to lose", leaves(p));
-    checkEq("a save sends no choice, because none was made", (await save(p)).mustStayOn, {});
+    checkEq("a save says nothing of it, because nothing was said", "mustStayOn" in await save(p), false);
 }
 
-console.log("a link that names the card opens at it");
+console.log("a link that names the part opens on it");
 {
     const p = await page(undefined, PLUGS, undefined, "#stay-on");
-    checkEq("once the cards are there", p.el("stay-on").scrolled, 1);
+    const seen = q => q.all("#parts > section").filter(s => !s.hidden).map(s => s.id);
+    checkEq("and on nothing else", seen(p), ["stay-on"]);
     const was = p.el("stay-on");
     await p.el("raw-from").click();
     await p.el("raw-apply").click();
     check("the page has been drawn again", p.el("stay-on") && p.el("stay-on") !== was);
-    checkEq("and a later drawing moves nothing", p.el("stay-on").scrolled, undefined);
-    checkEq("a link to no card, or to none, does nothing", [(await page(undefined, PLUGS, undefined, "#no-such")).el("stay-on").scrolled, (await page()).el("stay-on").scrolled], [undefined, undefined]);
+    checkEq("and it is still the one on the screen", seen(p), ["stay-on"]);
+    checkEq("a link to no part, or to none, is the list", [(await page(undefined, PLUGS, undefined, "#no-such")).el("settings").className, (await page()).el("settings").className], ["d-wrap at-list", "d-wrap at-list"]);
 }
 
 console.log("a tick and an untick");
@@ -79,7 +80,7 @@ console.log("a choice outlives a change of name");
 console.log("a device that is no plug, or has gone");
 {
     const p = await page({ 5: true, 8: true, 9: false });
-    checkEq("ticked ones are still drawn, by name where there is one", list(p, "stay-on-first").slice(2), ["[x] Tank Heater", "[x] Device 8 (no longer in Indigo)"]);
+    checkEq("ticked ones are still drawn, by name where there is one", list(p, "stay-on-first").slice(2), ["[x] Tank Heater", "[x] Device 8, not in Indigo now"]);
     await tick(p, 8, false);
     checkEq("unticking one drops it, and an unticked one not listed is kept", (await save(p)).mustStayOn, { 5: true, 9: false });
 }
@@ -87,7 +88,7 @@ console.log("a device that is no plug, or has gone");
 console.log("a house with none, and a plugin that does not say");
 {
     const p = await page(undefined, []);
-    check("words, not an empty card", /Nothing so far\./.test(words(p.el("stay-on"))) && !p.el("stay-on").querySelector("details"));
+    check("words, not an empty card", /Nothing yet\. Once Indigo has a plug or a switch, you can tick it here\./.test(words(p.el("stay-on"))) && !p.el("stay-on-rest"));
     check("a save says nothing of it", !("mustStayOn" in await save(p)));
     const q = await page({ 12: true }, null);
     checkEq("what is stored rides through a list that did not come", (await save(q)).mustStayOn, { 12: true });

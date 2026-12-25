@@ -441,7 +441,7 @@ body { margin: 0; text-wrap: pretty; }
         ask();
     }
 
-    if (!(window.INDIGO_CONFIG || {}).apiKey) location.href = "index.html";
+    if (!(window.INDIGO_CONFIG || {}).apiKey) DashPair.need();
     else start();
     </script>
     <script src="a11y.js"></script>

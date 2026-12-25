@@ -24,6 +24,8 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { settings, FULL } from "./lib/settings-house.mjs";
+import { open } from "./lib/syspage.mjs";
 import { openRoom } from "./lib/room_house.mjs";
 import { sensor } from "./lib/controls.mjs";
 import { houseContext } from "./lib/home.mjs";
@@ -154,9 +156,7 @@ console.log("\nwhat the Flux controller is doing");
 
 console.log("\nsmall wording");
 {
-    const wifi = read("wifi.html");
-    const w = vm.createContext({ console, String, num: v => (v == null || v === "" ? null : Number(v)), fmtNum: v => String(v) });
-    vm.runInContext(extractFn(wifi, "speedTestWords") + "\nglobalThis.S = speedTestWords;", w);
+    const { win } = await open("wifi.html"), w = { S: win.WifiView.tools.speedTestWords };        // wifi-view.js since 3.115.0
     checkEq("a test that worked", w.S({ speedtestDown: 512.3, speedtestUp: 110 }), { down: "512.3", up: "110", failed: false });
     checkEq("0 down and 0 up is a failed test, not a dead line", w.S({ speedtestDown: 0, speedtestUp: 0 }), { down: "—", up: "—", failed: true });
     checkEq("the router's own word for it wins", w.S({ speedtestDown: 3, speedtestUp: 1, speedtestStatus: "Error" }).failed, true);
@@ -170,26 +170,21 @@ console.log("\nsmall wording");
         w.S({ speedtestDown: 0, speedtestUp: 0, speedtestStatus: "" }).failed, true);
     checkEq("a blank word with real figures is a test that worked",
         w.S({ speedtestDown: 512.3, speedtestUp: 110, speedtestStatus: "  " }).failed, false);
-    check("the not-live card shows a failed last test as dashes too",
-        /const last = speedTestWords\(s\);/.test(wifi) && /\$\{last\.down\}/.test(wifi) && !/\$\{fmtNum\(s\.speedtestDown\)\}/.test(wifi));
-    check("the card says the last test failed", /st\.failed \? 'Last test failed' : 'Tested'/.test(wifi));
+    const net = (st, more) => win.WifiView.read([{ id: 1, name: "C", deviceTypeId: "unifiController", enabled: true, errorState: "", states: { status: "Connected", wanStatus: "ok", speedtestDown: 0, speedtestUp: 0, speedtestStatus: "Error", ...st }, ...more }], Date.UTC(2026, 11, 24)).internet;
+    checkEq("a failed last test is dashes when the readings are old too", net({ status: "gone" }).figs.slice(0, 2).map(f => f[0]), ["\u2014", "\u2014"]);
+    checkEq("the page says that the last test failed", [net({}).say, net({ speedtestDown: 5, speedtestStatus: "Success", speedtestAgeHours: 15 }).say], ["The last speed test failed.", "Tested 15 hours ago."]);
 }
 
 console.log("\nSettings: an old tab cannot overwrite a newer save");
 {
-    const set = read("settings.html");
-    check("the page keeps the revision it loaded", /window\._cfgRev = \(typeof res\.rev === "string"\) \? res\.rev : "";/.test(set));
-    check("and sends it back with the save", /api\("saveDashboardsConfig", \{ config: cfg, rev: window\._cfgRev \}\)/.test(set));
-    check("the new card is on the page", /main\.appendChild\(renderHeatingSensors\(\)\);/.test(set));
-    const els = { hours: { value: " 13 " }, ticks: [{ dataset: { id: "9" } }, { dataset: { id: "x" } }] };
-    const c = vm.createContext({ console, Array, Number, Object, isNaN, cfg: { contactSilent: { hours: 25, byDevice: { "7": 4 } } } });
-    vm.runInContext(extractFn(set, "collectHeatingSensors") + "\nglobalThis.C = collectHeatingSensors;", c);
-    const root = { querySelector: s => (s === "#silent-hours" ? els.hours : null), querySelectorAll: () => els.ticks };
-    checkEq("the form's values, with a sensor's own limit kept",
-            c.C(root), { notRoomTemp: [9], contactSilent: { hours: 13, byDevice: { "7": 4 } } });
-    els.hours.value = "";
-    checkEq("a blank limit goes back to the default", c.C(root).contactSilent, { byDevice: { "7": 4 } });
-    checkEq("with the card not on the page the stored values are left alone", c.C({ querySelector: () => null, querySelectorAll: () => [] }), null);
+    const p = await settings(FULL);
+    await p.type("#silent-hours", " 13 ");
+    await p.type(p.all(".nr-item").find(b => b.dataset.id === "301"), true);
+    await p.save();
+    checkEq("the page keeps the revision it loaded, and sends it back with the save", p.saves()[0].rev, "17.5");
+    checkEq("the form's values, with a sensor's own limit kept", [p.last().notRoomTemp, p.last().contactSilent], [[302, 301], { hours: 13, byDevice: { 108: 4 } }]);
+    await p.type("#silent-hours", ""); await p.save();
+    checkEq("a blank limit goes back to the default", p.last().contactSilent, { byDevice: { 108: 4 } });
 }
 
 done();

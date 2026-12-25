@@ -8,7 +8,7 @@
  *
  *                station         the station's own devices, by what they send
  *                weather         Home's card (home-view.js hands it on by the same name)
- *                freshWeather, todaysWeather, windChill, findBySignature, nextSun   the rules under them
+ *                freshWeather, todaysWeather, windChill, findBySignature, nextSuns   the rules under them
  *
  *                read            the Weather page: { answer, cards, others, about }
  *                airSensors      the fine dust and carbon dioxide sensors, for Air
@@ -122,19 +122,50 @@
         const has = hi != null && lo != null && !over;
         return { words: cap(words), range: has ? deg(lo, 0) + "\u00b0 to " + deg(hi, 0) + "\u00b0" : "", spoken: has ? said(lo) + " to " + degrees(hi) : "" };
     }
-    /* When the sun next rises or sets, from the forecast's time for today: past
-       that, the same a day on, which is a minute or two out. Home's Coming up and
-       the Sun card here. v in seconds, the answer in ms, or null. */
-    const DAY_MS = 86400000;
-    function nextSun(v, now) {
-        const t = finite(v) ? v * 1000 : null, n = t != null && t <= now ? t + DAY_MS : t;
-        return n != null && n > now ? n : null;
+    /* When the sun next rises and sets: Home's Coming up, Night check, Energy and
+       the Sun card here say the same. The forecast has today's two times and no
+       others. Past sunrise the next is the time the battery plan goes by, so that
+       no page differs from Battery plan. Where there is no plan it is worked out
+       from today's two. status: Sigenergy Manager's, or null. All in ms or null;
+       about: it may be two minutes out, and the words say so. */
+    const DAY_MS = 86400000, RAD = Math.PI / 180, PLAN_NEAR_MS = 15 * 60000;
+    /* The sun on the day of ms: minutes that a sundial is behind the clock, and how
+       far it stands north, in radians. NOAA's equations, as in sigen-flow-bridge.js. */
+    function sunOf(ms) {
+        const g = 2 * Math.PI / 365 * Math.floor((ms - Date.UTC(new Date(ms).getUTCFullYear(), 0, 1)) / DAY_MS);
+        return { behind: -229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g)),
+                 north: 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g) };
     }
+    /* From sunrise to noon at a latitude, in minutes. */
+    function halfDay(lat, north) {
+        const c = Math.cos(90.833 * RAD) / (Math.cos(lat * RAD) * Math.cos(north)) - Math.tan(lat * RAD) * Math.tan(north);
+        return Math.acos(Math.max(-1, Math.min(1, c))) / RAD * 4;
+    }
+    /* Tomorrow's two times from today's. How long the day is tells the latitude, and
+       that how much tomorrow's differs. Not in the week of an equinox, when the day is
+       as long everywhere, nor by the poles: then it is today's time, said with "about". */
+    function dayOn(rise, set) {
+        const noon = (rise + set) / 2, a = sunOf(noon), b = sunOf(noon + DAY_MS), half = (set - rise) / 120000;
+        let lo = -66, hi = 66;
+        for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if ((halfDay(mid, a.north) < half) === (a.north > 0)) lo = mid; else hi = mid; }
+        if (!(half > 0 && half < 720) || Math.abs(a.north) < 2 * RAD || Math.abs(lo) > 65.5) return { rise: rise + DAY_MS, set: set + DAY_MS, about: true };
+        const later = b.behind - a.behind, longer = halfDay(lo, b.north) - halfDay(lo, a.north);
+        return { rise: rise + DAY_MS + (later - longer) * 60000, set: set + DAY_MS + (later + longer) * 60000, about: false };
+    }
+    function nextSuns(fc, now, status) {
+        const ms = v => (finite(v) ? finite(v) * 1000 : null), rise = ms((fc || {}).sunrise), set = ms((fc || {}).sunset);
+        const on = rise == null || set == null ? { rise: rise && rise + DAY_MS, set: set && set + DAY_MS, about: true } : dayOn(rise, set);
+        const next = (t, then) => (t == null ? null : t > now ? t : then > now ? then : null), out = { rise: next(rise, on.rise), set: next(set, on.set), about: !!(fc || {}).about };
+        if (out.rise == null || out.rise === rise) return out;
+        const plan = Date.parse(((status || {}).decision || {}).dawn_at || ""), planned = plan > now && Math.abs(plan - out.rise) < PLAN_NEAR_MS;
+        return { rise: planned ? plan : out.rise, set: out.set, about: !planned && on.about };
+    }
+    const aboutWord = is => (is ? "about " : "");
     /* Just after midnight the file is still yesterday's, and for up to an hour it
        has nothing of today but its sun, a day on. */
-    function turned(j, now) {
-        const f = freshWeather(j, now), s = k => { const n = f && nextSun(f[k], now); return n ? n / 1000 : null; }, sun = { sunrise: s("sunrise"), sunset: s("sunset") };
-        return sun.sunrise || sun.sunset ? sun : null;
+    function turned(j, now, status) {
+        const s = nextSuns(freshWeather(j, now), now, status);
+        return s.rise || s.set ? { sunrise: s.rise && s.rise / 1000, sunset: s.set && s.set / 1000, about: s.about } : null;
     }
     /* readAt: when the device list was read; the station is judged as it was then. */
     function weather(forecast, devices, nowMs, readAt) {
@@ -237,7 +268,7 @@
        sunrise is what the Sun card leads with. */
     function sunWords(fc, now) {
         const rise = fc && finite(fc.sunrise) ? fc.sunrise * 1000 : null, set = fc && finite(fc.sunset) ? fc.sunset * 1000 : null;
-        return rise != null && now < rise ? "The sun rises at " + clockAt(rise) + "." : set != null && now < set && rise != null ? "The sun sets at " + clockAt(set) + "." : "";
+        return rise != null && now < rise ? "The sun rises at " + aboutWord(fc.about) + clockAt(rise) + "." : set != null && now < set && rise != null ? "The sun sets at " + clockAt(set) + "." : "";
     }
     function forecastWords(fc, f, now, measured) {
         const d = today(fc, f, now, measured);
@@ -314,10 +345,10 @@
         const pv = o.panels, rises = has.sunrise && ["Sunrise", clockAt(has.sunrise * 1000)], sets = has.sunset && ["Sunset", clockAt(has.sunset * 1000)];
         const panel = pv && !o.look && ["Solar panels now", pv.w == null ? cap(pv.why) : power(Math.max(0, pv.w)), "solar.html"], sun = [rises, sets, panel];
         /* In the dark the UV index is nought, and what there is to know of the sun is when it is back. */
-        const rise = nextSun(has.sunrise, o.now), set = nextSun(has.sunset, o.now), dark = rise != null && set != null && rise < set && !(uv >= 0.5) && !(uvLive != null && old(st.uv));
+        const { rise, set, about: roughly } = nextSuns(has, o.now, o.status), dark = rise != null && set != null && rise < set && !(uv >= 0.5) && !(uvLive != null && old(st.uv));
         if (dark) {
             const same = U().serverNow(rise).ymd === U().serverNow(o.now).ymd;
-            add("sun", "Sun", null, { fig: "Sunrise " + clockAt(rise), beside: same ? "today" : "tomorrow", rows: [sets, uv != null && ["UV", Math.round(uv) + ", " + uvWord(uv)], panel] });
+            add("sun", "Sun", null, { fig: "Sunrise " + aboutWord(roughly) + clockAt(rise), beside: same ? "today" : "tomorrow", rows: [sets, uv != null && ["UV", Math.round(uv) + ", " + uvWord(uv)], panel] });
         } else if (uv != null || sun.some(Boolean)) {
             add("sun", "Sun", uvLive != null ? st.uv : null, { fig: uv == null ? "" : "UV " + Math.round(uv), beside: uv == null ? "" : uvWord(uv) + (uvLive == null ? ", from the forecast" : ""), rows: sun });
         } else if (st.uv) add("sun", "Sun", st.uv, { rows: [] });
@@ -440,10 +471,11 @@
     /* The whole page. o: now, asOf (when the readings were last known to be
        good), was ("at 2:10pm" when that is a while ago: then nothing is said as if it
        were so now), look (a guest), panels (panels(), or null where there is no
-       Sigenergy Manager), arrayKwp, weekFrom (resetDay()). */
+       Sigenergy Manager), arrayKwp, weekFrom (resetDay()), status (its status, whose plan
+       knows tomorrow's sunrise). */
     function read(devices, forecast, opts) {
         const now = opts.now || Date.now(), o = Object.assign({}, opts, { now, asOf: asRead(opts.asOf, now) });
-        const own = todaysWeather(forecast, now), fc = own || turned(forecast, now), st = station(devices);
+        const own = todaysWeather(forecast, now), fc = own || turned(forecast, now, o.status), st = station(devices);
         o.wasSky = !own && !!forecast && typeof forecast === "object";            // this house has a forecast, though not one of today
         st.any = !!(st.outdoor || st.wind || st.rain || st.uv || st.indoor || st.gateway);
         if (!st.any && !fc) return { none: true, answer: answer(st, null, o), low: "", cards: [], others: [], about: { rows: [], sensors: [] } };
@@ -487,7 +519,7 @@
         return { data, from, to, says, scale };
     }
 
-    const API = { station, weather, freshWeather, todaysWeather, WEATHER_MAX_AGE_S, windChill, feelsLike, findBySignature, nextSun,
+    const API = { station, weather, freshWeather, todaysWeather, WEATHER_MAX_AGE_S, windChill, feelsLike, findBySignature, nextSuns,
                   read, panels, airSensors, resetDay, daySoFar, oldWords, fromWords, uvWord };
     root.WeatherView = API;
     if (typeof module !== "undefined" && module.exports) module.exports = API;

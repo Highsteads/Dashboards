@@ -6,6 +6,8 @@ nav_order: 39
 
 # Car charger — `charger.html`
 
+![Car charger, in a made-up house: the car is plugged in and waits for spare sun, with the four charging modes and three sizes of boost](../screenshots/charger.png)
+
 What the car and the charger are doing, with the charger's mode and a boost. It is for a myenergi Zappi that Indigo reads through the Zappi plugin, and does not need SigenEnergyManager. Until 3.112.0 it was a card on the Energy page.
 
 The page is in the list of sections only while you are on it. Open it from the car charger on [Home](hub.md), from the foot of [Energy](energy.md), from the Charger reading on [Power flow](flow.md) or from [Every page](menu.md#every-page). While a car is plugged in or a boost is set, Energy has the buttons as well.

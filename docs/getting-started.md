@@ -69,8 +69,9 @@ ways it can get one:
   (+QR)** writes a link (and a QR code) into the log. Open it on the device, or scan the QR with
   the phone's camera, and `setup.html` stores the key and burns the token, so the link cannot be
   used twice. Unredeemed links expire on their own. Do this once for each of your own devices.
-- **The Connect form.** A browser that is not paired shows **Connect to Indigo** on Home, which says
-  how to use a setup link and also takes the key typed in by hand.
+- **The Connect form.** A browser that is not paired shows **Connect this browser to the house** on Home,
+  which says how to use a setup link and also takes the key typed in by hand. Whichever way it is paired, it then goes
+  on to the page that you first opened (3.115.0).
 - **Auto-seeding on the LAN.** With *Auto-seed the API key to LAN browsers* ticked under Configure,
   a new browser on the home network or the tailnet pairs itself on first visit through the plugin's
   own port 8177. It is off for a new install from 3.46.0, because it hands the full key to every
@@ -111,9 +112,9 @@ the way to pair a device that is refused.
 ## The first five minutes
 
 1. **Rooms.** Open Home and choose **System**, then **Settings**, in the list of sections. On a phone System is
-   under **More**. On the Rooms card tick the Indigo device folders that are your rooms, and press **Save**. The
+   under **More**. Under **Rooms** tick the Indigo device folders that are your rooms, and press **Save**. The
    rooms are then on Home and on [Every room](pages/menu.md#every-room).
-2. **Cameras.** On the Cameras card add each camera's address, name and make (ten makes are
+2. **Cameras.** Under **Cameras** add each camera's address, name and make (ten makes are
    in the list, and **Other** takes the camera's own RTSP address — see
    [Camera makes](cameras.md#camera-makes), which also lists what catches people out with each), and tick **On
    Home** for the ones you want there. Then, on the Indigo Mac, open **Plugins →

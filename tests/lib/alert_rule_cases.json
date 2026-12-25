@@ -108,6 +108,13 @@
     {"rule": {"kind": "device", "id": 7, "cond": "on", "hold": 0}, "expect": "device:7:on"},
     {"rule": {"kind": "device", "id": 7, "cond": "off", "hold": 5, "hours": {"mode": "only", "from": "22:00", "to": "07:00"}}, "expect": "device:7:off:for5:only:22:00-07:00"}
   ],
+  "readingLabel": [
+    {"state": "sensorValue", "expect": ""}, {"state": "temperatureInput1", "expect": "temperature"}, {"state": "humidityInput1", "expect": "humidity"},
+    {"state": "curEnergyLevel", "expect": "power"}, {"state": "accumEnergyTotal", "expect": "energy used"}, {"state": "batteryLevel", "expect": "battery"},
+    {"state": "brightnessLevel", "expect": "brightness"}, {"state": "setpointHeat", "expect": "heat setpoint"}, {"state": "setpointCool", "expect": "cool setpoint"},
+    {"state": "linkQuality", "expect": "link quality"}, {"state": "co2_ppm", "expect": "co2 ppm"}, {"state": "zone.meanTemp2Now", "expect": "zone mean temp2 now"},
+    {"state": "_pm25__", "expect": "pm25"}, {"state": "signalRSSI", "expect": "signal rssi"}, {"state": "", "expect": ""}, {"state": null, "expect": ""}, {"state": "constructor", "expect": "constructor"}
+  ],
   "cooldown": [
     {"why": "30 s per rule, and two rules on one device keep their own",
      "events": [["device:1:on", 1000], ["device:1:on", 2000], ["device:1:off", 2000], ["device:1:on", 31000],

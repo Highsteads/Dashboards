@@ -6,9 +6,7 @@ nav_order: 12
 
 # What's on — `active.html`
 
-![The What's on page as it was before 3.110.0](../screenshots/active.png)
-
-*The picture shows the layout before 3.110.0.*
+![What's on, in a made-up house: the study desk lamp with its dimmer, what draws power now, the three things that must stay on, and three plugs that are on and drawing nothing](../screenshots/active.png)
 
 Which lights are on, what is drawing power, and everything else in the house that can be switched. When you
 want to turn something off and cannot remember which room it counts as, this is the page. The layout described
@@ -46,8 +44,8 @@ of its own when it is switched off at the wall. A lamp, the plug of a fridge or 
 freezer, or a thing that must stay on, is never called normal.
 
 **Using power now.** Everything else that is drawing a watt or more, the biggest first, with its watts, a bar to
-compare it with the biggest, and its switch. Beside the heading is what the house is drawing where it is
-measured: "575 W on the 23 that measure it, of the house's 1.18 kW". The rest of the house's figure is used by
+compare it with the biggest, and its switch. The first line in the card is what the house is drawing where it
+is measured: "575 W on the 23 that measure it, of the house's 1.18 kW." The rest of the house's figure is used by
 things that do not measure their own power. The first figure also counts the lights and what must stay on, where
 they measure it, and a line under the list says so. A fire that the Broadlink RF plugin measures says "Heater
 on" or "Flame only". From 500 watts it is always the heater, whatever figure that plugin has been given.

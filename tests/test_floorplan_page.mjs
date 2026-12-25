@@ -81,7 +81,7 @@ await part("the plan, its tiles, Every room and Home say one thing", async () =>
     check("a cold room is blue, a thermostat's warm one red, a valve's grey", /t-cold/.test(room("Dining Room").innerHTML) && /t-hot/.test(room("Study").innerHTML) && cls("Bedroom 2", ".fp-temp") === "fp-temp fp-grey", cls("Bedroom 2", ".fp-temp"));
     check("the inside door that stands open is drawn open, and nothing is red for it", p.has(".fp-opening.open") && !p.has(".fp-opening.counts") && !p.has(".fp-room.open"));
     check("the room with a dead sensor has a dashed wall", /unread/.test(cls("Larder", ".fp-room")) && p.all(".fp-room.unread").length === 1);
-    checkEq("which is named beneath, with the way to its room", [p.text("#f-plan p"), p.one("#f-plan p a").getAttribute("href")], ["Not reading: the larder temperature.", "room.html?room=Larder"]);
+    checkEq("which is named beneath, with the way to its room", [p.text("#f-plan p"), p.one("#f-plan p a").getAttribute("href")], ["Not answering: the larder temperature.", "room.html?room=Larder"]);
     const d = HOUSE();
     d[7].onState = true; d[7].states.contact = false;
     await p.list(d);
@@ -92,7 +92,7 @@ await part("the plan, its tiles, Every room and Home say one thing", async () =>
 await part("more that cannot be read than there is room to name", async () => {
     const p = await open(), dead = ids => p.list(HOUSE().map(d => (ids.includes(d.id) ? { ...d, errorState: "timeout" } : d)));
     await dead([1, 5, 9, 13, 15, 22]);
-    check("six are named, and the rest are counted", /^Not reading: .* and 1 more\.$/.test(p.text("#f-plan p")) && p.all("#f-plan p a").length === 6, p.text("#f-plan p"));
+    check("six are named, and the rest are counted", /^Not answering: .* and 1 more\.$/.test(p.text("#f-plan p")) && p.all("#f-plan p a").length === 6, p.text("#f-plan p"));
     await dead([1, 5, 9, 13, 15]);
     check("six alone are all named", !/more/.test(p.text("#f-plan p")) && p.all("#f-plan p a").length === 6, p.text("#f-plan p"));
 });
@@ -156,7 +156,7 @@ await part("a drawing that is not there, or not right", async () => {
     checkEq("with no heading for what is not on it", none.all("#f-rooms h2").map(h => h.words), ["Rooms"]);
     const wrong = await open({ at: { plan: { ok: true, plan: null, error: "floorPlan.width is missing." } } });
     await wrong.list(HOUSE());
-    checkIs("a mistake is given as the plugin gives it", wrong.card(), "The drawing cannot be shown: floorPlan.width is missing. Mend it in Settings, under Raw JSON. Open Settings");
+    checkIs("a mistake is given as the plugin gives it", wrong.card(), "The drawing cannot be shown: floorPlan.width is missing. Mend it in Settings, under All the settings as text. Open Settings");
     wrong.has_.plan = { ok: true, plan: PLAN };
     await wrong.pass(61000);
     check("and it is drawn once it is right", wrong.has("svg.fp"));
@@ -193,7 +193,7 @@ await part("readings that have stopped", async () => {
     checkIs("the sentence is that nobody can tell", p.says()[0], "Cannot tell: the readings have stopped.");
     checkEq("the picture is as it was, faded, and says from when", [p.all("#f-plan .fp-link").map(a => a.getAttribute("aria-label")).join() === live.join(), p.has("#f-plan .f-old"), p.text("#f-plan h2")], [true, true, "As it was at 9pm yesterday"]);
     checkEq("no door is drawn as if anybody knew", [p.all(".fp-opening.unsure").length, p.has(".fp-opening.open"), p.has(".fp-opening.shut")], [2, false, false]);
-    check("nothing is called silent that was read then", !/Not reading/.test(p.text("#f-plan")));
+    check("nothing is called silent that was read then", !/Not answering/.test(p.text("#f-plan")));
     check("and the frame knows it is out of date", told().stale === true, JSON.stringify(told()));
 });
 
@@ -218,7 +218,7 @@ await part("names as people type them", async () => {
     await p.list(HOUSE().map(d => (d.id === 20 ? { ...d, name: odd } : d)));
     const words = p.all('#f-plan .fp-link, #f-plan g[role="img"]').map(a => a.getAttribute("aria-label"));
     check("and in what a room is called for a screen reader, a link or not", words.length === 2 && words[0].startsWith(odd + ". ") && words[1].startsWith(odd + "2"), JSON.stringify(words));
-    checkEq("markup in a name stands as it was typed", [p.all("img").length, p.text('[data-fold="mend"] li').includes(odd + "2"), p.all("#f-plan p").some(x => /^Not reading: /.test(x.words))], [0, true, true]);
+    checkEq("markup in a name stands as it was typed", [p.all("img").length, p.text('[data-fold="mend"] li').includes(odd + "2"), p.all("#f-plan p").some(x => /^Not answering: /.test(x.words))], [0, true, true]);
 });
 
 await part("the page about the picture", async () => {

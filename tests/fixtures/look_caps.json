@@ -1,8 +1,8 @@
 {
- "active.html": 1869,
+ "active.html": 1465,
  "activity.html": 0,
- "alerts.html": 3827,
- "automation.html": 1972,
+ "alerts.html": 2150,
+ "automation.html": 1606,
  "battery.html": 2049,
  "bill.html": 1778,
  "cameras.html": 9089,
@@ -14,7 +14,7 @@
  "energy.html": 5389,
  "floorplan.html": 3867,
  "flow.html": 2765,
- "guest.html": 469,
+ "guest.html": 0,
  "heating.html": 2812,
  "history.html": 0,
  "index.html": 3881,
@@ -33,12 +33,12 @@
  "savings.html": 0,
  "scenes.html": 709,
  "sessions.html": 3106,
- "settings.html": 6857,
- "setup.html": 469,
+ "settings.html": 1962,
+ "setup.html": 0,
  "solar.html": 1903,
- "system-health.html": 4634,
+ "system-health.html": 2866,
  "timeline.html": 9087,
  "trips.html": 4106,
- "wifi-ap.html": 3082,
- "wifi.html": 4126
+ "wifi-ap.html": 1690,
+ "wifi.html": 1948
 }

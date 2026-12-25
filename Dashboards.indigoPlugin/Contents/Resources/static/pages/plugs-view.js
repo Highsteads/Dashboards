@@ -215,9 +215,11 @@
     }
 
     /* ── the answer ────────────────────────────────────────────────── */
+    // What the list has, whether or not each of them counts what it uses: the answer and the chart under it say the same.
+    const live1 = rows => rows.filter(r => !r.removed).length === 1, name = rows => (live1(rows) ? "The plug" : "The plugs");
     // 1 plug "has", 2 "have"
     function answer(rows, c, m, err) {
-        const live = rows.filter(r => !r.removed), one = live.length === 1, it = one ? "The plug has" : "The plugs have";
+        const live = rows.filter(r => !r.removed), one = live1(rows), it = name(rows) + (one ? " has" : " have");
         if (!c && !m) return err ? { say: "Nothing to show yet.", line: window.EnergyWords.whySentence(err), later: true } : null;
         if (!live.length && c && m) return { say: "Nothing here measures its own energy.", line: "A plug, switch or dimmer that sends kWh to Indigo appears by itself.", none: true };
         const top = live.filter(r => r.watts >= BUSY_W).sort((a, b) => b.watts - a.watts)[0];
@@ -226,7 +228,7 @@
         const takes = !m || !reads && !mute ? "" : mute ? (one ? "It is not answering." : "None of them is answering.")
             : one ? "It takes " + (live[0].watts >= 1 ? watts(live[0].watts) : "nothing") + " now."
             : top ? cap(T().words.said(top.short)) + " " + (T().words.isAre(top.short) === "are" ? "take" : "takes") + " the most now, " + watts(top.watts) + "." : "None takes more than " + BUSY_W + " W now.";
-        const using = !m || !reads && !mute ? "" : mute ? (one ? "The plug is not answering." : "None of the plugs is answering.") : (one ? "The plug is" : "The plugs are") + " using " + (m.measured >= 1 ? watts(m.measured) : "nothing") + ".";
+        const using = !m || !reads && !mute ? "" : mute ? (one ? "The plug is not answering." : "None of the plugs is answering.") : name(rows) + (one ? " is" : " are") + " using " + (m.measured >= 1 ? watts(m.measured) : "nothing") + ".";
         if (!c) {
             if (!using) return err ? { say: "Nothing to show yet.", line: window.EnergyWords.whySentence(err), later: true } : null;
             return { say: using,
@@ -357,7 +359,7 @@
         return says.join(" ");
     }
 
-    root.PlugsView = { SPANS, NOW_MS, costs, asOf, late, meters, rows, list, orderWords, all, answer, where, daily, idle, disabled, volts, how, missing, nowWords, silent, disagreeWords,
+    root.PlugsView = { SPANS, NOW_MS, costs, asOf, late, meters, rows, list, orderWords, all, answer, name, where, daily, idle, disabled, volts, how, missing, nowWords, silent, disagreeWords,
                        money, kwh, watts, units, dayWords, longDay, apart };
     if (typeof module !== "undefined" && module.exports) module.exports = root.PlugsView;
 })(typeof window !== "undefined" ? window : globalThis);

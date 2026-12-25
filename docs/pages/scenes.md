@@ -6,9 +6,7 @@ nav_order: 13
 
 # Scenes — `scenes.html`
 
-![The Scenes page as it was before 3.109.0](../screenshots/scenes.png)
-
-*The picture shows the layout before 3.109.0. The one described here is new in 3.114.0.*
+![Scenes, in a made-up house: every action group as a button, in its own folder](../screenshots/scenes.png)
 
 Every Indigo action group as a button, in its own folder. The page is under **Rooms** in the list of sections, and
 a guest does not see it.
@@ -17,7 +15,7 @@ a guest does not see it.
 
 **The answer.** "Press a scene to run it.", and under it how many there are: "34 scenes, by room. You are not asked
 first." The last part is left out while a door here cannot be read, because the page asks before it moves that one. If a scene here opens a door, and that door stands open, the sentence says that instead: "The
-garage door is open.", and under it that each scene runs as soon as you press it.
+garage door is open.", and under it that each scene runs as soon as you press it. That is left out in the same way.
 
 **A card for each folder.** The folders with the name of a room come first, in the order of
 [Every room](menu.md#every-room), then the others by name, and the scenes that are in no folder last, under **Other

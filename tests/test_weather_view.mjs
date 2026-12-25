@@ -13,12 +13,12 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { check, checkEq, done } from "./lib/check.mjs";
+import { check, checkEq, checkIs, done } from "./lib/check.mjs";
 import { openControls } from "./lib/controls.mjs";
 import { PAGES } from "./lib/page.mjs";
 import { HOUR, MIN, NOW, eco, forecast, inverter, stamp, station } from "./lib/weather-air.mjs";
 
-const open = (config = {}) => openControls({ devices: [], draw: () => "", config, scripts: ["plan-view", "timeline-views", "weather-view", "home-view"] });
+const open = (config = {}) => openControls({ devices: [], draw: () => "", config, scripts: ["energy-calc", "plan-view", "timeline-views", "weather-view", "home-view"] });
 const p = await open(), V = p.win.WeatherView;
 const read = (devices, sky, o = {}) => V.read(devices, sky, { now: NOW, asOf: NOW, ...o });
 const says = (over, sky = null, o) => { const a = read(station(over), sky, o).answer; return [a.title, a.line, a.tone]; };
@@ -93,6 +93,32 @@ console.log("\nafter midnight");
     checkEq("a file with no stamp, from an older plugin, is taken as it is", V.todaysWeather({ today_max: 7 }, NOW).today_max, 7);
 }
 
+console.log("\ntomorrow's sunrise is one time on every page");
+{
+    // An evening in April at 51 north: up at 5:54:00am, and two minutes sooner tomorrow. The plan here is a minute out, to be told from the sum.
+    const rise = Date.UTC(2026, 3, 22, 4, 54), set = Date.UTC(2026, 3, 22, 19, 4), now = Date.UTC(2026, 3, 22, 19, 30), DAY = 24 * HOUR, S = 1000;
+    const sky = (r, s, at) => forecast({ _writeTs: at / S, sunrise: r / S, sunset: s / S }), plan = t => ({ decision: { dawn_at: new Date(t).toISOString().slice(0, 19) + "Z" } });
+    const weather = (r, s, at, status) => card(read(station({}, at + (r === rise ? HOUR : 0)), sky(r, s, at), { now: at, asOf: at, status }), "sun").slice(0, 2);      // stamp() writes the winter's clock
+    const home = (r, s, at, status) => p.win.HomeView.coming({ forecast: sky(r, s, at), status, statusAtMs: at }, at).map(c => [c.when, c.say]).slice(0, 1);
+    checkEq("with a plan it is the plan's own, on Weather and in Coming up", [weather(rise, set, now, plan(rise + DAY - 63 * S)), home(rise, set, now, plan(rise + DAY - 63 * S))], [["Sunrise 5:52am", "tomorrow"], [["5:52am", "Sunrise."]]]);
+    checkEq("with none it is worked out from today's two times, and not today's again", [weather(rise, set, now), home(rise, set, now)], [["Sunrise 5:51am", "tomorrow"], [["5:51am", "Sunrise."]]]);
+    checkEq("a plan that is of this morning, or not of a sunrise at all, is not used", [rise, rise + 5 * HOUR + DAY, NaN].map(t => weather(rise, set, now, isNaN(t) ? { decision: { dawn_at: null } } : plan(t))[0]), Array(3).fill("Sunrise 5:51am"));
+    checkEq("before it this morning's is the forecast's own, as the card on Home has it", weather(rise, set, rise - 30 * MIN, plan(rise + 63 * S)), ["Sunrise 5:54am", "today"]);
+    // In the week of an equinox the day is as long everywhere, and says nothing of where the house is.
+    const flat = [Date.UTC(2026, 2, 21, 6, 8), Date.UTC(2026, 2, 21, 18, 20), Date.UTC(2026, 2, 21, 20, 0)];
+    checkEq("where it cannot be worked out it says about", [weather(...flat), home(...flat)], [["Sunrise about 6:08am", "tomorrow"], [["6:08am", "Sunrise, at about this time."]]]);
+    checkEq("  but not of a time that the plan gives", weather(...flat, plan(flat[0] + DAY - 130 * S)), ["Sunrise 6:05am", "tomorrow"]);
+    const late = flat[2] + 4 * HOUR + 10 * MIN, after = at => read(station({}, at), sky(flat[0], flat[1], at - 20 * MIN), { now: at, asOf: at }).answer.line;
+    checkIs("  and the sentence just after midnight says it too", after(late), "The sun rises at about 6:08am.");
+    const past = Date.UTC(2026, 3, 22, 23, 10), told = status => read([], sky(rise, set, past - 20 * MIN), { now: past, asOf: past, status }).cards.map(c => [c.fig, c.beside])[0];
+    checkEq("  and there too the plan's own time comes first", [told(plan(rise + DAY - 63 * S)), told()], [["Sunrise 5:52am", "today"], ["Sunrise 5:51am", "today"]]);
+    checkEq("with no sunset, or by the poles, it is about as well", [{ sunrise: rise / S }, { sunrise: rise / S, sunset: (rise + 23.5 * HOUR) / S }].map(f => V.nextSuns(f, now)).map(n => [n.rise - rise, n.about]), [[DAY, true], [DAY, true]]);
+    // The same against real sums of the sun's height, which the battery manager makes: [latitude, sunrise, sunset, the next sunrise], in seconds.
+    const KNOWN = [[-34, 1768280552, 1768331671, 1768367009], [-34, 1771393074, 1771440563, 1771479529], [-34, 1776839281, 1776878915, 1776925726], [-34, 1782025514, 1782061106, 1782111926], [-34, 1787207608, 1787247227, 1787293937], [-34, 1792386816, 1792433810, 1792473145], [-34, 1796791303, 1796842990, 1796877711], [28, 1768287164, 1768325090, 1768373561], [28, 1771396509, 1771437183, 1771482856], [28, 1776835695, 1776882551, 1776922038], [28, 1782018253, 1782068366, 1782104667], [28, 1787203959, 1787250825, 1787290390], [28, 1792389759, 1792430812, 1792476196], [28, 1796798387, 1796835889, 1796884828], [51, 1768291098, 1768321168, 1768377454], [51, 1771398427, 1771435293, 1771484708], [51, 1776833460, 1776884827, 1776919739], [51, 1782013523, 1782073096, 1782099938], [51, 1787201677, 1787253069, 1787288170], [51, 1792391389, 1792429156, 1792477890], [51, 1796802652, 1796831617, 1796889117], [60, 1768294235, 1768318038, 1768380548], [60, 1771399797, 1771433937, 1771486030], [60, 1776831796, 1776886528, 1776918025], [60, 1782009346, 1782077274, 1782095760], [60, 1787199969, 1787254739, 1787286514], [60, 1792392546, 1792427982, 1792479096], [60, 1796806154, 1796828111, 1796892645]];
+    const out = KNOWN.map(([lat, r, s, next]) => Math.abs(V.nextSuns({ sunrise: r, sunset: s }, (s + 60) * S).rise / S - next));
+    check("within forty seconds of the real one, north and south, summer and winter", out.every(x => x < 40), out.map(Math.round).join());
+}
+
 console.log("\nthe four cards");
 {
     const r = read(station({ outdoor: { temperature: "2.1" }, wind: { windSpeed: "8" } }), forecast(), { panels: V.panels([inverter(3500)], NOW), weekFrom: "Sunday" });
@@ -110,7 +136,7 @@ console.log("\nthe four cards");
     checkEq("a forecast that does not know the sunrise says nothing of it", at(16, 0, {}, { sunrise: null })[0], "UV 0");
     // stamp() writes the winter's clock, and the house is still on the summer's: an hour on.
     const night = Date.UTC(2026, 9, 24, 20), back = read(station({}, night + HOUR), forecast({ sunrise: Date.UTC(2026, 9, 24, 6, 50) / 1000, sunset: Date.UTC(2026, 9, 24, 16, 50) / 1000 }, night), { now: night, asOf: night });
-    checkEq("over the night the clocks go back it is by tomorrow's clock", card(back, "sun").slice(0, 3), ["Sunrise 6:50am", "tomorrow", "Sunset: 5:50pm"]);
+    checkEq("over the night the clocks go back it is by tomorrow's clock", card(back, "sun").slice(0, 3), ["Sunrise 6:52am", "tomorrow", "Sunset: 5:50pm"]);
     const row = o => read(station(), null, { panels: { w: 10, why: "" }, ...o }).cards.find(c => c.key === "sun").rows.find(x => /panels/.test(x[0]));
     checkEq("the panels lead to their own page, and a guest, who has not got it, is not told of them", [row({})[2], row({ look: true })], ["solar.html", undefined]);
 }

@@ -42,12 +42,13 @@
  *              below), wait until a condition has held ("for"), keep to hours
  *              and carry a Pushover priority and sound. The PLUGIN alone
  *              judges those (alerts_mixin.py); here are only ruleKey (built
- *              the same way, so the page can spot a repeat), ruleSummary and
- *              episodeText (what the rule list says), and firingOutcome's
- *              "kept back" for an alert that came outside its rule's hours.
+ *              the same way, so the page can spot a repeat), and episodeText
+ *              and readingLabel for what the rule list says. The rest of its
+ *              words are in alerts-view.js (3.115.0).
  * Author:      CliveS & Claude; Claude Opus 5.5 (2.1); Claude Opus 5.6 (2.3)
- * Date:        23-12-2026
- * Version:     2.3 (3.110.0: asks only where a notification can be shown, F-217)
+ * Date:        24-12-2026
+ * Version:     2.4 (3.115.0: readingLabel; the page's own words moved to alerts-view.js)
+ *              2.3 (3.110.0: asks only where a notification can be shown, F-217)
  *              2.2 (3.101.0: no worker while the Home page is moving on)
  */
 
@@ -135,22 +136,17 @@
     return (hours.mode === 'only' ? 'only between ' : 'not between ')
       + clockWords(hours.from) + ' and ' + clockWords(hours.to);
   }
-  var COND_WORDS = { on: 'turns on', off: 'turns off', change: 'changes',
-                     above: 'goes above', below: 'goes below' };
-  var PRIORITY_WORDS = { '-1': 'quiet', '1': 'high priority' };
-  /* "goes above -12 (temperature) · for 10 minutes · only between 10pm and
-     7am · high priority · siren". The parts a rule does not use are left
-     out, so an old rule reads "turns on" as it always did. */
-  function ruleSummary(r) {
-    var bits = [COND_WORDS[r.cond] || String(r.cond)];
-    if (r.cond === 'above' || r.cond === 'below') {
-      bits[0] += ' ' + r.limit + (r.kind === 'device' && r.state ? ' (' + r.state + ')' : '');
-    }
-    if (r.hold > 0) bits.push('for ' + minutesWords(r.hold));
-    if (r.hours) bits.push(hoursWords(r.hours));
-    if (PRIORITY_WORDS[String(r.priority)]) bits.push(PRIORITY_WORDS[String(r.priority)]);
-    if (r.sound && r.sound !== 'vibrate') bits.push('sound: ' + r.sound);
-    return bits.join(' · ');
+  /* What a rule about a limit compares, in words: "temperatureInput1" ->
+     "temperature", "linkQuality" -> "link quality", "sensorValue" -> "", which
+     is the device's own reading. alerts_mixin.reading_label says the same in
+     the alerts themselves (tests/lib/alert_rule_cases.json holds both to it). */
+  var READINGS = { sensorValue: '', temperatureInput1: 'temperature', humidityInput1: 'humidity',
+                   curEnergyLevel: 'power', accumEnergyTotal: 'energy used', batteryLevel: 'battery',
+                   brightnessLevel: 'brightness', setpointHeat: 'heat setpoint', setpointCool: 'cool setpoint' };
+  function readingLabel(state) {
+    if (typeof state !== 'string' || !state) return '';
+    if (Object.prototype.hasOwnProperty.call(READINGS, state)) return READINGS[state];
+    return state.replace(/[_.]+/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().trim().replace(/\s+/g, ' ');
   }
   /* What a level rule has seen, from the plugin's `episode` record, or ''.
      Review 16-12-2026: `quiet` is a rule first seen already true, marked done
@@ -234,26 +230,6 @@
       out.push({ kind: kind, id: id, cond: cond, name: name, enabled: r.enabled !== false });
     });
     return { rules: out, skipped: skipped };
-  }
-
-  /* ── what a channel's state reads as ────────────────────────────────── */
-  function channelLine(name, st) {
-    var label = name === 'pushover' ? 'Pushover' : name === 'email' ? 'Email' : name;
-    if (!st) return label + ': unknown';
-    if (st.ready) {
-      return label + ': ready' + (name === 'email' && st.source === 'secrets' ? ' (IndigoSecrets address)' : '');
-    }
-    return label + ': ' + (st.status || 'not set up');
-  }
-  /* "pushover sent · email failed (no address) · browser". */
-  function firingOutcome(f) {
-    var bits = [];
-    if (f.held) bits.push(String(f.held));
-    (f.delivered || []).forEach(function (c) { bits.push(c + ' sent'); });
-    (f.failed || []).forEach(function (x) { bits.push(x.channel + ' failed (' + x.reason + ')'); });
-    if (f.pending) bits.push('sending…');
-    if ((f.channels || []).indexOf('browser') >= 0) bits.push('browser');
-    return bits.join(' · ');
   }
 
   /* ── one announcement across tabs ──────────────────────────────────── */
@@ -442,11 +418,11 @@
 
   var API = {
     ruleKey: ruleKey, deviceNow: deviceNow, deviceText: deviceText,
-    ruleSummary: ruleSummary, episodeText: episodeText, clockWords: clockWords,
+    readingLabel: readingLabel, episodeText: episodeText, clockWords: clockWords,
     minutesWords: minutesWords, hoursWords: hoursWords,
     judgeDevice: judgeDevice, judgeVariable: judgeVariable, hasOwnName: hasOwnName,
     loadLegacy: loadLegacy, clearLegacy: clearLegacy, migrationRules: migrationRules,
-    channelLine: channelLine, firingOutcome: firingOutcome, pickFirings: pickFirings,
+    pickFirings: pickFirings,
     claim: claim, stillOurs: stillOurs, mayPoll: mayPoll,
     registerWorker: registerWorker, notify: notify, recordingPath: recordingPath,
     watch: watch, autoStart: autoStart,

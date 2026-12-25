@@ -50,7 +50,7 @@ body{margin:0;text-wrap:pretty}
 .t-lane{display:grid;grid-template-columns:var(--lab) minmax(0,1fr);gap:4px 12px;align-items:center;margin-top:10px}
 .t-lane:first-child{margin-top:0}
 .t-lab{font-size:var(--t-small);line-height:1.3;min-width:0;overflow-wrap:anywhere}
-.t-track{position:relative;height:24px;background:var(--inset);border-radius:var(--r-xs);overflow:hidden;font-size:var(--t-small)}
+.t-track{position:relative;height:24px;background:var(--inset);border-radius:4px;overflow:hidden;font-size:var(--t-small)}
 .t-track.thin,.mini{height:12px}
 .t-track .none{padding-left:10px;line-height:24px;color:var(--text-2)}
 .seg{position:absolute;top:0;bottom:0;border-radius:3px;min-width:2px}      /* a door open for ten seconds is there to be seen */
@@ -109,7 +109,7 @@ button.t-lab[aria-expanded=true] .dsh-icon{transform:rotate(-90deg)}
 .n-heads{padding-bottom:8px;hyphens:auto}
 .n-night{width:100%;min-height:36px;padding:0;border:0;border-top:1px solid var(--line);background:none;color:inherit;font-family:inherit;text-align:left;cursor:pointer}
 .n-night[aria-pressed=true] .t-lab{color:var(--accent-text);font-weight:600}
-.mini{position:relative;display:block;background:var(--trough);border-radius:var(--r-xs);overflow:hidden}
+.mini{position:relative;display:block;background:var(--trough);border-radius:4px;overflow:hidden}
 .n-rooms .t-track{background:var(--trough)}
 .n-night .n-blank,.n-rooms .n-blank{background:none;outline:1px solid var(--line);outline-offset:-1px}      /* no sensor said: not the grey of nobody seen */
 .nowline{position:absolute;top:0;bottom:0;width:2px;background:var(--text);z-index:3}
@@ -131,7 +131,7 @@ button.t-lab[aria-expanded=true] .dsh-icon{transform:rotate(-90deg)}
 .ranges button{text-align:center}
 .c-none :is(.ranges,.c-tools){display:none}
 .c-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.c-line{display:none;align-items:center;justify-content:space-between;gap:12px}
+.c-line{display:none;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 .c-line button{border:0;background:none;padding:0}
 .c-charts{display:flex;flex-direction:column;gap:var(--gap)}
 .c-charts:empty,.c-last:empty{display:none}
@@ -654,7 +654,7 @@ function start(){
   if (view === "day") return showDay(el, q);
   TimelineViews[view](el, live, answer).show(parseInt(q.get("device"), 10), q.get("state"));
 }
-if (!window.INDIGO_CONFIG || !window.INDIGO_CONFIG.apiKey) location.href = "index.html";
+if (!window.INDIGO_CONFIG || !window.INDIGO_CONFIG.apiKey) DashPair.need();
 else start();
 </script>
 <script src="a11y.js"></script>

@@ -227,7 +227,7 @@
         drawList(rows, costs, watts, now);
         const w = V.where(watts);
         put("o-now", w ? section("Where it goes now", `<p>${say(w.say)}</p>` + (w.part === null ? "" : `<div class="d-split" aria-hidden="true"><i style="width:${w.part.toFixed(1)}%;--k:var(--e-home)"></i><i style="flex:1;--k:var(--trough)"></i></div>`)) : "");
-        drawDays();
+        drawDays(rows);
         put("o-idle", foldHtml("idle", V.idle(rows, _costs)));
         put("o-off", foldHtml("off", V.disabled(_watts)));
         put("o-meters", metersHtml());
@@ -274,8 +274,8 @@
     }
 
     /* Each day. */
-    function drawDays() {
-        const d = _costs && _costs.recorded ? V.daily(_costs.days, _costs.daily, _costs.plugs.length === 1 ? "The plug" : "The plugs") : null;
+    function drawDays(rows) {
+        const d = _costs && _costs.recorded ? V.daily(_costs.days, _costs.daily, V.name(rows)) : null;
         put("o-day", d ? section("Each day", `<p id="say-days" class="p-says">${say(d.say)}</p>${d.data ? '<div id="ch-days"></div>' : ""}${line(say(d.note || ""))}`) : "");
         if (d && d.data) DashChart.show(el("ch-days"), { id: "days", name: "Each day", saysAt: "say-days", height: 220, x: { days: d.days }, y: { unit: d.unit, dp: 1 },
             marks: [{ kind: "bars", colour: "--e-home", data: d.data }] });
@@ -295,7 +295,7 @@
     }
 
     // A guest's device has no key: this page is not offered to it.
-    if (!(window.INDIGO_CONFIG || {}).apiKey) location.href = "index.html";
+    if (!(window.INDIGO_CONFIG || {}).apiKey) DashPair.need();
     else start();
     </script>
     <script src="a11y.js"></script>

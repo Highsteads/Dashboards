@@ -12,7 +12,7 @@
 (function () {
     "use strict";
     // A browser that the house does not know gets its form on Home. A guest is known.
-    if (!IndigoAPI.isConfigured()) { location.href = "index.html"; return; }
+    if (!IndigoAPI.isConfigured()) { DashPair.need(); return; }
     const V = window.DoorsView, esc = s => DashUI.esc(s), box = document.getElementById("n-rooms");
     const SOON_MS = 3000;       // the house has mostly answered by then
     let tiles = [];

@@ -1190,6 +1190,10 @@
     var n = parseFloat(d.setpointCool != null ? d.setpointCool : (d.states || {}).setpointCool);
     return isNaN(n) ? null : n;
   }
+  // The arrow after a name is one piece with its last word, or it goes to a line of its own.
+  function withArrow(name) {
+    return esc(name).replace(/(\S*)$/, function (w) { return w.length > 14 ? w + icon('next') : '<span class="d-nowrap">' + w + icon('next') + '</span>'; });
+  }
   function radiator(d, o) {
     if (!d) return '';
     o = o || {};
@@ -1257,8 +1261,8 @@
     var apart = !o.notRoom ? '' : underFloor(d) ? FLOOR : APART;
     if (apart) { if (then) foot.push(['d-dim', apart]); else then = apart; }
 
-    return '<div class="d-rad' + (hot ? ' d-heat' : '') + '" data-dsh-act-key="' + esc(keyFor(d, o)) + '">' +
-      '<div class="d-h"><span class="d-name">' + (o.history ? '<a class="d-b" href="heating.html?zone=' + id + '">' + esc(name) + icon('next') + '</a>' : '<span class="d-b">' + esc(name) + '</span>') +
+    return '<div class="d-rad' + (hot ? ' d-heat' : '') + '" data-dsh-act-key="' + esc(keyFor(d, o)) + '"' + markHtml(id) + '>' +
+      '<div class="d-h"><span class="d-name">' + (o.history ? '<a class="d-b" href="heating.html?zone=' + id + '">' + withArrow(name) + '</a>' : '<span class="d-b">' + esc(name) + '</span>') +
         (o.info ? infoHtml(id, name) : '') + '</span>' + head + '</div>' +
       '<div class="d-figs' + (figs.length === 2 ? ' d-two' : '') + '">' + figs.join('') + '</div>' + step +
       '<p class="d-s ' + (said && n.kind === 'bad' ? 'd-bad' : 'd-dim') + ' d-then" id="zone-note-' + id + '" data-then="' + esc(then) + '">' + esc(said || then) + '</p>' +
@@ -1413,11 +1417,13 @@
   }
 
   /* One row's HTML from what is to stand in it. words is the line a press
-     speaks in; note is where what went wrong is said (dashboards-action.js). */
+     speaks in; note is where what went wrong is said (dashboards-action.js).
+     d: the device it stands for, by which DashUI.arrive() finds the row. */
+  function markHtml(d) { return d ? ' data-d="' + esc(d) + '"' : ''; }
   function rowHtml(r) {
     var cls = 'd-row' + (r.on ? ' d-on' : '') + (r.fault ? ' d-fault' : r.later ? ' d-later' : '');
     var tag = r.tag || 'li', name = esc(r.name);
-    return '<' + tag + ' class="' + cls + '"' + (r.key && !r.tag ? ' data-dsh-act-key="' + esc(r.key) + '"' : '') + '>' +
+    return '<' + tag + ' class="' + cls + '"' + (r.key && !r.tag ? ' data-dsh-act-key="' + esc(r.key) + '"' : '') + (r.tag ? '' : markHtml(r.d)) + '>' +
       (r.icon === null ? '' : '<span class="d-ico">' + icon(r.icon) + '</span>') +
       '<span class="d-txt">' + (r.href ? '<a class="d-b d-name" href="' + esc(r.href) + '">' + name + '</a>' : '<span class="d-b">' + name + '</span>') +
         (r.words || r.low || r.icon === null ? '<span class="d-s d-state' + (r.waiting ? ' d-wait-word' : r.bad ? ' d-bad' : r.lively ? '' : ' d-dim') + '">' + esc(r.words) +
@@ -1442,10 +1448,11 @@
       '" aria-label="' + esc(name) + '" data-id="' + Number(d.id) + '" onclick="DashTile.flip(this)"><i></i></button>';
   }
   /* A row of a page's own making, an appliance say, with the same parts:
-     { name, words, also, end, icon, info: id, fault, later, on, key }. */
+     { name, words, also, end, icon, info: id, fault, later, on, key }. d: the
+     device it stands for, where that has no button for its details. */
   function line(o) {
     return rowHtml({ name: o.name, words: o.words, also: o.also, end: o.end, icon: o.icon || 'plug', info: o.info,
-                     fault: o.fault, later: o.later, on: o.on, lively: o.on, key: o.key });
+                     fault: o.fault, later: o.later, on: o.on, lively: o.on, key: o.key, d: o.d || o.info });
   }
 
   /* Why a thing cannot be read, in words, or null when it can. fault is false
@@ -1540,7 +1547,7 @@
     var words = !o.byDesign || q.why !== 'not answering' ? q.words
       : machineWords(q, at(o));
     return rowHtml({ name: nameOf(d, o), words: words, also: o.also, icon: fault ? 'warn' : iconFor(d, o),
-                     fault: fault && !later, later: later, info: o.info && d ? d.id : 0, href: o.href, tag: o.tag, key: keyFor(d, o) });
+                     fault: fault && !later, later: later, info: o.info && d ? d.id : 0, href: o.href, tag: o.tag, key: keyFor(d, o), d: d && d.id });
   }
   function keyFor(d, o) { return (o && o.key) || (d ? 'device:' + d.id : ''); }
 
@@ -1667,7 +1674,7 @@
     // o.since: { on, at: '9:23pm' }, where the page knows since when it stands so. Not once a press has changed that.
     var since = o.since && o.say == null && !fire.waiting && !fire.bad && o.since.on === on ? ' since ' + o.since.at : '';
     if (!on) words += since;
-    return { d: d, on: on === true, name: nameOf(d, o), words: words, waiting: o.say == null && fire.waiting, bad: o.say == null && fire.bad,
+    return { d: d.id, on: on === true, name: nameOf(d, o), words: words, waiting: o.say == null && fire.waiting, bad: o.say == null && fire.bad,
              also: o.also || (since && on ? 'On' + since + '.' : ''), end: o.end, icon: iconFor(d, o), info: o.info ? d.id : 0, href: o.href, key: keyFor(d, o), tag: o.tag,
              tail: lockedOn(d) ? endHtml('Stays on') : switches(d) ? switchHtml(d, nameOf(d, o), on, o.say == null && fire.waiting) : '' };
   }
@@ -1681,7 +1688,7 @@
     return q ? quietRow(d, o, q) : d.checking ? checkingRow(d, o, iconFor(d, o)) : '';
   }
   function checkingRow(d, o, pic) {
-    return rowHtml({ name: nameOf(d, o), words: 'Checking', also: o.also, icon: pic, info: o.info ? d.id : 0, key: keyFor(d, o), tag: o.tag });
+    return rowHtml({ name: nameOf(d, o), words: 'Checking', also: o.also, icon: pic, info: o.info ? d.id : 0, key: keyFor(d, o), tag: o.tag, d: d.id });
   }
   function row(d, o) {
     if (!d) return '';
@@ -1702,7 +1709,7 @@
     if (isNaN(pct)) pct = m.on ? 100 : 0;
     m.tag = 'div';
     if (wanted && o.say == null) { m.words = 'Changing'; m.waiting = true; }
-    return '<li class="d-lamp" data-dsh-act-key="' + esc(m.key) + '">' + rowHtml(m) +
+    return '<li class="d-lamp" data-dsh-act-key="' + esc(m.key) + '"' + markHtml(id) + '>' + rowHtml(m) +
       '<div class="d-dimmer"><input type="range" min="0" max="100" value="' + pct + '" data-id="' + id + '" style="--v:' + pct + '%"' +
         ' aria-label="' + esc(m.name) + ' brightness" oninput="DashTile.slide(this)" onchange="DashTile.slideCommit(this)">' +
         '<output class="d-s' + (wanted ? ' d-waiting' : ' d-dim') + '" id="pct-' + id + '" aria-live="off">' + (blind ? '\u2013' : pct + '%') + '</output></div>' +
@@ -1808,7 +1815,7 @@
     var q = quiet(d, at(o)), on = state(d.onState), w = watts(d);
     if (q) { q.fault = q.why !== 'disabled'; return quietRow(d, { name: o.name, info: o.info, now: o.now, also: 'It must stay on.', icon: o.icon, key: o.key, grave: true }, q); }
     var off = on === false;
-    return rowHtml({ name: nameOf(d, o), icon: off ? 'warn' : iconFor(d, o), fault: off, info: o.info ? d.id : 0, also: o.also, end: o.end, key: keyFor(d, o),
+    return rowHtml({ name: nameOf(d, o), icon: off ? 'warn' : iconFor(d, o), fault: off, info: o.info ? d.id : 0, also: o.also, end: o.end, key: keyFor(d, o), d: d.id,
       words: off ? 'Off. It must stay on.' : o.say != null ? o.say : 'Must stay on.' + (w == null ? '' : ' Using ' + wattWords(w) + (w <= 0 ? ' now' : '')) });
   }
 
@@ -1833,7 +1840,7 @@
     var r = unsure(o, d) ? { key: '', words: 'checking' } : root.NightCheckView.readLock(d, at(o));
     var its = ((root.INDIGO_CONFIG || {}).favourites || []).filter(function (f) { return f && f.type === 'door' && Number(f.lockId) === Number(d.id); })[0];
     return rowHtml({ name: name, words: o.say != null ? o.say : cap(r.words), also: o.also, end: o.end, icon: 'lock', info: o.info ? d.id : 0,
-      key: keyFor(d, o), fault: !!r.key && r.key !== 'locked',
+      key: keyFor(d, o), d: d.id, fault: !!r.key && r.key !== 'locked',
       tail: its ? '<a class="d-more d-s" href="index.html" aria-label="' + esc(name) + ': its door button is on Home">Door button' + CHEVRON + '</a>' : '' });
   }
   function mark24(path, cls) {
@@ -1870,7 +1877,7 @@
       words = 'Shut' + (heard ? '. Heard ' + agoWords(now - heard) : '');
     }
     return rowHtml({ name: name, words: o.say != null ? o.say : words, also: o.also, end: end, low: low ? nearlyFlat(b) : '', icon: pic, info: o.info ? d.id : 0,
-                     key: keyFor(d, o), fault: !wait && (open === null || open && !o.inner), lively: open });
+                     key: keyFor(d, o), d: d.id, fault: !wait && (open === null || open && !o.inner), lively: open });
   }
 
   /* ---- sensors ------------------------------------------------------------ */
@@ -1933,7 +1940,7 @@
     var end = o.end != null ? o.end : a ? [temp.say(a.t), a.h == null ? null : Math.round(a.h) + '%']
             : !measures ? '' : isFinite(volt) ? [s['voltage.ui'] || volt.toFixed(2) + ' V', null]
             : gauge(d) && !old && (s['sensorValue.ui'] || d.displayStateValUi) ? [String(s['sensorValue.ui'] || d.displayStateValUi), null] : '';
-    return rowHtml({ name: nameOf(d, o), words: o.say != null ? o.say : words, also: o.also, end: end, icon: pic, info: o.info ? d.id : 0, key: keyFor(d, o),
+    return rowHtml({ name: nameOf(d, o), words: o.say != null ? o.say : words, also: o.also, end: end, icon: pic, info: o.info ? d.id : 0, key: keyFor(d, o), d: d.id,
       low: o.say == null && low ? nearlyFlat(b) : '', fault: old || (!measures && ((on && sees.bad) || on === null)), lively: !measures && on === true });
   }
 
@@ -1976,9 +1983,12 @@
     if (q) { out.intent = null; out.also = 'Its opener: ' + q.words.charAt(0).toLowerCase() + q.words.slice(1) + '.'; }
     return out;
   }
+  /* o.scenes: the scenes that its button runs, or would, where the page has no
+     other row for them. */
   function door(cfg, byId, o) {
     o = o || {};
     if (!cfg) return '';
+    var stands = Number(cfg.deviceId || cfg.statusContactId || cfg.id) || 0;
     var get = function (id) { return id && byId ? byId[id] || (typeof byId.get === 'function' && byId.get(Number(id))) || null : null; };
     var now = at(o), r = readDoor(cfg, get, now), its = cfg.deviceId || cfg.lockId ? get(cfg.deviceId || cfg.id) : null;
     var wait = unsure(o, its || get(cfg.statusContactId)) || !!cfg.lockId && unsure(o, get(cfg.lockId));
@@ -1992,7 +2002,8 @@
       ' aria-label="' + esc(does + ' ' + name) + '" onclick="DashTile.pressDoor(this)"' + inBold(does) + '</button>';
     return rowHtml({ name: name, words: wait ? 'Checking' : r.words, waiting: !wait && r.moving, fault: !wait && r.bad,
       also: o.also || r.also || (r.set ? '' : 'It cannot be opened from here: no opener is set up.'),
-      icon: o.icon || (/garage/i.test(name) ? 'garage' : cfg.lockId ? 'lock' : 'door'), info: o.info ? cfg.deviceId || cfg.statusContactId || cfg.id : 0, key: r.key, tail: button });
+      icon: o.icon || (/garage/i.test(name) ? 'garage' : cfg.lockId ? 'lock' : 'door'), info: o.info ? stands : 0, key: r.key, tail: button,
+      d: [stands || ''].concat(sceneMarks(o.scenes)).join(' ').trim() });
   }
   /* What a door says, for a sentence: { words, intent, bad,
      moving, sure: it is known how the door stands, key }. */
@@ -2003,8 +2014,9 @@
      of it is drawn as chosen, and its line is there for a press to speak in.
      o: { name, words, note: what went wrong, key, act: the id of the button that
      is red while its press is on its way, buttons: [{ id, label, say }] } */
+  function sceneMarks(ids) { return (ids || []).map(function (id) { return 'a-' + Number(id); }); }
   function scene(o) {
-    return rowHtml({ name: o.name, words: o.words || '', note: o.note, icon: null, key: o.key, tail:
+    return rowHtml({ name: o.name, words: o.words || '', note: o.note, icon: null, key: o.key, d: sceneMarks(o.buttons.map(function (b) { return b.id; })).join(' '), tail:
       '<span class="d-btns">' + o.buttons.map(function (b, i) {
         return '<button type="button" class="d-btn"' + ((o.act == null ? i === 0 : b.id === o.act) ? ' data-act' : '') + ' data-id="' + Number(b.id) +
           '" aria-label="' + esc(b.say) + '" onclick="runScene(this)"' + inBold(b.label) + '</button>';

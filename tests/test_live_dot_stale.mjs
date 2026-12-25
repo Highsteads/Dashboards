@@ -155,12 +155,10 @@ for (const [page, window] of [["index.html", 30000], ["energy.html", 30000],
                               ["money.html", 300000], ["bill.html", 720000], ["system-health.html", 90000]]) {
     const src = fs.readFileSync(path.join(PAGES, page), "utf8");
     const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-    // Home (3.109.0), Energy (3.112.0), Money and The whole bill (3.113.0) have no top bar: the line over its answer is what is
+    // Home (3.109.0), Energy (3.112.0), Money and The whole bill (3.113.0), and Health (3.115.0) have no top bar: the line over its answer is what is
     // watched, and it carries no fixed "live" words of its own to go stale.
-    if (page !== "system-health.html")
-        check(`${page}: its status line is watched (data-live), with the frame's place for the words`,
-              /data-live><span id="ts"><\/span><span data-dn-live><\/span>/.test(src));
-    else check(`${page}: its status line is watched (data-live)`, /class="topbar-status" data-live>/.test(src));
+    check(`${page}: its status line is watched (data-live), with the frame's place for the words`,
+          /data-live><span id="ts"><\/span><span data-dn-live><\/span>/.test(src));
     check(`${page}: no fixed "live" or "every 30s" words left in it`, !/(·|&middot;)\s*(live|every)\b/.test(src));
     const old = /\bOLD_MS = (?:(\d+) \* MIN|(\d+))/.exec(code) || [];
     check(`${page}: it uses the shared helper with a ${window / 1000} s window`,
@@ -207,8 +205,8 @@ for (const [page, window] of [["index.html", 30000], ["energy.html", 30000],
 for (const page of ["wifi.html", "wifi-ap.html"]) {
     const src = fs.readFileSync(path.join(PAGES, page), "utf8");
     const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-    check(`${page}: its status line is watched (data-live)`, /class="topbar-status" data-live>/.test(src));
-    check(`${page}: it uses the shared helper`, /DashUI\.liveness\(\{\s*staleAfterMs:\s*15000\s*\}\)/.test(code));
+    check(`${page}: its status line is watched (data-live)`, /data-live><span id="ts"><\/span><span data-dn-live><\/span>/.test(src));
+    check(`${page}: it uses the shared helper`, /DashUI\.liveness\(\{\s*staleAfterMs:\s*OLD_MS\s*\}\)/.test(code) && /OLD_MS = 15000/.test(code));
     check(`${page}: marked only where a good poll is recorded`,
           /function markRefreshed\(\) \{[^}]*_liveness\.mark\(\)/.test(code)
           && code.split("_liveness.mark()").length - 1 === 1);

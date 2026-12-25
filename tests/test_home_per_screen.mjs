@@ -80,7 +80,7 @@ const named = new Set(listed.map(h => h.replace(/[?#].*$/, "")).concat(Object.ke
 const stubs = files.filter(f => /http-equiv="refresh"/.test(fs.readFileSync(path.join(PAGES, f), "utf8")));
 check("and every page that can be chosen is in the list, opens from one in it, or only sends you on",
       H.PAGES.every(p => named.has(p) || stubs.includes(p)), H.PAGES.filter(p => !named.has(p) && !stubs.includes(p)).join());
-check("a room with an apostrophe can be chosen", H.valid("room.html?room=" + encodeURIComponent("Jane's Room")));
+check("a room with an apostrophe can be chosen", H.valid("room.html?room=" + encodeURIComponent("Visitor's Room")));
 
 // ── set and get ──
 let t = openHome();
@@ -203,7 +203,7 @@ went = await idleReturn(panelOn({ dashboards_home: "room.html?room=Kitchen" }), 
 check("another room is not the screen's own page", went.join() === "index.html?home=1");
 went = await idleReturn(panelOn({ dashboards_home: "room.html?room=Kitchen" }), "index.html");
 check("left alone on the usual Home page, it goes to the chosen page", went.join() === "index.html?home=1");
-went = await idleReturn(panelOn({ dashboards_home: "room.html?room=" + encodeURIComponent("Jane's Room") }), "room.html", "?room=Jane%27s%20Room");
+went = await idleReturn(panelOn({ dashboards_home: "room.html?room=" + encodeURIComponent("Visitor's Room") }), "room.html", "?room=Visitor%27s%20Room");
 check("a room the browser spells differently is still the screen's own page", went.join() === "top");
 went = await idleReturn(panelOn({ dashboards_home: "recordings.html" }), "recordings.html", "?camera=all&date=2026-12-15");
 check("a page that adds to its own address is still the screen's own page", went.join() === "top");

@@ -78,16 +78,18 @@ async function open(devices, { rooms = ROOMS, config = {}, house = {}, ...rest }
     only.touch();
     Object.assign(only.by[31], { onState: false, states: { powerWatts: 0 } });
     await only.beat();
-    eq("one that has been put out has no bar, while its row stands there still", [bars(only), only.row(31).querySelector(".d-end").words, only.has("#g-using header .d-dim")], [["width:0%"], "nothing", false]);
+    eq("one that has been put out has no bar, while its row stands there still", [bars(only), only.row(31).querySelector(".d-end").words, only.has("#g-using .w-sum")], [["width:0%"], "nothing", false]);
     const fire = await (await open([relay(60, "Living Room Fire", true, { measuredState: "on", measuredWatts: "1500", heavyLoad: "True" }), plug(31, "Kettle Plug", 40)])).beat();
     eq("a fire says itself what it does, in its own row, and has its switch: its watts are its plug's, two rows down", [fire.group("using"), fire.row(60).querySelector(".d-state").words, bars(fire).length, !!fire.sw(60)], [[60, 31], "Heater on", 1, true]);
     const both = await (await open([relay(60, "Living Room Fire On/Off", true, { measuredState: "on", measuredWatts: "1500" }), plug(61, "Living Room Fire Plug", 1500), plug(31, "Kettle Plug", 500)])).beat();
     eq("a fire and the plug it stands on have a name each, and its watts stand beside the plug and are counted once",
-        [both.group("using").map(id => both.row(id).querySelector(".d-b").words), /1[.,]5/.test(both.row(60).words), both.row(61).querySelector(".d-end").words, both.text("#g-using header .d-dim").split(",")[0]],
-        [["Living Room Fire", "Living Room Fire Plug", "Kettle"], false, "1.50 kW", "2.00 kW on the 2 that measure it"]);
+        [both.group("using").map(id => both.row(id).querySelector(".d-b").words), /1[.,]5/.test(both.row(60).words), both.row(61).querySelector(".d-end").words, both.text("#g-using .w-sum").split(",")[0]],
+        [["Living Room Fire", "Living Room Fire Plug", "Kettle"], false, "1.50 kW", "2.00 kW on the 2 that measure it."]);
     const quiet = await (await open([plug(70, "Garage Freezer Plug", 0), relay(72, "Network Switch", true)])).beat();
     eq("what must stay on and draws nothing just now adds up to nothing, in words", quiet.text("#g-always .w-card > p"), "Two things, using nothing now. One of them measures it.");
-    eq("the total says how many it is of, with the house's own beside it (F-143)", p.text("#g-using header .d-dim"), "2.14 kW on the 6 that measure it, of the house\u2019s 2.50 kW");
+    eq("the total says how many it is of, with the house's own beside it (F-143)", p.text("#g-using .w-sum"), "2.14 kW on the 6 that measure it, of the house\u2019s 2.50 kW.");
+    // Under the heading it made that heading stand higher than the ones beside it.
+    eq("inside the card, so that no heading stands higher than another", [p.all("#g-using header > span").length, p.one("#g-using .w-sum").closest(".d-card") === p.one("#g-using .d-meter").closest(".d-card")], [0, true]);
     eq("and what else is in it", p.all("#g-using > p").map(e => e.words), ["The total also counts what must stay on."]);
     eq("what does not answer says since when, and that it is meant to be so", [p.row(33).querySelector(".d-state").words, p.sw(33)], ["Off since 10:56am. Normal when the machine is off.", null]);
     check("no filter is left: the groups do their work", !p.has("#filters") && !p.has("[data-filter]"));
@@ -361,7 +363,7 @@ async function open(devices, { rooms = ROOMS, config = {}, house = {}, ...rest }
     const q = await (await open([lamp(1, "Hall Light", 60)], { rooms: 404, config: { sigenDeviceId: undefined, mustStayOn: undefined } })).beat();
     eq("one lamp", [q.says(), q.shown(), q.all("#groups > .d-stack").map(e => e.hidden)], [["The hall light is on.", "Nothing else is switched on."], ["lights"], [false, true, true]]);
     const r = await (await open([plug(31, "Kettle Plug", 40)], { rooms: 404, config: { sigenDeviceId: undefined } })).beat();
-    eq("no energy system: the total stands alone", r.text("#g-using header .d-dim"), "40 W on the one that measures it");
+    eq("no energy system: the total stands alone", r.text("#g-using .w-sum"), "40 W on the one that measures it.");
 }
 
 /* ── before the first reading, and when none comes ───────────────── */
@@ -462,7 +464,7 @@ const asks = p => p.asked.filter(a => /rooms\.json$/.test(a[0])).length;
 {
     const p = await (await open(HOUSE())).beat();
     await p.wait(20 * 60 * SEC);
-    eq("each reading is judged by its own time: the house's total has not been heard for twenty minutes", p.text("#g-using header .d-dim"), "2.14 kW on the 6 that measure it");
+    eq("each reading is judged by its own time: the house's total has not been heard for twenty minutes", p.text("#g-using .w-sum"), "2.14 kW on the 6 that measure it.");
 }
 
 /* ── nothing of its own that the shared controls draw ────────────── */

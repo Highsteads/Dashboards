@@ -125,7 +125,7 @@ body { margin: 0; text-wrap: pretty; }
 <script>
 "use strict";
 // A guest is not told which doors count, so this page is for a paired browser alone.
-if (!window.INDIGO_CONFIG || !window.INDIGO_CONFIG.apiKey) { location.href = "index.html"; }
+if (!window.INDIGO_CONFIG || !window.INDIGO_CONFIG.apiKey) { DashPair.need(); }
 
 const V = window.DoorsView, CFG = window.INDIGO_CONFIG || {};
 const esc = s => DashUI.esc(s), el = id => document.getElementById(id);
@@ -196,7 +196,7 @@ const lowBattery = d => { const b = DashTile.battery(d); return b != null && b <
 // the readings have stopped, and an old one may not close a door.
 function firstRow(x, live) {
     const o = { name: x.name, say: x.words, also: x.heard };
-    if (!live || x.key === "unknown") return DashTile.line({ name: x.name, words: x.words, also: x.heard, fault: true,
+    if (!live || x.key === "unknown") return DashTile.line({ name: x.name, words: x.words, also: x.heard, fault: true, d: x.id,
         icon: x.key === "unknown" ? "warn" : x.kind === "locks" ? "lock" : x.kind === "garages" ? "garage" : /window/i.test(x.name) ? "window" : "door" });
     if (x.kind === "locks") return DashTile.lock(x.d, o);
     if (x.kind === "openings") return DashTile.opening(x.d, Object.assign(o, lowBattery(x.d) ? {} : { end: "" }));
@@ -217,7 +217,7 @@ function first(rows, live, then) {
 function restRow(x) {
     const says = x.heard ? x.words + ".\n" + whole(x.heard) : x.words;
     if (x.kind === "openings") return DashTile.opening(x.d, Object.assign({ name: x.name, say: says }, lowBattery(x.d) ? {} : { end: "" }));
-    return DashTile.line({ name: x.name, words: says, icon: x.kind === "locks" ? "lock" : "garage", end: lowBattery(x.d) ? "Battery " + DashTile.battery(x.d) + "%" : "" });
+    return DashTile.line({ name: x.name, words: says, d: x.id, icon: x.kind === "locks" ? "lock" : "garage", end: lowBattery(x.d) ? "Battery " + DashTile.battery(x.d) + "%" : "" });
 }
 function shut(rows, then) {
     if (!rows.rest.length) return "";
@@ -329,7 +329,7 @@ async function openChooser() {
     const tick = (kind, d, note) => `<label><input type="checkbox" data-kind="${kind}" value="${Number(d.id)}"${ticked.has(Number(d.id)) ? " checked" : ""}>`
         + `<span>${esc(d.name)}${note ? `<span class="d-dim">${esc(note)}</span>` : ""}</span></label>`;
     // A chosen device the list would not offer (switched off, gone, or set
-    // through Raw JSON) is shown too, ticked, so a save never drops it unseen.
+    // through the text of all the settings) is shown too, ticked, so a save never drops it unseen.
     const group = (title, kind, list) => {
         const ids = new Set(list.map(d => Number(d.id)));
         const extra = (chosen[kind] || []).map(Number).filter(id => !ids.has(id)).map(id => {
@@ -408,6 +408,7 @@ document.addEventListener("click", ev => {
 if (CFG.apiKey) {
     house.start();
     askTonight();
+    DashUI.arrive();
     [ROOMS_WAIT_MS, TONIGHT_WAIT_MS].forEach(ms => setTimeout(house.draw, ms + 50));
 }
 </script>

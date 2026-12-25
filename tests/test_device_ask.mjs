@@ -19,6 +19,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { settings, FULL, EMPTY } from "./lib/settings-house.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(HERE, "..", "Dashboards.indigoPlugin", "Contents", "Resources", "static", "pages");
@@ -228,13 +229,12 @@ for (const [what, act] of [["Not now", t => t.press("Not now")],
 
 console.log("\nthe Settings page");
 {
-    const src = read("settings.html");
-    const at = src.indexOf("function collectDeviceNames");
-    const fn = src.slice(at, src.indexOf("\n        }", at) + 10);
-    const ctx = vm.createContext({});
-    vm.runInContext(fn, ctx);
-    const collect = value => vm.runInContext("collectDeviceNames", ctx)({ querySelector: () => (value === null ? null : { value }) });
-    checkEq("one name to a line, blanks dropped", [...collect(" Sam's iPhone \n\nKitchen tablet\n")], ["Sam's iPhone", "Kitchen tablet"]);
-    check("left alone when the card is not on the page", collect(null) === null && /deviceNames \? \{ deviceNames \} : \{\}/.test(src));
+    const p = await settings(FULL);
+    await p.type("#device-names", " Sam's iPhone \n\nKitchen tablet\n");
+    await p.save();
+    checkEq("one name to a line, blanks dropped", p.last().deviceNames, ["Sam's iPhone", "Kitchen tablet"]);
+    const q = await settings(EMPTY);
+    await q.type("#site-name-in", "X"); await q.save();
+    check("left alone when nobody typed in it", !("deviceNames" in q.last()));
 }
 done();

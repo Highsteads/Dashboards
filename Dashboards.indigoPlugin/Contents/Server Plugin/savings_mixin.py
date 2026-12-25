@@ -50,7 +50,7 @@ SAVINGS_EVERY = 3600                   # the loop's own build, with no page open
 SAVINGS_AGAIN = 600                    # ... after one that failed, or that had nothing to compare with
 SAVINGS_RETRY = 60                     # ... after the first failure: the manager may still be starting
 SAVINGS_SOON = 30                      # ... while a page waits for the first
-SAVINGS_KEPT = 2 * 3600                # how old a reply may be that stands in for a build that failed
+SAVINGS_KEPT = 48 * 3600               # how old a reply may be that stands in for a build that failed
 SAVINGS_SHORT = 6                      # so many in a row with nothing to compare with, and it is the hour again
 SETTLES = 2                            # minutes after midnight in which the manager may still give yesterday's totals
 RATES_FILE = "savings_rates.json"
@@ -250,6 +250,10 @@ def build_reply(model, settings, today, rates_note=None, why="", steps_why=""):
     }
 
 
+class NothingSent(ValueError):
+    """The manager answered, with an empty list of what it had before."""
+
+
 class SavingsMixin:
     _savings_rates_lock = threading.Lock()
 
@@ -260,8 +264,10 @@ class SavingsMixin:
 
         Reply: build_report's dictionary. Reads only. While a build that failed
         waits for its next try it is not built over and over for a page that asks
-        on. The last reply that came off stands in for it for two hours: it is
-        about whole days, and its `at` says when it was made. With none, the
+        on. The last reply that came off stands in for it for two days: it is
+        about whole days, and names them. Its `at` says when it was made, and
+        its `behind` why there is no newer one: "empty" when the manager sent
+        none of the records it had before, "failed" for anything else. With none, the
         answer is that it failed (500, "state": "failed")."""
         _payload, _reply = self._request_body(action)
         if _reply:
@@ -275,9 +281,10 @@ class SavingsMixin:
         else:
             state, result = self._offpath_get("savingsReport", self._savings_build, SAVINGS_TTL,
                                               wait=SAVINGS_WAIT, lane="savings")
-        kept = self._savings_reply
-        if state != "fresh" and self._savings_failed and kept and time.time() - kept[0] < SAVINGS_KEPT:
-            state, result = "fresh", kept[1]
+        # Read once more, and once only: a build that comes right clears it on its own thread.
+        kept, failed = self._savings_reply, self._savings_failed
+        if state != "fresh" and failed and kept and time.time() - kept[0] < SAVINGS_KEPT:
+            state, result = "fresh", {**kept[1], "behind": failed.get("why", "failed")}
         if state == "fresh":
             return self._evo_reply(result)
         if state == "failed":
@@ -297,7 +304,7 @@ class SavingsMixin:
         return json.loads(self._sigen_fetch(f"{self._SIGEN_API_BASE}/{path}", quiet=True))   # _savings_say says it
 
     _savings_reply = None       # (when, the last reply that came off): it stands while a later build fails
-    _savings_failed = None      # {"error", "times"} from a build that failed until one succeeds
+    _savings_failed = None      # {"error", "times", "why"} from a build that failed until one succeeds
     _savings_short = 0          # builds in a row that had nothing to compare with
     _savings_had = ()           # which of the manager's lists the last reply was made from
 
@@ -318,7 +325,7 @@ class SavingsMixin:
         except Exception as exc:
             times = (self._savings_failed or {"times": 0})["times"] + 1
             self._savings_next = time.time() + (SAVINGS_RETRY if times == 1 else SAVINGS_AGAIN)
-            self._savings_failed = {"error": str(exc), "times": times}
+            self._savings_failed = {"error": str(exc), "times": times, "why": "empty" if isinstance(exc, NothingSent) else "failed"}
             self._savings_say("build", f"what the solar and battery have saved could not be worked out: {exc}. It is "
                                        f"tried again every {SAVINGS_AGAIN // 60} minutes, and until then the pages have the last "
                                        f"figures, or say that there are none")
@@ -346,7 +353,7 @@ class SavingsMixin:
         cannot read its own records: that must not take the place of good figures."""
         rows = reply.get(key) or []
         if not rows and key in self._savings_had:
-            raise ValueError(f"the battery manager sent no {words}, and it had them before")
+            raise NothingSent(f"the battery manager sent no {words}, and it had them before")
         return rows
 
     def _savings_work_out(self):

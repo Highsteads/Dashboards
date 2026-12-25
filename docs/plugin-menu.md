@@ -19,23 +19,25 @@ event log, so keep the log window open when you use them.
 | **Rotate Guest Link and Camera-Stills Folder** | Takes back everything you have handed out. Every guest device is un-paired at once, and the camera pictures move to a new hidden folder while the old one is deleted. Reload any dashboard page that is open afterwards, or its camera pictures stop. Your own paired devices carry on working, because the API key does not change |
 | **Toggle Timestamps in Log (on/off)** | Turns on or off the time, to the thousandth of a second, at the start of each of this plugin's log lines. The choice is kept across restarts |
 | **Test History Connection** | Checks that the plugin can read the SQL Logger's history, from SQLite or PostgreSQL, whichever you picked under Configure. It says PASSED or FAILED with the reason, then how many devices have recorded history and how many of their states can be charted. Run it after changing the history settings |
-| **Send Test Alert** | Sends "Test from Dashboards" by Pushover and by email, whichever of the two is set up, and writes each result into the log. If neither is set up it says what is missing. It does the same as **Send test** on the Alerts page |
-| **Test Dashboards Setup** | Checks everything a new install needs, one line each, marked PASS, FAIL or SKIP, and ends with a count. See below |
+| **Send Test Alert** | Sends "Test from Dashboards" by Pushover and by email, whichever of the two is set up, and writes each result into the log. If neither is set up it says what is missing. It does the same as **Send a test** on the Alerts page |
+| **Test Dashboards Setup** | Checks everything a new install needs, one line each, marked PASS, FAIL or SKIP, and ends with a count. The [Health](pages/system-health.md) page has the same checks from 3.115.0, under **Is it set up right?** See below |
 | **Show Plugin Info** | Writes the plugin's version and your Indigo, Python and macOS versions into the log, with the address of the dashboards, the Indigo address, where the API key comes from, how many cameras are set up, which history database it reads and whether log timestamps are on. Paste this into any request for help |
 
 ## What Test Dashboards Setup checks
 
 It starts with the same lines as **Show Plugin Info**, then checks, in this order:
 
+- that the saved settings could be read when the plugin started,
 - that the Indigo API address and the API key are set,
 - that the plugin can write to Indigo's public web folder and has written the pages' settings file,
 - that the plugin's heartbeat file is being updated, which the pages use to tell whether the plugin is running,
 - how many cameras are set up and, if there are any, that the streaming program (go2rtc) is running and does not keep stopping, that the camera user name and password are set, and that ffmpeg is installed,
 - that at least one of the folders you ticked as rooms exists in Indigo,
 - whether SigenEnergyManager is installed, which decides whether the pages under Money, and all of Energy but Plugs and the Car charger, appear,
-- whether the SQL Logger's history database is there, for the History page, the check on Home for devices not behaving as they usually do, and the past days and the history on Plugs and on the page of one meter,
+- whether the SQL Logger's history database is there and still written to, for the History page, the check on Home for devices not behaving as they usually do, and the past days and the history on Plugs and on the page of one meter,
 - whether the Script Ticker plugin is running, which decides whether it or Dashboards runs the companion scripts,
 - which of the seven optional companion scripts are in Indigo's `Python Scripts` folder.
 
 The last four are optional, so a missing one shows as SKIP rather than FAIL, and does not count
-against the total. A FAIL line is red in the log and names what to do about it.
+against the total. A history file that nothing has been written to for a day is a FAIL, and a history in PostgreSQL is a
+SKIP, since only **Test History Connection** asks it. A FAIL line is red in the log and names what to do about it.

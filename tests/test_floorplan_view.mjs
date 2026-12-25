@@ -407,9 +407,9 @@ function checkRow(got, want, what) { check(JSON.stringify(got) === JSON.stringif
     check(leaf && Math.abs(Number(leaf[1]) - (-70 * Math.sin(Math.PI / 9))) < 0.2 && Math.abs(Number(leaf[2]) - (50 + 70 * Math.cos(Math.PI / 9))) < 0.2,
           "its leaf swings 20 degrees outwards from the hinge: " + (leaf && leaf.slice(1)));
     check(/<g class="fp-opening shut"[^>]*><title>Outside Door: shut<\/title><line class="fp-glass"/.test(out), "a shut door is a thin line with its ends marked");
-    check(/<g class="fp-opening unread"[^>]*><title>Side Door: not reading/.test(out), "a sensor in error is never drawn open or shut");
+    check(/<g class="fp-opening unread"[^>]*><title>Side Door: not answering/.test(out), "a sensor in error is never drawn open or shut");
     check(!/Old Door/.test(out), "a sensor switched off is not drawn");
-    check((out.match(/class="fp-opening/g) || []).length === 4 && /<g class="fp-opening unread"[^>]*><title>Device 74 \(device 74 is not in Indigo\): not reading/.test(out),
+    check((out.match(/class="fp-opening/g) || []).length === 4 && /<g class="fp-opening unread"[^>]*><title>Device 74 \(device 74 is not in Indigo\): not answering/.test(out),
           "an opening whose device is not in Indigo is drawn not reading");
     const pp = V.problems(plan, { Den: {} }, {}, byId, now);
     check(JSON.stringify([pp.missing, pp.unread.map(u => u.name), pp.unknown]) === '[[74],["Side Door"],[]]', "and the page names it, with the one not reading: " + JSON.stringify(pp));
@@ -464,7 +464,7 @@ function checkRow(got, want, what) { check(JSON.stringify(got) === JSON.stringif
     check(/fp-dev light on"/.test(dots(lamp(true), pir(false))) && /fp-dev light"/.test(dots(lamp(false), pir(false))), "a lamp that is on is filled, one that is off is a ring");
     check(/fp-dev motion on"/.test(dots(lamp(false), pir(true))) && /Drive Left Motion: movement/.test(dots(lamp(false), pir(true))), "a sensor seeing movement is filled and says so");
     const there = on => Object.assign(pir(on), { name: "Hall Presence" });
-    check(/Hall Presence: somebody there/.test(dots(lamp(false), there(true))) && /Hall Presence: nobody seen/.test(dots(lamp(false), there(false))) && /Hall Presence: not reading/.test(dots(lamp(false), there(null))), "and one that senses presence says who is there, not movement");
+    check(/Hall Presence: somebody there/.test(dots(lamp(false), there(true))) && /Hall Presence: nobody seen/.test(dots(lamp(false), there(false))) && /Hall Presence: not answering/.test(dots(lamp(false), there(null))), "and one that senses presence says who is there, not movement");
     check(/fp-dev motion unread"/.test(dots(lamp(false), pir(true, { errorState: "timeout" }))), "a sensor in error is not reading");
     check(!/fp-dev/.test(dots(lamp(true), pir(true, { enabled: false })).replace(/fp-dev light on/, "")), "a disabled device is not drawn");
     const none = V.problems(plan, { Kitchen: {} }, {}, { 90: lamp(true) }, now);
@@ -577,7 +577,7 @@ function checkRow(got, want, what) { check(JSON.stringify(got) === JSON.stringif
   const mk = draw({ width: 400, height: 300, rooms: plan.rooms, marks: [{ id: 62, at: [50, 50] }, { id: 63, at: [80, 80] }] }, {},
                    { scale: 1, byId: by([dev(62, { name: "Outside Light", "class": "indigo.RelayDevice", onState: true })]) });
   check(/fp-dev light on"[^>]*><title>Outside Light: on</.test(mk), "a relay outside light is drawn as a light that is on");
-  check(/fp-dev motion unread"[^>]*><title>Device 63 \(not in Indigo\): not reading</.test(mk), "a mark whose device is gone is drawn not reading and named");
+  check(/fp-dev motion unread"[^>]*><title>Device 63 \(not in Indigo\): not answering</.test(mk), "a mark whose device is gone is drawn not reading and named");
   // (42) a fire in the room's Fire section is reported
   check(words(sum({ fire: [64] }, by([dev(64, { name: "Fire", onState: false, states: { measuredState: "on" } })]), {})) === "Fire on",
         "a fire in the Fire section measured on says so");

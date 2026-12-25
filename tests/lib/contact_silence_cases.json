@@ -1,0 +1,27 @@
+{
+  "_about": "Which door and window sensors have gone silent. tests/test_health_sends.py puts every case to the plugin (health_mixin.contact_heard_at) and tests/test_contact_silence_agrees.mjs to the pages' own rule (dashboards-controls.js silentHours), so Health, Home and Night check cannot drift apart. Everything is made up. `ago` is how many hours since the sensor was last heard; without it the sensor does not say, and `said` is what it says in its place. `silent` is what both must answer.",
+  "limits": {"hours": 13, "byDevice": {"7": 4, "8": 0}},
+  "cases": [
+    {"why": "heard five hours ago", "id": 1, "type": "z2mContactSensor", "name": "Hall", "ago": 5, "silent": false},
+    {"why": "heard twenty hours ago", "id": 1, "type": "z2mContactSensor", "name": "Hall", "ago": 20, "silent": true},
+    {"why": "just inside the limit", "id": 1, "type": "z2mContactSensor", "name": "Hall", "ago": 12.9, "silent": false},
+    {"why": "just past the limit", "id": 1, "type": "z2mContactSensor", "name": "Hall", "ago": 13.1, "silent": true},
+    {"why": "one with a limit of its own", "id": 7, "type": "z2mContactSensor", "name": "Hall", "ago": 5, "silent": true},
+    {"why": "one whose own limit is off", "id": 8, "type": "z2mContactSensor", "name": "Hall", "ago": 500, "silent": false},
+    {"why": "one that never says when it was heard", "id": 1, "type": "z2mContactSensor", "name": "Hall", "silent": false},
+    {"why": "one whose time is nought: it has not been heard yet, and that is no time in 1970", "id": 1, "type": "z2mContactSensor", "name": "Hall", "said": 0, "silent": false},
+    {"why": "one that says yes in place of a time", "id": 1, "type": "z2mContactSensor", "name": "Hall", "said": true, "silent": false},
+    {"why": "a plain sensor with a contact state, named as a window", "id": 1, "type": "z2mSensor", "name": "Kitchen_Window", "contact": true, "ago": 20, "silent": true},
+    {"why": "and one named as a door", "id": 1, "type": "z2mSensor", "name": "Side Door", "contact": true, "ago": 20, "silent": true},
+    {"why": "but not without the state", "id": 1, "type": "z2mSensor", "name": "Side Door", "ago": 20, "silent": false},
+    {"why": "nor a thing named for neither", "id": 1, "type": "z2mSensor", "name": "Doorbell", "contact": true, "ago": 20, "silent": false},
+    {"why": "a leak sensor by the door is no door", "id": 1, "type": "z2mSensor", "name": "Back Door Leak", "contact": true, "ago": 20, "silent": false},
+    {"why": "nor one whose type says leak", "id": 1, "type": "z2mWaterLeak", "name": "Back Door", "contact": true, "ago": 20, "silent": false},
+    {"why": "nor a presence sensor", "id": 1, "type": "z2mOccupancySensor", "name": "Hall Door", "contact": true, "ago": 20, "silent": false},
+    {"why": "nor a motion sensor named as one word", "id": 1, "type": "z2mSensor", "name": "Door Motionsensor", "contact": true, "ago": 20, "silent": false},
+    {"why": "Bleak is not leak", "id": 1, "type": "z2mSensor", "name": "Bleak House Door", "contact": true, "ago": 20, "silent": true},
+    {"why": "Waterloo is not water", "id": 1, "type": "z2mSensor", "name": "Waterloo Window", "contact": true, "ago": 20, "silent": true},
+    {"why": "a contact type counts whatever its name says", "id": 1, "type": "zwContactSensorType", "name": "Back Door Leak", "ago": 20, "silent": true},
+    {"why": "a plug has another rhythm", "id": 1, "type": "z2mRelay", "name": "Lamp", "ago": 99, "silent": false}
+  ]
+}

@@ -229,7 +229,7 @@ async function open({ rooms = ROOMS, night = { ok: true, setup: { openings: [4],
         window.rowAt = []; DashNav.render = () => { rowAt.push(document.querySelectorAll("script").filter(s => s.src).length + (document.querySelector("header.topbar").hidden ? " hidden" : "") + (window.DashUI ? " late" : "")); };`) });
         return p.win.rowAt; };
     checkEq("the row of pages is put in with the sentence, before anything is loaded, so that it pushes nothing down", [await row("?g=rooms"), await row("")], [["0 hidden"], []]);
-    check("a browser the house does not know gets the form on Home", /if \(!IndigoAPI\.isConfigured\(\)\) \{ location\.href = "index\.html"; return; \}/.test(read("every-room.js")));
+    check("a browser the house does not know gets the form on Home", /if \(!IndigoAPI\.isConfigured\(\)\) \{ DashPair\.need\(\); return; \}/.test(read("every-room.js")));
     check("the list of rooms is asked for once: This screen, on the same page, does not ask as well", /view\(\) === "rooms"\) return;/.test(MENU));
     check("live by the rule Home has: half a minute", /DashUI\.liveness\(\{ staleAfterMs: STALE_MS \}\)/.test(read("doors-page.js")) && /const STALE_MS = 30000;/.test(read("doors-page.js")) && /<span data-dn-live><\/span>/.test(MENU));
 }

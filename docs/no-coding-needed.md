@@ -112,7 +112,7 @@ will tell you the plugin needs an Indigo API key, and where that comes from: the
 You make the key, you paste it into **Plugins → Dashboards → Configure**. Then pair each device
 you will use once: **Plugins → Dashboards → Generate One-Time Setup Link (+QR)** writes a link and a
 QR code into the Indigo log, open the link, or point the phone's camera at the QR, and that device
-is paired with nothing to type. (A browser that is not paired shows a form, **Connect to Indigo**, that
+is paired with nothing to type. (A browser that is not paired shows a form, **Connect this browser to the house**, that
 says the same.) Open `http://<your-indigo-mac>:8176/public/dashboards/index.html` and there is your own Home page.
 
 ### 3. Tell it about your rooms

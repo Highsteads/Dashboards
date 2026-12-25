@@ -16,6 +16,7 @@
 // Version:     1.0
 
 import { check, checkEq, checkIs, done } from "./lib/check.mjs";
+import { pageSource } from "./lib/home.mjs";
 import { DAY, HOUR, MIN, NOW, openControls, radiator, sensor, stamp, week } from "./lib/controls.mjs";
 
 const D = 24 * HOUR;
@@ -223,6 +224,13 @@ console.log("\nhow it stands");
     check("its name and its valve's figure lead to its day, and nothing between them and plus does (F-128)", p.row(1).querySelectorAll("a").map(a => a.getAttribute("href")).join() === "heating.html?zone=1,heating.html?zone=1"
         && !p.row(1).querySelectorAll("a").some(a => a.querySelector("button") || a.closest(".d-step")));
     check("its details", p.in(1, ".d-i").getAttribute("data-details-id") === "1");
+    // The arrow went to a line of its own under "Dining Room", where the state left it no room.
+    const head = name => { p.draw(); p.one("#box").innerHTML = p.T.radiator({ ...p.by[1], name }, { history: true }); return p.one("#box .d-h a"); };
+    const whole = a => { const s = a.querySelector(".d-nowrap"); return [a.words, s && s.words, !!(s || a).querySelector("svg")]; };
+    checkEq("the arrow is one piece with the name's last word", [whole(head("Dining Room")), whole(head("Hall"))], [["Dining Room", "Room", true], ["Hall", "Hall", true]]);
+    checkEq("but not with a word so long that it has to turn", whole(head("Conservatory_Radiator_Valve")), ["Conservatory_Radiator_Valve", null, true]);
+    check("and with no room for both on a line the state goes under the name", /\.d-rad \.d-h\{[^}]*flex-wrap:wrap/.test(pageSource("dashboards-blocks.css")));
+    p.draw();
     checkIs("no card for a radiator that is not there", p.T.radiator(null), "");
 }
 

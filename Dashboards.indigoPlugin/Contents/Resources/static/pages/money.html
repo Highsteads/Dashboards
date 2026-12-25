@@ -323,7 +323,7 @@
     }
 
     // A guest's device has no key: this page is not offered to it.
-    if (!(window.INDIGO_CONFIG || {}).apiKey) location.href = "index.html";
+    if (!(window.INDIGO_CONFIG || {}).apiKey) DashPair.need();
     else if (!(window.DashFeatures && DashFeatures.sigenAbsent("Money"))) start();     // else it is on its way to Home
     </script>
     <script src="a11y.js"></script>

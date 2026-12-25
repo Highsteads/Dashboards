@@ -118,6 +118,7 @@ console.log("\nthe bars on paper and in a reader's own colours");
     check("every bar, the slider's line and the key keep their colours", [".t-track", ".mini", ".actstrip", ".scrubline", ".d-key"].every(x => kept[1].split(",").includes(x)) && /print-color-adjust:exact/.test(kept[2]) && /forced-color-adjust:none/.test(kept[2]), kept[0]);
     check("the slider's line, which stands by the screen's width, is not printed", /@media print\{\.scrubline\{display:none\}\}/.test(css));
     check("the line breaks round the words of a device's day, which have a ground of their own", /\.t-dev>div:last-child\{[^}]*z-index:2[^}]*background:var\(--card\)/.test(css));
+    check("the button beside a reading's name goes under it where the text is too large for both", /\.c-line\{[^}]*flex-wrap:wrap/.test(css));
     check("the four spans of the Chart fold where they do not fit", /\.ranges\{[^}]*max-width:100%[^}]*flex-wrap:wrap/.test(css));
     check("an open row does not say its names twice", /\.t-mom\[open\]>summary \.d-s\{display:none\}/.test(css));
 }
@@ -134,6 +135,8 @@ console.log("\nDay: the moment and the lanes");
         // Some of the sensors in this lane see vehicles, and a vehicle is not somebody. Only one that saw something is counted.
         const lane0 = async bars => (await openHistory({ day: d => { const x = day(d, 1127), l = x.lanes.find(y => y.key === "presence"); l.devices = [thing(71, "Hall Presence", [[500, 510]]), thing(72, "Drive Vehicle", bars)]; return x; } })).of(".lane .lane-n")[0];
         checkEq("a sensor that sees vehicles does not say somebody", [await lane0([[600, 601]]), await lane0([])], ["2 sensors saw somebody or a vehicle", "1 sensor saw somebody"]);
+        const alone = async name => (await openHistory({ day: d => { const x = day(d, 1127); x.lanes = x.lanes.filter(l => l.key === "presence"); x.lanes[0].devices = [thing(72, name, [[600, 601]])]; return x; } })).says()[0];
+        checkEq("nor does the sentence, on a day when only that one saw anything", [await alone("Drive Vehicle"), await alone("Hall Presence")], ["One sensor saw somebody or a vehicle today.", "One sensor saw somebody today."]);
         const minute = q.win.TimelineViews.words.minute;
         checkEq("a time is cut to the minute, as the Diary writes it", [727.6, 728.7, 1439.9, 0.2, 1440].map(minute), ["12:07pm", "12:08pm", "11:59pm", minute(0), minute(0)]);
     }
@@ -353,8 +356,10 @@ check("movement is drawn in a colour of its own, at full strength", /\.abar\{[^}
     const p = await openHistory({ view: "nights", width: 700, nights: nights({ bedroom: { "2026-12-21": slept() } }) }), usual = p.of(".n-rooms .t-marks span").length;
     p.win.getComputedStyle = () => ({ fontSize: "24px", width: "256px", getPropertyValue: () => "" });
     await p.pass(2 * MIN);          // read again: drawn again
-    const ats = p.all(".n-rooms .t-marks span").map(m => parseFloat(/left:([\d.]+)/.exec(m.getAttribute("style"))[1])), apart = Math.min(...ats.slice(1).map((a, i) => a - ats[i])) * (700 - 42 - 256) / 100;
-    check("the hours of a night stand as far apart as their words are long", ats.length < usual && ats.length > 1 && apart >= 4.7 * 24, [usual, ats.length, apart].join());
+    // Each word by its own length: "midnight" is twice "8pm". The first begins at its hour, the last ends there, and the others stand in the middle of theirs.
+    const ends = p.all(".n-rooms .t-marks span").map(m => { const at = parseFloat(/left:([\d.]+)/.exec(m.getAttribute("style"))[1]), long = ({ 3: 2.1, 4: 2.7 }[m.textContent.length] || 4.1) * 24, from = at * (700 - 42 - 256) / 100 - long * (at < 3 ? 0 : at > 97 ? 1 : .5); return [from, from + long]; });
+    const gaps = ends.slice(1).map((e, i) => e[0] - ends[i][1]);
+    check("the hours of a night stand as far apart as their words are long", ends.length < usual && ends.length > 1 && gaps.every(g => g >= .59 * 24), [usual, ends.length, gaps.map(Math.round)].join());
     checkEq("which of the Day's hours are named goes by the size of the words too, not by pixels", css.match(/@container \(max-width:[\d.]+\w+\)\{\.t-marks/g).map(m => /[\d.]+(\w+)\)/.exec(m)[1]), ["em", "em", "em"]);
     check("no time breaks in two, and the names' column grows with the text", /\.d-when>li>:first-child,#now-time\{white-space:nowrap\}/.test(css) && /minmax\(4\.75rem,max-content\)/.test(css) && /--lab:max\(128px,8rem\)/.test(css) && /--lab:max\(88px,5\.5rem\)/.test(css));
 }

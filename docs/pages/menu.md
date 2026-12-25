@@ -6,9 +6,7 @@ nav_order: 2
 
 # Every page and This screen — `menu.html`
 
-![The Menu page as it was before 3.109.0](../screenshots/menu.png)
-
-*The picture shows the layout before 3.109.0.*
+![Every page, in a made-up house: each section of the list with its pages and what each one is for](../screenshots/menu.png)
 
 Before 3.109.0 this was the Menu. The [list of sections](../using.md#home-and-one-way-round) now does that
 job on every page, and this file holds three pages:
@@ -29,11 +27,16 @@ Each section of the list with its pages, and a line that says what each page is 
 under **More**. On a Mac or a tablet it is the last entry of the list at the left. Pages that your
 house has nothing for are left out, as they are in the list.
 
+**Find**, at the head of the page on a phone and in the list at the left on anything wider, looks for a page, a room, a thing,
+a scene or a setting by its name (3.115.0). It never switches anything. See [Find](../using.md#find).
+
 **Your links** come last, if you have added some under Your links on the [Settings](settings.md) page.
 They are links to pages outside the dashboards, such as a router's page or a set of graphs, and each
 opens in a new tab.
 
 ## Every room
+
+![Every room, in a made-up house: ten tiles, each with the room's temperature and what is on in it](../screenshots/rooms.png)
 
 Under **Rooms** in the list: every room at once, live, in the tiles that Home has (3.110.0). At the top is
 one sentence, worked out from the readings: which rooms have lights on, and the doors and windows in the
@@ -68,19 +71,28 @@ it is not given the record of the day, so a quiet room says "Quiet" without the 
 
 ## This screen
 
+![This screen, in a made-up house: the look, the size of the text, the wall panel, the page this device opens on, and the version](../screenshots/screen.png)
+
 The choices that belong to one device: a phone, a tablet on the wall, a laptop. Each browser keeps its
-own, and nothing here changes any other screen. It is the last page under **System** in the list, and
+own, and nothing here changes any other screen, as the line at the top says. It is the last page under **System** in the list, and
 under **More** on a phone.
 
-**Look on this device.** **Current** is the plain look and **Glass** has see-through cards. Both have the
+**Look.** **Plain** has solid cards and **Glass** has see-through cards. Both have the
 same layout. See [The two looks](../using.md#the-two-looks).
 
-**Wall panel on this device.** For a tablet fixed to a wall (3.78.0). When it is on, the dashboards ask the
+**Text size.** The usual size, a little larger, larger or largest, for every page on this browser
+(3.115.0), Setup and Guest among them. With nothing chosen, an iPhone or an iPad goes by its own text setting, and anything else by its browser's. If your phone is
+set to larger text and you would sooner have the pages as they were, choose **The usual size**. See
+[The size of the text](../using.md#the-size-of-the-text).
+
+**Wall panel.** For a tablet fixed to a wall (3.78.0). When it is on, the dashboards ask the
 browser to keep the screen awake and go back to Home after 2, 5, 10, 15 or 30 minutes with no touch, or
 never. Between the night hours that you choose, an idle screen shows a dim clock, which moves a little each
 minute so that it does not mark the screen, and a touch brings the page back. Home itself goes back to the
 top when idle, and loads again after six hours so that it picks up an update. Settings, Setup and Alerts
-are never left in the middle of a change, and nor is a page with a box being typed in.
+are never left in the middle of a change, and nor is a page with a box being typed in. Find is not such a box:
+left open, it is closed, and so is any other window on the page, before the clock comes up or the panel goes back
+(3.115.0). The clock and its night hours go by the time at the house.
 
 A browser can keep the screen awake only on an `https://` address (see
 [Notifications and install need HTTPS](../remote-access.md#notifications-and-install-need-https)). Over
@@ -98,7 +110,7 @@ A page that has since become part of another has the name of that one: Cost is n
 Leave it on **The usual Home page** for no change. An icon on the iPhone's Home Screen
 keeps its own choice, separate from Safari's.
 
-**Pictures instead of live video on this device.** When this is on, Home and Cameras show still pictures,
+**Pictures instead of live video.** When this is on, Home and Cameras show still pictures,
 which use far less data. It is the same choice as the one under the pictures on Home, and it is here only
 if you have a camera and the browser can play live video.
 
@@ -108,8 +120,9 @@ first time. **Not now** asks again in a week, and **None of these** does not ask
 wall-panel mode is not asked, so set its name here. Safari and a page on the iPhone's Home Screen keep
 separate memories, so each asks once.
 
-**Sign-in on this device.** **Reset connection** clears the server address and the key that this browser
-holds, after asking you. The next page then asks for them again.
+**Sign-in.** **Reset connection** signs this browser out, after asking you: it forgets the server address and
+the key. To get back in it may need a new setup link, or the key. On a guest's device it forgets the guest pass
+(3.115.0), and the question says so. The device then shows nothing of the house until it is given the guest link again.
 
 **Dashboards version.** The version that this browser is running, which is the fastest way to tell whether
 a wall tablet is still on an old one after an upgrade.

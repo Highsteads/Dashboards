@@ -13,6 +13,7 @@ export const read = f => fs.readFileSync(path.join(PAGES, f), "utf8");
 export class Node {
     constructor(tag) {
         this.tagName = tag.toUpperCase(); this.attrs = {}; this.childNodes = []; this.parentNode = null;
+        if (!("style" in this)) this.style = {};       // lib/syspage.mjs has one of its own
         this.listeners = {}; this._text = ""; this.hidden = false; this.doc = null;
     }
     get children() { return this.childNodes; }
@@ -75,9 +76,10 @@ function compound(n, sel) {
 }
 
 // One page at an address, with its frame built.
+// `win` is anything more that the window has, `html` the page's own <html>.
 // `coming` is a page still on its way: {list, got, t, w}, what has come so far, the scripts that have, the clock and what waits on it.
-export function frame({ url = "/public/dashboards/room.html", config = {}, cameras, header = true, ui = true, store = {}, coming } = {}) {
-    const doc = { readyState: "complete", listeners: {}, activeElement: null };
+export function frame({ url = "/public/dashboards/room.html", config = {}, cameras, header = true, ui = true, store = {}, coming, win: more = {}, html } = {}) {
+    const doc = { readyState: "complete", listeners: {}, activeElement: null, documentElement: html };
     const make = tag => { const n = new Node(tag); n.doc = doc; return n; };
     const body = make("body");
     const nav = make("nav"); nav.id = "dash-nav"; nav.className = "dash-nav"; body.appendChild(nav);
@@ -99,7 +101,7 @@ export function frame({ url = "/public/dashboards/room.html", config = {}, camer
                   INDIGO_CONFIG: config, CAMERA_CONFIG: cameras, console, Date, Math,
                   listeners: {}, addEventListener(t, f) { (this.listeners[t] ||= []).push(f); },
                   localStorage: { getItem: k => (k in store ? store[k] : null) },
-                  DashIcons: { svg: n => `<svg data-icon="${n}"></svg>` } };
+                  DashIcons: { svg: n => `<svg data-icon="${n}"></svg>` }, ...more };
     if (coming) {
         doc.readyState = "loading"; doc.getElementsByTagName = tag => coming.list.filter(x => tag === "*" || x.tagName === tag.toUpperCase());
         win.performance = { getEntriesByName: src => coming.got.filter(x => x === src) };

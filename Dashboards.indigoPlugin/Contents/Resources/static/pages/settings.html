@@ -1,21 +1,22 @@
 <!DOCTYPE html>
 <!--
   Filename:    settings.html
-  Description: Dashboards settings editor (v2.0.0). Forms-based editor for
-               cameras, per-room extras (doors / appliances / TV / hide /
-               include / sort), the scenes hide-list, plus a raw-JSON escape
-               hatch. Loads the effective config from the plugin's
-               getDashboardsConfig endpoint and saves via
-               saveDashboardsConfig — after the first save,
-               dashboards_config.json is the single source of truth and the
-               IndigoSecrets dicts are no longer consulted.
-  Author:      CliveS & Claude Fable 5; Claude Opus 5 (1.1)
-  Date:        30-08-2026
-  Version:     1.1
-
-  v1.1 (30-08-2026): a favourite this page's picker cannot represent — a room
-  shortcut, a group, anything a newer hub understands — now rides through a
-  save untouched instead of being silently deleted.
+  Description: Settings: what every page reads from its configuration, one part
+               at a time. A list of the parts, each with a line of what it
+               holds, and the part the address names (settings.html#cameras).
+               On a phone the list or the part, on a Mac side by side. All the
+               parts are in the page at once, hidden when they are not chosen,
+               and one Save sends them all.
+               This file is the page round them: the sentence at the top, the
+               list, the Save bar and the two questions to the plugin,
+               getDashboardsConfig and saveDashboardsConfig. What each part
+               holds, how it is drawn and how it is read back is
+               settings-form.js.
+               After the first Save dashboards_config.json is the one source
+               of truth.
+  Author:      CliveS & Claude Fable 5; Claude Opus 5.6 (2.0)
+  Date:        24-12-2026
+  Version:     2.0
 -->
 <html lang="en">
 <head>
@@ -32,1612 +33,377 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
     <title>Settings · Dashboards</title>
     <link rel="stylesheet" href="dashboards-theme.css">
-<link rel="stylesheet" href="dashboards-blocks.css">
-    <!-- What the page adds to the shared sheets. The Save bar lies over the foot
-         of the page, so the last card stops above it. A favourite, a link and a
-         fed meter are a row each: its boxes, then its buttons. The cameras are a
-         table where there is room for one, else a block each. A room's own
-         settings are shut until asked for. On a phone a box's words are 17px,
-         because an iPhone zooms in on a box whose words are smaller than 16. -->
+    <link rel="stylesheet" href="dashboards-blocks.css">
     <style>
-*{margin:0;padding:0;box-sizing:border-box}
-html{scroll-padding-bottom:calc(var(--foot) + 128px)}   /* a box reached by the keyboard stops above the Save bar */
-body{font-family:var(--font-ui)}
-[hidden]{display:none!important}
-body > main#content{display:flex;flex-direction:column;gap:12px;padding-bottom:96px}
-main > *{min-width:0}
-.card > * + *,.body > * + *,.field > * + *,#scene-list > * + *{margin-top:12px}
-h2 + .hint,.field > label[for] + *,.field > .names,label > input:not([type=checkbox]),label > select{margin-top:4px}
-.card .subhead{margin-top:24px;font-size:var(--t-body)}
-.card > h2 + .subhead{margin-top:12px}
-.hint,.names{color:var(--text-2);font-size:var(--t-small);line-height:1.45}
-.names:empty,.card div:empty,#save-msg:empty{display:none}
-.field{display:block}
-
-button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer}
-input:not([type=checkbox]),select,textarea{display:block;width:100%;min-width:0;min-height:36px;padding:0 10px;border:1px solid var(--edge);border-radius:var(--r-control);background-color:var(--page)}
-select{height:36px;text-overflow:ellipsis}
-input[type=date]{display:grid;align-items:center}
-select:disabled,input:read-only{color:var(--text-2);opacity:1}
-::placeholder{color:var(--text-2);opacity:1}
-textarea{padding:8px 10px;line-height:1.45;resize:vertical}
-#raw-json{font-family:ui-monospace,Menlo,monospace;font-size:var(--t-caption)}
-input[type=checkbox]{flex:none;width:18px;height:18px;accent-color:var(--accent)}
-.tick,.pin-clear,.ticks label{display:flex;align-items:center;gap:10px;min-height:32px;overflow-wrap:anywhere;cursor:pointer}
-.ticks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(210px,100%),1fr));column-gap:16px}
-.field > .ticks{margin-top:0;padding-left:28px;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr))}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px 16px;align-items:end}
-.two > *{margin-top:0;min-width:0}
-.card .short{max-width:160px}
-.half{max-width:440px}
-.d-btn{white-space:nowrap}
-.d-btn.x{flex:none;width:36px;padding:0}
-.d-btn:disabled{opacity:1}
-.acts{display:flex;flex-wrap:wrap;gap:4px}
-.card > .acts{gap:8px}
-.fav-up svg,.link-up svg,[open] > summary svg{transform:rotate(90deg)}
-.fav-down svg,.link-down svg,details:not([open]) > summary svg{transform:rotate(-90deg)}
-
-/* rows */
-.fav-row,.link-row,.fedby-row{display:grid;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
-:is(.fav-row,.link-row,.fedby-row):first-child{border-top:0}
-:is(.fav-row,.link-row).field > *{margin-top:0}
-.link-row{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1.2fr) auto}
-.fedby-row{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto}
-.runs-row{grid-template-columns:minmax(0,1fr) auto auto auto}
-.runs-w{display:flex;align-items:center;gap:6px}
-.runs-w input{width:6em}
-.fav-row{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.1fr) auto}
-.fav-row > .acts{grid-area:1/4}
-.fav-extra{display:contents}
-.fav-row:not(:has(.fav-reading)) .fav-label{grid-column:2/4}
-.fav-more{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:8px;padding-bottom:6px;color:var(--text-2);font-size:var(--t-small)}
-.fav-more input,.fav-more select{color:var(--text);font-size:var(--t-body)}
-
-/* the cameras */
-.cams{width:100%;table-layout:fixed}
-.cams th{text-align:left;padding:0 8px 4px 0}
-.cams td{padding:10px 8px 10px 0;border-top:1px solid var(--line);vertical-align:top}
-.cams th:nth-child(3){width:27%}
-.cams th:nth-child(4){width:104px}
-.cams th:nth-child(6){width:74px}
-.cams .row-del{width:36px;padding-right:0}
-.c-rtsp{margin-top:6px}
-.cams .tick{min-height:36px}
-
-/* a room's own settings */
-summary{display:flex;align-items:center;gap:6px;min-height:44px;list-style:none;color:var(--accent-text);cursor:pointer}
-summary::-webkit-details-marker{display:none}
-summary svg{flex:none;width:16px;height:16px}
-.room{border-top:1px solid var(--line)}
-.room:last-child{border-bottom:1px solid var(--line)}
-.room summary{gap:12px;color:var(--text)}
-.room .meta{margin-left:auto;text-align:right}
-.room .body{padding-bottom:20px}
-.set{padding:12px 14px;border-radius:var(--r-control);background:var(--inset)}
-.set + .set{margin-top:8px}
-
-.savebar{position:fixed;bottom: var(--foot);left:calc(var(--side) + env(safe-area-inset-left,0px));right:0;z-index:8;padding:10px var(--pad);border-top:1px solid var(--line);background:var(--bar);-webkit-backdrop-filter:var(--card-blur);backdrop-filter:var(--card-blur)}
-@media (min-width:700px){.savebar{bottom:0;padding-right:calc(var(--pad) + env(safe-area-inset-right,0px));padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}}
-.savebar-inner{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;max-width:var(--page-w);margin:0 auto}
-#save-msg{flex:1;font-size:var(--t-small);line-height:1.45}
-#save-msg.err{color:var(--bad)}
-
-@media (min-width:900px){.cams .tick span{display:none}}
-@media (max-width:899px){
-  .fav-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
-  .fav-pick,.fav-fixed{grid-area:1/1/2/3}
-  .fav-row > .acts{grid-area:1/3}
-  .fav-row .fav-label{grid-column:1}
-  .fav-row:not(:has(.fav-reading)) .fav-label,.link-url,.link-desc{grid-column:1/-1}
-  .fav-reading{grid-column:2/-1}
-  .link-row{grid-template-columns:minmax(0,1fr) auto}
-  .link-row > .acts{grid-area:1/2}
-  .cams,.cams tbody,.cams td{display:block}
-  .cams thead{display:none}
-  .cams tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px;padding:14px 0;border-top:1px solid var(--line)}
-  .cams td{padding:0;border:0}
-  .cams td:nth-child(3){grid-column:1/-1}
-  .cams td[data-t]::before{content:attr(data-t);display:block;margin-bottom:4px;color:var(--text-2);font-size:var(--t-small)}
-  .cams .row-del{width:auto;justify-self:end}
-}
-@media (max-width:699px),(pointer:coarse){
-  input:not([type=checkbox]),select,textarea,#raw-json,.fav-more input,.fav-more select{min-height:44px;font-size:var(--t-title)}
-  select{height:44px}
-  .tick,.cams .tick,.pin-clear,.ticks label{min-height:44px}
-  .d-btn.x,.cams th.row-del{width:44px}
-}
-@media (max-width:699px){
-  .fav-row > :first-child{grid-area:1/1/2/-1}
-  .fav-row .fav-label,.fav-row:not(:has(.fav-reading)) .fav-label{grid-area:2/1/3/3}
-  .fav-row > .acts{grid-area:2/3}
-  .fav-reading{grid-column:1/-1}
-  .fedby-row{grid-template-columns:minmax(0,1fr)}
-  .fav-more.bands{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .fedby-del{justify-self:end}
-  #save-msg{flex-basis:100%}
-  .link-title{grid-column:1/-1}
-  .link-row > .acts{grid-area:auto/1/auto/-1;justify-self:end}
-}
-@media (max-width:359px){
-  .fav-row .fav-label,.fav-row:not(:has(.fav-reading)) .fav-label{grid-area:2/1/3/-1}
-  .fav-row > .acts{grid-area:3/1/4/-1;justify-self:end}
-}
-</style>
-<link rel="stylesheet" href="dashboards-chrome.css">
-<link rel="stylesheet" href="dashboards-bridge.css">
+.s-both{display:grid;gap:20px}
+#parts-list,#parts-list section,.s-part,.s-blocks,.s-in{display:flex;flex-direction:column;min-width:0;gap:12px}
+#parts-list{gap:20px}
+#parts-list .d-row{min-height:52px;gap:8px}
+.at-list #to-list{display:none}
+.s-title:focus,#ans-title:focus{outline:none}
+.s-row+.s-row,.s-folder+.s-folder{border-top:1px solid var(--line)}
+:is(.s-row,.s-scenes) .d-fold>summary.d-row{color:var(--text)}
+.s-row .s-body,.s-in{gap:16px}
+.s-in{padding:4px 0 12px}
+.s-two,.s-ticks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px;align-items:start}
+.s-ticks{grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:0 20px}
+.s-short{max-width:420px}:is(.fav-extra,.s-blocks):empty{display:none}
+.s-acts,.s-chips{display:flex;flex-wrap:wrap;gap:8px}
+.s-chips,.s-plain{list-style:none;margin:0;padding:0}
+.s-chips li{display:flex;align-items:center;gap:8px;min-height:36px;padding-left:12px;background:var(--inset);border-radius:var(--r-control)}
+.s-chips .d-i{margin:0;width:36px;height:36px}
+.s-chips .dsh-icon{width:14px;height:14px}
+.s-set{display:flex;flex-direction:column;gap:12px;padding:14px;background:var(--page);border-radius:var(--r-control)}
+.s-pair{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px}
+.s-pair>.d-field{flex:1 1 13rem}
+#raw-json{font-family:ui-monospace,Menlo,monospace}
+@media (max-width:1099px){.s-chips li,.s-chips .d-i{min-height:44px;min-width:44px}.at-list #parts,.at-part :is(.d-answer,#parts-list){display:none}.at-part{gap:12px}h2.s-title{font-size:var(--t-answer);line-height:1.167}}
+@media (min-width:1100px){#to-list{display:none}.s-both{grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:start}
+#parts-list{position:sticky;top:16px;max-height:calc(100vh - 13rem);overflow-y:auto}
+#parts-list [aria-current]{background:var(--accent);color:var(--on-accent)}#parts-list [aria-current] .d-dim{color:inherit}}
+    </style>
+    <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
-<body class="dn-narrow">
+<body>
 <nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
 <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-icons.js"></script>
 <script src="dashboards-nav.js"></script>
-<header class="topbar">
-    <div class="hdr-left"></div>
-    <div class="hdr-center">
-        <h1>Settings</h1>
-        <div class="topbar-status"></div>
-    </div>
-    <div class="hdr-right"></div>
-</header>
-
-    <main id="content"><p class="card hint" role="status">Waiting for the settings.</p></main>
-
-    <div class="savebar">
-        <div class="savebar-inner">
-            <p id="save-msg" role="status"></p>
-            <button type="button" class="d-btn" id="reload-btn">Reload</button>
-            <button type="button" class="d-btn" id="save-btn">Save</button>
+<nav data-dn-row></nav>
+    <main class="d-page" id="content">
+        <div class="d-wrap at-list" id="settings">
+            <div class="d-answer">
+                <div class="d-over d-s">Settings</div>
+                <h1 id="ans-title" tabindex="-1"><span class="d-skel h-skel-title"></span></h1>
+                <p id="ans-line" role="status">Waiting for the settings.</p>
+                <div id="ans-more"></div>
+            </div>
+            <a class="dn-back" id="to-list" href="#"><span data-icon="back"></span>Settings</a>
+            <div class="s-both" id="both">
+                <nav id="parts-list" aria-label="Parts of the settings"><div class="d-card d-list" aria-hidden="true"><div class="d-row"><span class="d-txt"><span class="d-skel h-skel-line"></span></span></div><div class="d-row"><span class="d-txt"><span class="d-skel h-skel-line"></span></span></div><div class="d-row"><span class="d-txt"><span class="d-skel h-skel-line"></span></span></div></div></nav>
+                <div id="parts"></div>
+            </div>
+            <div class="d-save" id="save-bar" hidden>
+                <p id="save-msg" role="status"></p>
+                <p id="save-no" class="d-bad" role="alert" hidden></p>
+                <button type="button" class="d-btn" id="undo-btn">Undo changes</button>
+                <button type="button" class="d-btn d-primary" id="save-btn" data-words="Saving">Save</button>
+                <button type="button" class="d-btn" id="new-btn" hidden>Take the new ones</button>
+                <button type="button" class="d-btn" id="both-btn" hidden>Look at both</button>
+            </div>
         </div>
-    </div>
+    </main>
 
     <datalist id="devlist"></datalist>
 
     <script src="dashboards-auth.js"></script>
     <script src="dashboards-ui.js"></script>
     <script src="dashboards-gate.js"></script>
+    <script src="settings-form.js"></script>
     <script>
-const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
-
     "use strict";
     (function () {
-        const ICFG = window.INDIGO_CONFIG || {};
-        if (!ICFG.baseURL || !ICFG.apiKey) { location.href = "index.html"; return; }
+        const F = SettingsForm, el = id => document.getElementById(id), esc = s => DashUI.esc(s);
+        const page = el("settings"), parts = el("parts"), list = el("parts-list"), bar = el("save-bar");
+        const saveBtn = el("save-btn"), C = window.INDIGO_CONFIG || {};
+        const wide = window.matchMedia("(min-width:1100px)");
+        const nameOf = key => F.PARTS.find(p => p.key === key).name;
+        const words = keys => keys.map(nameOf).join(", ").replace(/, ([^,]*)$/, " and $1");
+        const SAID_MS = 6000;
 
-        let cfg = null;          // working config (store shape)
-        let DEVICES = [];        // [{id,name,folder}]
-        let DEVNAMES = {};       // id -> name
-        let GROUPS = [];         // [{id,name,folder}] — all action groups
+        /* The sentence at the top. `more` is markup of the page's own. */
+        function answer(title, line, more) {
+            el("ans-title").textContent = title;
+            el("ans-line").innerHTML = line;
+            el("ans-more").innerHTML = more || "";
+        }
+        if (!C.apiKey) {
+            if (window.DashPair && !C.guestToken) { DashPair.need(); return; }
+            el("both").hidden = true;
+            answer("This page needs the house\u2019s own key.", "A guest\u2019s device cannot see it.", `<a class="d-btn" href="index.html">Home</a>`);
+            return;
+        }
 
-        const esc = s => DashUI.esc(s);
+        let loaded = false, busy = false, rev = "", notice = null, stale = null, no = "", wantBox = null, shown = "", listed = "", listTop = 0, inSight = "";
 
-        async function api(path, body) {
-            // Gate, key and timeout live in DashUI.message (v3.28.0). This is
-            // the page most likely to be used right after a restart, which is
-            // exactly when the gate matters.
-            const json = await DashUI.message(path, body);
-            if (!json || json.ok === false) throw new Error((json && json.error) || "no reply");
+        // ── the house ────────────────────────────────────────────────────
+        async function api(name, body) {
+            const json = await DashUI.message(name, body);
+            if (!json || json.ok === false) throw Object.assign(new Error((json && json.error) || ""), { status: 200, body: json });
             return json;
         }
-
-        // ── id-list helpers (comma-separated ids in text inputs) ─────────
-        const idsToStr  = ids => (ids || []).join(", ");
-        const strToIds  = s => String(s || "").split(",").map(x => parseInt(x.trim(), 10)).filter(n => !isNaN(n));
-        const idsToNames = ids => (ids || []).map(i => DEVNAMES[i] || ("no device " + i)).join(" \u00b7 ");
-
-        function bindNames(input, namesEl) {
-            const update = () => { namesEl.textContent = idsToNames(strToIds(input.value)); };
-            input.addEventListener("input", update);
-            update();
+        const why = e => (e && e.box !== undefined ? e.message : DashUI.whyWords(e));
+        /* The house's answer into the form. */
+        function use(reply) {
+            // Sent back with a Save, so that a page opened before a newer Save is refused and not written over it.
+            rev = typeof reply.rev === "string" ? reply.rev : "";
+            F.take(reply);
+            again(() => F.draw(parts));
+            loaded = true;
+            stale = null;
+            no = "";
+        }
+        function notRead(e) {
+            loaded = false;
+            const w = why(e);
+            parts.innerHTML = list.innerHTML = listed = "";
+            el("both").hidden = true;
+            page.className = "d-wrap at-list";
+            const says = w.charAt(0).toUpperCase() + w.slice(1) + ".", refused = DashUI.keyRefused(e);
+            answer(refused ? says : "The settings could not be read.", refused ? DashUI.SIGN_IN : esc(says), `<button type="button" class="d-btn" id="again-btn">Try again</button>`);
+            el("again-btn").addEventListener("click", load);
+            tellBar();
+        }
+        async function load() {
+            const b = el("again-btn");
+            if (b) { b.classList.add("d-waiting"); b.textContent = "Asking"; }
+            try { use(await api("getDashboardsConfig", {})); } catch (e) { notRead(e); return; }
+            el("both").hidden = false;
+            show(at(), false);
+            tell();
         }
 
-        const NO_ANSWER = "the house did not answer";
-        // Why something failed, in words that can follow a colon. What the
-        // plugin or this page said is kept; a bare code or the browser's own
-        // English is not.
-        function why(e) {
-            if (e && e.auth) return "the house refused this device's key";
-            const t = String((e && e.message) || "").replace(/\.$/, "");
-            return !t || /^(HTTP \d|network error|no reply$|Failed to fetch|Load failed)|timed out/i.test(t) ? NO_ANSWER : t;
+        // ── one part at a time ───────────────────────────────────────────
+        function at() {
+            const key = String(location.hash || "").replace(/^#/, "");
+            return F.PARTS.some(p => p.key === key) ? key : "";
         }
-
-        // ── one row of a list: up, down and remove ───────────────────────
-        const actsHtml = k => `<span class="acts">
-            <button type="button" class="d-btn x ${k}-up">${I("back")}</button>
-            <button type="button" class="d-btn x ${k}-down">${I("back")}</button>
-            <button type="button" class="d-btn x ${k}-del">${I("cross")}</button></span>`;
-        // `nameOf` is what the row is about, so that each button can say which
-        // row it acts on. The neighbour moves rather than the row, so the
-        // keyboard stays on the button that was pressed.
-        function wireRow(r, k, nameOf) {
-            const b = what => r.querySelector("." + k + "-" + what);
-            const name = () => {
-                const n = nameOf() || "this row";
-                b("up").setAttribute("aria-label", "Move " + n + " up");
-                b("down").setAttribute("aria-label", "Move " + n + " down");
-                b("del").setAttribute("aria-label", "Remove " + n);
-            };
-            b("up").addEventListener("click", () => {
-                const p = r.previousElementSibling; if (p) r.parentNode.insertBefore(p, r.nextElementSibling);
+        function show(key, focus) {
+            const was = shown, now = key || F.PARTS[0].key;
+            if (!key) shown = ""; else { if (!was) listTop = window.scrollY || 0; shown = key; }
+            page.className = "d-wrap " + (key ? "at-part" : "at-list");
+            F.PARTS.forEach(p => {
+                const s = F.el(p.key), t = s && s.querySelector(".s-title");
+                if (!s) return;
+                s.hidden = p.key !== now;
+                // On a phone the part has the page to itself, and its name is the page's title.
+                if (key && !wide.matches) t.setAttribute("aria-level", "1"); else t.removeAttribute("aria-level");
             });
-            b("down").addEventListener("click", () => {
-                const n = r.nextElementSibling; if (n) r.parentNode.insertBefore(n, r);
+            [...list.querySelectorAll("a[data-key]")].forEach(a => {
+                if (a.dataset.key === now && (key || wide.matches)) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
             });
-            b("del").addEventListener("click", () => dropRow(r, "." + k + "-del"));
-            r.addEventListener("input", name);
-            r.addEventListener("change", name);
-            name();
+            // On a Mac the list scrolls by itself: a part newly chosen is brought into sight in it, and nothing else moves.
+            const row = wide.matches && inSight !== now && list.querySelector("[aria-current]");
+            if (row) {
+                const r = row.getBoundingClientRect(), l = list.getBoundingClientRect(), foot = Math.min(l.bottom, window.innerHeight);
+                if (r.top < l.top || r.bottom > foot) list.scrollTop += r.top - l.top - (foot - l.top - r.height) / 2;
+                inSight = now;
+            }
+            // The text follows the form, while nobody has typed in it.
+            if (now === "experts" && !F.textWaits()) { try { F.fillText(); } catch (e) { /* half a row: it says what it said */ } }
+            if (!focus) return;
+            const box = wantBox, part = F.el(now);
+            wantBox = null;
+            if (box) {
+                for (let d = box.parentNode && box.parentNode.closest("details"); d; d = d.parentNode && d.parentNode.closest("details")) d.open = true;
+                box.setAttribute("aria-invalid", "true");
+                box.addEventListener("input", () => box.removeAttribute("aria-invalid"), { once: true });
+                box.focus();
+            } else if (key) {
+                if (!wide.matches) window.scrollTo(0, 0);
+                else if (part.getBoundingClientRect().top < 0) part.scrollIntoView();
+                part.querySelector(".s-title").focus({ preventScroll: true });
+            } else {
+                if (!wide.matches) window.scrollTo(0, listTop);
+                const a = was && [...list.querySelectorAll("a[data-key]")].find(x => x.dataset.key === was);
+                if (a) a.focus({ preventScroll: true });
+            }
         }
-        // Take a row away and leave the keyboard on the next one's button.
-        function dropRow(r, button) {
-            const near = r.nextElementSibling || r.previousElementSibling;
-            r.remove();
-            const to = near && near.querySelector(button);
-            if (to) to.focus();
+        function go(key) {
+            if (at() !== key) location.hash = key;
+            show(key, true);
+        }
+        window.addEventListener("hashchange", () => { if (loaded && (at() !== shown || wantBox)) show(at(), true); });
+        if (wide.addEventListener) wide.addEventListener("change", () => { inSight = ""; if (loaded) show(at(), false); });
+
+        // ── what the page says of itself ─────────────────────────────────
+        function drawList(changed) {
+            const holds = F.summaries(), NEXT = DashIcons.svg("next"), groups = {};
+            F.offered().forEach(p => (groups[p.group] = groups[p.group] || []).push(p));
+            const html = Object.keys(groups).map(g => `<section><h2>${g}</h2><div class="d-card d-list">${groups[g].map(p =>
+                `<a class="d-row" href="#${p.key}" data-key="${p.key}"><span class="d-txt"><span class="d-b">${p.name}</span><span class="d-s ${changed.includes(p.key) ? "" : "d-dim"}">${changed.includes(p.key) ? "Changed, not saved" : esc(holds[p.key])}</span></span>${NEXT}</a>`).join("")}</div></section>`).join("");
+            if (listed !== html) {
+                const held = document.activeElement && list.contains(document.activeElement) ? document.activeElement.dataset.key : "", top = list.scrollTop;
+                list.innerHTML = listed = html;
+                list.scrollTop = top;
+                show(at(), false);
+                const a = held && [...list.querySelectorAll("a[data-key]")].find(x => x.dataset.key === held);
+                if (a) a.focus({ preventScroll: true });
+            }
+        }
+        function tell() {
+            if (!loaded) return;
+            const ch = F.changed(), n = ch.length, cams = F.waiting().length;
+            if (n && !busy) notice = null;
+            if (!n) { stale = null; no = ""; }
+            drawList(ch);
+            if (n) answer(n === 1 ? "One part changed, not saved yet." : n + " parts changed, not saved yet.", `${esc(words(ch))}. The pages use what was saved last until you press Save.`);
+            else if (F.fresh()) answer("Nothing has been saved here yet.", "The pages use what the plugin was set up with. Your first Save keeps it all here, and from then on only this page changes it.");
+            else if (cams) answer(cams === 1 ? "One camera is waiting for approval." : cams + " cameras are waiting for approval.", `The camera login is not sent to ${cams === 1 ? "it" : "them"} yet. If you added ${cams === 1 ? "it" : "them"}, open Plugins, Dashboards, Configure on the Indigo Mac, press Save, then restart the plugin. <a class="d-link" href="#cameras">See the cameras</a>`);
+            else answer("Everything here is saved.", `What the pages show, for every screen in the house. This screen\u2019s own look is under <a class="d-link" href="menu.html#screen">This screen</a>.`);
+            tellBar(n);
+        }
+        function tellBar(n) {
+            const some = n === undefined ? loaded && F.changed().length : n, hide = !loaded && !notice || !some && !notice && !no;
+            const held = bar.contains(document.activeElement), old = !!stale;
+            el("save-msg").textContent = busy ? "" : notice || (some && !no ? (some === 1 ? "One part changed" : some + " parts changed") : "");
+            el("save-msg").hidden = !!no && !notice;
+            el("save-no").hidden = !no;
+            el("save-no").textContent = no;
+            el("undo-btn").hidden = !some || old || busy;
+            saveBtn.hidden = !busy && (!some || old);
+            el("new-btn").hidden = el("both-btn").hidden = !old || !some;
+            bar.hidden = hide;
+            // The button that was pressed is gone: the keyboard goes to the part, not to nowhere.
+            if (held && (hide || !bar.contains(document.activeElement) || document.activeElement.hidden)) (F.el(shown) ? F.el(shown).querySelector(".s-title") : el("ans-title")).focus({ preventScroll: true });
+        }
+        let quiet = 0;
+        function saidFor(text, ms) {
+            notice = text;
+            clearTimeout(quiet);
+            if (ms) quiet = setTimeout(() => { notice = null; tellBar(); }, ms);
         }
 
-        // ── render ───────────────────────────────────────────────────────
-        let placed = false;
-        function render() {
-            const main = document.getElementById("content");
-            main.innerHTML = "";
-            if (window._cfgSource !== "store") main.appendChild(renderBanner());
-            main.appendChild(renderFavourites());
-            main.appendChild(renderCustomLinks());
-            main.appendChild(renderCameras());
-            main.appendChild(renderRooms());
-            main.appendChild(renderScenes());
-            main.appendChild(renderHeatingSensors());
-            main.appendChild(renderFedBy());
-            main.appendChild(renderStayOn());
-            main.appendChild(renderRunsAbove());
-            main.appendChild(renderDeviceNames());
-            main.appendChild(renderSavings());
-            main.appendChild(renderSecurity());
-            main.appendChild(renderRawJson());
-            // device datalist for manual id lookup
-            document.getElementById("devlist").innerHTML =
-                DEVICES.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join("");
-            // A link to one card ("settings.html#stay-on"): the browser looked for
-            // it before the cards were made. Once, so a later drawing moves nothing.
-            const at = !placed && location.hash && document.getElementById(location.hash.slice(1));
-            placed = true;
-            if (at) at.scrollIntoView();
+        // Every box, tick, row moved and row taken away comes here.
+        ["input", "change"].forEach(t => parts.addEventListener(t, ev => { if (loaded && !(ev.target.closest && ev.target.closest("#scene-find"))) { if (!stale) no = ""; tell(); } }));
+
+        /* Draw again, and leave the same rows and folds open. */
+        const tops = home => [...home.querySelectorAll("details")].filter(d => { const up = d.parentNode.closest("details"); return !up || !home.contains(up) || up === home; });
+        const snap = home => tops(home).map(d => (d.open ? snap(d) : 0));
+        function reopen(home, was) {
+            tops(home).forEach((d, i) => {
+                if (!was[i]) return;
+                const li = d.parentNode;
+                if (li.matches("li.s-row")) F.open(li);
+                d.open = true;
+                reopen(d, was[i]);
+            });
+        }
+        function again(draw) {
+            const was = F.PARTS.map(p => (F.el(p.key) ? snap(F.el(p.key)) : []));
+            draw();
+            F.PARTS.forEach((p, i) => reopen(F.el(p.key), was[i]));
+            show(at(), false);
         }
 
-        function el(html) {
-            const t = document.createElement("template");
-            t.innerHTML = html.trim();
-            return t.content.firstElementChild;
-        }
-
-        // Only while nothing has been saved from this page.
-        function renderBanner() {
-            return el(`<p class="card hint">Nothing has been saved here yet. What you see comes from the plugin's own
-                Configure window and from <code>IndigoSecrets.py</code>. Your first Save keeps it all in
-                <code>dashboards_config.json</code>, and from then on only this page changes it.</p>`);
-        }
-
-        // ── favourites (v2.10.0) ──────────────────────────────────────────
-        // One-tap device/scene tiles pinned to the top of the hub. Each row is
-        // a single picker (devices + scenes in one select, value "type:id"),
-        // an optional label override, and up/down/remove. DOM order = display
-        // order on the hub.
-        function favOptionsHtml(selType, selId) {
-            const devOpts = DEVICES.map(d =>
-                `<option value="device:${d.id}"${selType === "device" && selId === d.id ? " selected" : ""}>${esc(d.name)}</option>`).join("");
-            const scOpts = GROUPS.map(g =>
-                `<option value="scene:${g.id}"${selType === "scene" && selId === g.id ? " selected" : ""}>${esc(g.name)}</option>`).join("");
-            // Door tiles (v2.76.0): the same device list again, but the pick
-            // means "render this device as a state-driven door tile" — the row
-            // then asks for the open and close action groups instead of a
-            // reading. Built for devices exposing a doorState-style state
-            // (e.g. the GarageDoor plugin's closed/open/moving/stuck/unknown).
-            const doorOpts = DEVICES.map(d =>
-                `<option value="door:${d.id}"${selType === "door" && selId === d.id ? " selected" : ""}>${esc(d.name)}</option>`).join("");
-            // An id the picker cannot show any more (device deleted, scene
-            // renumbered) used to fall to the blank option and be DROPPED on
-            // Save without a word (v2.95.4). Name it and keep it selected, so
-            // removing it is the user who decides.
-            const known = (selType === "device" || selType === "door") ? DEVICES.some(d => d.id === selId)
-                        : selType === "scene" ? GROUPS.some(g => g.id === selId) : true;
-            const missing = (selType && selId && !known)
-                ? `<option value="${esc(selType)}:${esc(String(selId))}" selected data-missing="1">${selType === "scene" ? "Scene" : "Device"} ${esc(String(selId))} (not found)</option>` : "";
-            // Page links (3.68.0): a tile that opens another Dashboards page.
-            // Once saved it comes back as a pass-through row, like a room.
-            const pageOpts = FAV_PAGES.map(([href, name]) =>
-                `<option value="page:${esc(href)}">${esc(name)}</option>`).join("");
-            return `<option value="">Choose a device, scene or page</option>${missing}
-                <optgroup label="Devices">${devOpts}</optgroup>
-                <optgroup label="Scenes">${scOpts}</optgroup>
-                <optgroup label="Doors, to open and close">${doorOpts}</optgroup>
-                <optgroup label="Pages">${pageOpts}</optgroup>`;
-        }
-        // Every page on offer, from the one list of pages (dashboards-nav.js).
-        const FAV_PAGES = DashNav.favouritePages().map(p => [p.href, p.name]);
-        // Door rows: the action-group pickers for each direction.
-        // An id the list cannot show any more (the action group or lock was
-        // deleted in Indigo) stays selected under its number (3.73.4). The
-        // picker used to fall to its blank option, and collectFavourites then
-        // dropped the whole door favourite on the next Save, whatever it was for.
-        function doorActionOptions(selId) {
-            const opts = GROUPS.map(g =>
-                `<option value="${g.id}"${Number(selId) === g.id ? " selected" : ""}>${esc(g.name)}</option>`).join("");
-            const n = Number(selId);
-            const missing = (selId != null && selId !== "" && isFinite(n) && !GROUPS.some(g => g.id === n))
-                ? `<option value="${esc(String(n))}" selected>Scene ${esc(String(n))} (not found)</option>` : "";
-            return `<option value="">Choose a scene</option>${missing}${opts}`;
-        }
-        // Optional lock device (v2.77.0): choosing one makes the row a
-        // LOCK-flavoured door (Locked / Unlocked / Open from lock + contact,
-        // press unlocks) — the close action may then be left unset.
-        function doorLockOptions(selId) {
-            const opts = DEVICES.map(d =>
-                `<option value="${d.id}"${Number(selId) === d.id ? " selected" : ""}>${esc(d.name)}</option>`).join("");
-            const n = Number(selId);
-            const missing = (selId != null && selId !== "" && isFinite(n) && !DEVICES.some(d => d.id === n))
-                ? `<option value="${esc(String(n))}" selected>Device ${esc(String(n))} (not found)</option>` : "";
-            return `<option value="">No lock</option>${missing}${opts}`;
-        }
-        // Reading favourites (v2.19.0): fetch a device's live states so the row
-        // can offer a "reading" dropdown (voltage / temperature / SOC / …).
-        async function _fetchDevice(id) {
-            const r = await fetch("/v2/api/indigo.devices/" + id, { signal: DashUI.giveUp(10000),
-                headers: { "Authorization": "Bearer " + ICFG.apiKey, "Accept": "application/json" } });
-            if (!r.ok) throw new Error("HTTP " + r.status);
-            return r.json();
-        }
-        async function _favPopulateReadings(pickVal, sel, selectedState) {
-            // Until the device's own list arrives, and if it never does, the
-            // saved reading is the one shown: "On or off" was not what it is.
-            sel.innerHTML = '<option value="">On or off</option>'
-                + (selectedState ? `<option value="${esc(selectedState)}" selected>${esc(selectedState)}</option>` : "");
-            // The original saved state rides on the select so a Save during
-            // the fetch window — or after a failed fetch — carries it through
-            // instead of silently downgrading a reading tile to a switch.
-            sel.dataset.orig = selectedState || "";
-            sel.dataset.loaded = "";
-            if (!pickVal || pickVal.slice(0, 7) !== "device:") { sel.disabled = true; return; }
-            sel.disabled = false;
-            const id = parseInt(pickVal.slice(7), 10);
-            if (isNaN(id)) return;
+        // ── for experts: the text ────────────────────────────────────────
+        parts.addEventListener("click", ev => {
+            const b = ev.target.closest && ev.target.closest("#raw-from,#raw-apply");
+            if (!b) return;
+            el("raw-no").hidden = true;
             try {
-                const dev = await _fetchDevice(id);
-                const states = (dev && dev.states) || {};
-                // base state names only — the hub auto-prefers the ".ui" variant
-                const keys = Object.keys(states).filter(k => k.slice(-3) !== ".ui").sort();
-                sel.innerHTML = '<option value="">On or off</option>';
-                keys.forEach(k => {
-                    const o = document.createElement("option");
-                    o.value = k; o.textContent = k;
-                    if (k === selectedState) o.selected = true;
-                    sel.appendChild(o);
-                });
-                if (selectedState && keys.indexOf(selectedState) === -1) {
-                    const o = document.createElement("option");
-                    o.value = selectedState; o.textContent = selectedState; o.selected = true;
-                    sel.appendChild(o);
-                }
-                sel.dataset.loaded = "1";
-            } catch (e) { /* leave the switch default if the device can't be fetched */ }
-        }
-
-        function renderFavourites() {
-            const card = el(`<section class="card"><h2>Favourites</h2>
-                <p class="hint">The tiles at the top of Home, in the order they have here. A tap switches a device, runs a scene or opens a page. Leave a label blank and the tile uses the device's or the scene's own name.</p>
-                <p class="hint">A device can show one of its readings instead, such as a voltage or a temperature. Two figures colour it: amber below the first, red below the second. A door shows whether it is closed, opening, open or closing, and a tap opens or closes it: give it the two scenes that do that. With a lock chosen as well it says Locked, Unlocked or Open, and a tap unlocks it.</p>
-                <div id="fav-list"></div>
-                <button type="button" class="d-btn" id="fav-add">Add a favourite</button>
-            </section>`);
-            const list = card.querySelector("#fav-list");
-            // What else there is to set depends on the pick: a reading for a
-            // device, two scenes and a lock for a door, nothing for the rest.
-            function favExtraRender(r, f) {
-                const cell = r.querySelector(".fav-extra");
-                const pickVal = r.querySelector(".fav-pick").value;
-                const type = pickVal ? pickVal.slice(0, pickVal.indexOf(":")) : "";
-                if (type === "door") {
-                    cell.innerHTML = `<span class="fav-more">
-                        <label>Opens with <select class="fav-open">${doorActionOptions(f.openAction)}</select></label>
-                        <label>Closes with <select class="fav-close">${doorActionOptions(f.closeAction)}</select></label>
-                        <label>Its lock, if it has one <select class="fav-lock">${doorLockOptions(f.lockId)}</select></label></span>`;
-                } else if (type === "device") {
-                    cell.innerHTML = `<select class="fav-reading" aria-label="What the tile shows"></select>
-                        <span class="fav-more bands">
-                            <label>Amber below <input type="number" step="any" class="fav-warnbelow" value="${f.warnBelow != null ? esc(String(f.warnBelow)) : ""}"></label>
-                            <label>Red below <input type="number" step="any" class="fav-badbelow" value="${f.badBelow != null ? esc(String(f.badBelow)) : ""}"></label></span>`;
-                    const sel = cell.querySelector(".fav-reading");
-                    // The two figures colour a reading and mean nothing to a switch.
-                    const bands = () => { cell.querySelector(".bands").hidden = !sel.value; };
-                    sel.addEventListener("change", bands);
-                    _favPopulateReadings(pickVal, sel, f.state || "").then(bands);
-                    bands();
-                } else {
-                    cell.innerHTML = "";
-                }
+                let more = "";
+                if (b.id === "raw-from") F.fillText(); else again(() => { more = F.takeText(parts); });
+                tell();
+                if (b.id === "raw-apply") { saidFor("It is in the form. Press Save to keep it." + (more ? " " + more : ""), SAID_MS); tellBar(); }
+            } catch (e) {
+                el("raw-no").textContent = e.message;
+                el("raw-no").hidden = false;
+                tell();
+                if (e.box) { no = e.message; tellBar(); wantBox = e.box; go(e.box.closest(".s-part").id); }
             }
-            // A favourite this editor's picker cannot represent — a room
-            // shortcut (v2.89.0), a group (v2.93.0), or anything a NEWER build
-            // of the hub understands and this page does not. Every one of them
-            // used to be DELETED by a save: favRow rendered a picker with no
-            // matching option, so the select fell back to its blank first entry
-            // and collectFavourites dropped the row on `if (!v) return`. Three
-            // room shortcuts would have vanished the first time Settings was
-            // opened and saved, silently, with no way to tell what had gone.
-            // They now ride through untouched on the row, with the label still
-            // editable and up / down / remove still working. This is the same
-            // whitelist trap the LOAD side had to be taught (_effective_config)
-            // and that favourites themselves hit in v2.10.0 — a form must carry
-            // what it cannot draw, never eat it.
-            function favIsPassThrough(f) {
-                return !!f && (f.type === "room" || f.type === "group"
-                               || (f.type && f.type !== "device" && f.type !== "scene" && f.type !== "door"));
-            }
-            function favPassThroughText(f) {
-                if (f.type === "room") return "Room: " + (f.room || "no name");
-                if (f.type === "page") {
-                    const known = DashNav.page(f.page);
-                    return "Page: " + ((known && known.name) || f.page || "no name");
-                }
-                if (f.type === "group") {
-                    const n = (f.devices || []).length;
-                    return "A group of " + n + " device" + (n === 1 ? "" : "s");
-                }
-                return "Kept as it is: a kind this page does not know, \u201c" + String(f.type) + "\u201d";
-            }
-            // The label box and the three buttons say which favourite they are for.
-            function favWire(r, own) {
-                const label = r.querySelector(".fav-label");
-                const nameOf = () => label.value.trim() || own();
-                const name = () => label.setAttribute("aria-label", "Label for " + (own() || "this favourite"));
-                r.addEventListener("change", name);
-                name();
-                wireRow(r, "fav", nameOf);
-            }
-            function favRow(f) {
-                if (favIsPassThrough(f)) {
-                    const r = el(`<div class="field fav-row">
-                        <span class="fav-fixed">${esc(favPassThroughText(f))}</span>
-                        <input type="text" class="fav-label" placeholder="Label" value="${esc(f.label || "")}">
-                        ${actsHtml("fav")}
-                    </div>`);
-                    r.dataset.raw = JSON.stringify(f);
-                    favWire(r, () => favPassThroughText(f).replace(/^(Room|Page): /, ""));
-                    return r;
-                }
-                const r = el(`<div class="field fav-row">
-                    <select class="fav-pick" aria-label="Device, scene or page">${favOptionsHtml(f.type, f.id)}</select>
-                    <input type="text" class="fav-label" placeholder="Label" value="${esc(f.label || "")}">
-                    <span class="fav-extra"></span>
-                    ${actsHtml("fav")}
-                </div>`);
-                // A door row keeps any hand-set state override (raw-JSON
-                // hatch) riding on the row so a save carries it through.
-                r.dataset.state = (f.type === "door" && f.state) ? f.state : "";
-                const pick = r.querySelector(".fav-pick");
-                favExtraRender(r, f);
-                pick.addEventListener("change", () => favExtraRender(r, {}));
-                favWire(r, () => {
-                    const o = pick.value && pick.options[pick.selectedIndex];
-                    return o ? o.text.trim() : "";
-                });
-                return r;
-            }
-            (cfg.favourites || []).forEach(f => list.appendChild(favRow(f)));
-            card.querySelector("#fav-add").addEventListener("click", () => list.appendChild(favRow({})));
-            return card;
-        }
+        });
 
-        function collectFavourites(root) {
-            const out = [];
-            root.querySelectorAll("#fav-list .fav-row").forEach(r => {
-                // Pass-through row: re-emit exactly what came in, with only the
-                // label taken from the form. Order is DOM order, so up/down
-                // still reposition it among the tiles it sits with.
-                if (r.dataset.raw) {
-                    let kept = null;
-                    try { kept = JSON.parse(r.dataset.raw); } catch (e) { kept = null; }
-                    if (!kept) return;
-                    const lbl = (r.querySelector(".fav-label")?.value || "").trim();
-                    if (lbl) kept.label = lbl; else delete kept.label;
-                    out.push(kept);
-                    return;
-                }
-                const v = r.querySelector(".fav-pick").value;
-                if (!v) return;
-                const idx = v.indexOf(":");
-                const type = v.slice(0, idx);
-                if (type === "page") {
-                    const page = { type: "page", page: v.slice(idx + 1) };
-                    const plabel = r.querySelector(".fav-label").value.trim();
-                    if (plabel) page.label = plabel;
-                    out.push(page);
-                    return;
-                }
-                const id = parseInt(v.slice(idx + 1), 10);
-                if ((type !== "device" && type !== "scene" && type !== "door") || isNaN(id)) return;
-                const item = { type, id };
-                if (type === "door") {
-                    // An open action always, then a close action, a lock
-                    // device, or both — never neither. A lock-style door has
-                    // only one pressable state, which is fine, but a tile
-                    // with nothing to fire at all is a trap, not a tile.
-                    const so = r.querySelector(".fav-open");
-                    const sc = r.querySelector(".fav-close");
-                    const sl = r.querySelector(".fav-lock");
-                    const oa = so ? parseInt(so.value, 10) : NaN;
-                    const ca = sc ? parseInt(sc.value, 10) : NaN;
-                    const lk = sl ? parseInt(sl.value, 10) : NaN;
-                    if (isNaN(oa) || (isNaN(ca) && isNaN(lk))) return;
-                    item.openAction = oa;
-                    if (!isNaN(ca)) item.closeAction = ca;
-                    if (!isNaN(lk)) item.lockId = lk;
-                    if (r.dataset.state) item.state = r.dataset.state;
-                }
-                let label = r.querySelector(".fav-label").value.trim();
-                if (!label && type === "scene") {
-                    // No override typed — capture a SCENE's own name (scenes
-                    // have no live-name fallback on the hub). A DEVICE keeps
-                    // no baked-in label: the hub shows its live name, so it
-                    // follows renames instead of freezing today's.
-                    // Never from the "... (not found)" option: that text is
-                    // the picker's warning, not the scene's name.
-                    const opt = r.querySelector(".fav-pick").selectedOptions[0];
-                    label = (opt && !(opt.dataset && opt.dataset.missing)) ? opt.text.trim() : "";
-                }
-                if (label) item.label = label;
-                const reading = r.querySelector(".fav-reading");
-                if (type === "device" && reading) {
-                    if (reading.dataset.loaded === "1") {
-                        // Populated list: the selection (or its explicit
-                        // absence) is the user's actual choice.
-                        if (reading.value) item.state = reading.value;
-                    } else if (reading.dataset.orig) {
-                        // List never loaded (fetch failed or still in flight):
-                        // keep the saved state rather than dropping it.
-                        item.state = reading.dataset.orig;
-                    }
-                    // Colour bands (v2.77.0) only mean anything on a reading.
-                    if (item.state) {
-                        const wb = parseFloat(r.querySelector(".fav-warnbelow")?.value);
-                        const bb = parseFloat(r.querySelector(".fav-badbelow")?.value);
-                        if (!isNaN(wb)) item.warnBelow = wb;
-                        if (!isNaN(bb)) item.badBelow = bb;
-                    }
-                }
-                out.push(item);
-            });
-            return out;
-        }
-
-        // ── the user's own links (Your links, on Every page) ──────────────
-        // Each row: a title, an address and a line about it. DOM order = the
-        // order on Every page. The address is published in the public config.js:
-        // do NOT put a token/secret in it. An icon set in an earlier version is
-        // carried through a save unseen, since no page draws one now.
-        function renderCustomLinks() {
-            const card = el(`<section class="card"><h2>Your links</h2>
-                <p class="hint">Links to other pages, such as a router's page or a set of graphs. They are on Every page under Your links, in the order they have here, and each opens in a new tab. The title and the address are needed; the line about it is optional.</p>
-                <p class="hint">Do not put a password or a token in an address. This list can be read without a key by anyone on your network, and by anyone on the internet if you use Indigo's reflector, so the page it opens should ask for its own login.</p>
-                <div id="link-list"></div>
-                <button type="button" class="d-btn" id="link-add">Add a link</button>
-            </section>`);
-            const list = card.querySelector("#link-list");
-            function linkRow(l) {
-                const r = el(`<div class="field link-row">
-                    <input type="text" class="link-title" aria-label="Title" placeholder="Title" value="${esc(l.title || "")}">
-                    <input type="text" class="link-url" aria-label="Address" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="http://192.168.1.50/page" value="${esc(l.url || "")}">
-                    <input type="text" class="link-desc" aria-label="A line about it" placeholder="A line about it (optional)" value="${esc(l.desc || "")}">
-                    <input type="hidden" class="link-icon" value="${esc(l.icon || "")}">
-                    ${actsHtml("link")}
-                </div>`);
-                wireRow(r, "link", () => r.querySelector(".link-title").value.trim());
-                return r;
-            }
-            (cfg.customLinks || []).forEach(l => list.appendChild(linkRow(l)));
-            card.querySelector("#link-add").addEventListener("click", () => list.appendChild(linkRow({})));
-            return card;
-        }
-
-        function collectCustomLinks(root) {
-            const out = [];
-            root.querySelectorAll("#link-list .link-row").forEach(r => {
-                const title = r.querySelector(".link-title").value.trim();
-                const url   = r.querySelector(".link-url").value.trim();
-                if (!title || !url) return;
-                const item = { title, url };
-                const desc = r.querySelector(".link-desc").value.trim();
-                const icon = r.querySelector(".link-icon").value.trim();
-                if (desc) item.desc = desc;
-                if (icon) item.icon = icon;
-                out.push(item);
-            });
-            return out;
-        }
-
-        // ── cameras ──────────────────────────────────────────────────────
-        function renderCameras() {
-            const card = el(`<section class="card"><h2>Cameras</h2>
-                <p class="hint">The address is an IP address or plain hostname (no port). For the makes in the list the plugin knows where the video usually is, and shows that address in grey under the make: type another there only if your model differs. For a make that is not in the list choose <b>Other</b> and type the camera's own RTSP address, such as <code>rtsp://192.168.1.50:554/stream1</code>, which its manual or its maker's website gives. Leave the user name and password out of it: the shared camera login, or one of its own, is set under Plugins, Dashboards, Configure in Indigo and added for you.</p>
-                <p class="hint">Picture is the full one, or a smaller one that loads faster, which is the usual choice. Rooms are the rooms whose pages show this camera, with commas between them. On Home puts it among the cameras on Home. A change to a camera needs the Dashboards plugin restarted.</p>
-                <table class="cams"><thead><tr>
-                    <th>Name</th><th>Address</th><th>Make</th><th>Picture</th><th>Rooms</th><th>On Home</th><th class="row-del"></th>
-                </tr></thead><tbody id="cam-rows"></tbody></table>
-                <button type="button" class="d-btn" id="cam-add">Add a camera</button>
-                <p class="hint" id="cam-login-note" hidden></p>
-                <div class="field half"><label for="home-picture">Picture at the top of Home</label>
-                    <select id="home-picture"></select></div>
-                <details><summary>Live video and still pictures${I("back")}</summary><div class="body">
-                    <p class="hint">The Cameras page times the connection and shows as many cameras as live video as it can carry, at home or away, up to <code>livePoolSize</code> in the raw JSON (0 to 12, 6 if it is not there). The rest are pictures that refresh every second or two. Each live one costs about 1.4 Mbit/s on the network and some work for the device showing it, so an older tablet may be happier with fewer. Through the Indigo reflector none are live.</p>
-                    <p class="hint">A camera gets a new picture every two seconds only while a page is showing it. The rest get one every few minutes, so that Home can still say when a camera goes offline: <code>stillsIdleMinutes</code> in the raw JSON (0 to 60, 5 if it is not there), where 0 takes none while nobody is watching.</p>
-                    <p class="hint">Only Dahua and Hikvision have been tried on real cameras. The guide's Cameras page lists what catches people out with the others.</p>
-                    <div class="field half"><label for="swap-out">Camera that gave up its live picture for another</label>
-                        <select id="swap-out"></select>
-                        <p class="names">Kept from an earlier version. No page uses it now.</p></div>
-                </div></details></section>`);
-            const tbody = card.querySelector("#cam-rows");
-            // 3.46.0: the shared camera login is only sent to addresses approved
-            // in Configure on the Indigo Mac, because a camera address can be
-            // changed from here by anyone holding the API key.
-            const withheld = cameraLoginWithheld(cfg.cameras);
-            if (withheld.length) {
-                const note = card.querySelector("#cam-login-note");
-                note.hidden = false;
-                const one = withheld.length === 1;
-                note.innerHTML = `<b>Not yet approved for the camera login: ${withheld.map(esc).join(", ")}.</b>
-                    The shared camera login is only sent to addresses approved on the Indigo Mac, so
-                    ${one ? "this camera is" : "these cameras are"} asked for pictures without it
-                    and will show only if ${one ? "it needs" : "they need"} no login. If you added or changed ${one ? "it" : "them"}
-                    yourself, open Plugins, Dashboards, Configure on the Mac, press Save, then restart the plugin.`;
-            }
-
-            function roomsToStr(r) { return Array.isArray(r) ? r.join(", ") : (r || ""); }
-            function camRow(c) {
-                const tr = el(`<tr>
-                    <td data-t="Name"><input type="text" class="c-name" value="${esc(c.name || "")}"></td>
-                    <td data-t="Address"><input type="text" class="c-host" autocapitalize="off" spellcheck="false" value="${esc(c.host || "")}"></td>
-                    <td data-t="Make"><select class="c-vendor">${makeOptionsHtml(c.vendor)}</select>
-                    <input type="text" class="c-rtsp" autocapitalize="off" spellcheck="false"
-                        value="${esc(c.rtsp || "")}"></td>
-                    <td data-t="Picture"><select class="c-stream">
-                        <option value=""${!c.stream || c.stream === "sub2" ? " selected" : ""}>Smaller</option>
-                        <option value="main"${c.stream === "main" ? " selected" : ""}>Full</option>
-                    </select></td>
-                    <td data-t="Rooms"><input type="text" class="c-rooms" value="${esc(roomsToStr(c.room))}"></td>
-                    <td><label class="tick"><input type="checkbox" class="c-main"
-                        ${(cfg.mainCameras || []).includes(c.host) ? "checked" : ""}><span>On Home</span></label></td>
-                    <td class="row-del"><button type="button" class="d-btn x c-del">${I("cross")}</button></td>
-                </tr>`);
-                tr.querySelector(".c-del").addEventListener("click", () => { tr.remove(); rebuildSwap(); });
-                // The address box shows the make's standard address in grey
-                // (3.53.0). A typed address, which "other" needs, names its own
-                // stream, so the Stream choice does not apply to it.
-                function showMake() {
-                    const vendor = tr.querySelector(".c-vendor").value;
-                    const host   = tr.querySelector(".c-host").value.trim();
-                    const stream = tr.querySelector(".c-stream").value;
-                    const box    = tr.querySelector(".c-rtsp");
-                    box.placeholder = makeAddress(vendor, host, stream) || "rtsp://address:554/path";
-                    tr.querySelector(".c-stream").disabled = vendor === "other" || !!box.value.trim();
-                    // Each box and the cross say which camera they belong to.
-                    const cam = (tr.querySelector(".c-name").value.trim() || host || "new") + " camera";
-                    Object.entries({ name: "Name of ", host: "Address of ", vendor: "Make of ", rtsp: "Video address of ",
-                                     stream: "Picture from ", rooms: "Rooms that show ", main: "On Home: ", del: "Remove " })
-                        .forEach(([k, words]) => tr.querySelector(".c-" + k).setAttribute("aria-label", words + cam));
-                }
-                tr.addEventListener("input", showMake);
-                tr.addEventListener("change", showMake);
-                showMake();
-                return tr;
-            }
-            (cfg.cameras || []).forEach(c => tbody.appendChild(camRow(c)));
-            card.querySelector("#cam-add").addEventListener("click", () => {
-                tbody.appendChild(camRow({ vendor: "dahua" }));
-                rebuildSwap();
-            });
-
-            // The swap-out list follows the rows as they are edited, added and
-            // deleted. Built once, it kept the hosts the page loaded with, so
-            // re-addressing the swap-out camera left it pointing at nothing.
-            const swap = card.querySelector("#swap-out");
-            function rebuildSwap() {
-                const want = swap.options.length ? swap.value : (cfg.swapOutHost || "");
-                swap.innerHTML = swapOptionsHtml(cameraRowsOf(card), want);
-                const pic = card.querySelector("#home-picture");
-                if (!pic) return;
-                if (!pic.options.length) picRow = rowOf(cfg.homePicture);
-                pic.innerHTML = homePictureOptionsHtml(cameraRowsOf(card),
-                    picRow ? (picRow.isConnected || !tbody.isConnected ? hostOf(picRow) : "") : pic.options.length ? pic.value : (cfg.homePicture || ""));
-            }
-            // The camera chosen is the row, not its address: a corrected address keeps it.
-            let picRow = null;
-            const hostOf = tr => tr.querySelector(".c-host").value.trim();
-            const rowOf = v => (v && [...tbody.rows].find(tr => hostOf(tr) === v)) || null;
-            card.querySelector("#home-picture").addEventListener("change", ev => { picRow = rowOf(ev.target.value); });
-            tbody.addEventListener("input", ev => {
-                if (ev.target && ev.target.matches && ev.target.matches(".c-host, .c-name")) rebuildSwap();
-            });
-            rebuildSwap();
-            return card;
-        }
-
-        // The cameras as the rows stand now: [{host, name}], blank hosts left out.
-        function cameraRowsOf(root) {
-            const out = [];
-            root.querySelectorAll("#cam-rows tr").forEach(tr => {
-                const host = tr.querySelector(".c-host").value.trim();
-                if (host) out.push({ host, name: tr.querySelector(".c-name").value.trim() });
-            });
-            return out;
-        }
-        // The swap-out <option>s for those cameras, keeping `want` selected
-        // while its host is still one of them, else "(last in list)".
-        function swapOptionsHtml(cams, want) {
-            const keep = cams.some(c => c.host === want) ? want : "";
-            return ['<option value="">(last in list)</option>']
-                .concat(cams.map(c =>
-                    `<option value="${esc(c.host)}"${keep === c.host ? " selected" : ""}>${esc(c.name || c.host)} (${esc(c.host)})</option>`))
-                .join("");
-        }
-
-        // Home's picture: the first main camera (the saved value ""), one
-        // camera by name, or none. A camera no longer in the list falls back
-        // to the first main one.
-        function homePictureOptionsHtml(cams, want) {
-            const keep = want === "none" || cams.some(c => c.host === want) ? want : "";
-            const opt = (v, label) => `<option value="${esc(v)}"${keep === v ? " selected" : ""}>${esc(label)}</option>`;
-            return opt("", "The first one on Home") + cams.map(c => opt(c.host, c.name || c.host)).join("")
-                + opt("none", "No picture");
-        }
-
-        function collectCameras(root) {
-            const cams = [];
-            root.querySelectorAll("#cam-rows tr").forEach(tr => {
-                const host = tr.querySelector(".c-host").value.trim();
-                const name = tr.querySelector(".c-name").value.trim();
-                if (!host && !name) return;            // blank row — skip
-                const cam = {
-                    host, name,
-                    vendor: tr.querySelector(".c-vendor").value
-                };
-                const typed = tr.querySelector(".c-rtsp").value.trim();
-                if (typed || cam.vendor === "other") {
-                    cam.rtsp = typed;
-                } else {
-                    const stream = tr.querySelector(".c-stream").value;
-                    if (stream) cam.stream = stream;
-                }
-                const rooms = tr.querySelector(".c-rooms").value
-                    .split(",").map(s => s.trim()).filter(Boolean);
-                if (rooms.length === 1) cam.room = rooms[0];
-                else if (rooms.length > 1) cam.room = rooms;
-                cams.push(cam);
-            });
-            const main = [];
-            root.querySelectorAll("#cam-rows tr").forEach(tr => {
-                if (tr.querySelector(".c-main").checked) {
-                    const h = tr.querySelector(".c-host").value.trim();
-                    if (h) main.push(h);
-                }
-            });
-            const swapSel = root.querySelector("#swap-out");
-            // A swap host that is no longer one of the cameras means nothing.
-            const swapVal = swapSel ? swapSel.value : "";
-            const picSel = root.querySelector("#home-picture");
-            return {
-                ...(picSel ? { home: picSel.value } : {}), cams, main, swap: cams.some(c => c.host === swapVal) ? swapVal : "" };
-        }
-
-        // ── rooms ────────────────────────────────────────────────────────
-        let idBoxes = 0;                 // each box of device numbers has a label of its own
-        function idField(label, value, cls, hint) {
-            const id = "ids-" + (++idBoxes);
-            const f = el(`<div class="field">
-                <label for="${id}">${esc(label)}</label>
-                <input type="text" id="${id}" class="${cls}" list="devlist"
-                       placeholder="Numbers, with commas" value="${esc(idsToStr(value))}">
-                <p class="names"></p>
-                ${hint ? `<p class="names">${esc(hint)}</p>` : ""}
-            </div>`);
-            bindNames(f.querySelector("input"), f.querySelector(".names"));
-            return f;
-        }
-
-        function renderRooms() {
-            // Room folders (v2.96.0). Rooms are Indigo device folders, and the
-            // plugin's built-in list is one house's folder names — on any
-            // other install that meant an empty rooms.json and a hub with no
-            // rooms, with the override reachable only through the raw-JSON
-            // box. Tick the folders that are rooms; nothing ticked keeps the
-            // effective list the server reports.
-            const folders = (window._cfgFolders || []);
-            const eff = new Set(Array.isArray(cfg.roomFolders) && cfg.roomFolders.length ? cfg.roomFolders : (window._cfgRoomFoldersEffective || []));
-            const boxes = folders.map(f => `<label><input type="checkbox" class="rf" value="${esc(f)}"${eff.has(f) ? " checked" : ""}> ${esc(f)}</label>`).join("");
-            const card = el(`<section class="card"><h2>Rooms</h2>
-                <div class="field"><label for="site-name-in">Name of the house</label>
-                    <input type="text" id="site-name-in" maxlength="40" value="${esc(cfg.siteName || "")}" placeholder="Dashboards">
-                    <p class="names">Shown above the list of sections, in the browser's tab and under the icon on a home screen.</p></div>
-                <h3 class="subhead">Folders that are rooms</h3>
-                <p class="hint">Each of Indigo's device folders ticked here has a room page. Its devices are sorted into lights, motion, windows and radiators by their kind and their name.</p>
-                <div id="room-folders" class="ticks">${boxes || '<p class="hint">There are no device folders in Indigo.</p>'}</div>
-                <h3 class="subhead">A room's own settings</h3>
-                <p class="hint">For a room whose devices need sorting by hand. The boxes take the numbers of devices: start typing a name to search the list, and the line under the box says which devices the numbers stand for.</p>
-                <div id="room-list"></div>
-                <button type="button" class="d-btn" id="room-add">Add a room's settings</button>
-            </section>`);
-            const list = card.querySelector("#room-list");
-            const roomNames = Object.keys(cfg.roomExtras || {}).sort();
-            roomNames.forEach(name => list.appendChild(roomPanel(name, cfg.roomExtras[name] || {})));
-            card.querySelector("#room-add").addEventListener("click", () => {
-                const name = prompt("Which room? Type its name exactly as its page has it, such as Living Room.");
-                if (!name) return;
-                // One panel a room (3.73.4): a second, blank panel for a room
-                // that already had one won at Save and wiped that room's lists.
-                const want = name.trim();
-                const have = findRoomPanel(list, want);
-                if (have) {
-                    have.open = true;
-                    if (have.scrollIntoView) have.scrollIntoView({ block: "center" });
-                    msg(`${have.dataset.room} already has settings of its own. They are open now.`, true);
-                    return;
-                }
-                const made = list.appendChild(roomPanel(want, {}));
-                if (made) made.open = true;
-            });
-            return card;
-        }
-
-        // The panel a room already has, whatever the case it was typed in.
-        function findRoomPanel(list, name) {
-            const want = String(name || "").trim().toLowerCase();
-            for (const d of list.querySelectorAll("details.room")) {
-                if (String(d.dataset.room || "").trim().toLowerCase() === want) return d;
-            }
-            return null;
-        }
-
-        // "2 doors, 1 appliance", or "Nothing set": what a shut panel holds.
-        function roomHolds(ex) {
-            const n = (list, one) => (list || []).length ? list.length + " " + one + (list.length === 1 ? "" : "s") : "";
-            const inc = ex.include || {}, sort = ex.sortOrder || {};
-            const lists = [ex.tv, ex.plugs, ex.switches, ex.hideDeviceIds, inc.lights, inc.windows, inc.sensors, sort.lights, sort.windows]
-                .filter(l => (l || []).length);
-            return [n(ex.doors, "door"), n(ex.appliances, "appliance"), n(lists, "device list")].filter(Boolean).join(", ") || "Nothing set";
-        }
-        function roomPanel(name, ex) {
-            const d = el(`<details class="room" data-room="${esc(name)}">
-                <summary><span>${esc(name)}</span><span class="meta hint">${roomHolds(ex)}</span>${I("back")}</summary>
-                <div class="body"></div>
-            </details>`);
-            const body = d.querySelector(".body");
-
-            // Doors
-            body.appendChild(el(`<h3 class="subhead">Doors</h3>`));
-            const doorsWrap = el(`<div class="doors"></div>`);
-            function doorRow(door) {
-                // A door that reads a door device (deviceId, open and close
-                // actions) has no relay or contact to edit here. The row
-                // carries it whole and offers only its label (3.73.3): the
-                // pulse form used to rebuild it from its own fields on every
-                // Save, which dropped the device and left the room tile
-                // reading "Not set up".
-                if (door && door.deviceId) {
-                    const scene = id => { const g = GROUPS.find(x => x.id === Number(id)); return g ? g.name : id ? "scene " + id : "nothing"; };
-                    const s = el(`<div class="field set">
-                        <label class="field">Label <input type="text" class="d-label" value="${esc(door.label || "")}"></label>
-                        <p class="names">Follows ${esc(DEVNAMES[door.deviceId] || "device " + door.deviceId)}. Opens with ${esc(scene(door.openAction))} and closes with ${esc(scene(door.closeAction))}.</p>
-                        <button type="button" class="d-btn d-del">Remove this door</button>
-                    </div>`);
-                    s.dataset.raw = JSON.stringify(door);
-                    s.querySelector(".d-del").addEventListener("click", () => s.remove());
-                    return s;
-                }
-                const r = el(`<div class="field set">
-                    <div class="two">
-                        <label class="field">Label <input type="text" class="d-label" value="${esc(door.label || "")}"></label>
-                        <label class="field">Sensor that says it is open or shut <input type="text" class="d-contact" list="devlist" value="${esc(String(door.statusContactId || ""))}"></label>
-                    </div>
-                    <div class="field"><label>Relays that work it <input type="text" class="d-relays" list="devlist" value="${esc(idsToStr(door.relayIds))}"></label>
-                        <p class="names"></p></div>
-                    <label class="field">How long a relay stays on, in thousandths of a second <input type="number" class="d-pulse short" value="${esc(String(door.pulseMs || 1500))}"></label>
-                    <label class="tick"><input type="checkbox" class="d-openon" ${door.openWhenContactOnState === true ? "checked" : ""}>
-                        The door is open when its sensor is on</label>
-                    <button type="button" class="d-btn d-del">Remove this door</button>
-                </div>`);
-                // The stored door rides on the row (3.73.4), so doorFromRow can
-                // tell a key that was stored from one the form only assumed.
-                r.dataset.orig = JSON.stringify(door || {});
-                bindNames(r.querySelector(".d-relays"), r.querySelector(".names"));
-                r.querySelector(".d-del").addEventListener("click", () => r.remove());
-                return r;
-            }
-            (ex.doors || []).forEach(door => doorsWrap.appendChild(doorRow(door)));
-            body.appendChild(doorsWrap);
-            const addDoor = el(`<button type="button" class="d-btn">Add a door</button>`);
-            addDoor.addEventListener("click", () => doorsWrap.appendChild(doorRow({})));
-            body.appendChild(addDoor);
-
-            // Appliances
-            body.appendChild(el(`<h3 class="subhead">Appliances</h3>`));
-            const appWrap = el(`<div class="apps"></div>`);
-            function appRow(a) {
-                const r = el(`<div class="field set">
-                    <div class="two">
-                        <label class="field">Label <input type="text" class="a-label" value="${esc(a.label || "")}"></label>
-                        <label class="field">Device that measures its power <input type="text" class="a-monitor" list="devlist" value="${esc(String(a.monitorId || ""))}"></label>
-                        <label class="field">Device that follows its cycle (optional) <input type="text" class="a-cycle" list="devlist" value="${esc(String(a.cycleId || ""))}"></label>
-                    </div>
-                    <button type="button" class="d-btn a-del">Remove this appliance</button>
-                </div>`);
-                r.querySelector(".a-del").addEventListener("click", () => r.remove());
-                return r;
-            }
-            (ex.appliances || []).forEach(a => appWrap.appendChild(appRow(a)));
-            body.appendChild(appWrap);
-            const addApp = el(`<button type="button" class="d-btn">Add an appliance</button>`);
-            addApp.addEventListener("click", () => appWrap.appendChild(appRow({})));
-            body.appendChild(addApp);
-
-            // Simple id-list fields
-            body.appendChild(el(`<h3 class="subhead">Device lists</h3>`));
-            const inc = ex.include || {}, sort = ex.sortOrder || {};
-            const ids = el(`<div class="field"></div>`);
-            [["TV and what goes with it", ex.tv, "f-tv", "Switches that have a TV section of their own on the room's page."],
-             ["Plugs and sockets", ex.plugs, "f-plugs", "They have a section of their own on the room's page, and count as sockets, not lights."],
-             ["Other switches", ex.switches, "f-switches", "Things that go on and off but are not lights, such as underfloor heating or a fan. They have a section of their own and never count as lights."],
-             ["Leave off the room's page", ex.hideDeviceIds, "f-hide"],
-             ["Always under Lights", inc.lights, "f-inc-lights"],
-             ["Always under Windows and doors", inc.windows, "f-inc-windows"],
-             ["Always under Sensors", inc.sensors, "f-inc-sensors", "For a device with a reading to show, such as a battery's voltage."],
-             ["First in Lights", sort.lights, "f-sort-lights", "These come first, in this order, and the rest follow by the alphabet. A device named here stays under Lights even if its name stops saying it is one."],
-             ["First in Windows and doors", sort.windows, "f-sort-windows"]].forEach(f => ids.appendChild(idField(...f)));
-            body.appendChild(ids);
-
-            const delBtn = el(`<button type="button" class="d-btn">Remove this room's settings</button>`);
-            delBtn.addEventListener("click", () => {
-                if (confirm(`Remove all the settings for ${name}? The room keeps its page, sorted by its devices' kinds and names.`)) d.remove();
-            });
-            body.appendChild(delBtn);
-            return d;
-        }
-
-        // One door row back into its stored form, or null for an empty row.
-        // A row that carries a whole door (dataset.raw: a door that follows a
-        // door device) is returned as it was stored, with only its label
-        // taken from the form. A form must carry what it cannot draw.
-        function doorFromRow(r) {
-            const label = r.querySelector(".d-label").value.trim();
-            if (r.dataset && r.dataset.raw) {
-                let kept = null;
-                try { kept = JSON.parse(r.dataset.raw); } catch (_) { kept = null; }
-                if (kept && typeof kept === "object" && !Array.isArray(kept)) {
-                    if (label) kept.label = label;
-                    return kept;
-                }
-            }
-            const relayBox = r.querySelector(".d-relays");
-            const relays = relayBox ? strToIds(relayBox.value) : [];
-            if (!label && !relays.length) return null;
-            // A pulse door starts from what was stored (3.73.4). pulseMs and
-            // openWhenContactOnState are optional, and the room page reads a
-            // missing one as 1500 ms and "off means open". This form used to
-            // write its own defaults for both (2000 ms, "on means open"), so
-            // any Save turned such a door's Open and Closed round. They are
-            // written now only when stored already or changed here, and a key
-            // this page does not draw stays as it was.
-            let base = {};
-            if (r.dataset && r.dataset.orig) {
-                try { base = JSON.parse(r.dataset.orig) || {}; } catch (_) { base = {}; }
-                if (typeof base !== "object" || Array.isArray(base)) base = {};
-            }
-            const door = Object.assign({}, base, { label, relayIds: relays });
-            const pulseBox = r.querySelector(".d-pulse");
-            const pulse = (pulseBox && parseInt(pulseBox.value, 10)) || 1500;
-            if ("pulseMs" in base || pulse !== 1500) door.pulseMs = pulse;
-            const contactBox = r.querySelector(".d-contact");
-            const contact = contactBox ? parseInt(contactBox.value, 10) : NaN;
-            if (!isNaN(contact)) door.statusContactId = contact; else delete door.statusContactId;
-            const openBox = r.querySelector(".d-openon");
-            const openOn = !!(openBox && openBox.checked);
-            if ("openWhenContactOnState" in base || openOn) door.openWhenContactOnState = openOn;
-            return door;
-        }
-
-        function collectRooms(root) {
-            // ROUND-TRIP SAFETY (v2.32.0): start each room from its ORIGINAL
-            // stored config and only overwrite the fields this form edits.
-            // The old rebuild-from-form-only approach silently DROPPED any key
-            // the form didn't know about on every save — that's how the
-            // Garage's hand-set include.sensors (Qashqai battery, v2.16.1)
-            // was lost. Unknown keys now survive untouched.
-            const extras = {};
-            root.querySelectorAll("details.room").forEach(d => {
-                const name = d.dataset.room;
-                const orig = (cfg.roomExtras || {})[name] || {};
-                const ex = JSON.parse(JSON.stringify(orig));
-                const setOrDelete = (obj, key, val, keep) => {
-                    if (keep) obj[key] = val; else delete obj[key];
-                };
-                const doors = [];
-                d.querySelectorAll(".doors > .field").forEach(r => {
-                    const door = doorFromRow(r);
-                    if (door) doors.push(door);
-                });
-                setOrDelete(ex, "doors", doors, doors.length);
-                const apps = [];
-                d.querySelectorAll(".apps > .field").forEach(r => {
-                    const label = r.querySelector(".a-label").value.trim();
-                    const mon   = parseInt(r.querySelector(".a-monitor").value, 10);
-                    if (!label && isNaN(mon)) return;
-                    const a = { label };
-                    if (!isNaN(mon)) a.monitorId = mon;
-                    const cyc = parseInt(r.querySelector(".a-cycle").value, 10);
-                    if (!isNaN(cyc)) a.cycleId = cyc;
-                    apps.push(a);
-                });
-                setOrDelete(ex, "appliances", apps, apps.length);
-                const tv = strToIds(d.querySelector(".f-tv").value);
-                setOrDelete(ex, "tv", tv, tv.length);
-                const plugs = strToIds(d.querySelector(".f-plugs").value);
-                setOrDelete(ex, "plugs", plugs, plugs.length);
-                const switches = strToIds(d.querySelector(".f-switches").value);
-                setOrDelete(ex, "switches", switches, switches.length);
-                const hide = strToIds(d.querySelector(".f-hide").value);
-                setOrDelete(ex, "hideDeviceIds", hide, hide.length);
-                const inc = Object.assign({}, ex.include || {});
-                const incL = strToIds(d.querySelector(".f-inc-lights").value);
-                const incW = strToIds(d.querySelector(".f-inc-windows").value);
-                const incS = strToIds(d.querySelector(".f-inc-sensors").value);
-                setOrDelete(inc, "lights", incL, incL.length);
-                setOrDelete(inc, "windows", incW, incW.length);
-                setOrDelete(inc, "sensors", incS, incS.length);
-                setOrDelete(ex, "include", inc, Object.keys(inc).length);
-                const sort = Object.assign({}, ex.sortOrder || {});
-                const sortL = strToIds(d.querySelector(".f-sort-lights").value);
-                const sortW = strToIds(d.querySelector(".f-sort-windows").value);
-                setOrDelete(sort, "lights", sortL, sortL.length);
-                setOrDelete(sort, "windows", sortW, sortW.length);
-                setOrDelete(ex, "sortOrder", sort, Object.keys(sort).length);
-                if (Object.keys(ex).length) extras[name] = ex;
-            });
-            return extras;
-        }
-
-        // ── scenes hide-list ─────────────────────────────────────────────
-        function renderScenes() {
-            const hidden = new Set((cfg.hiddenScenes || []).map(String));
-            const card = el(`<section class="card"><h2>Scenes</h2>
-                <p class="hint">Tick what you want to leave off the Scenes page. A tick beside a folder leaves off the whole folder.</p>
-                <div id="scene-list"></div></section>`);
-            const list = card.querySelector("#scene-list");
-            const byFolder = {};
-            GROUPS.forEach(g => (byFolder[g.folder] = byFolder[g.folder] || []).push(g));
-            Object.keys(byFolder).sort((a, b) => a.localeCompare(b)).forEach(folder => {
-                const fEl = el(`<div class="field">
-                    <label class="tick"><input type="checkbox" class="s-folder" data-folder="${esc(folder)}"
-                        ${hidden.has("folder:" + folder) ? "checked" : ""}> <span><b>${esc(folder)}</b> <span class="hint">the whole folder</span></span></label>
-                    <div class="ticks"></div></div>`);
-                const items = fEl.querySelector(".ticks");
-                byFolder[folder].forEach(g => {
-                    items.appendChild(el(`<label><input type="checkbox" class="s-item"
-                        data-id="${g.id}" data-name="${esc(g.name)}"
-                        ${hidden.has(g.name) || hidden.has(String(g.id)) ? "checked" : ""}> ${esc(g.name)}</label>`));
-                });
-                list.appendChild(fEl);
-            });
-            return card;
-        }
-
-        function collectScenes(root) {
-            const out = [];
-            root.querySelectorAll(".s-folder:checked").forEach(cb =>
-                out.push("folder:" + cb.dataset.folder));
-            root.querySelectorAll(".s-item:checked").forEach(cb =>
-                out.push(String(cb.dataset.id)));
-            return out;
-        }
-
-        // ── heating and sensors (3.74.0) ─────────────────────────────────
-        // Two settings: which thermostats do not measure a room's air, and
-        // how long a window or door sensor may go unheard before its last
-        // state stops counting.
-        function renderHeatingSensors() {
-            const not = new Set((cfg.notRoomTemp || []).map(Number));
-            const cs = (cfg.contactSilent && typeof cfg.contactSilent === "object") ? cfg.contactSilent : {};
-            const hours = (cs.hours === undefined || cs.hours === null) ? "" : String(cs.hours);
-            const card = el(`<section class="card"><h2>Heating and sensors</h2>
-                <p class="hint">Tick any thermostat that does not measure a room's air, such as an underfloor probe.
-                    It keeps its card on the Heating page, and is left out of the house's average, coldest and warmest.</p>
-                <div class="ticks" id="notroom-list"></div>
-                <div class="field"><label for="silent-hours">A window or door sensor not heard from for this many hours is shown as "not heard from" (0 switches the check off; blank is 25)</label>
-                    <input type="number" class="short" id="silent-hours" min="0" max="720" step="1" inputmode="numeric" value="${esc(hours)}">
-                </div>
-                <p class="hint">Only sensors that say when they were last heard are checked (Zigbee2MQTT's do). A sensor that
-                    checks in more often can have a shorter limit of its own, under <code>contactSilent.byDevice</code> in the raw JSON.</p>
-            </section>`);
-            const list = card.querySelector("#notroom-list");
-            const rows = (window._thermostats || []).slice();
-            // A ticked id that is no longer a thermostat is still drawn, so a
-            // save cannot drop it without the reader seeing it go.
-            not.forEach(id => { if (!rows.some(t => Number(t.id) === id)) rows.push({ id, name: (DEVNAMES[id] || "Device " + id) + " (not a thermostat now)" }); });
-            if (!rows.length) list.appendChild(el(`<p class="hint">There are no thermostats in Indigo.</p>`));
-            rows.forEach(t => list.appendChild(el(`<label><input type="checkbox" class="nr-item"
-                data-id="${Number(t.id)}" ${not.has(Number(t.id)) ? "checked" : ""}> ${esc(t.name)}</label>`)));
-            return card;
-        }
-        // null when the card is not on the page (so the stored values ride
-        // through untouched), else the two keys as the form has them.
-        function collectHeatingSensors(root) {
-            const input = root.querySelector("#silent-hours");
-            if (!input) return null;
-            const ids = Array.from(root.querySelectorAll(".nr-item:checked")).map(cb => Number(cb.dataset.id)).filter(n => !isNaN(n));
-            const kept = (cfg.contactSilent && typeof cfg.contactSilent === "object") ? cfg.contactSilent : {};
-            const silent = Object.assign({}, kept);
-            const raw = input.value.trim();
-            if (raw === "") delete silent.hours; else silent.hours = Number(raw);
-            return { notRoomTemp: ids, contactSilent: silent };
-        }
-
-        // ── meters fed by other meters ──────────────────────────────────
-        // A plug fed through another is measured by both. Stored as
-        // {"<fed id>": feeder id}, so each total counts the energy once.
-        function fedByOptions(chosen) {
-            const list = (window._meterDevices || []).map(m => ({ id: Number(m.id), name: m.name }));
-            const n = Number(chosen);
-            // A stored id that is no longer listed is still offered, so a save
-            // cannot drop it without the reader seeing it go.
-            if (chosen && !list.some(m => m.id === n)) list.push({ id: n, name: (DEVNAMES[n] || ("Device " + n)) + " (not a meter now)" });
-            return `<option value="">Choose&#8230;</option>` + list.map(m =>
-                `<option value="${m.id}"${m.id === n ? " selected" : ""}>${esc(m.name)}</option>`).join("");
-        }
-        function fedByName(id) {
-            const m = (window._meterDevices || []).find(x => Number(x.id) === Number(id));
-            return (m && m.name) || DEVNAMES[id] || "A meter that has gone";
-        }
-        function fedByRow(child, parent) {
-            const row = el(`<div class="fedby-row">
-                <select class="fedby-child" aria-label="This meter">${fedByOptions(child)}</select>
-                <span class="hint">is fed by</span>
-                <select class="fedby-parent" aria-label="The meter that feeds it">${fedByOptions(parent)}</select>
-                <button type="button" class="d-btn fedby-del">Remove</button></div>`);
-            row.querySelector(".fedby-del").addEventListener("click", () => row.remove());
-            return row;
-        }
-        function renderFedBy() {
-            const card = el(`<section class="card" id="fed-by"><h2>Meters fed by other meters</h2>
-                <p class="hint">A plug that gets its power through another plug is measured by both. Say which here,
-                    and the totals on the Plugs page count that electricity once. Each still shows its own figures.</p>
-                <div id="fedby-list"></div>
-                <button type="button" class="d-btn" id="fedby-add">Add a fed meter</button>
-            </section>`);
-            const list = card.querySelector("#fedby-list");
-            const kept = (cfg.meterFedBy && typeof cfg.meterFedBy === "object") ? cfg.meterFedBy : {};
-            Object.keys(kept).forEach(child => list.appendChild(fedByRow(child, kept[child])));
-            card.querySelector("#fedby-add").addEventListener("click", () => list.appendChild(fedByRow("", "")));
-            return card;
-        }
-        // null when the card is not on the page, else the pairs as the rows have them.
-        function collectFedBy(root) {
-            const list = root.querySelector("#fedby-list");
-            if (!list) return null;
-            const out = {};
-            const where = "under Meters fed by other meters, ";
-            list.querySelectorAll(".fedby-row").forEach(r => {
-                const child = r.querySelector(".fedby-child").value;
-                const parent = r.querySelector(".fedby-parent").value;
-                if (!child && !parent) return;
-                if (!child || !parent) throw new Error(where + "choose both meters in each row, or remove the row");
-                if (child === parent) throw new Error(where + fedByName(child) + " cannot be fed by itself");
-                if (child in out && out[child] !== Number(parent)) throw new Error(where + "one meter cannot be fed by two others");
-                out[child] = Number(parent);
-            });
-            Object.keys(out).forEach(start => {
-                const seen = new Set();
-                for (let at = start; at in out && !seen.has(at);) {
-                    seen.add(at);
-                    at = String(out[at]);
-                    if (at === start) throw new Error(where + fedByName(start) + " is fed round in a circle, back to itself. Change one of those rows");
-                }
-            });
-            return out;
-        }
-
-        // ── what must stay on (3.110.0) ──────────────────────────────────
-        // cfg.mustStayOn is what the user has said, { "<id>": true or false }.
-        // A device nobody has spoken for is ticked when it says so itself
-        // (the server's "itself"), and stays that way as devices come and go.
-        function stayOnSaid() {
-            const said = cfg.mustStayOn;
-            return (said && typeof said === "object" && !Array.isArray(said)) ? said : {};
-        }
-        function renderStayOn() {
-            const said = stayOnSaid();
-            const card = el(`<section class="card" id="stay-on"><h2>Must stay on</h2>
-                <p class="hint">Nothing ticked here has a switch in the lists on these pages, so a stray tap cannot turn it off.
-                    The plugin ticks what it can tell by itself: a fridge or freezer, the server, network storage and network
-                    gear by their names, and a meter that has no switch. Untick one to give it its switch back, and tick anything
-                    else that must not go off, such as medical equipment. A favourite made of one still switches it.</p>
-                <div class="ticks" id="stay-on-first"></div>
-                <details><summary>Every other plug and switch${I("back")}</summary><div class="ticks" id="stay-on-rest"></div></details>
-            </section>`);
-            const first = card.querySelector("#stay-on-first"), rest = card.querySelector("#stay-on-rest");
-            const rows = (window._stayOnDevices || []).slice();
-            // Ticked, and not one of the plugs and meters now: still drawn, so
-            // a save cannot drop it without the reader seeing it go.
-            Object.keys(said).forEach(id => {
-                if (said[id] === true && !rows.some(d => String(d.id) === id))
-                    rows.push({ id, name: DEVNAMES[id] || `Device ${id} (no longer in Indigo)`, itself: false });
-            });
-            rows.forEach(d => {
-                const itself = d.itself === true, on = typeof said[d.id] === "boolean" ? said[d.id] : itself;
-                (itself || on ? first : rest).appendChild(el(`<label><input type="checkbox" class="so-item"
-                    data-id="${esc(d.id)}" data-itself="${itself ? 1 : 0}" ${on ? "checked" : ""}> ${esc(d.name)}</label>`));
-            });
-            if (!first.children.length) first.appendChild(el(`<p class="hint">Nothing so far.</p>`));
-            if (!rest.children.length) card.querySelector("details").remove();
-            return card;
-        }
-        // null when nothing could be ticked, so what is stored rides through.
-        // Only what the user has said is sent: a box that agrees with the
-        // device is no choice, unless it was one before.
-        function collectStayOn(root) {
-            const boxes = root.querySelectorAll("#stay-on .so-item");
-            if (!boxes.length) return null;
-            const said = stayOnSaid(), out = { ...said };
-            boxes.forEach(b => {
-                const id = b.dataset.id;
-                if (b.checked === (b.dataset.itself === "1") && said[id] !== b.checked) delete out[id];
-                else out[id] = b.checked;
-            });
-            return out;
-        }
-
-        // ── what counts as running (3.113.0) ─────────────────────────────
-        // {"<id>": watts}, read by DashTile.runs: a boiler at rest draws a few
-        // watts and is no news, and a charger that sips is at work at five.
-        const RUNS_MAX = 3000;
-        function runsRow(id, watts) {
-            const row = el(`<div class="fedby-row runs-row">
-                <select class="runs-id" aria-label="This thing">${fedByOptions(id)}</select>
-                <span class="hint">counts as running above</span>
-                <span class="runs-w"><input type="number" class="runs-watts" min="1" max="${RUNS_MAX}" step="1" inputmode="numeric" aria-label="Watts" value="${esc(watts)}"> W</span>
-                <button type="button" class="d-btn fedby-del">Remove</button></div>`);
-            row.querySelector(".fedby-del").addEventListener("click", () => row.remove());
-            return row;
-        }
-        function renderRunsAbove() {
-            const card = el(`<section class="card" id="runs-above"><h2>What counts as running</h2>
-                <p class="hint">A plug counts as in use on Home from 10 watts, and on What's on from one. Where that is wrong for a thing,
-                    a boiler that draws six at rest or a charger that needs only five, say here how much it draws when it is
-                    running. Below that the pages say "On, not running". It changes words only: nothing is switched by it. What must stay on,
-                    and a fridge or a freezer, are not touched by it.</p>
-                <div id="runs-list"></div>
-                <button type="button" class="d-btn" id="runs-add">Add one</button>
-            </section>`);
-            const list = card.querySelector("#runs-list"), set = cfg.runsAbove;
-            const saved = (set && typeof set === "object" && !Array.isArray(set)) ? set : {};
-            Object.keys(saved).forEach(id => list.appendChild(runsRow(id, saved[id])));
-            card.querySelector("#runs-add").addEventListener("click", () => list.appendChild(runsRow("", "")));
-            return card;
-        }
-        // null when the card is not on the page, else the pairs as the rows have them.
-        function collectRunsAbove(root) {
-            const list = root.querySelector("#runs-list");
-            if (!list) return null;
-            const out = {}, where = "under What counts as running, ";
-            list.querySelectorAll(".runs-row").forEach(r => {
-                const id = r.querySelector(".runs-id").value, raw = r.querySelector(".runs-watts").value.trim(), w = Number(raw);
-                if (!id && !raw) return;
-                if (!id) throw new Error(where + "choose the thing in each row, or remove the row");
-                if (!raw || !Number.isInteger(w) || w < 1 || w > RUNS_MAX) throw new Error(where + "give " + fedByName(id) + " whole watts from 1 to " + RUNS_MAX);
-                if (id in out && out[id] !== w) throw new Error(where + fedByName(id) + " has two figures");
-                out[id] = w;
-            });
-            return out;
-        }
-
-        // ── whose device is this? (3.100.0) ──────────────────────────────
-        function renderDeviceNames() {
-            const names = Array.isArray(cfg.deviceNames) ? cfg.deviceNames : [];
-            return el(`<section class="card"><h2>Whose device is this?</h2>
-                <p class="hint">List the phones, tablets and computers that use these pages, one to a line, such as
-                    "Sam's iPhone". Each browser then asks once which it is, and sends that name with every command, and with
-                    what it asks the plugin, for a server that keeps a record of who sent what. It is a label, not a login.
-                    Leave it blank and nothing is asked or sent.</p>
-                <div class="field"><label for="device-names">Names, one to a line (20 at most, 40 characters each)</label>
-                    <textarea id="device-names" rows="6" spellcheck="false">${esc(names.join("\n"))}</textarea></div>
-            </section>`);
-        }
-        function collectDeviceNames(root) {
-            const box = root.querySelector("#device-names");
-            return box ? box.value.split("\n").map(n => n.trim()).filter(Boolean) : null;
-        }
-
-        // ── security: guest access + control PIN ─────────────────────────
-        // What Money needs to know of the system (3.71.0). All optional: without a cost the
-        // page shows what was saved and leaves out how far it has paid back.
-        function renderSavings() {
-            const s = (cfg.savings && typeof cfg.savings === "object") ? cfg.savings : {};
-            const v = k => (s[k] === undefined || s[k] === null) ? "" : esc(String(s[k]));
-            const box = (id, label, key, more) => `<div class="field"><label for="${id}">${label}</label>
-                    <input id="${id}" value="${v(key)}" ${more}></div>`;
-            return el(`<section class="card"><h2>Money</h2>
-                <p class="hint">What the solar and battery cost, and what the installer's quote promised, so that the Money page can say how far they have paid for themselves and how they compare. Leave any of them blank to leave that part out.</p>
-                <div class="two">${box("sav-cost", "What it all cost, in pounds with any VAT", "systemCost", 'type="number" min="0" step="1" placeholder="Such as 12000"')}
-                ${box("sav-install", "The day it started working", "installDate", 'type="date"')}
-                ${box("sav-quote-gbp", "Saving a year the quote promised, in pounds", "quoteAnnualSaving", 'type="number" min="0" step="1"')}
-                ${box("sav-quote-kwh", "Solar a year the quote promised, in kWh", "quoteAnnualKwh", 'type="number" min="0" step="1"')}
-                ${box("sav-quote-years", "Years the quote promised it would take", "quotePaybackYears", 'type="number" min="0" step="0.5"')}
-                ${box("sav-export-kw", "Most you can send to the grid, in kW (blank if there is no limit)", "exportLimitKw", 'type="number" min="0" step="0.1"')}</div>
-            </section>`);
-        }
-
-        function collectSavings(main) {
-            const val = id => { const i = main.querySelector("#" + id); return i ? i.value.trim() : ""; };
-            if (!main.querySelector("#sav-cost")) return undefined;
-            return {
-                systemCost: val("sav-cost"),
-                installDate: val("sav-install"),
-                quoteAnnualSaving: val("sav-quote-gbp"),
-                quoteAnnualKwh: val("sav-quote-kwh"),
-                quotePaybackYears: val("sav-quote-years"),
-                exportLimitKw: val("sav-export-kw")
-            };
-        }
-
-        function renderSecurity() {
-            const card = el(`<section class="card"><h2>Security</h2>
-                <h3 class="subhead">Guests</h3>
-                <p class="hint">Open the guest address on the guest's own device: a tablet on the wall, or a visitor's phone on your Wi-Fi. It works on the home network and over Tailscale only.${/indigodomo\.net$/i.test(location.hostname)
-                    ? " <b>You are reading this over the reflector: open the guest address on the home network, not this one.</b>" : ""}
-                A guest's device holds no key, so it cannot switch anything, but it can read every device's name and state and watch the cameras live. Indigo's variables are hidden from it, except any named under <code>guestVariables</code> in the raw JSON.</p>
-                <p class="hint">To shut out every guest's device, choose Plugins, Dashboards, Rotate Guest Link and Camera-Stills Folder in Indigo.</p>
-                <div class="field"><label for="guest-url">Guest address</label>
-                    <input type="text" id="guest-url" readonly value="${esc(location.origin + "/public/dashboards/guest.html")}">
-                </div>
-                <div class="field"><label for="guest-token">Guest token, which the plugin makes and changes itself</label>
-                    <input type="text" id="guest-token" readonly value="${esc(window._guestToken || "")}">
-                </div>
-                <h3 class="subhead">Control PIN</h3>
-                <p class="hint">The devices listed here ask for this PIN once each time a browser is opened, before they do anything. It slows down a shared or family device; it is not a lock.</p>
-                <div class="field"><label for="sec-pin">${cfg.controlPinSet ? "A new PIN" : "PIN"}</label>
-                    <input type="password" id="sec-pin" inputmode="numeric" value=""
-                           autocomplete="new-password" autocapitalize="off" spellcheck="false"
-                           placeholder="${cfg.controlPinSet ? "One is set. Leave blank to keep it" : "None set"}">
-                    ${cfg.controlPinSet ? `<label class="pin-clear"><input type="checkbox" id="sec-pin-clear"> Remove the PIN</label>` : ""}
-                </div>
-                <div id="sec-pin-ids"></div>
-            </section>`);
-            card.querySelector("#sec-pin-ids").appendChild(
-                idField("Devices that ask for it", cfg.pinRequired, "f-pin-ids",
-                    "Such as a front door's lock or a garage door's relays."));
-            return card;
-        }
-
-        // ── raw JSON escape hatch ────────────────────────────────────────
-        function renderRawJson() {
-            const card = el(`<section class="card"><h2>Raw JSON</h2>
-                <p class="hint">All of the settings as the boxes above hold them, for anything they do not cover. They are kept in <code>dashboards_config.json</code>. From form fills this box again from the boxes above; Apply to form does the reverse. Save writes what the boxes above hold, so after a change here press Apply to form first: Save refuses while this box has changes that have not been applied.</p>
-                <textarea id="raw-json" rows="14" aria-label="Raw JSON" spellcheck="false" autocapitalize="off"></textarea>
-                <div class="acts"><button type="button" class="d-btn" id="raw-from">From form</button>
-                    <button type="button" class="d-btn" id="raw-apply">Apply to form</button></div></section>`);
-            const ta = card.querySelector("#raw-json");
-            ta.value = JSON.stringify(cfg, null, 2);
-            window._rawWritten = ta.value;
-            card.querySelector("#raw-from").addEventListener("click", () => {
-                ta.value = JSON.stringify(collectAll(), null, 2);
-                window._rawWritten = ta.value;
-            });
-            card.querySelector("#raw-apply").addEventListener("click", () => {
-                // Text that is not a set of settings changes nothing: it stays
-                // in the box to be put right, and so does the rest of the form.
-                let typed;
-                try { typed = JSON.parse(ta.value); }
-                catch (e) { msg(`Not applied: that is not finished JSON (${e.message}).`, false); return; }
-                if (!typed || typeof typed !== "object" || Array.isArray(typed)) {
-                    msg("Not applied: the settings start with { and end with }.", false);
-                    return;
-                }
-                // Parse and render into a candidate FIRST (v2.95.3). Assigning
-                // cfg before render() succeeded left a half-built form behind
-                // a parseable-but-wrong edit, and the next Save wrote that
-                // half-built form over every camera, favourite and room.
-                const previous = cfg;
-                try {
-                    cfg = applyDefaults(typed);
-                    render();
-                    msg("Applied to the form. Press Save to keep it.", true);
-                } catch (e) {
-                    cfg = previous;
-                    try { render(); } catch (_) { window._loadedOk = false; }
-                    msg(`Not applied: the form cannot show those settings (${e.message}).`, false);
-                }
-            });
-            return card;
-        }
-
-        // True when the Raw JSON box holds text the page did not put there:
-        // typed in and not applied. Save never read the box, so that text was
-        // thrown away and the page still said "Saved" (3.73.4).
-        function rawUnapplied(ta) {
-            return !!ta && typeof window._rawWritten === "string" && ta.value !== window._rawWritten;
-        }
-
-        // ── collect + save ───────────────────────────────────────────────
-        function collectAll() {
-            const main = document.getElementById("content");
-            const { cams, main: mainCams, swap, home: homePic } = collectCameras(main);
-            // Spread the loaded store first so any key the forms DON'T model —
-            // e.g. one added via the raw-JSON escape hatch above — survives the
-            // save instead of being silently dropped (v2.37.0 round-trip fix,
-            // same class as the v2.32.0 collectRooms fix). The modelled keys
-            // below then overwrite their own entries.
-            const rfBoxes = Array.from(main.querySelectorAll("#room-folders input.rf"));
-            const siteIn = main.querySelector("#site-name-in");
-            const savings = collectSavings(main);
-            const heatSens = collectHeatingSensors(main);
-            const deviceNames = collectDeviceNames(main);
-            const fedBy = collectFedBy(main);
-            const stayOn = collectStayOn(main);
-            const runsAbove = collectRunsAbove(main);
-            return {
-                // controlPinSet is derived on load, never a stored key
-                ...Object.fromEntries(Object.entries(cfg || {}).filter(([k]) => k !== "controlPinSet")),
-                ...(rfBoxes.length ? { roomFolders: rfBoxes.filter(b => b.checked).map(b => b.value) } : {}),
-                ...(siteIn ? { siteName: siteIn.value.trim() } : {}),
-                ...(savings ? { savings } : {}),
-                ...(heatSens || {}),
-                ...(deviceNames ? { deviceNames } : {}),
-                ...(fedBy ? { meterFedBy: fedBy } : {}),
-                ...(stayOn ? { mustStayOn: stayOn } : {}),
-                ...(runsAbove ? { runsAbove } : {}),
-                cameras:      cams,
-                mainCameras:  mainCams,
-                swapOutHost:  swap,
-                ...(homePic === undefined ? {} : { homePicture: homePic }),
-                favourites:   collectFavourites(main),
-                customLinks:  collectCustomLinks(main),
-                roomExtras:   collectRooms(main),
-                hiddenScenes: collectScenes(main),
-                controlPin:   pinToSave(main),
-                pinRequired:  strToIds((main.querySelector(".f-pin-ids") || { value: "" }).value)
-            };
-        }
-
-        // What the Control PIN field asks the server to do: "clear" removes the
-        // PIN (the store's own word for it), blank keeps it, anything else
-        // replaces it. The field is a password field now, so removal has its
-        // own box rather than typing a word into a hidden, numeric input.
-        function pinToSave(main) {
-            const clear = main.querySelector("#sec-pin-clear");
-            if (clear && clear.checked) return "clear";
-            return (main.querySelector("#sec-pin") || { value: "" }).value.trim();
-        }
-
-        // Saved camera hosts the shared login will not be sent to (3.46.0).
-        // Unknown (an older plugin that does not report the list) is none.
-        // The camera makes and their standard addresses, from the plugin
-        // (3.53.0). An older plugin sends none, so fall back to the two it knew.
-        function cameraMakes() {
-            const got = window._camMakes;
-            if (Array.isArray(got) && got.length) return got;
-            return [
-                { id: "dahua", label: "Dahua",
-                  main: "rtsp://{host}:554/cam/realmonitor?channel=1&subtype=0",
-                  sub:  "rtsp://{host}:554/cam/realmonitor?channel=1&subtype=2" },
-                { id: "hikvision", label: "Hikvision",
-                  main: "rtsp://{host}:554/Streaming/Channels/101",
-                  sub:  "rtsp://{host}:554/Streaming/Channels/102" },
-            ];
-        }
-        // The <option>s for the make list, with `want` selected. A saved make
-        // this page does not know is kept as an option of its own rather than
-        // silently becoming the first one on the next save.
-        function makeOptionsHtml(want) {
-            const makes = cameraMakes();
-            const opts = makes.map(m =>
-                `<option value="${esc(m.id)}"${m.id === want ? " selected" : ""}>${esc(m.label)}</option>`);
-            if (want && want !== "other" && !makes.some(m => m.id === want))
-                opts.push(`<option value="${esc(want)}" selected>${esc(want)}</option>`);
-            opts.push(`<option value="other"${want === "other" ? " selected" : ""}>Other (type the address)</option>`);
-            return opts.join("");
-        }
-        // A make's standard address for `host`, or "" for "other", an unknown
-        // make or no host yet.
-        function makeAddress(vendor, host, stream) {
-            const m = cameraMakes().find(x => x.id === vendor);
-            if (!m || !host) return "";
-            return (stream === "main" ? m.main : m.sub).split("{host}").join(host);
-        }
-
-        // A camera with a login of its own in Configure (3.52.0) is not one.
-        function cameraLoginWithheld(cams) {
-            const ok = window._camLoginHosts;
-            if (!Array.isArray(ok)) return [];
-            const own = Array.isArray(window._camOwnLoginHosts) ? window._camOwnLoginHosts : [];
-            return (cams || []).map(c => String((c && c.host) || "").trim())
-                .filter(h => h && !ok.includes(h) && !own.includes(h));
-        }
-
-        function msg(text, ok) {
-            const m = document.getElementById("save-msg");
-            m.textContent = text;
-            m.className = ok ? "ok" : "err";
-        }
-
-        const saveBtn = document.getElementById("save-btn"), reloadBtn = document.getElementById("reload-btn");
-        let saving = false;
-        saveBtn.addEventListener("click", async () => {
-            if (saving) return;
-            // Guard against wiping the store: if the initial load() never
-            // succeeded the form is empty (an error message replaced it), so
-            // collectAll() would harvest empty lists and Save would overwrite
-            // dashboards_config.json with nothing. Refuse until a good load.
-            if (!window._loadedOk) {
-                msg("Not saved: the settings have not been read. Press Reload first.", false);
+        // ── Save ─────────────────────────────────────────────────────────
+        async function save() {
+            if (busy || !loaded) return;
+            no = ""; notice = null;
+            let sent;
+            try {
+                if (F.textWaits()) throw Object.assign(new Error("The text under All the settings as text has changes that are not in the form. Press Put into the form, or Fill from the form to drop them."), { box: el("raw-json") });
+                sent = F.toSend();
+            } catch (e) {
+                no = "Not saved. " + e.message;
+                tellBar();
+                if (e.box) { wantBox = e.box; go(e.box.closest(".s-part").id); }
                 return;
             }
-            if (rawUnapplied(document.getElementById("raw-json"))) {
-                msg("Not saved: the Raw JSON box has changes that are not in the form. Press Apply to form first, or Reload to drop them.", false);
-                return;
-            }
-            // Red and saying so until the house has answered.
-            // Not switched off: that would take the keyboard from it.
-            saving = reloadBtn.disabled = true;
+            busy = true;
+            // Red and saying so until the house has answered. Not switched off: that would take the keyboard from it.
             saveBtn.classList.add("d-waiting");
             saveBtn.textContent = "Saving";
             saveBtn.setAttribute("aria-disabled", "true");
-            msg("", true);
+            parts.inert = true;              // what is typed now would be lost when the answer is drawn
+            tellBar();
+            let done = "", keep = SAID_MS;
             try {
-                cfg = collectAll();
-                const res = await api("saveDashboardsConfig", { config: cfg, rev: window._cfgRev });
-                window._cfgSource = "store";
-                // Re-read what the server KEPT (v2.95.3): it drops malformed
-                // favourites, rejects bad links and truncates labels, and the
-                // form used to keep showing the un-cleaned values as saved.
-                await load();
-                const closed = Array.isArray(res.cameraLoginWithheld) ? res.cameraLoginWithheld : [];
-                msg((res.refreshed === false
-                    ? "Saved, but the pages could not be updated (" + (res.refreshError || "no reason given") + "). Restart the Dashboards plugin."
-                    : res.cameraRestartNeeded
-                    ? "Saved. The change to the cameras needs the Dashboards plugin restarted."
-                    : "Saved. The pages use it now.")
-                    + (closed.length ? " " + closed.join(", ") + " will be asked for pictures without the camera login"
-                        + " until you press Save under Plugins, Dashboards, Configure on the Mac." : ""), true);
+                const res = await api("saveDashboardsConfig", { config: sent, rev });
+                const shut = Array.isArray(res.cameraLoginWithheld) ? res.cameraLoginWithheld : [], out = Array.isArray(res.dropped) ? res.dropped : [];
+                done = (res.refreshed === false ? "Saved, but the pages could not be updated (" + (res.refreshError || "no reason given") + "). Restart the Dashboards plugin."
+                    : res.cameraRestartNeeded ? "Saved. The change to the cameras needs the Dashboards plugin restarted." : "Saved. The pages use it now.")
+                    + (shut.length ? " " + shut.join(", ") + " will be asked for pictures without the camera login until you press Save under Plugins, Dashboards, Configure on the Mac, then restart the plugin." : "")
+                    + (out.length ? " Left out, as the pages could not use " + (out.length === 1 ? "it: " : "them: ") + out.join(", ") + "." : "");
             } catch (e) {
-                // A reply that was lost says nothing about the save itself. A
-                // second press is safe: the plugin refuses one it already has.
-                const w = why(e);
-                msg(w === NO_ANSWER ? "The house did not answer, so this may not be saved. Press Save again."
-                    : "Not saved: " + w + ".", false);
-            } finally {
-                saving = reloadBtn.disabled = false;
-                saveBtn.classList.remove("d-waiting");
-                saveBtn.textContent = "Save";
-                saveBtn.removeAttribute("aria-disabled");
+                if (e && e.status === 409 && !(e.body && !e.body.stale)) done = await elsewhere(sent);
+                else { const w = why(e); no = e.sent !== false && /^the (house did not answer|Dashboards plugin is restarting)$/.test(w) ? w.charAt(0).toUpperCase() + w.slice(1) + ", so this may not be saved. Press Save again." : "Not saved: " + w + "."; }
             }
+            if (done !== "Saved. The pages use it now.") keep = 0;               // there is something to do: it stays
+            // Read again what the plugin kept: it tidies what it is given.
+            if (done) { try { use(stale || await api("getDashboardsConfig", {})); } catch (e) { saidFor(done, 0); notRead(e); } }
+            busy = false;
+            saveBtn.classList.remove("d-waiting");
+            saveBtn.textContent = "Save";
+            saveBtn.removeAttribute("aria-disabled");
+            parts.inert = false;
+            if (done) saidFor(done, keep);
+            if (loaded) tell(); else tellBar();
+        }
+        /* The settings are not the ones this page was opened with. Were they changed by this page's own last Save, whose
+           answer was lost? Then it is saved. If not, nothing typed is thrown away. */
+        async function elsewhere(sent) {
+            let now;
+            try { now = await api("getDashboardsConfig", {}); }
+            catch (e) { no = "The settings were changed elsewhere since this page was opened, and the house did not say how. Yours are still here. Press Save again."; return ""; }
+            stale = now;
+            const same = F.same(sent, now.config || {});
+            if (same) return same === true ? "Saved. The pages use it now." : "The settings are in. This page cannot tell whether the PIN is: type it once more if you are not sure.";
+            no = "The settings were changed elsewhere since this page was opened. Yours are still here.";
+            stale.mine = sent;
+            return "";
+        }
+        saveBtn.addEventListener("click", save);
+        el("undo-btn").addEventListener("click", () => {
+            if (!confirm(`Undo what you changed in ${words(F.changed())}?`)) return;
+            no = "";
+            again(() => F.undo(parts));
+            tell();
         });
-        reloadBtn.addEventListener("click", load);
+        el("new-btn").addEventListener("click", () => {
+            if (!stale || !confirm("Take the settings as they are now, and lose what you changed here?")) return;
+            use(stale);
+            tell();
+        });
+        el("both-btn").addEventListener("click", () => {
+            if (!stale) return;
+            const mine = F.summaries(stale.mine), now = F.summaries(stale.config || {}), all = F.differing(stale.mine, stale.config || {});
+            try { F.fillText(); } catch (e) { /* the list below says enough */ }
+            go("experts");
+            const old = el("differ"), card = document.createElement("div");
+            if (old) old.remove();
+            card.id = "differ";
+            card.className = "d-card d-pad s-blocks";
+            card.innerHTML = `<p class="d-b">Where the two differ</p><ul class="s-plain">${all.map(k => `<li><a class="d-link" href="#${k}">${esc(nameOf(k))}</a>. Here: ${esc(mine[k])}. Saved elsewhere: ${esc(now[k])}.</li>`).join("") || "<li>Only in what the plugin keeps to itself.</li>"}</ul>
+                <p class="d-dim">The text below is yours. Copy what you want to keep, take the new ones, then make your change again.</p>`;
+            const part = F.el("experts");
+            part.insertBefore(card, part.children[2]);
+        });
 
         // ── leaving with changes that are not saved ──────────────────────
-        // A tap on another page used to take what had been typed with it,
-        // without a word. Asked once: a link asks here, since an iPhone's
-        // home-screen app never asks for itself, and the browser asks about
-        // everything else (its own back, close and reload).
-        let asRead = "";                 // the form as the house last gave it
+        // Asked once: a link asks here, since an iPhone's home-screen app never
+        // asks for itself, and the browser asks about everything else (its own
+        // back, close and reload). A way to another part of this page asks nothing,
+        // written short (#pin) or whole (settings.html#pin, as Find has it).
         let leaving = false;             // the answer was yes: not asked again
-        function formNow() {
-            try { return JSON.stringify(collectAll()); }
-            catch (e) { return "not finished: " + e.message; }      // half a row is a change too
-        }
-        function unsaved() {
-            return !!window._loadedOk && (rawUnapplied(document.getElementById("raw-json")) || formNow() !== asRead);
+        const unsaved = () => loaded && F.changed().length > 0;
+        function partOfThis(href) {
+            if (href[0] === "#") return true;
+            const whole = u => u.origin + u.pathname + u.search;
+            try { const to = new URL(href, location.href); return !!to.hash && whole(to) === whole(location); } catch (e) { return false; }
         }
         document.addEventListener("click", ev => {
             const a = !ev.defaultPrevented && ev.target.closest && ev.target.closest("a[href]");
             if (!a || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
-            if ((a.target && a.target !== "_self") || (a.getAttribute("href") || "")[0] === "#" || !unsaved()) return;
+            if ((a.target && a.target !== "_self") || partOfThis(a.getAttribute("href") || "") || !unsaved()) return;
             if (confirm("You have changes that are not saved. Leave this page and lose them?")) leaving = true;
             else ev.preventDefault();
         });
@@ -1647,51 +413,6 @@ const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
             ev.returnValue = "";
         });
         window.addEventListener("pageshow", () => { leaving = false; });
-
-        // ── load ─────────────────────────────────────────────────────────
-        // Every optional key the renderers dereference. Applied on load AND
-        // on the raw-JSON hatch — a hand-crafted config omitting one of these
-        // used to crash render() with a misleading "Invalid JSON" error.
-        function applyDefaults(c) {
-            c.cameras      = c.cameras || [];
-            c.mainCameras  = c.mainCameras || [];
-            c.roomExtras   = c.roomExtras || {};
-            c.hiddenScenes = c.hiddenScenes || [];
-            c.favourites   = c.favourites || [];
-            return c;
-        }
-
-        async function load() {
-            window._loadedOk = false;   // becomes true only on a clean load
-            try {
-                const res = await api("getDashboardsConfig", {});
-                cfg = applyDefaults(res.config || {});
-                DEVICES  = res.devices || [];
-                window._cfgFolders = res.folders || Array.from(new Set(DEVICES.map(d => d.folder).filter(Boolean))).sort();
-                window._cfgRoomFoldersEffective = res.roomFoldersEffective || [];
-                DEVNAMES = {};
-                DEVICES.forEach(d => { DEVNAMES[d.id] = d.name; });
-                GROUPS = res.actionGroups || [];
-                window._guestToken = res.guestToken || "";
-                // 3.74.0: the store's revision, sent back with a save so a tab
-                // opened before a newer save is refused instead of overwriting it.
-                window._cfgRev = (typeof res.rev === "string") ? res.rev : "";
-                window._thermostats = Array.isArray(res.thermostats) ? res.thermostats : [];
-                window._meterDevices = Array.isArray(res.meterDevices) ? res.meterDevices : [];
-                window._stayOnDevices = Array.isArray(res.stayOnDevices) ? res.stayOnDevices : [];
-                window._camLoginHosts = Array.isArray(res.cameraLoginHosts) ? res.cameraLoginHosts : null;
-                window._camOwnLoginHosts = Array.isArray(res.cameraOwnLoginHosts) ? res.cameraOwnLoginHosts : [];
-                window._camMakes = Array.isArray(res.cameraMakes) ? res.cameraMakes : null;
-                window._cfgSource = res.source;
-                render();
-                window._loadedOk = true;
-                asRead = formNow();
-                msg("", true);
-            } catch (e) {
-                document.getElementById("content").innerHTML =
-                    `<p class="card" role="alert">The settings could not be read: ${esc(why(e))}. Press Reload to ask again.</p>`;
-            }
-        }
         load();
     })();
     </script>

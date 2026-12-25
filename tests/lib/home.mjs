@@ -27,6 +27,7 @@ export function homeScript() {
 
 export function homeView() {
     require(path.join(PAGES, "weather-view.js"));       // the rules of the weather, which it hands on
+    require(path.join(PAGES, "alerts-view.js"));        // and the count of what is new in the log
     return require(path.join(PAGES, "home-view.js"));
 }
 
@@ -68,7 +69,7 @@ export function homeSources() {
 }
 
 const PAGE_SCRIPTS = ["dashboards-ui.js", "dashboards-action.js", "dashboards-controls.js", "energy-calc.js",
-                      "nightcheck-view.js", "floorplan-view.js", "plan-view.js", "weather-view.js", "home-view.js", "energy-feed.js", "dashboards-nav.js"];
+                      "nightcheck-view.js", "floorplan-view.js", "plan-view.js", "weather-view.js", "alerts-view.js", "home-view.js", "energy-feed.js", "dashboards-nav.js"];
 
 // A whole Home in a sandbox: the real rules HomeView leans on, HomeView, and
 // the page's own script, over stand-in elements. `el(id)` is what a renderer

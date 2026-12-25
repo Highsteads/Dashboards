@@ -1,4 +1,14 @@
 <!DOCTYPE html>
+<!--
+  Filename:    wifi-ap.html
+  Description: One access point: who is on it, its bands, its settings, its box
+               and its cable. From the UniFi Health plugin's devices, asked for
+               every few seconds. What a reading means and every sentence are
+               wifi-view.js. It sends no command.
+  Author:      CliveS & Claude Fable 5; Claude Opus 5.6 (3.0)
+  Date:        24-12-2026
+  Version:     3.0 (the new look: the answer first, the figures folded)
+-->
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -10,376 +20,185 @@
     <meta name="indigo-page-icon" content="wifi.medium">
     <meta name="indigo-page-description" content="One Wi-Fi access point in full">
 
+    <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
+    <link rel="apple-touch-icon" sizes="167x167" href="/public/dashboards/apple-touch-icon-167.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="/public/dashboards/apple-touch-icon-152.png">
+    <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
     <title>Access point · Dashboards</title>
     <link rel="stylesheet" href="dashboards-theme.css">
-<link rel="stylesheet" href="dashboards-blocks.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
     <style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:var(--font-ui)}
-button{font:inherit;color:inherit}
-#content{display:flex;flex-direction:column;gap:12px}
-#content > *{min-width:0}
-.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
-.card-title{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;margin-bottom:8px}
-.card-title .sub{font-size:var(--t-small);font-weight:400;color:var(--text-2);font-variant-numeric:tabular-nums}
-
-/* figures, each over its name; the edge of the card says when it is not well */
-.summary{border-left:1px solid var(--card-line)}
-.summary.has-issues,.summary.bad{border-left:3px solid var(--warn);padding-left:18px}
-.summary.bad{border-left-color:var(--bad)}
-.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:12px}
-.m-val{font-size:var(--t-title);font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums}
-.m-lab{font-size:var(--t-small);color:var(--text-2);margin-top:2px}
-.state::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:.1em;background:currentColor}
-
-.util-bar{height:8px;border-radius:5px;overflow:hidden;background:var(--trough);margin-bottom:6px}
-.util-fill{height:100%;border-radius:5px;transition:width .4s}
-.fill-good{background:var(--good)}.fill-warn{background:var(--warn)}.fill-bad{background:var(--bad)}
-
-/* names and values: two to a line where there is room, a rule between lines */
-.kv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));column-gap:24px;overflow:hidden}
-.kv{display:flex;justify-content:space-between;gap:16px;min-width:0;margin-top:-1px;border-top:1px solid var(--line)}
-.kv-key{flex:0 99 auto;color:var(--text-2)}
-.kv-val{max-width:62%;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-
-.badges{display:flex;flex-wrap:wrap;gap:6px}
-.kv-grid + .badges{margin-top:8px}
-.badge{padding:3px 10px;background:var(--warn-tint);color:var(--warn)}
-.ok{display:flex;align-items:center;gap:6px;color:var(--good)}
-
-/* who is on it: name, band, score, signal */
-.client{display:grid;grid-template-columns:minmax(0,1fr) 52px 38px 60px;align-items:baseline;gap:8px;padding:8px 0;font-variant-numeric:tabular-nums}
-.client + .client:not(.heads + *){border-top:1px solid var(--line)}
-.client > *{text-align:right;overflow-wrap:anywhere}
-.client > :first-child{text-align:left}
-.client > :nth-child(2),.client > :last-child,.heads{font-size:var(--t-small);color:var(--text-2)}
-.heads{padding:0}
-.raw-json{max-height:360px;overflow:auto;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-control);background:var(--page);font:var(--t-small)/1.45 ui-monospace,Menlo,monospace}
-@media (max-width:699px),(pointer:coarse){.summary.has-issues,.summary.bad{padding-left:14px}}
-@media (max-width:359px){.client{grid-template-columns:minmax(0,1fr) 38px 60px;gap:2px 8px}.client > :first-child{grid-column:1/-1}.client > :nth-child(2){text-align:left}}
+        body { margin: 0; text-wrap: pretty; }
+        .w-later { color: var(--warn); }
+        .w-bad { color: var(--bad); }
+        .w-kvs > .d-kv:first-child { border-top: 0; padding-top: 0; }
+        .w-kvs > .d-kv:last-child { padding-bottom: 0; }
+        .w-kvs > .d-kv { flex-wrap: wrap; row-gap: 0; }
+        .w-kvs > .d-kv > span:first-child { flex: none; max-width: 100%; }
+        .w-kvs > .d-kv > span:last-child { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+        #point .h-live { line-height: 44px; }                    /* level with the way back */
+        .a-band { padding-block: 14px; border-top: 1px solid var(--line); }
+        .a-band:first-child { border-top: 0; padding-top: 0; }
+        .a-band:last-child { padding-bottom: 0; }
+        .a-band > .d-kv { border-top: 0; padding: 0; }
+        .a-band > .d-kv > .d-b { color: var(--text); }
+        .a-band p { color: var(--text-2); }
+        .a-set p + p { margin-top: 6px; }
+        .a-fold { padding-top: 0; }
+        .a-fold h3 { margin: 18px 0 8px; font-size: var(--t-body); }
+        .a-raw { width: 100%; border-collapse: collapse; font-size: var(--t-small); }
+        .a-raw :is(th, td) { padding: 7px 0; font-weight: 400; text-align: left; border-top: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+        .a-raw th { padding-right: 16px; color: var(--text-2); width: 45%; }
+        .a-raw tr:first-child > * { border-top: 0; }
+        #raw-toggle-btn { margin-top: 14px; }
+        #raw-json { margin: 12px 0 0; padding: 12px; border-radius: var(--r-control); background: var(--trough); font-size: var(--t-small); white-space: pre-wrap; overflow-wrap: anywhere; }
     </style>
-<link rel="stylesheet" href="dashboards-chrome.css">
-<link rel="stylesheet" href="dashboards-bridge.css">
+    <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
-<body class="dn-narrow">
+<body>
 <nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
 <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-icons.js"></script>
 <script src="dashboards-nav.js"></script>
-<header class="topbar">
-    <div class="hdr-left"><a class="dn-back" href="wifi.html"><span data-icon="back"></span>Wi-Fi</a></div>
-    <div class="hdr-center">
-        <h1 id="ap-title">Access point</h1>
-        <span class="topbar-status" data-live></span>
-    </div>
-    <div class="hdr-right"></div>
-</header>
-    <main class="container">
-        <div id="content"><p class="card d-dim" role="status">Waiting for the first reading.</p></div>
+<nav data-dn-row></nav>
+    <main class="d-page" id="content">
+        <div class="d-wrap" id="point">
+            <div class="d-answer">
+                <div class="d-over d-s"><a class="dn-back" href="wifi.html"><span data-icon="back"></span>Wi-Fi</a> <span class="d-phone h-live" data-live><span id="ts"></span><span data-dn-live></span></span></div>
+                <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
+                <p id="ans-line">Waiting for the first reading.</p>
+                <p id="ans-note" hidden></p>
+            </div>
+            <div class="d-grid" id="parts" hidden>
+                <section class="d-col12" id="clients" hidden></section>
+                <div class="d-col6 d-stack"><section id="bands" hidden></section></div>
+                <div class="d-col6 d-stack"><section id="settings" hidden></section><section id="box" hidden></section></div>
+                <details class="d-card d-fold d-col12" id="ap-technical">
+                    <summary class="d-pad">Technical<span data-icon="next"></span></summary>
+                    <div class="d-pad a-fold">
+                        <div class="w-kvs" id="technical"></div>
+                        <h3>Every reading, by the plugin’s own names</h3>
+                        <table class="a-raw"><tbody id="readings"></tbody></table>
+                        <button type="button" class="d-btn" id="raw-toggle-btn" aria-expanded="false" aria-controls="raw-json" onclick="toggleRaw()">Show it as raw JSON</button>
+                        <pre id="raw-json" hidden></pre>
+                    </div>
+                </details>
+            </div>
+        </div>
     </main>
 
     <script src="dashboards-auth.js"></script>
-    <script src="dashboards-ui.js"></script>
     <script src="dashboards-gate.js"></script>
     <script src="dashboard.js"></script>
+    <script src="dashboards-ui.js"></script>
+    <script src="dashboards-action.js"></script>
+    <script src="dashboards-controls.js"></script>
+    <script src="wifi-view.js"></script>
     <script>
-const I = (n) => (window.DashIcons ? DashIcons.svg(n) : "");
-
-    const POLL_INTERVAL_MS = 3000;
+    // The page asks and draws. What a reading means and every sentence are wifi-view.js.
+    const POLL_MS = 3000, OLD_MS = 15000;
     const AP_ID = parseInt(new URLSearchParams(location.search).get("id"), 10);
-    let _lastUpdate = 0;
-    let _lastDevice = null;
-    // Each good poll is marked. The frame says when (dashboards-nav.js), and
-    // says so across the page when the readings stop.
-    const _liveness = DashUI.liveness({ staleAfterMs: 15000 });
-    function markRefreshed() { _lastUpdate = Date.now(); _liveness.mark(); }
+    const el = id => document.getElementById(id), esc = s => DashUI.esc(s);
+    const _liveness = DashUI.liveness({ staleAfterMs: OLD_MS });
+    let indigo = null, _list = null, _readAt = 0, _err = null, _broken = false, _ap = null, _all = false;
+    const SHOWN = 5;
 
-    let indigo = null;
-    if (!IndigoAPI.isConfigured()) { location.href = "index.html"; }
-    else if (isNaN(AP_ID)) { document.getElementById("content").innerHTML = notFoundHtml("This address does not say which access point. Choose one from Wi-Fi."); }
-    else { start(); }
+    /* A first question that fails, and a fault in the drawing, are said on the page. A
+       later one leaves the readings as they are, and the head says when they are old. */
     function start() {
+        const auth = DashUI.authStrikes();       // three refusals, not one, before the key is forgotten
         indigo = new IndigoAPI();
-        // Three consecutive refusals, not one, before the key is forgotten;
-        // a reflector refusal is shown, never counted (DashUI.authStrikes).
-        const auth = DashUI.authStrikes();
         indigo.onAuthFailure(auth.fail);
-        // A first poll that fails, or a fault drawing the page, is said on
-        // the page (review 16-12-2026): it used to spin on "Connecting" for
-        // ever. A failed poll after readings are shown keeps them on screen;
-        // the top bar turns amber when they stop being fresh.
-        let _errShown = false;
-        indigo.observeAll(d => render(d), POLL_INTERVAL_MS, e => {
-            if (e && e.fromCache) return;
-            const poll = e instanceof IndigoAPIError;
-            if (_lastUpdate && poll) return;
-            _errShown = true;
-            if (!poll) console.error(e);
-            const c = document.getElementById("content");
-            _drawn = "";
-            if (c) c.innerHTML = `<p class="card d-dim" role="status">${poll ? "No reading yet. " + escapeHtml(whyNot(e)) + " This page asks again every few seconds."
-                : "This page could not show the reading. A new version of the plugin may have been put in: open the page again."}</p>`;
-        }, d => {
-            auth.ok();
-            markRefreshed();
-            if (_errShown) { _errShown = false; render(d); }
-        });
+        indigo.observeAll(render, POLL_MS, e => {
+            if (e && e.fromCache && !_list) return;
+            _err = e; show();
+        }, devices => { const missed = _err || _broken; auth.ok(); markRefreshed(); _err = null; if (missed) render(devices); });
     }
-
-    // ── helpers (shared shape with wifi.html) ───────────────────────────────
-    // Why the list did not come, in a person's words, never "HTTP 503".
-    function whyNot(e) {
-        const said = String((e && e.message) || "");
-        if (e && (e.status === 401 || e.status === 403)) return "The house refused this device's key.";
-        return !said || /^(Network error|HTTP |Not configured|The device list)/.test(said) ? "The house did not answer." : said + ".";
-    }
-    function count(n, one) { return n + " " + one + (Number(n) === 1 ? "" : "s"); }
-    function num(v) { const n = parseInt(v); return isNaN(n) ? null : n; }
-    function utilClass(v) { const n = num(v); if (n === null) return ""; if (n >= 70) return "bad"; if (n >= 50) return "warn"; return "good"; }
-    function fillClass(v) { const n = num(v); if (n === null) return "fill-good"; if (n >= 70) return "fill-bad"; if (n >= 50) return "fill-warn"; return "fill-good"; }
-    function satClass(v) { const n = num(v); if (n === null || n < 0) return ""; if (n < 70) return "bad"; if (n < 90) return "warn"; return "good"; }
-    function loadClass(v) { const n = num(v); if (n === null) return ""; if (n >= 90) return "bad"; if (n >= 75) return "warn"; return "good"; }
-    function fmtSat(v) { const n = num(v); return (n === null || n < 0) ? "—" : String(n); }
-    function uptimeUi(s) { const n = num(s); if (n === null) return "—"; const d = Math.floor(n/86400), h = Math.floor((n%86400)/3600), m = Math.floor((n%3600)/60); return (d ? count(d, "day") + ", " : "") + (d || h ? h + "h " : "") + m + "m"; }
-    function fmtWidth(w) { const n = num(w); return n === null ? "" : n + " MHz"; }
-    // UniFi Health's own words for a setting to look at, without its short forms.
-    function plainFlag(t) {
-        return String(t).replace(/(\d)GHz/g, "$1 GHz").replace(/\bch(\d+)/g, "channel $1").replace(/\bAPs\b/g, "access points")
-            .replace(/\bTX power (\w+)/, (_, level) => "transmit power " + level.toLowerCase());
-    }
-    function escapeHtml(t) { return DashUI.esc(t); }   // v3.25.0: escapes quotes too
-    function fmtTxPower(v) { const s = String(v || "").trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : "—"; }
-    function fmtBool(v) { return v === true ? "Yes" : (v === false ? "No" : "—"); }
-    function fmtVal(v) {
-        if (v === true) return "Yes"; if (v === false) return "No";
-        if (v === null || v === undefined || v === "") return "—";
-        return String(v);
-    }
-    function formatWhen(iso) { return DashUI.ago(iso, { bad: "—" }); }   // v3.28.0: one wording, rounding down
-    function _kv(k, v, cls) {
-        const c = cls ? ' ' + cls : '';
-        return `<div class="kv"><span class="kv-key">${escapeHtml(k)}</span><span class="kv-val${c}">${escapeHtml(fmtVal(v))}</span></div>`;
-    }
-    function _kvGrid(cells) { return `<div class="kv-grid">${cells.filter(Boolean).join('')}</div>`; }
-    function _title(words, sub) { return `<h2 class="card-title">${escapeHtml(words)}${sub === undefined ? "" : ` <span class="sub">${sub}</span>`}</h2>`; }
-    function notFoundHtml(msg) { return `<p class="card d-dim" role="status">${escapeHtml(msg)}</p>`; }
-
-    // ── render ──────────────────────────────────────────────────────────────
+    function markRefreshed() { _readAt = Date.now(); _liveness.mark(); }
     function render(devices) {
-        const d = (devices || []).find(x => x.id === AP_ID);
-        if (!d) {
-            show(notFoundHtml(_lastDevice ? "The controller no longer reports this access point." : "There is no access point at this address."));
-            return;
-        }
-        if (d.deviceTypeId !== "unifiAP") {
-            show(notFoundHtml("The device at this address is not a UniFi access point."));
-            return;
-        }
-        _lastDevice = d;
-        const s = d.states || {};
-        // The list page's stale rule, shared: with the controller
-        // unreachable, or the AP disabled or in error, its states are a
-        // photograph. This page used to say "online" over them while the
-        // list said "stale" about the same AP.
-        const controller = (devices || []).find(x => x.deviceTypeId === "unifiController") || null;
-        const stale = DashUI.unifiStale(d, controller);
-        const staleWhy = d.enabled === false ? "disabled in Indigo"
-                       : String(d.errorState || "").trim() ? "in error" : "the controller is not answering";
-        const online = d.onState === true && !stale;
-        const off = !stale && !online;   // dropped, as against not known
-        const name = String(d.name || "").replace(/^UniFi AP /, "");
-        document.title = name + " · Dashboards";
-        document.getElementById("ap-title").textContent = name;
-
-        const flags = String(s.auditFlags || "").split(",").map(x => x.trim()).filter(Boolean);
-        const banner = stale ? "has-issues" : online ? (flags.length ? "has-issues" : "") : "bad";
-        // worst (highest) channel utilisation across this AP's active bands
-        const utilVals = [num(s.band24Utilisation), num(s.band5Utilisation), num(s.band6Utilisation)].filter(v => v !== null);
-        const worstUtil = utilVals.length ? Math.max(...utilVals) : null;
-
-        let html = "";
-
-        // Status banner
-        html += `
-            <div class="summary ${banner}">
-                <div class="summary-grid">
-                    <div class="metric"><div class="m-val state ${online ? 'good' : stale ? 'warn' : 'bad'}">${stale ? 'Not live' : online ? 'Online' : 'Offline'}</div><div class="m-lab">Status</div></div>
-                    <div class="metric"><div class="m-val">${off ? '—' : (s.numClients ?? '—')}</div><div class="m-lab">Devices</div></div>
-                    <div class="metric"><div class="m-val">${escapeHtml(s.apModel || '—')}</div><div class="m-lab">Model</div></div>
-                    <div class="metric"><div class="m-val">${off ? '—' : uptimeUi(s.uptimeSeconds)}</div><div class="m-lab">Up for</div></div>
-                    <div class="metric"><div class="m-val ${off ? '' : utilClass(worstUtil)}">${off || worstUtil === null ? '—' : worstUtil + '%'}</div><div class="m-lab">Busiest channel</div></div>
-                </div>
-            </div>`;
-
-        if (stale) {
-            html += `<p class="card warn">Not live: ${escapeHtml(staleWhy)}, last read ${escapeHtml(formatWhen(d.lastChanged))}. The figures below are from then.</p>`;
-        } else if (off) {
-            // 3.73.12: an AP that has dropped keeps the clients, uptime and
-            // band figures it had while it was up. Say so, and leave the
-            // client list out: nothing is connected to an AP that is down.
-            html += `<p class="card warn">This access point ${d.lastChanged ? "stopped answering " + escapeHtml(formatWhen(d.lastChanged)) : "is not answering"}. The radio and hardware figures below are the last ones it reported.</p>`;
-        }
-
-        // Connected devices — the headline: what's actually on this AP
-        if (!off) html += renderClients(s);
-
-        // Audit
-        html += `<div class="card">${_title("Settings")}`;
-        if (flags.length) {
-            html += `<div class="badges">${flags.map(f => `<span class="badge">${escapeHtml(plainFlag(f))}</span>`).join('')}</div>`;
-        } else {
-            html += `<div class="ok">${I("check")}Checked, nothing to change</div>`;
-        }
-        html += `</div>`;
-
-        // Radio bands
-        html += bandCard("2.4 GHz", {
-            ch: s.band24Channel, width: s.band24Width, util: s.band24Utilisation,
-            sat: s.band24Satisfaction, clients: s.band24Clients,
-            txPower: s.band24TxPower, minRssi: s.band24MinRssiOn
-        });
-        html += bandCard("5 GHz", {
-            ch: s.band5Channel, width: s.band5Width, util: s.band5Utilisation,
-            sat: s.band5Satisfaction, clients: s.band5Clients, txPower: s.band5TxPower
-        });
-        html += bandCard("6 GHz", {
-            ch: s.band6Channel, width: s.band6Width, util: s.band6Utilisation,
-            clients: s.band6Clients
-        });
-
-        // Hardware & uplink (v0.5.0)
-        html += hardwareCard(s);
-
-        // Identity & status — two pairs per line
-        html += `<div class="card">`;
-        html += _title("Name and status");
-        html += _kvGrid([
-            _kv("Name", d.name),
-            _kv("Model", s.apModel || d.model),
-            _kv("MAC", d.address),
-            _kv("Device ID", d.id),
-            _kv("Link", { wire: "Wired", wireless: "Wireless" }[s.uplinkType] || s.uplinkType),
-            _kv("Online", stale ? "Not known" : online ? "Yes" : "No", online ? "good" : stale ? "" : "bad"),
-            _kv("Restarted", fmtBool(s.rebooted)),
-            _kv("Up for", uptimeUi(s.uptimeSeconds)),
-            _kv("Last heard", formatWhen(d.lastSuccessfulComm)),
-            _kv("Last changed", formatWhen(d.lastChanged)),
-            d.errorState ? _kv("Error", d.errorState, "bad") : ""
-        ]);
-        html += `</div>`;
-
-        // All states — full dump so nothing is hidden, two pairs per line.
-        // Skip clientsJson — it's a raw JSON blob, already shown nicely as the
-        // Connected devices card above.
-        html += `<div class="card">${_title("Every reading, by the plugin's own names")}`;
-        const skipStates = new Set(["clientsJson"]);
-        html += _kvGrid(Object.keys(s).sort().filter(k => !skipStates.has(k)).map(k => _kv(k, s[k])));
-        html += `</div>`;
-
-        // Raw JSON
-        html += `<div class="card">
-            <button class="d-btn" type="button" id="raw-toggle-btn" aria-expanded="false" onclick="toggleRaw()">Show it as raw JSON</button>
-            <pre class="raw-json" id="raw-json" hidden></pre>
-        </div>`;
-
-        _ap = d;
-        show(html, DashUI.recordText(d));
+        _list = devices;
+        _readAt = devices.readAt || devices.fromCache && _readAt || Date.now();
+        show();
     }
-    // Drawn again only when it differs; the raw view stays open, and the
-    // keyboard keeps its place (F-203).
-    let _drawn = "", _ap = null;
-    function show(html, raw) {
-        if (html + raw === _drawn) return;
-        const at = document.activeElement, back = at && at.id === "raw-toggle-btn";
-        const was = document.getElementById("raw-json"), wasOpen = !!was && !was.hidden;
-        document.getElementById("content").innerHTML = html;
-        _drawn = html + raw;
-        const rawEl = document.getElementById("raw-json");
-        if (!rawEl) return;
-        rawEl.textContent = wasOpen ? was.textContent : raw;       // open, it is read again, and stands until then
-        if (wasOpen) toggleRaw();
-        if (back) document.getElementById("raw-toggle-btn").focus({ preventScroll: true });
+    function show() {
+        try { draw(); _broken = false; } catch (e) {
+            console.error("[wifi]", e);
+            _broken = true;
+            DashUI.steady(el("ans-title").parentNode, false);
+            DashUI.draw(el("ans-title"), "This page could not show the reading.");
+            DashUI.draw(el("ans-line"), "Loading it again may help.");
+        }
     }
 
-    function renderClients(s) {
-        let list = [];
-        try { list = JSON.parse(s.clientsJson || "[]"); } catch (e) { list = []; }
-        if (!Array.isArray(list)) list = [];
-        let inner;
-        if (!list.length) {
-            inner = `<p class="d-dim">Nothing is connected by Wi-Fi.</p>`;
-        } else {
-            const cell = (v, cls) => `<span${cls ? ` class="${cls}"` : ""}>${v === null || v === undefined || v === "" ? "" : escapeHtml(v)}</span>`;
-            inner = '<div class="client heads"><span>Name</span><span>Band</span><span>Score</span><span>Signal</span></div>' + list.map(c =>
-                `<div class="client">${cell(c.n || '—')}${cell(c.b ? c.b + " GHz" : "")}${cell(c.sat, satClass(c.sat))}${cell(c.sig === null || c.sig === undefined ? "" : String(c.sig).replace("-", "\u2212") + " dBm")}</div>`).join('');
-        }
-        return `<div class="card">${_title("Connected devices", list.length)}${inner}</div>`;
+    // ── drawing ─────────────────────────────────────────────────────────
+    const TONE = { bad: "d-bad", later: "d-later" }, WORD = { bad: "w-bad", later: "w-later" };
+    // A figure stays on one line with its unit.
+    const say = text => esc(text).replace(/(\d) (GHz|MHz|Mbps|kB|dBm|minutes?|hours?|days?|devices?)\b/g, "$1\u00a0$2").replace(/(\d)\u00a0kB a second/, "$1\u00a0kB\u00a0a\u00a0second");
+    const kv = ([name, words, tone]) => `<div class="d-kv"><span>${say(name)}</span><span${WORD[tone] ? ` class="${WORD[tone]}"` : ""}>${say(words)}</span></div>`;
+    const score = (n, tone) => `<span class="d-b${WORD[tone] ? " " + WORD[tone] : ""}">${esc(n)}</span>`;
+    const put = (id, html) => { DashUI.draw(el(id), html); el(id).hidden = !html; };
+    function head(a) {
+        if (!a) return DashUI.steady(el("ans-title").parentNode, true);
+        DashUI.draw(el("ans-title"), esc(a.title).replace(/\S+-\S+/g, '<span class="d-nowrap">$&</span>'));       // "U9-X" stays on one line
+        el("ans-title").className = TONE[a.tone] || "";
+        DashUI.draw(el("ans-line"), a.refused ? DashUI.SIGN_IN : say(a.line));
+        put("ans-note", say(a.note));
+        el("ans-note").className = WORD[a.noteTone] || "";
+        DashUI.steady(el("ans-title").parentNode, false);
+    }
+    const card = (title, inner, cls) => `<header><h2>${title}</h2></header><div class="d-card${cls ? " " + cls : ""}">${inner}</div>`;
+
+    function draw() {
+        const now = Date.now(), r = _list && WifiView.point(AP_ID, _list, now, !!_ap);
+        head(WifiView.answer(r, { now, readAt: _readAt, err: _err, oldMs: OLD_MS }));
+        el("parts").hidden = !r || r.state === "none";
+        if (el("parts").hidden) return;
+        _ap = r.device;
+        document.title = r.name + " \u00b7 Dashboards";
+        put("clients", r.clients ? card("Connected devices", r.clients.length ? clientsHtml(_all ? r.clients : r.clients.slice(0, SHOWN), r.clients.length) : "<p>Nothing is connected by Wi-Fi.</p>", "d-pad") : "");
+        put("bands", r.bands.length ? card("Its bands", r.bands.map(bandHtml).join(""), "d-pad") : "");
+        put("settings", card("Its radio settings", r.settings.length ? r.settings.map(t => `<p>${say(t)}</p>`).join("") : "<p>Checked, nothing to change.</p>", "d-pad a-set"));
+        put("box", r.box.length ? card("The box and its cable", r.box.map(kv).join(""), "d-pad w-kvs") : "");
+        DashUI.draw(el("technical"), r.technical.map(kv).join(""));
+        DashUI.draw(el("readings"), r.readings.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join(""));
     }
 
-    function hardwareCard(s) {
-        // Only render when the v0.5.0 hardware states are present (older plugin → skip).
-        if (s.firmwareVersion === undefined && s.cpuPct === undefined && s.uplinkSpeedMbps === undefined) return "";
-        const usp = num(s.uplinkSpeedMbps), umax = num(s.uplinkMaxMbps);
-        const upTxt = usp ? (usp + (umax && umax !== usp ? " of " + umax : "") + " Mbps") : "—";
-        const cells = [
-            _kv("Firmware", s.firmwareVersion),
-            _kv("Update available", fmtBool(s.firmwareUpgradable), s.firmwareUpgradable === true ? "warn" : ""),
-            _kv("Processor", (s.cpuPct === null || s.cpuPct === undefined) ? "—" : s.cpuPct + "%", loadClass(s.cpuPct)),
-            _kv("Memory", (s.memPct === null || s.memPct === undefined) ? "—" : s.memPct + "%", loadClass(s.memPct)),
-            _kv("Load, last minute", s.loadAvg1),
-            _kv("Throughput", (s.throughputKbps === null || s.throughputKbps === undefined) ? "—" : s.throughputKbps + " kB/s"),
-            _kv("Link speed", upTxt, s.uplinkUnderspeed === true ? "warn" : ""),
-            _kv("Connected to", String(s.uplinkDevice || "").trim() + (s.uplinkPort ? ", port " + s.uplinkPort : "")),
-            _kv("Neighbours on its 2.4 GHz channel", s.neighbourCount)
-        ];
-        let html = `<div class="card">`;
-        html += _title("Hardware and link");
-        html += _kvGrid(cells);
-        if (s.uplinkUnderspeed === true && usp && umax)
-            html += `<div class="badges"><span class="badge">Its link runs at ${usp} Mbps and it can do ${umax}</span></div>`;
-        html += `</div>`;
-        return html;
-    }
+    const clientsHtml = (list, all) => `<div class="d-rows-box"><table class="d-rows"><thead><tr><th scope="col">Name</th><th scope="col">Band</th><th scope="col">Signal</th><th scope="col">Score</th></tr></thead><tbody>`
+        + list.map(c => `<tr><td>${esc(c.name)}</td><td data-l="">${say(c.band)}</td><td data-l="">${say(c.signal)}</td><td>${c.score ? score(c.score, c.tone) : ""}</td></tr>`).join("") + "</tbody></table></div>"
+        + (all > SHOWN ? `<button type="button" class="d-more" id="all-clients" aria-expanded="${_all}">${_all ? "Show the first " + SHOWN : "Show all " + all}</button>` : "");
+    const bandHtml = b => `<div class="a-band"><div class="d-kv"><span class="d-b">${say(b.name)}</span><span${WORD[b.tone] ? ` class="${WORD[b.tone]}"` : ""}>${esc(b.busyWords)}</span></div>`
+        + `${b.channel ? `<p class="d-s">${say(b.channel)}</p><p class="d-s">${say(b.devices)}${b.score === null ? "" : `, score ${score(b.score, b.scoreTone)}`}</p>` : ""}${b.more.length ? `<p class="d-s">${esc(b.more.join(" "))}</p>` : ""}</div>`;
 
-    function bandCard(label, b) {
-        if (b.ch === undefined || b.ch === null || b.ch === "") return "";
-        const u = num(b.util);
-        const pct = u === null ? 0 : Math.min(100, u);
-        const cells = [
-            _kv("Channel", b.ch),
-            _kv("Width", fmtWidth(b.width)),
-            _kv("Devices", b.clients ?? 0)
-        ];
-        if (b.sat !== undefined) cells.push(_kv("Score", fmtSat(b.sat), satClass(b.sat)));
-        if (b.txPower !== undefined) cells.push(_kv("Transmit power", fmtTxPower(b.txPower)));
-        if (b.minRssi !== undefined) cells.push(_kv("Turns weak signals away", fmtBool(b.minRssi)));
-        return `
-            <div class="card">
-                ${_title(label, `<span class="${utilClass(b.util)}">${u === null ? '—' : u + '%'}</span> busy`)}
-                <div class="util-bar"><div class="util-fill ${fillClass(b.util)}" style="width:${pct}%"></div></div>
-                ${_kvGrid(cells)}
-            </div>`;
-    }
-
+    // Read for itself when it is opened, since the shared list leaves its settings out, and it stands as it was read.
     function toggleRaw() {
-        const raw = document.getElementById("raw-json");
-        const btn = document.getElementById("raw-toggle-btn");
-        if (!raw || !btn) return;
+        const raw = el("raw-json"), btn = el("raw-toggle-btn");
+        if (!_ap) return;
         raw.hidden = !raw.hidden;
         btn.textContent = raw.hidden ? "Show it as raw JSON" : "Hide the raw JSON";
         btn.setAttribute("aria-expanded", String(!raw.hidden));
-        if (!raw.hidden) DashUI.wholeRecord(raw, indigo, _ap);
+        if (raw.hidden) return;
+        raw.textContent = DashUI.recordText(_ap);
+        DashUI.wholeRecord(raw, indigo, _ap);
     }
-    </script>
 
-<script src="a11y.js"></script>
+    // A guest's device has no key: it is told so, and nothing is asked. A browser with neither goes to Home to be paired.
+    const _cfg = window.INDIGO_CONFIG || {};
+    if (!_cfg.apiKey && _cfg.guestToken) {
+        DashUI.draw(el("ans-title"), "This page needs the house\u2019s own key.");
+        DashUI.draw(el("ans-line"), 'A guest\u2019s device cannot see it. <a class="d-link" href="index.html">Go to Home</a>');
+    } else if (!_cfg.apiKey) DashPair.need();
+    else if (isNaN(AP_ID)) head({ tone: "later", title: "Which access point?", line: "This address does not say which access point. Choose one from Wi-Fi.", note: "" });
+    else start();
+    document.addEventListener("click", e => { if (e.target.closest("#all-clients")) { _all = !_all; show(); } });
+    </script>
+    <script src="a11y.js"></script>
     <script src="standalone-nav.js"></script>
-<i id="whole" hidden></i>
+    <i id="whole" hidden></i>
 </body>
 </html>

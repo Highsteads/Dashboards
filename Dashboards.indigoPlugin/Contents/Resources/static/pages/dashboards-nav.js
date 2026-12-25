@@ -16,8 +16,10 @@
  *              PAGES here. dashboards-home.js keeps its own list of files, as
  *              it runs before anything else; a test holds the two together.
  * Author:      CliveS & Claude Opus 5.6
- * Date:        22-12-2026
- * Version:     1.0
+ * Date:        24-12-2026
+ * Version:     1.2 (3.115.0: Find, and the size of the text and the glass look
+ *              put on before the first paint; clockWords says the date of a
+ *              moment six days or more away)
  */
 (function (root) {
   'use strict';
@@ -32,15 +34,15 @@
      the page on the screen, so that they stay short. */
   var SECTIONS = [
     { key: 'home', name: 'Home', icon: 'house', pages: [
-      { href: 'index.html', name: 'Home', purpose: 'The house at a glance' },
+      { href: 'index.html', name: 'Home', purpose: 'The house at a glance', old: ['Hub'] },
       { href: 'nightcheck.html', key: true, name: 'Night check', purpose: 'Is the house shut?' }
     ] },
     { key: 'rooms', name: 'Rooms', icon: 'lounge', pages: [
       { href: 'menu.html?g=rooms', name: 'Every room', purpose: 'Lights, sensors and windows, room by room', old: ['Rooms'] },
       { href: 'floorplan.html', key: true, name: 'Floor plan', purpose: 'Every room at a glance', needs: 'floorPlan' },
-      { href: 'scenes.html', key: true, name: 'Scenes', purpose: 'Run an action group', needs: 'scenes' },
+      { href: 'scenes.html', key: true, name: 'Scenes', purpose: 'Set several things at once', needs: 'scenes' },
       { href: 'ecowitt.html', name: 'Weather', purpose: 'Outside, wind, rain and sun', needs: 'weather', old: ['Ecowitt'] },
-      { href: 'levoit.html', name: 'Air', purpose: 'Purifier, air quality, filter', needs: 'levoit' }
+      { href: 'levoit.html', name: 'Air', purpose: 'Purifier, air quality, filter', needs: 'levoit', old: ['Levoit'] }
     ] },
     { key: 'energy', name: 'Energy', icon: 'bolt', pages: [
       { href: 'energy.html', name: 'Now', purpose: 'Solar, battery, grid', needs: 'sigen', alone: 'Energy', old: ['Energy'] },
@@ -69,15 +71,15 @@
     ] },
     { key: 'history', name: 'History', icon: 'clock', pages: [
       { href: 'timeline.html', key: true, name: 'Day', purpose: 'Replay a day', alone: 'History', old: ['Timeline'] },
-      { href: 'timeline.html?view=nights', key: true, name: 'Nights', purpose: 'Who the bedroom sensors saw', needs: 'presence' },
+      { href: 'timeline.html?view=nights', key: true, name: 'Nights', purpose: 'Who the bedroom sensors saw', needs: 'presence', old: ['Presence'] },
       { href: 'timeline.html?view=chart', key: true, name: 'Chart', purpose: 'Anything the house has recorded, drawn', alone: 'Chart a reading', old: ['Graphs'] },
       { href: 'timeline.html?view=diary', key: true, name: 'Diary', purpose: 'Locks, doors, leaks and alarms', alone: 'House diary', old: ['Activity'] },
       { href: 'trips.html', key: true, name: 'Trips', purpose: 'A map of each trip, where the stops were', needs: 'trips' }
     ] },
     { key: 'system', name: 'System', icon: 'gear', pages: [
       { href: 'system-health.html', key: true, name: 'Health', purpose: 'Server, plugins, devices, automation', old: ['System'] },
-      { href: 'alerts.html', name: 'Alerts', purpose: 'Your rules, errors in the log' },
-      { href: 'wifi.html', name: 'Wi-Fi', purpose: 'Access points and their health', old: ['WiFi'] },
+      { href: 'alerts.html', key: true, name: 'Alerts', purpose: 'Your rules, errors in the log' },
+      { href: 'wifi.html', key: true, name: 'Wi-Fi', purpose: 'Access points and their health', old: ['WiFi'] },
       { href: 'automation.html', key: true, name: 'Automation', purpose: 'Variables, schedules, triggers' },
       { href: 'settings.html', key: true, name: 'Settings', purpose: 'Cameras, favourites, rooms' },
       { href: 'menu.html#screen', name: 'This screen', purpose: 'Look, sign-in, wall panel' }
@@ -222,18 +224,28 @@
   var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
   /* A moment on the house's clock, as a person writes it: "9:40pm", "6pm",
-     "noon", and the day as well when it is not today. In a column of times
-     (`column`) the minutes stay on the hour, "6:00pm". */
+     "noon", and the day as well when it is not today: "Monday 9:40pm". Six
+     days or more away, either way, a weekday alone would be taken for this
+     week's, so the date is said, and the year when it is not this one:
+     "Monday 14 December 9:40pm" (F-199). In a column of times (`column`) the
+     minutes stay on the hour, "6:00pm". No moment gives "". The one clock for
+     the pages: do not write another. */
   function houseAt(ms) {
     var ui = root.DashUI;
     return ui && ui.houseDate ? ui.houseDate(ms) : new Date(ms);
   }
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function clockWords(ms, nowMs, column) {
+    if (ms == null || !isFinite(ms)) return '';
     var d = houseAt(ms), n = houseAt(nowMs == null ? Date.now() : nowMs);
     var h = d.getHours(), m = d.getMinutes(), mm = ':' + (m < 10 ? '0' : '') + m;
     var t = ((h % 12) || 12) + (m || column ? mm : '') + (h < 12 ? 'am' : 'pm');
     if (!m && h % 12 === 0 && !column) t = h ? 'noon' : 'midnight';
-    return d.toDateString() === n.toDateString() ? t : DAYS[d.getDay()] + ' ' + t;
+    if (d.toDateString() === n.toDateString()) return t;
+    // whole days on the calendar, so that the night the clocks change is one day
+    var away = Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())) / 86400000);
+    var date = Math.abs(away) < 6 ? '' : ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + (d.getFullYear() === n.getFullYear() ? '' : ' ' + d.getFullYear());
+    return DAYS[d.getDay()] + date + ' ' + t;
   }
 
   /* What the frame says for the readings of a page. Each source is
@@ -265,6 +277,155 @@
     // look that got no answer must not move the page under a finger.
     if (newest && away) return { stale: true, words: 'Last read ' + clockWords(newest, nowMs), strip: '' };
     return { stale: false, words: newest ? 'Live, ' + clockWords(newest, nowMs) : '', strip: '' };
+  }
+
+  /* ---- what this screen has chosen, before the first paint ------------- */
+  /* The glass look and the size of the text are put on <html> here, straight
+     after <body>. Put on by a script at the page's foot, the plain look showed
+     first at every page, and a larger text would have made the page jump.
+     The choice of look, and its switch, are in dashboards-ui.js (lookSwitch).
+
+     The size: every text is in rem, so one percentage on <html> sets them all,
+     and a browser's own text setting still counts under it. With nothing
+     chosen an iPhone's or iPad's own text size counts (F-194): it reaches a
+     web page only through Apple's font names, of which -apple-system-body is
+     17 px at the usual setting. Never on a Mac, where that font is 13 px. From
+     100% to 150%: that is what the pages are measured at. */
+  var TEXT_KEY = 'dashboards_text', PHONE_KEY = 'dashboards_text_phone', LOOK_KEY = 'dashboards_look';
+  var TEXT_SIZES = ['100', '115', '130', '150'], BODY_PX = 17, LEAST = 100, MOST = 150;
+  var chosen = '';                          // for this page, where the browser keeps nothing
+
+  function kept(key) { try { return root.localStorage.getItem(key); } catch (e) { return null; } }
+  function keep(key, value) {
+    try {
+      if (value) root.localStorage.setItem(key, value); else root.localStorage.removeItem(key);
+      return (root.localStorage.getItem(key) || '') === value;
+    } catch (e) { return false; }           // a private window
+  }
+  /* "iPhone", "iPad" or "": whose own text size can be read. An iPad says it is a Mac. */
+  function hand() {
+    var n = root.navigator || {};
+    if (!(n.maxTouchPoints > 0) || !root.CSS || !root.CSS.supports || !root.CSS.supports('font', '-apple-system-body')) return '';
+    return /iPhone|iPod/.test(n.userAgent || '') ? 'iPhone' : 'iPad';
+  }
+  function within(pct) { return Math.max(LEAST, Math.min(MOST, Math.round(pct))); }
+  function phonePct() {
+    if (!hand()) return LEAST;
+    var last = Number(kept(PHONE_KEY)) || LEAST, px = 0;
+    try {
+      var e = doc.createElement('span');
+      e.style.cssText = 'position:absolute;visibility:hidden;font:-apple-system-body';
+      doc.body.appendChild(e);
+      px = parseFloat(root.getComputedStyle(e).fontSize);
+      doc.body.removeChild(e);
+    } catch (e) { px = 0; }
+    if (!(px > 0)) return within(last);     // not to be read just now: as it was
+    var now = within(px / BODY_PX * 100);
+    if (now !== last) keep(PHONE_KEY, now === LEAST ? '' : String(now));
+    return now;
+  }
+  function textChoice() {
+    var v = kept(TEXT_KEY) || chosen;
+    return TEXT_SIZES.indexOf(v) >= 0 ? v : '';
+  }
+  /* True where the size on the screen has changed. */
+  function putText() {
+    var to = Number(textChoice()) || phonePct(), css = to === LEAST ? '' : to + '%', style = doc.documentElement.style;
+    if (style.fontSize === css) return false;
+    style.fontSize = css;
+    return true;
+  }
+  function tellSize() { if (root.dispatchEvent && root.Event) root.dispatchEvent(new root.Event('resize')); }
+  /* Choose a size for this browser, '' for its own, and show it at once. True where the browser keeps the choice. */
+  function setText(size) {
+    chosen = TEXT_SIZES.indexOf(size) >= 0 ? size : '';
+    var held = keep(TEXT_KEY, chosen);
+    if (putText()) tellSize();
+    return held;
+  }
+  function dress() {
+    if (!doc || !doc.documentElement || !doc.documentElement.style) return;
+    if (kept(LOOK_KEY) === 'glass') doc.documentElement.setAttribute('data-look', 'glass');
+    putText();
+    // Changed in the phone's own settings meanwhile.
+    var again = function () { if (!doc.hidden && putText()) tellSize(); };
+    doc.addEventListener('visibilitychange', again);
+    if (root.addEventListener) root.addEventListener('pageshow', again);
+  }
+
+  /* ---- Find (3.115.0) --------------------------------------------------- */
+  /* A box that takes you to a page, a room, a thing, a scene or a setting: see
+     dashboards-find.js, which is fetched when it is first opened. Until then
+     it costs a button. Where it cannot be had the button is a plain link to
+     Every page. */
+  var FIND_FILE = 'dashboards-find.js', FIND_WAIT_MS = 10000;
+  var finding = false, noFind = false;
+  function canFind() {
+    var d = root.HTMLDialogElement;
+    return !noFind && Boolean(d && d.prototype && d.prototype.showModal);
+  }
+  function findButton(cls, words, from) {
+    if (!canFind()) return link(EVERY.href, words, cls, 'search');
+    var b = el('button', cls);
+    b.type = 'button';
+    b.setAttribute('aria-haspopup', 'dialog');
+    b.appendChild(icon('search'));
+    b.appendChild(el('span', 'dn-name', words));
+    b.addEventListener('click', function () { openFind(from || b); });
+    return b;
+  }
+  /* from: what has the keyboard back when it is closed. */
+  function openFind(from) {
+    if (!canFind() || finding) return;
+    setOpen(false);
+    if (root.DashFind) { root.DashFind.open(from); return; }
+    finding = true;
+    var s = doc.createElement('script'), late = 0;
+    var gone = function () {
+      if (!finding) return;
+      finding = false;
+      noFind = true;
+      render();
+      var b = seen('.dn-find') || seen('.dn-more');
+      if (b) b.focus();
+    };
+    s.setAttribute('onerror', 'void 0');    // what became of it is said here, not by partMissing
+    s.addEventListener('error', gone);
+    s.addEventListener('load', function () {
+      if (!finding) return;
+      if (!root.DashFind) return gone();
+      finding = false;
+      if (root.clearTimeout) root.clearTimeout(late);
+      root.DashFind.open(from);
+    });
+    s.src = FIND_FILE;
+    doc.body.appendChild(s);
+    if (root.setTimeout) late = root.setTimeout(gone, FIND_WAIT_MS);
+  }
+  /* The first such thing that is on the screen. */
+  function seen(sel) {
+    return Array.prototype.filter.call(doc.querySelectorAll(sel), function (e) { return !e.getClientRects || e.getClientRects().length; })[0] || null;
+  }
+  /* "/" and Cmd+K, Ctrl+K elsewhere. Not while something is being typed or
+     chosen, nor over another sheet or the night clock, nor where the frame is
+     put away. A "/" may need Shift, as on a German keyboard. */
+  var MAC = /Mac|iPhone|iPad/.test((root.navigator && root.navigator.platform) || '');
+  function findKey(e) {
+    if (e.defaultPrevented || e.repeat || e.isComposing || e.altKey || !canFind()) return false;
+    var slash = e.key === '/' && !e.metaKey && !e.ctrlKey;
+    var k = (e.key === 'k' || e.key === 'K') && !e.shiftKey && (MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey);
+    if (!slash && !k) return false;
+    var at = doc.activeElement, tag = (at && at.tagName) || '';
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) && !/^(button|submit|reset|checkbox|radio|range|color|file|image)$/.test(at.type || '')) return false;
+    if (at && at.isContentEditable) return false;
+    return !doc.querySelector('dialog[open]') && !doc.getElementById('dash-night') && Boolean(seen('.dash-nav'));
+  }
+  /* The place for the button in the head of Every page. */
+  function findSlot() {
+    var slot = doc.querySelector('[data-dn-find]');
+    if (!slot) return;
+    slot.textContent = '';
+    if (here().href === EVERY.href) slot.appendChild(findButton('dn-seek', 'Find'));
   }
 
   /* ---- the frame ------------------------------------------------------- */
@@ -320,6 +481,14 @@
     var site = el('a', 'dn-site', siteName());
     site.href = 'index.html';
     nav.appendChild(site);
+    var find = findButton('dn-find', 'Find');
+    if (find.tagName === 'BUTTON') {
+      find.setAttribute('aria-keyshortcuts', MAC ? '/ Meta+K' : '/ Control+K');
+      var key = el('span', 'dn-key', '/');
+      key.setAttribute('aria-hidden', 'true');
+      find.appendChild(key);
+    }
+    nav.appendChild(find);
 
     var box = el('div', 'dn-list');
     list.forEach(function (s) {
@@ -358,6 +527,7 @@
     var panel = el('div', 'dn-panel');
     panel.id = 'dash-more';
     panel.hidden = true;
+    panel.appendChild(findButton('dn-item dn-seek', 'Find a page, a room or a thing', more));
     list.forEach(function (s) {
       if (bar.indexOf(s.key) >= 0) return;
       var a = link(s.href, s.name, 'dn-item', s.icon);
@@ -494,6 +664,7 @@
     if (!nav) return;
     build(nav);
     buildRow();
+    findSlot();
     paintLive();
   }
 
@@ -502,12 +673,13 @@
     var nav = doc.getElementById('dash-nav');
     if (!nav) return;                       // guest, setup: no frame
     build(nav);
-    var ready = function () { buildRow(); paintLive(); };
+    var ready = function () { buildRow(); findSlot(); paintLive(); };
     if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', ready);
     else ready();
     doc.addEventListener('keydown', function (e) {
       swallow = false;                      // a key's own press is never the tap below
       if (open && (e.key === 'Escape' || e.key === 'Esc')) { e.preventDefault(); setOpen(false, true); }
+      else if (findKey(e)) { e.preventDefault(); openFind(null); }
     });
     var outside = function (e) {
       swallow = false;
@@ -610,12 +782,15 @@
     SECTIONS: SECTIONS, EVERY: EVERY, DETAILS: DETAILS, MOVED: MOVED, BAR: BAR,
     sections: sections, pages: pages, page: page, favouritePages: favouritePages,
     current: current, barKeys: barKeys, clockWords: clockWords, liveWords: liveWords,
+    textSizes: TEXT_SIZES, textChoice: textChoice, setText: setText, hand: hand,
+    findSlot: findSlot, find: openFind,
     live: live, render: render, close: function () { setOpen(false); }
   };
   root.DashNav = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 
   watchParts();
+  try { dress(); } catch (e) { /* its size and look must never stop a page */ }
   try { start(); } catch (e) {
     // The plain link home in the page stays, so a fault here strands nobody.
     if (root.console) root.console.error('[dashboards-nav] frame not built:', e);

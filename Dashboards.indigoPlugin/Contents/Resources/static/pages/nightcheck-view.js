@@ -301,7 +301,7 @@
   }
 
   root.NightCheckView = {
-    candidates: candidates, pick: pick, check: check, staleVerdict: staleVerdict, isOpening: isOpening,
+    candidates: candidates, pick: pick, check: check, staleVerdict: staleVerdict, isOpening: isOpening, isGarage: isGarage,
     readOpening: readOpening, readLock: readLock, readGarage: readGarage, joinAnd: joinAnd, shortName: shortName,
     count: count, noneOf: noneOf, cap: cap
   };

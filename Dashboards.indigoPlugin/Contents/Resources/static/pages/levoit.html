@@ -229,7 +229,7 @@
             marks: [{ kind: "range", name: "Lowest to highest", colour: "--text-2", data: c.data, gap: Infinity }, { kind: "line", name: "Average", colour: "--text", data: c.data, gap: Infinity }] });
     }
 
-    if (!IndigoAPI.isConfigured()) location.href = "index.html";
+    if (!IndigoAPI.isConfigured()) DashPair.need();
     else start();
     </script>
     <script src="a11y.js"></script>

@@ -142,13 +142,14 @@ ul + .r-more { border-top: 1px solid var(--line); }
     const _open = {};                                // the folds that are open, for this visit
 
     if (!IndigoAPI.isConfigured()) {
-        location.href = "index.html";
+        DashPair.need();
     } else {
         start();
     }
 
     async function start() {
         nameThePage();                               // the address says which, before the list of rooms does
+        DashUI.arrive();                             // and which thing of it, if it was Find that led here
         try { drawRooms(JSON.parse(sessionStorage.getItem("dash_rooms_row")) || []); } catch (_) { /* a private window */ }
         indigo = new IndigoAPI();
         DashTile.bind(indigo, () => render(window.__lastDevices));

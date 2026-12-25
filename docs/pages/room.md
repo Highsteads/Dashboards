@@ -6,9 +6,7 @@ nav_order: 9
 
 # Room — `room.html?room=Name`
 
-![A room page as it was before 3.110.0](../screenshots/living-room.png)
-
-*The picture shows the layout before 3.110.0.*
+![The Living Room's page in the evening, in a made-up house: two lights and the TV on, the radiator, the patio door and the presence sensor](../screenshots/living-room.png)
 
 Everything in one room: how warm it is, what is on, what is open, and a switch for each thing that has one. One
 page serves every room, and the address says which:
@@ -16,6 +14,10 @@ page serves every room, and the address says which:
 ```
 room.html?room=Living%20Room
 ```
+
+The Kitchen on a phone, and the Garage, which has its door:
+
+<img src="../screenshots/room-phone.png" width="30%" alt="The Kitchen's page on a phone, in a made-up house: how warm it is, two lights with their dimmers and the radiator"> <img src="../screenshots/garage.png" width="66%" alt="The Garage's page, in a made-up house: the door with its button, the side door, the light, the freezer, the temperature and the camera">
 
 Open it from a room's card on Home, from Every room or from the Floor plan. The layout described here is new
 in 3.110.0.

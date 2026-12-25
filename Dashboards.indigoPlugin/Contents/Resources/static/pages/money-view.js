@@ -116,7 +116,7 @@
     const pending = e => !!e && ((e.body || {}).pending === true || (e.body || {}).reason === "sigen_pending" || /still adding/i.test(String(e.message || "")));
     // The plugin adds up once an hour, and sends the last sum that came off while a new one fails: an old one is old with no refusal too.
     const late = (src, now) => (src.reportAt && !pending(src.reportErr) && now - src.reportAt > (src.reportErr ? HOUR : 1.5 * HOUR)
-        ? "These figures are from " + home().sinceWords(src.reportAt, now) + "." : "");
+        ? "These figures are from " + home().sinceWords(src.reportAt, now) + "." + ((src.report || {}).behind === "empty" ? " The energy manager has sent no records since." : "") : "");
     /* state: waiting, failed, none (no whole day on record yet) or ok. */
     function head(src, now) {
         const rep = reply(src), out = { state: "ok", title: "", line: "", late: "" };

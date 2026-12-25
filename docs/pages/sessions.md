@@ -6,6 +6,8 @@ nav_order: 40
 
 # Paid on top — `sessions.html`
 
+![Paid on top, in a made-up house: a free hour booked for Sunday, what there is to collect, and what was paid](../screenshots/sessions.png)
+
 What the house is paid over and above selling at the ordinary price: Axle's grid events, and Octopus's Saving Sessions and free hours. What is coming, what there is to collect, and every payment there has been. It is under **Money** in the list of sections, and until 3.113.0 it was called Octopus sessions and had only Octopus's part. An old bookmark still opens it.
 
 It needs SigenEnergyManager 5.116 or later, and an account with Octopus's Saving Sessions, with Axle, or with both. A house with neither has no such page: the plugin takes it out of the lists once SigenEnergyManager's replies have had nothing of the kind for three hours. Hours in which no page asked, or nothing answered, do not count.

@@ -14,11 +14,13 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { open as openSystem } from "./lib/syspage.mjs";
 import { check, done } from "./lib/check.mjs";
 import { frame } from "./lib/navpage.mjs";
 import { openRoom } from "./lib/room_house.mjs";
 import { radiator } from "./lib/controls.mjs";
 import { house } from "./lib/energy-house.mjs";
+import { houseContext } from "./lib/home.mjs";
 import { openPage } from "./lib/page.mjs";
 import { day as histDay, night, nights, openHistory } from "./lib/history.mjs";
 
@@ -86,39 +88,26 @@ function world(cfg, files, extra) {
 }
 
 // ── the Wi-Fi page ─────────────────────────────────────────────────────
-function wifi() {
-    const w = world({});
-    const src = read("wifi.html");
-    vm.runInContext("function controllerStaleNote(){return ''}"
-        + ["num", "utilClass", "satClass", "fmtSat", "parseJson", "staleSub", "escapeHtml", "renderController", "renderRF"]
-            .map(n => fn(src, n)).join("\n"), w);
-    return w;
-}
+// Its words are wifi-view.js since 3.115.0.
+const { win: air } = await openSystem("wifi.html");
+const hub = states => air.WifiView.read([{ id: 1, name: "Controller", deviceTypeId: "unifiController", enabled: true, errorState: "", states: { status: "Connected", ...states } }], Date.UTC(2026, 11, 22, 12));
 // F-176
 {
-    const card = states => wifi().renderController({ states });
-    const metric = html => {
-        const m = /<div class="m-val ([a-z]*)">([^<]*)<\/div><div class="m-lab">(Weak[^<]*|Worst sat)<\/div>/.exec(html);
-        return m ? [m[2], m[3], m[1]].join("|") : "";
-    };
-    check("F-176 the headline is the first Wi-Fi device, not the state",
-          metric(card({ worstClientSatisfaction: "75", worstClientsJson: JSON.stringify([{ n: "Plug A", sat: 88 }, { n: "Plug B", sat: 99 }]) }))
-          === "88|Weakest: Plug A|warn");
-    check("F-176 a device with no score is passed over",
-          metric(card({ worstClientsJson: JSON.stringify([{ n: "Plug A", sat: -1 }, { n: "Plug B" }, { n: "Plug C", sat: 94 }]) }))
-          === "94|Weakest: Plug C|good");
-    check("F-176 nothing scored is a dash",
-          metric(card({ worstClientSatisfaction: "75", worstClientsJson: "[]" })) === "\u2014|Weakest connection|");
-    check("F-176 no list at all is a dash", metric(card({ worstClientSatisfaction: "75" })) === "\u2014|Weakest connection|");
-    check("F-176 the name is escaped",
-          card({ worstClientsJson: JSON.stringify([{ n: "<b>x", sat: 90 }]) }).includes("Weakest: &lt;b&gt;x"));
+    const weakest = (list, more) => hub({ worstClientsJson: list && JSON.stringify(list), ...more }).weakest.map(w => [w.score, w.name, w.tone].join("|")).join();
+    check("F-176 the weakest is the first Wi-Fi device, not the state", weakest([{ n: "Plug A", sat: 78 }, { n: "Plug B", sat: 99 }], { worstClientSatisfaction: "75" }) === "78|Plug A|later,99|Plug B|");
+    check("F-176 a device with no score is passed over", weakest([{ n: "Plug A", sat: -1 }, { n: "Plug B" }, { n: "Plug C", sat: 94 }]) === "94|Plug C|");
+    check("F-176 nothing scored is no list", weakest([], { worstClientSatisfaction: "75" }) === "");
+    check("F-176 and so is no list at all", weakest(undefined, { worstClientSatisfaction: "75" }) === "");
+    let give;
+    const p = await openSystem("wifi.html", { api: { onAuthFailure() {}, observeAll(cb) { give = cb; } } });
+    give([{ id: 1, name: "Controller", deviceTypeId: "unifiController", enabled: true, errorState: "", states: { status: "Connected", worstClientsJson: JSON.stringify([{ n: "<b>x", sat: 60, ap: "<i>y" }]) } }]);
+    check("F-176 the name is escaped", /&lt;b&gt;x/.test(p.html("weakest")) && /&lt;i&gt;y/.test(p.html("weakest")) && !/<b>x|<i>y/.test(p.html("weakest")), p.html("weakest"));
 }
 
 // F-177
 {
-    const html = wifi().renderRF({ states: { neighbourApCount: "123",
-        rfJson: JSON.stringify({ total: 123, ch24: { 6: 37, 11: 33, 1: 21, 8: 1 }, n5: 31 }) } });
-    check("F-177 the 2.4 GHz card counts its own bars", html.includes(">92 networks nearby<"));
+    const n = hub({ neighbourApCount: "123", rfJson: JSON.stringify({ total: 123, ch24: { 6: 37, 11: 33, 1: 21, 8: 1 }, n5: 31 }) }).neighbours;
+    check("F-177 the 2.4 GHz card counts its own bars", n.total === "92 networks nearby" && n.rows.map(r => r.name).join() === "Channel 1,Channel 6,Channel 8,Channel 11", JSON.stringify(n));
 }
 
 // ── F-010: a list of rooms that is never answered is not waited for without end ──
@@ -221,7 +210,7 @@ for (const zone of ["America/New_York", "Australia/Perth", "Europe/London"]) {
 process.env.TZ = HOME_TZ || "Europe/London";
 // Every place that reads a moment out as words, in one list.
 {
-    const want = { "alerts.html": 2, "system-health.html": 1, "index.html": 3, "heating-history.js": 1 };
+    const want = { "health-view.js": 1, "index.html": 3, "heating-history.js": 1 };
     const short = Object.keys(want).filter(f => ((read(f) + (f === "index.html" ? read("home-view.js") : "")).match(/houseDate\(/g) || []).length < want[f]);
     check("F-198 every listed page reads moments on the house's clock " + short.join(" "), !short.length);
     check("F-198 the Timeline measures from the house's midnight",
@@ -260,16 +249,15 @@ process.env.TZ = HOME_TZ || "Europe/London";
     check("F-199 a power cut from last year", flow(Date.UTC(2026, 11, 20, 12), jan) === "20 December 2026");
     check("F-199 a power cut from this year", flow(Date.UTC(2026, 11, 12, 12), dec) === "12 December");
 
-    const al = world(LONDON);
-    vm.runInContext(fn(read("alerts.html"), "alertWhen"), al);
-    const when = (d, n) => String(al.alertWhen(d, n));
+    // Alerts and the log's lines are dated by the frame's clock (3.115.0).
+    const clock = houseContext(0).ctx.window.DashNav.clockWords, when = (d, n) => clock(+d, +n);
     const today = new Date(2026, 11, 22, 9, 0);
-    check("F-199 an alert five days old: the weekday", when(new Date(2026, 11, 17, 16, 27), today) === "Thu 4:27pm");
-    check("F-199 six days old: the date as well", when(new Date(2026, 11, 16, 16, 27), today) === "Wed 16 Dec 4:27pm");
-    check("F-199 a week old", when(new Date(2026, 11, 15, 16, 27), today) === "Tue 15 Dec 4:27pm");
-    check("F-199 last year's", when(new Date(2026, 11, 31, 8, 5), new Date(2027, 0, 1, 9, 0)) === "Thu 31 Dec 2026 8:05am");
+    check("F-199 an alert five days old: the weekday", when(new Date(2026, 11, 17, 16, 27), today) === "Thursday 4:27pm");
+    check("F-199 six days old: the date as well", when(new Date(2026, 11, 16, 16, 27), today) === "Wednesday 16 December 4:27pm");
+    check("F-199 a week old", when(new Date(2026, 11, 15, 16, 27), today) === "Tuesday 15 December 4:27pm");
+    check("F-199 last year's", when(new Date(2026, 11, 31, 8, 5), new Date(2027, 0, 8, 9, 0)) === "Thursday 31 December 2026 8:05am" && when(new Date(2026, 11, 31, 8, 5), new Date(2027, 0, 1, 9, 0)) === "Thursday 8:05am");
     check("F-200 today's: the time alone, as a person says it", when(new Date(2026, 11, 22, 0, 5), today) === "12:05am" && when(new Date(2026, 11, 22, 12, 30), today) === "12:30pm");
-    check("F-199 both alert lists use it", (read("alerts.html").match(/alertWhen\(/g) || []).length === 3);
+    check("F-199 both alert lists use it", /DashNav\.clockWords\(f\.t \* 1000, now\)/.test(read("alerts.html")) && /root\.DashNav\.clockWords/.test(read("alerts-view.js")) && !/toLocale|new Date\(/.test(read("alerts.html") + read("alerts-view.js")));
 
     // Plugs and a meter's own page have theirs in test_plugs_view.mjs and test_meter_page.mjs, on New Year's Day.
     let jan2;
@@ -282,7 +270,7 @@ process.env.TZ = HOME_TZ || "Europe/London";
     }
     check("F-199 presence last built", /2026/.test(jan2.presenceAge({ ageSeconds: 99999, generatedLocal: "2026-12-20 10:00" }).words));
     check("F-199 the rest of the pages ask",
-          ["system-health.html", "timeline-views.js"].every(f => /yearTail\(/.test(read(f))));
+          ["health-view.js", "timeline-views.js"].every(f => /yearTail\(/.test(read(f))));
     process.env.TZ = HOME_TZ || "Europe/London";
 }
 
@@ -330,16 +318,16 @@ process.env.TZ = HOME_TZ || "Europe/London";
     const f = frame({ config: LONDON });
     f.win.DashUI = w.DashUI;
     w.DashNav = f.DashNav;
-    vm.runInContext(fn(read("system-health.html"), "bootWords"), w);
+    vm.runInContext("var root = globalThis;" + fn(read("health-view.js"), "bootWords"), w);
     const epoch = Date.UTC(2026, 11, 30, 9, 12) / 1000;
     const tail = w.DashUI.yearTail;
     w.DashUI.yearTail = () => " 2026";
     check("boot line: year before the time, on the house's clock",
-          /^Wed,? 30 Dec 2026, 9:12am$/.test(String(w.bootWords(epoch))));
+          /^Wednesday 30 December 2026, 9:12am$/.test(String(w.bootWords(epoch))));
     w.DashUI.yearTail = () => "";
-    check("boot line: no year for this year", /^Wed,? 30 Dec, 9:12am$/.test(String(w.bootWords(epoch))));
+    check("boot line: no year for this year", /^Wednesday 30 December, 9:12am$/.test(String(w.bootWords(epoch))));
     w.DashUI.yearTail = tail;
-    check("boot line is what the page shows", read("system-health.html").includes("? bootWords(mac.boot_epoch) : null"));
+    check("boot line is what the page shows", read("health-view.js").includes("${bootWords(mac.boot_epoch)}"));
     process.env.TZ = HOME_TZ || "Europe/London";
 }
 

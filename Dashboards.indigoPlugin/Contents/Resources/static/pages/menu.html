@@ -60,7 +60,6 @@
     #this-screen .panel-controls > .d-choice { align-self: flex-end; margin-left: auto; }
     #this-screen .panel-note:empty { display: none; }
     #this-screen .panel-controls > select { height: 36px; min-height: 0; }      /* a height: Safari takes no min-height on a list */
-    #device-row .nav-btn { border-color: var(--edge); color: var(--text); }     /* as Reset connection under it */
     @media (max-width: 699px), (pointer: coarse) {
         #this-screen .panel-controls > select { height: 44px; font-size: var(--t-title); }     /* under 16 px an iPhone zooms in */
     }
@@ -75,7 +74,7 @@
 </style>
 <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
-<body class="menu-page dn-narrow">
+<body class="menu-page">
 <nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
 <script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
 <script src="dashboards-icons.js"></script>
@@ -86,23 +85,23 @@
         <h1 id="menu-title">Every page</h1>
         <span class="topbar-status" id="menu-sub"></span>
     </div>
-    <div class="hdr-right"></div>
+    <div class="hdr-right" data-dn-find></div>
 </header>
 <main class="d-page">
     <div class="d-wrap" id="page">
         <div id="grid" hidden></div>
         <section id="screen-view" aria-labelledby="menu-title" hidden>
             <ul class="d-list d-card" id="this-screen">
-                <li class="d-row" id="look-row" hidden><span class="d-txt" id="look-label">Look on this device</span></li>
-                <li class="d-row" id="panel-row" hidden><span class="d-txt" id="panel-label">Wall panel on this device</span></li>
+                <li class="d-row" id="look-row" hidden><span class="d-txt" id="look-label">Look</span></li>
+                <li class="d-row" id="text-row" hidden><label class="d-txt" for="text-choice">Text size</label></li>
+                <li class="d-row" id="panel-row" hidden><span class="d-txt" id="panel-label">Wall panel</span></li>
                 <li class="d-row" id="home-row" hidden><label class="d-txt" for="home-choice" id="home-label">Open this device on</label></li>
-                <li class="d-row" id="stills-row" hidden><span class="d-txt"><span id="stills-label">Pictures instead of live video on this device</span><span class="d-s d-dim">On Home and Cameras. Still pictures use far less data.</span></span></li>
+                <li class="d-row" id="stills-row" hidden><span class="d-txt d-under"><span id="stills-label">Pictures instead of live video</span><span class="d-s d-dim">On Home and Cameras. Still pictures use far less data.</span></span></li>
                 <li class="d-row" id="device-row" hidden><span class="d-txt" id="device-label">Whose device is this?</span></li>
-                <li class="d-row"><span class="d-txt">Sign-in on this device<span class="d-s d-dim">Forgets the server details this browser holds.</span></span>
+                <li class="d-row" id="sign-row"><span class="d-txt d-under"><span>Sign-in</span><span class="d-s d-dim" id="sign-note">Signs this browser out. To get back in it may need a new setup link, or the key.</span></span>
                     <button type="button" class="d-btn" id="reset-connection">Reset connection</button></li>
                 <li class="d-row" id="version-row" hidden><span class="d-txt">Dashboards version</span><span class="d-end d-dim" id="version"></span></li>
             </ul>
-            <p class="d-s d-dim">Everything here is kept by this browser alone. Each phone, tablet and computer has its own.</p>
         </section>
         <div id="rooms-view" class="d-stack" hidden>
             <div class="d-answer" id="rooms-answer">
@@ -126,7 +125,7 @@
         // The row of pages stands over the sentence. The frame puts it in once the
         // whole page is read, and by then the sentence would be pushed down.
         if (window.DashNav && DashNav.render) DashNav.render();
-    }
+    } else if (window.DashNav && DashNav.findSlot) DashNav.findSlot();          // before the first paint, as the head grows with it
 </script>
 
 <script src="dashboards-auth.js"></script>
@@ -179,13 +178,49 @@
             + (own.length ? group("links", "Your links", own) : "");
     }
 
-    // v3.75.0: the look, current or glass, for this browser only.
+    // A guest's device holds no key to sign in with: what it can forget is its pass.
+    if (!(window.INDIGO_CONFIG || {}).apiKey && (window.INDIGO_CONFIG || {}).guestToken) {
+        document.getElementById("sign-note").textContent = "Forgets this device\u2019s guest pass. To see the house again it needs the guest link.";
+    }
+
+    // v3.75.0: the look, plain or glass, for this browser only.
     (() => {
         const row = document.getElementById("look-row");
         if (!row || !window.DashUI || !DashUI.lookSwitch) return;
         const sw = DashUI.lookSwitch();
         sw.setAttribute("aria-labelledby", "look-label");
         row.appendChild(sw);
+        row.hidden = false;
+    })();
+
+    // 3.115.0: how large the words are, for this browser only. With nothing
+    // chosen an iPhone's or iPad's own size counts (dashboards-nav.js).
+    (() => {
+        const row = document.getElementById("text-row");
+        if (!row || !window.DashNav || !DashNav.setText) return;
+        const box = document.createElement("div"), sel = document.createElement("select"), note = document.createElement("div");
+        box.className = "panel-controls";
+        note.className = "panel-note";
+        note.id = "text-note";
+        note.setAttribute("role", "status");
+        sel.id = "text-choice";
+        sel.setAttribute("aria-describedby", "text-note");
+        const WORDS = { "": "As this " + (DashNav.hand() || "browser") + " is set", 100: "The usual size", 115: "A little larger", 130: "Larger", 150: "Largest" };
+        ["", ...DashNav.textSizes].forEach(size => {
+            const o = document.createElement("option");
+            o.value = size;
+            o.textContent = WORDS[size];
+            sel.appendChild(o);
+        });
+        const say = kept => {
+            sel.value = DashNav.textChoice();
+            note.textContent = !kept ? "This browser would not keep the choice, so it is for this page only."
+                : sel.value ? "Every page uses this size." : "";
+        };
+        sel.addEventListener("change", () => say(DashNav.setText(sel.value)));
+        box.append(sel, note);
+        row.appendChild(box);
+        say(true);
         row.hidden = false;
     })();
 
@@ -266,13 +301,13 @@
             let panelOn = false;
             try { panelOn = JSON.parse(localStorage.getItem("dashboards_panel") || "{}").on === true; } catch (e) { /* off */ }
             if (!h) {
-                note.textContent = "Opening the dashboards on this device shows the usual Home page.";
+                note.textContent = "";                  // the choice itself says it
             } else {
-                note.textContent = "Opening the dashboards on this device shows " + names[h]
+                note.textContent = "Opening the dashboards shows " + names[h]
                     + ". Home in the list of pages still opens the usual Home page."
                     + (panelOn ? " Left alone, the wall panel goes back to " + names[h] + "." : "");
             }
-            if (!roomsRead) note.textContent += " The rooms could not be read just now.";
+            if (!roomsRead) note.textContent = (note.textContent + " The rooms could not be read just now.").trim();
         }
         sel.addEventListener("change", () => {
             const want = sel.value, kept = DashHome.set(want);
@@ -350,6 +385,7 @@
         const v = view(), title = document.getElementById("menu-title");
         title.textContent = TITLES[v];
         document.title = TITLES[v] + " \u00b7 Dashboards";
+        document.getElementById("menu-sub").textContent = v === "screen" ? "Kept by this browser, on this device only. Each phone, tablet and computer has its own." : "";
         document.getElementById("grid").hidden = v !== "pages";
         document.getElementById("screen-view").hidden = v !== "screen";     // not named as the address is: Safari would scroll to it and hide the title
         if (v === "pages") document.getElementById("grid").innerHTML = sectionsHtml();

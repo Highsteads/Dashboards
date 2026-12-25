@@ -246,8 +246,17 @@
 
   const widths = {}, sizeOf = c => parseFloat(root.getComputedStyle(c.em).fontSize) || 12;
   const there = list => (list || []).filter(Boolean);   // null: what is not there
+  // An A4 sheet between the margins. A phone's chart went on it half as wide as the words,
+  // so it is drawn again: wider by what the page is, or by the part of it (`paper`) the page
+  // says. A wider picture is only made smaller.
+  const PAPER = 718;
+  let printing = false;
+  function onPaper(c) {
+    const W = c.el.clientWidth, more = printing && W ? PAPER - (c.el.closest('.d-wrap') || doc.body).clientWidth : 0;
+    return more > 0 && (W + more) * (c.spec.paper || 1);
+  }
   function draw(c) {
-    const W = c.el.clientWidth;
+    const W = onPaper(c) || c.el.clientWidth;
     if (!W) { c.view = null; return; }                      // shut away: it is drawn when it has a width
     asked = {};
     const s = typeof c.spec === 'function' ? c.spec(W) : c.spec, small = !!s.small, y = { ...s.y }, { until, hours } = s.x || {}, ax = axisOf(s.x || {});
@@ -386,10 +395,11 @@
       lay(now.word, 1, [h, h - 1.3 * fs, h + 1.3 * fs, top + fs * .7, base - fs, top + tall / 2].flatMap(m => [[x - 9, m, 1], [x + 9, m]]));
       stand(x - 9, x + 9, h - fs, h + fs);                  // no other word so near that it could be this one's
     }
+    // A point's word is on a level with it where that is free: over a further part of the line it reads as that part's.
     // It keeps off the line of a level as well, if it has another place.
-    const off = ([, m]) => levels.every(l => Math.abs(Y(l.at) - m) > fs * .75);
+    const off = ([, m]) => levels.every(l => Math.abs(Y(l.at) - m) > fs * .6);
     points.forEach(p => {
-      const x = X(p.at), h = Y(p.v), spots = [0, 1, .5].flatMap(side => [.1, .6, 1, 1.4, 2.2].flatMap(f => [-1, 1].map(d => [x + 8 - 16 * side, h + d * (6 + f * fs), side])));
+      const x = X(p.at), h = Y(p.v), spots = [[x + 11, h, 0], [x - 11, h, 1]].concat([0, 1, .5].flatMap(side => [.1, .6, 1, 1.4, 2.2].flatMap(f => [-1, 1].map(d => [x + 8 - 16 * side, h + d * (6 + f * fs), side]))));
       lay(p.word, 1, spots.filter(off)) || lay(p.word, 1, spots);
     });
     levels.forEach(l => {
@@ -523,6 +533,10 @@
   doc.addEventListener('pointerdown', e => { if (reading && !reading.el.contains(e.target)) rest(reading); }, true);
   ['pointerup', 'pointercancel'].forEach(n => doc.addEventListener(n, () => { if (held) held = Date.now() + AFTER_MS; }, true));       // the click comes a moment later
   const charts = {};                        // by id: a page that makes its box anew has the chart as it was
+  ['beforeprint', 'afterprint'].forEach(n => root.addEventListener?.(n, () => {
+    printing = n === 'beforeprint';
+    doc.querySelectorAll('.d-ch').forEach(e => { const c = e.parentNode._chart; if (c && c.el === e && c.view) draw(c); });
+  }));
   function make() {
     const el = doc.createElement('div'), c = { el, at: null };
     el.className = 'd-ch';
@@ -534,6 +548,7 @@
     // In the next frame: to Safari an observer that resizes what it watches is an error.
     if (root.ResizeObserver) {
       const watch = new root.ResizeObserver(() => root.requestAnimationFrame(() => {
+        if (printing) return;
         if (!c.view || el.clientWidth !== c.view.W || sizeOf(c) !== c.view.fs) again(c);
       }));
       watch.observe(el); watch.observe(c.em);

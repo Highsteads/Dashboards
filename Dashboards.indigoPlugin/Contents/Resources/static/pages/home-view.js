@@ -18,8 +18,8 @@
  *
  *              Needs, loaded first: dashboards-action.js, dashboards-controls.js,
  *              dashboards-ui.js, energy-calc.js, nightcheck-view.js,
- *              floorplan-view.js, plan-view.js; and weather-view.js before the
- *              weather is asked for.
+ *              floorplan-view.js, plan-view.js; weather-view.js before the
+ *              weather is asked for, and alerts-view.js before attentionItems.
  * Author:      CliveS & Claude Opus 5.6
  * Date:        24-12-2026
  * Version:     1.1 (3.113.0: money() is today against the standard tariff, and
@@ -88,10 +88,11 @@
                 title: nm && errors === 1 ? `${nm[0]} is reporting an error` : `${n(errors, "device is", "devices are")} reporting an error`,
                 detail: nm && errors > 1 ? andJoin(nm) + "." : "System health says what it reported." });
         }
-        const feed = src.log || {};
-        const logErrs = feed.errors || 0;
+        // Counted as Alerts counts them, and no other page says how many there are: not one that somebody muted or accepted, or the log answered or explained.
+        const news = src.log ? window.AlertsView.logNews({ feed: src.log }) : {};
+        const logErrs = news.errors || 0;
         if (logErrs) {
-            const worst = (feed.rows || []).filter(x => x.level === "error" && !x.muted)[0];
+            const worst = news.worst;
             out.push({ level: "bad", href: "alerts.html",
                 title: `${n(logErrs, "error", "errors")} in the Indigo log`,
                 detail: worst ? `${worst.source}: ${cutShort(worst.message, 110)}` : "Alerts has the detail." });
@@ -654,13 +655,17 @@
         }).map(i => ({ say: i.title, detail: i.detail, href: i.href, level: i.level,
                        kind: kindOf(i) }));
 
+        // A house where the hourly check has never run has no log to check. One that
+        // is old, or that left nothing to read, was not checked (as Alerts says).
+        const news = src.log ? window.AlertsView.logNews({ ...src.logSaid, feed: src.log }, nowMs) : null;
+        const logOld = !!news && (news.stale || news.unread);
         const expect = ["devices", "battery"];
         if (src.heavyStarted !== false) {
-            expect.push("log");
+            if (!(news && news.never)) expect.push("log");
             if (!(ins && ins.ok === false)) expect.push("insights");
             if (src.hasCameras && !["down", "stale", "unknown"].includes(src.camService)) expect.push("cams");
         }
-        const at = { devices: src.devicesAt, battery: src.batteryAt, log: src.logAt,
+        const at = { devices: src.devicesAt, battery: src.batteryAt, log: logOld ? 0 : src.logAt,
                      insights: insightsOld ? 0 : src.insightsAt, cams: src.camsAt };
         const unchecked = attentionUnchecked(at, nowMs, expect, src.grace);
         const stale = {};
@@ -668,7 +673,7 @@
         const checked = [];
         if (devices && !stale.devices) checked.push(ATT_NAMES.devices);
         if (src.battery && !stale.battery) checked.push(ATT_NAMES.battery);
-        if (src.log && !stale.log) checked.push(ATT_NAMES.log);
+        if (news && !news.never && !stale.log) checked.push(ATT_NAMES.log);
         if (src.cams && !stale.cams && !Object.values(src.cams).some(x => !x || x.state === "unknown")) checked.push(ATT_NAMES.cams);
         if (useIns && useIns.ok && !useIns.building && !stale.insights) checked.push(insightsName(useIns));
         const notes = [];
@@ -1308,12 +1313,12 @@
     function sunLine(forecast, status, nowMs, add) {
         const fc = freshWeather(forecast, nowMs);
         if (!fc) return;
-        const next = itsWeather("nextSun"), rise = next(fc.sunrise, nowMs), set = next(fc.sunset, nowMs);
+        const { rise, set, about } = window.WeatherView.nextSuns(fc, nowMs, status);
         const solar = (status && status.solar) || {};
         if (rise != null && (set == null || rise < set)) {
             const today = ymdAt(rise) === ymdAt(nowMs);
             const whole = today ? sunAt(status, nowMs).total : null, kwh = whole != null ? whole : finite(today ? solar.today_kwh : solar.tomorrow_kwh);
-            add(rise, "Sunrise." + (kwh == null ? "" : " " + window.DashCalc.fcKwh(kwh) + " kWh of sun forecast."), { href: kwh == null ? "energy.html" : "solar.html" });
+            add(rise, (about ? "Sunrise, at about this time." : "Sunrise.") + (kwh == null ? "" : " " + window.DashCalc.fcKwh(kwh) + " kWh of sun forecast."), { href: kwh == null ? "energy.html" : "solar.html" });
         } else if (set != null) {
             const kwh = sunAt(status, nowMs).toCome;
             add(set, "Sunset." + (kwh == null || kwh < 0.05 ? "" : " About " + window.DashCalc.fcKwh(kwh) + " kWh of sun still to come."), { href: kwh == null ? "energy.html" : "solar.html" });

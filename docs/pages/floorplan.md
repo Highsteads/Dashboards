@@ -6,6 +6,8 @@ nav_order: 31
 
 # Floor plan — `floorplan.html`
 
+![Floor plan, in a made-up house: a simple drawing with each room's temperature on it, and the same rooms as tiles beside it](../screenshots/floorplan.png)
+
 The house from above. The page opens with the sentence that [Every room](menu.md#every-room) has, then your own
 drawing with each room's figure and what goes on in it, and the same rooms as tiles beside it, or under it on a
 phone. Press a room, in the picture or among the tiles, to open its page.
@@ -22,7 +24,7 @@ of the same readings by the same rules. The tiles on this page say the humidity 
 - **Something that needs a look**: an unlocked or jammed lock, or an appliance with a fault, gives the room the red outline too.
 - **Somebody there, or movement**: a blue dot beside the room's name, or near it in a small room.
 - **Water found**: the room is pale red with a thick red outline.
-- **Something is not answering**: the room has a dashed outline. A device that is showing an error, not heard from, or with no reading is never shown as off or shut. The line under the picture names each, "Not reading: the larder temperature.", and each name opens its room. A device you have switched off in Indigo is left out altogether, as you turned it off on purpose.
+- **Something is not answering**: the room has a dashed outline. A device that is showing an error, not heard from, or with no reading is never shown as off or shut. The line under the picture names each, "Not answering: the larder temperature.", and each name opens its room. A device you have switched off in Indigo is left out altogether, as you turned it off on purpose.
 
 **What the colours mean**, under the picture, opens a list of these, with the window or door whose sensor is not answering. It has only what your own plan can show.
 
@@ -49,7 +51,7 @@ The colours, the red of an open door and the dashed outline are never left out, 
 | What you see | What it means |
 |---|---|
 | "No floor plan has been drawn yet." | There is no drawing in Settings. The tiles are there all the same |
-| "The drawing cannot be shown: ..." | There is a mistake in it, and the words name the part. Mend it in Settings, under Raw JSON |
+| "The drawing cannot be shown: ..." | There is a mistake in it, and the words name the part. Mend it in Settings, under All the settings as text |
 | "The drawing did not come. Trying again." | The plugin did not send it. The page asks again, and a drawing that has come once stays |
 | "Two things in the drawing need mending" | A room whose name no folder has, or a device that is no longer in Indigo. Open the line to see which |
 | "Cannot tell: the readings have stopped." | The picture is as it was when the last reading came, with the time over it. Its colours are faint, and no window or door is drawn as if it were known to be open or shut |
@@ -57,7 +59,7 @@ The colours, the red of an open door and the dashed outline are never left out, 
 
 ## Drawing your plan
 
-The plan is a list of room outlines you add in **Settings → Raw JSON**, under the key `floorPlan`. Until you add one, the page is not in the menu, and at its own address it has the tiles and says how to draw one.
+The plan is a list of room outlines you add in Settings, in **All the settings as text**, under the key `floorPlan`. Until you add one, the page is not in the menu, and at its own address it has the tiles and says how to draw one.
 
 Take a floor plan picture (an estate agent's drawing, or a photo of a sketch) and note its width and height in pixels. Then give each room's corners as `[x, y]` points measured from the picture's top left, in order round the room:
 
@@ -81,7 +83,7 @@ Take a floor plan picture (an estate agent's drawing, or a photo of a sketch) an
 - `size` is the room's size as you want it written, such as `"3.7m x 3.5m"`, shown under its name. It may be up to 30 characters. It is shown on a screen of 700 pixels or more, and in a small room it is the first thing to be left out. A room with `"label": ""` shows none.
 - `at` is where the name goes, for a room whose middle falls outside it, such as an L-shaped hall.
 - `shapes` are fixtures such as wardrobes and cupboards: drawn, but not tied to a room. Their names are shown on a screen of 700 pixels or more, each that fits on its own shape.
-- `openings` puts a window or door where it is on a wall: `[{"id": <device id>, "from": [x, y], "to": [x, y]}]`, the two ends of its stretch of wall, with the hinge at `from`. Shut, it is a thin line with its two ends marked. Open, the wall shows a gap, and the window or door swings 20 degrees outwards from its hinge. A dashed line means its sensor is not reading. Optional: `"kind": "sliding"`, or `"kind": "overhead"` for an up-and-over door (both show the gap alone when open), `"hinge": "to"` for the hinge at the other end, and `"flip": true` to swing it the other way (outwards is the side outside every room, and a door between two rooms swings to one side unless flipped). A garage door that the GarageDoor plugin reports is read from its own door state. For a door or window with no sensor leave out `id` and give it a `"label"`, and it is always drawn shut. One switched off in Indigo is not drawn.
+- `openings` puts a window or door where it is on a wall: `[{"id": <device id>, "from": [x, y], "to": [x, y]}]`, the two ends of its stretch of wall, with the hinge at `from`. Shut, it is a thin line with its two ends marked. Open, the wall shows a gap, and the window or door swings 20 degrees outwards from its hinge. A dashed line means its sensor is not answering. Optional: `"kind": "sliding"`, or `"kind": "overhead"` for an up-and-over door (both show the gap alone when open), `"hinge": "to"` for the hinge at the other end, and `"flip": true` to swing it the other way (outwards is the side outside every room, and a door between two rooms swings to one side unless flipped). A garage door that the GarageDoor plugin reports is read from its own door state. For a door or window with no sensor leave out `id` and give it a `"label"`, and it is always drawn shut. One switched off in Indigo is not drawn.
 - `marks` puts a single lamp or sensor where it is: `[{"id": <device id>, "at": [x, y]}]`. It is a ring, filled yellow when a lamp is on or blue when a sensor sees movement. Add `"kind": "light"` or `"motion"` if the guess is wrong.
 - `lines` draws plain dashed lines, such as a roof ridge: `[{"from": [x, y], "to": [x, y]}]`.
 

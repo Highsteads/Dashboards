@@ -133,8 +133,8 @@ T.rect = function (spec) {
 T.checked = function (spec) {
   const e = T.el(spec);
   if (!e) return null;
-  const box = e.matches('input') ? e : e.querySelector('input');
-  return box ? !!box.checked : null;
+  const own = '[role="switch"], input[type="checkbox"]', box = e.matches(own) ? e : e.querySelector(own);
+  return box ? (box.matches('input') ? !!box.checked : box.getAttribute('aria-checked') === 'true') : null;
 };
 T.go = function (target, ms, offset) {
   let y;

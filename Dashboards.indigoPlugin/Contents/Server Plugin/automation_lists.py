@@ -7,9 +7,11 @@
 #              detail (the days a schedule runs on, a countdown's length, a
 #              trigger's conditions) the words say less rather than guess.
 #              Objects marked not to show in remote clients are left out.
-# Author:      CliveS & Claude Opus 5.5
-# Date:        15-12-2026
-# Version:     1.3 (review 16-12-2026: a repeating timer with no chosen days says so plainly;
+# Author:      CliveS & Claude Opus 5.5; Claude Opus 5.6 (1.4)
+# Date:        25-12-2026
+# Version:     1.4 (3.115.0: a next run is also sent as a moment, for the hour that comes twice,
+#              and a schedule for one date sends that date)
+#              1.3 (review 16-12-2026: a repeating timer with no chosen days says so plainly;
 #              device and variable names looked up once a call; a state said in words; a bad
 #              trigger row skipped; a bad id refused; a switch Indigo did not make is logged;
 #              only Indigo's own schedules refused as its own; names passed through a filter)
@@ -18,6 +20,7 @@
 #              missing devices, acronyms, an Events.xml cache, a bad row skipped)
 
 import os
+import time
 import xml.etree.ElementTree as ET
 from datetime import datetime
 
@@ -302,6 +305,29 @@ def _iso(t):
     return t.isoformat(timespec="seconds") if t else None
 
 
+def _moment(t, now=None):
+    """The same time as seconds since 1970, or None. A bare time of the hour that
+    comes twice when the clocks go back is the first of the two; once that has
+    gone, it is the second."""
+    t = _real_time(t)
+    if t is None:
+        return None
+    now = time.time() if now is None else now
+    at = t.timestamp()
+    later = t.replace(fold=1).timestamp()
+    return int(later if at < now - 60 <= later else at)
+
+
+def _once(s):
+    """When a schedule for one date runs: "2026-06-06T13:00", or the date alone
+    when it goes by the sun. None for any other schedule."""
+    day, how = _real_time(getattr(s, "absoluteDate", None)), _enum_name(getattr(s, "timeType", None))
+    if _enum_name(getattr(s, "dateType", None)) != "Absolute" or day is None or how == "Countdown":
+        return None
+    at = _real_time(getattr(s, "absoluteTime", None)) if how == "Absolute" else None
+    return f"{day:%Y-%m-%d}" + (f"T{at:%H:%M}" if at else "")
+
+
 def build_lists(indigo, name_of=None):
     """Everything the Lists page shows. Reads only. name_of, when given,
     rewrites each trigger's name as the browser may see it (plugin.py passes
@@ -344,15 +370,16 @@ def build_lists(indigo, name_of=None):
                 "when": schedule_when(getattr(s, "dateType", None), getattr(s, "timeType", None),
                                       getattr(s, "absoluteTime", None), getattr(s, "absoluteDate", None),
                                       getattr(s, "sunDelta", 0), getattr(s, "randomizeBy", 0)),
+                "once": _once(s),
                 "description": getattr(s, "description", "") or "",
             }
         except Exception:
             out["unread"] += 1
             continue
         try:
-            row["next"] = _iso(s.nextExecution)
+            row["next"], row["nextAt"] = _iso(s.nextExecution), _moment(s.nextExecution)
         except Exception:
-            row["next"] = None   # Indigo's own example guards this read
+            row["next"] = row["nextAt"] = None   # Indigo's own example guards this read
         out["schedules"].append(row)
 
     tf = _folders(indigo.triggers)

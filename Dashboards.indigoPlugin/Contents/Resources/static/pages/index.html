@@ -138,6 +138,7 @@
     </main>
 
     <script src="dashboards-auth.js"></script>
+    <script>if (window.DashPair) DashPair.goOn();</script>   <!-- 3.115.0: a new browser goes on to the page it opened -->
     <script src="dashboards-gate.js"></script>
     <script src="dashboard.js"></script>
     <script src="dashboards-alerts.js"></script>   <!-- 3.46.0: the Alerts rules fire from this page too -->
@@ -150,6 +151,7 @@
     <script src="floorplan-view.js"></script>
     <script src="plan-view.js"></script>
     <script src="weather-view.js"></script>
+    <script src="alerts-view.js"></script>     <!-- the count of what is new in the event log -->
     <script src="home-view.js"></script>
     <script src="energy-feed.js"></script>
     <script>
@@ -508,6 +510,7 @@
 
     let INSIGHTS = null;           // homeInsights reply
     let LOGFEED  = null;           // logErrors feed
+    let LOGSAID  = null;           // and what came with it: the house's time, and whether the check has ever run
     let CAMHEALTH = null;          // streams.json _cameraHealth, only while it is being written
     let CAMSERVICE = null;         // null, or 'down' / 'stale' / 'unknown' — see DashUI.cameraHealthTracker
     const _camTracker = DashUI.cameraHealthTracker();
@@ -559,8 +562,9 @@
             const d = await _msg("logErrors");
             if (!d) return;
             // A reply that says the feed could not be read is not a clean log.
-            if (d.ok === false) { LOGFEED = null; renderAttention(); return; }
+            if (d.ok === false) { LOGFEED = null; _attAt.log = 0; renderAttention(); return; }
             LOGFEED = (d && d.feed) || {};
+            LOGSAID = { now: d.now, note: d.note };
             _attAt.log = Date.now();
             renderAttention();
         } catch (_) { /* the watch is optional — never block the hub */ }
@@ -651,9 +655,53 @@
             answer.style.minHeight = !_lastUpdate && kept.startsWith(key) ? parseInt(kept.slice(key.length), 10) + "px" : "";
             if (_lastUpdate && kept !== key + answer.offsetHeight) localStorage.setItem(ANSWER_KEPT, key + answer.offsetHeight);
         } catch (_) { /* a private window: they move, and are guarded below */ }
+        fitTiles();
+        fitPicture();
         const at = host.getBoundingClientRect().top + window.scrollY;      // its foot moves when a tile below gets a line, and nothing above it does
         if (_favAt != null && Math.abs(at - _favAt) > 4) _favMoved = Date.now();
         _favAt = at;
+    }
+
+    // The favourites stand three across on a phone at every size of the text, so
+    // a name or a state grows only until its longest word fills the tile (--fit,
+    // dashboards-blocks.css). A word too wide even at 12 px is broken at a
+    // syllable: Chrome gives no hyphen of its own to a word with a capital.
+    const LEAST_PX = 12, SOFT = "\u00ad", _ems = new Map();
+    // As wide as so many times its own size, measured where the letters are at their widest.
+    function emsOf(word, family) {
+        const paper = _ems.pen ? null : document.createElement("canvas");
+        if (paper) _ems.pen = paper.getContext && paper.getContext("2d");
+        if (!_ems.pen) return 0;
+        if (!_ems.has(word)) {
+            _ems.pen.font = `600 ${LEAST_PX}px ${family}`;
+            _ems.set(word, _ems.pen.measureText(word).width / LEAST_PX);
+        }
+        return _ems.get(word);
+    }
+    // "Con-ser-va-to-ry": a break stands before the consonant that a vowel follows, or before the pair it belongs to.
+    function syllables(word) {
+        return word.replace(/([aeiouy])([^\W\daeiouy_]*)(?=[aeiouy]\w)/gi, (all, vowel, between) => {
+            const pair = /(?:[bcfgp]l|[bcfgpt]r|s[ptkc]|qu|[cst]h|ph|wh)$/i.exec(between), last = pair ? pair[0].length : 1;
+            if (!between || /^(?:[cst]h|ph)$/i.test(between)) return all;            // "dish-washer", never "dis-hwasher"
+            return vowel + between.slice(0, -last) + SOFT + between.slice(-last);
+        });
+    }
+    function fitTiles() {
+        const host = document.getElementById("favourites");
+        const all = host && host.querySelectorAll ? [...host.querySelectorAll(".d-tile .d-name"), ...host.querySelectorAll(".d-tile .d-state")] : [];
+        const room = all.length ? all[0].getBoundingClientRect().width : 0;
+        if (!room || !window.getComputedStyle) return;
+        const family = getComputedStyle(all[0]).fontFamily;
+        all.forEach(el => {
+            const now = el.textContent, text = now.split(SOFT).join("");
+            const wide = w => emsOf(w, family), words = text.replace(/-/g, "- ").split(/[ \n]+/);
+            const most = Math.max(...words.map(wide)), long = most * LEAST_PX > room;
+            if (!most) return;
+            el.style.setProperty("--fit", (Math.floor(room / most * 10) / 10) + "px");
+            el.classList.toggle("d-long", long);
+            const put = long ? text.split(" ").map(w => wide(w) * LEAST_PX > room ? syllables(w) : w).join(" ") : text;
+            if (put !== now) el.textContent = put;
+        });
     }
 
     // Shown again after a while hidden, the page has only an old reading until
@@ -699,7 +747,7 @@
         const look = document.getElementById("look");
         const cc = window.CAMERA_CONFIG || {};
         const r = HomeView.things({ nowMs, devices, devicesAt: _lastUpdate,
-            battery: LOWBATT, batteryAt: _attAt.battery, log: LOGFEED, logAt: _attAt.log,
+            battery: LOWBATT, batteryAt: _attAt.battery, log: LOGFEED, logSaid: LOGSAID, logAt: _attAt.log,
             insights: INSIGHTS, insightsAt: _attAt.insights, cams: CAMHEALTH, camService: CAMSERVICE, camsAt: _attAt.cams,
             camNames: cc.names || {}, hasCameras: !!(cc.mainCameras || []).length, heavyStarted: _heavyStarted,
             quiet: (rooms || []).flatMap(r => r.quiet),
@@ -870,7 +918,7 @@
         let svg = "";
         if (wide() && PLAN) {
             lay(true);
-            svg = PlanView.chart(PLAN, nowMs, { narrow: false, width: host ? host.clientWidth - 42 : 0 });
+            svg = PlanView.chart(PLAN, nowMs, { narrow: false, width: host ? host.clientWidth - 42 : 0, em: (parseFloat(document.documentElement.style.fontSize) || 100) / 100 });
         }
         lay(!!svg);
         if (!host) return;
@@ -1420,6 +1468,27 @@
     const LOW_MQ          = "(max-height: 500px), (max-width: 1199px) and (max-height: 620px)";
     const PICTURE_OLD_MS  = 2 * 60 * 1000;   // a camera with nothing newer than this has stopped sending
     const PICTURE_WAIT_MS = 20 * 1000;       // but is not said to have until it has been asked this long
+    // 3.115.0: with larger letters, or a long answer, the words above the picture
+    // pushed it off the first screen. They give way, never the picture: first a
+    // smaller heading, then the sentence goes under the picture, then the heading
+    // is as small as the text (dashboards-chrome.css, #top3[data-fit]).
+    let _fitFor = "";
+    function fitPicture() {
+        const [top, peek, look, nav] = ["top3", "peek", "look", "dash-nav"].map(id => document.getElementById(id));
+        // A list opened by the reader may push it down: that is what was asked for.
+        if (!top || !peek || peek.hidden || !peek.getBoundingClientRect || (look && look.open)) return;
+        const words = ["reflector-note", "house-banner", "over", "ans-title", "ans-line", "look", "peek"].map(id => document.getElementById(id))
+            .map(e => e && !e.hidden ? e.textContent : "");
+        const now = [window.innerWidth, window.innerHeight, document.documentElement.style.fontSize, peek.parentNode.id, ...words].join("|");
+        if (now === _fitFor) return;
+        _fitFor = now;
+        const bar = nav ? nav.getBoundingClientRect() : { top: 0 };
+        const foot = bar.top > window.innerHeight / 2 ? bar.top : window.innerHeight;      // the bar at the foot of a phone, or the window's own edge
+        for (let step = 0; step <= 3; step++) {
+            top.dataset.fit = step;
+            if (peek.getBoundingClientRect().bottom + window.scrollY <= foot) break;
+        }
+    }
     function placePeek() {
         const peek   = document.getElementById("peek");
         const answer = document.querySelector("#top3 > .d-answer");
@@ -1528,6 +1597,7 @@
         if (dim.textContent !== c.side) dim.textContent = c.side;
         peek.classList.toggle("h-old", c.old);
         img.parentNode.classList.toggle("cam-nopic", c.old && !img._stillObj);
+        favPlace();              // its own words may take a second line, and the favourites move
     }
     async function renderPeek() {
         const peek = document.getElementById("peek");
@@ -1552,6 +1622,7 @@
         _hubRun(peek, _stripPats.imagePattern);
     }
     if (window.matchMedia) {
+        window.addEventListener("resize", favPlace);      // the text size of this device is told in the same way (dashboards-nav.js)
         [COLUMNS_MQ, LOW_MQ, PHONE_MQ].forEach(q => {
             const mq = window.matchMedia(q);
             if (mq.addEventListener) mq.addEventListener("change", () => { placeParts(); layoutColumns(); });
@@ -1672,6 +1743,7 @@
             const tile = el.closest && el.closest("a.fav-pagelink");
             if (tile) tile.classList.toggle("fav-paidoff", paid);
         });
+        fitTiles();
         if (!lines.length) renderAttention();      // its tile had no second line until now
     }
 
@@ -1957,7 +2029,7 @@
                 // over and holds it until the contact sensors say it happened,
                 // or until it gives up and says so.
                 await DashAction.run({ api: indigo, key, actionId: id,
-                                       title: tile.querySelector(".fav-name")?.textContent || "" });
+                                       title: (tile.querySelector(".fav-name")?.textContent || "").split(SOFT).join("") });
                 afterPress();
                 return;
             }
@@ -1983,7 +2055,7 @@
                 const spec = DashAction.watchSpec(actionId);
                 await DashAction.run({ api: indigo, key, actionId,
                                        spec: spec ? Object.assign({}, spec, { theme: "door", holdDone: 0 }) : null,
-                                       title: tile.querySelector(".fav-name")?.textContent || "" });
+                                       title: (tile.querySelector(".fav-name")?.textContent || "").split(SOFT).join("") });
                 afterPress();
                 return;
             }
@@ -2107,33 +2179,39 @@
         if (el.innerHTML !== html) el.innerHTML = html;
     }
 
+    /* A browser that is not paired. It stands alone: no other page could open either, so the frame goes. */
     function showConfigForm() {
-        // baseURL comes from config.js (merged by dashboards-auth.js) so the
-        // field is pre-filled; only the API key needs typing. The key is kept
-        // in this browser's localStorage and is never published by the server.
+        // The address comes from config.js (merged by dashboards-auth.js), so only the key needs typing. It is kept in
+        // this browser's localStorage.
         const defaultURL = (window.INDIGO_CONFIG || {}).baseURL || location.origin;
         let refused = false;
         try { refused = !!sessionStorage.getItem("dash_key_refused"); sessionStorage.removeItem("dash_key_refused"); } catch (_) { /* private mode */ }
-        document.getElementById("content").innerHTML = `
-            <div id="config-form">
-                <h2 role="heading" aria-level="1">Connect to Indigo</h2>
-                <p><b>${refused ? "The house refused the key this browser had, so it is not paired any more." : "This browser is not paired yet."}</b> To pair it, choose
-                   <b>Generate One-Time Setup Link (+QR)</b> in Indigo's Plugins
-                   menu, under Dashboards. Then open the link on this device, or
-                   scan the QR code with it. There is nothing to type, and the
-                   link works once.</p>
-                <p>Or type your Indigo API key here. It is saved in this browser
-                   only, and the server never publishes it.</p>
-                <label>Address of the Indigo server
-                    <input id="cfg-url" type="url" placeholder="${escapeAttr(defaultURL)}"
-                           value="${escapeAttr(defaultURL)}">
-                </label>
-                <label>API key
-                    <input id="cfg-key" type="password" autocomplete="current-password"
-                           placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
-                </label>
-                <button onclick="connect()">Connect</button>
-                <p>Inside an Indigo app that is already signed in, load this page again: the app signs it in.</p>
+        const on = window.DashPair ? DashPair.name() : "";
+        ["dash-nav", "dash-more"].forEach(id => { const n = document.getElementById(id); if (n) n.remove(); });
+        const main = document.getElementById("content");
+        main.className = "d-page d-alone";
+        main.innerHTML = `
+            <div class="d-wrap" id="config-form">
+                <div class="d-answer">
+                    <h1>Connect this browser to the house.</h1>
+                    <p>${refused ? "The house refused the key this browser had, so it is not paired any more." : "This browser is not paired yet."}${on ? ` Once it is, it goes on to ${escapeAttr(on)}.` : ""}</p>
+                </div>
+                <div class="d-card d-pad">
+                    <h2>With a link</h2>
+                    <p>Choose <b>Generate One-Time Setup Link (+QR)</b> in Indigo's Plugins menu, under Dashboards. Then open
+                       the link on this device, or scan the QR code with it. There is nothing to type, and the link works once.</p>
+                </div>
+                <form class="d-card d-pad" novalidate onsubmit="connect(); return false">
+                    <h2>With the API key</h2>
+                    <label class="d-field"><span>Address of the Indigo server</span>
+                        <input id="cfg-url" type="url" autocapitalize="off" value="${escapeAttr(defaultURL)}"></label>
+                    <label class="d-field"><span>Indigo API key</span>
+                        <input id="cfg-key" type="password" autocomplete="current-password"></label>
+                    <button type="submit" class="d-btn d-primary">Connect</button>
+                    <p class="d-s d-dim">It is kept in this browser only.</p>
+                </form>
+                <details class="d-card d-fold"><summary class="d-pad"><span>Inside an Indigo app</span>${DashIcons.svg("next")}</summary>
+                    <div class="d-fold-in d-pad"><p>In an app that is already signed in, load this page again: the app signs it in.</p></div></details>
             </div>`;
     }
 
@@ -2141,7 +2219,14 @@
         const baseURL = document.getElementById("cfg-url").value.replace(/\/+$/, "");
         const apiKey  = document.getElementById("cfg-key").value.trim();
         if (!baseURL || !apiKey) return document.getElementById(baseURL ? "cfg-key" : "cfg-url").focus();   // the one to fill in
-        IndigoAPI.saveConfig({ baseURL, apiKey });
+        try { IndigoAPI.saveConfig({ baseURL, apiKey }); }
+        catch (e) {                     // a browser that blocks storage: the form stays, with what was typed
+            const why = document.querySelector("#config-form .d-answer p");
+            why.setAttribute("role", "alert");
+            why.textContent = "This browser would not let the page save the key, so it cannot be paired. Private browsing, or a setting that blocks website data, usually causes this.";
+            why.scrollIntoView({ block: "center" });        // on a phone it is above the button that was pressed
+            return;
+        }
         location.reload();
     }
 

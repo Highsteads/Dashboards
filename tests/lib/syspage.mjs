@@ -29,7 +29,7 @@ function grow(parent, markup) {
             const n = new Node(m[2]); n.doc = parent.doc;
             for (const a of (m[3] || "").matchAll(/([^\s=>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g))
                 n.attrs[a[1]] = plain(a[2] ?? a[3] ?? a[4] ?? "");
-            n.hidden = "hidden" in n.attrs; n.disabled = "disabled" in n.attrs; n.checked = "checked" in n.attrs; n.open = "open" in n.attrs;
+            n.hidden = "hidden" in n.attrs; n.disabled = "disabled" in n.attrs; n.checked = n.defaultChecked = "checked" in n.attrs; n.open = "open" in n.attrs;
             if ("style" in n.attrs) n.style.cssText = n.attrs.style;
             top.appendChild(n);
             if (!m[4] && !VOID.has(m[2].toLowerCase())) open.push(n);
@@ -89,10 +89,13 @@ Object.defineProperties(Node.prototype, {
         get() {
             if (this._value !== undefined) return this._value;
             if (this.tagName === "SELECT") { const o = this.options.find(x => "selected" in x.attrs) || this.options[0]; return o ? o.value : ""; }
-            return this.attrs.value ?? (this.tagName === "OPTION" ? this.textContent : "");
+            return this.attrs.value ?? (this.tagName === "OPTION" || this.tagName === "TEXTAREA" ? this.textContent : "");
         },
         set(v) { this._value = String(v); },
     },
+    ownerDocument: { get() { return this.doc; } },
+    type: { get() { return this.attrs.type || (this.tagName === "INPUT" ? "text" : ""); }, set(v) { this.attrs.type = String(v); } },
+    defaultValue: { get() { return this.attrs.value || ""; } },
     firstChild: { get() { return this.childNodes[0] || null; } },
     firstElementChild: { get() { return this.childNodes.find(n => n.tagName !== "#TEXT") || null; } },
     lastElementChild: { get() { return this.childNodes.filter(n => n.tagName !== "#TEXT").pop() || null; } },
@@ -123,7 +126,14 @@ Object.assign(Node.prototype, {
         (this.doc.listeners[type] || []).forEach(f => runs.push(f(e)));
         return Promise.all(runs);
     },
-    click() { return this.disabled ? Promise.resolve() : this.fire("click"); },
+    /* A press on the words of a <details> opens or shuts it, as in a browser. */
+    async click() {
+        if (this.disabled) return;
+        let kept = false;
+        await this.fire("click", { preventDefault() { kept = true; } });
+        const words = kept ? null : this.closest("summary"), fold = words && words.parentNode;
+        if (fold && fold.tagName === "DETAILS") { fold.open = !fold.open; await fold.fire("toggle"); }
+    },
 });
 
 export const settle = async (n = 12) => { for (let i = 0; i < n; i++) await new Promise(r => setImmediate(r)); };
@@ -174,7 +184,7 @@ export async function open(file, { search = "", hash = "", answers = {}, files =
     // Only for a page that loads dashboard.js: one that does not has no IndigoAPI in a browser either.
     if (/<script src="dashboard\.js"/.test(html)) {
         win.IndigoAPI = class { static isConfigured() { return true; } static clearConfig() { went.push("cleared"); } };
-        Object.assign(win.IndigoAPI.prototype, { getDevices: async () => [], getDevice: async () => { throw new Error("no answer"); }, getVariables: async () => [] }, api);
+        Object.assign(win.IndigoAPI.prototype, { onAuthFailure() {}, observeAll() {}, getDevices: async () => [], getDevice: async () => { throw new Error("no answer"); }, getVariables: async () => [] }, api);
     }
     const nav = win.DashNav.live;
     win.DashNav.live = (key, state) => { told.push(state); nav(key, state); };

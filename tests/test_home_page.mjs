@@ -356,9 +356,10 @@ console.log("\na browser that is not paired yet");
     page.run("showConfigForm()");
     const form = page.el("config-form");
     const words = form.textContent.replace(/\s+/g, " ");
-    check("says how, in words a person knows", /choose Generate One-Time Setup Link \(\+QR\) in Indigo's Plugins menu, under Dashboards\./.test(words)
+    check("says how, in words a person knows", /Choose Generate One-Time Setup Link \(\+QR\) in Indigo's Plugins menu, under Dashboards\./.test(words)
         && !/\u2192|\u2014|inject|credential|URL/.test(words), words);
-    checkEq("its heading is the page's title", form.querySelector("h2").getAttribute("aria-level"), "1");
+    checkEq("its heading is the page's title", form.querySelectorAll("h1").map(h => h.textContent), ["Connect this browser to the house."]);
+    check("the frame goes, as no other page could open, and the form stands alone", !page.el("dash-nav") && page.el("content").className === "d-page d-alone");
     const once = { dash_key_refused: "1" };
     page.ctx.sessionStorage = { getItem: k => once[k] ?? null, setItem: (k, v) => { once[k] = v; }, removeItem: k => { delete once[k]; } };
     page.run("showConfigForm()");
@@ -374,6 +375,15 @@ console.log("\na browser that is not paired yet");
     page.run("connect()");
     checkEq("and with no address", [saved, focused], [[], "address"]);
     url.value = "http://192.0.2.10:8176/";
+    page.ctx.IndigoAPI = { saveConfig() { throw new Error("SecurityError"); } };
+    const why = page.el("config-form").querySelector(".d-answer p");
+    let seen = 0;
+    why.scrollIntoView = () => { seen++; };
+    page.run("connect()");
+    checkEq("the reason is brought into sight, as on a phone it is above the button", seen, 1);
+    checkEq("a browser that will not keep the key: the reason is said, what was typed stays, and nothing is loaded again", [why.textContent, why.getAttribute("role"), key.value, saved],
+            ["This browser would not let the page save the key, so it cannot be paired. Private browsing, or a setting that blocks website data, usually causes this.", "alert", "k", []]);
+    page.ctx.IndigoAPI = { saveConfig: c => saved.push(c) };
     page.run("connect()");
     checkEq("both: saved, and the page starts again", saved, [{ baseURL: "http://192.0.2.10:8176", apiKey: "k" }, "reload"]);
 }
@@ -657,7 +667,7 @@ console.log("\na group tile is red until its lamps show it");
 
 console.log("\na tile that has just moved, and one not read yet");
 {
-    const page = homePage({ config: { favourites: [{ type: "device", id: 3 }, { type: "group", label: "Lamps", devices: [{ id: 3, name: "One" }] }] } });
+    const page = homePage({ cameras: { mainCameras: ["10.0.0.5"], hosts: ["10.0.0.5"], names: { "10.0.0.5": "Garage" } }, config: { favourites: [{ type: "device", id: 3 }, { type: "group", label: "Lamps", devices: [{ id: 3, name: "One" }] }] } });
     const sent = [], fav = page.el("favourites");
     page.ctx.IndigoAPI = class { onAuthFailure() {} async turnOn(id) { sent.push(id); } async turnOff(id) { sent.push(-id); } async getDevice(id) { return { id, onState: true }; } };
     page.ctx.loadSummary = async () => {};
@@ -677,6 +687,13 @@ console.log("\na tile that has just moved, and one not read yet");
     page.draw([{ id: 3, name: "One", class: "indigo.RelayDevice", enabled: true, errorState: "", onState: true, states: {} }]);
     await page.advance(5000); sent.length = 0; press(0); await page.advance(0);
     checkEq("drawn again in the same place: at once", sent, [-3]);
+    // The camera's own words come after the picture, and a second line of them moves the tiles as well.
+    const words = say => page.run(`window.CAMERA_CONFIG.names["10.0.0.5"] = ${JSON.stringify(say)}; (() => { const peek = document.getElementById("peek"); paintPeekWords(peek, peek.querySelector("img")); })()`);
+    await page.cameras(); await page.advance(5000); sent.length = 0;
+    top = 413; words("Garage and the whole of the drive"); press(0); await page.advance(0);
+    checkEq("the camera's words took a second line: a tap meant for what stood there does nothing", sent, []);
+    await page.advance(5000); words("Garage"); press(0); await page.advance(0);
+    checkEq("and where they moved nothing the tap counts at once", sent.length, 1);
 }
 {
     const page = homePage({ config: { favourites: [{ type: "device", id: 3 }] } });

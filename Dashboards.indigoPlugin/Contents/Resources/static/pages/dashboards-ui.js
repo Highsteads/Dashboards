@@ -3,8 +3,12 @@
  *              touches the DOM lives here; the pure arithmetic stays in
  *              energy-calc.js, which is DOM-free so its tests can drive it.
  * Author:      CliveS & Claude Opus 5 (v1.0); Claude Fable 5 (v1.1); Claude Opus 5.5 (v1.2)
- * Date:        10-12-2026
- * Version:     1.13 (3.109.0: the frame is dashboards-nav.js's, so the glass
+ * Date:        24-12-2026
+ * Version:     1.15 (3.115.0: a wall panel closes Find and any sheet left open
+ *              before its clock, and its clock is the house's; whyWords, one set of words for a question that
+ *              failed, and arrive, which brings a reader to the row the
+ *              address names);
+ *              1.13 (3.109.0: the frame is dashboards-nav.js's, so the glass
  *              tab bar, the header's Menu and the fixed bar's growth are gone,
  *              and liveness tells the frame how the readings stand);
  *              1.12 (3.106.1: liveness takes a limit that may change); 1.11 (a wall panel goes back to the page this screen opens on);
@@ -451,11 +455,6 @@
     return (v < 0 && r !== 0 ? '-' : '') + r.toFixed(p);
   }
 
-  function setText(id, v) {
-    var e = typeof id === 'string' ? doc.getElementById(id) : id;
-    if (e && e.textContent !== v) e.textContent = v;
-  }
-
   function reducedMotion() {
     return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
@@ -825,8 +824,7 @@
      the same reason — it cannot tell a tap from a scroll either. */
   var TAP_SLOP_PX      = 10;    // about the browsers' own touch slop
   var SCROLL_SETTLE_MS = 250;   // a touch this soon after a glide is stopping it
-  var PRESS_SEL = '.fav-tile, .nav-btn, .card, .menu-back, .door-btn, ' +
-                  '.dash-card, .camera-card, .home-cam, button';
+  var PRESS_SEL = '.fav-tile, .home-cam, button';
   /* Tiles that look like buttons but do nothing when pressed: a reading, a
      door already moving or in an unknown state, a lock with nothing to do,
      and anything the action veil has already taken over. */
@@ -841,9 +839,7 @@
      confirmed-tap flash stands in for all of them. (A few small buttons also
      change colour on :active; that part is left alone, since only the page
      knows what colour to go back to.) */
-  var TOUCH_TILE_SEL = '.fav-tile, .card, .dash-card, .camera-card, .home-cam, ' +
-                       'a.pulse-chip, .scene-btn, .nav-btn, .door-btn, .ctrl-btn, ' +
-                       '.cam-btn, .mcard, .money-link';
+  var TOUCH_TILE_SEL = '.fav-tile, .home-cam, .cam-btn';
 
   /* The decision on its own, so a test can drive it without a DOM.
      p = { travel, scrolledWhileDown, downAt, glideAt } — glideAt is when the
@@ -1179,6 +1175,103 @@
     };
   }
 
+  /* ---- whyWords: why a question to the house failed (3.115.0) ----------
+     To stand after a colon, or with a capital and a full stop of the caller's
+     own: the plugin's own words where it gave some, never "HTTP 503" or the
+     browser's English. Takes what message() and IndigoAPI reject with. A bare
+     503 is Indigo's own answer for a plugin that is not up: the gate's words
+     for it (dashboards-gate.js) are said here too. */
+  function whyWords(err) {
+    var said = String((err && err.message) || '').replace(/[.\s]+$/, '');
+    var status = err && err.status;
+    // the reflector refused, not the key: its own words say where to go
+    if (isReflectorRefusal(err) && err.body && err.body.error) return String(err.body.error).replace(/[.\s]+$/, '');
+    if (keyRefused(err)) return "the house refused this device's key";
+    if (status === 503 && (!said || /^HTTP \d/.test(said))) return 'the Dashboards plugin is restarting';
+    var ours = said && (err.sent === false || (status && !/^HTTP \d/.test(said)));
+    return ours ? said : 'the house did not answer';
+  }
+
+  /* A key that is no longer good. Asking again will not help, so a page with
+     nothing to show says SIGN_IN in place of when it asks next. */
+  function keyRefused(err) {
+    return !!err && !isReflectorRefusal(err) && !!(err.auth || err.status === 401 || err.status === 403);
+  }
+  var SIGN_IN = 'Open <a class="d-link" href="menu.html#screen">This screen</a> to sign this device in again.';
+
+  /* What a page says of itself when the last question failed and it still shows
+     an earlier answer: "The house has not answered since 4:56pm. This is what it
+     said then." Where the house gave a reason, the reason and the time: the time
+     alone when the page has said the reason already. */
+  function oldWords(err, atMs, nowMs, said) {
+    var why = whyWords(err), at = root.DashNav ? root.DashNav.clockWords(atMs, nowMs) : '';
+    if (!said && /did not answer$/.test(why)) return 'The house has not answered since ' + at + '. This is what it said then.';
+    return (said ? '' : why.charAt(0).toUpperCase() + why.slice(1) + '. ') + 'This is what it said ' + (/^(\d|noon|midnight)/.test(at) ? 'at ' : 'on ') + at + '.';
+  }
+
+  /* ---- arrive: the thing an address points at (3.115.0) ----------------
+     room.html?room=Kitchen#d-123 (a device) and scenes.html#a-456 (a scene).
+     The row is the one marked data-d="123" or data-d="a-456"; one that stands
+     for several scenes has them all, with spaces between. It is waited
+     for, as a page draws it only when the house has answered; the folds it is
+     in are opened; it is brought to the middle, given the keyboard and ringed
+     until the next press or four seconds, through any redraw in that time. A
+     press or a turn of the wheel before it is there gives up. Call it once; it hears later changes of
+     the address itself. */
+  var ARRIVE_WAIT_MS = 20000, ARRIVE_MARK_MS = 4000;
+  var arriving = null, arriveListening = false;
+  function arrive() {
+    if (!arriveListening && root.addEventListener) {
+      arriveListening = true;
+      root.addEventListener('hashchange', arrive);
+    }
+    if (arriving) arriving();
+    var m = /^#([da])-(\d+)$/.exec((root.location && root.location.hash) || '');
+    if (!m || !doc || !doc.querySelector) return;
+    var sel = '[data-d~="' + (m[1] === 'a' ? 'a-' : '') + m[2] + '"]';
+    var row = null, watch = null;
+    var timer = setTimeout(end, ARRIVE_WAIT_MS);
+    arriving = end;
+    function end() {
+      clearTimeout(timer);
+      if (watch) watch.disconnect();
+      doc.removeEventListener('pointerdown', end, true);
+      doc.removeEventListener('keydown', end, true);
+      doc.removeEventListener('wheel', gone, true);
+      if (row) row.classList.remove('d-arrived');
+      arriving = null;
+    }
+    /* Somebody reads on without waiting for it: the page is theirs. Once the row is there, a wheel takes nothing away. */
+    function gone() { if (!row) end(); }
+    function look() {
+      if (arriving !== end) return;
+      var el = doc.querySelector(sel);
+      if (!el) return;
+      for (var up = el.parentElement; up; up = up.parentElement) {
+        if (up.tagName === 'DETAILS' && !up.open) up.open = true;
+      }
+      if (el === row && el.classList.contains('d-arrived')) return;
+      var first = !row;
+      row = el;
+      if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+      el.classList.add('d-arrived');
+      if (first) {
+        el.scrollIntoView({ block: 'center' });
+        clearTimeout(timer);
+        timer = setTimeout(end, ARRIVE_MARK_MS);
+      }
+      el.focus({ preventScroll: true });
+    }
+    doc.addEventListener('pointerdown', end, true);
+    doc.addEventListener('keydown', end, true);
+    doc.addEventListener('wheel', gone, { capture: true, passive: true });
+    if (root.MutationObserver) {
+      watch = new root.MutationObserver(look);
+      watch.observe(doc.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'open', 'data-d'] });
+    }
+    look();
+  }
+
   /* ---- authStrikes: when a refusal means the key is really wrong -------
      A single 401/403 used to wipe the stored key on six pages and send the
      reader back to pairing. One transient refusal (an IWS restart, a proxy
@@ -1235,6 +1328,7 @@
       if (typeof o.onTrip === 'function') { o.onTrip(); return; }
       /* global IndigoAPI */
       var C = (typeof IndigoAPI === 'function') ? IndigoAPI : root.IndigoAPI;
+      try { if (root.DashPair) root.DashPair.keep(); } catch (e) { /* Home it is */ }       // and back here, once it is paired again
       try { if (C && typeof C.clearConfig === 'function') C.clearConfig(); } catch (e) { /* storage blocked */ }
       try { root.sessionStorage.setItem('dash_key_refused', '1'); } catch (e) { /* storage blocked: the form says nothing of it */ }
       if (root.location) root.location.href = 'index.html';
@@ -1715,17 +1809,18 @@
     return ap.enabled === false || !!String(ap.errorState || '').trim();
   }
 
-  /* ── the look: current or glass (3.75.0, CliveS 02-12-2026) ──
+  /* ── the look: plain ("current" where it is kept) or glass (3.75.0, CliveS 02-12-2026) ──
      "glass" puts data-look="glass" on <html>, which turns on the glass
      colours of dashboards-theme.css: frosted panels
      over a soft coloured background and a floating tab bar along the bottom.
      It is this browser's own choice, kept in localStorage under
      dashboards_look, so the wall tablet and a phone can differ. A browser
-     that will not store it keeps the current look. Applied the moment this
-     file loads, before the page's own scripts draw anything. */
+     that will not store it keeps the current look. A stored choice is put on
+     by dashboards-nav.js, before the first paint (3.115.0): put on here, at
+     the foot of the page, the plain look showed first. */
   var LOOK_KEY = 'dashboards_look';
   var LOOKS = ['current', 'glass'];
-  var LOOK_WORDS = { current: 'Current', glass: 'Glass' };
+  var LOOK_WORDS = { current: 'Plain', glass: 'Glass' };
   function storedLook() {
     try {
       var v = root.localStorage && root.localStorage.getItem(LOOK_KEY);
@@ -1760,7 +1855,7 @@
     return look;
   }
 
-  /* A two-part switch, Current | Glass, the chosen one blue. */
+  /* A two-part switch, Plain | Glass, the chosen one blue. */
   function lookSwitch() {
     var wrap = doc.createElement('div');
     wrap.className = 'look-switch d-choice';
@@ -1786,8 +1881,6 @@
     paint();
     return wrap;
   }
-
-  applyLook(storedLook());
 
   /* ── wall-panel mode (3.78.0, competitor review wave 3) ──
      For a tablet fixed to a wall. Switched per browser, like the look, and
@@ -1898,7 +1991,7 @@
 
   /* Is this the page this screen opens on? The file must match; for a room
      page, the room too, compared decoded (a browser may spell the address
-     differently: Jane's Room arrives as Jane%27s%20Room), and for History,
+     differently: Guest's Room arrives as Guest%27s%20Room), and for History,
      which of its pages (3.114.0). Other parts of the
      address are ignored, as a page such as Recordings adds its own. */
   function panelAtHome() {
@@ -1980,6 +2073,21 @@
     }
   }
 
+  /* A sheet or Find left open (3.115.0): a <dialog> stands above everything,
+     the night clock too. On a page that may hold unsaved words (PANEL_KEEP)
+     only Find is shut. True when none is left. */
+  function panelShut(all) {
+    var left = 0;
+    Array.prototype.slice.call((doc && doc.querySelectorAll && doc.querySelectorAll('dialog[open]')) || []).forEach(function (d) {
+      if (all || d.id === 'dash-find') { try { d.close(); } catch (e) { left++; } } else left++;
+    });
+    return !left;
+  }
+  function inFind(el) {
+    for (; el; el = el.parentNode) if (el.id === 'dash-find') return true;
+    return false;
+  }
+
   function panelClock(show) {
     if (!doc || !doc.body) return;
     var el = panel.clock;
@@ -2005,7 +2113,7 @@
       doc.body.appendChild(el);
       panel.clock = el;
     }
-    var now = new Date();
+    var now = houseDate(Date.now());         // the house's clock, wherever the screen was made
     el.children[0].textContent = panelClockText(now);
     // A small step each minute, round a ring, so nothing stays lit in one place.
     var step = now.getMinutes() % 8;
@@ -2019,16 +2127,24 @@
     var tag = a && a.tagName ? String(a.tagName).toUpperCase() : '';
     var kind = a && a.type ? String(a.type).toLowerCase() : 'text';
     // A box being typed in; a focused list or button is not typing (review
-    // 10-12-2026: a chosen option kept its focus and stopped the return).
-    var typing = tag === 'TEXTAREA' || Boolean(a && a.isContentEditable)
-      || (tag === 'INPUT' && !/^(button|submit|reset|checkbox|radio|range|color|file|image)$/.test(kind));
-    var now = new Date();
+    // 10-12-2026: a chosen option kept its focus and stopped the return). Nor
+    // is Find, which holds nothing worth keeping and has the cursor from the
+    // moment it opens: left open it kept the panel off Home for good.
+    var typing = !inFind(a) && (tag === 'TEXTAREA' || Boolean(a && a.isContentEditable)
+      || (tag === 'INPUT' && !/^(button|submit|reset|checkbox|radio|range|color|file|image)$/.test(kind)));
+    var now = Date.now(), clock = houseDate(now);
     var plan = panelPlan(s, {
-      now: now.getTime(), last: panel.last, file: panelFile(), loadedAt: panel.loadedAt,
+      now: now, last: panel.last, file: panelFile(), loadedAt: panel.loadedAt,
       atHome: panelHomeChoice() ? panelAtHome() : undefined,
       visible: !(doc && doc.hidden), typing: typing,
-      minutes: now.getHours() * 60 + now.getMinutes(), returned: panel.returned,
+      minutes: clock.getHours() * 60 + clock.getMinutes(), returned: panel.returned,
     });
+    var spare = PANEL_KEEP.test(panelFile());
+    if (s.on && s.idle > 0 && now - panel.last >= s.idle * 60000) panelShut(false);
+    if (plan.clock || plan.go === 'hub' || plan.go === 'top') {
+      // Something of the page's own is still open where words may be unsaved: the clock waits, or it would lie under it.
+      if (!panelShut(!spare)) plan.clock = false;
+    }
     if (plan.go === 'hub' || plan.go === 'reload') {
       // Keep the night clock going while the server is not answering.
       panelClock(plan.clock);
@@ -2266,6 +2382,8 @@
       if (!answered) root.DashDevice.later();
       finish();
     });
+    // Shut by a wall panel, not by an answer.
+    box.addEventListener('close', function () { if (deviceAsk.open === box) finish(); });
     doc.body.appendChild(box);
     box.showModal();
     h.focus();
@@ -2310,7 +2428,7 @@
     name.className = 'device-name';
     var b = doc.createElement('button');
     b.type = 'button';
-    b.className = 'nav-btn';
+    b.className = 'd-btn';
     b.addEventListener('click', function () {
       if (typeof doc.createElement('dialog').showModal !== 'function') {
         name.textContent = 'This browser is too old to show the list.';
@@ -2369,7 +2487,6 @@
     noteOpenSince: noteOpenSince,
     openFor: openFor,
     openWords: openWords,
-    setText: setText,
     tweenNumber: tweenNumber,
     reducedMotion: reducedMotion,
     swapImage: swapImage,
@@ -2378,6 +2495,11 @@
     STRING_COLOURS: STRING_COLOURS,
     STRING_STACK_ORDER: STRING_STACK_ORDER,
     message: message,
+    whyWords: whyWords,
+    keyRefused: keyRefused,
+    oldWords: oldWords,
+    SIGN_IN: SIGN_IN,
+    arrive: arrive,
     poll: poll,
     authStrikes: authStrikes,
     isReflectorRefusal: isReflectorRefusal,
@@ -2389,7 +2511,6 @@
     refreshStill: refreshStill,
     noteStillWanted: noteStillWanted,
     stillHost: stillHost,
-    _reportWatching: reportWatching,
     cameraHealthTracker: cameraHealthTracker,
     wx: wx,
     unifiStale: unifiStale,
@@ -2420,7 +2541,6 @@
     panelNightWords: panelNightWords,
     PANEL_KEY: PANEL_KEY,
     askDevice: askDevice,
-    maybeAskDevice: maybeAskDevice,
     deviceControls: deviceControls,
   };
 

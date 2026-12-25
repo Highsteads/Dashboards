@@ -249,6 +249,7 @@ check("nor is a word of the date or of the kinds cut in two at 320 px", /\.dayna
 }
 for (const [who, config, title] of [["a guest", { apiKey: "", guestToken: "g" }, "Recordings are not shown on a guest\u2019s device."], ["no key", { apiKey: "" }, "This device is not paired."]]) {
     const p = await open({ config });
+    checkEq(`${who}: ${who === "no key" ? "Home comes back here" : "nothing is kept of the page"}`, !!p.asksBack, who === "no key");
     checkEq(`${who}: told, not sent away, and nothing is asked`, [words(p)[0], p.went, asked(p), p.one("#pick").hidden, p.one("#lists").hidden, p.one("#notes").hidden], [title, "", [], true, true, true]);
 }
 {

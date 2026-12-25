@@ -134,6 +134,7 @@ console.log("\nno key, no cameras, no settings");
     const p = await open({ config: { apiKey: "" } });
     checkEq("it says to pair", says(p), ["This device is not paired.", "Pair it on Home to see the cameras.", ""]);
     checkEq("the way there", p.one("#ans-line a").getAttribute("href"), "index.html");
+    checkEq("and Home comes back here once it is paired, which a paired browser and a guest\u2019s do not ask for", [p.asksBack, (await open()).asksBack, (await open({ config: { apiKey: "", guestToken: "g" } })).asksBack], [true, undefined, undefined]);
     checkEq("no black boxes, no choice, nothing folded", [p.all(".cam").length, p.one("#view-controls").hidden, p.one("#camera-details").hidden], [0, true, true]);
     check("no word of live video on it", !/live video/i.test(p.one("#content").words));
     checkEq("no page it was not asked for", p.went, "");
@@ -210,6 +211,14 @@ console.log("\nhow the pictures come, folded away");
     p.answer = () => []; await p.press("#pair-device");
     checkEq("no phones", p.text("#pair-list"), "No phones were found. The UniFi Health plugin makes one for each phone it follows.");
     check("the browser's own boxes are not used", !/\b(alert|prompt|confirm)\(/.test(read("cameras.html").replace(/\/\/.*$/gm, "")));
+}
+
+console.log("\nno dark line at the edge of a picture");
+{
+    // A tile is seldom a whole number of pixels wide: the ground showed as a dark line at its right edge.
+    const page = read("cameras.html"), small = /\.cam-frame :is\(img, video\) \{([^}]*)\}/.exec(page), full = /\.cam:is\(:fullscreen, \.camera-expanded\) :is\(img, video\) \{([^}]*)\}/.exec(page);
+    check("a picture goes a pixel past its tile, which cuts it off", !!small && /margin: -1px; width: calc\(100% \+ 2px\); height: calc\(100% \+ 2px\)/.test(small[1]) && /\.cam-frame \{[^}]*overflow: hidden/.test(page));
+    check("one that fills the screen is shown whole", !!full && /margin: 0; width: 100%; height: 100%; object-fit: contain/.test(full[1]));
 }
 
 console.log("\nthe fold at the foot");

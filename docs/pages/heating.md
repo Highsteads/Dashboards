@@ -6,9 +6,7 @@ nav_order: 10
 
 # Heating — `heating.html`
 
-![The Heating page as it was before 3.110.0](../screenshots/heating.png)
-
-*The picture shows the layout before 3.110.0.*
+![Heating, in a made-up house: a card for each radiator, with how warm the room is, what it is meant to be at, what comes next, and minus and plus](../screenshots/heating.png)
 
 Which radiators are heating, how warm each room is, what it is meant to be at and what comes next, with minus
 and plus on every card. Where the EvoHomeControl plugin runs the heating, a change made here lasts for an hour,

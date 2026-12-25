@@ -24,6 +24,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { open as openSystem } from "./lib/syspage.mjs";
 import { check, checkEq, done } from "./lib/check.mjs";
 import { openRoom } from "./lib/room_house.mjs";
 import { relay, sensor } from "./lib/controls.mjs";
@@ -104,8 +105,9 @@ console.log("\nhub energy diagram: still when Sigen is not live");
 
 console.log("\nSystem Health: a crashed plugin reaches the headline");
 {
-    const c = code("system-health.html");
-    check("crashed plugins are pushed to the issues as bad", /if \(crashed\)\s*issues\.push\(\["bad"/.test(c));
+    const V = (await openSystem("system-health.html")).win.HealthView;
+    const r = V.read({ devices: { total: 9, by_plugin: [{ plugin: "a", name: "Fans", count: 8, running: false, pluginEnabled: true }, { plugin: "b", name: "Old", count: 1, running: false, pluginEnabled: false }] } }, Date.UTC(2026, 11, 24));
+    checkEq("a crashed plugin is a red fault at the head, and one switched off is not", [r.title, r.tone, r.needs.map(n => [n.name, n.say, n.tone])], ["1 plugin has stopped", "bad", [["Fans", "Stopped", "bad"]]]);
 }
 
 console.log("\nWhat's on: an unreachable plug is not in 'using now'");
@@ -114,7 +116,7 @@ console.log("\nWhat's on: an unreachable plug is not in 'using now'");
     const plug = (id, w, up) => ({ id, name: "Plug " + id, class: "indigo.RelayDevice", enabled: true, errorState: "", onState: true, states: { powerWatts: w, deviceOnline: up }, lastChanged: "2026-12-22 11:30:00" });
     const p = await openPage("active.html");
     await p.readings([plug(1, 40, true), plug(2, 500, false)]);
-    checkEq("the total sums reachable devices only", p.text("#g-using header .d-dim"), "40 W on the one that measures it");
+    checkEq("the total sums reachable devices only", p.text("#g-using .w-sum"), "40 W on the one that measures it.");
     const gone = p.text('#g-silent [data-dsh-act-key="device:2"]');
     check("and the watts it had are not shown as if they were now", /since 11:30am/.test(gone) && !/500 W/.test(p.text("main")), gone);
 }
@@ -145,7 +147,7 @@ console.log("\nwiring: one auth counter, one stills location, one stale rule");
           && !/rainRateMm/.test(hub) && !/toFixed\(0\) \+ " hPa"|\} hPa\$\{/.test(hub));
     check("Ecowitt uses the same rules, not a copy", /WeatherView\.read\(/.test(code("ecowitt.html")) && /\.windMph\(/.test(weather) && !/WIND_TO_MPH/.test(code("ecowitt.html") + weather));
     check("both WiFi pages use the one stale rule",
-          /DashUI\.unifiStale\(/.test(code("wifi.html")) && /DashUI\.unifiStale\(/.test(code("wifi-ap.html")));
+          /DashUI\.unifiStale\(/.test(code("wifi-view.js")) && ["wifi.html", "wifi-ap.html"].every(f => /WifiView\./.test(code(f)) && !/errorState/.test(code(f))));
 }
 
 done();

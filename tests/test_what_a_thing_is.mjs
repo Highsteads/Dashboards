@@ -106,7 +106,7 @@ console.log("\na sensor placed on the plan");
     const says = d => /<title>([^<]*)</.exec(FP.svg({ width: 100, height: 100, rooms: [{ room: "Den", points: [[0, 0], [90, 0], [90, 90], [0, 90]] }], marks: [{ id: d.id, at: [50, 50], kind: "motion" }] }, {}, { scale: 1, now: NOW, byId: { [d.id]: d } }).html)[1];
     const door = on => sensor(1, "Den Door Contact Sensor", on, {}, { deviceTypeId: "z2mContactSensor" }), leak = on => sensor(1, "Den Leak Sensor", on, {});
     checkEq("has the words of its kind: a leak sensor sees no movement", [door(true), door(false), leak(true), leak(false), sensor(1, "Den Motion", true, {}), sensor(1, "Den Presence", false, {}), leak(null)].map(says),
-        ["Den Door Contact Sensor: open", "Den Door Contact Sensor: shut", "Den Leak Sensor: wet", "Den Leak Sensor: dry", "Den Motion: movement", "Den Presence: nobody seen", "Den Leak Sensor: not reading"]);
+        ["Den Door Contact Sensor: open", "Den Door Contact Sensor: shut", "Den Leak Sensor: wet", "Den Leak Sensor: dry", "Den Motion: movement", "Den Presence: nobody seen", "Den Leak Sensor: not answering"]);
 }
 
 console.log("\nwhat the cameras' own sensors tell of");

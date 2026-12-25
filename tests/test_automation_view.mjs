@@ -79,7 +79,8 @@ check("said on the house's clock", V.momentWords({ ymd: "2026-12-21", min: 21 * 
       && V.momentWords({ ymd: "2026-12-22", min: 0 }, "2026-12-22") === "today at midnight" && V.momentWords({ ymd: "2025-07-04", min: 605 }, "2026-12-22") === "Friday 4 July 2025 at 10:05am");
 
 // ── the page ──
-check("the page says when items could not be read", /LISTS\.unread/.test(PAGE));
+check("the page says when items could not be read, and what is not shown", /V\.leftOut\(LISTS\)/.test(PAGE) && V.leftOut({ hidden: 1, unread: 2 }) === "1 item is set not to show in remote clients and left out. 2 items could not be read and are left out."
+      && V.leftOut({ unread: 1 }) === "1 item could not be read and is left out." && V.leftOut({ hidden: 0, unread: 0 }) === "");
 check("the page asks the lists message", /DashUI\.message\("automationLists", \{\}\)/.test(PAGE));
 check("and only the control message besides", !/saveAutomation|executeAction|updateValue|DashUI\.message\("(?!automationLists|automationControl)/.test(PAGE));
 
@@ -108,10 +109,10 @@ check("the switches ask first; Run now only for a self-deleting schedule (3.103.
 check("a second tap while one is sending is ignored", /if \(\(STATUS\.get\(key\) \|\| \{\}\)\.busy\) return;/.test(PAGE)
       && PAGE.indexOf("STATUS.get(key) || {}).busy) return;") < PAGE.indexOf("confirm(V.askWords"));
 check("the PIN is asked only when one is set, and forgotten when wrong", /if \(LISTS\.pin && PIN == null\)/.test(PAGE) && /reply\.pinWrong\) PIN = null/.test(PAGE));
-check("variables get no buttons", /if \(kind !== "variables"\) \{\s*const st = STATUS/.test(PAGE) && /kind === "variables"\) return;/.test(PAGE));
+check("variables get no buttons", !/btn|data-op/.test(/function variableHtml[^]*?\n}/.exec(PAGE)[0]) && /kind === "variables"\) return;/.test(PAGE));
 check("what the plugin says goes through esc", /esc\(st\.text\)/.test(PAGE));
 check("the plugin checks the PIN, the page only passes it", /pin: PIN \|\| ""/.test(PAGE) && !/verifyPin/.test(PAGE));
-check("names and words go through esc", /esc\(r\.name\)/.test(PAGE) && /esc\(r\.when\)/.test(PAGE) && /esc\(v\.text\)/.test(PAGE) && /esc\(r\.description\)/.test(PAGE));
+check("names and words go through esc", /esc\(r\.name\)/.test(PAGE) && /esc\(r\.when\)/.test(PAGE) && /esc\(v\.text\)/.test(PAGE) && /esc\(face\)/.test(PAGE) && (PAGE.match(/esc\(more\)/g) || []).length === 3 && !/\$\{(?:r\.(?!id|enabled|readOnly)|more\}|face\})/.test(PAGE));
 check("it is in the list of pages, which Every page is built from",
       /href: 'automation\.html', key: true, name: 'Automation'/.test(fs.readFileSync(path.join(PAGES, "dashboards-nav.js"), "utf8")) && /DashNav\.sections\(\)/.test(MENU));
 check("and can be a screen's own page", /'automation\.html'/.test(HOME));

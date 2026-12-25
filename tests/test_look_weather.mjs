@@ -44,7 +44,10 @@ console.log("\na house with a station");
     check("the instruments' words are in the fold and nowhere before it (F-149)", !/VPD|868|W on each|250\u00b0/.test(p.text("#cards") + p.text("#others") + p.says().join()) && /Radio 868 MHz.*Wind direction 250\u00b0.*VPD/.test(p.text("#about")), p.text("#about"));
     checkEq("a row for each sensor there, with a way to its readings", p.all("#about .d-i").map(b => b.getAttribute("aria-label")), ["Garden Outdoor", "Garden Rain", "Garden Sun", "Garden Wind", "Kitchen Indoor", "Station"].map(n => "Details for " + n));
     checkEq("it sends no command", p.commands, []);
-    checkEq("and asks the plugin for nothing", p.asked, [["weather.json"]]);
+    checkEq("and asks the plugin for one thing, the plan that knows tomorrow's sunrise", p.asked, [["weather.json"], ["sigenApi", { path: "status", query: {} }]]);
+    const none = await openWeather({ config: { sigenAvailable: false } });
+    await none.show(station());
+    checkEq("  and in a house without the battery manager not for that", none.asked, [["weather.json"]]);
 }
 check("no figure is coloured: cold is not a choice, and warm is not a fault (F-148)", !/--(bad|accent|good)\b/.test(style.replace("var(--accent-text)", "")) && !/opacity/.test(style));
 check("the page has its main part, the room row, and no old sheet", /<main class="d-page"/.test(source) && /<nav data-dn-row>/.test(source) && !/dashboards-(bridge|controls)\.css|dn-narrow/.test(source));

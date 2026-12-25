@@ -28,8 +28,8 @@
  *                 phase paints itself back on to the freshly built node.
  *              2. The takeover is an absolutely-positioned veil appended to the
  *                 button, not a rewrite of its innards. That is what lets one
- *                 module drive .fav-tile, .scene-btn and .door-btn without
- *                 knowing anything about their markup.
+ *                 module drive a favourite's tile, a scene's button and a door's
+ *                 without knowing anything about their markup.
  *
  *              evaluate() is pure and is the test seam — tests/test_action_watch.mjs
  *              drives it out of this file so it locks what actually ships.
@@ -383,7 +383,7 @@
   var STYLE_ID = 'dashaction-css';
   var STYLE = [
     '.dsh-act{position:relative}',
-    /* The press animation on .fav-tile / .scene-btn would shrink the veil
+    /* The press animation on a tile or a button would shrink the veil
        with it; and a covered button must not look pressable. */
     '.dsh-act-sending,.dsh-act-working{pointer-events:none}',
     '.dsh-act-sending:active,.dsh-act-working:active{transform:none}',

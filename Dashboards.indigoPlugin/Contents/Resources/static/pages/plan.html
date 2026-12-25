@@ -125,7 +125,7 @@
     const put = (id, html, whole) => { DashUI.draw(el(id), html); el(whole || id).hidden = !html; };
 
     // A guest's device has no key: this page is not offered to it.
-    if (!(window.INDIGO_CONFIG || {}).apiKey) location.href = "index.html";
+    if (!(window.INDIGO_CONFIG || {}).apiKey) DashPair.need();
     else BatteryPage.open("Battery plan", (src, now) => {
         // That there is no plan, and why, is the note's to say, and the sentence does not say it as well.
         const plan = V.planState(src, now), top = V.head(plan && plan.state === "none" ? { ...src, plan: null, planErr: null } : src, now);

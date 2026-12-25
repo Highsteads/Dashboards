@@ -23,7 +23,7 @@ async function open(oct, { given = plan("2026-12-22 12:00", 30), fails = null, o
     } });
     return Object.assign(p, { h, says: () => [p.text("#ans-title"), p.text("#ans-line")], asks: part => p.asked.filter(a => a[0] === "sigenApi" && (a[1].part || a[1].path) === part).length,
         card: title => { const s = p.all("section").find(x => x.querySelector("header h2").words === title); return s ? s.querySelector(".d-card").words : ""; },
-        rows: () => (p.has("#rows") ? p.all("#rows tbody tr").map(r => r.querySelectorAll("td").map(c => c.words)) : []) });
+        rows: () => (p.has("#rows") ? p.all("#rows tbody tr").map(r => r.children.map(c => c.words)) : []) });
 }
 // One a day from 1 to 11 December, a free hour on the 5th.
 const eleven = Array.from({ length: 11 }, (_, i) => (i === 4 ? was.free("2026-12-05 09:00") : was.down(`2026-12-${String(i + 1).padStart(2, "0")} 17:00`)));
@@ -43,6 +43,7 @@ const eleven = Array.from({ length: 11 }, (_, i) => (i === 4 ? was.free("2026-12
     checkEq("the latest eight", [p.rows().length, p.rows()[0], p.rows()[6]], [8, ["Fri 11 Dec, 5pm to 6pm", "Saving Session", "2.0 kWh", "80p", "Won, scored 14 Dec"], ["Sat 5 Dec, 9am to 10am", "Free hour", "10.0 kWh", "£2.50", "Used"]]);
     check("and what all of them came to", p.card("What was paid").startsWith("Since 1 December they were worth £10.50: £8.00 in OctoPoints and £2.50 of free electricity."), p.card("What was paid"));
     checkEq("each figure knows its column, for a phone and for a screen reader", [p.one("#rows").getAttribute("role"), p.one("#rows tbody td[data-l=\"Energy\"]").words, p.one("#rows tbody td").getAttribute("role")], ["table", "2.0 kWh", "cell"]);
+    checkEq("and its row, by when it was", [...new Set(p.all("#rows tbody tr").map(r => { const h = r.children[0]; return [h.localName, h.getAttribute("scope"), h.getAttribute("role"), r.querySelectorAll("th").length].join(); }))], ["th,row,rowheader,1"]);
     const button = () => p.one("#all");
     checkEq("the rest can be opened", [button().words, button().getAttribute("aria-expanded"), button().getAttribute("aria-controls")], ["Show all 11", "false", "rows"]);
     await p.press(button());

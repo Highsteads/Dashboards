@@ -21,7 +21,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <meta name="indigo-page-name" content="Scenes">
     <meta name="indigo-page-icon" content="sparkles">
-    <meta name="indigo-page-description" content="Run an action group">
+    <meta name="indigo-page-description" content="Set several things at once">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dashboards">
@@ -131,8 +131,8 @@ function doorRow(d) {
     const reads = readsOf(d), name = doorName(d);
     seen(d, reads);
     const rest = d.scenes.filter(s => !fresh() || s.way !== reads.intent);
-    const row = fresh() ? DashTile.door(d.cfg, byId, { room: d.room, name, now: judgedAt() })
-        : DashTile.line({ name, icon: /garage/i.test(name) ? "garage" : d.cfg.lockId ? "lock" : "door", key: "door:unread:" + d.id, fault: !!readAt,
+    const row = fresh() ? DashTile.door(d.cfg, byId, { room: d.room, name, now: judgedAt(), scenes: d.scenes.filter(s => !rest.includes(s)).map(s => s.id) })
+        : DashTile.line({ name, icon: /garage/i.test(name) ? "garage" : d.cfg.lockId ? "lock" : "door", key: "door:unread:" + d.id, d: d.id, fault: !!readAt,
                           words: readAt ? "No reading since " + DashTile.words.since(readAt) : "Checking" });
     if (!rest.length) return row;
     return row + `<li class="s-fold"><details class="d-fold" data-fold="${d.id}"${folds[d.id] ? " open" : ""}><summary>${V.foldWords(rest.map(s => s.way))}<span class="sr-only">: ${esc(name)}</span>${DashIcons.svg("next")}</summary>`
@@ -250,7 +250,7 @@ if (GUEST) {
     say("A guest cannot run scenes.", "This device was let in to look, not to switch.");
     put("scenes", `<p><a class="d-btn" href="index.html">Go to Home</a></p>`);
 } else if (!IndigoAPI.isConfigured()) {
-    location.href = "index.html";
+    DashPair.need();
 } else {
     indigo = new IndigoAPI();
     indigo.onAuthFailure(auth.fail);
@@ -259,6 +259,7 @@ if (GUEST) {
     document.addEventListener("toggle", e => { const f = e.target.dataset && e.target.dataset.fold; if (f) folds[f] = e.target.open; }, true);
     reader = DashUI.poll(askScenes, EVERY_MS);
     setTimeout(draw, ASKING_MS + 100);
+    DashUI.arrive();
 }
 </script>
 <script src="a11y.js"></script>

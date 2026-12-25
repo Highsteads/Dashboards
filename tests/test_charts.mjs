@@ -272,6 +272,15 @@ await part("No word over another or over an edge, at any width or size of text",
     }
     check("a point's word does not stand by the dot of now, where it would pass for its own", drawn > 5 && !beside.length, `${drawn} drawn; ${beside.join(" ")}`);
     // the lowest of a plan, a little above what is kept back: the dotted line does not go through its words
+    // Energy's own, on a made-up day: "17% at 2am" stood over the 33% that the charge comes to, and read as its name.
+    const plan = [[14.5, 97], [15, 100], [16, 100], [18, 40], [20, 32], [22, 24], [24, 20], [26, 17], [26.5, 30], [27, 33], [29, 33], [32, 29], [33, 31], [35, 45], [38, 76]].map(([h, v]) => ({ at: at(h), v }));
+    for (const [width, height] of [[652, 180], [340, 180], [900, 240], [1100, 180]]) {
+        const p = await chartPage({ width }), s = { ...line([]), height, x: { from: at(0), to: at(38), hours: "bands" }, y: { unit: "%", from: 0, to: 100 }, levels: [{ at: 10, word: "Kept back 10%", key: true }], points: [{ at: at(26), v: 17, word: "17% at 2am" }],
+            marks: [{ kind: "line", name: "The plan", dash: true, data: plan }] };
+        p.show(s);
+        const w = p.words().find(x => x.word === "17% at 2am"), y0 = p.levelOf("0%"), dot = y0 - (y0 - p.levelOf("100%")) * .17, at2 = Number(p.parts("ring")[0].getAttribute("cx")), off = w && Math.abs(w.y - 12 * .355 - dot);
+        check(`the lowest point's name stands beside its own dot, ${width} wide and ${height} high`, !!w && off < 9 && Math.min(Math.abs(w.l - at2), Math.abs(w.r - at2)) < 14 && !clash(p.words(), width), w ? [off, w.l - at2].map(Math.round).join() : "left out");
+    }
     const low = { ...line([]), x: { from: at(0), to: at(36) }, levels: [{ at: 15, word: "Kept back 15%" }], points: [{ at: at(26), v: 20, word: "20% at 2am" }],
         marks: [{ dash: true, name: "The plan", data: [[12, 82], [16, 76], [18.5, 43], [26, 20], [29, 56], [36, 73]].map(([h, v]) => ({ at: at(h), v })) }] }, through = [];
     p.px = 12;
@@ -387,7 +396,7 @@ await part("The box and the reader's text change size", async () => {
 
 await part("The script itself", async () => {
     const js = read("dashboards-charts.js"), code = js.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, ""), css = read("dashboards-blocks.css").split("charts drawn by dashboards-charts.js")[1] || "";
-    check("is small enough to go with every page", Buffer.byteLength(js) < 39500, `${Buffer.byteLength(js)} bytes`);
+    check("is small enough to go with every page", Buffer.byteLength(js) < 40500, `${Buffer.byteLength(js)} bytes`);
     check("has no look-behind, which Safari 16 cannot read", !/\(\?<[=!]/.test(code));
     check("asks nothing of the network and has no canvas", !/fetch\(|XMLHttpRequest|import\(|getContext|https?:\/\/(?!www\.w3\.org)/.test(code));
     check("has no colour of its own", !/#[0-9a-f]{3,8}\b|rgba?\(|hsl/i.test(code));
@@ -405,6 +414,30 @@ await part("The script itself", async () => {
     check("on paper it is no taller than it was drawn: stretched to the sheet's width it was twice as high while the sheets were counted, and the last came out empty (eyes 12)",
         /\.d-ch-svg\{height:auto;max-height:var\(--drawn\)\}/.test(css.split("@media print")[1] || ""), css.split("@media print")[1]);
     check("it is right in forced colours and in print", /forced-colors:active/.test(css) && /@media print/.test(css));
+});
+
+await part("On paper", async () => {
+    // A phone's page: 390 wide, the box 350 in it.
+    const p = await chartPage({ width: 350 }), El = p.doc.body.constructor;
+    const size = Object.getOwnPropertyDescriptor(El.prototype, "clientWidth");
+    Object.defineProperty(El.prototype, "clientWidth", { configurable: true, get() { return this === p.doc.body ? 390 : this.doc.width; } });
+    const tell = type => (p.win.listeners[type] || []).forEach(f => f({ type })), wide = () => Number(p.svg().getAttribute("viewBox").split(" ")[2]);
+    p.show(line(hourly([50, 60, 70, 80])));
+    const was = [wide(), p.words().length];
+    tell("beforeprint");
+    checkEq("from a phone it is drawn as wide as the sheet has room, not as the phone had", [was[0], wide()], [350, 350 + 718 - 390]);
+    check("with no word over another", clash(p.words(), wide()) === null, clash(p.words(), wide()));
+    tell("afterprint");
+    checkEq("and as it was when that is done", [wide(), p.words().length], was);
+    p.show({ ...line(hourly([50, 60, 70, 80])), paper: .5 });
+    tell("beforeprint");
+    checkEq("a page may say that it has half the sheet", wide(), (350 + 718 - 390) / 2);
+    tell("afterprint");
+    p.doc.width = 1000; Object.defineProperty(El.prototype, "clientWidth", { configurable: true, get() { return this === p.doc.body ? 1100 : 1000; } });
+    p.show(line(hourly([50, 60, 70, 80])));
+    tell("beforeprint");
+    checkEq("a wide one is only made smaller, by the sheet", wide(), 1000);
+    Object.defineProperty(El.prototype, "clientWidth", size);
 });
 
 done();

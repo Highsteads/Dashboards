@@ -239,7 +239,7 @@
                 .concat(u.hours.some(x => x.everyday != null) ? { kind: "line", name: "Everyday pattern", colour: "--text-2", quiet: true, data: u.hours.map(x => ({ at: x.at, to: x.to, v: x.everyday })) } : []) });
     }
 
-    const rowsHtml = (name, heads, rows, more = html => html) => `<div class="d-rows-box"><table class="d-rows" role="table" aria-label="${name}">${EnergyWords.table(heads.map(h => (h ? esc(h) : '<span class="sr-only">What</span>')), rows.map((r, i) => r.map((t, j) => more(say(t), i, j, r.length - 1))), true)}</table></div>`;
+    const rowsHtml = (name, heads, rows, more = html => html) => `<div class="d-rows-box"><table class="d-rows" role="table" aria-label="${name}">${EnergyWords.table(heads.map(h => (h ? esc(h) : '<span class="sr-only">What</span>')), rows.map((r, i) => r.map((t, j) => (j ? more(say(t), i, j, r.length - 1) : { html: say(t), row: true }))), true)}</table></div>`;
     function weeksHtml(w) {
         if (!w) return "";
         const year = w.names.length > 2;
@@ -256,7 +256,7 @@
     }
 
     // A guest's device has no key: this page is not offered to it.
-    if (!(window.INDIGO_CONFIG || {}).apiKey) location.href = "index.html";
+    if (!(window.INDIGO_CONFIG || {}).apiKey) DashPair.need();
     else if (!(window.DashFeatures && DashFeatures.sigenAbsent("Energy history"))) start();     // else it is on its way to Home
     </script>
     <script src="a11y.js"></script>

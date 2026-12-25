@@ -528,10 +528,16 @@ def test_the_last_reply_stands_in_for_a_build_that_failed(plug, monkeypatch):
     for _ in range(2):
         with pytest.raises(OSError):
             plug._savings_build()
-    assert plug.handleSavingsReport(None) == (200, good) and good["at"], "and it says when it was made"
+    assert plug.handleSavingsReport(None) == (200, {**good, "behind": "failed"}) and good["at"], "and it says when it was made"
     plug._savings_next = 0.0
     assert plug.handleSavingsReport(None)[0] == 200, "and while the next try runs"
-    clock.now += 3601
+    clock.now += 5 * 3600
+    plug.says["daily"] = {**was, "records": []}
+    with pytest.raises(ValueError):
+        plug._savings_build()
+    assert plug.handleSavingsReport(None) == (200, {**good, "behind": "empty"}), "hours on it still stands, and says what is wanting"
+    assert "behind" not in good, "the kept one is not written on"
+    clock.now += 42 * 3600 + 1
     plug._savings_next = clock.now + 60
     assert plug.handleSavingsReport(None)[0] == 500, "but not for ever"
     plug.says["daily"] = was

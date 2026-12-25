@@ -3,7 +3,7 @@
  * Description: The Floor plan's picture (3.81.0), and how a room is read from
  *              its devices, which Home, the rooms and What's on ask as well.
  *
- *              The plan is the house's own drawing, set in Settings (Raw JSON,
+ *              The plan is the house's own drawing, set in Settings (its text,
  *              key floorPlan) and sent by the floorPlan message behind the API
  *              key, never in rooms.json: outlines on one picture, each tied to
  *              a room's name. What stands in an outline is what the room's tile
@@ -836,7 +836,7 @@
       var red = r === true && (counts[o.id] || (!(o.id in judged) && (!opts.outside || opts.outside.has(Number(o.id)))));
       var cls = waits ? 'unsure' : r === true ? 'open' + (red ? ' counts' : '') : r === false ? 'shut' : 'unread';
       var who = d ? String(d.name || 'Window or door') : String(o.label || 'Device ' + o.id) + ' (device ' + o.id + ' is not in Indigo)';
-      var how = r === true ? 'open' : r === false ? 'shut' : 'not reading';
+      var how = r === true ? 'open' : r === false ? 'shut' : 'not answering';
       var words = who + (o.id == null ? '' : ': ' + (waits ? 'it was ' + how : how));
       var seg = ' x1="' + f(o.from[0]) + '" y1="' + f(o.from[1]) + '" x2="' + f(o.to[0]) + '" y2="' + f(o.to[1]) + '"';
       // A short mark across the wall at each end, so a shut one still shows
@@ -880,7 +880,7 @@
       var kind = m.kind || markKind(d), r = d.missing ? null : reading(d, opts.now);
       var cls = 'fp-dev ' + kind + (r === true ? ' on' : r === false ? '' : ' unread');
       var sees = kind === 'light' ? { on: 'on', off: 'off' } : sensorKind(d) === 'open' ? { on: 'open', off: 'shut' } : (tile().sees && tile().sees(d)) || { on: 'movement', off: 'no movement' };
-      var words = String(d.name || 'Device') + ': ' + (r == null ? 'not reading' : String(r ? sees.on : sees.off).toLowerCase());
+      var words = String(d.name || 'Device') + ': ' + (r == null ? 'not answering' : String(r ? sees.on : sees.off).toLowerCase());
       return '<circle class="' + cls + '" role="img" aria-label="' + esc(words) + '" cx="' + f(m.at[0]) + '" cy="' + f(m.at[1]) + '" r="' + f(base * (kind === 'light' ? 0.42 : 0.3)) +
              '" stroke-width="' + f(Math.max(base * 0.1, 1.5 / scale)) + '"><title>' + esc(words) + '</title></circle>';
     });

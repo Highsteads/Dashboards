@@ -55,6 +55,32 @@ is History, System is Health, WiFi is Wi-Fi, and the Menu is Every page. The add
 so old bookmarks still work. In 3.112.0 the long Energy page was divided, and
 [its notes](pages/energy.md#what-left-energy-in-31120) say which page has each part now.
 
+## Find
+
+![Find, in a made-up house, with "kitchen" typed: the room first, then its radiator, lights and sensors](screenshots/find.png)
+
+**Find** takes you to a thing by its name (3.115.0). It stands at the top of the list on a Mac and at the top
+of the rail on a tablet. On a phone it is the first row under **More**, and it is on Every page as well. With a
+keyboard, press **/** or **Cmd+K** (**Ctrl+K** on Windows) on any page.
+
+Type part of a name, such as "conserv" or "wifi". One of a thing or more of it is the same: "bathroom lights" finds
+Bathroom Light. It looks through:
+
+- every page, by its name now and by what it used to be called, so "hub" finds Home
+- every room, and every thing that has a row on a page, with its room beside it
+- the cameras and the Wi-Fi access points
+- your scenes
+- the parts of the Settings page, and the choices on This screen.
+
+Choose one with the arrow keys and Enter, or press it. Find opens the page it is on and shows you where: its row
+stands in the middle of the screen with a blue line round it for four seconds, out of the fold if it was in one. A radiator
+opens its own page, an access point and a camera theirs. **It never switches anything**, runs no scene and shows no reading, so a
+wrong press costs nothing. A device that is on no page is named, and Find says that no page shows it. A lock in no room
+is found on Night check, unless you chose there not to count it.
+
+It asks the house for its lists when you first open it, and not before. If the house does not answer it says so, and
+still finds the pages and the settings. What you type is not kept and not sent.
+
 ## Live, or out of date
 
 A page of readings says when the last one came, such as "Live, 6:20pm". On a Mac or a tablet the words
@@ -88,13 +114,15 @@ opens or closes a door, and then it waits half a minute.
 
 ## The two looks
 
+![Home in the evening on a device set to dark, in a made-up house](screenshots/index-dark.png)
+
 The plain look is new in 3.109.0: cards with one thin line round them, on a plain background, and one
 blue. **Glass** has the same layout, with see-through cards over a soft coloured background. Choose
-between them on [This screen](pages/menu.md#this-screen), where the plain look is called **Current**.
+between them on [This screen](pages/menu.md#this-screen), where they are called **Plain** and **Glass**.
 Each browser keeps its own choice, so a phone and a wall tablet can differ. Both looks follow the
 device's own light or dark setting. With Reduce Transparency set on the device, Glass has solid cards
 in a browser that passes the setting on, as Chrome does. Safari does not, so on an iPhone set to it
-choose **Current**.
+choose **Plain**.
 
 ### What the colours mean
 
@@ -123,6 +151,19 @@ Energy has five colours of its own: amber for the sun, green for the battery, re
 blue for what you sell and purple for what the house uses. A temperature on the floor plan
 is blue below 16°, amber from 21° and red from 24°, and plain between 16° and 21°. In Fahrenheit those are 61°, 70° and 75°.
 One that was read at a radiator is grey.
+
+## The size of the text
+
+[This screen](pages/menu.md#this-screen) has **Text size**: the usual size, a little larger (115%), larger
+(130%) and largest (150%). It makes every page on that browser larger, and no other screen.
+
+With nothing chosen, an iPhone or an iPad goes by its own setting, under Settings → Display & Brightness → Text Size,
+up to 150%. This is new in 3.115.0, so a phone set to larger text shows larger pages from then on. If you
+do not want that, choose **The usual size**. On a computer the browser's own text setting counts as it always has.
+
+At every size Home keeps the whole of its camera on the first screen: where the words above it need more room, it is the words
+that give way. The favourites on a phone stay three across. The words in a tile grow only until the longest of them fills
+it, and a word too long even at the smallest size is broken with a hyphen.
 
 ## Things that move
 
@@ -205,7 +246,7 @@ or move the mouse over them, for the figures. Power flow has the charts that cam
 | What's on | Change this in Settings | Settings, at [Must stay on](pages/settings.md#must-stay-on) |
 | Plugs | a plug | its own page: what it costs a day, its last 24 hours, what it reads now and how far to trust it |
 | What's on, a room's *i* | the name of a thing that measures its power, or **What it uses and costs** | the same page |
-| Wi-Fi | an access point | its own page: the state of each radio and every device on it |
+| Wi-Fi | an access point | its own page: every device on it, its bands and its cable |
 | Energy | an amber line under the sentence | the page that has the detail |
 | Energy | the link at the right of a card's name | that subject's own page |
 | Energy | a card under More about energy | that page |
@@ -234,7 +275,7 @@ or move the mouse over them, for the figures. Power flow has the charts that cam
 | Cameras | the icons on a picture, on a touch screen the large one | that camera over the full screen, a copy of the picture, its recordings |
 | Cameras | How the pictures come | addresses and connection figures |
 | Recordings | a sighting among every camera's | that camera's day, playing from just before it. Back brings the list again |
-| Battery plan, Battery health, Solar, Energy history, Car charger, Paid on top, Heating, Meter, Health, Settings | a fold | the detail underneath, which stays open while you are on the page |
+| Battery plan, Battery health, Solar, Energy history, Car charger, Paid on top, Heating, Meter, Health, Wi-Fi, an access point, Settings | a fold | the detail underneath, which stays open while you are on the page |
 
 A favourite on Home opens nothing. It acts as soon as you press it, unless it is a link to a page or a
 room, which has an arrow on it.
@@ -288,13 +329,13 @@ A radiator takes longer than a lamp, because the command goes to it by radio. Th
 until the thermostat itself reports it. If it never does, the card says "Not confirmed after five minutes" and what
 the controller still has, and the figure goes back. See [A change for an hour](pages/heating.md#a-change-for-an-hour).
 
-Devices on the **PIN list** (Settings → Security) ask for the control PIN once per session before any command.
+Devices on the **PIN list** (in Settings, under PIN) ask for the control PIN once per session before any command.
 A button for several things asks once for all of them, and sends nothing if you close the box. The PIN stops a
 stray press on a shared tablet. It is not a lock.
 
 A **guest-paired** browser is shown the pages that work without the API key: Home, the rooms, the
-weather, the air, the energy now with the car charger on it, the heating, the live cameras, what's on, the alerts and the
-Wi-Fi. It can control nothing, and a press on a switch brings up a box that says so. As it holds no
+weather, the air, the energy now with the car charger on it, the heating, the live cameras, what's on and the
+alerts. It can control nothing, and a press on a switch brings up a box that says so. As it holds no
 key, that is not a matter of the interface politely hiding buttons. It can still read every device's
 state and watch the cameras, live or as pictures, so treat a guest link as a view of the house, see
 [Guest devices](remote-access.md#guest-devices).
@@ -332,8 +373,8 @@ Each rule can go out by:
   [Notifications and install need HTTPS](remote-access.md#notifications-and-install-need-https).
   With several of those pages open, one notification is raised, not one per tab.
 
-The page says which channels are ready ("Pushover: ready", "plugin not running", "no user key"),
-has a **Send test** button that reports each channel's result, and lists the plugin's recent
+The page opens by saying whether a way that your rules use cannot send ("Pushover cannot send"),
+has a **Send a test** button that reports each channel's result, and lists the plugin's recent
 alerts with what each channel did. **Plugins → Dashboards → Send Test Alert** does the same test
 from the Indigo menu and writes the result to the log. A channel that fails is logged as a warning
 (at most once every half hour for the same reason) and never stops the others.

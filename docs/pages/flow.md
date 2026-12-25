@@ -6,6 +6,8 @@ nav_order: 27
 
 # Power flow — `flow.html`
 
+![Power flow, in a made-up house: the card's own picture of a house, with the power of the panels, the battery, the grid, the charger and the house on it, and the day's totals and chart](../screenshots/flow.png)
+
 The house, live, drawn the way the Sigenergy app draws it: a picture of a house with solar panels, a SigenStor battery, a gateway and a car charger, with power moving between them. Open it from the foot of [Energy](energy.md), or from Every page. It is in the list of sections only while you are on it, and only where SigenEnergyManager is installed, because its figures come from that plugin.
 
 The picture and the card are the [Sigenergy Flow Card](https://github.com/jyavenard/sigenergy-flow-card) by Jean-Yves Avenard, written for Home Assistant and used here under the Apache License 2.0, with a few small changes and its words and colours brought into line with the other pages. Dashboards gives it the readings it would have had from Home Assistant, taken from SigenEnergyManager, the Zappi plugin and the weather station. The house in the picture is a generic one, not yours. A house with no battery has no battery reading, but the picture still shows one.

@@ -6,9 +6,7 @@ nav_order: 15
 
 # History — `timeline.html`
 
-![The History page, then called Timeline, as it was before 3.109.0](../screenshots/timeline.png)
-
-*The picture shows the layout before 3.109.0.*
+![History, a day in a made-up house: presence, lights, doors and heating as rows of bars from midnight, with the battery and the sun under them](../screenshots/timeline.png)
 
 Everything the house has recorded. **History** in the list of sections has five pages, in a row at the top:
 **Day** shows one day from end to end, **Nights** the presence sensors night by night, **Chart** draws any
@@ -79,6 +77,8 @@ at" that time instead of "now".
 
 ## Nights
 
+![Nights, in a made-up house: when somebody was in the living room and in bedroom 1, over the last six nights](../screenshots/nights.png)
+
 Rooms with more than one presence sensor, drawn as timelines so you can see not only whether the
 room was occupied but whether the sensors agreed about it. It exists because a radar sensor that
 quietly loses a motionless body reads exactly like an empty room. **Needs the `Presence_Watch.py`
@@ -92,8 +92,9 @@ was there, and when only some have it says how many.
 
 **The last seven nights** are at the top, a thin bar for each room, so a bad night stands out. Press one to see it, or use the arrows. Then
 **one card per room**, with the hours it is watched, such as "6pm to 11pm". In it are a bar per sensor, a
-combined bar (green while every sensor sees somebody, amber while only some of them do), a movement strip, four
-figures (First seen, Left the room, Somebody there, Sensors disagreed), and four about the night where the script works them out (Night began, Night ended, How long, Breaks).
+combined bar (green while every sensor sees somebody, amber while only some of them do), a movement strip and four
+figures (First seen, Left the room, Somebody there, Sensors disagreed). Where the script works out the night there are four more
+(Night began, Night ended, How long, Breaks), and Left the room is there only while it is too soon to say whether the night has ended: after that Night ended gives the time.
 Then how many times one sensor missed somebody another could see, for two minutes or more, with a line for each of the three longest that names
 which sensor dropped out and which still saw somebody. **Each sensor** opens to its occupied time, changes and longest run. The hour marks under the bars are evenly apart, as many as
 there is room for. The key is under the seven nights: **Somebody seen**, **Not by every sensor** and **Nobody seen**.
@@ -134,6 +135,8 @@ Asked for again every two minutes while the page is open.
   short for a bedroom. Two minutes is a good starting point.
 
 ## Chart
+
+![Chart, in a made-up house: the kitchen's temperature over the last 24 hours](../screenshots/chart.png)
 
 Pick a device, one of its readings and a length of time (6 hours, 24 hours, 7 days or 30 days), and get a
 chart: the average as a line, with a lighter band for the lowest and highest, so a spike stays a spike. The key names the band where it is to be seen beside the line. **The sentence** is the
@@ -191,6 +194,8 @@ state the share of it spent on. For the compare, `offsetHours` asks for the same
 that many hours ago, bounded by row id at both ends. Timestamps are stored in UTC and drawn by the house's clock.
 
 ## Diary
+
+![Diary, in a made-up house: when the front door was locked and unlocked, the garage door, the doorbell and the washing](../screenshots/diary.png)
 
 The notable lines from the Indigo event log, newest first: each use of a lock and its door codes, the
 garage door, leaks and alarms. Plugins that started are counted, in a fold at the end, "Two plugins were started, nine times in all": a new version is the same plugin. Today is asked for again every

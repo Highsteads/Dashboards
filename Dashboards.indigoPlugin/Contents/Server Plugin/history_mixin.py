@@ -164,6 +164,8 @@ PV_STRING_SANE_MAX_W = 15000
 
 
 class HistoryMixin:
+    _pg_port_told = None        # the port that was no number and has been said so
+
     def _history_db_path(self):
         base = indigo.server.getInstallFolderPath()
         return os.path.join(base, "Logs", "indigo_history.sqlite")
@@ -189,12 +191,15 @@ class HistoryMixin:
         port = _pick(HISTORY_PG_PORT, "pgPort", "5432")
         try:
             port = int(port)
+            self._pg_port_told = None
         except (TypeError, ValueError):
             # Guard the coercion — a blank or non-numeric port must not kill
-            # the page, it should fall back and say so.
+            # the page, it should fall back and say so. Once for each slip: Health
+            # comes this way every 30 seconds.
             lg = getattr(self, "logger", None)
-            if lg:
+            if lg and self._pg_port_told != port:
                 lg.warning("[History] the PostgreSQL port is not a number — using 5432")
+                self._pg_port_told = port
             port = 5432
         return _history_db.HistoryDB(
             backend=backend,
@@ -629,7 +634,8 @@ class HistoryMixin:
                 change, shift = fold
                 cs, ce = min(ce, change - shift), max(cs, change)
             if ce > cs:
-                out.append([round(cs, 1) if cs else 0, ce if ce == 1440 else round(ce, 1)])
+                # Two places: with one, 12:08:58 is 12:09, and the page cuts a time to its minute.
+                out.append([round(cs, 2) if cs else 0, ce if ce == 1440 else round(ce, 2)])
         return out
 
     def _timeline_garage_doors(self):
@@ -642,8 +648,10 @@ class HistoryMixin:
             self.logger.debug(f"[Timeline] the garage doors could not be listed: {exc}")
             return []
 
-    # How many rows before the day are looked at for a word that tells.
+    # How many words before the day are looked at for one that tells, and in how
+    # many rows: most rows of a door are about something else and have none.
     CARRY_ROWS = 20
+    CARRY_SPAN = 200
 
     def _timeline_active_spans(self, hist, conn, dev_id, col, bounds, info=None, reads=None):
         """Return active spans [[startMin, endMin], ...] (minutes from local
@@ -683,7 +691,9 @@ class HistoryMixin:
             # the day. The few rows next to it, by the key: never a search.
             carry = next((row for row in conn.execute(
                 f'SELECT "{col}", {hist.epoch()} FROM "{table}" '
-                f'WHERE id < ? ORDER BY id DESC LIMIT {self.CARRY_ROWS}', (int(carry[2]),)).fetchall()
+                f'WHERE id < ? AND id >= ? AND "{col}" IS NOT NULL '
+                f'ORDER BY id DESC LIMIT {self.CARRY_ROWS}',
+                (int(carry[2]), int(carry[2]) - self.CARRY_SPAN)).fetchall()
                 if reads(row[0]) is not None), None)
         state = reads(carry[0]) if carry else 0
         # When the state the day opens with was recorded (3.73.13). A device

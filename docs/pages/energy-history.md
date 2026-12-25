@@ -6,6 +6,8 @@ nav_order: 38
 
 # Energy history — `energy-history.html`
 
+![Energy history, in a made-up house: where the last 24 hours of energy came from and where it went, a bar for each half hour](../screenshots/energy-history.png)
+
 Where the energy came from and where it went over the last day, two days, week or month, what a usual day looks like, and this week beside last week. Needs SigenEnergyManager. It is under **Energy** in the list of sections.
 
 ## Down the page

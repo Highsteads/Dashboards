@@ -551,3 +551,24 @@ def test_a_save_that_does_not_mention_the_home_picture_keeps_it():
     body, status = save(p, {"cameras": _cams()})
     assert status == 200, body
     assert cap["clean"]["homePicture"] == "10.0.0.6"
+
+
+# ── 3.115.0: what a save leaves out is named in its reply ─────────────────
+def test_a_favourite_or_link_left_out_is_named_in_the_reply():
+    p, cap = make_plugin()
+    body, status = save(p, {
+        "favourites": [{"type": "device", "id": 7, "label": "Boiler"}, {"type": "device", "id": "x", "label": "Lamp"},
+                       {"type": "page", "page": "https://example.com/"}, "junk"],
+        "customLinks": [{"title": "Evil", "url": "javascript:alert(1)"}, {"title": "Good", "url": "https://example.com/x"}]})
+    assert status == 200 and body["ok"] is True
+    assert body["dropped"] == ["favourite: Lamp", "favourite: https://example.com/",
+                               "favourite: one without a name", "link: Evil"]
+    assert [f["id"] for f in cap["clean"]["favourites"]] == [7]
+    assert [l["title"] for l in cap["clean"]["customLinks"]] == ["Good"]
+
+
+def test_a_save_that_keeps_everything_names_nothing():
+    p, _ = make_plugin()
+    body, _status = save(p, {"favourites": [{"type": "scene", "id": 3}],
+                             "customLinks": [{"title": "Good", "url": "/x"}]})
+    assert "dropped" not in body

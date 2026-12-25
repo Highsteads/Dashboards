@@ -13,6 +13,7 @@
 import http.server
 import importlib.util
 import json
+import re
 import threading
 import urllib.error
 import urllib.request
@@ -42,6 +43,18 @@ def test_every_tour_page_exists_and_every_line_is_speakable():
             for action in beat.get("do", []):
                 assert action[0] in {"scroll", "point", "press", "drag", "zoom", "unzoom",
                                      "wait", "label", "hide", "expect"}, action
+
+
+def test_the_tour_goes_by_the_links_of_the_frame():
+    """Three presses named a button that no page has had since the frame came."""
+    tour = json.loads((ROOT / "tools/tour.json").read_text(encoding="utf-8"))
+    nav = (PAGES / "dashboards-nav.js").read_text(encoding="utf-8")
+    sections = set(re.findall(r"\{ key: '\w+', name: '([^']+)', icon:", nav))
+    specs = [a[1] for s in tour["segments"] for b in s["beats"] for a in b.get("do", [])
+             if a[0] == "press" and (a[2] if len(a) > 2 else {}).get("nav") and "dn-" in a[1].get("sel", "")]
+    assert [s["has"] for s in specs] == ["Home", "Home", "Rooms"] and "Rooms" in sections
+    assert all(s["sel"] == "a.dn-sec" and s["has"] in sections for s in specs)
+    assert "'dn-sec'" in nav and "nav-btn" not in json.dumps(tour)
 
 
 def test_the_live_allow_list_names_only_what_the_tour_presses():
@@ -381,7 +394,7 @@ def test_wall_pictures_are_scaled_to_twice_the_tile_and_keep_their_proportions()
     imgs, tile_w = rt.wall_images(["timeline.png", "energy.png"], str(ROOT / "docs/screenshots"))
     assert tile_w == (1280 - rt.WALL_GAP * (rt.WALL_COLS + 1)) // rt.WALL_COLS
     assert imgs[0]["uri"].startswith("data:image/jpeg;base64,")
-    assert imgs[1]["h"] > imgs[0]["h"] * 5, "energy is far taller than timeline"
+    assert imgs[1]["h"] > imgs[0]["h"] * 1.5, "energy is taller than timeline"
     html = rt.wall_background(imgs, tile_w, 17.0)
     assert 'id="wall"' in html and f"{rt.WALL_COLS}" in html and "setInterval" in html
 

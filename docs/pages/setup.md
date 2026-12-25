@@ -8,15 +8,15 @@ nav_order: 24
 
 The way a new browser gets its API key without anyone typing one. Generate a link from **Plugins →
 Dashboards → Generate One-Time Setup Link (+QR)**, open it on the device, and this page stores the
-key and goes on to Home.
+key and goes on to Home, or to the page you had opened in this browser before it was paired (3.115.0).
 
 ## What it shows
 
-A single card. On a good link it says "This browser is paired" and opens Home. On a link that has been used, is
-more than ten minutes old or has lost part of its address: **"This setup link did not work"**, with the reason,
+A single card. On a good link it says "This browser is paired." and opens the dashboards. On a link that has been used, is
+more than ten minutes old or has lost part of its address: **"This setup link did not work."**, with the reason,
 how to make a new one, and a link to Home for typing the key in by hand instead. If the house does not answer, it
 says that the browser is not paired yet and has a **Try again** button, because the same link may work in a
-minute.
+minute. A browser that will not keep the key, as in private browsing, is told so here and on the form on Home.
 
 ## How it works
 
@@ -29,7 +29,7 @@ file, because every link is cleared away ten minutes after it was made.
 ## Worth knowing
 
 - There is no picture of this page, because a good setup link is a working key.
-- The form on Home, **Connect to Indigo**, is the way to do it by hand, and the card links straight to it when a
+- The form on Home, **Connect this browser to the house**, is the way to do it by hand, and the card links straight to it when a
   link does not work.
 - This is how a new install pairs its devices: *Auto-seed the API key to LAN browsers* under
   Configure is off for a new install from 3.46.0. With it on, a browser on the home network or the

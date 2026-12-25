@@ -6,6 +6,8 @@ nav_order: 41
 
 # Money — `money.html`
 
+![Money, in a made-up house: what today has cost beside the standard tariff, how the last 30 days add up, and how much of the cost of the panels and battery has come back](../screenshots/money.png)
+
 What electricity has cost, and how much better off the house is with its panels, its battery and its tariff. It took the place of **Cost** and **Savings** in 3.113.0, which had the same figures worked out two ways. An old bookmark, favourite or Home Screen icon of either still opens it, and one of Savings opens it at what has been saved since the first day.
 
 **Better off** always means one thing here: less than the same electricity would have cost on Octopus's standard tariff, Flexible Octopus, with no panels and no battery, its standing charge included. The bills themselves, with the gas, are on [The whole bill](bill.md), and each payment for helping the grid is on [Paid on top](sessions.md).
@@ -71,6 +73,7 @@ Today and the prices every 30 seconds, the record every 15 minutes, and the bill
 - **Pennies.** Each day is rounded to the penny once, and every total is the sum of its days, so the months, the steps and the total never differ by a penny.
 - **Paid nothing for what you send out.** The page then has no column for what was sold, and calls that energy "sent to the grid".
 - **An older SigenEnergyManager.** One that sends no half hours leaves out the steps between the standard tariff and what you paid, and where the electricity came from, and the notes say so.
+- **When SigenEnergyManager stops sending.** The last figures stay, with the time they are from, for up to two days, and the page says that nothing has come since. After that it says that the figures could not be worked out.
 - **Electricity can come out a little too cheap here.** What was sold is counted by the house's own meter, which can read a little more than Octopus's. The notes say how far apart the two are, where there is a bill to go by.
 - **Electricity only.** Gas, battery wear and OctoPoints are not counted.
 - **No standard price, no comparison.** Where SigenEnergyManager does not say which region you are in, or Octopus's price list cannot be read, the page says what electricity cost and why there is nothing to compare it with. It never shows a saving of nothing in its place.

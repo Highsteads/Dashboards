@@ -171,10 +171,11 @@ def test_the_settings_save_says_which_cameras_are_not_approved(monkeypatch):
 
 
 def test_the_settings_page_shows_it():
-    page = (ROOT / "Dashboards.indigoPlugin/Contents/Resources/static/pages/settings.html").read_text(encoding="utf-8")
-    assert "window._camLoginHosts = Array.isArray(res.cameraLoginHosts)" in page
-    assert 'id="cam-login-note"' in page
-    assert "res.cameraLoginWithheld" in page
+    # What it says of it is in test_settings_other_camera.mjs and test_settings_page.mjs.
+    pages = ROOT / "Dashboards.indigoPlugin/Contents/Resources/static/pages"
+    form = (pages / "settings-form.js").read_text(encoding="utf-8")
+    assert "house.cameraLoginHosts.includes(h)" in form and 'id="cam-login-note"' in form
+    assert "res.cameraLoginWithheld" in (pages / "settings.html").read_text(encoding="utf-8")
 
 
 def test_the_mcp_tool_says_a_new_address_is_not_approved(monkeypatch, tmp_path):

@@ -84,11 +84,14 @@ console.log("\neach source speaks in words");
             items({ devices: { errors: 2, errNames: ["a"] } })[0].title, "2 devices are reporting an error");
 }
 {
-    const got = items({ log: { errors: 2, rows: [
-        { level: "error", muted: true, source: "Muted", message: "ignore me" },
-        { level: "error", muted: false, source: "Z-Wave", message: "timeout" }] } });
-    checkEq("log errors counted", got[0].title, "2 errors in the Indigo log");
-    checkEq("the worst UNMUTED row is quoted", got[0].detail, "Z-Wave: timeout");
+    // 3.115.0: the rows are counted, by the rule that Alerts has (logNews, test_log_news.mjs).
+    const settled = k => ({ level: "error", [k]: true, source: "Settled", message: "ignore me" });
+    const got = items({ log: { errors: 3, rows: [...["muted", "recovered", "explained", "accepted"].map(settled),
+        { level: "error", muted: false, source: "Z-Wave", message: "timeout" }, { level: "error", source: "Web Server", message: "gone" }] } });
+    checkEq("log errors counted, without what is settled", got[0].title, "2 errors in the Indigo log");
+    checkEq("the worst row that is news is quoted", got[0].detail, "Z-Wave: timeout");
+    checkEq("nothing but settled ones is nothing to look at", items({ log: { errors: 1, rows: [settled("accepted")] } }).length, 0);
+    checkEq("a log that was not read lists nothing: the checks say so", items({ log: null }).length, 0);
     checkEq("they open Alerts", got[0].href, "alerts.html");
 }
 {
@@ -112,7 +115,7 @@ console.log("\neach source speaks in words");
     checkEq("still building lists nothing", items({ insights: { ok: true, building: true, insights: [{ title: "x" }] } }).length, 0);
 }
 {
-    const got = items({ devices: { errors: 1, lowBatt: 1 }, log: { errors: 1, rows: [] }, cams: { a: { state: "offline" } },
+    const got = items({ devices: { errors: 1, lowBatt: 1 }, log: { errors: 1, rows: [{ level: "error", source: "Web Server", message: "gone" }] }, cams: { a: { state: "offline" } },
                         insights: { ok: true, insights: [{ level: "info", title: "i", detail: "" }] } });
     checkEq("worst first: every red before any amber",
             got.map(i => i.level).join(","), "bad,bad,bad,warn,info");

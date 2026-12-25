@@ -11,6 +11,9 @@ file, and those that show readings get them from Indigo with your API key. Each 
 notes here: what is on it, where the numbers come from, how often it refreshes, what you can do,
 and the things worth knowing before you trust it.
 
+The pictures are of the pages themselves with a made-up house behind them, so every name and figure in them agrees with the
+others and none of them is real.
+
 [Using the dashboards](../using.md#home-and-one-way-round) shows the section of the list that each page is
 under. Three have a shorter name there: Energy is **Now**, Cameras is **Live** and System health is
 **Health**.
@@ -52,7 +55,7 @@ under. Three have a shorter name there: Energy is **Now**, Cameras is **Live** a
 | [Cameras](cameras.md) | `cameras.html` | Every camera, live where the connection is fast enough. Tap one to enlarge it |
 | [Recordings](recordings.md) | `recordings.html` | Play back what the cameras recorded, a day at a time. Needs a Synology running Surveillance Station |
 | [What's on](active.md) | `active.html` | Which lights are on, what is drawing power, what must stay on, and everything else that can be switched, each in a group of its own |
-| [Automation](automation.md) | `automation.html` | Every variable, schedule and trigger in plain lists, with a search box. Run or switch a schedule or trigger. Variables can only be read |
+| [Automation](automation.md) | `automation.html` | What runs next, and every variable, schedule and trigger in plain lists, with a search box. Run or switch a schedule or trigger. Variables can only be read |
 | [Scenes](scenes.md) | `scenes.html` | Every Indigo action group as a button, room by room, with a door's scenes on the door's own row |
 | [Weather](ecowitt.md) | `ecowitt.html` | What it is like outside in one sentence, then the wind, the rain, the sun and the day so far. Needs an Ecowitt weather station or a forecast |
 | [Air](levoit.md) | `levoit.html` | How the air is, and the Levoit air purifiers: fine dust, fan, mode, filter and cost. Needs the Levoit Purifier plugin |
@@ -63,10 +66,10 @@ under. Three have a shorter name there: Energy is **Now**, Cameras is **Live** a
 
 | Page | File | What it is for |
 |---|---|---|
-| [Alerts](alerts.md) | `alerts.html` | Alert rules the plugin watches and sends by Pushover, email or browser, and the server-side error watch |
-| [System health](system-health.md) | `system-health.html` | The Indigo server's own vitals, a device-health census, and what the automation is about to do |
-| [Wi-Fi](wifi.md) | `wifi.html` | Every access point and how hard it is working. Needs UniFiHealth |
-| [Access point](wifi-ap.md) | `wifi-ap.html?id=N` | One Wi-Fi access point in detail |
+| [Alerts](alerts.md) | `alerts.html` | Your alert rules, which the plugin watches and sends by Pushover, email or browser, the last alerts, and the new errors in Indigo's log |
+| [System health](system-health.md) | `system-health.html` | What needs a look: the Indigo Mac, the plugins and the devices, whether the plugin is set up right, and the next schedules |
+| [Wi-Fi](wifi.md) | `wifi.html` | Whether the internet and every access point are working, and the weakest connections. Needs UniFiHealth |
+| [Access point](wifi-ap.md) | `wifi-ap.html?id=N` | One access point: who is on it, its bands, its settings and its cable |
 
 ## Setup and access
 

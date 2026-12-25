@@ -15,7 +15,8 @@
  *              (what a wall panel left alone goes back to) always moves on.
  * Author:      CliveS & Claude Opus 5.5
  * Date:        24-12-2026
- * Version:     1.4 (3.114.0: History's Nights, Chart and Diary);
+ * Version:     1.5 (3.115.0: not while a page is waiting for a key, DashPair);
+ *              1.4 (3.114.0: History's Nights, Chart and Diary);
  *              1.3 (3.102.0: the Automation page);
  *              1.2 (the Home page says it is moving on);
  *              1.1 (the review: only pages that exist, a room page needs its room)
@@ -80,9 +81,10 @@
   }
 
   /* Where the Home page should send this visit, or '' to stay. Pure, so it
-     can be tested: c = {home, search, referrer, href, seen}. */
+     can be tested: c = {home, search, referrer, href, seen, asked}. `asked`: a
+     page was opened with no key, and Home goes on to that one (DashPair). */
   function target(c) {
-    if (!valid(c.home)) return '';
+    if (!valid(c.home) || c.asked) return '';
     if (/(?:^|[?&])home=1(?:&|$)/.test(String(c.search || '').replace(/^\?/, ''))) return c.home;
     if (/(?:^|[?&])hub=1(?:&|$)/.test(String(c.search || '').replace(/^\?/, ''))) return '';
     if (c.seen) return '';
@@ -94,10 +96,11 @@
   function onHomePage() {
     try {
       var loc = root.location;
-      var seen = false;
+      var seen = false, asked = false;
+      try { asked = Boolean(root.sessionStorage && root.sessionStorage.getItem('dash_asked')); } catch (e) { /* no store */ }
       try { seen = root.sessionStorage && root.sessionStorage.getItem(SEEN) === '1'; } catch (e) { /* no store */ }
       var go = target({
-        home: get(), search: loc.search, seen: seen,
+        home: get(), search: loc.search, seen: seen, asked: asked,
         referrer: root.document ? root.document.referrer : '', href: loc.href,
       });
       try { if (root.sessionStorage) root.sessionStorage.setItem(SEEN, '1'); } catch (e) { /* no store */ }

@@ -79,6 +79,6 @@ for (const [name, p] of Object.entries(PAGE)) {
 // The settings box is the one other place a page lays a whole reply out: it is
 // there to be edited and saved again, and the plugin sends it without the PIN.
 const LAID_OUT = /JSON\.stringify\([^;\n]*,\s*null,\s*2\)/;
-checkEq("no other page lays a whole record out by itself", fs.readdirSync(PAGES).filter(f => /\.(html|js)$/.test(f) && LAID_OUT.test(read(f))), ["settings.html"]);
+checkEq("no other page lays a whole record out by itself", fs.readdirSync(PAGES).filter(f => /\.(html|js)$/.test(f) && LAID_OUT.test(read(f))), ["settings-form.js"]);
 
 done();

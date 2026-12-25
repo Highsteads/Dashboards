@@ -11,8 +11,8 @@
 //
 //              Options: now (by the house's clock), zone, battery (kWh, 0 for
 //              none), level (per cent at `now`), reserve, sun (kWh by the hour,
-//              or a number that multiplies the usual one), use (kW, by the
-//              hour), tariff (flux, go, agile, tracker, flexible, none), free
+//              a number that multiplies the usual one, or (hour, moment) => kW),
+//              use (kW, by the hour), fill (per cent at 5am, or (moment) => it), tariff (flux, go, agile, tracker, flexible, none), free
 //              (["2026-12-11 08:00", ...]), plan (false: none), hours (of half
 //              hours on record), asked (of how many hours the page asked for
 //              them; the same), drop ([["2026-12-10 06:00", "2026-12-10 07:00"]],
@@ -93,18 +93,20 @@ function priceAt(s, min) {
 const SUN = { 9: 0.2, 10: 0.6, 11: 1.0, 12: 1.2, 13: 1.0, 14: 0.6, 15: 0.2 };       // 4.8 kWh in the day
 const USE = h => (h < 6 ? 0.3 : h < 17 ? 0.5 : h < 22 ? 0.8 : 0.4);                 // kW: 12.1 kWh in the day
 
+/* The sun's kW in an hour: a number times the usual day, a list by the hour, or a function of the hour and the moment. */
+const sunOf = o => (typeof o.sun === "function" ? o.sun : h => (typeof o.sun === "object" ? o.sun[h] || 0 : (SUN[h] || 0) * o.sun));
 export function model(o) {
     const zone = o.zone, cap = o.battery, reserve = o.reserve, bands = (TARIFFS[o.tariff].import_side || {}).tiers || [];
-    const sun = h => (typeof o.sun === "object" ? o.sun[h] || 0 : (SUN[h] || 0) * o.sun), use = typeof o.use === "function" ? o.use : () => o.use;
+    const sun = sunOf(o), use = typeof o.use === "function" ? o.use : () => o.use, fill = typeof o.fill === "function" ? o.fill : () => o.fill;
     const free = (o.free || []).map(t => at(t, zone));
     return function step(a, b, soc) {
-        const h = (b - a) / HOUR, c = clockOf(a, zone), hour = Math.floor(c.min / 60), pv = sun(hour) * h, need = use(hour) * h;
+        const h = (b - a) / HOUR, c = clockOf(a, zone), hour = Math.floor(c.min / 60), pv = sun(hour, a) * h, need = use(hour, a) * h;
         const has = Math.max(0, (soc - reserve) / 100 * cap), room = (100 - soc) / 100 * cap;
         const cheap = bands.length > 1 && hour >= 2 && hour < 5, peak = bands.length > 1 && hour >= 16 && hour < 19;
         let action = "self", bat = 0;
         if (cap && free.some(f => a >= f - 60000 && a < f + HOUR)) bat = Math.min(room, 9 * h);
         else if (cap && cheap) {
-            const wants = Math.max(0, o.fill / 100 * cap - soc / 100 * cap);
+            const wants = Math.max(0, fill(a) / 100 * cap - soc / 100 * cap);
             action = wants > 0.01 ? "charge" : "hold";
             bat = Math.min(wants, 4 * h);
         } else if (cap && peak) {
@@ -208,7 +210,7 @@ export function sourceOf(options) {
         return { import_rate_p: bought ? r2(cost / bought * 100) : null, export_rate_p: sold ? r2(got / sold * 100) : null, grid_only_rate_p: 25, import_cost_gbp: r2(cost), export_revenue_gbp: r2(got), no_solar_cost_gbp: r2(without),
                  net_today_gbp: r2(got - cost), benefit_without_battery_gbp: r2(without + got - cost), solar_benefit_gbp: r2(without + got - cost + grew * 0.16), battery_change_kwh: grew, battery_change_gbp: r2(grew * 0.16), battery_change_rate_p: 16 };
     };
-    const hours = Object.fromEntries(Array.from({ length: 24 }, (_, h) => [String(h).padStart(2, "0") + ":00", typeof o.sun === "object" ? o.sun[h] || 0 : (SUN[h] || 0) * o.sun])), tomorrow = Object.values(hours).reduce((t, v) => t + v, 0);
+    const hours = Object.fromEntries(Array.from({ length: 24 }, (_, h) => [String(h).padStart(2, "0") + ":00", sunOf(o)(h, at(here.ymd + ` ${String(h).padStart(2, "0")}:00`, o.zone))])), tomorrow = Object.values(hours).reduce((t, v) => t + v, 0);
     const left = Object.keys(hours).reduce((t, k) => { const h = Number(k.slice(0, 2)); return t + hours[k] * Math.max(0, Math.min(1, (h * 60 + 60 - here.min) / 60)); }, 0), made = sum(today, "pv");
     const flux = { charge: "charge", sell: "export", hold: "hold", house: "supply_house" }[cur.action] || "", kwp = o.sun ? 5 : 0, sale = T.sells != null || !!T.export_side;
     // Without a plan the manager goes by its own sum, which leaves out any charge and so never says that the battery does not last (plugin_dashboard.py, _dawn_outlook).

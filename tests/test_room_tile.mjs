@@ -71,6 +71,7 @@ checkEq("and fewer when the reader has set a larger text, or a name would be bro
 const [, HOME, REM] = (sheet.match(/\n\.d-rooms\{display:grid;grid-template-columns:repeat\(auto-fill,minmax\(max\((\d+)px,([\d.]+)rem\),1fr\)\);/) || []).map(Number);
 checkEq("Home's own, beside other things on a Mac and across a tablet, at the usual text and at twice that",
     [574, 696].map(wide => [16, 32].map(size => Math.max(1, Math.floor((wide + 8) / (Math.max(HOME, REM * size) + 8))))), [[2, 1], [3, 2]]);
+check("its first line is as high without a temperature as with one, so that the second stands in step", /\.d-all>\.d-room\{[^}]*grid-template-rows:minmax\(calc\(var\(--t-title\)\*1\.412\),auto\)/.test(sheet) && /\.d-big\{font-size:var\(--t-title\);line-height:1\.412/.test(sheet));
 check("the list says that it is one", /class="d-rooms d-all"/.test(every));
 
 done();

@@ -35,8 +35,8 @@ Open it with **Plugins → Dashboards → Configure…**. The fields, in the ord
 | Auto-seed the API key to LAN browsers | Off for a new install (3.46.0). Ticked, any browser on your home network or Tailscale pairs itself on its first visit, which hands the full API key to any device that asks, a visitor's phone included, and makes guest links pointless. Unticked, you pair each device once with a setup link — see [Pairing a browser](getting-started.md#pairing-a-browser). Installs from before 3.46.0 keep the setting they had |
 | Extra trusted networks | Blank unless you fill it in (3.60.0). The plugin's port 8177, which does auto-seeding, guest pairing, live camera video, recordings and the pictures of trip maps, answers only the Indigo Mac, Tailscale and the network the Mac is plugged into. If your own phones and tablets are on another network, add it here, written like `192.168.2.0/24`, with commas between several. A mistyped entry is refused when you press Save. See [Which networks are trusted](getting-started.md#which-networks-are-trusted) |
 | OpenWeatherMap API key, Site latitude, Site longitude | Add the forecast to Home: a few words on the day, its high and low, sunrise and sunset, and the UV index where your weather station has none. Without them the Weather card still works from your Ecowitt weather station alone. The [Weather](pages/ecowitt.md) page has them too. The forecast is fetched every hour, and again after 1, 2, 5 and 15 minutes when a fetch fails |
-| System Health: battery device quiet after (hours) | A battery device that has not changed for this many hours is listed as quiet on the [Health](pages/system-health.md) page. 48 unless you change it |
-| System Health: low-battery threshold (%) | Devices at or below this level are listed as low on battery. 20 unless you change it |
+| System Health: battery device quiet after (hours) | A battery device that has not changed for this many hours is listed under **Quiet battery devices** on the [Health](pages/system-health.md) page. 48 unless you change it |
+| System Health: low-battery threshold (%) | Devices at or below this level are listed as low on battery, on Health and on Home. 20 unless you change it |
 | go2rtc binary path (optional) | Where go2rtc is, if it is not somewhere the plugin already looks. Leave it blank and the plugin tries the usual command path and then `~/bin/go2rtc` |
 | SQL Logger backend | Where Indigo's SQL Logger writes its history: SQLite, the default, or PostgreSQL. Choose PostgreSQL only if you have pointed the SQL Logger at a PostgreSQL server, and then fill in the Host, Port, Database, User and Password fields that appear. Run **Test History Connection** after changing it |
 | Refuse the reflector | Off unless you tick it. Ticked, the pages refuse to run over the Indigo reflector and show the home address instead, and the plugin's own replies refuse anything that came that way. The maps on the Trips page are refused there whether it is ticked or not. Indigo's web server still hands out the page files themselves there — only switching the reflector off in Indigo stops that. See [Remote access](remote-access.md#the-indigo-reflector) |
@@ -57,25 +57,27 @@ through the page part by part, and these are the parts that the keys further dow
   Dashboards page, such as Power flow or Money). The Menu and Rooms tiles of earlier versions are not drawn
   on Home from 3.109.0, because the list of sections leads to both pages, and they stay in your settings. A
   favourite pointing at something that no longer exists is named rather than silently dropped.
+- **Picture at the top.** Which camera is on Home's first screen. The choice is used at once.
 - **Your links.** Links to pages outside the dashboards, each with a title and an address, shown on
   [Every page](pages/menu.md#every-page).
 - **Cameras.** Name, address, make (one of the [known makes](cameras.md#camera-makes), or **Other**),
   the smaller picture or the full one, an RTSP address when the camera needs its own, the
-  rooms it belongs to, and whether it is on Home. **Picture at the top of Home** chooses the one on the first
-  screen, and that choice is used at once. Other changes here need a plugin restart.
+  rooms it belongs to, and whether it is on Home. A change here needs a plugin restart.
+- **Name of the house.** What stands above the list of sections.
 - **Rooms.** Which Indigo device folders become rooms, and each room's own settings for anything that has been
-  sorted into the wrong part of its page. The words beside each room say what has been set for it, such as "2
+  sorted into the wrong part of its page. The words under each room's name say what has been set for it, such as "2
   doors, 1 appliance" or "Nothing set".
-- **Scenes.** Every action group with a tick to hide it from the [Scenes](pages/scenes.md) page, and a per-folder
-  tick that hides the whole folder. The names of the hidden ones are not sent to any browser but the Settings page.
+- **Scenes.** Every action group with a tick to leave it off the [Scenes](pages/scenes.md) page, and a per-folder
+  tick that leaves off the whole folder. The names of the hidden ones are not sent to any browser but the Settings page.
 - **Must stay on.** What has no switch in the pages' lists, such as a freezer or a router. See
   [Must stay on](pages/settings.md#must-stay-on).
-- **Security.** The guest address and token, and the control PIN — asked once each time a browser is opened,
-  before any command on the listed devices. It slows down a shared or family device. It is not a lock, and the
-  page says so.
-- **Raw JSON.** The whole configuration as the editors hold it, with *From form* to regenerate it and
-  *Apply to form* to read it back. It is for anything the boxes on the page do not cover. Press
-  *Apply to form* after editing it, because Save refuses while the box holds changes that are not applied.
+- **Guests.** The address that makes a device a guest's.
+- **PIN.** Asked for once each time a browser is opened, before any command on the listed devices. It slows down a
+  shared or family device. It is not a lock, and the page says so.
+- **All the settings as text.** The whole configuration as the page holds it, with **Fill from the form** to write it
+  again from the boxes and **Put into the form** to read it back. It is for anything the boxes do not cover, and until
+  3.115.0 it was called Raw JSON. Press **Put into the form** after editing it, because Save refuses while the text has
+  changes that are not in the form.
 
 Save checks that the plugin is actually up first: this is the page most likely to be opened straight
 after a restart, and a save landing on a restarting plugin used to stall the web server.
@@ -105,7 +107,7 @@ after a restart, and a save landing on a restarting plugin used to stall the web
 - `room` — a name or a list of names. Which room pages show this camera. Omit it to keep the
   camera off room pages.
 
-The same fields are on the Settings page's Cameras card, which is the easier way to enter them.
+The same fields are on the Settings page under Cameras, which is the easier way to enter them.
 
 ## Devices named NOT USED
 
@@ -117,9 +119,9 @@ device counts. [System health](pages/system-health.md) says how many are marked 
 
 Optional, per room. A room with nothing here still shows its lights, radiators, motion sensors and contact
 sensors automatically. The extras add the rest, such as a garage door, the appliances, the TV and the plugs.
-They are kept by room name, which is the name of the Indigo device folder. The Settings page's Rooms card
-edits most of this. `fire`, `openLoop`, `mainLight` and the `motion`, `radiators` and `extras` lists under
-`include` have no box of their own, so set them under **Raw JSON** at the foot of the page.
+They are kept by room name, which is the name of the Indigo device folder. The Settings page
+edits most of this, under Rooms. `fire`, `openLoop`, `mainLight` and the `motion`, `radiators` and `extras` lists under
+`include` have no box of their own, so set them under **All the settings as text**.
 
 - **`doors`** — a garage door or a gate with a button on the room's page. Each entry has a `label`, one or
   more `relayIds` that open it when they are on for a moment, the time to hold them (`pulseMs`), and optionally a
@@ -161,19 +163,19 @@ edits most of this. `fire`, `openLoop`, `mainLight` and the `motion`, `radiators
 ## Other config keys
 
 These live in `dashboards_config.json`. The Settings page writes them. Anything its boxes do not
-cover can be set under **Raw JSON**.
+cover can be set there under **All the settings as text**.
 
 | Key | Shape | What it does |
 |---|---|---|
 | `roomFolders` | list of folder names | Which Indigo device folders become rooms. With nothing set the plugin uses its own defaults, which are one house's folder names and will produce no rooms on yours |
 | `siteName` | string | The name above the list of sections, in the browser's tab and under the icon on a home screen. Default "Dashboards" |
-| `homePicture` | string | Which camera is at the top of Home. Empty or absent is the first one marked for Home, `"none"` is no picture, and a camera's address is that camera. Set on the Settings page under Cameras. Added in 3.109.0 |
-| `savings` | object | The Money page's figures, all optional: `systemCost` (pounds), `installDate` (YYYY-MM-DD), `quoteAnnualSaving` (pounds), `quoteAnnualKwh`, `quotePaybackYears`, `exportLimitKw` (the most you can send to the grid, in kW, blank for no limit). Set on the Settings page under Money. The key kept its name when the Savings page became part of Money |
+| `homePicture` | string | Which camera is at the top of Home. Empty or absent is the first one marked for Home, `"none"` is no picture, and a camera's address is that camera. Set on the Settings page under Picture at the top. Added in 3.109.0 |
+| `savings` | object | The Money page's figures, all optional: `systemCost` (pounds), `installDate` (YYYY-MM-DD), `quoteAnnualSaving` (pounds), `quoteAnnualKwh`, `quotePaybackYears`, `exportLimitKw` (the most you can send to the grid, in kW, blank for no limit). Set on the Settings page under What the system cost. The key kept its name when the Savings page became part of Money |
 | `vehicles` | `[{"id": <device>, "label": "Car 12V"}]` | Kept from an earlier version. No page uses it now. To see a car's battery voltage, make its device a favourite and choose one of its readings |
 | `notRoomTemp` | list of device ids | Thermostats that do not measure a room's air, such as an underfloor probe. Each has its card on the Heating page under Floor heating or Other thermostats, and is left out of the house average, coldest and warmest. Ticked on the Settings page under Heating and sensors. Added in 3.74.0 |
 | `deviceNames` | `["Sam's iPhone", "Kitchen tablet"]` | The names a browser is offered when it asks "Whose device is this?", 20 at most, 40 characters each. The one chosen goes with every command from that browser, and with what it asks the plugin, in an `X-Dashboards-Device` header, percent-encoded, for a server or proxy that keeps a record. Indigo itself does not show it. On the Settings page. Empty or absent, nothing is asked or sent. The public `config.js` says only whether there are any. Added in 3.100.0 |
-| `contactSilent` | `{"hours": 25, "byDevice": {"<id>": 4}}` | How long a window or door sensor may go unheard before its last state stops counting. Its row then says "Not heard from" and since when, and Home says that it cannot tell whether the house is shut. `hours` is for every sensor (25 unless you change it, which is what Zigbee2MQTT itself waits, and 0 switches the check off) and is on the Settings page under Heating and sensors. `byDevice` gives one sensor a limit of its own and is raw JSON only. Only sensors that say when they were last heard are checked. Added in 3.74.0 |
-| `floorPlan` | `{"width", "height", "rooms": [...], "shapes": [...]}` | The Floor plan page's drawing: the picture's size, then each room's folder name and corners as `[x, y]` points, with an optional size shown under its name (3.82.0), optional fixtures, and the windows, doors, lamps and sensors to draw in their places. The Floor plan is in the menu once this is set. Raw JSON only. See [Floor plan](pages/floorplan.md) for an example. `{}` removes it. Added in 3.81.0 |
+| `contactSilent` | `{"hours": 25, "byDevice": {"<id>": 4}}` | How long a window or door sensor may go unheard before its last state stops counting. Its row then says "Not heard from" and since when, and Home says that it cannot tell whether the house is shut. `hours` is for every sensor (25 unless you change it, which is what Zigbee2MQTT itself waits, and 0 switches the check off) and is on the Settings page under Heating and sensors. `byDevice` gives one sensor a limit of its own and has no box, so set it in the text. Only sensors that say when they were last heard are checked. Added in 3.74.0 |
+| `floorPlan` | `{"width", "height", "rooms": [...], "shapes": [...]}` | The Floor plan page's drawing: the picture's size, then each room's folder name and corners as `[x, y]` points, with an optional size shown under its name (3.82.0), optional fixtures, and the windows, doors, lamps and sensors to draw in their places. The Floor plan is in the menu once this is set. It has no box, so set it in the text. See [Floor plan](pages/floorplan.md) for an example. `{}` removes it. Added in 3.81.0 |
 | `nightCheck` | object | The doors, windows, locks and garage doors that count on [Night check](pages/nightcheck.md) and in the sentence at the top of Home. Chosen on Night check itself. Added in 3.99.0 |
 | `meterFedBy` | `{"<id>": <id>}` | A plug that gets its power through another plug: the first is the fed one, the second the one that feeds it, and a total then counts the energy once. On the Settings page under Meters fed by other meters. Added in 3.107.0 |
 | `mustStayOn` | `{"<id>": true, "<id>": false}` | What you have said must stay on (`true`), or need not (`false`). Only your own choices are kept here. A device that is not in it is judged by itself: a plug or switch whose name says fridge, freezer, server, Mac mini, NAS, network, router, modem, access point, repeater and the like, and a meter that has no switch, must stay on. The pages give such a device no switch in their lists, and only its device number goes into the public `config.js`. Set on the Settings page under [Must stay on](pages/settings.md#must-stay-on). Added in 3.110.0 |
@@ -185,9 +187,9 @@ cover can be set under **Raw JSON**.
 | `guestVariables` | list of variable names or ids, default none | The Indigo variables a guest-paired device may read (3.46.0). Anything not listed is withheld from guests. A value that is not a list shares nothing |
 
 The alert rules live in the same file (3.47.0) but belong to the Alerts page, which saves them
-itself: `alertRules` (the rules), `alertsActive` (the **Alerts active** tick), `alertEmail` (the
+itself: `alertRules` (the rules), `alertsActive` (the **Alerts on** switch), `alertEmail` (the
 default address) and `alertRulesRev` (a counter that stops an out-of-date page saving over a newer
-list). The Settings page neither shows them nor changes them, and its raw-JSON box cannot set them.
+list). The Settings page neither shows them nor changes them, and its text of all the settings cannot set them.
 The recent alerts are kept in `alert_firings.json` beside it.
 
 ## Credentials in `IndigoSecrets.py`

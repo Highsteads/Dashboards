@@ -17,9 +17,9 @@
 #              browser for live tiles, and a small HTTP server on port 8177
 #              for the WebRTC signalling and the bootstrap routes. Tiles that
 #              are not live poll the snapshots.
-# Author:      CliveS & Claude Opus 5.6 (3.114.0); Claude Opus 5.6 (3.113.0); Claude Opus 5.6 (3.112.0); Claude Opus 5.6 (3.111.2); Claude Opus 5.6 (3.111.1); Claude Opus 5.6 (3.111.0); Claude Opus 5.6 (3.110.3); Claude Opus 5.6 (3.110.2); Claude Opus 5.6 (3.110.1); Claude Opus 5.6 (3.110.0); Claude Opus 5.6 (3.109.4); Claude Opus 5.6 (3.109.3); Claude Opus 5.6 (3.109.2); Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
+# Author:      CliveS & Claude Opus 5.6 (3.115.0); Claude Opus 5.6 (3.114.0); Claude Opus 5.6 (3.113.0); Claude Opus 5.6 (3.112.0); Claude Opus 5.6 (3.111.2); Claude Opus 5.6 (3.111.1); Claude Opus 5.6 (3.111.0); Claude Opus 5.6 (3.110.3); Claude Opus 5.6 (3.110.2); Claude Opus 5.6 (3.110.1); Claude Opus 5.6 (3.110.0); Claude Opus 5.6 (3.109.4); Claude Opus 5.6 (3.109.3); Claude Opus 5.6 (3.109.2); Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
 # Date:        25-12-2026
-# Version:     3.114.0
+# Version:     3.115.0
 #
 # Version history: docs/changelog.md (what each release does, for users) and
 # `git log` (why, for developers). The per-version engineering notes that sat
@@ -82,7 +82,7 @@ LONGITUDE = secret("LONGITUDE", None)
 # ============================================================
 
 PLUGIN_ID         = "com.clives.indigoplugin.dashboards"
-PLUGIN_VERSION = "3.114.0"
+PLUGIN_VERSION = "3.115.0"
 
 import logging
 from dash_common import (  # noqa: E402
@@ -1917,6 +1917,7 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
         menu item.
         """
         self.showPluginInfo()
+        self._pg_port_told = None          # asked by hand: whatever is wrong is said again
         try:
             hist = self._history()
         except Exception as exc:
@@ -1962,7 +1963,9 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
             # on a brand-new, perfectly healthy install.
             checks.append((label, bool(ok), detail, optional))
 
-        chk("Config source", True, "dashboards_config.json (the Settings page)")
+        unread = bool(getattr(self, "_store_unreadable", "") or getattr(self, "_import_waits", False))
+        chk("Config source", not unread, "the saved settings could not be read at the start, so every save is refused; "
+            "the log names the file" if unread else "dashboards_config.json (the Settings page)")
         chk("Indigo API URL", self.api_url, self.api_url or "not set — pages need it")
         chk("API key", self.api_key,
             "present" if self.api_key else "missing — pages cannot authenticate")
@@ -1994,7 +1997,7 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
             hit = [n for n in names if n in existing]
             chk("Room folders", bool(hit),
                 f"{len(hit)} of {len(names)} configured folder names exist in Indigo"
-                + ("" if hit else " — tick your room folders on the Settings page (Rooms card)"))
+                + ("" if hit else " — tick your room folders on the Settings page, under Rooms"))
         except Exception as exc:
             chk("Room folders", False, f"could not read device folders: {exc}")
         sem = self._sigen_available()
@@ -2002,12 +2005,16 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
             "present — the Energy and Money pages are shown" if sem
             else "not installed — the Energy and Money pages and Home's energy cards are left out",
             optional=True)
-        db = self._history_db_path()
-        chk("SQL Logger history", os.path.isfile(db),
-            db if os.path.isfile(db)
+        db, kind = self._history_db_path(), self._history_kind()
+        pg, quiet = kind["backend"] == "postgresql", kind["quiet_days"]
+        # A file that nothing writes to is a fault, and a PostgreSQL that nobody asked is no pass.
+        chk("SQL Logger history", not pg and not quiet and os.path.isfile(db),
+            "PostgreSQL, as chosen in Configure; not asked here, choose Test History Connection" if pg
+            else f"{db}, nothing written for {quiet} day{'' if quiet == 1 else 's'}" if quiet
+            else db if os.path.isfile(db)
             else ("not found — the History page, Home's check for anything unusual and the "
                   "Plugs and Meter history need the SQL Logger plugin"),
-            optional=True)
+            optional=not quiet)
         runner, words = self._scripts_run_by()
         chk("Script Ticker", runner == "Script Ticker", words, optional=True)
         scripts_dir = self._scripts_dir()
@@ -2995,13 +3002,17 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
 
     def handleActivityFeed(self, action, dev=None, callerWaitingForResult=True):
         """POST /message/com.clives.indigoplugin.dashboards/activityFeed/
-        Body: {"date": "YYYY-MM-DD"} for the Diary of a day gone by (default: today).
+        Body: {"date": "YYYY-MM-DD"} for the Diary of a day gone by (default: today);
+        {"only": "automation"} for {ok, now, automation} alone, with no log read,
+        which is all that Health asks for.
         Returns {alerts, diary, diaryDay, diarySince, diaryFrom, automation}.
         A row of the diary says what it counts for (`done`, see house_diary.py).
         Each section is defensive."""
         params, _reply = self._request_body(action)
         if _reply:
             return _reply
+        if params.get("only") == "automation":
+            return self._evo_reply({"ok": True, "now": time.time(), "automation": self._automation_or_error()})
         day, asked = datetime.now().date(), str(params.get("date") or "").strip()
         if asked:
             try:
@@ -3021,12 +3032,17 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
         except Exception as exc:
             self.logger.warning(f"[Activity] events section failed: {exc}")
             out["alerts"], out["diary"] = [], []
+        out["automation"] = self._automation_or_error()
+        return self._evo_reply(out)
+
+    def _automation_or_error(self):
+        """The automation part, or that it could not be read. An empty one was
+        counted by the page as "0 schedules, 0 triggers"."""
         try:
-            out["automation"] = self._activity_automation()
+            return self._activity_automation()
         except Exception as exc:
             self.logger.warning(f"[Activity] automation section failed: {exc}")
-            out["automation"] = {}
-        return self._evo_reply(out)
+            return {"error": "the schedules could not be read"}
 
     # -----------------------------------------------------------------------
     # Hourly log-error watch feed. The judgement (what is new, what is still
@@ -3269,6 +3285,9 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
         next_up, disabled = [], []
         sched_total = sched_off = 0
         for s in indigo.schedules:
+            # What Automation lists, and no more: not Indigo's own, nor what is set not to show.
+            if automation_lists._indigo_own(s) or not getattr(s, "remoteDisplay", True):
+                continue
             sched_total += 1
             if not s.enabled:
                 sched_off += 1
@@ -3278,6 +3297,8 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
                 ne = s.nextExecution
                 if ne and ne.year > 2000:          # skip the 0001 "not armed" sentinel
                     ep = time.mktime(ne.timetuple())
+                    if ep < now_epoch - 120:       # its time went by: it has run, or it will not
+                        continue
                     next_up.append({"name": s.name, "epoch": ep,
                                     "when": ne.strftime("%a %H:%M"),
                                     "in_min": round((ep - now_epoch) / 60.0)})
@@ -3288,6 +3309,8 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
         watchers, codes = [], []
         trig_total = trig_off = 0
         for t in indigo.triggers:
+            if not getattr(t, "remoteDisplay", True):
+                continue
             trig_total += 1
             if not t.enabled:
                 trig_off += 1
@@ -4255,17 +4278,17 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
         # file that gets pasted into forum posts — only its tail is shown.
         _tok = self.guest_token or ""
         log(f"[Guest]   Guest token: ends …{_tok[-4:]} (the pairing page enters it for you; "
-            f"the full value is in the Settings page's Security card)")
+            f"the full value is in Settings, under Guests)")
         log("[Guest]   Guest devices cannot switch anything: they hold no API key. They can "
             "READ every device's name and state (so who is home, and which doors are open, "
             "are visible to them) and watch the cameras live.")
         gids, gnames = self._guest_variable_allow(getattr(self, "cfg_store", None))
         if gids or gnames:
             log(f"[Guest]   Variables a guest can read: {len(gids) + len(gnames)} "
-                f"(guestVariables in Settings > Raw JSON).")
+                f"(guestVariables in Settings, under All the settings as text).")
         else:
-            log("[Guest]   Variables: none (add names or ids to guestVariables in Settings > "
-                "Raw JSON to share some).")
+            log("[Guest]   Variables: none (add names or ids to guestVariables in Settings, "
+                "under All the settings as text, to share some).")
         if getattr(self, "bootstrap_key_seed", False):
             log("[Guest]   Auto-seed the API key to LAN browsers is ON, so any guest device on "
                 "your network can take the full key instead. Untick it under Configure for the "

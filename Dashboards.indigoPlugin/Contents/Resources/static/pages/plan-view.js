@@ -41,11 +41,11 @@
      for the legend. An action this page does not know is quoted, not
      dropped, so a new one shows up rather than vanishing. */
   var ACTIONS = {
-    charge: { short: 'Buying cheap',              long: 'charging from the grid at the cheap rate',                          colour: 'var(--grid-imp)' },
-    hold:   { short: 'Holding',                   long: 'holding the battery while the grid runs the house at the cheap rate', colour: 'var(--text-secondary)' },
-    sell:   { short: 'Selling',                   long: 'selling to the grid at the peak price',                             colour: 'var(--grid-exp)' },
-    house:  { short: 'Battery through the peak',  long: 'running the house from the battery through the peak',               colour: 'var(--home-load)' },
-    self:   { short: 'Running on its own',        long: 'running the house on its own',                                     colour: 'var(--bat)' }
+    charge: { short: 'Buying cheap',              long: 'charging from the grid at the cheap rate',                          colour: 'var(--e-buy)' },
+    hold:   { short: 'Holding',                   long: 'holding the battery while the grid runs the house at the cheap rate', colour: 'var(--text-2)' },
+    sell:   { short: 'Selling',                   long: 'selling to the grid at the peak price',                             colour: 'var(--e-sell)' },
+    house:  { short: 'Battery through the peak',  long: 'running the house from the battery through the peak',               colour: 'var(--e-home)' },
+    self:   { short: 'Running on its own',        long: 'running the house on its own',                                     colour: 'var(--e-battery)' }
   };
   function actionOf(name) {
     var key = String(name || '');
@@ -440,14 +440,14 @@
      stay the size the theme gives them on every screen. Without a width it is
      640 wide, or 360 on a narrow screen (opts.narrow). Under 520 there is a
      label every six hours, not three. */
-  var PL = 42, PR = 10, PT = 12, PB = 26;
+  var PR = 10, PT = 12, PB = 26;
   /* Where a label goes: the first of the places offered that is inside the
      picture and clear of the line and of the labels already there; failing
      that, clear of the labels; failing that, inside. Letters are taken as 7
      wide, a shade over what they are. */
-  function placeLabel(text, places, pts, taken, W, H) {
-    var w = text.length * 7;
-    var box = function (p) { var x0 = p[2] === 'start' ? p[0] : p[2] === 'end' ? p[0] - w : p[0] - w / 2; return [x0, p[1] - 11, x0 + w, p[1] + 3]; };
+  function placeLabel(text, places, pts, taken, W, H, em, PL) {
+    var w = text.length * 7 * em;
+    var box = function (p) { var x0 = p[2] === 'start' ? p[0] : p[2] === 'end' ? p[0] - w : p[0] - w / 2; return [x0, p[1] - 11 * em, x0 + w, p[1] + 3 * em]; };
     var hitsLine = function (b) {
       for (var i = 1; i < pts.length; i++) {
         var a = pts[i - 1], c = pts[i];
@@ -478,7 +478,9 @@
   }
   function chart(plan, nowMs, opts) {
     var narrow = !!(opts && opts.narrow), given = opts && opts.width > 0 ? Math.max(240, Math.round(opts.width)) : 0;
-    var W = given || (narrow ? 360 : 640), H = W < 520 ? 200 : given ? 240 : 220, EVERY = W < 520 ? 360 : 180;
+    // How much larger than usual the reader's letters are: the room for words is made of it, so none crosses another.
+    var em = opts && opts.em > 1 ? opts.em : 1, PL = 42 + Math.round(30 * (em - 1));
+    var W = given || (narrow ? 360 : 640), H = W < 520 ? 200 : given ? 240 : 220, EVERY = W < 520 * em ? 360 : 180;
     var slots = (plan.slots || []).filter(function (s) { return ms(s.start) != null && ms(s.end) != null; });
     if (!slots.length) return '';
     var t0 = ms(slots[0].start), t1 = ms(slots[slots.length - 1].end);
@@ -512,7 +514,7 @@
     // the scale
     [0, 25, 50, 75, 100].forEach(function (p) {
       out.push('<line class="grid" x1="' + PL + '" x2="' + (W - PR) + '" y1="' + f(y(p)) + '" y2="' + f(y(p)) + '"/>');
-      out.push('<text class="ylab" x="' + (PL - 6) + '" y="' + f(y(p) + 4) + '">' + p + '%</text>');
+      out.push('<text class="ylab" x="' + (PL - 6) + '" y="' + f(y(p) + 4 * em) + '">' + p + '%</text>');
     });
     // hours, every three (six when narrow), on the house's clock
     var edges = [t0].concat(slots.map(function (s) { return ms(s.end); }));
@@ -521,20 +523,20 @@
       var mark = Math.floor(m1 / EVERY) * EVERY;           // the last boundary at or before this edge
       if (!(mark > m0 || (k === 1 && mark === m0))) continue;
       var at = edges[k] - (m1 - mark) * 60000, px = x(at);
-      out.push('<text class="xlab" x="' + f(px) + '" y="' + (H - 8) + '" text-anchor="' + anchorAt(px, 22) + '">' +
+      out.push('<text class="xlab" x="' + f(px) + '" y="' + (H - 8) + '" text-anchor="' + anchorAt(px, 22 * em) + '">' +
                esc(clock(((mark % 1440) + 1440) % 1440)) + '</text>');
     }
     var pts = levels.map(function (v, j) { return v == null ? null : [x(edges[j]), y(v)]; });
     var first = cap(now === 'now' ? now : clock(houseAt(ms(plan.madeAt)).min));   // the word in the top-left corner
-    var taken = [[PL, PT, PL + Math.max(30, 2 + first.length * 7), PT + 15]];
+    var taken = [[PL, PT, PL + Math.max(30, 2 + first.length * 7 * em), PT + 15 * em]];
     // Where the two labels go. The lowest point first: above it, beside it,
     // under the reserve line, or the nearest place that is clear; then the
     // reserve's own words, on the left where they can be.
     var lx = pts[lo][0], ly = pts[lo][1], ltext = 'Lowest ' + pct(levels[lo]);
     var ry = reserve == null ? null : y(reserve), rtext = 'Reserve ' + pct(reserve);
-    var spots = [[0, -9], [10, 4], [-10, 4], [0, 18]], rest = [];
+    var spots = [[0, -9], [10, 4], [-10, 4], [0, 5 + 13 * em]], rest = [];
     if (ry != null) {
-      var drop = Math.max(18, ry + 14 - ly);
+      var drop = Math.max(5 + 13 * em, ry + 1 + 13 * em - ly);
       spots.push([0, drop], [4, drop], [-4, drop]);
       taken.push([PL, ry, W - PR, ry]);
     }
@@ -542,13 +544,13 @@
     rest.sort(function (a, b) { return Math.abs(a[0]) + Math.abs(a[1] - 4) - Math.abs(b[0]) - Math.abs(b[1] - 4); });
     var lp = placeLabel(ltext, spots.concat(rest).map(function (s) {
       return [lx + s[0], ly + s[1], s[0] > 0 ? 'start' : s[0] < 0 ? 'end' : 'middle'];
-    }), pts, taken, W, H);
+    }), pts, taken, W, H, em, PL);
     // the reserve
     if (ry != null) {
       taken.splice(1, 1);                                  // its own line is no obstacle to its words
-      var rspots = [[PL + 4, ry + 14, 'start'], [W - PR - 4, ry + 14, 'end'], [W - PR - 4, ry - 5, 'end'], [PL + 4, ry - 5, 'start']];
-      for (var q = 1; q < 8; q++) [14, -5].forEach(function (d) { rspots.push([PL + (W - PL - PR) * q / 8, ry + d, 'middle']); });
-      var rp = placeLabel(rtext, rspots, pts, taken, W, H);
+      var rspots = [[PL + 4, ry + 1 + 13 * em, 'start'], [W - PR - 4, ry + 1 + 13 * em, 'end'], [W - PR - 4, ry - 5, 'end'], [PL + 4, ry - 5, 'start']];
+      for (var q = 1; q < 8; q++) [1 + 13 * em, -5].forEach(function (d) { rspots.push([PL + (W - PL - PR) * q / 8, ry + d, 'middle']); });
+      var rp = placeLabel(rtext, rspots, pts, taken, W, H, em, PL);
       out.push('<line class="reserve" x1="' + PL + '" x2="' + (W - PR) + '" y1="' + f(ry) + '" y2="' + f(ry) + '"/>');
       out.push('<text class="rlab" x="' + f(rp[0]) + '" y="' + f(rp[1]) + '" text-anchor="' + rp[2] + '">' + rtext + '</text>');
     }
@@ -564,7 +566,7 @@
     // its lowest point
     out.push('<circle class="lowest" cx="' + f(lx) + '" cy="' + f(ly) + '" r="4"/>');
     out.push('<text class="lolab" x="' + f(lp[0]) + '" y="' + f(lp[1]) + '" text-anchor="' + lp[2] + '">' + ltext + '</text>');
-    out.push('<text class="nowlab" x="' + (PL + 2) + '" y="' + (PT + 12) + '">' + esc(first) + '</text>');
+    out.push('<text class="nowlab" x="' + (PL + 2) + '" y="' + f(PT + 12 * em) + '">' + esc(first) + '</text>');
     out.push('</svg>');
     return out.join('');
   }

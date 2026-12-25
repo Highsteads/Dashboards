@@ -95,10 +95,12 @@ check("current takes the look away",
       !t.doc.documentElement.hasAttribute("data-look") && t.store.getItem(t.ui.LOOK_KEY) === null);
 check("an unknown look is current", t.ui.setLook("sparkly") === "current");
 
-// A stored choice is applied as the file loads.
+// 3.115.0: a stored choice is put on by the frame's script, before the first
+// paint (tests/test_text_size.mjs); this file, at the foot of the page, only
+// says which it is.
 const s = storage(); s.setItem("dashboards_look", "glass");
 t = load({ store: s, path: "/public/dashboards/energy.html" });
-check("a stored glass is applied on load", t.doc.documentElement.getAttribute("data-look") === "glass");
+check("a stored glass is known, and not put on late", t.ui.storedLook() === "glass" && !t.doc.documentElement.hasAttribute("data-look"));
 
 // Storage that throws.
 t = load({ store: throwing });
@@ -110,8 +112,8 @@ check("it still switches for the visit", t.ui.setLook("glass") === "glass"
 t = load();
 const sw = t.ui.lookSwitch();
 const [cur, gl] = sw.children;
-check("the switch says Current and Glass", cur.textContent === "Current" && gl.textContent === "Glass");
-check("Current is chosen at first", cur.classList.contains("selected") && cur.getAttribute("aria-pressed") === "true");
+check("the switch says Plain and Glass", cur.textContent === "Plain" && gl.textContent === "Glass");
+check("Plain is chosen at first", cur.classList.contains("selected") && cur.getAttribute("aria-pressed") === "true");
 gl.click();
 check("pressing Glass chooses it", gl.classList.contains("selected") && !cur.classList.contains("selected")
       && t.doc.documentElement.getAttribute("data-look") === "glass");

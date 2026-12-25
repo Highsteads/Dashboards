@@ -51,7 +51,7 @@
         #kinds, .s-more, .s-note { margin-top: 12px; }
         .s-rows { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: var(--t-small); line-height: 1.385; }
         .s-rows :is(th, td) { padding: 9px 0 9px 16px; border-top: 1px solid var(--line); font-weight: 400; text-align: right; vertical-align: baseline; overflow-wrap: break-word; }
-        .s-rows th { border-top: 0; color: var(--text-2); }
+        .s-rows thead th { border: 0; color: var(--text-2); }
         .s-rows .s-worth { font-weight: 600; }
         .s-rows :is(th, td):nth-child(-n+2) { text-align: left; }
         .s-rows :is(th, td):first-child { padding-left: 0; }
@@ -62,7 +62,7 @@
             .s-rows, .s-rows tbody { display: block; }
             .s-rows thead, .s-rows td:empty { display: none; }
             .s-rows tr { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; padding: 11px 0; border-top: 1px solid var(--line); }
-            .s-rows td.s-cell { padding: 0; border: 0; order: 1; }
+            .s-rows .s-cell { padding: 0; border: 0; order: 1; }
             .s-rows .s-kind { flex: 1 1 55%; font-weight: 600; }
             .s-rows td:is(.s-kind, .s-worth) { order: 0; }
             .s-rows .s-when-at { flex: 1 1 100%; }
@@ -133,7 +133,7 @@
     const _more = { ledger: null, vpp: null, paid: null, unheard: false }, _paidState = { failed: false };
 
     // A guest's device has no key: this page is not offered to it.
-    if (!(window.INDIGO_CONFIG || {}).apiKey) location.href = "index.html";
+    if (!(window.INDIGO_CONFIG || {}).apiKey) DashPair.need();
     else if (!(window.DashFeatures && DashFeatures.sigenAbsent("Paid on top"))) start();     // else it is on its way to Home
 
     function start() {
@@ -249,7 +249,7 @@
         const list = kind ? every.filter(r => r.group === kind) : every, shown = _all ? list : list.slice(0, FIRST), sum = V.sum(_oct, now, more, kinds.length > 1 ? kind : "");
         const columns = [["When", "s-when-at", r => whole(r.when)], ["What", "s-kind", r => esc(r.kind)], ...COLUMNS[kind], ["Worth", "s-worth", r => esc(r.worth)],
                          ["Result", "s-result", r => whole([r.result, r.note].filter(Boolean).join(", ")), r => (r.tone ? " s-ask" : "")]];
-        const rows = shown.map(r => columns.map(([, cls, cell, tone]) => ({ html: cell(r), attrs: ` class="s-cell ${cls}${tone ? tone(r) : ""}"` })));
+        const rows = shown.map(r => columns.map(([, cls, cell, tone], i) => ({ html: cell(r), row: !i, attrs: ` class="s-cell ${cls}${tone ? tone(r) : ""}"` })));
         const pick = kinds.length < 2 ? "" : `<div class="d-choice" id="kinds" role="group" aria-label="Which payments">` + [["", "All"], ...kinds]
             .map(([k, name]) => `<button type="button" id="k-${k || "all"}" data-kind="${k}" aria-pressed="${k === kind}">${name}</button>`).join("") + `</div>`;
         const grid = kind === "grid" || !kind && every.some(r => r.group === "grid"), points = !kind && more.paid && every.some(r => r.group === "session" && r.pence > 0);

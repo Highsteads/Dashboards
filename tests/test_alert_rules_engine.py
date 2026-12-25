@@ -5,8 +5,8 @@
 #              Python port of the page's dashboards-alerts.js. Every case in
 #              tests/lib/alert_rule_cases.json runs here through the port and
 #              in test_alerts_shared.mjs through the JavaScript, so the two
-#              cannot disagree: deviceNow, judgeDevice, judgeVariable, ruleKey
-#              and the 30 s per-rule cooldown. Also the save-time validation:
+#              cannot disagree: deviceNow, judgeDevice, judgeVariable, ruleKey,
+#              readingLabel and the 30 s per-rule cooldown. Also the save-time validation:
 #              known kinds and conditions, whole ids, channels from the allowed
 #              set, a plausible email, no repeats, and the 100-rule cap.
 # Author:      CliveS & Claude
@@ -50,6 +50,11 @@ def test_judge_variable_matches_the_page(case):
 @pytest.mark.parametrize("case", CASES["ruleKey"], ids=_ids("ruleKey"))
 def test_rule_key_matches_the_page(case):
     assert am.rule_key(case["rule"]) == case["expect"]
+
+
+@pytest.mark.parametrize("case", CASES["readingLabel"], ids=lambda c: str(c["state"]))
+def test_a_reading_has_the_name_the_page_gives_it(case):
+    assert am.reading_label(case["state"]) == case["expect"]
 
 
 @pytest.mark.parametrize("case", CASES["cooldown"], ids=_ids("cooldown"))

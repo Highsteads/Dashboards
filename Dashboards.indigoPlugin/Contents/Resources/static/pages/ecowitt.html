@@ -95,7 +95,7 @@
     const CFG = window.INDIGO_CONFIG || {}, GUEST = !!CFG.guestToken, el = id => document.getElementById(id), esc = s => DashUI.esc(s);
     const _liveness = DashUI.liveness({ staleAfterMs: OLD_MS }), _began = Date.now();
     let indigo = null, _list = null, _drawn = false, _readAt = 0, _goodAt = 0, _shownAt = Date.now(), _aboutOpen = false;
-    let _forecast = null, _forecastAsked = false, _day = null, _weekFrom = "", _read = null, _polls = false;
+    let _forecast = null, _status = null, _forecastAsked = false, _day = null, _weekFrom = "", _read = null, _polls = false;
 
     function start() {
         indigo = new IndigoAPI();
@@ -109,6 +109,7 @@
         narrow.addEventListener("change", draw);
         indigo.observeAll(take, POLL_MS, noReading, () => { auth.ok(); _goodAt = Date.now(); _liveness.mark(); });
         DashUI.poll(askForecast, FORECAST_MS);
+        if (CFG.sigenAvailable !== false) DashUI.poll(askStatus, DAY_MS);
         // The device list comes when something in the house has changed. An age is the page's own to see (F-198).
         setInterval(draw, AGAIN_MS);
     }
@@ -139,6 +140,12 @@
             if (r.ok) _forecast = await r.json();
         } catch (e) { /* no OpenWeatherMap key: the page does without */ } finally { _forecastAsked = true; draw(); }
         return ofToday();
+    }
+    // The battery plan's own time of tomorrow's sunrise, for the Sun card. Without it that is worked out.
+    async function askStatus() {
+        try { _status = await DashUI.message("sigenApi", { path: "status", query: {} }, { pendingMs: 3000 }); } catch (e) { return false; }
+        draw();
+        return true;
     }
     // A house with no SQL Logger, or a guest who is refused, has no records: then there is no chart, and nothing is said of it.
     // 25 hours, for the day on which the clocks go back is that long.
@@ -175,7 +182,7 @@
     }
     function drawNow() {
         const now = Date.now(), heard = heardAt(), was = now - Math.max(heard, _shownAt) > OLD_MS ? DashTile.words.at(heard, now) : "";
-        const r = _read = WeatherView.read(_list, _forecast, { now, asOf: heard, was, look: GUEST, weekFrom: _weekFrom, arrayKwp: parseFloat(CFG.arrayKwp) || 0,
+        const r = _read = WeatherView.read(_list, _forecast, { now, asOf: heard, was, look: GUEST, weekFrom: _weekFrom, status: _status, arrayKwp: parseFloat(CFG.arrayKwp) || 0,
             panels: CFG.sigenAvailable === false ? null : WeatherView.panels(_list, heard) });
         DashUI.draw(el("ans-title"), say(r.answer.title));
         el("ans-title").className = r.answer.tone === "later" ? "d-later" : "";
@@ -212,7 +219,7 @@
             + `<ul class="d-list">${a.sensors.map(s => DashTile.line({ name: s.name, words: s.words, icon: "health", info: s.id, later: s.low, key: "about-" + s.id })).join("")}</ul></div></details></div>`;
     }
 
-    if (!IndigoAPI.isConfigured()) location.href = "index.html";
+    if (!IndigoAPI.isConfigured()) DashPair.need();
     else start();
     </script>
     <script src="a11y.js"></script>

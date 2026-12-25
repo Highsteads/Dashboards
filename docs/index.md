@@ -11,11 +11,9 @@ Browser dashboards for [Indigo Domotics](https://www.indigodomo.com/), built for
 in your pocket and a laptop on the desk. No app to install, no cloud account, nothing
 leaving the house.
 
-<img src="screenshots/index.png" width="860" alt="Home as it was before 3.109.0 — who is home, the heating, the battery, and a strip of live cameras">
+<img src="screenshots/index.png" width="860" alt="Home, in a made-up house: everything is shut and locked, with the battery, the day's money, six favourites, the garage camera, every room and what is coming up">
 
-*The picture shows the layout before 3.109.0.*
-
-The video tour and its downloadable stills also show the layout before 3.109.0. How the pages look now, and how
+The video tour and its downloadable stills show the layout before 3.109.0. How the pages look now, and how
 to get about them, is in [Using the dashboards](using.md).
 
 ## Watch a five-minute tour
@@ -72,48 +70,39 @@ The source is on [GitHub](https://github.com/Highsteads/Dashboards).
 
 ## A look around
 
-Every one of these is a real house, captured from a live server. The addresses in them were changed to
-examples on the way to the browser, so the pictures do not give the network away.
+Every one of these is a page as the plugin has it, with a made-up house behind it. The rooms, the people, the map, the
+money and what the cameras see are all invented, so nothing here is of a real house, and the figures on one page agree with those on
+the next.
 
-<img src="screenshots/living-room.png" width="49%" alt="A room page as it was before 3.110.0"> <img src="screenshots/garage.png" width="49%" alt="The garage as it was before 3.110.0, with the door tile">
-
-*The pictures show the layout before 3.110.0.*
+<img src="screenshots/living-room.png" width="49%" alt="The Living Room's page in the evening, in a made-up house, with two lights on"> <img src="screenshots/garage.png" width="49%" alt="The Garage's page, in a made-up house, with the door and its button">
 
 **A room, end to end.** Its lights and plugs with a switch each, its heating, its own sensors and
 its own cameras. The Garage has the door itself — press Open and the button turns red, and
 stays so until the contact sensors show that the door has really moved.
 
-<img src="screenshots/energy.png" width="860" alt="The Energy page as it was before 3.112.0">
-
-*The picture shows the layout before 3.112.0.*
+<img src="screenshots/energy.png" width="860" alt="Energy, in a made-up house: the sun running the house and filling the battery, with what comes next, the day's money, the battery's plan and the solar forecast">
 
 **The sun, the battery, the house and the grid.** Dots run between them in the direction the energy is
-going, and turn round when the battery does. The page in the picture had everything on it. Energy now says in a
-sentence what is going on and what comes next, with the day's sun and money, and the battery, the solar panels, the
-history, the car charger and what is paid on top have [a page each](pages/energy.md#what-left-energy-in-31120).
+going, and turn round when the battery does. Energy says in a sentence what is going on and what comes next, with the
+day's sun and money. The battery, the solar panels, the history, the car charger and what is paid on top have
+[a page each](pages/energy.md#what-left-energy-in-31120).
 
-<img src="screenshots/cost.png" width="860" alt="The Cost page as it was before 3.109.0">
+<img src="screenshots/money.png" width="860" alt="Money, in a made-up house: what today has cost beside the standard tariff, how the last 30 days add up, and how much of the cost of the panels and battery has come back">
 
-*The picture shows the layout before 3.109.0.*
+**What it costs.** [Money](pages/money.md) says what electricity cost and how much better off the house is, and
+[The whole bill](pages/bill.md) has electricity and gas, standing charges and all.
 
-**What it costs.** What was on that page is two pages since 3.113.0: [Money](pages/money.md) says what electricity cost and how
-much better off the house is, and [The whole bill](pages/bill.md) has electricity and gas, standing charges and all.
-
-<img src="screenshots/timeline.png" width="860" alt="The History page, then called Timeline, as it was before 3.109.0">
-
-*The picture shows the layout before 3.109.0.*
+<img src="screenshots/timeline.png" width="860" alt="History, a day in a made-up house: presence, lights, doors and heating as rows of bars from midnight, with the battery and the sun under them">
 
 **Any day, replayed.** Presence, lights, doors and heating, a row each, with a battery and
 solar chart underneath. Drag anywhere along them and the page says what the house was doing at that moment.
 
-<img src="screenshots/cameras.png" width="49%" alt="The Cameras page as it was before 3.65.0"> <img src="screenshots/system-health.png" width="49%" alt="The System health page as it was before 3.109.0">
-
-*The pictures show the layout before 3.109.0.*
+<img src="screenshots/cameras.png" width="49%" alt="Cameras, in a made-up house, with drawings in the place of the video"> <img src="screenshots/system-health.png" width="49%" alt="Health, in a made-up house: everything is running">
 
 **Live video, and the server's own health.** The cameras are real video where the connection is fast enough, and
-still pictures where it is not. System health is disk, memory and swap,
-load, how long the server has been up, the history database's size, and every device that is in error,
-low on battery or has gone quiet.
+still pictures where it is not. System health opens with one sentence, such as "One battery is running low", and
+then what is behind it: the Mac's space and memory, a plugin that has stopped, and every device that is in error,
+low on battery or does not answer.
 
 The rest are on their own pages under [Every page](pages/index.md).
 

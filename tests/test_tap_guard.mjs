@@ -184,9 +184,16 @@ function tap(page, target, { travel = 0, type = "touch" } = {}) {
 {
     const page = makeWindow();
     check("small buttons' shrink is off on touch screens too",
-          /@media \(hover: none\)\{[^}]*\.setpoint-btn:active|@media \(hover: none\)\{[^}]*\.ctrl-btn:active/.test(page.doc._css || ""));
+          /@media \(hover: none\)\{[^}]*\.cam-btn:active/.test(page.doc._css || ""));
     check("tile shrink is switched off on touch screens",
           /@media \(hover: none\)\{[^}]*\.fav-tile:active[^}]*\{transform:none!important;/.test(page.doc._css || ""));
+}
+{
+    // The lists of what can be pressed had ten names from the look before this one.
+    const PAGES = path.dirname(UI), html = fs.readdirSync(PAGES).filter(f => f.endsWith(".html")).map(f => fs.readFileSync(path.join(PAGES, f), "utf8")).join("\n");
+    const names = ["PRESS_SEL", "TOUCH_TILE_SEL"].flatMap(k => new RegExp("var " + k + " = ([^;]*);").exec(src)[1].match(/\.[\w-]+/g)).map(c => c.slice(1));
+    const made = c => new RegExp(`class="(?:[^"]*[\\s}])?${c}[\\s"$]`).test(html);
+    check("each thing in the lists of what can be pressed is made by some page", names.length >= 4 && names.every(made), names.filter(c => !made(c)).join());
 }
 
 done();

@@ -5,8 +5,10 @@
 #              and the device-health census.
 #              Split out of plugin.py in v3.32.0; Plugin inherits it.
 # Author:      CliveS & Claude Opus 5.5; Claude Opus 5.6 (1.1)
-# Date:        23-12-2026
-# Version:     1.1 (F-173: what does not answer; F-174: what is marked not used)
+# Date:        24-12-2026
+# Version:     1.2 (3.115.0: the history's kind and age, the setup check, true counts, and a
+#              door or window sensor that has gone silent)
+#              1.1 (F-173: what does not answer; F-174: what is marked not used)
 
 try:
     import indigo
@@ -20,6 +22,7 @@ import shutil
 import time
 from datetime import datetime, timezone
 
+from dash_common import clean_contact_silent
 from dash_util import as_bool01
 from plugs_mixin import plug_answering
 
@@ -66,6 +69,91 @@ def presence_gate_away(states):
     return "away" in states
 
 
+# ── a door or window sensor that has gone silent ─────────────────────────────
+# silentHours in dashboards-controls.js, word for word: that one draws the row on
+# Home and Night check, this one tells Health. tests/lib/contact_silence_cases.json
+# is put to both.
+_NOT_CONTACT_TYPE = re.compile(r"leak|water|motion|movement|presence|occupancy", re.I)
+_NOT_CONTACT_NAME = re.compile(r"(^|[^a-z])(leak|water|motion|movement|presence|occupancy)"
+                               r"(?:s|es|ed|ing|sensors?|detectors?|leaks?|leaking)?([^a-z]|$)", re.I)
+_CONTACT_NAME     = re.compile(r"(^|[^a-z])(contact|window|door)([^a-z]|$)", re.I)
+
+
+def is_contact(dev):
+    """Is this a door or window sensor? By its type, or by a contact state and its name."""
+    typ, name = str(getattr(dev, "deviceTypeId", "") or ""), str(dev.name or "")
+    if re.search("contact", typ, re.I):
+        return True
+    if _NOT_CONTACT_TYPE.search(typ) or _NOT_CONTACT_NAME.search(name):
+        return False
+    return "contact" in dev.states and bool(_CONTACT_NAME.search(name))
+
+
+def contact_heard_at(dev, limits, now):
+    """When a door or window sensor was last heard (epoch), if that is longer ago
+    than its limit; else None. Its last state stays for good, so a frozen
+    "Closed" passes every other test. limits: clean_contact_silent's reply."""
+    if not is_contact(dev):
+        return None
+    limit = limits["byDevice"].get(str(dev.id), limits["hours"])
+    if limit <= 0:
+        return None
+    said = dev.states.get("lastSeen")
+    if not said or isinstance(said, bool):          # nought is a sensor not heard yet, not a time in 1970
+        return None
+    try:
+        seen = said / 1000 if isinstance(said, (int, float)) else datetime.fromisoformat(str(said or "").strip()).timestamp()
+    except (ValueError, OverflowError, OSError):
+        return None
+    return seen if now - seen > limit * 3600 else None
+
+
+# ── the setup check, in words for the page ───────────────────────────────────
+# What _setup_checks finds is told on the Health page too. Its own `detail` holds
+# folders and addresses, for the log alone, so a check is worded here instead:
+# (its name on the page, what it says when it passed, and what to do when not).
+_ABSENT = "Not installed, and not needed. "
+SETUP_WORDS = {
+    "Config source": ("Settings", "Kept by the Settings page.",
+                      "What was saved could not be read when the plugin started, so nothing can be saved now. "
+                      "The Indigo log names the file. Put it right, then restart the plugin."),
+    "Indigo API URL": ("The server's address", "The pages know where the server is.",
+                       "The pages do not know where the server is. Choose Plugins, Dashboards, Configure in Indigo and set it."),
+    "API key": ("The server's key", "The plugin has it.",
+                "There is no key, so no page can read the house. Choose Plugins, Dashboards, Configure in Indigo and set it."),
+    "Public pages dir writable": ("The folder of pages", "The plugin can write in it.",
+                                  "The plugin cannot write in it. Give the account that runs Indigo the right to, then restart the plugin."),
+    "config.js written": ("The pages' own settings", "Saved where the pages can read them.",
+                          "Not written, so a page does not know the house. Restart the Dashboards plugin."),
+    "Liveness stamp beating": ("The plugin's heartbeat", "The plugin is awake.",
+                               "It has stopped, so a page cannot tell that the plugin is restarting. Restart the Dashboards plugin."),
+    "Cameras configured": ("Cameras", "Read from Settings.", "Set them up on the Cameras part of Settings."),
+    "go2rtc running": ("Camera video", "Running.",
+                       "Its helper, go2rtc, is not running or keeps stopping. The Indigo log says why."),
+    "Camera credentials": ("Camera login", "The plugin has one.", "No camera login is set. Choose Plugins, Dashboards, Configure in Indigo."),
+    "ffmpeg found": ("ffmpeg", "Installed.",
+                     "Not installed. Camera video needs it: type brew install ffmpeg in Terminal."),
+    "Room folders": ("Rooms", "Found among Indigo's device folders.",
+                     "None of the rooms chosen is a device folder in Indigo. Tick yours under Rooms in Settings."),
+    "SigenEnergyManager": ("Sigenergy Energy Manager", "Installed, so Energy and Money are shown.",
+                           _ABSENT + "Energy and Money are left out."),
+    "SQL Logger history": ("The history", "Kept by SQL Logger.",
+                           _ABSENT + "The History page and the charts of a device need the SQL Logger plugin."),
+    "Script Ticker": ("Script Ticker", "Running, and it runs the companion scripts.",
+                      "Not running, and not needed. Dashboards runs the companion scripts itself."),
+}
+_SCRIPT_WORDS = ("Installed.", _ABSENT + "It is one of the companion scripts.")
+_NEW_CHECK_WORDS = ("Passed.", "Choose Plugins, Dashboards, Test Dashboards Setup in Indigo: the log says more.")
+
+
+def setup_words(label, ok, optional, instead=None):
+    """One finding of _setup_checks as the page tells it. `instead`: what to say
+    of one that did not pass, where its own words would not be true of it."""
+    name, well, wrong = SETUP_WORDS.get(label) or (
+        (label,) + (_SCRIPT_WORDS if label.endswith(".py") else _NEW_CHECK_WORDS))
+    return {"label": name, "ok": ok, "optional": optional, "say": well if ok else instead or wrong}
+
+
 class HealthMixin:
     # -----------------------------------------------------------------------
     # System-health endpoint — Mac vitals + storage + device-health census.
@@ -76,8 +164,8 @@ class HealthMixin:
     # -----------------------------------------------------------------------
     def handleSystemHealth(self, action, dev=None, callerWaitingForResult=True):
         """POST /message/com.clives.indigoplugin.dashboards/systemHealth/
-        Returns {mac, storage, devices}. No request params. Each section is
-        computed defensively so one failure degrades to a partial answer."""
+        Returns {mac, storage, devices, services, setup}. No request params. Each
+        section is computed defensively so one failure degrades to a partial answer."""
         _refused = self._refuse_reflector(action)
         if _refused:
             return _refused
@@ -98,7 +186,7 @@ class HealthMixin:
             status=503)
 
     def _system_health_payload(self):
-        """The four collectors, on an off-path worker. Each section is computed
+        """The five collectors, on an off-path worker. Each section is computed
         defensively so one failure degrades to a partial answer rather than
         losing the page — which is why this never raises and the pool therefore
         never records a failure for it."""
@@ -106,13 +194,64 @@ class HealthMixin:
         for key, fn in (("mac",      self._mac_vitals),
                         ("storage",  self._storage_breakdown),
                         ("devices",  self._device_health),
-                        ("services", self._service_health)):
+                        ("services", self._service_health),
+                        ("setup",    self._setup_health)):
             try:
                 out[key] = fn()
             except Exception as exc:
                 self.logger.warning(f"[SystemHealth] {key} section failed: {exc}")
                 out[key] = {"error": str(exc)}
         return out
+
+    def _setup_instead(self):
+        """{label: words} where a check that did not pass has more than one reason."""
+        history, out = self._history_kind(), {}
+        if history["backend"] == "postgresql":
+            out["SQL Logger history"] = ("In PostgreSQL, which is not asked here. Choose Plugins, Dashboards, "
+                                         "Test History Connection in Indigo: the log says how it is.")
+        elif history["quiet_days"]:
+            days = history["quiet_days"]
+            out["SQL Logger history"] = ("The file is there, but nothing has been written to it for "
+                                         f"{days} day{'' if days == 1 else 's'}.")
+        if self._scripts_run_by()[0].startswith("nobody"):
+            out["Script Ticker"] = ("Not running, and not needed. Dashboards waits a minute, then runs the "
+                                    "companion scripts itself.")
+        return out
+
+    def _setup_health(self):
+        """What Test Dashboards Setup finds, in words for the page. Asked afresh with
+        the rest of the answer, so that no two parts of it are of different moments.
+        {ok, passed, of, checks: [{label, ok, optional, say}]}. An optional thing
+        that is absent is left out of the tally, as in the menu. Neither a check's
+        own detail nor the words of a failure are sent: both can hold an address."""
+        try:
+            instead = self._setup_instead()
+            checks = [setup_words(label, bool(ok), bool(optional), instead.get(label))
+                      for label, ok, _detail, optional in self._setup_checks()]
+        except Exception as exc:
+            self.logger.warning(f"[SystemHealth] setup section failed: {exc}")
+            return {"error": "the setup could not be checked"}
+        counted = [c for c in checks if c["ok"] or not c["optional"]]
+        passed = sum(c["ok"] for c in counted)
+        return {"ok": passed == len(counted), "passed": passed, "of": len(counted), "checks": checks}
+
+    def _history_kind(self):
+        """{"backend": "sqlite" | "postgresql" | "none", "gb": size or None,
+        "quiet_days": whole days since anything was written, 0 while it is}.
+        A PostgreSQL database is not asked: its size and age are not known here."""
+        try:
+            hist = self._history()
+        except Exception as exc:
+            self.logger.debug(f"[SystemHealth] no history: {exc}")
+            return {"backend": "none", "gb": None, "quiet_days": 0}
+        if hist.backend != "sqlite":
+            return {"backend": "postgresql", "gb": None, "quiet_days": 0}
+        try:
+            size = os.path.getsize(hist.sqlite_path)
+        except (OSError, TypeError):
+            return {"backend": "none", "gb": None, "quiet_days": 0}
+        days = int((hist.source_age_seconds() or 0) // 86400) if hist.stale_note() else 0
+        return {"backend": "sqlite", "gb": round(size / 1e9, 3), "quiet_days": days}
 
     @staticmethod
     def _memory_pressure(ram, level):
@@ -273,17 +412,19 @@ class HealthMixin:
     def _storage_breakdown(self):
         """SQL history DB size (the dominant, actionable chunk of a near-full
         disk) plus the biggest items in the Logs dir. Cached for 5 minutes so
-        the 30 s page poll doesn't re-walk the tree every tick."""
+        the 30 s page poll doesn't re-walk the tree every tick; the history's own
+        line is asked each time, as the setup check asks it."""
         cache = getattr(self, "_storage_cache", None)
         nowm = time.time()
         if cache and (nowm - cache[0]) < 300:
-            return cache[1]
+            return {**cache[1], "history": self._history_kind()}
         base = indigo.server.getInstallFolderPath()
         logs = os.path.join(base, "Logs")
         sqlp = os.path.join(logs, "indigo_history.sqlite")
         out = {
             "sql_history_gb":   round(os.path.getsize(sqlp) / 1e9, 2) if os.path.exists(sqlp) else 0.0,
             "sql_history_path": sqlp,
+            "history":          self._history_kind(),
             "logs_total_gb":    0.0,
             "top_items":        [],
         }
@@ -551,7 +692,8 @@ class HealthMixin:
         """Per-device alerts + per-plugin census, computed over the live IOM.
         'In error' uses dev.errorState; 'not answering' is a device that its
         plugin cannot reach, with errorState empty or saying no more than that,
-        as the pages read it (F-173); 'quiet' uses lastChanged age (not a true
+        as the pages read it (F-173), or a door or window sensor not heard from
+        for longer than its limit ("silent": True); 'quiet' uses lastChanged age (not a true
         comms probe — framed as such on the page) with a configurable threshold."""
         try:
             stale_hours = int(self.pluginPrefs.get("healthStaleHours", 48) or 48)
@@ -564,6 +706,7 @@ class HealthMixin:
         census = {}
         gated = self._presence_gated_map()
         machines = self._machines_off()
+        limits = clean_contact_silent((getattr(self, "cfg_store", None) or {}).get("contactSilent"))[0]
         total = enabled = not_used = 0
         # len() and iteration disagree: iteration skips unconfigured devices
         # (measured 209 vs 211 here). Publish both so the page can show the gap.
@@ -592,9 +735,10 @@ class HealthMixin:
             # flat battery or an error sat on the attention page for good.
             es = (d.errorState or "").strip()
             if is_on and es and es.lower() != OUT_OF_REACH:
-                label = AWAY_WITH_HOUSEHOLD if self._household_away(d.id, gated) else es
+                away = self._household_away(d.id, gated)
                 in_error.append({"id": d.id, "name": d.name, "plugin": pid,
-                                 "error": label, "error_state": es})
+                                 "error": AWAY_WITH_HOUSEHOLD if away else es, "error_state": es,
+                                 "usual": "away" if away else ""})
             elif is_on and not plug_answering(d):
                 last = None
                 try:
@@ -604,6 +748,11 @@ class HealthMixin:
                     pass
                 silent.append({"id": d.id, "name": d.name, "plugin": pid, "last": last,
                                "usual": self._usual_silence(d, gated, machines)})
+            elif is_on:
+                heard = contact_heard_at(d, limits, now.timestamp())
+                if heard is not None:
+                    silent.append({"id": d.id, "name": d.name, "plugin": pid, "last": heard,
+                                   "usual": self._usual_silence(d, gated, machines), "silent": True})
 
             bl, alarm = self._battery_pct(d)
 
@@ -647,7 +796,7 @@ class HealthMixin:
                             "enabled": c["enabled"], "running": running,
                             "pluginEnabled": plugin_enabled})
 
-        in_error.sort(key=lambda x: x["name"].lower())
+        in_error.sort(key=lambda x: (bool(x["usual"]), x["name"].lower()))
         silent.sort(key=lambda x: (bool(x["usual"]), x["name"].lower()))
         told = {}
         low_batt = self._low_batteries(low_batt_pct, told)
@@ -663,9 +812,16 @@ class HealthMixin:
             "stale_hours":  stale_hours,
             "low_batt_pct": low_batt_pct,
             "low_batt_history": told.get("history", True),
+            # A list is cut at 50; its count is not. `usual` is how many of those are
+            # as they should be, so the rest is what needs a look.
             "in_error":     in_error[:50],
+            "in_error_count": len(in_error),
+            "in_error_usual": sum(bool(x["usual"]) for x in in_error),
             "not_answering": silent,
+            "not_answering_count": len(silent),
+            "not_answering_usual": sum(bool(x["usual"]) for x in silent),
             "low_battery":  low_batt[:50],
+            "low_battery_count": len(low_batt),
             "stale":        stale[:30],
             "stale_count":  len(stale),
             "by_plugin":    plugins,

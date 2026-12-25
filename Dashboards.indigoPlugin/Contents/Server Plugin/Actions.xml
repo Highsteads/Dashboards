@@ -79,9 +79,10 @@
     </Action>
 
     <!-- POST /message/com.clives.indigoplugin.dashboards/systemHealth/
-         No body. Returns Mac vitals (disk/RAM/swap/load/uptime), the SQL
-         history DB size + Logs breakdown, and a device-health census
-         (errors, low battery, quiet devices, per-plugin counts). All computed
+         No body. Returns Mac vitals (disk/RAM/swap/load/uptime), the
+         history's kind and size + Logs breakdown, a device-health census
+         (errors, silence, low battery, quiet devices, per-plugin counts), the
+         plugin's own services and the setup check in plain words. All computed
          server-side — a browser can't read host stats. Bearer-authed by IWS. -->
     <Action id="systemHealth" uiPath="hidden">
         <Name>System Health Vitals</Name>
@@ -181,7 +182,8 @@
     </Action>
 
     <!-- POST /message/com.clives.indigoplugin.dashboards/activityFeed/
-         No body. Returns a curated house diary from the event log (lock/door,
+         {"date": "YYYY-MM-DD"} for a day gone by, {"only": "automation"} for the
+         automation panel alone. Returns a curated house diary from the event log (lock/door,
          safety, system events), collapsed error/warning alerts, and an
          automation panel (schedules due next, error-watch triggers, what's
          switched off, the per-person door-code roster). Bearer-authed by IWS. -->

@@ -3,8 +3,10 @@
 //              Dashboards pages. Loaded immediately AFTER config.js on every
 //              page that talks to the Indigo REST API.
 // Author:      CliveS & Claude Fable 5; Claude Opus 5.6 (1.6)
-// Date:        23-12-2026
-// Version:     1.6 (DashSettingsFile: config.js did not come, 3.110.0, F-196)
+// Date:        24-12-2026
+// Version:     1.7 (DashPair: a new browser goes on to the page it opened,
+//              3.115.0)
+//              1.6 (DashSettingsFile: config.js did not come, 3.110.0, F-196)
 //              1.5 (DashDevice.answered: a "None of these" survives the list
 //              being opened again and put away, review 16-12-2026)
 //              1.4 (DashDevice: whose device this is, 3.100.0)
@@ -105,6 +107,57 @@
         }
     };
 
+    // --- A browser with no key (v1.7, plugin 3.115.0) ------------------------
+    // A page that can do nothing without a key sends its browser to Home, where
+    // it is paired. Until 3.115.0 a new browser that opened Heating was left on
+    // Home. Now the page asked for is kept for this tab, and Home goes on to it
+    // once there is a key.
+    //   need()   the page cannot go on: to Home. Remembered only by a browser
+    //            that holds nothing; a guest's is not told of a key's page.
+    //   keep()   remember this page, whatever is held (a key that was refused).
+    //   goOn()   Home, with a key or a guest's pass: on to the page. Once.
+    //   name()   what the page asked for is called, "" for none.
+    var ASKED = "dash_asked";
+    function askedPage() {
+        var href = "";
+        try { href = sessionStorage.getItem(ASKED) || ""; } catch (e) { return ""; }
+        // A page of these, by its bare name: never an address, never a link's code.
+        var m = /^([a-z0-9][a-z0-9-]*\.html)(\?[^#\s\\]*)?(#[^\s\\]*)?$/.exec(href), nav = window.DashNav;
+        if (!m || href.length > 300 || href.indexOf("//") >= 0 || !nav) return "";
+        // One this house has, and this browser may open.
+        var file = function (h) { return String(h).replace(/[?#].*$/, ""); };
+        var at = file(nav.DETAILS[m[1]] || nav.MOVED[m[1]] || m[1]);
+        if (at === "index.html") return "";
+        return nav.pages().some(function (p) { return file(p.href) === at; }) ? href : "";
+    }
+    window.DashPair = {
+        keep: function () {
+            var file = location.pathname.split("/").pop() || "";
+            if (!file || /^(index|setup|guest)\.html$/.test(file)) return;
+            try { sessionStorage.setItem(ASKED, file + (location.search || "") + (location.hash || "")); } catch (e) { /* then it is Home */ }
+        },
+        need: function () {
+            var c = window.INDIGO_CONFIG || {};
+            if (!c.apiKey && !c.guestToken) this.keep();
+            location.replace("index.html");              // not a step for Back, which would come straight here again
+        },
+        goOn: function () {
+            var c = window.INDIGO_CONFIG || {}, href = c.apiKey || c.guestToken ? askedPage() : "";
+            if (!c.apiKey && !c.guestToken) return false;
+            try { sessionStorage.removeItem(ASKED); } catch (e) { return false; }      // it would send us for ever
+            if (!href) return false;
+            window.DASH_HOME_LEAVING = true;             // as dashboards-home.js: start nothing that this cuts off
+            location.replace(href);
+            return true;
+        },
+        name: function () {
+            var href = askedPage(), nav = window.DashNav;
+            if (!href) return "";
+            var m = /^([^?#]*)([^#]*)(.*)$/.exec(href), at = nav.current(m[1], m[2], m[3]), p = at.detail ? null : nav.page(nav.MOVED[at.href] || at.href);
+            return p ? p.name : "the page you opened";
+        }
+    };
+
     var cfg = window.INDIGO_CONFIG || {};
     var stored = null;
     try {
@@ -161,8 +214,17 @@
     // "Reset connection", for whichever page offers it (This screen): forget
     // what this browser holds and start again.
     window.resetConfig = function () {
-        if (!confirm("Forget Indigo server credentials?")) return;
-        try { ["indigo_config", "dash_night_choice", "dash_careful"].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { /* private mode */ }
+        // A guest's pass is forgotten too, and only where the question says so (3.115.0).
+        var pass = "", key = !!(window.INDIGO_CONFIG || {}).apiKey;
+        try { pass = localStorage.getItem("dash_guest") || ""; } catch (e) { /* this browser keeps nothing */ }
+        if (!confirm(!pass ? "Forget this browser\u2019s key? It may need pairing again before it can show anything."
+            : key ? "Forget this browser\u2019s key, and the guest pass it has as well? It may need pairing again before it can show anything."
+            : "Forget this device\u2019s guest pass? It will show nothing of the house until it is given the guest link again.")) return;
+        try {
+            ["indigo_config", "dash_night_choice", "dash_careful"].concat(pass ? ["dash_guest"] : []).forEach(function (k) { localStorage.removeItem(k); });
+            // A guest who has done with the pass is not handed the house's own key in its place.
+            if (pass && !key) localStorage.setItem("dash_guest_ended", "1");
+        } catch (e) { /* private mode */ }
         try { sessionStorage.removeItem("dash_list"); } catch (e) { /* the list this tab kept (3.110.0) */ }
         location.reload();
     };
@@ -325,7 +387,11 @@
     }
 
     // --- LAN/Tailscale auto-seed -------------------------------------------
-    if (window.INDIGO_CONFIG.apiKey) return;                 // already paired
+    if (window.INDIGO_CONFIG.apiKey) {                       // already paired
+        try { localStorage.removeItem("dash_guest_ended"); } catch (e) { /* nothing was kept */ }
+        return;
+    }
+    try { if (localStorage.getItem("dash_guest_ended")) return; } catch (e) { /* nowhere to keep the key either: see below */ }
     if (!origin) return;                                     // non-http context
     try {
         if (sessionStorage.getItem("dash_bootstrap_tried")) return;  // once per tab

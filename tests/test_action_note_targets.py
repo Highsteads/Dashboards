@@ -64,8 +64,8 @@ def test_a_row_carries_the_key_it_is_given():
     """What ROW_KEY_RE counts on. tests/test_control_press.mjs presses such a row."""
     src = (PAGES / SHARED).read_text(encoding="utf-8")
     assert """' data-dsh-act-key="' + esc(r.key) + '"'""" in src                          # a row
-    assert """<li class="d-lamp" data-dsh-act-key="' + esc(m.key) + '">'""" in src         # a lamp, with its slider
-    assert """'" data-dsh-act-key="' + esc(keyFor(d, o)) + '">'""" in src                  # a radiator's card
+    assert """<li class="d-lamp" data-dsh-act-key="' + esc(m.key) + '"' + markHtml(id) + '>'""" in src         # a lamp, with its slider
+    assert """'" data-dsh-act-key="' + esc(keyFor(d, o)) + '"' + markHtml(id) + '>'""" in src                  # a radiator's card
     assert {"device", "door"} == set(ROW_KEY_RE.findall(src)) and "key: r.key" in src and "key: keyFor(d, o)" in src
 
 

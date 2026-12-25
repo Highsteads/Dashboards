@@ -74,13 +74,14 @@ const narrow = q => /max-width: 699px/.test(q);
     checkEq("the title is black on a day like any other", p.one("#ans-title").className, "");
     checkEq("the heads of the table on a phone", p.charts.history.marks.map(m => m.short || m.name), ["Sun", "Battery out", "Bought", "House", "Battery in", "Sold"]);
     const w = h.E.weeks(h.src, h.now);
-    checkEq("the two weeks, with the difference in words", p.all("#o-weeks tbody tr").map(r => r.querySelectorAll("td").map(c => c.words)), w.rows.map(r => [r.name, r.now, r.before, r.change]));
+    checkEq("the two weeks, with the difference in words", p.all("#o-weeks tbody tr").map(r => r.children.map(c => c.words)), w.rows.map(r => [r.name, r.now, r.before, r.change]));
     const x = made(), five = x.src.days.slice(-7);
     five.forEach(d => { d.home_kwh *= 1.2; });
     const more = await open(x);
     await more.pass(MIN);
-    const row = x.E.weeks(x.src, x.now).rows.find(r => r.key === "house"), cell = more.all("#o-weeks tbody tr")[1].querySelectorAll("td")[3];
+    const row = x.E.weeks(x.src, x.now).rows.find(r => r.key === "house"), cell = more.all("#o-weeks tbody tr")[1].children[3];
     checkEq("with how much of the hundred it is, which a narrow table leaves out", [/^\d+%$/.test(row.part), cell.words, cell.querySelector(".e-part").words, /@container \(max-width: 27\.99em\) \{ \.e-part \{ display: none; \} \}/.test(read("energy-history.html"))], [true, `${row.change}, ${row.part}`, ", " + row.part, true]);
+    checkEq("each figure is read out with its row, in both tables", [...new Set(p.all("#o-weeks tbody tr, #sync tbody tr").map(r => { const h = r.children[0]; return [h.localName, h.getAttribute("scope"), h.getAttribute("role"), r.querySelectorAll("th").length].join(); }))], ["th,row,rowheader,1"]);
     checkEq("the inverter against Octopus is closed, last, and asks for no look", [p.one("#sync").open, p.all("#sync tbody tr").length, p.has(".e-later")], [false, 2, false]);
     checkEq("nothing is ordered of the house", [p.commands, p.reads], [[], []]);
 }

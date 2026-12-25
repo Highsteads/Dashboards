@@ -381,7 +381,7 @@ await part("What's on: what it says", async () => {
         dev(6, "Back Door Lock", "Relay", { onState: true, deviceTypeId: "doorLock", states: { lockState: "locked" } }), dev(7, "Old Plug", "Relay", { enabled: false })];
     await p.readings(all);
     checkEq("which lights are on, what is not answering and what uses most", answer(), "The desk lamp is on. The porch light is not answering. The biggest that is measured is the kettle, at 40 W.");
-    checkEq("how much is measured, the plug that does not answer not among it", p.text("#g-using header .d-dim"), "40 W on the one that measures it");
+    checkEq("how much is measured, the plug that does not answer not among it", p.text("#g-using .w-sum"), "40 W on the one that measures it.");
     const lines = () => p.all("#groups [data-dsh-act-key]").filter(r => r.querySelector(".d-b")).map(r => r.querySelector(".d-b").words + ": " + r.querySelector(".d-state").words);
     checkEq("a line a device, in words", lines(), ["Desk Lamp: On at 30%", "Porch Light: No reading", "Freezer Plug: No answer since 11:58am", "Kettle: On, using 40 W", "Hall Light: Off"]);
     checkEq("a locked door is a line at the foot, and no switch", [p.text("#locks"), p.has('[data-id="6"]')], ["The back door is locked.", false]);
@@ -477,7 +477,7 @@ await part("Readings that have stopped: every sensor is judged as it was last re
         openings: [{ id: 21, from: [0, 100], to: [0, 200] }, { id: 24, from: [0, 300], to: [0, 400] }], marks: [{ id: 22, at: [300, 500] }] };   // 24 is in no room's list
     const fp = await openPage("floorplan.html", { config, answer: house({ "rooms.json": rooms, floorPlan: { ok: true, plan } }) });
     await fp.readings(last());
-    const count = s => fp.all(s).length, shown = () => [fp.text("#f-rooms .d-room"), count(".fp-opening.shut"), count(".fp-opening.unsure"), count(".fp-dev.unread"), /Not reading/.test(fp.text("#f-plan"))];
+    const count = s => fp.all(s).length, shown = () => [fp.text("#f-rooms .d-room"), count(".fp-opening.shut"), count(".fp-opening.unsure"), count(".fp-dev.unread"), /Not answering/.test(fp.text("#f-plan"))];
     const quiet = ["Hall Quiet, 50% humidity 20.5\u00b0", 2, 0, 0, false];
     checkEq("Floor plan, live: the room, the openings on the wall, the sensor in its place, and no note", shown(), quiet);
     for (const more of [9, 5]) {

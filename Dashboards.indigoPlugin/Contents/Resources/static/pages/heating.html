@@ -356,7 +356,7 @@
         return !parts.length ? "" : `<details class="d-fold"${moreOpen ? " open" : ""}><summary onclick="moreOpen = !this.parentNode.open">${called}${CHEVRON}</summary><div class="d-card d-pad">${parts.join("")}</div></details>`;
     }
 
-    if (!IndigoAPI.isConfigured()) location.href = "index.html";
+    if (!IndigoAPI.isConfigured()) DashPair.need();
     else start();
     </script>
     <script src="a11y.js"></script>

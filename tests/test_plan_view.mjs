@@ -136,6 +136,20 @@ check(pts.length === LIVE.slots.length + 1, "a point at the start and the end of
         check(!(ry > low.y0 && ry < low.y1), `nor does the reserve through the lowest`, JSON.stringify([ry, low]));
         check(low.x0 >= 0 && low.x1 <= width && (low.x1 < res.x0 || low.x0 > res.x1 || low.y1 < res.y0 || low.y0 > res.y1), "and they are inside it and apart", JSON.stringify([low, res]));
     }
+    // With larger letters the room for words grows with them (3.115.0).
+    const big = (s, cls, em) => { const b = text(s, cls), m = new RegExp(`<text class="${cls}" x="([^"]+)" y="([^"]+)"(?: text-anchor="([^"]+)")?>`).exec(s), w = b.words.length * 6.4 * em, x = Number(m[1]);
+        const x0 = m[3] === "end" ? x - w : m[3] === "middle" ? x - w / 2 : x; return { ...b, x0, x1: x0 + w, y0: Number(m[2]) - 9 * em, y1: Number(m[2]) + 2 * em }; };
+    const apart = (a, b) => a.x1 < b.x0 || a.x0 > b.x1 || a.y1 < b.y0 || a.y0 > b.y1;
+    const bad = [];
+    for (const em of [1, 1.15, 1.3, 1.5]) for (const width of [480, 560, 754, 890]) {
+        const s = P.chart(v, NOW, { width, em }), [low, res, now] = ["lolab", "rlab", "nowlab"].map(c => big(s, c, em));
+        if (!apart(low, res) || !apart(low, now) || !apart(res, now) || [low, res].some(b => b.x0 < 0 || b.x1 > width)) bad.push(`${width} at ${em}`);
+        const along = [...s.matchAll(/class="xlab" x="([^"]+)"[^>]*text-anchor="([^"]+)">([^<]+)</g)].map(m => { const w = m[3].length * 6.4 * em, x = Number(m[1]); return m[2] === "end" ? [x - w, x] : m[2] === "middle" ? [x - w / 2, x + w / 2] : [x, x + w]; });
+        if (along.some((a, i) => i && a[0] < along[i - 1][1])) bad.push(`hours, ${width} at ${em}`);
+        if (Number([...s.matchAll(/class="ylab" x="([^"]+)"[^>]*>100%</g)][0][1]) < 4 * 6.4 * em) bad.push(`scale, ${width} at ${em}`);
+    }
+    check("at every size of text no word of it crosses another or an edge", bad.length === 0, bad.join("; "));
+    check("and at the usual size nothing moved", P.chart(v, NOW, { width: 754, em: 1 }) === P.chart(v, NOW, { width: 754 }));
     const top = [...svg.matchAll(/class="ylab" x="([^"]+)"[^>]*>100%</g)][0];
     check(Number(top[1]) >= 32, "the scale leaves room for the 1 of 100%");
 }

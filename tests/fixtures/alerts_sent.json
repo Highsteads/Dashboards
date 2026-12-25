@@ -1,0 +1,237 @@
+{
+ "_about": "What the Alerts and Automation pages of 3.113.0 sent and asked, control by control, before they were built anew. Recorded from those pages by lib/alerts_house.mjs with made-up names: do not record it again from the pages of today.",
+ "alerts": {
+  "alerts off": {
+   "sent": [ [ "saveAlertRules", { "rev": 41, "active": false } ]
+   ],
+   "asked": [],
+   "said": [ "Alerts are off; the rules are kept."
+   ]
+  },
+  "alerts on": {
+   "sent": [ [ "saveAlertRules", { "rev": 41, "active": true } ]
+   ],
+   "asked": [],
+   "said": [ "Alerts are on."
+   ]
+  },
+  "the email address": {
+   "sent": [ [ "saveAlertRules", { "rev": 41, "defaultEmail": "shed@example.com" } ]
+   ],
+   "asked": [],
+   "said": [ "Saved."
+   ]
+  },
+  "the address for recordings": {
+   "sent": [ [ "saveAlertRules", { "rev": 41, "linkBase": "https://house.example:8176" } ]
+   ],
+   "asked": [],
+   "said": [ "Saved."
+   ]
+  },
+  "this device's address": {
+   "sent": [ [ "saveAlertRules", { "rev": 41, "linkBase": "http://192.0.2.10:8176" } ]
+   ],
+   "asked": [],
+   "said": [ "Saved."
+   ]
+  },
+  "add: turns on, as the form stands": {
+   "sent": [ [ "saveAlertRules", { "rev": 41, "rules": [ { "kind": "device", "id": 5, "cond": "on", "name": "Shed Door", "enabled": true, "channels": [ "pushover" ], "own": false, "hold": 7 }, { "kind": "device", "id": 6, "cond": "above", "name": "Greenhouse Sensor", "enabled": true, "channels": [ "pushover", "email", "browser" ], "email": "shed@example.com", "own": false, "state": "temperatureInput1", "limit": 30, "priority": 1, "sound": "siren", "hours": { "mode": "only", "from": "07:00", "to": "22:00" } }, { "kind": "variable", "id": 31, "cond": "change", "name": "boost_left", "enabled": true, "channels": [ "browser" ] }, { "kind": "device", "id": 9, "cond": "on", "name": "Somebody left the attic fan on", "enabled": false, "channels": [ "pushover" ], "own": true }, { "kind": "device", "id": 8, "cond": "on", "name": "Side Gate Lock", "enabled": true, "channels": [ "pushover", "browser" ], "own": false } ] } ]
+   ],
+   "asked": [],
+   "said": [ "Added."
+   ]
+  },
+  "add: turns off for ten minutes": {
+   "sent": [ [ "saveAlertRules", { "rev": 41, "rules": [ { "kind": "device", "id": 5, "cond": "on", "name": "Shed Door", "enabled": true, "channels": [ "pushover" ], "own": false, "hold": 7 }, { "kind": "device", "id": 6, "cond": "above", "name": "Greenhouse Sensor", "enabled": true, "channels": [ "pushover", "email", "browser" ], "email": "shed@example.com", "own": false, "state": "temperatureInput1", "limit": 30, "priority": 1, "sound": "siren", "hours": { "mode": "only", "from": "07:00", "to": "22:00" } }, { "kind": "variable", "id": 31, "cond": "change", "name": "boost_left", "enabled": true, "channels": [ "browser" ] }, { "kind": "device", "id": 9, "cond": "on", "name": "Somebody left the attic fan on", "enabled": false, "channels": [ "pushover" ], "own": true }, { "kind": "device", "id": 8, "cond": "off", "name": "Side Gate Lock", "enabled": true, "channels": [ "pushover", "browser" ], "own": false, "hold": 10 } ] } ]
+   ],
+   "asked": [],
+   "said": [ "Added."
+   ]
+  },
+  "add: a device that changes": {
+   "sent": [ [ "saveAlertRules", { "rev": 41, "rules": [ { "kind": "device", "id": 5, "cond": "on", "name": "Shed Door", "enabled": true, "channels": [ "pushover" ], "own": false, "hold": 7 }, { "kind": "device", "id": 6, "cond": "above", "name": "Greenhouse Sensor", "enabled": true, "channels": [ "pushover", "email", "browser" ], "email": "shed@example.com", "own": false, "state": "temperatureInput1", "limit": 30, "priority": 1, "sound": "siren", "hours": { "mode": "only", "from": "07:00", "to": "22:00" } }, { "kind": "variable", "id": 31, "cond": "change", "name": "boost_left", "enabled": true, "channels": [ "browser" ] }, { "kind": "device", "id": 9, "cond": "on", "name": "Somebody left the attic fan on", "enabled": false, "channels": [ "pushover" ], "own": true }, { "kind": "device", "id": 8, "cond": "change", "name": "Side Gate Lock", "enabled": true, "channels": [ "pushover", "email", "browser" ] } ] } ]
+   ],
+   "asked": [],
+   "said": [ "Added."
+   ]
+  },
+  "add: everything a rule can have": {
+   "sent": [ [ "saveAlertRules", { "rev": 41, "rules": [ { "kind": "device", "id": 5, "cond": "on", "name": "Shed Door", "enabled": true, "channels": [ "pushover" ], "own": false, "hold": 7 }, { "kind": "device", "id": 6, "cond": "above", "name": "Greenhouse Sensor", "enabled": true, "channels": [ "pushover", "email", "browser" ], "email": "shed@example.com", "own": false, "state": "temperatureInput1", "limit": 30, "priority": 1, "sound": "siren", "hours": { "mode": "only", "from": "07:00", "to": "22:00" } }, { "kind": "variable", "id": 31, "cond": "change", "name": "boost_left", "enabled": true, "channels": [ "browser" ] }, { "kind": "device", "id": 9, "cond": "on", "name": "Somebody left the attic fan on", "enabled": false, "channels": [ "pushover" ], "own": true }, { "kind": "device", "id": 6, "cond": "below", "name": "Greenhouse Sensor", "enabled": true, "channels": [ "email", "browser" ], "email": "shed@example.com", "own": false, "state": "humidityInput1", "limit": -3.5, "hold": 240, "priority": -1, "sound": "siren", "hours": { "mode": "not", "from": "23:15", "to": "06:30" } } ] } ]
+   ],
+   "asked": [],
+   "said": [ "Added."
+   ]
+  },
+  "add: a variable that changes": {
+   "sent": [ [ "saveAlertRules", { "rev": 41, "rules": [ { "kind": "device", "id": 5, "cond": "on", "name": "Shed Door", "enabled": true, "channels": [ "pushover" ], "own": false, "hold": 7 }, { "kind": "device", "id": 6, "cond": "above", "name": "Greenhouse Sensor", "enabled": true, "channels": [ "pushover", "email", "browser" ], "email": "shed@example.com", "own": false, "state": "temperatureInput1", "limit": 30, "priority": 1, "sound": "siren", "hours": { "mode": "only", "from": "07:00", "to": "22:00" } }, { "kind": "variable", "id": 31, "cond": "change", "name": "boost_left", "enabled": true, "channels": [ "browser" ] }, { "kind": "device", "id": 9, "cond": "on", "name": "Somebody left the attic fan on", "enabled": false, "channels": [ "pushover" ], "own": true }, { "kind": "variable", "id": 32, "cond": "change", "name": "house_mode", "enabled": true, "channels": [ "pushover", "browser" ] } ] } ]
+   ],
+   "asked": [],
+   "said": [ "Added."
+   ]
+  },
+  "add: a variable past a limit": {
+   "sent": [ [ "saveAlertRules", { "rev": 41, "rules": [ { "kind": "device", "id": 5, "cond": "on", "name": "Shed Door", "enabled": true, "channels": [ "pushover" ], "own": false, "hold": 7 }, { "kind": "device", "id": 6, "cond": "above", "name": "Greenhouse Sensor", "enabled": true, "channels": [ "pushover", "email", "browser" ], "email": "shed@example.com", "own": false, "state": "temperatureInput1", "limit": 30, "priority": 1, "sound": "siren", "hours": { "mode": "only", "from": "07:00", "to": "22:00" } }, { "kind": "variable", "id": 31, "cond": "change", "name": "boost_left", "enabled": true, "channels": [ "browser" ] }, { "kind": "device", "id": 9, "cond": "on", "name": "Somebody left the attic fan on", "enabled": false, "channels": [ "pushover" ], "own": true }, { "kind": "variable", "id": 31, "cond": "above", "name": "boost_left", "enabled": true, "channels": [ "pushover", "browser" ], "limit": 20, "priority": 1 } ] } ]
+   ],
+   "asked": [],
+   "said": [ "Added."
+   ]
+  },
+  "a way ticked": {
+   "sent": [ [ "saveAlertRules", { "rev": 41, "rules": [ { "kind": "device", "id": 5, "cond": "on", "name": "Shed Door", "enabled": true, "channels": [ "pushover", "email" ], "own": false, "hold": 7 }, { "kind": "device", "id": 6, "cond": "above", "name": "Greenhouse Sensor", "enabled": true, "channels": [ "pushover", "email", "browser" ], "email": "shed@example.com", "own": false, "state": "temperatureInput1", "limit": 30, "priority": 1, "sound": "siren", "hours": { "mode": "only", "from": "07:00", "to": "22:00" } }, { "kind": "variable", "id": 31, "cond": "change", "name": "boost_left", "enabled": true, "channels": [ "browser" ] }, { "kind": "device", "id": 9, "cond": "on", "name": "Somebody left the attic fan on", "enabled": false, "channels": [ "pushover" ], "own": true } ] } ]
+   ],
+   "asked": [],
+   "said": []
+  },
+  "a way unticked": {
+   "sent": [ [ "saveAlertRules", { "rev": 41, "rules": [ { "kind": "device", "id": 5, "cond": "on", "name": "Shed Door", "enabled": true, "channels": [ "pushover" ], "own": false, "hold": 7 }, { "kind": "device", "id": 6, "cond": "above", "name": "Greenhouse Sensor", "enabled": true, "channels": [ "pushover", "browser" ], "email": "shed@example.com", "own": false, "state": "temperatureInput1", "limit": 30, "priority": 1, "sound": "siren", "hours": { "mode": "only", "from": "07:00", "to": "22:00" } }, { "kind": "variable", "id": 31, "cond": "change", "name": "boost_left", "enabled": true, "channels": [ "browser" ] }, { "kind": "device", "id": 9, "cond": "on", "name": "Somebody left the attic fan on", "enabled": false, "channels": [ "pushover" ], "own": true } ] } ]
+   ],
+   "asked": [],
+   "said": []
+  },
+  "pause": {
+   "sent": [ [ "saveAlertRules", { "rev": 41, "rules": [ { "kind": "device", "id": 5, "cond": "on", "name": "Shed Door", "enabled": false, "channels": [ "pushover" ], "own": false, "hold": 7 }, { "kind": "device", "id": 6, "cond": "above", "name": "Greenhouse Sensor", "enabled": true, "channels": [ "pushover", "email", "browser" ], "email": "shed@example.com", "own": false, "state": "temperatureInput1", "limit": 30, "priority": 1, "sound": "siren", "hours": { "mode": "only", "from": "07:00", "to": "22:00" } }, { "kind": "variable", "id": 31, "cond": "change", "name": "boost_left", "enabled": true, "channels": [ "browser" ] }, { "kind": "device", "id": 9, "cond": "on", "name": "Somebody left the attic fan on", "enabled": false, "channels": [ "pushover" ], "own": true } ] } ]
+   ],
+   "asked": [],
+   "said": []
+  },
+  "pause the one with everything": {
+   "sent": [ [ "saveAlertRules", { "rev": 41, "rules": [ { "kind": "device", "id": 5, "cond": "on", "name": "Shed Door", "enabled": true, "channels": [ "pushover" ], "own": false, "hold": 7 }, { "kind": "device", "id": 6, "cond": "above", "name": "Greenhouse Sensor", "enabled": false, "channels": [ "pushover", "email", "browser" ], "email": "shed@example.com", "own": false, "state": "temperatureInput1", "limit": 30, "priority": 1, "sound": "siren", "hours": { "mode": "only", "from": "07:00", "to": "22:00" } }, { "kind": "variable", "id": 31, "cond": "change", "name": "boost_left", "enabled": true, "channels": [ "browser" ] }, { "kind": "device", "id": 9, "cond": "on", "name": "Somebody left the attic fan on", "enabled": false, "channels": [ "pushover" ], "own": true } ] } ]
+   ],
+   "asked": [],
+   "said": []
+  },
+  "resume": {
+   "sent": [ [ "saveAlertRules", { "rev": 41, "rules": [ { "kind": "device", "id": 5, "cond": "on", "name": "Shed Door", "enabled": true, "channels": [ "pushover" ], "own": false, "hold": 7 }, { "kind": "device", "id": 6, "cond": "above", "name": "Greenhouse Sensor", "enabled": true, "channels": [ "pushover", "email", "browser" ], "email": "shed@example.com", "own": false, "state": "temperatureInput1", "limit": 30, "priority": 1, "sound": "siren", "hours": { "mode": "only", "from": "07:00", "to": "22:00" } }, { "kind": "variable", "id": 31, "cond": "change", "name": "boost_left", "enabled": true, "channels": [ "browser" ] }, { "kind": "device", "id": 9, "cond": "on", "name": "Somebody left the attic fan on", "enabled": true, "channels": [ "pushover" ], "own": true } ] } ]
+   ],
+   "asked": [],
+   "said": []
+  },
+  "delete": {
+   "sent": [ [ "saveAlertRules", { "rev": 41, "rules": [ { "kind": "device", "id": 5, "cond": "on", "name": "Shed Door", "enabled": true, "channels": [ "pushover" ], "own": false, "hold": 7 }, { "kind": "variable", "id": 31, "cond": "change", "name": "boost_left", "enabled": true, "channels": [ "browser" ] }, { "kind": "device", "id": 9, "cond": "on", "name": "Somebody left the attic fan on", "enabled": false, "channels": [ "pushover" ], "own": true } ] } ]
+   ],
+   "asked": [ "Delete the rule for Greenhouse Sensor? It would have to be written again."
+   ],
+   "said": [ "Removed."
+   ]
+  },
+  "a test": {
+   "sent": [ [ "sendTestAlert", { "channels": [ "pushover", "browser" ], "nonce": "once" } ]
+   ],
+   "asked": [],
+   "said": [ "Pushover: sent Browser: not shown here (needs an https address)"
+   ]
+  },
+  "refused: no limit": {
+   "sent": [],
+   "asked": [],
+   "said": [ "Type the limit as a number."
+   ]
+  },
+  "refused: no number to watch": {
+   "sent": [],
+   "asked": [],
+   "said": [ "That device has no number reading to watch."
+   ]
+  },
+  "refused: the same two times": {
+   "sent": [],
+   "asked": [],
+   "said": [ "Choose two different times for the hours."
+   ]
+  },
+  "refused: a rule there is": {
+   "sent": [],
+   "asked": [],
+   "said": [ "There is already a rule for that."
+   ]
+  },
+  "refused: too many rules": {
+   "sent": [],
+   "asked": [],
+   "said": [ "That is the most rules the plugin keeps; remove one first."
+   ]
+  },
+  "refused: no way to tell": {
+   "sent": [],
+   "asked": [],
+   "said": [ "Tick at least one way to be told."
+   ]
+  },
+  "refused: the last way": {
+   "sent": [],
+   "asked": [],
+   "said": [ "A rule needs at least one way to tell you."
+   ]
+  },
+  "refused: a test by nothing": {
+   "sent": [],
+   "asked": [],
+   "said": [ "Tick at least one way to send it."
+   ]
+  },
+  "old rules moved": {
+   "sent": [ [ "saveAlertRules", { "rules": [ { "kind": "device", "id": 5, "cond": "on", "name": "Shed Door", "enabled": true }, { "kind": "variable", "id": 31, "cond": "change", "name": "boost_left", "enabled": false } ], "active": false, "migrate": true, "rev": 41 } ]
+   ],
+   "asked": [],
+   "said": [ "Moved 2 rules to the plugin. Check which way each one tells you, below."
+   ],
+   "kept": [ "dash_careful"
+   ]
+  },
+  "what is read": [
+   [ "alertRules", {}
+   ],
+   [ "logErrors", {}
+   ]
+  ]
+ },
+ "automation": {
+  "schedules run 11": {
+   "sent": [ [ "automationLists", {} ], [ "automationControl", { "kind": "schedule", "id": 11, "op": "run", "pin": "" } ], [ "automationLists", {} ]
+   ],
+   "asked": []
+  },
+  "schedules off 11": {
+   "sent": [ [ "automationLists", {} ], [ "automationControl", { "kind": "schedule", "id": 11, "op": "off", "pin": "" } ], [ "automationLists", {} ]
+   ],
+   "asked": [ "Switch off the schedule “Morning lights”? It will do nothing until it is switched on again."
+   ]
+  },
+  "schedules on 12": {
+   "sent": [ [ "automationLists", {} ], [ "automationControl", { "kind": "schedule", "id": 12, "op": "on", "pin": "" } ], [ "automationLists", {} ]
+   ],
+   "asked": [ "Switch on the schedule “Shed lamp”?"
+   ]
+  },
+  "schedules run 13": {
+   "sent": [ [ "automationLists", {} ], [ "automationControl", { "kind": "schedule", "id": 13, "op": "run", "pin": "" } ], [ "automationLists", {} ]
+   ],
+   "asked": [ "Run the schedule “Once only” now? Its conditions still apply. It is set to delete itself after it runs."
+   ]
+  },
+  "triggers run 21": {
+   "sent": [ [ "automationLists", {} ], [ "automationControl", { "kind": "trigger", "id": 21, "op": "run", "pin": "" } ], [ "automationLists", {} ]
+   ],
+   "asked": []
+  },
+  "triggers off 21": {
+   "sent": [ [ "automationLists", {} ], [ "automationControl", { "kind": "trigger", "id": 21, "op": "off", "pin": "" } ], [ "automationLists", {} ]
+   ],
+   "asked": [ "Switch off the trigger “Porch lamp”? It will do nothing until it is switched on again."
+   ]
+  },
+  "triggers on 22": {
+   "sent": [ [ "automationLists", {} ], [ "automationControl", { "kind": "trigger", "id": 22, "op": "on", "pin": "" } ], [ "automationLists", {} ]
+   ],
+   "asked": [ "Switch on the trigger “Old bell”?"
+   ]
+  },
+  "triggers run 21 true": {
+   "sent": [ [ "automationLists", {} ], [ "automationControl", { "kind": "trigger", "id": 21, "op": "run", "pin": "0000" } ], [ "automationLists", {} ]
+   ],
+   "asked": []
+  }
+ }
+}

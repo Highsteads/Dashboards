@@ -4,9 +4,11 @@
  *              rows a search keeps, grouping by folder, the words for when a
  *              schedule runs next, and a variable's value as shown. Pure, so
  *              the tests drive the same code the page runs.
- * Author:      CliveS & Claude Opus 5.5
- * Date:        15-12-2026
- * Version:     1.4 (F-180: a moment stored as a bare number is said as a time)
+ * Author:      CliveS & Claude Opus 5.5; Claude Opus 5.6 (from 1.4)
+ * Date:        25-12-2026
+ * Version:     1.5 (3.115.0: the sentence at the top, which schedule is next,
+ *              one whose only date has gone, and what a list leaves out)
+ *              1.4 (F-180: a moment stored as a bare number is said as a time)
  *              1.3 (review 16-12-2026: a next run already past says so; a press that
  *              never left this device says why; the time of a press on the house's clock)
  *              1.2 (3.103.0: the words for the Run now and Switch buttons)
@@ -66,14 +68,17 @@
      (YYYY-MM-DDTHH:MM:SS); today is the house's date as YYYY-MM-DD, and
      nowMin (optional) the house's minute of the day. A moment already past
      is not a coming run (review 16-12-2026): it reads "none planned (it was
-     due ...)". A minute's grace covers a schedule caught just as it runs. */
-  function nextWords(iso, today, nowMin) {
+     due ...)". A minute's grace covers a schedule caught just as it runs.
+     The hour before the clocks go back comes twice, and a bare time does not
+     say which of the two it is: `at`, the same moment in seconds since 1970,
+     does. With it and nowMs, the moment now, those two are compared. */
+  function nextWords(iso, today, nowMin, at, nowMs) {
     var w = nextWordsRaw(iso, today);
     var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(iso || ''));
     var t = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(today || ''));
     if (!m || !t || +m[1] < 1000) return w;
     var day = m[1] + m[2] + m[3], now = t[1] + t[2] + t[3];
-    var past = day < now ||
+    var past = typeof at === 'number' && typeof nowMs === 'number' ? at * 1000 < nowMs - 60000 : day < now ||
       (day === now && typeof nowMin === 'number' && isFinite(nowMin) && (+m[4]) * 60 + (+m[5]) < nowMin - 1);
     return past ? 'none planned (it was due ' + w + ')' : w;
   }
@@ -133,6 +138,76 @@
     return shown === total ? total + ' ' + noun(total) : shown + ' of ' + total + ' ' + noun(total);
   }
 
+  /* The schedule that runs next, of those that are on: {name, when} or null.
+     Two are compared as moments (nextAt) where both have one, else as they are
+     written, on the house's own clock. */
+  function nextOf(schedules, today, nowMin, nowMs) {
+    var best = null, say = function (r) { return nextWords(r.next, today, nowMin, r.nextAt, nowMs); };
+    var before = function (a, b) { return a.nextAt && b.nextAt ? a.nextAt < b.nextAt : String(a.next) < String(b.next); };
+    (schedules || []).forEach(function (r) {
+      if (r.enabled && !/^none planned/.test(say(r)) && (!best || before(r, best))) best = r;
+    });
+    return best && { name: best.name, when: say(best) };
+  }
+
+  /* "66 triggers, 3 switched off", "All 66 triggers are on". */
+  function onWords(rows, kind) {
+    var n = rows.length, off = rows.filter(function (r) { return !r.enabled; }).length;
+    if (!n) return 'There are no ' + kind;
+    if (!off) return n === 1 ? countWords(1, 1, kind) + ', and it is on' : 'All ' + countWords(n, n, kind) + ' are on';
+    if (off === n) return n === 1 ? countWords(1, 1, kind) + ', switched off' : 'All ' + countWords(n, n, kind) + ' are switched off';
+    return countWords(n, n, kind) + ', ' + off + ' switched off';
+  }
+
+  /* The page's answer about the list in view: {h1, line}. lists is the last
+     reply that came, or null; why is "" when the last question was answered: else
+     the reason, or beside an earlier reply DashUI.oldWords' sentence about it. */
+  function answer(kind, lists, why, day) {
+    if (!lists) {
+      return why ? { h1: 'The lists could not be read.', line: why.charAt(0).toUpperCase() + why.slice(1) + '. This page asks again every 30 seconds.' }
+        : { h1: 'Reading the lists.', line: '' };
+    }
+    var rows = lists[kind] || [], h1, line = '';
+    if (kind === 'schedules') {
+      var next = nextOf(rows, day.ymd, day.min, day.ms);
+      var m = next && /^(?:(today|tomorrow)|(.+?\d.*?)) at (.+)$/.exec(next.when);
+      h1 = !rows.length ? onWords(rows, kind) + '.' : !next ? 'Nothing is due to run.'
+        : 'Next, ' + (m ? 'at ' + m[3] + ' ' + (m[1] || 'on ' + m[2]) : next.when) + ': ' + next.name + '.';
+      if (rows.length) line = onWords(rows, kind) + '.';
+    } else if (kind === 'triggers') h1 = onWords(rows, kind) + '.';
+    else {
+      h1 = rows.length ? countWords(rows.length, rows.length, kind) + '.' : 'There are no variables.';
+      line = 'They can be read here, not changed.';
+    }
+    if (why) line += (line ? ' ' : '') + why;
+    return { h1: h1, line: line };
+  }
+
+  /* What the lists leave out, in a sentence each. */
+  function leftOut(lists) {
+    var n = lists.hidden || 0, u = lists.unread || 0;
+    return (n ? n + (n === 1 ? ' item is' : ' items are') + ' set not to show in remote clients and left out.' : '')
+      + (n && u ? ' ' : '')
+      + (u ? u + (u === 1 ? ' item' : ' items') + ' could not be read and ' + (u === 1 ? 'is' : 'are') + ' left out.' : '');
+  }
+
+  /* Has the one date of a schedule gone by? once is "2026-06-06T13:00", or
+     the date alone, which has gone once its day has. */
+  function gone(once, today, nowMin) {
+    var m = /^(\d{4}-\d\d-\d\d)(?:T(\d\d):(\d\d))?$/.exec(String(once || ''));
+    if (!m || !today) return false;
+    return m[1] < today || (m[1] === today && !!m[2] && m[2] * 60 + +m[3] < nowMin - 1);
+  }
+  /* When a schedule runs, under its name: "Next: tomorrow at 7am." */
+  function dueWords(row, today, nowMin, nowMs) {
+    if (!row.enabled) return 'It will not run.';
+    var w = nextWords(row.next, today, nowMin, row.nextAt, nowMs), late = /^none planned(?: \((.*)\))?$/.exec(w);
+    if (!late) return 'Next: ' + w + '.';
+    if (gone(row.once, today, nowMin)) return 'That has passed.';
+    if (row.autoDelete) return 'It has no time to run and will delete itself after it does.';
+    return 'No time planned' + (late[1] ? ': ' + late[1] : '') + '.';
+  }
+
   /* The buttons (3.103.0). kind is 'schedules' or 'triggers', op 'run',
      'on' or 'off'. The question asked before anything is sent. */
   function askWords(kind, op, name, autoDelete) {
@@ -188,7 +263,8 @@
 
   var API = { KINDS: KINDS, matches: matches, filter: filter, groups: groups,
               nextWords: nextWords, valueWords: valueWords, countWords: countWords,
-              storedTime: storedTime, momentWords: momentWords,
+              storedTime: storedTime, momentWords: momentWords, nextOf: nextOf, onWords: onWords,
+              answer: answer, leftOut: leftOut, dueWords: dueWords,
               askWords: askWords, doneWords: doneWords, clockWords: clockWords,
               minuteWords: minuteWords, notSent: notSent };
   root.AutomationView = API;

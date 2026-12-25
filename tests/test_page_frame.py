@@ -59,10 +59,12 @@ def test_the_answer_is_the_head_of_its_page(name):
     top = body[body.index('<div class="d-answer">'):]
     small, h1 = top.index('class="d-over'), top.index("<h1")
     assert small < h1, f"{name}: the small line comes above the answer"
-    assert s.count("<h1") == 1, f"{name}: one answer, one h1"
+    marked = re.sub(r"<script\b.*?</script>", "", s, flags=re.S)        # Home's Connect form takes the answer's place, and has its own
+    assert marked.count("<h1") == 1, f"{name}: one answer, one h1"
+    if name == "settings.html":
+        return                                                          # it reads nothing that goes old: it is asked for once
     # On a phone the frame writes there when the page was last read (dashboards-nav.js).
     assert re.search(r'data-live>.*data-dn-live></span>', top[small:h1]), f"{name}: no place for how old the readings are"
-    assert 'href="dashboards-bridge.css"' not in s, f"{name}: the bridge is for pages drawn the old way"
 
 
 @pytest.mark.parametrize("name", [n for n in FRAME if n not in ANSWERS])
@@ -154,8 +156,7 @@ def test_the_sheets_come_in_one_order(name):
     s, _ = _body(name)
     links = re.findall(r'<link rel="stylesheet" href="([^"]+)"', s[:s.index("</head>")])
     assert links[:2] == ["dashboards-theme.css", "dashboards-blocks.css"], f"{name}: {links}"
-    tail = ["dashboards-chrome.css"] if name == "menu.html" or name in ANSWERS else ["dashboards-chrome.css", "dashboards-bridge.css"]
-    assert links[-len(tail):] == tail, f"{name}: {links}"
+    assert links[-1] == "dashboards-chrome.css", f"{name}: {links}"
 
 
 @pytest.mark.parametrize("name", FRAME)
@@ -169,7 +170,23 @@ def test_a_browser_with_no_key_is_told_where_to_pair(name):
         words = (PAGES / name.replace(".html", "-view.js")).read_text(encoding="utf-8")
         assert "This device is not paired" in words and "location.href" not in s
         return
-    assert re.search(r"(isConfigured\(\)|\.apiKey)\)\s*\{?\s*location\.href = [\"']index\.html[\"']", s), f"{name} shows an empty page instead"
+    # DashPair (dashboards-auth.js) goes to Home, and Home comes back to this page once it is paired.
+    if name == "settings.html":                 # and a guest is told so there
+        assert "if (window.DashPair && !C.guestToken) { DashPair.need(); return; }" in s
+    else:
+        assert re.search(r"(isConfigured\(\)|\.apiKey)\)\s*\{?\s*DashPair\.need\(\);", s), f"{name} shows an empty page instead"
+    assert s.index('src="dashboards-auth.js"') < s.index("DashPair.need()"), f"{name}: the helper comes after it is asked"
+
+
+def test_no_page_leaves_by_itself_for_want_of_a_key():
+    """A line of its own forgets the page that was asked for (3.115.0). The two pages that pair go to Home when they are done."""
+    own = re.compile(r"location(?:\.href\s*=\s*|\.(?:replace|assign)\()[\"']index\.html[\"']")
+    found = sorted(p.name for p in PAGES.iterdir() if p.suffix in (".html", ".js") and own.search(p.read_text(encoding="utf-8")))
+    # dashboards-auth.js is the helper. dashboards-ui.js is a key that was refused three times: it keeps the page first.
+    assert found == ["dashboards-auth.js", "dashboards-ui.js", "guest.html", "setup.html"]
+    ui = (PAGES / "dashboards-ui.js").read_text(encoding="utf-8")
+    assert ui.index("root.DashPair.keep()") < ui.index("root.location.href = 'index.html'")
+    assert sum("DashPair.need()" in p.read_text(encoding="utf-8") for p in PAGES.iterdir() if p.suffix in (".html", ".js")) >= 29
 
 
 @pytest.mark.parametrize("name", FRAME)
@@ -187,10 +204,14 @@ def test_the_frame_sheet_sets_no_value_of_the_theme_and_imports_nothing():
 
 def test_fixed_things_at_the_foot_clear_the_bar():
     # Scenes had a notice of its own there until 3.114.0: its rows say it now.
-    assert "bottom: var(--foot)" in _styles((PAGES / "settings.html").read_text(encoding="utf-8"))
+    # Settings had a bar of its own until 3.115.0: it has the shared one now.
+    assert re.search(r"\.d-save\{[^}]*bottom:calc\(var\(--foot,0px\) \+ 8px\)", (PAGES / "dashboards-blocks.css").read_text(encoding="utf-8"))
+    assert '<div class="d-save" id="save-bar" hidden>' in (PAGES / "settings.html").read_text(encoding="utf-8")
     assert "position: fixed" not in _styles((PAGES / "scenes.html").read_text(encoding="utf-8"))
     css = (PAGES / "dashboards-chrome.css").read_text(encoding="utf-8")
     assert "--foot: calc(63px + env(safe-area-inset-bottom" in css
+    # Five words share a phone's width: at 320 px and the largest text "Cameras" ran out of its fifth.
+    assert re.search(r"\.dn-sec, \.dn-more \{[^}]*font-size: min\(var\(--t-caption\), 4vw\)", css)
 
 
 def test_this_screens_row_rules_stay_on_this_screen():
@@ -209,3 +230,20 @@ def test_paper_is_white_whatever_the_screen_is():
     assert len(dark) == 3 and all(line.startswith("@media screen and ") for line in dark), dark
     assert re.search(r"@media print \{\s*:root \{ color-scheme: light; \}", theme)
     assert re.search(r"sigenergy-flow-card \{[^}]*print-color-adjust: exact", (PAGES / "flow.html").read_text(encoding="utf-8"))
+
+
+def test_every_page_ends_where_the_others_do():
+    """Every page and This screen kept to 960, and at 1280 their cards ended 40 px short of every other page's.
+    Only Home and the cameras differ, and those by being wider."""
+    css = re.sub(r"/\*.*?\*/", "", (PAGES / "dashboards-chrome.css").read_text(encoding="utf-8"), flags=re.S)
+    board = int(re.search(r"html \{[^}]*--page-w: (\d+)px", css).group(1))
+    widths = [int(w) for f in sorted(PAGES.glob("*")) if f.suffix in (".css", ".html", ".js") and ".min." not in f.name
+              for w in re.findall(r"--page-w: (\d+)px", f.read_text(encoding="utf-8"))]
+    assert board == 1160 and min(widths) == board, widths
+
+
+def test_the_night_clock_is_on_black_in_either_look():
+    chrome = (PAGES / "dashboards-chrome.css").read_text(encoding="utf-8")
+    theme = re.sub(r"/\*.*?\*/", "", (PAGES / "dashboards-theme.css").read_text(encoding="utf-8"), flags=re.S)
+    assert re.search(r"\.dash-night \{[^}]*background: var\(--night-bg, black\)", chrome)
+    assert re.findall(r"--night-bg:\s*([^;]+);", theme) == ["#000000"], "one value, that no look and no dark screen changes"

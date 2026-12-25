@@ -37,7 +37,7 @@ body { margin: 0; text-wrap: pretty; }
    phone on its side would shrink its words away. planScale() goes by the same. */
 .fp { display: block; width: 100%; height: auto; max-height: max(78vh, 560px); }
 .fp-room { fill: var(--inset); stroke: var(--text-2); stroke-width: 3; stroke-linejoin: round; }
-.fp-room.lit { fill: var(--solar); fill: color-mix(in srgb, var(--solar) 36%, var(--card)); }
+.fp-room.lit { fill: var(--e-solar); fill: color-mix(in srgb, var(--e-solar) 36%, var(--card)); }
 .fp-room:is(.open, .wet) { stroke: var(--bad); stroke-width: 7; }
 .fp-room.wet { fill: var(--bad-tint); }
 .fp-room.unread { stroke-dasharray: 14 9; }
@@ -56,10 +56,10 @@ body { margin: 0; text-wrap: pretty; }
 .fp :is(.t-hot, .fp-bad) { fill: var(--bad); fill: color-mix(in srgb, var(--bad) 70%, var(--text)); }
 .fp-move { fill: var(--accent); stroke: var(--card); stroke-width: 3; }
 /* A window or door gives its name on hover: only its lines take the pointer,
-   so the room behind it opens. */
+   so the room behind opens. */
 .fp-opening { pointer-events: visibleStroke; }
 .fp-dev { fill: var(--card); stroke: var(--text-2); }
-.fp-dev.light.on { fill: var(--solar); stroke: var(--text); }
+.fp-dev.light.on { fill: var(--e-solar); stroke: var(--text); }
 .fp-dev.motion.on { fill: var(--accent); stroke: var(--text); }
 .fp-dev.unread { stroke-dasharray: 3 3; }
 .fp-line { stroke: var(--text-2); pointer-events: none; opacity: .7; }
@@ -77,7 +77,7 @@ body { margin: 0; text-wrap: pretty; }
 .f-key li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; }
 .f-plain li { display: block; }
 .f-key i { width: 14px; height: 14px; margin: 2px 0 0 3px; border: 1px solid var(--text-2); border-radius: 3px; }
-.f-key .lit { background: var(--solar); background: color-mix(in srgb, var(--solar) 36%, var(--card)); }
+.f-key .lit { background: var(--e-solar); background: color-mix(in srgb, var(--e-solar) 36%, var(--card)); }
 .f-key .wet { background: var(--bad-tint); border-color: var(--bad); }
 .f-key .unread { border-style: dashed; border-radius: 0; }
 .f-key .open { border: 3px solid var(--bad); }
@@ -188,7 +188,7 @@ function picture(rooms, all, at, then) {
     if (!then && bad.unread.length) {
         const some = bad.unread.slice(0, MOST).map(u => { const w = esc(DashTile.words.said(u.name)); return u.room ? `<a class="d-link" href="room.html?room=${encodeURIComponent(u.room)}">${w}</a>` : w; });
         if (bad.unread.length > MOST) some.push(`${bad.unread.length - MOST} more`);
-        html += `<p>Not reading: ${joinAnd(some)}.</p>`;
+        html += `<p>Not answering: ${joinAnd(some)}.</p>`;
     }
     const key = F.key(plan, all, byName, house.byId);
     html += fold("key", "What the colours mean", `<ul class="f-key d-s">${key.marks.map(m => `<li><i class="${m.mark}"></i>${esc(m.say)}</li>`).join("")}</ul>${key.scale ? `<p class="d-s d-dim">${esc(key.scale)}</p>` : ""}`);
@@ -203,7 +203,7 @@ function planCard(rooms, all, at, then) {
     const card = (words, more) => `<div class="d-card d-pad"><p>${words}</p>${more || ""}</div>`;
     const settings = `<p><a class="d-btn" href="settings.html">Open Settings</a></p>`;
     if (!asked) return missed ? card("The drawing did not come. Trying again.") : "";
-    if (planError) return card(`The drawing cannot be shown: ${esc(planError.replace(/\.$/, ""))}. Mend it in Settings, under Raw JSON.`, settings);
+    if (planError) return card(`The drawing cannot be shown: ${esc(planError.replace(/\.$/, ""))}. Mend it in Settings, under All the settings as text.`, settings);
     return card(`<b>No floor plan has been drawn yet.</b> It takes a list of outlines in Settings. <a class="d-link" href="${GUIDE}" target="_blank" rel="noopener">The guide shows how</a>.`, settings);
 }
 /* The humidity as well, which the picture leaves out of a small room and off a
@@ -261,7 +261,7 @@ if (house.guest) {
     plain("A guest cannot see the floor plan.", "Every room is there to look at, one by one.");
     fill("", `<p><a class="d-btn" href="menu.html?g=rooms">Go to Every room</a></p>`);
 } else if (!IndigoAPI.isConfigured()) {
-    location.href = "index.html";
+    DashPair.need();
 } else {
     document.addEventListener("toggle", e => { const f = e.target.dataset && e.target.dataset.fold; if (f) folds[f] = e.target.open; }, true);
     let late = 0;

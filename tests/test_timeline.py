@@ -284,6 +284,21 @@ def test_so_does_it_where_nothing_was_written_on_the_day_itself(tmp_path, monkey
     assert _carried([("2026-07-09 21:00:00", "open"), ("2026-07-09 23:50:00", "unknown")], tmp_path, monkeypatch) == [([[0, 1440]], OPEN_9PM)]
 
 
+@pytest.mark.parametrize("empty, spans", [(47, [([[0, 1440]], OPEN_9PM)]), (199, [([[0, 1440]], OPEN_9PM)]), (200, [])])
+def test_rows_that_hold_no_word_of_the_door_do_not_use_up_the_look_back(tmp_path, monkeypatch, empty, spans):
+    """The history has a row for whatever changed, so most of a door's rows say
+    nothing of its state: up to 47 on end in one house. It still stops at 200."""
+    rows = [("2026-07-09 21:00:00", "open")] + [(f"2026-07-09 22:{i // 60:02d}:{i % 60:02d}", None) for i in range(empty)]
+    assert _carried(rows + [("2026-07-09 23:50:00", "unknown")], tmp_path, monkeypatch) == spans
+
+
+def test_a_door_opened_in_the_last_seconds_of_a_minute_is_told_that_minute(tmp_path, monkeypatch):
+    """The page cuts a time to its minute, as the Diary does: 12:08:58 is 12:08pm."""
+    lane = _garage_day(tmp_path, monkeypatch, [(5, "Garage Door", True, "relay", DOOR)],
+                       {5: (["doorstate"], [("2026-07-09 22:00:00", "closed"), ("2026-07-10 12:08:58", "open"), ("2026-07-10 12:30:59", "closed")])})
+    assert [int(m) for m in lane["devices"][0]["spans"][0]] == [12 * 60 + 8, 12 * 60 + 30]
+
+
 def test_it_looks_back_over_a_few_rows_and_never_the_whole_history(tmp_path, monkeypatch):
     """The history is one file that the whole house writes to: a long read stops it."""
     asked = []
@@ -291,7 +306,7 @@ def test_it_looks_back_over_a_few_rows_and_never_the_whole_history(tmp_path, mon
     assert _carried(rows + [("2026-07-10 09:00:00", "closed")], tmp_path, monkeypatch, asked) == [], "too far back to go by"
     back = [q for q in asked if "ORDER BY id DESC LIMIT" in q and '"doorstate"' in q]
     assert len(back) == 2, back
-    assert "WHERE id < 301 ORDER BY id DESC LIMIT 20" in " ".join(back[1].split()), "by the key, from the row that did not tell"
+    assert 'WHERE id < 301 AND id >= 101 AND "doorstate" IS NOT NULL ORDER BY id DESC LIMIT 20' in " ".join(back[1].split()), "by the key, from the row that did not tell"
     # Where the word does tell, one row is read, as ever.
     asked.clear()
     (tmp_path / "plain").mkdir()

@@ -15,9 +15,9 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { check, checkEq, done } from "./lib/check.mjs";
+import { settings, FULL, EMPTY } from "./lib/settings-house.mjs";
 import { openPage } from "./lib/page.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -63,22 +63,13 @@ console.log("\n[89] Cameras: a tile is a named button that works from the keyboa
 
 console.log("\n[90] Settings: the control PIN is a password field with its own remove box");
 {
-    const src = read("settings.html");
-    const field = (src.match(/<input[^>]*id="sec-pin"[^>]*>/) || [""])[0];
-    check("type=password", /type="password"/.test(field), field);
-    check("still a number pad", /inputmode="numeric"/.test(field));
-    check("not kept by the browser's form memory", /autocomplete="new-password"/.test(field));
-    check("removal is a box, offered only when a PIN is set",
-          /cfg\.controlPinSet \? `<label class="pin-clear"><input type="checkbox" id="sec-pin-clear">/.test(src));
-    const box = { console };
-    vm.createContext(box);
-    vm.runInContext(extractFn(src, "pinToSave") + "\nglobalThis.__p = pinToSave;", box);
-    const main = (pin, clear) => ({ querySelector: sel => sel === "#sec-pin" ? { value: pin }
-                                                        : sel === "#sec-pin-clear" ? clear : null });
-    checkEq("the ticked box removes the PIN", box.__p(main("1234", { checked: true })), "clear");
-    checkEq("blank keeps it", box.__p(main("  ", { checked: false })), "");
-    checkEq("a typed PIN replaces it", box.__p(main(" 4321 ", null)), "4321");
-    check("the save sends what pinToSave says", /controlPin:\s+pinToSave\(main\)/.test(src));
+    const p = await settings(FULL), field = p.el("sec-pin");
+    checkEq("a password, still a number pad, not kept by the browser's form memory", ["type", "inputmode", "autocomplete"].map(a => field.getAttribute(a)), ["password", "numeric", "new-password"]);
+    checkEq("removal is a box, offered only when a PIN is set", [!!p.el("sec-pin-clear"), !!(await settings(EMPTY)).el("sec-pin-clear")], [true, false]);
+    const sent = async (pin, clear) => { const q = await settings(FULL); await q.type("#site-name-in", "X"); await q.type("#sec-pin", pin); if (clear) await q.type("#sec-pin-clear", true); await q.save(); return q.last().controlPin; };
+    checkEq("the ticked box removes the PIN", await sent("1234", true), "clear");
+    checkEq("blank keeps it", await sent("  "), "");
+    checkEq("a typed PIN replaces it", await sent(" 4321 "), "4321");
 }
 
 done();

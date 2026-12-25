@@ -15,7 +15,8 @@
 #              1.2 (3.103.0: the buttons: run, switch on and off, the PIN checked by the plugin)
 #              1.1 (the review: untimed schedules, repeating timers, missing devices, the cache, bad rows)
 import json
-from datetime import datetime
+import time
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -201,12 +202,39 @@ def test_build_lists_reads_every_kind_and_leaves_out_what_is_hidden():
     s = {r["name"]: r for r in out["schedules"]}
     assert s["Lock clock"]["when"] == "Every day at 12:30am." and s["Lock clock"]["next"] == "2026-12-16T00:30:00"
     assert s["Holiday"]["enabled"] is False and s["Holiday"]["next"] is None and s["Lock clock"]["folder"] == "Lock"
-    assert s["Untimed"]["when"] == "Every day." and s["Untimed"]["next"] is None
+    assert s["Untimed"]["when"] == "Every day." and s["Untimed"]["next"] is None and s["Untimed"]["nextAt"] is None
+    assert s["Lock clock"]["nextAt"] == int(datetime(2026, 12, 16, 0, 30).timestamp())
+    assert s["Holiday"]["once"] == "2025-06-01T10:00" and s["Lock clock"]["once"] is None and s["Shy"]["nextAt"] is None
     assert s["Shy"]["when"] == "Every day at sunset." and s["Shy"]["next"] is None
     t = {r["name"]: r for r in out["triggers"]}
     assert t["Start up"]["when"] == "When the server starts."
     assert t["Odd one"]["when"] == "On an event this page cannot put into words."
     json.dumps(out)   # the reply must serialise
+
+
+def test_a_run_in_the_hour_that_comes_twice_is_the_one_still_to_come(monkeypatch):
+    """1:30am on 31 October 2027 is 00:30Z in summer time and 01:30Z after it."""
+    monkeypatch.setenv("TZ", "Europe/London")
+    time.tzset()
+    try:
+        run, z = datetime(2027, 10, 31, 1, 30), lambda h, m: datetime(2027, 10, 31, h, m, tzinfo=timezone.utc).timestamp()
+        assert A._moment(run, z(0, 10)) == z(0, 30)      # 1:10 the first time
+        assert A._moment(run, z(0, 50)) == z(1, 30)      # 1:50 the first time
+        assert A._moment(run, z(1, 50)) == z(0, 30)      # both have gone
+        assert A._moment(datetime(2027, 7, 1, 7, 0), z(0, 0)) == datetime(2027, 7, 1, 6, 0, tzinfo=timezone.utc).timestamp()
+        assert A._moment(None) is None and A._moment(datetime(1, 1, 1)) is None
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+
+def test_the_date_of_a_schedule_that_runs_once():
+    def once(**k):
+        return A._once(SimpleNamespace(**dict(dict(dateType="Absolute", timeType="Absolute", absoluteDate=datetime(2026, 6, 6),
+                                                   absoluteTime=datetime(2000, 1, 1, 13, 0)), **k)))
+    assert once() == "2026-06-06T13:00"
+    assert once(timeType="Sunset") == "2026-06-06" and once(absoluteTime=datetime(1, 1, 1)) == "2026-06-06"
+    assert once(timeType="Countdown") is None and once(dateType="EveryDay") is None and once(absoluteDate=datetime(1, 1, 1)) is None
 
 
 # ── the message ──

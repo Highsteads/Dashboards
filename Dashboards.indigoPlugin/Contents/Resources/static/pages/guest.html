@@ -6,9 +6,9 @@
                guest token from the plugin's LAN-only proxy, stores it, and
                opens Home in read-only mode. Guest devices hold no API
                key — there is no control surface on them at all.
-  Author:      CliveS & Claude Fable 5
-  Date:        11-06-2026
-  Version:     1.0
+  Author:      CliveS & Claude Fable 5; Claude Opus 5.6 (1.1)
+  Date:        24-12-2026
+  Version:     1.1 (the one look, 3.115.0)
 -->
 <html lang="en">
 <head>
@@ -17,25 +17,17 @@
     <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
     <title>Guest access · Dashboards</title>
+    <!-- The size of the text as This screen has it: these two have no dashboards-nav.js to set it. -->
+    <script>
+        try { const n = Number(localStorage.getItem("dashboards_text") || localStorage.getItem("dashboards_text_phone")); if (n > 100 && n <= 150) document.documentElement.style.fontSize = n + "%"; } catch (e) { /* a browser that keeps nothing */ }
+    </script>
     <link rel="stylesheet" href="dashboards-theme.css">
     <link rel="stylesheet" href="dashboards-blocks.css">
-    <style>
-        body {
-            margin: 0; min-height: 100vh; display: grid; place-items: center;
-            background: var(--page); color: var(--text); font-family: var(--font-ui);
-        }
-        .d-page { box-sizing: border-box; width: min(468px, 100%); }
-        .d-card h1 { font-size: var(--t-title); line-height: 1.412; }
-        .d-card p { margin-top: 8px; }
-        .d-card .d-link { text-decoration: underline; }
-        .error h1 { color: var(--bad); }
-    </style>
     <link rel="stylesheet" href="dashboards-chrome.css">
 </head>
 <body>
-    <main class="d-page"><div class="d-card d-pad" id="card" aria-live="polite">
-        <h1>Setting up guest access</h1>
-        <p>One moment. A guest device can look, but switch nothing.</p>
+    <main class="d-page d-alone"><div class="d-wrap" id="card" aria-live="polite">
+        <div class="d-answer"><h1>Setting up guest access.</h1><p>One moment. A guest device can look, but switch nothing.</p></div>
     </div></main>
     <script>
         "use strict";
@@ -56,17 +48,15 @@
                       "that blocks website data, usually causes this.";
                 localStorage.setItem("dash_guest", d.guestToken);
                 localStorage.removeItem("indigo_config");   // ensure no full key lingers
-                card.innerHTML = `<h1>Guest access is ready</h1>
-                    <p>This device can look, but switch nothing. Opening Home.</p>`;
+                card.innerHTML = `<div class="d-answer"><h1>Guest access is ready.</h1>
+                    <p>This device can look, but switch nothing. Opening Home.</p></div>`;
                 setTimeout(() => { location.href = "index.html"; }, 1100);
             } catch (e) {
                 console.error("guest pairing:", e);         // the browser's own words are for a browser's log
-                card.classList.add("error");
-                card.innerHTML = `<h1>This device was not paired</h1>
-                    <p>${why}</p>
-                    <p><button type="button" class="d-btn" onclick="location.reload()">Try again</button></p>
+                card.innerHTML = `<div class="d-answer"><h1>This device was not paired.</h1><p>${why}</p></div>
+                    <div class="d-card d-pad"><button type="button" class="d-btn d-primary" onclick="location.reload()">Try again</button>
                     <p>If this device should be able to switch things as well, open
-                       <a class="d-link" href="index.html">Home</a> instead.</p>`;
+                       <a class="d-link" href="index.html">Home</a> instead.</p></div>`;
             }
         }
         run();

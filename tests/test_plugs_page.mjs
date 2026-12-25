@@ -221,6 +221,8 @@ console.log("an older plugin, and a name from outside");
     check("a name is text, not a tag", !x.has("#plugs img") && !x.has("#o-list b") && x.text("#o-list").includes("<img src=x> & Co"), x.text("#o-list"));
     const one = await openPlugs(house([{ id: 1, name: "Kettle Plug", each: [1, 1, 1, 1], w: 5 }]));
     checkEq("what they cost a day, and what the only one does", [q, one].map(o => o.text("#say-days").replace(/\u00a0/g, " ").split(" about")[0]), ["The plugs cost", "The plug costs"]);
+    const half = await openPlugs(house([{ id: 1, name: "Kettle Plug", each: [1, 1, 1, 1], w: 5 }, { id: 2, name: "Lamp Plug", bare: true, w: 7 }]));
+    checkEq("one that counts what it uses beside one that does not: the head and the chart both say the plugs", [half.text("#ans-title").slice(0, 9), half.text("#say-days").slice(0, 9)], ["The plugs", "The plugs"]);
     const w = await openPlugs(house([{ ...THINGS[0], disagrees: { days: 7, kwh: 12, wattsKwh: 6 } }, ...THINGS.slice(1)]));
     check("a meter that disagrees with its watts says so under its name, in amber", w.one("tr .p-late").words.replace(/\u00a0/g, " ").startsWith("Its two readings disagree: its counter says 12.0 kWh for the last 7 full days"), w.text("#o-list"));
 }
