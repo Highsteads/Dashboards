@@ -2,13 +2,13 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.116.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.117.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
-**[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 34 pages, and what to do when something goes wrong.
+**[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 35 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.116.0-5856d6" alt="Version 3.116.0">
+<img src="https://img.shields.io/badge/version-3.117.0-5856d6" alt="Version 3.117.0">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
-<img src="https://img.shields.io/badge/pages-34-0a84ff" alt="34 pages">
+<img src="https://img.shields.io/badge/pages-35-0a84ff" alt="35 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
 
 <img src="docs/screenshots/index.png" width="860" alt="Home, in my own house on Christmas Day: everything is shut and locked, with the battery, the day's money, the favourites, the garage camera live, every room and what is coming up">
@@ -77,7 +77,7 @@ The plugin shows and switches what is already in Indigo. A device that Indigo ca
 
 ## The pages
 
-Thirty pages you use, plus four that hold the whole thing together (Every page, Settings, Setup and Guest). Each has its own notes.
+Thirty-one pages you use, plus four that hold the whole thing together (Every page, Settings, Setup and Guest). Each has its own notes.
 
 | Group | Pages |
 |---|---|
@@ -87,7 +87,7 @@ Thirty pages you use, plus four that hold the whole thing together (Every page, 
 | **Energy** | [Energy](docs/pages/energy.md), [Battery plan](docs/pages/plan.md), [Battery health](docs/pages/battery.md), [Solar](docs/pages/solar.md), [Energy history](docs/pages/energy-history.md), [Power flow](docs/pages/flow.md), [Car charger](docs/pages/charger.md) |
 | **Money** | [Money](docs/pages/money.md), [The whole bill](docs/pages/bill.md), [Paid on top](docs/pages/sessions.md), [Plugs](docs/pages/plugs.md), [Meter](docs/pages/meter.md) |
 | **History** | [History](docs/pages/timeline.md), [Trips](docs/pages/trips.md) |
-| **System** | [Health](docs/pages/system-health.md), [Wi-Fi](docs/pages/wifi.md) with [a page for each access point](docs/pages/wifi-ap.md), [Alerts](docs/pages/alerts.md), [Automation](docs/pages/automation.md), [Settings](docs/pages/settings.md), [Setup](docs/pages/setup.md), [Guest](docs/pages/guest.md) |
+| **System** | [Health](docs/pages/system-health.md), [Wi-Fi](docs/pages/wifi.md) with [a page for each access point](docs/pages/wifi-ap.md), [Alerts](docs/pages/alerts.md), [Automation](docs/pages/automation.md), [Event log](docs/pages/eventlog.md), [Settings](docs/pages/settings.md), [Setup](docs/pages/setup.md), [Guest](docs/pages/guest.md) |
 
 ## Worth knowing
 
@@ -97,11 +97,11 @@ Thirty pages you use, plus four that hold the whole thing together (Every page, 
 
 ## What's new
 
+**3.117.0** (26-Dec-2026) - **The event log, live.** A new page under System, **Event log**, shows everything Indigo has written in its log today as it is written, the newest first, by the minute. The sentence at the top says how many errors and warnings there have been, and one press shows those by themselves. **Search** looks through the whole day, **Pause** holds the list still, and each plugin has a switch that hides its lines on that screen, though never its errors or warnings. If you have gone down the list to read it stays where it is, and a button says how many new lines there are. Door codes and logins are shown as stars, and a guest cannot open the page. It only reads, and it only sends what is new, so it is light away from home. The Diary now also hides a code kept in the name of a door-code trigger.
+
 **3.116.0** (26-Dec-2026) - **A guest needs an invitation, and the PIN covers scenes.** Four faults that came to light while the guide was being rewritten. **Guests**: any device on the home network that opened the guest page was let in, so it could see who was home and watch the cameras. It now needs an invitation. **Show Guest Access Info** in the plugin's menu writes an address that lets in one device, once, within ten minutes, and Settings, under Guests, has one that goes on working until you rotate it. Live video now asks for your key or a guest's pass as well. Devices that are already guests carry on as they were, any that let itself in included, so rotate the guest link once if you are not sure who has. After that a device needs a new invitation to come back. **PIN**: a scene or a door button that works a device on the PIN list now asks for the PIN, as the device itself does. Before, a front door on the list could still be opened from Home without it. **Groups on Home**: if anything in the group is known to be on, a press turns it all off, as the button on a room's page does, but for one that must stay on. "3 of 4 on" used to turn the fourth one on, which could have been a fire. **Setting up**: the plugin finds go2rtc where Homebrew puts it, the guest address in the log is one that another device can open, and the QR code opens by itself on the Mac.
 
 **3.115.0** (25-Dec-2026) - **System, Alerts, Settings, and Find.** This is the sixth and last part of the new design. **Find** takes you to any room, light, camera, scene, setting or page by its name. Press Find in the list of pages, or the / key, and type. It only takes you there, it never switches anything. **Text size** is on This screen, and a browser that asks for larger letters, as an iPhone can, gets them without asking. **Health** says first whether anything needs a look, and holds how busy the computer is, the devices that are silent or low, what is coming up, whether the dashboards are set up right and every plugin with its devices. It no longer says that all is well because something has gone quiet. **Wi-Fi** and the page of an access point say how good the connections are in words. **Alerts** has your rules first, then the recent ones and the errors in Indigo's log. **Automation** opens on the schedules, and says in plain words when each runs next. **Settings** is a list of parts, each with its own form in place of the old boxes of text. It asks before you leave with something unsaved, says what is wrong beside the box it is wrong in, and a Save sends only what you changed. What must stay on is kept, even when an old copy of the settings is put back as text. A new browser goes on to the page you asked for once it is paired. A guest is no longer offered Alerts and Wi-Fi, and Reset connection forgets a guest's pass too. Alerts says that a door opens and shuts, not that it turns on and off. The next sunrise is the same time on every page. The look that was called Current is now called Plain. The guide has new pictures of every page. What each control sends has not changed.
-
-**3.114.0** (25-Dec-2026) - **Cameras, History, the house and the air in the new design.** This is the fifth part of it, and seven more pages now open with their answer in one sentence. **Cameras**: whether every camera is answering, how the pictures come and, when they are not live, why. On a computer the other cameras stand beside the large picture, so all of them are on the first screen. **Recordings**: what was seen and what was recorded, for one camera and one day, with an address that can be kept. **History**: Day, Nights, Chart and Diary are pages of their own, and a screen can be set to open on any of them. The garage door now stands with the other doors on the Day, the freezer's no longer counts as a door of the house, and a sensor's sheet has a link to its history. **Floor plan**: the same words as Every room, the names of the rooms whole, and a list of the rooms beside the picture. **Scenes**: each scene in its room, and the two scenes of a door as one row that says how the door stands and offers the press that makes sense. **Weather**: the wind, the rain, the sun and the day so far, with the forecast, and it works with a forecast alone. **Air**: how the air is, with the purifier's controls and what it has cost. A guest's device now sees still pictures of the cameras, which it used to need the key for, and only at home or over Tailscale. The list of your scenes is no longer in the public folder. If Scenes was open during the update, open it once more. What each button sends has not changed.
 
 ## Acknowledgements
 

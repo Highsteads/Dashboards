@@ -63,6 +63,7 @@ export const SHOTS = {
     "wifi-ap-detail": { page: "wifi-ap.html?id=732" },
     alerts: { page: "alerts.html" },
     automation: { page: "automation.html" },
+    eventlog: { page: "eventlog.html" },
     settings: { page: "settings.html", height: 1900, last: "#parts-list", under: 60 },
     menu: { page: "menu.html", most: 1500 },
     screen: { page: "menu.html#screen" },

@@ -81,6 +81,7 @@
       { href: 'alerts.html', key: true, name: 'Alerts', purpose: 'Your rules, errors in the log' },
       { href: 'wifi.html', key: true, name: 'Wi-Fi', purpose: 'Access points and their health', old: ['WiFi'] },
       { href: 'automation.html', key: true, name: 'Automation', purpose: 'Variables, schedules, triggers' },
+      { href: 'eventlog.html', key: true, name: 'Event log', purpose: 'What Indigo has done today, line by line' },
       { href: 'settings.html', key: true, name: 'Settings', purpose: 'Cameras, favourites, rooms' },
       { href: 'menu.html#screen', name: 'This screen', purpose: 'Look, sign-in, wall panel' }
     ] }

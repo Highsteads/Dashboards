@@ -29,6 +29,13 @@
         <CallbackMethod>handleAutomationLists</CallbackMethod>
     </Action>
 
+    <!-- POST /message/com.clives.indigoplugin.dashboards/eventLog/
+         Today's event log a page at a time, for the Event log page (3.117.0). -->
+    <Action id="eventLog" uiPath="hidden">
+        <Name>Event Log</Name>
+        <CallbackMethod>handleEventLog</CallbackMethod>
+    </Action>
+
     <!-- POST /message/com.clives.indigoplugin.dashboards/automationControl/
          Run a schedule or trigger, or switch it on or off, from the Automation page (3.103.0). -->
     <Action id="automationControl" uiPath="hidden">

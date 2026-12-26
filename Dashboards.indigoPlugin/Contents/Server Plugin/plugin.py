@@ -17,9 +17,9 @@
 #              browser for live tiles, and a small HTTP server on port 8177
 #              for the WebRTC signalling and the bootstrap routes. Tiles that
 #              are not live poll the snapshots.
-# Author:      CliveS & Claude Opus 5.6 (3.116.0); Claude Opus 5.6 (3.115.0); Claude Opus 5.6 (3.114.0); Claude Opus 5.6 (3.113.0); Claude Opus 5.6 (3.112.0); Claude Opus 5.6 (3.111.2); Claude Opus 5.6 (3.111.1); Claude Opus 5.6 (3.111.0); Claude Opus 5.6 (3.110.3); Claude Opus 5.6 (3.110.2); Claude Opus 5.6 (3.110.1); Claude Opus 5.6 (3.110.0); Claude Opus 5.6 (3.109.4); Claude Opus 5.6 (3.109.3); Claude Opus 5.6 (3.109.2); Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
+# Author:      CliveS & Claude Opus 5.6 (3.117.0); Claude Opus 5.6 (3.115.0); Claude Opus 5.6 (3.114.0); Claude Opus 5.6 (3.113.0); Claude Opus 5.6 (3.112.0); Claude Opus 5.6 (3.111.2); Claude Opus 5.6 (3.111.1); Claude Opus 5.6 (3.111.0); Claude Opus 5.6 (3.110.3); Claude Opus 5.6 (3.110.2); Claude Opus 5.6 (3.110.1); Claude Opus 5.6 (3.110.0); Claude Opus 5.6 (3.109.4); Claude Opus 5.6 (3.109.3); Claude Opus 5.6 (3.109.2); Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
 # Date:        26-12-2026
-# Version:     3.116.0
+# Version:     3.117.0
 #
 # Version history: docs/changelog.md (what each release does, for users) and
 # `git log` (why, for developers). The per-version engineering notes that sat
@@ -82,7 +82,7 @@ LONGITUDE = secret("LONGITUDE", None)
 # ============================================================
 
 PLUGIN_ID         = "com.clives.indigoplugin.dashboards"
-PLUGIN_VERSION = "3.116.0"
+PLUGIN_VERSION = "3.117.0"
 
 import logging
 from dash_common import (  # noqa: E402
@@ -146,6 +146,7 @@ from health_mixin import HealthMixin  # noqa: E402
 from history_mixin import HistoryMixin  # noqa: E402
 from insights_mixin import InsightsMixin  # noqa: E402
 import automation_lists  # noqa: E402
+import event_log  # noqa: E402
 import heating_record  # noqa: E402
 import house_diary  # noqa: E402
 import open_since  # noqa: E402
@@ -2379,6 +2380,30 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
         body["pin"] = bool(getattr(self, "control_pin", ""))
         return self._evo_reply(body)
 
+    def handleEventLog(self, action, dev=None, callerWaitingForResult=True):
+        """POST /message/com.clives.indigoplugin.dashboards/eventLog/  (3.117.0)
+        Body: {} for the newest lines of today's log, {"day", "from"} for what is
+        new since, {"day", "before"} for what is older, with {"words", "hide",
+        "bad"} to choose (event_log.py). Reads only. Every line goes through
+        _line_shown, so no door code or login reaches the browser."""
+        asked, reply = self._request_body(action)
+        if reply:
+            return reply
+        try:
+            day  = datetime.now().date()
+            path = house_diary.log_file(indigo.server.getInstallFolderPath(), day)
+            body, self._event_log_count = event_log.reply(
+                path, f"{day:%Y-%m-%d}", asked, lambda text, src: self._line_shown(text, "lock" in src.lower()),
+                getattr(self, "_event_log_count", None))
+            self._event_log_lost = False
+        except Exception as exc:
+            # Once, until it can be read again: the page asks every five seconds, and this goes into that same log.
+            if not getattr(self, "_event_log_lost", False):
+                self.logger.warning(f"Event log page: today's log could not be read: {exc}")
+            self._event_log_lost = True
+            return self._evo_reply({"ok": False, "error": "today's log could not be read"})
+        return self._evo_reply(body)
+
     def handleAutomationControl(self, action, dev=None, callerWaitingForResult=True):
         """POST /message/com.clives.indigoplugin.dashboards/automationControl/  (3.103.0)
         Body: {"kind": "schedule"|"trigger", "id": <id>, "op": "run"|"on"|"off",
@@ -3246,11 +3271,15 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
     _DOOR_LINE = re.compile(r"\b(?:alarm|(?:dis)?arm(?:ed|ing)?|keypad|(?:un|dead)?lock(?:ed|ing)?|deadbolt|door)\b",
                             re.I)
 
+    _SLOT_LABEL = re.compile(r"(\bUnlock Code \(\d+\))([^\n]*)", re.I)
+
     @classmethod
     def _line_shown(cls, msg, lock=False):
         """A line of the event log as a page may show it: no login in an
         address, and no door code. `lock` is for a lock's own line."""
         text = cls._CODE_SAID.sub(r"\1****", no_logins(str(msg or "")))
+        # A door-code trigger's name can hold a code after the slot (see _safe_automation_name).
+        text = cls._SLOT_LABEL.sub(lambda m: m.group(1) + re.sub(r"\d(?:[\d -]*\d){2,}|\d{3,}|\d+(?: \d+)+", "****", m.group(2)), text)
         if cls._DOOR_LINE.search(text):
             text = cls._CODE_USED.sub(
                 lambda m: m.group(0) if cls._FAULT_SAID.match(m.group(2) or "") else m.group(1) + "****", text)

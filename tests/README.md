@@ -135,7 +135,9 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_energy_view_sweep.mjs` | Every word and sum of the Energy pages (energy-view.js), over |
 | `test_energy_words.mjs` | energy-words.js says times, dates and a reading that did not |
 | `test_escape_helpers.mjs` | DashUI.esc escapes all five characters that matter, DashUI.ago |
+| `test_event_log.py` | The Event log page's server side (3.117.0): a day's log read |
 | `test_event_log_quiet.py` | The Indigo event log is shared by every plugin on the server and |
+| `test_eventlog_page.mjs` | The Event log page of 3.117.0, run whole over a made-up log: the |
 | `test_every_room.mjs` | Every room (menu.html?g=rooms, 3.110.0), run whole: Home's tiles |
 | `test_everywhere_2026_12_22.mjs` | Figures put right on 22-12-2026: pressure at the house, the |
 | `test_fav_device_label.mjs` | Contract test for the label on a plain on/off device favourite |

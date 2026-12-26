@@ -106,6 +106,22 @@ export function world(now) {
         return { ok: true, diaryFrom: "", diary: rows.sort((x, y) => y.ms - x.ms).map(({ ms, ...e }) => ({ time: H.stamp(ms).slice(11, 16), epoch: Math.round(ms / 1000), ...e })) };
     }
 
+    /* ── today's log, a line for what the diary and the habits say ──────── */
+    function eventLog({ words = "", hide = [], bad = false, from, before }) {
+        const a = midnight(today), lines = [], add = (ms, source, text, level = "") => { if (ms >= a && ms < now) lines.push({ ms, source, text, level }); };
+        diary(today).diary.forEach(d => add(d.epoch * 1000, d.src, d.msg + "."));
+        for (const d of list.filter(x => /Dimmer|Relay/.test(x.class) && /light|lamp/i.test(x.name))) for (const [x, y] of H.spans(d.id, a, now)) { add(x, "Z-Wave", `sent "${d.name}" on`); add(y, "Z-Wave", `sent "${d.name}" off`); }
+        for (const [x] of H.spans(320, a, now)) add(x - 60000, "Trigger", "Hall light as the front door opens");
+        add(H.atMinute(today, 360) + 4000, "Schedule", "Heating up for the morning");
+        add(now - 12 * MIN, "Weather Forecast", "The forecast did not come. It is asked for again in ten minutes.", "warning");
+        add(now - 2 * MIN, "Weather Forecast", "The forecast is here again.");
+        lines.sort((x, y) => x.ms - y.ms);
+        const all = lines.map(({ ms, ...l }, i) => ({ at: i, time: H.stamp(ms).slice(11), ...l })), sources = {}, want = words.toLowerCase().split(/\s+/).filter(Boolean), last = all.filter(l => l.level).at(-1);
+        all.forEach(l => { sources[l.source] = (sources[l.source] || 0) + 1; });
+        const rows = all.filter(l => (l.level || !hide.includes(l.source)) && (l.level || !bad) && want.every(w => `${l.source} ${l.text}`.toLowerCase().includes(w)) && l.at >= (from || 0) && l.at < (before ?? Infinity)).reverse();
+        return { ok: true, day: today, fresh: from === undefined && before === undefined, rows, end: all.length, oldest: 0, more: false, lines: all.length, errors: 0, warnings: all.filter(l => l.level).length, sources, whole: true, last: last ? { time: last.time, source: last.source, level: last.level } : null };
+    }
+
     /* ── the plugs ───────────────────────────────────────────────────────── */
     const back = Array.from({ length: 30 }, (_, i) => addDays(today, i - 29));
     const plugs = plugHouse(H.PLUGS.map(p => { const w = H.wattsOf(p, now); return { id: p.id, name: p.name, room: p.room, w, on: true, volts: Number(by[p.id].states.voltage), off: r1(-0.6 + 1.2 * chance("offset", p.id)), each: back.map(d => Math.round(H.plugKwh(p, d, now) * 1000) / 1000) }; }), { at: now, rate: 15, house: st.home.load_w, reference: { id: 900, name: "Inverter", volts: 241.6 } });
@@ -190,7 +206,7 @@ export function world(now) {
         timelineDay: q => once("day" + q.date, () => day(q.date)), presenceData: () => once("nights", nights), activityFeed: q => (q && q.only === "automation" ? ahead() : diary((q && q.date) || today)), historyQuery: q => once(JSON.stringify(q), () => (q.action === "states" ? states(q.deviceId) : q.action === "heating" ? heating(q) : series(q))),
         plugCosts: q => plugs.costs(q), mainsMeters: q => plugs.meters(q), mainsMeter: q => meter(q.id), levoitEnergy: () => cost530, solarStringHours: () => stringHours(), savingsReport: () => E.report, sigenApi: sigen,
         cameraStills: () => ({ ok: true, imagePattern: "stills-guide/cam-{host}.jpg", thumbPattern: "stills-guide/cam-{host}-thumb.jpg" }), watchCameras: q => ({ ok: true, watching: q.hosts || [], ttlSeconds: 60 }), recordings, trips, deviceNames: () => ({ ok: true, names: ["Kitchen tablet", "Sam's phone", "Alex's phone"] }),
-        automationLists: () => automation, alertRules: () => alerts, logErrors: () => logErrors, systemHealth: () => health, getDashboardsConfig: settings, pulseState: () => ({ ok: true }) };
+        automationLists: () => automation, eventLog, alertRules: () => alerts, logErrors: () => logErrors, systemHealth: () => health, getDashboardsConfig: settings, pulseState: () => ({ ok: true }) };
     return { now, E, list, by, health, evening: now > E.src.forecast.sunset * 1000,
         weather: { ...E.src.forecast, _writeTs: S - 540, today_min: 4.7, today_max: 15.6, today_summary: "Sunny Intervals", today_icon: "02d", now_uvi: 3.1, now_conditions: "Few Clouds", now_icon: "02d", tz_offset: 3600 },
         streams: ms => ({ _writeTs: Math.floor(ms / 1000), _go2rtcUp: true, _cameraHealth: Object.fromEntries(H.CAMERAS.map(c => [c.host, { state: "ok" }])) }),

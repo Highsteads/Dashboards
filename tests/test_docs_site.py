@@ -315,13 +315,14 @@ def test_every_public_screenshot_is_used_somewhere():
 
 
 def test_every_picture_says_whose_house_it_is():
-    # tools/real_house takes them. Only the map of a trip is made up. A reader who cannot see
+    # tools/real_house takes them. Only the map of a trip and the event log
+    # are made up, because both say when nobody was in. A reader who cannot see
     # them is told so too.
     pictures = _pictures()
     assert len(pictures) >= 43
     assert [p[:2] for p in pictures if len(p[2]) < 40] == []
-    assert {p[1] for p in pictures if "made-up" in p[2]} == {"trips.png"}
-    assert [p[:2] for p in pictures if p[1] != "trips.png" and "my own house" not in p[2]] == []
+    assert {p[1] for p in pictures if "made-up" in p[2]} == {"trips.png", "eventlog.png"}
+    assert [p[:2] for p in pictures if p[1] not in ("trips.png", "eventlog.png") and "my own house" not in p[2]] == []
 
 
 # Cost and Savings went in 3.113.0; Setup and Guest are one card, seen for a second as a device is paired.

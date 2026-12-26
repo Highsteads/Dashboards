@@ -145,7 +145,8 @@ Plugin starts are folded at the end, such as "Two plugins were started, nine tim
 - **The garage door** comes from the plugin that runs it, only for open, shut or stuck. Messages that mention it are not listed.
 - **Repeated lines** are joined with a count, such as "3 times".
 
-If a plugin floods the log, only the newest part is read. Schedules and triggers are on [Automation](automation.md), and errors on [Alerts](alerts.md).
+If a plugin floods the log, only the newest part is read. Schedules and triggers are on [Automation](automation.md), and errors on [Alerts](alerts.md). Every line of today is on
+[Event log](eventlog.md).
 
 ## Worth knowing
 

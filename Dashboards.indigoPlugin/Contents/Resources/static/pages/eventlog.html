@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<!--
+  Filename:    eventlog.html
+  Description: Event log (3.117.0): today's Indigo log as it is written, newest
+               first, by the minute. Errors and warnings alone, a search of the
+               whole day, sources that this screen hides, and Pause. Reads only.
+               The plugin sends 150 lines at a time and then only what is new
+               (event_log.py, hidden action eventLog, behind the API key), with
+               any door code masked. The words are in eventlog-view.js.
+  Author:      CliveS & Claude Opus 5.6
+  Date:        26-12-2026
+  Version:     1.0
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta name="indigo-page-name" content="Event log">
+    <meta name="indigo-page-icon" content="text.alignleft">
+    <meta name="indigo-page-description" content="What Indigo has done today, line by line">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Dashboards">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
+    <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
+    <title>Event log · Dashboards</title>
+<link rel="stylesheet" href="dashboards-theme.css">
+<link rel="stylesheet" href="dashboards-blocks.css">
+<style>
+body{margin:0;text-wrap:pretty}
+.l-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.l-bar .d-field{flex:1 1 14rem;max-width:24rem}
+.l-bar>.d-btn{margin-left:auto}
+.l-two{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:var(--gap);align-items:start}
+.l-main{position:relative;min-width:0;display:flex;flex-direction:column}
+/* what came while the list stands still */
+.l-new{position:sticky;top:calc(12px + env(safe-area-inset-top));z-index:2;align-self:center;height:0;display:flex;justify-content:center}
+.l-new .d-btn{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600;box-shadow:var(--lift-menu);min-height:44px;height:44px;white-space:nowrap}
+.l-min{display:grid;grid-template-columns:4.75rem minmax(0,1fr);gap:0 12px;padding:10px 20px;border-top:1px solid var(--line)}
+.l-min:first-child{border-top:0}
+.l-min>.l-t{color:var(--text-2);padding:4px 0}
+.l-g{display:grid;grid-template-columns:9.25rem minmax(0,1fr);gap:0 14px;padding:4px 8px;margin:0 -8px;border-radius:var(--r-control)}
+.l-g p{white-space:pre-line;overflow-wrap:anywhere}
+.l-g p+p{margin-top:4px}
+.l-g .d-s{display:block}
+.l-g.l-warning{background:var(--warn-tint)}.l-g.l-warning>.d-b{color:var(--warn)}
+.l-g.l-error{background:var(--bad-tint)}.l-g.l-error>.d-b{color:var(--bad)}
+.l-src .d-row{min-height:48px;padding:2px 12px 2px 20px;gap:8px}
+.l-src .l-off .d-b{color:var(--text-2);font-weight:400}
+.l-foot{padding:12px 20px;border-top:1px solid var(--line)}
+.l-phone{display:none}
+@media (max-width:1099px){.l-two{grid-template-columns:minmax(0,1fr)}.l-side{display:none}.l-phone{display:block}}
+@media (max-width:699px){
+ .l-bar .d-choice{flex:1 1 100%}
+ .l-bar .d-choice button{flex:1;min-height:40px;text-align:center}
+ .l-bar .d-field{max-width:none;flex:1 1 9rem}
+ .l-bar>.d-btn{min-height:44px}
+ .l-min{grid-template-columns:minmax(0,1fr);padding:10px 16px}
+ .l-min>.l-t{padding:0 0 2px;font-size:var(--t-small)}
+ .l-g{grid-template-columns:minmax(0,1fr)}
+ .l-g .d-s{display:inline;margin-left:6px}
+ .l-src .d-row{padding-left:16px}
+}
+</style>
+<link rel="stylesheet" href="dashboards-chrome.css">
+</head>
+<body>
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
+<nav data-dn-row></nav>
+<main class="d-page">
+    <div class="d-wrap">
+        <div class="d-answer">
+            <div class="d-over d-s">Event log <span class="d-phone h-live" data-live><span data-dn-live></span></span></div>
+            <h1 id="ans-title">Reading the log.</h1>
+            <p id="ans-line"></p>
+        </div>
+        <div class="l-bar" id="bar">
+            <div class="d-choice" id="which" role="group" aria-label="Which lines">
+                <button type="button" data-which="all" aria-pressed="true">Everything</button>
+                <button type="button" data-which="bad" aria-pressed="false">Warnings</button>
+            </div>
+            <div class="d-field d-seek"><span data-icon="search"></span><input id="search" type="search" aria-label="Search today" placeholder="Search today" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100"></div>
+            <button type="button" class="d-btn" id="pause" aria-pressed="false">Pause</button>
+        </div>
+        <details class="d-card d-fold l-phone" id="src-fold" hidden>
+            <summary class="d-pad"><span id="src-words"></span><span data-icon="next"></span></summary>
+            <ul class="d-list l-src" id="src-phone"></ul>
+            <p class="d-s d-dim l-foot">Kept on this screen only. A warning or an error always shows.</p>
+        </details>
+        <div class="l-two" id="two" hidden>
+            <div class="l-main">
+                <div class="l-new" id="new-box" hidden><button type="button" class="d-btn" id="new"></button></div>
+                <div class="d-card" id="list"></div>
+            </div>
+            <section class="l-side">
+                <header><h2>Show lines from</h2></header>
+                <div class="d-card"><ul class="d-list l-src" id="src-side"></ul></div>
+                <p class="d-s d-dim">Kept on this screen only. A warning or an error always shows.</p>
+            </section>
+        </div>
+    </div>
+</main>
+
+<script src="dashboards-auth.js"></script>
+<script src="dashboards-ui.js"></script>
+<script src="dashboards-gate.js"></script>
+<script src="eventlog-view.js"></script>
+<script>
+const EVERY_MS = 5000, FAR_MS = 20000;    // over the reflector it asks less often
+const STALE_AFTER_MS = 65000;             // three missed reads of the slower
+const V = window.EventLogView;
+const CFG = window.INDIGO_CONFIG || {}, GUEST = !CFG.apiKey && !!CFG.guestToken;
+if (!GUEST && !CFG.apiKey) DashPair.need();
+
+const $ = id => document.getElementById(id);
+function esc(t) { return DashUI.esc(t); }
+
+let _lastGood = 0;
+function markFreshness() {
+    if (!_lastGood) return;
+    const stale = Date.now() - _lastGood > STALE_AFTER_MS;
+    const down = window.DashGate && DashGate.reason && DashGate.reason() === "unreachable";
+    if (window.DashNav) DashNav.live("page", { at: _lastGood, stale: stale, why: stale && down ? "unreachable" : "" });
+}
+setInterval(markFreshness, 5000);
+
+const HIDE_KEY = "dash_log_hidden";
+function lastHidden() {
+    try { const l = JSON.parse(localStorage.getItem(HIDE_KEY)); return Array.isArray(l) ? l.filter(n => typeof n === "string").slice(0, 200) : []; } catch (e) { return []; }
+}
+let HIDDEN = lastHidden(), ORDER = [], ALL_SOURCES = false;
+const SOURCES_FACE = 9;
+let BAD = new URLSearchParams(location.search).get("show") === "warnings", WORDS = "", PAUSED = false;
+let LAST = null, HELD = null, LOST = null;   // the last reply; {day, rows, oldest, more} in hand; why the last question failed
+let HEAD = null;                             // the last reply about the day in hand: past midnight a list that stands still is yesterday's
+let WAITING = [];                            // replies that came while the list stands still
+let ROUND = 0, LOOKING = false;              // each new choice of lines is a new round: an answer to an older one is dropped
+
+/* A reader who has gone down the list is left where they are. */
+function readingOn() { return !!HELD && $("list").getBoundingClientRect().top < -40; }
+
+function sourceRows() {
+    const all = V.sources(LAST && LAST.sources, HIDDEN, ORDER);
+    ORDER = all.map(s => s.name);
+    const face = ALL_SOURCES ? all : all.filter((s, i) => i < SOURCES_FACE || HIDDEN.includes(s.name));
+    return { all, html: face.map(s => {
+        const on = !HIDDEN.includes(s.name);
+        return `<li class="d-row${on ? "" : " l-off"}"><span class="d-txt"><span class="d-b">${esc(s.name)}</span></span><span class="d-end d-dim">${s.n.toLocaleString("en-GB")}</span>`
+            + `<button type="button" class="d-sw" role="switch" aria-checked="${on}" data-id="${esc(s.name)}" aria-label="Lines from ${esc(s.name)}"><i></i></button></li>`;
+    }).join("") + (all.length > face.length ? `<li class="d-row"><button type="button" class="d-more" data-id="more-sources">${all.length - face.length} more</button></li>` : "") };
+}
+
+function listHtml() {
+    if (!HELD.rows.length && LOOKING) return '<p class="d-pad d-dim">Looking.</p>';
+    if (!HELD.rows.length && !HELD.more) return `<p class="d-pad d-dim">${esc(V.noneWords({ words: WORDS, bad: BAD, hidden: HIDDEN.length > 0 }))}</p>`;
+    return V.minutes(HELD.rows).map(m => `<div class="l-min"><div class="l-t">${m.time}</div><div>`
+        + m.parts.map(p => `<div class="l-g${p.level ? " l-" + p.level : ""}"><div class="d-b">${esc(p.source)}${p.level ? ` <span class="d-s">${p.level === "error" ? "Error" : "Warning"}</span>` : ""}</div>`
+            + `<div>${p.lines.map(l => `<p>${esc(l.text)}</p>`).join("")}</div></div>`).join("")
+        + "</div></div>").join("")
+        + (HELD.more ? `<div class="l-foot"><button type="button" class="d-btn" data-id="earlier"${LOOKING ? ' aria-disabled="true"' : ""}>${LOOKING ? "Looking" : "Show earlier"}</button></div>` : "");
+}
+
+function render() { DashUI.drawing(paint); }
+function paint() {
+    const refused = !LAST && DashUI.keyRefused(LOST), why = LOST ? DashUI.whyWords(LOST) : "", a = V.answer(HEAD);
+    if (!LAST && LOST) {
+        $("ans-title").textContent = refused ? why.charAt(0).toUpperCase() + why.slice(1) + "." : "The log could not be read.";
+        DashUI.draw($("ans-line"), refused ? DashUI.SIGN_IN : esc(why.charAt(0).toUpperCase() + why.slice(1) + ". This page asks again by itself."));
+        return;
+    }
+    $("ans-title").textContent = a.h1;
+    DashUI.draw($("ans-line"), esc([a.line, LOST ? DashUI.oldWords(LOST, _lastGood, Date.now()) : ""].filter(Boolean).join(" ")));
+    document.querySelectorAll("#which button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.which === "bad") === BAD)));
+    $("pause").setAttribute("aria-pressed", String(PAUSED));
+    $("pause").textContent = PAUSED ? "Paused" : "Pause";
+    const n = WAITING.some(r => r.fresh) ? -1 : WAITING.reduce((t, r) => t + r.rows.length, 0);
+    $("new-box").hidden = !n;
+    $("new").textContent = n < 0 ? "New lines" : n + (n === 1 ? " new line" : " new lines");
+    if (!LAST || !HELD) return;
+    $("two").hidden = $("src-fold").hidden = false;
+    const s = sourceRows();
+    DashUI.draw($("src-side"), s.html);
+    DashUI.draw($("src-phone"), s.html);
+    $("src-words").textContent = V.hiddenWords(s.all, HIDDEN);
+    // Words being selected, to copy, are left alone until they are let go.
+    const sel = window.getSelection ? window.getSelection() : null;
+    if (sel && !sel.isCollapsed && sel.anchorNode && $("list").contains(sel.anchorNode)) return;
+    DashUI.draw($("list"), listHtml());
+}
+
+function choice() { return { words: WORDS, hide: HIDDEN, bad: BAD }; }
+async function ask(more) {
+    const r = await DashUI.message("eventLog", Object.assign(choice(), more));
+    if (!r || r.ok !== true) throw Object.assign(new Error((r && r.error) || "the house did not answer"), { sent: false });
+    return r;
+}
+function took(r) { LAST = r; if (!HELD || !HELD.day || HELD.day === r.day) HEAD = r; LOST = null; _lastGood = Date.now(); markFreshness(); }
+
+/* A press that changes the list lets go of any words selected in it, or paint() would leave it as it was. */
+function letGo() {
+    const sel = window.getSelection ? window.getSelection() : null;
+    if (sel && !sel.isCollapsed && sel.anchorNode && $("list").contains(sel.anchorNode)) sel.removeAllRanges();
+}
+
+/* Another choice of lines: the list is asked for afresh. */
+let asking = null;
+function afresh() {
+    ROUND++;
+    letGo();
+    WAITING = [];
+    HELD = HELD && { rows: [], oldest: 0, more: false };
+    LOOKING = true;
+    render();
+    return asking = begin(ROUND);
+}
+async function begin(round) {
+    try {
+        const r = await ask({});
+        if (round !== ROUND) return;
+        took(r);
+        HELD = V.added(null, r);
+        await further(round, 1);
+    } catch (e) {
+        if (round !== ROUND) return;
+        LOST = e || {};
+        if (HELD && !HELD.rows.length) HELD = null;      // nothing came, which is not "there is none": asked again at the next round
+    } finally { if (round === ROUND) { LOOKING = false; asking = null; render(); } }
+}
+/* Older lines, until there are `least` more or the day ends. The plugin stops a long look
+   after a moment, so a rare word may take several. */
+async function further(round, least) {
+    const had = least > 1 ? HELD.rows.length : 0;
+    while (HELD.more && HELD.rows.length - had < least) {
+        if (HELD.day !== LAST.day) return letIn();           // yesterday's list, and its file is not asked about any more
+        LOOKING = true;
+        render();
+        const r = await ask({ day: LAST.day, before: HELD.oldest });
+        if (round !== ROUND) return;
+        if (r.fresh || r.day !== HELD.day) { WAITING = [r]; took(r); return letIn(); }      // midnight has just passed
+        HELD = V.added(HELD, r, true);
+    }
+}
+
+/* What is new. While the list stands still it waits, counted on the button. */
+async function load() {
+    if (asking) return asking;
+    if (!HELD) return afresh();
+    if (LOOKING) return;
+    const round = ROUND, from = LAST;
+    try {
+        const r = await ask({ day: from.day, from: from.end });
+        if (round !== ROUND) return;
+        took(r);
+        if (r.fresh || r.rows.length) {
+            if (r.fresh) WAITING = [];
+            WAITING.push(r);
+            if (!PAUSED && !readingOn()) letIn();
+        }
+    } catch (e) { if (round === ROUND) LOST = e || {}; }
+    render();
+}
+function letIn() {
+    WAITING.forEach(r => { HELD = V.added(HELD, r); });
+    WAITING = [];
+    HEAD = LAST;
+}
+
+$("which").addEventListener("click", e => {
+    const b = e.target.closest("button[data-which]");
+    if (!b || (b.dataset.which === "bad") === BAD) return;
+    BAD = b.dataset.which === "bad";
+    afresh();
+});
+let typing = 0;
+$("search").addEventListener("input", () => {
+    clearTimeout(typing);
+    typing = setTimeout(() => {
+        const w = $("search").value.trim();
+        if (w !== WORDS) { WORDS = w; afresh(); }
+    }, 350);
+});
+$("pause").addEventListener("click", () => {
+    PAUSED = !PAUSED;
+    if (!PAUSED && !readingOn()) { letGo(); letIn(); }
+    render();
+});
+$("new").addEventListener("click", () => {
+    letGo();
+    letIn();
+    render();
+    $("bar").scrollIntoView({ block: "start" });
+});
+window.addEventListener("scroll", () => { if (WAITING.length && !PAUSED && !readingOn()) { letIn(); render(); } }, { passive: true });
+["src-side", "src-phone"].forEach(id => $(id).addEventListener("click", e => {
+    if (e.target.closest('[data-id="more-sources"]')) { ALL_SOURCES = true; render(); return; }
+    const b = e.target.closest("button.d-sw");
+    if (!b) return;
+    const name = b.getAttribute("data-id");
+    HIDDEN = HIDDEN.includes(name) ? HIDDEN.filter(n => n !== name) : HIDDEN.concat(name);
+    try { localStorage.setItem(HIDE_KEY, JSON.stringify(HIDDEN)); } catch (e) { /* this visit only */ }
+    afresh();
+}));
+$("list").addEventListener("click", async e => {
+    if (!e.target.closest('[data-id="earlier"]') || LOOKING) return;
+    const round = ROUND;
+    letGo();
+    try { await further(round, 60); }
+    catch (err) { if (round === ROUND) LOST = err || {}; }
+    if (round === ROUND) { LOOKING = false; render(); }
+});
+
+if (GUEST) {
+    $("ans-title").textContent = "This page needs the house\u2019s own key.";
+    $("ans-line").textContent = "A guest\u2019s device cannot see it.";
+    $("bar").hidden = true;
+} else if (CFG.apiKey) DashUI.poll(load, DashUI.linkClass && DashUI.linkClass() === "reflector" ? FAR_MS : EVERY_MS);
+</script>
+<script src="a11y.js"></script>
+<script src="standalone-nav.js"></script>
+<i id="whole" hidden></i>
+</body>
+</html>
