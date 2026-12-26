@@ -28,7 +28,7 @@ This plugin gives [Indigo](https://www.indigodomo.com) a set of web pages for yo
 - **Energy, solar, battery and money**, if you have a Sigenergy system.
 - **A guest link** for a wall tablet or a visitor, which can look and switch nothing.
 
-These are the pages of my own house, so yours will be different. Take the ideas that suit you and leave the rest.
+These are the pages of my own house, so yours will be different. Take the ideas that suit you, [add your own with Claude](https://highsteads.github.io/Dashboards/no-coding-needed.html) and leave the rest.
 
 ## What you need
 

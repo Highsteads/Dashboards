@@ -46,7 +46,7 @@ Any up-to-date browser on your home network can open the pages, once it has been
 ## One house, not a template
 
 **These are the pages of my own house.** The energy pages are there because I have solar panels and a battery. Yours will be different, so take the
-ideas that suit you and leave the rest.
+ideas that suit you, [add your own with Claude](no-coding-needed.md) and leave the rest.
 
 I built the pages, the plugin and this guide by talking to Claude and Codex, and typed none of the code. If you would like pages of your own that way,
 start at [Start with nothing but Claude](no-coding-needed.md). You do not need Claude to use the dashboards.
