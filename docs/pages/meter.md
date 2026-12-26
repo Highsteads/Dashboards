@@ -15,7 +15,7 @@ Open it from a row on [Plugs](plugs.md), a name on [What's on](active.md), or th
 
 ## Down the page
 
-**The sentence.** Such as "Kettle: 1.85 kW now.", then its room, whether it is on, when it last spoke and today's cost.
+**The sentence.** Such as "Utility Room Fridge-Freezer: under 1 W now.", then its room, whether it is on, when it last spoke and today's cost.
 If it does not answer, the sentence says so in red or amber, and the figures below are its last.
 A plug quiet because its machine is off reads "Off since Monday at 2:04pm. Normal when the machine is off."
 

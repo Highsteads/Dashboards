@@ -17,7 +17,7 @@ Action groups in Indigo, and a paired browser.
 
 ## Down the page
 
-**The answer.** "Press a scene to run it.", then "34 scenes, by room. You are not asked first." **Scenes run at
+**The answer.** "Press a scene to run it.", then "25 scenes, by room. You are not asked first." **Scenes run at
 once when you press them, with one exception below.** If a scene here opens a door that is now open, the sentence
 says that instead: "The garage door is open."
 

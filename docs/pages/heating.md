@@ -27,7 +27,7 @@ need the SQL Logger plugin.
 
 This is the order on a phone. A tablet has radiators two by two, and a Mac three across with the rest in a column.
 
-**The sentence.** "Two radiators are heating, in the Hall and the Study." More than three rooms are counted: "Five
+**The sentence.** "Two radiators are heating, in the Dining Room and the Living Room." More than three rooms are counted: "Five
 of twelve radiators are heating." During a boost or the summer shut-off it says that instead. The line under it
 gives the house's average and the temperature outside, and says if the heating is running lower than the
 timetable, as in mild weather or while you are away. Radiators that do not answer are named or counted here.

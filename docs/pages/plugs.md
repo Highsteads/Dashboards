@@ -43,7 +43,7 @@ Under a name is its room, then only what you need:
 | Off since Monday at 2:04pm. Normal when the machine is off. | A plug with no power of its own when off at the wall |
 | No answer since 5:24pm yesterday | Red means a fault, or something that must stay on. Amber means its plugin cannot reach it. Today's use before then still counts |
 | Records from 28 November | History starts partway through the 30 days |
-| Counted in Kettle Extension | Fed through another plug, so counted once |
+| Counted in Kitchen Extension | Fed through another plug, so counted once |
 | Its two readings disagree: its counter says 12.4 kWh for the last 7 full days, and its watts add up to about 6.4. | See [below](#a-meter-that-disagrees-with-its-watts) |
 | Feeding in | It sends power into the house, like a balcony panel |
 

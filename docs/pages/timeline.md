@@ -26,7 +26,7 @@ This section shows what the house has recorded. It has five pages in a row at th
 Day, Nights and Chart need the SQL Logger plugin, which comes with Indigo. The Diary uses Indigo's event log.
 Nights also needs a script, and Trips shows only when there is a map. Nothing on these pages switches anything.
 
-Each page opens with a sentence that answers the main question, such as "Two doors and windows were opened today, and three radiators heated."
+Each page opens with a sentence that answers the main question, such as "Five doors and windows were opened today, and seven radiators heated."
 If something cannot be read, or is old, that place says so. Each page has its own address, so Back and bookmarks work.
 Times and dates are the house's, even if you are in another time zone.
 

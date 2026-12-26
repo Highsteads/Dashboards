@@ -35,8 +35,8 @@ make it the large one. It stays chosen when you reload or come back.
 | Sentence | What it means |
 |---|---|
 | All 8 cameras are answering. | The plugin has had a picture from each lately |
-| The Gate camera is not answering. | No picture, and the line under it says since when |
-| The Gate camera has missed a picture. | One did not come, and it is being asked again |
+| The Drive camera is not answering. | No picture, and the line under it says since when |
+| The Drive camera has missed a picture. | One did not come, and it is being asked again |
 | 7 of the 8 cameras are answering. | One has not been checked yet |
 | The camera service has stopped. | go2rtc is not running. The plugin starts it again |
 | The cameras have not been checked lately. | The plugin's own check is old |

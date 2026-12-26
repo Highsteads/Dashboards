@@ -34,7 +34,7 @@ This is the order on a phone. A tablet has two columns and a wide window three. 
 
 **The rooms.** A row of all rooms, with this one in solid blue. Press another to go there.
 
-**The sentence.** How warm the room is, then what is on: "18.6° in here. Two lights and the TV are on." A TV
+**The sentence.** How warm the room is, then what is on: "18.3° in here. Three lights and the fire are on." A TV
 counts as on when its plug draws 20 watts or more, or cannot measure. When something needs you, that comes
 first: "A window is open in here and it is 12.4°.", "Water found." or "17.5° in here. Two things are not
 answering."

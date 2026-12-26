@@ -27,7 +27,7 @@ It is red when something is wrong, such as a power cut.
 **The battery until this time tomorrow.** A solid line shows how full the battery has been since midnight, and dashes show the plan.
 The cheap hours and the peak (the dear hours) are pale bands with their prices. A dotted line marks what is kept back.
 
-- Above the chart is what the plan adds up to: "In these 24 hours: 5 kWh of sun, 12 used in the house, 13 bought, 6 sold."
+- Above the chart is what the plan adds up to: "In these 24 hours: 2 kWh of sun, 27 used in the house, 31 bought, 12 sold."
 - Small print under it says from when the plan uses today's prices, and why the plan stops early if it does.
 - Times are the house's clock, even on a phone set to another time zone.
 

@@ -18,8 +18,8 @@ point's.
 
 ## Down the page
 
-**The sentence.** "The internet and the Wi-Fi are working.", or what is not: "The internet is down." or "The Barn
-access point is offline." Under it are the numbers of devices on Wi-Fi and cable and of access points. "The Wi-Fi
+**The sentence.** "The internet and the Wi-Fi are working.", or what is not: "The internet is down." or "The Server
+Room U6-LR is offline." Under it are the numbers of devices on Wi-Fi and cable and of access points. "The Wi-Fi
 readings have stopped." means the controller or UniFi Health has gone quiet (after two and a quarter hours for
 UniFi Health), and nothing is then called working or offline.
 

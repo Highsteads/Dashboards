@@ -28,10 +28,10 @@ Two words used here: a **kWh** is the unit electricity is sold in, and the **sta
 ## Down the page
 
 **The sentence.** What the battery and the house are doing, until when, and what comes after. For instance: "The
-battery is running the house until 2am, then it charges at the cheap rate." Battery plan and Power flow use the same words.
+battery is selling to the grid until 7pm, then it runs the house." Battery plan and Power flow use the same words.
 It is red when something is wrong, such as "The mains is off.", and amber when it is worth a look.
 
-- Above it is your tariff in one line, such as "Octopus Flux. Day rate 25p until 4pm, then peak 35p. Selling pays 10p."
+- Above it is your tariff in one line, such as "Octopus Flux. Peak 35.8p until 7pm, then day rate 25.6p. Selling pays 29p."
 - Under it are how full the battery is, how full it should be by then, its lowest point and the next cheap or peak time.
 - "About" in front of a time means that it depends on the sun. The other times go by the clock.
 - A sale, or a second source of power, is named only from 200 watts, because the meters can be 150 watts out.

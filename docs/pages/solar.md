@@ -15,7 +15,7 @@ A **kWh** is the unit electricity is sold in.
 
 ## Down the page
 
-**The sentence.** Such as "3.0 kWh so far, and about 4.6 expected: some sun." In the evening it compares the day with the morning's forecast.
+**The sentence.** Such as "3.0 kWh so far, and about 4.6 expected: some sun." Once the sun has gone it compares the day with the morning's forecast: "3.3 kWh today, 0.8 more than expected."
 The line under it has the power now and tomorrow's figure. The words for a dull, some-sun or bright day allow for your panel size and the length of the day.
 That needs an OpenWeatherMap key, for sunrise and sunset times.
 

@@ -18,7 +18,7 @@ finds each one by itself. The chart needs the SQL Logger plugin.
 ## Down the page
 
 **The sentence.** "The air is excellent.", then the fine dust, how the purifier is running, and the filter when it
-is time to order one. With several purifiers it names the worst: "The air in the landing is moderate. The other two
+is time to order one. With several purifiers it names the worst: "The air in the hall is moderate. The other two
 are good." The room comes from the purifier's name in Indigo. The words are the purifier's own: Excellent, Good,
 Moderate or Poor. While it is off, nothing is measured and the page gives the last reading.
 
@@ -39,8 +39,8 @@ the action in Indigo. There is no button here. If the purifier's settings name t
 you also see its power now, and its cost today and over seven days. **What it uses and costs** opens the plug's
 page.
 
-**Fine dust.** A chart of the last day or week, with a sentence such as "Mostly between 1 and 3 in the last day. The
-most was 14, at 4:48pm." **Show as a table** gives the figures. Gaps are when it was off.
+**Fine dust.** A chart of the last day or week, with a sentence such as "Mostly between 1 and 4 in the last day. The
+most was 31, at 9:06am." **Show as a table** gives the figures. Gaps are when it was off.
 
 **Other air sensors.** Ecowitt sensors that measure fine dust or carbon dioxide.
 

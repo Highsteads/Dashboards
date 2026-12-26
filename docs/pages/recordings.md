@@ -31,8 +31,8 @@ the camera and Indigo's SQL Logger.
 
 ## Down the page
 
-**The sentence** says how much was seen, such as "40 sightings today", with the last one under it, or "12 sightings
-by the Gate camera today" with "19 recordings, none missing". If the Synology has deleted part of the day, it says
+**The sentence** says how much was seen, such as "21 sightings today", with the last one under it, or "12 sightings
+by the Drive camera today" with "19 recordings, none missing". If the Synology has deleted part of the day, it says
 so: "9 recordings, kept only from 3pm". A sighting is one visit, so somebody seen twice in a minute counts once. When
 only part of a day is known, or the Synology does not answer, it says that, never that nothing was seen.
 

@@ -20,10 +20,10 @@ Your Indigo devices. Plugs that measure power make the figures useful. SigenEner
 This is the order on a phone. A tablet has two columns and a Mac three. An empty part is left out, and each thing
 appears once.
 
-**The sentence.** It names the lights on indoors: "Three lights are on: hall, kitchen ceiling and study." More
+**The sentence.** It names the lights on indoors: "Three lights are on: hall, kitchen ceiling and bathroom." More
 than four are counted. "Only the outside lights are on." means none inside. The line under it lists what is on
-outside, a lamp not answering, and the biggest thing drawing power: "The biggest that is measured is the kettle,
-at 1.85 kW." It may add "About 2.4 kW is going to things that do not measure it."
+outside, a lamp not answering, and the biggest thing drawing power: "The biggest that is measured is the dehumidifier,
+at 184 W." It may add "About 400 W is going to things that do not measure it."
 
 **Should be on.** Appears only when something that [must stay on](settings.md#must-stay-on) is off, such as a
 freezer. It is pale red, with **Turn it on**.
@@ -40,7 +40,7 @@ devices the plugin cannot reach amber. A plug switched off at the wall reads "Of
 when the machine is off." That is never said of a lamp, a fridge, a freezer or anything that must stay on.
 
 **Using power now.** Anything else drawing a watt or more, biggest first, with a bar and a switch. The first line
-reads like "575 W on the 23 that measure it, of the house's 1.18 kW." A fire measured by the Broadlink RF plugin
+reads like "691 W on the 34 that measure it, of the house's 1.09 kW." A fire measured by the Broadlink RF plugin
 says "Heater on" or "Flame only". From 500 watts it is always the heater.
 
 **Must stay on.** How many there are and what they use. **Show them** lists each. There are no switches, so a
@@ -80,7 +80,7 @@ you use the page. Ten seconds after your last touch it moves to its new part.
 | A purifier or radio fire that names its plug in its own settings | One row with its plug. While off or unreadable, the plug has its own row |
 | A device disabled in Indigo | Not here |
 
-In a sentence, or under a room heading, names are shortened: "Kettle Plug" reads "Kettle".
+In a sentence, or under a room heading, names are shortened: "Dehumidifier Plug" reads "Dehumidifier".
 
 ## Worth knowing
 

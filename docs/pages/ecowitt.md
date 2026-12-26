@@ -37,8 +37,8 @@ guest's device). In the dark it shows the next sunrise. In the week of an equino
 SigenEnergyManager. With no sun sensor, the UV index is the forecast's and says so. Press the panels row for
 [Solar](solar.md).
 
-**The day so far.** The temperature since midnight, with a sentence such as "Today it has been between 9 and 12
-degrees, coldest at 5am."
+**The day so far.** The temperature since midnight, with a sentence such as "Today it has been between 10 and 12
+degrees, coldest at 2:30am."
 
 **Inside and other sensors.** The indoor sensor and any other the Ecowitt plugin has, such as soil, water, leaks
 and lightning. One that has found water is red at the top.

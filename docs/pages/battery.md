@@ -15,7 +15,7 @@ Nothing here changes what the battery does. A **kWh** is the unit electricity is
 
 ## Down the page
 
-**The sentence.** Such as "The battery is in good health and 85% full." It turns red or amber and says so when something needs a person:
+**The sentence.** Such as "The battery is in good health and 77% full." It turns red or amber and says so when something needs a person:
 
 - the mains is off, or its voltage is over the limit,
 - the inverter does not answer or has raised an alarm,

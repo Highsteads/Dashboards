@@ -24,7 +24,7 @@ guest.
 
 ## Down the page
 
-**The answer.** The same sentence as Home: "Everything is shut and locked.", "The study window is open." or "Two
+**The answer.** The same sentence as Home: "Everything is shut and locked.", "The kitchen window is open." or "Two
 things are open." Water comes first. "Cannot tell if the house is shut." comes with the sensor's name. The line
 also starts with anything that [must stay on](settings.md#must-stay-on) and is off or silent: "The kitchen freezer
 is off, and must stay on."

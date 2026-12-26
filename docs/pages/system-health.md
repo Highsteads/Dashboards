@@ -19,7 +19,7 @@ A paired browser. The history and companion scripts are extras, and a missing on
 
 **The sentence.** "Everything is running.", or the worst thing found: "One battery is running low.", "2 plugins have
 stopped." or "3 things need a look." Red is a fault and amber something to look at. The line under it says what was
-checked, such as "Checked: the Mac, 26 plugins and 218 devices." If a part could not be read, it says "Everything that
+checked, such as "Checked: the Mac, 26 plugins and 206 devices." If a part could not be read, it says "Everything that
 could be checked is well." and names it. "Nothing needs a look." appears when a plugin with devices was switched off
 on purpose. "The Mac is busy." is added when that is all.
 

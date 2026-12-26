@@ -16,7 +16,7 @@ A **kWh** is the unit electricity is sold in.
 
 ## Down the page
 
-**The sentence.** Such as "The house used 12 kWh in the last 24 hours, and 33% of it was its own sun."
+**The sentence.** Such as "The house used 28 kWh in the last 24 hours, and 11% of it was its own sun."
 The line under it says what was bought and sold, and how much time has no record. With no record at all, it is amber.
 
 **24 hours, 48 hours, 7 days, 30 days.** One choice for the sentence and the first chart. A bookmark keeps it.
