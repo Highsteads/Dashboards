@@ -6,6 +6,12 @@ nav_order: 10
 
 # Heating — `heating.html`
 
+<video controls playsinline preload="none" width="860" poster="../video/heating.jpg" aria-label="A film of Heating, part by part" style="max-width:100%;height:auto">
+  <source src="../video/heating.mp4" type="video/mp4">
+</video>
+
+*What each part of the page does, in 58 seconds. The words are on the screen, and there is music.*
+
 ![Heating, in my own house: a card for each radiator, with how warm the room is, what it is meant to be at, what comes next, and minus and plus](../screenshots/heating.png)
 
 Which radiators are heating, how warm each room is, what it is meant to be at and what comes next, with minus

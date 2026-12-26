@@ -22,6 +22,8 @@ sees whoever is there.
 - Network addresses and MACs are swapped before the page sees them. A field that holds a key, a token or a PIN is
   masked.
 - Automation and Health end above the schedules that run while the house is empty.
+- It does not hide money. In the published pictures every amount is blurred, and so is what a thing cost in pence.
+  The prices of a unit stay. Do the same by hand to any new picture that shows an amount, and look at it again after.
 - It hides nothing else.
 
 The device numbers in `shots.mjs` are this house's: the chart, the one meter and the access point.

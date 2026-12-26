@@ -6,6 +6,12 @@ nav_order: 3
 
 # Energy — `energy.html`
 
+<video controls playsinline preload="none" width="860" poster="../video/energy.jpg" aria-label="A film of Energy, part by part" style="max-width:100%;height:auto">
+  <source src="../video/energy.mp4" type="video/mp4">
+</video>
+
+*What each part of the page does, in 1 minute 19. The words are on the screen, and there is music. The amounts are blurred.*
+
 ![Energy, in my own house: the battery running the house and selling to the grid, with what comes next, the day's money, the battery's plan and the solar forecast](../screenshots/energy.png)
 
 What the sun, the battery, the house and the grid are doing at this moment, what happens next, and how the day has gone.

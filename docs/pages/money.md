@@ -6,6 +6,12 @@ nav_order: 41
 
 # Money — `money.html`
 
+<video controls playsinline preload="none" width="860" poster="../video/money.jpg" aria-label="A film of Money, part by part" style="max-width:100%;height:auto">
+  <source src="../video/money.mp4" type="video/mp4">
+</video>
+
+*What each part of the page does, in 1 minute 18. The words are on the screen, and there is music. The amounts are blurred.*
+
 ![Money, in my own house: what today has cost beside the standard tariff, how the last 30 days add up, and how much of the cost of the panels and battery has come back](../screenshots/money.png)
 
 What electricity has cost, and how much better off the house is with its panels, its battery and its tariff. It took the place of **Cost** and **Savings** in 3.113.0, which had the same figures worked out two ways. An old bookmark, favourite or Home Screen icon of either still opens it, and one of Savings opens it at what has been saved since the first day.

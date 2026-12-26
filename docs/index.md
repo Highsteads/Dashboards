@@ -13,21 +13,27 @@ leaving the house.
 
 <img src="screenshots/index.png" width="860" alt="Home, in my own house on Christmas Day: everything is shut and locked, with the battery, the day's money, the favourites, the garage camera live, every room and what is coming up">
 
-The video tour and its downloadable stills show the layout before 3.109.0. How the pages look now, and how
-to get about them, is in [Using the dashboards](using.md).
+How to get about the pages is in [Using the dashboards](using.md).
 
-## Watch a five-minute tour
+## Watch what each page does
 
-<video controls preload="metadata" width="860" poster="video/tour-poster.jpg" style="max-width:100%;height:auto">
-  <source src="video/tour.mp4" type="video/mp4">
-  <track kind="captions" src="video/tour.vtt" srclang="en" label="English" default>
+<video controls playsinline preload="none" width="860" poster="video/overview.jpg" aria-label="A film of the main pages, one after another" style="max-width:100%;height:auto">
+  <source src="video/overview.mp4" type="video/mp4">
 </video>
 
-A real house, filmed live with every press real: the garage door opening and closing with its
-tile changing colour, the cameras, the kitchen and living room lights, the heating, the energy page
-and the other pages, ending on a wall of every page. Turn the sound on for the commentary, or use the captions.
+The main pages, one after another, in 35 seconds. Then each has a film of its own, at the top of its page here:
 
-**Download:** [the video (MP4, 18 MB)](video/tour.mp4) · [captions (VTT)](video/tour.vtt) · [the poster picture](video/tour-poster.jpg) · [every page as a still picture (ZIP, 19 PNGs, 6 MB)](video/dashboards-screenshots.zip)
+- [Home](pages/hub.md), the whole house at a glance
+- [A room](pages/room.md), with the lamps, the heating, the TV and the i beside every device
+- [Heating](pages/heating.md), and one degree warmer for an hour
+- [Night check](pages/nightcheck.md), one look before bed
+- [Energy](pages/energy.md), and the battery's plan
+- [Money](pages/money.md), and how it adds up
+- [Cameras](pages/cameras.md), one large or all the same size
+- [History](pages/timeline.md), and a drag along the day
+
+They are films of the real pages of my own house. The presses were acted on a copy, so nothing in the house was
+switched, and the amounts of money and the number plates are blurred.
 
 Indigo's own web server hands out the pages, so any browser on your home network — or on
 [Tailscale](remote-access.md) when you are away — can open them once it has been paired, and the

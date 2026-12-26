@@ -6,6 +6,12 @@ nav_order: 1
 
 # Home — `index.html`
 
+<video controls playsinline preload="none" width="860" poster="../video/home.jpg" aria-label="A film of Home, part by part" style="max-width:100%;height:auto">
+  <source src="../video/home.mp4" type="video/mp4">
+</video>
+
+*What each part of the page does, in 1 minute 16. The words are on the screen, and there is music. The amounts are blurred.*
+
 ![Home, in my own house on Christmas Day: everything is shut and locked, with the battery, the day's money, the favourites, the garage camera live, every room and what is coming up](../screenshots/index.png)
 
 The page every other page hangs off, and the one to keep open on a phone, laptop or tablet. The first

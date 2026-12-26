@@ -6,6 +6,12 @@ nav_order: 9
 
 # Room — `room.html?room=Name`
 
+<video controls playsinline preload="none" width="860" poster="../video/living-room.jpg" aria-label="A film of the Living Room, part by part" style="max-width:100%;height:auto">
+  <source src="../video/living-room.mp4" type="video/mp4">
+</video>
+
+*What each part of the page does, in 1 minute 54. The words are on the screen, and there is music.*
+
 ![The Living Room's page in my own house: three lights and the fire on, two radiators, the TV and speakers, the windows and the presence sensors](../screenshots/living-room.png)
 
 Everything in one room: how warm it is, what is on, what is open, and a switch for each thing that has one. One

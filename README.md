@@ -13,9 +13,7 @@
 
 <img src="docs/screenshots/index.png" width="860" alt="Home, in my own house on Christmas Day: everything is shut and locked, with the battery, the day's money, the favourites, the garage camera live, every room and what is coming up">
 
-The video tour and its downloadable stills show the layout before 3.109.0, with the Laundry and Grid Carbon card that was removed in 3.69.2. How the pages look now, and how to get about them, is in [Using the dashboards](https://highsteads.github.io/Dashboards/using.html).
-
-**[Watch the five-minute tour](https://highsteads.github.io/Dashboards/#watch-a-five-minute-tour)** · [download the video](https://highsteads.github.io/Dashboards/video/tour.mp4) · [download every page as stills](https://highsteads.github.io/Dashboards/video/dashboards-screenshots.zip)
+**[Watch what each page does](https://highsteads.github.io/Dashboards/#watch-what-each-page-does)**: the main pages in 35 seconds, then a short film of each. How to get about them is in [Using the dashboards](https://highsteads.github.io/Dashboards/using.html).
 
 ---
 

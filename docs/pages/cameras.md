@@ -6,6 +6,12 @@ nav_order: 11
 
 # Cameras — `cameras.html`
 
+<video controls playsinline preload="none" width="860" poster="../video/cameras.jpg" aria-label="A film of Cameras, part by part" style="max-width:100%;height:auto">
+  <source src="../video/cameras.mp4" type="video/mp4">
+</video>
+
+*What each part of the page does, in 45 seconds. The words are on the screen, and there is music.*
+
 ![Cameras, in my own house after dark: the garage camera, large, and seven more beside it, six of the eight as live video](../screenshots/cameras.png)
 
 The page opens with one sentence, such as "All 8 cameras are answering." or "The Gate camera is not answering.",

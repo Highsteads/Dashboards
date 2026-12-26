@@ -6,6 +6,12 @@ nav_order: 15
 
 # History — `timeline.html`
 
+<video controls playsinline preload="none" width="860" poster="../video/history.jpg" aria-label="A film of History, part by part" style="max-width:100%;height:auto">
+  <source src="../video/history.mp4" type="video/mp4">
+</video>
+
+*What each part of the page does, in 48 seconds. The words are on the screen, and there is music.*
+
 ![History, a day in my own house: presence, lights, doors and heating as rows of bars from midnight, with the battery and the sun under them](../screenshots/timeline.png)
 
 Everything the house has recorded. **History** in the list of sections has five pages, in a row at the top:

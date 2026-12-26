@@ -6,6 +6,12 @@ nav_order: 33
 
 # Night check — `nightcheck.html`
 
+<video controls playsinline preload="none" width="860" poster="../video/night-check.jpg" aria-label="A film of Night check, part by part" style="max-width:100%;height:auto">
+  <source src="../video/night-check.mp4" type="video/mp4">
+</video>
+
+*What each part of the page does, in 49 seconds. The words are on the screen, and there is music.*
+
 ![Night check, in my own house: sixteen doors, windows and locks, all shut, the six lights that are on indoors, and who is at home](../screenshots/nightcheck.png)
 
 Is the house shut, and if not, what needs doing? It is a page for a look before bed, or when you are away.
