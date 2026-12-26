@@ -11,6 +11,13 @@ Home (`index.html`) is the page to keep open on your phone, laptop or tablet. It
 whether the house is shut and locked. Under it are the temperatures, anything that needs a look, one
 camera and your favourites. [Home](pages/hub.md) goes through the page part by part.
 
+<video controls playsinline preload="none" width="860" poster="video/screens.jpg" aria-label="A film of the pages on an iPhone, an iPad and a Mac, and in one window as it is made narrower" style="max-width:100%;height:auto">
+  <source src="video/screens.mp4" type="video/mp4">
+</video>
+
+*The same pages on an iPhone, an iPad and a Mac, then one window made narrower, in 1 minute 27. The layout changes at
+1900, 1100, 960 and 700 pixels wide. The amounts are blurred.*
+
 From 3.109.0 every page has the same way round:
 
 - **On a Mac**, or in any window at least 1100 pixels wide, a list of sections stands at the left.

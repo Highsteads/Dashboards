@@ -32,6 +32,8 @@ The main pages, one after another, in 35 seconds. Then each has a film of its ow
 - [Cameras](pages/cameras.md), one large or all the same size
 - [History](pages/timeline.md), and a drag along the day
 
+One more shows how the pages fit [an iPhone, an iPad and a Mac](using.md), and what a wider or narrower window changes.
+
 They are films of the real pages of my own house. The presses were acted on a copy, so nothing in the house was
 switched, and the amounts of money and the number plates are blurred.
 
