@@ -6,8 +6,9 @@
 #              stream and camera-health files the Cameras page reads.
 #              Split out of plugin.py in v3.32.0; Plugin inherits it.
 # Author:      CliveS & Claude Opus 5.5; Claude Opus 5.6 (1.4)
-# Date:        25-12-2026
-# Version:     1.5 (a guest's device is handed the camera pictures themselves
+# Date:        26-12-2026
+# Version:     1.6 (3.116.0: live video asks for a key or a guest's pass)
+#              1.5 (a guest's device is handed the camera pictures themselves
 #              on this port, /guest/cameraStills and /guest/still/<camera>;
 #              a page that hangs up first is no fault)
 #              1.4 (3.110.0: go2rtc that dies soon after each start is left
@@ -534,7 +535,7 @@ class CamerasMixin:
                 # Without this handler the whole feature dies before the
                 # first byte of SDP is sent.
                 parsed = urlparse(self.path)
-                if parsed.path.startswith("/guest/"):
+                if parsed.path.startswith("/guest/") or parsed.path == "/guest-bootstrap":
                     # The guest routes are read with a custom X-Guest-Token
                     # header, which makes every fetch non-simple, so the
                     # browser preflights — and until 2.95.1 this 404'd the
@@ -545,7 +546,7 @@ class CamerasMixin:
                     self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
                     # If-Modified-Since: a camera picture that has not
                     # changed is answered with a 304 and no body.
-                    self.send_header("Access-Control-Allow-Headers", "X-Guest-Token, If-Modified-Since")
+                    self.send_header("Access-Control-Allow-Headers", "X-Guest-Token, X-Guest-Invite, If-Modified-Since")
                     self.send_header("Access-Control-Max-Age", "86400")
                     self.end_headers()
                     return
@@ -555,7 +556,7 @@ class CamerasMixin:
                 self.send_response(204)
                 self._echo_same_host_origin()      # same-host, not "*" (v2.95.1)
                 self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
-                self.send_header("Access-Control-Allow-Headers", "Content-Type")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Guest-Token")
                 self.send_header("Access-Control-Max-Age", "86400")
                 self.end_headers()
 
@@ -626,6 +627,11 @@ class CamerasMixin:
                 if not self._origin_is_same_host():
                     self.send_error(403, "cross-origin request refused")
                     return
+                # The guest pass or an Indigo key (3.116.0): being on the home
+                # network was enough to watch every camera live.
+                if not plugin_self._may_watch(self.headers.get("Authorization"), self.headers.get("X-Guest-Token")):
+                    self._picture_refused(401, "a key or a guest pass is needed")
+                    return
                 try:
                     length = int(self.headers.get("Content-Length", ""))
                 except (TypeError, ValueError):
@@ -670,9 +676,17 @@ class CamerasMixin:
                 # :8177 is never fronted by the reflector.
                 if parsed.path == "/guest-bootstrap":
                     if not self._client_is_trusted():
-                        self.send_error(403, "forbidden")
+                        self._picture_refused(403, "forbidden")    # the page tells the two apart
                         return
-                    payload = json.dumps({"guestToken": plugin_self.guest_token}).encode("utf-8")
+                    # Only for an invitation (3.116.0). It was given to any
+                    # device on the network that asked, so a visitor who knew
+                    # the page's name could see who was in and watch the
+                    # cameras, and rotating the link kept nobody out.
+                    pass_ = plugin_self._guest_invited(self.headers.get("X-Guest-Invite"))
+                    if not pass_:
+                        self._picture_refused(401, "a guest address is needed")
+                        return
+                    payload = json.dumps({"guestToken": pass_}).encode("utf-8")
                     self.send_response(200)
                     self.send_header("Content-Type", "application/json")
                     # v2.36.0 SECURITY: same-host-only CORS (was '*'). The guest
@@ -1221,13 +1235,18 @@ class CamerasMixin:
         # Binary resolution: PluginConfig `go2rtcPath` first, then the PATH,
         # then the historical ~/bin/go2rtc — the pinned path was the only
         # option before v2.73.0 and a Homebrew install simply never worked.
+        # Homebrew's two folders are looked in as they are for ffmpeg (3.116.0):
+        # Indigo's own PATH leaves them out, so `brew install go2rtc` alone
+        # was never found.
         go2rtc_bin = ((self.pluginPrefs.get("go2rtcPath", "") or "").strip()
-                      or shutil.which("go2rtc") or GO2RTC_BIN)
+                      or shutil.which("go2rtc")
+                      or shutil.which("go2rtc", path="/opt/homebrew/bin:/usr/local/bin")
+                      or GO2RTC_BIN)
         self._go2rtc_bin = go2rtc_bin
         if not os.path.isfile(go2rtc_bin) or not os.access(go2rtc_bin, os.X_OK):
             log(f"[go2rtc] Binary not found or not executable at {go2rtc_bin} — "
-                f"live video and camera snapshots will not work. Install: download go2rtc_mac_arm64.zip "
-                f"from https://github.com/AlexxIT/go2rtc/releases", level="WARNING")
+                f"live video and camera snapshots will not work. Install it with "
+                f"'brew install go2rtc', or put its place under Configure", level="WARNING")
             self._go2rtc_proc = None
             return
 

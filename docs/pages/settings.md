@@ -72,12 +72,14 @@ to the grid. All optional. [Money](money.md) uses them.
 **Whose device is this?** The phones, tablets and computers that use the pages, one name to a line. Each browser asks
 once which it is and sends the name with each command. It is a label, not a login.
 
-**Guests.** The address that makes a device a guest, with a copy button. A guest can look and switch nothing. See
+**Guests.** The address that makes a device a guest, with a copy button. Keep it to yourself: it works for anybody on your network until
+you rotate it. A guest can look and switch nothing. See
 [Guest](guest.md).
 
-**PIN.** **The PIN does not cover scenes, or a door that opens by running a scene, which includes a door favourite on Home.** It is
+**PIN.** It is
 asked once, until the tab is closed, before a command on the devices listed (and before the heating boost,
-bypass and log buttons if any radiator is listed). It stops stray presses on a shared tablet, but is not a real lock.
+bypass and log buttons if any radiator is listed). A scene or a door button that works a listed device
+asks too, unless the scene does it from inside a script. It stops stray presses on a shared tablet, but is not a real lock.
 Leave the box blank to keep the PIN, or tick **Remove the PIN**.
 
 ## For experts
@@ -137,7 +139,7 @@ A tick means:
 ## What counts as running
 
 A boiler draws six watts while waiting, and a television ten. Press **Add one** to set, for a thing, the watts from 1 to
-3000 at which it counts as running. **Remove** takes it away. Without a row, Home counts a television from 20 watts and
+3000 at which it counts as running. **Remove** takes it away. Without a row, Home counts a television as running from 20 watts and
 anything else from 10, and What's on counts from one watt. With a row, both use your figure. It changes words only:
 nothing is switched, and what it uses is added up as before. It does not affect Must stay on, a fridge or a freezer.
 

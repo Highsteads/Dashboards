@@ -184,6 +184,7 @@
     // The fields the pages have always been able to assume exist:
     window.INDIGO_CONFIG.sigenDeviceId = cfg.sigenDeviceId || 0;
     window.INDIGO_CONFIG.pinRequired   = cfg.pinRequired || [];
+    window.INDIGO_CONFIG.pinActions    = cfg.pinActions || [];   // 3.116.0: the scenes that work one of them
     window.INDIGO_CONFIG.favourites    = cfg.favourites || [];   // v2.10.0: hub Favourites
     window.INDIGO_CONFIG.customLinks   = cfg.customLinks || [];  // v2.13.0: hub Custom links
     window.INDIGO_CONFIG.arrayKwp      = cfg.arrayKwp || 0;      // v2.72.0: solar array rating
@@ -203,11 +204,12 @@
     var CAREFUL = "dash_careful";
     try {
         if (!window.INDIGO_CONFIG_MISSING) {
-            localStorage.setItem(CAREFUL, JSON.stringify([cfg.pinRequired || [], cfg.mustStayOn || []]));
+            localStorage.setItem(CAREFUL, JSON.stringify([cfg.pinRequired || [], cfg.mustStayOn || [], cfg.pinActions || []]));
         } else {
             var _kept = JSON.parse(localStorage.getItem(CAREFUL) || "[]");
             if (Array.isArray(_kept[0])) window.INDIGO_CONFIG.pinRequired = _kept[0];
             if (Array.isArray(_kept[1])) window.INDIGO_CONFIG.mustStayOn = _kept[1];
+            if (Array.isArray(_kept[2])) window.INDIGO_CONFIG.pinActions = _kept[2];
         }
     } catch (e) { /* private mode: nothing was kept, and the page is as it was */ }
     window.DashFeatures = { sigen: _dashSigenOn, sigenAbsent: _dashSigenAbsent };

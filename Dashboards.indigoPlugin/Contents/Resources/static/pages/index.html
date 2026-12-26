@@ -298,6 +298,7 @@
     // plugin starts nobody gets an answer, and a door that does not count is
     // not to be called open meanwhile. It is never in a public file, and a
     // guest's device is never told it, so there Home does not judge.
+    let favById = null;          // the devices the favourites were last drawn from
     const NIGHT_KEPT = "dash_night_choice", GUEST = !!(window.INDIGO_CONFIG || {}).guestToken;
     // The charger's own page is not offered to a guest: Now has the card, and where there is no Now the figures here are all there is.
     if (GUEST) {
@@ -1794,7 +1795,7 @@
         const roomFavs = allFavs.filter(f => f && f.type === "room");
         const favs     = allFavs.filter(f => f && f.type !== "room"
                                              && !(f.type === "page" && NOT_DRAWN_HERE.has(String(f.page))));
-        const byId = new Map(devices.map(d => [d.id, d]));
+        const byId = favById = new Map(devices.map(d => [d.id, d]));
         // One with no name of its own waits for the first reading to have
         // one; an id with nothing behind it by then says so.
         const nameless = f => (devices.length ? "#" + f.id : ""), absent = devices.length ? "Not in Indigo" : "\u2014";
@@ -1981,7 +1982,7 @@
                 if (tile.classList.contains("busy")) return;           // one press at a time
                 const gkey = tile.dataset.dshActKey || ("group:" + (g.label || ""));
                 const plan = (window.DashAction && DashAction.groupPlan)
-                    ? DashAction.groupPlan(g.devices, tile.dataset.groupIntent || "on") : [];
+                    ? DashAction.groupPlan(g.devices, tile.dataset.groupIntent || "on", favById) : [];
                 if (!plan.length) return;
                 const gapi = new IndigoAPI();
                 gapi.onAuthFailure(_onAuthFail);
@@ -2008,7 +2009,7 @@
                     // A group whose lamps ignore the press says so (F-017). The
                     // fire has no reading to check, so it is left out.
                     if (bad < plan.length) await DashTile.allShown(gapi, gkey,
-                        g.devices.filter(m => m && !m.openLoop).map(m => Number(m.id)), intent === "on", bad);
+                        g.devices.filter(m => m && !m.openLoop && plan.some(c => c.id === Number(m.id))).map(m => Number(m.id)), intent === "on", bad);
                     // Drawn at once from what the lamps were just seen to do: a
                     // list that was asked for before the press is older (F-016).
                     if (!bad) g.devices.filter(m => m && m.openLoop).forEach(m => DashTile.keep(Number(m.id), intent === "on"));

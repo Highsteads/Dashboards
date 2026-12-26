@@ -162,7 +162,7 @@ def test_asking_for_a_picture_is_watching_the_camera(port):
 
 def test_a_browser_may_ask_with_the_two_headers(port):
     head = get(port, "/guest/still/cam-1?w=full", token=None, method="OPTIONS", Origin="http://127.0.0.1:8176")[1]
-    assert {h.strip() for h in head["Access-Control-Allow-Headers"].split(",")} == {"X-Guest-Token", "If-Modified-Since"}
+    assert {h.strip() for h in head["Access-Control-Allow-Headers"].split(",")} == {"X-Guest-Token", "X-Guest-Invite", "If-Modified-Since"}
     assert head["Access-Control-Allow-Origin"] == "http://127.0.0.1:8176"
     ok = get(port, "/guest/still/cam-1?w=full", Origin="http://127.0.0.1:8176")[1]
     assert ok["Access-Control-Allow-Origin"] == "http://127.0.0.1:8176"

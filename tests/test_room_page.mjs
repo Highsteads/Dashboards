@@ -256,7 +256,7 @@ await part("A door that is a plain relay", async () => {
     await p.pass(1200);
     checkEq("a press is one request to the plugin, which times the relay itself (F-116) and looks up whose door it is", pulse.map(b => [b.deviceId, b.room]), [[302, "Garage"]]);
     check("and no relay is switched from the page, which might be closed before it switches it back", !p.commands.some(c => /^turn/.test(c[0])), JSON.stringify(p.commands));
-    check("the control PIN is asked for that relay", p.commands.some(c => c[0] === "gateAny" && String(c[1]) === "302"), JSON.stringify(p.commands));
+    check("the control PIN is asked for that relay, and for the sensor that tells how the door stands", p.commands.some(c => c[0] === "gateAny" && String(c[1]) === "302,303"), JSON.stringify(p.commands));
 });
 
 await part("The list of rooms changes while the page is open (F-014)", async () => {

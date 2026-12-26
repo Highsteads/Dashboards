@@ -130,8 +130,12 @@ console.log("\nnegotiation shape (the shared DashRTC module)");
           "muted + playsinline — iOS autoplay requirements");
     check(/body:\s*pc\.localDescription\.sdp/.test(rtc),
           "POSTs the gathered localDescription, not the pre-gathering offer");
-    check(/["']Content-Type["']:\s*["']application\/sdp["']/.test(rtc),
+    check(/["']Content-Type["']:\s*["']application\/sdp["']/.test(fn("pass", rtcCode)) && /headers: pass\(\)/.test(rtc),
           "with the application/sdp content type the proxy contract expects");
+    const sent = c => new Function("root", fn("pass", rtcCode) + "; return pass();")({ INDIGO_CONFIG: c });
+    check(sent({ apiKey: "k", guestToken: "g" }).Authorization === "Bearer k" && !("X-Guest-Token" in sent({ apiKey: "k" }))
+          && sent({ guestToken: "g" })["X-Guest-Token"] === "g" && !("Authorization" in sent({ guestToken: "g" })),
+          "with this browser's key, or a guest's pass, which the plugin asks for (3.116.0)");
     check(/webrtcUrl\(host\)/.test(page) && /DashRTC\.url\(host,\s*cfg\)/.test(fn("webrtcUrl"))
               && /cfg\.webrtcPath/.test(fn("url", rtcCode)) && /cfg\.proxyPort/.test(fn("url", rtcCode)),
           "signalling goes to the config-published proxy path");

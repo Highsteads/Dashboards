@@ -85,10 +85,11 @@ own pages say what those are.
   Reflector address. Without the key they show no readings and switch nothing. Those files do hold
   the names and network addresses of your cameras, your rooms, your favourites and links, the names of your cars, and the times of
   sunrise and sunset, from which somebody could work out roughly where you live.
-- **Anybody on your home network can look round your house.** The [guest page](pages/guest.md) lets any device on the Mac's network, or on your
-  Tailscale, see who is in, which doors are open and the live cameras. It cannot switch anything, unless you tick **Auto-seed the API key to LAN browsers**, which gives
-  every device at home full control. Its address is not a secret, and there is no
-  setting to turn it off, so put visitors on a separate guest Wi-Fi.
+- **A guest can look round your house.** A device you invite with a [guest address](pages/guest.md) sees who is in, which doors are open and
+  the live cameras, and can switch nothing. A device with neither that address nor your key sees no states and no
+  cameras. Before version 3.116.0 any device on your network could let itself in, so if you are updating, rotate the guest link once.
+- **Ticking "Auto-seed the API key to LAN browsers" gives every device at home full control**, invited or not. Leave it off unless
+  you trust everything on your network.
 - **The PIN is not a lock.** It slows down somebody who picks up a shared tablet.
 - **Passwords you type into Configure are stored as plain text** on the Mac, as Indigo does for every plugin.
 - **Never open a port on your router for this plugin.** Tailscale does the job without one.

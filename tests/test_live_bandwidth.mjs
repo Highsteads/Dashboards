@@ -128,10 +128,10 @@ await section("DashRTC.start", async () => {
     await tick();
     const [u, o] = posts[0] || [];
     check("one signalling POST to the page's URL", posts.length === 1 && u === "/webrtc/a" && o.method === "POST");
-    check("…as application/sdp with the GATHERED description, no other header",
+    check("…as application/sdp with the GATHERED description, no other header where there is no key",
           o && o.headers["Content-Type"] === "application/sdp" && Object.keys(o.headers).length === 1
             && o.body === "v=0 gathered",
-          "any other header fails Safari's CORS preflight on :8177");
+          "only the headers the preflight on :8177 names may go");
     check("…with this attempt's own abort signal", o && o.signal && typeof o.signal.aborted === "boolean");
     check("video only, receive only, no STUN",
           pcs[0].transceivers.length === 1 && pcs[0].transceivers[0][0] === "video"

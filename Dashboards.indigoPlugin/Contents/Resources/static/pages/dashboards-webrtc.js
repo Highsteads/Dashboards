@@ -195,13 +195,20 @@
     return !!root && ('RTCPeerConnection' in root);
   }
 
+  /* What the offer is sent with: this browser's key, or a guest's pass, which
+     the plugin asks for from 3.116.0. The preflight there allows these three
+     headers and no other: one more, and Safari would never send the offer. */
+  function pass() {
+    var c = (root && root.INDIGO_CONFIG) || {}, h = { 'Content-Type': 'application/sdp' };
+    if (c.apiKey) h.Authorization = 'Bearer ' + c.apiKey;
+    else if (c.guestToken) h['X-Guest-Token'] = c.guestToken;
+    return h;
+  }
+
   /* The signalling address. The page is served by IWS on one port; the
      plugin's proxy that forwards the offer listens on its own (proxyPort,
      8177 by default), same host, same scheme. The path comes from config.js
-     (webrtcPath, "/webrtc/{host}"). No Authorization header is sent: the
-     proxy judges the request by its source address and Host header, and its
-     CORS preflight allows Content-Type only, so any other header would make
-     Safari's preflight fail and the offer would never be sent. */
+     (webrtcPath, "/webrtc/{host}"). */
   function url(host, cfg) {
     cfg = cfg || {};
     var loc = root.location || {};
@@ -453,7 +460,7 @@
       try {
         r = await doFetch(target, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/sdp' },
+          headers: pass(),
           body: pc.localDescription.sdp,   // the gathered description, not the bare offer
           signal: ctrl.signal,
         });

@@ -55,6 +55,15 @@ const MEMBERS = [
 const map = pairs => new Map(pairs.map(([id, on]) => [id, { id, onState: on }]));
 
 console.log("group favourite — state and direction");
+{
+    // A plug that must stay on, beside a lamp: it decides nothing and is never sent off (3.116.0).
+    root.DashTile = { mustStayOn: id => id === 90, lockedOn: () => false };
+    const two = [{ id: 90 }, { id: LAMP }];
+    const off = groupTile(two, map([[90, true], [LAMP, false]])), on = groupTile(two, map([[90, true], [LAMP, true]]));
+    eq("a plug that must stay on does not stop the lamp being lit", [off.label, off.intent, on.intent], ["1 of 2 on", "on", "off"]);
+    eq("and is never sent off", groupPlan(two, "off").map(c => c.id), [LAMP]);
+    delete root.DashTile;
+}
 
 {
     const t = groupTile(MEMBERS, map([[LAMP, true], [TWIGS, true], [DISPLAY, true], [FIRE, true]]));
@@ -67,7 +76,7 @@ console.log("group favourite — state and direction");
 {
     const t = groupTile(MEMBERS, map([[LAMP, true], [TWIGS, false], [DISPLAY, true], [FIRE, false]]));
     eq("a mix counts itself out loud", [t.key, t.label], ["part", "2 of 4 on"]);
-    check("and a press turns everything ON while any readable one is off", t.intent === "on");
+    check("and a press puts them all out, as the button on a room's page does (3.116.0)", t.intent === "off");
 }
 {
     // THE BUG THIS RULE EXISTS FOR: three lamps on, fire lit from its handset

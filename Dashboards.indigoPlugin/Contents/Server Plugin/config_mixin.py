@@ -6,8 +6,8 @@
 #              the guest token kept beside it.
 #              Split out of plugin.py in v3.32.0; Plugin inherits it.
 # Author:      CliveS & Claude Opus 5.6
-# Date:        24-12-2026
-# Version:     1.4 (3.113.0: runsAbove)
+# Date:        26-12-2026
+# Version:     1.5 (3.116.0: guest invitations, who may watch, the scenes that ask for the PIN)
 #              1.3 (3.110.0: mustStayOn)
 #              1.2 (3.47.0: the alert keys are the Alerts page's; a Settings save keeps them)
 
@@ -22,6 +22,7 @@ import os
 import re
 import secrets as _stdlib_secrets   # stdlib token generator (NOT IndigoSecrets)
 import sys as _sys
+import threading
 import time
 
 from dash_common import (
@@ -112,6 +113,134 @@ class ConfigMixin:
                 pass
             raise
 
+    GUEST_INVITE_SECONDS = 600             # as long as a setup link
+    _guest_lock = threading.Lock()         # the port's threads spend codes while the menu makes and rotates them
+
+    def _new_guest_invite(self):
+        """A code that lets one device in as a guest, once, in the next ten
+        minutes. Kept in memory alone. The event log, where the menu writes it,
+        can be read by anybody with an account on the Mac and gets pasted into
+        forum posts, so the lasting pass is never put there."""
+        now  = time.time()
+        code = "i-" + _stdlib_secrets.token_urlsafe(18)
+        with self._guest_lock:
+            kept = {c: t for c, t in (getattr(self, "_guest_invites", None) or {}).items() if t > now}
+            kept[code] = now + self.GUEST_INVITE_SECONDS
+            self._guest_invites = kept
+        return code
+
+    def _guest_invited(self, supplied):
+        """The guest pass for a device that `supplied` lets in, or "": the
+        pass itself, which the address on the Settings page carries, or a code
+        from the menu, which is spent by this. Looked at and answered under
+        one lock, so that a device let in as the link is rotated is not handed
+        the new pass for the old one."""
+        import hmac
+        given = str(supplied or "").strip()
+        if not given:
+            return ""
+        with self._guest_lock:
+            tok = str(getattr(self, "guest_token", "") or "")
+            if not tok:
+                return ""
+            if hmac.compare_digest(given.encode("utf-8"), tok.encode("utf-8")):
+                return tok
+            until = (getattr(self, "_guest_invites", None) or {}).pop(given, 0)
+            return tok if until > time.time() else ""
+
+    KEY_GOOD_SECONDS, KEY_BAD_SECONDS = 600, 60
+
+    def _may_watch(self, bearer, guest):
+        """True when a browser that asks for live video holds the guest pass or
+        an Indigo key (3.116.0). It was given to any device on the network. The
+        plugin knows one key, and a house can have several, so the web server is
+        asked about another, and its answer kept for a while."""
+        import hashlib
+        import hmac
+        import urllib.error
+        import urllib.request
+        tok, given = str(getattr(self, "guest_token", "") or ""), str(guest or "")
+        if tok and given and hmac.compare_digest(given.encode("utf-8"), tok.encode("utf-8")):
+            return True
+        kind, _, key = str(bearer or "").strip().partition(" ")
+        key = key.strip()
+        if kind.lower() != "bearer" or not key or not key.isascii() or not key.isprintable():
+            return False
+        if self.api_key and hmac.compare_digest(key.encode("utf-8"), str(self.api_key).encode("utf-8")):
+            return True
+        mark, now = hashlib.sha256(key.encode("utf-8")).hexdigest(), time.time()
+        with self._guest_lock:
+            seen = {k: v for k, v in (getattr(self, "_keys_seen", None) or {}).items() if v[1] > now}
+            self._keys_seen = seen
+            if mark in seen:
+                return seen[mark][0]
+            if sum(1 for good, _until in seen.values() if not good) >= 50:                            # somebody is guessing
+                return False
+        dev = next(iter(indigo.devices), None)
+        if dev is None:
+            return False
+        try:
+            req = urllib.request.Request(f"{self.api_url}/v2/api/indigo.devices/{dev.id}",
+                                         headers={"Authorization": f"Bearer {key}"})
+            with urllib.request.urlopen(req, timeout=5.0) as r:
+                good = r.status == 200
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (401, 403):
+                return False                               # no answer about the key: ask again next time
+            good = False
+        except Exception as exc:
+            self.logger.debug(f"[Video] the web server did not say whether a key is good: {exc}")
+            return False
+        with self._guest_lock:
+            self._keys_seen[mark] = (good, now + (self.KEY_GOOD_SECONDS if good else self.KEY_BAD_SECONDS))
+        return good
+
+    def _pin_actions(self):
+        """The action groups that must ask for the PIN because they work a
+        device on the PIN list (3.116.0). The list holds devices, and a door
+        favourite, a room's door or a scene runs an action group, so a lock on
+        the list was opened with no PIN. Taken from what Indigo says uses each
+        device, and from the doors in the settings, and then any scene that runs
+        one of those. One that acts from inside a script is not seen."""
+        listed = {int(i) for i in (getattr(self, "pin_required", None) or [])}
+        if not listed or not getattr(self, "control_pin", ""):
+            return []
+        out, unsure = set(), False
+        for dev_id in listed:
+            try:
+                for ref in dict(indigo.device.getDependencies(dev_id)).get("actionGroups") or []:
+                    out.add(int(ref["ID"]))
+            except Exception as exc:                       # gone from Indigo, or it did not answer
+                self.logger.debug(f"[PIN] what uses device {dev_id} is not known: {exc}")
+                unsure = True
+        doors = [f for f in (getattr(self, "favourites", None) or []) if isinstance(f, dict) and f.get("type") == "door"]
+        extras = getattr(self, "room_extras", None)
+        for cfg in extras.values() if isinstance(extras, dict) else ():
+            its = cfg.get("doors") if isinstance(cfg, dict) else None
+            doors += [d for d in (its if isinstance(its, (list, tuple)) else ()) if isinstance(d, dict)]
+        for door in doors:
+            ids = [door.get(k) for k in ("id", "lockId", "deviceId", "statusContactId", "pulseRelay")]
+            rel = door.get("relayIds")
+            ids += list(rel) if isinstance(rel, (list, tuple)) else []
+            its = door.get("deviceId") or door.get("id")       # a garage door's own settings name its relay
+            ids.append(self._relay_of_device({"deviceId": its}) if its else None)
+            if listed & set(_safe_int_list([i for i in ids if i])):
+                out.update(_safe_int_list([door.get(k) for k in ("openAction", "closeAction") if door.get(k)]))
+        ask = list(out)
+        while ask:                                         # a scene that runs one of them, however far up
+            gid = ask.pop()
+            try:
+                more = {int(ref["ID"]) for ref in dict(indigo.actionGroup.getDependencies(gid)).get("actionGroups") or []}
+            except Exception as exc:
+                self.logger.debug(f"[PIN] what runs scene {gid} is not known: {exc}")
+                unsure = True
+                continue
+            ask += more - out
+            out |= more
+        if unsure:                                         # what asked before goes on asking
+            out.update(getattr(self, "_pin_actions_sent", None) or [])
+        return sorted(out)
+
     def _rotate_guest_and_stills(self):
         """Revoke what has been handed out (3.46.0): a new guest token and a
         new camera-stills folder, and the old folder deleted.
@@ -133,7 +262,9 @@ class ConfigMixin:
             report["problems"].append(
                 f"the new guest token could not be saved ({exc}), so the old one comes back "
                 f"at the next plugin start")
-        self.guest_token = new_guest
+        with self._guest_lock:
+            self.guest_token = new_guest
+            self._guest_invites = {}                 # a code not yet used is taken back as well
 
         old_stills = self._stills_token()
         new_stills = _stdlib_secrets.token_hex(16)

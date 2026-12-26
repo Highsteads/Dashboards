@@ -124,6 +124,6 @@ def test_the_menu_item_is_wired_and_logs_what_to_do(tmp_path, monkeypatch):
     p.api_url = "http://192.168.1.10:8176"
     assert p.menuRotateGuestAndStills() is True
     text = "\n".join(m for _l, m in lines)
-    assert "guest.html" in text, "the user is told how to re-share the guest link"
+    assert "Show Guest Access Info" in text and "stopped working" in text, "the user is told that old addresses are dead and where to get a new one"
     assert "Reload" in text, "and that open pages need a reload"
     assert "API key is unchanged" in text

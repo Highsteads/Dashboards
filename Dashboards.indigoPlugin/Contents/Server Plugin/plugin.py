@@ -17,9 +17,9 @@
 #              browser for live tiles, and a small HTTP server on port 8177
 #              for the WebRTC signalling and the bootstrap routes. Tiles that
 #              are not live poll the snapshots.
-# Author:      CliveS & Claude Opus 5.6 (3.115.0); Claude Opus 5.6 (3.114.0); Claude Opus 5.6 (3.113.0); Claude Opus 5.6 (3.112.0); Claude Opus 5.6 (3.111.2); Claude Opus 5.6 (3.111.1); Claude Opus 5.6 (3.111.0); Claude Opus 5.6 (3.110.3); Claude Opus 5.6 (3.110.2); Claude Opus 5.6 (3.110.1); Claude Opus 5.6 (3.110.0); Claude Opus 5.6 (3.109.4); Claude Opus 5.6 (3.109.3); Claude Opus 5.6 (3.109.2); Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
-# Date:        25-12-2026
-# Version:     3.115.0
+# Author:      CliveS & Claude Opus 5.6 (3.116.0); Claude Opus 5.6 (3.115.0); Claude Opus 5.6 (3.114.0); Claude Opus 5.6 (3.113.0); Claude Opus 5.6 (3.112.0); Claude Opus 5.6 (3.111.2); Claude Opus 5.6 (3.111.1); Claude Opus 5.6 (3.111.0); Claude Opus 5.6 (3.110.3); Claude Opus 5.6 (3.110.2); Claude Opus 5.6 (3.110.1); Claude Opus 5.6 (3.110.0); Claude Opus 5.6 (3.109.4); Claude Opus 5.6 (3.109.3); Claude Opus 5.6 (3.109.2); Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
+# Date:        26-12-2026
+# Version:     3.116.0
 #
 # Version history: docs/changelog.md (what each release does, for users) and
 # `git log` (why, for developers). The per-version engineering notes that sat
@@ -82,7 +82,7 @@ LONGITUDE = secret("LONGITUDE", None)
 # ============================================================
 
 PLUGIN_ID         = "com.clives.indigoplugin.dashboards"
-PLUGIN_VERSION = "3.115.0"
+PLUGIN_VERSION = "3.116.0"
 
 import logging
 from dash_common import (  # noqa: E402
@@ -1510,10 +1510,12 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
     @staticmethod
     def _kept_sig(cfg):
         """The same for what must stay on, for which thing is on which plug and
-        for the watts that count as running (3.110.1, 3.113.0): a page left
+        for the watts that count as running (3.110.1, 3.113.0), and for what asks for
+        the PIN (3.116.0): a page left
         open gave a freezer its switch until somebody loaded it again. Of the config.js last written, so an open page is
         told to load again only once there is something new to load."""
-        raw = json.dumps([cfg.get("mustStayOn") or [], cfg.get("poweredBy") or {}, cfg.get("runsAbove") or {}],
+        raw = json.dumps([cfg.get("mustStayOn") or [], cfg.get("poweredBy") or {}, cfg.get("runsAbove") or {},
+                          cfg.get("pinRequired") or [], cfg.get("pinActions") or []],
                          separators=(",", ":"), sort_keys=True).encode("utf-8")
         return hashlib.sha256(raw).hexdigest()[:12]
 
@@ -4267,18 +4269,27 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
             "steps": steps,
         }, status=200 if not failed else 502)
 
+    def _pairing_base(self):
+        """Where another device finds the pages at home. The address in
+        Configure is as a rule this Mac's own 127.0.0.1, which on a phone or a
+        tablet means the phone or the tablet."""
+        base = (self.api_url or "").strip()
+        if not base or "127.0.0.1" in base or "localhost" in base:
+            base = self._lan_origin() or base or "http://localhost:8176"
+        return base.rstrip("/")
+
     def menuShowGuestInfo(self, valuesDict=None, typeId=None):
         """Menu: log everything needed to provision a guest (read-only)
-        device — the guest token and the pairing URL."""
-        base = self.api_url or "http://localhost:8176"
+        device: an address that lets one device in, once, for ten minutes."""
+        base = self._pairing_base()
         log("[Guest] Guest access — read-only, LAN/Tailscale only (port 8177 "
             "is never reachable from the internet):")
-        log(f"[Guest]   Pairing URL (open ON the guest device): {base}/public/dashboards/guest.html")
-        # The token is a persistent credential and the event log is a 0644
-        # file that gets pasted into forum posts — only its tail is shown.
-        _tok = self.guest_token or ""
-        log(f"[Guest]   Guest token: ends …{_tok[-4:]} (the pairing page enters it for you; "
-            f"the full value is in Settings, under Guests)")
+        log(f"[Guest]   Open this ON the guest device: {base}/public/dashboards/guest.html#{self._new_guest_invite()}")
+        if "127.0.0.1" in base or "localhost" in base:
+            log("[Guest]   This Mac's own network address was not found, so put it in place of "
+                "127.0.0.1 or localhost there.", level="WARNING")
+        log(f"[Guest]   It lets in one device, once, and stops working after {self.GUEST_INVITE_SECONDS // 60} minutes. "
+            "Settings, under Guests, has an address that goes on working until you rotate it.")
         log("[Guest]   Guest devices cannot switch anything: they hold no API key. They can "
             "READ every device's name and state (so who is home, and which doors are open, "
             "are visible to them) and watch the cameras live.")
@@ -4317,12 +4328,11 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
             self._write_config_js()
         except Exception as exc:
             log(f"[Rotate] config.js rewrite failed: {exc}", level="WARNING")
-        base = self.api_url or "http://localhost:8176"
         log("[Rotate] Guest link and camera-stills folder rotated.")
-        log("[Rotate]   Every guest device is now un-paired. To let one back in, open the guest "
-            f"page on it again: {base}/public/dashboards/guest.html (the address is unchanged; "
-            "any device on your home network or tailnet can still pair there, so this cuts off "
-            "devices that should no longer have access, and a guest link shared before now).")
+        log("[Rotate]   Every guest device is now un-paired, and every guest address given out "
+            "before now has stopped working. To let a device back in, give it a new one: Plugins > "
+            "Dashboards > Show Guest Access Info, or Settings, under Guests. A camera already playing "
+            "live on one of them can go on until that page is closed or reloaded.")
         log("[Rotate]   The camera pictures now live in a new secret folder and the old one "
             + ("has been deleted." if rep.get("removedOld") else "could NOT be deleted (see below).")
             + " Reload any dashboard page that is open, or its camera pictures stop.")
@@ -4369,9 +4379,7 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
         # A loopback api_url (which the config help itself recommends) makes
         # a useless pairing link — the PHONE scanning the QR is not the
         # server. Substitute the detected LAN address in that case.
-        base = (self.api_url or "").strip()
-        if not base or "127.0.0.1" in base or "localhost" in base:
-            base = self._lan_origin() or base or "http://localhost:8176"
+        base = self._pairing_base()
         lan_url = f"{base}/public/dashboards/setup.html#{token}"
         refl_url = ""
         try:
@@ -4405,6 +4413,15 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
         if refl_url:
             log(f"[SetupLink]   Reflector: {refl_url}")
         log(f"[SetupLink]   {qr_note}")
+        # Put the square code on this Mac's screen (3.116.0). The log cannot
+        # show a picture, and its address looked like one more link to open on
+        # the phone.
+        if qr_note.startswith("QR (open"):
+            try:
+                import webbrowser
+                webbrowser.open(f"{base}/public/dashboards/setup-qr-{token}.svg", new=2)
+            except Exception as exc:
+                self.logger.debug(f"[SetupLink] the QR code was not opened here: {exc}")
         return True
 
     def handleBurnSetupToken(self, action, dev=None, callerWaitingForResult=True):

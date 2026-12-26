@@ -78,8 +78,8 @@ press it saw today (with the Dahua Events plugin). After two minutes with nothin
 - A **device, scene or group of devices** acts as you press it. A group switches all its devices at once, a fire
   among them included. The tile is red while the command is on its way. If it goes nowhere, a note says why. A tile
   that is on is pale blue. "On, idle" means the plug is on but the thing on it uses less than a watt. A group says
-  "3 of 4 on". **A press turns them all on, unless all are on already, and then it turns them all off.** So "3 of 4 on" turns the fourth on. The lights
-  button on a room's page works the other way round, and turns off whatever is on.
+  "3 of 4 on". **If any of them is on, a press turns them all off. If none is, it turns them all on.** One that must stay on is left alone and does not count. The lights button on a room's page does the same.
+  One whose state cannot be read, such as a fire worked by radio, is sent the command but does not decide which way it goes.
 - A **door** shows its state. A press runs the scene you chose to open or close it. A shut door opens and an open one closes. It takes no press while moving.
   **One that reads "Stuck" does take a press, which closes it, so go and look first.** A door **with a lock** takes a press only when
   it reads "Locked", which runs its opening scene. When it reads "Open" or "Unlocked", a press does nothing. The
@@ -165,7 +165,7 @@ A part with nothing to show is left out, and the rest closes up.
 - Press the sentence, a card, a room or a camera to open its page.
 - Keep the pictures as stills on this device.
 
-A favourite for a device on the PIN list asks for the PIN first. The PIN does not cover scenes, or door favourites. A guest's device cannot switch anything.
+A favourite for a device on the PIN list asks for the PIN first. So does a scene or a door favourite that works one. A guest's device cannot switch anything.
 
 ## Worth knowing
 

@@ -480,7 +480,7 @@ console.log("\nPairing a browser, and a guest's device");
 {
     const quiet = { setTimeout: fn => { setImmediate(fn); return 0; }, console: { error() {}, warn() {}, log() {} } };
     const card = p => words(p.el("card"));
-    const guest = (answer, extra) => open("guest.html", { files: { "guest-bootstrap": answer }, store: { indigo_config: "{}" }, extra: Object.assign({}, quiet, extra) });
+    const guest = (answer, extra, hash = "#i-made-up") => open("guest.html", { hash, files: { "guest-bootstrap": answer }, store: { indigo_config: "{}" }, extra: Object.assign({}, quiet, extra) });
     let p = await guest({ guestToken: "made-up" });
     checkEq("a guest's device keeps the guest pass and no key, and Home opens", [card(p), p.store.dash_guest, "indigo_config" in p.store, p.win.location.href],
             ["Guest access is ready. This device can look, but switch nothing. Opening Home.", "made-up", false, "index.html"]);
@@ -488,6 +488,14 @@ console.log("\nPairing a browser, and a guest's device");
     p = await guest(403);
     checkEq("a device the house does not know is told where guest access works", card(p), "This device was not paired. Guest access works only on the home network or on Tailscale, and this device is on neither." + MORE);
     tidy(p, "a guest refused");
+    const ASK = " Ask for a guest address: it is on the Settings page under Guests, or in Indigo choose Plugins, Dashboards, Show Guest Access Info, which makes one that works once and for ten minutes.";
+    checkEq("an invitation that is spent", card(await guest(401)), "This device was not paired. This invitation has been used, has run out or was taken back." + ASK + MORE);
+    p = await open("guest.html", { hash: "", store: { dash_guest: "kept" }, extra: quiet });
+    checkEq("a tablet that is a guest already goes to Home from the old address", [p.store.dash_guest, p.went], ["kept", ["index.html"]]);
+    p = await open("guest.html", { hash: "#i-spent", files: { "guest-bootstrap": 401 }, store: { dash_guest: "kept" }, extra: quiet });
+    checkEq("and from one whose code is spent", [p.store.dash_guest, p.went], ["kept", ["index.html"]]);
+    p = await guest({ guestToken: "made-up" }, {}, "");
+    checkEq("the bare address lets nobody in", [card(p), p.store.dash_guest === undefined], ["This device was not paired. This address has no invitation in it." + ASK + MORE, true]);
     checkEq("no answer", card(await guest(503)), "This device was not paired. The house did not answer. Guest access works only on the home network or on Tailscale." + MORE);
     checkEq("a browser that keeps nothing", card(await guest({ guestToken: "made-up" }, { localStorage: { getItem: () => null, setItem() { throw new Error("QuotaExceededError"); }, removeItem() {} } })),
             "This device was not paired. This browser would not let the page keep its guest pass. Private browsing, or a setting that blocks website data, usually causes this." + MORE);

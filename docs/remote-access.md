@@ -119,20 +119,24 @@ Folder**, and then reload any page that is open. It also un-pairs every guest de
 A guest device can look and not touch. It suits a tablet on the wall, or a visitor's phone. It works at home and over
 Tailscale, and not over the Reflector.
 
-On the device, open your usual dashboards address with `guest.html` at the end, such as `http://192.168.1.10:8176/public/dashboards/guest.html`.
-**Plugins → Dashboards → Show Guest Access Info** writes it in Indigo's log too. If the address there starts `http://127.0.0.1`, put the Mac's own
-address in place of `127.0.0.1`.
+**A guest needs an invitation**, which is a web address with a code at the end. Open the whole address on the guest's device. There are two:
+
+- **For one device, once:** **Plugins → Dashboards → Show Guest Access Info** writes an address in Indigo's log. It lets in one
+  device and stops working after ten minutes. This is the one for a visitor.
+  If Indigo cannot tell the Mac's own network address it says so, and you put that address in place of `127.0.0.1`.
+- **For your own tablets:** **Settings**, under **Guests**, has an address with a copy button. It goes on working until you rotate it,
+  for anybody on your network who has it, so keep it to yourself.
 
 **It cannot switch anything**, because it is never given the key that switches things. **It does see a lot**: the name and
 state of every device, their history, who is home, which doors and windows are open, when the house is empty, and the live cameras. It
 does not see recordings, passwords, PINs or keys. It sees Indigo's variables only if you name them in `guestVariables`, in
 Settings, under All the settings as text.
 
-**You do not have to invite a guest.** The address is the same for everybody, and any device on the Mac's network or on your Tailscale can open it. There is no
-setting to turn it off. So put visitors on a separate guest Wi-Fi, which the plugin refuses.
+**Rotate Guest Link and Camera-Stills Folder**, in the plugin's menu, cuts off every guest device at once, and every guest address given out
+before then stops working. To let a device back in, give it a new one. A camera already playing live on a guest's device can go on until its page is closed or reloaded.
 
-**Rotate Guest Link and Camera-Stills Folder**, in the plugin's menu, cuts off every guest device at once. One that is still on your network can open the
-address and pair again.
+Every guest holds the same pass, so somebody who knows how could hand it to another device on your network. Rotate the link when a
+visitor should no longer be able to look.
 
 Guest devices make sense only while **Auto-seed the API key to LAN browsers** is off in Configure, as it is on a new
 install. With it on, any device on your network can be given the full key.
@@ -165,4 +169,4 @@ You need this only if you run a firewall inside your home.
 | 8555 | Live video itself | Your network and Tailscale |
 | 1984 and 8554 | The camera program go2rtc | The Mac only |
 
-Ports 8177 and 8555 ask for no password. They rely on your network being private, so never open them to the internet.
+Port 8177 starts live video only for a device with your key or a guest's pass. Port 8555 asks for nothing, and carries only video that 8177 has started. Both rely on your network being private, so never open them to the internet.

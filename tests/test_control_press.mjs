@@ -264,7 +264,7 @@ const RED = "door:relay:21";
     const p = (await gate({ pulseRelay: () => ({ ok: true, state: "started", deviceId: 21, press: 4, ms: 1500 }), pulseState: () => ({ ok: true, deviceId: 21, press: 4, state, error: "" }) })).draw();
     await p.press(p.in(RED, ".d-btn"));
     check("one request, with the relay and its room", p.told.length === 1 && p.told[0][0] === "pulseRelay" && p.told[0][1].deviceId === 21 && p.told[0][1].room === "Yard", JSON.stringify(p.told));
-    check("the page itself never switches the relay, so a locked phone cannot leave it on", !p.commands.some(c => /^turn|^toggle/.test(c[0])) && p.commands.map(c => c.join(" ")).join() === "gateAny 21");
+    check("the page itself never switches the relay, so a locked phone cannot leave it on", !p.commands.some(c => /^turn|^toggle/.test(c[0])) && p.commands.map(c => c.join(" ")).join() === "gateAny 21,22");
     check("red until its sensor shows it", p.in(RED, ".d-btn").classList.contains("d-waiting") && p.says(RED) === "Opening" && (p.draw(), p.says(RED) === "Opening" && p.in(RED, ".d-btn").classList.contains("d-waiting")));
     await p.press(p.in(RED, ".d-btn"));
     checkIs("pressed again on its way: nothing goes", p.told.filter(t => t[0] === "pulseRelay").length, 1);

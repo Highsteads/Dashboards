@@ -123,12 +123,10 @@ maker's app will not do. [Cameras](cameras.md) has the makes.
 
 > *"Install ffmpeg and go2rtc with Homebrew, then add my front door camera at 192.168.1.50. It is a Dahua."*
 
-Then check three things, or ask Claude to talk you through them:
+Then check two things, or ask Claude to talk you through them:
 
-1. In **Plugins → Dashboards → Configure**, put where go2rtc is in **go2rtc binary path**. It is usually
-   `/opt/homebrew/bin/go2rtc`. Indigo does not find it there by itself.
-2. In the same place, enter the camera's user name and password.
-3. After adding the camera, press **Save** in Configure again and restart the plugin.
+1. In **Plugins → Dashboards → Configure**, enter the camera's user name and password.
+2. After adding the camera, press **Save** in Configure again and restart the plugin.
    [Setting them up](cameras.md#setting-them-up) says why.
 
 ### 6. Reach it from anywhere

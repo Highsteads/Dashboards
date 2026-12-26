@@ -51,7 +51,7 @@ Each browser has to be given the key once, which I call pairing. Do it for each 
 
 1. On the Indigo Mac, choose **Plugins → Dashboards → Generate One-Time Setup Link (+QR)**. It writes two web
    addresses in Indigo's log.
-2. Open the first one on the device. Or open the one marked **QR** on the Mac, and point the phone's camera at the square code that appears.
+2. Open the first one on the device. Or point the phone's camera at the square code that opens by itself in the browser on the Indigo Mac's own screen.
 
 That is all. The link works once, and stops working after ten minutes. Until then it is as good as your key, so do not send or post it.
 

@@ -7,8 +7,8 @@
                opens Home in read-only mode. Guest devices hold no API
                key — there is no control surface on them at all.
   Author:      CliveS & Claude Fable 5; Claude Opus 5.6 (1.1)
-  Date:        24-12-2026
-  Version:     1.1 (the one look, 3.115.0)
+  Date:        26-12-2026
+  Version:     1.2 (an invitation is needed, 3.116.0)
 -->
 <html lang="en">
 <head>
@@ -35,12 +35,29 @@
         async function run() {
             const ONLY = "Guest access works only on the home network or on Tailscale";
             let why = "The house did not answer. " + ONLY + ".";
+            // The invitation is the part after the #, which a browser sends to nobody by itself.
+            let invite = "", held = "";
+            try { invite = decodeURIComponent(location.hash.slice(1)); } catch (e) { /* cut short in copying: no invitation */ }
+            try { held = localStorage.getItem("dash_guest") || ""; } catch (e) { /* told below */ }
+            // A tablet that is a guest already, and starts at the old address without a code.
+            if (!invite && held) { location.replace("index.html"); return; }
+            const ASK = "Ask for a guest address: it is on the Settings page under Guests, or in Indigo choose Plugins, Dashboards, " +
+                        "Show Guest Access Info, which makes one that works once and for ten minutes.";
             try {
+                if (!invite) { why = "This address has no invitation in it. " + ASK; throw new Error("no invitation"); }
+                const kept = why;
+                why = "This browser would not let the page keep its guest pass. Private browsing, or a setting " +
+                      "that blocks website data, usually causes this.";
+                localStorage.setItem("dash_try", "1"); localStorage.removeItem("dash_try");   // before the code is spent
+                why = kept;
                 const ctrl = ("AbortController" in window) ? new AbortController() : null;
                 if (ctrl) setTimeout(() => ctrl.abort(), 4000);
                 const url = location.protocol + "//" + location.hostname + ":8177/guest-bootstrap";
-                const res = await fetch(url, ctrl ? { signal: ctrl.signal } : {});
+                const res = await fetch(url, Object.assign({ headers: { "X-Guest-Invite": invite } }, ctrl ? { signal: ctrl.signal } : {}));
                 if (res.status === 403) why = ONLY + ", and this device is on neither.";
+                // Let in before by a code that is spent, and started from the same address: its own pass is still good.
+                if (res.status === 401 && held) { location.replace("index.html"); return; }
+                if (res.status === 401) why = "This invitation has been used, has run out or was taken back. " + ASK;
                 if (!res.ok) throw new Error("HTTP " + res.status);
                 const d = await res.json();
                 if (!d || !d.guestToken) { why = "The house answered, but with no guest pass."; throw new Error("no token in response"); }

@@ -314,6 +314,14 @@
              mid-travel, there is no state here in which acting is unsafe
      on      how many members are believed on
      total   how many members the poll resolved */
+  /* One that must stay on, or that its own setting holds on, is never sent off,
+     so it does not decide which way a press goes: a lamp beside it could never
+     be lit (3.116.0). As the button on a room's page has it. */
+  function staysOn(id, d) {
+    var T = root.DashTile || {};
+    return !!((T.mustStayOn && T.mustStayOn(id)) || (d && T.lockedOn && T.lockedOn(d)));
+  }
+
   function groupTile(members, byId) {
     var list = Array.isArray(members) ? members : [];
     var resolved = 0, believedOn = 0, readable = [], beliefs = [];
@@ -334,12 +342,15 @@
       if (on === null) { unknown++; continue; }
       resolved++;
       if (on === true) believedOn++;
+      if (staysOn(id, d)) continue;            // counted, but it decides nothing
       beliefs.push(on);
       if (!m.openLoop) readable.push(on);
     }
     var voters = readable.length ? readable : beliefs;
-    var allOn = voters.length > 0 && voters.every(function (v) { return v === true; });
-    var intent = allOn ? 'off' : 'on';
+    // Any of them on, and a press puts them all out (3.116.0), as the button on
+    // a room's page does. It used to need every one on: "3 of 4 on" pressed to
+    // put the lamps out lit the fourth, and a fire with it.
+    var intent = voters.some(function (v) { return v === true; }) ? 'off' : 'on';
     var unk = unknown ? ', ' + unknown + ' unknown' : '';
     var unkP = unknown ? ' (' + unknown + ' unknown)' : '';
     if (!resolved) return { key: 'unknown', label: '—', intent: 'on', on: 0, total: 0, unknown: unknown };
@@ -362,7 +373,7 @@
      colour lamp is asked for 100. Off is a plain turnOff, which IS nought per
      cent and is unambiguous, where setBrightness(0) leaves some plugins
      reporting a light that is on at zero. */
-  function groupPlan(members, intent) {
+  function groupPlan(members, intent, byId) {
     var list = Array.isArray(members) ? members : [];
     var out = [];
     for (var i = 0; i < list.length; i++) {
@@ -370,6 +381,7 @@
       if (!m) continue;
       var id = Number(m.id);
       if (!isFinite(id) || !id) continue;
+      if (intent === 'off' && staysOn(id, byId && byId.get ? byId.get(id) : null)) continue;
       if (intent === 'off') { out.push({ id: id, fn: 'turnOff' }); continue; }
       var lvl = Number(m.onLevel);
       if (isFinite(lvl) && lvl > 0 && lvl <= 100) out.push({ id: id, fn: 'setBrightness', level: Math.round(lvl) });

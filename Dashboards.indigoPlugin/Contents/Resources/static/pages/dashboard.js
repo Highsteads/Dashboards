@@ -357,7 +357,9 @@ class IndigoAPI {
         }
         // Per-tile PIN speed bump (v2.1.0): a paired device must enter the
         // control PIN once per session before commanding a protected device.
-        const pinIds = (window.INDIGO_CONFIG || {}).pinRequired || [];
+        // A scene that works one of them asks as well (3.116.0). An action
+        // group's number is never a device's, so one list can hold both.
+        const conf = window.INDIGO_CONFIG || {}, pinIds = (conf.pinRequired || []).concat(conf.pinActions || []);
         const guarded = (ids || []).some(id => pinIds.includes(id));
         if (guarded && !sessionStorage.getItem("dash_pin_ok")) {
             const pin = prompt("This control is PIN-protected. Enter the control PIN:");

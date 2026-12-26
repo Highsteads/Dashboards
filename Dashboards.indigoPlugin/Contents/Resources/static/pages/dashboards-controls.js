@@ -1975,6 +1975,7 @@
     out.set = !!relay;
     out.relay = relay;
     out.contact = on === null ? 0 : Number(cfg.statusContactId);
+    out.sensor = Number(cfg.statusContactId) || 0;            // for the PIN, silent or not
     out.open = on === null ? null : on === !!cfg.openWhenContactOnState;
     out.words = on !== null ? (out.open ? 'Open' : 'Shut') : c ? (quiet(c, now) || { words: 'No reading' }).words : 'No sensor says if it is open';
     out.bad = out.open === true || (!!c && c.enabled !== false && on === null);
@@ -1997,7 +1998,7 @@
     var can = !wait && !r.moving && r.set && r.intent && (r.relay || r.action);
     var button = !can && !r.moving ? '' : '<button type="button" class="d-btn' + (r.moving ? ' d-waiting" aria-busy="true" disabled' : '"') +
       ' data-act data-title="' + esc(name) + '"' + (r.action ? ' data-action="' + r.action + '"' : '') +
-      (r.relay ? ' data-relay="' + r.relay + '" data-contact="' + (r.contact || 0) + '" data-open-on="' + (cfg.openWhenContactOnState ? 1 : 0) +
+      (r.relay ? ' data-relay="' + r.relay + '" data-sensor="' + (r.sensor || 0) + '" data-contact="' + (r.contact || 0) + '" data-open-on="' + (cfg.openWhenContactOnState ? 1 : 0) +
                  '" data-open="' + (r.open === null ? '' : r.open ? 1 : 0) + '" data-room="' + esc(o.room || '') + '"' : '') +
       ' aria-label="' + esc(does + ' ' + name) + '" onclick="DashTile.pressDoor(this)"' + inBold(does) + '</button>';
     return rowHtml({ name: name, words: wait ? 'Checking' : r.words, waiting: !wait && r.moving, fault: !wait && r.bad,
@@ -2040,7 +2041,7 @@
                 { when: [], phase: 'working', text: moves }] };
     }
     return A.run({ api: a, key: key, title: title, spec: spec, sentText: 'Pressed', exec: function () {
-      return Promise.resolve(a.gateAny ? a.gateAny([relay]) : null).then(function () {
+      return Promise.resolve(a.gateAny ? a.gateAny([relay, num('sensor')].filter(Boolean)) : null).then(function () {
         return root.DashUI.message('pulseRelay', { deviceId: relay, room: el.getAttribute('data-room') || '' }, { keepalive: true });
       }).then(function (r) { reply = r; }, function (e) {
         // Only the answer may have been lost: then the gate moves all the same.

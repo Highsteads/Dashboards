@@ -960,7 +960,9 @@
         return { keys: ["deviceNames"], collect: () => ({ deviceNames: at.querySelector("#device-names").value.split("\n").map(n => n.trim()).filter(Boolean) }) };
     }
     function drawGuests(at) {
-        const url = window.location.origin + "/public/dashboards/guest.html", away = /indigodomo\.net$/i.test(window.location.hostname);
+        // The pass after the # is what lets a device in (3.116.0): without it the page pairs nobody.
+        const here = window.location.origin + "/public/dashboards/guest.html", own = /^https?:\/\/(127\.|localhost)/i.test(here) && window.DashUI && DashUI.lanUrl ? DashUI.lanUrl("guest.html") : "",
+            url = (own || here) + "#" + encodeURIComponent(house.guestToken || ""), away = /indigodomo\.net$/i.test(window.location.hostname);
         at.appendChild(el(`<div class="d-card d-pad s-blocks"><div class="s-pair"><label class="d-field"><span>Guest address</span><input type="text" id="guest-url" readonly data-loose value="${esc(url)}"></label><button type="button" class="d-btn" id="guest-copy">Copy</button></div>
             <p class="d-s d-dim" id="guest-said" role="status">${away ? "You are reading this over the reflector: open the guest address on the home network, not this one." : ""}</p>${inner("Show the guest code", `<label class="d-field"><span>Guest code, which the plugin makes and changes itself</span><input type="text" id="guest-token" readonly data-loose value="${esc(house.guestToken || "")}"></label>`)}</div>`));
         const field = at.querySelector("#guest-url"), said = at.querySelector("#guest-said");
@@ -971,7 +973,7 @@
             catch (e) { field.focus(); field.select(); try { ok = window.document.execCommand("copy"); } catch (_) { ok = false; } }
             said.textContent = ok ? "Copied." : "This browser would not copy it. It is selected: copy it by hand.";
         });
-        at.appendChild(el(how(["Open the address on the guest\u2019s own device: a tablet on the wall, or a visitor\u2019s phone on your Wi-Fi. It works on the home network and over Tailscale only.",
+        at.appendChild(el(how(["Open the whole address on the guest\u2019s own device: such as a tablet on the wall. For a visitor, choose Plugins, Dashboards, Show Guest Access Info in Indigo, which makes an address that works once. It works on the home network and over Tailscale only. Anybody there who has the address can look in, so keep it to yourself.",
             "A guest\u2019s device holds no key, so it cannot switch anything, but it can read every device\u2019s name and state and watch the cameras live. Indigo\u2019s variables are hidden from it, except any named under <code>guestVariables</code> in All the settings as text.",
             "To shut out every guest\u2019s device, choose Plugins, Dashboards, Rotate Guest Link and Camera-Stills Folder in Indigo."])));
         return { keys: [], collect: () => ({}) };
@@ -982,7 +984,7 @@
         at.appendChild(el(`<div class="d-card d-pad s-blocks"><label class="d-field s-short"><span>${set ? "A new PIN" : "PIN"}</span><input type="password" id="sec-pin" inputmode="numeric" value="" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="${set ? "One is set. Leave blank to keep it" : "None set"}"></label>
             ${set ? `<label class="d-tick"><input type="checkbox" id="sec-pin-clear"><span>Remove the PIN</span></label>` : ""}<div id="sec-pin-ids"></div></div>`));
         at.querySelector("#sec-pin-ids").appendChild(idBox("Devices that ask for it", "f-pin-ids", base.pinRequired, "Such as a front door\u2019s lock or a garage door\u2019s relays."));
-        at.appendChild(el(how(["The devices listed here ask for this PIN once each time a browser is opened, before they do anything. It slows down a shared or family device; it is not a lock."])));
+        at.appendChild(el(how(["The devices listed here ask for this PIN once each time a browser is opened, before they do anything, and so does a scene or a door button that works one of them. A scene that works it from inside a script cannot be told, so it does not ask. It slows down a shared or family device; it is not a lock."])));
         return { keys: ["controlPin", "pinRequired"], collect: lax => {
             const out = {}, clear = at.querySelector("#sec-pin-clear"), typed = at.querySelector("#sec-pin").value.trim(), { now, same } = idsIn(at, "f-pin-ids", lax);
             if (clear && clear.checked) out.controlPin = "clear"; else if (typed) out.controlPin = typed;

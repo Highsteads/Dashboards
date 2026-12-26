@@ -133,7 +133,7 @@ def handler(host, port, sanitiser, lock):
 
         def do_OPTIONS(self):
             self.answer(204, {"Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-                              "Access-Control-Allow-Headers": "Content-Type, Authorization"}, b"")
+                              "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Guest-Token"}, b"")
 
     return Proxy
 

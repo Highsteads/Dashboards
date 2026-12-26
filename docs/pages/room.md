@@ -71,8 +71,8 @@ radiator's name for [its own page](heating.md#a-radiators-own-page). With the Ev
 **Windows and doors.** An open one is red if [Night check](nightcheck.md) counts it, and in plain colour if not. It says since when: "Open since 9:12am". A shut one says when its
 sensor was last heard from: "Shut. Heard 5 minutes ago". A garage door or gate has **Open**, **Close** or
 **Open or close** (where no sensor says how it stands). **One press moves the door, with no "are you sure".**
-If the garage door's relay is on the PIN list it asks
-for the PIN first, but a door that opens by a scene never does. The button is red while the door moves, until its own sensor shows it has arrived. Look before
+If the door's relay or sensor is on the PIN list it asks
+for the PIN first. The button is red while the door moves, until its own sensor shows it has arrived. Look before
 you press. A lock
 says how it stands and has no switch here. If it is a favourite, **Door button** takes you to it on Home. A door
 that cannot be read is never called shut.

@@ -34,7 +34,7 @@ The boxes, in the order the dialog shows them:
 | OpenWeatherMap API key, Site latitude, Site longitude | Add a forecast to Home: the day in a few words, high and low, sunrise and sunset, and the UV index if your weather station has none. Without them the Weather card uses your Ecowitt station alone. The [Weather](pages/ecowitt.md) page uses them too. The forecast is fetched every hour |
 | System Health: battery device quiet after (hours) | A battery device unchanged for this long is listed under **Quiet battery devices** on [Health](pages/system-health.md). 48 unless you change it |
 | System Health: low-battery threshold (%) | Devices at or below this are listed as low, on Health and Home. 20 unless you change it |
-| go2rtc binary path (optional) | Where the camera program go2rtc is. Blank, the plugin looks on the usual command path, then at `~/bin/go2rtc`. A Homebrew install usually needs `/opt/homebrew/bin/go2rtc` here |
+| go2rtc binary path (optional) | Where the camera program go2rtc is. Leave it blank as a rule. The plugin looks on the usual command path, then in Homebrew's folders, then at `~/bin/go2rtc` |
 | SQL Logger backend | Where Indigo's SQL Logger writes history: SQLite (the usual) or PostgreSQL. Choose PostgreSQL only if you pointed SQL Logger there, then fill in Host, Port, Database, User and Password. Run **Test History Connection** afterwards |
 | Refuse the reflector | Off unless ticked. Ticked, the dashboards send no readings over the Indigo Reflector and show your home address instead. Trip maps are refused there either way. Indigo's web server still hands out the page files. See [Away from home](remote-access.md#the-indigo-reflector) |
 | Log routine activity to the Indigo Event Log | Off, routine lines go only to the plugin's own log file. Tick it while setting up to see them in the Event Log too. Warnings and errors always go to the Event Log |
@@ -57,7 +57,7 @@ The boxes, in the order the dialog shows them:
 - **Must stay on.** Things that get no switch in the lists, such as a freezer or router. See
   [Must stay on](pages/settings.md#must-stay-on).
 - **Guests.** The address that makes a device a guest's.
-- **PIN.** Asked before a command on the listed devices, once until the tab is closed. The PIN does not cover scenes, or a door that opens by running a scene, which includes a door favourite on Home. It is not a lock. See
+- **PIN.** Asked before a command on the listed devices, once until the tab is closed. It also covers a scene or a door button that works one of them, unless the scene does it from inside a script. It is not a lock. See
   [Controls, confirmation and the PIN](using.md#controls-confirmation-and-the-pin).
 - **All the settings as text.** The whole set-up as text, for what the boxes do not cover. **Fill from the form** writes it
   from the boxes and **Put into the form** reads it back. Press **Put into the form** after editing, or Save refuses.
@@ -148,7 +148,7 @@ The Settings page writes these. What its boxes do not cover can be set under **A
 | `nightCheck` | object | What counts on [Night check](pages/nightcheck.md) and in Home's top sentence. Chosen on Night check itself |
 | `meterFedBy` | `{"<id>": <id>}` | A plug powered through another: the first is fed, the second feeds it, and totals count the energy once. Set under Meters fed by other meters |
 | `mustStayOn` | `{"<id>": true, "<id>": false}` | Your own choices of what must stay on (`true`) or need not (`false`). Others are judged by name: fridge, freezer, server, Mac mini, NAS, network, router, modem, access point, repeater and the like, and meters with no switch, must stay on. Set under [Must stay on](pages/settings.md#must-stay-on) |
-| `runsAbove` | `{"<id>": <watts>}` | The watts from which a thing counts as running, 1 to 3000. Without it, on Home a TV counts from 20 and anything else from 10, and What's on counts from 1. Set under [What counts as running](pages/settings.md#what-counts-as-running) |
+| `runsAbove` | `{"<id>": <watts>}` | The watts from which a thing counts as running, 1 to 3000. Without it, Home counts a television as running from 20 watts and anything else from 10, and What's on counts from 1. Set under [What counts as running](pages/settings.md#what-counts-as-running) |
 | `arrayKwp` | number | Your solar panels' rating in kW, for a check on the Weather page |
 | `actionWatch` | object | For scene buttons, which device states confirm each action group. A scene with none says "Sent" once Indigo takes it |
 | `stillsIdleMinutes` | number, default 5 | How often a camera no page is showing still has a picture taken, 0 to 60 minutes. This lets Home warn that a camera has stopped answering. 0 takes none. Cameras on screen get one every two seconds |

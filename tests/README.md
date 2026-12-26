@@ -170,6 +170,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_grid_events.mjs` | Grid events were listed as the plugin logs them: two lines a cut, in UTC. |
 | `test_ground.mjs` | The shared parts the last pages of the new look stand on |
 | `test_guest_cameras.mjs` | A guest's device sees the cameras. It holds no key, so it was |
+| `test_guest_invite.py` | A device becomes a guest only with an invitation: the pass that |
 | `test_guest_scrub.py` | A guest-token holder must never receive plugin props. The |
 | `test_guest_stills.py` | A guest's device is handed the camera pictures themselves on |
 | `test_guest_variables.py` | A guest reads only the Indigo variables it is allowed (3.46.0). |
@@ -268,6 +269,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_parse_cameras.py` | Contract test for the module-level _parse_cameras — JSON-string vs |
 | `test_pending_retry_client.mjs` | dashboard.js's _fetch must wait out a "pending" 503 rather than |
 | `test_pin_redaction.py` | Security contract test for Plugin._parse_lock_code_trigger — the |
+| `test_pin_scenes.mjs` | A scene that works a device on the PIN list asks for the PIN, |
 | `test_plan_page.mjs` | Battery plan, whole, on made-up houses: the same sentence as |
 | `test_plan_view.mjs` | Node contract test for PlanView (plan-view.js), the Battery plan |
 | `test_plan_waits.mjs` | While the battery plan waits, every page tells one story. |

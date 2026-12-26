@@ -296,9 +296,9 @@ reports it. If it never does, the card says "Not confirmed after five minutes" a
 [A change for an hour](pages/heating.md#a-change-for-an-hour).
 
 Devices on the **PIN list** (in Settings, under PIN) ask for the PIN before a command. It asks once, until you close the tab, so a wall tablet that is
-never closed asks only once. **The PIN does not cover scenes, or a door that opens by running a scene, which includes a door favourite on Home.** It covers
+never closed asks only once. It covers
 switches, sliders, radiators, chargers, purifiers, groups, and a garage door worked straight from a room's page. While any PIN is set, the buttons on
-[Automation](pages/automation.md) ask for it too. A button for
+[Automation](pages/automation.md) ask for it too. It also covers a scene, or a door that opens by running a scene, when the scene works a listed device. It cannot tell when a scene works the device from inside a script, so that one does not ask. A button for
 several things asks once, and sends nothing if you close the box. The PIN stops a stray press on a shared tablet. It is
 not a lock.
 

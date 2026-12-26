@@ -5,8 +5,8 @@
 #              and writing config.js with the feature flags for optional plugins.
 #              Split out of plugin.py in v3.32.0; Plugin inherits it.
 # Author:      CliveS & Claude Opus 5.6
-# Date:        24-12-2026
-# Version:     1.5 (3.113.0: config.js says what counts as running)
+# Date:        26-12-2026
+# Version:     1.6 (3.116.0: config.js names the scenes that ask for the PIN)
 #              1.4 (3.110.0: the flow card's licence is published beside it)
 #              1.3 (3.110.0: config.js says which things must stay on)
 #              1.2 (demo mode removed: clears the old demo-data folder instead of copying it)
@@ -340,7 +340,16 @@ class PublishMixin:
             self._write_config_js()     # the last write failed: try again, say nothing new
             return True
         flags = self._feature_flags()
-        if flags == last:
+        # A scene made or changed since then may work a device on the PIN list.
+        # Looked at every five minutes: it is a question to Indigo for each one.
+        scenes = False
+        if getattr(self, "control_pin", "") and getattr(self, "pin_required", None) and time.time() - getattr(self, "_pin_looked", 0) > 300:
+            self._pin_looked = time.time()
+            try:
+                scenes = self._pin_actions() != getattr(self, "_pin_actions_sent", [])
+            except Exception as exc:
+                self.logger.debug(f"[PIN] {exc}")
+        if flags == last and not scenes:
             return False
         for key, label in (("sigenAvailable", "SigenEnergyManager"),
                            ("heatingControls", "EvoHomeControl"),
@@ -398,6 +407,12 @@ class PublishMixin:
         # id list); the PIN itself never leaves the server — dashboard.js
         # verifies entries via the Bearer-gated verifyPin endpoint.
         cfg["pinRequired"] = list(self.pin_required) if self.control_pin else []
+        # The scenes that work one of them (3.116.0)
+        try:
+            self._pin_actions_sent = self._pin_actions()
+        except Exception as exc:             # this file is made in startup(), where a raise stops the plugin
+            self.logger.warning(f"[PIN] The scenes that need the PIN could not be worked out ({exc}). The last list stays in use.")
+        cfg["pinActions"] = list(getattr(self, "_pin_actions_sent", None) or [])
         # Favourites (v2.10.0): one-tap device/scene tiles for the top of the
         # hub. Just {type,id,label} — not secret, safe in the public config.js.
         # Objects only (review 24-09-2026): the load already filters, and this

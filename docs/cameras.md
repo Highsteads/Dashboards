@@ -29,14 +29,12 @@ programs on the Mac, so get the rest working first.
    brew install go2rtc
    ```
 
-2. **Say where go2rtc is.** In **Plugins → Dashboards → Configure** put `/opt/homebrew/bin/go2rtc` in **go2rtc binary path**, or
-   `/usr/local/bin/go2rtc` on an older Mac with an Intel processor. Indigo does not look in Homebrew's folder by itself.
-3. **Enter the login.** In the same place fill in **Camera User** and **Camera Password**, and press **Save**.
-4. **Add each camera.** On the dashboards open **Settings**, then **Cameras**. Give each one a name, its network address (four numbers, such as
+2. **Enter the login.** In **Plugins → Dashboards → Configure** fill in **Camera User** and **Camera Password**, and press **Save**.
+3. **Add each camera.** On the dashboards open **Settings**, then **Cameras**. Give each one a name, its network address (four numbers, such as
    `192.168.1.50`) and its make. Tick **On Home** for the ones you want there, and press **Save**.
-5. **Approve them.** Go back to **Configure** on the Mac and press **Save** again. That tells the plugin that these addresses may have
+4. **Approve them.** Go back to **Configure** on the Mac and press **Save** again. That tells the plugin that these addresses may have
    your camera login, see [below](#the-camera-login-goes-only-to-approved-addresses).
-6. **Restart the plugin** with **Plugins → Dashboards → Reload**, then open Cameras.
+5. **Restart the plugin** with **Plugins → Dashboards → Reload**, then open Cameras.
 
 ## Live, or still pictures
 

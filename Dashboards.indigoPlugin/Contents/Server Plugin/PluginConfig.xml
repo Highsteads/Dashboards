@@ -145,7 +145,7 @@
 		<Label>go2rtc binary path (optional):</Label>
 	</Field>
 	<Field id="hlpGo2rtc" type="label" fontSize="mini" alignWithControl="true">
-		<Label>Leave blank to look for go2rtc on the PATH and then at ~/bin/go2rtc. Only needed if your copy lives somewhere else.</Label>
+		<Label>Leave blank to look for go2rtc on the PATH, in Homebrew's folders and then at ~/bin/go2rtc. Only needed if your copy lives somewhere else.</Label>
 	</Field>
 
 	<Field id="sep_hist" type="separator"/>
