@@ -315,8 +315,8 @@ def test_every_public_screenshot_is_used_somewhere():
 
 
 def test_every_picture_says_whose_house_it_is():
-    # 25-12-2026, at CliveS's word: they are of the real house (tools/real_house), and only the
-    # map of a trip is made up. A reader who cannot see them is told so too.
+    # tools/real_house takes them. Only the map of a trip is made up. A reader who cannot see
+    # them is told so too.
     pictures = _pictures()
     assert len(pictures) >= 43
     assert [p[:2] for p in pictures if len(p[2]) < 40] == []

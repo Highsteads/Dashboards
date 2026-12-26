@@ -1,4 +1,4 @@
-# The guide's pictures, of the real house
+# Pictures
 
 Every picture in `docs/screenshots` but one is of my own house, taken from the live server by this tool. The one is
 `trips.png`, from `tools/guide_house`: a real map says where the house is and when nobody was in it. The names, the

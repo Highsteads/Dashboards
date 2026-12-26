@@ -1,6 +1,6 @@
-# The made-up house of the guide's pictures
+# The Trips picture
 
-**The guide's pictures are now of the real house, from `tools/real_house`.** Only `trips.png` is still taken here,
+**The guide's other pictures come from `tools/real_house`.** Only `trips.png` is taken here,
 because a real map says where the house is and when nobody was in it.
 
 The house here does not exist. The pages are the ones in the bundle, as
