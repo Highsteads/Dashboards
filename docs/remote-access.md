@@ -16,7 +16,7 @@ Do not open a port on your router for the dashboards. Neither of these needs one
 
 [Tailscale](https://tailscale.com) is a free app that joins your own devices together privately, wherever they are.
 With it on, your phone behaves as if it were at home. The free plan is for personal use and allows any number of your
-own devices.
+own devices. I have checked on the house from Perth in Australia, and watched the cameras from an aeroplane over the Indian Ocean.
 
 **On the Indigo Mac**
 

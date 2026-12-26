@@ -4,46 +4,57 @@ parent: Every page
 nav_order: 37
 ---
 
-# Solar — `solar.html`
+
+# Solar
 
 ![Solar, in my own house in December: the day's sun hour by hour against the forecast, today so far, and the four sets of panels](../screenshots/solar.png)
 
-What the sun has made today against what was forecast, what tomorrow should bring, and how each set of panels is doing. Needs SigenEnergyManager. It is under **Energy** in the list of sections, and the solar card on Energy opens it.
+This page shows what the sun has made today against the forecast, what tomorrow should bring, and how each set of panels is doing.
+It needs the SigenEnergyManager plugin. It is under **Energy** in the list of sections, and the solar card on Energy opens it.
+A **kWh** is the unit electricity is sold in.
 
 ## Down the page
 
-**The sentence.** "3.0 kWh so far, and about 4.6 expected: some sun." Once the day's sun is over it says what the day made and how that compares with the morning's forecast. The line under it has the power now and tomorrow's figure. A dull day, some sun and a bright day are judged by the size of your panels and the length of the day, so that a good day in December is called one. That needs an OpenWeatherMap key, for the times of sunrise and sunset.
+**The sentence.** Such as "3.0 kWh so far, and about 4.6 expected: some sun." In the evening it compares the day with the morning's forecast.
+The line under it has the power now and tomorrow's figure. The words for a dull, some-sun or bright day allow for your panel size and the length of the day.
+That needs an OpenWeatherMap key, for sunrise and sunset times.
 
-**Hour by hour.** What was made in each hour as bars, with the forecast as a dashed line. For the hours that are over the dashes are the morning's forecast, and for those to come the latest one. With two or more sets of panels, **Each set** divides every bar between them and **All together** puts them back. An hour with no record is a gap and not a nought.
+**Hour by hour.** Bars show what was made, and dashes the forecast: the morning's for past hours, the latest for hours to come.
+With two or more sets of panels, **Each set** splits the bars by set, and **All together** puts them back. An hour with no record is a gap, not nought.
 
-**Today against this morning's forecast.** The day's running total as a line, with the forecast's total as dashes. The pale band round them is how far out the forecast usually is. Over it the page says how far ahead or behind the day is, or that it is on the forecast when it is within a tenth of what was forecast by now (or 0.1 kWh, if that is more, and never beyond 0.3 kWh), whether that is within the usual error, and in how many of the daylight hours so far the sun was level with the forecast or above it. Under it is how good the forecast has been over the last days: how far out it was on an average day, and on how many it was too high and too low.
+**Today against this morning's forecast.** The day's running total, with the forecast total as dashes. The pale band is how far out the forecast usually is.
+The page says whether you are ahead, behind or on forecast, and whether that is within the usual error.
+"On forecast" means within a tenth of what was due by now, at least 0.1 kWh and at most 0.3 kWh.
+It also says in how many daylight hours the sun was level with the forecast or above, and how good the forecast has been lately.
 
-**The sets of panels**, when there is more than one. Each has its name, its size, its power now with a bar for how much of its size that is, what it has made today, and how much that is for each kW of its size, which is the fair way to compare a large set with a small one. A set that gives nothing while the others do is amber. The bars are in the sun's colour, and with **Each set** each takes the colour that it has in the chart.
+**The sets of panels**, if you have more than one. Each has its name, size, power now, today's total and total per kW of size.
+The last is the fair way to compare a large set with a small one. A set giving nothing while others work is amber.
 
-**Tomorrow.** The forecast, the range that is likely, and how much of it should be spare to sell, with what that is worth.
+**Tomorrow.** The forecast, its likely range, and how much should be spare to sell, with what that is worth.
 
-**Since it was put in.** Everything the panels have made, the carbon dioxide that kept out of the air, and how far it would drive an electric car.
+**Since it was put in.** Everything the panels have made, the carbon dioxide saved, and how far that would drive an electric car.
 
-**How the forecast is made**, closed until you press it: how the forecast is turned up or down by what the last weeks really made, the size of the panels, and when the morning's forecast was read.
+**How the forecast is made**, closed until you press it.
 
 ## The morning's forecast
 
-SigenEnergyManager makes its forecast anew every half hour through the day, and each one knows more of the day than the last. Held against the newest, the sun is always about on forecast. So the Dashboards plugin keeps the first forecast of each day, and the day is measured against that one. It takes it soon after 12:45am, with no page open.
+SigenEnergyManager updates its forecast every half hour, and each one knows more about the day.
+Against the newest, the sun would always look on forecast. So Dashboards keeps the first forecast of each day, soon after 12:45am.
 
-On a day when the plugin first saw a forecast after the sun was up, because the Mac was off in the night, for instance, the page goes by the latest one. The card is then called **Today against the forecast**, and says that the forecast is made anew through the day.
+If the first one was seen after sunrise, perhaps because the Mac was off overnight, the latest is used instead.
+The card is then called **Today against the forecast**.
 
 ## Where the numbers come from
 
-- **The totals, the powers and the forecast** are SigenEnergyManager's.
-- **The hours** come from the SQL Logger's record of the inverter's solar meter. An hour's height is what the meter went up by, and the readings of the sets only decide how it is shared between them. An hour with no readings, and the next one if the meter rose over the gap, is left empty. Without that record the page uses SigenEnergyManager's half hours, and there is no choice between the sets.
-- **The carbon** is worked out at 0.207 kg for each kWh, and a grown tree at 21 kg a year.
+- **Totals, power and forecast** come from SigenEnergyManager.
+- **Hourly figures** come from Indigo's SQL Logger, which records the inverter's solar meter. An hour with no readings is left empty.
+  So is the next one if the meter rose across the gap. Without the logger you get SigenEnergyManager's half hours and no split by set.
+- **Carbon** is 0.207 kg for each kWh, and a grown tree takes in 21 kg a year.
 
-## Refresh
-
-The power and the totals every 5 seconds, the hours every 5 minutes and the times of sunrise and sunset every half hour.
+Power and totals are read every 5 seconds, hours every 5 minutes, and sunrise and sunset every half hour.
 
 ## Worth knowing
 
-- There is no hour by hour for tomorrow, because SigenEnergyManager's forecast for it is one figure.
-- Sets that face different ways and catch different shade make different amounts, so one that makes less is not a fault.
-- When SigenEnergyManager or the inverter stops answering, the page keeps today's figures and says what time they are from.
+- There is no hour by hour for tomorrow, because the forecast gives one figure.
+- Sets facing different ways or in different shade make different amounts. A smaller total is not a fault.
+- If SigenEnergyManager or the inverter stops answering, today's figures stay, with their time.

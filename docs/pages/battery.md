@@ -4,53 +4,65 @@ parent: Every page
 nav_order: 36
 ---
 
-# Battery health — `battery.html`
+
+# Battery health
 
 ![Battery health, in my own house: the battery's level over the last 24 hours, then the battery, the mains, the inverter and the last power cuts](../screenshots/battery.png)
 
-How the battery, the inverter and the mains are, each figure with a word that says whether it is good. Needs SigenEnergyManager. It is under **Energy** in the list of sections, and **Inside the battery** on Energy opens it. Until 3.112.0 most of this was on the Energy page.
-
-Nothing on the page changes what the battery does.
+This page shows how the battery, inverter and mains are, with words that say whether each is good. The inverter is the box that joins the panels and battery to your house.
+It needs the SigenEnergyManager plugin. It is under **Energy** in the list of sections, and **Inside the battery** on Energy opens it.
+Nothing here changes what the battery does. A **kWh** is the unit electricity is sold in.
 
 ## Down the page
 
-**The sentence.** "The battery is in good health and 85% full." When something needs a person it says that instead: the mains is off, the inverter does not answer or has raised an alarm, the voltage is over its limit, the battery is too hot or too cold, or one module is much warmer or colder than the rest. It is then red or amber. The line under it says how much is stored, and what goes in or out now.
+**The sentence.** Such as "The battery is in good health and 85% full." It turns red or amber and says so when something needs a person:
 
-**The last 24 hours.** How full the battery was as a line, with its lowest and its highest marked. Over it are both with their times, and what the battery has taken in and given out today.
+- the mains is off, or its voltage is over the limit,
+- the inverter does not answer or has raised an alarm,
+- the battery is too hot or too cold,
+- one of its modules (the stacked battery units) is much warmer or colder than the rest.
+
+The line under it says how much is stored and what is going in or out.
+
+**The last 24 hours.** How full the battery was, with its lowest and highest and their times, and what it took in and gave out today.
 
 **Its health.**
 
 | Row | What it says |
 |---|---|
-| Condition | How much the battery holds, against when it was new. From 98% it is "as good as new", from 90% "good", from 80% "a little worn", and under that "worn" |
-| Temperature | The battery's average, with the lowest and the highest inside it. It is at its best from 10° to 35°, charges more slowly in the cold, and warms itself first below 0° |
-| Modules | How many there are, and whether they are evenly warm. It is amber when one stands well apart from the others |
-| Holds | How much of it can be used when it is full |
+| Condition | How much it holds compared with new. From 98% "as good as new", from 90% "good", from 80% "a little worn", below that "worn" |
+| Temperature | The average, lowest and highest, in °C. Best from 10° to 35°. It charges more slowly in the cold and warms itself first below 0° |
+| Modules | How many, and whether they are evenly warm. Amber when one stands well apart |
+| Holds | How much can be used when full |
 
-**The inverter.** Whether it answers and when it last did, its alarms, and its temperature, which is amber from 80°.
+**The inverter.** Whether it answers and when it last did, its alarms, and its temperature (amber from 80°).
 
-**The mains.** Whether it is on, the voltage and the frequency. Selling lifts the voltage by a few volts. Up to 3 volts over the limit is amber, because the inverter goes on selling. Further over is red, because it may then stop. The limit comes from SigenEnergyManager. **Selling** is there when you have a tariff that pays for it, and says "Allowed" or "Held back", with the reason: a recent power cut, a storm watch or a pause.
+**The mains.** Whether it is on, and the voltage and frequency. Selling raises the voltage by a few volts.
+Up to 3 volts over the limit is amber, and the inverter carries on selling. Further over is red, as it may stop.
+**Selling** shows when your tariff pays for it, as "Allowed" or "Held back" with the reason: a recent power cut, a storm watch or a pause.
 
-**Power cuts.** How long the battery would run the house if the mains went off now, then the latest five cuts, each with its time and how long it lasted. **Show all** gives the rest, and "None on record." means that there have been none. The last line says whether a grid event or a storm is on the way, and when Axle's feed of grid events could not be read the last time.
+**Power cuts.** How long the battery would run the house if the mains failed now, then the latest five cuts with times and lengths.
+**Show all** gives the rest. "None on record." means none. The last line says if a grid event or storm is coming.
+A grid event is a time when Axle pays for power from your battery. The line also says if Axle's list could not be read.
 
-**Technical**, closed until you press it: the voltage of the cells, how well the panels' wires are kept from the ground, how far apart the modules' temperatures are, and the size on the battery's label. These have no verdict, because the figure alone does not say whether anything is wrong. Each has a line that says what it is and when it matters.
+**Technical**, closed until you press it: cell voltage, how well the panel wires are kept from earth, the temperature spread and the label size.
+Each has a line saying what it is. They get no verdict, because one figure alone does not show a fault.
 
-A figure that the inverter does not send is left out.
+A figure the inverter does not send is left out.
 
 ## When the readings stop
 
-The sentence says since when, such as "The inverter has not answered since 9:12am.", and turns red after a quarter of an hour. The figures stay, under "The readings below are from 9:12am." In a house with solar and no battery the page has the inverter, the mains and the power cuts, and says that there is no battery.
+The sentence says since when, such as "The inverter has not answered since 9:12am.", and turns red after a quarter of an hour.
+The old figures stay, under "The readings below are from 9:12am."
+With panels and no battery, the page shows the inverter, mains and power cuts, and says there is no battery.
 
 ## Where the numbers come from
 
-SigenEnergyManager's status, which it reads from the inverter, and its half-hourly records for the chart, through the Dashboards plugin. When the inverter was last heard comes from the battery's own device in Indigo. The power cuts are SigenEnergyManager's own list.
-
-## Refresh
-
-The figures every 5 seconds and the chart every 5 minutes. Nothing is asked while the page is out of sight.
+SigenEnergyManager reads them from the inverter. The time the inverter was last heard comes from the battery's device in Indigo.
+Figures are read every 5 seconds and the chart every 5 minutes, while the page is in view.
 
 ## Worth knowing
 
-- How long the battery would last in a cut is worked out at what the house uses at that moment, down to the last 5%, which the inverter keeps. With the oven on it is a short time, and at 3am a long one.
-- The cell voltage stays near the same figure through most of a charge, so by itself it says little. It matters if it differs from other days when the battery is as full.
-- The figure for the panels' wires is lower in the wet. The maker gives no limit for it. A steady fall over weeks is worth a call to the installer.
+- The power cut time assumes what the house uses now, down to the last 5%, which the inverter keeps. With the oven on it is short.
+- The cell voltage barely moves through most of a charge. It matters only if it differs from other days at the same level.
+- The panel wire figure falls in wet weather. The maker gives no limit. A steady fall over weeks is worth a call to your installer.

@@ -7,7 +7,7 @@ nav_exclude: true
 
 # Cost — now Money and The whole bill
 
-Cost went in 3.113.0. A bookmark, a favourite or a Home Screen icon of it still works, and opens [Money](money.md).
+There is no longer a Cost page. An old bookmark, favourite or Home Screen icon of it still works, and opens [Money](money.md).
 
 | What was on Cost | Where it is now |
 |---|---|

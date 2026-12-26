@@ -89,7 +89,7 @@ stays so until the contact sensors show that the door has really moved.
 **The sun, the battery, the house and the grid.** Dots run between them in the direction the energy is
 going, and turn round when the battery does. Energy says in a sentence what is going on and what comes next, with the
 day's sun and money. The battery, the solar panels, the history, the car charger and what is paid on top have
-[a page each](pages/energy.md#what-left-energy-in-31120).
+[a page each](pages/energy.md#where-the-rest-of-energy-is).
 
 <img src="screenshots/money.png" width="860" alt="Money, in my own house: what today has cost beside the standard tariff, how the last 30 days add up, and how much of the cost of the panels and battery has come back">
 

@@ -4,7 +4,8 @@ parent: Every page
 nav_order: 41
 ---
 
-# Money — `money.html`
+
+# Money
 
 <video controls playsinline preload="none" width="860" poster="../video/money.jpg" aria-label="A film of Money, part by part" style="max-width:100%;height:auto">
   <source src="../video/money.mp4" type="video/mp4">
@@ -14,73 +15,97 @@ nav_order: 41
 
 ![Money, in my own house: what today has cost beside the standard tariff, how the last 30 days add up, and how much of the cost of the panels and battery has come back](../screenshots/money.png)
 
-What electricity has cost, and how much better off the house is with its panels, its battery and its tariff. It took the place of **Cost** and **Savings** in 3.113.0, which had the same figures worked out two ways. An old bookmark, favourite or Home Screen icon of either still opens it, and one of Savings opens it at what has been saved since the first day.
+This page shows what electricity has cost, and how much better off you are with panels, battery and tariff.
 
-**Better off** always means one thing here: less than the same electricity would have cost on Octopus's standard tariff, Flexible Octopus, with no panels and no battery, its standing charge included. The bills themselves, with the gas, are on [The whole bill](bill.md), and each payment for helping the grid is on [Paid on top](sessions.md).
+**Better off** always means the same thing: less than the same electricity would have cost on Octopus's standard tariff, Flexible Octopus,
+with no panels and no battery, and including its standing charge. The **standing charge** is the fixed charge you pay each day.
+A **kWh** is the unit electricity is sold in. **Export** means power you send to the grid.
 
-It needs SigenEnergyManager. Without that plugin the list of sections leaves the page out, and a bookmark to it opens Home. A guest's device is not offered it.
+For real bills, including gas, see [The whole bill](bill.md). Payments for helping the grid are on [Paid on top](sessions.md).
+The page needs the SigenEnergyManager plugin. Without it, the list leaves it out and a bookmark opens Home. Guests are not offered it.
+Old Cost and Savings bookmarks open this page.
 
 ## Down the page
 
-**The sentence.** The last 30 days, whatever you have chosen below: "£62 better off in 30 days: electricity cost £90." Under it is what the same days would have cost on the standard tariff, what you were paid on top for free hours and for helping the grid, and which days are counted.
+**The sentence.** The last 30 days, whatever you pick below, such as "£62 better off in 30 days: electricity cost £90."
+Under it are the standard tariff cost, any extra payments and the days counted.
 
-**Today so far.** How much better off you are today, and the sum it comes from, which you can follow from the first row to the last. It adds up what was bought and at what price, the standing charge and what was sold, which is the cost so far. Then it takes off what the battery holds beyond what it held at midnight, which is paid for and not yet used, and sets what is left against the standard tariff. The last row is the figure you began with, and it is the one on [Home](hub.md) and [Energy](energy.md). In the first minutes after midnight the card waits for the new day's figures. Under it are yesterday, and what the gas has come to this month where there is gas, over the days that Octopus has settled.
+**Today so far.** Today's saving, with the sum behind it row by row:
 
-**How it adds up.** Pick 30 days, 3 months, this year or everything on record. In the first weeks there are fewer to pick from, because a choice that holds the same days as everything on record is left out. This device remembers your choice. The rows go from the standard tariff down to what electricity really cost, and then take off what was paid on top. The last row is how much better off that leaves you, against the first. Each step changes one thing, so every pound is in exactly one row, and the rows always add up to the penny. Press a row to see what it means.
+1. what was bought and at what price, the standing charge, less what was sold, giving the cost so far,
+2. less the value of any extra energy now in the battery, which is paid for but not used, or plus the value of what has been taken out since midnight,
+3. compared with the standard tariff.
 
-1. **On the standard tariff.** The electricity the house used, less what is lost as the battery fills and empties (you would not lose it without a battery), every kWh at the standard price, with the daily standing charge.
-2. **Solar.** The same use with the panels and no battery. Each half hour the house uses what the panels are making, buys any shortfall at the standard price and sells what is left at the standard export price (Outgoing Octopus). If you have set an export limit in Settings it sells no faster than that, and sun over the limit earns nothing. Where you are paid nothing for what you send out, it earns nothing here either. Half hours smooth out short peaks, so the figure is about right and not to the pound.
-3. **Your tariff's prices.** The same energy, half hour by half hour, at the prices you were really on, with their standing charges. In some months this is a plus: the tariff costs a little more until the battery uses its cheap hours.
-4. **Battery.** What the meters recorded, at those prices.
-5. **Paid on top.** Axle's grid events and monthly top-ups, and what Octopus pays back for free hours.
+It matches [Home](hub.md) and [Energy](energy.md). Just after midnight it waits for new figures.
+Below are yesterday, and this month's gas so far if you have gas, for days Octopus has settled. A day is **settled** once Octopus has sent its final figures.
 
-**Since your first day.** Everything since records began, how much of what the system cost has come back, and when it will have paid for itself at this pace. Beside each other stand what it saves in a year and what the installer's quote promised, for the money and for the sun. The money paid on top has a row of its own, because it is not in the pace.
+**How it adds up.** Pick 30 days, 3 months, this year or everything. Choices that would hold the same days are left out, and your choice is remembered.
+The rows go from the standard tariff to what you paid, then take off what was paid on top. Press a row for its meaning. Every pound is in just one row, and the last row is how much better off you are than the first.
 
-**Prices.** What a unit costs to buy and pays when you sell it, now and for the rest of the day, by the names of the hours. On Tracker it is today's price and tomorrow's once Octopus has given it. On Agile it is the price now, with a link to [Battery plan](plan.md). Under it are the standing charge and the standard price, and for a few weeks either side of a quarter day that the standard price moves, and from what to what.
+1. **On the standard tariff.** What the house used, less battery losses, all at standard price, plus the standing charge.
+2. **Solar.** The same use with panels but no battery. Spare sun sells at Octopus's standard export price (Outgoing Octopus).
+   An export limit set in Settings caps it, and if you are paid nothing for export it earns nothing. It works in half hours, so it is approximate.
+3. **Your tariff's prices.** The same energy at the prices you were really on, with their standing charges. In some months this costs a little more.
+4. **Battery.** What your meters recorded, at those prices.
+5. **Paid on top.** Axle's grid event payments and monthly top-ups, and Octopus's repayment for free hours.
 
-**Each month.** How much better off, and what electricity cost. The last four months are there at first and a button shows the rest. A month that is not whole says how many days it has.
+A **grid event** is when Axle pays for power from your battery.
 
-**Each day.** The last 30 days as bars, with a dashed line for what each would have cost on the standard tariff. The sentence over it sets the last 7 days beside the 7 before and names the dearest day. Where either week had money back for free hours it says how much, because that is not in these figures and The whole bill takes it off. In the first week it says what the days so far came to. **Show as a table** has the figures.
+**Since your first day.** Everything since records began, how much of the system's cost has come back, and when it will have paid for itself.
+It sets the yearly saving and sun beside your installer's quote. Extra payments have their own row and do not count toward the pace.
 
-**More about money.** The way to The whole bill, Paid on top and Plugs, each with a word of what is there.
+**Prices.** What a unit costs to buy and earns to sell, now and later today. On Tracker it shows today's and tomorrow's once published.
+On Agile it shows only the price now, which changes every half hour. The standing charge, standard price and coming price changes are there too.
+
+**Each month.** How much better off and what electricity cost. The last four show first. A part month says how many days it has.
+
+**Each day.** Bars for the last 30 days, with a dashed line for the standard tariff. A sentence compares the last 7 days with the 7 before and names the dearest day.
+Free hour repayments are mentioned but not in these figures. The whole bill takes them off. **Show as a table** gives the figures.
+
+**More about money.** Links to The whole bill, Paid on top and Plugs.
 
 **How the figures are made.** Five parts, closed until you press them:
 
-- **Week by week**: how much better off each week was, with the solar made under it, so a poor week shows whether the sky was to blame. Above them are the best day and the poorest, ranked without the money for grid events. A free-hour credit counts for the day of its free hour, and a day still waiting for one is left out of the ranking.
-- **Every month in figures**: what was bought, the standing charge, what was sold, what it cost and how much better off, a row a month with a total for the year. Where there is more than one year you pick it. On a phone each month is written out as a short list.
-- **Tariff by tariff**: each tariff you have been on, its days, how much better off you were on it in all and a day, and the solar a day it had to work with.
-- **Where the electricity came from**: the sun as it was made, the sun through the battery, the grid through the battery and the grid as it was used, and where the solar went. The battery is taken as a mixed store: energy bought at night and put in it comes out as grid energy.
-- **How this is worked out**: which days are counted, what is left out or estimated and why, how the figure for a year is made, and how far this page stands from the bills Octopus has sent.
+- **Week by week**: how much better off each week was, with the sun made. It names the best and poorest days, leaving out grid event money. A free hour repayment counts on the day of the free hour, and a day still waiting is left out.
+- **Every month in figures**: bought, standing charge, sold, cost and saving, with a yearly total.
+- **Tariff by tariff**: each tariff's days, saving and sun a day.
+- **Where the electricity came from**: sun used directly or through the battery, grid used directly or through the battery, and where solar went.
+  Energy bought at night and stored counts as grid energy.
+- **How this is worked out**: what is counted, left out or estimated, and how far the page is from your real bills.
 
 ## The figure for a year
 
-It is a full year, day by day. A day on record counts its record. A day with no record is filled from the day the same distance the other side of 21 December, when the sun is at the same height and the same trees shade the roof. It counts the solar that day made and what it saved, at that day's prices. If that day has no record either, the nearest to it within a week stands in, and if there is none, the same date a year earlier.
+This is a full year, day by day. A day with no record is filled from the day the same distance the other side of 21 December.
+The sun is then at the same height, so the same trees shade the roof. Its solar and saving are used.
+Failing that, the nearest recorded day within a week is used, then the same date a year earlier.
 
-The page says how much was filled this way, and whether that makes the figure a cautious one. If any day of the year has nothing to stand in for it, there is no yearly figure and no payback date, and the page says so. A new system waits most of its first year for one. Once a full year is on record it is the last 365 days.
+The page says how much was filled, and whether that makes the figure cautious.
+If any day cannot be filled, there is no yearly figure or payback date. A new system waits most of its first year.
+Once a full year is recorded it uses the last 365 days.
 
 ## Settings
 
-On the **Settings** page, under **Money**, enter what the system cost, the date it started working and, if you have them, the yearly saving, yearly solar and payback that the installer's quote promised. You can also give the most you may send to the grid, in kW. All of them are optional: without a cost the page leaves out how far it has paid for itself.
+On **Settings**, under **Money**, enter the system cost and start date. You can add your installer's quoted yearly saving, yearly solar and payback,
+and the most you may send to the grid in kW. All are optional. Without a cost, the page leaves out payback.
 
 ## Where the numbers come from
 
-- **Energy** comes from SigenEnergyManager's daily records and its half-hourly ones. Each day's half hours are scaled to that day's own totals, so a gap in them loses nothing.
-- **Standard prices** are Octopus's own published Flexible Octopus and Outgoing Octopus prices for your region, read from its public price list (no account needed, only the region letter) and kept for a day. If Octopus cannot be reached the last copy is used, and the page says how old it is.
-- **Your prices** are the ones SigenEnergyManager recorded for each half hour, and Octopus's published Flux export bands while you are on Flux.
-- **Settled days** use SigenEnergyManager's sum for the day, made once Octopus has settled it. The others are priced from the house's own meter.
-- **What was paid on top** comes from SigenEnergyManager's records of Axle and of the free hours.
+- **Energy** comes from SigenEnergyManager's daily and half-hourly records. Half hours are scaled to each day's total, so gaps lose nothing.
+- **Standard prices** are Octopus's published Flexible and Outgoing Octopus prices for your region. No account is needed.
+  If Octopus cannot be reached, the last copy is used and its age is shown.
+- **Your prices** are those SigenEnergyManager recorded, plus Octopus's Flux export prices while on Flux.
+- **Settled days** use SigenEnergyManager's figure. Other days are priced from your own meter.
+- **Extra payments** come from SigenEnergyManager's Axle and free hour records.
 
-## Refresh
-
-Today and the prices every 30 seconds, the record every 15 minutes, and the bills once an hour. The first sum after a restart of the plugin takes some seconds, and today does not wait for it.
+Today and prices update every 30 seconds, the history every 15 minutes, and bills hourly. The first sum after a plugin restart takes some seconds.
 
 ## Worth knowing
 
-- **Pennies.** Each day is rounded to the penny once, and every total is the sum of its days, so the months, the steps and the total never differ by a penny.
-- **Paid nothing for what you send out.** The page then has no column for what was sold, and calls that energy "sent to the grid".
-- **An older SigenEnergyManager.** One that sends no half hours leaves out the steps between the standard tariff and what you paid, and where the electricity came from, and the notes say so.
-- **When SigenEnergyManager stops sending.** The last figures stay, with the time they are from, for up to two days, and the page says that nothing has come since. After that it says that the figures could not be worked out.
-- **Electricity can come out a little too cheap here.** What was sold is counted by the house's own meter, which can read a little more than Octopus's. The notes say how far apart the two are, where there is a bill to go by.
-- **Electricity only.** Gas, battery wear and OctoPoints are not counted.
-- **No standard price, no comparison.** Where SigenEnergyManager does not say which region you are in, or Octopus's price list cannot be read, the page says what electricity cost and why there is nothing to compare it with. It never shows a saving of nothing in its place.
-- A day whose record does not add up, typically one rebuilt from the Sigenergy app with the solar missing, is left out, and so is a day for which no price can be found. The page names them.
+- Each day is rounded to the penny once, so all totals agree.
+- If you are paid nothing for export, there is no sold column. That energy reads "sent to the grid".
+- An older SigenEnergyManager that sends no half hours leaves out some steps and the sources, and the page says so.
+- If SigenEnergyManager stops sending, the last figures stay, with their time, for up to two days. After that the page says they could not be worked out.
+- Electricity can look a little cheap. Sales are counted by your own meter, which may read slightly more than Octopus's. The notes say how far apart they are, if there is a bill.
+- **Electricity only.** Gas, battery wear and OctoPoints (Octopus's reward points) are not counted.
+- Without a standard price, the page gives the cost and why there is no comparison. It never shows a zero saving instead.
+- A day whose records do not add up, or has no price, is left out and named.

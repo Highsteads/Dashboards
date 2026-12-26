@@ -5,241 +5,164 @@ nav_order: 3
 
 # Start with nothing but Claude
 
-This page is for the person who runs Indigo, has never written a line of code, has looked at
-the rest of this site and thought "that is far too complicated for me". It is not, and this
-page is the proof: **every page on this site, every line of the plugin behind it, and every
-word of these docs was written by Claude.** I did not type any of it. I said what I wanted, in
-plain English, looked at what came back, and said what was wrong. That is the whole method.
+This page is for somebody who runs Indigo, has never written code and thinks the rest of this site looks too
+complicated. **Claude wrote every page on this site, the plugin behind it and these docs.** I did not type any of it. I
+said what I wanted in plain English, looked at what came back and said what was wrong.
 
-## First, an honest word about what you are looking at
+## What you are looking at
 
-**These dashboards are my interpretation of my house.** The rooms are my rooms, the energy
-pages exist because I have solar and a battery, and the Plugs page exists because I wanted to know what
-each thing costs, and which of my plugs was telling the truth. Yours will be different, and they should be.
+**These dashboards are my view of my house.** The rooms are mine, the energy pages exist because I have solar and a
+battery, and the Plugs page exists because I wanted to know what each thing costs. Yours will be different, and they
+should be.
 
-You can go as deep as you want on any Indigo device. A page can show or control any of it:
-switch things on and off, dim them, open and close them, change a light's colour, show which
-doors and windows are open, run a trigger, a schedule, an action group or a Python script. If
-Indigo can do it, you can ask for a page that does it.
-
-Nothing here is a template you have to live inside. It shows what is possible when you can
-describe a page and have it built for you, and the sensible way to use it is to look through
-[every page](pages/index.md), decide which ideas suit your house, ignore the rest, and then ask
-for the pages you actually want — including ones I never thought of.
+A page can show or control anything Indigo can: switches, dimmers, colours, doors and windows, triggers, schedules,
+action groups and scripts. Look through [every page](pages/index.md), keep the ideas that suit your house, ignore the
+rest, and ask for the pages you want.
 
 ## What you need
 
-- **A Mac running Indigo 2025.2.** The plugin lives on it. The pages are served by Indigo's own
-  web server.
-- **A Claude subscription.** Claude Code — the version of Claude that can actually do things
-  on your Mac — is **not on the free plan**. It is included in every paid plan (Pro is the
-  cheapest, and it is what I would start with, what it costs is under "Things worth knowing"
-  below) and it shares that plan's usage limits, so a long evening of building may hit the limit
-  and ask you to wait a while. There is also a
-  pay-as-you-go route through an Anthropic Console account with pre-paid credits.
-  [Anthropic's pricing page](https://claude.com/pricing) has the current details.
-- **Nothing else.** No MCP server, no Tailscale, no Homebrew, no camera tools. Claude installs
-  each of those for you when you get to it.
+- **A Mac that stays on, running Indigo 2025.2.** The plugin runs on it, and Indigo's own web server hands out the pages.
+- **An Indigo API key.** That is a long code, like a password, that lets the pages read and switch your devices.
+  [Getting started](getting-started.md#an-indigo-api-key) says how to get one. See also
+  [What you need](what-you-need.md).
+- **A paid Claude plan.** Claude Code is the version of Claude that can do things on your Mac, and it is **not on the free
+  plan**. Pro is the cheapest plan that has it. You can also pay as you go through an Anthropic Console account. When I
+  wrote this, Pro was £18 a month, or £15 a month paid for a year, VAT included.
+  [Anthropic's pricing page](https://claude.com/pricing) has today's figure.
+- **Nothing else to install first.** Claude can install an MCP server, Tailscale, Homebrew and the camera programs when
+  you get to them.
 
-## What "Claude Code" is, in one paragraph
+## What Claude Code is
 
-The Claude you may know is a chat window. Claude Code is the same Claude with hands: it runs on
-your Mac, it can read and write files, run commands, download things, install software and
-check what happened. It asks before doing anything that matters, it shows you what it is about
-to run, and it never needs your passwords — when something needs signing in, it opens the page
-and waits for you. It comes as a Mac app (the Code tab in the Claude desktop app) and as a
-terminal command, either is fine, and it does not matter which.
+The Claude you may know is a chat window. Claude Code runs on your Mac. It can read and write files, run commands,
+download and install software, and check what happened. It asks before doing anything that matters. It never needs your
+passwords: when something needs signing in, it opens the page and waits for you. It comes as the Code tab in the Claude
+desktop app, or in Terminal. Either will do.
 
-## Can I use Claude chat instead of Claude Code?
+## Can I use Claude chat instead?
 
-Partly, and it is worth knowing exactly where the line is, because the chat version is on the
-free plan and Claude Code is not.
+Partly. The chat version is on the free plan.
 
-**Claude chat** — the claude.ai website or the Chat tab of the desktop app — can explain every
-step on this page, write anything for you to paste, and answer questions about what a page is
-showing. What it cannot do is touch your Mac: it cannot install the plugin, the camera tools, an
-MCP server or Tailscale, it cannot read a log file, restart a plugin, or put a page into the
-plugin. It hands you the commands and you type them, or double-click the bundle yourself.
+**Claude chat**, on claude.ai or in the desktop app's Chat tab, can explain each step and write things for you to paste.
+It cannot touch your Mac.
 
-**Claude chat with an MCP server** gets much further. The Claude desktop app can run an Indigo
-MCP server as a local connector, and Anthropic's pricing page lists connectors as available on
-every plan, the free one included (free accounts are limited to one custom connector). With one
-connected, the chat can see your devices by name, read their states and the event log, run
-actions, and use this plugin's own tools — set your rooms, add or remove cameras, run the setup
-check, read the plugin's log. "The kitchen light" works from a chat window too. The desktop app
-has to be on a Mac at home (or on your tailnet), because the server is on your network:
-claude.ai's "custom connectors" connect from Anthropic's cloud and would need your Indigo MCP
-server reachable from the internet, which none of the three is set up for and which you should
-not want.
+**Claude chat with an MCP server** gets much further. An MCP server is an add-on that lets Claude ask Indigo about your
+devices. The desktop app can run one, and Anthropic offers these connections on every plan, though the free one is
+limited. The app has to be on a Mac at home, or on your Tailscale. Do not open your MCP server to the internet so that
+claude.ai can reach it.
 
-**Claude Code** is the one that acts. It installs things, edits and builds pages, restarts the
-plugin, reads whatever it needs on the Mac, and checks what happened. Everything in "The path"
-below that says *install* or *build* needs it.
+**Claude Code** installs, builds and fixes. Every step below that says *install* or *build* needs it.
 
 | | Claude chat | Chat + an MCP server | Claude Code + an MCP server |
 |---|---|---|---|
 | Plan | Free upwards | Free upwards | Pro upwards |
-| Runs where | anywhere | the desktop app, at home | on the Indigo Mac |
-| Install the plugin, camera tools, Tailscale | tells you how | tells you how | does it |
-| See devices by name, read logs | no | yes | yes |
-| Change rooms and cameras | via the Settings page | yes, directly | yes |
-| Build or change a page | writes it, you copy it in | the same | does it |
-| Fix something in the plugin itself | no | no | yes |
-
-So a free-plan reader with the desktop app and an MCP server can run the dashboards, keep the
-rooms and cameras right, and get real help when something is wrong. Building your own pages is
-where Claude Code earns its subscription.
+| Runs where | Anywhere | The desktop app, at home | On the Indigo Mac |
+| Install the plugin, camera programs, Tailscale | Tells you how | Tells you how | Does it |
+| See devices by name, read logs | No | Yes | Yes |
+| Change rooms and cameras | You use the Settings page | Yes | Yes |
+| Build or change a page | Writes it, you copy it in | The same | Does it |
+| Fix something in the plugin itself | No | No | Yes |
 
 ## The path, step by step
 
-You do not have to do all of this in one go. Each step is useful on its own.
+Each step is useful on its own, so you need not do them all at once.
 
 ### 1. Install Claude Code on the Indigo Mac
 
-Download the Claude desktop app from [claude.com/claude-code](https://claude.com/claude-code),
-sign in with your subscription, and open the Code tab. Point it at a folder — any folder — and
-say hello. If it answers, you are done with the only step that needs you to install anything.
+Download the Claude desktop app from [claude.com/claude-code](https://claude.com/claude-code), sign in and open the Code
+tab. Point it at any folder and say hello. If it answers, you are ready.
 
 ### 2. Ask it to install this plugin
 
-> *"Install the Dashboards plugin for Indigo from github.com/Highsteads/Dashboards — get the
-> latest release, and tell me what to click."*
+> *"Install the Dashboards plugin for Indigo from github.com/Highsteads/Dashboards. Get the latest release, and tell me
+> what to click."*
 
-It will download the release zip, unzip it, and hand you the bundle to double-click (Indigo
-installs a plugin when you double-click it, and Claude will open the folder for you). Then it
-will tell you the plugin needs an Indigo API key, and where that comes from: the
-[Authorizations page of your Indigo account](https://www.indigodomo.com/account/authorizations).
-You make the key, you paste it into **Plugins → Dashboards → Configure**. Then pair each device
-you will use once: **Plugins → Dashboards → Generate One-Time Setup Link (+QR)** writes a link and a
-QR code into the Indigo log, open the link, or point the phone's camera at the QR, and that device
-is paired with nothing to type. (A browser that is not paired shows a form, **Connect this browser to the house**, that
-says the same.) Open `http://<your-indigo-mac>:8176/public/dashboards/index.html` and there is your own Home page.
+Claude downloads it and opens the folder. You double-click the plugin, which is how Indigo installs one. Then get your
+API key, as [Getting started](getting-started.md#an-indigo-api-key) describes, paste it into
+**Plugins → Dashboards → Configure** and press **Save**.
+
+Pair each device you will use, once. Choose **Plugins → Dashboards → Generate One-Time Setup Link (+QR)**. Indigo's log
+gets a link, and a QR code (a square code) for a phone's camera. Open the link on the device, or scan the code. Then open
+`http://192.168.1.10:8176/public/dashboards/`, with your Mac's own address in place of `192.168.1.10`.
 
 ### 3. Tell it about your rooms
 
-> *"My rooms are the device folders Kitchen, Hall, Lounge and Bedroom. Set the dashboards up to
-> use those."*
+> *"My rooms are the device folders Kitchen, Hall, Lounge and Bedroom. Set the dashboards up to use those."*
 
-Without an MCP server (next step) Claude walks you through the Settings page. With one, it does
-it directly, and because it can see your folders it will find the right ones even if you have got
-a name slightly wrong.
+Without an MCP server, Claude talks you through the Settings page. With one, it does it for you.
 
-### 4. Give Claude eyes on Indigo — the MCP server
+### 4. Let Claude see Indigo
 
-This is the step that changes everything, and it is the one that sounds most technical, so here
-is what it actually means. Out of the box Claude Code can see files and run commands, but it
-cannot see Indigo: it does not know you have a device called Kitchen Light, what state it is in,
-or what your event log said at three this morning. An **MCP server** is a small plugin that
-lets Claude ask Indigo those questions.
+On its own, Claude Code cannot see Indigo. It does not know you have a light called Kitchen Light, what state it is in,
+or what your event log said last night. An MCP server lets it ask.
 
-| | Claude Code alone | Claude Code with an Indigo MCP server |
+| | Claude Code alone | With an Indigo MCP server |
 |---|---|---|
-| "Make the kitchen light a favourite on Home" | You have to find the device's id number in Indigo and tell it | It finds the device itself, by name |
-| "Why is the garden camera not streaming?" | It can read the plugin's log file | It can read the log, the event log, the camera device's state, and run the plugin's own setup check |
+| "Make the kitchen light a favourite on Home" | You have to find the device's number and tell it | It finds the device by name |
+| "Why is the garden camera not showing?" | It can read the plugin's log | It can also read the event log and the camera's state, and run the setup check |
 | "Which of my sensors have gone quiet?" | It cannot know | It asks Indigo |
 | "Restart the plugin" | It tells you where the menu is | It does it |
 | "Turn the landing light off" | It cannot | It can, if you let it |
 
-There are three to choose from, and any of them will do. Ask Claude to read the README of the
-one you pick and install it:
+Any of these three will do:
 
-- [Claude Bridge](https://github.com/Highsteads/ClaudeBridge) — mine, and what these dashboards
-  were built with.
-- [mlamoure's Indigo MCP Server](https://github.com/mlamoure/indigo-mcp-server).
-- Simon's MCP Lite, in [Simon's plugins](https://github.com/simons-plugins).
+- [Claude Bridge](https://github.com/Highsteads/ClaudeBridge), which is mine
+- [mlamoure's Indigo MCP Server](https://github.com/mlamoure/indigo-mcp-server)
+- Simon's MCP Lite, in [Simon's plugins](https://github.com/simons-plugins)
 
-Each README says what it needs (Indigo version, Mac type, any keys). The prompt is the same
-whichever you choose — put the GitHub address of the one you picked where the brackets are:
+Each one's front page (its README) says what it needs. Put the address of your choice in place of the brackets:
 
-> *"Read the README at [GitHub address] and install that MCP server for me, then connect Claude
-> Code to it."*
+> *"Read the README at [GitHub address] and install that MCP server for me, then connect Claude Code to it."*
 
-From v3.12.0 this plugin adds its own tools to whichever server you install, so Claude can also
-check the dashboards' setup, list and change your rooms and cameras, and read the plugin's log
-without you finding a single file. See [Claude Code and MCP tools](claude-code.md).
+This plugin adds its own tools to the server. See [Claude Code and MCP tools](claude-code.md).
 
 ### 5. Cameras, if you have them
 
-They need to be IP cameras: the kind with an address on your home network and a video stream of
-its own, which is most Dahua, Hikvision, Reolink, Amcrest, Tapo and Axis models and plenty of
-others. For ten makes the plugin knows where the video usually is. For any other, Claude can
-look up the camera's stream address for you. A camera that only talks to its maker's cloud
-app will not do.
+You need cameras with an address on your home network and a standard video stream. A camera that works only through its
+maker's app will not do. [Cameras](cameras.md) has the makes.
 
-> *"Install ffmpeg and go2rtc with Homebrew so the camera grid works, then add my front door
-> camera at 192.168.1.50 — it is a Dahua."*
+> *"Install ffmpeg and go2rtc with Homebrew, then add my front door camera at 192.168.1.50. It is a Dahua."*
 
-It installs both, and (with an MCP server) adds the camera. Without one it tells you which
-fields to fill on the Settings page.
+Then check three things, or ask Claude to talk you through them:
 
-### 6. Reach it from anywhere — Tailscale
+1. In **Plugins → Dashboards → Configure**, put where go2rtc is in **go2rtc binary path**. It is usually
+   `/opt/homebrew/bin/go2rtc`. Indigo does not find it there by itself.
+2. In the same place, enter the camera's user name and password.
+3. After adding the camera, press **Save** in Configure again and restart the plugin.
+   [Setting them up](cameras.md#setting-them-up) says why.
 
-> *"Install Tailscale on this Mac and set it up so I can open the dashboards from my phone when
-> I am out. Then tell me how to set up the iPhone."*
+### 6. Reach it from anywhere
 
-Ask the same for Android, Windows, Linux or a NAS. Tailscale runs on all of them. Claude
-installs it on the Mac with Homebrew (`brew install --cask tailscale-app`), opens it for you to
-sign in, and explains the phone side: install the Tailscale app, sign in with the same account,
-leave it switched on. From then on your phone is "at home" wherever it is, and the cameras work
-too — they only ever work remotely this way. I have checked on the house from Perth, Australia,
-and at 36,000 feet over the Indian Ocean I could still watch the cameras, thanks to Tailscale.
-If you want to keep using the same
-address you use at home (mine is a `192.168.` address, yours will be different), ask Claude to
-make the Mac a Tailscale **subnet router** for your home network. That is one setting, and the
-[Away from home](remote-access.md) page explains the three ways of addressing the Mac.
+> *"Install Tailscale on this Mac so I can open the dashboards from my phone when I am out. Then tell me how to set up
+> the phone."*
+
+Tailscale is free for personal use. You sign in on the Mac, install its app on your phone with the same account and leave
+it switched on. Your phone then behaves as if it were at home, live cameras included where the connection is fast enough.
+[Away from home](remote-access.md) explains it, and what the Indigo Reflector can and cannot do.
 
 ### 7. Now make it yours
 
-This is the part that matters. Everything above is the plumbing. This is why you did it.
-
-> *"Add a page for the conservatory with its lights, the two window sensors and the
-> temperature."*
+> *"Add a page for the conservatory with its lights, the two window sensors and the temperature."*
 >
 > *"I do not have solar. Hide everything to do with energy."*
->
-> *"Home should show the garage door first, then the front door, then the kitchen lights."*
 >
 > *"Make the whole thing green instead of blue."*
 >
 > *"I want a page that shows the fish tank temperature and warns me if the filter stops."*
->
-> *"The weather page is showing wind in miles an hour and I want kilometres."*
 
-Say it, look at the result, and say what is wrong. That is the loop, and it is the same loop
-this whole site came out of. You do not need to know what an endpoint is, and you will not be
-asked.
+Say it, look at the result, and say what is wrong. You do not need any technical words.
 
-## What Claude will ask you to do yourself
+## What Claude will ask you to do
 
-- Sign in to things — your Claude account, Tailscale, GitHub if it needs it. It opens the page.
-  You type the password. It never wants a password in the chat.
-- Paste your Indigo API key into Configure. Claude can tell you where the box is, and it can
-  put the key into a settings file if you would rather, but it does not go and fetch it.
-- Double-click the plugin bundle. Indigo installs plugins that way and only that way.
-- Say yes. It shows you each command before it runs one that changes anything, and you can
-  say no.
+- **Sign in** to your Claude account, Tailscale and anything else. It opens the page and you type the password.
+- **Put your Indigo API key into Configure.** Claude can tell you where the box is.
+- **Double-click the plugin.**
+- **Say yes.** It shows you each command before it changes anything, and you can say no.
 
-## Things worth knowing before you start
+## Before you start
 
 - **Keep Time Machine on.** Claude is careful, and it is still software changing your Mac.
-- **A wrong result costs one more sentence.** If a page comes out wrong, say so and it tries
-  again. You are not expected to get the ask right first time — I never did.
-- **Claude makes mistakes.** I have not found it a problem. It keeps a copy of what it changes,
-  it can put things back exactly as they were, and more often than not it simply repairs the
-  error when you point at it.
-- **What Pro costs, and what you get for it.** At the time of writing Pro is £18 a month billed
-  monthly, or £15 a month if you pay a year up front, VAT included —
-  [the pricing page](https://claude.com/pricing) has today's figure. You can cancel at any time
-  during the month, so one month is enough to have Claude build your pages. Be warned: it is
-  addictive. Ten months ago I had no plugins at all, mainly because I cannot write one. I now
-  have 32, mostly for my own use and some private. The scripts I had for turning room lights on
-  and off, and the pile of triggers that ran them, have been streamlined down to a single
-  trigger, and my heating, which ran as three separate scripts, is now a plugin. I even get
-  Claude to write my triggers and schedules: Indigo has no way for a program to create those,
-  so the Claude desktop app drives the Indigo app itself to make them, and everything after
-  that — changing them, switching them on and off, testing them, writing the scripts they run —
-  goes through the MCP server.
-- **Usage limits are real on the Pro plan.** A long building session can run into them, the app
-  tells you when, and the work is still there when the limit resets.
-- **The dashboards themselves never need Claude.** Once a page exists, it is a plain web page
-  served by Indigo. Claude is how you build and change things, not how you use them.
+- **Claude makes mistakes.** Say what is wrong and it tries again. It can put things back as they were.
+- **Usage limits are real on the Pro plan.** A long evening of building can reach them. The app tells you, and your work
+  is still there when the limit resets.
+- **The dashboards never need Claude to run.** Once a page exists, it is an ordinary web page served by Indigo.

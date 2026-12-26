@@ -7,7 +7,7 @@ nav_exclude: true
 
 # Savings — now Money
 
-Savings went in 3.113.0. A bookmark, a favourite or a Home Screen icon of it still works, and opens [Money](money.md) at what has been saved since the first day.
+There is no longer a Savings page. An old bookmark, favourite or Home Screen icon of it still works. It opens [Money](money.md) at what has been saved since the first day.
 
 | What was on Savings | Where it is now |
 |---|---|
@@ -17,4 +17,4 @@ Savings went in 3.113.0. A bookmark, a favourite or a Home Screen icon of it sti
 | Paid on top, line by line | [Paid on top](sessions.md) |
 | What the system cost, and the quote's promises | Under **Money** on [Settings](settings.md) |
 
-The way the figures are worked out did not change with the move, except that each day is now rounded to the penny once. A total can be a penny or two from the one you remember.
+The figures are worked out as before, except that each day is now rounded to the penny once. A total can be a penny or two from the one you remember.
