@@ -34,11 +34,27 @@ It switches nothing in your house, and moves, renames and deletes nothing in Ind
 
 ## What it cannot do
 
-- **Cameras that only work through their maker's own app** cannot be added. Dahua and Hikvision are the two makes I have proved.
+- **Cameras that only work through their maker's own app** cannot be added, and nor can most that run on batteries. [What a camera needs](#what-a-camera-needs) is below.
 - **A house with no room folders** has to have them first. Make a device folder for each room in Indigo and put its devices in it.
 - **An Intel Mac** may not be able to have cameras, because Homebrew no longer supports it.
 - **A device that is not in Indigo yet** does not appear. Add it to Indigo first.
 - **Your device names and the addresses of your cameras** go to Anthropic or OpenAI as part of the conversation, as anything the assistant reads does. Your key and passwords do not.
+
+## What a camera needs
+
+If your camera has its own address on your home network (four numbers, such as `192.168.1.50`), it should work, whoever made it, as long as it
+has these as well:
+
+- **Its video stream switched on.** Makers call it **RTSP**, often beside a setting called ONVIF, and it is in the camera's own settings or its app. Many
+  cameras have it switched off to begin with.
+- **A user name and password for the camera itself.** With some makes, such as Tapo, that is not the login for the app, and you make one in the app.
+- **An address that does not change.** Your router can keep one for it, usually called a fixed or reserved address. If it changes, the picture stops.
+- **Video in the H.264 form** for live pictures. If it is set to H.265, change it in the camera's settings, because many browsers cannot play that live.
+- **To be on the same network as the Indigo Mac**, or one that the Mac can reach.
+
+The plugin already knows the stream address for Dahua, Hikvision, Amcrest, Lorex, Annke, Reolink, Tapo, Axis, Foscam and Uniview. For any other
+make you need the address of its stream, which starts `rtsp://` and is usually on the maker's support pages. **Dahua and Hikvision are the only two
+I have proved**, as they are what I have, so if yours is another make please tell me how it went.
 
 ## What it costs
 
