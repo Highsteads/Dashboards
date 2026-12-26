@@ -12,10 +12,10 @@ devices, finds the cameras on your home network, shows you a plan, and does it o
 
 Open Claude Code or Codex **on the Mac that runs Indigo**, and paste this in:
 
-> Download https://github.com/Highsteads/Dashboards/archive/refs/heads/main.tar.gz into a new folder called Dashboards-setup in my home folder and unpack it.
-> Read skills/dashboards-setup/SKILL.md in it, and follow it to set up my dashboards.
+> Download https://highsteads.github.io/Dashboards/dashboards-setup.zip into a new folder called Dashboards-setup in my home folder and unpack it.
+> Read dashboards-setup/SKILL.md in it, and follow it to set up my dashboards.
 
-It is meant for a Mac that has nothing on it but Indigo 2025.2 or later. When it asks you to double-click the plugin, use the one in the folder it opens.
+It is meant for a Mac that has nothing on it but Indigo 2025.2 or later.
 
 ## What it does, and what you do
 
@@ -54,10 +54,11 @@ In those runs I copied the plugin in rather than double-clicking it, and I did n
 ## Without either of them
 
 The Claude or ChatGPT chat window cannot run anything on your Mac, but it can guide you. Follow [Getting started](getting-started.md), and ask it about anything that is not clear. If it needs to know
-what is on your Mac, paste this into Terminal, with the folder you unpacked in place of the first part, and give it the file that it makes:
+what is on your Mac, download and unpack [the same zip](https://highsteads.github.io/Dashboards/dashboards-setup.zip) into a folder called Dashboards-setup in your home
+folder, paste this into Terminal, and give the assistant the file that it makes:
 
 ```bash
-/bin/sh "$HOME/Dashboards-setup/Dashboards-main/skills/dashboards-setup/scripts/run" check.py --report
+/bin/sh "$HOME/Dashboards-setup/dashboards-setup/scripts/run" check.py --report
 ```
 
 The file holds your device names and camera addresses. It holds no password and no key.

@@ -270,3 +270,11 @@ def test_what_counts_as_shown_is_what_the_room_page_draws():
 def test_a_plug_that_a_room_holds_back_is_named():
     drawn = {"Kitchen": {"lights": [1], "extras": [7, 8]}, "Hall": {"lights": [2]}}      # as the plugin wrote it on 26-12-2026: numbers
     assert prove.held_back(drawn, ["Kitchen", "Hall"], [{"id": 7, "name": "Kettle Plug"}]) == ["Kettle Plug (Kitchen)"]
+
+
+def test_the_zip_the_guide_hands_out_is_the_skill_as_it_stands():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("pack_setup_skill", Path(__file__).resolve().parents[1] / "tools/pack_setup_skill.py")
+    pack = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pack)
+    assert pack.packed() == pack.files(), "run python3 tools/pack_setup_skill.py"
