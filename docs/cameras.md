@@ -5,160 +5,81 @@ nav_order: 9
 
 # Cameras
 
-The cameras output **H.264 over RTSP** (mainstream or substream 2). The plugin runs go2rtc as a
-managed subprocess, which connects to each camera's RTSP feed once and shares it. A live tile is
-**WebRTC**: go2rtc relays the camera's own H.264 straight to the browser, untouched, and the browser
-decodes it in a `<video>`. The plugin's small server on port 8177 carries only the one request that
-sets each stream up. Every tile that is not live polls a still picture, which the plugin takes
-every two seconds while a page is showing it.
-
-```
-Camera → RTSP (H.264) → go2rtc ──WebRTC :8555──→ Browser <video>      (live tiles)
-                          └─ ffmpeg → stills-<token>/cam-<host>.jpg → Browser <img>   (stills)
-```
-
-The stills live in a private folder under `/public/dashboards/`, named by a secret the plugin
-makes for each install. The web server hands out anything in `/public` to anyone who asks, so the
-name is the protection: only a browser holding the API key is told it, by the plugin's
-`cameraStills` action, and nothing anonymous (not `config.js`, not any page) contains it. A device
-paired with a guest link holds no key and is not told it either: from 3.114.0 the plugin hands such a
-device each picture itself, on its own port 8177 (`/guest/still/<host>`), which the reflector does not
-reach. In earlier
-versions the pictures were `cam-<host>.jpg` straight in `/public/dashboards/`, and `config.js` spelled
-out the pattern, so anyone who could reach the web server could watch every camera. The plugin
-deletes those old files, and any folder left by an earlier secret, when it starts.
-
-## Stills only while someone is watching
-
-Each still opens a fresh video connection to the camera and waits for a whole picture, go2rtc keeps
-nothing open between them. Until 3.48.0 the plugin took one of every camera every two seconds, day
-and night, whether or not any page was open: with ten cameras, five camera connections a second,
-about 4.4 Mbit/s coming in from the cameras and around 13 GB a day of pictures written to disk.
-
-Now each page that shows stills (Home, a room page with a camera, the Cameras page)
-tells the plugin which cameras it has on screen, straight away for a new one and then every ten
-seconds. The plugin keeps a still every two seconds for those cameras only, and for thirty seconds
-after the last page stops asking. A page in a hidden tab, or the Cameras page after ten idle
-minutes over the reflector, fetches nothing and so asks for nothing. A tile showing live video
-needs no still, so it asks for none either.
-
-A camera nobody is watching still gets one picture every five minutes. That keeps camera health,
-and the line on Home that says a camera is not answering, working with no page open. When that picture fails, the
-plugin tries again after thirty seconds, so a camera that has gone shows as offline in about a
-minute. Set `stillsIdleMinutes` in the settings to change the five minutes, or to 0 to take no
-pictures at all while nobody is watching (the health warning then only covers cameras on screen).
-
-The first picture a page shows after a quiet spell is the last one taken, up to five minutes old,
-and a fresh one follows within about two seconds. The words under each picture on the Cameras page say
-how old it is.
-
-Until 3.36.0 live tiles were MJPEG: go2rtc ran an ffmpeg process per camera to re-encode the
-video as a stream of JPEGs. WebRTC uses about a third of the bandwidth, drops frames on a slow link
-instead of falling further and further behind, needs no re-encoding, and does not hold one of the
-browser's six connections per address for every tile.
+The dashboards can show live video from the cameras on your own network. This is the only part of the plugin that needs other
+programs on the Mac, so get the rest working first.
 
 ## What is needed
 
-Both of these, or no pictures at all. Without either the plugin logs a warning and the camera
-pages show nothing.
+- **Network cameras that give out a standard video stream.** The makers call it **RTSP**, and it may have to be switched on in
+  the camera's own settings. Most cameras by Dahua, Hikvision, Reolink, Amcrest, Tapo and Axis have it. A camera that works only with its maker's app
+  will not do, and nor will most that run on batteries.
+- **ffmpeg and go2rtc**, two free programs, on the Indigo Mac. Both are needed. Without them there are no pictures.
+- **Video in the H.264 form** for live pictures, which nearly every camera can send. Many browsers cannot play the newer H.265 live.
 
-- **ffmpeg** — `brew install ffmpeg`. go2rtc calls it to take the still pictures.
-- **go2rtc** — `brew install go2rtc`, or download `go2rtc_mac_arm64.zip` from the
-  [go2rtc releases](https://github.com/AlexxIT/go2rtc/releases) and put the binary anywhere on your
-  PATH. The plugin looks in the path set under **Plugins → Dashboards → Configure** first, then on
-  the PATH, then at `~/bin/go2rtc` as a last resort.
-- IP cameras reachable on the LAN with RTSP, their video stream, switched on. Any make will do.
-  For the makes listed under [Camera makes](#camera-makes) the plugin knows where the video
-  usually is. For any other, set it to **other** and type in the camera's own RTSP address.
-- A browser with WebRTC, which is every current one. Without it every tile is a still.
+## Setting them up
 
-Pillow (thumbnails) installs itself from `requirements.txt` the first time the plugin starts.
+1. **Install the two programs.** The easy way is with [Homebrew](https://brew.sh), a free installer for the Mac. Open Terminal and run
+   these one at a time:
 
-## Architecture
+   ```bash
+   brew install ffmpeg
+   ```
 
-```
-   ┌───────────────────────── IP camera ─────────────────────────┐
-   │  RTSP :554  —  H.264 mainstream or substream 2              │
-   └─────────────────────┬───────────────────────────────────────┘
-                         │ RTSP (one consumer per camera, shared)
-         ┌───────────────▼──────────────────┐
-         │   go2rtc  :1984 API (loopback)    │  ← plugin-managed subprocess
-         │           :8555 WebRTC media      │
-         └──────┬───────────────────┬───────┘
-                │ frame.jpeg        │ WebRTC (UDP or TCP), straight to the browser
-   ┌────────────▼─────────┐         │
-   │ Plugin snapshot poll │         │      ┌──────────────────────────────┐
-   │ → cam-<host>.jpg in  │         │      │ Plugin server :8177          │
-   │   a private folder   │         │      │ POST /webrtc/<host> → go2rtc │
-   └────────────┬─────────┘         │      │ (sets each stream up, only)  │
-                │                   │      └──────────────┬───────────────┘
-         ┌──────▼───────────────────▼──────────────────────▼──┐
-         │                 Browser / iPhone / iPad             │
-         └─────────────────────────────────────────────────────┘
-```
+   ```bash
+   brew install go2rtc
+   ```
 
-Every camera defaults to **substream 2**, roughly a quarter of the mainstream's bitrate, which keeps
-the LAN traffic down while staying good enough to see what moved. Add `"stream": "main"` to a
-camera's entry to override it.
+2. **Say where go2rtc is.** In **Plugins → Dashboards → Configure** put `/opt/homebrew/bin/go2rtc` in **go2rtc binary path**, or
+   `/usr/local/bin/go2rtc` on an older Mac with an Intel processor. Indigo does not look in Homebrew's folder by itself.
+3. **Enter the login.** In the same place fill in **Camera User** and **Camera Password**, and press **Save**.
+4. **Add each camera.** On the dashboards open **Settings**, then **Cameras**. Give each one a name, its network address (four numbers, such as
+   `192.168.1.50`) and its make. Tick **On Home** for the ones you want there, and press **Save**.
+5. **Approve them.** Go back to **Configure** on the Mac and press **Save** again. That tells the plugin that these addresses may have
+   your camera login, see [below](#the-camera-login-goes-only-to-approved-addresses).
+6. **Restart the plugin** with **Plugins → Dashboards → Reload**, then open Cameras.
 
-## What a tile is doing
+## Live, or still pictures
 
-Under each picture on the Cameras page is the camera's name and what the tile is showing:
+Whether a camera is live depends on how fast your connection is, not on where you are. The page measures it, and plays as many live as it
+can carry, up to six at once unless you change that. The rest show still pictures, taken again every few seconds. The camera you choose comes first.
 
-- **Live** — WebRTC video from go2rtc.
-- **Picture 3 seconds old** — a still, fetched again every few seconds. From a minute on it gives the time
-  instead, "Picture from 6:05pm". A tile that could not hold its live video drops to stills, says "Slow
-  link" or "Live video failed", and tries live again after a minute, then less often.
+Under each picture it says what you are looking at:
 
-The line under the sentence at the top says how many tiles are live, how often the stills come and, when
-nothing is live, why.
+- **Live** is live video.
+- **Picture 3 seconds old** is a still. After a minute it gives the time instead, such as "Picture from 6:05pm".
+- **Slow link** or **Live video failed** means that live was tried and did not hold. The page tries again after a minute.
 
-Whether a tile goes live depends on how fast the connection is, not on where you are. The page
-shows stills until it has timed the connection, by downloading a few full-size stills from the
-server at once. It then lets as many tiles go live as that speed carries at twice what each one
-needs, up to `livePoolSize` (default six): a fast link gets them all, a slower one fewer, and the camera you select always gets one available slot. A link too slow for even
-one gets stills everywhere. Over the Indigo reflector nothing is live, however fast, because it
-fronts neither video port and Indigo's servers would carry every byte. The timing is kept for three
-minutes and taken again after that when you come back to the page, or at once where the browser
-says the network has changed. Under **How the pictures come**, at the foot of the page, the row **This device is** tells the page which phone or
-tablet this is, from the ones that the UniFi Health plugin follows. The page can then tell when it is on
-the house Wi-Fi, which sets how often the stills refresh.
+A line at the top says how many are live and, when none is, why. A phone or tablet can be kept to stills with **Use still pictures only on
+this device**, under the cameras on Home.
 
-Over the reflector, ten idle minutes pause the page. Tap anywhere to resume.
+## Away from home
 
-## Bandwidth
+| How you are connected | What you get |
+|---|---|
+| **Tailscale** | Live video where the connection is fast enough, and stills where it is not |
+| **Indigo Reflector** | Stills only, slowed down, and they stop after ten minutes if you do not touch the page |
 
-A live tile on substream 2 is roughly 1 Mbit/s and a mainstream one about 1.5. Six live tiles
-measured about 1 MB/s together, so the pages allow 1.4 Mbit/s a tile and want twice that spare
-before going live: about 11 Mbit/s for four pictures on Home and 17 for six on the Cameras page. The
-Cameras page gives a figure in kB/s under **How the pictures come**, **Coming to this page**, counted from what this browser
-actually receives, so the number is visible before it becomes a phone bill. Over the Indigo reflector the pages poll at a
-tenth of the home rate, and the pages and the plugin can refuse the reflector (Indigo's web server
-still serves the static files there, stills included to anyone who knows their folder), see
-[Remote access](remote-access.md). Live video only works remotely over Tailscale, because nothing
-else reaches ports 8177 and 8555.
+**Please do not use the Reflector to watch cameras.** Everything it carries goes through Indigo's own servers, and camera pictures are by far the
+quickest way to pass what they allow. [Away from home](remote-access.md) has more on both.
+
+**What it uses.** One live camera on the smaller picture takes about 1 megabit a second, which is some 450 MB an hour. Six take about 3.6 GB an hour.
+That matters on a phone's data plan. The Cameras page shows what it is using under **How the pictures come**.
 
 ## Home and the room pages
 
-Home shows one camera at the top of the page, and the other cameras marked **On Home** in Settings further
-down. The one at the top is the first of those marked, unless you choose another, or no picture, under
-**Picture at the top of Home** in Settings. Where the connection is fast enough for all of them, by the same
-timing as the Cameras page, each plays live video over its still. Where it is not, and always over the
-reflector, they are stills that fade from one to the next, and a line under the cameras says why. A phone or a
-tablet can also be kept to stills, whatever its connection: press **Use still pictures only on this device**
-under the cameras on Home, or choose it on [This screen](pages/menu.md#this-screen).
+Home has one camera at the top, and the others marked **On Home** further down. The one at the top is the first of them unless you choose another under
+**Picture at the top of Home** in Settings. Tap a picture, and Cameras opens with that camera large.
 
-Home shows each camera's name and how old its picture is, and stops video and picture requests when the
-cameras have been off screen for two seconds. A camera with a `room` in its entry also appears on that room's
-page, as a still that does not stream. Tap a picture and the Cameras page opens with that camera large, using
-one available live slot. Cameras offers Selected camera and All cameras layouts, full screen, and addresses and
-connection figures under **How the pictures come**.
+A camera that has been given a room shows on that room's page too, as a still. [The Cameras page](pages/cameras.md) has its own notes.
+
+When nobody is looking, the plugin takes one picture from each camera every five minutes, to check that it still answers. So the first picture you see may
+be a few minutes old, with a fresh one about two seconds later.
 
 ## Camera makes
 
 Every maker puts the video at its own place on the camera. For the makes below the plugin knows
-the usual place, so you choose the make on the Settings page and it works the address out from
-the camera's Host. The box under the make shows that address in grey, so you can see what it
+the usual place, so you choose the make on the Settings page and it works out the rest from
+the camera's network address, which Settings calls **Host**. The box under the make shows that address in grey, so you can see what it
 will use. **Stream** picks the full picture (main) or the smaller one (sub2, the default), which
 is kinder to a wall tablet and the network.
 
@@ -236,52 +157,33 @@ recorder's address, so only one of them can be added that way for now.
 
 ## A camera with a login of its own
 
-When every camera uses the same login, **Camera User** and **Camera Password** in Configure are
-all you need. When one does not, often because it is of another make, give it a login of its own
-in **Plugins → Dashboards → Configure → Camera Logins**, written against the camera's address:
+When every camera has the same login, **Camera User** and **Camera Password** in Configure are all you need. If one has a login of its own, put it in **Camera
+Logins** in Configure, against that camera's address:
 
 ```json
 {"192.168.1.50": {"user": "admin", "password": "its password"}}
 ```
 
-Add one entry per camera that needs it, separated by commas, and restart the plugin. A camera
-listed here gets its own login and not the shared one, and the login goes only to the address it
-is written against, so it needs no approval. If you use `IndigoSecrets.py`, the same thing can go
-there as `CAMERA_LOGINS`, which wins over the Configure field. The field is shown and stored in
-plain text, as the camera password is.
-
-A camera of another make that needs no login at all works with nothing set in either place.
+Put a comma between one camera and the next, and restart the plugin. The box shows its passwords, and they are kept as plain text. If you keep your passwords in [an `IndigoSecrets.py` file](configuration.md#credentials-in-indigosecretspy), the same thing can go there as `CAMERA_LOGINS`.
 
 ## The camera login goes only to approved addresses
 
-Every camera without a login of its own shares one (Configure → Camera User / Password), and go2rtc hands it to each
-camera's address when it connects. A camera's address can be changed by anyone holding the API key,
-from the Settings page or the `dashboards_set_camera` tool, so from 3.46.0 the login is only sent to
-addresses approved on the Indigo Mac itself: the cameras that were saved when **Plugins → Dashboards
-→ Configure** was last closed with **Save**. The plugin logs the list each time it changes, naming
-any address that is new.
+Anybody who has your Indigo key could change a camera's address on the Settings page, and so have your camera password sent somewhere else. To stop that, the
+plugin sends the shared login only to addresses that were there when you last pressed **Save** in **Configure**, on the Indigo Mac.
 
-A camera whose address is not on the list is still streamed, but with no login, so a real camera
-refuses it and its tile stays empty. The log says which camera and why, and so does the Settings
-page under Cameras. When you have added or changed a camera yourself: open Configure, press Save,
-and restart the plugin. The first start of 3.46.0 approves every camera already running, so nothing
-changes for an existing install.
+So **after you add a camera or change its address, open Configure, press Save, and restart the plugin.** Until you do, that camera gets no login and
+its picture stays empty. Settings and Indigo's log both say which one is waiting.
 
 ## Recordings
 
-The Cameras page shows the cameras live. To play back what they recorded, the plugin can read a
-Synology Surveillance Station: see [Recordings](pages/recordings.md). Each camera is matched to
-its Synology channel by its address, and the recording comes through the plugin's own camera
-server on port 8177, the same one the live cameras use.
+The plugin does not record anything. If a Synology box with Surveillance Station records your cameras, you can play it back on
+[Recordings](pages/recordings.md).
 
-## Things worth knowing
+## If there is no picture
 
-- A tile that cannot get a still says why on the tile — "No picture from this camera", "Its picture is
-  taking too long" or "Can't reach the house" — rather than sitting as a blank black square.
-- If go2rtc stops, the plugin starts it again within about half a minute, with a warning in the log. If it keeps
-  stopping, each wait is longer than the last, up to ten minutes. The fifth time in a row that it does not stay up
-  for ten minutes is an error in the log and a line on Health, and the tries after that are quiet until it lasts.
-- go2rtc's API (1984) and RTSP (8554) listen on the Mac itself only. WebRTC media (8555) and the
-  plugin's server (8177) answer the LAN and Tailscale, and 8177 refuses any other source. Neither
-  is authenticated beyond that — the same trusted-LAN / Tailscale threat model as Indigo's
-  `/public/`. Never expose 8177 or 8555 to the internet.
+- The picture itself says why: "No picture from this camera", "Its picture is taking too long" or "Can't reach the house".
+- Check that you did steps 2, 5 and 6 above. That is the usual cause with a new camera.
+- Look at [what catches people out](#what-catches-people-out-make-by-make) for your make.
+- If go2rtc stops, the plugin starts it again by itself, and Health says so when it will not stay up.
+
+The technical side, with the network ports, is in [Technical notes](architecture.md#how-the-camera-video-gets-to-the-browser).

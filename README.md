@@ -19,78 +19,46 @@
 
 ## What it does
 
-This plugin gives [Indigo](https://www.indigodomo.com) a set of web pages for your house, built for an iPad, a phone in your pocket and a laptop on the desk. Indigo's own web server hands them out, so there is no app to install, no cloud account, and nothing leaves the house.
+This plugin gives [Indigo](https://www.indigodomo.com) a set of web pages for your house, for a phone, an iPad or a computer. Indigo's own web server hands them out, so there is no app to install and no cloud account to open.
 
-- **Home** says at a glance whether the house is shut, how warm it is and whether anything needs a look, and has a camera and your favourite controls on the first screen. A tablet or a computer also says who is home.
-- **One way round on every page**: the same list of sections at the left on a computer and along the foot of the screen on a phone, the same colours with the same meaning, and a line that says whether the readings are live. There is a plain look and a glass one, and both follow the light or dark setting of your device.
-- **Find**, on every page: type part of a name and it takes you to the page, the room, the lamp or the setting. It only ever takes you there, and switches nothing.
-- **Text as large as you need**: an iPhone's own text size counts, and each device can choose its own.
-- **A page for every room**, built from your Indigo device folders, with its lights, heating, plugs, sensors, doors and cameras, and buttons that check the device really did what you asked.
-- **Live camera video** from IP cameras with a video stream, with priority for the camera you select, full screen and an all-camera grid. Slow connections use still pictures, and every tile says how fresh its picture is.
-- **The solar and battery picture, and what the house costs to run**, for anyone with a Sigenergy solar and battery system, through my free SigenEnergyManager plugin.
-- **Any day replayed** — presence, lights, doors and heating hour by hour, and a chart of anything Indigo has recorded, from the SQL Logger that comes with Indigo.
-- **Alerts** when a device or variable changes, or a reading goes above or below a limit, held for as long as you choose and kept to the hours you choose, sent to your phone by Pushover or by email with no page open, or shown as a browser notification.
-- **Heating, weather, Wi-Fi, every plug's meter and the Indigo server's own health**, each on a page of its own.
-- **A wall-panel mode** for a tablet on the wall: the screen kept awake, back to Home when nobody is using it, and a dim clock at night.
-- **A read-only guest link** for a wall tablet or a visitor's phone, which can look round the house but switch nothing.
+- **See the whole house at a glance:** what is open, what is on, how warm it is, and whether anything needs a look.
+- **A page for every room**, with a switch for each light and plug, its heating, its sensors and its cameras. The page checks that the device really did what you asked.
+- **Live cameras**, one large or all together.
+- **Heating, weather, alerts to your phone, and any past day replayed.**
+- **Energy, solar, battery and money**, if you have a Sigenergy system.
+- **A guest link** for a wall tablet or a visitor, which can look and switch nothing.
 
-Every page is my interpretation of my own house — my rooms, my solar and battery, my washing machine. Yours will be different, so take the ideas that suit your house and leave the rest. Every page, the plugin and the guide were written by Claude from conversation, and [Start with nothing but Claude](https://highsteads.github.io/Dashboards/no-coding-needed.html) shows how to have it build the pages you want without writing a line yourself.
+These are the pages of my own house, so yours will be different. Take the ideas that suit you and leave the rest.
 
-## What it works with
+## What you need
 
-It needs Indigo 2025.2 and nothing else. Each of these adds to it, and a page that needs one that you do not have says so or leaves itself out:
+**You must have**
 
-| Add this | And you get |
+- a **Mac that stays on**, running **Indigo 2025.2**
+- an **Indigo API key**, which is a long code that lets the pages read and switch your devices. Indigo says a key from your Indigo account needs an active Up-to-Date subscription and an activated Reflector, and you can make one of your own on the Mac without either
+- a phone, tablet or computer with an up-to-date browser
+
+**You can add**
+
+| For this | You also need |
 |---|---|
-| **ffmpeg** and **go2rtc**, two free programs installed with Homebrew | The cameras. Both are needed |
-| The **SQL Logger** plugin, which comes with Indigo | The History page with its charts, the history of each meter and each radiator, and the past days on the Plugs page |
-| My free **SigenEnergyManager** plugin, for any Sigenergy solar and battery system | The Energy, Battery plan, Battery health, Solar, Energy history, Power flow, Money, The whole bill and Paid on top pages, and the battery and solar on Home |
-| The **Zappi** plugin, for a myenergi car charger | The Car charger page, and the charger on Home |
-| **EvoHomeControl** | A boost, a bypass of the summer shut-off and a change that lasts for an hour, on the Heating page. With version 1.36.0 or later the page also says why a radiator is set as it is. Temperatures and settings work with any thermostat |
-| **UniFiHealth** 0.2.0 or later | The Wi-Fi pages |
-| The **Pushover** plugin and a Pushover user key | Alerts on your phone. Without it an alert can still go by email |
-| A script of your own that saves maps in the `Trip Maps` folder | The Trips page |
-| An **OpenWeatherMap** key | The day's forecast on Home and Weather, with its high and low, sunrise and sunset |
-| [Tailscale](https://tailscale.com) | The dashboards, live cameras included, away from home, with nothing opened up to the internet |
+| Everything away from home | [Tailscale](https://tailscale.com), which is free for personal use |
+| Cameras | Network cameras, and two free programs on the Mac, ffmpeg and go2rtc |
+| History and charts | The SQL Logger plugin, which comes with Indigo |
+| Energy, battery and money | A Sigenergy system and my free [SigenEnergyManager](https://github.com/Highsteads/SigenEnergyManager) plugin, which can also charge your battery and sell from it. The money pages expect Octopus Energy, a British supplier |
+| Alerts on your phone | The Pushover plugin and an account. Email works without it, once Indigo can send email |
 
-## The pages
+The plugin shows and switches what is already in Indigo. A device that Indigo cannot see will not appear.
 
-Thirty pages you use, plus four that hold the whole thing together (Every page, Settings, Setup and Guest). Each one has its own page of notes in the guide.
+**[What you need, in full](https://highsteads.github.io/Dashboards/what-you-need.html)** has the rest: every extra and what it costs, what goes out of your house, who can get in, and what the plugin cannot do. Please read it before you install. One thing to know now: **any device on your home network can look round the house through the guest page**, though it cannot switch anything, so put visitors on a separate guest Wi-Fi.
 
-| Page | What it is for |
-|---|---|
-| **[Home](docs/pages/hub.md)** | The front page: whether the house is shut, anything that needs a look, a camera, your favourites, what is coming up, every room and the battery, and on a tablet or a computer who is home |
-| **[Every page and This screen](docs/pages/menu.md)** | Every page in one list, every room live on one page, and the choices for the device in your hand |
-| **[Night check](docs/pages/nightcheck.md)** | Is the house shut? The answer in one line, what to do first if it is not, every outside window and door, the locks and the garage, and the lights still on |
-| **[Floor plan](docs/pages/floorplan.md)** | Every room with a picture: the house from above, each room with its temperature and what goes on in it, and the same rooms as tiles |
-| **[Room](docs/pages/room.md)** | One room: how it stands in a sentence, one button for its lights, then everything in it, with a switch for each thing that has one: lights, heating, windows and doors, TV and sound, plugs, sensors and cameras |
-| **[What's on](docs/pages/active.md)** | Which lights are on, what is drawing power, what must stay on, and everything else that can be switched, each in a group of its own |
-| **[Scenes](docs/pages/scenes.md)** | Every Indigo action group as a button, room by room, with a door's scenes on the door's own row |
-| **[Energy](docs/pages/energy.md)** | What the sun, the battery, the house and the grid are doing now, what happens next, and today's money. Needs SigenEnergyManager |
-| **[Battery plan](docs/pages/plan.md)** | What the battery is planned to do over the next day, step by step, and why. Needs SigenEnergyManager |
-| **[Battery health](docs/pages/battery.md)** | How the battery, the inverter and the mains are, with a word beside each figure that says whether it is good, and the power cuts. Needs SigenEnergyManager |
-| **[Solar](docs/pages/solar.md)** | What the sun has made today against the morning's forecast, tomorrow, and how each set of panels is doing. Needs SigenEnergyManager |
-| **[Energy history](docs/pages/energy-history.md)** | Where the energy came from and where it went over a day, a week or a month, and what a usual day looks like. Needs SigenEnergyManager |
-| **[Power flow](docs/pages/flow.md)** | The house, live, drawn the way the Sigenergy app draws it. Needs SigenEnergyManager |
-| **[Car charger](docs/pages/charger.md)** | What a myenergi Zappi is doing, with its mode and a boost. Needs the Zappi plugin |
-| **[Money](docs/pages/money.md)** | What electricity has cost, how much better off the house is than on the standard tariff, step by step, and how far the system has paid for itself. Needs SigenEnergyManager |
-| **[The whole bill](docs/pages/bill.md)** | What Octopus charges, electricity and gas, day by day and month by month, beside the bills it has sent. Needs SigenEnergyManager |
-| **[Paid on top](docs/pages/sessions.md)** | Grid events, Saving Sessions and free hours: what is coming, what there is to collect and every payment. Needs SigenEnergyManager |
-| **[Plugs](docs/pages/plugs.md)** | What each plug takes now and has cost, one by one and all together, and how far their meters agree |
-| **[Meter](docs/pages/meter.md)** | One meter: what it costs, its last 24 hours, what it reads now and how far to trust it |
-| **[History](docs/pages/timeline.md)** | What the house did today or on any day, presence night by night, a chart of any reading, and the diary of its locks, doors and leaks |
-| **[Trips](docs/pages/trips.md)** | A map of each trip, with where the stops were. Needs a script of your own that saves the maps |
-| **[Heating](docs/pages/heating.md)** | Every radiator: how warm the room is, what it is meant to be and what comes next, with minus and plus to change it. Each has its history on a page of its own |
-| **[Cameras](docs/pages/cameras.md)** | Live video or fresh stills, selected view or full grid, and full screen |
-| **[Recordings](docs/pages/recordings.md)** | Play back what the cameras recorded, a day at a time. Needs a Synology running Surveillance Station |
-| **[Weather](docs/pages/ecowitt.md)** | What it is like outside in one sentence, then the wind, the rain, the sun and the day so far. Needs an Ecowitt weather station or a forecast |
-| **[Air](docs/pages/levoit.md)** | How the air is, and the air purifiers: fan, mode, filter and cost, with controls. Needs the Levoit plugin |
-| **[Health](docs/pages/system-health.md)** | What needs a look: the Indigo Mac, the plugins and the devices, whether the plugin is set up right, and the next schedules |
-| **[Wi-Fi](docs/pages/wifi.md)** | Whether the internet and every access point are working, and the weakest connections, with [a page for each one](docs/pages/wifi-ap.md). Needs UniFiHealth |
-| **[Alerts](docs/pages/alerts.md)** | Your alert rules, the last alerts, how each one reaches you, and Indigo's new errors |
-| **[Automation](docs/pages/automation.md)** | What runs next, and every variable, schedule and trigger in plain lists, with a search box. Run or switch a schedule or trigger. Variables can be read but not changed |
-| **[Settings](docs/pages/settings.md)** | Favourites, links, cameras, rooms, scenes, what must stay on and security, set in the browser |
-| **[Setup](docs/pages/setup.md)** and **[Guest](docs/pages/guest.md)** | Pairing a browser, and pairing a look-only guest device |
+## Away from home
+
+**I recommend Tailscale.** It is a free app that joins your phone to your home privately, and everything works over it, live cameras included.
+
+**The Indigo Reflector works too, for a quick look or to switch something. Please do not use it for the cameras.** Everything it carries goes through Indigo's own servers, and they may slow it down or limit it above about 200 MB a day on average. Live video, recordings, trip maps and guest devices do not work over it.
+
+[Away from home](https://highsteads.github.io/Dashboards/remote-access.html) has how to set up both. Never open a port on your router for this.
 
 ## Installing
 
@@ -98,16 +66,34 @@ Thirty pages you use, plus four that hold the whole thing together (Every page, 
 2. Unzip the downloaded file — you will get `Dashboards.indigoPlugin`
 3. Double-click `Dashboards.indigoPlugin` — Indigo will install it automatically
 
-For the cameras, also install ffmpeg and go2rtc on the Indigo Mac, which the [guide](https://highsteads.github.io/Dashboards/getting-started.html) explains.
-
 ## Setting it up
 
-1. Open **Plugins → Dashboards → Configure**, fill in **Indigo API Key** with an API key from your Indigo account, add the **Camera User** and **Camera Password** your cameras share if you have cameras (a camera with a different login gets its own under **Camera Logins**), and click **Save**.
-2. Pair each phone, tablet or computer once with **Plugins → Dashboards → Generate One-Time Setup Link (+QR)** — open the link on the device, or scan the QR code with its camera, and it is paired with nothing to type.
-3. Open Home, choose **System** and then **Settings** in the list of sections (on a phone it is under **More**), and under **Rooms** tick the Indigo device folders that are your rooms. Until you do, there are no room pages.
-4. Run **Plugins → Dashboards → Test Dashboards Setup**, which checks the lot and writes a line for each check into the Indigo event log.
+1. Open **Plugins → Dashboards → Configure**, paste your key into **Indigo API Key**, and press **Save**.
+2. Choose **Plugins → Dashboards → Generate One-Time Setup Link (+QR)**, which writes a link in Indigo's log. Open it on your phone. Do this once for each device.
+3. On Home open **System**, then **Settings**, and under **Rooms** tick the Indigo device folders that are your rooms. Until you do, only folders with common names, such as Kitchen, may appear.
+4. Choose **Plugins → Dashboards → Test Dashboards Setup**. It writes a line for each check in Indigo's log.
 
-The [Getting started](https://highsteads.github.io/Dashboards/getting-started.html) page goes through each step, and adding cameras, guest devices and the home-screen app.
+[Getting started](https://highsteads.github.io/Dashboards/getting-started.html) goes through each step, and [Cameras](https://highsteads.github.io/Dashboards/cameras.html) has the cameras. If you would sooner have it done for you, [Claude can do it](https://highsteads.github.io/Dashboards/no-coding-needed.html), on a paid Claude plan. You do not need Claude to run the dashboards.
+
+## The pages
+
+Thirty pages you use, plus four that hold the whole thing together (Every page, Settings, Setup and Guest). Each has its own notes.
+
+| Group | Pages |
+|---|---|
+| **The house** | [Home](docs/pages/hub.md), [Every page and This screen](docs/pages/menu.md), [Room](docs/pages/room.md), [Floor plan](docs/pages/floorplan.md), [What's on](docs/pages/active.md), [Scenes](docs/pages/scenes.md), [Night check](docs/pages/nightcheck.md) |
+| **Heating and air** | [Heating](docs/pages/heating.md), [Weather](docs/pages/ecowitt.md), [Air](docs/pages/levoit.md) |
+| **Cameras** | [Cameras](docs/pages/cameras.md), [Recordings](docs/pages/recordings.md) |
+| **Energy** | [Energy](docs/pages/energy.md), [Battery plan](docs/pages/plan.md), [Battery health](docs/pages/battery.md), [Solar](docs/pages/solar.md), [Energy history](docs/pages/energy-history.md), [Power flow](docs/pages/flow.md), [Car charger](docs/pages/charger.md) |
+| **Money** | [Money](docs/pages/money.md), [The whole bill](docs/pages/bill.md), [Paid on top](docs/pages/sessions.md), [Plugs](docs/pages/plugs.md), [Meter](docs/pages/meter.md) |
+| **History** | [History](docs/pages/timeline.md), [Trips](docs/pages/trips.md) |
+| **System** | [Health](docs/pages/system-health.md), [Wi-Fi](docs/pages/wifi.md) with [a page for each access point](docs/pages/wifi-ap.md), [Alerts](docs/pages/alerts.md), [Automation](docs/pages/automation.md), [Settings](docs/pages/settings.md), [Setup](docs/pages/setup.md), [Guest](docs/pages/guest.md) |
+
+## Worth knowing
+
+- It was built for my house and tested there, so other makes of equipment may need some work. I am glad to hear what does and does not.
+- It is not an alarm or a safety system.
+- Every page, the plugin and this guide were written by Claude from conversation, and I tested them on a real house.
 
 ## What's new
 

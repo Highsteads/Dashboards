@@ -5,6 +5,8 @@ nav_order: 14
 
 # Technical notes
 
+**You do not need this page to install or use the dashboards.** It is for anybody who wants to change the plugin, or to know how a part of it works.
+
 The file names, data sources and tests behind the dashboards, for anyone changing the plugin. [How it works](how-it-works.md) explains the same things in plain words.
 
 ## Page files
@@ -168,6 +170,126 @@ very close to five minutes — every static file, every API call, every other pl
 plugin heartbeats `changed.stamp`, flips it to "stopping" first thing in shutdown and waits four
 seconds before quiescing, and every page backs off the moment it sees that. The one wall tablet still
 running pre-2.70 JavaScript is the reason the upgrade note says to reload long-open tabs.
+
+## How the camera video gets to the browser
+
+Moved here from the Cameras page, which is now in plain words.
+
+The cameras output **H.264 over RTSP** (mainstream or substream 2). The plugin runs go2rtc as a
+managed subprocess, which connects to each camera's RTSP feed once and shares it. A live tile is
+**WebRTC**: go2rtc relays the camera's own H.264 straight to the browser, untouched, and the browser
+decodes it in a `<video>`. The plugin's small server on port 8177 carries only the one request that
+sets each stream up. Every tile that is not live polls a still picture, which the plugin takes
+every two seconds while a page is showing it.
+
+```
+Camera → RTSP (H.264) → go2rtc ──WebRTC :8555──→ Browser <video>      (live tiles)
+                          └─ ffmpeg → stills-<token>/cam-<host>.jpg → Browser <img>   (stills)
+```
+
+The stills live in a private folder under `/public/dashboards/`, named by a secret the plugin
+makes for each install. The web server hands out anything in `/public` to anyone who asks, so the
+name is the protection: only a browser holding the API key is told it, by the plugin's
+`cameraStills` action, and nothing anonymous (not `config.js`, not any page) contains it. A device
+paired with a guest link holds no key and is not told it either: from 3.114.0 the plugin hands such a
+device each picture itself, on its own port 8177 (`/guest/still/<host>`), which the reflector does not
+reach. In earlier
+versions the pictures were `cam-<host>.jpg` straight in `/public/dashboards/`, and `config.js` spelled
+out the pattern, so anyone who could reach the web server could watch every camera. The plugin
+deletes those old files, and any folder left by an earlier secret, when it starts.
+
+### Stills only while someone is watching
+
+Each still opens a fresh video connection to the camera and waits for a whole picture, go2rtc keeps
+nothing open between them. Until 3.48.0 the plugin took one of every camera every two seconds, day
+and night, whether or not any page was open: with ten cameras, five camera connections a second,
+about 4.4 Mbit/s coming in from the cameras and around 13 GB a day of pictures written to disk.
+
+Now each page that shows stills (Home, a room page with a camera, the Cameras page)
+tells the plugin which cameras it has on screen, straight away for a new one and then every ten
+seconds. The plugin keeps a still every two seconds for those cameras only, and for thirty seconds
+after the last page stops asking. A page in a hidden tab, or the Cameras page after ten idle
+minutes over the reflector, fetches nothing and so asks for nothing. A tile showing live video
+needs no still, so it asks for none either.
+
+A camera nobody is watching still gets one picture every five minutes. That keeps camera health,
+and the line on Home that says a camera is not answering, working with no page open. When that picture fails, the
+plugin tries again after thirty seconds, so a camera that has gone shows as offline in about a
+minute. Set `stillsIdleMinutes` in the settings to change the five minutes, or to 0 to take no
+pictures at all while nobody is watching (the health warning then only covers cameras on screen).
+
+The first picture a page shows after a quiet spell is the last one taken, up to five minutes old,
+and a fresh one follows within about two seconds. The words under each picture on the Cameras page say
+how old it is.
+
+Until 3.36.0 live tiles were MJPEG: go2rtc ran an ffmpeg process per camera to re-encode the
+video as a stream of JPEGs. WebRTC uses about a third of the bandwidth, drops frames on a slow link
+instead of falling further and further behind, needs no re-encoding, and does not hold one of the
+browser's six connections per address for every tile.
+
+### The parts and their ports
+
+```
+   ┌───────────────────────── IP camera ─────────────────────────┐
+   │  RTSP :554  —  H.264 mainstream or substream 2              │
+   └─────────────────────┬───────────────────────────────────────┘
+                         │ RTSP (one consumer per camera, shared)
+         ┌───────────────▼──────────────────┐
+         │   go2rtc  :1984 API (loopback)    │  ← plugin-managed subprocess
+         │           :8555 WebRTC media      │
+         └──────┬───────────────────┬───────┘
+                │ frame.jpeg        │ WebRTC (UDP or TCP), straight to the browser
+   ┌────────────▼─────────┐         │
+   │ Plugin snapshot poll │         │      ┌──────────────────────────────┐
+   │ → cam-<host>.jpg in  │         │      │ Plugin server :8177          │
+   │   a private folder   │         │      │ POST /webrtc/<host> → go2rtc │
+   └────────────┬─────────┘         │      │ (sets each stream up, only)  │
+                │                   │      └──────────────┬───────────────┘
+         ┌──────▼───────────────────▼──────────────────────▼──┐
+         │                 Browser / iPhone / iPad             │
+         └─────────────────────────────────────────────────────┘
+```
+
+Every camera defaults to **substream 2**, roughly a quarter of the mainstream's bitrate, which keeps
+the LAN traffic down while staying good enough to see what moved. Add `"stream": "main"` to a
+camera's entry to override it.
+
+### When a tile goes live
+
+Under each picture on the Cameras page is the camera's name and what the tile is showing:
+
+- **Live** — WebRTC video from go2rtc.
+- **Picture 3 seconds old** — a still, fetched again every few seconds. From a minute on it gives the time
+  instead, "Picture from 6:05pm". A tile that could not hold its live video drops to stills, says "Slow
+  link" or "Live video failed", and tries live again after a minute, then less often.
+
+The line under the sentence at the top says how many tiles are live, how often the stills come and, when
+nothing is live, why.
+
+Whether a tile goes live depends on how fast the connection is, not on where you are. The page
+shows stills until it has timed the connection, by downloading a few full-size stills from the
+server at once. It then lets as many tiles go live as that speed carries at twice what each one
+needs, up to `livePoolSize` (default six): a fast link gets them all, a slower one fewer, and the camera you select always gets one available slot. A link too slow for even
+one gets stills everywhere. Over the Indigo reflector nothing is live, however fast, because it
+fronts neither video port and Indigo's servers would carry every byte. The timing is kept for three
+minutes and taken again after that when you come back to the page, or at once where the browser
+says the network has changed. Under **How the pictures come**, at the foot of the page, the row **This device is** tells the page which phone or
+tablet this is, from the ones that the UniFi Health plugin follows. The page can then tell when it is on
+the house Wi-Fi, which sets how often the stills refresh.
+
+Over the reflector, ten idle minutes pause the page. Tap anywhere to resume.
+
+### Bandwidth
+
+A live tile on substream 2 is roughly 1 Mbit/s and a mainstream one about 1.5. Six live tiles
+measured about 1 MB/s together, so the pages allow 1.4 Mbit/s a tile and want twice that spare
+before going live: about 11 Mbit/s for four pictures on Home and 17 for six on the Cameras page. The
+Cameras page gives a figure in kB/s under **How the pictures come**, **Coming to this page**, counted from what this browser
+actually receives, so the number is visible before it becomes a phone bill. Over the Indigo reflector the pages poll at a
+tenth of the home rate, and the pages and the plugin can refuse the reflector (Indigo's web server
+still serves the static files there, stills included to anyone who knows their folder), see
+[Away from home](remote-access.md). Live video only works remotely over Tailscale, because nothing
+else reaches ports 8177 and 8555.
 
 ## Companion scripts
 

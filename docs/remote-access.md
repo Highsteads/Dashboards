@@ -1,171 +1,168 @@
 ---
-title: Remote access
+title: Away from home
 nav_order: 10
 ---
 
-# Remote access
+# Away from home
 
-## Run Tailscale
+At home there is nothing to do. Away from home there are two ways in, and you can have both:
 
-Away from home, the way to use the dashboards is [Tailscale](https://tailscale.com) — a zero-config
-WireGuard VPN whose free tier comfortably covers a family's devices. With it running, your phone or
-laptop is effectively "at home" anywhere in the world, and the plugin already treats it that way:
-the private-client gate on port 8177 accepts Tailscale's `100.64.0.0/10` range alongside the LAN.
+- **Tailscale**, which I recommend. It does everything, live cameras included.
+- **The Indigo Reflector**, which is fine for a quick look or to switch something. Please keep it away from the cameras.
 
-Why this plugin needs it:
+Do not open a port on your router for the dashboards. Neither of these needs one.
 
-- **Live cameras only work remotely this way.** WebRTC is set up on port 8177 and streams on 8555,
-  which nothing else fronts. Without Tailscale you get every data page and the stills but no live
-  video. Over Tailscale the pages time the connection and go live wherever it is fast enough, and
-  stay on stills where it is not, so a phone that keeps Tailscale on at home gets every camera
-  live there.
-- **Pairing works as it does at home.** A device on the tailnet pairs with a one-time setup link,
-  exactly as on the sofa (or pairs itself on first visit, if you have turned on *Auto-seed the API
-  key to LAN browsers*). Any other way in, you would need a setup link opened there or to type the
-  API key.
-- **Nothing exposed.** No port forwarding, no public attack surface, WireGuard encryption end to
-  end.
+## Tailscale
 
-Setup:
+[Tailscale](https://tailscale.com) is a free app that joins your own devices together privately, wherever they are.
+With it on, your phone behaves as if it were at home. The free plan is for personal use and allows any number of your
+own devices.
 
-1. Install Tailscale on the **Indigo Mac**, sign in once, and tick "start on login" — it just sits
-   in the menu bar.
-2. Install the Tailscale app on the **iPhone / iPad / MacBook**, signed into the same tailnet, and
-   enable **MagicDNS** in the admin console.
-3. Bookmark the dashboard by one of the three addresses below — that one URL then works
-   identically on the sofa and on holiday.
-4. On the phone, leave the VPN toggle **on**. WireGuard is idle when unused, so the battery cost is
-   negligible — and toggling it on demand is noticeably slow, so always-on is both simpler and
-   faster.
+**On the Indigo Mac**
 
-Claude Code can do the Mac side for you: *"install Tailscale on this Mac and set it up so I can
-open the dashboards from my phone"* — it installs it with Homebrew (`brew install --cask
-tailscale-app`), opens it for you to sign in, and tells you what to do on the phone. See
+1. Install Tailscale from [its website](https://tailscale.com/download) and sign in. It needs macOS 13 or later.
+2. Tell it to start when you log in. If the Mac restarts and Tailscale does not, you cannot get in from outside.
+
+**On each phone, tablet or laptop**
+
+1. Install the Tailscale app and sign in with the same account.
+2. Leave it switched on. It uses little battery, and turning it on each time is slow.
+
+**Then open the dashboards**
+
+1. Find the Mac's name in the Tailscale app.
+2. Open `http://that-name:8176/public/dashboards/` in the browser, and make a bookmark of it.
+3. If the browser has not been paired, use a [one-time setup link](getting-started.md#pairing-a-browser).
+
+A bookmark like that works at home and away. If the name does not work, turn on **MagicDNS** in your Tailscale account,
+or use the Mac's Tailscale address, which starts with `100.`
+
+**If the pages work and the cameras stay as still pictures**, do the next step too. Live video is offered at the Mac's home address, and I have
+only tried it with that step done.
+
+### Using your usual home address everywhere
+
+You can also keep the address you use at home, such as `http://192.168.1.10:8176/public/dashboards/`. For that,
+one device at home has to tell Tailscale about your home network, which Tailscale calls a **subnet router**. The
+Indigo Mac can do it. [Tailscale's own guide](https://tailscale.com/kb/1019/subnets) has the steps. This is how my house runs.
+
+If you would sooner not do it by hand, Claude Code can do the Mac's part, see
 [Start with nothing but Claude](no-coding-needed.md).
 
-### Three ways to address the Mac over Tailscale
+## The Indigo Reflector
 
-- **Its tailnet name**, with MagicDNS on: `http://your-mac-name:8176/public/dashboards/`. The
-  simplest, and it never changes.
-- **Its Tailscale address**, the `100.x.y.z` one shown in the Tailscale menu. Works without
-  MagicDNS.
-- **Its ordinary home address — the same `192.168.` address you use on the sofa** (mine is one,
-  yours will be a different one) — **if a device on your tailnet advertises your home network as a
-  subnet route.** The Indigo Mac can do that itself: Tailscale calls it a subnet router, it is one
-  setting (`tailscale set --advertise-routes=<your LAN>/24`, then approve the route in the admin
-  console), and Tailscale's guide covers it for macOS. With that in place a bookmark to
-  `http://192.168.1.10:8176/public/dashboards/` works on holiday exactly as it does at home, which
-  is how this house runs: one address for everything, and no re-pairing when a phone leaves the
-  Wi-Fi. The plugin treats any Tailscale source as private either way.
+The Reflector is Indigo's own way in from outside. It gives you an address like `https://myhouse.indigodomo.net`, with
+nothing to install on the phone, and it comes with an active Indigo Up-to-Date subscription.
 
-## The Indigo reflector
+**To set it up**
 
-The pages work over the Indigo reflector (`https://myhouse.indigodomo.net/...`), and my advice is
-not to use it: install Tailscale and leave the reflector out of it. Here is why.
+1. In Indigo choose **Indigo → Start Local Server**.
+2. Tick **Allow remote access**, with a user name and a good password.
+3. Tick **Enable secure internet access via Indigo Reflector**, and press **Activate Reflector**. Sign in and choose a name.
+4. Press **Start Server**, or **Restart Server**.
+5. On the phone, open `https://myhouse.indigodomo.net/public/dashboards/`. A browser that is not paired needs a
+   [one-time setup link](getting-started.md#pairing-a-browser). Indigo's log gives one for the Reflector too.
 
-**It is metered, and cameras are what spend it.** The reflector relays every byte through Indigo
-Domotics' own servers, and they pay their hosting company for it. A Cameras page polling stills
-every second is the single easiest way to run through the allowance — about 8 GB a day if left
-open — and it does not have to be a phone on mobile data doing it. I found out the hard way: two
-emails from Indigo Domotics in a week, the first asking me to look, the second telling me the
-reflector was using twice their limit and had been switched off at their end, with the
-subscription itself next if that did not stop it. The culprits were one phone on mobile data and
-one sitting on my own Wi-Fi that had been paired with the reflector address, so every picture went
-out to their servers and back. Neither looked remote to me.
+**It is good for a quick look, or for switching something. It is not meant for large amounts of data, and cameras are
+large amounts of data.** Everything you open goes through Indigo's own servers, and they pay for it. Indigo's
+guidance is about 200 MB a day on average, and above that they may slow your Reflector or limit it for a time.
 
-**The pictures are not public.** Everything in `/public` is served to anyone who can reach the web
-server, the reflector included, so the camera stills sit in a folder named by a secret the plugin
-makes for each install. Only a browser holding the API key is told that name. A guest's device is not: the
-plugin hands it each picture itself on port 8177, which the reflector does not carry. In earlier versions they were
-`cam-<host>.jpg` in the open folder, and anyone with the reflector address could watch them. If you
-think the name has got out, **Plugins → Dashboards → Rotate Guest Link and Camera-Stills Folder**
-picks a new one and deletes the old folder (it also un-pairs every guest device), reload any open
-dashboard page afterwards.
+I learned this myself. A phone at home had been paired with the Reflector address, and another was away, both with
+camera pictures open. Indigo wrote to me twice in a week, and turned my Reflector off.
 
-**What the plugin does about it.** Live video never goes over the reflector, whatever the
-connection's speed. A page that can see it was reached through the reflector asks for
-camera pictures far less often than at home and stops asking after ten minutes untouched, and Home shows the
-address to use at home instead. The plugin notes each device that arrives over the reflector, once an hour, in its
-log, naming the device and the LAN address it should use instead. And **Refuse the reflector**
-under Configure stops the dashboards working over it: every page stops before asking for anything
-and shows the LAN address instead, and the plugin's own endpoints refuse a request that came that
-way, so no device data, history or camera list crosses it. It is off by default, because plenty of
-installs have no other way in, and it should go on the day you have Tailscale.
+**To keep well inside it**
 
-The maps on the [Trips](pages/trips.md) page are never sent over the reflector, whatever that setting
-says, because they show where somebody has been.
+- Close the page when you have finished with it. A page left open goes on asking for readings.
+- Do not leave Cameras open, or Home on a tablet.
+- At home, use your home address and not the Reflector one, or every reading goes out to Indigo and back.
+- A page can be about 1 MB the first time a device opens it. After that the browser keeps most of it.
 
-**What that switch cannot do.** The files under `/public/dashboards/` are served by Indigo's own web
-server, not by the plugin, and a plugin cannot stop Indigo serving them. Over the reflector, anyone
-who has the address can still fetch the pages themselves, `config.js` (the site name, your favourites,
-the camera names and addresses, never a credential), `rooms.json` and `weather.json`, the camera pictures
-to anyone who knows the secret folder's name, and a one-time setup link during the ten minutes
-before it is used or expires. Indigo's own REST API also still answers there, to anyone holding the
-API key. The only way to close all of that is to switch the reflector off in Indigo itself, which
-is how this house runs now.
+**What works over it, and what does not**
 
-**"Remote" can be your own house.** A phone that was paired with the reflector address while
-sitting on the home Wi-Fi goes out to Indigo's servers and back for every request, and looks
-remote to everyone. Pair with the LAN or Tailscale address. If you must keep a reflector link,
-keep it for a device that is genuinely away, and close the page when you have finished with it.
+| Works | Does not work |
+|---|---|
+| Home, the rooms, heating, energy, money, history and the settings | Live video |
+| Switching things, on a paired device | Recordings |
+| Pairing with a one-time setup link | Guest devices, and pairing by itself |
+| Camera stills, slowed down | The maps on Trips, because they show where somebody has been |
+
+**What the plugin does to help**
+
+- It never sends live video that way.
+- It asks for far fewer camera pictures: every 15 seconds on Home and a room's page, and on Cameras every 3 seconds for the
+  large one and every 10 for the others.
+- It stops the pictures after ten minutes with nobody touching the page. Tap to start them again.
+- It writes a line in Indigo's log when a device comes in that way, at most once an hour for each, with the address to use at home.
+
+### Turning it off for the dashboards
+
+If you have Tailscale, you can tick **Refuse the reflector** in **Plugins → Dashboards → Configure**. The dashboards
+then send no readings that way and show your home address instead. It is off unless you tick it.
+
+Be clear about what that leaves. Indigo's web server still gives the page files to anybody who has your Reflector
+address. Those files have the name of your house, your favourites, and the names and network addresses of your cameras.
+They also say what your rooms are called and what is in them, and what the weather is. They have no password and nothing about whether a door is open or a light is on.
+The one time they hold your key is while a one-time setup link is waiting to be used, which is ten minutes at most. So do not send or post such a link. Anybody who holds your API key can still use Indigo itself that way. To close
+all of it, switch the Reflector off in Indigo, which is what I have done.
+
+Think before you do that. Alexa through Indigo stops without a Reflector, and Indigo says that the keys from your Indigo account need an activated one. You
+would use a [key of your own](getting-started.md#an-indigo-api-key) instead.
+
+### Who can see the camera pictures
+
+The still pictures are kept in a folder with a long secret name, which only a paired browser is told. Anybody who had that
+name could see them. If you think it has got out, choose **Plugins → Dashboards → Rotate Guest Link and Camera-Stills
+Folder**, and then reload any page that is open. It also un-pairs every guest device.
 
 ## Guest devices
 
-A wall tablet or a visitor's phone should be able to look and not touch. **Plugins → Dashboards →
-Show Guest Access Info** logs a pairing URL. Open it on the device and `guest.html` takes a guest
-token from the plugin's own server on port 8177, stores it, and goes on to Home. That server
-answers only the Indigo Mac, Tailscale, the network the Mac is plugged into and any network you
-add in Configure (see [Which networks are trusted](getting-started.md#which-networks-are-trusted)),
-so a device on a guest Wi-Fi or an IoT network cannot pair. Clearing the browser's site data
-un-pairs it.
+A guest device can look and not touch. It suits a tablet on the wall, or a visitor's phone. It works at home and over
+Tailscale, and not over the Reflector.
 
-A guest device cannot switch anything: it holds no API key, so that is not a matter of the
-interface politely hiding buttons. It is not a private view, though. It reads every device's name
-and state through the plugin, and what each has recorded. Left out are any state named as a password,
-a key, a PIN or a door or pairing code, and the mail that an Email+ device has collected (from
-3.109.1 the recorded history of such a state as well). The rest tells whoever holds it who is home,
-which doors and windows are open and when the house is empty, and it can watch the cameras, live or as
-pictures (from 3.114.0), but not what they recorded.
-Indigo variables are hidden from it unless you name them in `guestVariables` (in Settings, under All the settings as text,
-none by default, from 3.46.0). So give a guest link to a device you would let watch the house, not to
-anyone passing through, and withdraw it with **Plugins → Dashboards → Rotate Guest Link and
-Camera-Stills Folder**, which cuts off every guest device at once.
+On the device, open your usual dashboards address with `guest.html` at the end, such as `http://192.168.1.10:8176/public/dashboards/guest.html`.
+**Plugins → Dashboards → Show Guest Access Info** writes it in Indigo's log too. If the address there starts `http://127.0.0.1`, put the Mac's own
+address in place of `127.0.0.1`.
 
-A guest link only means something while *Auto-seed the API key to LAN browsers* is off (the default
-for a new install from 3.46.0): with it on, any device on your network, a guest's included, can ask
-the plugin for the full key instead.
+**It cannot switch anything**, because it is never given the key that switches things. **It does see a lot**: the name and
+state of every device, their history, who is home, which doors and windows are open, when the house is empty, and the live cameras. It
+does not see recordings, passwords, PINs or keys. It sees Indigo's variables only if you name them in `guestVariables`, in
+Settings, under All the settings as text.
+
+**You do not have to invite a guest.** The address is the same for everybody, and any device on the Mac's network or on your Tailscale can open it. There is no
+setting to turn it off. So put visitors on a separate guest Wi-Fi, which the plugin refuses.
+
+**Rotate Guest Link and Camera-Stills Folder**, in the plugin's menu, cuts off every guest device at once. One that is still on your network can open the
+address and pair again.
+
+Guest devices make sense only while **Auto-seed the API key to LAN browsers** is off in Configure, as it is on a new
+install. With it on, any device on your network can be given the full key.
 
 ## Notifications and install need HTTPS
 
-Browsers keep two features for secure pages only, meaning an address that starts `https://`, or
-`localhost` on the Indigo Mac itself: **notifications** (an alert rule's Browser channel) and
-Chrome's and Edge's **Install app**. The dashboards are served by Indigo's Web Server over plain `http://` on port
-8176, so on any other device the browser refuses notification permission before it asks you, and
-Chrome and Edge do not offer Install. The Alerts page says so when that is the reason, rather than
-blaming a browser setting.
+Browsers allow two things only on an address that starts `https://`:
 
-What still works over plain http: every page, the alert rules themselves, which the plugin sends by
-Pushover or email whatever address the pages use (3.47.0), and pinning to the home screen on an
-iPhone or iPad (Safari → Share → **Add to Home Screen**) or to the Dock on a Mac (Safari → **File → Add to Dock…**). On an iPhone or
-iPad a notification also needs the dashboard opened from the home screen, and a secure address.
+- notifications that the browser itself puts up
+- the **Install app** button in Chrome and Edge
 
-To get a secure address you need a certificate for the name you open the dashboards by. Tailscale
-can issue one for the Mac's tailnet name (its HTTPS certificates feature, with MagicDNS on), and
-Indigo's Web Server can be set to serve HTTPS with a certificate. Both are set up outside this
-plugin, and Indigo's and Tailscale's own documentation cover them. The reflector address is HTTPS,
-but for the reasons above it is not the way to get this.
+The dashboards usually have an `http://` address, so neither is offered. Most people can do without them:
+
+- Alerts by Pushover and by email work whatever the address.
+- On an iPhone or iPad, **Share → Add to Home Screen** in Safari works, and so does **File → Add to Dock** on a Mac.
+
+If you want browser notifications, the Mac needs a certificate for its own name. Tailscale can give you one, and Indigo's
+web server can be set to use it. Both are done outside this plugin, and their own guides say how. The Reflector's
+address does start `https://`, but a page left open there all day is what it is not meant for. On an iPhone or iPad, a notification also needs
+the dashboards opened from the Home Screen.
 
 ## Ports
 
-| Port | Purpose | Auth |
-|---|---|---|
-| 8176 | Indigo Web Server — the pages are served here | None for the pages. API key for every data call |
-| 8177 | Plugin server — WebRTC set-up, pairing, recordings, trip map pictures | None to connect, and a signed address for a recording or a map. Answers the Indigo Mac, Tailscale, the Mac's own network and any you add in Configure, nothing else |
-| 1984 | go2rtc HTTP API | Loopback only |
-| 8554 | go2rtc RTSP republish | Loopback only |
-| 8555 | go2rtc WebRTC media (TCP and UDP) | None |
+You need this only if you run a firewall inside your home.
 
-The proxy and go2rtc ports are intentionally unauthenticated — the same trusted-LAN / Tailscale
-threat model as Indigo's `/public/` namespace. Do not expose port 8177 directly to the internet, and
-do not put a credential into anything under `/public/`: that namespace is anonymous even over the
-reflector.
+| Port | What uses it | Who can reach it |
+|---|---|---|
+| 8176 | Indigo's web server, which hands out the pages | Your network, Tailscale and the Reflector |
+| 8177 | The plugin: starting live video, pairing, guests, recordings and trip maps | The Mac, its own network, Tailscale and any network you add |
+| 8555 | Live video itself | Your network and Tailscale |
+| 1984 and 8554 | The camera program go2rtc | The Mac only |
+
+Ports 8177 and 8555 ask for no password. They rely on your network being private, so never open them to the internet.

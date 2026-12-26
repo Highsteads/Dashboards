@@ -7,9 +7,12 @@ nav_order: 1
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-Browser dashboards for [Indigo Domotics](https://www.indigodomo.com/), built for an iPad, a phone
-in your pocket and a laptop on the desk. No app to install, no cloud account, nothing
-leaving the house.
+A set of web pages for [Indigo](https://www.indigodomo.com/), for a phone, an iPad or a computer. There is no app to install and
+no cloud account to open.
+
+**Before you install it, read [What you need](what-you-need.md).** In short: a Mac that stays on, Indigo 2025.2 and an Indigo API
+key. Cameras, energy and use away from home each need something more, and that page says what, what it costs, and what goes out of
+your house.
 
 <img src="screenshots/index.png" width="860" alt="Home, in my own house on Christmas Day: everything is shut and locked, with the battery, the day's money, the favourites, the garage camera live, every room and what is coming up">
 
@@ -37,28 +40,22 @@ One more shows how the pages fit [an iPhone, an iPad and a Mac](using.md), and w
 They are films of the real pages of my own house. The presses were acted on a copy, so nothing in the house was
 switched, and the amounts of money and the number plates are blurred.
 
-Indigo's own web server hands out the pages, so any browser on your home network — or on
-[Tailscale](remote-access.md) when you are away — can open them once it has been paired, and the
-plugin looks after the camera logins on the Indigo Mac. It works in Chrome, Firefox, Safari, Edge and
-any other current browser.
+Any up-to-date browser on your home network can open the pages, once it has been paired. Away from home I recommend
+[Tailscale](remote-access.md), which does everything. The Indigo Reflector will do for a quick look, but please not for the cameras.
 
 ## One house, not a template
 
-**Everything here is my interpretation of my house.** The rooms are mine, the energy pages exist
-because I have solar and a battery. Yours will be different, and they should be. Nothing on this site is a shape you
-have to fit into — it shows what is possible when you can describe a page and have it built, and
-the right way to use it is to take the ideas that suit your house, ignore the rest, and ask for
-the pages you actually want.
+**These are the pages of my own house.** The energy pages are there because I have solar panels and a battery. Yours will be different, so take the
+ideas that suit you and leave the rest.
 
-These pages, the plugin and these docs were built with Claude and Codex from conversation.
-Nobody typed the code. If that sounds out of reach, start at
-**[Start with nothing but Claude](no-coding-needed.md)** — it assumes you have Indigo, a Claude
-subscription and nothing else.
+I built the pages, the plugin and this guide by talking to Claude and Codex, and typed none of the code. If you would like pages of your own that way,
+start at [Start with nothing but Claude](no-coding-needed.md). You do not need Claude to use the dashboards.
 
 ## Where to go next
 
 | If you want to... | Read |
 |---|---|
+| Know what you need, what it costs, and what it cannot do | [What you need](what-you-need.md) |
 | Have Claude Code do all the setting up for you, with no coding | [Start with nothing but Claude](no-coding-needed.md) |
 | Install the plugin, pair a browser and see your first rooms | [Getting started](getting-started.md) |
 | Know what moves, what you can tap, and how alerts and the PIN work | [Using the dashboards](using.md) |
@@ -67,11 +64,11 @@ subscription and nothing else.
 | Know what every setting does | [Configuration](configuration.md) |
 | Know what each item in the Plugins menu does | [The plugin menu](plugin-menu.md) |
 | Set up the cameras, and know what they cost on a slow connection | [Cameras](cameras.md) |
-| Use the dashboards away from home, or give a guest a look | [Remote access](remote-access.md) |
+| Use the dashboards away from home, or give a guest a look | [Away from home](remote-access.md) |
 | Know what Claude Code and an Indigo MCP server can do with the plugin | [Claude Code and MCP tools](claude-code.md) |
 | Sort out a problem | [When something goes wrong](troubleshooting.md) |
 | See what changed in each version | [Version history](changelog.md) |
-| Read the file names, data sources and tests behind it all | [Technical notes](architecture.md) |
+| Read how it is built, if you want to change it | [Technical notes](architecture.md) |
 
 Download the plugin from the [Releases page](https://github.com/Highsteads/Dashboards/releases/latest).
 The source is on [GitHub](https://github.com/Highsteads/Dashboards).
@@ -113,13 +110,8 @@ low on battery or does not answer.
 
 The rest are on their own pages under [Every page](pages/index.md).
 
-## A note on origins
+## How it was built
 
-This started out as a personal plugin built around my own
-[ClaudeBridge](https://github.com/Highsteads/ClaudeBridge) MCP, which connects Claude Code directly
-to an Indigo server and is what I use day-to-day to develop and maintain it. That said, you are very
-welcome to use it with any Indigo MCP setup — it is not tied to ClaudeBridge in any way at runtime.
-If you do use Claude Code for plugin development, I would strongly recommend loading
-[Simon's Indigo skills](https://github.com/simons-plugins/indigo-claude-skill) at the start of your
-session. They bundle the full Indigo SDK reference, lifecycle docs and worked examples in a form
-Claude can actually use.
+I built this with Claude Code, connected to Indigo by my own [Claude Bridge](https://github.com/Highsteads/ClaudeBridge) plugin. The dashboards do not need
+it to run. If you write plugins with Claude, load [Simon's Indigo skills](https://github.com/simons-plugins/indigo-claude-skill) first, because they
+give Claude Indigo's own programming guide and worked examples.

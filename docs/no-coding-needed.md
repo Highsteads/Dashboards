@@ -1,6 +1,6 @@
 ---
 title: Start with nothing but Claude
-nav_order: 2
+nav_order: 3
 ---
 
 # Start with nothing but Claude
@@ -186,7 +186,7 @@ and at 36,000 feet over the Indian Ocean I could still watch the cameras, thanks
 If you want to keep using the same
 address you use at home (mine is a `192.168.` address, yours will be different), ask Claude to
 make the Mac a Tailscale **subnet router** for your home network. That is one setting, and the
-[Remote access](remote-access.md) page explains the three ways of addressing the Mac.
+[Away from home](remote-access.md) page explains the three ways of addressing the Mac.
 
 ### 7. Now make it yours
 

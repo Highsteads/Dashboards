@@ -4,60 +4,47 @@ parent: Every page
 nav_order: 25
 ---
 
-# Guest — `guest.html`
+# Guest
 
-Open it on a device you want to be able to look but not touch. It pairs, then opens Home
-about a second later. The address to open is on the Settings page under Guests, and **Plugins →
-Dashboards → Show Guest Access Info** logs it too.
+Open this page on a device that should be able to look and not touch, such as a tablet on the wall or a visitor's phone. It
+pairs the device as a guest and then opens Home.
+
+The address is your usual one with `guest.html` at the end, such as `http://192.168.1.10:8176/public/dashboards/guest.html`. It is also in Settings, under Guests, and
+**Plugins → Dashboards → Show Guest Access Info** writes it in Indigo's log. If what you see there starts `http://127.0.0.1`, put the Mac's own address in place of `127.0.0.1`.
 
 ## What it shows
 
-A single card, which says one of three things:
+One card, which says one of three things:
 
-- **Setting up guest access.** — while it pairs, which takes well under a second.
-- **Guest access is ready.** — "This device can look, but switch nothing." Then it
-  opens Home.
-- **This device was not paired.** — with the reason and a **Try again** button. Guest pairing works on the Indigo
-  Mac's own network and over Tailscale, plus any network added under Configure → Extra trusted networks.
+- **Setting up guest access.** This takes less than a second.
+- **Guest access is ready.** "This device can look, but switch nothing." Then Home opens.
+- **This device was not paired.** It says why, with a **Try again** button. A guest can be paired only on the Mac's own network, over
+  Tailscale, or on a network you have added. See [Which networks are trusted](../getting-started.md#which-networks-are-trusted).
 
-## How it works
+If the device held the full key before, it is taken away.
 
-It fetches `guest-bootstrap` from the plugin's proxy on port 8177, with a four-second abort. On
-success it stores the returned guest token in `localStorage` and removes any full API key that was
-there — so a device that previously held the key is demoted rather than left holding both. The proxy
-answers only the trusted networks (see
-[Which networks are trusted](../getting-started.md#which-networks-are-trusted)), which is what keeps
-guest access to your own network and Tailscale.
+## What a guest can do
 
-## What a guest device can do
+A guest can open Home, every room, Weather, Air, Energy, Heating, Cameras, What's on and This screen. The other pages are left out
+of its list. [Find](../using.md#find) works, and offers only those pages and what is in them.
 
-View the pages that work without the API key: Home, every room, Weather, Air, Energy (the first page of it, with what is going on now), Heating, the
-live cameras, What's on, Wi-Fi and This screen. The menu leaves out the others. Opened by its
-address, one of those goes back to Home, or says that there is nothing to show. Control nothing: the
-switches are there, and a press on one brings up a box that says "This device has read-only guest
-access". [Find](../using.md#find) works there too, and offers only those pages, the rooms and the things in them: no scenes and no
-settings.
+A guest cannot switch anything. The switches are drawn, and a press on one says "This device has read-only guest access".
 
-A guest device cannot switch anything: it holds no API key, so that is not a matter of the
-interface politely hiding buttons. It is not a private view, though. It reads every device's name
-and state through the plugin (all but a state named as a password, a key or a pairing code), which
-tells whoever holds it who is home, which doors and windows are
-open and when the house is empty, and it can watch the cameras, live or as still pictures, at home and
-over Tailscale. It is not told where the pictures are kept, and it cannot see the recordings. Until 3.114.0
-still pictures needed the API key, so a guest often saw black boxes. The house's address on the internet and the names of the devices on its Wi-Fi are left out of what it is sent, from 3.113.0. Indigo variables are hidden from it unless you name them in `guestVariables` (in Settings, under All the settings as text, none by default, from 3.46.0). So
-give a guest link to a device you would let watch the house, not to anyone passing through, and
-withdraw it with **Plugins → Dashboards → Rotate Guest Link and Camera-Stills Folder**, which cuts
-off every guest device at once.
+## What a guest can see
 
-A guest link only means something while *Auto-seed the API key to LAN browsers* is off (the default
-for a new install from 3.46.0): with it on, any device on your network, a guest's included, can ask
-the plugin for the full key instead.
+**It is not a private view.** A guest's device can see who is home, which doors and windows are open, when the house is empty, and the
+live cameras. It is not sent recordings, passwords, keys, PINs, your house's internet address, or the names of the devices on your Wi-Fi.
 
-## Worth knowing
+It sees none of Indigo's variables unless you name them in `guestVariables`, in Settings, under All the settings as text.
 
-- Pairing is per-browser. Clearing site data un-pairs the device and it will need the URL again.
-- So does **Reset connection** on [This screen](menu.md#this-screen) (3.115.0). It asks first, and the device is not
-  given the full key in the pass's place, even with auto-seeding on, until somebody enters the key or a setup link there.
-- Rotating the guest link (the menu item above) un-pairs every guest device together, each needs
-  the URL again, which is the same address, with a new token behind it.
-- A wall tablet is the intended case. A visitor's phone on your Wi-Fi is the other.
+**The address is not a secret.** Any device on the Mac's own network or on your Tailscale can open this page and become a guest, invited or not, and there is no setting to
+turn that off. Put visitors on a separate guest Wi-Fi, which the plugin refuses.
+
+## Taking it back
+
+- **Every guest at once:** choose **Plugins → Dashboards → Rotate Guest Link and Camera-Stills Folder**. Each guest device then has to open the
+  address again. One that is still on your network can do that.
+- **One device:** press **Reset connection** on [This screen](menu.md#this-screen) on that device, or clear the browser's data for the site.
+
+Guest access means something only while **Auto-seed the API key to LAN browsers** is off in Configure, as it is on a new install. With
+it on, any device on your network can be given the full key.
