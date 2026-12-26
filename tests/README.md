@@ -359,6 +359,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_settings_page.mjs` | The Settings page itself (3.115.0): the sentence at the top, the |
 | `test_settings_same_bytes.mjs` | A Save on the Settings page sends back what came, but for what |
 | `test_settings_save_keeps.mjs` | A Settings Save must not change what it was not asked to |
+| `test_setup_skill.py` | The set-up scripts, without Indigo or a camera: what counts as a |
 | `test_shared_ui_present.mjs` | Every user-facing page must load dashboards-ui.js (v2.97.0). |
 | `test_shutdown_budget.py` | shutdown() must not wait on the snapshot pool. Until 2.95.1 |
 | `test_shutdown_setup_links.py` | A one-time setup link is a /public file holding the API key. |

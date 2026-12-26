@@ -73,7 +73,7 @@ The plugin shows and switches what is already in Indigo. A device that Indigo ca
 3. On Home open **System**, then **Settings**, and under **Rooms** tick the Indigo device folders that are your rooms. Until you do, only folders with common names, such as Kitchen, may appear.
 4. Choose **Plugins → Dashboards → Test Dashboards Setup**. It writes a line for each check in Indigo's log.
 
-[Getting started](https://highsteads.github.io/Dashboards/getting-started.html) goes through each step, and [Cameras](https://highsteads.github.io/Dashboards/cameras.html) has the cameras. If you would sooner have it done for you, [Claude can do it](https://highsteads.github.io/Dashboards/no-coding-needed.html), on a paid Claude plan. You do not need Claude to run the dashboards.
+[Getting started](https://highsteads.github.io/Dashboards/getting-started.html) goes through each step, and [Cameras](https://highsteads.github.io/Dashboards/cameras.html) has the cameras. If you would sooner have it done for you, [paste two sentences into Claude Code or Codex](https://highsteads.github.io/Dashboards/set-up-for-me.html). [Claude can do it](https://highsteads.github.io/Dashboards/no-coding-needed.html), on a paid Claude plan. You do not need Claude to run the dashboards.
 
 ## The pages
 

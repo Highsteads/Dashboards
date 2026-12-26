@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs one of the scripts beside it with the newest Python that Indigo brings:  /bin/sh run check.py
+here=$(cd "$(dirname "$0")" && pwd)
+py=$(ls -d /Library/Frameworks/Python.framework/Versions/3.*/bin/python3 2>/dev/null | sort -V | tail -1)
+[ -n "$py" ] || { echo "Indigo's own Python is not on this Mac. Is Indigo installed?"; exit 1; }
+name=$1; shift
+case "$name" in check.py|look.py|cameras.py|secret.py|apply.py|prove.py) exec "$py" -B "$here/$name" "$@" ;; esac
+echo "There is no script called $name."; exit 1

@@ -44,7 +44,7 @@ Without one of these, the page that needs it says so or is left out, and the res
 | **Trip maps** | A script of your own that makes the maps. See [Trips](pages/trips.md) | |
 
 **You do not need Claude to run any of this.** I used Claude to build it, and it can install the plugin or make
-new pages for you. Claude Code needs a paid Claude plan. See [Start with nothing but Claude](no-coding-needed.md).
+new pages for you. Claude Code needs a paid Claude plan. See [Let Claude or Codex set it up](set-up-for-me.md) and [Start with nothing but Claude](no-coding-needed.md).
 
 ## At home or away
 

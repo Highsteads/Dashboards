@@ -56,7 +56,8 @@ start at [Start with nothing but Claude](no-coding-needed.md). You do not need C
 | If you want to... | Read |
 |---|---|
 | Know what you need, what it costs, and what it cannot do | [What you need](what-you-need.md) |
-| Have Claude Code do all the setting up for you, with no coding | [Start with nothing but Claude](no-coding-needed.md) |
+| Have Claude Code or Codex set it up for you | [Let Claude or Codex set it up](set-up-for-me.md) |
+| Go through it with Claude a step at a time, with no coding | [Start with nothing but Claude](no-coding-needed.md) |
 | Install the plugin, pair a browser and see your first rooms | [Getting started](getting-started.md) |
 | Know what moves, what you can tap, and how alerts and the PIN work | [Using the dashboards](using.md) |
 | Know what every card and tile on each page means — one page of notes for each of the 34 pages | [Every page](pages/index.md) |

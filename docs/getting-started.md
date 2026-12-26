@@ -10,7 +10,8 @@ the only part with other programs to install.
 
 Read [What you need](what-you-need.md) first. In short: a Mac that stays on, Indigo 2025.2, and an Indigo API key.
 
-> **Would you sooner not do this yourself?** [Start with nothing but Claude](no-coding-needed.md) is the same journey
+> **Would you sooner not do this yourself?** [Claude Code or Codex can set it up for you](set-up-for-me.md) from two
+> sentences that you paste in. [Start with nothing but Claude](no-coding-needed.md) is the same journey
 > with Claude Code doing the typing. It needs a paid Claude plan.
 
 ## An Indigo API key

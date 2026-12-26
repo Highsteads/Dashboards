@@ -74,6 +74,9 @@ tab. Point it at any folder and say hello. If it answers, you are ready.
 
 ### 2. Ask it to install this plugin
 
+**The short way** is to paste in the two sentences on [Let Claude or Codex set it up](set-up-for-me.md), which cover this step, the
+rooms and the cameras together. What follows is the same thing by hand.
+
 > *"Install the Dashboards plugin for Indigo from github.com/Highsteads/Dashboards. Get the latest release, and tell me
 > what to click."*
 
