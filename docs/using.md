@@ -331,6 +331,7 @@ a lock. A variable rule fires whenever the value changes. A rule can also:
 - watch a number going above or below a limit, such as a freezer's temperature
 - wait until a condition has lasted some minutes
 - keep to hours, or stay quiet between them, with anything held back sent when the hours begin if it is still so
+  (a "changes at all" rule is never sent later)
 - set its own Pushover priority and sound.
 
 Each rule waits thirty seconds between alerts. A device that has stopped answering, or a reading that cannot be trusted,
