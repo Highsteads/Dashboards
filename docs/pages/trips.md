@@ -23,7 +23,8 @@ It works at home and over Tailscale, never over the Indigo Reflector.
 At the top, the trips in the last week (today and the six days before) and about how many miles. On a phone, only the number.
 Long ways that have a map of their own, such as flights and sailings, are left out of the miles, and the line says so.
 
-Then one trip, newest first: a sentence such as "Out for an hour this morning, about 7 miles by road."
+Then one trip, newest first, with a sentence such as "Out for an hour this morning, about 7 miles by road"
+or "Out for 15 minutes this morning, a walk of about half a mile".
 On a tablet or computer it also lists stops, such as "Stopped in Harbourton for 35 minutes and in Ashby Cross for 5."
 With more than three places it counts them and names the longest.
 
@@ -119,15 +120,16 @@ Any value may be left out, and the page then says less.
 |---|---|---|
 | `version` | `1` | Nothing yet. Write it in case the format changes |
 | `name` | Whose phone | Nothing yet |
-| `kind` | `"trip"`, or `"jump"` for a long way of its own, heard or not, such as a flight or a sailing | A jump has two ends, no stops, and its miles are not counted |
+| `kind` | `"trip"`, `"walk"` for one made on foot, or `"jump"` for a long way of its own, heard or not, such as a flight or a sailing | A walk is told in the words of `far`. A jump has two ends, no stops, and its miles are not counted |
 | `left`, `back` | Start and end, in seconds since 1970 (Unix time) | `left` orders the maps. Both give the length. Without `left`, the name's date and time, then the file's time, set the order |
 | `journey` | The same number for all maps of one time away, such as when they left home | Two or more make one row in the list |
 | `day` | `"Friday 5 February 2027"` | Gives the date if the name has none |
 | `from`, `to` | `"10:06am"`. Start with `by ` if that end was not heard | Shown in the list and the Delete question. With both, `by` is dropped, and a `to` that had it reads "at the latest". Without either, the name's times are used |
 | `zone` | `""` for your clock, or such as `"Toronto time"` or `"local times"` | Shown after times. With a zone the page never says "today" or "yesterday". A city here may name the journey |
-| `miles` | A number | "about 26 miles" |
+| `miles` | A number. A walk with a `far` may have a decimal, such as `0.6` | "about 26 miles". A walk's are only added to the week's, and the sum is rounded |
+| `far` | For a walk only: how far, as you would say it. It starts with `about` or `less than` and has only small letters, digits and spaces, such as `"about half a mile"` | "a walk of about half a mile". A walk without it is told like a trip |
 | `how` | How it was made: `"by road"`, `"on foot"`, `"by bike"`, `"by train"`, `"by boat"`, `"by ship"` or `"by air"`. For more than one, each with its miles, which must add up to `miles`: `"24 by road, 2 on foot"`. One way by itself has no number | Said after the miles. A jump `"by air"` is counted as a flight and one `"by ship"` as a sailing |
-| `ended` | `"home"`, `"lost"`, `"midnight"` or `"jump"` | Nothing yet |
+| `ended` | `"home"`, `"lost"`, `"midnight"` or `"jump"`, or for a walk `"unseen"`, when nobody can tell at what time it ended. Its `to` and `back` are then when it was last heard | A walk that is `"unseen"` reads "from 2:00pm, last heard 2:12pm", its length of time is not said, and when no stops are known the page does not claim that there were none. The others: nothing yet |
 | `title` | A few words, such as `"Harbourton to London"` | Names the row, a jump, or a trip not starting and ending at home |
 | `lines` | The list under the map, in order | See below |
 

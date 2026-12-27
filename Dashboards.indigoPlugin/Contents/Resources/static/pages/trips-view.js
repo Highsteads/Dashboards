@@ -14,12 +14,15 @@
  *                - "how" says how the trip was made (3.118.0): "by road", or
  *                  "30 by road, 3 on foot". Miles that do not add up to the
  *                  trip's own are not said;
+ *                - a walk (3.119.0) says how far it was in words of its own,
+ *                  "about half a mile". Its miles are to a tenth, and only the
+ *                  sum of a week is rounded;
  *                - the maps of one journey, home to home, are one row.
  *              Nothing here draws and nothing here asks: trips.html does both,
  *              and puts every word in as text.
  * Author:      CliveS & Claude Opus 5.6
  * Date:        27-12-2026
- * Version:     1.1
+ * Version:     1.2
  */
 (function (root) {
   'use strict';
@@ -36,6 +39,7 @@
   var CRUISE = 3;            // sailings in one journey: a holiday with a ferry has one out and one back
   var ASHORE = 2 * 86400;    // seconds between two sailings: longer than this was a stay on an island, not a day in port
   var WAY = '(?:by|on) [a-z]{1,12}', FAR = '\\d{1,3}(?:,\\d{3}){0,2} ', HOW = new RegExp('^(?:' + WAY + '|' + FAR + WAY + '(?:, ' + FAR + WAY + '){1,6})$');
+  var A_WALK = /^(?:about|less than) [a-z0-9][a-z0-9 ]{0,39}$/;              // "about 2 and a half miles"
   var VERB = /^(Left|Set off|Took off|Landed|Arrived|Reached)\b/;
   var KEEP_MS = 4 * 3600000; // an address lasts six hours, so a kept one is changed well before
 
@@ -105,13 +109,16 @@
     var t = {
       id: id, when: number(r.when), known: !!w, jump: !!w && w.kind === 'jump',
       big: text(r.big), phone: text(r.phone), small: text(r.small),
-      ymd: named && parts(named[1]) ? named[1] : '', from: '', to: '', zone: '', title: '', how: '', miles: 0, mins: 0, left: 0, back: 0, journey: 0, lines: []
+      ymd: named && parts(named[1]) ? named[1] : '', from: '', to: '', zone: '', title: '', how: '', walk: '', unseen: false, miles: 0, mins: 0, left: 0, back: 0, journey: 0, lines: []
     };
     if (w) {
       var day = /(\d{1,2}) ([A-Z][a-z]+) (\d{4})$/.exec(text(w.day)), month = day ? MONTHS.indexOf(day[2]) + 1 : 0;
       if (!t.ymd && month) t.ymd = day[3] + '-' + ('0' + month).slice(-2) + '-' + ('0' + day[1]).slice(-2);
       t.from = text(w.from); t.to = text(w.to); t.zone = text(w.zone); t.title = text(w.title);
-      t.miles = Math.round(number(w.miles)); t.journey = number(w.journey); t.how = howOf(text(w.how), t.miles);
+      t.walk = w.kind === 'walk' && A_WALK.test(text(w.far)) ? text(w.far) : '';
+      t.miles = t.walk ? number(w.miles) : Math.round(number(w.miles));
+      t.journey = number(w.journey); t.how = howOf(text(w.how), t.miles);
+      t.unseen = w.kind === 'walk' && w.ended === 'unseen';
       t.left = number(w.left); t.back = number(w.back);
       t.mins = number(w.left) && number(w.back) > w.left ? (w.back - w.left) / 60 : between(t.from, t.to);
       t.lines = (Array.isArray(w.lines) ? w.lines : []).filter(function (l) { return l && text(l.text); })
@@ -123,10 +130,12 @@
   function read(rows) { return (Array.isArray(rows) ? rows : []).map(readOne).filter(function (t) { return t.id; }); }
 
   /* From when to when, as the heading of a map has it: "by" is in the lines
-     under the map, and would not read as the start or the end of a pair. */
+     under the map, and would not read as the start or the end of a pair. Of a
+     walk whose end nobody saw there is only when it was last heard. */
   function times(t) {
     var a = t.from.replace(/^by /, ''), b = t.to.replace(/^by /, ''), late = b !== t.to;
-    var s = !a ? t.to : !b ? t.from : a === b ? a : a + ' to ' + b + (late ? ' at the latest' : '');
+    var s = !a ? t.to : !b ? t.from : t.unseen ? 'from ' + a + (a === b ? '' : ', last heard ' + b)
+      : a === b ? a : a + ' to ' + b + (late ? ' at the latest' : '');
     return s && s + (t.zone ? ', ' + zoneOf(t) : '');
   }
   /* "local times" are two: a long way that was heard at one end has one. */
@@ -155,7 +164,7 @@
       if (same) same.mins += m;
       else places.push({ name: name, mins: m });
     });
-    if (!places.length) return t.lines.length && !t.jump ? [{ t: 'No stops on the way.' }] : [];
+    if (!places.length) return t.lines.length && !t.jump && !t.unseen ? [{ t: 'No stops on the way.' }] : [];
     if (places.length > 1 && places.length <= NAMED && places.every(function (p) { return !p.name; })) {
       var each = places.every(function (p) { return p.mins; }) ? places.map(function (p) { return 'for ' + lasts(p.mins); }) : [];
       return [{ t: 'Stopped ' + (places.length === 2 ? 'twice' : count(places.length) + ' times') + ' on the way' +
@@ -199,13 +208,14 @@
   /* " by road", or ": 30 by road, 5 by train and 3 on foot" */
   function howWords(t) { return !t.how ? '' : /^\d/.test(t.how) ? ': ' + t.how.replace(/, (?=\d[\d,]* [a-z ]+$)/, ' and ') : ' ' + t.how; }
   function headline(t, today) {
-    var far = t.miles ? ', about ' + miles(t.miles) + howWords(t) : '', when = whenWords(t, today);
+    var far = t.walk ? ', a walk of ' + t.walk : t.miles ? ', about ' + miles(t.miles) + howWords(t) : '', when = whenWords(t, today);
     if (!t.known) return dayOf(t, today);
     if (t.jump) return (t.title || 'A long journey' + (when && ' ' + when)) + far + '.';
     var home = t.lines.length && t.lines[0].text === 'Left home' && t.lines[t.lines.length - 1].text === 'Back home';
     if (t.title && !home) return t.title + (when && ' ' + when) + far + '.';
     // "by" at either end: that end was not heard, so the length is not known to the minute.
-    var long = t.mins ? ' for ' + (/^by /.test(t.from) || /^by /.test(t.to) ? 'about ' : '') + lasts(t.mins) : '';
+    // Of a walk whose end nobody saw it is not known at all.
+    var long = t.mins && !t.unseen ? ' for ' + (/^by /.test(t.from) || /^by /.test(t.to) ? 'about ' : '') + lasts(t.mins) : '';
     return 'Out' + long + (when && ' ' + when) + far + '.';
   }
   /* wide: a phone has the same in its list under the map, so it is not said there. */
@@ -235,7 +245,7 @@
      else is counted as what it was, never as none. */
   function weekWords(trips, today) {
     var week = trips.filter(function (t) { return inWeek(t, today); }), out = week.filter(function (t) { return !t.jump; });
-    var jumps = week.filter(function (t) { return t.jump; }), far = out.reduce(function (n, t) { return n + t.miles; }, 0);
+    var jumps = week.filter(function (t) { return t.jump; }), far = Math.round(out.reduce(function (n, t) { return n + t.miles; }, 0));
     var kinds = jumps.map(function (t) { return sailed(t) ? 'sailing' : (t.how ? t.how === 'by air' : /airport/i.test(t.title)) ? 'flight' : 'long journey'; });
     var each = listed(['flight', 'sailing', 'long journey'].map(function (kind) {
       var n = kinds.filter(function (x) { return x === kind; }).length;
@@ -256,7 +266,7 @@
     var heard = !t.jump || (t.from && t.to) ? '' : t.to ? 'next heard ' : 'last heard ';
     var first = stopsOf(t)[0], place = t.title || (first && first.text !== 'Stopped' ? first.text : '');
     return { id: t.id, small: t.small, day: dayOf(t, today, true), times: t.ymd && times(t) ? cap(heard + times(t)) : '',
-             more: [t.miles && miles(t.miles), place].filter(Boolean).join(', ') };
+             more: [t.walk ? 'Walk, ' + t.walk : t.miles && miles(t.miles), place].filter(Boolean).join(', ') };
   }
   function commonest(names) {
     var n = {}, best = '';

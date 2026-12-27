@@ -1,14 +1,14 @@
 // Filename:    test_trips_view.mjs
 // Description: The words and the list of the Trips page (trips-view.js,
 //              3.111.0) on made-up trips: the sentence for a trip, a day away
-//              and a long way with nothing heard; how each was made; the stops;
+//              and a long way with nothing heard; how each was made; a walk; the stops;
 //              words that are missing or of the wrong kind; a journey as one row
 //              and what it is called; the week; and what a new answer does to
 //              what is there.
 //              The page itself is test_trips_page.mjs.
 // Author:      CliveS & Claude Opus 5.6
 // Date:        27-12-2026
-// Version:     1.1
+// Version:     1.2
 //
 // Run: node tests/test_trips_view.mjs   (exit 0 = pass)
 
@@ -55,6 +55,32 @@ eq("several, as they are said in a sentence", [how("16 by road, 2 on foot"), how
 eq("words of the wrong kind, or none, are not said", ["", null, 5, {}, ["by road"], "by", "road", "by road and then some", "by <b>road</b>", "16 by road, ", "16 by road 2 on foot", "by road, on foot", "x".repeat(5000)].map(x => how(x)).filter(x => x !== "Out for two hours this morning, about 18 miles."), []);
 eq("and with no miles there is nothing to say it of", how("by road", { miles: 0 }), "Out for two hours this morning.");
 eq("miles that do not add up to the trip's are not said either", ["30 by road, 40 on foot", "0 by road, 0 on foot", "16 by road", "1,,,, by road, 2 on foot", "16 by road, 3 on foot"].map(x => how(x)).filter(x => x !== "Out for two hours this morning, about 18 miles."), []);
+
+console.log("\na walk (3.119.0)");
+const WALK = { kind: "walk", miles: 0.6, far: "about half a mile", how: "on foot", from: "2:00pm", to: "2:09pm", lines: HOME([], "2:00pm", "2:09pm") };
+const walk = (more = {}) => one("2026-12-24 14.00 to 14.09", { ...WALK, ...more }), walked = more => V.headline(walk(more), TODAY);
+eq("how far, in its own words", walked(), "Out for 9 minutes this afternoon, a walk of about half a mile.");
+eq("each length a walk can have", ["less than a quarter of a mile", "about three quarters of a mile", "about a mile and a half", "about 2 and a half miles", "about 10 miles"].map(far => walked({ far })).filter((x, i, all) => !x.startsWith("Out for 9 minutes this afternoon, a walk of ") || all.indexOf(x) !== i), []);
+eq("its stops are said as any others", line(walk({ lines: HOME([["Stopped", "2:03pm to 2:08pm"]], "2:00pm", "2:12pm") })), "Stopped somewhere on the way for 5 minutes.");
+eq("and none are", line(walk()), "No stops on the way.");
+eq("in the list", V.list([walk(), walk({ far: "about 3 miles", miles: 3.1, title: "Fernley" })], TODAY, false)[0].rows.map(r => [r.times, r.more]), [["2:00pm to 2:09pm", "Walk, about half a mile"], ["2:00pm to 2:09pm", "Walk, about 3 miles, Fernley"]]);
+const many = (...miles) => V.weekWords(V.read(miles.map((m, i) => row("2026-12-2" + (4 - i) + " 14.00 to 14.09", { ...WALK, miles: m }))), TODAY).all;
+eq("only the week's sum is rounded", [many(0.4, 0.4, 0.4), many(0.6, 0.6, 0.6), many(0.3)], ["3 in the last week, about 1 mile.", "3 in the last week, about 2 miles.", "1 in the last week."]);
+eq("and beside a drive", V.weekWords(V.read([row("2026-12-24 10.47 to 12.52", COAST), row("2026-12-23 14.00 to 14.09", { ...WALK, miles: 1.7 })]), TODAY).all, "2 in the last week, about 20 miles.");
+eq("one that does not say how far in words is told like a trip", [walked({ far: "", miles: 1.2 }), walked({ far: "" }), walked({ far: "", miles: 0.3 })],
+   ["Out for 9 minutes this afternoon, about 1 mile on foot.", "Out for 9 minutes this afternoon, about 1 mile on foot.", "Out for 9 minutes this afternoon."]);
+eq("words of the wrong kind are not said", [null, 5, {}, ["about half a mile"], "about", "half a mile", "about <b>half</b> a mile", "about half a mile. Then home", "about " + "x".repeat(5000)].map(far => walked({ far, miles: 0 })).filter(x => x !== "Out for 9 minutes this afternoon."), []);
+const UNSEEN = { ended: "unseen", from: "2:00pm", to: "2:12pm", left: 1798639200, back: 1798639920,
+                 lines: [{ mark: "H", text: "Left home", time: "2:00pm" }, { mark: "", text: "Last heard here", time: "2:12pm" }] };
+eq("with nobody to tell when it ended, how long it took is not said", walked(UNSEEN), "Out this afternoon, a walk of about half a mile.");
+eq("nor is it taken for the end of it", [V.times(walk(UNSEEN)), V.list([walk(UNSEEN)], TODAY, false)[0].rows[0].times], ["from 2:00pm, last heard 2:12pm", "From 2:00pm, last heard 2:12pm"]);
+eq("heard once", V.times(walk({ ...UNSEEN, to: "2:00pm" })), "from 2:00pm");
+eq("not heard as he left", V.times(walk({ ...UNSEEN, from: "by 2:00pm" })), "from 2:00pm, last heard 2:12pm");
+eq("a long one was not all in the morning", walked({ ...UNSEEN, from: "9:30am", to: "3:30pm", far: "about 9 miles", left: 1798623000, back: 1798644600 }), "Out today, a walk of about 9 miles.");
+eq("that it had no stops nobody can say", [line(walk(UNSEEN)), line(walk({ ...UNSEEN, lines: [UNSEEN.lines[0], { mark: "1", text: "Stopped", time: "2:03pm to 2:08pm" }, UNSEEN.lines[1]] }))], ["", "Stopped somewhere on the way for 5 minutes."]);
+eq("only a walk ends so", V.times(one("2026-12-24 14.00 to 14.12", { ...COAST, ...UNSEEN })), "2:00pm to 2:12pm");
+eq("a trip and a long way have no such words", [says("2026-12-24 10.47 to 12.52", { ...COAST, far: "about half a mile" }), V.list(V.read([row("2026-12-24 10.47 to 12.52", { ...COAST, far: "about half a mile" })]), TODAY, false)[0].rows[0].more],
+   ["Out for two hours this morning, about 18 miles.", "18 miles, Harbourton and Ashby Cross"]);
 
 console.log("\nthe stops");
 const stops = list => line(one("2026-12-24 10.47 to 12.52", { lines: HOME(list) }));
