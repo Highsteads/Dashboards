@@ -7,8 +7,8 @@
 #              readings), and one meter's full detail. Split out of plugin.py in
 #              v3.30.0; Plugin inherits it.
 # Author:      CliveS & Claude Opus 5.6
-# Date:        24-12-2026
-# Version:     1.1 (3.113.0: the short reply for the Plugs page)
+# Date:        27-12-2026
+# Version:     1.2 (3.118.1: the inverter's own use is told apart from what no meter sees)
 
 import json
 import math
@@ -225,20 +225,25 @@ class MainsMixin:
                 "spread": round(max(vals) - min(vals), 2)}
 
     @staticmethod
-    def _mains_unmetered(house_watts, metered_watts):
+    def _mains_unmetered(house_watts, metered_watts, inverter_watts=None):
         """What the house is drawing that no meter can see.
 
         Steps in this residual are the unmetered appliances announcing
         themselves — oven, kettle, shower. A NEGATIVE residual is not a
         reading, it is the instruments disagreeing by more than the load, so
         it is returned as None with a reason rather than shown as a number.
+
+        inverter_watts (3.118.1): what the inverter keeps for itself, where
+        SigenEnergyManager measures it. The whole-house figure is worked out
+        from the battery's side, so it holds those watts, and 160 to 190 W all
+        night used to read as things with no meter.
         """
         try:
             house = float(house_watts)
             metered = float(metered_watts)
         except (TypeError, ValueError):
             return (None, "no whole-house reading")
-        residual = house - metered
+        residual = house - metered - (inverter_watts or 0.0)
         if residual < -50.0:
             return (None, "meters read higher than the house total")
         return (round(max(residual, 0.0), 1), "")
@@ -732,6 +737,11 @@ class MainsMixin:
             s = dev.states
             ref["houseWatts"] = self._mains_pick(s, ("homePowerWatts",))
             ref["volts"] = self._mains_pick(s, ("gridVoltageV",))
+            # Of the same reading as houseWatts. -1 is SigenEnergyManager's "not known";
+            # before its 5.157.0 there is no such state, and the page words it as before.
+            own = self._mains_pick(s, ("inverterLossWatts",))
+            if own is not None and own >= 0:
+                ref["inverterWatts"] = own
         return ref
 
     def _mains_bucketed_volts(self, conn, hist, dev_id, column, since_utc):
@@ -881,12 +891,14 @@ class MainsMixin:
             rows, metered = self._mains_live()
             ref = self._mains_reference()
             unmetered, unmetered_why = self._mains_unmetered(
-                (ref or {}).get("houseWatts"), metered)
+                (ref or {}).get("houseWatts"), metered, (ref or {}).get("inverterWatts"))
             if payload.get("brief") is True:
                 return self._evo_reply({
                     "ok": True, "brief": True, "generated": time.time(),
                     "meters": self._mains_brief(rows), "meteredWatts": metered,
-                    "reference": ref and {k: ref.get(k) for k in ("houseWatts", "stale", "battery")},
+                    "reference": ref and dict(
+                        {k: ref.get(k) for k in ("houseWatts", "stale", "battery")},
+                        **({"inverterWatts": ref["inverterWatts"]} if "inverterWatts" in ref else {})),
                     "unmeteredWatts": unmetered, "unmeteredWhy": unmetered_why,
                 })
             offsets = self._mains_offsets_if_sigen()

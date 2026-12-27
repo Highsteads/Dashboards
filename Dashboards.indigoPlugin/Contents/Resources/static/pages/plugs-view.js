@@ -105,6 +105,8 @@
                 live: !m.state || m.state === "live", state: m.state || "live", why: m.why || "", enabled: m.enabled !== false, countedIn: m.countedIn || "", dev: m.dev || null })),
             measured: reads ? num(reply.meteredWatts) : null, house: ref ? num(ref.houseWatts) : null, unmeasured: num(reply.unmeteredWatts), whyNot: reply.unmeteredWhy || "",
             // No SigenEnergyManager, no reference; an older plugin does not say whether there is a battery.
+            // What the inverter uses to do its work, where it is measured (3.118.1): it is in the house's figure.
+            inverter: ref && num(ref.inverterWatts) >= 1 ? num(ref.inverterWatts) : null,
             hasHouse: !!ref, battery: !!ref && ref.battery !== false,
         };
     }
@@ -259,8 +261,13 @@
         const old = { say: "The house\u2019s own figure is not in, so what is not measured cannot be told.", part: null };
         if (m.house === null || m.measured === null) return old;
         const of = "The house is using " + watts(m.house) + ". ";
-        if (m.unmeasured === null) return { say: of + "The plugs add up to " + watts(m.measured) + ". The meters differ by more than what is left, so what is not measured cannot be told.", part: null };
+        if (m.unmeasured === null) return { say: of + "The plugs add up to " + watts(m.measured) + (m.inverter ? ", and the inverter itself uses " + watts(m.inverter) : "") + ". The meters differ by more than what is left, so what is not measured cannot be told.", part: null };
         const part = m.house > 0 ? Math.min(100, Math.max(0, m.measured / m.house * 100)) : 0;
+        if (m.inverter) {
+            const it = "the inverter itself uses " + watts(m.inverter);
+            return { say: of + (m.measured >= 1 ? "The plugs measure " + watts(m.measured) + " of it, and " + it + ". " : "The plugs measure none of it, and " + it + ". ")
+                + (m.unmeasured < 1 ? "That is all of it." : "The other " + watts(m.unmeasured) + " goes to things with no meter."), part };
+        }
         if (m.unmeasured < 1) return { say: of + "The plugs measure all of it.", part: 100 };
         return { say: of + (m.measured >= 1 ? "The plugs measure " + watts(m.measured) + " of it. The other " + watts(m.unmeasured) : "The plugs measure none of it. All of it") + " goes to things with no meter"
             + (m.battery ? ", or is lost as the battery fills and empties." : "."), part };

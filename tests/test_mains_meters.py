@@ -221,6 +221,25 @@ def test_a_small_negative_is_rounded_to_zero_rather_than_refused(P):
     assert watts == 0.0 and why == ""
 
 
+def test_what_the_inverter_keeps_is_not_a_thing_with_no_meter(P):
+    assert P._mains_unmetered(963.0, 510.0, 172.0) == (281.0, "")
+    assert P._mains_unmetered(963.0, 510.0, None) == P._mains_unmetered(963.0, 510.0) == (453.0, "")
+    assert P._mains_unmetered(700.0, 560.0, 172.0) == (0.0, "")
+    assert P._mains_unmetered(700.0, 600.0, 172.0)[0] is None
+
+
+@pytest.mark.parametrize("states, own", [
+    ({"inverterLossWatts": 172}, 172.0), ({"inverterLossWatts": 0}, 0.0),
+    ({"inverterLossWatts": -1}, None), ({"inverterLossWatts": ""}, None), ({}, None)])
+def test_the_inverters_own_use_is_told_only_when_it_is_known(P, states, own):
+    dev = SimpleNamespace(id=5, name="Inverter", states={"homePowerWatts": 963, "batterySoc": 90, **states})
+    p = bare_plugin()
+    p._sigen_available, p._sigen_inverter, p._sigen_states_live = lambda: True, lambda: dev, lambda d: (True, "")
+    assert p._mains_reference().get("inverterWatts") == own
+    p._sigen_states_live = lambda d: (False, "old")
+    assert "inverterWatts" not in p._mains_reference()
+
+
 def test_no_whole_house_reading_gives_no_residual(P):
     assert P._mains_unmetered(None, 100.0)[0] is None
 

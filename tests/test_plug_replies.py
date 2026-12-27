@@ -160,6 +160,9 @@ def test_what_each_meter_reads_now_and_nothing_else(house):
     assert by[4]["watts"] == -12.0
     assert brief["meteredWatts"] == 170.0 and brief["reference"] == {"houseWatts": 1000, "stale": None, "battery": True}
     assert brief["unmeteredWatts"] == 830.0
+    p._mains_reference = lambda: {"id": 5, "houseWatts": 1000, "stale": None, "battery": True, "inverterWatts": 172.0}
+    brief = ask({"brief": True})[1]
+    assert (brief["reference"]["inverterWatts"], brief["unmeteredWatts"]) == (172.0, 658.0)
     p._mains_reference = lambda: None
     assert ask({"brief": True})[1]["reference"] is None
 

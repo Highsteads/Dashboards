@@ -50,7 +50,9 @@ Under a name is its room, then only what you need:
 A disabled or deleted plug keeps its past days under "Plugs since removed", until its last day is over 30 days old.
 An arrow at the end of a row opens [that meter's page](meter.md).
 
-**Where it goes now.** What the house is using, how much the plugs measure, and the rest: unmetered things and battery losses.
+**Where it goes now.** What the house is using, how much the plugs measure, and the rest, which goes to things with no meter.
+The inverter also uses some power itself, to run and to turn battery power into mains power: about 170 W all night in my house, and more while the battery charges fast.
+With SigenEnergyManager 5.157.0 or later that is measured and named by itself. Without it, that power is still counted among the things with no meter.
 It needs SigenEnergyManager, which reads the whole house from the inverter, the box joining panels and battery. A meter with no reading is left out. If nothing sends watts, this part is not shown.
 
 **Each day.** A bar for each of the last 30 days, today's paler, with the usual, dearest and cheapest days. It starts after three full days.
