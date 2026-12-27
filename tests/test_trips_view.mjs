@@ -1,13 +1,14 @@
 // Filename:    test_trips_view.mjs
 // Description: The words and the list of the Trips page (trips-view.js,
 //              3.111.0) on made-up trips: the sentence for a trip, a day away
-//              and a long way with nothing heard; the stops; words that are
-//              missing or of the wrong kind; a journey as one row and what it is
-//              called; the week; and what a new answer does to what is there.
+//              and a long way with nothing heard; how each was made; the stops;
+//              words that are missing or of the wrong kind; a journey as one row
+//              and what it is called; the week; and what a new answer does to
+//              what is there.
 //              The page itself is test_trips_page.mjs.
 // Author:      CliveS & Claude Opus 5.6
-// Date:        24-12-2026
-// Version:     1.0
+// Date:        27-12-2026
+// Version:     1.1
 //
 // Run: node tests/test_trips_view.mjs   (exit 0 = pass)
 
@@ -46,6 +47,15 @@ eq("the length comes from the moments, where a clock was changed on the way", sa
 eq("lengths as a person says them", [1, 5, 52, 53, 67, 75, 90, 112, 113, 150, 780].map(V.lasts),
    ["a minute", "5 minutes", "52 minutes", "an hour", "an hour", "an hour and a quarter", "an hour and a half", "an hour and three quarters", "two hours", "two and a half hours", "13 hours"]);
 
+console.log("\nhow the trip was made (3.118.0)");
+const how = (said, more = {}) => says("2026-12-24 10.47 to 12.52", { ...COAST, how: said, ...more });
+eq("one way of it", ["by road", "on foot", "by train", "by bike", "by boat"].map(x => how(x)), ["by road", "on foot", "by train", "by bike", "by boat"].map(x => "Out for two hours this morning, about 18 miles " + x + "."));
+eq("several, as they are said in a sentence", [how("16 by road, 2 on foot"), how("1,040 by road, 14 by boat, 3 on foot", { miles: 1057 })],
+   ["Out for two hours this morning, about 18 miles: 16 by road and 2 on foot.", "Out for two hours this morning, about 1,057 miles: 1,040 by road, 14 by boat and 3 on foot."]);
+eq("words of the wrong kind, or none, are not said", ["", null, 5, {}, ["by road"], "by", "road", "by road and then some", "by <b>road</b>", "16 by road, ", "16 by road 2 on foot", "by road, on foot", "x".repeat(5000)].map(x => how(x)).filter(x => x !== "Out for two hours this morning, about 18 miles."), []);
+eq("and with no miles there is nothing to say it of", how("by road", { miles: 0 }), "Out for two hours this morning.");
+eq("miles that do not add up to the trip's are not said either", ["30 by road, 40 on foot", "0 by road, 0 on foot", "16 by road", "1,,,, by road, 2 on foot", "16 by road, 3 on foot"].map(x => how(x)).filter(x => x !== "Out for two hours this morning, about 18 miles."), []);
+
 console.log("\nthe stops");
 const stops = list => line(one("2026-12-24 10.47 to 12.52", { lines: HOME(list) }));
 eq("where and for how long", line(one("2026-12-24 10.47 to 12.52", COAST)), "Stopped in *Harbourton* for an hour and in *Ashby Cross* for 20 minutes.");
@@ -53,6 +63,8 @@ eq("minutes are said once", stops([["Fernley", "10:55am to 11:30am"], ["Millbeck
 eq("three, an airport and one with no name", stops([["Elmsworth", "11am"], ["Castleton Airport", "11:07am to 11:27am"], ["Stopped", "11:40am to 11:50am"]]),
    "Stopped in *Elmsworth*, at *Castleton Airport* for 20 minutes and somewhere on the way for 10.");
 eq("twice in one place is one place", stops([["London", "10:00am to 11:00am"], ["London", "11:30am to 1:00pm"]]), "Stopped in *London* for two and a half hours.");
+eq("a sea and a bay have their word, as they have in a title", [["Aegean Sea"], ["Bay of Biscay"], ["North Atlantic Ocean"], ["English Channel"], ["Gulf of Finland"], ["Skagerrak"], ["Menai Strait"], ["Sound of Mull"], ["The Solent"], ["Newbiggin by the Sea"], ["Seaham"], ["Bayford"], ["Channelwick"]].map(([x]) => stops([[x, "10:00am to 11:00am"]]).slice(11, -13)),
+   ["the *Aegean Sea*", "the *Bay of Biscay*", "the *North Atlantic Ocean*", "the *English Channel*", "the *Gulf of Finland*", "the *Skagerrak*", "the *Menai Strait*", "the *Sound of Mull*", "*The Solent*", "*Newbiggin by the Sea*", "*Seaham*", "*Bayford*", "*Channelwick*"]);
 eq("over midnight", stops([["Saltby", "11:30pm to 12:10am"]]), "Stopped in *Saltby* for 40 minutes.");
 const TWELVE = Array.from({ length: 12 }, (_, i) => ["Town " + (i + 1), i === 7 ? "1:00pm to 1:45pm" : "2:00pm to 2:10pm"]);
 eq("twelve are counted, and the longest named", stops(TWELVE), "Twelve stops, the longest in *Town 8* for 45 minutes.");
@@ -71,6 +83,15 @@ eq("and when it was heard at each end", V.under(one("2027-05-07 21.05 to 09.20",
 check("on a phone the date alone is above the map, the ends below it", JSON.stringify(V.under(one("2027-05-07 21.05 to 09.20", FLIGHT), "2027-05-20").map(p => !!p.wide)) === "[false,true]");
 eq("home by then, and not heard leaving", line(one("2026-12-24 15.57 to 23.01", { ...FLIGHT, title: "Calais to home", zone: "", lines: [H("Home", ""), end("Calais, last heard", "3:57pm"), H("Back home", "by 11:01pm")] })),
    "Thursday 24 December. Last heard at 3:57pm, back home by 11:01pm.");
+eq("how it went, when the words say so", [says("2027-05-07 21.05 to 09.20", { ...FLIGHT, how: "by air" }, "2027-05-20"), says("2027-05-10 19.01 to 08.00", { ...FLIGHT, title: "Vigo to Lisbon", miles: 290, how: "by ship" }, "2027-05-20")],
+   ["Toronto Airport to Castleton Airport, about 3,410 miles by air.", "Vigo to Lisbon, about 290 miles by ship."]);
+eq("an end that was heard at the time keeps its own name", line(one("2027-05-10 19.01 to 08.00", { ...FLIGHT, title: "Vigo to Lisbon", lines: [end("Vigo", "7:01pm"), end("Lisbon", "8:00am, Tuesday")] })).replace(/^.*?\. /, ""),
+   "Vigo at 7:01pm, Lisbon at 8:00am on Tuesday, local times.");
+eq("and one with no name is a plain word", line(one("2027-05-10 19.01 to 08.00", { ...FLIGHT, title: "", zone: "", lines: [end("Start", "7:01pm"), end("End", "8:00am, Tuesday")] })), "Start at 7:01pm, end at 8:00am on Tuesday.");
+const ends = (a, b) => line(one("2027-05-10 19.01 to 08.00", { ...FLIGHT, title: "", zone: "", lines: [end(a, "7:01pm"), end(b, "8:00am, Tuesday")] }));
+eq("a sea at either end has its word there too", [ends("Bay of Biscay", "The Solent"), ends("Vigo", "North Sea")], ["The Bay of Biscay at 7:01pm, the Solent at 8:00am on Tuesday.", "Vigo at 7:01pm, the North Sea at 8:00am on Tuesday."]);
+eq("somebody else's own words for an end have no capital in the middle", [ends("Took off", "Landed"), ends("Set off from Calais", "Arrived in Dover")], ["Took off at 7:01pm, landed at 8:00am on Tuesday.", "Set off from Calais at 7:01pm, arrived in Dover at 8:00am on Tuesday."]);
+eq("home is home there", ends("Home", "Back home"), "Home at 7:01pm, back home at 8:00am on Tuesday.");
 const NOBODY = { ...FLIGHT, title: "", zone: "", from: "10:58am", to: "1:24pm", lines: [end("Last heard", "10:58am"), end("Next heard", "1:24pm")] };
 eq("two ends that nobody could name: what it was, and its day once", ["2026-12-24 10.58 to 13.24", "2026-12-14 10.58 to 13.24"].map(id => says(id, NOBODY) + " " + line(one(id, NOBODY))),
    ["A long journey this morning, about 3,410 miles. Last heard at 10:58am, next heard at 1:24pm.", "A long journey on Monday 14 December, about 3,410 miles. Last heard at 10:58am, next heard at 1:24pm."]);
@@ -104,6 +125,13 @@ eq("today and the six days before", V.weekWords(some, TODAY), { all: "3 in the l
 eq("a flight is not in the miles, and that is said", V.weekWords(V.read([row("2026-12-24 10.47 to 12.52", COAST), row("2026-12-23 10.58 to 13.24", FLIGHT)]), TODAY).all, "1 in the last week, about 18 miles, not counting 1 flight.");
 eq("a week of nothing but long ways is not none, and a train is no flight", V.weekWords(V.read([row("2026-12-23 10.58 to 13.24", { ...FLIGHT, title: "Castleton to London" }), row("2026-12-22 10.58 to 13.24", { ...FLIGHT, title: "London to Castleton" })]), TODAY).all,
    "2 long journeys in the last week.");
+const LEG = { ...FLIGHT, title: "Vigo to Lisbon" }, week = (...hows) => V.weekWords(V.read(hows.map((x, i) => row("2026-12-2" + (i + 1) + " 10.58 to 13.24", { ...LEG, how: x }))), TODAY).all;
+eq("what the long ways were, each by its own name", [week("by air"), week("by ship", "by ship"), week("by ship", "by air", "by ship"), week("by ship", ""), week(""), week("by train", "by ship", "by air")],
+   ["1 flight in the last week.", "2 sailings in the last week.", "1 flight and 2 sailings in the last week.", "1 sailing and 1 long journey in the last week.", "1 long journey in the last week.", "1 flight, 1 sailing and 1 long journey in the last week."]);
+eq("and beside the other trips", V.weekWords(V.read([row("2026-12-24 10.47 to 12.52", COAST), row("2026-12-23 10.58 to 13.24", { ...LEG, how: "by ship" }), row("2026-12-22 10.58 to 13.24", { ...LEG, how: "by air" })]), TODAY).all,
+   "1 in the last week, about 18 miles, not counting 1 flight and 1 sailing.");
+eq("one that says how is no flight for all its airport, and a day by ship is no sailing", [V.weekWords(V.read([row("2026-12-23 10.58 to 13.24", { ...FLIGHT, how: "by train" })]), TODAY).all, V.weekWords(V.read([row("2026-12-23 10.58 to 13.24", { ...COAST, how: "by ship" })]), TODAY).all],
+   ["1 long journey in the last week.", "1 in the last week, about 18 miles."]);
 eq("on the far side of the world it may be tomorrow", V.weekWords(V.read([row("2026-12-25 01.00 to 02.00", COAST), row("2026-12-26 01.00 to 02.00", COAST)]), TODAY).short, "1 in the last week.");
 eq("none", V.weekWords(some.slice(3), TODAY).all, "None in the last week.");
 
@@ -134,6 +162,46 @@ const LONG_WEEKEND = [away("2027-07-05 18.00 to 18.30", "Alicante Airport to hom
 eq("a short stay is not called after its airport", journey(LONG_WEEKEND, false, "2027-12-01")[1][0][0], "Benidorm");
 eq("unless there is nothing else to call it", journey([LONG_WEEKEND[1], LONG_WEEKEND[0]], false, "2027-12-01")[1][0][0], "Alicante Airport");
 eq("nor is one in England called UK", journey([away("2027-06-09 14.28 to 21.03", "London to Castleton", "UK time"), away("2027-06-09 10.17 to 14.28", "London", "UK time")])[1], [["London", "9 June", "2 maps", 2]]);
+const from = [H("Left home", "7:00am"), end("Last heard, Southampton", "6:01pm")], back = [end("Set off from Southampton", "by 9:01am"), H("Back home", "11:19am")];
+const leg = (id, title) => away(id, title, "local times", 77, { kind: "jump", how: "by ship" });
+const CRUISE = [away("2027-05-20 09.01 to 11.19", "Southampton to home", "", 77, { lines: back }), leg("2027-05-18 17.02 to 07.00", "The North Atlantic Ocean to Southampton"),
+                leg("2027-05-17 19.01 to 17.02", "Malaga to the North Atlantic Ocean"), away("2027-05-17 11.05 to 19.01", "Malaga", "Madrid time"), away("2027-05-11 10.06 to 18.00", "Lisbon", ""),
+                leg("2027-05-10 19.01 to 08.00", "Vigo to Lisbon"), away("2027-05-10 11.04 to 19.01", "Vigo", "Madrid time"), leg("2027-05-08 18.01 to 17.00", "Southampton to the Bay of Biscay"),
+                away("2027-05-08 07.00 to 18.01", "Southampton", "", 77, { lines: from })];
+eq("three sailings or more are a cruise, called by where it sailed from", journey(CRUISE, false, "2027-12-01")[1], [["Cruise from Southampton", "8 to 20 May", "9 maps", 9]]);
+eq("while there may be more of it, it does not say from where", journey(CRUISE.slice(0, 7), true, "2027-12-01")[1], [["Cruise", "To 20 May", "7 maps so far", 7]]);
+eq("its small picture is of a day ashore, not of the drive home", small(CRUISE), "/small/3");
+// The first hop was too short to have a map of its own, or the port was at sea: then nobody knows from where.
+const from1 = (...first) => journey([...CRUISE.slice(0, 7), ...first], false, "2027-12-01")[1][0][0];
+eq("a cruise is called by its port only when that is known", [from1(away("2027-05-08 07.00 to 18.01", "Dover and Zeebrugge", "", 77, { miles: 380, how: "300 by road, 80 by boat" })), from1(leg("2027-05-08 07.00 to 18.01", "Home to Vigo")),
+    from1(leg("2027-05-08 07.00 to 18.01", "The North Sea to Vigo")), from1(leg("2027-05-08 07.00 to 18.01", "The Hague to Vigo"))], ["Cruise", "Cruise", "Cruise", "Cruise from The Hague"]);
+const FERRY = [away("2027-05-20 09.01 to 11.19", "Portsmouth to home", "", 77, { lines: back }), leg("2027-05-19 17.02 to 08.00", "Santander to Portsmouth"), away("2027-05-17 11.05 to 19.01", "Comillas and Llanes", "Madrid time"),
+               away("2027-05-16 11.05 to 19.01", "Potes and Comillas", "Madrid time"), leg("2027-05-14 18.01 to 17.00", "Portsmouth to Santander"), away("2027-05-14 07.00 to 18.01", "Portsmouth", "", 77, { lines: from })];
+// Three crossings with days on an island between them are a holiday by ferry, and a ship that lies two days in port is not.
+const D = 86400, T = 1809500000, at3 = (id, title, a, b) => { const t = leg(id, title); return { ...t, words: { ...t.words, left: T + a * D, back: T + b * D } }; };
+const ISLES = (days) => [at3("2027-05-20 17.00 to 07.00", "Lerwick to Aberdeen", 2 * days + 1.2, 2 * days + 1.8), away("2027-05-19 10.00 to 16.00", "Lerwick", ""), at3("2027-05-15 23.00 to 07.00", "Kirkwall to Lerwick", days + .6, days + 1), away("2027-05-14 10.00 to 16.00", "Lerwick and Stromness", ""), at3("2027-05-10 17.00 to 23.00", "Aberdeen to Kirkwall", 0, .4)];
+eq("three ferries with days ashore between them are no cruise", [ISLES(3), ISLES(1)].map(x => journey(x, false, "2027-12-01")[1][0][0]), ["Lerwick", "Cruise from Aberdeen"]);
+const PART = ISLES(1); delete PART[2].words.back; delete PART[4].words.left;
+eq("nor does a time that is missing make a stay of a day in port", journey(PART, false, "2027-12-01")[1][0][0], "Cruise from Aberdeen");
+eq("a day spent on the water is no sailing", journey([...FERRY.slice(0, 2), away("2027-05-17 11.05 to 19.01", "Comillas", "Madrid time", 77, { how: "by ship" }), FERRY[4]], false, "2027-12-01")[1][0][0], "Comillas");
+const HOPS = ISLES(3); HOPS.splice(1, 1, away("2027-05-19 10.00 to 16.00", "Lerwick", "", 77, { miles: 40, how: "38 by boat, 2 on foot" })); HOPS.splice(3, 1, away("2027-05-14 10.00 to 16.00", "Lerwick", "", 77, { miles: 40, how: "38 by boat, 2 on foot" }));
+eq("unless the ship went on from there in short hops", journey(HOPS, false, "2027-12-01")[1][0][0], "Cruise from Aberdeen");
+eq("a holiday with a ferry out and a ferry back is none, and is not called after the port at home", journey(FERRY, false, "2027-12-01")[1][0][0], "Comillas");
+const LONDON = [away("2027-06-10 18.00 to 18.30", "Castleton to home", ""), { ...leg("2027-06-10 14.00 to 17.10", "London to Castleton") }, away("2027-06-09 10.00 to 16.00", "London", ""), leg("2027-06-08 10.10 to 13.10", "Castleton to London"),
+                away("2027-06-08 09.30 to 10.10", "Castleton", "", 77, { lines: from })].map(t => ({ ...t, words: { ...t.words, how: "" } }));
+eq("nor after the station", journey(LONDON, false, "2027-12-01")[1][0][0], "London");
+eq("unless there is no other name", journey([LONDON[0], LONDON[4]], false, "2027-12-01")[1][0][0], "Castleton");
+const WHITBY = [away("2027-06-12 10.00 to 11.30", "Whitby to home", ""), away("2027-06-11 10.00 to 15.00", "Goathland", ""), away("2027-06-10 10.00 to 15.00", "Filey", ""), away("2027-06-09 10.00 to 11.30", "Home to Whitby", "")];
+eq("a stay by car is called after the place he drove to, not after a day out from it", journey(WHITBY, false, "2027-12-01")[1][0][0], "Whitby");
+eq("and has a picture of a day there, not of the drive home", [small(WHITBY), small([WHITBY[0], away("2027-06-11 10.00 to 15.00", "Scarborough and Whitby", ""), WHITBY[3]]), small([WHITBY[0], WHITBY[3]])], ["/small/1", "/small/1", "/small/0"]);
+const DINAN = [away("2027-05-20 09.01 to 11.19", "Portsmouth to home", ""), leg("2027-05-19 17.02 to 08.00", "Ouistreham to Portsmouth"), away("2027-05-19 09.02 to 17.02", "Ouistreham and Dinan", "Paris time"), away("2027-05-15 09.05 to 19.01", "Ouistreham to Dinan", "Paris time"), leg("2027-05-14 18.01 to 07.00", "Portsmouth to Ouistreham"), away("2027-05-14 07.00 to 18.01", "Home to Portsmouth", "")];
+eq("of two names said as often, the port is not the one", journey(DINAN, false, "2027-12-01")[1][0][0], "Dinan");
+const AEGEAN = [away("2027-05-20 09.02 to 17.02", "Symi", ""), away("2027-05-19 09.02 to 17.02", "The Aegean Sea to Bodrum", ""), away("2027-05-18 09.02 to 17.02", "Kos to the Aegean Sea", "")];
+eq("a sea that began one title and ended another is one name, and a row begins with a capital", journey(AEGEAN, false, "2027-12-01")[1][0][0], "The Aegean Sea");
+eq("and either title has its picture", [small(AEGEAN), small(AEGEAN, [1])], ["/small/1", "/small/2"]);
+eq("the ports and stations at either end are left out though the lines say nothing of home", journey([away("2027-06-10 18.00 to 18.30", "Castleton to home", ""), { ...leg("2027-06-10 14.00 to 17.10", "London to Castleton") }, { ...leg("2027-06-08 10.10 to 13.10", "Castleton to London") }, away("2027-06-08 09.30 to 10.10", "Home to Castleton", "")], false, "2027-12-01")[1][0][0], "London");
+eq("and though only the lines do", journey([away("2027-06-10 18.00 to 18.30", "Castleton and Millbeck", "", 77, { lines: back }), away("2027-06-09 10.00 to 16.00", "London", ""), { ...leg("2027-06-08 10.10 to 13.10", "Castleton to London") }, away("2027-06-08 09.30 to 10.10", "Castleton and Millbeck", "", 77, { lines: from })], false, "2027-12-01")[1][0][0], "London");
+eq("the newest picture of the place is the one", small(SPAIN), "/small/1");
 eq("with no names at all, its dates", journey([away("2028-01-02 10.00 to 11.00", "", ""), away("2027-12-30 10.00 to 11.00", "Home to home", "")], false, "2028-01-03")[1], [["30 December 2027 to 2 January", "", "2 maps", 2]]);
 eq("one map alone is a row like any other", V.list(V.read(TORONTO.slice(0, 1)), "2027-05-09", false)[0].rows[0].maps, undefined);
 

@@ -21,9 +21,9 @@ It works at home and over Tailscale, never over the Indigo Reflector.
 ## What the page shows
 
 At the top, the trips in the last week (today and the six days before) and about how many miles. On a phone, only the number.
-Long stretches with nothing heard, such as flights, are left out of the miles, and the line says so.
+Long ways that have a map of their own, such as flights and sailings, are left out of the miles, and the line says so.
 
-Then one trip, newest first: a sentence such as "Out for an hour this morning, about 7 miles."
+Then one trip, newest first: a sentence such as "Out for an hour this morning, about 7 miles by road."
 On a tablet or computer it also lists stops, such as "Stopped in Harbourton for 35 minutes and in Ashby Cross for 5."
 With more than three places it counts them and names the longest.
 
@@ -34,7 +34,8 @@ Then the map. A wide screen shows the large picture, and a phone a phone-shaped 
 - **Delete** removes the map for good, after asking.
 - **All trips**, on a phone, goes to the list.
 
-**The list** is beside or under the map, this week first, then by month. Two or more maps from one time away form one row that opens.
+**The list** is beside or under the map, this week first, then by month. Two or more maps from one time away form one row that opens,
+called by where you went, or for example "Cruise from Southampton" for three or more sailings with no more than two days ashore between them.
 **Show earlier trips** fetches sixty more.
 
 Times are the place's own clock, as written with the map. The page checks again every two minutes.
@@ -100,6 +101,7 @@ There is no setting for the location. The user Indigo runs as must be able to re
   "to": "12:54pm",
   "zone": "",
   "miles": 26,
+  "how": "24 by road, 2 on foot",
   "ended": "home",
   "title": "Harbourton and Ashby Cross",
   "lines": [
@@ -117,13 +119,14 @@ Any value may be left out, and the page then says less.
 |---|---|---|
 | `version` | `1` | Nothing yet. Write it in case the format changes |
 | `name` | Whose phone | Nothing yet |
-| `kind` | `"trip"`, or `"jump"` for a long way with nothing heard, such as a flight | A jump has two ends, no stops, and its miles are not counted |
+| `kind` | `"trip"`, or `"jump"` for a long way of its own, heard or not, such as a flight or a sailing | A jump has two ends, no stops, and its miles are not counted |
 | `left`, `back` | Start and end, in seconds since 1970 (Unix time) | `left` orders the maps. Both give the length. Without `left`, the name's date and time, then the file's time, set the order |
 | `journey` | The same number for all maps of one time away, such as when they left home | Two or more make one row in the list |
 | `day` | `"Friday 5 February 2027"` | Gives the date if the name has none |
 | `from`, `to` | `"10:06am"`. Start with `by ` if that end was not heard | Shown in the list and the Delete question. With both, `by` is dropped, and a `to` that had it reads "at the latest". Without either, the name's times are used |
 | `zone` | `""` for your clock, or such as `"Toronto time"` or `"local times"` | Shown after times. With a zone the page never says "today" or "yesterday". A city here may name the journey |
 | `miles` | A number | "about 26 miles" |
+| `how` | How it was made: `"by road"`, `"on foot"`, `"by bike"`, `"by train"`, `"by boat"`, `"by ship"` or `"by air"`. For more than one, each with its miles, which must add up to `miles`: `"24 by road, 2 on foot"`. One way by itself has no number | Said after the miles. A jump `"by air"` is counted as a flight and one `"by ship"` as a sailing |
 | `ended` | `"home"`, `"lost"`, `"midnight"` or `"jump"` | Nothing yet |
 | `title` | A few words, such as `"Harbourton to London"` | Names the row, a jump, or a trip not starting and ending at home |
 | `lines` | The list under the map, in order | See below |
@@ -135,7 +138,8 @@ Each line has a `text` (required), a `time` (may be empty) and a `mark`:
 - `""` is anything else, such as where a phone was last heard.
 
 A trip from `Left home` to `Back home` is headed "Out for …". For a jump, give one line per end with "last heard" and "next heard",
-such as `"Castleton Airport, next heard"` with time `"9:20am, Saturday"`. All words are shown as plain text.
+such as `"Castleton Airport, next heard"` with time `"9:20am, Saturday"`, or the place alone if the phone was heard there at that time.
+All words are shown as plain text.
 
 ## Where the numbers come from
 
