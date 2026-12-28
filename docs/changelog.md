@@ -9,6 +9,8 @@ Every release, newest first. The three most recent also appear under **What's ne
 [README](https://github.com/Highsteads/Dashboards#whats-new). This page is the whole record.
 Dates are day-month-year.
 
+**3.119.1** (28-Dec-2026) - **The Money pages work out their sums faster.** The sums behind them take about half the time, and no figure changes.
+
 **3.119.0** (27-Dec-2026) - **A walk is told as a walk on the Trips page.** Whatever draws your maps can now mark a trip made on foot as a walk and write down how far it was as you would say it, and the page says it that way: "Out for 15 minutes this morning, a walk of about half a mile." Until now every distance was rounded to a whole mile, so a walk round the block had none at all. In the list it reads "Walk, about half a mile". The miles of short walks are added up before the week's sum is rounded, so three walks of 0.4 miles make about one mile and not nothing. When nobody can tell at what time a walk ended, the page says when it was last heard and leaves out how long it took. The guide says what to write in a map's file for this. Maps that say nothing of it look as they did.
 
 **3.118.1** (27-Dec-2026) - **What the inverter uses itself, on Plugs.** "Where it goes now" counted the power the inverter takes to do its work, about 170 W all night here, among the things with no meter. It now has words of its own: "The plugs measure 510 W of it, and the inverter itself uses 172 W. The other 281 W goes to things with no meter." It needs SigenEnergyManager 5.157.0, which measures it. Without that the page is as it was.

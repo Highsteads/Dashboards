@@ -370,6 +370,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_sigen_paths.py` | Every SigenEnergyManager path a page asks the sigenApi proxy for |
 | `test_sigen_visibility.mjs` | The browser half of "the Sigenergy pages hide themselves when |
 | `test_sisters.mjs` | The pages rebuilt in 3.115.0, opened side by side in the same |
+| `test_slot_times.py` | savings_model.slot_epoch turns a half hour's local time into an |
 | `test_small_forecast.mjs` | A forecast under 10 kWh shows one decimal: "forecast 2" for 1.59 kWh was |
 | `test_snapshot_conditional.mjs` | Contract test for the camera still-refresh mechanism — the |
 | `test_snapshot_failure_wording.py` | A snapshot warning must say what went wrong in words a person |

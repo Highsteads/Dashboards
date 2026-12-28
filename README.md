@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.119.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.119.1 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 35 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.119.0-5856d6" alt="Version 3.119.0">
+<img src="https://img.shields.io/badge/version-3.119.1-5856d6" alt="Version 3.119.1">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-35-0a84ff" alt="35 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -97,11 +97,11 @@ Thirty-one pages you use, plus four that hold the whole thing together (Every pa
 
 ## What's new
 
+**3.119.1** (28-Dec-2026) - **The Money pages work out their sums faster.** The sums behind them take about half the time, and no figure changes.
+
 **3.119.0** (27-Dec-2026) - **A walk is told as a walk on the Trips page.** Whatever draws your maps can now mark a trip made on foot as a walk and write down how far it was as you would say it, and the page says it that way: "Out for 15 minutes this morning, a walk of about half a mile." Until now every distance was rounded to a whole mile, so a walk round the block had none at all. In the list it reads "Walk, about half a mile". The miles of short walks are added up before the week's sum is rounded, so three walks of 0.4 miles make about one mile and not nothing. When nobody can tell at what time a walk ended, the page says when it was last heard and leaves out how long it took. The guide says what to write in a map's file for this. Maps that say nothing of it look as they did.
 
 **3.118.1** (27-Dec-2026) - **What the inverter uses itself, on Plugs.** "Where it goes now" counted the power the inverter takes to do its work, about 170 W all night here, among the things with no meter. It now has words of its own: "The plugs measure 510 W of it, and the inverter itself uses 172 W. The other 281 W goes to things with no meter." It needs SigenEnergyManager 5.157.0, which measures it. Without that the page is as it was.
-
-**3.118.0** (27-Dec-2026) - **The Trips page says how you travelled.** Whatever draws your maps can now write down how a trip was made, and the page says it after the miles: "Out for an hour this morning, about 7 miles by road.", or "about 38 miles: 30 by road, 5 by train and 3 on foot". **Sailings**: a ship's leg with a map of its own is counted as a sailing in the line at the top, and like a flight its miles are not added to the week's. **Cruises**: three sailings or more in one time away, with no more than two days ashore between them, are one row called "Cruise from Southampton", or whichever port it was. **Holidays**: a journey by ferry or train is called by where you went, and no longer by the port or the station on the way there. The guide says what to write in a map's file for this. Maps that say nothing of it look as they did.
 
 ## Acknowledgements
 

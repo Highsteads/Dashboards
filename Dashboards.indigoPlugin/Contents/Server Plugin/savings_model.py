@@ -161,10 +161,12 @@ def whole_pence(gbp):
 
 def slot_epoch(text, tz=None):
     """A slot's local naive ISO time to an epoch, in `tz` (None = this machine's
-    local time, which is the battery manager's)."""
+    local time, which is the battery manager's). A plain time's timestamp() goes
+    by this machine's zone already: astimezone() first gives the same epoch, but
+    makes a zone each time, and one reply asks some 80,000 times."""
     dt = datetime.fromisoformat(str(text))
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=tz) if tz is not None else dt.astimezone()
+    if dt.tzinfo is None and tz is not None:
+        dt = dt.replace(tzinfo=tz)
     return dt.timestamp()
 
 
