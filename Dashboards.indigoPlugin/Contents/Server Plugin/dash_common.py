@@ -113,6 +113,8 @@ CAMERA_WATCH_HOSTS_MAX = 64                               # the most hosts one w
 CAMERA_IDLE_MINUTES_DEFAULT = 5                           # an unwatched camera is still checked this often, so camera health and the hub's offline warning keep working
 CAMERA_IDLE_MINUTES_MAX = 60                              # the most a saved stillsIdleMinutes may ask for (0 = never check an unwatched camera)
 CAMERA_RECHECK_SECONDS = 30.0                             # an unwatched camera whose last still FAILED is tried again this soon, so "offline" (3 failures) shows in about a minute, not 15
+CAMERA_WATCHED_RETRY_SECONDS = 10.0                       # a watched camera that has failed three times running is tried this often, not every 2 s: each try is two requests
+CAMERA_STATUS_IDLE_SECONDS = 10.0                         # with no still being watched, go2rtc is asked and streams.json written this often (the pages call it stale at 60 s)
 CAMERA_POLL_MAX_WORKERS = 9                                # concurrent snapshot fetches. Serially, nine cameras
                                                            # overran the 2s interval and each tile only refreshed
                                                            # every ~4.1s (measured); these are all network waits,

@@ -220,9 +220,8 @@ console.log("\nfailure ladder and the fallback floor");
               && /LIVE_RETRY_MAX_MS/.test(fb),
           "retry backoff reuses the live-retry arithmetic, capped");
     const wd = fn("startStallWatchdog");
-    check(/st\.mode\s*===\s*["']webrtc["']/.test(wd)
-              && /v\.currentTime\s*>\s*\(st\.lastVideoTime/.test(wd),
-          "the watchdog judges a webrtc tile by its video clock advancing");
+    check(!/currentTime/.test(wd) && /stallMs:\s*LIVE_PROBE_MS/.test(fn("startWebrtc")),
+          "whether a live tile has stopped is DashRTC's one check, not a second one here");
     check(/st\.webrtcRetryAt\s*&&\s*now\s*>=\s*st\.webrtcRetryAt/.test(wd),
           "…and owns the retry, gated on the backoff comparison");
     check(/host\s*===\s*\(focusedHost\s*\|\|\s*hosts\[0\]\)/.test(wd),

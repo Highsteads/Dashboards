@@ -91,7 +91,7 @@ console.log("\nCameras page: a still is dated when it is shown");
 check("the header is held until then", /st\._lastMod200 = r\.headers\.get\("Last-Modified"\) \|\| null;/.test(cams)
       && !/st\.lastMod = r\.headers\.get\("Last-Modified"\) \|\| st\.lastMod;/.test(cams));
 check("and adopted with the frame",
-      /st\.objUrl = url;[\s\S]{0,120}if \(modHdr\) st\.lastMod = modHdr;\s*if \(modMs != null && !isNaN\(modMs\)\) st\.frameModMs = modMs;/.test(cams));
+      /st\.objUrl = url;[\s\S]{0,400}if \(modHdr\) st\.lastMod = modHdr;\s*if \(modMs != null && !isNaN\(modMs\)\) st\.frameModMs = modMs;/.test(cams));
 
 console.log("\nCameras page: data rates");
 {

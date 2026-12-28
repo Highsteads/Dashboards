@@ -86,7 +86,7 @@ console.log("\nthe 304 rule: nothing new means the picture keeps aging");
 
 console.log("\nthe skew tell");
 {
-    check(/if \(modMs != null && !isNaN\(modMs\)\) noteAgeAtReceipt\(st\.lastFrameAt - modMs\);/.test(fn("startStill")),
+    check(/if \(modMs != null && !isNaN\(modMs\)\) noteAgeAtReceipt\(gotAt - modMs\);/.test(fn("startStill")),
           "every delivered frame feeds the rolling minimum");
     check(/Math\.min\(_minAgeAtReceipt,/.test(fn("noteAgeAtReceipt")),
           "the tell is a MINIMUM, not a latest",

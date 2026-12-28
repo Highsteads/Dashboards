@@ -221,7 +221,49 @@ def test_a_pass_takes_stills_only_of_due_cameras(monkeypatch):
     clock[0] = NOW + 3 * POLL
     p._poll_cameras_once()
     assert pool.submitted == [B], "a watched camera keeps its 2 s cadence"
-    assert p._write_streams_json.call_count == 4, "health is still published every pass"
+    assert p._write_streams_json.call_count == 3, "written at the start, then on each pass while a still is watched"
+
+
+def test_a_watched_camera_that_keeps_failing_is_asked_less_often():
+    p = _plugin()
+    p._cam_watch()[A] = NOW + 30
+    slow = dash_common.CAMERA_WATCHED_RETRY_SECONDS
+    assert slow == 10
+    assert p._camera_due(A, _state(fail_count=2, last_try=NOW - POLL), NOW), "two failures: still every 2 s"
+    for fails in (3, 400):
+        assert not p._camera_due(A, _state(fail_count=fails, last_try=NOW - (slow - 1)), NOW)
+        assert p._camera_due(A, _state(fail_count=fails, last_try=NOW - slow), NOW)
+    assert p._camera_due(A, _state(fail_count=9, last_try=NOW, due_now=True), NOW), "a page just opened still wins"
+
+
+def test_saying_again_that_it_is_watched_does_not_hurry_a_failing_camera():
+    p = _plugin()
+    p.handleWatchCameras(Action({"hosts": [A]}))
+    p._cam_state[A] = _state(fail_count=5, last_try=NOW)
+    p.handleWatchCameras(Action({"hosts": [A]}))
+    assert "due_now" not in p._cam_state[A]
+
+
+def test_with_nobody_watching_the_status_is_written_every_ten_seconds(monkeypatch):
+    p, pool = _pass_plugin()
+    clock = [NOW]
+    monkeypatch.setattr(__import__("cameras_mixin").time, "time", lambda: clock[0])
+
+    def passes(n):
+        before = p._write_streams_json.call_count
+        for _ in range(n):
+            p._poll_cameras_once()
+            clock[0] += POLL
+        assert p._fetch_go2rtc_streams.call_count == p._write_streams_json.call_count
+        return p._write_streams_json.call_count - before
+
+    assert passes(30) == 6, "a minute with nobody watching"
+    p.handleWatchCameras(Action({"hosts": [B]}))
+    assert passes(10) == 10, "every pass while a still is watched"
+    clock[0] += TTL
+    assert passes(30) == 6, "and back again"
+    clock[0] -= 3600
+    assert passes(1) == 1, "a clock put back does not silence it"
 
 
 # ── the setting ─────────────────────────────────────────────────────────────

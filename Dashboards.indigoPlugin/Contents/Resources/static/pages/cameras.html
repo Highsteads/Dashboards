@@ -683,8 +683,8 @@ body:not(.camera-details) .cam-meta :is(.every, .bw, .host), .cam-meta .every:em
     }
 
     // ── Client-side stall watchdog (slow-link fallback) ────────
-    // A live tile is judged by what the viewer can see: the <video> clock has
-    // to keep advancing. go2rtc's own counters only see the camera->go2rtc
+    // A live tile is judged by what the viewer can see: the clock, the
+    // painted frames or the decoder's count must move (DashRTC). go2rtc's own counters only see the camera->go2rtc
     // leg, which keeps flowing while the go2rtc->browser leg stalls. A stalled
     // tile drops to stills and tries live again on a growing backoff.
     const LIVE_PROBE_MS      = 1500;    // how often the watchdog looks at each tile
@@ -846,6 +846,16 @@ body:not(.camera-details) .cam-meta :is(.every, .bw, .host), .cam-meta .every:em
                      + ` (retry in ${Math.round((st.webrtcRetryAt - Date.now()) / 1000)}s)`);
         startStill(host);
     }
+    // The picture was seen to move. After a good run, forgive the degrade
+    // backoff so a one-off blip does not leave the tile cautious for ever.
+    function liveMoved(st) {
+        st.lastChangeAt = Date.now();
+        st.hasMoved = true;
+        if (st.recoveredAt && (st.lastChangeAt - st.recoveredAt) > LIVE_RETRY_MAX_MS) {
+            st.degradeCount = 0;
+            st.recoveredAt  = null;
+        }
+    }
     function startWebrtc(host) {
         const st = camState[host]; if (!st) return;
         if (!("RTCPeerConnection" in window) || !window.DashRTC) { startStill(host); return; }
@@ -853,6 +863,7 @@ body:not(.camera-details) .cam-meta :is(.every, .bw, .host), .cam-meta .every:em
         releaseFrameUrl(st);
         stopWebrtc(st);
         st.mode   = "webrtc";
+        st.hasMoved = false;
         st.paused = false;
         st.frameEl.classList.remove("paused");
         st.frameEl.classList.add("connecting");
@@ -874,7 +885,6 @@ body:not(.camera-details) .cam-meta :is(.every, .bw, .host), .cam-meta .every:em
                 console.info(`[cameras] ${host} live stream recovered`);
             }
             st.lastChangeAt   = Date.now();
-            st.lastVideoTime  = 0;
             st.frameEl.classList.add("has-image");
             st.frameEl.classList.remove("connecting");
             st.frameEl.classList.remove("error");
@@ -891,13 +901,28 @@ body:not(.camera-details) .cam-meta :is(.every, .bw, .host), .cam-meta .every:em
             url: webrtcUrl(host),
             iceMs: WEBRTC_ICE_MS,
             frameMs: WEBRTC_FRAME_MS,
+            // Has it stopped? Judged where the hub's tiles are, by the clock,
+            // the painted frames and the decoder's count together (3.119.2).
+            // This page had a check of its own that trusted only the clock,
+            // which Safari does not always move for a live stream.
+            stallMs: LIVE_PROBE_MS,
+            // A slow picture that moves stays live here, as it always has: it
+            // may still be current, and dropping it sent the tile to and fro.
+            crawl: false,
+            onProgress: () => { if (st.gen === gen && st.mode === "webrtc") liveMoved(st); },
             onLive: () => { firstFrame(); _liveTapNote(); },
             onFail: (why) => { dead(why); _liveTapNote(); },
             // The browser will not start the video until the page is touched
             // (CliveS's iPhone). Not a failure: the tile goes back to its
             // NORMAL stills, not the slow degraded ones, and the next tap
             // opens live again (see the onGesture hook below).
-            onBlocked: () => { if (st.gen === gen && st.mode === "webrtc") _waitForTap(host); },
+            // One that HAD been playing takes the retry ladder instead, or a
+            // wall panel nobody touches would stay on stills. A first frame is
+            // no proof of that: a video never started can still paint one.
+            onBlocked: () => {
+                if (st.gen !== gen || st.mode !== "webrtc") return;
+                if (st.hasMoved) dead("video was paused"); else _waitForTap(host);
+            },
         });
         st.pc = st.rtc.pc;                       // the byte counter reads its stats
         setMode(host, "webrtc");
@@ -1056,7 +1081,6 @@ body:not(.camera-details) .cam-meta :is(.every, .bw, .host), .cam-meta .every:em
                 })
                 .then(blob => {
                     if (!blob) return;
-                    _stillOk(st);
                     // Count what THIS PAGE actually pulled down. The old total
                     // read go2rtc's bytes_recv, which is what the SERVER pulls
                     // from the cameras over the house LAN — nothing to do with
@@ -1064,14 +1088,9 @@ body:not(.camera-details) .cam-meta :is(.every, .bw, .host), .cam-meta .every:em
                     // using about 130 kB/s, which is exactly the wrong way to be
                     // wrong when someone is watching their mobile data.
                     _rxBytes += blob.size;
-                    st.lastFrameAt = Date.now();
-                    // A real frame arrived: date it, feed the skew tell, and
-                    // stamp the page-wide Updated clock — this is the ONLY
-                    // place a still may stamp it.
+                    const gotAt = Date.now();
                     const modMs = st._mod200, modHdr = st._lastMod200;
-                    if (modMs != null && !isNaN(modMs)) noteAgeAtReceipt(st.lastFrameAt - modMs);
-                    if (countsAsNew(st.frames || 0, st.lastFrameAt - modMs)) _liveAt = st.lastFrameAt;
-                    markRefreshed();
+                    if (modMs != null && !isNaN(modMs)) noteAgeAtReceipt(gotAt - modMs);
                     if (st.mode !== "still" || st.paused) return;   // mode changed mid-fetch
                     const url = URL.createObjectURL(blob);
                     const adopt = () => {
@@ -1079,9 +1098,21 @@ body:not(.camera-details) .cam-meta :is(.every, .bw, .host), .cam-meta .every:em
                         // showing, or the tile blanks between the two.
                         if (st.objUrl && st.objUrl !== url) URL.revokeObjectURL(st.objUrl);
                         st.objUrl = url;
+                        // Not for a tile paused or gone live meanwhile, whose
+                        // <img> also fires a load: it asks afresh when it is back.
+                        if (st.mode !== "still" || st.paused) return;
                         // Now it is on screen: date it, and remember it as held.
                         if (modHdr) st.lastMod = modHdr;
                         if (modMs != null && !isNaN(modMs)) st.frameModMs = modMs;
+                        // And count it, stamping the page-wide Updated clock:
+                        // the ONLY place a still may stamp it. Until 3.119.2
+                        // that was done as the bytes came in, so a damaged
+                        // picture moved the clock on over the old one.
+                        _stillOk(st);
+                        st.lastFrameAt = gotAt;
+                        if (countsAsNew(st.frames || 0, gotAt - modMs)) _liveAt = gotAt;
+                        st.frames = (st.frames || 0) + 1;
+                        markRefreshed();
                     };
                     const ui = window.DashUI;
                     if (ui && ui.swapImage && img.getAttribute("src")) {
@@ -1090,13 +1121,16 @@ body:not(.camera-details) .cam-meta :is(.every, .bw, .host), .cam-meta .every:em
                         // skipped, and its blob handed straight back.
                         ui.swapImage(img, url)
                             .then(ok => { if (ok) adopt(); else URL.revokeObjectURL(url); })
-                            .catch(() => URL.revokeObjectURL(url));
+                            .catch(() => { URL.revokeObjectURL(url); _stillFailed(st, "damaged"); });
                     } else {
-                        img.addEventListener("load", adopt, { once: true });
-                        img.addEventListener("error", () => URL.revokeObjectURL(url), { once: true });
+                        // Whichever comes first settles it: a listener left
+                        // over from a damaged one must not claim the next.
+                        let settled = false;
+                        const settle = (fn) => () => { if (!settled) { settled = true; fn(); } };
+                        img.addEventListener("load", settle(adopt), { once: true });
+                        img.addEventListener("error", settle(() => { URL.revokeObjectURL(url); _stillFailed(st, "damaged"); }), { once: true });
                         img.src = url;
                     }
-                    st.frames = (st.frames || 0) + 1;
                 })
                 .catch(e => { _stillFailed(st, (e && e.name === "AbortError") ? "late" : "unreachable"); })
                 .finally(() => { st.fetching = false; clearTimeout(abortTimer); });
@@ -1754,7 +1788,8 @@ body:not(.camera-details) .cam-meta :is(.every, .bw, .host), .cam-meta .every:em
     // ── Client-side stall watchdog ─────────────────────────────
     // Runs independently of the bandwidth poll (and of any server telemetry) so
     // it still works on a link that cannot sustain video — which is exactly
-    // when it is needed. Purely local: watches each live tile's video clock.
+    // when it is needed. Whether a live tile has stopped is DashRTC's to say;
+    // this brings back the ones that fell to stills.
     let _stallTimer = null;
     function startStallWatchdog() {
         if (_stallTimer) clearInterval(_stallTimer);
@@ -1764,25 +1799,8 @@ body:not(.camera-details) .cam-meta :is(.every, .bw, .host), .cam-meta .every:em
                 const st = camState[host];
                 if (!st || st.paused) continue;
 
-                if (st.mode === "webrtc") {
-                    // Stall = the video clock stopped advancing.
-                    const v = st.videoEl;
-                    if (!v || !st.webrtcGotFrame) continue;  // connecting — the timers own it
-                    if (v.currentTime > (st.lastVideoTime || 0)) {
-                        st.lastVideoTime    = v.currentTime;
-                        st.lastChangeAt     = now;
-                        st.webrtcStallTicks = 0;
-                        // After a good run, forgive the degrade backoff so a
-                        // one-off blip does not leave the tile cautious for ever.
-                        if (st.recoveredAt && (now - st.recoveredAt) > LIVE_RETRY_MAX_MS) {
-                            st.degradeCount = 0;
-                            st.recoveredAt  = null;
-                        }
-                    } else if ((st.webrtcStallTicks = (st.webrtcStallTicks || 0) + 1) >= 2) {
-                        st.webrtcStallTicks = 0;
-                        webrtcFallback(host, "video stalled");
-                    }
-                } else if (st.mode === "still" && st.autoDegraded) {
+                // A live tile is watched by DashRTC (startWebrtc's stallMs).
+                if (st.mode === "still" && st.autoDegraded) {
                     // Six degrades without ONE recovery = the stream is not
                     // coming back — park on stills
                     // until a user tap or a tab-resume re-layout, instead of

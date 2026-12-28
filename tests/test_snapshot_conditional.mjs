@@ -395,8 +395,39 @@ console.log("\na still tile's status dot must reflect the TILE, not the server")
     check(/st\.lastFrameAt/.test(bw) && /st\.mode\s*!==\s*"still"/.test(bw),
           "still tiles are judged fresh by their own last delivered frame",
           "judging them by go2rtc's ingest let a frozen tile show a green dot");
-    check(/st\.lastFrameAt\s*=\s*Date\.now\(\)/.test(code),
-          "and something actually stamps that time when a frame arrives");
+    // 3.119.2: a picture counts as received once it is on screen, not before.
+    for (const fade of [false, true]) {
+        const how = fade ? "cross-fade" : "first picture";
+        const fades = [];
+        const sb = makeSandbox({ swap: fade ? () => new Promise((ok, bad) => fades.push({ ok, bad })) : null });
+        let stamps = 0, oks = 0;
+        sb.ctx.markRefreshed = () => { stamps++; };
+        sb.ctx._stillOk = () => { oks++; };
+        if (fade) sb.img.src = "old.jpg";
+        const land = async good => {
+            if (fade) { const f = fades.pop(); good ? f.ok(true) : f.bad(new Error("frame failed")); }
+            else sb.img.fire(good ? "load" : "error");
+            await sb.settle();
+        };
+        sb.api.startStill("10.0.0.1");
+        await sb.settle();
+        await sb.answer(sb.requests[0], 200, "Wed, 23 Sep 2026 10:00:00 GMT");
+        check(stamps === 0 && oks === 0 && sb.st.lastFrameAt == null, `${how}: bytes alone are not a picture received`);
+        await land(false);
+        check(stamps === 0 && oks === 0 && sb.st.lastFrameAt == null && sb.st.lastFailure === "damaged",
+              `${how}: a damaged one moves no clock and counts as a failure`, String(sb.st.lastFailure));
+        await sb.advance(1000);
+        await sb.answer(sb.requests[1], 200, "Wed, 23 Sep 2026 10:00:02 GMT");
+        await land(true);
+        check(stamps === 1 && oks === 1 && sb.st.lastFrameAt > 0 && sb.st.frames === 1,
+              `${how}: a good one is counted once, when it shows`, `${stamps} ${oks} ${sb.st.frames}`);
+        await sb.advance(1000);
+        await sb.answer(sb.requests[2], 200, "Wed, 23 Sep 2026 10:00:04 GMT");
+        sb.st.mode = "webrtc";
+        await land(true);
+        check(stamps === 1 && oks === 1, `${how}: a tile gone live meanwhile is not stamped by its poster`, `${stamps}`);
+        check(sb.st.lastMod === "Wed, 23 Sep 2026 10:00:02 GMT", `${how}: nor held, so it is asked for again`, String(sb.st.lastMod));
+    }
 }
 
 done();

@@ -244,14 +244,16 @@
        handle.gotFrame  true once the first frame has arrived
        handle.ctrl      the AbortController of the signalling POST while it
                         is in flight, else null
-     opts: { url, onLive(), onFail(why), iceMs, frameMs, fetch, stallMs }
+     opts: { url, onLive(), onFail(why), iceMs, frameMs, fetch, stallMs,
+             crawl, onProgress() }
 
-     stallMs (optional): once playing, look at the video clock this often and
-     fail with "video stalled" when it has not moved for two looks running.
+     stallMs (optional): once playing, look at the picture this often and
+     fail with "video stalled" when nothing has moved for two looks running.
      go2rtc's own counters only see the camera side, which keeps flowing while
      the leg to the browser stalls, so the picture is the only honest judge.
-     The Cameras page leaves it out: its own watchdog ties a stall to its
-     retry ladder. The hub strip passes it. */
+     The hub strip and the Cameras page both pass it (the page since 3.119.2).
+     crawl (optional): false leaves a slow but moving picture alone.
+     onProgress (optional): called at each look that saw the picture move. */
   function start(host, video, opts) {
     opts = opts || {};
     var iceMs   = opts.iceMs   || ICE_MS;
@@ -262,6 +264,7 @@
     var h = { host: host, video: video, pc: null, ctrl: null,
               stopped: false, gotFrame: false, stop: stop };
     var stallMs = opts.stallMs || 0;
+    var judgeCrawl = opts.crawl !== false;
     var iceTimer = null, frameTimer = null, discTimer = null, stallTimer = null;
 
     function clearTimers() {
@@ -413,9 +416,10 @@
           var frames = frameCount(video);
           var framesMoved = frames != null && lastFrames != null && frames > lastFrames;
           if (framesMoved) countsFrames = true;
-          if (now > lastTime || painted > lastPainted || framesMoved) misses = 0;
+          var moved = now > lastTime || painted > lastPainted || framesMoved;
+          if (moved) misses = 0;
           else if (++misses >= 2) { fail('video stalled'); return; }
-          if (countsFrames && frames != null && lastFrames != null) {
+          if (judgeCrawl && countsFrames && frames != null && lastFrames != null) {
             var fps = (frames - lastFrames) / (stallMs / 1000);
             if (fps < POOR_FPS) { if (++slow >= POOR_LOOKS) { fail('video too slow'); return; } }
             else slow = 0;
@@ -423,6 +427,7 @@
           lastTime = Math.max(lastTime, now);
           lastFrames = frames;
           lastPainted = painted;
+          if (moved && opts.onProgress) opts.onProgress();
         }, stallMs);
       }
       if (opts.onLive) opts.onLive();

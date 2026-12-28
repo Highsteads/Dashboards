@@ -41,12 +41,14 @@ from dash_common import (
     CAMERA_POLL_MAX_WORKERS,
     CAMERA_POLL_SECONDS,
     CAMERA_RECHECK_SECONDS,
+    CAMERA_STATUS_IDLE_SECONDS,
     CAMERA_RETRY_DELAY,
     CAMERA_SNAPSHOT_WIDTH,
     CAMERA_THUMB_QUALITY,
     CAMERA_THUMB_WIDTH,
     CAMERA_WATCH_HOSTS_MAX,
     CAMERA_WATCH_TTL_S,
+    CAMERA_WATCHED_RETRY_SECONDS,
     GO2RTC_API_PORT,
     GO2RTC_BIN,
     GO2RTC_GOOD_S,
@@ -1781,8 +1783,9 @@ class CamerasMixin:
     def _camera_due(self, host, st, now):
         """Should this camera have a picture taken on this pass?
 
-        Watched: every CAMERA_POLL_SECONDS, as before 3.48.0. Newly watched:
-        straight away. Not watched: every stillsIdleMinutes, which keeps camera
+        Watched: every CAMERA_POLL_SECONDS, as before 3.48.0, but only every
+        CAMERA_WATCHED_RETRY_SECONDS once it has failed three times running
+        (3.119.2). Newly watched: straight away. Not watched: every stillsIdleMinutes, which keeps camera
         health and the hub's offline warning honest; after a failure, again in
         CAMERA_RECHECK_SECONDS until it has failed three times, so a camera
         that has just gone shows as offline in about a minute rather than a
@@ -1792,9 +1795,10 @@ class CamerasMixin:
         last = st.get("last_try")
         if st.get("due_now"):
             return True
-        if self._cam_watch().get(host, 0) > now:
-            return last is None or now - last >= CAMERA_POLL_SECONDS - 0.5
         fails = int(st.get("fail_count", 0) or 0)
+        if self._cam_watch().get(host, 0) > now:
+            every = CAMERA_WATCHED_RETRY_SECONDS if fails >= 3 else CAMERA_POLL_SECONDS
+            return last is None or now - last >= every - 0.5
         if 0 < fails < 3:
             return last is None or now - last >= CAMERA_RECHECK_SECONDS
         idle = self._stills_idle_seconds()
@@ -1935,7 +1939,7 @@ class CamerasMixin:
         #
         # Deliberately ONE retry, not a loop. If go2rtc is genuinely wedged, a
         # retry loop across nine cameras every two seconds makes it worse, and
-        # the caller already backs the camera off after repeated failures.
+        # _camera_due already spaces a camera's tries after three failures.
         time.sleep(CAMERA_RETRY_DELAY)
         ok, retry_payload = attempt()
         if ok:
@@ -2021,7 +2025,7 @@ class CamerasMixin:
         into /public, so the map is no longer published at all. `streams` is
         still fetched, as the cheapest proof go2rtc is up.
 
-        Written EVERY tick, go2rtc up or down. Returning early while go2rtc
+        Written on every call, go2rtc up or down (_camera_status_due says when). Returning early while go2rtc
         was unreachable froze the last healthy summary on screen through the
         very outage it should report; an old _writeTs means the plugin itself
         has stopped writing."""
@@ -2235,6 +2239,18 @@ class CamerasMixin:
             with self._cam_inflight_lock:
                 self._cam_inflight.discard(host)
 
+    def _camera_status_due(self, now):
+        """Ask go2rtc and write streams.json on this pass? Every pass while a
+        page is showing a still, otherwise every CAMERA_STATUS_IDLE_SECONDS
+        (3.119.2): it was every 2 s day and night for nobody. Only these two
+        wait: the stills keep their own times. A clock put back counts as due."""
+        last = self.__dict__.get("_cam_status_at")
+        if (last is None or not 0 <= now - last < CAMERA_STATUS_IDLE_SECONDS - 0.5
+                or any(until > now for until in list(self._cam_watch().values()))):
+            self._cam_status_at = now
+            return True
+        return False
+
     def _poll_cameras_once(self):
         """One pass over the configured cameras, taking a still of each one
         that is due (_camera_due: every 2 s while a page shows it, otherwise
@@ -2255,9 +2271,9 @@ class CamerasMixin:
         nine. A camera already in flight is not re-submitted, so a dead one
         (15 s timeout) delays only itself and can never make passes pile up.
         """
-        streams = self._fetch_go2rtc_streams()
         # Publish camera health (and whether go2rtc answered) for the pages.
-        self._write_streams_json(streams)
+        if self._camera_status_due(time.time()):
+            self._write_streams_json(self._fetch_go2rtc_streams())
         # (rooms.json is rebuilt on the 30 s sweep, not here — rebuilding and
         # rewriting it every 2 s cost a full folder+device enumeration and a
         # disk write per camera tick for a file that changes on renames.)

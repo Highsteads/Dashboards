@@ -151,7 +151,7 @@ The Settings page writes these. What its boxes do not cover can be set under **A
 | `runsAbove` | `{"<id>": <watts>}` | The watts from which a thing counts as running, 1 to 3000. Without it, Home counts a television as running from 20 watts and anything else from 10, and What's on counts from 1. Set under [What counts as running](pages/settings.md#what-counts-as-running) |
 | `arrayKwp` | number | Your solar panels' rating in kW, for a check on the Weather page |
 | `actionWatch` | object | For scene buttons, which device states confirm each action group. A scene with none says "Sent" once Indigo takes it |
-| `stillsIdleMinutes` | number, default 5 | How often a camera no page is showing still has a picture taken, 0 to 60 minutes. This lets Home warn that a camera has stopped answering. 0 takes none. Cameras on screen get one every two seconds |
+| `stillsIdleMinutes` | number, default 5 | How often a camera no page is showing still has a picture taken, 0 to 60 minutes. This lets Home warn that a camera has stopped answering. 0 takes none. Cameras on screen get one every two seconds, or every ten once one has failed three times running |
 | `livePoolSize` | number, default 6 | The most live videos on Cameras at once, 0 to 12, within what the connection can carry. Each uses about 1 Mbit/s, so lower it for an old tablet |
 | `guestVariables` | list of variable names or ids, default none | The Indigo variables a guest may read. Anything else is withheld |
 

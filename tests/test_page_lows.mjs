@@ -194,7 +194,7 @@ await section(async () => {
         document: win.document,
         camState: { h: mkTile() }, cfg: {},
         clearTileTimers() {}, releaseFrameUrl() {}, setMode() {}, markRefreshed() {}, webrtcFallback() {},
-        WEBRTC_ICE_MS: 8000, WEBRTC_FRAME_MS: 12000,
+        WEBRTC_ICE_MS: 8000, WEBRTC_FRAME_MS: 12000, LIVE_PROBE_MS: 1500,
         startStill() {},
         fetch: fakeFetch,
     };

@@ -208,7 +208,9 @@ about 4.4 Mbit/s coming in from the cameras and around 13 GB a day of pictures w
 Now each page that shows stills (Home, a room page with a camera, the Cameras page)
 tells the plugin which cameras it has on screen, straight away for a new one and then every ten
 seconds. The plugin keeps a still every two seconds for those cameras only, and for thirty seconds
-after the last page stops asking. A page in a hidden tab, or the Cameras page after ten idle
+after the last page stops asking. A camera that has failed three times running is tried every ten
+seconds instead, until it answers. With no still wanted by anybody, go2rtc is asked how it is, and
+`streams.json` written, every ten seconds rather than every two (3.119.2). A page in a hidden tab, or the Cameras page after ten idle
 minutes over the reflector, fetches nothing and so asks for nothing. A tile showing live video
 needs no still, so it asks for none either.
 

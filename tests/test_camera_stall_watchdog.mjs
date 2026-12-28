@@ -4,16 +4,15 @@
 //              HTML and drives it against stubs, so this locks the behaviour
 //              that ships rather than a copy of it.
 //
-//              A live tile is WebRTC since v3.36.0, and it is judged by what
-//              the viewer can see: the <video> clock has to keep advancing.
-//              go2rtc's counters only see the camera->go2rtc leg, which keeps
-//              flowing while the go2rtc->browser leg stalls. A stalled pool
+//              Whether a live tile has stopped is DashRTC's to say since
+//              3.119.2 (test_camera_live_check.mjs runs that for real); this
+//              is what the page does about it. A stalled pool
 //              tile drops to stills through degradeToStill and retries live
 //              on a growing, capped backoff; six failures with no recovery
 //              park it.
 // Author:      CliveS & Claude Opus 5 (v1.0); Claude Opus 5.5 (v2.0)
-// Date:        23-09-2026
-// Version:     2.0 (v3.36.0: the video clock replaces the MJPEG canvas hash)
+// Date:        28-12-2026
+// Version:     3.0 (3.119.2: the stall itself is judged by DashRTC)
 //
 // Run: node tests/test_camera_stall_watchdog.mjs   (exit 0 = pass)
 
@@ -76,7 +75,7 @@ const factory = new Function(
     "let _stallTimer = null;\nlet focusedHost = FOCUS_INIT;\nlet WEBRTC_FOCUS = false;\n"
     + "const startWebrtc = () => { throw new Error('the away slot is off in this suite'); };\n"
     + body
-    + "\nreturn { mayHoldLive, degradeToStill, tryRestoreLive, startStallWatchdog,"
+    + "\nreturn { mayHoldLive, degradeToStill, tryRestoreLive, startStallWatchdog, webrtcFallback,"
     + " setFocus(h) { focusedHost = h; } };"
 );
 const quiet = { warn() {}, info() {}, log() {} };
@@ -87,29 +86,25 @@ const mkApi = (followsFocus, poolSize, focusInit) => factory(
     DEGRADED_POLL_MS, LIVE_PROBE_MS, LIVE_RETRY_BASE_MS, LIVE_RETRY_MAX_MS);
 
 const mkTile = () => ({ mode: "webrtc", paused: false, webrtcGotFrame: true,
-                        videoEl: { currentTime: 1 }, lastVideoTime: 0,
+                        videoEl: { currentTime: 1 },
                         autoDegraded: false, degradeCount: 0, modeEl: {}, bwEl: {} });
 function reset() { for (const h of hosts) camState[h] = mkTile(); calls.length = 0; }
 const advance = (ms) => { NOW += ms; };
 const tick    = () => _timer.fn();
-const play    = (h) => { camState[h].videoEl.currentTime += 0.5; };
 
 const api = mkApi(false, 2, "camA");      // at home: a fixed pool of two
 api.startStallWatchdog();
 
-console.log("\n1. a moving stream is left alone");
+console.log("\n1. the page passes no verdict of its own on a live stream");
 reset();
-for (let i = 0; i < 20; i++) { play("camA"); play("camB"); advance(LIVE_PROBE_MS); tick(); }
+for (let i = 0; i < 20; i++) { advance(LIVE_PROBE_MS); tick(); }
 check("stays live", camState.camA.mode === "webrtc");
 check("never degraded", !camState.camA.autoDegraded);
 check("no fallback", !calls.some((c) => c[0] === "startStill"));
 
-console.log("\n2. a frozen stream degrades after two still ticks");
+console.log("\n2. a stream reported as stalled degrades to stills");
 reset();
-play("camA"); play("camB"); tick();            // records the clock
-play("camB"); advance(LIVE_PROBE_MS); tick();  // camA: one tick without progress
-check("holds on one missed tick", camState.camA.mode === "webrtc");
-play("camB"); advance(LIVE_PROBE_MS); tick();  // two
+api.webrtcFallback("camA", "video stalled");
 check("degrades to stills", camState.camA.mode === "still");
 check("marked as an automatic drop", camState.camA.autoDegraded === true);
 check("first backoff is the base delay", camState.camA.retryAfterMs === LIVE_RETRY_BASE_MS);
@@ -127,9 +122,8 @@ reset();
 let last = 0;
 for (let n = 1; n <= 8; n++) {
     const st = camState.camA;
-    st.mode = "webrtc"; st.webrtcGotFrame = true; st.lastVideoTime = st.videoEl.currentTime;
-    st.webrtcStallTicks = 0;
-    tick(); tick();
+    st.mode = "webrtc"; st.webrtcGotFrame = true;
+    api.webrtcFallback("camA", "video stalled");
     last = st.retryAfterMs;
 }
 check("backoff grew past the base", last > LIVE_RETRY_BASE_MS);
@@ -172,9 +166,6 @@ console.log("\n8. recovery is recorded when a frame arrives, and forgiven after 
     const ff = rtc.slice(rtc.indexOf("const firstFrame"));
     check("the first frame clears the degraded marker", /if \(st\.autoDegraded\) \{[\s\S]{0,120}st\.autoDegraded = false;/.test(ff));
     check("and restarts the parking count", /st\.degradesSinceRecovery = 0;/.test(ff));
-    const wd = grab("startStallWatchdog");
-    check("a long good run forgives the backoff",
-          /st\.recoveredAt && \(now - st\.recoveredAt\) > LIVE_RETRY_MAX_MS[\s\S]{0,80}st\.degradeCount = 0;/.test(wd));
     check("no canvas hashing is left", !/frameSignature|getImageData/.test(src));
 }
 
