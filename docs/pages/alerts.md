@@ -53,6 +53,7 @@ A rule can also:
 Under **Snapshot and live link in Pushover**, choose the view you want to see. It can cover more than one sensor.
 The first alert goes straight away. Another for the same view within 20 seconds sends no further push. A new
 detection can send again even if the sensor is still on. If the picture cannot be taken, the link still goes.
+You choose the camera as you add a rule. To give one to a rule you already have, delete the rule and add it again.
 Choose the same camera under **A test** to check the picture and link on your phone.
 
 A reading the plugin cannot trust (disabled, not answering, missing or not a number) neither starts nor ends a rule.
@@ -70,7 +71,7 @@ cannot read it.
 
 - **Pushover** says "Ready", or what is missing.
 - **Email** has the default address. Blank uses `DASHBOARDS_ALERT_EMAIL` in `IndigoSecrets.py`.
-- **Recordings** (once set up). Camera alerts normally link to the recording. A Pushover rule with a snapshot opens the live view instead. Open this page on your phone, press
+- **Camera links** (once a camera or recordings are set up). Camera alerts normally link to the recording. A Pushover rule with a snapshot opens the live view instead. Open this page on your phone, press
   **Use this device's address**, then **Save the address**, so the link works from your phone. Blank uses the address
   from Configure.
 - **This browser** has **Allow notifications**. Browsers allow these only on `https://` addresses. See

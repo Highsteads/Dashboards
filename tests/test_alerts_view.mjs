@@ -118,5 +118,8 @@ console.log("\nwhat goes back");
     checkEq("a setting this page does not know goes back as it came", [back.colour, back.escalate, back.hold, back.hours.days], ["red", { after: 5 }, 7, [1, 2]]);
     checkEq("what the plugin added for reading does not", ["target", "now", "targetName", "episode", "email"].filter(k => k in back), []);
     check("and the list held is not touched", odd.episode && odd.hours.days.length === 2);
+    const cam = Object.assign({}, HOT, { cond: "on", channels: ["browser"], pushCamera: "192.0.2.5" });
+    checkEq("a rule keeps its camera while Pushover is unticked, and does not claim to use it",
+        [plain(V.forSave([cam]))[0].pushCamera, /snapshot/.test(V.ruleWords(cam, "")), /snapshot/.test(V.ruleWords(Object.assign({}, cam, { channels: ["pushover"] }), ""))], ["192.0.2.5", false, true]);
 }
 done();

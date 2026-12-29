@@ -13,9 +13,9 @@
  *              dashboards-alerts.js for what a rule means. opens() goes by
  *              nightcheck-view.js. logNews needs none.
  *              Driven by tests/test_alerts_view.mjs and tests/test_log_news.mjs.
- * Author:      CliveS & Claude Opus 5.6; Codex GPT-6 (1.1)
+ * Author:      CliveS & Claude Opus 5.6; Codex GPT-6 (1.1); Claude Opus 5.6 (1.2)
  * Date:        29-12-2026
- * Version:     1.1
+ * Version:     1.2
  */
 (function (root) {
     "use strict";
@@ -199,7 +199,6 @@
             ["state", "limit", "hold", "priority", "sound"].forEach(k => { if (r[k] !== undefined) o[k] = r[k]; });
             if (r.hours) o.hours = Object.assign({ mode: r.hours.mode, from: r.hours.from, to: r.hours.to }, r.hours);
             Object.keys(r).forEach(k => { if (!(k in o) && !TOLD.includes(k) && !["email", "own", "hours"].includes(k)) o[k] = r[k]; });
-            if (!o.channels.includes("pushover")) delete o.pushCamera;
             return o;
         });
     }

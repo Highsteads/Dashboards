@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.121.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.121.1 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 36 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.121.0-5856d6" alt="Version 3.121.0">
+<img src="https://img.shields.io/badge/version-3.121.1-5856d6" alt="Version 3.121.1">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-36-0a84ff" alt="36 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -97,11 +97,11 @@ Thirty-two pages you use, plus four that hold the whole thing together (Every pa
 
 ## What's new
 
+**3.121.1** (29-Dec-2026) - **Camera alerts, put right after a second reading.** Pushover could not be unticked on an alert with a camera, because the page refused to save it. It can now, and the camera is kept for when you tick Pushover again. **When the Pushover plugin is stopped or refuses an alert** another sensor on that view may send at once, where before it could be kept quiet for twenty seconds as well. **A picture that fails at the first try** is asked for once more, inside the three seconds an alert will wait for it. If there is still none the log says why, once per half hour. A second sighting is worded as the first one was, a test by email no longer has an empty line about a rule, the camera choice shows as soon as the page opens, and the address that camera links open at can be set without recordings. The checks before 3.121.0 tried the plugin and never pressed the ticks on the page, and those presses are now among the tests.
+
 **3.121.0** (29-Dec-2026) - **See a camera in a Pushover alert.** For a device that turns on, choose a camera on the Alerts page to send a fresh picture and a link to its live view. Several sensors can share one view. The first alert goes straight away, and another for the same view within 20 seconds keeps the phone quiet. If the picture is unavailable, the link still goes. Browser and email alerts keep their recording links.
 
 **3.120.0** (29-Dec-2026) - **Every device on one page.** A new page under System, **Devices**, shows your computers, the network, the big things about the house and the televisions and speakers as cards, with a drawing of each, and whatever needs a look at the top. **Computers** come from Tailscale. A laptop that is asleep is not a fault, it says when it was last heard, but a Mac mini or a NAS that does not answer is one. **A small helper** for another Mac, which the page gives you as one line to paste, adds how busy it is, how full its disk is and how its battery stands. It only reports, its key can do nothing else, and it opens no port. **Running costs** are shown for whatever is on a plug that measures. On a Mac, a card of another Mac opens Apple's Screen Sharing or Terminal, which ask for their own login. The page only reads. A guest cannot open it, and it is not shown over the Indigo Reflector. The guide says how to name things, add your own and leave some out.
-
-**3.119.2** (28-Dec-2026) - **Live video on the Cameras page is judged as it is on Home.** The page decided that a picture had stopped by the video's clock alone, which Safari does not always move, so a camera that was playing well could drop to still pictures for a minute or more. Home has looked at the frames themselves since September, and now both pages use the one check. **Cameras that do not answer** are asked every ten seconds after three failures, not every two, for as long as a page shows them, so one that comes back can take up to ten seconds to appear. **When nobody is looking** the plugin checks the video service every ten seconds and not every two. And a still picture that arrives damaged no longer moves the "Updated" time on.
 
 ## Acknowledgements
 

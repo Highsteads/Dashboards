@@ -1077,6 +1077,7 @@ CAMERA_THUMB_WIDTH   = 320
 # guessed: over 270 requests, 4 came back HTTP 500 and all 4 succeeded at this
 # delay, none needing a second attempt.
 CAMERA_RETRY_DELAY   = 0.25
+CAMERA_RETRY_MIN_S   = 0.5        # an alert's second try needs at least this long
 CAMERA_THUMB_QUALITY = 72              # JPEG quality for the shrunk copy
 
 GO2RTC_WEBRTC_PORT   = 8555

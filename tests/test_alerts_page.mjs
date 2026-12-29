@@ -46,6 +46,23 @@ for (const c of ALERTS) {
     watch.onFirings({ seq: 3 }); watch.onFirings({ seq: 4 }); await settle();
     checkEq("only a new alert reads the list again", q.sent.slice(asks), [["alertRules", {}]]);
 }
+{
+    const cam = { pushCameras: [{ host: "192.0.2.5", name: "Drive" }], defaultChannels: ["pushover", "browser"] };
+    const p = await alertsPage(cam); await p.poll();
+    checkEq("the camera choice shows at once, whichever answer came first", p.el("push-camera-field").hidden, false);
+    check("with a camera and no recordings the address for its links can be set", !(await (async () => { const n = await alertsPage(Object.assign({ recordings: false }, cam)); await n.poll(); return n; })()).el("link-block").hidden);
+    const a = await alertsPage(cam); await a.poll();
+    for (const [id, v] of [["entity", "8"], ["push-camera", "192.0.2.5"]]) { a.el(id).value = v; await a.el(id).fire("change"); }
+    await a.el("add-btn").click(); await settle();
+    checkEq("a rule is added with its camera", saves(a).at(-1).rules.at(-1).pushCamera, "192.0.2.5");
+    // Pushover unticked on a rule with a camera: 3.121.0 sent what the plugin refused.
+    const r = Object.assign({}, RULES[0], { kind: "device", cond: "on", channels: ["pushover", "browser"], pushCamera: "192.0.2.5" });
+    const q = await alertsPage(Object.assign({}, cam, { rules: [r] })); await q.poll();
+    const tick = q.all('#rules input[data-ch="pushover"]')[0];
+    tick.checked = false; await tick.fire("change"); await settle();
+    const sent = saves(q).at(-1);
+    checkEq("Pushover comes off and the camera is kept", sent && [sent.rules[0].channels, sent.rules[0].pushCamera], [["browser"], "192.0.2.5"]);
+}
 console.log("\nand the refusals are worded as they were, by what was pressed");
 for (const c of ALERTS.filter(c => /^refused/.test(c[0]))) {
     const { p } = await sentBy(c), where = /the last way/.test(c[0]) ? words(p.one("#rules .a-said")) : /a test/.test(c[0]) ? text(p, "test-result") : text(p, "add-msg");

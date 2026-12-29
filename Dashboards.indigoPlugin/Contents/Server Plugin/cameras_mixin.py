@@ -5,9 +5,9 @@
 #              signalling, bootstraps, guest reads), the snapshot poller and its thumbnails, and the
 #              stream and camera-health files the Cameras page reads.
 #              Split out of plugin.py in v3.32.0; Plugin inherits it.
-# Author:      CliveS & Claude Opus 5.5; Claude Opus 5.6 (1.4); Codex GPT-6 (1.7)
+# Author:      CliveS & Claude Opus 5.5; Claude Opus 5.6 (1.4); Codex GPT-6 (1.7); Claude Opus 5.6 (1.8)
 # Date:        29-12-2026
-# Version:     1.7
+# Version:     1.8
 #              1.5 (a guest's device is handed the camera pictures themselves
 #              on this port, /guest/cameraStills and /guest/still/<camera>;
 #              a page that hangs up first is no fault)
@@ -43,6 +43,7 @@ from dash_common import (
     CAMERA_RECHECK_SECONDS,
     CAMERA_STATUS_IDLE_SECONDS,
     CAMERA_RETRY_DELAY,
+    CAMERA_RETRY_MIN_S,
     CAMERA_SNAPSHOT_WIDTH,
     CAMERA_THUMB_QUALITY,
     CAMERA_THUMB_WIDTH,
@@ -1921,8 +1922,13 @@ class CamerasMixin:
         WebRTC relays), so any camera that streams
         will also snapshot — even cameras whose own /snapshot.cgi endpoint is
         broken (e.g. the Patio 4K returns HTTP 500 directly). Bonus: removes
-        the vendor-specific snapshot URL handling — go2rtc does that work."""
+        the vendor-specific snapshot URL handling — go2rtc does that work.
+
+        `timeout` is the whole time a caller can wait, the retry included
+        (an alert is waiting to go); None is the still poller's own."""
         import requests
+        started = time.monotonic()
+        allowed = timeout or CAMERA_HTTP_TIMEOUT
         cam  = next((c for c in self.cameras if c["host"] == host), None)
         slug = self._cam_slug((cam or {}).get("name", host))
         url  = (f"http://127.0.0.1:{GO2RTC_API_PORT}/api/frame.jpeg"
@@ -1930,7 +1936,7 @@ class CamerasMixin:
 
         def attempt():
             try:
-                r = requests.get(url, timeout=timeout or CAMERA_HTTP_TIMEOUT, stream=False)
+                r = requests.get(url, timeout=allowed, stream=False)
                 if r.status_code != 200:
                     return False, f"HTTP {r.status_code}"
                 ct = r.headers.get("Content-Type", "")
@@ -1948,9 +1954,12 @@ class CamerasMixin:
                 return False, str(exc)
 
         ok, payload = attempt()
-        # A notification has a short deadline. The regular still poller retries.
-        if ok or timeout is not None:
+        if ok:
             return ok, payload
+        if timeout is not None:
+            allowed = timeout - (time.monotonic() - started) - CAMERA_RETRY_DELAY
+            if allowed < CAMERA_RETRY_MIN_S:
+                return ok, payload
 
         # ONE retry, after a short pause. go2rtc spawns ffmpeg to rescale each
         # frame and it occasionally exits 69 (EX_UNAVAILABLE), which comes back

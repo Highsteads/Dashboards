@@ -14,9 +14,10 @@
 #              Imported LAZILY by Plugin.handle_mcp_tool_invoke so nothing in
 #              this file can affect normal plugin startup, and importable
 #              without `indigo` so the tests can drive it.
-# Author:      CliveS & Claude Fable 5.1
-# Date:        25-09-2026
-# Version:     1.4 (3.78.0: list_alerts shows limits, waits, hours, priority, kept-back firings)
+# Author:      CliveS & Claude Fable 5.1; Claude Opus 5.6 (1.5)
+# Date:        29-12-2026
+# Version:     1.5 (3.121.1: list_alerts shows the camera a push carries)
+#              1.4 (3.78.0: list_alerts shows limits, waits, hours, priority, kept-back firings)
 #              1.3 (3.48.0: get_status says which cameras are being watched)
 #              1.2 (3.47.0: list_alerts)
 
@@ -532,7 +533,7 @@ def tool_list_alerts(plugin, args):
         "target": r.get("target"), "now": r.get("now"),
         # 3.78.0: limits, waits, hours, priority and sound, and what a level
         # rule has seen (on, since, done, owed). Absent keys are the defaults.
-        **{k: r[k] for k in ("state", "limit", "hold", "hours", "priority", "sound", "episode")
+        **{k: r[k] for k in ("state", "limit", "hold", "hours", "priority", "sound", "pushCamera", "episode")
            if k in r},
     } for r in view.get("rules") or []]
     firings = [{

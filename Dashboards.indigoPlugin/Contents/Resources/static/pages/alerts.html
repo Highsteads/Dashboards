@@ -11,9 +11,9 @@
                with how the rules stand, then the rules, then the alerts, then
                the log. Every word and the count of the log are in
                alerts-view.js; this page asks, draws and sends.
-  Author:      CliveS & Claude Opus 5.6; Codex GPT-6 (3.1)
+  Author:      CliveS & Claude Opus 5.6; Codex GPT-6 (3.1); Claude Opus 5.6 (3.2)
   Date:        29-12-2026
-  Version:     3.1
+  Version:     3.2
 -->
 <html lang="en">
 <head>
@@ -190,11 +190,11 @@
                                 <p class="d-s d-dim" id="email-hint"></p>
                             </div>
                             <div class="a-part" id="link-block" hidden>
-                                <h3 class="d-b">Recordings</h3>
+                                <h3 class="d-b">Camera links</h3>
                                 <div class="a-boxes">
                                     <label class="d-field a-wide"><span class="d-s">Their links open at</span><input type="url" id="link-base" placeholder="https://house.example:8176" autocomplete="off" spellcheck="false"></label>
                                     <button type="button" id="link-here" class="d-btn">Use this device’s address</button>
-                                    <button type="button" id="link-save" class="d-btn" aria-label="Save the address for recordings">Save the address</button>
+                                    <button type="button" id="link-save" class="d-btn" aria-label="Save the address for camera links">Save the address</button>
                                 </div>
                                 <p class="d-s" id="link-msg" role="status" hidden></p>
                                 <p class="d-s d-dim" id="link-hint"></p>
@@ -360,7 +360,7 @@
         box("default-email", view.defaultEmail);
         box("link-base", view.linkBase);
         $("email-hint").textContent = (view.emailSource === "secrets" ? "While this is blank, email goes to the address in the plugin\u2019s own secrets file. " : "") + "A rule can have an address of its own. One without sends here.";
-        $("link-block").hidden = !view.recordings;
+        $("link-block").hidden = !view.recordings && !(view.pushCameras || []).length;
         $("link-hint").textContent = "Camera links open at this address. Set it from your phone with Use this device\u2019s address. "
             + (view.linkBase ? "" : view.linkBaseNow ? `While this is blank, links open at ${view.linkBaseNow}. ` : "While this is blank, alerts carry no link. ")
             + "A name that only the server itself knows (localhost) is refused, as a phone cannot open it.";
@@ -384,6 +384,7 @@
             }
             if (!(view.rules || []).length) $("add-fold").open = true;
             if (V.cannot(view).length) $("told").open = true;
+            paintCondFields();      // the devices can come before the rules
         }
         $("test-camera-field").hidden = !cameras.length || !$("test-pushover").checked;
         paintRules();

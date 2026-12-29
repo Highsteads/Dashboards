@@ -272,3 +272,109 @@ def test_a_new_sighting_while_still_on_pushes_once(monkeypatch, tmp_path):
     p._alert_device_changed(second, second)
     rows, _ = p._alert_firings_view()
     assert len(rows) == 1 and rows[0]["channels"] == ["pushover"]
+
+
+# 3.121.1: what the review of 3.121.0 found.
+
+def test_pushover_can_be_unticked_and_the_camera_waits_for_it(monkeypatch, tmp_path):
+    p, _ = _plugin(monkeypatch, tmp_path)
+    rule = _rule(pushCamera=CAM, channels=["browser"])
+    assert p._alert_save({"rules": [rule]})["status"] == 200
+    kept = p._alert_rules()[0]
+    assert kept["channels"] == ["browser"] and kept["pushCamera"] == CAM
+    st = p._alerts()
+    firing = p._alert_fire(st, kept, "seen", 1000)
+    assert firing["channels"] == ["browser"] and "pushCamera" not in firing
+    assert p._alert_fire(st, kept, "seen", 1010) is None          # the 30 s of any other rule
+    assert st["camera_push"].until(CAM) == 0.0                    # nobody else's push is used up
+
+
+def test_a_failed_push_does_not_silence_the_next_sensor(monkeypatch, tmp_path):
+    p, ctx = _plugin(monkeypatch, tmp_path)
+    p._save_alert_firings = lambda: None
+    p._fetch_one_snapshot = lambda host, timeout: (False, "no frame")
+    st = p._alerts()
+    first = _rule(id=2, channels=["pushover"], pushCamera=CAM)
+    second = _rule(channels=["pushover"], pushCamera=CAM)
+    real = p._alert_pushover_plugin
+    p._alert_pushover_plugin = lambda: (None, "Pushover plugin not running")
+    p._alert_run_job(st, ("fire", p._alert_fire(st, first, "first", 1000), ""))
+    assert p._alert_fire(st, first, "again", 1002, repeat_push=True) is None   # its own gap stands
+    p._alert_pushover_plugin = real
+    fired = p._alert_fire(st, second, "second", 1002)
+    assert fired and fired["channels"] == ["pushover"]
+    p._alert_run_job(st, ("fire", fired, ""))
+    assert len(ctx.pushover.sent) == 1
+    assert p._alert_fire(st, first, "third", 1010) is None        # one that went still holds
+
+
+def test_a_repeat_sighting_is_worded_as_the_first(monkeypatch, tmp_path):
+    p, _ = _plugin(monkeypatch, tmp_path)
+    p.cfg_store["alertRules"] = [_rule(pushCamera=CAM, channels=["pushover"], own=False,
+                                       name="Front Door Person")]
+    p._alert_reindex(seed=False)
+
+    def dev(on, seen):
+        return types.SimpleNamespace(id=1314, name="Front Door Person", onState=on,
+                                     states={"lastDetection": seen})
+    clock = [1000.0]
+    monkeypatch.setattr(_am().time, "time", lambda: clock[0])
+    p._alert_device_changed(dev(False, "a"), dev(False, "b"))     # as DahuaEvents writes it
+    p._alert_device_changed(dev(False, "b"), dev(True, "b"))
+    clock[0] = 1025.0
+    p._alert_device_changed(dev(True, "b"), dev(True, "c"))
+    assert [r["text"] for r in p._alert_firings_view()[0]] == ["Front Door Person turned on"] * 2
+
+
+def test_no_picture_warns_once_and_says_why(monkeypatch, tmp_path):
+    p, ctx = _plugin(monkeypatch, tmp_path)
+    p._fetch_one_snapshot = lambda host, timeout: (False, "HTTP 500")
+    said = []
+    monkeypatch.setattr(_am(), "log", lambda text, level="INFO": said.append((level, text)))
+    for _ in range(3):
+        assert p._alert_send_pushover("test", _rule(pushCamera=CAM))[0]
+    assert len(ctx.pushover.sent) == 3
+    assert len(said) == 1 and said[0][0] == "WARNING" and "HTTP 500" in said[0][1]
+
+
+def test_a_camera_test_by_email_names_no_rule(monkeypatch, tmp_path):
+    p, _ = _plugin(monkeypatch, tmp_path)
+    p.alert_email_secret = "someone@example.com"
+    import sys
+    mails = []
+    monkeypatch.setattr(sys.modules["indigo"].server, "sendEmailTo",
+                        lambda to, subject="", body="": mails.append(body))
+    assert p._alert_send_email("Test from Dashboards", rule={"pushCamera": CAM})[0]
+    assert "Rule:" not in mails[0]
+    assert p._alert_send_email("real", rule=_rule())[0] and "Rule: Someone" in mails[1]
+
+
+def test_a_quick_failure_is_asked_once_more_within_the_time_allowed(monkeypatch, tmp_path):
+    p, _ = _plugin(monkeypatch, tmp_path)
+    import requests
+    import cameras_mixin
+    asked = []
+
+    class Reply:
+        headers = {"Content-Type": "image/jpeg"}
+        content = b"\xff\xd8picture\xff\xd9"
+
+        def __init__(self, code):
+            self.status_code = code
+
+    now = [0.0]
+    took = [0.1]
+
+    def get(url, timeout=None, stream=False):
+        asked.append(timeout)
+        now[0] += took[0]
+        return Reply(500 if len(asked) == 1 else 200)
+    monkeypatch.setattr(requests, "get", get)
+    monkeypatch.setattr(cameras_mixin.time, "sleep", lambda s: now.__setitem__(0, now[0] + s))
+    monkeypatch.setattr(cameras_mixin.time, "monotonic", lambda: now[0])
+    ok, data = p._fetch_one_snapshot(CAM, timeout=3.0)
+    assert ok and data == Reply.content
+    assert asked[0] == 3.0 and 2.0 < asked[1] < 3.0
+    asked.clear()
+    took[0] = 2.9                                                 # slow: no time for another
+    assert p._fetch_one_snapshot(CAM, timeout=3.0)[0] is False and len(asked) == 1
