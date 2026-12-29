@@ -11,9 +11,9 @@
                with how the rules stand, then the rules, then the alerts, then
                the log. Every word and the count of the log are in
                alerts-view.js; this page asks, draws and sends.
-  Author:      CliveS & Claude Opus 5.6
-  Date:        25-12-2026
-  Version:     3.0
+  Author:      CliveS & Claude Opus 5.6; Codex GPT-6 (3.1)
+  Date:        29-12-2026
+  Version:     3.1
 -->
 <html lang="en">
 <head>
@@ -133,6 +133,7 @@
                                         <label class="d-tick"><input type="checkbox" id="add-email"><span>Email</span></label>
                                         <label class="d-tick"><input type="checkbox" id="add-browser"><span>Browser</span></label>
                                     </div>
+                                    <label class="d-field" id="push-camera-field" hidden><span class="d-s">Snapshot and live link in Pushover</span><select id="push-camera"><option value="">None</option></select></label>
                                     <label class="d-field"><span class="d-s">Another email address, for this rule only (you can leave it blank)</span><input type="email" id="add-to" autocomplete="off"></label>
                                 </div>
                                 <details class="d-fold" id="add-more">
@@ -212,6 +213,7 @@
                                     <label class="d-tick"><input type="checkbox" id="test-email"><span>Email</span></label>
                                     <label class="d-tick"><input type="checkbox" id="test-browser"><span>Browser</span></label>
                                 </div>
+                                <label class="d-field" id="test-camera-field" hidden><span class="d-s">Test Pushover with a snapshot and live link</span><select id="test-camera"><option value="">None</option></select></label>
                                 <button type="button" id="test-btn" class="d-btn">Send a test</button>
                                 <div class="d-s" id="test-result" role="status"></div>
                             </div>
@@ -359,9 +361,19 @@
         box("link-base", view.linkBase);
         $("email-hint").textContent = (view.emailSource === "secrets" ? "While this is blank, email goes to the address in the plugin\u2019s own secrets file. " : "") + "A rule can have an address of its own. One without sends here.";
         $("link-block").hidden = !view.recordings;
-        $("link-hint").textContent = "An alert about a camera carries a link to its recording. It opens at this address, so set it from your phone, with Use this device\u2019s address. "
+        $("link-hint").textContent = "Camera links open at this address. Set it from your phone with Use this device\u2019s address. "
             + (view.linkBase ? "" : view.linkBaseNow ? `While this is blank, links open at ${view.linkBaseNow}. ` : "While this is blank, alerts carry no link. ")
             + "A name that only the server itself knows (localhost) is refused, as a phone cannot open it.";
+        const cameras = view.pushCameras || [];
+        const options = '<option value="">None</option>' + (view.pushCameras || []).map(c =>
+            `<option value="${esc(c.host)}">${esc(c.name)}</option>`).join("");
+        for (const id of ["push-camera", "test-camera"]) {
+            const picker = $(id), selected = picker.value;
+            if (picker.innerHTML !== options) {
+                picker.innerHTML = options;
+                if (cameras.some(c => c.host === selected)) picker.value = selected;
+            }
+        }
         if (!once) {
             once = true;
             const def = view.defaultChannels || ["browser"];
@@ -373,6 +385,7 @@
             if (!(view.rules || []).length) $("add-fold").open = true;
             if (V.cannot(view).length) $("told").open = true;
         }
+        $("test-camera-field").hidden = !cameras.length || !$("test-pushover").checked;
         paintRules();
         paintRecent();
         paintMigration();
@@ -478,10 +491,13 @@
         out.innerHTML = "<p>Sending.</p>";
         try {
             const nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
-            const reply = await DashUI.message("sendTestAlert", { channels: ways, nonce }, { pendingMs: 45000 });
+            const pushCamera = ways.includes("pushover") ? $("test-camera").value : "";
+            const request = { channels: ways, nonce };
+            if (pushCamera) request.pushCamera = pushCamera;
+            const reply = await DashUI.message("sendTestAlert", request, { pendingMs: 45000 });
             ways.forEach(c => {
                 const r = (reply.results || {})[c] || {};
-                if (c !== "browser") { lines.push([LABEL[c], r.ok ? "sent." : `failed (${r.reason || "no answer"}).`, r.ok]); return; }
+                if (c !== "browser") { lines.push([LABEL[c], r.ok ? (c === "pushover" && pushCamera ? r.reason + "." : "sent.") : `failed (${r.reason || "no answer"}).`, r.ok]); return; }
                 const no = blocked(), shown = !no && DashAlerts.notify(CFG.siteName || "Dashboards", reply.text || "Test from Dashboards");
                 lines.push([LABEL[c], shown ? "shown here." : `not shown here (${no || "the browser refused"}).`, shown]);
             });
@@ -542,6 +558,8 @@
         $("hold").disabled = cond === "change";
         if (cond === "change") $("hold").value = "0";
         $("hours-times").hidden = !$("hours-mode").value;
+        $("push-camera-field").hidden = variable || cond !== "on" || $("hold").value !== "0"
+            || !!$("hours-mode").value || !$("add-pushover").checked || !(view && view.pushCameras && view.pushCameras.length);
         $("add-hint").textContent = limit ? "It tells you once each time the " + (variable ? "value crosses the limit. A value that is not a number never counts." : "reading crosses the limit. Exactly at the limit is not past it.")
             : cond !== "change" ? (is === "opening" && deviceOf({ kind: "device", id: picked() }).onState == null ? "This door has no on or off in Indigo, so this rule would never tell you. Choose \u201cchanges at all\u201d." : "") : variable ? "It tells you every time the value changes." : `It tells you every time the device ${is === "opening" ? "opens or shuts" : "turns on or off"}, or shows something else.`;
     }
@@ -558,6 +576,7 @@
         const kind = $("kind").value, thing = (kind === "device" ? devices : variables).find(x => x.id === picked()), v = id => $(id).value;
         if (!view || !thing || busy.has("add")) return;
         const made = V.newRule({ kind, id: thing.id, cond: v("cond"), name: thing.name, limit: v("limit"), state: v("state"), hold: v("hold"), mode: v("hours-mode"), from: v("hours-from"), until: v("hours-to"),
+            pushCamera: $("push-camera-field").hidden ? "" : v("push-camera"),
             priority: v("priority"), sound: v("sound"), channels: V.WAYS.filter(c => $("add-" + c).checked), to: v("add-to").trim() }, view.rules || [], view.max);
         const told = (text, bad) => say("add-msg", text, bad);
         if (made.error) { told(made.error, true); return; }
@@ -604,10 +623,13 @@
         $("link-here").onclick = () => { $("link-base").value = location.origin; typed["link-base"] = true; $("link-base").focus(); };
         $("migrate-btn").onclick = migrate;
         $("perm-btn").onclick = () => Notification.requestPermission().then(paintPerm);
+        $("test-pushover").onchange = () => {
+            $("test-camera-field").hidden = !$("test-pushover").checked || !(view && view.pushCameras && view.pushCameras.length);
+        };
         $("test-btn").onclick = sendTest;
         $("kind").onchange = paintEntityPicker;
         $("entity").onchange = $("cond").onchange = () => { paintCondFields(); refreshPicked(); };
-        $("hours-mode").onchange = paintCondFields;
+        $("hours-mode").onchange = $("hold").onchange = $("add-pushover").onchange = paintCondFields;
         $("lists-again").onclick = loadEntities;
         $("add-btn").onclick = add;
     }

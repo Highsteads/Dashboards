@@ -56,9 +56,9 @@
 #              The link opens at alertLinkBase, the address the phone uses
 #              (set on the Alerts page), else the configured Indigo address,
 #              else this Mac's LAN address.
-# Author:      CliveS & Claude; Claude Fable 5.2 (1.1); Claude Opus 5.5 (2.0, 2.1)
-# Date:        14-12-2026 UK
-# Version:     2.1
+# Author:      CliveS & Claude; Claude Fable 5.2 (1.1); Claude Opus 5.5 (2.0, 2.1); Codex GPT-6 (2.2)
+# Date:        29-12-2026
+# Version:     2.2
 
 try:
     import indigo
@@ -71,12 +71,13 @@ import math
 import os
 import queue
 import re
+import tempfile
 import threading
 import time
 from datetime import datetime
 from decimal import Decimal
 
-from dash_common import log
+from dash_common import CAMERA_HOST_RE, log
 
 # ============================================================
 # Constants
@@ -109,6 +110,7 @@ ALERT_RULES_MAX  = 100
 ALERT_NAME_MAX   = 80
 ALERT_EMAIL_MAX  = 254
 ALERT_COOLDOWN_S = 30.0             # per rule, so a chattering sensor cannot send twenty
+CAMERA_PUSH_GAP_S = 20.0
 ALERT_FIRINGS_MAX = 50              # the recent-firings list the pages read
 ALERT_WARN_GAP_S = 1800.0           # one WARNING per channel and reason per half hour
 ALERT_BROWSER_WINDOW_S = 600        # a page raises a firing no older than this
@@ -724,6 +726,14 @@ def validate_rules(rules, default_channels):
         item = {"kind": kind, "id": rid, "cond": cond, "name": name.strip()[:ALERT_NAME_MAX],
                 "enabled": enabled, "channels": chans}
         item.update(extra)
+        camera = r.get("pushCamera")
+        if camera:
+            if (not isinstance(camera, str) or not CAMERA_HOST_RE.fullmatch(camera)
+                    or kind != "device" or cond != "on" or "pushover" not in chans
+                    or is_level_rule(item)):
+                errors.append(f"{where}: a live camera needs an immediate Pushover rule for turns on")
+                continue
+            item["pushCamera"] = camera
         if email:
             item["email"] = email
         if isinstance(own, bool) and kind == "device" and cond in ALERT_LEVEL_CONDS:
@@ -803,6 +813,7 @@ class AlertsMixin:
                 "lock":     threading.RLock(),
                 "index":    {},                    # ("device", id) -> [rule, ...]
                 "cooldown": Cooldown(),
+                "camera_push": Cooldown(CAMERA_PUSH_GAP_S),
                 "firings":  collections.deque(maxlen=ALERT_FIRINGS_MAX),
                 "seq":      0,
                 "queue":    queue.Queue(),
@@ -908,6 +919,14 @@ class AlertsMixin:
                     self._alert_level_seen(st, r, read_level(r, orig_dev)[0],
                                            read_level(r, new_dev), name, t)
                     continue
+                # A detection can refresh lastDetection while the sensor stays on.
+                # Only a new sighting, not a stream heartbeat, should alert again.
+                if r.get("pushCamera") and was and now and was["on"] and now["on"]:
+                    seen = _states_get(_field(new_dev, "states"), "lastDetection")
+                    if seen and seen is not _UNDEFINED and seen != _states_get(
+                            _field(orig_dev, "states"), "lastDetection"):
+                        self._alert_fire(st, r, r["name"], t, repeat_push=True)
+                    continue
                 if was == now:
                     continue             # a state write that changed nothing we judge
                 text = judge_device(r, was, now, name)
@@ -950,7 +969,7 @@ class AlertsMixin:
         except Exception:
             pass
 
-    def _alert_fire(self, st, rule, text, t, cool=True, at=None):
+    def _alert_fire(self, st, rule, text, t, cool=True, at=None, repeat_push=False):
         """Record one firing and hand its delivery to the worker. In memory
         only: this runs on the callback thread.
 
@@ -964,18 +983,31 @@ class AlertsMixin:
         sent later, so its row says "not sent", not "kept back". Either way a
         rule keeps one such row: a newer one replaces it, so a busy sensor
         outside its hours cannot push real alerts off the list."""
-        if cool and not st["cooldown"].claim(rule_key(rule), t):
-            return None
+        camera = rule.get("pushCamera")
+        if not repeat_push and cool and not st["cooldown"].claim(rule_key(rule), t):
+            if not camera:
+                return None
+            repeat_push = True
         try:
             allowed = in_hours(rule.get("hours"), datetime.fromtimestamp(t))
         except Exception:
             allowed = True
         chans = ([c for c in (rule.get("channels") or []) if c in ALERT_CHANNELS]
                  if allowed else [])
+        if repeat_push:
+            chans = [ch for ch in chans if ch == "pushover"]
+            if not chans:
+                return None
         # 3.96.0: the recording at the moment it happened (`at`: when a
         # level rule's condition began), not when the alert went out.
         link = self._alert_recording_link(rule, at or t)
         with st["lock"]:
+            # The first detection wins immediately. Only Pushover shares this
+            # window. Each browser or email rule still sees its own recording.
+            if camera and "pushover" in chans and not st["camera_push"].claim(camera, t):
+                chans.remove("pushover")
+                if not chans:
+                    return None
             st["seq"] = max(st["seq"] + 1, int(t * 1000))
             firing = {"seq": st["seq"], "t": t, "key": rule_key(rule), "text": text,
                       "kind": rule.get("kind"), "id": rule.get("id"),
@@ -991,6 +1023,8 @@ class AlertsMixin:
                 firing["priority"] = rule["priority"]
             if rule.get("sound") in ALERT_SOUNDS:
                 firing["sound"] = rule["sound"]
+            if camera and "pushover" in chans:
+                firing["pushCamera"] = camera
             if link:
                 firing["link"] = link
             st["firings"].appendleft(firing)
@@ -1532,16 +1566,50 @@ class AlertsMixin:
             "msgSound":    sound,
             "msgPriority": str(priority),
         }
-        if rule.get("link"):
+        camera = rule.get("pushCamera")
+        if camera:
+            base, _src = self._alert_link_base()
+            if base:
+                props["msgSupLinkUrl"] = f"{base}/public/dashboards/cameras.html?camera={camera}"
+                name = next((c.get("name") for c in getattr(self, "cameras", ())
+                             if c.get("host") == camera), None)
+                props["msgSupLinkTitle"] = f"Open live {name} camera" if name else "Open live camera"
+        elif rule.get("link"):
             props["msgSupLinkUrl"] = rule["link"]
             props["msgSupLinkTitle"] = ALERT_LINK_TITLE
         try:
-            plug.executeAction("send", props=props)
+            if camera:
+                return True, self._send_camera_push(plug, props, camera)
+            else:
+                plug.executeAction("send", props=props)
         except Exception as exc:
             # The user key must never reach the log, even inside an exception.
             detail = str(exc).replace(user, "…") if user else str(exc)
             return False, f"Pushover plugin refused the message: {detail[:160]}"
         return True, "sent"
+
+    def _send_camera_push(self, plug, props, camera):
+        """The Pushover plugin reads a local file during its synchronous send.
+        Keep it private, and never attach a stale picture if the stream fails."""
+        try:
+            if any(c.get("host") == camera for c in self.cameras):
+                ok, data = self._fetch_one_snapshot(camera, timeout=3.0)
+                if (ok and isinstance(data, bytes) and len(data) <= 2621440
+                        and data.startswith(b"\xff\xd8") and data.endswith(b"\xff\xd9")):
+                    with tempfile.NamedTemporaryFile(suffix=".jpg") as image:
+                        image.write(data)
+                        image.flush()
+                        props["msgAttachment"] = image.name
+                        plug.executeAction("send", props=props, waitUntilDone=True)
+                    self.logger.info(f"[Alerts] live camera push sent with a fresh JPEG ({len(data)} bytes)")
+                    return "sent with a fresh snapshot and live link" if props.get("msgSupLinkUrl") else "sent with a fresh snapshot"
+        except Exception:
+            # A send that raised might already have reached Pushover.
+            if "msgAttachment" in props:
+                raise
+        self.logger.warning("[Alerts] no fresh JPEG available, sending the alert without a picture")
+        plug.executeAction("send", props=props, waitUntilDone=True)
+        return "sent without a snapshot"
 
     def _alert_default_email(self):
         """(address, source): the Alerts page's default, else IndigoSecrets
@@ -1911,6 +1979,8 @@ class AlertsMixin:
             # 2.1: where recording links open, and what they use while unset
             "linkBase": str(store.get("alertLinkBase") or ""),
             "linkBaseNow": self._alert_link_base()[0],
+            "pushCameras": [{"host": c["host"], "name": c.get("name") or c["host"]}
+                            for c in getattr(self, "cameras", ()) if c.get("host")],
             "recordings": bool(getattr(self, "_ss_enabled", lambda: False)()),
             # The IndigoSecrets fallback is named, not shown.
             "emailSource": src,
@@ -1981,6 +2051,11 @@ class AlertsMixin:
             errors += rule_errors
             if not rule_errors:
                 clean = settle_own(clean, have, self._alert_device_name)
+                hosts = {c.get("host") for c in getattr(self, "cameras", ())}
+                existing = {(rule_key(r), r.get("pushCamera")) for r in have}
+                if any(r.get("pushCamera") and r["pushCamera"] not in hosts
+                       and (rule_key(r), r["pushCamera"]) not in existing for r in clean):
+                    errors.append("Choose a camera already set up in Dashboards.")
         else:
             clean = have
         if errors:
@@ -2007,7 +2082,7 @@ class AlertsMixin:
 
     def handleSendTestAlert(self, action, dev=None, callerWaitingForResult=True):
         """POST /message/com.clives.indigoplugin.dashboards/sendTestAlert/
-        Body {"channels": [...], "nonce": "<8-64 chars>", "email"?: str}. Sends
+        Body {"channels": [...], "nonce": "<8-64 chars>", "email"?: str, "pushCamera"?: host}. Sends
         "Test from Dashboards" off the dispatch path and answers with each
         channel's result, or 503 {pending} while it is still sending: the page
         asks again with the same nonce and collects the answer."""
@@ -2029,8 +2104,15 @@ class AlertsMixin:
                                    status=400)
         email = email.strip() if isinstance(email, str) else ""
 
+        camera = payload.get("pushCamera")
+        if camera and ("pushover" not in chans or not isinstance(camera, str)
+                       or not any(c.get("host") == camera for c in getattr(self, "cameras", ()))):
+            return self._evo_reply({"ok": False, "error": "Choose a configured camera for Pushover."},
+                                   status=400)
+
         def produce():
-            results = self._alert_deliver(chans, ALERT_TEST_TEXT, email=email, test=True)
+            rule = {"pushCamera": camera} if camera else None
+            results = self._alert_deliver(chans, ALERT_TEST_TEXT, email=email, rule=rule, test=True)
             self._alert_log_test(results)
             return results
 

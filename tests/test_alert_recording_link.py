@@ -8,10 +8,11 @@
 #              Actions.xml and plugin.py on 14-12-2026), email as a line - at
 #              the address set on the Alerts page, else the configured Indigo
 #              address, else this Mac's LAN address. Addresses are made up.
-# Author:      CliveS & Claude Opus 5.5
-# Date:        14-12-2026
-# Version:     1.0
+# Author:      CliveS & Claude Opus 5.5; Codex GPT-6 (1.1)
+# Date:        29-12-2026
+# Version:     1.1
 
+from pathlib import Path
 import time
 import types
 from datetime import datetime
@@ -194,3 +195,80 @@ def test_the_settings_page_cannot_save_the_address_away():
     import pathlib
     src = (pathlib.Path(dash_common.__file__).parent / "config_mixin.py").read_text(encoding="utf-8")
     assert "for _k in ALERT_STORE_KEYS:" in src and "k not in ALERT_STORE_KEYS" in src
+
+
+def test_six_detections_attach_the_same_live_camera(monkeypatch, tmp_path):
+    p, ctx = _plugin(monkeypatch, tmp_path)
+    target = "192.0.2.56"
+    p.cameras.append({"host": target, "name": "Garage"})
+    jpeg = b"\xff\xd8fresh\xff\xd9"
+    p._fetch_one_snapshot = lambda host, timeout: (host == target and timeout == 3, jpeg)
+    calls = []
+
+    def send(action, props, waitUntilDone=False):
+        assert waitUntilDone
+        path = Path(props["msgAttachment"])
+        assert path.read_bytes() == jpeg
+        assert path.stat().st_mode & 0o077 == 0
+        calls.append((action, props, path))
+
+    ctx.pushover.executeAction = send
+    rules = [_rule(id=i, name=f"Detection {i}", pushCamera=target,
+                   channels=["pushover", "browser"] if i == 1 else ["pushover"])
+             for i in range(1, 7)]
+    assert p._alert_save({"rules": rules})["status"] == 200
+    assert all(r["pushCamera"] == target for r in p._alert_rules())
+    st = p._alerts()
+    for i, rule in enumerate(p._alert_rules()):
+        firing = p._alert_fire(st, rule, rule["name"], 1000 + i * 20)
+        result = p._alert_deliver(["pushover"], firing["text"], rule=firing)
+        assert result["pushover"]["ok"]
+    assert len(calls) == 6
+    for action, props, path in calls:
+        assert action == "send" and not path.exists()
+        assert props["msgSupLinkUrl"] == BASE + "/public/dashboards/cameras.html?camera=" + target
+        assert props["msgSupLinkTitle"] == "Open live Garage camera"
+    assert p._alert_save({"rules": [_rule(pushCamera="no-camera.example")]})["status"] == 400
+
+
+def test_overlaps_only_suppress_the_push_and_keep_browser_recordings(monkeypatch, tmp_path):
+    p, _ = _plugin(monkeypatch, tmp_path)
+    st = p._alerts()
+    first = _rule(id=2, channels=["pushover"], pushCamera=CAM)
+    second = _rule(channels=["browser", "pushover"], pushCamera=CAM)
+    assert p._alert_fire(st, first, "first", 1000)["channels"] == ["pushover"]
+    other = p._alert_fire(st, second, "second", 1003)
+    assert other["channels"] == ["browser"] and "recordings.html" in other["link"]
+    assert p._alert_fire(st, first, "later", 1019) is None
+    assert p._alert_fire(st, first, "fresh", 1020)["channels"] == ["pushover"]
+
+
+def test_missing_frame_still_sends_a_live_link_and_a_failed_send_is_not_repeated(monkeypatch, tmp_path):
+    p, ctx = _plugin(monkeypatch, tmp_path)
+    p._fetch_one_snapshot = lambda host, timeout: (False, "no frame")
+    rule = _rule(pushCamera=CAM)
+    assert p._alert_send_pushover("test", rule)[0]
+    props = ctx.pushover.sent[-1][1]
+    assert "msgAttachment" not in props and "cameras.html" in props["msgSupLinkUrl"]
+    p._fetch_one_snapshot = lambda host, timeout: (True, b"\xff\xd8test\xff\xd9")
+    paths = []
+
+    def failed(action, props, waitUntilDone=False):
+        paths.append(Path(props["msgAttachment"]))
+        raise RuntimeError("send failed")
+
+    ctx.pushover.executeAction = failed
+    assert not p._alert_send_pushover("test", rule)[0]
+    assert len(paths) == 1 and not paths[0].exists()
+
+
+def test_a_new_sighting_while_still_on_pushes_once(monkeypatch, tmp_path):
+    p, _ = _plugin(monkeypatch, tmp_path)
+    p.cfg_store["alertRules"] = [_rule(pushCamera=CAM, channels=["pushover", "browser"])]
+    p._alert_reindex(seed=False)
+    first = types.SimpleNamespace(id=1314, onState=True, states={"lastDetection": "first"})
+    second = types.SimpleNamespace(id=1314, onState=True, states={"lastDetection": "second"})
+    p._alert_device_changed(first, second)
+    p._alert_device_changed(second, second)
+    rows, _ = p._alert_firings_view()
+    assert len(rows) == 1 and rows[0]["channels"] == ["pushover"]

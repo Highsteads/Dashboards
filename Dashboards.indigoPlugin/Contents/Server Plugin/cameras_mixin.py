@@ -5,9 +5,9 @@
 #              signalling, bootstraps, guest reads), the snapshot poller and its thumbnails, and the
 #              stream and camera-health files the Cameras page reads.
 #              Split out of plugin.py in v3.32.0; Plugin inherits it.
-# Author:      CliveS & Claude Opus 5.5; Claude Opus 5.6 (1.4)
-# Date:        26-12-2026
-# Version:     1.6 (3.116.0: live video asks for a key or a guest's pass)
+# Author:      CliveS & Claude Opus 5.5; Claude Opus 5.6 (1.4); Codex GPT-6 (1.7)
+# Date:        29-12-2026
+# Version:     1.7
 #              1.5 (a guest's device is handed the camera pictures themselves
 #              on this port, /guest/cameraStills and /guest/still/<camera>;
 #              a page that hangs up first is no fault)
@@ -1915,7 +1915,7 @@ class CamerasMixin:
             pass
         self._cam_pool = None
 
-    def _fetch_one_snapshot(self, host):
+    def _fetch_one_snapshot(self, host, timeout=None):
         """Fetch a single JPEG via go2rtc's /api/frame.jpeg endpoint. This
         decodes one frame from the camera's RTSP stream (the same source
         WebRTC relays), so any camera that streams
@@ -1930,7 +1930,7 @@ class CamerasMixin:
 
         def attempt():
             try:
-                r = requests.get(url, timeout=CAMERA_HTTP_TIMEOUT, stream=False)
+                r = requests.get(url, timeout=timeout or CAMERA_HTTP_TIMEOUT, stream=False)
                 if r.status_code != 200:
                     return False, f"HTTP {r.status_code}"
                 ct = r.headers.get("Content-Type", "")
@@ -1948,7 +1948,8 @@ class CamerasMixin:
                 return False, str(exc)
 
         ok, payload = attempt()
-        if ok:
+        # A notification has a short deadline. The regular still poller retries.
+        if ok or timeout is not None:
             return ok, payload
 
         # ONE retry, after a short pause. go2rtc spawns ffmpeg to rescale each

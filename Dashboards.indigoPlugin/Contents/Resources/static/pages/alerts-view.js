@@ -13,9 +13,9 @@
  *              dashboards-alerts.js for what a rule means. opens() goes by
  *              nightcheck-view.js. logNews needs none.
  *              Driven by tests/test_alerts_view.mjs and tests/test_log_news.mjs.
- * Author:      CliveS & Claude Opus 5.6
- * Date:        25-12-2026
- * Version:     1.0
+ * Author:      CliveS & Claude Opus 5.6; Codex GPT-6 (1.1)
+ * Date:        29-12-2026
+ * Version:     1.1
  */
 (function (root) {
     "use strict";
@@ -109,6 +109,7 @@
         if (r.hold > 0) t += ", for " + A.minutesWords(r.hold);
         if (r.hours) t += ", " + A.hoursWords(r.hours);
         const push = [{ "-1": "quiet", 1: "high priority" }[String(r.priority)], !r.sound || r.sound === "vibrate" ? "" : r.sound === "none" ? "no sound" : r.sound === "pushover" ? "its own sound" : r.sound + " sound"].filter(Boolean);
+        if (r.pushCamera) push.push("snapshot and live view");
         const ways = WAYS.filter(c => (r.channels || []).includes(c)).map(c => WAY[c] + (c === "pushover" && push.length ? ` (${push.join(", ")})` : ""));
         return t + ". By " + and(ways) + ".";
     }
@@ -198,6 +199,7 @@
             ["state", "limit", "hold", "priority", "sound"].forEach(k => { if (r[k] !== undefined) o[k] = r[k]; });
             if (r.hours) o.hours = Object.assign({ mode: r.hours.mode, from: r.hours.from, to: r.hours.to }, r.hours);
             Object.keys(r).forEach(k => { if (!(k in o) && !TOLD.includes(k) && !["email", "own", "hours"].includes(k)) o[k] = r[k]; });
+            if (!o.channels.includes("pushover")) delete o.pushCamera;
             return o;
         });
     }
@@ -235,6 +237,9 @@
         if (rules.length >= (max || root.DashAlerts.RULES_MAX)) return { error: "That is the most rules the plugin keeps; remove one first." };
         if (!f.channels.length) return { error: "Tick at least one way to be told." };
         rule.channels = f.channels;
+        if (f.pushCamera && device && f.cond === "on" && !hold && !f.mode && f.channels.includes("pushover")) {
+            rule.pushCamera = f.pushCamera;
+        }
         // The page names a rule after its device, so it is not a name of its own.
         if (device && f.cond !== "change") rule.own = false;
         if (f.to) rule.email = f.to;

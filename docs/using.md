@@ -334,13 +334,14 @@ a lock. A variable rule fires whenever the value changes. A rule can also:
   (a "changes at all" rule is never sent later)
 - set its own Pushover priority and sound.
 
-Each rule waits thirty seconds between alerts. A device that has stopped answering, or a reading that cannot be trusted,
+Each rule normally waits thirty seconds between alerts. Pushover alerts with a snapshot share a twenty-second wait per live view. A device that has stopped answering, or a reading that cannot be trusted,
 never sets a rule off.
 
 **How you are told:**
 
 - **Pushover**, to your phone. It needs the Pushover plugin running, and your user key in Configure or in
-  `IndigoSecrets.py` as `PUSHOVER_USER_TOKEN`.
+  `IndigoSecrets.py` as `PUSHOVER_USER_TOKEN`. A device that turns on can send a fresh snapshot and a live camera link.
+  Choose the view under **Snapshot and live link in Pushover** on the Alerts page.
 - **Email**, through Indigo's own email settings. It goes to the rule's address, else the default on the Alerts page,
   else `DASHBOARDS_ALERT_EMAIL` in `IndigoSecrets.py`.
 - **Browser**, a notification on a device with Home, a room page, Energy or Alerts open, at an `https://` address. See

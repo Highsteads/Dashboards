@@ -49,6 +49,12 @@ A rule can also:
   **A rule for "changes at all" is different: outside its hours it shows "Not sent", and it is never sent later.** Also
   **Pushover priority** (quiet, normal or high) and a **sound**.
 
+**A live camera in Pushover.** For a device that turns on, choose **straight away**, **at any time** and **Pushover**.
+Under **Snapshot and live link in Pushover**, choose the view you want to see. It can cover more than one sensor.
+The first alert goes straight away. Another for the same view within 20 seconds sends no further push. A new
+detection can send again even if the sensor is still on. If the picture cannot be taken, the link still goes.
+Choose the same camera under **A test** to check the picture and link on your phone.
+
 A reading the plugin cannot trust (disabled, not answering, missing or not a number) neither starts nor ends a rule.
 A rule added while already true does not tell you at once. A restart neither repeats an alert nor loses a wait.
 
@@ -64,7 +70,7 @@ cannot read it.
 
 - **Pushover** says "Ready", or what is missing.
 - **Email** has the default address. Blank uses `DASHBOARDS_ALERT_EMAIL` in `IndigoSecrets.py`.
-- **Recordings** (once set up). A camera alert carries a link to the recording. Open this page on your phone, press
+- **Recordings** (once set up). Camera alerts normally link to the recording. A Pushover rule with a snapshot opens the live view instead. Open this page on your phone, press
   **Use this device's address**, then **Save the address**, so the link works from your phone. Blank uses the address
   from Configure.
 - **This browser** has **Allow notifications**. Browsers allow these only on `https://` addresses. See

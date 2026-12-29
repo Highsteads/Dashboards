@@ -216,7 +216,7 @@ class FakePushover:
     def isRunning(self):
         return self.running
 
-    def executeAction(self, name, props=None):
+    def executeAction(self, name, props=None, waitUntilDone=False):
         if self.delay:
             import time as _t
             _t.sleep(self.delay)

@@ -13,9 +13,9 @@
 #              save can neither set nor clear the alert keys. None of them is a
 #              guest route, the menu item sends over every ready channel, and
 #              the list_alerts MCP tool reads the same view without the key.
-# Author:      CliveS & Claude
-# Date:        25-09-2026
-# Version:     1.0
+# Author:      CliveS & Claude; Codex GPT-6 (1.1)
+# Date:        29-12-2026
+# Version:     1.1
 
 import json
 import re
@@ -296,6 +296,21 @@ def test_a_test_alert_reports_each_channel(monkeypatch, tmp_path, workers):
     assert res["email"] == {"ok": False, "reason": "no email address (set one on the Alerts page)"}
     assert ctx.pushover.sent[0][1]["msgBody"] == "Test from Dashboards"
     assert any("test alert" in m for lvl, m in ctx.logs)
+
+
+def test_camera_test_uses_the_same_sender_and_rejects_an_unknown_camera(monkeypatch, tmp_path, workers):
+    p, ctx = _plugin(monkeypatch, tmp_path)
+    _with_workers(p, workers)
+    p.cameras = [{"host": "camera.example", "name": "Porch"}]
+    p.cfg_store["alertLinkBase"] = "https://house.example"
+    p._fetch_one_snapshot = lambda host, timeout: (False, "no frame")
+    body = {"channels": ["pushover"], "nonce": "camera-test", "pushCamera": "wrong.example"}
+    assert p.handleSendTestAlert(Action(body))["status"] == 400
+    assert not ctx.pushover.sent
+    body["pushCamera"] = "camera.example"
+    assert p.handleSendTestAlert(Action(body))["status"] == 200
+    assert len(ctx.pushover.sent) == 1
+    assert ctx.pushover.sent[0][1]["msgSupLinkTitle"] == "Open live Porch camera"
 
 
 def test_a_slow_test_is_pending_then_collected_once(monkeypatch, tmp_path, workers):
