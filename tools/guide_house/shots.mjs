@@ -64,6 +64,7 @@ export const SHOTS = {
     alerts: { page: "alerts.html" },
     automation: { page: "automation.html" },
     eventlog: { page: "eventlog.html" },
+    devices: { page: "devices.html", most: 1700 },
     settings: { page: "settings.html", height: 1900, last: "#parts-list", under: 60 },
     menu: { page: "menu.html", most: 1500 },
     screen: { page: "menu.html#screen" },

@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<!--
+  Filename:    devices.html
+  Description: Devices: every computer, network box, thing about the house and
+               media player on one page, with what needs a look first. The page
+               asks the plugin (machines, plugCosts) and Indigo, and draws. What
+               a reading means and every sentence are devices-view.js, and the
+               drawings devices-pictures.js. It sends no command.
+  Author:      CliveS & Claude Opus 5.6
+  Date:        29-12-2026
+  Version:     1.0
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta name="indigo-page-name" content="Devices">
+    <meta name="indigo-page-icon" content="memory">
+    <meta name="indigo-page-description" content="Computers, network, home and media in one place">
+
+    <!-- iOS / macOS Web App (File → Add to Dock on Mac, Share → Add to Home Screen on iPhone). -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Dashboards">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
+    <link rel="apple-touch-icon" sizes="180x180" href="/public/dashboards/apple-touch-icon.png">
+    <link rel="apple-touch-icon" sizes="167x167" href="/public/dashboards/apple-touch-icon-167.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="/public/dashboards/apple-touch-icon-152.png">
+    <link rel="apple-touch-icon-precomposed" href="/public/dashboards/apple-touch-icon.png">
+    <title>Devices · Dashboards</title>
+    <link rel="stylesheet" href="dashboards-theme.css">
+    <link rel="stylesheet" href="dashboards-blocks.css">
+    <style>
+        body { margin: 0; text-wrap: pretty; }
+        /* a wide screen has five across, a phone one */
+        .v-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr)); gap: 12px; align-items: start; list-style: none; margin: 0; padding: 0; }
+        .v-card { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; min-width: 0; box-sizing: border-box; }
+        .v-card.d-later { background: var(--warn-tint); border-color: var(--warn-line); }
+        .v-card.d-fault { background: var(--bad-tint); border-color: var(--bad-line); }
+        .v-head { display: flex; align-items: center; gap: 12px; }
+        .v-head > div { min-width: 0; overflow-wrap: anywhere; }
+        .v-pic { flex: none; width: 44px; height: 44px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--text-2); }
+        .v-pic .v-faint { opacity: .6; }
+        .v-later { color: var(--warn); } .v-bad { color: var(--bad); }
+        .v-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
+        .v-bar > .d-meter { grid-column: 1 / -1; margin: 4px 0 0; height: 5px; }
+        .v-card .d-kv { padding: 5px 0; }
+        .v-card .d-kv > span:last-child { overflow-wrap: anywhere; min-width: 0; }
+        .v-rows > .d-kv:first-child { border-top: 0; padding-top: 0; } .v-rows > .d-kv:last-child { padding-bottom: 0; }
+        .v-line { display: block; width: 100%; height: 26px; }
+        .v-line path { fill: none; stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+        .v-foot { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--text-2); }
+        .v-foot a { display: inline-flex; align-items: center; min-height: 32px; color: var(--accent-text); }
+        .v-foot a:first-of-type { margin-left: auto; }
+        .v-code { display: block; margin: 10px 0; padding: 12px; background: var(--inset); border-radius: var(--r-control); user-select: all; -webkit-user-select: all; }
+        .v-help > * + * { margin-top: 8px; }
+        @media (pointer: coarse) { .v-foot a { min-height: 44px; } }
+    </style>
+    <link rel="stylesheet" href="dashboards-chrome.css">
+</head>
+<body>
+<nav id="dash-nav" class="dash-nav" aria-label="Sections"><a class="dn-fallback" href="index.html">Home</a></nav>
+<script src="config.js" onerror="window.INDIGO_CONFIG_MISSING=true"></script>
+<script src="dashboards-icons.js"></script>
+<script src="dashboards-nav.js"></script>
+<nav data-dn-row></nav>
+    <main class="d-page" id="content">
+        <div class="d-wrap" id="devices">
+            <div class="d-answer">
+                <div class="d-over d-s">Devices <span class="d-phone h-live" data-live><span id="ts"></span><span data-dn-live></span></span></div>
+                <h1 id="ans-title"><span class="d-skel h-skel-title"></span></h1>
+                <p id="ans-line">Asking the house.</p>
+            </div>
+            <div class="d-stack" id="parts" hidden></div>
+            <details class="d-card d-fold" id="helper" hidden>
+                <summary class="d-pad">Show how another Mac is<span data-icon="next"></span></summary>
+                <div class="d-pad d-fold-in v-help" id="helper-in"></div>
+            </details>
+        </div>
+    </main>
+
+    <script src="dashboards-auth.js"></script>
+    <script src="dashboards-gate.js"></script>
+    <script src="dashboard.js"></script>
+    <script src="dashboards-ui.js"></script>
+    <script src="dashboards-action.js"></script>
+    <script src="dashboards-controls.js"></script>
+    <script src="energy-words.js"></script>
+    <script src="whatson-view.js"></script>
+    <script src="plugs-view.js"></script>
+    <script src="devices-pictures.js"></script>
+    <script src="devices-view.js"></script>
+    <script>
+    // The page asks and draws. What a reading means and every sentence are devices-view.js.
+    const DEVICES_MS = 10000, MACHINES_MS = 30000, COSTS_MS = 600000, OLD_MS = 90000;
+    const el = id => document.getElementById(id), esc = s => DashUI.esc(s), V = window.DevicesView;
+    const _cfg = window.INDIGO_CONFIG || {}, ON_A_MAC = /^Mac/.test(navigator.platform || "") && !(navigator.maxTouchPoints > 1);
+    const _liveness = DashUI.liveness({ staleAfterMs: OLD_MS });
+    let _list = null, _machines = null, _heardAt = 0, _costs = null, _rooms = null, _err = null, _listErr = null, _line = null, _lineErr = "", _asking = false, _refused = false;
+
+    if (!_cfg.apiKey && _cfg.guestToken) {
+        DashUI.draw(el("ans-title"), "This page needs the house\u2019s own key.");
+        DashUI.draw(el("ans-line"), 'A guest\u2019s device cannot see it. <a class="d-link" href="index.html">Go to Home</a>');
+    } else if (!_cfg.apiKey) DashPair.need();
+    else if (DashUI.linkClass() === "reflector") refused();
+    else start();
+
+    function start() {
+        const auth = DashUI.authStrikes(), indigo = new IndigoAPI();
+        indigo.onAuthFailure(auth.fail);
+        indigo.observeAll(devices => { _list = devices; draw(); }, DEVICES_MS,
+            e => { _listErr = e; draw(); }, devices => { auth.ok(); _list = devices; _listErr = null; _liveness.mark(); draw(); });
+        DashUI.poll(askMachines, MACHINES_MS);
+        DashUI.poll(askCosts, COSTS_MS);
+        DashUI.poll(askRooms, COSTS_MS);
+        el("helper").hidden = false;
+        el("helper-in").addEventListener("click", pressed);
+        drawHelper();
+    }
+    async function askMachines() {
+        try { _machines = await DashUI.message("machines", {}, { pendingMs: 20000 }); _heardAt = Date.now(); _err = null; } catch (e) { _err = e; }
+        draw();
+        return !_err;
+    }
+    async function askCosts() {
+        let well = true;
+        try { _costs = PlugsView.costs(await DashUI.message("plugCosts", { brief: true }, { pendingMs: 120000 })); } catch (e) { well = false; }
+        draw();                                       // without them a card says what it draws and no cost
+        return well;
+    }
+    async function askRooms() {
+        try {
+            const r = await fetch("rooms.json?t=" + Date.now(), { cache: "no-store", signal: DashUI.giveUp(8000) });
+            if (r.ok) { _rooms = WhatsOnView.roomsOf(await r.json()); draw(); }
+        } catch (e) { /* a card has no way to its room, that is all */ }
+        return !!_rooms;
+    }
+
+    // ── drawing ─────────────────────────────────────────────────────────
+    const TONE = { bad: " d-fault", later: " d-later" }, WORD = { bad: "v-bad", later: "v-later" }, HEAD = { bad: "d-bad", later: "d-later" };
+    const FILL = { bad: "--bad", later: "--warn" };
+    // A figure stays on one line with its unit.
+    const say = text => esc(text).replace(/(\d) (TB|GB|W|kW|kWh|minutes?|hours?|days?|devices?)\b/g, "$1\u00a0$2");
+    const bar = ([name, p, words, tone]) => `<div class="v-bar d-s"><span class="d-dim">${esc(name)}</span><span${tone ? ` class="${WORD[tone]}"` : ""}>${say(words)}</span><div class="d-meter" aria-hidden="true"><i style="width:${p}%;--k:var(${FILL[tone] || "--accent"})"></i></div></div>`;
+    const kv = ([name, words, tone]) => `<div class="d-kv d-s"><span>${esc(name)}</span><span${tone ? ` class="${WORD[tone]}"` : ""}>${say(words)}</span></div>`;
+    function line(points) {
+        if (points.length < 5) return "";
+        const top = Math.max(25, ...points), step = 100 / (points.length - 1);
+        return `<svg class="v-line" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><path d="M${points.map((p, i) => (i * step).toFixed(1) + " " + (25 - p / top * 24).toFixed(1)).join("L")}"/></svg>`;
+    }
+    function cardHtml(c) {
+        const cost = V.costWords(c), open = ON_A_MAC ? c.open : [];
+        const name = c.href ? `<a class="d-name" href="${esc(c.href)}">${esc(c.name)}</a>` : esc(c.name);
+        return `<li class="d-card v-card${TONE[c.tone] || ""}"><div class="v-head">${DevicePictures.svg(c.kind)}<div><h3>${name}</h3><p class="d-s ${WORD[c.tone] || "d-dim"}">${say(c.state)}</p></div></div>`
+            + (c.note ? `<p class="d-s">${say(c.note)}</p>` : "")
+            + c.bars.map((b, i) => bar(b) + (i ? "" : line(c.trend))).join("")
+            + (c.rows.length ? `<div class="v-rows">${c.rows.map(kv).join("")}</div>` : "")
+            + (cost || open.length ? `<div class="v-foot d-s">${cost ? `<span>${say(cost)}</span>` : ""}${open.map(o => `<a href="${esc(o.href)}" aria-label="${esc(o.words + " of " + c.name)}">${esc(o.words)}</a>`).join("")}</div>` : "") + "</li>";
+    }
+    const group = (name, cards) => (cards.length ? `<section><header><h2>${esc(name)}</h2></header><ul class="v-cards">${cards.map(cardHtml).join("")}</ul></section>` : "");
+
+    function refused() {
+        DashUI.draw(el("ans-title"), "This page is not shown over the Indigo Reflector.");
+        DashUI.draw(el("ans-line"), "Open it at home or over Tailscale.");
+        el("parts").hidden = el("helper").hidden = true;
+    }
+    function draw() {
+        const now = Date.now(), err = _err || _listErr;
+        if (_err && _err.body && _err.body.reason === "reflector_blocked") _refused = true;     // for good: a later timeout does not undo it
+        if (_refused) return refused();
+        if (!_machines && !_err) return;                               // the plugin says first whether this is the way in
+        const old = _heardAt && now - _heardAt > OLD_MS * 2;          // an old answer about the computers is no answer
+        const r = V.read({ list: _list, machines: old ? null : _machines, costs: _costs, roomOf: d => (_rooms ? WhatsOnView.roomOf(d, _rooms) : "") }, now);
+        const a = V.answer(r, { err });
+        if (!a) return;
+        DashUI.draw(el("ans-title"), esc(a.title));
+        el("ans-title").className = HEAD[a.tone] || "";
+        DashUI.draw(el("ans-line"), !r.count && DashUI.keyRefused(err) ? DashUI.SIGN_IN : say(a.line));
+        DashUI.draw(el("parts"), group("Needs a look", r.trouble) + r.groups.map(g => group(g.name, g.cards)).join(""));
+        el("parts").hidden = !r.count;
+    }
+
+    // ── the helper ──────────────────────────────────────────────────────
+    function drawHelper() {
+        DashUI.draw(el("helper-in"), '<p>A small helper on another Mac tells this page its processor, memory, disk, battery and when it started, once a minute. It takes no orders and opens nothing. A laptop that is asleep says nothing, and shows here as asleep. It runs while somebody is logged in on that Mac.</p>'
+            + (_line ? `<p>On that Mac, open Terminal, paste this line and press Return. It must be on the home network, or on Tailscale if this Mac is. It says when it is done.</p><code class="v-code" id="line">${esc(_line)}</code><p><button type="button" class="d-btn" id="copy">Copy the line</button></p><p class="d-dim">The line holds a key that can leave a report and do nothing else. To take the helper off again, paste this on that Mac:</p><code class="v-code">sh "$HOME/Library/Application Support/Dashboards Helper/report.sh" remove</code>`
+                : `<p><button type="button" class="d-btn" id="show"${_asking ? ' aria-disabled="true"' : ""}>${_asking ? "Asking" : "Show the line to paste"}</button></p>${_lineErr ? `<p class="v-later">${esc(_lineErr)}</p>` : ""}`));
+    }
+    async function pressed(e) {
+        if (e.target.closest("#copy")) {
+            const b = el("copy");
+            try { await navigator.clipboard.writeText(_line); b.textContent = "Copied"; }
+            catch (err) { getSelection().selectAllChildren(el("line")); b.textContent = "Selected: now press Command and C"; }
+        } else if (e.target.closest("#show") && !_asking) {
+            _asking = true; _lineErr = ""; drawHelper();
+            try { _line = (await DashUI.message("machines", { helper: true })).line; }
+            catch (err) { const w = DashUI.whyWords(err); _lineErr = w.charAt(0).toUpperCase() + w.slice(1) + "."; }
+            _asking = false; drawHelper();
+        }
+    }
+    </script>
+    <script src="a11y.js"></script>
+    <script src="standalone-nav.js"></script>
+    <i id="whole" hidden></i>
+</body>
+</html>

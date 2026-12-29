@@ -6,13 +6,13 @@ has_children: true
 
 # Every page
 
-Thirty-one pages you use, plus four that hold the whole thing together. Each has a page of notes here. It says what
+Thirty-two pages you use, plus four that hold the whole thing together. Each has a page of notes here. It says what
 is on the page, what it needs, what each press does, and what to know before you trust it. A page that shows
 readings gets them from Indigo, once your browser has been given the key.
 
 The pictures are of my own house, just as it was late on Christmas afternoon, taken a few minutes apart. Only the map on
-[Trips](trips.md) and the lines on [Event log](eventlog.md) are made up, because real ones would say where I live
-and when I was out.
+[Trips](trips.md), the lines on [Event log](eventlog.md) and [Devices](devices.md) are made up, because real ones would say
+where I live, when I was out and whose phones are here.
 
 [Using the dashboards](../using.md#home-and-one-way-round) shows the section of the list that each page is
 under. Three have a shorter name there: Energy is **Now**, Cameras is **Live** and System health is
@@ -56,6 +56,7 @@ under. Three have a shorter name there: Energy is **Now**, Cameras is **Live** a
 | [Recordings](recordings.md) | Play back what the cameras recorded, a day at a time. Needs a Synology running Surveillance Station |
 | [What's on](active.md) | Which lights are on, what is drawing power, what must stay on, and everything else you can switch |
 | [Automation](automation.md) | What runs next, and every variable, schedule and trigger. Run or switch a schedule or trigger |
+| [Devices](devices.md) | Every computer, network box, big thing about the house and media player, with what needs a look first |
 | [Event log](eventlog.md) | What Indigo has written today, live, with a search and the warnings by themselves |
 | [Scenes](scenes.md) | Every Indigo action group as a button, room by room |
 | [Weather](ecowitt.md) | What it is like outside, with wind, rain, sun and the day so far. Needs an Ecowitt weather station or a forecast |

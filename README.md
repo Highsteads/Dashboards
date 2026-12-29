@@ -2,13 +2,13 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.119.2 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.120.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
-**[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 35 pages, and what to do when something goes wrong.
+**[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 36 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.119.2-5856d6" alt="Version 3.119.2">
+<img src="https://img.shields.io/badge/version-3.120.0-5856d6" alt="Version 3.120.0">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
-<img src="https://img.shields.io/badge/pages-35-0a84ff" alt="35 pages">
+<img src="https://img.shields.io/badge/pages-36-0a84ff" alt="36 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
 
 <img src="docs/screenshots/index.png" width="860" alt="Home, in my own house on Christmas Day: everything is shut and locked, with the battery, the day's money, the favourites, the garage camera live, every room and what is coming up">
@@ -77,7 +77,7 @@ The plugin shows and switches what is already in Indigo. A device that Indigo ca
 
 ## The pages
 
-Thirty-one pages you use, plus four that hold the whole thing together (Every page, Settings, Setup and Guest). Each has its own notes.
+Thirty-two pages you use, plus four that hold the whole thing together (Every page, Settings, Setup and Guest). Each has its own notes.
 
 | Group | Pages |
 |---|---|
@@ -87,7 +87,7 @@ Thirty-one pages you use, plus four that hold the whole thing together (Every pa
 | **Energy** | [Energy](docs/pages/energy.md), [Battery plan](docs/pages/plan.md), [Battery health](docs/pages/battery.md), [Solar](docs/pages/solar.md), [Energy history](docs/pages/energy-history.md), [Power flow](docs/pages/flow.md), [Car charger](docs/pages/charger.md) |
 | **Money** | [Money](docs/pages/money.md), [The whole bill](docs/pages/bill.md), [Paid on top](docs/pages/sessions.md), [Plugs](docs/pages/plugs.md), [Meter](docs/pages/meter.md) |
 | **History** | [History](docs/pages/timeline.md), [Trips](docs/pages/trips.md) |
-| **System** | [Health](docs/pages/system-health.md), [Wi-Fi](docs/pages/wifi.md) with [a page for each access point](docs/pages/wifi-ap.md), [Alerts](docs/pages/alerts.md), [Automation](docs/pages/automation.md), [Event log](docs/pages/eventlog.md), [Settings](docs/pages/settings.md), [Setup](docs/pages/setup.md), [Guest](docs/pages/guest.md) |
+| **System** | [Health](docs/pages/system-health.md), [Devices](docs/pages/devices.md), [Wi-Fi](docs/pages/wifi.md) with [a page for each access point](docs/pages/wifi-ap.md), [Alerts](docs/pages/alerts.md), [Automation](docs/pages/automation.md), [Event log](docs/pages/eventlog.md), [Settings](docs/pages/settings.md), [Setup](docs/pages/setup.md), [Guest](docs/pages/guest.md) |
 
 ## Worth knowing
 
@@ -97,11 +97,11 @@ Thirty-one pages you use, plus four that hold the whole thing together (Every pa
 
 ## What's new
 
+**3.120.0** (29-Dec-2026) - **Every device on one page.** A new page under System, **Devices**, shows your computers, the network, the big things about the house and the televisions and speakers as cards, with a drawing of each, and whatever needs a look at the top. **Computers** come from Tailscale. A laptop that is asleep is not a fault, it says when it was last heard, but a Mac mini or a NAS that does not answer is one. **A small helper** for another Mac, which the page gives you as one line to paste, adds how busy it is, how full its disk is and how its battery stands. It only reports, its key can do nothing else, and it opens no port. **Running costs** are shown for whatever is on a plug that measures. On a Mac, a card of another Mac opens Apple's Screen Sharing or Terminal, which ask for their own login. The page only reads. A guest cannot open it, and it is not shown over the Indigo Reflector. The guide says how to name things, add your own and leave some out.
+
 **3.119.2** (28-Dec-2026) - **Live video on the Cameras page is judged as it is on Home.** The page decided that a picture had stopped by the video's clock alone, which Safari does not always move, so a camera that was playing well could drop to still pictures for a minute or more. Home has looked at the frames themselves since September, and now both pages use the one check. **Cameras that do not answer** are asked every ten seconds after three failures, not every two, for as long as a page shows them, so one that comes back can take up to ten seconds to appear. **When nobody is looking** the plugin checks the video service every ten seconds and not every two. And a still picture that arrives damaged no longer moves the "Updated" time on.
 
 **3.119.1** (28-Dec-2026) - **The Money pages work out their sums faster.** The sums behind them take about half the time, and no figure changes.
-
-**3.119.0** (27-Dec-2026) - **A walk is told as a walk on the Trips page.** Whatever draws your maps can now mark a trip made on foot as a walk and write down how far it was as you would say it, and the page says it that way: "Out for 15 minutes this morning, a walk of about half a mile." Until now every distance was rounded to a whole mile, so a walk round the block had none at all. In the list it reads "Walk, about half a mile". The miles of short walks are added up before the week's sum is rounded, so three walks of 0.4 miles make about one mile and not nothing. When nobody can tell at what time a walk ended, the page says when it was last heard and leaves out how long it took. The guide says what to write in a map's file for this. Maps that say nothing of it look as they did.
 
 ## Acknowledgements
 

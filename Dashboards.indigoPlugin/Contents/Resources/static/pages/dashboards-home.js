@@ -35,7 +35,7 @@
   // History is one file with four pages, told apart by ?view= (3.114.0).
   var SHAPE = /^([a-z0-9][a-z0-9-]*\.html)(\?room=[^&#]+|\?view=(?:nights|chart|diary))?$/;
   var PAGES = ['active.html', 'activity.html', 'alerts.html', 'automation.html', 'battery.html',
-    'bill.html', 'cameras.html', 'carbon.html', 'charger.html', 'cost.html', 'ecowitt.html',
+    'bill.html', 'cameras.html', 'carbon.html', 'charger.html', 'cost.html', 'devices.html', 'ecowitt.html',
     'energy-history.html', 'energy.html', 'eventlog.html', 'floorplan.html', 'flow.html', 'heating.html',
     'history.html', 'laundry.html', 'levoit.html', 'mains.html', 'menu.html', 'meter.html',
     'money.html', 'nightcheck.html', 'plan.html', 'plugs.html', 'presence.html', 'recordings.html',

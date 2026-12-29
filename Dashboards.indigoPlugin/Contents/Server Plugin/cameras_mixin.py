@@ -575,6 +575,15 @@ class CamerasMixin:
                 self.send_header("Content-Length", "0")
                 self.end_headers()
 
+            def _machine_refused(self):
+                """True, and answered, when this is not one of the owner's
+                helpers: a trusted address, no web page, and the helpers' key."""
+                if (self._client_is_trusted() and not self.headers.get("Origin")
+                        and plugin_self._machine_key_ok(self.headers.get("X-Machine-Key"))):
+                    return False
+                self.send_error(403, "forbidden")
+                return True
+
             def _guest_still(self, asked, width):
                 """One camera's newest picture for a guest, read on this
                 connection's own thread. do_GET has checked the token and the
@@ -607,6 +616,13 @@ class CamerasMixin:
                 if self._host_refused():
                     return
                 parsed = urlparse(self.path)
+                # A helper on another Mac says how it is (3.120.0). Its key
+                # does this and nothing else; a browser never sends one.
+                if parsed.path == "/machine/report":
+                    if self._machine_refused():
+                        return
+                    plugin_self._machine_report_in(self)
+                    return
                 if not parsed.path.startswith("/webrtc/"):
                     self.send_error(404, "not found")
                     return
@@ -919,6 +935,14 @@ class CamerasMixin:
                     from urllib.parse import parse_qs
                     ticket = (parse_qs(parsed.query or "").get("t") or [""])[0]
                     plugin_self._ss_stream(self, int(rid), ticket)
+                    return
+
+                # The Devices page's helper (3.120.0): the script that another
+                # Mac runs once, for whoever has the line that names its key.
+                if parsed.path == "/machine/helper":
+                    if self._machine_refused():
+                        return
+                    plugin_self._machine_helper_out(self)
                     return
 
                 # Trip maps (3.111.0): one picture. The signed address comes

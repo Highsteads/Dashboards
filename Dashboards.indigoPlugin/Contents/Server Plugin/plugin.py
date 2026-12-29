@@ -17,9 +17,9 @@
 #              browser for live tiles, and a small HTTP server on port 8177
 #              for the WebRTC signalling and the bootstrap routes. Tiles that
 #              are not live poll the snapshots.
-# Author:      CliveS & Claude Opus 5.6 (3.119.2, 3.119.1); Claude Opus 5.6 (3.119.0); Claude Opus 5.6 (3.118.1); Claude Opus 5.6 (3.117.0); Claude Opus 5.6 (3.115.0); Claude Opus 5.6 (3.114.0); Claude Opus 5.6 (3.113.0); Claude Opus 5.6 (3.112.0); Claude Opus 5.6 (3.111.2); Claude Opus 5.6 (3.111.1); Claude Opus 5.6 (3.111.0); Claude Opus 5.6 (3.110.3); Claude Opus 5.6 (3.110.2); Claude Opus 5.6 (3.110.1); Claude Opus 5.6 (3.110.0); Claude Opus 5.6 (3.109.4); Claude Opus 5.6 (3.109.3); Claude Opus 5.6 (3.109.2); Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
-# Date:        28-12-2026
-# Version:     3.119.2
+# Author:      CliveS & Claude Opus 5.6 (3.120.0, 3.119.2, 3.119.1); Claude Opus 5.6 (3.119.0); Claude Opus 5.6 (3.118.1); Claude Opus 5.6 (3.117.0); Claude Opus 5.6 (3.115.0); Claude Opus 5.6 (3.114.0); Claude Opus 5.6 (3.113.0); Claude Opus 5.6 (3.112.0); Claude Opus 5.6 (3.111.2); Claude Opus 5.6 (3.111.1); Claude Opus 5.6 (3.111.0); Claude Opus 5.6 (3.110.3); Claude Opus 5.6 (3.110.2); Claude Opus 5.6 (3.110.1); Claude Opus 5.6 (3.110.0); Claude Opus 5.6 (3.109.4); Claude Opus 5.6 (3.109.3); Claude Opus 5.6 (3.109.2); Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
+# Date:        29-12-2026
+# Version:     3.120.0
 #
 # Version history: docs/changelog.md (what each release does, for users) and
 # `git log` (why, for developers). The per-version engineering notes that sat
@@ -82,7 +82,7 @@ LONGITUDE = secret("LONGITUDE", None)
 # ============================================================
 
 PLUGIN_ID         = "com.clives.indigoplugin.dashboards"
-PLUGIN_VERSION = "3.119.2"
+PLUGIN_VERSION = "3.120.0"
 
 import logging
 from dash_common import (  # noqa: E402
@@ -157,11 +157,12 @@ from recordings_mixin import RecordingsMixin  # noqa: E402
 from savings_mixin import SavingsMixin  # noqa: E402
 from scripts_mixin import ScriptsMixin  # noqa: E402
 from trips_mixin import TripsMixin  # noqa: E402
+from machines_mixin import MachinesMixin  # noqa: E402
 
 
 class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, ScriptsMixin,
              CarbonMixin, InsightsMixin, MainsMixin, HistoryMixin, AlertsMixin,
-             PlugsMixin, SavingsMixin, RecordingsMixin, TripsMixin, DeviceListMixin, EnergyFeedMixin,
+             PlugsMixin, SavingsMixin, RecordingsMixin, TripsMixin, MachinesMixin, DeviceListMixin, EnergyFeedMixin,
              indigo.PluginBase):
     cameras       = ()          # the running camera list; __init__ sets it
     swap_out_host = ""
@@ -1232,6 +1233,7 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
                     step("script ticker check", self._note_ticker)       # who runs the companion scripts
                     step("first forecast", self._energy_tick)            # the day's, for Solar to go by
                     step("today's money", self._savings_tick)            # what it is held against
+                    step("this computer", self._sample_this_mac)         # its small chart on Devices
                     if cameras_on:
                         step("go2rtc supervisor", self._supervise_go2rtc)   # restart a crashed go2rtc
                     last["link"] = t0
@@ -1379,6 +1381,10 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
         # that can take time, so a restart keeps them (3.74.0).
         try:
             self._open_since.save(self._open_since_path())
+        except Exception:
+            pass
+        try:
+            self._keep_reports_at_stop()      # when each helper was last heard (3.120.0)
         except Exception:
             pass
         # Quiesce: stay alive while gated pages notice the sentinel and stop
@@ -1735,7 +1741,7 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
                                 "error": "this request must be sent as application/json"},
                                status=415)
 
-    def _refuse_reflector(self, action, always=False):
+    def _refuse_reflector(self, action, always=False, what="The trip maps are"):
         """A 403 reply when this request came through the reflector and the
         user has asked for that to be refused — otherwise None (v3.1.0).
 
@@ -1743,7 +1749,8 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
         or directly when it takes no body), so no dashboard data of any kind
         crosses the reflector: not devices, not history, not the Sigen feed.
         tests/test_reflector_guard.py holds every handler to it.
-        `always` refuses it whatever the setting says: the trip maps (3.111.0).
+        `always` refuses it whatever the setting says: the trip maps (3.111.0)
+        and the Devices page (3.120.0), which `what` names.
         The reply names the way in that does work, because a bare 403 on a
         phone tells the owner nothing about what to do next.
         """
@@ -1755,7 +1762,7 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
                else self._dashboard_url())
         return self._evo_reply({
             "ok": False,
-            "error": ("The trip maps are not sent over the Indigo reflector. Open this page at home or "
+            "error": (f"{what} not sent over the Indigo reflector. Open this page at home or "
                       "over Tailscale." if always else
                       "the dashboards are not served over the Indigo reflector"),
             "reason": "reflector_blocked",
@@ -2600,7 +2607,8 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
     # leave Timeline, System Health and the charts "Building..." until it
     # recovered. Two Sigen workers, so a slow status fetch still leaves one for
     # daily and vpp, as the shared pool did in the normal case.
-    OFFPATH_LANES   = {"sigen": 2, "alerts": 1, "plugs": 1, "savings": 1, "recordings": 1, "trips": 1}
+    OFFPATH_LANES   = {"sigen": 2, "alerts": 1, "plugs": 1, "savings": 1, "recordings": 1, "trips": 1,
+                       "machines": 1}
     # 3.47.0: a test alert waits on the Pushover plugin and Indigo's mail
     # server, either of which can hang, so it has a lane of its own too.
     # 3.69.0: the Plugs page's first build reads 30 days for every plug (about

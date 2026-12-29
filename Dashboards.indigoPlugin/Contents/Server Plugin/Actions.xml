@@ -36,6 +36,13 @@
         <CallbackMethod>handleEventLog</CallbackMethod>
     </Action>
 
+    <!-- POST /message/com.clives.indigoplugin.dashboards/machines/
+         The computers, for the Devices page (3.120.0). Reads only. -->
+    <Action id="machines" uiPath="hidden">
+        <Name>Computers</Name>
+        <CallbackMethod>handleMachines</CallbackMethod>
+    </Action>
+
     <!-- POST /message/com.clives.indigoplugin.dashboards/automationControl/
          Run a schedule or trigger, or switch it on or off, from the Automation page (3.103.0). -->
     <Action id="automationControl" uiPath="hidden">

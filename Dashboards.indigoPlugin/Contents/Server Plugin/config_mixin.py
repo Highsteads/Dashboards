@@ -40,6 +40,7 @@ from dash_common import (
 )
 from device_cost import clean_fed_by
 from savings_model import clean_savings_settings
+from machines_mixin import clean_devices_page
 from stay_on import clean_choices as clean_stay_on
 from stay_on import clean_runs_above
 
@@ -1002,6 +1003,18 @@ class ConfigMixin:
                 clean["mustStayOn"] = so
         elif "mustStayOn" in _stored:
             clean["mustStayOn"] = _stored["mustStayOn"]
+        # 3.120.0: names, plugs and extra cards for the Devices page, kept the
+        # same way.
+        if "devicesPage" in cfg:
+            dp, dp_err = clean_devices_page(cfg.get("devicesPage"))
+            if dp_err:
+                return self._evo_reply({"ok": False, "error": dp_err}, status=400)
+            if dp is None:
+                clean.pop("devicesPage", None)
+            else:
+                clean["devicesPage"] = dp
+        elif "devicesPage" in _stored:
+            clean["devicesPage"] = _stored["devicesPage"]
         # 3.113.0: the watts above which a thing counts as running, kept the
         # same way.
         if "runsAbove" in cfg:

@@ -78,6 +78,7 @@
     ] },
     { key: 'system', name: 'System', icon: 'gear', pages: [
       { href: 'system-health.html', key: true, name: 'Health', purpose: 'Server, plugins, devices, automation', old: ['System'] },
+      { href: 'devices.html', key: true, name: 'Devices', purpose: 'Computers, network, home and media, with what needs a look first' },
       { href: 'alerts.html', key: true, name: 'Alerts', purpose: 'Your rules, errors in the log' },
       { href: 'wifi.html', key: true, name: 'Wi-Fi', purpose: 'Access points and their health', old: ['WiFi'] },
       { href: 'automation.html', key: true, name: 'Automation', purpose: 'Variables, schedules, triggers' },

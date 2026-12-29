@@ -111,6 +111,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_device_list.py` | The plugin's own copy of Indigo's device list (device_list.py): |
 | `test_device_list_page.mjs` | The page's side of the device list (dashboard.js). The replies |
 | `test_device_names.py` | Whose device is this? (3.100.0), the server's side: the names |
+| `test_devices_page.mjs` | The Devices page of 3.120.0: a machine that sleeps is not a |
 | `test_diagnostic_banner.py` | Every diagnostic menu dumps the SAME banner, extras included |
 | `test_docs_site.py` | The documentation site (docs/, GitHub Pages) and the README |
 | `test_door_tile.mjs` | Contract test for the hub's state-driven door favourite — |
@@ -234,6 +235,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_look_history.mjs` | The History section's pages in the new look (3.114.0), each run |
 | `test_look_recordings.mjs` | The Recordings page in the new look (22-12-2026). One check for |
 | `test_look_weather.mjs` | The Weather page (ecowitt.html), run whole in a made-up house. |
+| `test_machines.py` | The computers' half of the Devices page (3.120.0). What a helper |
 | `test_mains_meters.py` | Contract tests for the Mains instrument page's pure helpers |
 | `test_mains_reference_quality.py` | The Mains page's reference and offsets (review 24-09-2026): |
 | `test_mcp_manifest.py` | The plugin-provided MCP tool contract (v3.12.0), checked from |

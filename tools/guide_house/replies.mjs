@@ -106,6 +106,16 @@ export function world(now) {
         return { ok: true, diaryFrom: "", diary: rows.sort((x, y) => y.ms - x.ms).map(({ ms, ...e }) => ({ time: H.stamp(ms).slice(11, 16), epoch: Math.round(ms / 1000), ...e })) };
     }
 
+    /* ── the computers, for Devices ──────────────────────────────────────── */
+    function machines() {
+        const node = (id, name, os, more) => ({ id, name, os, online: true, seen: null, expires: null, expired: false, way: "", self: false, ...more }), busy = k => Array.from({ length: 60 }, (_, i) => [S - (60 - i) * 60, Math.round(12 + 9 * Math.sin(i / k) + (i * 7 % 5) + (i % 23 === 0 ? 30 : 0)), null]);
+        const helper = (id, name, more) => ({ id, name, at: S - 20, cpu: 17, mem_total: 24 * 2 ** 30, mem_used: 13 * 2 ** 30, pressure: 1, disk_total: 1e12, disk_free: 412e9, boot: S - 6 * 86400, os: "15.4", power: "mains", ...more });
+        return { ok: true, now: S, at: S - 5, mac: { ...health.mac, cpu: 9, os: health.mac.macos }, checks: { nas: true }, cameras: H.CAMERAS.map(c => ({ name: c.name, state: "ok", at: S - 4 })),
+            tail: { state: "ok", machines: [node("house", "Indigo Mac mini", "macOS", { self: true }), node("studio", "Studio Mac mini", "macOS"), node("nas", "NAS", "linux"), node("sam-laptop", "Sam's MacBook Air", "macOS", { way: "direct" }), node("alex-laptop", "Alex's MacBook Pro", "macOS", { online: false, seen: S - 3 * 3600 }), node("sam-iphone", "localhost", "iOS"), node("alex-iphone", "localhost", "iOS"), node("kitchen-ipad", "localhost", "iOS")] },
+            reports: { studio: helper("studio", "Studio Mac mini"), "sam-laptop": helper("sam-laptop", "Sam's MacBook Air", { cpu: 31, mem_total: 16 * 2 ** 30, mem_used: 11 * 2 ** 30, disk_total: 5e11, disk_free: 62e9, battery: 74, power: "battery" }) },
+            trends: { "": busy(6), studio: busy(9), "sam-laptop": busy(4) }, setting: { machines: { nas: { name: "The NAS", kind: "nas" } } } };
+    }
+
     /* ── today's log, a line for what the diary and the habits say ──────── */
     function eventLog({ words = "", hide = [], bad = false, from, before }) {
         const a = midnight(today), lines = [], add = (ms, source, text, level = "") => { if (ms >= a && ms < now) lines.push({ ms, source, text, level }); };
@@ -206,7 +216,7 @@ export function world(now) {
         timelineDay: q => once("day" + q.date, () => day(q.date)), presenceData: () => once("nights", nights), activityFeed: q => (q && q.only === "automation" ? ahead() : diary((q && q.date) || today)), historyQuery: q => once(JSON.stringify(q), () => (q.action === "states" ? states(q.deviceId) : q.action === "heating" ? heating(q) : series(q))),
         plugCosts: q => plugs.costs(q), mainsMeters: q => plugs.meters(q), mainsMeter: q => meter(q.id), levoitEnergy: () => cost530, solarStringHours: () => stringHours(), savingsReport: () => E.report, sigenApi: sigen,
         cameraStills: () => ({ ok: true, imagePattern: "stills-guide/cam-{host}.jpg", thumbPattern: "stills-guide/cam-{host}-thumb.jpg" }), watchCameras: q => ({ ok: true, watching: q.hosts || [], ttlSeconds: 60 }), recordings, trips, deviceNames: () => ({ ok: true, names: ["Kitchen tablet", "Sam's phone", "Alex's phone"] }),
-        automationLists: () => automation, eventLog, alertRules: () => alerts, logErrors: () => logErrors, systemHealth: () => health, getDashboardsConfig: settings, pulseState: () => ({ ok: true }) };
+        automationLists: () => automation, eventLog, machines, alertRules: () => alerts, logErrors: () => logErrors, systemHealth: () => health, getDashboardsConfig: settings, pulseState: () => ({ ok: true }) };
     return { now, E, list, by, health, evening: now > E.src.forecast.sunset * 1000,
         weather: { ...E.src.forecast, _writeTs: S - 540, today_min: 4.7, today_max: 15.6, today_summary: "Sunny Intervals", today_icon: "02d", now_uvi: 3.1, now_conditions: "Few Clouds", now_icon: "02d", tz_offset: 3600 },
         streams: ms => ({ _writeTs: Math.floor(ms / 1000), _go2rtcUp: true, _cameraHealth: Object.fromEntries(H.CAMERAS.map(c => [c.host, { state: "ok" }])) }),

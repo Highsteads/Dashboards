@@ -38,7 +38,7 @@ Every page has the same way round:
 | Cameras | [Live](pages/cameras.md), [Recordings](pages/recordings.md) |
 | What's on | [What's on](pages/active.md) |
 | History | [Day](pages/timeline.md#day), [Nights](pages/timeline.md#nights), [Chart](pages/timeline.md#chart), [Diary](pages/timeline.md#diary), [Trips](pages/trips.md) |
-| System | [Health](pages/system-health.md), [Alerts](pages/alerts.md), [Wi-Fi](pages/wifi.md), [Automation](pages/automation.md), [Event log](pages/eventlog.md), [Settings](pages/settings.md), [This screen](pages/menu.md#this-screen) |
+| System | [Health](pages/system-health.md), [Devices](pages/devices.md), [Alerts](pages/alerts.md), [Wi-Fi](pages/wifi.md), [Automation](pages/automation.md), [Event log](pages/eventlog.md), [Settings](pages/settings.md), [This screen](pages/menu.md#this-screen) |
 
 The list holds only what your house has:
 

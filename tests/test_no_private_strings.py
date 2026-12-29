@@ -27,7 +27,8 @@ HOST  = re.compile(r"[A-Za-z0-9<>_-]+(?:\.[A-Za-z0-9<>_-]+)*\.(?:indigodomo\.net
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 
 ALLOWED_HOSTS = {"myhouse.indigodomo.net", "example.indigodomo.net", "your-reflector.indigodomo.net",
-                 "indigo.tail-example.ts.net", "<host>.<tailnet>.ts.net"}
+                 "indigo.tail-example.ts.net", "<host>.<tailnet>.ts.net",
+                 "house.tail-example.ts.net", "study-laptop.tail-example.ts.net", "phone.tail-example.ts.net"}
 
 
 def files():

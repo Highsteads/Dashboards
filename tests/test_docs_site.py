@@ -321,8 +321,8 @@ def test_every_picture_says_whose_house_it_is():
     pictures = _pictures()
     assert len(pictures) >= 43
     assert [p[:2] for p in pictures if len(p[2]) < 40] == []
-    assert {p[1] for p in pictures if "made-up" in p[2]} == {"trips.png", "eventlog.png"}
-    assert [p[:2] for p in pictures if p[1] not in ("trips.png", "eventlog.png") and "my own house" not in p[2]] == []
+    assert {p[1] for p in pictures if "made-up" in p[2]} == {"trips.png", "eventlog.png", "devices.png"}
+    assert [p[:2] for p in pictures if p[1] not in ("trips.png", "eventlog.png", "devices.png") and "my own house" not in p[2]] == []
 
 
 # Cost and Savings went in 3.113.0; Setup and Guest are one card, seen for a second as a device is paired.

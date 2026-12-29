@@ -123,7 +123,7 @@ the watch for a part that did not arrive goes by one file, one name.
   `laundryDeadline`, `plugCosts`, `savingsReport`, `nightCheck` and `saveNightCheck`, `floorPlan`, `scenes`
   (the action groups by folder, a public file until 3.114.0),
   `evoHomeStatus` and `evoHomeAction`, `levoitControl` and `levoitEnergy`, `chargerMode` and
-  `chargerBoost`, `automationLists` and `automationControl`, `eventLog` (today's log a page at a time, 3.117.0), `applyColour`, `pulseRelay` and
+  `chargerBoost`, `automationLists` and `automationControl`, `eventLog` (today's log a page at a time, 3.117.0), `machines` (the computers, for Devices, 3.120.0), `applyColour`, `pulseRelay` and
   `pulseState` (a door that is a plain relay, 3.110.0), `verifyPin`, `cameraStills`
   (where this install's camera pictures are), `watchCameras`, `recordings`, `trips` and `tripDelete` (the maps in
   the `Trip Maps` folder, never answered over the reflector, 3.111.0), `deviceNames`,
@@ -364,6 +364,7 @@ and `Actions.xml` still names the same callbacks:
 | `recordings_mixin.py` | The Recordings page: a day's recordings from a Synology Surveillance Station, played through the :8177 server so that the browser never holds the Synology login |
 | `trips_mixin.py` | The Trips page (3.111.0): the maps that something else saves in the `Trip Maps` folder beside `Python Scripts`, their words, signed addresses for their pictures on the :8177 server, and the delete |
 | `automation_lists.py` | The Automation page's variables, schedules and triggers, each said in plain words |
+| `machines_mixin.py` | Devices: this Mac, what Tailscale says of the others, the reports of the helper and the script it hands out. `/machine/helper` and `/machine/report` on port 8177 take the helpers' own key and nothing else |
 | `event_log.py` | The Event log page's lines, read from the end of the day's log file |
 | `doors_mixin.py`, `relay_pulse.py` | A door that is a plain relay: which doors are one, and one press of it, timed by the plugin on a thread of its own so that a phone locked in the middle cannot leave the relay on |
 | `heating_history.py` | A radiator's history and the heating controller's recorded decisions |
