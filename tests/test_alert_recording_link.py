@@ -220,7 +220,7 @@ def test_six_detections_attach_the_same_live_camera(monkeypatch, tmp_path):
     assert all(r["pushCamera"] == target for r in p._alert_rules())
     st = p._alerts()
     for i, rule in enumerate(p._alert_rules()):
-        firing = p._alert_fire(st, rule, rule["name"], 1000 + i * 20)
+        firing = p._alert_fire(st, rule, rule["name"], 1000 + i * 120)
         result = p._alert_deliver(["pushover"], firing["text"], rule=firing)
         assert result["pushover"]["ok"]
     assert len(calls) == 6
@@ -239,8 +239,8 @@ def test_overlaps_only_suppress_the_push_and_keep_browser_recordings(monkeypatch
     assert p._alert_fire(st, first, "first", 1000)["channels"] == ["pushover"]
     other = p._alert_fire(st, second, "second", 1003)
     assert other["channels"] == ["browser"] and "recordings.html" in other["link"]
-    assert p._alert_fire(st, first, "later", 1019) is None
-    assert p._alert_fire(st, first, "fresh", 1020)["channels"] == ["pushover"]
+    assert p._alert_fire(st, first, "later", 1119) is None
+    assert p._alert_fire(st, first, "fresh", 1120)["channels"] == ["pushover"]
 
 
 def test_missing_frame_still_sends_a_live_link_and_a_failed_send_is_not_repeated(monkeypatch, tmp_path):
@@ -305,7 +305,7 @@ def test_a_failed_push_does_not_silence_the_next_sensor(monkeypatch, tmp_path):
     assert fired and fired["channels"] == ["pushover"]
     p._alert_run_job(st, ("fire", fired, ""))
     assert len(ctx.pushover.sent) == 1
-    assert p._alert_fire(st, first, "third", 1010) is None        # one that went still holds
+    assert p._alert_fire(st, first, "third", 1100) is None        # one that went still holds
 
 
 def test_a_repeat_sighting_is_worded_as_the_first(monkeypatch, tmp_path):
@@ -321,8 +321,10 @@ def test_a_repeat_sighting_is_worded_as_the_first(monkeypatch, tmp_path):
     monkeypatch.setattr(_am().time, "time", lambda: clock[0])
     p._alert_device_changed(dev(False, "a"), dev(False, "b"))     # as DahuaEvents writes it
     p._alert_device_changed(dev(False, "b"), dev(True, "b"))
-    clock[0] = 1025.0
-    p._alert_device_changed(dev(True, "b"), dev(True, "c"))
+    clock[0] = 1060.0                                             # still there: told once in two minutes
+    p._alert_device_changed(dev(True, "b"), dev(True, "b2"))
+    clock[0] = 1125.0
+    p._alert_device_changed(dev(True, "b2"), dev(True, "c"))
     assert [r["text"] for r in p._alert_firings_view()[0]] == ["Front Door Person turned on"] * 2
 
 

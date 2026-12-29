@@ -58,7 +58,7 @@
 #              else this Mac's LAN address.
 # Author:      CliveS & Claude; Claude Fable 5.2 (1.1); Claude Opus 5.5 (2.0, 2.1); Codex GPT-6 (2.2); Claude Opus 5.6 (2.3)
 # Date:        29-12-2026
-# Version:     2.3
+# Version:     2.4
 
 try:
     import indigo
@@ -110,7 +110,8 @@ ALERT_RULES_MAX  = 100
 ALERT_NAME_MAX   = 80
 ALERT_EMAIL_MAX  = 254
 ALERT_COOLDOWN_S = 30.0             # per rule, so a chattering sensor cannot send twenty
-CAMERA_PUSH_GAP_S = 20.0
+CAMERA_PUSH_GAP_S = 120.0           # one push per view: about one per visit
+CAMERA_FAILED_GAP_S = 20.0          # a rule whose push failed tries again after this
 ALERT_FIRINGS_MAX = 50              # the recent-firings list the pages read
 ALERT_WARN_GAP_S = 1800.0           # one WARNING per channel and reason per half hour
 ALERT_BROWSER_WINDOW_S = 600        # a page raises a firing no older than this
@@ -821,7 +822,7 @@ class AlertsMixin:
                 "index":    {},                    # ("device", id) -> [rule, ...]
                 "cooldown": Cooldown(),
                 "camera_push": Cooldown(CAMERA_PUSH_GAP_S),
-                "camera_failed": Cooldown(CAMERA_PUSH_GAP_S),     # by rule: its own last failure
+                "camera_failed": Cooldown(CAMERA_FAILED_GAP_S),     # by rule: its own last failure
                 "firings":  collections.deque(maxlen=ALERT_FIRINGS_MAX),
                 "seq":      0,
                 "queue":    queue.Queue(),

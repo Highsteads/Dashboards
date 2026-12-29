@@ -51,7 +51,7 @@ A rule can also:
 
 **A live camera in Pushover.** For a device that turns on, choose **straight away**, **at any time** and **Pushover**.
 Under **Snapshot and live link in Pushover**, choose the view you want to see. It can cover more than one sensor.
-The first alert goes straight away. Another for the same view within 20 seconds sends no further push. A new
+The first alert goes straight away. Another for the same view within two minutes sends no further push. A new
 detection can send again even if the sensor is still on. If the picture cannot be taken, the link still goes.
 You choose the camera as you add a rule. To give one to a rule you already have, delete the rule and add it again.
 Choose the same camera under **A test** to check the picture and link on your phone.

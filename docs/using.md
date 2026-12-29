@@ -334,7 +334,7 @@ a lock. A variable rule fires whenever the value changes. A rule can also:
   (a "changes at all" rule is never sent later)
 - set its own Pushover priority and sound.
 
-Each rule normally waits thirty seconds between alerts. Pushover alerts with a snapshot share a twenty-second wait per live view. A device that has stopped answering, or a reading that cannot be trusted,
+Each rule normally waits thirty seconds between alerts. Pushover alerts with a snapshot share a two-minute wait per live view. A device that has stopped answering, or a reading that cannot be trusted,
 never sets a rule off.
 
 **How you are told:**
