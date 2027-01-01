@@ -3,8 +3,9 @@
  *              touches the DOM lives here; the pure arithmetic stays in
  *              energy-calc.js, which is DOM-free so its tests can drive it.
  * Author:      CliveS & Claude Opus 5 (v1.0); Claude Fable 5 (v1.1); Claude Opus 5.5 (v1.2)
- * Date:        24-12-2026
- * Version:     1.15 (3.115.0: a wall panel closes Find and any sheet left open
+ * Date:        01-01-2027
+ * Version:     1.16 (3.122.0: a choice from a list is drawn at once);
+ *              1.15 (3.115.0: a wall panel closes Find and any sheet left open
  *              before its clock, and its clock is the house's; whyWords, one set of words for a question that
  *              failed, and arrive, which brings a reader to the row the
  *              address names);
@@ -256,7 +257,8 @@
       }, true);
     });
     ['click', 'input', 'change'].forEach(function (ev) {
-      box.addEventListener(ev, function () { d.pressed = Date.now(); if (ev === 'click') d.held = 0; }, true);
+      // A choice from a list is over when it changes: the list may have kept the finger's going up to itself.
+      box.addEventListener(ev, function (e) { d.pressed = Date.now(); if (ev === 'click' || (ev === 'change' && e.target.tagName === 'SELECT')) d.held = 0; }, true);
     });
     return d;
   }

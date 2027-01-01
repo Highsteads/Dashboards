@@ -231,6 +231,25 @@ def test_six_detections_attach_the_same_live_camera(monkeypatch, tmp_path):
     assert p._alert_save({"rules": [_rule(pushCamera="no-camera.example")]})["status"] == 400
 
 
+def test_a_rule_there_is_can_be_given_another_camera_none_or_its_first(monkeypatch, tmp_path):
+    """The Alerts page sends the rule as it is with the camera alone changed (3.122.0)."""
+    p, _ = _plugin(monkeypatch, tmp_path)
+    other = "other-camera.example"
+    p.cameras = list(p.cameras) + [{"host": other, "name": "Other"}]
+    assert p._alert_save({"rules": [_rule(pushCamera=CAM, channels=["pushover"], priority=1)]})["status"] == 200
+    before = dict(p._alert_rules()[0])
+    for camera in (other, None, CAM):
+        rule = {k: v for k, v in p._alert_rules()[0].items() if k != "pushCamera"}
+        if camera:
+            rule["pushCamera"] = camera
+        assert p._alert_save({"rules": [rule], "rev": p.cfg_store["alertRulesRev"]})["status"] == 200
+        kept = p._alert_rules()
+        assert len(kept) == 1 and kept[0].get("pushCamera") == camera
+        assert {k: v for k, v in kept[0].items() if k != "pushCamera"} == {k: v for k, v in before.items() if k != "pushCamera"}
+        row = p._alerts()["index"][("device", kept[0]["id"])]
+        assert [r.get("pushCamera") for r in row] == [camera]      # what the next alert goes by
+
+
 def test_overlaps_only_suppress_the_push_and_keep_browser_recordings(monkeypatch, tmp_path):
     p, _ = _plugin(monkeypatch, tmp_path)
     st = p._alerts()

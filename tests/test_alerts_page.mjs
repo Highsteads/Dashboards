@@ -63,6 +63,148 @@ for (const c of ALERTS) {
     const sent = saves(q).at(-1);
     checkEq("Pushover comes off and the camera is kept", sent && [sent.rules[0].channels, sent.rules[0].pushCamera], [["browser"], "192.0.2.5"]);
 }
+console.log("\na rule's camera is changed where the rule is");
+{
+    const CAMS = { pushCameras: [{ host: "192.0.2.5", name: "Drive" }, { host: "192.0.2.6", name: "Garden" }] };
+    const GATE = rule({ name: "Gate Person", targetName: "Gate Person", channels: ["pushover", "browser"], priority: 1, pushCamera: "192.0.2.5" });
+    const pick = (p, i = 0) => p.all("#rules select[data-camera]")[i], offered = s => s.options.map(o => [o.value, o.textContent]);
+    const choose = async (p, v, i = 0) => { const s = pick(p, i); s.value = v; await s.fire("change"); await settle(); };
+    const p = await alertsPage(Object.assign({ rules: [GATE, BOOST] }, CAMS)); await p.poll();
+    checkEq("it stands at the camera the rule has, with the others and None", [pick(p).value, offered(pick(p))], ["192.0.2.5", [["", "None"], ["192.0.2.5", "Drive"], ["192.0.2.6", "Garden"]]]);
+    checkEq("under the words the form has, and named for its rule", [words(pick(p).parentNode.children[0]), pick(p).getAttribute("aria-label")], ["Snapshot and live link in Pushover", "Snapshot and live link in Pushover, for Gate Person"]);
+    await choose(p, "192.0.2.6");
+    const bare = r => { const o = Object.assign({}, r); ["target", "now", "targetName"].forEach(k => delete o[k]); return o; };
+    checkEq("another camera: that alone is changed, by its rule", [saves(p).length, saves(p)[0].rev, saves(p)[0].rules], [1, 41, [Object.assign(bare(GATE), { pushCamera: "192.0.2.6" }), bare(BOOST)]]);
+    await choose(p, "");
+    checkEq("None takes it off", [saves(p).length, "pushCamera" in saves(p)[1].rules[0], saves(p)[1].rules[0].channels], [2, false, ["pushover", "browser"]]);
+    const plain = await alertsPage(Object.assign({ rules: [Object.assign({}, GATE, { pushCamera: undefined })] }, CAMS)); await plain.poll();
+    checkEq("a rule without one stands at None", pick(plain).value, "");
+    await choose(plain, "192.0.2.5");
+    checkEq("and is given one with no need to delete it", saves(plain)[0].rules[0].pushCamera, "192.0.2.5");
+
+    const no = async (why, r, more) => { const q = await alertsPage(Object.assign({ rules: [r] }, CAMS, more)); await q.poll(); check("no camera to choose " + why, !pick(q)); };
+    await no("on a rule for turns off", Object.assign({}, GATE, { cond: "off", pushCamera: undefined }));
+    await no("on one that waits", Object.assign({}, GATE, { hold: 5, pushCamera: undefined }));
+    await no("on one with hours", Object.assign({}, GATE, { hours: { mode: "only", from: "07:00", to: "22:00" }, pushCamera: undefined }));
+    await no("on a variable", BOOST);
+    await no("while Pushover is unticked", Object.assign({}, GATE, { channels: ["browser"] }));
+    await no("in a house with no cameras", Object.assign({}, GATE, { pushCamera: undefined }), { pushCameras: [] });
+    await no("from a plugin that names none", Object.assign({}, GATE, { pushCamera: undefined }), { pushCameras: undefined });
+    const old = await alertsPage(Object.assign({}, CAMS, { rules: [Object.assign({}, GATE, { pushCamera: "192.0.2.99" })] })); await old.poll();
+    checkEq("a camera since taken out of Dashboards is said to be, and is still the choice", [pick(old).value, offered(pick(old)).at(-1)], ["192.0.2.99", ["192.0.2.99", "A camera no longer in Dashboards"]]);
+    const evil = await alertsPage({ pushCameras: [{ host: "192.0.2.5", name: "<b>Drive</b>" }], rules: [GATE] }); await evil.poll();
+    check("a camera's name is never markup", !evil.one("#rules b"));
+}
+{
+    const CAMS = { pushCameras: [{ host: "192.0.2.5", name: "Drive" }, { host: "192.0.2.6", name: "Garden" }, { host: "192.0.2.7", name: "Yard" }] };
+    const at = host => Object.assign({}, CAMS, { rules: [rule({ name: "Gate Person", targetName: "Gate Person", pushCamera: host }), FAN] });
+    const out = []; let p = await alertsPage(at("192.0.2.5")); await p.poll();
+    const real = p.win.DashUI.message, pick = () => p.all("#rules select[data-camera]")[0];
+    p.win.DashUI.message = (name, q) => (name === "saveAlertRules" ? (p.sent.push([name, q]), new Promise((yes, no) => out.push({ yes, no }))) : real(name, q));
+    const choose = async v => { pick().focus(); pick().value = v; await pick().fire("change"); await settle(); };
+    await choose("192.0.2.6");
+    checkEq("red, and standing at what was chosen, until the plugin answers", [pick().has("d-waiting"), pick().value, p.all(".d-waiting").length], [true, "192.0.2.6", 1]);
+    await p.poll();
+    checkEq("also over a reading that still has the old one", [pick().has("d-waiting"), pick().value], [true, "192.0.2.6"]);
+    await choose("192.0.2.7");
+    out[0].yes(view(Object.assign({ rev: 42 }, at("192.0.2.6")))); await settle();
+    checkEq("a second choice made meanwhile keeps its place when the first lands", [out.length, pick().value, pick().has("d-waiting"), saves(p).at(-1).rev, saves(p).at(-1).rules[0].pushCamera], [2, "192.0.2.7", true, 42, "192.0.2.7"]);
+    out[1].yes(view(Object.assign({ rev: 43 }, at("192.0.2.7")))); await settle();
+    checkEq("landed: no longer red, with the keyboard still on it", [pick().has("d-waiting"), pick().value, p.doc.activeElement === pick()], [false, "192.0.2.7", true]);
+    await choose("192.0.2.5"); out[2].no(failed("HTTP 503", 503)); await settle();
+    checkEq("refused: back at the camera the rule has, with the reason under it", [pick().has("d-waiting"), pick().value, words(p.all("#rules .a-said")[0])], [false, "192.0.2.7", "Not saved: the Dashboards plugin is restarting."]);
+
+    // the list of choices stands open: the reading every 15 seconds must not take it away
+    let now = AT;
+    class Clock extends Date { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } }
+    p = await alertsPage(at("192.0.2.5"), { page: { extra: { Date: Clock } } }); await p.poll();
+    const was = pick();
+    was.focus(); await was.fire("pointerdown"); await was.fire("mousedown"); await was.fire("pointerup");
+    p.answers.alertRules = view(Object.assign(at("192.0.2.5"), { rules: [rule({ name: "Gate Person", targetName: "Gate Person", pushCamera: "192.0.2.5", now: "ON" }), FAN] }));
+    now += 20000; await p.poll();
+    check("it is not drawn again under an open list of cameras", pick() === was);
+    await was.fire("focusout"); await p.poll();
+    check("and is once the choice is left", pick() !== was && /Now open|Now on|Somebody there now/.test(text(p, "rules")), text(p, "rules"));
+    const left = pick();
+    await left.fire("keydown", { key: "ArrowDown" }); now += 15000; p.answers.alertRules = view(at("192.0.2.5")); await p.poll();
+    check("the same for a list opened by a key", pick() === left);
+    now += 50000; await p.poll();
+    check("but one left standing open holds the rules up for no more than a minute", pick() !== left);
+    const two = more => Object.assign({}, CAMS, { rules: [rule({ name: "Gate Person", pushCamera: "192.0.2.5" }), rule({ id: 9, name: "Yard Person", pushCamera: "192.0.2.7" }), rule({ id: 8, name: "Door Person", pushCamera: "192.0.2.6" })].slice(more) });
+    const q = await alertsPage(two(0)); await q.poll();
+    q.all("#rules select[data-camera]")[1].focus(); q.answers.alertRules = view(two(1)); await q.poll();
+    checkEq("with a rule above it gone, the keyboard is still on the same rule's camera", (q.doc.activeElement.getAttribute("aria-label") || "").split(", for ")[1], "Yard Person");
+    // on a Mac the open list keeps the button's going up to itself
+    p.answers.saveAlertRules = failed("HTTP 503", 503);
+    await pick().fire("pointerdown"); await pick().fire("mousedown"); now += 2000; await choose("192.0.2.6");
+    checkEq("a refusal shows at once there as well", [pick().value, words(p.all("#rules .a-said")[0])], ["192.0.2.5", "Not saved: the Dashboards plugin is restarting."]);
+}
+{
+    // A letter typed on a shut list changes it at once, and the next letter must find the same list, or the browser starts the name again.
+    const CAMS = { pushCameras: [{ host: "192.0.2.5", name: "Garage" }, { host: "192.0.2.6", name: "Front Door" }, { host: "192.0.2.7", name: "Rear Garage" }] };
+    const at = (host, more) => Object.assign({}, CAMS, { rules: [rule(Object.assign({ name: "Gate Person", targetName: "Gate Person", pushCamera: host }, more)), FAN] });
+    let now = AT, timers = [];
+    class Clock extends Date { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } }
+    const later = (fn, ms, ...a) => { const one = { fn, at: now + (ms || 0), a }; timers.push(one); return one; }, drop = one => { timers = timers.filter(x => x !== one); };
+    const pass = async ms => { now += ms; const due = timers.filter(x => x.at <= now); timers = timers.filter(x => x.at > now); due.forEach(x => x.fn(...x.a)); await settle(); };
+    const make = async (more = {}) => { const p = await alertsPage(at("192.0.2.5"), Object.assign({ page: { extra: { Date: Clock, setTimeout: later, clearTimeout: drop } } }, more)); await p.poll(); return p; };
+    const pick = p => p.all("#rules select[data-camera]")[0], type = async (p, key, v) => { await pick(p).fire("keydown", { key }); if (v != null) { pick(p).value = v; await pick(p).fire("change"); } await settle(); };
+    let p = await make(); p.answers.saveAlertRules = view(at("192.0.2.6"));
+    const was = pick(p); was.focus();
+    await type(p, "f", "192.0.2.6");
+    check("the same list stands there, red, and nothing has gone yet", pick(p) === was && was.has("d-waiting") && !saves(p).length);
+    p.answers.alertRules = view(at("192.0.2.5", { now: "ON" })); await pass(400); await p.poll();
+    check("also over a reading", pick(p) === was && was.value === "192.0.2.6");
+    await type(p, "r"); await pass(500);
+    await type(p, "ArrowDown", "192.0.2.7"); await type(p, "ArrowUp", "192.0.2.6"); await pass(999);
+    checkEq("steps on the way send nothing", saves(p).length, 0);
+    await pass(1);
+    checkEq("the last is sent, once, a second after it", saves(p).map(x => x.rules[0].pushCamera), ["192.0.2.6"]);
+    checkEq("and lands", [pick(p).has("d-waiting"), pick(p).value], [false, "192.0.2.6"]);
+
+    // "front door" at an ordinary pace: the f has found it, and the rest of the name changes nothing
+    p = await make(); p.answers.saveAlertRules = view(at("192.0.2.6")); pick(p).focus(); const same = pick(p);
+    await type(p, "f", "192.0.2.6");
+    for (const key of "ront door") { await pass(250); await type(p, key); }
+    await pass(900);
+    checkEq("a long name is not sent before it is all typed", [pick(p) === same, saves(p).length], [true, 0]);
+    await pass(100);
+    checkEq("and then once", saves(p).map(x => x.rules[0].pushCamera), ["192.0.2.6"]);
+
+    // the list opened again while the choice is on its way
+    p = await make(); p.answers.saveAlertRules = view(at("192.0.2.6")); pick(p).focus();
+    await type(p, "f", "192.0.2.6"); const open = pick(p);
+    now += 1000; const due = timers.filter(x => x.at <= now); timers = timers.filter(x => x.at > now);
+    due.forEach(x => x.fn(...x.a)); now += 50; open.fire("keydown", { key: "ArrowDown" }); await settle();
+    checkEq("a list opened after the choice was sent is not shut by the answer", [saves(p).length, pick(p) === open], [1, true]);
+    await open.fire("focusout"); await settle(); await p.poll();
+    check("and its rule is drawn once it is left", pick(p) !== open && !pick(p).has("d-waiting"));
+
+    p = await make(); p.answers.saveAlertRules = view(at("192.0.2.6")); pick(p).focus();
+    await type(p, "f", "192.0.2.6"); pick(p).fire("focusout"); pick(p).fire("focusout"); await settle();
+    checkEq("leaving the list sends it at once", saves(p).map(x => x.rules[0].pushCamera), ["192.0.2.6"]);
+    await pass(5000);
+    checkEq("and only once", saves(p).length, 1);
+
+    p = await make({ answers: { saveAlertRules: failed("HTTP 503", 503) } }); pick(p).focus();
+    await type(p, "ArrowDown", "192.0.2.6"); await type(p, "ArrowDown"); await pass(1000);
+    checkEq("a key that changed nothing does not hide a refusal", [pick(p).has("d-waiting"), pick(p).value, words(p.all("#rules .a-said")[0])], [false, "192.0.2.5", "Not saved: the Dashboards plugin is restarting."]);
+
+    // a finger that lands on the list and scrolls the page opens nothing
+    p = await make(); let old = pick(p);
+    await old.fire("pointerdown"); await old.fire("pointercancel"); await pass(1000);
+    p.answers.alertRules = view(at("192.0.2.5", { now: "ON" })); await p.poll();
+    check("a scroll that starts on the list does not hold the rules up", pick(p) !== old);
+    // Safari may not give a list the keyboard for a click, so nothing says that it lost it
+    for (const [name, go] of [["the mouse moves over the page", () => p.body.fire("pointermove", { movementX: 3, movementY: 0 })], ["something else is pressed", () => p.el("add-fold").fire("mousedown")]]) {
+        p = await make(); old = pick(p);
+        await old.fire("pointerdown"); await old.fire("mousedown"); await old.fire("pointerup"); await pass(1000);
+        p.answers.alertRules = view(at("192.0.2.5", { now: "ON" })); await p.body.fire("pointermove", { movementX: 0, movementY: 0 }); await p.poll();
+        check("a list that was opened holds the rules, until " + name, pick(p) === old);
+        await go(); await p.poll();
+        check("  and then no more", pick(p) !== old);
+    }
+}
 console.log("\nand the refusals are worded as they were, by what was pressed");
 for (const c of ALERTS.filter(c => /^refused/.test(c[0]))) {
     const { p } = await sentBy(c), where = /the last way/.test(c[0]) ? words(p.one("#rules .a-said")) : /a test/.test(c[0]) ? text(p, "test-result") : text(p, "add-msg");

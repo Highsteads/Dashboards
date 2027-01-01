@@ -31,12 +31,14 @@ these rules to the plugin** moves them.
 you and its value now, and what it has seen, such as "True since 9:40pm, sends at 9:50pm if it holds".
 
 - A rule's own switch pauses it. If its device or variable was deleted it says "Nothing to watch".
-- **Change** sets the ways it tells you, its own email address, and **Delete**, which asks first.
+- **Change** has the ways it tells you, the camera it sends, and **Delete**, which asks first. An email address of the
+  rule's own is shown there.
 - A switch or button is red until the plugin answers.
 
 **Add a rule.** Pick Device or Variable, choose one, choose the condition, tick the ways, and press **Add the rule**.
 Conditions include turns on, turns off, changes at all, opens or shuts for a door, and is locked or unlocked for a
-lock. A variable rule fires on every change. To change a rule, delete it and add it again.
+lock. A variable rule fires on every change. The ways a rule tells you and its camera can be changed later. For
+anything else, delete the rule and add it again.
 
 A rule can also:
 
@@ -53,7 +55,10 @@ A rule can also:
 Under **Snapshot and live link in Pushover**, choose the view you want to see. It can cover more than one sensor.
 The first alert goes straight away. Another for the same view within two minutes sends no further push. A new
 detection can send again even if the sensor is still on. If the picture cannot be taken, the link still goes.
-You choose the camera as you add a rule. To give one to a rule you already have, delete the rule and add it again.
+You choose the camera as you add a rule. To change it later, or to give one to a rule you already have, press
+**Change** under the rule and choose another camera, or **None**. The choice is red until the plugin has saved it. It is
+there only on a rule that can send a picture, which is one for a device that turns on, straight away, at any time, with
+Pushover ticked. A camera you have since taken out of the dashboards shows as "A camera no longer in Dashboards".
 Choose the same camera under **A test** to check the picture and link on your phone.
 
 A reading the plugin cannot trust (disabled, not answering, missing or not a number) neither starts nor ends a rule.
@@ -81,7 +86,7 @@ cannot read it.
 
 ## What you can do here
 
-Add, pause, resume and delete rules. Set the default email and the recording address. Send a test. Turn every rule
+Add, pause, resume and delete rules, and change how they tell you and which camera they send. Set the default email and the recording address. Send a test. Turn every rule
 off. Allow browser notifications.
 
 ## Worth knowing

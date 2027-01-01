@@ -11,9 +11,9 @@
                with how the rules stand, then the rules, then the alerts, then
                the log. Every word and the count of the log are in
                alerts-view.js; this page asks, draws and sends.
-  Author:      CliveS & Claude Opus 5.6; Codex GPT-6 (3.1); Claude Opus 5.6 (3.2)
-  Date:        29-12-2026
-  Version:     3.2
+  Author:      CliveS & Claude Opus 5.6; Codex GPT-6 (3.1); Claude Opus 5.6 (3.2, 3.3)
+  Date:        01-01-2027
+  Version:     3.3
 -->
 <html lang="en">
 <head>
@@ -43,7 +43,7 @@
         .a-change > summary { position: relative; }
         .a-change > div { padding: 0 0 14px; }
         .a-said:not(:empty) { padding-bottom: 12px; }
-        .a-change .d-btn { margin-top: 8px; }
+        .a-change .d-ticks ~ * { margin-top: 8px; }
         #add-fold { border-top: 1px solid var(--line); }
         #rules:empty + #add-fold { border-top: 0; }
         .a-form { display: flex; flex-direction: column; gap: 18px; padding-top: 2px; }
@@ -260,6 +260,8 @@
     let once = false, all = false, saves = 0, tail = Promise.resolve();
     const typed = { "default-email": false, "link-base": false };       // typing not saved yet
     const folds = new Set(), busy = new Set(), notes = new Map();        // by a rule's key: its fold, its switch on the way, its last words
+    const wanted = new Map();                                // by a rule's key: the camera chosen for it, {host, sent}, until the plugin has answered
+    let choosing = 0, byKey = false;                         // when a rule's list of cameras was opened, while it may still be open, and whether by a key
 
     if (!CFG.apiKey && CFG.guestToken) {
         $("ans-title").textContent = "This page needs the house\u2019s own key.";
@@ -402,12 +404,20 @@
             + (r.target === "missing" ? '<span class="d-end d-s d-bad">Nothing to watch</span>'
                 : `<button type="button" role="switch" class="d-sw${wait ? " d-waiting" : ""}" data-watch data-id="${k}" aria-checked="${on}" aria-label="Watch ${esc(r.name)}"><i></i></button>`)
             + `</div><details class="d-fold a-under a-change"${folds.has(key(r)) ? " open" : ""}><summary data-id="${k}" aria-label="Change ${esc(r.name)}">Change<span data-icon="next"></span></summary><div>`
-            + `<div class="d-ticks" role="group" aria-label="How this rule tells you">${ticks}</div>${r.email ? `<p class="d-s d-dim">Its email goes to ${esc(r.email)}.</p>` : ""}`
+            + `<div class="d-ticks" role="group" aria-label="How this rule tells you">${ticks}</div>${cameraHtml(r)}${r.email ? `<p class="d-s d-dim">Its email goes to ${esc(r.email)}.</p>` : ""}`
             + `<button type="button" class="d-btn${gone ? " d-waiting" : ""}" data-delete data-id="${k} delete"${gone ? ' aria-disabled="true"' : ""} aria-label="Delete the rule for ${esc(r.name)}">Delete</button></div></details>`
             + `<p class="d-s a-under a-said${note.bad ? " d-bad" : ""}" role="status">${esc(note.text || "")}</p></li>`;
     }
+    function cameraHtml(r) {
+        const list = V.cameraChoice(r, view.pushCameras), on = wanted.get(key(r)), at = on ? on.host : r.pushCamera || "", label = "Snapshot and live link in Pushover";
+        return !list ? "" : `<label class="d-field"><span class="d-s">${label}</span><select data-camera data-id="${esc(key(r))} camera"${on ? ' class="d-waiting"' : ""} aria-label="${label}, for ${esc(r.name)}">`
+            + list.map(c => `<option value="${esc(c.host)}"${c.host === at ? " selected" : ""}>${esc(c.name)}</option>`).join("") + "</select></label>";
+    }
     // A fold is drawn open: opened afterwards, it was shut for a moment, and the page jumped.
-    function paintRules() { DashUI.draw($("rules"), (view.rules || []).map(ruleHtml).join("")); }
+    // An open list of cameras would go with the row it stands in, and so would a name half typed in it, so the rows wait: for the list a minute at most.
+    function paintRules() {
+        if ((choosing && Math.abs(Date.now() - choosing) < 60000) || [...wanted.values()].some(on => !on.sent)) return;
+        DashUI.draw($("rules"), (view.rules || []).map(ruleHtml).join("")); }
     function paintRecent() {
         const rows = view.firings || [], now = Date.now();
         DashUI.draw($("log"), (all ? rows : rows.slice(0, FIRST)).map(f => {
@@ -607,6 +617,33 @@
                 save(() => changed(k, (list, i) => { list.splice(i, 1); }), (text, bad) => (bad ? toRule(k)(text, bad) : toRules(text)), "Removed.", k + " delete")
                     .then(ok => { if (ok && document.activeElement === document.body) $("add-fold").firstElementChild.focus(); });
             }
+        });
+        // A finger that only scrolls the page sends no mousedown. An open list keeps the mouse to itself, so one that moves over the page says that it is shut.
+        document.addEventListener("pointermove", e => { if (e.movementX || e.movementY) choosing = 0; });
+        document.addEventListener("mousedown", e => { byKey = false; choosing = e.target.closest("[data-camera]") ? Date.now() : 0; });
+        rules.addEventListener("keydown", e => {
+            byKey = !!e.target.closest("[data-camera]");
+            choosing = byKey && [" ", "Enter", "ArrowUp", "ArrowDown", "F4"].includes(e.key) ? Date.now() : 0;
+            if (byKey) sendSoon(keyOf(e.target));
+        });
+        // Typing a name, or an arrow, changes it at every step on the way, and a browser adds a letter to the last for a second: so a second after the last key.
+        const sendSoon = k => { const on = wanted.get(k); if (on && !on.sent) { clearTimeout(on.timer); on.timer = setTimeout(sendCamera, 1000, k); } };
+        const sendCamera = k => {
+            const on = wanted.get(k);
+            if (!on || on.sent) return;
+            clearTimeout(on.timer);
+            on.sent = Date.now();
+            save(() => changed(k, (list, i) => { if (on.host) list[i].pushCamera = on.host; else delete list[i].pushCamera; }), toRule(k))
+                .then(() => { if (wanted.get(k) === on) wanted.delete(k); if (byKey && choosing <= on.sent) choosing = 0; paint(); });
+        };
+        rules.addEventListener("focusout", e => { if (e.target.closest("[data-camera]")) { choosing = 0; sendCamera(keyOf(e.target)); } });
+        rules.addEventListener("change", e => {
+            if (!e.target.closest("[data-camera]")) return;
+            const k = keyOf(e.target), on = { host: e.target.value, sent: 0 };
+            choosing = 0;
+            wanted.set(k, on);
+            e.target.classList.add("d-waiting");
+            if (byKey) sendSoon(k); else sendCamera(k);
         });
         rules.addEventListener("change", e => {
             const way = e.target.dataset && e.target.dataset.ch, k = way && keyOf(e.target), r = way && view.rules.find(x => key(x) === k), on = e.target.checked;

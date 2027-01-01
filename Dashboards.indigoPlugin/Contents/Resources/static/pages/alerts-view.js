@@ -13,9 +13,9 @@
  *              dashboards-alerts.js for what a rule means. opens() goes by
  *              nightcheck-view.js. logNews needs none.
  *              Driven by tests/test_alerts_view.mjs and tests/test_log_news.mjs.
- * Author:      CliveS & Claude Opus 5.6; Codex GPT-6 (1.1); Claude Opus 5.6 (1.2)
- * Date:        29-12-2026
- * Version:     1.2
+ * Author:      CliveS & Claude Opus 5.6; Codex GPT-6 (1.1); Claude Opus 5.6 (1.2, 1.3)
+ * Date:        01-01-2027
+ * Version:     1.3
  */
 (function (root) {
     "use strict";
@@ -209,6 +209,16 @@
         const t = typeof v === "string" ? v.trim() : "";
         return /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(t) && isFinite(+t) ? +t : null;
     }
+    /* The plugin takes a picture and a live link by Pushover from a rule that tells
+       at once when a device turns on (alerts_mixin.validate_rules), and from no other. */
+    const takesCamera = r => r.kind === "device" && r.cond === "on" && !(r.hold > 0) && !r.hours && (r.channels || []).includes("pushover");
+    /* The cameras that a rule can have, [{host, name}] with None first, or null where
+       there is nothing to choose. One that has left Dashboards stays while the rule has it. */
+    function cameraChoice(r, cameras) {
+        const list = (cameras || []).map(c => ({ host: c.host, name: c.name }));
+        if (r.pushCamera && !list.some(c => c.host === r.pushCamera)) list.push({ host: r.pushCamera, name: "A camera no longer in Dashboards" });
+        return takesCamera(r) && list.length ? [{ host: "", name: "None" }].concat(list) : null;
+    }
     /* The rule that the form makes, or what is wrong: {rule} or {error}. f: kind,
        id, cond, name, limit, state, hold, mode, from and until (the hours), priority,
        sound, channels, and to (another address), each as its box has it. */
@@ -236,16 +246,14 @@
         if (rules.length >= (max || root.DashAlerts.RULES_MAX)) return { error: "That is the most rules the plugin keeps; remove one first." };
         if (!f.channels.length) return { error: "Tick at least one way to be told." };
         rule.channels = f.channels;
-        if (f.pushCamera && device && f.cond === "on" && !hold && !f.mode && f.channels.includes("pushover")) {
-            rule.pushCamera = f.pushCamera;
-        }
+        if (f.pushCamera && takesCamera(rule)) rule.pushCamera = f.pushCamera;
         // The page names a rule after its device, so it is not a name of its own.
         if (device && f.cond !== "change") rule.own = false;
         if (f.to) rule.email = f.to;
         return { rule };
     }
 
-    const API = { WAYS, WAY, SAID, LOG_OLD_S, logNews, logWords, logRowWords, ruleWords, watchesFor, opens, nowWords, firedText, cannot, statusWords, answer, firingWords, forSave, asNumber, newRule, atWords, capital };
+    const API = { WAYS, WAY, SAID, LOG_OLD_S, logNews, logWords, logRowWords, ruleWords, watchesFor, opens, nowWords, firedText, cannot, statusWords, answer, firingWords, forSave, cameraChoice, asNumber, newRule, atWords, capital };
     root.AlertsView = API;
     if (typeof module !== "undefined" && module.exports) module.exports = API;
 })(typeof window !== "undefined" ? window : globalThis);
