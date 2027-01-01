@@ -16,8 +16,8 @@
 #              tests/lib/secret_names.json holds the two copies to one list.
 #              Nothing here needs Indigo, so any module may import it.
 # Author:      CliveS & Claude Opus 5.6
-# Date:        23-12-2026
-# Version:     1.1
+# Date:        01-01-2027
+# Version:     1.2
 
 import importlib
 import os
@@ -60,10 +60,17 @@ _last = {"problem": ""}
 
 def _line(exc):
     """The line of IndigoSecrets.py that `exc` came from: 0 when it gives none,
-    None when it did not come from that file at all."""
-    line = None
+    None when it did not come from that file at all.
+
+    A server may keep the words of the file out of every error, and then there is
+    no trace of the file in the traceback: the line is a `lineno` on the error.
+    Other errors have one too (json's, re's), of some other text, so it counts
+    only on an error that names this file."""
+    line, about, its = None, exc.args[0] if exc.args else None, vars(exc)
     if isinstance(exc, SyntaxError) and os.path.basename(str(exc.filename or "")) == FILE:
         line = exc.lineno or 0
+    elif "lineno" in its and isinstance(about, str) and FILE in about:
+        line = its["lineno"] if isinstance(its["lineno"], int) else 0
     step = exc.__traceback__
     while step is not None:
         if os.path.basename(step.tb_frame.f_code.co_filename) == FILE:

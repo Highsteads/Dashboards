@@ -12,11 +12,13 @@
 #              nothing: the old settings still to be imported, the login in
 #              use, an alert that fell due meanwhile.
 # Author:      CliveS & Claude Opus 5.6
-# Date:        23-12-2026
-# Version:     1.0
+# Date:        01-01-2027
+# Version:     1.1
 import ast
+import importlib.machinery
 import json
 import os
+import re
 import subprocess
 import sys
 import textwrap
@@ -87,6 +89,65 @@ def test_a_slip_is_told_by_its_kind_and_line_and_never_by_its_text(name, secrets
     said = capfd.readouterr()
     for what in (problem, said.out, said.err):
         assert "MadeUp" not in what
+
+
+@pytest.fixture
+def words_kept_back(monkeypatch):
+    """A server that keeps the file's words out of every error, as it may: what
+    the plugin gets is a new error of the same kind, raised outside the file, so
+    the line is no longer in its traceback. It is on the error, as `lineno`."""
+    loader = importlib.machinery.SourceFileLoader
+    plain = loader.exec_module
+
+    def exec_module(self, module):
+        safe = None
+        try:
+            return plain(self, module)
+        except Exception as exc:
+            if os.path.basename(self.path) != "IndigoSecrets.py":
+                raise
+            line, step = getattr(exc, "lineno", None), exc.__traceback__
+            while step is not None:
+                if step.tb_frame.f_code.co_filename == self.path:
+                    line = step.tb_lineno
+                step = step.tb_next
+            safe = type(exc)(f"IndigoSecrets.py could not be read: {type(exc).__name__}")
+            if isinstance(exc, SyntaxError):
+                safe.filename = self.path
+            safe.lineno = line
+        raise safe
+    monkeypatch.setattr(loader, "exec_module", exec_module)
+
+
+@pytest.mark.parametrize("name", SLIPS)
+def test_the_line_is_told_when_the_server_has_taken_the_words_out(name, words_kept_back, secrets_file, capfd):
+    text, kind, line = _slip(name)
+    mod, problem = secrets_file(text).load()
+    assert mod is None
+    assert problem.startswith(f"IndigoSecrets.py cannot be read: {kind} at line {line}."), problem
+    assert ("no quotes round it" in problem) == (kind == "NameError")
+    said = capfd.readouterr()
+    assert "MadeUp" not in problem + said.out + said.err
+
+
+def test_only_an_error_about_this_file_is_laid_at_its_door(secrets_file):
+    """Other errors have a `lineno` as well, and it is a line of something else."""
+    m = secrets_file(GOOD)
+    for spoilt in (lambda: json.loads('{"a": 1,\n oops}'), lambda: re.compile("a\n(")):
+        with pytest.raises(Exception) as caught:
+            spoilt()
+        assert caught.value.lineno == 2
+        assert m.fault(caught.value) == ""
+    for args in ((), (5,), ("IndigoSecrets.py was looked for",)):
+        assert m.fault(RuntimeError(*args)) == "", "no line on it: it is somebody's own words"
+    for args in ((), (5,), ("Expecting value",)):
+        odd = ValueError(*args)
+        odd.lineno = 7
+        assert m.fault(odd) == ""
+    for line in (None, "3"):                      # named, and with no line that can be used
+        bare = PermissionError("IndigoSecrets.py could not be read")
+        bare.lineno = line
+        assert m.fault(bare) == "IndigoSecrets.py cannot be read: PermissionError."
 
 
 def test_the_hint_fits_the_two_common_slips(secrets_file):
@@ -304,6 +365,18 @@ def test_a_script_that_reads_the_file_cannot_show_the_line_either(name, reads, s
     secrets_file(GOOD)
     sys.modules.pop("IndigoSecrets", None)
     assert p._tick_script("drivelights") is True and m.problem() == ""
+
+
+@pytest.mark.parametrize("reads", READS)
+def test_and_is_told_the_line_when_the_server_has_taken_the_words_out(
+        reads, words_kept_back, secrets_file, tmp_path, monkeypatch):
+    p = bare_plugin()
+    monkeypatch.setattr(p, "_scripts_dir", lambda: str(tmp_path))
+    (tmp_path / "Drive_Lights_Sun.py").write_text(READS[reads], encoding="utf-8")
+    secrets_file(_slip("no quotes")[0])
+    assert p._tick_script("drivelights") is False
+    (warned,) = [c.args[0] for c in p.logger.warning.call_args_list]
+    assert "IndigoSecrets.py cannot be read: NameError at line 3." in warned and "Traceback" not in warned
 
 
 def test_any_other_fault_in_a_script_is_still_shown_in_full(secrets_file, tmp_path, monkeypatch):
